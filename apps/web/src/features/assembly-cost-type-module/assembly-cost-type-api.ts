@@ -35,6 +35,7 @@ export function useAssemblyCostTypeList(
     costTypes: query.data?.data?.items ?? NO_COST_TYPES,
     isLoading: query.isLoading,
     error: query.error,
+    refetch: query.refetch,
   }
 }
 
@@ -63,7 +64,9 @@ function useInvalidateCostTypes(orgId: string) {
 
 export function useCreateAssemblyCostTypeMutation(orgId: string) {
   const invalidate = useInvalidateCostTypes(orgId)
-  return useCreateAssemblyCostType({ mutation: { onSuccess: () => invalidate() } })
+  return useCreateAssemblyCostType({
+    mutation: { onSuccess: () => invalidate() },
+  })
 }
 
 export function useUpdateAssemblyCostTypeMutation(orgId: string) {
@@ -75,7 +78,9 @@ export function useUpdateAssemblyCostTypeMutation(orgId: string) {
 
 export function useDeleteAssemblyCostTypeMutation(orgId: string) {
   const invalidate = useInvalidateCostTypes(orgId)
-  return useDeleteAssemblyCostType({ mutation: { onSuccess: () => invalidate() } })
+  return useDeleteAssemblyCostType({
+    mutation: { onSuccess: () => invalidate() },
+  })
 }
 
 /** Active, postable expense accounts of the organization, as picker options (code then name). */
@@ -88,7 +93,10 @@ export function useAssemblyCostTypeExpenseAccounts(orgId: string) {
   })
   const accounts = query.data?.data?.items ?? []
   return {
-    options: accounts.map((a) => ({ value: a.id, label: `${a.code} ${a.name}` })),
+    options: accounts.map((a) => ({
+      value: a.id,
+      label: `${a.code} ${a.name}`,
+    })),
     isLoading: query.isLoading,
     error: query.error,
   }

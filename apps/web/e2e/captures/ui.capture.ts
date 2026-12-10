@@ -1,7 +1,12 @@
 import { execFileSync } from "node:child_process"
 import { mkdir, stat, writeFile } from "node:fs/promises"
 import { resolve } from "node:path"
-import { chromium, expect, request as requestFactory, test } from "@playwright/test"
+import {
+  chromium,
+  expect,
+  request as requestFactory,
+  test,
+} from "@playwright/test"
 
 import {
   acceptInvitation,
@@ -19,7 +24,10 @@ import {
 } from "../support/inventory-adjustment.ts"
 import { seedDraftInvoice } from "../support/sales.ts"
 import { seedWorkspaceApplication } from "../support/workspace.ts"
-import { expectCaptureSettled, expectScreenRendered } from "./assert-rendered.ts"
+import {
+  expectCaptureSettled,
+  expectScreenRendered,
+} from "./assert-rendered.ts"
 import { API_URL, REPO_ROOT, WEB_URL, WEB_ROOT } from "../support/env.ts"
 
 /**
@@ -152,14 +160,33 @@ const SCREENS: CaptureScreen[] = [
   // The two order lists that share the pagination block (#1236). Both passed literal English copy
   // into `DataTablePagination`, so a change to that copy has to be visible in both languages. The
   // pagination block renders on an empty list too, which is what these two screens photograph.
+  //
+  // They are also the first two of the five document lists wired for #1177 slice 3: each says the
+  // request failed and offers a retry instead of rendering its empty copy, so a change to that
+  // wiring has to be visible here as well.
+  {
+    slug: "purchase-orders",
+    path: ({ orgId }) => `/organization/${orgId}/purchase-orders`,
+    ready: "h1",
+  },
   {
     slug: "sales-orders",
     path: ({ orgId }) => `/organization/${orgId}/sales-orders`,
     ready: "h1",
   },
   {
-    slug: "purchase-orders",
-    path: ({ orgId }) => `/organization/${orgId}/purchase-orders`,
+    slug: "boms",
+    path: ({ orgId }) => `/organization/${orgId}/boms`,
+    ready: "h1",
+  },
+  {
+    slug: "assembly-orders",
+    path: ({ orgId }) => `/organization/${orgId}/assembly-orders`,
+    ready: "h1",
+  },
+  {
+    slug: "assembly-cost-types",
+    path: ({ orgId }) => `/organization/${orgId}/assembly-cost-types`,
     ready: "h1",
   },
   // The organization and access screens (#1177 slice 4). Each list now says a request failed and
@@ -211,12 +238,18 @@ test("capture the tenant app", async () => {
   const created = await api.post(
     `${API_URL}/api/warehouse/organizations/${organization.id}/warehouses`,
     {
-      data: { code: "CAP-WH", name: "Capture Warehouse", createDefaultLocation: true },
+      data: {
+        code: "CAP-WH",
+        name: "Capture Warehouse",
+        createDefaultLocation: true,
+      },
       headers: { authorization: `Bearer ${account.accessToken}` },
     }
   )
   if (!created.ok()) {
-    throw new Error(`capture warehouse: ${created.status()} ${await created.text()}`)
+    throw new Error(
+      `capture warehouse: ${created.status()} ${await created.text()}`
+    )
   }
   // The response envelope is { success, data }: the id lives under `data`, and reading it off the
   // root yields undefined, which builds a URL of `/warehouses/undefined/locations` and photographs
@@ -232,7 +265,11 @@ test("capture the tenant app", async () => {
   // where a date belongs. Seeded through the real API, in draft, the same way the module's own
   // specs arrange it, so the capture is of a record that exists rather than an empty state. The
   // record is a draft, so "Confirmed by" is legitimately empty in the picture.
-  const adjustment = await seedAdjustmentWithDifference(api, account, organization.id)
+  const adjustment = await seedAdjustmentWithDifference(
+    api,
+    account,
+    organization.id
+  )
   // #1198: the draft record above shows the "Pending confirmation" fallback, because an unposted
   // adjustment has no movement to name. The label this change adds only exists after posting, so a
   // second record is confirmed through the API and its details screen is captured beside the draft
@@ -298,7 +335,10 @@ test("capture the tenant app", async () => {
 
         const page = await context.newPage()
         for (const screen of screens) {
-          const target = screen.path({ orgId: screen.orgId ?? organization.id, warehouseId })
+          const target = screen.path({
+            orgId: screen.orgId ?? organization.id,
+            warehouseId,
+          })
           await page.goto(`${WEB_URL}${target}`, { waitUntil: "load" })
           // A specific element, never the network going quiet (see READY_TIMEOUT_MS above).
           await page
@@ -313,13 +353,24 @@ test("capture the tenant app", async () => {
           await page.waitForTimeout(400)
           // See the back-office capture: a sticky header would otherwise be stitched into the
           // middle of a full-page shot.
-          await page.addStyleTag({ content: ".sticky { position: static !important; }" })
+          await page.addStyleTag({
+            content: ".sticky { position: static !important; }",
+          })
           const file = `${locale}-${scheme}-${viewportName}-${screen.slug}.png`
           await page.screenshot({ path: resolve(OUT, file), fullPage: true })
           const { size } = await stat(resolve(OUT, file))
-          shots.push({ file, screen: screen.slug, locale, scheme, viewport: viewportName, bytes: size })
+          shots.push({
+            file,
+            screen: screen.slug,
+            locale,
+            scheme,
+            viewport: viewportName,
+            bytes: size,
+          })
           // The CI log is where a screen that silently rendered nothing shows up.
-          console.log(`captured ${locale} ${scheme} ${viewportName} ${screen.slug} (${size} bytes)`)
+          console.log(
+            `captured ${locale} ${scheme} ${viewportName} ${screen.slug} (${size} bytes)`
+          )
         }
         await context.close()
       }
@@ -353,7 +404,9 @@ test("capture the tenant app", async () => {
           `${WEB_URL}/organization/${organization.id}/inventory-adjustments`,
           { waitUntil: "load" }
         )
-        await page.getByRole("button", { name: copyFor("list.newButton") }).click()
+        await page
+          .getByRole("button", { name: copyFor("list.newButton") })
+          .click()
         const dialog = page.getByRole("dialog")
         await expect(dialog).toBeVisible({ timeout: READY_TIMEOUT_MS })
         // Wait for the field this pull request relabels, by its own copy, so a run that renders the
@@ -417,7 +470,10 @@ test("capture the tenant app", async () => {
     // them on beside a refusal that is only reachable with them off (#1247).
     await page.reload()
     await page.waitForLoadState("networkidle")
-    await page.getByRole("switch", { name: /inventory/i }).first().click()
+    await page
+      .getByRole("switch", { name: /inventory/i })
+      .first()
+      .click()
     // Assert the blocker the fixture produces, not just any alert: a generic failure alert would
     // otherwise let this artifact look right while the list it exists to prove is empty.
     await expect(
@@ -426,7 +482,9 @@ test("capture the tenant app", async () => {
         .filter({ hasText: "This organization holds 128 inventory documents." })
     ).toBeVisible({ timeout: 10_000 })
     await page.waitForTimeout(400)
-    await page.addStyleTag({ content: ".sticky { position: static !important; }" })
+    await page.addStyleTag({
+      content: ".sticky { position: static !important; }",
+    })
     const file = "en-light-desktop-modules-blocked.png"
     await page.screenshot({ path: resolve(OUT, file), fullPage: true })
     const { size } = await stat(resolve(OUT, file))
@@ -441,7 +499,6 @@ test("capture the tenant app", async () => {
     console.log(`captured en light desktop modules-blocked (${size} bytes)`)
     await context.close()
   }
-
 
   // The dashboard for the two roles a money figure decides (#1224). The harness registers a fresh
   // owner and has never invited anybody, so no artifact could show the role the fix is for: the
@@ -476,12 +533,15 @@ test("capture the tenant app", async () => {
     }
   )
   if (!posted.ok()) {
-    throw new Error(`capture invoice post: ${posted.status()} ${await posted.text()}`)
+    throw new Error(
+      `capture invoice post: ${posted.status()} ${await posted.text()}`
+    )
   }
   // Invoiced 40 days ago and due 20 days ago: a real overdue receivable, and the due date still
   // falls after the invoice date so nothing about the row is nonsense to the person reading the shot.
   const dayMs = 24 * 60 * 60 * 1000
-  const iso = (msAgo: number) => new Date(Date.now() - msAgo * dayMs).toISOString().slice(0, 10)
+  const iso = (msAgo: number) =>
+    new Date(Date.now() - msAgo * dayMs).toISOString().slice(0, 10)
   const overdueInvoiceDate = iso(40)
   const overdueDueDate = iso(20)
   const overdueInvoice = await seedDraftInvoice(api, account, populated.id, {
@@ -547,7 +607,9 @@ test("capture the tenant app", async () => {
         await expectScreenRendered(page, `dashboard-${role}`, target)
         await expectCaptureSettled(page, `dashboard-${role}`, READY_TIMEOUT_MS)
         await page.waitForTimeout(400)
-        await page.addStyleTag({ content: ".sticky { position: static !important; }" })
+        await page.addStyleTag({
+          content: ".sticky { position: static !important; }",
+        })
         const file = `${locale}-${scheme}-desktop-dashboard-${role}.png`
         await page.screenshot({ path: resolve(OUT, file), fullPage: true })
         const { size } = await stat(resolve(OUT, file))
@@ -598,7 +660,9 @@ test("capture the tenant app", async () => {
     await expect(panel).toHaveAttribute("data-state", "off")
     await page.waitForLoadState("networkidle")
     await page.waitForTimeout(400)
-    await page.addStyleTag({ content: ".sticky { position: static !important; }" })
+    await page.addStyleTag({
+      content: ".sticky { position: static !important; }",
+    })
     const file = "en-light-desktop-module-locked-deep-link.png"
     await page.screenshot({ path: resolve(OUT, file), fullPage: true })
     const { size } = await stat(resolve(OUT, file))
@@ -628,7 +692,8 @@ test("capture the tenant app", async () => {
     "| screen | locale | scheme | viewport | file |",
     "| --- | --- | --- | --- | --- |",
     ...shots.map(
-      (s) => `| ${s.screen} | ${s.locale} | ${s.scheme} | ${s.viewport} | \`${s.file}\` |`
+      (s) =>
+        `| ${s.screen} | ${s.locale} | ${s.scheme} | ${s.viewport} | \`${s.file}\` |`
     ),
     "",
   ]

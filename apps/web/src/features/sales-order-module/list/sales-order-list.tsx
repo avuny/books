@@ -3,6 +3,7 @@ import type { ColumnDef, PaginationState } from "@tanstack/react-table"
 import { CheckCircle2, Eye, Trash2, XCircle } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { parseApiError } from "@workspace/ui/lib/api-error"
+import { ApiErrorState } from "@/components/query-error-state"
 import {
   ConfirmDialog,
   DataTable,
@@ -27,7 +28,13 @@ import {
 } from "../sales-order-api"
 import type { SalesOrderListItemDto, SalesOrderScope } from "../types"
 
-const SCOPES: readonly SalesOrderScope[] = ["all", "DRAFT", "CONFIRMED", "CLOSED", "CANCELLED"]
+const SCOPES: readonly SalesOrderScope[] = [
+  "all",
+  "DRAFT",
+  "CONFIRMED",
+  "CLOSED",
+  "CANCELLED",
+]
 
 type Props = {
   orgId: string
@@ -36,22 +43,31 @@ type Props = {
   createAction?: React.ReactNode
 }
 
-type Pending = { kind: "delete" | "confirm" | "cancel"; order: SalesOrderListItemDto } | null
+type Pending = {
+  kind: "delete" | "confirm" | "cancel"
+  order: SalesOrderListItemDto
+} | null
 
 export function SalesOrderList({ orgId, onViewOrder, createAction }: Props) {
   const { t, i18n } = useTranslation("sales-order")
   const [scope, setScope] = useState<SalesOrderScope>("all")
   const [search, setSearch] = useState("")
-  const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 20 })
+  const [pagination, setPagination] = useState<PaginationState>({
+    pageIndex: 0,
+    pageSize: 20,
+  })
   const [pending, setPending] = useState<Pending>(null)
   const [actionError, setActionError] = useState<string | null>(null)
 
-  const { orders, total, isLoading } = useSalesOrderList(orgId, {
-    page: pagination.pageIndex + 1,
-    pageSize: pagination.pageSize,
-    scope,
-    search,
-  })
+  const { orders, total, isLoading, error, refetch } = useSalesOrderList(
+    orgId,
+    {
+      page: pagination.pageIndex + 1,
+      pageSize: pagination.pageSize,
+      scope,
+      search,
+    }
+  )
   const abilities = useSalesOrderAbilities(orgId)
   const { getStatusLabel } = useSalesOrderLabels()
 
@@ -59,7 +75,10 @@ export function SalesOrderList({ orgId, onViewOrder, createAction }: Props) {
   const confirmMutation = useConfirmSalesOrderMutation(orgId)
   const cancelMutation = useCancelSalesOrderMutation(orgId)
 
-  const resetPage = useCallback(() => setPagination((c) => ({ ...c, pageIndex: 0 })), [])
+  const resetPage = useCallback(
+    () => setPagination((c) => ({ ...c, pageIndex: 0 })),
+    []
+  )
 
   const getActions = useCallback(
     (item: SalesOrderListItemDto): RowAction[] => {
@@ -99,7 +118,13 @@ export function SalesOrderList({ orgId, onViewOrder, createAction }: Props) {
       }
       return actions
     },
-    [t, onViewOrder, abilities.canConfirm, abilities.canCancel, abilities.canDelete]
+    [
+      t,
+      onViewOrder,
+      abilities.canConfirm,
+      abilities.canCancel,
+      abilities.canDelete,
+    ]
   )
 
   const columns = useMemo<ColumnDef<SalesOrderListItemDto>[]>(
@@ -108,7 +133,9 @@ export function SalesOrderList({ orgId, onViewOrder, createAction }: Props) {
         accessorKey: "number",
         header: t("table.number"),
         enableSorting: false,
-        cell: ({ row }) => <span className="font-medium">{row.original.number}</span>,
+        cell: ({ row }) => (
+          <span className="font-medium">{row.original.number}</span>
+        ),
       },
       {
         id: "customer",
@@ -120,14 +147,16 @@ export function SalesOrderList({ orgId, onViewOrder, createAction }: Props) {
         accessorKey: "orderDate",
         header: t("table.orderDate"),
         enableSorting: false,
-        cell: ({ row }) => <span className="tabular-nums">{row.original.orderDate}</span>,
+        cell: ({ row }) => (
+          <span className="tabular-nums">{row.original.orderDate}</span>
+        ),
       },
       {
         accessorKey: "requestedDeliveryDate",
         header: t("table.expectedDelivery"),
         enableSorting: false,
         cell: ({ row }) => (
-          <span className="tabular-nums text-muted-foreground">
+          <span className="text-muted-foreground tabular-nums">
             {row.original.requestedDeliveryDate ?? "—"}
           </span>
         ),
@@ -138,7 +167,11 @@ export function SalesOrderList({ orgId, onViewOrder, createAction }: Props) {
         enableSorting: false,
         cell: ({ row }) => (
           <span className="tabular-nums">
-            {formatMinorAmount(row.original.totalAmount, row.original.currency, i18n.language)}
+            {formatMinorAmount(
+              row.original.totalAmount,
+              row.original.currency,
+              i18n.language
+            )}
           </span>
         ),
       },
@@ -179,7 +212,11 @@ export function SalesOrderList({ orgId, onViewOrder, createAction }: Props) {
     try {
       await fn(pending.order.id)
       // Step back when the last row of a later page is gone.
-      if (pending.kind === "delete" && orders.length === 1 && pagination.pageIndex > 0) {
+      if (
+        pending.kind === "delete" &&
+        orders.length === 1 &&
+        pagination.pageIndex > 0
+      ) {
         setPagination((c) => ({ ...c, pageIndex: c.pageIndex - 1 }))
       }
       setPending(null)
@@ -190,23 +227,42 @@ export function SalesOrderList({ orgId, onViewOrder, createAction }: Props) {
 
   const onConfirmPending = () => {
     if (!pending) return
-    if (pending.kind === "delete") return run((id) => deleteMutation.mutateAsync({ orgId, id }))
-    if (pending.kind === "confirm") return run((id) => confirmMutation.mutateAsync({ orgId, id, data: {} }))
+    if (pending.kind === "delete")
+      return run((id) => deleteMutation.mutateAsync({ orgId, id }))
+    if (pending.kind === "confirm")
+      return run((id) => confirmMutation.mutateAsync({ orgId, id, data: {} }))
     return run((id) => cancelMutation.mutateAsync({ orgId, id, data: {} }))
   }
 
   const dialog = pending
     ? {
-        delete: { title: t("actions.deleteTitle"), body: t("actions.deleteDescription"), label: t("actions.delete"), destructive: true },
-        confirm: { title: t("actions.confirmTitle"), body: t("actions.confirmDescription"), label: t("actions.confirm"), destructive: false },
-        cancel: { title: t("actions.cancelTitle"), body: t("actions.cancelDescription"), label: t("actions.cancel"), destructive: true },
+        delete: {
+          title: t("actions.deleteTitle"),
+          body: t("actions.deleteDescription"),
+          label: t("actions.delete"),
+          destructive: true,
+        },
+        confirm: {
+          title: t("actions.confirmTitle"),
+          body: t("actions.confirmDescription"),
+          label: t("actions.confirm"),
+          destructive: false,
+        },
+        cancel: {
+          title: t("actions.cancelTitle"),
+          body: t("actions.cancelDescription"),
+          label: t("actions.cancel"),
+          destructive: true,
+        },
       }[pending.kind]
     : null
 
   return (
     <div className="flex flex-col gap-4">
       <div className="min-w-0">
-        <h1 className="text-xl font-semibold text-foreground">{t("list.title")}</h1>
+        <h1 className="text-xl font-semibold text-foreground">
+          {t("list.title")}
+        </h1>
         <p className="text-sm text-muted-foreground">{t("list.description")}</p>
       </div>
 
@@ -240,11 +296,25 @@ export function SalesOrderList({ orgId, onViewOrder, createAction }: Props) {
       <DataTable
         table={table}
         isLoading={isLoading}
+        error={Boolean(error)}
+        errorState={
+          // A failed fetch is not "nothing here yet" (#1049, #1177): say the request
+          // failed and offer a retry instead of the empty copy.
+          <ApiErrorState
+            error={error}
+            onRetry={() => refetch()}
+            testId="sales-order-list-error"
+          />
+        }
         onRowClick={(row) => onViewOrder(row.id)}
         emptyState={
           <div className="flex flex-col items-center gap-1 px-6 py-16 text-center">
-            <p className="text-sm font-medium text-foreground">{t("empty.title")}</p>
-            <p className="text-sm text-muted-foreground">{t("empty.description")}</p>
+            <p className="text-sm font-medium text-foreground">
+              {t("empty.title")}
+            </p>
+            <p className="text-sm text-muted-foreground">
+              {t("empty.description")}
+            </p>
           </div>
         }
         footer={
@@ -278,7 +348,11 @@ export function SalesOrderList({ orgId, onViewOrder, createAction }: Props) {
         confirmLabel={dialog?.label ?? ""}
         cancelLabel={t("actions.dismiss")}
         destructive={dialog?.destructive}
-        isLoading={deleteMutation.isPending || confirmMutation.isPending || cancelMutation.isPending}
+        isLoading={
+          deleteMutation.isPending ||
+          confirmMutation.isPending ||
+          cancelMutation.isPending
+        }
         onConfirm={onConfirmPending}
       />
     </div>
