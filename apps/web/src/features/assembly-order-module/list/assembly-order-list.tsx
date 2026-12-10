@@ -14,6 +14,7 @@ import {
 import { Button } from "@workspace/ui/components/button"
 import { Input } from "@workspace/ui/components/input"
 import { parseApiError } from "@workspace/ui/lib/api-error"
+import { ApiErrorState } from "@/components/query-error-state"
 
 import {
   useAssemblyOrderAbilities,
@@ -58,18 +59,22 @@ export function AssemblyOrderList({
     useState<AssemblyOrderListRow | null>(null)
   const [deleteError, setDeleteError] = useState<string | null>(null)
 
-  const { orders, total, isLoading } = useAssemblyOrderList(orgId, {
-    search,
-    status,
-    from,
-    to,
-  })
+  const { orders, total, isLoading, error, refetch } = useAssemblyOrderList(
+    orgId,
+    {
+      search,
+      status,
+      from,
+      to,
+    }
+  )
   const abilities = useAssemblyOrderAbilities(orgId)
   const digits = useAssemblyOrderCurrencyDigits(orgId)
   const deleteMutation = useDeleteAssemblyOrderMutation(orgId)
 
   const formatMoney = useCallback(
-    (minor: string | null) => (minor === null ? "—" : fromMinorUnits(minor, digits)),
+    (minor: string | null) =>
+      minor === null ? "—" : fromMinorUnits(minor, digits),
     [digits]
   )
   const getStatusLabel = useCallback(
@@ -225,6 +230,16 @@ export function AssemblyOrderList({
       <DataTable
         table={table}
         isLoading={isLoading}
+        error={Boolean(error)}
+        errorState={
+          // A failed fetch is not "nothing here yet" (#1049, #1177): say the request
+          // failed and offer a retry instead of the empty copy.
+          <ApiErrorState
+            error={error}
+            onRetry={() => refetch()}
+            testId="assembly-order-list-error"
+          />
+        }
         onRowClick={(order) => onViewOrder(order.id)}
         emptyState={
           <div className="flex flex-col items-center gap-1 px-6 py-16 text-center">
@@ -277,10 +292,7 @@ export function AssemblyOrderList({
           if (!open) closeDeleteDialog()
         }}
         title={t("page.deleteTitle")}
-        description={
-          deleteError ??
-          t("page.deleteConfirm")
-        }
+        description={deleteError ?? t("page.deleteConfirm")}
         confirmLabel={t("page.delete")}
         cancelLabel={t("page.cancel")}
         isLoading={deleteMutation.isPending}

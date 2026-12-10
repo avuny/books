@@ -61,6 +61,7 @@ export function useAssemblyOrderList(
     total: query.data?.data?.total ?? 0,
     isLoading: query.isLoading,
     error: query.error,
+    refetch: query.refetch,
   }
 }
 
@@ -76,7 +77,11 @@ export function useAssemblyOrder(orgId: string, orderId: string) {
   }
 }
 
-export function useAssemblyOrderTrace(orgId: string, orderId: string, enabled: boolean) {
+export function useAssemblyOrderTrace(
+  orgId: string,
+  orderId: string,
+  enabled: boolean
+) {
   const query = useTraceAssemblyOrder(orgId, orderId, {
     query: { enabled },
   })
@@ -193,7 +198,10 @@ export function useAssemblyOrderCurrencyDigits(orgId: string): number {
 export type AssemblyReportPeriod = { from?: string; to?: string }
 
 /** R5 absorbed versus actual. Read only. */
-export function useAssemblyAbsorption(orgId: string, period: AssemblyReportPeriod = {}) {
+export function useAssemblyAbsorption(
+  orgId: string,
+  period: AssemblyReportPeriod = {}
+) {
   const query = useGetAssemblyAbsorption(orgId, {
     from: period.from || undefined,
     to: period.to || undefined,
@@ -206,7 +214,10 @@ export function useAssemblyAbsorption(orgId: string, period: AssemblyReportPerio
   }
 }
 
-export function useAssemblyOrdersSummary(orgId: string, period: AssemblyReportPeriod = {}) {
+export function useAssemblyOrdersSummary(
+  orgId: string,
+  period: AssemblyReportPeriod = {}
+) {
   const query = useGetAssemblyOrdersSummary(orgId, {
     from: period.from || undefined,
     to: period.to || undefined,
@@ -250,8 +261,14 @@ export function useAssemblyReconciliation(orgId: string, enabled = true) {
 }
 
 /** Materials by component, additional cost by type and the cost per output unit of one order. */
-export function useAssemblyOrderCostBreakdown(orgId: string, orderId: string, enabled = true) {
-  const query = useGetAssemblyOrderCostBreakdown(orgId, orderId, { query: { enabled: enabled && Boolean(orderId) } })
+export function useAssemblyOrderCostBreakdown(
+  orgId: string,
+  orderId: string,
+  enabled = true
+) {
+  const query = useGetAssemblyOrderCostBreakdown(orgId, orderId, {
+    query: { enabled: enabled && Boolean(orderId) },
+  })
   return {
     breakdown: query.data?.data ?? null,
     isLoading: query.isLoading,
@@ -262,41 +279,65 @@ export function useAssemblyOrderCostBreakdown(orgId: string, orderId: string, en
 /** A warehouse the form may pick from; inactive ones are never offered. */
 export type AssemblyOrderOption = { id: string; name: string }
 
-export function useAssemblyOrderWarehouseOptions(orgId: string): AssemblyOrderOption[] {
+export function useAssemblyOrderWarehouseOptions(
+  orgId: string
+): AssemblyOrderOption[] {
   const query = useListWarehouses(orgId, { pageSize: 100 })
   return useMemo(
-    () => (query.data?.data?.items ?? []).filter((w) => w.isActive).map((w) => ({ id: w.id, name: w.name })),
+    () =>
+      (query.data?.data?.items ?? [])
+        .filter((w) => w.isActive)
+        .map((w) => ({ id: w.id, name: w.name })),
     [query.data]
   )
 }
 
 /** Stockable locations of the chosen warehouse, for both the output and the component rows. */
-export function useAssemblyOrderLocationOptions(orgId: string, warehouseId: string): AssemblyOrderOption[] {
+export function useAssemblyOrderLocationOptions(
+  orgId: string,
+  warehouseId: string
+): AssemblyOrderOption[] {
   const query = useListWarehouseLocations(orgId, {
     warehouseId: warehouseId || undefined,
     isStockable: "true" as never,
     pageSize: 100,
   })
   return useMemo(
-    () => (query.data?.data?.items ?? []).map((l) => ({ id: l.id, name: l.name })),
+    () =>
+      (query.data?.data?.items ?? []).map((l) => ({ id: l.id, name: l.name })),
     [query.data]
   )
 }
 
 /** Active additional-cost types, the only ones a new cost line may name. */
-export function useAssemblyOrderCostTypeOptions(orgId: string): AssemblyOrderOption[] {
+export function useAssemblyOrderCostTypeOptions(
+  orgId: string
+): AssemblyOrderOption[] {
   const query = useListAssemblyCostTypes(orgId, {})
   return useMemo(
-    () => (query.data?.data?.items ?? []).filter((c) => c.isActive).map((c) => ({ id: c.id, name: c.name })),
+    () =>
+      (query.data?.data?.items ?? [])
+        .filter((c) => c.isActive)
+        .map((c) => ({ id: c.id, name: c.name })),
     [query.data]
   )
 }
 
 /** Active bills of materials for the produced item, labelled the way the picker shows them. */
-export function useAssemblyOrderBomOptions(orgId: string, outputItemId: string) {
-  const query = useListBoms(orgId, { outputItemId: outputItemId || undefined, active: "true" as never })
+export function useAssemblyOrderBomOptions(
+  orgId: string,
+  outputItemId: string
+) {
+  const query = useListBoms(orgId, {
+    outputItemId: outputItemId || undefined,
+    active: "true" as never,
+  })
   return useMemo(
-    () => (query.data?.data?.items ?? []).map((b) => ({ id: b.id, label: `${b.code} · ${b.name}` })),
+    () =>
+      (query.data?.data?.items ?? []).map((b) => ({
+        id: b.id,
+        label: `${b.code} · ${b.name}`,
+      })),
     [query.data]
   )
 }
@@ -310,13 +351,25 @@ export function usePreviewAssemblyOrderMutation() {
 export function useRefreshAssemblyOrder(orgId: string, orderId: string) {
   const queryClient = useQueryClient()
   return () => {
-    void queryClient.invalidateQueries({ queryKey: getGetAssemblyOrderQueryKey(orgId, orderId) })
-    void queryClient.invalidateQueries({ queryKey: getTraceAssemblyOrderQueryKey(orgId, orderId) })
+    void queryClient.invalidateQueries({
+      queryKey: getGetAssemblyOrderQueryKey(orgId, orderId),
+    })
+    void queryClient.invalidateQueries({
+      queryKey: getTraceAssemblyOrderQueryKey(orgId, orderId),
+    })
   }
 }
 
 /** Orders that produced (or will produce) one item, for the item detail panel. */
-export function useItemAssemblyOrders(orgId: string, itemId: string, enabled: boolean) {
-  const query = useListAssemblyOrders(orgId, { outputItemId: itemId, limit: "10" }, { query: { enabled } })
+export function useItemAssemblyOrders(
+  orgId: string,
+  itemId: string,
+  enabled: boolean
+) {
+  const query = useListAssemblyOrders(
+    orgId,
+    { outputItemId: itemId, limit: "10" },
+    { query: { enabled } }
+  )
   return query.data?.data?.items ?? NO_ORDERS
 }

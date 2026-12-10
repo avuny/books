@@ -12,6 +12,7 @@ import {
 } from "@workspace/ui/blocks/data-table"
 import { Button } from "@workspace/ui/components/button"
 import { parseApiError } from "@workspace/ui/lib/api-error"
+import { ApiErrorState } from "@/components/query-error-state"
 
 import {
   useActivateBomMutation,
@@ -50,7 +51,10 @@ export function BomList({
   const [deleteError, setDeleteError] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
 
-  const { boms, isLoading } = useBomList(orgId, { search, showInactive })
+  const { boms, isLoading, error, refetch } = useBomList(orgId, {
+    search,
+    showInactive,
+  })
   const abilities = useBomAbilities(orgId)
   const activateMutation = useActivateBomMutation(orgId)
   const deactivateMutation = useDeactivateBomMutation(orgId)
@@ -67,8 +71,7 @@ export function BomList({
     [t]
   )
   const formatOutput = useCallback(
-    (bom: BomDto) =>
-      `${bom.outputQty} ${bom.outputUnitSymbol ?? ""}`.trim(),
+    (bom: BomDto) => `${bom.outputQty} ${bom.outputUnitSymbol ?? ""}`.trim(),
     []
   )
 
@@ -105,7 +108,9 @@ export function BomList({
             label: t("actions.setDefault"),
             icon: <Star className="size-4" />,
             onSelect: () =>
-              void act(() => setDefaultMutation.mutateAsync({ orgId, id: bom.id })),
+              void act(() =>
+                setDefaultMutation.mutateAsync({ orgId, id: bom.id })
+              ),
           })
         }
         actions.push({
@@ -233,6 +238,16 @@ export function BomList({
       <DataTable
         table={table}
         isLoading={isLoading}
+        error={Boolean(error)}
+        errorState={
+          // A failed fetch is not "nothing here yet" (#1049, #1177): say the request
+          // failed and offer a retry instead of the empty copy.
+          <ApiErrorState
+            error={error}
+            onRetry={() => refetch()}
+            testId="bom-list-error"
+          />
+        }
         onRowClick={(bom) => onViewBom(bom.id)}
         emptyState={
           <div className="flex flex-col items-center gap-1 px-6 py-16 text-center">
@@ -271,8 +286,7 @@ export function BomList({
         }}
         title={t("delete.title")}
         description={
-          deleteError ??
-          t("delete.description", { name: bomToDelete?.name })
+          deleteError ?? t("delete.description", { name: bomToDelete?.name })
         }
         confirmLabel={t("actions.delete")}
         cancelLabel={t("actions.cancel")}
