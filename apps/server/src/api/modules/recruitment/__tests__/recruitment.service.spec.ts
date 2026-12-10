@@ -595,7 +595,10 @@ describe("recruitment service", () => {
   })
 
   it("never carries offer terms in list rows", async () => {
-    const t = setup({ offers: [makeOfferRow()] })
+    const t = setup({
+      offers: [makeOfferRow()],
+      applications: [makeApplicationRow()],
+    })
     t.permissions.allow("read_sensitive:hr-offer")
     const result = await t.offers.list(ACTOR, ORG, "application-1", pageQuery)
     expect(result.success).toBe(true)

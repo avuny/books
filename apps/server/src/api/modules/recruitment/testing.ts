@@ -535,6 +535,11 @@ export function createFakeApplicantRepository(
       const candidates = alive(orgId)
         .filter((r) => r.status === "WITHDRAWN")
         .filter((r) => !cutoff || r.updatedAt < cutoff)
+        // Idempotent: skip rows whose personal fields are already nulled,
+        // so a re-run finds nothing to do (AC4).
+        .filter(
+          (r) => r.fullName !== null || r.email !== null || r.phone !== null
+        )
         .sort((a, b) => a.updatedAt.getTime() - b.updatedAt.getTime())
         .slice(0, limit)
       for (const row of candidates) {
@@ -1049,12 +1054,31 @@ export class FakeActivityLog implements ActivityLog {
   }
 }
 
+/**
+ * Grants that a blanket `setAllow(true)` never covers. The `read_all`
+ * grants and `read_sensitive` widen what an actor may see (D-REC-4
+ * offer terms, D-REC-5 interview feedback), so a spec actor holds them
+ * only when the test allows them explicitly — otherwise every
+ * `setAllow(true)` actor would silently hold them and the masking /
+ * visibility tests could never fail. Every other key follows
+ * `allowAll`, then the allow-list.
+ */
+const SENSITIVE_KEYS: ReadonlySet<string> = new Set([
+  "read_all:hr-job-opening",
+  "read_all:hr-applicant",
+  "read_all:hr-application",
+  "read_all:hr-interview",
+  "read_all:hr-interview-feedback",
+  "read_all:hr-offer",
+  "read_sensitive:hr-offer",
+])
+
 export class FakePermissionChecker implements PermissionChecker {
   /** Keys the checker allows; everything else is denied. */
   allowed = new Set<string>()
   /** Every check, in order — the spec asserts the key and the org. */
   checks: { key: PermissionKey; orgId?: string; resourceId?: string }[] = []
-  /** When set, overrides the allow-list for every key. */
+  /** When set, overrides the allow-list for every non-sensitive key. */
   private allowAll: boolean | null = null
 
   allow(...keys: PermissionKey[]): this {
@@ -1067,7 +1091,7 @@ export class FakePermissionChecker implements PermissionChecker {
     return this
   }
 
-  /** Allow (or deny) every key at once. */
+  /** Allow (or deny) every non-sensitive key at once. */
   setAllow(allow: boolean): this {
     this.allowAll = allow
     return this
@@ -1079,6 +1103,7 @@ export class FakePermissionChecker implements PermissionChecker {
     ctx?: { orgId?: string; resourceId?: string }
   ): Promise<boolean> {
     this.checks.push({ key, orgId: ctx?.orgId, resourceId: ctx?.resourceId })
+    if (SENSITIVE_KEYS.has(key)) return this.allowed.has(key)
     if (this.allowAll !== null) return this.allowAll
     return this.allowed.has(key)
   }

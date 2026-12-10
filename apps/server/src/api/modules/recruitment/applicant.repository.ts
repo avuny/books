@@ -3,6 +3,7 @@ import {
   desc,
   eq,
   ilike,
+  isNotNull,
   isNull,
   or,
   sql,
@@ -247,6 +248,13 @@ export function createApplicantRepository({ db }: { db: DB }) {
       eq(hrApplicants.orgId, orgId),
       isNull(hrApplicants.deletedAt),
       eq(hrApplicants.status, "WITHDRAWN"),
+      // Idempotent: a re-run skips rows whose personal fields are
+      // already nulled, so it finds nothing to do.
+      or(
+        isNotNull(hrApplicants.fullName),
+        isNotNull(hrApplicants.email),
+        isNotNull(hrApplicants.phone)
+      ),
     ]
     if (periodDays !== null) {
       conditions.push(
