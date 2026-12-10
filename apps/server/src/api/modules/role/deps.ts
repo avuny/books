@@ -9,6 +9,7 @@ import {
   createRbacPermissionChecker,
 } from "./role.permissions.js"
 import { createRoleService } from "./role.service.js"
+import { createOrganizationModeCatalogSource } from "../shared/organization-mode-catalog.source.js"
 import type {
   PermissionChecker,
   PermissionResolver,
@@ -69,6 +70,7 @@ export function getRoleService(): RoleService {
       resolver: getPermissionResolver(),
       features: planFeatures,
       activityLog: activityLogService,
+      catalog: createOrganizationModeCatalogSource({ db }),
     })
   }
   return _serviceInstance
