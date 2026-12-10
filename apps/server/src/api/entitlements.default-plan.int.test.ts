@@ -16,6 +16,12 @@ import {
  * What a brand new organization resolves to, on the real database, with nobody touching it in
  * between (#1039). The stored snapshot is read directly: a lazy recompute would hide exactly the
  * bug these cases exist for.
+ *
+ * This file is listed under `exclusive` in apps/server/int-shard-plan.json, so CI runs it in its own
+ * process before any shard's files. The second case clears a committed global flag that the product
+ * reads while it creates an organization, and every organization created while that flag is off
+ * legitimately comes out locked out (#1039), so a file sharing a process with this one would fail
+ * for a reason that has nothing to do with it (#1249). Do not move it back into a shard.
  */
 
 type Modules = Record<string, { state: string; entitled: boolean }>

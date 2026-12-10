@@ -86,6 +86,16 @@ const SEED_SETTINGS: SiteSettingsDocument = {
 }
 
 /**
+ * The new-organization defaults (#1088). Stored so the settings screen is photographed holding
+ * values: an empty form proves the screen renders, not that it loads the row it saved.
+ */
+const SEED_NEW_ORG_DEFAULTS = {
+  defaultPlanCode: "free",
+  trialDays: 14,
+  defaultAppMode: "inventory",
+} as const
+
+/**
  * The marketing copy of a plan, which the plan editor reads from the plan's draft version. Both
  * locales carry text for the same reason as the settings, and the bullets are catalog keys rather
  * than display names (LR8), so a rename in the catalog follows through.
@@ -103,7 +113,7 @@ const SEED_PLAN_MARKETING = {
 } as const
 
 /** A document the capture run can store, named by what the admin screen calls it. */
-export type SeedDocumentType = "siteSettings" | "planMarketing"
+export type SeedDocumentType = "siteSettings" | "planMarketing" | "newOrgDefaults"
 
 export type SeedContext = {
   /** Plan marketing is addressed by the plan it belongs to, which the capture finds on the list. */
@@ -126,6 +136,12 @@ const SEEDS: Record<SeedDocumentType, SeedDefinition> = {
     path: () => "/platform-site/settings/site",
     body: (values) => ({ data: values }),
   },
+  newOrgDefaults: {
+    what: "the new organization defaults",
+    method: "PUT",
+    path: () => "/platform-settings/new-org-defaults",
+    body: (values) => values,
+  },
   planMarketing: {
     what: "the plan marketing copy",
     method: "PUT",
@@ -139,6 +155,7 @@ const SEEDS: Record<SeedDocumentType, SeedDefinition> = {
 
 const VALUES: Record<SeedDocumentType, unknown> = {
   siteSettings: SEED_SETTINGS,
+  newOrgDefaults: SEED_NEW_ORG_DEFAULTS,
   planMarketing: SEED_PLAN_MARKETING,
 }
 
@@ -182,4 +199,155 @@ export async function seedDocument(
       `could not seed ${seed.what}: ${response.status()} ${await response.text()}`
     )
   }
+}
+
+/**
+ * The Business Application the capture run photographs in the editor.
+ *
+ * The editor offers a revert only on a published version with no open draft, so that is the state
+ * this seeds: a published version and no draft. Seeded through the API rather than a database
+ * fixture, so the captured screen holds what an admin would actually see rather than rows a
+ * fixture put there. The key is fixed and the seeding is idempotent, so a second run reuses the
+ * application the first one published instead of adding a row to the list the same run photographs.
+ */
+const SEEDED_APPLICATION_KEY = "capture-revert"
+const SEEDED_MODE_KEY = "sales"
+const SEEDED_SECTION_KEY = "daily"
+
+const baUrl = (path: string) =>
+  `${CAPTURE_API_URL}/api/platform-business-applications${path}`
+
+const expectOk = async (
+  response: { ok(): boolean; status(): number; text(): Promise<string> },
+  what: string
+) => {
+  if (!response.ok()) {
+    throw new Error(`could not ${what}: ${response.status()} ${await response.text()}`)
+  }
+}
+
+const readApplication = async (
+  request: APIRequestContext,
+  applicationId: string
+) => {
+  const response = await request.get(baUrl(`/${applicationId}`))
+  await expectOk(response, "read the seeded application")
+  const body = (await response.json()) as {
+    data?: { versions?: { id: string; status: string }[] }
+  }
+  return body.data?.versions ?? []
+}
+
+/**
+ * A draft with one mode, one section and one catalog module: the smallest composition that
+ * validates, so the publish below is refused for no reason the capture is not about.
+ */
+const fillDraft = async (request: APIRequestContext, applicationId: string) => {
+  const catalog = await request.get(
+    `${CAPTURE_API_URL}/api/platform-business-application-catalog`
+  )
+  await expectOk(catalog, "read the application module catalog")
+  const catalogBody = (await catalog.json()) as {
+    data?: { modules?: { key?: string }[] }
+  }
+  const moduleKey = (catalogBody.data?.modules ?? [])
+    .map((module) => module.key)
+    .find((key): key is string => Boolean(key))
+  if (!moduleKey) {
+    throw new Error("the application catalog is empty, so no composition can be seeded")
+  }
+
+  const allowList = await request.put(baUrl(`/${applicationId}/draft/modules`), {
+    data: { moduleKeys: [moduleKey] },
+  })
+  await expectOk(allowList, "seed the draft's module allow-list")
+
+  const mode = await request.put(
+    baUrl(`/${applicationId}/draft/modes/${SEEDED_MODE_KEY}`),
+    {
+      data: {
+        label: { en: "Sales", ar: "\u0627\u0644\u0645\u0628\u064a\u0639\u0627\u062a" },
+        icon: "shopping-cart",
+        order: 0,
+        layout: "standard",
+        isDefault: true,
+      },
+    }
+  )
+  await expectOk(mode, "seed the draft's mode")
+
+  const section = await request.put(
+    baUrl(`/${applicationId}/draft/modes/${SEEDED_MODE_KEY}/sections/${SEEDED_SECTION_KEY}`),
+    {
+      data: {
+        label: { en: "Daily", ar: "\u0627\u0644\u064a\u0648\u0645\u064a\u0629" },
+        icon: "calendar",
+        order: 0,
+      },
+    }
+  )
+  await expectOk(section, "seed the draft's section")
+
+  const assignment = await request.put(
+    baUrl(
+      `/${applicationId}/draft/modes/${SEEDED_MODE_KEY}/sections/${SEEDED_SECTION_KEY}/modules/${moduleKey}`
+    ),
+    { data: { order: 0 } }
+  )
+  await expectOk(assignment, "assign the catalog module to the section")
+}
+
+export async function seedPublishedBusinessApplication(
+  request: APIRequestContext
+): Promise<{ applicationId: string }> {
+  assertLocalApi()
+
+  const list = await request.get(baUrl(""))
+  await expectOk(list, "list the business applications")
+  const listed = (await list.json()) as {
+    data?: { applications?: { id: string; key: string }[] }
+  }
+  const existing = (listed.data?.applications ?? []).find(
+    (application) => application.key === SEEDED_APPLICATION_KEY
+  )
+
+  let applicationId = existing?.id
+  if (!applicationId) {
+    const created = await request.post(baUrl(""), {
+      data: {
+        key: SEEDED_APPLICATION_KEY,
+        label: { en: "Capture Revert", ar: "\u0644\u0642\u0637\u0629 \u0627\u0644\u0627\u0633\u062a\u0631\u062c\u0627\u0639" },
+        description: {
+          en: "The application the capture run photographs in the editor.",
+          ar: "\u0627\u0644\u062a\u0637\u0628\u064a\u0642 \u0627\u0644\u0630\u064a \u062a\u0635\u0648\u0631\u0647 \u062c\u0644\u0633\u0629 \u0627\u0644\u0644\u0642\u0637\u0627\u062a.",
+        },
+        icon: "layers",
+      },
+    })
+    await expectOk(created, "create the capture application")
+    const body = (await created.json()) as { data?: { application?: { id: string } } }
+    applicationId = body.data?.application?.id
+    if (!applicationId) {
+      throw new Error("the created application came back without an id")
+    }
+  }
+
+  const versions = await readApplication(request, applicationId)
+  const draft = versions.find((version) => version.status === "draft")
+  const published = versions.some((version) => version.status === "published")
+  if (published && !draft) return { applicationId }
+
+  if (!draft) {
+    throw new Error(
+      `the seeded application has neither a draft nor a published version (${versions.length} versions)`
+    )
+  }
+
+  await fillDraft(request, applicationId)
+  const publish = await request.post(
+    baUrl(`/${applicationId}/versions/${draft.id}/publish`),
+    { data: { reason: "Capture fixture: the state the editor's revert control needs." } }
+  )
+  await expectOk(publish, "publish the seeded application")
+  return { applicationId }
 }

@@ -86,7 +86,13 @@
     "description": "أنشئ أمر شراء لطلب مخزون من مورد."
   },
   "pagination": {
-    "showing": "عرض {from} إلى {to} من {total} أمر شراء"
+    "nav": "ترقيم صفحات أوامر الشراء",
+    "previous": "السابق",
+    "next": "التالي",
+    "rowsPerPage": "عدد الصفوف في الصفحة",
+    "showing": "عرض {from} إلى {to} من {total} أمر شراء",
+    "pageOf": "الصفحة {page} من {pageCount}",
+    "goTo": "الانتقال إلى الصفحة {page}"
   },
   "actions": {
     "view": "عرض التفاصيل",

@@ -42,6 +42,7 @@ export const PLATFORM_MODULES = {
   "platform-site": ["read", "update", "publish", "rollback"],
   "platform-media": ["read", "create", "delete"],
   "platform-plan-marketing": ["read", "update"],
+  "platform-settings": ["read", "update"],
   "platform-dashboard": ["read"],
   "platform-business-application": [
     "read",

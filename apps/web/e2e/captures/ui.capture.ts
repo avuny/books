@@ -157,8 +157,13 @@ const SCREENS: CaptureScreen[] = [
     path: ({ orgId }) => `/organization/${orgId}/inventory-adjustments`,
     ready: "h1",
   },
-  // The five document lists (#1177 slice 3). Each now says a request failed and offers a retry
-  // instead of rendering its empty copy, so a change to that wiring has to be visible here.
+  // The two order lists that share the pagination block (#1236). Both passed literal English copy
+  // into `DataTablePagination`, so a change to that copy has to be visible in both languages. The
+  // pagination block renders on an empty list too, which is what these two screens photograph.
+  //
+  // They are also the first two of the five document lists wired for #1177 slice 3: each says the
+  // request failed and offers a retry instead of rendering its empty copy, so a change to that
+  // wiring has to be visible here as well.
   {
     slug: "purchase-orders",
     path: ({ orgId }) => `/organization/${orgId}/purchase-orders`,

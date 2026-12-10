@@ -9,6 +9,7 @@ import {
   PlatformTemplateErrorCode,
   PlatformUserErrorCode,
   PlatformSeedChangeErrorCode,
+  PlatformSettingsErrorCode,
   PlatformSidebarOverrideErrorCode,
   PlatformModuleOverrideErrorCode,
   PlatformBusinessApplicationErrorCode,
@@ -414,7 +415,8 @@ export const platformBusinessApplicationErrorsHttpMap = {
   },
   [PlatformBusinessApplicationErrorCode.DRAFT_EXISTS]: {
     statusCode: 409,
-    responseMessage: "A draft already exists; publish or edit it before reverting",
+    responseMessage:
+      "A draft already exists; publish or edit it before reverting",
   },
   [PlatformBusinessApplicationErrorCode.CATALOG_SNAPSHOT_MISSING]: {
     statusCode: 409,
@@ -526,7 +528,8 @@ export const platformSiteErrorsHttpMap = {
   },
   [SiteCode.PUBLISH_VALIDATION_FAILED]: {
     statusCode: 422,
-    responseMessage: "The site cannot be published until these issues are fixed",
+    responseMessage:
+      "The site cannot be published until these issues are fixed",
   },
   [SiteCode.VERSION_NOT_FOUND]: {
     statusCode: 404,
@@ -542,7 +545,8 @@ export const platformSiteErrorsHttpMap = {
   },
   [SiteCode.PUBLISH_CONFLICT]: {
     statusCode: 409,
-    responseMessage: "Another publish or rollback finished first; reload and try again",
+    responseMessage:
+      "Another publish or rollback finished first; reload and try again",
   },
   [SiteCode.NOT_PUBLISHED]: {
     statusCode: 404,
@@ -557,7 +561,8 @@ export const platformSiteErrorsHttpMap = {
   },
   [SiteCode.MEDIA_TYPE_UNSUPPORTED]: {
     statusCode: 422,
-    responseMessage: "Only png, jpeg, webp, avif and safe svg images are accepted",
+    responseMessage:
+      "Only png, jpeg, webp, avif and safe svg images are accepted",
   },
   [SiteCode.MEDIA_TOO_LARGE]: {
     statusCode: 422,
@@ -574,5 +579,13 @@ export const platformSiteErrorsHttpMap = {
   [SiteCode.MEDIA_STORE_UNAVAILABLE]: {
     statusCode: 422,
     responseMessage: "No media bucket is configured for this environment",
+  },
+} as const
+
+/** HTTP mapping for platform settings (#1088). */
+export const platformSettingsErrorsHttpMap = {
+  [PlatformSettingsErrorCode.PLAN_NOT_FOUND]: {
+    statusCode: 404,
+    responseMessage: "No plan carries that code",
   },
 } as const

@@ -23,6 +23,12 @@ describe("route to module table (#1080)", () => {
     expect(moduleForPath(`/organization/${org}/vendors`, org)).toBe(
       "purchasing"
     )
+    expect(
+      moduleForPath(`/organization/${org}/inventory-transfers`, org)
+    ).toBe("inventory_advanced")
+    expect(
+      moduleForPath(`/organization/${org}/inventory-transfers/abc`, org)
+    ).toBe("inventory_advanced")
   })
 
   it("leaves an unlisted screen and a foreign org id unguarded", () => {

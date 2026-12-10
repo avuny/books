@@ -130,6 +130,13 @@ jobs:
   # scripts/int-shard-plan.mjs hands each shard its own file list, longest-first into the emptiest
   # shard. A new integration file fails the "Check the int shard plan" step until its duration is
   # recorded, so a file cannot silently stop running.
+  #
+  # One file runs alone: apps/server/int-shard-plan.json lists it under "exclusive", and the step
+  # before a shard's own files runs it in its own vitest process on shard 1. It clears a committed
+  # global (the default-plan flag) that the product reads while it creates an organization, so any
+  # file creating one inside that window comes out with no plan and fails for an unrelated reason
+  # (#1249). Each shard has its own database, so a separate process on one shard is enough; the
+  # exclusive file is in no shard's list.
   integration:
     name: API integration tests (${{ matrix.shard }}/4)
     runs-on: ubuntu-latest
@@ -163,6 +170,23 @@ jobs:
       - run: pnpm --filter "@avuny/books-server^..." build
       - name: Check the int shard plan
         run: node scripts/int-shard-plan.mjs --check
+
+      # The files that hold a committed global the product reads while it creates an organization
+      # run here, alone, before the shard's own files: nothing else is running in this job while the
+      # window is open (#1249). --check already failed if one of them is missing or unmeasured, so
+      # this step cannot quietly run nothing.
+      - name: API integration tests (run alone)
+        if: matrix.shard == 1
+        run: |
+          files=$(node scripts/int-shard-plan.mjs --exclusive | tr '\n' ' ')
+          if [ -z "$(echo "$files" | tr -d ' ')" ]; then
+            echo "No files are listed as exclusive; nothing to run here."
+            exit 0
+          fi
+          echo "Alone: $(echo "$files" | wc -w) test files"
+          pnpm --filter @avuny/books-server exec vitest run --project integration $files
+        env:
+          LOCAL_NEON_WS_PORT: "5433"
 
       - name: API integration tests
         run: |
