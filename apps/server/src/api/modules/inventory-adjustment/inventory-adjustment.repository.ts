@@ -65,7 +65,10 @@ export const inventoryAdjustmentDetailHeaderSelect = {
   // #1198: the posting is named by its source document, type and date, so the detail can print a
   // label an operator can search instead of the movement's UUID.
   stockMovementType: sql<string | null>`${stockMovements.type}`.as("stock_movement_type"),
-  stockMovementPostedAt: sql<string | null>`${stockMovements.postedAt}`.as("stock_movement_posted_at"),
+  // A joined timestamp read through a raw select arrives as the driver's text form
+  // (`2026-11-21 09:30:00+00`), not as an instant the DTO's ISO contract accepts, so it is
+  // formatted in SQL the way the costing reports already do it.
+  stockMovementPostedAt: sql<string | null>`to_char(${stockMovements.postedAt} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`.as("stock_movement_posted_at"),
   stockMovementSourceRef: sql<string | null>`${stockMovements.sourceRef}`.as("stock_movement_source_ref"),
   createdByName: sql<string | null>`${createdUsers.name}`.as("created_by_name"),
   confirmedByName: sql<string | null>`${confirmedUsers.name}`.as("confirmed_by_name"),

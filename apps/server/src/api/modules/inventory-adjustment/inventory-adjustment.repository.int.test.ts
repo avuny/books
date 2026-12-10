@@ -232,11 +232,9 @@ describe("inventory adjustment repository against the database", () => {
       stockMovementType: "purchase",
       stockMovementSourceRef: "GRN-000042",
     })
-    // The posted date comes from the movement's own row, not the adjustment's or the journal's.
-    expect(detail!.row.stockMovementPostedAt).toBeInstanceOf(Date)
-    expect((detail!.row.stockMovementPostedAt as Date).toISOString()).toBe(
-      "2026-11-21T09:30:00.000Z"
-    )
+    // The posted date comes from the movement's own row, not the adjustment's or the journal's,
+    // and it arrives as the ISO instant the DTO contract accepts, not as the driver's text form.
+    expect(detail!.row.stockMovementPostedAt).toBe("2026-11-21T09:30:00Z")
 
     expect(detail!.lines).toHaveLength(1)
     const [line] = detail!.lines
@@ -268,7 +266,7 @@ describe("inventory adjustment repository against the database", () => {
     const detail = await repo.findDetail(a.org.id, a.adjustmentId)
     expect(detail!.row.stockMovementSourceRef).toBeNull()
     expect(detail!.row.stockMovementType).toBe("purchase")
-    expect(detail!.row.stockMovementPostedAt).toBeInstanceOf(Date)
+    expect(detail!.row.stockMovementPostedAt).toBe("2026-11-21T09:30:00Z")
   })
 
   it("list gives the warehouse and reason their own names and codes", async () => {

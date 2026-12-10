@@ -36,7 +36,7 @@ export interface InventoryAdjustmentDetailRow extends InventoryAdjustment {
   reasonCode?: string | null
   journalEntryNumber?: string | null
   stockMovementType?: string | null
-  stockMovementPostedAt?: string | Date | null
+  stockMovementPostedAt?: string | null
   stockMovementSourceRef?: string | null
   createdByName?: string | null
   confirmedByName?: string | null
