@@ -54,8 +54,7 @@ jobs:
           fi
           files=$(git diff --name-only "$BASE_SHA"...HEAD)
           echo "$files"
-          if [ -n "$files" ] && ! printf '%s
-' "$files" | grep -qvE '^(docs/|.*\.md$)'; then
+          if [ -n "$files" ] && ! printf '%s\n' "$files" | grep -qvE '^(docs/|.*\.md$)'; then
             echo "expensive=false" >> "$GITHUB_OUTPUT"
           else
             echo "expensive=true" >> "$GITHUB_OUTPUT"
