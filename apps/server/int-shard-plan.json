@@ -67,6 +67,7 @@
     "src/api/modules/inventory-costing/inventory-costing.conversion.int.test.ts": 11.5,
     "src/api/modules/inventory-costing/inventory-costing.wac.int.test.ts": 14.6,
     "src/api/modules/inventory-costing/reports/reports.int.test.ts": 63.2,
+    "src/api/modules/inventory-transfer/inventory-transfer.costing.int.test.ts": 10.2,
     "src/api/modules/inventory-transfer/inventory-transfer.routes.int.test.ts": 9.1,
     "src/api/modules/item/item-batch-flag.routes.int.test.ts": 10.2,
     "src/api/modules/item/item-lookup.routes.int.test.ts": 16.2,
