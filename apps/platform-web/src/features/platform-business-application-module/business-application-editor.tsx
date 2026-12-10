@@ -397,6 +397,7 @@ export function BusinessApplicationEditor({ applicationId, onBack }: Props) {
                 {revert.allowed && (
                   <Textarea
                     id="ba-revert-reason"
+                    rows={2}
                     value={revertReason}
                     onChange={(e) => setRevertReason(e.target.value)}
                   />
@@ -430,6 +431,11 @@ export function BusinessApplicationEditor({ applicationId, onBack }: Props) {
                 {!revert.allowed && (
                   <p className="text-xs text-muted-foreground">
                     {t(revert.reasonKey)}
+                  </p>
+                )}
+                {revert.allowed && revertReason.trim() === "" && (
+                  <p className="text-xs text-muted-foreground">
+                    {t("businessApplications.versions.revertNeedsReason")}
                   </p>
                 )}
               </div>

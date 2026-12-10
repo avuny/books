@@ -846,7 +846,8 @@
       "revertReason": "Why revert (recorded in the audit log)",
       "revertNeedsPermission": "Reverting needs the publish permission.",
       "revertBlockedByDraft": "Finish or discard the open draft first: a revert starts a new draft.",
-      "revertNeedsPublished": "Only a published version can be reverted to."
+      "revertNeedsPublished": "Only a published version can be reverted to.",
+      "revertNeedsReason": "Enter a reason to enable the revert."
     },
     "allowList": {
       "title": "Module allow-list",
