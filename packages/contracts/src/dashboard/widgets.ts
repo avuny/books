@@ -40,10 +40,6 @@ const anyWith = (
   keys: PermissionKey[],
   extra: PermissionKey[]
 ): DashboardWidgetAccess => ({ mode: "any", keys, extra })
-const any = (...keys: PermissionKey[]): DashboardWidgetAccess => ({
-  mode: "any",
-  keys,
-})
 
 /**
  * Single source for the server filter, the OpenAPI enum and the web renderer (SPEC 5.2).
