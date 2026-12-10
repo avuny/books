@@ -76,6 +76,8 @@ export function useInventoryAdjustmentFormCopy(
         { value: "OTHER", label: t("zeroCost.other", { defaultValue: "Other" }) },
       ],
       systemQuantity: t("fields.systemQuantity"),
+      systemQuantityLocationTotal: t("fields.systemQuantityLocationTotal"),
+      batchRequired: t("fields.batchRequired"),
       difference: t("fields.difference"),
       notes: {
         label: t("fields.notes"),

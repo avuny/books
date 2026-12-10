@@ -100,6 +100,8 @@
     "batch": "التشغيلة",
     "batchPlaceholder": "اختر التشغيلة...",
     "systemQuantity": "كمية النظام",
+    "systemQuantityLocationTotal": "كمية النظام (إجمالي الموقع)",
+    "batchRequired": "التشغيلة مطلوبة — اختر تشغيلة قبل الترحيل",
     "countedQuantity": "الكمية الفعلية",
     "difference": "الفرق",
     "baseQuantity": "الكمية الأساسية",

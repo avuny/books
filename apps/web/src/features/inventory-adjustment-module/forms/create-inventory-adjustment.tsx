@@ -40,7 +40,15 @@ export function CreateInventoryAdjustment({
   const [selectedWarehouseId, setSelectedWarehouseId] = useState<string>("")
   const [direction, setDirection] = useState<"DECREASE" | "INCREASE">("DECREASE")
   const [stockSnapshots, setStockSnapshots] = useState<
-    Record<string, { systemQuantity: string; snapshotToken: string; proposedUnitCost?: string | null }>
+    Record<
+      string,
+      {
+        systemQuantity: string
+        snapshotToken: string
+        proposedUnitCost?: string | null
+        batchRequired: boolean
+      }
+    >
   >({})
   const [unitOptionsMap, setUnitOptionsMap] = useState<
     Record<string, OptionItem[]>
@@ -113,6 +121,7 @@ export function CreateInventoryAdjustment({
           systemQuantity: snap.systemQuantitySelectedUnit,
           snapshotToken: snap.snapshotToken,
           proposedUnitCost: snap.proposedUnitCost ?? null,
+          batchRequired: snap.batchRequired,
         },
       }))
     }
@@ -186,6 +195,7 @@ export function CreateInventoryAdjustment({
             snap = {
               systemQuantity: fetched.systemQuantitySelectedUnit,
               snapshotToken: fetched.snapshotToken,
+              batchRequired: fetched.batchRequired,
             }
           }
         }
