@@ -868,7 +868,16 @@ export const MODULES = {
       label: { en: "Items", ar: "الأصناف" },
       requiresModuleEnabled: true,
     },
-    actions: { ...CRUD, ...IMPORT_EXPORT },
+    actions: {
+      ...CRUD,
+      ...IMPORT_EXPORT,
+      /**
+       * Switching an item's unit mode or base unit. Not part of CRUD because it is not an edit:
+       * it rewrites what every stored quantity means, so it is granted on its own and every
+       * migration is logged (rule R-B of the item units series).
+       */
+      "migrate-units": { permission: true, event: "unit_migrated" },
+    },
   },
   item_category: {
     product: "inventory",
