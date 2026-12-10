@@ -1,11 +1,13 @@
 # Smoke flow — the foundation gate of the emulator preview (#790).
 #
-# Runs on every workflow run, with no session: the app today always
-# lands on the sign-in scaffold (useSession() returns null, #788
-# comment 7438318221), so this flow proves the native build boots and
-# renders, and nothing more. The full capture set lives in
-# preview-captures.yaml and stays disabled until the preview-only
-# session hook is approved.
+# Runs on every workflow run. With no session the app lands on the
+# sign-in scaffold (useSession() returns null, #788 comment
+# 7438318221), so this flow proves the native build boots and
+# renders, and nothing more. When the preview-only session hook is
+# on (workflow_dispatch input preview_captures), the app lands on the
+# tabs instead and the runner script's hierarchy gate accepts the
+# Home node as the boot proof. The full capture set lives in
+# preview-captures.yaml and stays disabled until the hook is enabled.
 #
 # There is deliberately NO assertVisible here. The bare sign-in
 # scaffold renders its only Text at the very top of the window

@@ -44,9 +44,20 @@ appId: com.avuny.books
 ---
 - launchApp:
     clearState: true
+# The launcher ANRs under first-boot load on this image and its dialog covers the screen. The smoke
+# flow guards against it; this flow did not, and run 48490145795 went on to assert "Home" against a
+# frozen launcher, screenshot it as en-light-01-home and only fail at the next tap (#439).
+- runFlow:
+    when:
+      visible: ".*isn't responding.*"
+    commands:
+      - tapOn: "Wait"
 
 # ---------- English, light ----------
-- assertVisible: ".*Home.*"
+# Assert a tab label that exists nowhere in the system UI. "Home" is satisfied by the launcher's own
+# Home affordance, so a green on it proved nothing; "Sales orders" can only come from this app's tab
+# bar, which is on screen from the first signed-in frame.
+- assertVisible: ".*Sales orders.*"
 - takeScreenshot: en-light-01-home
 - tapOn: "Items"
 - assertVisible: ".*Items.*"
@@ -81,7 +92,7 @@ appId: com.avuny.books
 - tapOn: "Home"
 - toggleAirplaneMode
 - takeScreenshot: en-light-09-home-offline
-- assertVisible: ".*Home.*"
+- assertVisible: ".*Sales orders.*"
 - tapOn: "Items"
 - assertVisible: ".*Preview Notebook.*"
 - takeScreenshot: en-light-10-items-offline
@@ -125,5 +136,5 @@ appId: com.avuny.books
     point: "10%,93%"
 - tapOn: "more.language.english"
 - launchApp
-- assertVisible: ".*Home.*"
+- assertVisible: ".*Sales orders.*"
 - takeScreenshot: en-light-12-home-restored

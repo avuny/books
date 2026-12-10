@@ -42,5 +42,8 @@
     "VENDOR_PAYMENT_DELETED": "تم حذف دفعة المورد بنجاح",
     "VENDOR_PAYMENT_POSTED": "تم ترحيل الدفعة. انخفض رصيد المورد",
     "VENDOR_PAYMENT_REVERSED": "تم عكس الدفعة"
+  },
+  "ui": {
+    "reference": "المرجع"
   }
 }

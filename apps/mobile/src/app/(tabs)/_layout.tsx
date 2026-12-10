@@ -1,18 +1,250 @@
-import { Tabs } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { Pressable, Text, View } from 'react-native';
+import { Tabs, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
+import { useCSSVariable } from 'uniwind';
+import {
+  BottomSheet,
+  EmptyState,
+  ErrorState,
+  ListRow,
+  LoadingSkeleton,
+} from '../../design-system';
+import { useOrg } from '../../providers/org-context';
+import { useMyPermissions } from '../../features/permissions-module/permissions-api';
+import {
+  createActionHref,
+  getVisibleCreateActions,
+  type CreateActionId,
+} from './lib/create-actions';
 
 /**
- * Tab bar. Web has a sidebar (packages/ui sidebar); mobile has tabs.
- * Tabs are navigation only — permission checks stay on the server.
+ * Tab bar. Web has a sidebar (packages/ui sidebar); mobile has tabs:
+ * Home, Inventory, Sales, Create, Purchases, More.
+ *
+ * - Tabs are navigation only — permission checks stay on the server.
+ * - Tab state is preserved by default: Expo Router keeps tab screens
+ *   mounted, so switching tabs does not lose scroll position or form
+ *   state. Do NOT set `unmountOnBlur`.
+ * - Safe area: the tab bar handles the bottom inset; the design-system
+ *   `Screen` handles top/left/right inside each tab.
+ * - Android back handling is Expo Router's default (back pops the
+ *   stack inside a tab, then exits); no custom handling is added.
+ * - Labels are translated strings (containers call `t()`; views get
+ *   copy). Icons are text glyphs — no new icon dependency, no emoji.
+ *   They are non-directional geometric shapes, so they need no RTL
+ *   mirroring. A proper icon set is a follow-up, not a new dependency
+ *   smuggled into this change.
+ * - Tab-bar tints come from the Uniwind semantic tokens
+ *   (`useCSSVariable` resolves `--color-*` for the current theme);
+ *   when a token cannot be resolved the navigator's default tint
+ *   applies — the bar never crashes on a missing token.
+ * - The middle tab is the Create action, not a destination: its
+ *   `tabBarButton` is a raised circular button that opens the Create
+ *   sheet instead of navigating. The `create` route exists only so
+ *   the tab can be registered (`(tabs)/create.tsx` redirects home).
+ *   The default tab-bar variant is `uikit`, whose tab items use
+ *   `overflow: visible`, so the raised circle is not clipped on
+ *   either platform.
  */
+const TAB_GLYPHS = {
+  home: '⌂',
+  inventory: '▦',
+  sales: '◆',
+  purchases: '▣',
+  more: '•••',
+} as const;
+
 export default function TabsLayout() {
   const { t } = useTranslation();
+  const { orgId } = useOrg();
+  const router = useRouter();
+  const [sheetVisible, setSheetVisible] = useState(false);
+
+  const activeTint = useCSSVariable('--color-primary');
+  const inactiveTint = useCSSVariable('--color-muted-foreground');
+
+  // TEMPORARY launch probe (capture run 48453160112): the tabs never
+  // rendered visibly after the preview sign-in. This log shows, in
+  // logcat, whether the tab shell mounted and with which org. Remove
+  // once the capture run is green.
+  useEffect(() => {
+    console.log('[preview-probe] tabs mounted, orgId=', orgId ?? 'null');
+  }, [orgId]);
+
+  // The Create sheet is gated per-key by `useMyPermissions` (GET
+  // /roles/me/organizations/{orgId}/permissions) — an action is
+  // offered iff the caller holds `create:<module>`. It fails CLOSED:
+  // while permissions load the sheet skeletons, on failure it shows
+  // an error with retry, and with no create permission it shows the
+  // empty state. It never offers creates it cannot verify (the old
+  // sidebar-visibility inference failed open here). `useMyPermissions`
+  // also refuses an empty org id.
+  const permissions = useMyPermissions(orgId ?? '');
+  const actions = getVisibleCreateActions(permissions.data);
+
+  const createLabel = t('common:actions.create');
+  const moreLabel = t('more.title');
+
+  const actionLabels: Record<CreateActionId, string> = {
+    // Real contracts keys; the wording is the key's own ("Create
+    // bill", "New Customer", "New inventory adjustment",
+    // "Record payment").
+    'new-bill': t('vendor-bill:ui.newFromReceipt'),
+    'new-customer': t('party:create.CUSTOMER.title'),
+    'stock-adjustment': t('inventory-adjustment:create.title'),
+    'record-payment': t('customer-payment:ui.dialog.open'),
+  };
+
+  const glyphIcon = (glyph: string) => ({
+    tabBarIcon: ({ color, size }: { color: string; size: number }) => (
+      <Text aria-hidden style={{ color, fontSize: size }}>
+        {glyph}
+      </Text>
+    ),
+  });
+
+  const handleActionPress = (actionId: CreateActionId) => {
+    // Every sheet action has a real Phase 3 destination
+    // (`createActionHref`); tapping navigates there. Without an org
+    // there is no destination, so the sheet stays open and nothing
+    // happens — the shell normally always has an org selected. The
+    // sheet never submits anything itself — offline creates go
+    // through the sync outbox as captures, never a direct POST of a
+    // domain endpoint.
+    if (!orgId) return;
+    const href = createActionHref(actionId, orgId);
+    if (!href) return;
+    setSheetVisible(false);
+    router.push(href);
+  };
+
   return (
-    <Tabs screenOptions={{ headerShown: false }}>
-      <Tabs.Screen name="index" options={{ title: t('dashboard:title') }} />
-      <Tabs.Screen name="items" options={{ title: t('item:list.title') }} />
-      <Tabs.Screen name="sales-orders" options={{ title: t('salesOrder:list.title') }} />
-      <Tabs.Screen name="settings" options={{ title: t('settings:title') }} />
-    </Tabs>
+    <>
+      <Tabs
+        screenOptions={{
+          headerShown: false,
+          tabBarActiveTintColor:
+            typeof activeTint === 'string' ? activeTint : undefined,
+          tabBarInactiveTintColor:
+            typeof inactiveTint === 'string' ? inactiveTint : undefined,
+        }}
+      >
+        <Tabs.Screen
+          name="index"
+          options={{
+            title: t('common:headers.home'),
+            ...glyphIcon(TAB_GLYPHS.home),
+          }}
+        />
+        <Tabs.Screen
+          name="items"
+          options={{
+            title: t('item:list.title'),
+            ...glyphIcon(TAB_GLYPHS.inventory),
+          }}
+        />
+        <Tabs.Screen
+          name="sales-orders"
+          options={{
+            // The scaffold used the wrong namespace (`salesOrder:`);
+            // the contracts namespace is `sales-order`.
+            title: t('sales-order:list.title'),
+            ...glyphIcon(TAB_GLYPHS.sales),
+          }}
+        />
+        <Tabs.Screen
+          name="create"
+          options={{
+            title: createLabel,
+            tabBarButton: (props) => (
+              <Pressable
+                onPress={() => setSheetVisible(true)}
+                onLongPress={props.onLongPress}
+                testID={props.testID}
+                accessibilityLabel={props['aria-label']}
+                accessibilityRole="button"
+                style={props.style}
+                className="items-center justify-center"
+              >
+                {/*
+                  `props.children` (the tab's icon + label) is
+                  intentionally not rendered: the raised button draws
+                  its own "+" and label. `props.onPress` is intentionally
+                  not called: tapping opens the sheet, it never focuses
+                  the `create` route.
+                */}
+                <View className="mt-[-18px] h-14 w-14 items-center justify-center rounded-full bg-primary shadow-lg">
+                  <Text
+                    aria-hidden
+                    className="text-2xl font-semibold text-primary-foreground"
+                  >
+                    +
+                  </Text>
+                </View>
+                <Text className="mt-1 text-xs text-muted-foreground">
+                  {createLabel}
+                </Text>
+              </Pressable>
+            ),
+          }}
+        />
+        <Tabs.Screen
+          name="purchases"
+          options={{
+            // No `purchases` tab label exists in contracts; the
+            // dashboard chart-series label is the same word in both
+            // languages. A dedicated navigation key is a contracts
+            // follow-up.
+            title: t('dashboard:ui.series.purchases'),
+            ...glyphIcon(TAB_GLYPHS.purchases),
+          }}
+        />
+        <Tabs.Screen
+          name="more"
+          options={{
+            // No `more` namespace exists in contracts yet; the More
+            // screen uses the same `t('more.title', 'More')`
+            // default-value fallback (see more-screen.tsx), so the tab
+            // and the screen always agree. It renders in English in
+            // Arabic until a contracts `more` namespace lands.
+            title: moreLabel,
+            ...glyphIcon(TAB_GLYPHS.more),
+          }}
+        />
+      </Tabs>
+
+      <BottomSheet
+        visible={sheetVisible}
+        onClose={() => setSheetVisible(false)}
+        title={createLabel}
+        testID="create-sheet"
+      >
+        {permissions.isPending ? (
+          <View aria-busy>
+            <LoadingSkeleton className="h-11 w-full" />
+            <LoadingSkeleton className="mt-3 h-11 w-full" />
+            <LoadingSkeleton className="mt-3 h-11 w-2/3" />
+          </View>
+        ) : permissions.isError ? (
+          <ErrorState
+            message={t('common:alertMsgs.unknownError')}
+            retryLabel={t('common:combobox.retry', 'Retry')}
+            onRetry={() => void permissions.refetch()}
+          />
+        ) : actions.length === 0 ? (
+          <EmptyState title={t('dashboard:ui.noWidgets')} />
+        ) : (
+          actions.map((actionId) => (
+            <ListRow
+              key={actionId}
+              title={actionLabels[actionId]}
+              onPress={() => handleActionPress(actionId)}
+              testID={`create-action-${actionId}`}
+            />
+          ))
+        )}
+      </BottomSheet>
+    </>
   );
 }

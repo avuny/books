@@ -1,0 +1,40 @@
+/** Localized strings for the create-item form. Built by the container. */
+export type CreateItemFormCopy = {
+  title: string;
+  description: string;
+  nameLabel: string;
+  namePlaceholder: string;
+  descriptionLabel: string;
+  descriptionPlaceholder: string;
+  skuLabel: string;
+  skuPlaceholder: string;
+  barcodeLabel: string;
+  barcodePlaceholder: string;
+  categoryLabel: string;
+  categoryPlaceholder: string;
+  categoryTitle: string;
+  baseUnitLabel: string;
+  baseUnitPlaceholder: string;
+  baseUnitTitle: string;
+  baseUnitDescription: string;
+  canAssembledLabel: string;
+  isReturnableLabel: string;
+  isInventoryTrackedLabel: string;
+  isBatchTrackedLabel: string;
+  isBatchTrackedDescription: string;
+  isExpiryTrackedLabel: string;
+  isExpiryTrackedDescription: string;
+  costPriceLabel: string;
+  costPricePlaceholder: string;
+  sellingPriceLabel: string;
+  sellingPricePlaceholder: string;
+  reorderPointLabel: string;
+  reorderPointPlaceholder: string;
+  submitLabel: string;
+  submittingLabel: string;
+  /** Dirty-back guard labels (common unsaved-changes copy). */
+  unsavedTitle: string;
+  unsavedMessage: string;
+  unsavedDiscardLabel: string;
+  unsavedCancelLabel: string;
+};

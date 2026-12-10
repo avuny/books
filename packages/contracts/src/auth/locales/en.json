@@ -1,0 +1,11 @@
+{
+  "signIn": {
+    "title": "Welcome back"
+  },
+  "signUp": {
+    "title": "Create your account"
+  },
+  "forgotPassword": {
+    "title": "Forgot your password?"
+  }
+}

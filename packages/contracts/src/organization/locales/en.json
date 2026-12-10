@@ -312,5 +312,6 @@
   },
   "sidebar": {
     "locked": "Not in plan"
-  }
+  },
+  "noOrg": "No organization selected."
 }
