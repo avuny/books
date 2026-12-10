@@ -433,9 +433,12 @@ test("the locations list says the request failed instead of an empty list", asyn
  * work from is worse than showing it with a warning.
  *
  * The units list is the subject because a fresh organization can be given one unit through the
- * API, so the rows exist before the wire breaks. The refetch is triggered the way a person
- * triggers one, by typing in the search box, and the retry is clicked, so both halves are
- * proven in a run rather than read off the code.
+ * API, so the rows exist before the wire breaks. The refetch is the one this app really makes:
+ * `staleTime` is 30s and `refetchOnWindowFocus` is off, so a person does not trigger a reread by
+ * typing (a search term is a different query key, which has no rows to keep and correctly shows
+ * the first-load state). A save does - creating a unit invalidates the list - so the second half
+ * of this test creates one through the dialog while only the list read is broken, and then clicks
+ * the retry and waits for the new unit to appear.
  */
 test("a failed refetch keeps the rows and says they may be stale", async ({
   signedInPage: page,
@@ -455,20 +458,34 @@ test("a failed refetch keeps the rows and says they may be stale", async ({
   expect(created.ok(), await created.text()).toBe(true)
 
   const api = isListApi(org.id, "units")
+  // The create POST is the same path as the list GET, so the injection pins the method: the save
+  // has to reach the real API, because the save is what asks for the list again.
+  const isListRead = (request: { url: () => string; method: () => string }) =>
+    request.method() === "GET" && api(new URL(request.url()))
+
   await page.goto(`/organization/${org.id}/units`)
   // Rows on screen before anything breaks: this is the state the fix has to preserve.
   await expect(page.getByText(name).filter({ visible: true })).toBeVisible(BOOT)
   await expect(page.getByTestId("unit-list-stale-error")).toHaveCount(0)
 
-  // Break the wire, then ask for the list again the way a person does - a search term.
-  const handler = fulfillJson(500, { success: false })
-  await page.route(api, handler)
-  const refetched = page.waitForRequest(asRequest(api), BOOT)
+  // Break the list read only, then refetch it the way this app refetches.
+  const fail = fulfillJson(500, { success: false })
+  await page.route(api, (route) =>
+    route.request().method() === "GET" ? fail(route) : route.continue()
+  )
+  const refetched = page.waitForRequest(isListRead, BOOT)
+  const saved = `E2E Refetch Unit ${id}`
   await page
-    .getByPlaceholder(unitCopy("list.search.placeholder"))
+    .getByRole("button", { name: unitCopy("actions.create") })
     .filter({ visible: true })
-    .fill(id)
-  await refetched // the injection reached the app, or this test fails here
+    .click()
+  const dialog = page.getByRole("dialog")
+  await dialog.getByLabel(unitCopy("fields.name.label")).fill(saved)
+  await dialog.getByLabel(unitCopy("fields.symbol.label")).fill(`rf${id}`)
+  await dialog
+    .getByRole("button", { name: unitCopy("create.submitLabel") })
+    .click()
+  await refetched // the invalidation reached the app, or this test fails here
 
   const stale = page
     .getByTestId("unit-list-stale-error")
@@ -478,8 +495,10 @@ test("a failed refetch keeps the rows and says they may be stale", async ({
   await expect(
     stale.getByRole("button", { name: common("queryError.failed.retry") })
   ).toBeVisible()
-  // The rows stayed: the point of the fix is that they are kept, not replaced.
+  // The rows stayed: the point of the fix is that they are kept, not replaced by the panel that
+  // fills the empty slot on a first-load failure.
   await expect(page.getByText(name).filter({ visible: true })).toBeVisible()
+  await expect(page.getByTestId("unit-list-error")).toHaveCount(0)
   // And the empty copy still must not appear, exactly as in the first-load case.
   await expect(page.getByText(unitCopy("empty.title"))).toHaveCount(0)
   await testInfo.attach("units-stale-500", {
@@ -487,10 +506,14 @@ test("a failed refetch keeps the rows and says they may be stale", async ({
     contentType: "image/png",
   })
 
-  // The retry has to clear it: repair the wire, click, and wait for the repaired request.
-  await page.unroute(api, handler)
+  // The retry has to clear it and bring the save into view: repair the wire, click, and wait for
+  // the repaired read rather than for the banner to disappear on its own.
+  await page.unroute(api)
   const retried = page.waitForResponse(
-    (response) => api(new URL(response.url())) && response.status() === 200,
+    (response) =>
+      response.request().method() === "GET" &&
+      api(new URL(response.url())) &&
+      response.status() === 200,
     BOOT
   )
   await stale
@@ -498,4 +521,7 @@ test("a failed refetch keeps the rows and says they may be stale", async ({
     .click()
   await retried
   await expect(page.getByTestId("unit-list-stale-error")).toHaveCount(0)
+  await expect(page.getByText(saved).filter({ visible: true })).toBeVisible(
+    BOOT
+  )
 })
