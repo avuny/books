@@ -227,7 +227,39 @@ const SCREENS: CaptureScreen[] = [
  */
 export const NOT_CAPTURED: { prefix: string; reason: string }[] = []
 
-test("capture the tenant app", async () => {
+/**
+ * One capture test per group of screens (#1291). The set used to be a single test, so a slow
+ * screen could eat the whole budget and leave an artifact with its last images missing and
+ * nothing saying so (run 48634090536: 13.6 MB against 15.2 MB, every screen through the
+ * adjustment dialogs captured, the rest lost to the timeout). Each group now arranges its own
+ * account and organization and carries its own budget, so one slow group costs that group and
+ * names itself in the run instead of taking the rest of the set with it.
+ *
+ * Image names and the `after/` layout are unchanged: the artifact index and the before/after
+ * comparison do not care how many tests produced the files.
+ */
+type Shot = {
+  file: string
+  screen: string
+  locale: string
+  scheme: string
+  viewport: string
+  bytes: number
+}
+
+/**
+ * Collected across the tests in this file. One worker by design (see playwright.captures.config.ts),
+ * so the tests run in order in one process and the last one writes the index for whatever landed.
+ */
+const shots: Shot[] = []
+
+/** One group's budget. Five groups stay inside the job's 45 minutes even if every one of them hangs. */
+const GROUP_TIMEOUT_MS = 8 * 60_000
+
+type Base = Awaited<ReturnType<typeof arrangeBase>>
+type Inventory = Awaited<ReturnType<typeof arrangeInventory>>
+
+async function arrangeBase() {
   await mkdir(OUT, { recursive: true })
 
   // Arrange through the real API: a fresh account, then an organization it owns.
@@ -260,6 +292,14 @@ test("capture the tenant app", async () => {
     throw new Error(`capture warehouse id looks wrong: ${warehouseId}`)
   }
 
+  const populated = await createOrganization(api, account)
+  seedWorkspaceApplication(populated.id)
+
+  return { api, account, organization, populated, warehouseId }
+}
+
+async function arrangeInventory(base: Base) {
+  const { api, account, organization } = base
   // #1135 is a display bug on a screen this artifact never photographed: the adjustment details
   // page printed ids where the API already sends names, and the list row printed an ISO instant
   // where a date belongs. Seeded through the real API, in draft, the same way the module's own
@@ -279,227 +319,11 @@ test("capture the tenant app", async () => {
     account,
     organization.id
   )
-  // #1075: a second organization with an application actually assigned. Its own organization, so
-  // seeding an assignment cannot change what the other screens show.
-  const populated = await createOrganization(api, account)
-  seedWorkspaceApplication(populated.id)
+  return { adjustment, confirmed }
+}
 
-  // Typed as CaptureScreen[] so the added entry shares the same path signature as SCREENS.
-  const screens: CaptureScreen[] = [
-    ...SCREENS.map((screen): CaptureScreen =>
-      screen.slug === "workspace" ? { ...screen, orgId: populated.id } : screen
-    ),
-    {
-      slug: "inventory-adjustment-details",
-      path: ({ orgId }) =>
-        `/organization/${orgId}/inventory-adjustments/${adjustment.adjustmentId}`,
-      ready: "h1",
-    },
-    {
-      slug: "inventory-adjustment-details-confirmed",
-      path: ({ orgId }) =>
-        `/organization/${orgId}/inventory-adjustments/${confirmed.adjustmentId}`,
-      ready: "h1",
-    },
-  ]
-
-  const browser = await chromium.launch()
-  const shots: {
-    file: string
-    screen: string
-    locale: string
-    scheme: string
-    viewport: string
-    bytes: number
-  }[] = []
-
-  for (const locale of LOCALES) {
-    for (const scheme of SCHEMES) {
-      for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
-        const context = await browser.newContext({
-          viewport,
-          colorScheme: scheme,
-          // Animations off: a capture has to be the same image twice in a row.
-          reducedMotion: "reduce",
-          locale: locale === "ar" ? "ar" : "en-US",
-        })
-        // Same key the app's tokenStorage uses (apps/web/src/mutator/auth/token-storage.ts),
-        // and the key i18next-browser-languagedetector reads for the language.
-        await context.addInitScript(
-          ({ token, lng }) => {
-            localStorage.setItem("accessToken", token)
-            localStorage.setItem("i18nextLng", lng)
-          },
-          { token: account.accessToken, lng: locale }
-        )
-
-        const page = await context.newPage()
-        for (const screen of screens) {
-          const target = screen.path({
-            orgId: screen.orgId ?? organization.id,
-            warehouseId,
-          })
-          await page.goto(`${WEB_URL}${target}`, { waitUntil: "load" })
-          // A specific element, never the network going quiet (see READY_TIMEOUT_MS above).
-          await page
-            .locator(screen.ready)
-            .first()
-            .waitFor({ state: "visible", timeout: READY_TIMEOUT_MS })
-          await expectScreenRendered(page, screen.slug, target)
-          // The heading alone races the sidebar and async page bodies (#1157): wait for the
-          // sidebar-settled marker and for every loading skeleton to clear before shooting.
-          await expectCaptureSettled(page, screen.slug, READY_TIMEOUT_MS)
-          // One frame of settle for fonts and the reduced-motion transitions to land.
-          await page.waitForTimeout(400)
-          // See the back-office capture: a sticky header would otherwise be stitched into the
-          // middle of a full-page shot.
-          await page.addStyleTag({
-            content: ".sticky { position: static !important; }",
-          })
-          const file = `${locale}-${scheme}-${viewportName}-${screen.slug}.png`
-          await page.screenshot({ path: resolve(OUT, file), fullPage: true })
-          const { size } = await stat(resolve(OUT, file))
-          shots.push({
-            file,
-            screen: screen.slug,
-            locale,
-            scheme,
-            viewport: viewportName,
-            bytes: size,
-          })
-          // The CI log is where a screen that silently rendered nothing shows up.
-          console.log(
-            `captured ${locale} ${scheme} ${viewportName} ${screen.slug} (${size} bytes)`
-          )
-        }
-        await context.close()
-      }
-    }
-  }
-
-  // The adjustment dialog is where the counted quantity field lives, and #1190 changes what that
-  // field does and what it is called, so the list and details captures above cannot show it. Opened
-  // the way an operator opens it, from the list, in every locale, scheme and viewport the review
-  // rule asks for, and scrolled to the field itself so a narrow screen photographs the label rather
-  // than the top of the dialog.
-  for (const locale of LOCALES) {
-    const copyFor = copyLocale("inventory-adjustment", locale)
-    for (const scheme of SCHEMES) {
-      for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
-        const context = await browser.newContext({
-          viewport,
-          colorScheme: scheme,
-          reducedMotion: "reduce",
-          locale: locale === "ar" ? "ar" : "en-US",
-        })
-        await context.addInitScript(
-          ({ token, lng }) => {
-            localStorage.setItem("accessToken", token)
-            localStorage.setItem("i18nextLng", lng)
-          },
-          { token: account.accessToken, lng: locale }
-        )
-        const page = await context.newPage()
-        await page.goto(
-          `${WEB_URL}/organization/${organization.id}/inventory-adjustments`,
-          { waitUntil: "load" }
-        )
-        await page
-          .getByRole("button", { name: copyFor("list.newButton") })
-          .click()
-        const dialog = page.getByRole("dialog")
-        await expect(dialog).toBeVisible({ timeout: READY_TIMEOUT_MS })
-        // Wait for the field this pull request relabels, by its own copy, so a run that renders the
-        // dialog without it fails instead of saving a picture of an empty form.
-        const countedLabel = dialog
-          .getByText(copyFor("fields.countedQuantity"), { exact: false })
-          .first()
-        await expect(countedLabel).toBeVisible({ timeout: READY_TIMEOUT_MS })
-        await countedLabel.scrollIntoViewIfNeeded()
-        await page.waitForTimeout(400)
-        const file = `${locale}-${scheme}-${viewportName}-inventory-adjustment-dialog.png`
-        await page.screenshot({ path: resolve(OUT, file) })
-        const { size } = await stat(resolve(OUT, file))
-        shots.push({
-          file,
-          screen: "inventory-adjustment-dialog",
-          locale,
-          scheme,
-          viewport: viewportName,
-          bytes: size,
-        })
-        console.log(
-          `captured ${locale} ${scheme} ${viewportName} inventory-adjustment-dialog (${size} bytes)`
-        )
-        await context.close()
-      }
-    }
-  }
-
-  // The module switch can refuse, and a refusal the screen swallows is a dead end (#979). The
-  // capture harness registers a fixture fact (module-facts.capture.ts, behind MODULE_FACTS_FIXTURE),
-  // so this artifact always shows the blocked state and a regression in that list shows up in the
-  // next run rather than waiting for someone to notice it by hand. The capture also asserts the
-  // blocker sentence itself, so a run that renders an empty list fails instead of passing as evidence.
-  {
-    const context = await browser.newContext({
-      viewport: VIEWPORTS.desktop,
-      colorScheme: "light",
-      reducedMotion: "reduce",
-    })
-    await context.addInitScript(
-      ({ token, lng }) => {
-        localStorage.setItem("accessToken", token)
-        localStorage.setItem("i18nextLng", lng)
-      },
-      { token: account.accessToken, lng: "en" }
-    )
-    const page = await context.newPage()
-    await page.goto(
-      `${WEB_URL}/organization/${organization.id}/settings/modules`
-    )
-    await page.waitForLoadState("networkidle")
-    await expectCaptureSettled(page, "modules-blocked", READY_TIMEOUT_MS)
-    // This organization has sales and purchasing switched on (createOrganization), and both
-    // depend on inventory, so the switch refuses an enabled dependent before it asks the module's
-    // own facts. Switch the dependents off first, so the refusal this artifact exists to prove is
-    // the inventory one, with the blocker the capture fixture supplies.
-    await setModule(api, account, organization.id, "sales", false)
-    await setModule(api, account, organization.id, "purchasing", false)
-    // The page was loaded before those two switches, so without this reload the picture shows
-    // them on beside a refusal that is only reachable with them off (#1247).
-    await page.reload()
-    await page.waitForLoadState("networkidle")
-    await page
-      .getByRole("switch", { name: /inventory/i })
-      .first()
-      .click()
-    // Assert the blocker the fixture produces, not just any alert: a generic failure alert would
-    // otherwise let this artifact look right while the list it exists to prove is empty.
-    await expect(
-      page
-        .getByRole("alert")
-        .filter({ hasText: "This organization holds 128 inventory documents." })
-    ).toBeVisible({ timeout: 10_000 })
-    await page.waitForTimeout(400)
-    await page.addStyleTag({
-      content: ".sticky { position: static !important; }",
-    })
-    const file = "en-light-desktop-modules-blocked.png"
-    await page.screenshot({ path: resolve(OUT, file), fullPage: true })
-    const { size } = await stat(resolve(OUT, file))
-    shots.push({
-      file,
-      screen: "modules-blocked",
-      locale: "en",
-      scheme: "light",
-      viewport: "desktop",
-      bytes: size,
-    })
-    console.log(`captured en light desktop modules-blocked (${size} bytes)`)
-    await context.close()
-  }
-
+async function arrangeDashboard(base: Base) {
+  const { api, account, populated } = base
   // The dashboard for the two roles a money figure decides (#1224). The harness registers a fresh
   // owner and has never invited anybody, so no artifact could show the role the fix is for: the
   // money tiles and the Recent activity Amount column hid from a Viewer while the same screen still
@@ -578,6 +402,251 @@ test("capture the tenant app", async () => {
   )
   await acceptInvitation(api, viewer, invitation.id)
 
+  return { viewer }
+}
+
+function buildScreens(
+  base: Base,
+  inventory: Inventory | null,
+  slugs: readonly string[]
+): CaptureScreen[] {
+  const selected = SCREENS.filter((screen) => slugs.includes(screen.slug)).map(
+    (screen): CaptureScreen =>
+      screen.slug === "workspace"
+        ? { ...screen, orgId: base.populated.id }
+        : screen
+  )
+  if (!inventory) return selected
+  return [
+    ...selected,
+    {
+      slug: "inventory-adjustment-details",
+      path: () =>
+        `/organization/${base.organization.id}/inventory-adjustments/${inventory.adjustment.adjustmentId}`,
+      ready: "h1",
+    },
+    {
+      slug: "inventory-adjustment-details-confirmed",
+      path: () =>
+        `/organization/${base.organization.id}/inventory-adjustments/${inventory.confirmed.adjustmentId}`,
+      ready: "h1",
+    },
+  ]
+}
+
+async function captureScreens(
+  browser: import("@playwright/test").Browser,
+  base: Base,
+  screens: CaptureScreen[]
+) {
+  const { account, organization, warehouseId } = base
+  for (const locale of LOCALES) {
+    for (const scheme of SCHEMES) {
+      for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
+        const context = await browser.newContext({
+          viewport,
+          colorScheme: scheme,
+          // Animations off: a capture has to be the same image twice in a row.
+          reducedMotion: "reduce",
+          locale: locale === "ar" ? "ar" : "en-US",
+        })
+        // Same key the app's tokenStorage uses (apps/web/src/mutator/auth/token-storage.ts),
+        // and the key i18next-browser-languagedetector reads for the language.
+        await context.addInitScript(
+          ({ token, lng }) => {
+            localStorage.setItem("accessToken", token)
+            localStorage.setItem("i18nextLng", lng)
+          },
+          { token: account.accessToken, lng: locale }
+        )
+
+        const page = await context.newPage()
+        for (const screen of screens) {
+          const target = screen.path({
+            orgId: screen.orgId ?? organization.id,
+            warehouseId,
+          })
+          await page.goto(`${WEB_URL}${target}`, { waitUntil: "load" })
+          // A specific element, never the network going quiet (see READY_TIMEOUT_MS above).
+          await page
+            .locator(screen.ready)
+            .first()
+            .waitFor({ state: "visible", timeout: READY_TIMEOUT_MS })
+          await expectScreenRendered(page, screen.slug, target)
+          // The heading alone races the sidebar and async page bodies (#1157): wait for the
+          // sidebar-settled marker and for every loading skeleton to clear before shooting.
+          await expectCaptureSettled(page, screen.slug, READY_TIMEOUT_MS)
+          // One frame of settle for fonts and the reduced-motion transitions to land.
+          await page.waitForTimeout(400)
+          // See the back-office capture: a sticky header would otherwise be stitched into the
+          // middle of a full-page shot.
+          await page.addStyleTag({
+            content: ".sticky { position: static !important; }",
+          })
+          const file = `${locale}-${scheme}-${viewportName}-${screen.slug}.png`
+          await page.screenshot({ path: resolve(OUT, file), fullPage: true })
+          const { size } = await stat(resolve(OUT, file))
+          shots.push({
+            file,
+            screen: screen.slug,
+            locale,
+            scheme,
+            viewport: viewportName,
+            bytes: size,
+          })
+          // The CI log is where a screen that silently rendered nothing shows up.
+          console.log(
+            `captured ${locale} ${scheme} ${viewportName} ${screen.slug} (${size} bytes)`
+          )
+        }
+        await context.close()
+      }
+    }
+  }
+}
+
+async function captureAdjustmentDialog(
+  browser: import("@playwright/test").Browser,
+  base: Base
+) {
+  const { account, organization } = base
+  // The adjustment dialog is where the counted quantity field lives, and #1190 changes what that
+  // field does and what it is called, so the list and details captures above cannot show it. Opened
+  // the way an operator opens it, from the list, in every locale, scheme and viewport the review
+  // rule asks for, and scrolled to the field itself so a narrow screen photographs the label rather
+  // than the top of the dialog.
+  for (const locale of LOCALES) {
+    const copyFor = copyLocale("inventory-adjustment", locale)
+    for (const scheme of SCHEMES) {
+      for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
+        const context = await browser.newContext({
+          viewport,
+          colorScheme: scheme,
+          reducedMotion: "reduce",
+          locale: locale === "ar" ? "ar" : "en-US",
+        })
+        await context.addInitScript(
+          ({ token, lng }) => {
+            localStorage.setItem("accessToken", token)
+            localStorage.setItem("i18nextLng", lng)
+          },
+          { token: account.accessToken, lng: locale }
+        )
+        const page = await context.newPage()
+        await page.goto(
+          `${WEB_URL}/organization/${organization.id}/inventory-adjustments`,
+          { waitUntil: "load" }
+        )
+        await page
+          .getByRole("button", { name: copyFor("list.newButton") })
+          .click()
+        const dialog = page.getByRole("dialog")
+        await expect(dialog).toBeVisible({ timeout: READY_TIMEOUT_MS })
+        // Wait for the field this pull request relabels, by its own copy, so a run that renders the
+        // dialog without it fails instead of saving a picture of an empty form.
+        const countedLabel = dialog
+          .getByText(copyFor("fields.countedQuantity"), { exact: false })
+          .first()
+        await expect(countedLabel).toBeVisible({ timeout: READY_TIMEOUT_MS })
+        await countedLabel.scrollIntoViewIfNeeded()
+        await page.waitForTimeout(400)
+        const file = `${locale}-${scheme}-${viewportName}-inventory-adjustment-dialog.png`
+        await page.screenshot({ path: resolve(OUT, file) })
+        const { size } = await stat(resolve(OUT, file))
+        shots.push({
+          file,
+          screen: "inventory-adjustment-dialog",
+          locale,
+          scheme,
+          viewport: viewportName,
+          bytes: size,
+        })
+        console.log(
+          `captured ${locale} ${scheme} ${viewportName} inventory-adjustment-dialog (${size} bytes)`
+        )
+        await context.close()
+      }
+    }
+  }
+}
+
+async function captureModulesBlocked(
+  browser: import("@playwright/test").Browser,
+  base: Base
+) {
+  const { api, account, organization } = base
+  // The module switch can refuse, and a refusal the screen swallows is a dead end (#979). The
+  // capture harness registers a fixture fact (module-facts.capture.ts, behind MODULE_FACTS_FIXTURE),
+  // so this artifact always shows the blocked state and a regression in that list shows up in the
+  // next run rather than waiting for someone to notice it by hand. The capture also asserts the
+  // blocker sentence itself, so a run that renders an empty list fails instead of passing as evidence.
+  {
+    const context = await browser.newContext({
+      viewport: VIEWPORTS.desktop,
+      colorScheme: "light",
+      reducedMotion: "reduce",
+    })
+    await context.addInitScript(
+      ({ token, lng }) => {
+        localStorage.setItem("accessToken", token)
+        localStorage.setItem("i18nextLng", lng)
+      },
+      { token: account.accessToken, lng: "en" }
+    )
+    const page = await context.newPage()
+    await page.goto(
+      `${WEB_URL}/organization/${organization.id}/settings/modules`
+    )
+    await page.waitForLoadState("networkidle")
+    await expectCaptureSettled(page, "modules-blocked", READY_TIMEOUT_MS)
+    // This organization has sales and purchasing switched on (createOrganization), and both
+    // depend on inventory, so the switch refuses an enabled dependent before it asks the module's
+    // own facts. Switch the dependents off first, so the refusal this artifact exists to prove is
+    // the inventory one, with the blocker the capture fixture supplies.
+    await setModule(api, account, organization.id, "sales", false)
+    await setModule(api, account, organization.id, "purchasing", false)
+    // The page was loaded before those two switches, so without this reload the picture shows
+    // them on beside a refusal that is only reachable with them off (#1247).
+    await page.reload()
+    await page.waitForLoadState("networkidle")
+    await page
+      .getByRole("switch", { name: /inventory/i })
+      .first()
+      .click()
+    // Assert the blocker the fixture produces, not just any alert: a generic failure alert would
+    // otherwise let this artifact look right while the list it exists to prove is empty.
+    await expect(
+      page
+        .getByRole("alert")
+        .filter({ hasText: "This organization holds 128 inventory documents." })
+    ).toBeVisible({ timeout: 10_000 })
+    await page.waitForTimeout(400)
+    await page.addStyleTag({
+      content: ".sticky { position: static !important; }",
+    })
+    const file = "en-light-desktop-modules-blocked.png"
+    await page.screenshot({ path: resolve(OUT, file), fullPage: true })
+    const { size } = await stat(resolve(OUT, file))
+    shots.push({
+      file,
+      screen: "modules-blocked",
+      locale: "en",
+      scheme: "light",
+      viewport: "desktop",
+      bytes: size,
+    })
+    console.log(`captured en light desktop modules-blocked (${size} bytes)`)
+    await context.close()
+  }
+}
+
+async function captureDashboardRoles(
+  browser: import("@playwright/test").Browser,
+  base: Base,
+  viewer: { accessToken: string }
+) {
+  const { populated } = base
+  const { account } = base
   for (const locale of LOCALES) {
     for (const scheme of SCHEMES) {
       for (const [role, token] of [
@@ -628,7 +697,13 @@ test("capture the tenant app", async () => {
       }
     }
   }
+}
 
+async function captureModuleLocked(
+  browser: import("@playwright/test").Browser,
+  base: Base
+) {
+  const { api, account } = base
   // The locked-module guard (#1080): a bookmark, a pasted link or a deep link reaches a screen whose
   // module this organization does not have, and before the guard it rendered in full and only the
   // save came back refused. The shot is taken on its own organization with the module switched off
@@ -679,10 +754,107 @@ test("capture the tenant app", async () => {
     )
     await context.close()
   }
+}
 
+test("capture the tenant app: shell, dashboard and module states", async () => {
+  test.setTimeout(GROUP_TIMEOUT_MS)
+  await mkdir(OUT, { recursive: true })
+  const base = await arrangeBase()
+  const { viewer } = await arrangeDashboard(base)
+  const browser = await chromium.launch()
+  await captureScreens(
+    browser,
+    base,
+    buildScreens(base, null, [
+      "dashboard",
+      "items",
+      "workspace",
+      "sales-invoices",
+    ])
+  )
+  await captureDashboardRoles(browser, base, viewer)
+  await captureModuleLocked(browser, base)
   await browser.close()
-  await api.dispose()
+  await base.api.dispose()
+})
 
+test("capture the tenant app: module and feature settings", async () => {
+  test.setTimeout(GROUP_TIMEOUT_MS)
+  await mkdir(OUT, { recursive: true })
+  const base = await arrangeBase()
+  const browser = await chromium.launch()
+  await captureScreens(
+    browser,
+    base,
+    buildScreens(base, null, ["modules", "features"])
+  )
+  await captureModulesBlocked(browser, base)
+  await browser.close()
+  await base.api.dispose()
+})
+
+test("capture the tenant app: inventory master data", async () => {
+  test.setTimeout(GROUP_TIMEOUT_MS)
+  await mkdir(OUT, { recursive: true })
+  const base = await arrangeBase()
+  const browser = await chromium.launch()
+  await captureScreens(
+    browser,
+    base,
+    buildScreens(base, null, [
+      "units",
+      "unit-collections",
+      "item-categories",
+      "warehouses",
+      "locations",
+    ])
+  )
+  await browser.close()
+  await base.api.dispose()
+})
+
+test("capture the tenant app: inventory operations", async () => {
+  test.setTimeout(GROUP_TIMEOUT_MS)
+  await mkdir(OUT, { recursive: true })
+  const base = await arrangeBase()
+  const inventory = await arrangeInventory(base)
+  const browser = await chromium.launch()
+  await captureScreens(
+    browser,
+    base,
+    buildScreens(base, inventory, ["stock-movements", "inventory-adjustments"])
+  )
+  await captureAdjustmentDialog(browser, base)
+  await browser.close()
+  await base.api.dispose()
+})
+
+test("capture the tenant app: documents", async () => {
+  test.setTimeout(GROUP_TIMEOUT_MS)
+  await mkdir(OUT, { recursive: true })
+  const base = await arrangeBase()
+  const browser = await chromium.launch()
+  await captureScreens(
+    browser,
+    base,
+    buildScreens(base, null, [
+      "purchase-orders",
+      "sales-orders",
+      "boms",
+      "assembly-orders",
+      "assembly-cost-types",
+    ])
+  )
+  await browser.close()
+  await base.api.dispose()
+})
+
+/**
+ * Last, so it lists whatever the groups above actually produced. A group that failed names itself
+ * in the run; the index then shows which images are missing instead of implying a complete set.
+ */
+test("write the capture index", async () => {
+  await mkdir(OUT, { recursive: true })
   const lines = [
     "# Tenant app captures",
     "",
