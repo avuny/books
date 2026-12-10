@@ -4,9 +4,11 @@ import {
   inventoryCostEntries,
   inventoryCostPools,
   items,
+  stockMovementLines,
   units,
   warehouseLocations,
 } from "@avuny/db"
+import type { Result } from "@avuny/utils"
 import {
   createTestApp,
   createUserWithOrganization,
@@ -15,15 +17,12 @@ import {
 } from "../../test-support/index.js"
 
 /**
- * Unwraps a service Result. The services return `{ success: true, data }` or `{ success: false, error }`;
- * `expectOk` is for HTTP responses and does not accept them.
+ * Unwraps a service `Result` (`Ok<T> | Fail<E>` from `@avuny/utils`). `expectOk` is for HTTP
+ * responses and does not accept a service result.
  */
-function must<R extends { success: boolean }>(res: R): Extract<R, { success: true }>["data"] {
-  if (!res.success) {
-    const error = (res as { error?: unknown }).error
-    throw new Error(`service call failed: ${typeof error === "string" ? error : JSON.stringify(error)}`)
-  }
-  return (res as Extract<R, { success: true }>).data
+function must<T, E extends string>(res: Result<T, E>): T {
+  if (!res.success) throw new Error(`service call failed: ${res.error}: ${res.msg}`)
+  return res.data
 }
 
 /**
@@ -177,7 +176,37 @@ describe("transfer costing (integration, B0-07)", { timeout: 180_000 }, () => {
       return { draft, dispatched, received, allocations }
     }
 
-    return { owner, org, itemId: item.id, sourceBin: sourceBin!, destBin: destBin!, receive, transfer, poolOf, entriesCount }
+    /**
+     * The stock movement line a transfer posted for this item. The transfer DTO names the movement,
+     * not the line, and a costing layer hangs off the line, so the line is read back from the db.
+     */
+    const movementLineId = async (movementId: string | null) => {
+      if (!movementId) throw new Error("the transfer carries no stock movement id")
+      const [line] = await db
+        .select({ id: stockMovementLines.id })
+        .from(stockMovementLines)
+        .where(
+          and(
+            eq(stockMovementLines.movementId, movementId),
+            eq(stockMovementLines.itemId, item.id),
+          ),
+        )
+      if (!line) throw new Error(`no stock movement line for movement ${movementId}`)
+      return line.id
+    }
+
+    return {
+      owner,
+      org,
+      itemId: item.id,
+      sourceBin: sourceBin!,
+      destBin: destBin!,
+      receive,
+      transfer,
+      poolOf,
+      entriesCount,
+      movementLineId,
+    }
   }
 
   it.skipIf(!realTx)("AC7: a transfer leaves the weighted-average pool untouched", async () => {
@@ -212,7 +241,7 @@ describe("transfer costing (integration, B0-07)", { timeout: 180_000 }, () => {
 
     const transitLayers = await costing.getLayersBySourceLine(
       a.org.id,
-      dispatched.lines[0]!.stockMovementLineId!,
+      await a.movementLineId(dispatched.dispatchStockMovementId),
     )
     expect(transitLayers.length).toBeGreaterThan(0)
     expect(transitLayers.reduce((sum, l) => sum + Number(l.receivedQty), 0)).toBe(4)
@@ -224,9 +253,11 @@ describe("transfer costing (integration, B0-07)", { timeout: 180_000 }, () => {
     await a.receive("10", "10000")
     const { received } = await a.transfer("4")
 
+    const receiptMovementId =
+      received.events.find((event) => event.kind === "RECEIPT")?.stockMovementId ?? null
     const destLayers = await costing.getLayersBySourceLine(
       a.org.id,
-      received.lines[0]!.stockMovementLineId!,
+      await a.movementLineId(receiptMovementId),
     )
     expect(destLayers.length).toBeGreaterThan(0)
     expect(destLayers.reduce((sum, l) => sum + Number(l.receivedQty), 0)).toBe(4)
@@ -241,7 +272,7 @@ describe("transfer costing (integration, B0-07)", { timeout: 180_000 }, () => {
     const { dispatched } = await a.transfer("4")
     const transitLayers = await costing.getLayersBySourceLine(
       a.org.id,
-      dispatched.lines[0]!.stockMovementLineId!,
+      await a.movementLineId(dispatched.dispatchStockMovementId),
     )
     expect(transitLayers.reduce((sum, l) => sum + Number(l.receivedValue), 0)).toBe(4000)
   })
