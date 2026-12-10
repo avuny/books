@@ -10455,8 +10455,8 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
-        "ux_hr_applicants_org_id": {
-          "name": "ux_hr_applicants_org_id",
+        "ux_hr_applicant_org_id": {
+          "name": "ux_hr_applicant_org_id",
           "nullsNotDistinct": false,
           "columns": [
             "org_id",
@@ -10667,8 +10667,8 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
-        "ux_hr_applications_org_id": {
-          "name": "ux_hr_applications_org_id",
+        "ux_hr_application_org_id": {
+          "name": "ux_hr_application_org_id",
           "nullsNotDistinct": false,
           "columns": [
             "org_id",
@@ -13616,8 +13616,8 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
-        "ux_hr_interviews_org_id": {
-          "name": "ux_hr_interviews_org_id",
+        "ux_hr_interview_org_id": {
+          "name": "ux_hr_interview_org_id",
           "nullsNotDistinct": false,
           "columns": [
             "org_id",
@@ -13786,8 +13786,8 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
-        "ux_hr_job_openings_org_id": {
-          "name": "ux_hr_job_openings_org_id",
+        "ux_hr_job_opening_org_id": {
+          "name": "ux_hr_job_opening_org_id",
           "nullsNotDistinct": false,
           "columns": [
             "org_id",
@@ -15282,8 +15282,8 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
-        "ux_hr_offers_org_id": {
-          "name": "ux_hr_offers_org_id",
+        "ux_hr_offer_org_id": {
+          "name": "ux_hr_offer_org_id",
           "nullsNotDistinct": false,
           "columns": [
             "org_id",
