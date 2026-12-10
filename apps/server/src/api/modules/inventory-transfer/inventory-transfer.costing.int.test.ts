@@ -151,8 +151,8 @@ describe("transfer costing (integration, B0-07)", { timeout: 180_000 }, () => {
       return rows.length
     }
 
-    /** Drafts, dispatches and receives a transfer of `quantity` from the source bin to the destination bin. */
-    const transfer = async (quantity: string) => {
+    /** Drafts and dispatches a transfer of `quantity` from the source bin to the destination bin. */
+    const dispatchOnly = async (quantity: string) => {
       const draft = must(
         await transfers.create(owner.id, org.id, {
           date: new Date().toISOString().slice(0, 10),
@@ -172,6 +172,12 @@ describe("transfer costing (integration, B0-07)", { timeout: 180_000 }, () => {
       const dispatched = must(await transfers.dispatch(owner.id, org.id, draft.id))
       const allocations = dispatched.lines.flatMap((l) => l.allocations)
       expect(allocations.length).toBeGreaterThan(0)
+      return { draft, dispatched, allocations }
+    }
+
+    /** The same transfer, received in full at the destination. */
+    const transfer = async (quantity: string) => {
+      const { draft, dispatched, allocations } = await dispatchOnly(quantity)
       const received = must(
         await transfers.receive(owner.id, org.id, draft.id, {
           lines: allocations.map((a) => ({ allocationId: a.id, baseQuantity: a.pendingBaseQty })),
@@ -227,6 +233,7 @@ describe("transfer costing (integration, B0-07)", { timeout: 180_000 }, () => {
       destBin: destBin!,
       receive,
       transfer,
+      dispatchOnly,
       poolOf,
       entriesCount,
       movementLineId,
@@ -258,7 +265,7 @@ describe("transfer costing (integration, B0-07)", { timeout: 180_000 }, () => {
     const before = await costing.getFifoLayers(a.org.id, sourceInventoryItemId, null, {})
     expect(before.length).toBeGreaterThan(0)
 
-    const { dispatched } = await a.transfer("4")
+    const { dispatched } = await a.dispatchOnly("4")
     const afterDispatch = await costing.getFifoLayers(a.org.id, sourceInventoryItemId, null, {})
     const remaining = afterDispatch.reduce((sum, l) => sum + Number(l.remainingQty), 0)
     const remainingValue = afterDispatch.reduce((sum, l) => sum + Number(l.remainingValue), 0)
@@ -274,11 +281,15 @@ describe("transfer costing (integration, B0-07)", { timeout: 180_000 }, () => {
     expect(transitLayers.reduce((sum, l) => sum + Number(l.receivedValue), 0)).toBe(4000)
   })
 
-  // Expected to fail against `dev`: the receive step inserts an inventory_cost_allocations row for a
-  // (movement line, transit layer) pair that already has one, so Postgres rejects it with
+  // Expected to fail against `dev`: receiving a FIFO transfer inserts an inventory_cost_allocations row
+  // for a (movement line, transit layer) pair that already has one, and Postgres rejects it with
   // `duplicate key value violates unique constraint "ux_inventory_cost_allocation_org_line_layer"`.
-  // Observed on run 48634212024, job 149466700901, head 9b4acbd5. Recorded rather than asserted so
-  // the suite stays green while the gap stays visible; it becomes a plain `it` when that is fixed.
+  // Seen on run 48634212024 job 149466700901 (head 9b4acbd5) and again on run 48639997659 job
+  // 149486978882 (head bfccd27f), so it is not a flake. The path is receive -> deps.costing.settle ->
+  // consumeLayersOfSourceLine -> takeFrom -> repo.insertCostAllocation, one allocation per transit
+  // layer per outgoing line; the same layer is taken twice for the same receive line. It needs a
+  // database to pin down, which this sandbox does not have, so it is recorded rather than guessed at.
+  // When it is fixed this becomes a plain `it` and the assertions stay as they are.
   it.skipIf(!realTx).fails("FIFO: receive moves the transit value to the destination layers", async () => {
     const a = await arrange("fifo")
     await a.receive("10", "10000")
@@ -300,7 +311,7 @@ describe("transfer costing (integration, B0-07)", { timeout: 180_000 }, () => {
   it.skipIf(!realTx).fails("F7: a pool-valued item carries value into TRANSIT", async () => {
     const a = await arrange("weighted_average")
     await a.receive("10", "10000")
-    const { dispatched } = await a.transfer("4")
+    const { dispatched } = await a.dispatchOnly("4")
     const transitLayers = await costing.getLayersBySourceLine(
       a.org.id,
       await a.movementLineId(dispatched.dispatchStockMovementId),
