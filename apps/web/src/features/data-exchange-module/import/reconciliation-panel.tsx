@@ -16,7 +16,8 @@ import { hasTruncatedPassedLines, shortId, shouldAutoVerify, sortReconciliationL
  * Read only: there is no reverse or delete action here, a mismatch is something to investigate.
  */
 export function ReconciliationPanel({ orgId, jobId, canVerify = true, autoVerify = false, createdCount = 0 }: { orgId: string; jobId: string; canVerify?: boolean; autoVerify?: boolean; createdCount?: number }) {
-  const { t } = useTranslation("data-exchange")
+  const { t, i18n } = useTranslation("data-exchange")
+  const language = i18n.resolvedLanguage ?? i18n.language
   const [run, setRun] = useState<ReconciliationRun | null>(null)
   const [loaded, setLoaded] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -94,7 +95,7 @@ export function ReconciliationPanel({ orgId, jobId, canVerify = true, autoVerify
       {run ? (
         <div className="space-y-2">
           <p className="font-medium">{k(`states.${run.status}`)}</p>
-          <p className="text-sm">{fill(k("checkedAt"), { at: new Date(run.checkedAt).toLocaleString() })}</p>
+          <p className="text-sm">{fill(k("checkedAt"), { at: new Date(run.checkedAt).toLocaleString(language) })}</p>
           <p className="text-sm">{fill(k("counts"), { passed: run.passedCount, mismatch: run.mismatchCount, notVerified: run.notVerifiedCount })}</p>
           {hasTruncatedPassedLines(run) ? <p className="text-sm text-muted-foreground">{k("truncated")}</p> : null}
           {run.lines.length === 0 ? (

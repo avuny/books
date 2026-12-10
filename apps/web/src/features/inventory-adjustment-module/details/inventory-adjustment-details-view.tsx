@@ -19,6 +19,8 @@ import {
   XCircle,
 } from "lucide-react"
 
+import { useTranslation } from "react-i18next"
+
 import { Badge } from "@workspace/ui/components/badge"
 import { Button } from "@workspace/ui/components/button"
 import {
@@ -120,6 +122,8 @@ export function InventoryAdjustmentDetailsView({
   onCancel,
   onDelete,
 }: InventoryAdjustmentDetailsViewProps) {
+  const { i18n } = useTranslation("inventory-adjustment")
+  const language = i18n.resolvedLanguage ?? i18n.language
   const { getTypeLabel } = useStockMovementLabels()
   const { getReasonLabel } = useInventoryAdjustmentLabels()
   // System reasons resolve per locale from labels.reasons.<code>; the stored
@@ -530,7 +534,7 @@ export function InventoryAdjustmentDetailsView({
                     <div className="flex items-center justify-between text-muted-foreground">
                       <span>{copy.confirmedAt}</span>
                       <span className="font-medium tabular-nums text-foreground">
-                        {new Date(adjustment.confirmedAt).toLocaleString()}
+                        {new Date(adjustment.confirmedAt).toLocaleString(language)}
                       </span>
                     </div>
                   )}

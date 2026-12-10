@@ -13,12 +13,13 @@ const TRIAL_NOTICE_DAYS = 7
  * about to end, or a plan set to end. Hidden for people who cannot read billing, and while loading.
  */
 export function BillingBanner({ orgId }: { orgId: string }) {
-  const { t } = useTranslation("organization")
+  const { t, i18n } = useTranslation("organization")
+  const language = i18n.resolvedLanguage ?? i18n.language
   const sub = useBillingSubscription(orgId)
   const [now] = useState(() => Date.now())
   if (!sub) return null
   const date = (iso: string | null) =>
-    iso ? new Date(iso).toLocaleDateString() : ""
+    iso ? new Date(iso).toLocaleDateString(language) : ""
 
   let text: string | null = null
   let tone: "warn" | "info" = "info"
