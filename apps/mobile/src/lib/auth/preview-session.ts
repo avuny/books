@@ -204,6 +204,37 @@ function previewRequest(
   })
 }
 
+/** Anything that looks like a credential in a body, so a refusal can be logged without it. */
+function redact(body: string): string {
+  return body.replace(
+    /("(?:accessToken|refreshToken|token|password|secret)"\s*:\s*")[^"]*(")/gi,
+    "$1[redacted]$2"
+  )
+}
+
+/**
+ * The keys and types of a parsed body, never its values. A successful
+ * sign-in body carries the access token, so it must not reach a log: a CI
+ * log is readable long after the token has expired, and "it was only a
+ * test token" is not a reason to print one.
+ */
+function shapeOf(value: unknown, depth = 0): unknown {
+  if (Array.isArray(value)) {
+    return [`array(${value.length})`]
+  }
+  if (value !== null && typeof value === "object") {
+    if (depth >= 2) {
+      return "object"
+    }
+    const shape: Record<string, unknown> = {}
+    for (const [key, inner] of Object.entries(value as Record<string, unknown>)) {
+      shape[key] = shapeOf(inner, depth + 1)
+    }
+    return shape
+  }
+  return typeof value
+}
+
 async function previewFetch(
   method: "GET" | "POST",
   path: string,
@@ -211,17 +242,20 @@ async function previewFetch(
   token?: string
 ): Promise<unknown> {
   const { status, text } = await previewRequest(method, path, body, token)
+  if (status < 200 || status >= 300) {
+    const detail = redact(text).slice(0, 200)
+    console.log("[preview-probe] hook: refused", method, path, status, detail)
+    throw new Error(`${method} ${path} answered ${status}: ${detail}`)
+  }
+  const parsed = JSON.parse(text) as unknown
   console.log(
     "[preview-probe] hook: response",
     method,
     path,
     status,
-    text.slice(0, 200)
+    JSON.stringify(shapeOf(parsed))
   )
-  if (status < 200 || status >= 300) {
-    throw new Error(`${method} ${path} answered ${status}: ${text.slice(0, 200)}`)
-  }
-  return JSON.parse(text) as unknown
+  return parsed
 }
 
 async function doPreviewSignIn(): Promise<Session | null> {

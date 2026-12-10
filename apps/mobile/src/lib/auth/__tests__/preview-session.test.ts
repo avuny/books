@@ -164,6 +164,31 @@ describe("preview session hook", () => {
     expect(mockSecureStore.sets).toEqual([[SESSION_TOKEN_KEY, TOKEN]])
   })
 
+  it("never prints the access token: a 2xx logs the status and key names only", async () => {
+    enablePreview()
+    stubPreviewApi()
+    const lines: string[] = []
+    const spy = vi
+      .spyOn(console, "log")
+      .mockImplementation((...args: unknown[]) => {
+        lines.push(
+          args
+            .map((arg) => (typeof arg === "string" ? arg : JSON.stringify(arg)))
+            .join(" ")
+        )
+      })
+    try {
+      await expect(previewSignIn()).resolves.not.toBeNull()
+    } finally {
+      spy.mockRestore()
+    }
+    const logged = lines.join("\n")
+    // A successful sign-in body carries the token. The probe may name the field; it may never
+    // print the value.
+    expect(logged).toContain("accessToken")
+    expect(logged).not.toContain(TOKEN)
+  })
+
   it("flag on: a rejected sign-in returns null and leaves no token", async () => {
     enablePreview()
     const { calls } = stubPreviewApi({
