@@ -158,38 +158,58 @@ appId: com.avuny.books
     centerElement: true
 - tapOn: "English"
 - tapOn: "العربية"
+- waitForAnimationToEnd
+# Direction is the thing being proven, not the strings. A frame is named for
+# the direction the layout actually has: the check is the tab order (in RTL the
+# More tab sits to the LEFT of the Home tab), not the eye. Two cold starts are
+# captured because forceRTL only applies on a start after the switch.
+- stopApp
 - launchApp
-# The relaunch is slow on the emulator: run 48626971718 captured the launcher
-# as the first Arabic frame and every frame after it lagged one step. Wait for
-# the app's own tab label before each Arabic capture.
 - extendedWaitUntil:
-    visible: "الرئيسية"
+    visible: "الذمم المدينة"
     timeout: 60000
 - waitForAnimationToEnd
-- takeScreenshot: ar-light-01-home
-# Tab order mirrors under RTL: More is the leftmost tab now.
-# Screenshot-only pass — no Arabic strings pinned in this flow.
-- tapOn:
-    point: "10%,93%"
+- runFlow:
+    when:
+      visible:
+        text: "المزيد"
+        leftOf: "الرئيسية"
+    commands:
+      - takeScreenshot: ar-cold1-home-RTL
+- runFlow:
+    when:
+      notVisible:
+        text: "المزيد"
+        leftOf: "الرئيسية"
+    commands:
+      - takeScreenshot: ar-cold1-home-STILL-LTR
+- stopApp
+- launchApp
 - extendedWaitUntil:
-    visible: "المزيد"
+    visible: "الذمم المدينة"
+    timeout: 60000
+- waitForAnimationToEnd
+- runFlow:
+    when:
+      visible:
+        text: "المزيد"
+        leftOf: "الرئيسية"
+    commands:
+      - takeScreenshot: ar-cold2-home-RTL
+- runFlow:
+    when:
+      notVisible:
+        text: "المزيد"
+        leftOf: "الرئيسية"
+    commands:
+      - takeScreenshot: ar-cold2-home-STILL-LTR
+- tapOn: "المزيد"
+- extendedWaitUntil:
+    visible: "المؤسسة"
     timeout: 30000
 - waitForAnimationToEnd
-- takeScreenshot: ar-light-02-more
-- tapOn:
-    point: "90%,93%"
-- extendedWaitUntil:
-    visible: "كيف يسير العمل"
-    timeout: 30000
-- waitForAnimationToEnd
-- takeScreenshot: ar-light-03-home-rtl
-# Back to English through the Language selector.
-- tapOn:
-    point: "10%,93%"
-- extendedWaitUntil:
-    visible: "المزيد"
-    timeout: 30000
-- waitForAnimationToEnd
+- takeScreenshot: ar-more
+# Back to English through the Language selector (already on More).
 - scrollUntilVisible:
     element:
       text: "العربية"
