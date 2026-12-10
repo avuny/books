@@ -423,6 +423,10 @@ test("capture the tenant app", async () => {
   }
   const viewerRoleId = await getViewerRoleId(api, account, populated.id)
   const viewerIdentifier = `e2e-viewer-${uniqueId()}@example.com`
+  // The invitee has to exist before the invitation: an invitation is targeted at the invitee's
+  // user id, so inviting an address nobody has registered yet and then accepting it answers
+  // 404 ORGANIZATION_INVITATION_NOT_FOUND (run 48504917557 failed exactly there).
+  const viewer = await registerAccount(api, viewerIdentifier)
   const invitation = await inviteMember(
     api,
     account,
@@ -430,7 +434,6 @@ test("capture the tenant app", async () => {
     viewerIdentifier,
     viewerRoleId
   )
-  const viewer = await registerAccount(api, viewerIdentifier)
   await acceptInvitation(api, viewer, invitation.id)
 
   for (const locale of LOCALES) {
