@@ -5,9 +5,10 @@
  */
 
 export const PlatformSettingsErrorCode = {
-  /** The body does not parse as the defaults document, or a bound was broken. */
-  INVALID_DEFAULTS: "INVALID_DEFAULTS",
-  /** The plan code the defaults point at is not a plan that exists. */
+  /**
+   * The plan code the defaults point at is not a plan that exists. A body that breaks the shape or
+   * a bound is refused by the route's body schema instead, as VALIDATION_ERROR with the field named.
+   */
   PLAN_NOT_FOUND: "PLAN_NOT_FOUND",
 } as const
 export type PlatformSettingsErrorCode =

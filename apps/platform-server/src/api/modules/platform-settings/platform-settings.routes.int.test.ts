@@ -13,7 +13,10 @@ import {
   DEFAULT_NEW_ORG_DEFAULTS,
   type NewOrgDefaults,
 } from "@avuny/contracts/entitlement"
-import { NEW_ORG_DEFAULTS_SETTING_KEY, loadNewOrgDefaults } from "@avuny/entitlements"
+import {
+  NEW_ORG_DEFAULTS_SETTING_KEY,
+  loadNewOrgDefaults,
+} from "@avuny/entitlements"
 
 import { app } from "../../routes.js"
 import { db } from "../../db.js"
@@ -227,16 +230,24 @@ describe("new-organization defaults (#1088)", () => {
     expect(rows).toHaveLength(0)
   })
 
-  it("refuses a trial length outside the bounds", async () => {
+  it("refuses a trial length outside the bounds, naming the field", async () => {
     const { cookie } = await signInSuperAdmin()
     await seedPlan("free")
 
+    // The bound lives in the body schema, so the validator refuses it before the service runs.
     const res = await put<NewOrgDefaults>(
       "/platform-settings/new-org-defaults",
       { defaultPlanCode: "free", trialDays: 400, defaultAppMode: null },
       cookie
     )
     expect(res.status).toBe(422)
-    expect(res.body.code).toBe(Code.INVALID_DEFAULTS)
+    expect(res.body.code).toBe("VALIDATION_ERROR")
+    expect(res.body.message).toContain("trialDays")
+
+    const rows = await db
+      .select()
+      .from(platformSettings)
+      .where(eq(platformSettings.key, NEW_ORG_DEFAULTS_SETTING_KEY))
+    expect(rows).toHaveLength(0)
   })
 })

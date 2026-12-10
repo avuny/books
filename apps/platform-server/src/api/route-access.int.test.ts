@@ -821,6 +821,17 @@ const REQUESTS: Record<
     method: "GET",
     path: `/platform-site/media/${ROLE_ID}/raw`,
   },
+  // New-organization defaults (#1088). These cases reach the session and permission checks first,
+  // so the body is empty and never validated.
+  "GET /platform-settings/new-org-defaults": {
+    method: "GET",
+    path: "/platform-settings/new-org-defaults",
+  },
+  "PUT /platform-settings/new-org-defaults": {
+    method: "PUT",
+    path: "/platform-settings/new-org-defaults",
+    body: {},
+  },
 }
 
 const permissionRoutes = Object.entries(ROUTE_ACCESS).filter(

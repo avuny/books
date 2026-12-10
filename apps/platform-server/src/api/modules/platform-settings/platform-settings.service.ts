@@ -4,10 +4,7 @@ import {
   PLATFORM_AUDIT_ACTIONS,
   PlatformSettingsErrorCode as Code,
 } from "@avuny/contracts/platform-admin"
-import {
-  NewOrgDefaultsSchema,
-  type NewOrgDefaults,
-} from "@avuny/contracts/entitlement"
+import { type NewOrgDefaults } from "@avuny/contracts/entitlement"
 import {
   NEW_ORG_DEFAULTS_SETTING_KEY,
   loadNewOrgDefaults,
@@ -35,19 +32,12 @@ export async function getNewOrgDefaults(db: DB): Promise<R<NewOrgDefaults>> {
 export async function putNewOrgDefaults(
   db: DB,
   admin: PlatformAdmin,
-  input: unknown,
+  next: NewOrgDefaults,
   ctx: RequestContext
 ): Promise<R<NewOrgDefaults>> {
-  const parsed = NewOrgDefaultsSchema.safeParse(input)
-  if (!parsed.success) {
-    return fail({
-      error: Code.INVALID_DEFAULTS,
-      msg: parsed.error.issues
-        .map((issue) => `${issue.path.join(".") || "defaults"}: ${issue.message}`)
-        .join("; "),
-    })
-  }
-  const next = parsed.data
+  // The shape and the bounds are the route's body schema (NewOrgDefaultsSchema), so a body that
+  // breaks one is refused by the validator before this runs, with the field named. This function
+  // only checks what the schema cannot: that the plan code points at a plan.
 
   // A plan code that no plan carries would make the creation path start nothing, so it is refused
   // here rather than at the first organization created afterwards.
