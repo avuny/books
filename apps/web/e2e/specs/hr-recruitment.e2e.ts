@@ -44,8 +44,7 @@ test.describe("hr recruitment (real browser, real API, real database)", () => {
     signedInPage: page,
     account,
     request,
-    testInfo,
-  }) => {
+  }, testInfo) => {
     const org = await createOrganization(request, account)
     await enableHrModulesForE2E(org.id)
 
