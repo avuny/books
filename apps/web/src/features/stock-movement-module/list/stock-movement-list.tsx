@@ -300,6 +300,16 @@ export function StockMovementList({
             testId="stock-movement-table-error"
           />
         }
+        staleErrorState={
+          // The same failure after a successful load: the rows stay, and this strip says
+          // they may be stale with the retry that clears it (#1282).
+          <ApiErrorState
+            error={error}
+            onRetry={() => refetch()}
+            testId="stock-movement-table-stale-error"
+            variant="banner"
+          />
+        }
         hideItemColumn={isItemScoped}
         displayUnit={isSingleItemScope ? selectedUnit : null}
         copy={copy}

@@ -20,6 +20,7 @@ import { API_URL } from "../support/env.ts"
  * review). Pathname predicates stay valid whatever prefix the client generates.
  */
 const common = copy("common")
+const unitCopy = copy("unit")
 const workspaceCopy = copy("navigation") // the workspace namespace is the navigation bundle on disk
 const BOOT = { timeout: 30_000 }
 
@@ -420,4 +421,81 @@ test("the locations list says the request failed instead of an empty list", asyn
     body: await page.screenshot({ fullPage: true, animations: "disabled" }),
     contentType: "image/png",
   })
+})
+
+/**
+ * #1282: a refetch that fails after a successful load keeps the rows it had, with no error
+ * and no retry, so the list looks current while showing data that may be minutes old.
+ *
+ * The first-load case above is unchanged: a failed first request replaces the empty slot with
+ * the error state. This case is the other one - rows on screen, then a failed request for the
+ * same list - and the fix has to keep the rows, because throwing away data a person can still
+ * work from is worse than showing it with a warning.
+ *
+ * The units list is the subject because a fresh organization can be given one unit through the
+ * API, so the rows exist before the wire breaks. The refetch is triggered the way a person
+ * triggers one, by typing in the search box, and the retry is clicked, so both halves are
+ * proven in a run rather than read off the code.
+ */
+test("a failed refetch keeps the rows and says they may be stale", async ({
+  signedInPage: page,
+  account,
+  request,
+}, testInfo) => {
+  const org = await createOrganization(request, account)
+  const id = uniqueId().slice(-6)
+  const name = `E2E Stale Unit ${id}`
+  const created = await request.post(
+    `${API_URL}/api/unit/organizations/${org.id}/units`,
+    {
+      data: { name, symbol: `st${id}`, type: "count" },
+      headers: { authorization: `Bearer ${account.accessToken}` },
+    }
+  )
+  expect(created.ok(), await created.text()).toBe(true)
+
+  const api = isListApi(org.id, "units")
+  await page.goto(`/organization/${org.id}/units`)
+  // Rows on screen before anything breaks: this is the state the fix has to preserve.
+  await expect(page.getByText(name).filter({ visible: true })).toBeVisible(BOOT)
+  await expect(page.getByTestId("unit-list-stale-error")).toHaveCount(0)
+
+  // Break the wire, then ask for the list again the way a person does - a search term.
+  const handler = fulfillJson(500, { success: false })
+  await page.route(api, handler)
+  const refetched = page.waitForRequest(asRequest(api), BOOT)
+  await page
+    .getByPlaceholder(unitCopy("list.search.placeholder"))
+    .filter({ visible: true })
+    .fill(id)
+  await refetched // the injection reached the app, or this test fails here
+
+  const stale = page
+    .getByTestId("unit-list-stale-error")
+    .filter({ visible: true })
+  await expect(stale).toBeVisible(BOOT)
+  await expect(stale).toContainText(common("queryError.failed.title"))
+  await expect(
+    stale.getByRole("button", { name: common("queryError.failed.retry") })
+  ).toBeVisible()
+  // The rows stayed: the point of the fix is that they are kept, not replaced.
+  await expect(page.getByText(name).filter({ visible: true })).toBeVisible()
+  // And the empty copy still must not appear, exactly as in the first-load case.
+  await expect(page.getByText(unitCopy("empty.title"))).toHaveCount(0)
+  await testInfo.attach("units-stale-500", {
+    body: await page.screenshot({ fullPage: true, animations: "disabled" }),
+    contentType: "image/png",
+  })
+
+  // The retry has to clear it: repair the wire, click, and wait for the repaired request.
+  await page.unroute(api, handler)
+  const retried = page.waitForResponse(
+    (response) => api(new URL(response.url())) && response.status() === 200,
+    BOOT
+  )
+  await stale
+    .getByRole("button", { name: common("queryError.failed.retry") })
+    .click()
+  await retried
+  await expect(page.getByTestId("unit-list-stale-error")).toHaveCount(0)
 })

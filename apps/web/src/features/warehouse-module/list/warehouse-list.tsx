@@ -168,6 +168,16 @@ export function WarehouseList({ orgId, onViewWarehouse }: WarehouseListProps) {
             testId="warehouse-list-error"
           />
         }
+        staleErrorState={
+          // The same failure after a successful load: the rows stay, and this strip says
+          // they may be stale with the retry that clears it (#1282).
+          <ApiErrorState
+            error={error}
+            onRetry={() => refetch()}
+            testId="warehouse-list-stale-error"
+            variant="banner"
+          />
+        }
         onRowClick={(w) => onViewWarehouse(w.id)}
         emptyState={
           <div className="flex flex-col items-center gap-1 px-6 py-16 text-center">

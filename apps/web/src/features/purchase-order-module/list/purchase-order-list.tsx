@@ -306,6 +306,16 @@ export function PurchaseOrderList({ orgId, onViewOrder, createAction }: Props) {
             testId="purchase-order-list-error"
           />
         }
+        staleErrorState={
+          // The same failure after a successful load: the rows stay, and this strip says
+          // they may be stale with the retry that clears it (#1282).
+          <ApiErrorState
+            error={error}
+            onRetry={() => refetch()}
+            testId="purchase-order-list-stale-error"
+            variant="banner"
+          />
+        }
         onRowClick={(row) => onViewOrder(row.id)}
         emptyState={
           <div className="flex flex-col items-center gap-1 px-6 py-16 text-center">
