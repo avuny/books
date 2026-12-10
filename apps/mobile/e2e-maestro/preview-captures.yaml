@@ -83,8 +83,10 @@ appId: com.avuny.books
 - takeScreenshot: en-light-07-more
 # Empty/error state: no notifications backend exists yet.
 - tapOn: "Home"
-- tapOn:
-    id: "home-notifications-button"
+# The bell carries testID "home-notifications-button", but the Android
+# hierarchy on this image exposes only its accessibility label ("Notifications"),
+# so the id selector never matches (run 48576761445).
+- tapOn: "Notifications"
 - takeScreenshot: en-light-08-notifications-empty
 - back
 
@@ -107,6 +109,10 @@ appId: com.avuny.books
 
 # ---------- English, dark ----------
 - tapOn: "More"
+- scrollUntilVisible:
+    element:
+      text: "more.theme.dark"
+    direction: DOWN
 - tapOn: "more.theme.dark"
 - tapOn: "Home"
 - takeScreenshot: en-dark-01-home
@@ -119,12 +125,20 @@ appId: com.avuny.books
 - tapOn:
     point: "50%,8%"
 - tapOn: "More"
+- scrollUntilVisible:
+    element:
+      text: "more.theme.light"
+    direction: DOWN
 - tapOn: "more.theme.light"
 
 # ---------- Arabic (RTL), light ----------
 # Language switch shows a restart notice; the layout direction flips
 # on the next cold start, and the persisted locale makes the relaunch
 # land on Arabic.
+- scrollUntilVisible:
+    element:
+      text: "more.language.arabic"
+    direction: DOWN
 - tapOn: "more.language.arabic"
 - launchApp
 - takeScreenshot: ar-light-01-home
@@ -139,6 +153,10 @@ appId: com.avuny.books
 # Back to English (the option renders as the same raw key).
 - tapOn:
     point: "10%,93%"
+- scrollUntilVisible:
+    element:
+      text: "more.language.english"
+    direction: DOWN
 - tapOn: "more.language.english"
 - launchApp
 - assertVisible: ".*Sales orders.*"

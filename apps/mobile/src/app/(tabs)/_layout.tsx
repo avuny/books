@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Tabs, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
@@ -63,14 +63,6 @@ export default function TabsLayout() {
 
   const activeTint = useCSSVariable('--color-primary');
   const inactiveTint = useCSSVariable('--color-muted-foreground');
-
-  // TEMPORARY launch probe (capture run 48453160112): the tabs never
-  // rendered visibly after the preview sign-in. This log shows, in
-  // logcat, whether the tab shell mounted and with which org. Remove
-  // once the capture run is green.
-  useEffect(() => {
-    console.log('[preview-probe] tabs mounted, orgId=', orgId ?? 'null');
-  }, [orgId]);
 
   // The Create sheet is gated per-key by `useMyPermissions` (GET
   // /roles/me/organizations/{orgId}/permissions) — an action is

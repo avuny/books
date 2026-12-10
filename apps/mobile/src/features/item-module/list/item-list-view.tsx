@@ -74,18 +74,6 @@ export function ItemListView({
   onCreatePress,
   onViewItem,
 }: ItemListViewProps) {
-  // TEMPORARY launch probe (capture run 48551320760): says whether this view
-  // is reached at all and with what data. Remove once the capture run is green.
-  console.log(
-    '[preview-probe] item-list-view render: items=',
-    items.length,
-    'loading=',
-    isLoading,
-    'error=',
-    isError,
-    'title=',
-    copy.title,
-  );
   return (
     <Screen
       testID="item-list"

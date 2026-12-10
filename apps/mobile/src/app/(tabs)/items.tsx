@@ -19,16 +19,6 @@ export default function ItemsScreen() {
   const router = useRouter();
   const { data: permissions } = useMyPermissions(orgId ?? '');
 
-  // TEMPORARY launch probe (capture run 48551320760): the tab screens paint
-  // an empty content area while the tab bar draws. Remove once the capture
-  // run is green.
-  console.log(
-    '[preview-probe] items render: orgId=',
-    orgId ?? 'null',
-    'permissions=',
-    permissions ? 'loaded' : 'null',
-  );
-
   if (!orgId) {
     return (
       <Screen>
