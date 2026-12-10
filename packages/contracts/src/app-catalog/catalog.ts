@@ -113,6 +113,11 @@ const APP_WIDGET_DETAILS: Readonly<Record<DashboardWidgetId, { description: Loca
 
 /* ---------- derivation: navigation fields come from the registries ---------- */
 
+/** Destination id -> catalog key, filled while the catalog is derived. Consumers that
+ * start from a mode's destinations (the seeded default composition, #1184) join
+ * through this instead of re-deriving the key rule. */
+const destinationKeys: Record<string, string> = {}
+
 function deriveAppModuleCatalog(): AppModuleCatalogEntry[] {
   const out: AppModuleCatalogEntry[] = []
   const claimed = new Set<string>()
@@ -136,6 +141,7 @@ function deriveAppModuleCatalog(): AppModuleCatalogEntry[] {
     if (!details)
       throw new Error(`app-catalog: destination ${dest.id} has no catalog details`)
     claimed.add(dest.id)
+    destinationKeys[dest.id] = details.key
     out.push({
       key: details.key,
       label: dest.label,
@@ -397,6 +403,10 @@ export function validateAppWidgetCatalog(
  */
 export const APP_MODULE_CATALOG: readonly AppModuleCatalogEntry[] =
   deriveAppModuleCatalog()
+
+/** The catalog key each shipped destination maps to (SPEC 5.1). */
+export const APP_MODULE_KEY_BY_DESTINATION: Readonly<Record<string, string>> =
+  destinationKeys
 
 /** THE code-owned widget catalog (SPEC 5.2). Same seed and retirement rules. */
 export const APP_WIDGET_CATALOG: readonly AppWidgetCatalogEntry[] =
