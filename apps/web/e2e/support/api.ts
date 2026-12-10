@@ -183,7 +183,8 @@ export async function switchModuleOff(
   const enabledDependents = (moduleKey: string): string[] =>
     modules
       .filter(
-        (module) => module.dependsOn.includes(moduleKey) && module.state === "enabled"
+        (module) =>
+          module.dependsOn.includes(moduleKey) && module.state === "enabled"
       )
       .flatMap((module) => [...enabledDependents(module.key), module.key])
   for (const moduleKey of [...new Set(enabledDependents(key))]) {
