@@ -120,7 +120,7 @@ Acyclic: onboarding depends on payroll/leave/expenses; none depend on onboarding
 
 ## 8. Rollout and rollback
 
-Feature-gated by product module `hr_onboarding` (`defaultOn: true` for Pro/Max, Free locked). Migration 0109 is additive only (7 new tables, no ALTER of existing tables). Rollback: disable the module (data and grants stay, H11); the migration is append-only and is never reverted in place.
+Feature-gated by product module `hr_onboarding` (`defaultOn: true` for Pro/Max, Free locked). Migration 0111 is additive only (7 new tables, no ALTER of existing tables). Rollback: disable the module (data and grants stay, H11); the migration is append-only and is never reverted in place.
 
 ## 9. Definition of Done
 

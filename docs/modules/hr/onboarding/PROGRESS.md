@@ -69,7 +69,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked · `[-]` 
 | D-ONB-16 | No settlement `update` endpoint (no settlement-level scalar to PATCH); `update` registry action exists for lifecycle events, recruitment/hr_application precedent | Decided in R1; recorded here | — |
 
 ## Deviations
-- Migration 0109 is provisional until agent-001 allocates at merge (journal tail 0108 at build time). Snapshot `meta/0109_snapshot.json` built by transforming the 0108 snapshot (blob API) — flag in the PR body for agent-001 to verify/regenerate with `drizzle-kit generate`.
+- Migration renumbered 0109 → 0111 at rebase onto dev b8ddf678 (journal tail 0110 at rebase time); agent-001 confirms the number at merge. Snapshot `meta/0111_snapshot.json` built by transforming dev's 0110 snapshot + the 7 onboarding tables (R1 built `meta/0109_snapshot.json` by transforming the 0108 snapshot) — flag in the PR body for agent-001 to verify/regenerate with `drizzle-kit generate`.
 - Server intl: recruitment locale files exist but `i18next.ts`/`i18next.d.ts` contain zero recruitment matches — resolve before copying the pattern in R2.
 - Payroll is NOT merged, so SPEC R2 "same rule engine as payroll" cannot be honoured as written (D-ONB-6).
 - MODULE_FACTS: recruitment's `canDisableRecruitment` exists but is NOT registered (`MODULE_FACTS` deliberately empty on dev; its PROGRESS records the wiring as open, #979 owns the machinery). This PR registers `hr_onboarding` — the first entry — following the rule `module-switch.ts` documents ("each module registers its own facts in the PR that adds them"), because the product rule for onboarding is decided (D-ONB-15). Additive: one entry + one new adapter file, no change to the provider shape.

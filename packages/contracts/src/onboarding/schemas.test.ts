@@ -11,13 +11,16 @@ import {
 
 describe("onboarding schemas", () => {
   it("accepts a minimal onboarding template", () => {
-    expect(
-      CreateChecklistTemplateSchema.parse({
-        type: "ONBOARDING",
-        nameEn: "Onboarding checklist",
-        nameAr: "قائمة تعيين",
-      })
-    ).toMatchObject({ type: "ONBOARDING", isActive: undefined })
+    const parsed = CreateChecklistTemplateSchema.parse({
+      type: "ONBOARDING",
+      nameEn: "Onboarding checklist",
+      nameAr: "قائمة تعيين",
+    })
+    expect(parsed.type).toBe("ONBOARDING")
+    // isActive is optional with no schema default (the service applies
+    // true, the DB default); Zod omits absent optional keys from output,
+    // so assert the property directly instead of toMatchObject.
+    expect(parsed.isActive).toBeUndefined()
   })
 
   it("rejects a template with an empty name", () => {
@@ -57,12 +60,16 @@ describe("onboarding schemas", () => {
   })
 
   it("accepts an instance with only template and employee", () => {
-    expect(
-      CreateChecklistInstanceSchema.parse({
-        templateId: "00000000-0000-4000-8000-000000000001",
-        employeeId: "00000000-0000-4000-8000-000000000002",
-      })
-    ).toMatchObject({ startDate: undefined, dueDate: undefined })
+    const parsed = CreateChecklistInstanceSchema.parse({
+      templateId: "00000000-0000-4000-8000-000000000001",
+      employeeId: "00000000-0000-4000-8000-000000000002",
+    })
+    expect(parsed.templateId).toBe("00000000-0000-4000-8000-000000000001")
+    expect(parsed.employeeId).toBe("00000000-0000-4000-8000-000000000002")
+    // startDate/dueDate are optional with no schema default; Zod omits
+    // absent optional keys from output, so assert them directly.
+    expect(parsed.startDate).toBeUndefined()
+    expect(parsed.dueDate).toBeUndefined()
   })
 
   it("rejects an invalid start date", () => {
