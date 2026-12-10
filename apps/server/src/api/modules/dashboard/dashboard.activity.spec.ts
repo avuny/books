@@ -72,4 +72,21 @@ describe("recent activity (W14)", () => {
     expect(await rows(ctx(["read:sales-invoice"], undefined))).toEqual([])
     expect(asked).toEqual([])
   })
+  it("nulls the amounts for a caller without the financial grant (#1224)", async () => {
+    const r = await rows(ctx(["read:sales-invoice", "read:vendor-bill"], allOn))
+    expect(r.length).toBeGreaterThan(0)
+    for (const x of r) {
+      expect(x.amount).toBeNull()
+      expect(x.currency).toBeNull()
+    }
+    // The documents themselves stay listed: only the money goes.
+    expect(r.map((x) => x.type)).toEqual(["sales_invoice", "vendor_bill"])
+  })
+  it("keeps the amounts for a caller with the financial grant (#1224)", async () => {
+    const r = await rows(
+      ctx(["read:sales-invoice", "read:vendor-bill", "read_financial:accounting"], allOn)
+    )
+    expect(r.map((x) => x.amount)).toEqual(["100", "100"])
+    expect(r.map((x) => x.currency)).toEqual(["EGP", "EGP"])
+  })
 })

@@ -163,6 +163,12 @@
     "noItems": "No items recorded in this adjustment."
   },
   "pagination": {
-    "showing": "Showing {from} to {to} of {total} adjustments"
+    "nav": "Inventory adjustments pagination",
+    "previous": "Previous",
+    "next": "Next",
+    "rowsPerPage": "Rows per page",
+    "showing": "Showing {from} to {to} of {total} adjustments",
+    "pageOf": "Page {page} of {pageCount}",
+    "goTo": "Go to page {page}"
   }
 }

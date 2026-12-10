@@ -3,18 +3,50 @@ import en from "./locales/en.json" with { type: "json" }
 import ar from "./locales/ar.json" with { type: "json" }
 import { SYSTEM_INVENTORY_ADJUSTMENT_REASONS } from "./constants.js"
 
-function leafPaths(obj: Record<string, unknown>, prefix = ""): string[] {
+function leafEntries(
+  obj: Record<string, unknown>,
+  prefix = ""
+): Array<[string, string]> {
   return Object.entries(obj).flatMap(([key, value]) => {
     const path = prefix ? `${prefix}.${key}` : key
     return value !== null && typeof value === "object"
-      ? leafPaths(value as Record<string, unknown>, path)
-      : [path]
+      ? leafEntries(value as Record<string, unknown>, path)
+      : [[path, String(value)] as [string, string]]
   })
+}
+
+function placeholders(text: string): string[] {
+  return (text.match(/\{([a-zA-Z0-9_-]+)\}/g) ?? []).sort()
 }
 
 describe("inventory-adjustment locales", () => {
   it("en.json and ar.json have identical keys", () => {
-    expect(leafPaths(ar).sort()).toEqual(leafPaths(en).sort())
+    expect(leafEntries(ar).map(([key]) => key).sort()).toEqual(
+      leafEntries(en).map(([key]) => key).sort()
+    )
+  })
+
+  it("placeholders match between en.json and ar.json", () => {
+    const arByKey = new Map(leafEntries(ar))
+    for (const [key, value] of leafEntries(en)) {
+      expect(placeholders(arByKey.get(key) ?? "")).toEqual(placeholders(value))
+    }
+  })
+
+  it("carries the full pagination copy set in both locales (#1214)", () => {
+    // The list passed literal English into DataTablePagination (or keys the
+    // Arabic bundle did not have), so the controls stayed English in Arabic.
+    for (const locale of [en, ar]) {
+      expect(Object.keys(locale.pagination).sort()).toEqual(
+        ["goTo", "nav", "next", "pageOf", "previous", "rowsPerPage", "showing"]
+      )
+      for (const value of Object.values(locale.pagination)) {
+        expect(value.trim()).not.toBe("")
+      }
+    }
+    expect(ar.pagination.previous).not.toBe(en.pagination.previous)
+    expect(ar.pagination.next).not.toBe(en.pagination.next)
+    expect(ar.pagination.rowsPerPage).not.toBe(en.pagination.rowsPerPage)
   })
 
   it("every form placeholder is a locale key in both locales (#1197)", () => {

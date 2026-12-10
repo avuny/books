@@ -172,28 +172,15 @@ export function StockMovementList({
         ? t("table.emptyFiltered", "No stock movements match the selected filters.")
         : t("table.empty", "No stock movements recorded."),
       pagination: {
-        navLabel: t("pagination.navLabel", "Pagination"),
-        previous: t("pagination.previous", "Previous"),
-        next: t("pagination.next", "Next"),
-        rowsPerPage: t("pagination.rowsPerPage", "Rows per page"),
+        navLabel: t("pagination.nav"),
+        previous: t("pagination.previous"),
+        next: t("pagination.next"),
+        rowsPerPage: t("pagination.rowsPerPage"),
         summary: ({ from, to, total }: { from: number; to: number; total: number }) =>
-          t("pagination.summary", {
-            from,
-            to,
-            total,
-            defaultValue: `${from}–${to} of ${total}`,
-          }),
-        pageOf: (p: number, totalP: number) =>
-          t("pagination.pageOf", {
-            page: p,
-            pageCount: totalP,
-            defaultValue: `Page ${p} of ${totalP}`,
-          }),
-        pageLabel: (p: number) =>
-          t("pagination.pageLabel", {
-            page: p,
-            defaultValue: `Go to page ${p}`,
-          }),
+          t("pagination.summary", { from, to, total }),
+        pageOf: (page: number, pageCount: number) =>
+          t("pagination.pageOf", { page, pageCount }),
+        pageLabel: (page: number) => t("pagination.goTo", { page }),
       } as DataTablePaginationCopy,
     }),
     [t, hasActiveFilters]

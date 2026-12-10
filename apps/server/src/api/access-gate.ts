@@ -6,6 +6,7 @@ import {
 import type { MiddlewareHandler } from "hono"
 
 import { db } from "./db.js"
+import { entitlementRefusalMessage } from "./entitlement-refusal.js"
 
 /**
  * Access-state gate (#1087, story #1094). When an organization's subscription has ended, its
@@ -71,10 +72,12 @@ export function subscriptionAccessRestricted(c: {
       success: false as const,
       type: "domain",
       code: EntitlementErrorCode.SUBSCRIPTION_ACCESS_RESTRICTED,
-      message:
+      message: entitlementRefusalMessage(
+        EntitlementErrorCode.SUBSCRIPTION_ACCESS_RESTRICTED,
         "This organization's subscription has ended, so it is read-only: " +
-        "you can still view and export your data, but creating or changing " +
-        "records is refused. Renewing the subscription restores full access.",
+          "you can still view and export your data, but creating or changing " +
+          "records is refused. Renewing the subscription restores full access."
+      ),
     },
     403
   )

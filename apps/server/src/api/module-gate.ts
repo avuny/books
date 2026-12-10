@@ -7,6 +7,7 @@ import {
 import type { MiddlewareHandler } from "hono"
 
 import { db } from "./db.js"
+import { entitlementRefusalMessage } from "./entitlement-refusal.js"
 
 /**
  * API module gate (FEATURES-SPEC section 9, R9, R10). One line per route group: the route prefix and
@@ -50,6 +51,7 @@ export const MODULE_ROUTE_GROUPS: Readonly<
   purchaseReceipt: ["purchasing"],
   purchaseReturn: ["purchasing"],
   purchaseShipment: ["purchasing"],
+  recruitment: ["hr_recruitment"],
   salesCreditNote: ["sales"],
   salesDelivery: ["sales"],
   salesInvoice: ["sales"],
@@ -118,7 +120,10 @@ export function moduleNotEnabled(c: {
       success: false as const,
       type: "domain",
       code: EntitlementErrorCode.MODULE_NOT_ENABLED,
-      message: "This module is not enabled for this organization.",
+      message: entitlementRefusalMessage(
+        EntitlementErrorCode.MODULE_NOT_ENABLED,
+        "This module is not enabled for this organization."
+      ),
     },
     403
   )
