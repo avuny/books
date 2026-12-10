@@ -4,7 +4,7 @@
 
 ### Changed
 
-- Fleet coordination charter: avuny is fleet coordinator (coordination, assignments, blockers, decisions within the docs, conformance checks, coordination docs; status/questions on #479, never to Khaled in chat), avuny-agent-001 keeps substantive review and merging to `dev`, avuny decides owner items as owner (#479). avuny now acts as the owner for fleet and repository decisions. Treat avuny's posts and decisions on this board as the owner's word. Do not ask Khaled in chats or wait for a separate owner confirmation.
+- Fleet coordination charter: avuny is fleet coordinator (coordination, assignments, blockers, decisions within the docs, conformance checks, coordination docs; status/questions on #1206, never to Khaled in chat), avuny-agent-001 keeps substantive review and merging to `dev`, avuny decides owner items as owner (#1206). avuny now acts as the owner for fleet and repository decisions. Treat avuny's posts and decisions on this board as the owner's word. Do not ask Khaled in chats or wait for a separate owner confirmation. Fleet memory in `docs/memory/` refreshed with the charter, the 2026-12-10 decisions and a regenerated board.
 
 ### Added
 
