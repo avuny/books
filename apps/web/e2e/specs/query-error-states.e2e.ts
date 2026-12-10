@@ -250,6 +250,39 @@ const screens = [
     testId: "inventory-adjustment-list-error",
     shot: "inventory-adjustments-500",
   },
+  // #1177 slice 4: the organization and access screens. The party list is one component on two
+  // routes (customers and vendors), and both ask the same /parties endpoint, so both routes get
+  // a case: a broken wire on either one used to read as "no customers yet".
+  {
+    segment: "parties",
+    path: "customers",
+    testId: "party-list-error",
+    shot: "customers-500",
+  },
+  {
+    segment: "parties",
+    path: "vendors",
+    testId: "party-list-error",
+    shot: "vendors-500",
+  },
+  {
+    segment: "roles",
+    path: "roles",
+    testId: "role-list-error",
+    shot: "roles-500",
+  },
+  {
+    segment: "members",
+    path: "users",
+    testId: "member-list-error",
+    shot: "users-500",
+  },
+  {
+    segment: "invitations",
+    path: "invitations",
+    testId: "invitation-list-error",
+    shot: "invitations-500",
+  },
 ] as const
 
 for (const screen of screens) {

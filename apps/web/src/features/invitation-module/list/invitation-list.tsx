@@ -14,6 +14,7 @@ import {
   type RowAction,
 } from "@workspace/ui/blocks/data-table"
 import { parseApiError } from "@workspace/ui/lib/api-error"
+import { ApiErrorState } from "@/components/query-error-state"
 
 import { InvitationButton } from "../forms"
 import {
@@ -67,11 +68,14 @@ export function InvitationList({ orgId }: InvitationListProps) {
     []
   )
 
-  const { invitations, total, isLoading, error } = useInvitationList(orgId, {
-    page: pagination.pageIndex + 1,
-    pageSize: pagination.pageSize,
-    status,
-  })
+  const { invitations, total, isLoading, error, refetch } = useInvitationList(
+    orgId,
+    {
+      page: pagination.pageIndex + 1,
+      pageSize: pagination.pageSize,
+      status,
+    }
+  )
   const abilities = useInvitationAbilities(orgId)
   const { getStatusLabel } = useInvitationLabels()
   const formatDate = useFormatDate()
@@ -203,15 +207,19 @@ export function InvitationList({ orgId }: InvitationListProps) {
         }))}
       />
 
-      {error ? (
-        <p role="alert" className="text-sm text-destructive">
-          {parseApiError(error).message}
-        </p>
-      ) : null}
-
       <DataTable
         table={table}
         isLoading={isLoading}
+        error={Boolean(error)}
+        errorState={
+          // A failed fetch is not "nothing here yet" (#1049, #1177): say the request
+          // failed and offer a retry instead of the empty copy.
+          <ApiErrorState
+            error={error}
+            onRetry={() => refetch()}
+            testId="invitation-list-error"
+          />
+        }
         emptyState={
           <div className="flex flex-col items-center gap-1 px-6 py-16 text-center">
             <p className="text-sm font-medium text-foreground">
