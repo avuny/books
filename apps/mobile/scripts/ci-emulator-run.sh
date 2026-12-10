@@ -222,13 +222,16 @@ TITLE_RC=1
 for _ in $(seq 1 20); do
   adb shell uiautomator dump /sdcard/window_dump.xml >/dev/null 2>&1 || true
   adb pull /sdcard/window_dump.xml "$ARTIFACTS/window_dump.xml" >/dev/null 2>&1 || true
-  NODE=$(grep -o '<node[^>]*text="signIn.title"[^>]*>' "$ARTIFACTS/window_dump.xml" 2>/dev/null | head -1)
-  [ -z "$NODE" ] && NODE=$(grep -o '<node[^>]*text="Welcome back"[^>]*>' "$ARTIFACTS/window_dump.xml" 2>/dev/null | head -1)
+  # A no-match grep exits 1; under `set -euo pipefail` that would kill
+  # the script on the first poll iteration, before any fallback runs
+  # (run 48424972855 died exactly there). `|| true` keeps the loop alive.
+  NODE=$(grep -o '<node[^>]*text="signIn.title"[^>]*>' "$ARTIFACTS/window_dump.xml" 2>/dev/null | head -1 || true)
+  [ -z "$NODE" ] && NODE=$(grep -o '<node[^>]*text="Welcome back"[^>]*>' "$ARTIFACTS/window_dump.xml" 2>/dev/null | head -1 || true)
   # With the preview session hook on (captures enabled) the app lands
   # on the tabs, not the sign-in scaffold, so the title node never
   # appears — the Home tab label is the boot proof instead.
   if [ -z "$NODE" ] && [ "${PREVIEW_CAPTURES_ENABLED:-}" = "true" ]; then
-    NODE=$(grep -o '<node[^>]*text="Home"[^>]*>' "$ARTIFACTS/window_dump.xml" 2>/dev/null | head -1)
+    NODE=$(grep -o '<node[^>]*text="Home"[^>]*>' "$ARTIFACTS/window_dump.xml" 2>/dev/null | head -1 || true)
   fi
   if [ -n "$NODE" ]; then
     case "$NODE" in
