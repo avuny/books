@@ -121,6 +121,12 @@ const DIR_PRODUCT_OVERRIDES: Record<string, readonly ProductModuleKey[]> = {
   // domain while the registry resource is `hr_self`, so the kebab-dir =
   // snake-key mapping cannot find it. Its product is hr_self_service.
   "self-service": ["hr_self_service"],
+  // Recruitment (HR 08, issue #472): the dir is named after the
+  // domain while the registry resources are `hr_job_opening`,
+  // `hr_applicant`, `hr_application`, `hr_interview`,
+  // `hr_interview_feedback` and `hr_offer`, so the kebab-dir =
+  // snake-key mapping cannot find it. All of them are hr_recruitment.
+  recruitment: ["hr_recruitment"],
   // Tax (issue #479): server code exists ahead of its registry module
   // (plannedModules in PRODUCT_MODULES, SPEC 2.4; the registry entry
   // lands with the routes PR, docs/modules/tax/REGISTRY.md).
