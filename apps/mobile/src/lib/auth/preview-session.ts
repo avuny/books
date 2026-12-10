@@ -113,6 +113,16 @@ let inflight: Promise<Session | null> | null = null
  * behind, so the app falls back to the sign-in scaffold.
  */
 export async function previewSignIn(): Promise<Session | null> {
+  // TEMPORARY launch probe (capture run 48472313387): the hook is a
+  // black box — it never throws and never logs, so when the session
+  // stays null there is no trace of whether the flag was off, the
+  // sign-in was rejected, or the network failed. These logs show the
+  // exact stop point in logcat. Remove once the capture run is green.
+  // They never print the password or the token.
+  console.log(
+    "[preview-probe] hook: enabled=",
+    isPreviewSessionEnabled(),
+  )
   if (!isPreviewSessionEnabled()) {
     return null
   }
@@ -128,8 +138,13 @@ async function doPreviewSignIn(): Promise<Session | null> {
   try {
     const credentials = previewCredentials()
     if (!credentials) {
+      console.log("[preview-probe] hook: no credentials in bundle")
       return null
     }
+    console.log(
+      "[preview-probe] hook: signing in as",
+      credentials.identifier,
+    )
     const auth = parseAuthResponse(
       await apiClient.post("/auth/sign-in", {
         identifier: credentials.identifier,
@@ -138,6 +153,7 @@ async function doPreviewSignIn(): Promise<Session | null> {
     )
     const accessToken = auth.tokens.accessToken
     const userId = auth.user.id
+    console.log("[preview-probe] hook: sign-in ok, user=", userId)
 
     setAuthToken(accessToken)
     await secureStore.set(SESSION_TOKEN_KEY, accessToken)
@@ -146,11 +162,17 @@ async function doPreviewSignIn(): Promise<Session | null> {
       await apiClient.get("/organization-users/me/organizations")
     )
     if (!orgId) {
+      console.log("[preview-probe] hook: sign-in ok but no org")
       await clearPreviewToken()
       return null
     }
+    console.log("[preview-probe] hook: org=", orgId)
     return { userId, orgId, accessToken }
-  } catch {
+  } catch (error) {
+    console.log(
+      "[preview-probe] hook: failed",
+      error instanceof Error ? error.message : String(error),
+    )
     await clearPreviewToken()
     return null
   }
