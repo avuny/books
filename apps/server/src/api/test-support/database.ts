@@ -32,19 +32,13 @@ export async function resetSchema(db: Database): Promise<void> {
     // the suite runs before it resets anything). It throws for any other database.
     assertSafeTestDatabase(process.env.DATABASE_URL ?? "")
     // Guard 2: the server we are really connected to must report a test-named database too.
-    const current = (await db.execute(
-      sql`SELECT current_database() AS name`
-    )) as unknown as
-      | {
-          rows?: { name: string }[]
-        }
-      | { name: string }[]
+    const current = (await db.execute(sql`SELECT current_database() AS name`)) as unknown as {
+      rows?: { name: string }[]
+    } | { name: string }[]
     const rows = Array.isArray(current) ? current : (current.rows ?? [])
     const name = rows[0]?.name ?? ""
     if (!/(^|[_-])(test|e2e)($|[_-])/i.test(name)) {
-      throw new Error(
-        `Refusing to end sessions on database "${name}": the name must contain "test" or "e2e".`
-      )
+      throw new Error(`Refusing to end sessions on database "${name}": the name must contain "test" or "e2e".`)
     }
     await db.execute(
       sql`SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid()`
@@ -95,8 +89,8 @@ export async function applyMigrations(db: Database): Promise<void> {
 /**
  * The plan the browser suite's organizations resolve to: the highest-tier plan that carries every
  * switchable module. Two plans carry all of them today, Max and Legacy, and Legacy is the one the
- * catalog describes as every module on, so the tier decides and a tie is an error rather than a
- * coin flip.
+ * catalog describes as every module on, so the tier decides and a tie at the top is an error
+ * rather than a coin flip.
  *
  * A fresh organization resolves to the plan flagged `metadata.defaultForNewOrgs`, which the
  * catalog puts on Free (inventory and tax only). The browser suite arranges data through many

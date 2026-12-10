@@ -19,7 +19,10 @@ const tAr = copyLocale("org-structure", "ar")
 
 // `copy()` returns the raw locale string; interpolate `{var}` placeholders
 // here (the app does it through i18next-icu, the spec does it by hand).
-function fmt(key: string, vars: Record<string, string | number>): string {
+function fmt(
+  key: string,
+  vars: Record<string, string | number>,
+): string {
   let out = t(key)
   for (const [name, value] of Object.entries(vars)) {
     out = out.replace(`{${name}}`, String(value))
@@ -55,7 +58,7 @@ const codeFor = (prefix: string) => `${prefix}-${uniqueId()}`.slice(0, 32)
 
 const withCode = <T extends { code?: string }>(
   data: T,
-  prefix: string
+  prefix: string,
 ): T & { code: string } => {
   const { code, ...rest } = data
   return { ...rest, code: code ?? codeFor(prefix) } as T & { code: string }
@@ -70,7 +73,7 @@ async function apiPost<T>(
   request: APIRequestContext,
   path: string,
   data: unknown,
-  token: string
+  token: string,
 ): Promise<T> {
   const res = await request.post(`${API_URL}/api${path}`, {
     data,
@@ -79,7 +82,7 @@ async function apiPost<T>(
   const body = (await res.json()) as Envelope<T>
   if (!res.ok() || !body.success) {
     throw new Error(
-      `POST ${path} failed: ${res.status()} ${JSON.stringify(body)}`
+      `POST ${path} failed: ${res.status()} ${JSON.stringify(body)}`,
     )
   }
   return body.data
@@ -88,7 +91,7 @@ async function apiPost<T>(
 async function apiGet<T>(
   request: APIRequestContext,
   path: string,
-  token: string
+  token: string,
 ): Promise<T> {
   const res = await request.get(`${API_URL}/api${path}`, {
     headers: { authorization: `Bearer ${token}` },
@@ -96,7 +99,7 @@ async function apiGet<T>(
   const body = (await res.json()) as Envelope<T>
   if (!res.ok() || !body.success) {
     throw new Error(
-      `GET ${path} failed: ${res.status()} ${JSON.stringify(body)}`
+      `GET ${path} failed: ${res.status()} ${JSON.stringify(body)}`,
     )
   }
   return body.data
@@ -106,7 +109,7 @@ async function apiPatch<T>(
   request: APIRequestContext,
   path: string,
   data: unknown,
-  token: string
+  token: string,
 ): Promise<T> {
   const res = await request.patch(`${API_URL}/api${path}`, {
     data,
@@ -115,7 +118,7 @@ async function apiPatch<T>(
   const body = (await res.json()) as Envelope<T>
   if (!res.ok() || !body.success) {
     throw new Error(
-      `PATCH ${path} failed: ${res.status()} ${JSON.stringify(body)}`
+      `PATCH ${path} failed: ${res.status()} ${JSON.stringify(body)}`,
     )
   }
   return body.data
@@ -179,12 +182,12 @@ export interface GradeListItem {
 async function listDepartments(
   request: APIRequestContext,
   account: Account,
-  orgId: string
+  orgId: string,
 ): Promise<{ items: DepartmentListItem[]; total: number }> {
   return apiGet<{ items: DepartmentListItem[]; total: number }>(
     request,
     DEPARTMENT_BASE(orgId),
-    account.accessToken
+    account.accessToken,
   )
 }
 
@@ -198,25 +201,25 @@ async function createDepartment(
     nameAr: string
     parentId?: string | null
     headEmployeeId?: string | null
-  }
+  },
 ): Promise<DepartmentListItem> {
   return apiPost<DepartmentListItem>(
     request,
     DEPARTMENT_BASE(orgId),
     withCode(data, "DEPT"),
-    account.accessToken
+    account.accessToken,
   )
 }
 
 async function listPositions(
   request: APIRequestContext,
   account: Account,
-  orgId: string
+  orgId: string,
 ): Promise<{ items: PositionListItem[]; total: number }> {
   return apiGet<{ items: PositionListItem[]; total: number }>(
     request,
     POSITION_BASE(orgId),
-    account.accessToken
+    account.accessToken,
   )
 }
 
@@ -231,13 +234,13 @@ async function createPosition(
     departmentId: string
     gradeId?: string | null
     headcountPlanned: number
-  }
+  },
 ): Promise<PositionListItem> {
   return apiPost<PositionListItem>(
     request,
     POSITION_BASE(orgId),
     withCode(data, "POS"),
-    account.accessToken
+    account.accessToken,
   )
 }
 
@@ -245,25 +248,25 @@ async function createBranch(
   request: APIRequestContext,
   account: Account,
   orgId: string,
-  data: { code?: string; name: string; address?: string | null }
+  data: { code?: string; name: string; address?: string | null },
 ): Promise<BranchListItem> {
   return apiPost<BranchListItem>(
     request,
     BRANCH_BASE(orgId),
     withCode(data, "BR"),
-    account.accessToken
+    account.accessToken,
   )
 }
 
 async function listBranches(
   request: APIRequestContext,
   account: Account,
-  orgId: string
+  orgId: string,
 ): Promise<{ items: BranchListItem[]; total: number }> {
   return apiGet<{ items: BranchListItem[]; total: number }>(
     request,
     BRANCH_BASE(orgId),
-    account.accessToken
+    account.accessToken,
   )
 }
 
@@ -277,25 +280,25 @@ async function createGrade(
     rank: number
     salaryBandMin?: number | null
     salaryBandMax?: number | null
-  }
+  },
 ): Promise<GradeListItem> {
   return apiPost<GradeListItem>(
     request,
     GRADE_BASE(orgId),
     withCode(data, "GR"),
-    account.accessToken
+    account.accessToken,
   )
 }
 
 async function listGrades(
   request: APIRequestContext,
   account: Account,
-  orgId: string
+  orgId: string,
 ): Promise<{ items: GradeListItem[]; total: number }> {
   return apiGet<{ items: GradeListItem[]; total: number }>(
     request,
     GRADE_BASE(orgId),
-    account.accessToken
+    account.accessToken,
   )
 }
 
@@ -330,13 +333,9 @@ export interface OrgChartData {
 async function getOrgChart(
   request: APIRequestContext,
   account: Account,
-  orgId: string
+  orgId: string,
 ): Promise<OrgChartData> {
-  return apiGet<OrgChartData>(
-    request,
-    ORG_CHART_PATH(orgId),
-    account.accessToken
-  )
+  return apiGet<OrgChartData>(request, ORG_CHART_PATH(orgId), account.accessToken)
 }
 
 /** Every employee name in a chart, wherever it sits in the tree. */
@@ -373,13 +372,13 @@ async function createEmployee(
     departmentId?: string | null
     positionId?: string | null
     managerId?: string | null
-  }
+  },
 ): Promise<{ id: string; firstNameEn: string; lastNameEn: string }> {
   return apiPost<{ id: string; firstNameEn: string; lastNameEn: string }>(
     request,
     `/employee/organizations/${orgId}/hr/employees`,
     data,
-    account.accessToken
+    account.accessToken,
   )
 }
 
@@ -402,20 +401,18 @@ test.describe("hr org structure (real browser, real API, real database)", () => 
 
     await page.goto(`/organization/${org.id}/hr/departments`)
     await expect(
-      page.getByRole("heading", { name: t("department.list.title") })
+      page.getByRole("heading", { name: t("department.list.title") }),
     ).toBeVisible()
     await page.waitForLoadState("networkidle")
     await expect(
       page.getByRole("link", {
         name: t("department.list.title"),
         exact: true,
-      })
+      }),
     ).toHaveCount(0)
     // The shared DataTable renders the empty state twice (desktop table +
     // `md:hidden` mobile block); exactly one is visible per viewport.
-    await expect(
-      page.getByText(t("department.empty.title")).first()
-    ).toBeVisible()
+    await expect(page.getByText(t("department.empty.title")).first()).toBeVisible()
 
     // Create is attempted as the owner; the server rejects it.
     await page.getByRole("button", { name: t("actions.create") }).click()
@@ -429,7 +426,7 @@ test.describe("hr org structure (real browser, real API, real database)", () => 
       .getByRole("button", { name: t("department.create.submitLabel") })
       .click()
     await expect(dialog.getByRole("alert")).toContainText(
-      t("errors.HR_DEPARTMENT_MODULE_DISABLED")
+      t("errors.HR_DEPARTMENT_MODULE_DISABLED"),
     )
 
     // Nothing was created.
@@ -474,7 +471,9 @@ test.describe("hr org structure (real browser, real API, real database)", () => 
       .getByRole("button", { name: t("department.list.viewToggle.table") })
       .click()
     await page.getByText(childName).click()
-    await expect(page.getByRole("heading", { name: childName })).toBeVisible()
+    await expect(
+      page.getByRole("heading", { name: childName }),
+    ).toBeVisible()
     await expect(page.getByText(parentName)).toBeVisible()
     await page.getByRole("button", { name: t("actions.edit") }).click()
     const editDialog = page.getByRole("dialog")
@@ -485,19 +484,23 @@ test.describe("hr org structure (real browser, real API, real database)", () => 
       .getByRole("button", { name: t("department.update.submitLabel") })
       .click()
     await expect(
-      page.getByRole("heading", { name: `${childName} Edited` })
+      page.getByRole("heading", { name: `${childName} Edited` }),
     ).toBeVisible()
 
     // Deactivate from the detail page.
-    await page.getByRole("button", { name: t("actions.deactivate") }).click()
-    await expect(page.getByText(t("labels.statuses.INACTIVE"))).toBeVisible()
+    await page
+      .getByRole("button", { name: t("actions.deactivate") })
+      .click()
+    await expect(
+      page.getByText(t("labels.statuses.INACTIVE")),
+    ).toBeVisible()
 
     // Side effects verified through the API, not the UI.
     await expect
       .poll(async () =>
         (await listDepartments(request, account, org.id)).items.find(
-          (item) => item.id === parent.id
-        )
+          (item) => item.id === parent.id,
+        ),
       )
       .toMatchObject({ status: "ACTIVE", nameEn: parentName })
   })
@@ -524,12 +527,12 @@ test.describe("hr org structure (real browser, real API, real database)", () => 
         request,
         `${DEPARTMENT_BASE(org.id)}/${parent.id}`,
         { parentId: child.id },
-        account.accessToken
-      )
+        account.accessToken,
+      ),
     ).rejects.toThrow()
     await page.goto(`/organization/${org.id}/hr/departments/${parent.id}`)
     await expect(
-      page.getByRole("heading", { name: parent.nameEn })
+      page.getByRole("heading", { name: parent.nameEn }),
     ).toBeVisible()
   })
 
@@ -562,9 +565,7 @@ test.describe("hr org structure (real browser, real API, real database)", () => 
     await page.goto(`/organization/${org.id}/hr/positions`)
     await expect(page.getByText(titleEn)).toBeVisible()
     await expect(
-      page.getByText(
-        fmt("position.table.vacancyLabel", { vacancy: 2, planned: 2 })
-      )
+      page.getByText(fmt("position.table.vacancyLabel", { vacancy: 2, planned: 2 })),
     ).toBeVisible()
     await page.getByText(titleEn).click()
 
@@ -576,22 +577,22 @@ test.describe("hr org structure (real browser, real API, real database)", () => 
     // Edit the planned headcount in the UI.
     await page.getByRole("button", { name: t("actions.edit") }).click()
     const editDialog = page.getByRole("dialog")
-    await editDialog.getByLabel(t("fields.headcountPlanned.label")).fill("3")
+    await editDialog
+      .getByLabel(t("fields.headcountPlanned.label"))
+      .fill("3")
     await editDialog
       .getByRole("button", { name: t("position.update.submitLabel") })
       .click()
     await expect(
-      page.getByText(
-        fmt("position.table.vacancyLabel", { vacancy: 3, planned: 3 })
-      )
+      page.getByText(fmt("position.table.vacancyLabel", { vacancy: 3, planned: 3 })),
     ).toBeVisible()
 
     // Side effects verified through the API, not the UI.
     await expect
       .poll(async () =>
         (await listPositions(request, account, org.id)).items.find(
-          (item) => item.id === position.id
-        )
+          (item) => item.id === position.id,
+        ),
       )
       .toMatchObject({
         headcountPlanned: 3,
@@ -642,13 +643,13 @@ test.describe("hr org structure (real browser, real API, real database)", () => 
     await page.goto(`/organization/${org.id}/hr/positions`)
     await expect(page.getByText(position.titleEn)).toBeVisible()
     await expect(
-      page.getByText(t("position.table.vacancyExceeded"))
+      page.getByText(t("position.table.vacancyExceeded")),
     ).toBeVisible()
     await expect
       .poll(async () =>
         (await listPositions(request, account, org.id)).items.find(
-          (item) => item.id === position.id
-        )
+          (item) => item.id === position.id,
+        ),
       )
       .toMatchObject({
         headcountPlanned: 1,
@@ -686,7 +687,9 @@ test.describe("hr org structure (real browser, real API, real database)", () => 
       .click()
     await page.getByRole("menuitem", { name: t("actions.edit") }).click()
     const editDialog = page.getByRole("dialog")
-    await editDialog.getByLabel(t("fields.address.label")).fill("New address")
+    await editDialog
+      .getByLabel(t("fields.address.label"))
+      .fill("New address")
     await editDialog
       .getByRole("button", { name: t("branch.update.submitLabel") })
       .click()
@@ -730,10 +733,10 @@ test.describe("hr org structure (real browser, real API, real database)", () => 
     await page.getByRole("menuitem", { name: t("actions.edit") }).click()
     const editDialog = page.getByRole("dialog")
     await expect(
-      editDialog.getByLabel(t("fields.salaryBandMin.label"))
+      editDialog.getByLabel(t("fields.salaryBandMin.label")),
     ).toHaveValue("100000")
     await expect(
-      editDialog.getByLabel(t("fields.salaryBandMax.label"))
+      editDialog.getByLabel(t("fields.salaryBandMax.label")),
     ).toHaveValue("200000")
     await expect
       .poll(async () => (await listGrades(request, account, org.id)).total)
@@ -775,16 +778,16 @@ test.describe("hr org structure (real browser, real API, real database)", () => 
 
     await page.goto(`/organization/${org.id}/hr/org-chart`)
     await expect(
-      page.getByRole("heading", { name: t("orgChart.title") })
+      page.getByRole("heading", { name: t("orgChart.title") }),
     ).toBeVisible()
     const tree = page.getByRole("tree")
     await expect(tree.getByText(parent.nameEn)).toBeVisible()
     await expect(tree.getByText(child.nameEn)).toBeVisible()
     await expect(
-      tree.getByText(`${manager.firstNameEn} ${manager.lastNameEn}`)
+      tree.getByText(`${manager.firstNameEn} ${manager.lastNameEn}`),
     ).toBeVisible()
     await expect(
-      tree.getByText(`${report.firstNameEn} ${report.lastNameEn}`)
+      tree.getByText(`${report.firstNameEn} ${report.lastNameEn}`),
     ).toBeVisible()
 
     // Collapse all hides the nested nodes; expand all brings them back.
@@ -808,17 +811,17 @@ test.describe("hr org structure (real browser, real API, real database)", () => 
     expect(chart.truncated).toBe(false)
     expect(chart.departments.map((d) => d.nameEn)).toContain(parent.nameEn)
     expect(chartEmployeeNames(chart)).toContain(
-      `${manager.firstNameEn} ${manager.lastNameEn}`
+      `${manager.firstNameEn} ${manager.lastNameEn}`,
     )
     expect(chartEmployeeNames(chart)).toContain(
-      `${report.firstNameEn} ${report.lastNameEn}`
+      `${report.firstNameEn} ${report.lastNameEn}`,
     )
     await expect
       .poll(async () => (await getOrgChart(request, account, org.id)).depth)
       .toBeGreaterThan(1)
-    await expect((await getOrgChart(request, account, org.id)).truncated).toBe(
-      false
-    )
+    await expect(
+      (await getOrgChart(request, account, org.id)).truncated,
+    ).toBe(false)
   })
 
   test.fixme("org structure journey in Arabic renders RTL with Arabic copy", async ({
@@ -839,19 +842,21 @@ test.describe("hr org structure (real browser, real API, real database)", () => 
     }, account.accessToken)
     await arPage.goto(`/organization/${org.id}/hr/departments`)
     await expect(
-      arPage.getByRole("heading", { name: tAr("department.list.title") })
+      arPage.getByRole("heading", { name: tAr("department.list.title") }),
     ).toBeVisible()
     await expect
-      .poll(async () => arPage.evaluate(() => document.documentElement.dir))
+      .poll(async () =>
+        arPage.evaluate(() => document.documentElement.dir),
+      )
       .toBe("rtl")
     await expect(arPage.getByText("قسم اختبار")).toBeVisible()
 
     await arPage.goto(`/organization/${org.id}/hr/org-chart`)
     await expect(
-      arPage.getByRole("heading", { name: tAr("orgChart.title") })
+      arPage.getByRole("heading", { name: tAr("orgChart.title") }),
     ).toBeVisible()
     await expect(
-      arPage.getByRole("tree", { name: tAr("orgChart.tree.label") })
+      arPage.getByRole("tree", { name: tAr("orgChart.tree.label") }),
     ).toBeVisible()
   })
 
@@ -880,7 +885,7 @@ test.describe("hr org structure (real browser, real API, real database)", () => 
       account,
       org.id,
       inviteeIdentifier,
-      viewerRoleId
+      viewerRoleId,
     )
     const member = await registerAccount(request, inviteeIdentifier)
     await acceptInvitation(request, member, invitation.id)
@@ -888,14 +893,14 @@ test.describe("hr org structure (real browser, real API, real database)", () => 
     const memberPage = await page.context().newPage()
     await memberPage.addInitScript(
       (token) => localStorage.setItem("accessToken", token),
-      member.accessToken
+      member.accessToken,
     )
     await memberPage.goto(`/organization/${org.id}/hr/departments`)
     await expect(
-      memberPage.getByRole("heading", { name: t("department.list.title") })
+      memberPage.getByRole("heading", { name: t("department.list.title") }),
     ).toBeVisible()
     await expect(
-      memberPage.getByRole("button", { name: t("actions.create") })
+      memberPage.getByRole("button", { name: t("actions.create") }),
     ).toHaveCount(0)
 
     // Grades tab: the viewer sees the grade name but never the band.
@@ -949,7 +954,7 @@ test.describe("hr org structure (real browser, real API, real database)", () => 
           localStorage.setItem("i18nextLng", locale)
           localStorage.setItem("theme", theme)
         },
-        [account.accessToken, variant.locale, variant.theme]
+        [account.accessToken, variant.locale, variant.theme],
       )
       await variantPage.goto(`/organization/${org.id}/hr/departments`)
       await expect(
@@ -958,7 +963,7 @@ test.describe("hr org structure (real browser, real API, real database)", () => 
             variant.locale === "ar"
               ? tAr("department.list.title")
               : t("department.list.title"),
-        })
+        }),
       ).toBeVisible()
 
       // Open the create dialog and check it (and the page) for axe
@@ -977,7 +982,7 @@ test.describe("hr org structure (real browser, real API, real database)", () => 
         .withTags(["wcag2a", "wcag2aa"])
         .analyze()
       expect(
-        axe.violations.map((v) => ({ id: v.id, first: v.nodes[0]?.target }))
+        axe.violations.map((v) => ({ id: v.id, first: v.nodes[0]?.target })),
       ).toEqual([])
 
       // The org chart renders in the same variant without axe violations.
@@ -988,7 +993,7 @@ test.describe("hr org structure (real browser, real API, real database)", () => 
             variant.locale === "ar"
               ? tAr("orgChart.title")
               : t("orgChart.title"),
-        })
+        }),
       ).toBeVisible()
       const chartAxe = await new AxeBuilder({ page: variantPage })
         .withTags(["wcag2a", "wcag2aa"])
@@ -997,7 +1002,7 @@ test.describe("hr org structure (real browser, real API, real database)", () => 
         chartAxe.violations.map((v) => ({
           id: v.id,
           first: v.nodes[0]?.target,
-        }))
+        })),
       ).toEqual([])
       await variantPage.close()
     }

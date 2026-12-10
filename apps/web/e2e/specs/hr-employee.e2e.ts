@@ -32,7 +32,7 @@ async function apiPost<T>(
   request: APIRequestContext,
   path: string,
   data: unknown,
-  token: string
+  token: string,
 ): Promise<T> {
   const res = await request.post(`${API_URL}/api${path}`, {
     data,
@@ -41,7 +41,7 @@ async function apiPost<T>(
   const body = (await res.json()) as Envelope<T>
   if (!res.ok() || !body.success) {
     throw new Error(
-      `POST ${path} failed: ${res.status()} ${JSON.stringify(body)}`
+      `POST ${path} failed: ${res.status()} ${JSON.stringify(body)}`,
     )
   }
   return body.data
@@ -50,7 +50,7 @@ async function apiPost<T>(
 async function apiGet<T>(
   request: APIRequestContext,
   path: string,
-  token: string
+  token: string,
 ): Promise<T> {
   const res = await request.get(`${API_URL}/api${path}`, {
     headers: { authorization: `Bearer ${token}` },
@@ -58,7 +58,7 @@ async function apiGet<T>(
   const body = (await res.json()) as Envelope<T>
   if (!res.ok() || !body.success) {
     throw new Error(
-      `GET ${path} failed: ${res.status()} ${JSON.stringify(body)}`
+      `GET ${path} failed: ${res.status()} ${JSON.stringify(body)}`,
     )
   }
   return body.data
@@ -84,12 +84,12 @@ export interface EmployeeListItem {
 async function listEmployees(
   request: APIRequestContext,
   account: Account,
-  orgId: string
+  orgId: string,
 ): Promise<{ items: EmployeeListItem[]; total: number }> {
   return apiGet<{ items: EmployeeListItem[]; total: number }>(
     request,
     EMPLOYEE_BASE(orgId),
-    account.accessToken
+    account.accessToken,
   )
 }
 
@@ -105,13 +105,13 @@ async function createEmployee(
     nationalId?: string | null
     birthDate?: string | null
     hireDate?: string | null
-  }
+  },
 ): Promise<EmployeeListItem> {
   return apiPost<EmployeeListItem>(
     request,
     EMPLOYEE_BASE(orgId),
     data,
-    account.accessToken
+    account.accessToken,
   )
 }
 
@@ -120,19 +120,19 @@ async function updateEmployee(
   account: Account,
   orgId: string,
   employeeId: string,
-  data: { status?: string; firstNameEn?: string; lastNameEn?: string }
+  data: { status?: string; firstNameEn?: string; lastNameEn?: string },
 ): Promise<EmployeeListItem> {
   const res = await request.patch(
     `${API_URL}/api${EMPLOYEE_BASE(orgId)}/${employeeId}`,
     {
       data,
       headers: { authorization: `Bearer ${account.accessToken}` },
-    }
+    },
   )
   const body = (await res.json()) as Envelope<EmployeeListItem>
   if (!res.ok() || !body.success) {
     throw new Error(
-      `PATCH ${EMPLOYEE_BASE(orgId)}/${employeeId} failed: ${res.status()} ${JSON.stringify(body)}`
+      `PATCH ${EMPLOYEE_BASE(orgId)}/${employeeId} failed: ${res.status()} ${JSON.stringify(body)}`,
     )
   }
   return body.data
@@ -143,13 +143,13 @@ async function terminateEmployee(
   account: Account,
   orgId: string,
   employeeId: string,
-  reason: string
+  reason: string,
 ): Promise<EmployeeListItem> {
   return apiPost<EmployeeListItem>(
     request,
     `${EMPLOYEE_BASE(orgId)}/${employeeId}/terminate`,
     { reason },
-    account.accessToken
+    account.accessToken,
   )
 }
 
@@ -169,13 +169,13 @@ test.describe("hr employees (real browser, real API, real database)", () => {
 
     await page.goto(`/organization/${org.id}/hr/employees`)
     await expect(
-      page.getByRole("heading", { name: t("list.title") })
+      page.getByRole("heading", { name: t("list.title") }),
     ).toBeVisible()
     // Reads are not gated by the module, so the list renders empty; the
     // sidebar (server-driven) must not offer Employees while HR is locked.
     await page.waitForLoadState("networkidle")
     await expect(
-      page.getByRole("link", { name: t("list.title"), exact: true })
+      page.getByRole("link", { name: t("list.title"), exact: true }),
     ).toHaveCount(0)
     // The shared DataTable renders the empty state twice (desktop table +
     // `md:hidden` mobile block); exactly one is visible per viewport.
@@ -195,7 +195,7 @@ test.describe("hr employees (real browser, real API, real database)", () => {
     await dialog.getByLabel(t("fields.hireDate.label")).fill("2026-01-05")
     await dialog.getByRole("button", { name: t("create.submitLabel") }).click()
     await expect(dialog.getByRole("alert")).toContainText(
-      t("errors.HR_EMPLOYEE_MODULE_DISABLED")
+      t("errors.HR_EMPLOYEE_MODULE_DISABLED"),
     )
 
     // Nothing was created.
@@ -231,7 +231,7 @@ test.describe("hr employees (real browser, real API, real database)", () => {
     // Detail opens on the Profile tab; the owner holds read_sensitive, so
     // the national id is shown, not locked.
     await expect(
-      page.getByRole("heading", { name: `${firstNameEn} ${lastNameEn}` })
+      page.getByRole("heading", { name: `${firstNameEn} ${lastNameEn}` }),
     ).toBeVisible()
     await expect(page.getByText("12345678901234")).toBeVisible()
 
@@ -242,45 +242,53 @@ test.describe("hr employees (real browser, real API, real database)", () => {
     })
     await page.getByRole("button", { name: t("actions.edit") }).click()
     const editDialog = page.getByRole("dialog")
-    await editDialog.getByLabel(t("fields.lastNameEn.label")).fill("Edited")
+    await editDialog
+      .getByLabel(t("fields.lastNameEn.label"))
+      .fill("Edited")
     await editDialog
       .getByRole("button", { name: t("update.submitLabel") })
       .click()
     await expect(
-      page.getByRole("heading", { name: `${firstNameEn} Edited` })
+      page.getByRole("heading", { name: `${firstNameEn} Edited` }),
     ).toBeVisible()
 
     // Terminate from the detail page: the dialog requires a reason, and a
     // second terminate is refused by the server (TERMINATED is terminal).
     await page.getByRole("button", { name: t("actions.terminate") }).click()
     const terminateDialog = page.getByRole("dialog")
-    await expect(terminateDialog.getByText(t("terminate.title"))).toBeVisible()
+    await expect(
+      terminateDialog.getByText(t("terminate.title")),
+    ).toBeVisible()
     await terminateDialog
       .getByRole("button", { name: t("terminate.submitLabel") })
       .click()
     // Empty reason is refused client-side: the dialog stays open.
-    await expect(terminateDialog.getByText(t("terminate.title"))).toBeVisible()
+    await expect(
+      terminateDialog.getByText(t("terminate.title")),
+    ).toBeVisible()
     await terminateDialog
       .getByLabel(t("fields.terminationReason.label"))
       .fill("End of contract")
     await terminateDialog
       .getByRole("button", { name: t("terminate.submitLabel") })
       .click()
-    await expect(page.getByText(t("labels.statuses.TERMINATED"))).toBeVisible()
     await expect(
-      page.getByRole("button", { name: t("actions.terminate") })
+      page.getByText(t("labels.statuses.TERMINATED")),
+    ).toBeVisible()
+    await expect(
+      page.getByRole("button", { name: t("actions.terminate") }),
     ).toHaveCount(0)
 
     // Side effects verified through the API, not the UI.
     await expect
       .poll(async () =>
         (await listEmployees(request, account, org.id)).items.find(
-          (item) => item.id === employee.id
-        )
+          (item) => item.id === employee.id,
+        ),
       )
       .toMatchObject({ status: "TERMINATED", lastNameEn: "Edited" })
     await expect(
-      terminateEmployee(request, account, org.id, employee.id, "Again")
+      terminateEmployee(request, account, org.id, employee.id, "Again"),
     ).rejects.toThrow()
   })
 
@@ -307,21 +315,25 @@ test.describe("hr employees (real browser, real API, real database)", () => {
     }, account.accessToken)
     await arPage.goto(`/organization/${org.id}/hr/employees`)
     await expect(
-      arPage.getByRole("heading", { name: tAr("list.title") })
+      arPage.getByRole("heading", { name: tAr("list.title") }),
     ).toBeVisible()
     await expect
-      .poll(async () => arPage.evaluate(() => document.documentElement.dir))
+      .poll(async () =>
+        arPage.evaluate(() => document.documentElement.dir),
+      )
       .toBe("rtl")
     await expect(arPage.getByText(tAr("empty.description"))).toBeVisible()
 
-    await arPage.goto(`/organization/${org.id}/hr/employees/${employee.id}`)
+    await arPage.goto(
+      `/organization/${org.id}/hr/employees/${employee.id}`,
+    )
     await expect(
       arPage.getByRole("heading", {
         name: `${employee.firstNameEn} ${employee.lastNameEn}`,
-      })
+      }),
     ).toBeVisible()
     await expect(
-      arPage.getByRole("tab", { name: tAr("details.tabs.profile") })
+      arPage.getByRole("tab", { name: tAr("details.tabs.profile") }),
     ).toBeVisible()
   })
 
@@ -351,7 +363,7 @@ test.describe("hr employees (real browser, real API, real database)", () => {
       account,
       org.id,
       inviteeIdentifier,
-      viewerRoleId
+      viewerRoleId,
     )
     const member = await registerAccount(request, inviteeIdentifier)
     await acceptInvitation(request, member, invitation.id)
@@ -361,25 +373,29 @@ test.describe("hr employees (real browser, real API, real database)", () => {
     const memberPage = await page.context().newPage()
     await memberPage.addInitScript(
       (token) => localStorage.setItem("accessToken", token),
-      member.accessToken
+      member.accessToken,
     )
     await memberPage.goto(`/organization/${org.id}/hr/employees`)
     await expect(
-      memberPage.getByRole("heading", { name: t("list.title") })
+      memberPage.getByRole("heading", { name: t("list.title") }),
     ).toBeVisible()
     await expect(
-      memberPage.getByRole("button", { name: t("actions.create") })
+      memberPage.getByRole("button", { name: t("actions.create") }),
     ).toHaveCount(0)
     await expect(
-      memberPage.getByText(`${employee.firstNameEn} ${employee.lastNameEn}`)
+      memberPage.getByText(`${employee.firstNameEn} ${employee.lastNameEn}`),
     ).toBeVisible()
 
-    await memberPage.goto(`/organization/${org.id}/hr/employees/${employee.id}`)
+    await memberPage.goto(
+      `/organization/${org.id}/hr/employees/${employee.id}`,
+    )
     await expect(
-      memberPage.getByRole("button", { name: t("actions.terminate") })
+      memberPage.getByRole("button", { name: t("actions.terminate") }),
     ).toHaveCount(0)
     // No read_sensitive: the national id shows the lock label, never the value.
-    await expect(memberPage.getByText(t("details.maskedLabel"))).toBeVisible()
+    await expect(
+      memberPage.getByText(t("details.maskedLabel")),
+    ).toBeVisible()
     await expect(memberPage.getByText("12345678901234")).toHaveCount(0)
   })
 })

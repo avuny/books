@@ -28,7 +28,8 @@ const ATTENDANCE_MOUNT = "/attendance"
 
 const RECORDS_BASE = (orgId: string) =>
   `${ATTENDANCE_MOUNT}/organizations/${orgId}/hr/attendance`
-const CORRECTIONS_BASE = (orgId: string) => `${RECORDS_BASE(orgId)}/corrections`
+const CORRECTIONS_BASE = (orgId: string) =>
+  `${RECORDS_BASE(orgId)}/corrections`
 const SHIFTS_BASE = (orgId: string) =>
   `${ATTENDANCE_MOUNT}/organizations/${orgId}/hr/shifts`
 const SHIFT_ASSIGNMENTS_BASE = (orgId: string) =>
@@ -49,7 +50,7 @@ async function apiPost<T>(
   request: APIRequestContext,
   path: string,
   data: unknown,
-  token: string
+  token: string,
 ): Promise<T> {
   const res = await request.post(`${API_URL}/api${path}`, {
     data,
@@ -58,7 +59,7 @@ async function apiPost<T>(
   const body = (await res.json()) as Envelope<T>
   if (!res.ok() || !body.success) {
     throw new Error(
-      `POST ${path} failed: ${res.status()} ${JSON.stringify(body)}`
+      `POST ${path} failed: ${res.status()} ${JSON.stringify(body)}`,
     )
   }
   return body.data
@@ -67,7 +68,7 @@ async function apiPost<T>(
 async function apiGet<T>(
   request: APIRequestContext,
   path: string,
-  token: string
+  token: string,
 ): Promise<T> {
   const res = await request.get(`${API_URL}/api${path}`, {
     headers: { authorization: `Bearer ${token}` },
@@ -75,7 +76,7 @@ async function apiGet<T>(
   const body = (await res.json()) as Envelope<T>
   if (!res.ok() || !body.success) {
     throw new Error(
-      `GET ${path} failed: ${res.status()} ${JSON.stringify(body)}`
+      `GET ${path} failed: ${res.status()} ${JSON.stringify(body)}`,
     )
   }
   return body.data
@@ -149,13 +150,13 @@ async function createEmployee(
     firstNameAr: string
     lastNameAr: string
     hireDate: string
-  }
+  },
 ): Promise<EmployeeListItem> {
   return apiPost<EmployeeListItem>(
     request,
     EMPLOYEE_BASE(orgId),
     data,
-    account.accessToken
+    account.accessToken,
   )
 }
 
@@ -169,25 +170,25 @@ async function createShift(
     nameAr: string
     startTime: string
     endTime: string
-  }
+  },
 ): Promise<ShiftListItem> {
   return apiPost<ShiftListItem>(
     request,
     SHIFTS_BASE(orgId),
     data,
-    account.accessToken
+    account.accessToken,
   )
 }
 
 async function listShifts(
   request: APIRequestContext,
   account: Account,
-  orgId: string
+  orgId: string,
 ): Promise<{ items: ShiftListItem[]; total: number }> {
   return apiGet<{ items: ShiftListItem[]; total: number }>(
     request,
     SHIFTS_BASE(orgId),
-    account.accessToken
+    account.accessToken,
   )
 }
 
@@ -195,13 +196,13 @@ async function createShiftAssignment(
   request: APIRequestContext,
   account: Account,
   orgId: string,
-  data: { employeeId: string; shiftId: string; effectiveFrom: string }
+  data: { employeeId: string; shiftId: string; effectiveFrom: string },
 ): Promise<{ id: string }> {
   return apiPost<{ id: string }>(
     request,
     SHIFT_ASSIGNMENTS_BASE(orgId),
     data,
-    account.accessToken
+    account.accessToken,
   )
 }
 
@@ -209,13 +210,13 @@ async function clockIn(
   request: APIRequestContext,
   account: Account,
   orgId: string,
-  data: { employeeId: string; workDate: string; checkInAt: string }
+  data: { employeeId: string; workDate: string; checkInAt: string },
 ): Promise<AttendanceRecordListItem> {
   return apiPost<AttendanceRecordListItem>(
     request,
     `${RECORDS_BASE(orgId)}/clock-in`,
     data,
-    account.accessToken
+    account.accessToken,
   )
 }
 
@@ -224,49 +225,49 @@ async function clockOut(
   account: Account,
   orgId: string,
   recordId: string,
-  data: { checkOutAt: string }
+  data: { checkOutAt: string },
 ): Promise<AttendanceRecordListItem> {
   return apiPost<AttendanceRecordListItem>(
     request,
     `${RECORDS_BASE(orgId)}/${recordId}/clock-out`,
     data,
-    account.accessToken
+    account.accessToken,
   )
 }
 
 async function listRecords(
   request: APIRequestContext,
   account: Account,
-  orgId: string
+  orgId: string,
 ): Promise<{ items: AttendanceRecordListItem[]; total: number }> {
   return apiGet<{ items: AttendanceRecordListItem[]; total: number }>(
     request,
     RECORDS_BASE(orgId),
-    account.accessToken
+    account.accessToken,
   )
 }
 
 async function listCorrections(
   request: APIRequestContext,
   account: Account,
-  orgId: string
+  orgId: string,
 ): Promise<{ items: AttendanceCorrectionListItem[]; total: number }> {
   return apiGet<{ items: AttendanceCorrectionListItem[]; total: number }>(
     request,
     CORRECTIONS_BASE(orgId),
-    account.accessToken
+    account.accessToken,
   )
 }
 
 async function listHolidayCalendars(
   request: APIRequestContext,
   account: Account,
-  orgId: string
+  orgId: string,
 ): Promise<{ items: HolidayCalendarListItem[]; total: number }> {
   return apiGet<{ items: HolidayCalendarListItem[]; total: number }>(
     request,
     HOLIDAY_CALENDARS_BASE(orgId),
-    account.accessToken
+    account.accessToken,
   )
 }
 
@@ -280,13 +281,13 @@ async function createHoliday(
     nameEn: string
     nameAr: string
     paid: boolean
-  }
+  },
 ): Promise<HolidayListItem> {
   return apiPost<HolidayListItem>(
     request,
     HOLIDAYS_BASE(orgId),
     data,
-    account.accessToken
+    account.accessToken,
   )
 }
 
@@ -300,7 +301,7 @@ function localIsoDate(date: Date): string {
 
 function timeOfDay(date: Date): string {
   return `${String(date.getHours()).padStart(2, "0")}:${String(
-    date.getMinutes()
+    date.getMinutes(),
   ).padStart(2, "0")}`
 }
 
@@ -317,9 +318,7 @@ function earlierToday(minutes: number): string {
     now.getMonth(),
     now.getDate()
   ).getTime()
-  return timeOfDay(
-    new Date(Math.max(now.getTime() - minutes * 60_000, startOfDay))
-  )
+  return timeOfDay(new Date(Math.max(now.getTime() - minutes * 60_000, startOfDay)))
 }
 
 /** Local work-date + `HH:mm` as an ISO datetime, as the web lib builds it. */
@@ -332,7 +331,7 @@ async function pageAs(page: Page, account: Account): Promise<Page> {
   const memberPage = await page.context().newPage()
   await memberPage.addInitScript(
     (token) => localStorage.setItem("accessToken", token),
-    account.accessToken
+    account.accessToken,
   )
   return memberPage
 }
@@ -408,13 +407,13 @@ test.describe("hr attendance (real browser, real API, real database)", () => {
 
     await page.goto(`/organization/${org.id}/hr/attendance`)
     await expect(
-      page.getByRole("heading", { name: t("record.list.title") })
+      page.getByRole("heading", { name: t("record.list.title") }),
     ).toBeVisible()
     // Reads are not gated by the module, so the list renders empty; the
     // sidebar (server-driven) must not offer Attendance while HR is locked.
     await page.waitForLoadState("networkidle")
     await expect(
-      page.getByRole("link", { name: t("record.list.title"), exact: true })
+      page.getByRole("link", { name: t("record.list.title"), exact: true }),
     ).toHaveCount(0)
     // The shared DataTable renders the empty state twice (desktop table +
     // `md:hidden` mobile block); exactly one is visible per viewport.
@@ -425,7 +424,7 @@ test.describe("hr attendance (real browser, real API, real database)", () => {
     // crosses-midnight to "No", so only code and names are filled.
     await page.goto(`/organization/${org.id}/hr/shifts`)
     await expect(
-      page.getByRole("heading", { name: t("shift.list.title") })
+      page.getByRole("heading", { name: t("shift.list.title") }),
     ).toBeVisible()
     await page.getByRole("button", { name: t("actions.create") }).click()
     const dialog = page.getByRole("dialog")
@@ -438,7 +437,7 @@ test.describe("hr attendance (real browser, real API, real database)", () => {
       .getByRole("button", { name: t("shift.create.submitLabel") })
       .click()
     await expect(dialog.getByRole("alert")).toContainText(
-      t("errors.HR_SHIFT_MODULE_DISABLED")
+      t("errors.HR_SHIFT_MODULE_DISABLED"),
     )
 
     // Nothing was created.
@@ -479,7 +478,7 @@ test.describe("hr attendance (real browser, real API, real database)", () => {
 
     await page.goto(`/organization/${org.id}/hr/attendance`)
     await expect(
-      page.getByRole("heading", { name: t("record.list.title") })
+      page.getByRole("heading", { name: t("record.list.title") }),
     ).toBeVisible()
 
     // Pick the employee on the Today board. The picker is an
@@ -512,16 +511,14 @@ test.describe("hr attendance (real browser, real API, real database)", () => {
     await expect
       .poll(async () =>
         (await listRecords(request, account, org.id)).items.find(
-          (item) => item.employeeId === employee.id
-        )
+          (item) => item.employeeId === employee.id,
+        ),
       )
       .toMatchObject({ status: "OPEN", workDate })
     await snap(page, testInfo, "attendance-today-open-en-light-desktop")
 
     // Clock out from the Today board at the current time.
-    await todayBoard
-      .getByRole("button", { name: t("actions.clockOut") })
-      .click()
+    await todayBoard.getByRole("button", { name: t("actions.clockOut") }).click()
     const clockOutDialog = page.getByRole("dialog")
     await clockOutDialog
       .getByLabel(t("fields.checkOutAt.label"))
@@ -535,8 +532,8 @@ test.describe("hr attendance (real browser, real API, real database)", () => {
     await expect
       .poll(async () =>
         (await listRecords(request, account, org.id)).items.find(
-          (item) => item.employeeId === employee.id
-        )
+          (item) => item.employeeId === employee.id,
+        ),
       )
       .toMatchObject({ status: "CLOSED" })
     await snap(page, testInfo, "attendance-today-closed-en-light-desktop")
@@ -554,7 +551,7 @@ test.describe("hr attendance (real browser, real API, real database)", () => {
 
     await page.goto(`/organization/${org.id}/hr/shifts`)
     await expect(
-      page.getByRole("heading", { name: t("shift.list.title") })
+      page.getByRole("heading", { name: t("shift.list.title") }),
     ).toBeVisible()
     await page.getByRole("button", { name: t("actions.create") }).click()
     const dialog = page.getByRole("dialog")
@@ -572,12 +569,12 @@ test.describe("hr attendance (real browser, real API, real database)", () => {
     await expect
       .poll(async () =>
         (await listShifts(request, account, org.id)).items.some(
-          (item) => item.code === code
-        )
+          (item) => item.code === code,
+        ),
       )
       .toBe(true)
     const shift = (await listShifts(request, account, org.id)).items.find(
-      (item) => item.code === code
+      (item) => item.code === code,
     )
     if (!shift) throw new Error(`shift ${code} not found after create`)
 
@@ -589,28 +586,26 @@ test.describe("hr attendance (real browser, real API, real database)", () => {
     await snap(page, testInfo, "attendance-shift-detail-en-light-desktop")
     await page.getByRole("button", { name: t("actions.edit") }).click()
     const editDialog = page.getByRole("dialog")
-    await editDialog
-      .getByLabel(t("fields.nameEn.label"))
-      .fill(`${nameEn} Edited`)
+    await editDialog.getByLabel(t("fields.nameEn.label")).fill(`${nameEn} Edited`)
     await editDialog
       .getByRole("button", { name: t("shift.update.submitLabel") })
       .click()
     // The edited name is the detail heading and also a <dd> in the detail
     // pane, so assert on the heading rather than an unscoped getByText.
     await expect(
-      page.getByRole("heading", { name: `${nameEn} Edited` })
+      page.getByRole("heading", { name: `${nameEn} Edited` }),
     ).toBeVisible()
 
     // Deactivate from the detail page; the Activate button takes its place.
     await page.getByRole("button", { name: t("actions.deactivate") }).click()
     await expect(
-      page.getByRole("button", { name: t("actions.activate") })
+      page.getByRole("button", { name: t("actions.activate") }),
     ).toBeVisible()
     await expect
       .poll(async () =>
         (await listShifts(request, account, org.id)).items.find(
-          (item) => item.id === shift.id
-        )
+          (item) => item.id === shift.id,
+        ),
       )
       .toMatchObject({ status: "INACTIVE" })
   })
@@ -666,7 +661,7 @@ test.describe("hr attendance (real browser, real API, real database)", () => {
     // rendered in the list and in the detail pane.
     await expect(page.getByRole("table").getByText(reason)).toBeVisible()
     await expect(
-      page.getByText(t("labels.correctionStatuses.PENDING")).first()
+      page.getByText(t("labels.correctionStatuses.PENDING")).first(),
     ).toBeVisible()
     await snap(page, testInfo, "attendance-corrections-en-light-desktop")
 
@@ -676,8 +671,8 @@ test.describe("hr attendance (real browser, real API, real database)", () => {
     await expect
       .poll(async () =>
         (await listCorrections(request, account, org.id)).items.some(
-          (item) => item.recordId === record.id
-        )
+          (item) => item.recordId === record.id,
+        ),
       )
       .toBe(true)
     const correction = (
@@ -713,16 +708,15 @@ test.describe("hr attendance (real browser, real API, real database)", () => {
       .click()
     // The server's refusal message has no trailing full stop, while the
     // web copy string ends with one — match the shared stem.
-    const refusal = t("errors.HR_ATTENDANCE_CORRECTION_SELF_APPROVAL").replace(
-      /\.$/,
-      ""
-    )
+    const refusal = t(
+      "errors.HR_ATTENDANCE_CORRECTION_SELF_APPROVAL",
+    ).replace(/\.$/, "")
     await expect(decideDialog.getByRole("alert")).toContainText(refusal)
     await expect
       .poll(async () =>
         (await listCorrections(request, account, org.id)).items.find(
-          (item) => item.id === correction.id
-        )
+          (item) => item.id === correction.id,
+        ),
       )
       .toMatchObject({ status: "PENDING" })
   })
@@ -742,7 +736,7 @@ test.describe("hr attendance (real browser, real API, real database)", () => {
     // Create the calendar in the UI, from the Calendars tab.
     await page.goto(`/organization/${org.id}/hr/holidays`)
     await expect(
-      page.getByRole("heading", { name: t("holiday.list.title") })
+      page.getByRole("heading", { name: t("holiday.list.title") }),
     ).toBeVisible()
     await page
       .getByRole("tab", { name: t("holiday.list.resourceTabs.calendars") })
@@ -765,8 +759,8 @@ test.describe("hr attendance (real browser, real API, real database)", () => {
     await expect
       .poll(async () =>
         (await listHolidayCalendars(request, account, org.id)).items.some(
-          (item) => item.code === calendarCode
-        )
+          (item) => item.code === calendarCode,
+        ),
       )
       .toBe(true)
     const calendar = (
@@ -825,18 +819,20 @@ test.describe("hr attendance (real browser, real API, real database)", () => {
     }, account.accessToken)
     await arPage.goto(`/organization/${org.id}/hr/attendance`)
     await expect(
-      arPage.getByRole("heading", { name: tAr("record.list.title") })
+      arPage.getByRole("heading", { name: tAr("record.list.title") }),
     ).toBeVisible()
     await expect
       .poll(async () => arPage.evaluate(() => document.documentElement.dir))
       .toBe("rtl")
-    await expect(arPage.getByText(tAr("record.list.description"))).toBeVisible()
+    await expect(
+      arPage.getByText(tAr("record.list.description")),
+    ).toBeVisible()
     await expect(arPage.getByText(tAr("today.title"))).toBeVisible()
     await snap(arPage, testInfo, "attendance-list-ar-light-desktop")
 
     await arPage.goto(`/organization/${org.id}/hr/shifts`)
     await expect(
-      arPage.getByRole("heading", { name: tAr("shift.list.title") })
+      arPage.getByRole("heading", { name: tAr("shift.list.title") }),
     ).toBeVisible()
   })
 
@@ -859,7 +855,7 @@ test.describe("hr attendance (real browser, real API, real database)", () => {
       account,
       org.id,
       inviteeIdentifier,
-      viewerRoleId
+      viewerRoleId,
     )
     await acceptInvitation(request, member, invitation.id)
 
@@ -868,15 +864,17 @@ test.describe("hr attendance (real browser, real API, real database)", () => {
     const memberPage = await pageAs(page, member)
     await memberPage.goto(`/organization/${org.id}/hr/attendance`)
     await expect(
-      memberPage.getByRole("heading", { name: t("record.list.title") })
+      memberPage.getByRole("heading", { name: t("record.list.title") }),
     ).toBeVisible()
     // No read_all: the scope note explains the list is scoped to the viewer.
-    await expect(memberPage.getByText(t("record.list.scopeNote"))).toBeVisible()
     await expect(
-      memberPage.getByRole("button", { name: t("actions.create") })
+      memberPage.getByText(t("record.list.scopeNote")),
+    ).toBeVisible()
+    await expect(
+      memberPage.getByRole("button", { name: t("actions.create") }),
     ).toHaveCount(0)
     await expect(
-      memberPage.getByRole("button", { name: t("actions.clockIn") })
+      memberPage.getByRole("button", { name: t("actions.clockIn") }),
     ).toHaveCount(0)
     await snap(memberPage, testInfo, "attendance-list-viewer-en-light-desktop")
   })
@@ -936,7 +934,7 @@ test.describe("hr attendance (real browser, real API, real database)", () => {
           localStorage.setItem("i18nextLng", locale)
           localStorage.setItem("theme", theme)
         },
-        [account.accessToken, variant.locale, variant.theme]
+        [account.accessToken, variant.locale, variant.theme],
       )
       await variantPage.goto(`/organization/${org.id}/hr/attendance`)
       await expect(
@@ -945,16 +943,20 @@ test.describe("hr attendance (real browser, real API, real database)", () => {
             variant.locale === "ar"
               ? tAr("record.list.title")
               : t("record.list.title"),
-        })
+        }),
       ).toBeVisible()
       if (variant.locale === "ar") {
         await expect
           .poll(async () =>
-            variantPage.evaluate(() => document.documentElement.dir)
+            variantPage.evaluate(() => document.documentElement.dir),
           )
           .toBe("rtl")
       }
-      await snap(variantPage, testInfo, `attendance-list-${variant.name}`)
+      await snap(
+        variantPage,
+        testInfo,
+        `attendance-list-${variant.name}`,
+      )
 
       // The attendance list (Today board + records table) has no axe
       // violations; screenshots are attached by the Playwright reporter.
@@ -962,7 +964,7 @@ test.describe("hr attendance (real browser, real API, real database)", () => {
         .withTags(["wcag2a", "wcag2aa"])
         .analyze()
       expect(
-        listAxe.violations.map((v) => ({ id: v.id, first: v.nodes[0]?.target }))
+        listAxe.violations.map((v) => ({ id: v.id, first: v.nodes[0]?.target })),
       ).toEqual([])
 
       // The shifts list with the create dialog open has none either.
@@ -973,7 +975,7 @@ test.describe("hr attendance (real browser, real API, real database)", () => {
             variant.locale === "ar"
               ? tAr("shift.list.title")
               : t("shift.list.title"),
-        })
+        }),
       ).toBeVisible()
       await variantPage
         .getByRole("button", {
@@ -988,7 +990,7 @@ test.describe("hr attendance (real browser, real API, real database)", () => {
       await snap(
         variantPage,
         testInfo,
-        `attendance-shift-dialog-${variant.name}`
+        `attendance-shift-dialog-${variant.name}`,
       )
       const dialogAxe = await new AxeBuilder({ page: variantPage })
         .withTags(["wcag2a", "wcag2aa"])
@@ -997,7 +999,7 @@ test.describe("hr attendance (real browser, real API, real database)", () => {
         dialogAxe.violations.map((v) => ({
           id: v.id,
           first: v.nodes[0]?.target,
-        }))
+        })),
       ).toEqual([])
       await variantPage.close()
     }
