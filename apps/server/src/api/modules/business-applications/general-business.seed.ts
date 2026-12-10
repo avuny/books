@@ -26,6 +26,26 @@ import {
 export { deriveGeneralBusinessComposition }
 export type { GeneralBusinessMode, GeneralBusinessSection }
 
+export interface GeneralBusinessSeedSummary {
+  /**
+   * `created` on the run that wrote version 1.
+   * `unchanged` when the stored composition already equals the derived one.
+   * `skipped` when the application exists with different content (an admin
+   * edited it, or a catalog change moved the derivation): the seed never
+   * overwrites admin-owned data, and a catalog change becomes a new version
+   * rather than a silent edit (BA-D3, BA-D11, SPEC 5.3 rule 5).
+   */
+  status: "created" | "unchanged" | "skipped"
+  applicationId: string | null
+  versionId: string | null
+  versionNumber: number | null
+  catalogSnapshotId: string | null
+  modes: number
+  sections: number
+  modules: number
+  reason?: string
+}
+
 const countSections = (composition: readonly GeneralBusinessMode[]) =>
   composition.reduce((total, mode) => total + mode.sections.length, 0)
 

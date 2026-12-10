@@ -30,6 +30,7 @@ import {
   assignDraftModule,
   createApplication,
   publishVersion,
+  setDraftModules,
   upsertDraftMode,
   upsertDraftSection,
 } from "./platform-business-application.service.js"
@@ -158,6 +159,13 @@ beforeAll(async () => {
   )
   if (!created.success) throw new Error(`createApplication: ${created.error}`)
   appId = created.data.application.id
+
+  // The version's allow-list first: a module can only be assigned to a section if the version lists it.
+  const allowed = [
+    ...new Set(composition.flatMap((m) => m.sections.flatMap((s) => [...s.moduleKeys]))),
+  ]
+  const allowedDone = await setDraftModules(db, admin, appId, allowed, ctx)
+  if (!allowedDone.success) throw new Error(`allow-list: ${allowedDone.error}`)
 
   // Compose it exactly as the seed derives it, through the editor's own operations.
   for (const mode of composition) {
