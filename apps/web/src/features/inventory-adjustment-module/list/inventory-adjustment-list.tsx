@@ -312,14 +312,15 @@ export function InventoryAdjustmentList({
           <DataTablePagination
             {...paginationProps}
             copy={{
-              navLabel: "Pagination",
-              previous: "Previous",
-              next: "Next",
-              rowsPerPage: "Rows per page",
+              navLabel: t("pagination.nav"),
+              previous: t("pagination.previous"),
+              next: t("pagination.next"),
+              rowsPerPage: t("pagination.rowsPerPage"),
               summary: ({ from, to, total: count }) =>
                 t("pagination.showing", { from, to, total: count }),
-              pageOf: (page, count) => `${page} / ${count}`,
-              pageLabel: (page) => `Page ${page}`,
+              pageOf: (page, pageCount) =>
+                t("pagination.pageOf", { page, pageCount }),
+              pageLabel: (page) => t("pagination.goTo", { page }),
             }}
           />
         }

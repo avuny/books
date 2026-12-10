@@ -34,6 +34,7 @@ import { StatusProgress } from "@workspace/ui/blocks/ui/status-progress"
 import { ADJUSTMENT_PROGRESS_STEPS, adjustmentProgress } from "../lib/status-progress"
 import { formatDateOnly } from "../lib/format-date"
 import { formatStockMovementLabel } from "../lib/stock-movement-label"
+import { useInventoryAdjustmentLabels } from "../lib/use-inventory-adjustment-labels"
 import type {
   InventoryAdjustmentDto,
   InventoryAdjustmentStatus,
@@ -118,6 +119,12 @@ export function InventoryAdjustmentDetailsView({
   onDelete,
 }: InventoryAdjustmentDetailsViewProps) {
   const { getTypeLabel } = useStockMovementLabels()
+  const { getReasonLabel } = useInventoryAdjustmentLabels()
+  // System reasons resolve per locale from labels.reasons.<code>; the stored
+  // name is the fallback (and the only name custom org reasons have) (#1197).
+  const reasonLabel = adjustment?.reasonCode
+    ? getReasonLabel(adjustment.reasonCode, adjustment.reasonName ?? undefined)
+    : adjustment?.reasonName
   if (isLoading) {
     return (
       <div className="space-y-6" aria-busy="true">
@@ -238,7 +245,7 @@ export function InventoryAdjustmentDetailsView({
               {adjustment.reasonName && (
                 <span className="flex items-center gap-1">
                   <Tag className="size-3.5" />
-                  <span>{adjustment.reasonName}</span>
+                  <span>{reasonLabel}</span>
                 </span>
               )}
             </div>
@@ -387,7 +394,7 @@ export function InventoryAdjustmentDetailsView({
               <span className="text-muted-foreground">{copy.reason}</span>
               <div className="flex items-center gap-1.5">
                 <span className="font-medium text-foreground">
-                  {adjustment.reasonName || adjustment.reasonId}
+                  {reasonLabel || adjustment.reasonId}
                 </span>
                 {adjustment.reasonCode && (
                   <Badge variant="outline" className="font-mono text-xs">

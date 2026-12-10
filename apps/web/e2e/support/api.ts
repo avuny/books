@@ -123,13 +123,34 @@ export interface Organization {
   name: string
 }
 
-/** Arrange helper: creates an organization through the real API. */
+export interface CreateOrganizationOptions {
+  /**
+   * Switch sales and purchasing on once the organization exists. On by default: the specs that open
+   * their screens arrange their data through the API and never switch the module on themselves, and
+   * the locked-module guard (#1080) refuses a screen whose module is off. The browser run has
+   * `API_MODULE_GATE` off, so those writes were accepted while the screen was refused.
+   *
+   * A spec that asserts what a fresh organization does *not* have passes `false`: the dashboard
+   * without money widgets, or a module that is off rather than winding down. Switching an enabled
+   * module off lands it in `winding_down`, where reads stay open by design, so a spec that needs the
+   * `off` state has to start from an organization that never had the module on.
+   */
+  switchOnModules?: boolean
+}
+
+/**
+ * Arrange helper: creates an organization through the real API.
+ *
+ * This is a suite arrangement, not a product default: a spec that needs a module off says so itself
+ * with `switchModuleOff`, or creates the organization with `switchOnModules: false`.
+ */
 export async function createOrganization(
   request: APIRequestContext,
-  account: Account
+  account: Account,
+  options: CreateOrganizationOptions = {}
 ): Promise<Organization> {
   const id = uniqueId()
-  return post<Organization>(
+  const org = await post<Organization>(
     request,
     "/organizations",
     {
@@ -141,6 +162,87 @@ export async function createOrganization(
     },
     account.accessToken
   )
+  // Through the real API, and through the helper that throws on a refusal, so a failed switch fails
+  // the test instead of leaving the organization half arranged.
+  if (options.switchOnModules ?? true) {
+    for (const key of ["sales", "purchasing"] as const) {
+      await setModule(request, account, org.id, key, true)
+    }
+  }
+  return org
+}
+
+export interface OrganizationModule {
+  key: string
+  state: string
+  entitled: boolean
+  switchedOn: boolean
+  dependsOn: string[]
+}
+
+/** The module states an organization resolves, as the web client reads them. */
+export async function listOrganizationModules(
+  request: APIRequestContext,
+  account: Account,
+  orgId: string
+): Promise<OrganizationModule[]> {
+  const data = await get<{ modules: OrganizationModule[] }>(
+    request,
+    `/organizationModule/organizations/${orgId}/modules`,
+    account.accessToken
+  )
+  return data.modules
+}
+
+/**
+ * Switches a module off, and every module that depends on it first.
+ *
+ * The organizations this suite creates are entitled to every module (the e2e default plan in
+ * apps/server/src/api/test-support/database.ts), so a spec that asserts the module-off answer
+ * states it here instead of inheriting it from a plan that lacks the module. Dependents go first
+ * because the API refuses to switch off a module that another enabled module depends on.
+ */
+export async function switchModuleOff(
+  request: APIRequestContext,
+  account: Account,
+  orgId: string,
+  key: string
+): Promise<void> {
+  const modules = await listOrganizationModules(request, account, orgId)
+  const enabledDependents = (moduleKey: string): string[] =>
+    modules
+      .filter(
+        (module) =>
+          module.dependsOn.includes(moduleKey) && module.state === "enabled"
+      )
+      .flatMap((module) => [...enabledDependents(module.key), module.key])
+  for (const moduleKey of [...new Set(enabledDependents(key))]) {
+    await setModule(request, account, orgId, moduleKey, false)
+  }
+  await setModule(request, account, orgId, key, false)
+}
+
+/** Switches one module on or off through the real API, for the specs that arrange module state. */
+export async function setModule(
+  request: APIRequestContext,
+  account: Account,
+  orgId: string,
+  key: string,
+  enabled: boolean
+): Promise<void> {
+  const res = await request.put(
+    `${API_URL}/api/organizationModule/organizations/${orgId}/modules/${key}`,
+    {
+      data: { enabled },
+      headers: { authorization: `Bearer ${account.accessToken}` },
+    }
+  )
+  const body = (await res.json()) as Envelope<unknown>
+  if (!res.ok() || !body.success) {
+    throw new Error(
+      `PUT modules/${key} ${enabled ? "on" : "off"} failed: ${res.status()} ${JSON.stringify(body)}`
+    )
+  }
 }
 
 export interface LeadListItem {
@@ -626,4 +728,204 @@ export async function createActiveTestTaxCode(
     account.accessToken
   )
   return created
+}
+
+/* ------------------------- HR 08 Recruitment (#472) ------------------------- */
+
+export interface PositionItem {
+  id: string
+  orgId: string
+  code: string
+  titleEn: string
+  titleAr: string
+}
+
+/** Arrange helper: creates an org-structure position through the real API. */
+export async function createPosition(
+  request: APIRequestContext,
+  account: Account,
+  orgId: string,
+  data: { code: string; titleEn: string; titleAr: string }
+): Promise<PositionItem> {
+  return post<PositionItem>(
+    request,
+    `/orgStructure/organizations/${orgId}/hr/positions`,
+    data,
+    account.accessToken
+  )
+}
+
+export interface JobOpeningItem {
+  id: string
+  orgId: string
+  positionId: string
+  status: string
+  headcount: number | null
+  hiredCount: number
+  remainingCount: number | null
+  createdAt: string
+}
+
+export async function listJobOpenings(
+  request: APIRequestContext,
+  account: Account,
+  orgId: string
+): Promise<{ items: JobOpeningItem[]; total: number }> {
+  return get<{ items: JobOpeningItem[]; total: number }>(
+    request,
+    `/recruitment/organizations/${orgId}/hr/recruitment/openings`,
+    account.accessToken
+  )
+}
+
+/** Arrange helper: creates a job opening through the real API (needs hr_recruitment enabled). */
+export async function createJobOpening(
+  request: APIRequestContext,
+  account: Account,
+  orgId: string,
+  data: {
+    positionId: string
+    headcount?: number | null
+    descriptionEn?: string | null
+    descriptionAr?: string | null
+  }
+): Promise<JobOpeningItem> {
+  return post<JobOpeningItem>(
+    request,
+    `/recruitment/organizations/${orgId}/hr/recruitment/openings`,
+    data,
+    account.accessToken
+  )
+}
+
+export async function openJobOpening(
+  request: APIRequestContext,
+  account: Account,
+  orgId: string,
+  jobOpeningId: string
+): Promise<JobOpeningItem> {
+  return postNoBody<JobOpeningItem>(
+    request,
+    `/recruitment/organizations/${orgId}/hr/recruitment/openings/${jobOpeningId}/open`,
+    account.accessToken
+  )
+}
+
+export interface ApplicantItem {
+  id: string
+  orgId: string
+  fullName: string | null
+  email: string | null
+  phone: string | null
+  source: string | null
+  status: string
+  createdAt: string
+}
+
+export async function listApplicants(
+  request: APIRequestContext,
+  account: Account,
+  orgId: string
+): Promise<{ items: ApplicantItem[]; total: number }> {
+  return get<{ items: ApplicantItem[]; total: number }>(
+    request,
+    `/recruitment/organizations/${orgId}/hr/applicants`,
+    account.accessToken
+  )
+}
+
+/** Arrange helper: creates an applicant through the real API. */
+export async function createApplicant(
+  request: APIRequestContext,
+  account: Account,
+  orgId: string,
+  data: {
+    fullName: string
+    email?: string | null
+    phone?: string | null
+    source?: string | null
+  }
+): Promise<{ applicant: ApplicantItem; duplicateWarning: unknown[] }> {
+  return post<{ applicant: ApplicantItem; duplicateWarning: unknown[] }>(
+    request,
+    `/recruitment/organizations/${orgId}/hr/applicants`,
+    data,
+    account.accessToken
+  )
+}
+
+export interface ApplicationItem {
+  id: string
+  orgId: string
+  applicantId: string
+  openingId: string
+  stage: string
+  rejectionReason: string | null
+  employeeId: string | null
+  createdAt: string
+}
+
+export async function listApplications(
+  request: APIRequestContext,
+  account: Account,
+  orgId: string,
+  openingId?: string
+): Promise<{ items: ApplicationItem[]; total: number }> {
+  return get<{ items: ApplicationItem[]; total: number }>(
+    request,
+    `/recruitment/organizations/${orgId}/hr/applications${openingId ? `?openingId=${openingId}` : ""}`,
+    account.accessToken
+  )
+}
+
+/** Arrange helper: creates an application through the real API (consent is captured here, D-REC-12). */
+export async function createApplication(
+  request: APIRequestContext,
+  account: Account,
+  orgId: string,
+  data: { applicantId: string; openingId: string; consentGiven: boolean }
+): Promise<ApplicationItem> {
+  return post<ApplicationItem>(
+    request,
+    `/recruitment/organizations/${orgId}/hr/applications`,
+    data,
+    account.accessToken
+  )
+}
+
+export async function moveApplication(
+  request: APIRequestContext,
+  account: Account,
+  orgId: string,
+  applicationId: string,
+  data: { stage: string; reason?: string | null }
+): Promise<ApplicationItem> {
+  return post<ApplicationItem>(
+    request,
+    `/recruitment/organizations/${orgId}/hr/applications/${applicationId}/move`,
+    data,
+    account.accessToken
+  )
+}
+
+/** Arrange helper: hires an application through the real API (creates the DRAFT employee exactly once, D-REC-8). */
+export async function hireApplication(
+  request: APIRequestContext,
+  account: Account,
+  orgId: string,
+  applicationId: string,
+  data: {
+    firstNameEn: string
+    lastNameEn: string
+    firstNameAr: string
+    lastNameAr: string
+    hireDate: string
+  }
+): Promise<{ application: ApplicationItem; employeeId: string }> {
+  return post<{ application: ApplicationItem; employeeId: string }>(
+    request,
+    `/recruitment/organizations/${orgId}/hr/applications/${applicationId}/hire`,
+    data,
+    account.accessToken
+  )
 }

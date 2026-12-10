@@ -280,6 +280,8 @@ export const StockSnapshotDtoSchema = z.object({
   itemId: id,
   locationId: id,
   batchId: id.nullable(),
+  /** True when the item is batch-tracked and no batch was given: the quantities are the location total, and a batch is still required before posting. */
+  batchRequired: z.boolean(),
   baseUnitId: id,
   selectedUnitId: id,
   conversionFactor: z.string(),

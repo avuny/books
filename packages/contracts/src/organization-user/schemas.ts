@@ -7,6 +7,10 @@ import {
   ORG_USER_DEFAULT_PAGE_SIZE,
   ORG_USER_MAX_PAGE_SIZE,
   ORG_USER_SEARCH_MAX_LENGTH,
+  POS_PIN_MAX_LENGTH,
+  POS_PIN_MIN_LENGTH,
+  POS_PIN_PATTERN,
+  POS_PIN_STATUSES,
 } from "./constants.js"
 
 /** Internal enum – kept for ownership-transfer internals; NOT exposed on public DTOs. */
@@ -119,3 +123,52 @@ export const OrganizationUserOffsetListResponseSchema = z.object({
 export type OrganizationUserOffsetListResponse = z.infer<
   typeof OrganizationUserOffsetListResponseSchema
 >
+
+/* ---------- POS PIN credentials ---------- */
+
+export const PosPinInputSchema = z
+  .string()
+  .trim()
+  .min(POS_PIN_MIN_LENGTH)
+  .max(POS_PIN_MAX_LENGTH)
+  .regex(POS_PIN_PATTERN)
+
+export const PosPinStatusEnumSchema = z.enum(POS_PIN_STATUSES)
+
+/** Public PIN status DTO — never exposes pinHash, salt, or server pepper. */
+export const PosPinStatusDtoSchema = z.object({
+  orgId: z.string().uuid(),
+  memberId: z.string().uuid(),
+  isEligible: z.boolean(),
+  status: PosPinStatusEnumSchema,
+  enrolledAt: z.string().datetime().nullable(),
+  updatedAt: z.string().datetime().nullable(),
+  revokedAt: z.string().datetime().nullable(),
+  resetAt: z.string().datetime().nullable(),
+  lockedUntil: z.string().datetime().nullable(),
+  failedAttempts: z.number().int().min(0),
+})
+export type PosPinStatusDto = z.infer<typeof PosPinStatusDtoSchema>
+
+export const SetPosPinEligibilitySchema = z.object({
+  isPosPinEligible: z.boolean(),
+})
+export type SetPosPinEligibilityInput = z.infer<
+  typeof SetPosPinEligibilitySchema
+>
+
+export const EnrollPosPinSchema = z.object({
+  pin: PosPinInputSchema,
+})
+export type EnrollPosPinInput = z.infer<typeof EnrollPosPinSchema>
+
+export const ChangePosPinSchema = z
+  .object({
+    currentPin: PosPinInputSchema,
+    newPin: PosPinInputSchema,
+  })
+  .refine((d) => d.currentPin !== d.newPin, {
+    path: ["newPin"],
+    message: "New PIN must differ from current PIN",
+  })
+export type ChangePosPinInput = z.infer<typeof ChangePosPinSchema>

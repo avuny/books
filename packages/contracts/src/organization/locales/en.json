@@ -308,6 +308,13 @@
     "inUseHeading": "This module can't be switched off yet.",
     "state": {
       "locked": "Locked"
+    },
+    "gate": {
+      "lockedTitle": "{module} is not included in your plan",
+      "offTitle": "{module} is switched off",
+      "lockedBody": "Your plan does not include this area, so nothing here can be saved yet.",
+      "offBody": "Switch this module on in Settings > Modules to use this area.",
+      "action": "Open Settings > Modules"
     }
   },
   "sidebar": {

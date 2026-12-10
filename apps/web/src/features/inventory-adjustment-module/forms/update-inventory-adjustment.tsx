@@ -23,6 +23,7 @@ import {
   type UpdateInventoryAdjustmentFormValues,
 } from "./update-inventory-adjustment-form"
 import { useInventoryAdjustmentFormCopy } from "./use-inventory-adjustment-form-copy"
+import { useInventoryAdjustmentLabels } from "../lib/use-inventory-adjustment-labels"
 
 type UpdateInventoryAdjustmentProps = {
   orgId: string
@@ -54,6 +55,7 @@ export function UpdateInventoryAdjustment({
   )
   const updateMutation = useUpdateInventoryAdjustmentMutation(orgId)
   const copy = useInventoryAdjustmentFormCopy("update")
+  const { getReasonLabel } = useInventoryAdjustmentLabels()
   const itemComboboxCopy = useAsyncComboboxCopy()
 
   const { options: warehouseOptions } = useWarehouseOptions(orgId)
@@ -75,11 +77,14 @@ export function UpdateInventoryAdjustment({
     () =>
       reasons.map((r) => ({
         value: r.id,
-        label: r.name,
+        // System reasons resolve per locale from labels.reasons.<code> (the
+        // contracts constants carry both names); custom org reasons keep the
+        // name they were created with (#1197).
+        label: r.isSystem ? getReasonLabel(r.code, r.name) : r.name,
         code: r.code,
         direction: r.direction,
       })),
-    [reasons]
+    [reasons, getReasonLabel]
   )
 
   // Pre-load units and batches for any existing lines on the adjustment

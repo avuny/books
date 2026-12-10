@@ -1,16 +1,26 @@
+import { execFileSync } from "node:child_process"
 import { mkdir, stat, writeFile } from "node:fs/promises"
 import { resolve } from "node:path"
 import { chromium, expect, request as requestFactory, test } from "@playwright/test"
 
-import { createOrganization, registerAccount } from "../support/api.ts"
+import {
+  acceptInvitation,
+  createOrganization,
+  getViewerRoleId,
+  inviteMember,
+  registerAccount,
+  setModule,
+  uniqueId,
+} from "../support/api.ts"
 import { copyLocale } from "../support/copy.ts"
 import {
   seedAdjustmentWithDifference,
   seedConfirmedAdjustmentWithDifference,
 } from "../support/inventory-adjustment.ts"
+import { seedDraftInvoice } from "../support/sales.ts"
 import { seedWorkspaceApplication } from "../support/workspace.ts"
 import { expectCaptureSettled, expectScreenRendered } from "./assert-rendered.ts"
-import { API_URL, WEB_URL, WEB_ROOT } from "../support/env.ts"
+import { API_URL, REPO_ROOT, WEB_URL, WEB_ROOT } from "../support/env.ts"
 
 /**
  * Screenshots for the UI review rule (2026-12-03, #479): a UI PR does not merge without
@@ -356,6 +366,16 @@ test("capture the tenant app", async () => {
     )
     await page.waitForLoadState("networkidle")
     await expectCaptureSettled(page, "modules-blocked", READY_TIMEOUT_MS)
+    // This organization has sales and purchasing switched on (createOrganization), and both
+    // depend on inventory, so the switch refuses an enabled dependent before it asks the module's
+    // own facts. Switch the dependents off first, so the refusal this artifact exists to prove is
+    // the inventory one, with the blocker the capture fixture supplies.
+    await setModule(api, account, organization.id, "sales", false)
+    await setModule(api, account, organization.id, "purchasing", false)
+    // The page was loaded before those two switches, so without this reload the picture shows
+    // them on beside a refusal that is only reachable with them off (#1247).
+    await page.reload()
+    await page.waitForLoadState("networkidle")
     await page.getByRole("switch", { name: /inventory/i }).first().click()
     // Assert the blocker the fixture produces, not just any alert: a generic failure alert would
     // otherwise let this artifact look right while the list it exists to prove is empty.
@@ -378,6 +398,180 @@ test("capture the tenant app", async () => {
       bytes: size,
     })
     console.log(`captured en light desktop modules-blocked (${size} bytes)`)
+    await context.close()
+  }
+
+
+  // The dashboard for the two roles a money figure decides (#1224). The harness registers a fresh
+  // owner and has never invited anybody, so no artifact could show the role the fix is for: the
+  // money tiles and the Recent activity Amount column hid from a Viewer while the same screen still
+  // printed $400.00 twice. This seeds a posted invoice on the populated organization so there is a
+  // figure to withhold, invites a real Viewer with the system role, and photographs the same
+  // dashboard as both roles - the owner's pictures are the control that the figure is there at all,
+  // and the viewer's are the evidence that it does not reach the role without read_financial.
+  //
+  // Two invoices, not one, because the screen has two widgets that carry a figure. Recent activity
+  // reads the posted invoice. To do reads only what is past its due date, so an invoice left on the
+  // payment term fills nothing and the To do widget photographs empty in both roles - which proves
+  // nothing about the widget either way. The second invoice is therefore due in the past.
+  execFileSync(
+    "pnpm",
+    [
+      "--filter",
+      "@avuny/books-server",
+      "exec",
+      "tsx",
+      "src/api/test-support/dashboard-e2e-fixture.ts",
+      populated.id,
+    ],
+    { cwd: REPO_ROOT, stdio: "pipe" }
+  )
+  const moneyInvoice = await seedDraftInvoice(api, account, populated.id)
+  const posted = await api.post(
+    `${API_URL}/api/salesInvoice/organizations/${populated.id}/sales-invoices/${moneyInvoice.invoiceId}/post`,
+    {
+      headers: { authorization: `Bearer ${account.accessToken}` },
+      data: {},
+    }
+  )
+  if (!posted.ok()) {
+    throw new Error(`capture invoice post: ${posted.status()} ${await posted.text()}`)
+  }
+  // Invoiced 40 days ago and due 20 days ago: a real overdue receivable, and the due date still
+  // falls after the invoice date so nothing about the row is nonsense to the person reading the shot.
+  const dayMs = 24 * 60 * 60 * 1000
+  const iso = (msAgo: number) => new Date(Date.now() - msAgo * dayMs).toISOString().slice(0, 10)
+  const overdueInvoiceDate = iso(40)
+  const overdueDueDate = iso(20)
+  const overdueInvoice = await seedDraftInvoice(api, account, populated.id, {
+    invoiceDate: overdueInvoiceDate,
+    dueDate: overdueDueDate,
+  })
+  const overduePosted = await api.post(
+    `${API_URL}/api/salesInvoice/organizations/${populated.id}/sales-invoices/${overdueInvoice.invoiceId}/post`,
+    {
+      headers: { authorization: `Bearer ${account.accessToken}` },
+      data: {},
+    }
+  )
+  if (!overduePosted.ok()) {
+    throw new Error(
+      `capture overdue invoice post: ${overduePosted.status()} ${await overduePosted.text()}`
+    )
+  }
+  console.log(
+    `seeded an overdue posted invoice (invoiced ${overdueInvoiceDate}, due ${overdueDueDate}) for the To do widget`
+  )
+  const viewerRoleId = await getViewerRoleId(api, account, populated.id)
+  const viewerIdentifier = `e2e-viewer-${uniqueId()}@example.com`
+  // The invitee has to exist before the invitation: an invitation is targeted at the invitee's
+  // user id, so inviting an address nobody has registered yet and then accepting it answers
+  // 404 ORGANIZATION_INVITATION_NOT_FOUND (run 48504917557 failed exactly there).
+  const viewer = await registerAccount(api, viewerIdentifier)
+  const invitation = await inviteMember(
+    api,
+    account,
+    populated.id,
+    viewerIdentifier,
+    viewerRoleId
+  )
+  await acceptInvitation(api, viewer, invitation.id)
+
+  for (const locale of LOCALES) {
+    for (const scheme of SCHEMES) {
+      for (const [role, token] of [
+        ["owner", account.accessToken],
+        ["viewer", viewer.accessToken],
+      ] as const) {
+        const context = await browser.newContext({
+          viewport: VIEWPORTS.desktop,
+          colorScheme: scheme,
+          reducedMotion: "reduce",
+          locale: locale === "ar" ? "ar" : "en-US",
+        })
+        await context.addInitScript(
+          ({ accessToken, lng }) => {
+            localStorage.setItem("accessToken", accessToken)
+            localStorage.setItem("i18nextLng", lng)
+          },
+          { accessToken: token, lng: locale }
+        )
+        const page = await context.newPage()
+        const target = `/organization/${populated.id}`
+        await page.goto(`${WEB_URL}${target}`, { waitUntil: "load" })
+        await page
+          .locator("h1")
+          .first()
+          .waitFor({ state: "visible", timeout: READY_TIMEOUT_MS })
+        await expectScreenRendered(page, `dashboard-${role}`, target)
+        await expectCaptureSettled(page, `dashboard-${role}`, READY_TIMEOUT_MS)
+        await page.waitForTimeout(400)
+        await page.addStyleTag({ content: ".sticky { position: static !important; }" })
+        const file = `${locale}-${scheme}-desktop-dashboard-${role}.png`
+        await page.screenshot({ path: resolve(OUT, file), fullPage: true })
+        const { size } = await stat(resolve(OUT, file))
+        shots.push({
+          file,
+          screen: `dashboard-${role}`,
+          locale,
+          scheme,
+          viewport: "desktop",
+          bytes: size,
+        })
+        console.log(
+          `captured ${locale} ${scheme} desktop dashboard-${role} (${size} bytes)`
+        )
+        await context.close()
+      }
+    }
+  }
+
+  // The locked-module guard (#1080): a bookmark, a pasted link or a deep link reaches a screen whose
+  // module this organization does not have, and before the guard it rendered in full and only the
+  // save came back refused. The shot is taken on its own organization with the module switched off
+  // before the organization was made, because every e2e organization carries every module and
+  // switching an enabled module off leaves it winding down, where the screen is meant to render.
+  {
+    const context = await browser.newContext({
+      viewport: VIEWPORTS.desktop,
+      colorScheme: "light",
+      reducedMotion: "reduce",
+    })
+    await context.addInitScript(
+      ({ token, lng }) => {
+        localStorage.setItem("accessToken", token)
+        localStorage.setItem("i18nextLng", lng)
+      },
+      { token: account.accessToken, lng: "en" }
+    )
+    const lockedOrg = await createOrganization(api, account, {
+      switchOnModules: false,
+    })
+    const page = await context.newPage()
+    await page.goto(`${WEB_URL}/organization/${lockedOrg.id}/sales-invoices`)
+    const panel = page.getByTestId("module-locked-state")
+    // Assert the panel rather than just photographing whatever is on screen: an artifact that
+    // showed the invoice list would still look like a screen, and the guard would be missing.
+    await expect(panel).toBeVisible({ timeout: 30_000 })
+    await expect(panel).toHaveAttribute("data-module", "sales")
+    await expect(panel).toHaveAttribute("data-state", "off")
+    await page.waitForLoadState("networkidle")
+    await page.waitForTimeout(400)
+    await page.addStyleTag({ content: ".sticky { position: static !important; }" })
+    const file = "en-light-desktop-module-locked-deep-link.png"
+    await page.screenshot({ path: resolve(OUT, file), fullPage: true })
+    const { size } = await stat(resolve(OUT, file))
+    shots.push({
+      file,
+      screen: "module-locked-deep-link",
+      locale: "en",
+      scheme: "light",
+      viewport: "desktop",
+      bytes: size,
+    })
+    console.log(
+      `captured en light desktop module-locked-deep-link (${size} bytes)`
+    )
     await context.close()
   }
 

@@ -7,6 +7,7 @@ import {
   getViewerRoleId,
   inviteMember,
   registerAccount,
+  switchModuleOff,
   uniqueId,
   type Account,
 } from "../support/api.ts"
@@ -381,16 +382,13 @@ async function createEmployee(
   )
 }
 
-// BLOCKED on hr_core entitlement: no system plan includes `module.hr_core`
-// and no endpoint enables a module per-org, so every arrange below
-// answers 403 with a per-resource code (HR_DEPARTMENT_MODULE_DISABLED
-// for departments, HR_POSITION_MODULE_DISABLED, HR_BRANCH_MODULE_DISABLED,
-// HR_GRADE_MODULE_DISABLED — there is no single
-// HR_ORG_STRUCTURE_MODULE_DISABLED). The module-disabled
-// journey runs as a normal test; the rest are `test.fixme` with this
-// reason. Remove the `.fixme` once hr_core is entitled (a fixme test
-// that passes fails the suite, which is the tripwire that the flag must
-// come off).
+// The e2e default plan includes HR (apps/server/src/api/test-support/database.ts), so the
+// module-disabled journey switches `hr_core` off itself instead of inheriting an organization
+// whose plan lacks it; every arrange below still answers 403 with a per-resource code
+// (HR_DEPARTMENT_MODULE_DISABLED for departments, HR_POSITION_MODULE_DISABLED,
+// HR_BRANCH_MODULE_DISABLED, HR_GRADE_MODULE_DISABLED — there is no single
+// HR_ORG_STRUCTURE_MODULE_DISABLED). The rest are `test.fixme` on their own arrange, not on
+// entitlement.
 
 test.describe("hr org structure (real browser, real API, real database)", () => {
   test("with HR disabled the sidebar has no Departments entry, the list is empty, and create is rejected", async ({
@@ -399,6 +397,7 @@ test.describe("hr org structure (real browser, real API, real database)", () => 
     request,
   }) => {
     const org = await createOrganization(request, account)
+    await switchModuleOff(request, account, org.id, "hr_core")
 
     await page.goto(`/organization/${org.id}/hr/departments`)
     await expect(

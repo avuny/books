@@ -1,8 +1,19 @@
-import { describe, expect, it } from "vitest"
+import { beforeEach, describe, expect, it, vi } from "vitest"
+
+const api = vi.hoisted(() => ({
+  getInventoryAdjustmentSnapshot: vi.fn(),
+}))
+vi.mock("@/api", () => api)
+
 import {
+  fetchStockSnapshot,
   normalizeInventoryAdjustment,
   normalizeStatement,
 } from "./inventory-adjustment-api"
+
+beforeEach(() => {
+  vi.clearAllMocks()
+})
 
 describe("inventory-adjustment-api normalization", () => {
   it("normalizes permissions statement", () => {
@@ -162,5 +173,52 @@ describe("inventory-adjustment-api normalization", () => {
     expect(norm.lines[0]?.lineNo).toBe(1)
     expect(norm.lines[0]?.batchId).toBeNull()
     expect(norm.lines[0]?.snapshotToken).toBeNull()
+  })
+})
+
+describe("fetchStockSnapshot (#994)", () => {
+  it("returns the snapshot with batchRequired when the server flags it", async () => {
+    api.getInventoryAdjustmentSnapshot.mockResolvedValue({
+      data: {
+        itemId: "item-1",
+        locationId: "loc-1",
+        batchId: null,
+        batchRequired: true,
+        systemQuantityBase: "100.0000",
+        systemQuantitySelectedUnit: "100.0000",
+        snapshotToken: "token-1",
+      },
+    })
+
+    const snap = await fetchStockSnapshot("org-1", {
+      warehouseId: "wh-1",
+      itemId: "item-1",
+      locationId: "loc-1",
+      unitId: "unit-1",
+    })
+
+    expect(snap?.batchRequired).toBe(true)
+    expect(snap?.systemQuantitySelectedUnit).toBe("100.0000")
+    expect(snap?.batchId).toBeNull()
+    expect(api.getInventoryAdjustmentSnapshot).toHaveBeenCalledWith("org-1", {
+      warehouseId: "wh-1",
+      itemId: "item-1",
+      locationId: "loc-1",
+      unitId: "unit-1",
+      batchId: undefined,
+    })
+  })
+
+  it("returns null when the request fails", async () => {
+    api.getInventoryAdjustmentSnapshot.mockRejectedValue(new Error("boom"))
+
+    await expect(
+      fetchStockSnapshot("org-1", {
+        warehouseId: "wh-1",
+        itemId: "item-1",
+        locationId: "loc-1",
+        unitId: "unit-1",
+      })
+    ).resolves.toBeNull()
   })
 })
