@@ -134,18 +134,74 @@ export async function previewSignIn(): Promise<Session | null> {
   return inflight
 }
 
+/** The handful of XMLHttpRequest members this file touches. */
+interface TextRequest {
+  open: (method: string, url: string) => void
+  setRequestHeader: (name: string, value: string) => void
+  send: (body?: string | null) => void
+  responseType: string
+  timeout: number
+  status: number
+  response: unknown
+  onload: (() => void) | null
+  onerror: (() => void) | null
+  ontimeout: (() => void) | null
+}
+
 /**
  * The hook's own request path. It deliberately does not go through the
  * app's shared API client: this run is about the native build and the
  * capture set, and the hook must still sign in when the client's module
- * state is what is broken. Every argument here is an explicit string, so
- * nothing in the request depends on a binding that may not be
- * initialized yet in a release bundle. The real-client wiring stays a
- * follow-up (see apps/mobile/docs/emulator-preview.md).
+ * state is what is broken. The real-client wiring stays a follow-up (see
+ * apps/mobile/docs/emulator-preview.md).
+ *
+ * It uses XMLHttpRequest with `responseType = "text"` rather than
+ * `fetch`. React Native's fetch polyfill asks for a blob response, and on
+ * a release build the native blob module throws "Value is undefined,
+ * expected a String" from `__blobCollectorProvider` while it builds that
+ * blob. That message says nothing about the request and hid the real
+ * state for four runs (capture run 48532204239). Asking for text keeps
+ * the response a plain string, so a non-2xx status reaches the caller
+ * with its body instead of being replaced by a native error.
  */
 function previewBaseUrl(): string {
   const base = process.env.EXPO_PUBLIC_API_URL
   return typeof base === "string" ? base : ""
+}
+
+function previewRequest(
+  method: "GET" | "POST",
+  path: string,
+  body?: string,
+  token?: string
+): Promise<{ status: number; text: string }> {
+  const url = `${previewBaseUrl()}${path}`
+  return new Promise((resolve, reject) => {
+    // Read the constructor off the global rather than naming the DOM type, so this file does not
+    // depend on which ambient lib the app's tsconfig pulls in.
+    const Xhr = (
+      globalThis as unknown as { XMLHttpRequest: new () => TextRequest }
+    ).XMLHttpRequest
+    const request = new Xhr()
+    request.open(method, url)
+    request.responseType = "text"
+    request.timeout = 15000
+    request.setRequestHeader("Accept", "application/json")
+    if (method === "POST") {
+      request.setRequestHeader("Content-Type", "application/json")
+    }
+    if (typeof token === "string" && token.length > 0) {
+      request.setRequestHeader("Authorization", `Bearer ${token}`)
+    }
+    request.onload = () => {
+      const text = typeof request.response === "string" ? request.response : ""
+      resolve({ status: request.status, text })
+    }
+    request.onerror = () => reject(new Error(`network error: ${method} ${url}`))
+    request.ontimeout = () => reject(new Error(`timed out: ${method} ${url}`))
+    console.log("[preview-probe] hook: request", method, url)
+    request.send(typeof body === "string" ? body : null)
+  })
 }
 
 async function previewFetch(
@@ -154,26 +210,16 @@ async function previewFetch(
   body?: string,
   token?: string
 ): Promise<unknown> {
-  const url = `${previewBaseUrl()}${path}`
-  const headers: Record<string, string> = { Accept: "application/json" }
-  if (method === "POST") {
-    headers["Content-Type"] = "application/json"
-  }
-  if (typeof token === "string" && token.length > 0) {
-    headers["Authorization"] = `Bearer ${token}`
-  }
-  console.log("[preview-probe] hook: request", method, url)
-  const response = await fetch(url, {
+  const { status, text } = await previewRequest(method, path, body, token)
+  console.log(
+    "[preview-probe] hook: response",
     method,
-    headers,
-    ...(typeof body === "string" ? { body } : {}),
-  })
-  console.log("[preview-probe] hook: response", method, url, response.status)
-  const text = await response.text()
-  if (!response.ok) {
-    throw new Error(
-      `${method} ${path} answered ${response.status}: ${text.slice(0, 200)}`
-    )
+    path,
+    status,
+    text.slice(0, 200)
+  )
+  if (status < 200 || status >= 300) {
+    throw new Error(`${method} ${path} answered ${status}: ${text.slice(0, 200)}`)
   }
   return JSON.parse(text) as unknown
 }
@@ -189,7 +235,7 @@ async function doPreviewSignIn(): Promise<Session | null> {
       "[preview-probe] hook: signing in as",
       credentials.identifier,
     )
-    // Own fetch, not the shared client: see previewFetch above.
+    // Own request path, not the shared client: see previewRequest above.
     const auth = parseAuthResponse(
       await previewFetch(
         "POST",

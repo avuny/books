@@ -39,69 +39,15 @@ const ORG_ID = "22222222-2222-4222-8222-222222222222"
 const MEMBERSHIP_ID = "33333333-3333-4333-8333-333333333333"
 const TOKEN = "preview-access-token"
 
-function jsonResponse(status: number, body: unknown) {
-  // The hook reads the body as text and parses it itself (see previewFetch), so the stub carries
-  // both shapes: `text()` is what the hook calls, `json()` stays for any caller that wants it.
-  const text = JSON.stringify(body)
-  return {
-    ok: status >= 200 && status < 300,
-    status,
-    json: async () => body,
-    text: async () => text,
-  } as Response
-}
+/**
+ * The hook talks to the API through XMLHttpRequest with
+ * `responseType = "text"` (see previewRequest), so the stub is a tiny
+ * XHR: it records what was asked for, answers from the same fixtures the
+ * fetch stub used, and calls onload on a microtask like the real one.
+ */
+type StubAnswer = { status: number; text: string }
 
-function authBody() {
-  return {
-    success: true,
-    data: {
-      user: {
-        id: USER_ID,
-        name: "Preview Owner",
-        identifier: "preview@example.com",
-        identifierType: "email",
-        avatarUrl: null,
-        platformRole: "user",
-      },
-      tokens: {
-        accessToken: TOKEN,
-        accessTokenExpiresAt: "2099-01-01T00:00:00.000Z",
-      },
-    },
-  }
-}
-
-function orgsBody() {
-  return {
-    success: true,
-    data: {
-      items: [
-        {
-          membershipId: MEMBERSHIP_ID,
-          orgId: ORG_ID,
-          code: "preview-org",
-          name: "Preview Org",
-          orgStatus: "active",
-          lastAccessedAt: null,
-        },
-      ],
-    },
-  }
-}
-
-/** The three build-time env vars the emulator workflow sets together. */
-function enablePreview() {
-  process.env.EXPO_PUBLIC_PREVIEW_SESSION = "1"
-  process.env.EXPO_PUBLIC_PREVIEW_IDENTIFIER = "preview@example.com"
-  process.env.EXPO_PUBLIC_PREVIEW_PASSWORD = "preview-password"
-}
-
-function disablePreview() {
-  delete process.env.EXPO_PUBLIC_PREVIEW_SESSION
-  delete process.env.EXPO_PUBLIC_PREVIEW_IDENTIFIER
-  delete process.env.EXPO_PUBLIC_PREVIEW_PASSWORD
-}
-function stubPreviewFetch(
+function stubPreviewApi(
   options: {
     signInStatus?: number
     signInBody?: unknown
@@ -113,22 +59,43 @@ function stubPreviewFetch(
   const signInStatus = options.signInStatus ?? 200
   const signInBody = options.signInBody ?? authBody()
   const orgs = options.orgsBody ?? orgsBody()
-  vi.stubGlobal(
-    "fetch",
-    vi.fn(async (url: string, init?: { body?: unknown }) => {
-      calls.push(url)
-      if (url.endsWith("/auth/sign-in")) {
+
+  class StubXhr {
+    status = 0
+    response: string | null = null
+    responseType = ""
+    timeout = 0
+    onload: (() => void) | null = null
+    onerror: (() => void) | null = null
+    ontimeout: (() => void) | null = null
+    private method = ""
+    private url = ""
+
+    open(method: string, url: string) {
+      this.method = method
+      this.url = url
+    }
+    setRequestHeader() {}
+    send(body?: string | null) {
+      calls.push(this.url)
+      let answer: StubAnswer
+      if (this.url.endsWith("/auth/sign-in")) {
         signInBodies.push(
-          typeof init?.body === "string" ? JSON.parse(init.body) : init?.body
+          typeof body === "string" ? JSON.parse(body) : (body ?? null)
         )
-        return jsonResponse(signInStatus, signInBody)
+        answer = { status: signInStatus, text: JSON.stringify(signInBody) }
+      } else if (this.url.endsWith("/organization-users/me/organizations")) {
+        answer = { status: 200, text: JSON.stringify(orgs) }
+      } else {
+        throw new Error(`unexpected request: ${this.url}`)
       }
-      if (url.endsWith("/organization-users/me/organizations")) {
-        return jsonResponse(200, orgs)
-      }
-      throw new Error(`unexpected fetch: ${url}`)
-    })
-  )
+      this.status = answer.status
+      this.response = answer.text
+      queueMicrotask(() => this.onload?.())
+    }
+  }
+
+  vi.stubGlobal("XMLHttpRequest", StubXhr)
   return { calls, signInBodies }
 }
 
@@ -160,7 +127,7 @@ describe("preview session hook", () => {
   })
 
   it("flag off: returns null without any network call or token", async () => {
-    const { calls } = stubPreviewFetch()
+    const { calls } = stubPreviewApi()
     await expect(previewSignIn()).resolves.toBeNull()
     expect(calls).toEqual([])
     expect(getAuthToken()).toBeNull()
@@ -169,7 +136,7 @@ describe("preview session hook", () => {
 
   it("flag on but credentials missing: returns null without any network call", async () => {
     process.env.EXPO_PUBLIC_PREVIEW_SESSION = "1"
-    const { calls } = stubPreviewFetch()
+    const { calls } = stubPreviewApi()
     await expect(previewSignIn()).resolves.toBeNull()
     expect(calls).toEqual([])
     expect(getAuthToken()).toBeNull()
@@ -177,7 +144,7 @@ describe("preview session hook", () => {
 
   it("flag on: signs in with the preview credentials and returns the session", async () => {
     enablePreview()
-    const { calls, signInBodies } = stubPreviewFetch()
+    const { calls, signInBodies } = stubPreviewApi()
     await expect(previewSignIn()).resolves.toEqual({
       userId: USER_ID,
       orgId: ORG_ID,
@@ -199,7 +166,7 @@ describe("preview session hook", () => {
 
   it("flag on: a rejected sign-in returns null and leaves no token", async () => {
     enablePreview()
-    const { calls } = stubPreviewFetch({
+    const { calls } = stubPreviewApi({
       signInStatus: 401,
       signInBody: {
         success: false,
@@ -216,14 +183,14 @@ describe("preview session hook", () => {
 
   it("flag on: a malformed sign-in body returns null and leaves no token", async () => {
     enablePreview()
-    stubPreviewFetch({ signInBody: { success: true, data: { nope: true } } })
+    stubPreviewApi({ signInBody: { success: true, data: { nope: true } } })
     await expect(previewSignIn()).resolves.toBeNull()
     expect(getAuthToken()).toBeNull()
   })
 
   it("flag on: no organizations returns null and clears the token", async () => {
     enablePreview()
-    stubPreviewFetch({
+    stubPreviewApi({
       orgsBody: { success: true, data: { items: [] } },
     })
     await expect(previewSignIn()).resolves.toBeNull()
@@ -233,7 +200,7 @@ describe("preview session hook", () => {
 
   it("concurrent callers share one sign-in", async () => {
     enablePreview()
-    const { calls } = stubPreviewFetch()
+    const { calls } = stubPreviewApi()
     const [first, second] = await Promise.all([
       previewSignIn(),
       previewSignIn(),
