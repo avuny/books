@@ -1,4 +1,5 @@
 import { expect, test } from "../fixtures.ts"
+import type { Page, TestInfo } from "@playwright/test"
 import {
   createApplicant,
   createApplication,
@@ -13,11 +14,20 @@ import {
   openJobOpening,
   uniqueId,
 } from "../support/api.ts"
-import { copy } from "../support/copy.ts"
+import { copy, copyLocale } from "../support/copy.ts"
 import { API_URL } from "../support/env.ts"
 import { enableHrModulesForE2E } from "../support/hr-modules.ts"
 
 const t = copy("recruitment")
+const tAr = copyLocale("recruitment", "ar")
+
+/** Attach a full-page screenshot to the test report (CI artifacts). */
+async function snap(page: Page, testInfo: TestInfo, name: string) {
+  await testInfo.attach(name, {
+    body: await page.screenshot({ fullPage: true }),
+    contentType: "image/png",
+  })
+}
 
 // HR 08 Recruitment (#472): real browser, real API, real database.
 // The org is enabled for hr_core + hr_recruitment through the e2e-only
@@ -25,14 +35,16 @@ const t = copy("recruitment")
 // pipeline end to end: opening → applicant → application → move → hire,
 // plus the duplicate-contact warning and the consent-required refusal.
 //
-// Screenshots: the suite captures the openings list, the pipeline board
-// and the applicant detail in both locales (see playwright config);
-// Bot-001 inspects the set on the PR before merge (screenshot rule).
+// Screenshots: the journey attaches the openings list, the pipeline board
+// and the applicants list in en and ar (snap helper, leave precedent — the
+// Playwright config only screenshots on failure); Bot-001 inspects the
+// set on the PR before merge (screenshot rule).
 test.describe("hr recruitment (real browser, real API, real database)", () => {
   test("recruitment journey: opening → applicant → application → move → hire", async ({
     signedInPage: page,
     account,
     request,
+    testInfo,
   }) => {
     const org = await createOrganization(request, account)
     await enableHrModulesForE2E(org.id)
@@ -140,6 +152,62 @@ test.describe("hr recruitment (real browser, real API, real database)", () => {
     await expect
       .poll(async () => (await listApplicants(request, account, org.id)).total)
       .toBe(1)
+
+    // Review screenshots (en + ar): openings list, pipeline board,
+    // applicants list.
+    for (const variant of [
+      { name: "en-light-desktop", locale: "en" },
+      { name: "ar-light-desktop", locale: "ar" },
+    ] as const) {
+      const variantPage = await page.context().newPage()
+      await variantPage.setViewportSize({ width: 1280, height: 720 })
+      await variantPage.addInitScript(
+        ([token, locale]) => {
+          localStorage.setItem("accessToken", token)
+          localStorage.setItem("i18nextLng", locale)
+          localStorage.setItem("theme", "light")
+        },
+        [account.accessToken, variant.locale],
+      )
+      await variantPage.goto(`/organization/${org.id}/hr/recruitment`)
+      await expect(
+        variantPage.getByRole("heading", {
+          name:
+            variant.locale === "ar"
+              ? tAr("list.jobOpenings.title")
+              : t("list.jobOpenings.title"),
+        }),
+      ).toBeVisible()
+      await snap(
+        variantPage,
+        testInfo,
+        `recruitment-openings-list-${variant.name}`,
+      )
+      await variantPage.goto(
+        `/organization/${org.id}/hr/recruitment/${opening.id}`,
+      )
+      await expect(variantPage.getByText(applicantName)).toBeVisible()
+      await snap(
+        variantPage,
+        testInfo,
+        `recruitment-pipeline-board-${variant.name}`,
+      )
+      await variantPage.goto(`/organization/${org.id}/hr/applicants`)
+      await expect(
+        variantPage.getByRole("heading", {
+          name:
+            variant.locale === "ar"
+              ? tAr("list.applicants.title")
+              : t("list.applicants.title"),
+        }),
+      ).toBeVisible()
+      await snap(
+        variantPage,
+        testInfo,
+        `recruitment-applicants-list-${variant.name}`,
+      )
+      await variantPage.close()
+    }
   })
 
   test("duplicate contact warns instead of refusing; application without consent is refused", async ({
