@@ -74,6 +74,12 @@ export const UnitCollectionDtoSchema = z.object({
   /** Base unit first, then the others by name. */
   units: z.array(UnitCollectionUnitDtoSchema),
   itemCount: z.number().int(),
+  /**
+   * True when an item on this collection already has a transaction, so the conversion factors are
+   * frozen: editing one would change what the item means for every future document. Adding units
+   * stays allowed, and the base unit can never change.
+   */
+  isLocked: z.boolean(),
   createdAt: timestamp,
   updatedAt: timestamp,
 })

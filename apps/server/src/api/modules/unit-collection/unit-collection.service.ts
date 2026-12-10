@@ -17,6 +17,7 @@ import { UnitCollectionErrorCode, type UnitCollectionErrorCode as Code } from ".
 import { toCollectionDto, toCollectionListItemDto } from "./unit-collection.mapper.js"
 import { unitCollectionRules } from "./unit-collection.rules.js"
 import {
+  DummyItemTransactions,
   DummyPermissionChecker,
   DummyUnitCollectionActivityLog,
   DummyUnitCollectionPlanFeatures,
@@ -24,6 +25,7 @@ import {
 import type { UnitCollectionServiceDeps } from "./unit-collection.types.js"
 
 export {
+  DummyItemTransactions,
   DummyPermissionChecker,
   DummyUnitCollectionActivityLog,
   DummyUnitCollectionPlanFeatures,
@@ -34,6 +36,7 @@ const { failWith } = createFailureKit<Code>()
 
 const MSG = {
   collectionNotFound: "Unit collection not found",
+  locked: "A conversion factor cannot be changed once an item on this collection has a transaction",
   featureUnavailable: "Extra units are not available on your plan",
   forbidden: "You do not have access to this unit collection",
 } as const
@@ -43,6 +46,7 @@ export function createUnitCollectionService(deps: UnitCollectionServiceDeps) {
   const permissions = deps.permissions ?? new DummyPermissionChecker()
   const features = deps.features ?? new DummyUnitCollectionPlanFeatures()
   const activityLog = deps.activityLog ?? new DummyUnitCollectionActivityLog()
+  const items = deps.items ?? new DummyItemTransactions()
   const rules = deps.rules ?? unitCollectionRules
 
   const can = (
@@ -54,6 +58,23 @@ export function createUnitCollectionService(deps: UnitCollectionServiceDeps) {
   const forbidden = () =>
     fail({ error: Err.UNIT_COLLECTION_FORBIDDEN, msg: MSG.forbidden })
 
+  /**
+   * A collection is locked once ANY item on it has a transaction (rule R-C of the item units
+   * series): a factor edit would change what that item means for every future document. The
+   * question is asked of the item module, so there is one definition of "has a transaction".
+   */
+  const isCollectionLocked = async (
+    orgId: string,
+    collectionId: string,
+    tx?: Tx
+  ): Promise<boolean> => {
+    const itemIds = await repo.listItemIdsUsingCollection(orgId, collectionId, tx)
+    for (const itemId of itemIds) {
+      if (await items.hasAnyTransaction(orgId, itemId, tx)) return true
+    }
+    return false
+  }
+
   const loadCollection = async (
     orgId: string,
     collection: UnitCollection,
@@ -61,7 +82,8 @@ export function createUnitCollectionService(deps: UnitCollectionServiceDeps) {
   ): Promise<UnitCollectionDto> => {
     const records = await repo.listCollectionUnits(collection.id, tx)
     const itemCount = await repo.countItems(orgId, collection.id, tx)
-    return toCollectionDto(collection, records, itemCount)
+    const isLocked = await isCollectionLocked(orgId, collection.id, tx)
+    return toCollectionDto(collection, records, itemCount, isLocked)
   }
 
   return {
@@ -193,6 +215,11 @@ export function createUnitCollectionService(deps: UnitCollectionServiceDeps) {
             conversionFactor: r.link.conversionFactor,
           }))
           const diff = rules.diffCollectionUnits(currentRows, input.units, collection.baseUnitId)
+
+          // Adding units is always allowed; changing a factor is not, once an item on the
+          // collection has a transaction. Removals are out of scope here and stay as they were.
+          if (diff.update.length && (await isCollectionLocked(orgId, collection.id, tx)))
+            return fail({ error: Err.UNIT_COLLECTION_LOCKED, msg: MSG.locked })
 
           if (diff.remove.length) await repo.deleteCollectionUnits(collection.id, diff.remove, tx)
           for (const u of diff.update)

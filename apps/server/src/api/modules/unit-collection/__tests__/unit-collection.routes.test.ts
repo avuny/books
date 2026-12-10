@@ -7,6 +7,7 @@ import { listUnitCollectionsRoute } from "../hono-routes/list-unit-collections.r
 import { getUnitCollectionRoute } from "../hono-routes/get-unit-collection.route.js"
 import { createUnitCollectionRoute } from "../hono-routes/create-unit-collection.route.js"
 import { deleteUnitCollectionRoute } from "../hono-routes/delete-unit-collection.route.js"
+import { updateUnitCollectionRoute } from "../hono-routes/update-unit-collection.route.js"
 
 describe("unit collection routes", () => {
   const orgId = "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a02"
@@ -32,6 +33,7 @@ describe("unit collection routes", () => {
     baseUnitId: unitId,
     units: [{ id: unitId, name: "Meter", symbol: "m", type: "length", conversionFactor: "1", isBase: true }],
     itemCount: 0,
+    isLocked: false,
     createdAt: iso,
     updatedAt: iso,
   }
@@ -57,6 +59,21 @@ describe("unit collection routes", () => {
     })
     expect(res.status).toBe(201)
     expect(service.createCollection).toHaveBeenCalledWith(expect.any(String), orgId, { baseUnitId: unitId, units: [] })
+  })
+
+  it("maps UNIT_COLLECTION_LOCKED to 409", async () => {
+    const service: any = {
+      updateCollection: vi
+        .fn()
+        .mockResolvedValue(fail({ error: UnitCollectionErrorCode.UNIT_COLLECTION_LOCKED, msg: "locked" })),
+    }
+    const app = mount(updateUnitCollectionRoute({ service, requireAuth, requirePermission: allow }))
+    const res = await app.request(`/organizations/${orgId}/unit-collections/${collectionId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: "Renamed" }),
+    })
+    expect(res.status).toBe(409)
   })
 
   it("maps UNIT_COLLECTION_NOT_FOUND to 404", async () => {

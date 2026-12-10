@@ -46,6 +46,8 @@ export type UnitCollectionFormCopy = {
   baseUnit: FieldCopy
   /** Update only: why the base unit is shown as plain text. */
   baseUnitLocked: string
+  /** Update only: why the conversion factors are fixed, shown when the collection is locked. */
+  lockedHint?: string
   extraUnits: UnitCollectionExtraUnitsCopy
   submitLabel: string
   submittingLabel: string

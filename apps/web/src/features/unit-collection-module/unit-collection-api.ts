@@ -39,6 +39,7 @@ export function normalizeUnitCollection(data: {
   baseUnitId: string
   units: Array<UnitDto & { conversionFactor: string; isBase: boolean }>
   itemCount: number
+  isLocked: boolean
   createdAt: string
   updatedAt: string
 }): UnitCollectionDto {
@@ -61,6 +62,7 @@ export function normalizeUnitCollection(data: {
       updatedAt: u.updatedAt,
     })),
     itemCount: data.itemCount,
+    isLocked: data.isLocked,
     createdAt: data.createdAt,
     updatedAt: data.updatedAt,
   }

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import type { Tx, Unit, UnitCollection } from "@avuny/db"
-import { createUnitCollectionService } from "./unit-collection.service.js"
+import { createUnitCollectionService, DummyItemTransactions } from "./unit-collection.service.js"
 import type { UnitCollectionRepository } from "./unit-collection.repository.js"
 
 const NOW = new Date("2026-11-08T09:00:00Z")
@@ -27,7 +27,7 @@ const collection = (o: Partial<UnitCollection> = {}): UnitCollection => ({
 const link = (unitId: string, conversionFactor: string) =>
   ({ link: { unitId, conversionFactor }, unit: unit({ id: unitId, name: unitId, symbol: unitId }) }) as never
 
-function setup() {
+function setup(options: { itemsWithTransactions?: readonly string[] } = {}) {
   const repository = {
     transaction: vi.fn(async (fn: (tx: Tx) => unknown) => fn({} as Tx)),
     lockOrgUnits: vi.fn(async () => {}),
@@ -36,6 +36,7 @@ function setup() {
     findCollection: vi.fn(),
     listCollectionUnits: vi.fn(async () => [] as never[]),
     countItems: vi.fn(async () => 0),
+    listItemIdsUsingCollection: vi.fn(async () => [] as string[]),
     insertCollection: vi.fn(),
     insertCollectionUnits: vi.fn(async () => {}),
     updateCollectionUnitFactor: vi.fn(async () => {}),
@@ -46,11 +47,13 @@ function setup() {
   const features = { has: vi.fn(async () => true) }
   const activityLog = { log: vi.fn(async () => {}) }
   const permissions = { check: vi.fn(async () => true) }
+  const items = new DummyItemTransactions(options.itemsWithTransactions ?? [])
   const service = createUnitCollectionService({
     repository: repository as unknown as UnitCollectionRepository,
     features,
     activityLog,
     permissions,
+    items,
   })
   return { repository, features, activityLog, permissions, service }
 }
@@ -174,5 +177,88 @@ describe("unitCollectionService", () => {
       expect.objectContaining({ action: "unit_collection.deleted" })
     )
   })
-})
 
+  it("updateCollection: refuses a factor change when an item on the collection has a transaction", async () => {
+    // Rule R-C of the item units series: once an item on the collection has a transaction, a
+    // factor edit would change what that item means for every future document.
+    t = setup({ itemsWithTransactions: ["item-1"] })
+    t.repository.findCollection.mockResolvedValue(collection())
+    t.repository.findUnitsByIds.mockResolvedValue([unit({ id: "u-m" }), unit({ id: "u-cm" })])
+    t.repository.listItemIdsUsingCollection.mockResolvedValue(["item-1"])
+    t.repository.listCollectionUnits.mockResolvedValue([link("u-m", "1"), link("u-cm", "0.01")])
+
+    const res = await t.service.updateCollection("actor-1", "org-1", "c-1", {
+      units: [{ unitId: "u-cm", conversionFactor: "0.02" }],
+    })
+
+    expect(res.success).toBe(false)
+    if (!res.success) expect(res.error).toBe("UNIT_COLLECTION_LOCKED")
+    expect(t.repository.updateCollectionUnitFactor).not.toHaveBeenCalled()
+    expect(t.repository.touchCollection).not.toHaveBeenCalled()
+  })
+
+  it("updateCollection: still allows adding a unit to a locked collection", async () => {
+    t = setup({ itemsWithTransactions: ["item-1"] })
+    t.repository.findCollection.mockResolvedValue(collection())
+    t.repository.findUnitsByIds.mockResolvedValue([
+      unit({ id: "u-m" }),
+      unit({ id: "u-cm" }),
+      unit({ id: "u-km" }),
+    ])
+    t.repository.listItemIdsUsingCollection.mockResolvedValue(["item-1"])
+    t.repository.listCollectionUnits
+      .mockResolvedValueOnce([link("u-m", "1"), link("u-cm", "0.01")])
+      .mockResolvedValue([link("u-m", "1"), link("u-cm", "0.01"), link("u-km", "1000")])
+    t.repository.touchCollection.mockResolvedValue(collection())
+
+    const res = await t.service.updateCollection("actor-1", "org-1", "c-1", {
+      units: [
+        { unitId: "u-cm", conversionFactor: "0.01" },
+        { unitId: "u-km", conversionFactor: "1000" },
+      ],
+    })
+
+    expect(res.success).toBe(true)
+    expect(t.repository.updateCollectionUnitFactor).not.toHaveBeenCalled()
+    expect(t.repository.insertCollectionUnits).toHaveBeenCalledWith(
+      "c-1",
+      [{ unitId: "u-km", conversionFactor: "1000" }],
+      expect.anything()
+    )
+  })
+
+  it("updateCollection: a collection used only by items with no transactions is not locked", async () => {
+    t = setup({ itemsWithTransactions: [] })
+    t.repository.findCollection.mockResolvedValue(collection())
+    t.repository.findUnitsByIds.mockResolvedValue([unit({ id: "u-m" }), unit({ id: "u-cm" })])
+    t.repository.listItemIdsUsingCollection.mockResolvedValue(["item-1"])
+    t.repository.listCollectionUnits
+      .mockResolvedValueOnce([link("u-m", "1"), link("u-cm", "0.01")])
+      .mockResolvedValue([link("u-m", "1"), link("u-cm", "0.02")])
+    t.repository.touchCollection.mockResolvedValue(collection())
+
+    const res = await t.service.updateCollection("actor-1", "org-1", "c-1", {
+      units: [{ unitId: "u-cm", conversionFactor: "0.02" }],
+    })
+
+    expect(res.success).toBe(true)
+    expect(t.repository.updateCollectionUnitFactor).toHaveBeenCalledWith(
+      "c-1",
+      "u-cm",
+      "0.02",
+      expect.anything()
+    )
+  })
+
+  it("getCollection: reports isLocked from the items' transactions", async () => {
+    t = setup({ itemsWithTransactions: ["item-1"] })
+    t.repository.findCollection.mockResolvedValue(collection())
+    t.repository.listItemIdsUsingCollection.mockResolvedValue(["item-1"])
+    t.repository.listCollectionUnits.mockResolvedValue([link("u-m", "1")])
+    t.repository.countItems.mockResolvedValue(1)
+
+    const res = await t.service.getCollection("org-1", "c-1")
+    expect(res.success).toBe(true)
+    if (res.success) expect(res.data.isLocked).toBe(true)
+  })
+})

@@ -34,5 +34,10 @@ export const unitCollectionErrorsHttpMap = {
     statusCode: 422,
     responseMessage: "The conversion factor must be a number greater than zero",
   },
+  UNIT_COLLECTION_LOCKED: {
+    statusCode: 409,
+    responseMessage:
+      "A conversion factor cannot be changed once an item on this collection has a transaction",
+  },
 } as const satisfies Record<UnitCollectionErrorCode, ErrorMeta>
 

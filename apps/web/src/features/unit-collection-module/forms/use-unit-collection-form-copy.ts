@@ -26,6 +26,7 @@ export function useUnitCollectionFormCopy(
       placeholder: t("fields.baseUnit.placeholder"),
     },
     baseUnitLocked: t("fields.baseUnit.locked"),
+    lockedHint: mode === "update" ? t("update.lockedHint") : undefined,
     extraUnits: {
       label: t("fields.extraUnits.label"),
       description: t("fields.extraUnits.description"),
