@@ -159,18 +159,37 @@ appId: com.avuny.books
 - tapOn: "English"
 - tapOn: "العربية"
 - launchApp
+# The relaunch is slow on the emulator: run 48626971718 captured the launcher
+# as the first Arabic frame and every frame after it lagged one step. Wait for
+# the app's own tab label before each Arabic capture.
+- extendedWaitUntil:
+    visible: "الرئيسية"
+    timeout: 60000
+- waitForAnimationToEnd
 - takeScreenshot: ar-light-01-home
 # Tab order mirrors under RTL: More is the leftmost tab now.
 # Screenshot-only pass — no Arabic strings pinned in this flow.
 - tapOn:
     point: "10%,93%"
+- extendedWaitUntil:
+    visible: "المزيد"
+    timeout: 30000
+- waitForAnimationToEnd
 - takeScreenshot: ar-light-02-more
 - tapOn:
     point: "90%,93%"
+- extendedWaitUntil:
+    visible: "كيف يسير العمل"
+    timeout: 30000
+- waitForAnimationToEnd
 - takeScreenshot: ar-light-03-home-rtl
-# Back to English (the option renders as the same raw key).
+# Back to English through the Language selector.
 - tapOn:
     point: "10%,93%"
+- extendedWaitUntil:
+    visible: "المزيد"
+    timeout: 30000
+- waitForAnimationToEnd
 - scrollUntilVisible:
     element:
       text: "العربية"
@@ -179,5 +198,8 @@ appId: com.avuny.books
 - tapOn: "العربية"
 - tapOn: "English"
 - launchApp
-- assertVisible: ".*Sales orders.*"
+- extendedWaitUntil:
+    visible: ".*Sales orders.*"
+    timeout: 60000
+- waitForAnimationToEnd
 - takeScreenshot: en-light-12-home-restored
