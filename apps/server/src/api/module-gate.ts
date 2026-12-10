@@ -51,6 +51,7 @@ export const MODULE_ROUTE_GROUPS: Readonly<
   purchaseReceipt: ["purchasing"],
   purchaseReturn: ["purchasing"],
   purchaseShipment: ["purchasing"],
+  recruitment: ["hr_recruitment"],
   salesCreditNote: ["sales"],
   salesDelivery: ["sales"],
   salesInvoice: ["sales"],
