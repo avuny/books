@@ -22,6 +22,9 @@ import {
 } from "@avuny/db"
 import { db } from "../../db.js"
 
+/** `batches` under a local name, so the count above can tell it apart from the document tables. */
+const batchesTable = batches
+
 type ItemColumn = { itemId: any; orgId: any }
 
 /**
@@ -70,4 +73,30 @@ export async function itemHasAnyTransaction(orgId: string, itemId: string, tx?: 
     .where(and(eq(billsOfMaterials.orgId, orgId), eq(billsOfMaterials.outputItemId, itemId)))
     .limit(1)
   return !!asOutput
+}
+
+/**
+ * How many transaction rows the item has, split the way a unit migration cares about them: the
+ * batches the item holds, and everything else (document lines in any status, posted movements,
+ * adjustments, transfers, assembly rows, BOM lines). One count per table; a preview is allowed to
+ * cost more than the yes/no check above.
+ */
+export async function countItemTransactionRows(
+  orgId: string,
+  itemId: string,
+  tx?: Tx
+): Promise<{ batches: number; transactionRows: number }> {
+  const executor = tx ?? db
+  let batches = 0
+  let transactionRows = 0
+  for (const table of ITEM_TRANSACTION_TABLES) {
+    const [row] = await executor
+      .select({ count: sql<number>`count(*)::int` })
+      .from(table as never)
+      .where(and(eq(table.orgId, orgId), eq(table.itemId, itemId)))
+    const count = (row as { count?: number } | undefined)?.count ?? 0
+    if (table === (batchesTable as unknown as ItemColumn)) batches += count
+    else transactionRows += count
+  }
+  return { batches, transactionRows }
 }

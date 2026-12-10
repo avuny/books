@@ -17,6 +17,8 @@ import {
 } from "./constants.js"
 import { UNIT_QUANTITY_PATTERN } from "../unit/constants.js"
 import { UnitDtoSchema } from "../unit/schemas.js"
+import { UnitCollectionUnitInputSchema } from "../unit-collection/schemas.js"
+import { UNIT_COLLECTION_MAX_UNITS } from "../unit-collection/constants.js"
 import { BATCH_DATE_REGEX, SHELF_LIFE_UNITS } from "../batch/constants.js"
 import { BatchInputSchema } from "../batch/schemas.js"
 
@@ -121,6 +123,128 @@ export const ItemOpeningStockSchema = z.object({
   lines: z.array(ItemOpeningStockLineSchema).min(1),
 })
 export type ItemOpeningStock = z.infer<typeof ItemOpeningStockSchema>
+
+/* ---------- unit migration (U1b, rule R-B) ---------- */
+
+/**
+ * Where an item's units should end up. Exactly one of `baseUnitId` / `unitCollectionId`, the same
+ * shape create uses, so a client that can create an item can describe a migration target.
+ */
+const unitMigrationTarget = z
+  .object({
+    unitMode: z.enum(ITEM_UNIT_MODES),
+    baseUnitId: id.optional(),
+    unitCollectionId: id.optional(),
+    /**
+     * Factors for units the target collection does not have yet: base units per 1 of that unit.
+     * Omitted when the target is a unit or a collection that already carries its factors.
+     */
+    factors: z
+      .array(UnitCollectionUnitInputSchema)
+      .max(UNIT_COLLECTION_MAX_UNITS - 1)
+      .optional(),
+  })
+  .refine((v) => (v.baseUnitId === undefined) !== (v.unitCollectionId === undefined), {
+    message: "Provide exactly one of baseUnitId or unitCollectionId",
+    path: ["baseUnitId"],
+  })
+  .refine(
+    (v) => (v.unitMode === "single" ? v.baseUnitId !== undefined : v.unitCollectionId !== undefined),
+    { message: "unitMode must match the field that is sent", path: ["unitMode"] }
+  )
+
+export const UnitMigrationPreviewInputSchema = unitMigrationTarget
+export type UnitMigrationPreviewInput = z.infer<typeof UnitMigrationPreviewInputSchema>
+
+/** One side of a migration: what the item is today and what it would become. */
+export const UnitMigrationSideSchema = z.object({
+  unitMode: z.enum(ITEM_UNIT_MODES),
+  baseUnitId: id,
+  /** Always present on the current side; null on the target side of a move to a single unit, because that collection is created by the apply. */
+  unitCollectionId: id.nullable(),
+})
+export type UnitMigrationSide = z.infer<typeof UnitMigrationSideSchema>
+
+/**
+ * A reason the migration cannot run, and how many rows it concerns. Codes only: the screen owns the
+ * prose, so a new blocker does not need a locale change to be shown.
+ */
+export const UnitMigrationBlockerSchema = z.object({
+  code: z.enum([
+    /** The base unit would change and the item has at least one transaction (rule R-C). */
+    "BASE_UNIT_LOCKED",
+    /** Nothing states how many new base units one old base unit is, so nothing can be converted. */
+    "NO_CONVERSION_FACTOR",
+  ]),
+  count: z.number().int().nonnegative(),
+})
+export type UnitMigrationBlocker = z.infer<typeof UnitMigrationBlockerSchema>
+
+/**
+ * What the migration would do. Writes nothing, so it can be run as often as the user likes; the
+ * token is what makes the apply safe against a preview the data has since moved past.
+ */
+export const UnitMigrationPreviewSchema = z.object({
+  from: UnitMigrationSideSchema,
+  to: UnitMigrationSideSchema,
+  /** New base units per 1 old base unit, as a decimal string. "1" when the base unit is unchanged. */
+  factor: z.string(),
+  affected: z.object({
+    stockBalances: z.number().int().nonnegative(),
+    costLayers: z.number().int().nonnegative(),
+    batches: z.number().int().nonnegative(),
+    /** Every other transaction row: document lines in any status, posted movements, adjustments, transfers, assembly rows, BOM lines. */
+    transactionRows: z.number().int().nonnegative(),
+  }),
+  /**
+   * Per-unit prices by what happens to them. A row is money per 1 of its own unit, which the base unit
+   * does not change, so a surviving row keeps its value: there is no arithmetic on these rows. A row is
+   * cleared when the target does not have its unit, and when its unit is the new base unit, because a
+   * per-unit price may never name the base.
+   */
+  unitPrices: z.object({
+    kept: z.array(id),
+    cleared: z.array(id),
+  }),
+  /**
+   * The item's base prices after the migration, per 1 base unit (null when the item has none). A base
+   * unit change converts them, because the value of the same physical quantity does not change:
+   * `qty_old * price_old = qty_new * price_new` with `qty_new = qty_old * factor`, so
+   * `price_new = price_old / factor`.
+   */
+  basePrices: z.object({
+    costPrice: z.string().nullable(),
+    sellingPrice: z.string().nullable(),
+  }),
+  blockers: z.array(UnitMigrationBlockerSchema),
+  /** Opaque to the client; the apply sends it back. */
+  previewToken: z.string().min(1),
+  expiresAt: timestamp,
+})
+export type UnitMigrationPreview = z.infer<typeof UnitMigrationPreviewSchema>
+
+/** The preview, plus the two things that make it an instruction rather than a look. */
+export const UnitMigrationApplySchema = z.intersection(
+  unitMigrationTarget,
+  z.object({
+    previewToken: z.string().min(1),
+    confirm: z.literal(true),
+  })
+)
+export type UnitMigrationApply = z.infer<typeof UnitMigrationApplySchema>
+
+/** What the apply did: the audit row, the sides it moved between, and the prices it left behind. */
+export const UnitMigrationResultSchema = z.object({
+  id,
+  itemId: id,
+  from: UnitMigrationSideSchema,
+  to: UnitMigrationSideSchema,
+  factor: z.string(),
+  affected: UnitMigrationPreviewSchema.shape.affected,
+  basePrices: UnitMigrationPreviewSchema.shape.basePrices,
+  appliedAt: timestamp,
+})
+export type UnitMigrationResult = z.infer<typeof UnitMigrationResultSchema>
 
 /* ---------- input ---------- */
 

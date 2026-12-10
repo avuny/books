@@ -1,10 +1,12 @@
 import { and, asc, eq, ilike, inArray, ne, or, sql, type SQL } from "drizzle-orm"
 import {
   batches,
+  inventoryCostLayers,
   inventoryItems,
   itemCategories,
   itemExpirySettings,
   itemInventorySettings,
+  itemUnitMigrations,
   itemUnitPrices,
   items,
   unitCollectionUnits,
@@ -14,11 +16,12 @@ import {
   type Item,
   type ItemExpirySettings,
   type ItemInventorySettings,
+  type ItemUnitMigration,
   type ItemUnitPrice,
   type Tx,
   type Unit,
 } from "@avuny/db"
-import type { InventoryValuationMethod, ShelfLifeUnit } from "@avuny/contracts"
+import type { InventoryValuationMethod, ItemUnitMode, ShelfLifeUnit } from "@avuny/contracts"
 import { isForeignKeyViolation, isUniqueViolation } from "../shared/pg-errors.js"
 
 // Index name from the items schema
@@ -84,6 +87,8 @@ export type ItemPatch = {
   categoryId?: string
   baseUnitId?: string
   unitCollectionId?: string
+  /** Only the unit migration writes this: update never changes the mode. */
+  unitMode?: ItemUnitMode
   canAssembled?: boolean
   isReturnable?: boolean
   costPrice?: string | null
@@ -147,6 +152,78 @@ export function createItemRepository({ db }: { db: DB }) {
       await tx.execute(
         sql`select pg_advisory_xact_lock(hashtextextended(${`org_items:${orgId}`}, 0))`
       )
+    },
+
+    /**
+     * What a unit migration would touch, counted: the item's stock balance rows and its cost layers.
+     * The transaction rows and batches are counted by the transaction port, which already owns the
+     * list of tables that make something a transaction.
+     */
+    async countUnitMigrationFootprint(
+      orgId: string,
+      itemId: string,
+      tx?: Tx
+    ): Promise<{ stockBalances: number; costLayers: number }> {
+      const [balances] = await exec(tx)
+        .select({ count: sql<number>`count(*)::int` })
+        .from(inventoryItems)
+        .where(and(eq(inventoryItems.orgId, orgId), eq(inventoryItems.itemId, itemId)))
+      const [layers] = await exec(tx)
+        .select({ count: sql<number>`count(*)::int` })
+        .from(inventoryCostLayers)
+        .where(and(eq(inventoryCostLayers.orgId, orgId), eq(inventoryCostLayers.itemId, itemId)))
+      return { stockBalances: balances?.count ?? 0, costLayers: layers?.count ?? 0 }
+    },
+
+    /**
+     * The quantities a base-unit change rescales: every stock balance of the item, multiplied by the
+     * migration factor (new base units per 1 old base unit). Rule R-C means this can only ever touch an
+     * item with no transactions, so in practice it is a no-op; it runs anyway so the apply never depends
+     * on that being true.
+     */
+    async convertInventoryQuantities(
+      orgId: string,
+      itemId: string,
+      factor: string,
+      tx?: Tx
+    ): Promise<void> {
+      await exec(tx)
+        .update(inventoryItems)
+        .set({
+          onHandQty: sql`${inventoryItems.onHandQty} * ${factor}::numeric`,
+          reservedQty: sql`${inventoryItems.reservedQty} * ${factor}::numeric`,
+          onOrderQty: sql`${inventoryItems.onOrderQty} * ${factor}::numeric`,
+          inTransitQty: sql`${inventoryItems.inTransitQty} * ${factor}::numeric`,
+          updatedAt: new Date(),
+        })
+        .where(and(eq(inventoryItems.orgId, orgId), eq(inventoryItems.itemId, itemId)))
+    },
+
+    /** The same rescale for cost layers. Values are money and stay: the quantity moves, the layer's value does not. */
+    async convertCostLayerQuantities(
+      orgId: string,
+      itemId: string,
+      factor: string,
+      tx?: Tx
+    ): Promise<void> {
+      await exec(tx)
+        .update(inventoryCostLayers)
+        .set({
+          receivedQty: sql`${inventoryCostLayers.receivedQty} * ${factor}::numeric`,
+          remainingQty: sql`${inventoryCostLayers.remainingQty} * ${factor}::numeric`,
+          updatedAt: new Date(),
+        })
+        .where(and(eq(inventoryCostLayers.orgId, orgId), eq(inventoryCostLayers.itemId, itemId)))
+    },
+
+    /** One append-only row per applied migration. */
+    async insertUnitMigration(
+      values: typeof itemUnitMigrations.$inferInsert,
+      tx?: Tx
+    ): Promise<ItemUnitMigration> {
+      const [row] = await exec(tx).insert(itemUnitMigrations).values(values).returning()
+      if (!row) throw new Error("Could not insert the unit migration")
+      return row
     },
 
     async findById(orgId: string, id: string, tx?: Tx): Promise<Item | null> {
