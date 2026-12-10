@@ -56,6 +56,7 @@ export const PLATFORM_AUDIT_ACTIONS = {
   SEED_CHANGE_CREATED: "created",
   SEED_CHANGE_EXPORTED: "exported",
   SEED_CHANGE_CLOSED: "closed",
+  NEW_ORG_DEFAULTS_UPDATED: "new_org_defaults_updated",
   ORG_PLAN_ASSIGNED: "org_plan_assigned",
   ORG_TRIAL_EXTENDED: "org_trial_extended",
   ORG_OVERRIDE_SET: "org_override_set",

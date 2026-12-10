@@ -246,6 +246,7 @@ Resource and actions, each action a grantable permission:
 | `platform-site` | read, update, publish, rollback (landing content, see `LANDING-SPEC.md`) |
 | `platform-media` | read, create, delete |
 | `platform-plan-marketing` | read, update |
+| `platform-settings` | read, update (new-organization defaults, #1088) |
 | `platform-dashboard` | read |
 
 ## 9. Accounting and inventory effects

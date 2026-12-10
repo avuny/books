@@ -86,6 +86,16 @@ const SEED_SETTINGS: SiteSettingsDocument = {
 }
 
 /**
+ * The new-organization defaults (#1088). Stored so the settings screen is photographed holding
+ * values: an empty form proves the screen renders, not that it loads the row it saved.
+ */
+const SEED_NEW_ORG_DEFAULTS = {
+  defaultPlanCode: "free",
+  trialDays: 14,
+  defaultAppMode: "inventory",
+} as const
+
+/**
  * The marketing copy of a plan, which the plan editor reads from the plan's draft version. Both
  * locales carry text for the same reason as the settings, and the bullets are catalog keys rather
  * than display names (LR8), so a rename in the catalog follows through.
@@ -103,7 +113,7 @@ const SEED_PLAN_MARKETING = {
 } as const
 
 /** A document the capture run can store, named by what the admin screen calls it. */
-export type SeedDocumentType = "siteSettings" | "planMarketing"
+export type SeedDocumentType = "siteSettings" | "planMarketing" | "newOrgDefaults"
 
 export type SeedContext = {
   /** Plan marketing is addressed by the plan it belongs to, which the capture finds on the list. */
@@ -126,6 +136,12 @@ const SEEDS: Record<SeedDocumentType, SeedDefinition> = {
     path: () => "/platform-site/settings/site",
     body: (values) => ({ data: values }),
   },
+  newOrgDefaults: {
+    what: "the new organization defaults",
+    method: "PUT",
+    path: () => "/platform-settings/new-org-defaults",
+    body: (values) => values,
+  },
   planMarketing: {
     what: "the plan marketing copy",
     method: "PUT",
@@ -139,6 +155,7 @@ const SEEDS: Record<SeedDocumentType, SeedDefinition> = {
 
 const VALUES: Record<SeedDocumentType, unknown> = {
   siteSettings: SEED_SETTINGS,
+  newOrgDefaults: SEED_NEW_ORG_DEFAULTS,
   planMarketing: SEED_PLAN_MARKETING,
 }
 

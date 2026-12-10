@@ -121,6 +121,8 @@ const VIEWPORTS = {
 /** The back-office screens a UI PR can change. */
 const SCREENS = [
   { slug: "dashboard", path: "/dashboard" },
+  // The new-organization defaults (#1088): a form, so it is anchored on a field holding a value.
+  { slug: "settings", path: "/settings", ready: waitForFilledField },
   // The three screens below exist to show seeded data, so they wait for the data. The run seeds two
   // comparison rows, a page with a block of every type and the settings document before any of them
   // is photographed; a heading anchor would pass with every one of those still loading.
@@ -250,6 +252,7 @@ test("capture the back office", async () => {
     const planId = planEditorHref.split("/").filter(Boolean).pop()
     if (!planId) throw new Error(`no plan id in the plan link: ${planEditorHref}`)
     await seedDocument(page.request, "planMarketing", { planId })
+    await seedDocument(page.request, "newOrgDefaults")
 
     // A screen that never finishes loading would otherwise be captured as a spinner and read as
     // "this is what the page looks like". Collect the API failures so a red run names the endpoint.
