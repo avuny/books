@@ -1,5 +1,5 @@
 {
-  "id": "c4c48fc6-247e-434a-af3d-35614964e666",
+  "id": "84d18fd1-0e28-4fb5-a8c7-359c87e9f41d",
   "prevId": "2e98554a-7bc2-45c7-99e0-5d6b2cd15424",
   "version": "7",
   "dialect": "postgresql",
@@ -10455,8 +10455,8 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
-        "ux_hr_applicants_org_id": {
-          "name": "ux_hr_applicants_org_id",
+        "ux_hr_applicant_org_id": {
+          "name": "ux_hr_applicant_org_id",
           "nullsNotDistinct": false,
           "columns": [
             "org_id",
@@ -10667,8 +10667,8 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
-        "ux_hr_applications_org_id": {
-          "name": "ux_hr_applications_org_id",
+        "ux_hr_application_org_id": {
+          "name": "ux_hr_application_org_id",
           "nullsNotDistinct": false,
           "columns": [
             "org_id",
@@ -13616,8 +13616,8 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
-        "ux_hr_interviews_org_id": {
-          "name": "ux_hr_interviews_org_id",
+        "ux_hr_interview_org_id": {
+          "name": "ux_hr_interview_org_id",
           "nullsNotDistinct": false,
           "columns": [
             "org_id",
@@ -13786,8 +13786,8 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
-        "ux_hr_job_openings_org_id": {
-          "name": "ux_hr_job_openings_org_id",
+        "ux_hr_job_opening_org_id": {
+          "name": "ux_hr_job_opening_org_id",
           "nullsNotDistinct": false,
           "columns": [
             "org_id",
@@ -15282,8 +15282,8 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
-        "ux_hr_offers_org_id": {
-          "name": "ux_hr_offers_org_id",
+        "ux_hr_offer_org_id": {
+          "name": "ux_hr_offer_org_id",
           "nullsNotDistinct": false,
           "columns": [
             "org_id",
@@ -26171,6 +26171,13 @@
           "notNull": true,
           "default": true
         },
+        "is_pos_pin_eligible": {
+          "name": "is_pos_pin_eligible",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "last_accessed_at": {
           "name": "last_accessed_at",
           "type": "timestamp with time zone",
@@ -26317,6 +26324,10 @@
         "ck_org_user_username_format": {
           "name": "ck_org_user_username_format",
           "value": "\"organization_users\".\"username\" ~ '^[a-z0-9][a-z0-9._-]{2,30}$'"
+        },
+        "ck_org_user_portal_not_pin_eligible": {
+          "name": "ck_org_user_portal_not_pin_eligible",
+          "value": "not (\"organization_users\".\"type\" = 'portal' and \"organization_users\".\"is_pos_pin_eligible\")"
         }
       },
       "isRLSEnabled": false
@@ -26498,6 +26509,299 @@
         "ck_org_state_needs_country": {
           "name": "ck_org_state_needs_country",
           "value": "\"organizations\".\"state_id\" is null or \"organizations\".\"country_code\" is not null"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.organization_pos_pin_throttles": {
+      "name": "organization_pos_pin_throttles",
+      "schema": "",
+      "columns": {
+        "org_id": {
+          "name": "org_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "failed_attempts": {
+          "name": "failed_attempts",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "window_started_at": {
+          "name": "window_started_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "organization_pos_pin_throttles_org_id_organizations_id_fk": {
+          "name": "organization_pos_pin_throttles_org_id_organizations_id_fk",
+          "tableFrom": "organization_pos_pin_throttles",
+          "tableTo": "organizations",
+          "columnsFrom": [
+            "org_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "ck_org_pos_pin_throttle_non_negative": {
+          "name": "ck_org_pos_pin_throttle_non_negative",
+          "value": "\"organization_pos_pin_throttles\".\"failed_attempts\" >= 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.organization_user_pos_credentials": {
+      "name": "organization_user_pos_credentials",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "org_id": {
+          "name": "org_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "org_user_id": {
+          "name": "org_user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "pos_pin_status",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'not_enrolled'"
+        },
+        "pin_hash": {
+          "name": "pin_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "pin_salt": {
+          "name": "pin_salt",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "pin_iterations": {
+          "name": "pin_iterations",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "pin_pepper_version": {
+          "name": "pin_pepper_version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "enrolled_at": {
+          "name": "enrolled_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "pin_updated_at": {
+          "name": "pin_updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reset_at": {
+          "name": "reset_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reset_by_user_id": {
+          "name": "reset_by_user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "revoked_at": {
+          "name": "revoked_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "revoked_by_user_id": {
+          "name": "revoked_by_user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "last_verified_at": {
+          "name": "last_verified_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "failed_attempts": {
+          "name": "failed_attempts",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "failure_window_started_at": {
+          "name": "failure_window_started_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "locked_until": {
+          "name": "locked_until",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "ux_org_user_pos_cred_member": {
+          "name": "ux_org_user_pos_cred_member",
+          "columns": [
+            {
+              "expression": "org_user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "organization_user_pos_credentials_org_id_organizations_id_fk": {
+          "name": "organization_user_pos_credentials_org_id_organizations_id_fk",
+          "tableFrom": "organization_user_pos_credentials",
+          "tableTo": "organizations",
+          "columnsFrom": [
+            "org_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "organization_user_pos_credentials_reset_by_user_id_users_id_fk": {
+          "name": "organization_user_pos_credentials_reset_by_user_id_users_id_fk",
+          "tableFrom": "organization_user_pos_credentials",
+          "tableTo": "users",
+          "columnsFrom": [
+            "reset_by_user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "organization_user_pos_credentials_revoked_by_user_id_users_id_fk": {
+          "name": "organization_user_pos_credentials_revoked_by_user_id_users_id_fk",
+          "tableFrom": "organization_user_pos_credentials",
+          "tableTo": "users",
+          "columnsFrom": [
+            "revoked_by_user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "fk_org_user_pos_cred_member": {
+          "name": "fk_org_user_pos_cred_member",
+          "tableFrom": "organization_user_pos_credentials",
+          "tableTo": "organization_users",
+          "columnsFrom": [
+            "org_id",
+            "org_user_id"
+          ],
+          "columnsTo": [
+            "org_id",
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "uq_org_user_pos_cred_org_member": {
+          "name": "uq_org_user_pos_cred_org_member",
+          "nullsNotDistinct": false,
+          "columns": [
+            "org_id",
+            "org_user_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "ck_org_user_pos_cred_active_has_hash": {
+          "name": "ck_org_user_pos_cred_active_has_hash",
+          "value": "(\"organization_user_pos_credentials\".\"status\" <> 'active') or (\"organization_user_pos_credentials\".\"pin_hash\" is not null and \"organization_user_pos_credentials\".\"pin_salt\" is not null and \"organization_user_pos_credentials\".\"pin_iterations\" is not null and \"organization_user_pos_credentials\".\"pin_iterations\" > 0 and \"organization_user_pos_credentials\".\"pin_pepper_version\" is not null)"
+        },
+        "ck_org_user_pos_cred_failed_attempts_non_negative": {
+          "name": "ck_org_user_pos_cred_failed_attempts_non_negative",
+          "value": "\"organization_user_pos_credentials\".\"failed_attempts\" >= 0"
         }
       },
       "isRLSEnabled": false
@@ -44822,183 +45126,6 @@
         }
       },
       "isRLSEnabled": false
-    },
-    "public.item_unit_migrations": {
-      "name": "item_unit_migrations",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "org_id": {
-          "name": "org_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "item_id": {
-          "name": "item_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "from_mode": {
-          "name": "from_mode",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "to_mode": {
-          "name": "to_mode",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "from_base_unit_id": {
-          "name": "from_base_unit_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "to_base_unit_id": {
-          "name": "to_base_unit_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "from_collection_id": {
-          "name": "from_collection_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "to_collection_id": {
-          "name": "to_collection_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "preview_summary": {
-          "name": "preview_summary",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "applied_by": {
-          "name": "applied_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "applied_at": {
-          "name": "applied_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "ix_item_unit_migration_item": {
-          "name": "ix_item_unit_migration_item",
-          "columns": [
-            {
-              "expression": "item_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "applied_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "ix_item_unit_migration_org": {
-          "name": "ix_item_unit_migration_org",
-          "columns": [
-            {
-              "expression": "org_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "applied_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "item_unit_migrations_org_id_organizations_id_fk": {
-          "name": "item_unit_migrations_org_id_organizations_id_fk",
-          "tableFrom": "item_unit_migrations",
-          "tableTo": "organizations",
-          "columnsFrom": [
-            "org_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
-        "item_unit_migrations_applied_by_users_id_fk": {
-          "name": "item_unit_migrations_applied_by_users_id_fk",
-          "tableFrom": "item_unit_migrations",
-          "tableTo": "users",
-          "columnsFrom": [
-            "applied_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
-        "fk_item_unit_migration_item": {
-          "name": "fk_item_unit_migration_item",
-          "tableFrom": "item_unit_migrations",
-          "tableTo": "items",
-          "columnsFrom": [
-            "org_id",
-            "item_id"
-          ],
-          "columnsTo": [
-            "org_id",
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "ck_item_unit_migration_modes": {
-          "name": "ck_item_unit_migration_modes",
-          "value": "\"item_unit_migrations\".\"from_mode\" in ('single', 'collection') and \"item_unit_migrations\".\"to_mode\" in ('single', 'collection')"
-        }
-      },
-      "isRLSEnabled": false
     }
   },
   "enums": {
@@ -45468,6 +45595,16 @@
         "active",
         "suspended",
         "closed"
+      ]
+    },
+    "public.pos_pin_status": {
+      "name": "pos_pin_status",
+      "schema": "public",
+      "values": [
+        "not_enrolled",
+        "active",
+        "reset_required",
+        "revoked"
       ]
     },
     "public.party_role": {

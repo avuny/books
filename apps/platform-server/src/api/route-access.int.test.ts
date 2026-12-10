@@ -683,6 +683,12 @@ const REQUESTS: Record<
       path: `/platform-business-applications/${ROLE_ID}/versions/${ROLE_ID}/retire`,
       body: {},
     },
+  "POST /platform-business-applications/{applicationId}/versions/{versionId}/revert":
+    {
+      method: "POST",
+      path: `/platform-business-applications/${ROLE_ID}/versions/${ROLE_ID}/revert`,
+      body: {},
+    },
   "GET /platform-organizations/{organizationId}/business-applications": {
     method: "GET",
     path: `/platform-organizations/${ROLE_ID}/business-applications`,

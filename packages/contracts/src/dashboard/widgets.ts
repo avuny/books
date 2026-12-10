@@ -40,10 +40,6 @@ const anyWith = (
   keys: PermissionKey[],
   extra: PermissionKey[]
 ): DashboardWidgetAccess => ({ mode: "any", keys, extra })
-const any = (...keys: PermissionKey[]): DashboardWidgetAccess => ({
-  mode: "any",
-  keys,
-})
 
 /**
  * Single source for the server filter, the OpenAPI enum and the web renderer (SPEC 5.2).
@@ -55,6 +51,9 @@ export const DASHBOARD_WIDGETS: readonly DashboardWidgetSpec[] = [
     id: "attention",
     // read:stock-movement alone never shows the widget; it only lets the below reorder row (which
     // composes item and stock) appear for a caller who also holds read:item.
+    // read_financial:accounting is an extra, never an access key: the widget stays visible to
+    // document readers, but the overdue rows' amounts are money (#1224) and the handler omits
+    // them for a caller without the grant.
     access: anyWith(
       [
         "read:sales-invoice",
@@ -65,7 +64,7 @@ export const DASHBOARD_WIDGETS: readonly DashboardWidgetSpec[] = [
         "read:item",
         "read:accounting",
       ],
-      ["read:stock-movement"]
+      ["read:stock-movement", "read_financial:accounting"]
     ),
     product: "core",
     size: "third",
@@ -152,13 +151,19 @@ export const DASHBOARD_WIDGETS: readonly DashboardWidgetSpec[] = [
   },
   {
     id: "recent_activity",
-    access: any(
-      "read:sales-invoice",
-      "read:vendor-bill",
-      "read:customer-payment",
-      "read:vendor-payment",
-      "read:purchase-receipt",
-      "read:sales-delivery"
+    // The rows stay visible to document readers, but the Amount column is money (#1224):
+    // read_financial:accounting is an extra, never an access key, so the handler can null the
+    // amounts for a caller without the grant while the documents themselves stay listed.
+    access: anyWith(
+      [
+        "read:sales-invoice",
+        "read:vendor-bill",
+        "read:customer-payment",
+        "read:vendor-payment",
+        "read:purchase-receipt",
+        "read:sales-delivery",
+      ],
+      ["read_financial:accounting"]
     ),
     product: "core",
     size: "third",

@@ -1,5 +1,9 @@
 import { relations } from "drizzle-orm"
 import { organizationUsers, organizations, organizationInvitations } from "./organizations.js"
+import {
+  organizationPosPinThrottles,
+  organizationUserPosCredentials,
+} from "./pos-pin-credentials.js"
 
 import { users } from "../user/users.js"
 import { organizationUserRoles, roles } from "../access-control/role.js"
@@ -27,6 +31,34 @@ export const organizationUsersRelations = relations(
       references: [users.id],
     }),
     roleAssignments: many(organizationUserRoles),
+    posCredential: one(organizationUserPosCredentials, {
+      fields: [organizationUsers.id],
+      references: [organizationUserPosCredentials.orgUserId],
+    }),
+  })
+)
+
+export const organizationUserPosCredentialsRelations = relations(
+  organizationUserPosCredentials,
+  ({ one }) => ({
+    organization: one(organizations, {
+      fields: [organizationUserPosCredentials.orgId],
+      references: [organizations.id],
+    }),
+    member: one(organizationUsers, {
+      fields: [organizationUserPosCredentials.orgUserId],
+      references: [organizationUsers.id],
+    }),
+  })
+)
+
+export const organizationPosPinThrottlesRelations = relations(
+  organizationPosPinThrottles,
+  ({ one }) => ({
+    organization: one(organizations, {
+      fields: [organizationPosPinThrottles.orgId],
+      references: [organizations.id],
+    }),
   })
 )
 

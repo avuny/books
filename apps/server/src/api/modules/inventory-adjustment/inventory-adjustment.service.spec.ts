@@ -482,6 +482,7 @@ describe("InventoryAdjustmentService", () => {
       if (!res.success) return
       expect(res.data.systemQuantityBase).toBe("100")
       expect(res.data.systemQuantitySelectedUnit).toBe("100")
+      expect(res.data.batchRequired).toBe(false)
       expect(res.data.snapshotToken).toBeTruthy()
     })
 
@@ -491,6 +492,150 @@ describe("InventoryAdjustmentService", () => {
       if (!res.success) return
       expect(res.data.items).toHaveLength(2)
       expect(res.data.items[0]?.code).toBe("COUNT_SHORTAGE")
+    })
+  })
+
+  describe("snapshot batchRequired (#994)", () => {
+    const batchItemId = "99999999-9999-4999-a999-999999999999"
+    const batchId = "aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa"
+
+    const batchTrackedItemConversion: typeof dummyItemConversion = {
+      async resolveUnitConversion(_orgId, itemId, unitId) {
+        if (itemId === batchItemId) {
+          return {
+            ok: true,
+            baseUnitId: unitId,
+            factor: "1",
+            tracksStock: true,
+            isBatchTracked: true,
+            allowNegativeStock: false,
+          }
+        }
+        return dummyItemConversion.resolveUnitConversion(_orgId, itemId, unitId)
+      },
+    }
+
+    const batchService = () =>
+      createInventoryAdjustmentService({
+        repository: repo,
+        itemConversion: batchTrackedItemConversion,
+        warehouseLocation: dummyWarehouseLocation,
+        batch: dummyBatch,
+        stockMovement: dummyStockMovement,
+        inventoryCosting: dummyInventoryCosting,
+        accounting: dummyAccounting,
+        permissions: dummyPermissions,
+        activityLog: dummyActivityLog,
+      })
+
+    it("returns the location total with batchRequired true when no batch is given", async () => {
+      repo.stock.set(`${locationId}:${batchItemId}:`, "100")
+
+      const res = await batchService().getSnapshot(actorId, orgId, {
+        warehouseId,
+        itemId: batchItemId,
+        locationId,
+        unitId,
+      })
+
+      expect(res.success).toBe(true)
+      if (!res.success) return
+      expect(res.data.systemQuantityBase).toBe("100")
+      expect(res.data.systemQuantitySelectedUnit).toBe("100")
+      expect(res.data.batchId).toBeNull()
+      expect(res.data.batchRequired).toBe(true)
+      expect(res.data.snapshotToken).toBeTruthy()
+    })
+
+    it("returns the batch quantity with batchRequired false when a batch is given", async () => {
+      repo.stock.set(`${locationId}:${batchItemId}:`, "100")
+      repo.stock.set(`${locationId}:${batchItemId}:${batchId}`, "40")
+
+      const res = await batchService().getSnapshot(actorId, orgId, {
+        warehouseId,
+        itemId: batchItemId,
+        locationId,
+        unitId,
+        batchId,
+      })
+
+      expect(res.success).toBe(true)
+      if (!res.success) return
+      expect(res.data.systemQuantityBase).toBe("40")
+      expect(res.data.batchId).toBe(batchId)
+      expect(res.data.batchRequired).toBe(false)
+    })
+
+    it("still refuses create for a batch-tracked line without a batch", async () => {
+      const res = await batchService().create(actorId, orgId, {
+        date: "2026-11-20",
+        warehouseId,
+        reasonId: reasonShortageId,
+        lines: [
+          { itemId: batchItemId, locationId, unitId, countedQuantity: "90" },
+        ],
+      })
+
+      expect(res.success).toBe(false)
+      if (res.success) return
+      expect(res.error).toBe(Err.INVENTORY_ADJUSTMENT_BATCH_REQUIRED)
+    })
+
+    it("creates with a valid batch and stores the batch quantity as the system quantity", async () => {
+      repo.stock.set(`${locationId}:${batchItemId}:${batchId}`, "40")
+
+      const res = await batchService().create(actorId, orgId, {
+        date: "2026-11-20",
+        warehouseId,
+        reasonId: reasonShortageId,
+        lines: [
+          {
+            itemId: batchItemId,
+            locationId,
+            unitId,
+            batchId,
+            countedQuantity: "35",
+          },
+        ],
+      })
+
+      expect(res.success).toBe(true)
+      if (!res.success) return
+      expect(res.data.lines[0]?.systemQuantityBase).toBe("40")
+      expect(res.data.lines[0]?.countedQuantityBase).toBe("35")
+      expect(res.data.lines[0]?.quantityDeltaBase).toBe("-5")
+    })
+
+    it("still refuses update for a batch-tracked line without a batch", async () => {
+      repo.stock.set(`${locationId}:${batchItemId}:${batchId}`, "40")
+      const svc = batchService()
+
+      const createRes = await svc.create(actorId, orgId, {
+        date: "2026-11-20",
+        warehouseId,
+        reasonId: reasonShortageId,
+        lines: [
+          {
+            itemId: batchItemId,
+            locationId,
+            unitId,
+            batchId,
+            countedQuantity: "35",
+          },
+        ],
+      })
+      expect(createRes.success).toBe(true)
+      if (!createRes.success) return
+
+      const updateRes = await svc.update(actorId, orgId, createRes.data.id, {
+        lines: [
+          { itemId: batchItemId, locationId, unitId, countedQuantity: "30" },
+        ],
+      })
+
+      expect(updateRes.success).toBe(false)
+      if (updateRes.success) return
+      expect(updateRes.error).toBe(Err.INVENTORY_ADJUSTMENT_BATCH_REQUIRED)
     })
   })
 })
