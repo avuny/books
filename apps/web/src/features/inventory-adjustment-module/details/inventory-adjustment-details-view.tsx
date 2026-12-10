@@ -33,11 +33,13 @@ import { InventoryAdjustmentStatusBadge } from "../components"
 import { StatusProgress } from "@workspace/ui/blocks/ui/status-progress"
 import { ADJUSTMENT_PROGRESS_STEPS, adjustmentProgress } from "../lib/status-progress"
 import { formatDateOnly } from "../lib/format-date"
+import { formatStockMovementLabel } from "../lib/stock-movement-label"
 import type {
   InventoryAdjustmentDto,
   InventoryAdjustmentStatus,
 } from "../types"
 import { formatQuantity } from "@/lib/format-quantity"
+import { useStockMovementLabels } from "@/features/stock-movement-module"
 
 export type InventoryAdjustmentDetailsViewCopy = {
   backLabel: string
@@ -115,6 +117,7 @@ export function InventoryAdjustmentDetailsView({
   onCancel,
   onDelete,
 }: InventoryAdjustmentDetailsViewProps) {
+  const { getTypeLabel } = useStockMovementLabels()
   if (isLoading) {
     return (
       <div className="space-y-6" aria-busy="true">
@@ -162,6 +165,10 @@ export function InventoryAdjustmentDetailsView({
   const isDraft = adjustment.status === "DRAFT"
   const isConfirmed = adjustment.status === "CONFIRMED"
   const lines = adjustment.lines ?? []
+  const movementLabel = formatStockMovementLabel(
+    adjustment.stockMovement,
+    getTypeLabel
+  )
 
   let increasesCount = 0
   let decreasesCount = 0
@@ -437,8 +444,11 @@ export function InventoryAdjustmentDetailsView({
                     <span className="text-xs font-medium text-muted-foreground">
                       {copy.stockMovement}
                     </span>
-                    <p className="font-mono text-xs font-semibold text-foreground">
-                      {adjustment.stockMovementId || copy.pendingPosting}
+                    <p className="text-xs font-semibold text-foreground">
+                      {movementLabel ??
+                        (adjustment.stockMovementId
+                          ? copy.stockMovement
+                          : copy.pendingPosting)}
                     </p>
                   </div>
                 </div>

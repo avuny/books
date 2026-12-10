@@ -209,6 +209,10 @@ test("the items list says the request failed instead of rendering its first run"
  * units yet". The predicate pins the org id and the trailing segment of each list call,
  * so it holds whatever prefix the generated client uses; the error-state test id comes
  * from the wiring in each list component.
+ *
+ * Slice 2 extends the same loop to the two inventory operations lists: the stock
+ * movement ledger and the inventory adjustment list, which rendered their empty copy
+ * for a failed request the same way.
  */
 const isListApi = (orgId: string, segment: string) => (url: URL) =>
   url.pathname.includes("/api/") && url.pathname.endsWith(`/${orgId}/${segment}`)
@@ -232,6 +236,19 @@ const screens = [
     path: "warehouses",
     testId: "warehouse-list-error",
     shot: "warehouses-500",
+  },
+  // #1177 slice 2: inventory operations.
+  {
+    segment: "stock-movements",
+    path: "stock-movements",
+    testId: "stock-movement-table-error",
+    shot: "stock-movements-500",
+  },
+  {
+    segment: "inventory-adjustments",
+    path: "inventory-adjustments",
+    testId: "inventory-adjustment-list-error",
+    shot: "inventory-adjustments-500",
   },
 ] as const
 
@@ -282,13 +299,18 @@ test("the locations list says the request failed instead of an empty list", asyn
     }
   )
   expect(created.ok(), await created.text()).toBe(true)
-  const warehouse = (await created.json()) as { id: string }
+  // The API wraps every response in { success, data }; reading `.id` off the envelope root gives
+  // undefined, and a URL with "undefined" in it still matches a predicate that pins only the
+  // trailing segment, so the case would pass while the screen asked for no warehouse at all.
+  const warehouse = ((await created.json()) as { data: { id: string } }).data
+  expect(warehouse.id).toMatch(/^[0-9a-f-]{36}$/)
 
   const api = isListApi(org.id, "locations")
   await page.route(api, fulfillJson(500, { success: false }))
   const hit = page.waitForRequest(asRequest(api), BOOT)
   await page.goto(`/organization/${org.id}/warehouses/${warehouse.id}/locations`)
-  await hit
+  // The list the screen asks for must name this warehouse, not an empty or literal "undefined".
+  expect(new URL((await hit).url()).searchParams.get("warehouseId")).toBe(warehouse.id)
 
   const state = page.getByTestId("location-list-error").filter({ visible: true })
   await expect(state).toBeVisible(BOOT)

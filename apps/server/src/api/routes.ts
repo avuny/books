@@ -81,6 +81,7 @@ import { warehouseLocationRoutes } from "./modules/warehouse-location/index.js"
 // [codegen:imports:end]
 import { config } from "./index.js"
 import { MODULE_ROUTE_GROUPS, createModuleGate } from "./module-gate.js"
+import { createAccessGate } from "./access-gate.js"
 import { registerStockMovementUsageProvider } from "./modules/stock-movement/deps.js"
 
 const APP_NAME = "hono-worker-api"
@@ -159,6 +160,11 @@ app.use("/*", (c, next) =>
   config.API_MODULE_GATE === "on" ? multiWarehouseGate(c, next) : next()
 )
 
+// Access-state gate (#1087): a restricted (lapsed) organization is read-only — writes
+// refuse, reads and export stay open. Not behind the module-gate switch: read-only is
+// the subscription state itself, not a rollout flag.
+app.use("/*", createAccessGate())
+
 // ── Routes ────────────────────────────────────────────────────────────────────
 app.route("/", healthRoute)
 // [codegen:routes:start]
@@ -187,6 +193,9 @@ app.route("/item", itemRoutes)
 app.route("/itemCategory", itemCategoryRoutes)
 app.route("/lead", leadRoutes)
 app.route("/organizations", navigationRoutes)
+// The workspace screen calls GET /api/organizations/{orgId}/workspace. That path is this mount
+// plus the route's own "/{orgId}/workspace" (get-workspace.route.ts); nothing is mounted at
+// "/workspace", so /api/workspace/{orgId}/workspace answers 404 (#1142).
 app.route("/organizations", workspaceRoutes)
 app.route("/leave", leaveRoutes)
 app.route("/opportunity", opportunityRoutes)

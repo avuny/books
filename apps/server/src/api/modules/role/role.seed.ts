@@ -1,6 +1,7 @@
 import { and, eq, inArray, isNull, sql } from "drizzle-orm"
 import {
   findInvalidStatement,
+  REGISTERED_MODE_IDS,
   SYSTEM_ROLES,
   type PermissionStatement,
   type SystemRoleDefinition,
@@ -35,7 +36,11 @@ export async function syncSystemRoles(
   definitions: readonly SystemRoleDefinition[] = SYSTEM_ROLES
 ): Promise<SeedSummary> {
   for (const def of definitions) {
-    const bad = findInvalidStatement(def.statements)
+    // The seed's definitions are code, so the build's own catalog is the membership check here:
+    // an organization's catalog is not readable at seed time and is not what these roles are built from.
+    const bad = findInvalidStatement(def.statements, {
+      knownModeIds: REGISTERED_MODE_IDS,
+    })
     if (bad)
       throw new Error(
         `System role "${def.name}": statement #${bad.index} is invalid (${bad.reason}). ` +

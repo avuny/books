@@ -6,10 +6,14 @@ import type {
   ComboboxEditAction,
 } from "@workspace/ui/blocks/form"
 
+import type { ItemFormValidationStrings } from "./item-form-schema"
+
 /** Localized strings shared by the create and update forms. */
 export type ItemFormCopy = {
   title: string
   description: string
+  /** Already-translated validation messages; the form builds its schema from these. */
+  validation: ItemFormValidationStrings
   name: FieldCopy
   itemDescription: FieldCopy
   sku: FieldCopy

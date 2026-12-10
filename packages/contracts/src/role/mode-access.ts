@@ -1,4 +1,4 @@
-import { APP_MODES } from "../modes/registry.js"
+import type { AppModeDef } from "../modes/types.js"
 import { PERMISSION_WILDCARD } from "./constants.js"
 import { MODE_ACTION, MODE_RESOURCE } from "./permission-catalog.js"
 import type { PermissionStatement } from "./rbac.js"
@@ -54,11 +54,18 @@ export function grantsMode(state: ModeAccessState): boolean {
   return state === "allow" || state === "wildcard-allow"
 }
 
-/** One row per registered mode, in registry order, ready for the editor. */
+/**
+ * One row per mode the organization offers, in catalog order, ready for the editor.
+ *
+ * The modes are passed in (#1192): they come from `resolveOrganizationModeCatalog`, so the editor
+ * shows the organization's own applications and versions rather than a list compiled into the
+ * contracts. Nothing here reads a registry.
+ */
 export function modeAccessRows(
-  statements: readonly PermissionStatement[]
+  statements: readonly PermissionStatement[],
+  modes: readonly AppModeDef[]
 ): { modeId: string; state: ModeAccessState }[] {
-  return APP_MODES.map((mode) => ({
+  return modes.map((mode) => ({
     modeId: mode.id,
     state: modeAccessState(statements, mode.id),
   }))
@@ -98,10 +105,11 @@ const collectionAllow = (
  * Both are warnings, not errors: the owner may intend either.
  */
 export function modeAccessWarnings(
-  statements: readonly PermissionStatement[]
+  statements: readonly PermissionStatement[],
+  modes: readonly AppModeDef[]
 ): ModeAccessWarning[] {
   const warnings: ModeAccessWarning[] = []
-  for (const mode of APP_MODES) {
+  for (const mode of modes) {
     if (mode.status === "planned" || mode.status === "retired") continue
     const open = grantsMode(modeAccessState(statements, mode.id))
     const reachable = mode.destinations.flatMap((d) => {

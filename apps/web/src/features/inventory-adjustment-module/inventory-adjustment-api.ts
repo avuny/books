@@ -84,6 +84,14 @@ export function normalizeInventoryAdjustment(data: any): InventoryAdjustmentDto 
     confirmedByName: data.confirmedByName ?? null,
     confirmedAt: data.confirmedAt ?? null,
     stockMovementId: data.stockMovementId ?? null,
+    // #1198: the posting reads as its source document, its type and its date, never as a uuid.
+    stockMovement: data.stockMovement
+      ? {
+          type: data.stockMovement.type,
+          postedAt: data.stockMovement.postedAt,
+          sourceRef: data.stockMovement.sourceRef ?? null,
+        }
+      : null,
     journalEntryId: data.journalEntryId ?? null,
     journalEntryNumber: data.journalEntryNumber ?? null,
     lines: (data.lines ?? []).map((l: any, idx: number) => ({
@@ -154,6 +162,7 @@ export function useInventoryAdjustmentList(
     adjustments: items,
     total: query.data?.data?.total ?? 0,
     isLoading: query.isLoading,
+    isError: query.isError,
     error: query.error,
     refetch: query.refetch,
   }

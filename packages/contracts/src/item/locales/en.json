@@ -340,5 +340,26 @@
     "summary": "{from}–{to} of {total}",
     "pageOf": "Page {page} of {pageCount}",
     "goTo": "Go to page {page}"
+  },
+  "validation": {
+    "invalidNumber": "Invalid number",
+    "chooseCategory": "Choose a category",
+    "batchRequiresInventory": "Batch tracking requires inventory tracking",
+    "expiryRequiresInventory": "Expiry tracking requires inventory tracking",
+    "shelfLifePair": "Shelf life value and unit must either both be provided or both be empty",
+    "chooseUnitCollection": "Choose a unit collection to continue",
+    "openingStockLocationAndQuantity": "Both location and quantity are required for each line",
+    "openingStockManufactureDate": "Manufacture date is required for each line when expiry tracking is enabled",
+    "nameTooShort": "Too small: expected string to have >=1 characters",
+    "nameTooLong": "Too big: expected string to have <=200 characters",
+    "descriptionTooLong": "Too big: expected string to have <=2000 characters",
+    "skuTooLong": "Too big: expected string to have <=100 characters",
+    "barcodeTooLong": "Too big: expected string to have <=64 characters",
+    "invalidUuid": "Invalid UUID",
+    "shelfLifeValueNotNumber": "Invalid input: expected number, received NaN",
+    "shelfLifeValueNotPositive": "Too small: expected number to be >0",
+    "shelfLifeValueNotInteger": "Invalid input: expected int, received number",
+    "shelfLifeUnitInvalid": "Invalid option: expected one of \"DAY\"|\"MONTH\"|\"YEAR\"",
+    "valuationMethodInvalid": "Invalid option: expected one of \"fifo\"|\"weighted_average\""
   }
 }

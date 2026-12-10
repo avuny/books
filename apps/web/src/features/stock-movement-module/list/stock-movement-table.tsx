@@ -17,6 +17,10 @@ export interface StockMovementTableProps {
   pageSize: number
   onPaginationChange: (page: number, pageSize: number) => void
   isLoading?: boolean
+  /** True when the rows' request failed or was refused; see `DataTable` (#1049). */
+  error?: boolean
+  /** Rendered instead of `emptyState` when `error` is set. */
+  errorState?: React.ReactNode
   hideItemColumn?: boolean
   displayUnit?: DisplayUnitOption | null
   copy: {
@@ -42,6 +46,8 @@ export function StockMovementTable({
   pageSize,
   onPaginationChange,
   isLoading = false,
+  error = false,
+  errorState,
   hideItemColumn = false,
   displayUnit,
   copy,
@@ -97,6 +103,8 @@ export function StockMovementTable({
       <DataTable
         table={table}
         isLoading={isLoading}
+        error={error}
+        errorState={errorState}
         emptyState={
           <div className="flex flex-col items-center justify-center p-12 text-center">
             <p className="text-sm font-medium text-foreground">{copy.empty}</p>
