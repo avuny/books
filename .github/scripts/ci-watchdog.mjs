@@ -31,6 +31,31 @@ export function staleHeads(prs, runsBySha, headTimeBySha, now, graceMs = 10 * 60
   return stale;
 }
 
+// #1298: merge-gate.yml's issue_comment trigger never fires (GitHub reads it
+// from main, which does not carry the file), so a review record landing after
+// the gate failed pre-record leaves the failure on the head until a manual
+// dispatch. Automate that documented dispatch: latest Merge gate run failed
+// and a later comment carries the literal approved line naming this head.
+export function gateReevaluations(prs, runsBySha, commentsByPr) {
+  const out = [];
+  for (const pr of prs) {
+    if (pr.draft) continue;
+    const gate = (runsBySha[pr.head.sha] ?? [])
+      .filter((r) => r.name === "Merge gate" && r.status === "completed")
+      .sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at))[0];
+    if (!gate || gate.conclusion !== "failure") continue;
+    const short = pr.head.sha.slice(0, 8);
+    const record = (commentsByPr[pr.number] ?? []).some(
+      (c) =>
+        Date.parse(c.created_at) > Date.parse(gate.updated_at) &&
+        c.body?.includes("Review: approved") &&
+        (c.body.includes(pr.head.sha) || c.body.includes(short)),
+    );
+    if (record) out.push({ pr });
+  }
+  return out;
+}
+
 async function api(path, options = {}) {
   const res = await fetch(`https://api.github.com${path}`, {
     ...options,
@@ -78,5 +103,31 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       }),
     });
   }
-  console.log(`checked ${prs.length} open PRs, ${stale.length} stale`);
+  const commentsByPr = {};
+  for (const pr of prs) {
+    if (pr.draft) continue;
+    const gate = (runsBySha[pr.head.sha] ?? []).find(
+      (r) => r.name === "Merge gate" && r.status === "completed" && r.conclusion === "failure",
+    );
+    if (gate) {
+      commentsByPr[pr.number] = await api(
+        `/repos/${repo}/issues/${pr.number}/comments?per_page=100&sort=created&direction=desc`,
+      );
+    }
+  }
+  const reeval = gateReevaluations(prs, runsBySha, commentsByPr);
+  for (const { pr } of reeval) {
+    console.log(`#${pr.number} head ${pr.head.sha.slice(0, 8)} gate failed pre-record; dispatching merge-gate`);
+    await api(`/repos/${repo}/actions/workflows/merge-gate.yml/dispatches`, {
+      method: "POST",
+      body: JSON.stringify({ ref: "dev", inputs: { pr: String(pr.number) } }),
+    });
+    await api(`/repos/${repo}/issues/${pr.number}/comments`, {
+      method: "POST",
+      body: JSON.stringify({
+        body: `avuny-agent-005 watchdog (#1298): the Merge gate on head \`${pr.head.sha.slice(0, 8)}\` failed before the review record landed and the comment trigger cannot re-evaluate it, so merge-gate has been dispatched to republish the check. No push, head unchanged.`,
+      }),
+    });
+  }
+  console.log(`checked ${prs.length} open PRs, ${stale.length} stale, ${reeval.length} gate re-evaluations`);
 }
