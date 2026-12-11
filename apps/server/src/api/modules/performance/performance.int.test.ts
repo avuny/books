@@ -572,6 +572,11 @@ describe("performance routes (integration)", { timeout: 120_000 }, () => {
       })
 
       // An actor with no linked employee row gets an empty page, not a 403.
+      // The fake resolver ignores the actor (#464), so arrange the
+      // stranger's own-unlinked resolution explicitly: own scope with
+      // no linked employee row.
+      t.fake.scope.scope = "own"
+      t.fake.scope.employeeId = null
       const stranger = await expectOk(
         await t.api
           .withToken(randomUUID())

@@ -150,6 +150,13 @@ const DIR_PRODUCT_OVERRIDES: Record<string, readonly ProductModuleKey[]> = {
   // the owning-module edges it imports (hr_core hard, hr_attendance
   // / hr_leave / hr_training soft) are declared in product-modules.
   reports: ["hr_reports"],
+  // HR security (issue #464): the shared HR security seam (scope
+  // resolver + sensitive-read audit) used by every HR module; the
+  // registry resource is `hr_scope`, whose product is hr_core, so
+  // the kebab-dir = snake-key mapping cannot find it. Its imports
+  // stay in-product or core: employee is hr_core, role and
+  // activity-log are core.
+  "hr-security": ["hr_core"],
   // Tax (issue #479): server code exists ahead of its registry module
   // (plannedModules in PRODUCT_MODULES, SPEC 2.4; the registry entry
   // lands with the routes PR, docs/modules/tax/REGISTRY.md).

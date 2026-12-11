@@ -1528,7 +1528,12 @@ describe("training routes (integration)", { timeout: 120_000 }, () => {
       )
       expect(mine.items.map((c) => c.id)).toEqual([myCertId])
 
-      // An actor with no linked employee gets an empty page.
+      // An actor with no linked employee gets an empty page. The fake
+      // resolver ignores the actor (#464), so arrange the stranger's
+      // own-unlinked resolution explicitly: own scope with no linked
+      // employee row.
+      t.fake.scope.scope = "own"
+      t.fake.scope.employeeId = null
       const unlinked = await expectOk(
         await t.anonymous
           .withToken(randomUUID())

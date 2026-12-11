@@ -447,6 +447,11 @@ async function inviteRequester(
         { resource: "hr_expense_category", action: "read" },
         { resource: "employee", action: "list" },
         { resource: "employee", action: "read" },
+        // #464: the member is not linked to an employee row, so
+        // without scope_all they resolve own-unlinked and cannot
+        // create/read rows for the journey employee; this member
+        // acts org-wide in these journeys.
+        { resource: "hr_scope", action: "scope_all" },
       ],
     },
     account.accessToken,

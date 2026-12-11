@@ -22,11 +22,15 @@ import type { RouteDeps } from "./module-routes.types.js"
 // the service generates (hr-report-<reportKey>.csv); no sensitive
 // fields. An unknown reportKey never reaches the service: the
 // contracts param schema is the report-key enum, so it is a
-// validation refusal, not HR_REPORT_NOT_FOUND.
+// validation refusal, not HR_REPORT_NOT_FOUND; that code is for a
+// known report hidden from the actor's HR scope (#464).
 const rawErrorMap = {
   ROLE_PERMISSION_DENIED: errors.ROLE_PERMISSION_DENIED,
   HR_REPORT_MODULE_DISABLED: errors.HR_REPORT_MODULE_DISABLED,
   HR_REPORT_SOURCE_MODULE_DISABLED: errors.HR_REPORT_SOURCE_MODULE_DISABLED,
+  // Scope-hidden reports answer HR_REPORT_NOT_FOUND (#464): an
+  // unlinked own-scope actor must get the 404, not a 500.
+  HR_REPORT_NOT_FOUND: errors.HR_REPORT_NOT_FOUND,
   HR_REPORT_SNAPSHOT_NOT_FOUND: errors.HR_REPORT_SNAPSHOT_NOT_FOUND,
   HR_REPORT_INVALID_PERIOD: errors.HR_REPORT_INVALID_PERIOD,
   HR_REPORT_PERIOD_TOO_LONG: errors.HR_REPORT_PERIOD_TOO_LONG,
@@ -68,7 +72,8 @@ export const exportHrReportRoute = ({ reports, requireAuth }: RouteDeps) => {
         Code.HR_REPORT_MODULE_DISABLED,
         Code.HR_REPORT_SOURCE_MODULE_DISABLED,
       ]),
-      404: jsonError("Snapshot not found", [
+      404: jsonError("Not found", [
+        Code.HR_REPORT_NOT_FOUND,
         Code.HR_REPORT_SNAPSHOT_NOT_FOUND,
       ]),
       422: jsonError("Invalid period", [
