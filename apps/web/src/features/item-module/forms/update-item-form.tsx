@@ -1,4 +1,4 @@
-import { useMemo } from "react"
+import { useMemo, type ReactNode } from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useForm, type Control } from "react-hook-form"
 
@@ -26,6 +26,8 @@ export type { UpdateItemFormValues }
 
 type UpdateItemFormProps = {
   copy: ItemFormCopy
+  /** Rendered under the tracking fields when Advanced Inventory is off (#824). */
+  trackingNotice?: ReactNode
   pickers: ItemPickers
   valuationOptions: ValuationOption[]
   shelfLifeUnitOptions: ShelfLifeUnitOption[]
@@ -42,6 +44,7 @@ type UpdateItemFormProps = {
 // UI + validation only. No i18n, API, auth or navigation knowledge.
 export function UpdateItemForm({
   copy,
+  trackingNotice,
   pickers,
   valuationOptions,
   shelfLifeUnitOptions,
@@ -74,6 +77,7 @@ export function UpdateItemForm({
         className="space-y-6"
       >
         <ItemFields
+          trackingNotice={trackingNotice}
           // Create and update inputs have the same shape (the collection field is just never shown).
           control={
             form.control as unknown as Control<CreateItemFormInput, any, any>
