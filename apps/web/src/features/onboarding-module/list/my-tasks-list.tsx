@@ -11,7 +11,6 @@ import {
   useDataTable,
   type RowAction,
 } from "@workspace/ui/blocks/data-table"
-import { parseApiError } from "@workspace/ui/lib/api-error"
 import { ApiErrorState } from "@/components/query-error-state"
 
 import {
