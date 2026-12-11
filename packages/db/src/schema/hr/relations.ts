@@ -6,11 +6,15 @@ import { hrChecklistInstanceItems } from "./hr-checklist-instance-items.js"
 import { hrChecklistInstances } from "./hr-checklist-instances.js"
 import { hrChecklistTemplateItems } from "./hr-checklist-template-items.js"
 import { hrChecklistTemplates } from "./hr-checklist-templates.js"
+import { hrCertificationReminders } from "./hr-certification-reminders.js"
+import { hrCertifications } from "./hr-certifications.js"
+import { hrCourses } from "./hr-courses.js"
 import { hrEmployeeBankAccounts } from "./hr-employee-bank-accounts.js"
 import { hrEmployeeContracts } from "./hr-employee-contracts.js"
 import { hrEmployeeEmergencyContacts } from "./hr-employee-emergency-contacts.js"
 import { hrEmployeeJobHistory } from "./hr-employee-job-history.js"
 import { hrEmployees } from "./hr-employees.js"
+import { hrEnrollments } from "./hr-enrollments.js"
 import { hrExpenseClaimLines } from "./hr-expense-claim-lines.js"
 import { hrExpenseClaims } from "./hr-expense-claims.js"
 import { hrFeedbackRequests } from "./hr-feedback-requests.js"
@@ -27,6 +31,7 @@ import { hrReviewCycles } from "./hr-review-cycles.js"
 import { hrReviewRevisions } from "./hr-review-revisions.js"
 import { hrReviewTemplates } from "./hr-review-templates.js"
 import { hrReviews } from "./hr-reviews.js"
+import { hrTrainingSessions } from "./hr-training-sessions.js"
 
 // hr_employees owns its four child tables. The children reference the
 // employee through the composite key (org_id, employee_id) ->
@@ -337,6 +342,62 @@ export const hrReviewRevisionsRelations = relations(
         review: one(hrReviews, {
             fields: [hrReviewRevisions.orgId, hrReviewRevisions.reviewId],
             references: [hrReviews.orgId, hrReviews.id],
+        }),
+    })
+)
+
+// Training and certifications (HR 11, #475): courses, sessions,
+// enrollments, certifications and certification reminders.
+// Query-time relations only; there is intentionally no database FK
+// on any course, session, certification or employee id (soft refs,
+// D-EMP-1, validated by the service), and no relation to the
+// employee table.
+export const hrCoursesRelations = relations(hrCourses, ({ many }) => ({
+    sessions: many(hrTrainingSessions),
+    certifications: many(hrCertifications),
+}))
+
+export const hrTrainingSessionsRelations = relations(
+    hrTrainingSessions,
+    ({ many, one }) => ({
+        course: one(hrCourses, {
+            fields: [hrTrainingSessions.orgId, hrTrainingSessions.courseId],
+            references: [hrCourses.orgId, hrCourses.id],
+        }),
+        enrollments: many(hrEnrollments),
+    })
+)
+
+export const hrEnrollmentsRelations = relations(
+    hrEnrollments,
+    ({ one }) => ({
+        session: one(hrTrainingSessions, {
+            fields: [hrEnrollments.orgId, hrEnrollments.sessionId],
+            references: [hrTrainingSessions.orgId, hrTrainingSessions.id],
+        }),
+    })
+)
+
+export const hrCertificationsRelations = relations(
+    hrCertifications,
+    ({ many, one }) => ({
+        course: one(hrCourses, {
+            fields: [hrCertifications.orgId, hrCertifications.courseId],
+            references: [hrCourses.orgId, hrCourses.id],
+        }),
+        reminders: many(hrCertificationReminders),
+    })
+)
+
+export const hrCertificationRemindersRelations = relations(
+    hrCertificationReminders,
+    ({ one }) => ({
+        certification: one(hrCertifications, {
+            fields: [
+                hrCertificationReminders.orgId,
+                hrCertificationReminders.certificationId,
+            ],
+            references: [hrCertifications.orgId, hrCertifications.id],
         }),
     })
 )

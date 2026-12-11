@@ -904,6 +904,14 @@
       "when": 1796968067750,
       "tag": "0112_hr_performance",
       "breakpoints": true
+    },
+
+    {
+      "idx": 113,
+      "version": "7",
+      "when": 1796978067750,
+      "tag": "0113_hr_training",
+      "breakpoints": true
     }
   ]
 }

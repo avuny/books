@@ -860,6 +860,64 @@ export const MODULES = {
     },
   },
 
+  // Training and certifications (HR 11, #475). The four registry
+  // resources are the complete surface (D-TRN-1): hr_course and
+  // hr_certification carry the sidebar entries, hr_training_session
+  // and hr_enrollment are tabs on the training screen. Permission
+  // keys are hyphenated (list:hr-course etc., D-REC-3 precedent);
+  // NAV.md / REGISTRY.md underscore rows are corrected in this PR.
+  // `cancel` / `revoke` / `reminder_created` are logged but not
+  // grantable (lifecycle via PATCH status / revoke fields, D-TRN-13);
+  // reminders are nested rows with no registry resource (D-TRN-11).
+  // Icons clipboard-list / shield-check already exist in the web
+  // ICON_MAP, so no web icon addition is needed.
+  hr_course: {
+    product: "hr_training",
+    sidebar: {
+      group: "hr",
+      icon: "clipboard-list",
+      path: "/hr/training",
+      label: { en: "Training", ar: "التدريب" },
+      requiresModuleEnabled: true,
+    },
+    actions: {
+      list: { permission: true },
+      ...CRUD,
+    },
+  },
+  hr_training_session: {
+    product: "hr_training",
+    actions: {
+      list: { permission: true },
+      ...CRUD,
+      cancel: { event: "cancelled" },
+    },
+  },
+  hr_enrollment: {
+    product: "hr_training",
+    actions: {
+      list: { permission: true },
+      ...CRUD,
+      cancel: { event: "cancelled" },
+    },
+  },
+  hr_certification: {
+    product: "hr_training",
+    sidebar: {
+      group: "hr",
+      icon: "shield-check",
+      path: "/hr/certifications",
+      label: { en: "Certifications", ar: "الشهادات" },
+      requiresModuleEnabled: true,
+    },
+    actions: {
+      list: { permission: true },
+      ...CRUD,
+      revoke: { event: "revoked" },
+      reminder_created: { event: "reminder_created" },
+    },
+  },
+
   // -- purchases -----------------------------------------------------------
   vendor: {
     product: "purchasing",
