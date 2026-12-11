@@ -31,6 +31,7 @@
     "src/api/modules/attendance/attendance.routes.int.test.ts": 66.5,
     "src/api/modules/bill-of-materials/bill-of-materials.routes.int.test.ts": 32.0,
     "src/api/modules/business-applications/app-catalog.seed.int.test.ts": 6.6,
+    "src/api/modules/business-applications/general-business-assignment.int.test.ts": 8.0,
     "src/api/modules/business-applications/general-business.seed.int.test.ts": 10.2,
     "src/api/modules/campaign/campaign.routes.int.test.ts": 89.9,
     "src/api/modules/customer-payment/customer-payment.routes.int.test.ts": 8.6,
