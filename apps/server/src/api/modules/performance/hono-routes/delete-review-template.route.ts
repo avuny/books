@@ -1,3 +1,4 @@
+import { createRoute } from "@hono/zod-openapi"
 import { z } from "@avuny/zod"
 import { createOpenAPIRouter, handleResult, getRequestLocale } from "@avuny/hono"
 import { globalErrorResponses } from "@avuny/utils"
