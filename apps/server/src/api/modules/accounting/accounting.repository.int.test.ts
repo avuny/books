@@ -93,10 +93,17 @@ describe("accounting repository against the database", () => {
       lineDescription: "Line description Bravo",
       sourceType: "MANUAL",
       sourceRef: "REF-1336",
-      // numeric columns come back as strings from the driver.
+      // #1348: bigint money columns come back as strings through the raw select.
       debit: "1500",
       credit: "0",
     })
+    // #1348: the type must tell the truth about the runtime value, and the
+    // consumer's arithmetic is BigInt over these strings — a sum, not a shape.
+    expect(typeof row!.debit).toBe("string")
+    expect(typeof row!.credit).toBe("string")
+    const totalDebit = rows.reduce((n, r) => n + BigInt(r.debit), 0n)
+    const totalCredit = rows.reduce((n, r) => n + BigInt(r.credit), 0n)
+    expect(totalDebit - totalCredit).toBe(1500n)
   })
 
   it("the generated SQL carries an explicit alias for every joined column", () => {
