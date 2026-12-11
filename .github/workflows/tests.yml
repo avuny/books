@@ -76,6 +76,15 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
 
+      # Error-map parity (#1285). Every `<module>.error-map.ts` declares
+      # `satisfies Record<XErrorCode | "EXTRA", ...>`, which the compiler only checks once a full
+      # `tsc` reaches that file, minutes into the matrix. This compares the same two sets from
+      # source in about 40 ms, so a contract that gains a code without its map fails here instead
+      # of surfacing as a type error deep in a job. It reads source only: no build, no database.
+      # It is a step in this job on purpose, not a gate on the e2e and API shards, which would
+      # serialise ten of them behind a check that finishes before the build starts.
+      - run: pnpm check:error-maps
+
       # The contracts build feeds the server imports below.
       - run: pnpm --filter "@avuny/books-server^..." build
 
