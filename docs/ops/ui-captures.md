@@ -67,15 +67,32 @@ screenshot nobody can trust is worse than no screenshot, because it reads as evi
 When a capture fails this way, fix the entry: point it at the route that exists, or drop it if the
 screen does not exist yet. Do not remove the check to make the job pass.
 
-## Before and after, in the same run
+## Before and after, in the same run - orientation, not a diff
 
 The artifact has two sets. `after/` is the pull request's own head. `before/` is the same screens
 rendered from the base commit, produced in a worktree of the base commit inside the same job and
 capturing again. Both are made by the run that belongs to the head SHA, so a later push cannot cancel the run
-that held the comparison: the reviewer always has the pair in one place.
+that held the pair: the reviewer always has both in one place.
 
-Comparing the two is the point of the rule. A change that moves a heading, drops a column or breaks
-an RTL flip is obvious against its own before image and easy to miss in isolation.
+The pair is for orientation, not for a diff, and this is the part that has been read the wrong way.
+Each pass starts its own test database and seeds its own organization, so the two sides show
+different organizations, different ids, different row timestamps and a different signed-in user.
+Measured on run 48720009077 (#1310), tenant artifact 16491056926, the same screen on both sides:
+
+- `before/en-light-desktop-units.png` - header `E2E Org mixl7l5k13a890`, footer user
+  `E2E User mixk7hys5a...`
+- `after/en-light-desktop-units.png` - the same ten unit rows, header `E2E Org mxjvsc2b66a9f`,
+  footer user `E2E User mxjvsv4ca9...`
+
+So a pixel comparison between the two sides reports a difference on every screen, including screens
+the pull request never touched. The pair cannot establish that a screen is unchanged, and a claim
+like "no visual regression" is not something this artifact supports.
+
+What it does support: find the screen in `before/` to see what it used to look like, then inspect
+the `after/` image on the exact head and say which images you opened. That inspection is the review
+evidence, and it is what the rule asks for. Pinning the seed so both sides render the same
+organization - the change that would make a diff mean something - is tracked in #1319 with its
+cost; until that lands, do not cite the pair as proof that anything is the same.
 
 Four things to know about `before/`:
 
@@ -96,8 +113,21 @@ Four things to know about `before/`:
 
 ## Adding a screen
 
-Add one entry to `SCREENS` in the capture spec. Keep the path relative to the app root, and take
-`orgId` (tenant app) as the argument so the capture can be pointed at the organization it creates.
+A screen is declared in one place, `apps/web/e2e/captures/capture-list.ts`, and it takes two
+entries there, not one (#1291):
+
+- `SCREENS` - the slug, the `path` (relative to the app root, taking `orgId` for the tenant app so
+the capture can be pointed at the organization it creates) and the `ready` selector.
+- `GROUP_SCREENS` - which group test photographs it. A screen in `SCREENS` and in no group is never
+photographed, and that is not theoretical: #1284 added five screens to a list the groups had
+already been written against and the artifact came back forty images short.
+
+A picture that is not a route of its own - a dialog, the same screen on a second record, a
+per-role dashboard - goes in `EXTRA_CAPTURES` with its combinations, and the group test that opens
+it references that key. Two coverage tests in `apps/web/scripts/capture-coverage.real.test.ts`
+fail before a run when either half is missing: every routed screen in exactly one group, and every
+key in `EXTRA_CAPTURES` referenced by the capture file.
+
 The route must exist: a screen that is not there yet cannot be captured, and the job will fail on it
 rather than record a blank.
 

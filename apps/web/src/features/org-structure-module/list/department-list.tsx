@@ -16,6 +16,7 @@ import {
 } from "@workspace/ui/blocks/data-table"
 import { Button } from "@workspace/ui/components/button"
 import { parseApiError } from "@workspace/ui/lib/api-error"
+import { ApiErrorState } from "@/components/query-error-state"
 
 import { getOrgDisplayName } from "../lib/org-structure-preview.js"
 import { allowedOrgStructureActions } from "../lib/org-structure-transitions.js"
@@ -78,7 +79,7 @@ export function DepartmentList({ orgId, onViewDepartment }: DepartmentListProps)
   )
 
   /* data */
-  const { departments, total, isLoading, isError, error } =
+  const { departments, total, isLoading, isError, error, refetch } =
     useDepartmentListQuery(orgId, {
       page: pagination.pageIndex + 1,
       pageSize: pagination.pageSize,
@@ -98,8 +99,6 @@ export function DepartmentList({ orgId, onViewDepartment }: DepartmentListProps)
   const { getDepartmentName } = useDepartmentNames(orgId)
   const { getEmployeeName } = useEmployeeNames(orgId)
   const deleteMutation = useDeleteDepartmentMutation(orgId)
-
-  const listError = isError ? (parseApiError(error).message ?? null) : null
 
   // Deleting the last row of the last page leaves an empty page: step back.
   useEffect(() => {
@@ -303,12 +302,6 @@ export function DepartmentList({ orgId, onViewDepartment }: DepartmentListProps)
             }
           />
 
-          {listError ? (
-            <p role="alert" className="text-sm text-destructive">
-              {listError}
-            </p>
-          ) : null}
-
           {view === "tree" ? (
             <div className="rounded-lg border border-border bg-card p-5 text-card-foreground">
               {treeQuery.isLoading ? (
@@ -351,6 +344,26 @@ export function DepartmentList({ orgId, onViewDepartment }: DepartmentListProps)
             <DataTable
               table={table}
               isLoading={isLoading}
+              error={isError}
+              errorState={
+                // A failed fetch is not "nothing here yet" (#1049): say the request
+                // failed and offer a retry instead of the empty copy.
+                <ApiErrorState
+                  error={error}
+                  onRetry={() => refetch()}
+                  testId="department-list-error"
+                />
+              }
+              staleErrorState={
+                // The same failure after a successful load: the rows stay, and this strip says
+                // they may be stale with the retry that clears it (#1282, #1295).
+                <ApiErrorState
+                  error={error}
+                  onRetry={() => refetch()}
+                  testId="department-list-stale-error"
+                  variant="banner"
+                />
+              }
               onRowClick={(department) => onViewDepartment(department.id)}
               emptyState={
                 <div className="flex flex-col items-center gap-1 px-6 py-16 text-center">

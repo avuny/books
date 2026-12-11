@@ -12,7 +12,9 @@
  * - tables: present on both sides
  * - columns: presence, type, nullability, and default values (normalised, see below)
  * - primary keys: the ordered column list
- * - unique constraints: the column set
+ * - unique constraints: the name and the column set (a name-only drift is
+ *   what #1264 was: the 0108 snapshot carried plural constraint names the
+ *   SQL never created, and generate would later emit five renames)
  * - foreign keys: local columns, referenced table, referenced columns, ON DELETE and ON UPDATE
  * - indexes that are not backing a primary key or unique constraint: the ordered key
  *   (plain columns and expression text interleaved), uniqueness, access method
@@ -871,18 +873,25 @@ for (const [table, definition] of Object.entries(snapshotTables)) {
     add(table, "primary-key", "schema (" + (schemaPk.join(" | ") || "none") + "), database (" + (actualPk.join(" | ") || "none") + ")")
   }
 
-  // Unique constraints: the column set, both directions. Names are not compared.
-  const schemaUnique = Object.values(definition.uniqueConstraints || {})
-    .map((u) => sortedColumns(u.columns))
-    .sort()
-  const actualUnique = (dbUniqueConstraints[table] || []).map((u) => sortedColumns(u.cols)).sort()
-  for (const cols of schemaUnique) {
-    if (!actualUnique.includes(cols)) {
+  // Unique constraints: the column set, both directions, and the name of
+  // the constraint matched on that set. Name-only drift (#1264) is invisible
+  // to a column-set comparison and surfaces later as rename noise in an
+  // unrelated generate, so the name is part of the comparison.
+  const declaredUnique = Object.values(definition.uniqueConstraints || {})
+  const actualUniqueRows = dbUniqueConstraints[table] || []
+  const actualUnique = actualUniqueRows.map((u) => sortedColumns(u.cols))
+  for (const u of declaredUnique) {
+    const cols = sortedColumns(u.columns)
+    const match = actualUniqueRows.find((a) => sortedColumns(a.cols) === cols)
+    if (!match) {
       add(table, "missing-unique", "(" + cols + ") is declared in the schema and absent from the migrations")
+    } else if (u.name && match.name !== u.name) {
+      add(table, "unique-name",
+        "(" + cols + "): schema constraint " + u.name + ", database constraint " + match.name)
     }
   }
   for (const cols of actualUnique) {
-    if (!schemaUnique.includes(cols)) {
+    if (!declaredUnique.some((u) => sortedColumns(u.columns) === cols)) {
       add(table, "extra-unique", "(" + cols + ") exists in the migrations and not in the schema")
     }
   }

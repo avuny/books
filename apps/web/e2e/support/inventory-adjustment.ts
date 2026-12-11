@@ -10,6 +10,9 @@ export interface AdjustmentWithDifference {
   adjustmentId: string
   adjustmentNumber: string
   itemName: string
+  /** The warehouse and stockable bin the adjustment is written in, by their own names (#1261). */
+  warehouseName: string
+  locationName: string
   /** What the item has on hand when the adjustment is written. */
   onHandQuantity: string
   /** What the adjustment counts: below on hand, so the difference is real. */
@@ -90,6 +93,8 @@ export async function seedAdjustmentWithDifference(
     adjustmentId: created.id,
     adjustmentNumber: created.number,
     itemName: catalog.itemName,
+    warehouseName: catalog.warehouseName,
+    locationName: catalog.locationName,
     onHandQuantity: "50",
     countedQuantity,
   }
