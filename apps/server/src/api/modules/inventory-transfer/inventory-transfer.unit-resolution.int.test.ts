@@ -146,7 +146,8 @@ describe("inventory transfer unit resolution (integration)", { timeout: 120_000 
       })
       .from(inventoryTransferLines)
       .where(eq(inventoryTransferLines.orgId, w.org.id))
-    expect(stored?.factor).toBe("0.001")
+    // The column is numeric(24, 12), so the stored text carries the column's scale; compare by value.
+    expect(Number(stored?.factor)).toBeCloseTo(0.001, 12)
     expect(stored?.source).toBe("global")
     expect(Number(stored?.baseQty)).toBeCloseTo(0.5, 6)
   })
