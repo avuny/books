@@ -69,6 +69,14 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+
+      # The merge gate's required-check list. The gate reads its required checks out of this file
+      # and `deploy.yml`, so a job added, renamed or removed here has to be matched by
+      # `scripts/gate-required-checks.expected.json`; this fails until it is, which is what keeps
+      # the gate's idea of "the suite ran" from drifting away from the suite that actually runs.
+      # Pure node, no install, so it costs about a second at the front of the job.
+      - run: node ./scripts/gate-required-checks.mjs --check
+
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
