@@ -1,6 +1,6 @@
 {
-  "id": "7708f80d-b612-4d99-a2ba-f202489ec061",
-  "prevId": "9f09a8c5-b84e-5956-b7a6-00cc3356e75a",
+  "id": "abec96c6-69ab-405b-9155-d25ff193ec0c",
+  "prevId": "c9862ae9-0810-40c8-ab6e-b0efffbc5dc9",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -46258,11 +46258,11 @@
         },
         "ck_hr_checklist_template_name_en_len": {
           "name": "ck_hr_checklist_template_name_en_len",
-          "value": "char_length(\"hr_checklist_templates\".\"name_en\") BETWEEN 1 AND 120"
+          "value": "char_length(\"hr_checklist_templates\".\"name_en\") BETWEEN 1 AND 150"
         },
         "ck_hr_checklist_template_name_ar_len": {
           "name": "ck_hr_checklist_template_name_ar_len",
-          "value": "char_length(\"hr_checklist_templates\".\"name_ar\") BETWEEN 1 AND 120"
+          "value": "char_length(\"hr_checklist_templates\".\"name_ar\") BETWEEN 1 AND 150"
         },
         "ck_hr_checklist_template_description_en_len": {
           "name": "ck_hr_checklist_template_description_en_len",

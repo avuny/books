@@ -2,6 +2,8 @@
 
 Standard: docs/TESTING-PLAN.md section 4. Tick when written and passing; record the command in PROGRESS verification log.
 
+Status 2026-12-11: all layers below are written and on branch `bot-007/hr-reports` — `reports.int.test.ts` (35 fake-backed tests over the 10 endpoints) and `hr-reports.e2e.ts` (AC1/AC2/AC3 + module gate journeys, en/ar screenshot pair per criterion, scope-404 `test.fixme` naming #464) — but none has been executed: no repo tests, CI or screenshots have run yet, so every row stays unticked until CI on the PR head proves it. The dev integration (migration renumbered to provisional 0115 after #1370 took 0114) changes no test.
+
 ## Acceptance criteria to tests
 | AC / rule | Layer | Test file > name | Status |
 |---|---|---|---|
@@ -27,10 +29,10 @@ Standard: docs/TESTING-PLAN.md section 4. Tick when written and passing; record 
 
 ## Checklist
 - [ ] Unit: each service rule and state transition (by SPEC rule id) — service rules covered by the int test's fake-backed cases (training/performance precedent)
-- [ ] Integration per endpoint: 401, 403, tenant isolation, 422, domain errors, happy path, audit entry — reports.int.test.ts (10 routes + every reachable error code)
+- [ ] Integration per endpoint: 401, 403, tenant isolation, 422, domain errors, happy path, audit entry — reports.int.test.ts written (35 tests, 10 routes + every reachable error code), not yet executed
 - [ ] Posting documents: idempotency, reversal, concurrency, reconciliation (stock, journal) — [-] not applicable: reports posts nothing and moves no money (D-REP-11/16); snapshot capture versioning is AC1 above
 - [ ] Test builders added to test-support (through real endpoints) — `enableHrReports` factory + e2e arrange helper
-- [ ] e2e main journey + permission-denied journey — AC1/AC2/AC3 + module gate, en/ar, one inspected screenshot per acceptance criterion
+- [ ] e2e main journey + permission-denied journey — hr-reports.e2e.ts written (AC1/AC2/AC3 + module gate, en/ar screenshot pair per criterion), not yet executed or inspected
 - [~] Locales en/ar parity, no raw keys — R1 contracts locales staged with parity + error-coverage tests; CI locales test is the proof, not yet run
 - [ ] a11y scan on list and form
 - [ ] Regression tests for bugs found during build

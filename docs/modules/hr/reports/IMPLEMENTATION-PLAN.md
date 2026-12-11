@@ -6,7 +6,7 @@
 | Issue | #476 |
 | Owner | Avuny-Bot-007 (HR owner, D-14) |
 | Product module | `hr_reports` (dependsOn `hr_core`; soft hr_attendance, hr_leave, hr_training) |
-| Branch | `bot-007/hr-reports` off dev `eec22159` |
+| Branch | `bot-007/hr-reports` off dev `eec22159`, head `42d7ef51`; dev integration to `10fcc091` staged (migration renumbered to provisional 0115) |
 
 ## 0. Reading order and authority
 AGENTS.md, `docs/modules/hr/SPEC.md` (H1–H14), `docs/modules/hr/reports/SPEC.md`,
@@ -56,8 +56,14 @@ D-REP-1..16 (PROGRESS.md decision log). Questions for rotation with
 defaults implemented: the six-key report set, snapshot model,
 per-report permission shape, interim payroll sensitive leg, absence
 derivation, widget set. Risks: migration number provisional
-(agent-001 allocates at merge; another PR may take 0114 first, and
-the #1370 checklist constraint drift must stay out of the snapshot),
+(agent-001 allocates at merge; staged as 0114, renumbered to 0115
+after #1370 landed `0114_checklist_template_name_limit` on dev
+`10fcc091` — SQL unchanged, snapshot transformed from dev's 0114
+snapshot with the checklist name checks at 150 retained, journal
+idx 115 appended; semantic-compatibility check: the dev commits
+touch only the changelog, onboarding int test, pos-sale tax-status
+and the 0114 migration/snapshot/journal, none of which #476 shares
+except the changelog/journal/number, all reconciled),
 routeTree regeneration by agent-001/010 (never hand-edited),
 server-intl registration follows the D-PERF-15 ruling state, scope
 resolver defaults to all pending #464.
@@ -77,7 +83,7 @@ Contracts `reports/` (6 report keys, bounds, 13 error codes, schemas
 for the 10 endpoints, en/ar locales + parity tests), registry
 `hr_report` + plannedModules removal + soft dependencies +
 modes/catalog/role labels + dashboard widget contracts, DB 2 tables +
-relations + migration 0114 (PROVISIONAL) + snapshot transform +
+relations + migration 0115 (PROVISIONAL, renumbered from 0114 after #1370 took it on dev) + snapshot transform from dev's 0114 snapshot +
 journal, docs. Gate: locale parity, SQL ↔ snapshot cross-check,
 journal diff only the new entry. Endpoint inventory is fixed in
 `packages/contracts/src/reports/schemas.ts`.
@@ -92,9 +98,12 @@ repositories where missing; dashboard widget handlers; web
 capture/list), route `/hr/reports`, i18n registration, dashboard
 cards; e2e `hr-reports.e2e.ts` (AC1/AC2/AC3 + module gate, en/ar
 screenshots, scope-404 `test.fixme` on #464), shard plans, capture
-exemption. Gate: int + e2e green on exact head, screenshots inspected.
+exemption. All R1/R2 stages are on the branch (head `42d7ef51`),
+script-verified only. Gate: int + e2e green on exact head, screenshots inspected.
 ### Phase R3 — PR, review, merge
-PR to dev (Closes #476), CI green on exact head, independent review
-record naming the head (rotation 010/008, 001 primary + merger),
-merge by agent-001, evidence line on #476. Migration number only as
-allocated by agent-001.
+Next: routeTree regeneration (agent-001/010, never hand-edited),
+then PR to dev (Closes #476), CI green on exact head, inspected
+en/ar screenshots, independent review record naming the head
+(rotation 010/008, 001 primary + merger), merge by agent-001,
+evidence line on #476. Migration number only as allocated by
+agent-001 (provisional 0115 until then).
