@@ -16,6 +16,8 @@ import { dirname, resolve } from "node:path"
 import { test } from "node:test"
 import { fileURLToPath } from "node:url"
 
+import { requiredChecks } from "../../scripts/gate-required-checks.mjs"
+
 const WORKFLOW = resolve(dirname(fileURLToPath(import.meta.url)), "../workflows/merge-gate.yml")
 const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor
 
@@ -83,17 +85,41 @@ const formalReview = (over = {}) => ({
   ...over,
 })
 
-const greenChecks = [{ name: "Typecheck & build" }, { name: "Unit tests" }]
+/**
+ * The checks the gate requires, derived from the workflows by the same script the gate runs
+ * (#1340). Holding a list here would be a second copy of the rule, and a green head in these tests
+ * would then mean green against a suite that no longer exists.
+ */
+const REQUIRED = requiredChecks().required
+const ACTIONS_APP = { id: 15368, slug: "github-actions" }
+const greenChecks = REQUIRED.map((check) => ({
+  name: check.name,
+  status: "completed",
+  conclusion: "success",
+  app: ACTIONS_APP,
+}))
+
+// The gate reads its required list from the environment, because the harness runs the script through
+// `new AsyncFunction`, where `require` does not exist.
+process.env.REQUIRED_CHECKS = JSON.stringify({ required: REQUIRED })
+
+/** A green head with one check replaced or removed, for the completeness cases. */
+const withCheck = (name, replacement) => {
+  const out = greenChecks.filter((check) => check.name !== name)
+  if (replacement) out.push({ name, status: "completed", app: ACTIONS_APP, ...replacement })
+  return out
+}
 
 /**
  * The stubbed `github-script` client. `paginate` throws on a target it does not know rather than
  * returning `[]`: an empty list makes the cases that expect a failure pass while exercising
  * nothing, which is the same silent-empty the extractor guard above prevents, one level down.
  */
-const client = ({ pr, reviews = [], comments = [], checkRuns = greenChecks, published = [] } = {}) => {
+const client = ({ pr, reviews = [], comments = [], checkRuns = greenChecks, files, published = [] } = {}) => {
+  const changedFiles = files ?? [{ filename: "apps/server/src/api/modules/item/item.service.ts" }]
   const github = {
     rest: {
-      pulls: { get: async () => ({ data: pr }), listReviews: () => {} },
+      pulls: { get: async () => ({ data: pr }), listReviews: () => {}, listFiles: () => {} },
       issues: { listComments: () => {} },
       checks: {
         listForRef: () => {},
@@ -107,6 +133,7 @@ const client = ({ pr, reviews = [], comments = [], checkRuns = greenChecks, publ
       if (fn === github.rest.pulls.listReviews) return reviews
       if (fn === github.rest.issues.listComments) return comments
       if (fn === github.rest.checks.listForRef) return checkRuns
+      if (fn === github.rest.pulls.listFiles) return changedFiles
       throw new Error(
         "the gate paginated a target this stub does not recognise. Returning [] here would hand every " +
           "list back empty, and the cases that expect a failure would pass while exercising nothing."
@@ -117,10 +144,10 @@ const client = ({ pr, reviews = [], comments = [], checkRuns = greenChecks, publ
 }
 
 /** Run the gate's own script against a stubbed client and return what it published. */
-const run = async (pr, { reviews = [], comments = [], checkRuns = greenChecks } = {}) => {
+const run = async (pr, { reviews = [], comments = [], checkRuns = greenChecks, files } = {}) => {
   const published = []
   const failed = []
-  const github = client({ pr, reviews, comments, checkRuns, published })
+  const github = client({ pr, reviews, comments, checkRuns, files, published })
   const core = { info: () => {}, warning: () => {}, setFailed: (m) => failed.push(m) }
   const context = { repo: { owner: "avuny", repo: "books" }, payload: { pull_request: { number: 999 } } }
   await new AsyncFunction("context", "github", "core", SCRIPT)(context, github, core)
@@ -257,6 +284,151 @@ test("a pull request based on a feature branch that closes an issue fails", asyn
   const out = await run(pull({ base: { ref: "feature/x" }, body: "Closes #123" }), { comments: [record()] })
   assert.equal(out.conclusion, "failure")
   assert.match(out.text, /not `dev`/)
+})
+
+test("a head missing a required check fails, and the message names it", async () => {
+  const out = await run(pull(), {
+    comments: [record()],
+    checkRuns: withCheck("Web e2e tests (3/6)", null),
+  })
+  assert.equal(out.conclusion, "failure")
+  assert.match(out.text, /The suite is not complete on head/)
+  assert.match(out.text, /Web e2e tests \(3\/6\) - no run on this head/)
+})
+
+test("a job whose only run was cancelled fails, and says so rather than calling it absent", async () => {
+  const out = await run(pull(), {
+    comments: [record()],
+    checkRuns: withCheck("API integration tests (2/4)", { conclusion: "cancelled" }),
+  })
+  assert.equal(out.conclusion, "failure")
+  assert.match(out.text, /API integration tests \(2\/4\) - cancelled, no successful run on this head/)
+})
+
+test("a success followed by a cancelled re-run keeps its success", async () => {
+  const out = await run(pull(), {
+    comments: [record()],
+    checkRuns: [
+      ...greenChecks,
+      { name: "Web e2e tests (1/6)", status: "completed", conclusion: "cancelled", app: ACTIONS_APP, started_at: "2026-12-11T10:00:00Z" },
+    ],
+  })
+  assert.equal(out.conclusion, "success", "a cancellation must not void an earlier success on the same sha")
+})
+
+test("a success followed by a failed re-run fails on the newer run", async () => {
+  const out = await run(pull(), {
+    comments: [record()],
+    checkRuns: [
+      ...greenChecks,
+      { name: "Unit tests", status: "completed", conclusion: "failure", app: ACTIONS_APP, started_at: "2026-12-11T10:00:00Z" },
+    ],
+  })
+  assert.equal(out.conclusion, "failure")
+  assert.match(out.text, /Unit tests - failure/)
+})
+
+test("a docs tier may skip the tier-gated jobs, and the gate reads the tier from the Change tier job", async () => {
+  const docsTier = greenChecks.map((check) =>
+    check.name === "Change tier" ? { ...check, output: { summary: "tier: docs" } } : check
+  )
+  const skipped = REQUIRED.filter((check) => check.tierGated).map((check) => ({
+    name: check.name,
+    status: "completed",
+    conclusion: "skipped",
+    app: ACTIONS_APP,
+  }))
+  const kept = docsTier.filter((check) => !REQUIRED.some((r) => r.tierGated && r.name === check.name))
+  const out = await run(pull(), { comments: [record()], checkRuns: [...kept, ...skipped] })
+  assert.equal(out.conclusion, "success")
+  assert.match(out.text, /docs tier: yes \(from the Change tier job\)/)
+})
+
+test("a code head may not skip the tier-gated jobs", async () => {
+  const skipped = REQUIRED.filter((check) => check.tierGated).map((check) => ({
+    name: check.name,
+    status: "completed",
+    conclusion: "skipped",
+    app: ACTIONS_APP,
+  }))
+  const kept = greenChecks.filter((check) => !REQUIRED.some((r) => r.tierGated && r.name === check.name))
+  const out = await run(pull(), { comments: [record()], checkRuns: [...kept, ...skipped] })
+  assert.equal(out.conclusion, "failure")
+  assert.match(out.text, /Web e2e tests \(1\/6\) - skipped/)
+})
+
+test("queued jobs are told to wait, and missing or cancelled ones are told to dispatch", async () => {
+  const waiting = await run(pull(), {
+    comments: [record()],
+    checkRuns: withCheck("Web e2e tests (2/6)", { status: "in_progress", conclusion: null }),
+  })
+  assert.equal(waiting.conclusion, "failure")
+  assert.match(waiting.text, /wait for the run to finish and re-run the gate/)
+  assert.doesNotMatch(waiting.text, /Dispatch the workflow again/)
+
+  const broken = await run(pull(), {
+    comments: [record()],
+    checkRuns: withCheck("Web e2e tests (2/6)", null),
+  })
+  assert.equal(broken.conclusion, "failure")
+  assert.match(broken.text, /Dispatch the workflow again/)
+})
+
+test("a docs-tier head satisfies the matrix names with the skipped template runs GitHub publishes", async () => {
+  // A skipped job never expands its matrix, so GitHub publishes ONE check under the raw template
+  // name instead of one per shard. That is the shape of every docs-only head, and looking the
+  // expanded names up exactly would deadlock them.
+  const docsChecks = [
+    { name: "Change tier", status: "completed", conclusion: "success", app: ACTIONS_APP, output: { summary: "tier: docs" } },
+    { name: "Unit tests", status: "completed", conclusion: "success", app: ACTIONS_APP },
+    { name: "Typecheck & build", status: "completed", conclusion: "success", app: ACTIONS_APP },
+    ...REQUIRED.filter((check) => check.tierGated).map((check) => ({
+      name: check.template,
+      status: "completed",
+      conclusion: "skipped",
+      app: ACTIONS_APP,
+    })),
+  ]
+  const out = await run(pull(), { comments: [record()], checkRuns: docsChecks })
+  assert.equal(out.conclusion, "success", "a docs-only head must be able to pass the gate")
+  assert.match(out.text, /docs tier: yes/)
+})
+
+test("the template runs do not excuse a full tier", async () => {
+  const fullTier = [
+    { name: "Change tier", status: "completed", conclusion: "success", app: ACTIONS_APP, output: { summary: "tier: full" } },
+    { name: "Unit tests", status: "completed", conclusion: "success", app: ACTIONS_APP },
+    { name: "Typecheck & build", status: "completed", conclusion: "success", app: ACTIONS_APP },
+    ...REQUIRED.filter((check) => check.tierGated).map((check) => ({
+      name: check.template,
+      status: "completed",
+      conclusion: "skipped",
+      app: ACTIONS_APP,
+    })),
+  ]
+  const out = await run(pull(), { comments: [record()], checkRuns: fullTier })
+  assert.equal(out.conclusion, "failure", "skipped matrix jobs are only acceptable on a docs tier")
+})
+
+test("a check published by another app does not satisfy the gate, even with the right name", async () => {
+  const impostor = greenChecks.map((check) =>
+    check.name === "Unit tests" ? { ...check, app: { id: 99999, slug: "someone-else" } } : check
+  )
+  const out = await run(pull(), { comments: [record()], checkRuns: impostor })
+  assert.equal(out.conclusion, "failure", "a check name is not evidence without the producer")
+  assert.match(out.text, /Unit tests - no run on this head/)
+})
+
+test("no required-check list in the environment fails rather than passing everything", async () => {
+  const saved = process.env.REQUIRED_CHECKS
+  delete process.env.REQUIRED_CHECKS
+  try {
+    const out = await run(pull(), { comments: [record()] })
+    assert.equal(out.conclusion, "failure")
+    assert.match(out.text, /No required-check list was provided/)
+  } finally {
+    process.env.REQUIRED_CHECKS = saved
+  }
 })
 
 test("the stub throws on a paginate target it does not recognise, rather than returning empty", async () => {

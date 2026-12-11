@@ -14,7 +14,16 @@ name: Merge gate
 #
 # A record counts when it is either a formal review whose commit_id is the head, or a comment in the
 # house review style that names the head's short sha, and in both cases only from a bot App that
-# reviews. The shared owner account is not bound to any agent, so it cannot satisfy the gate: an
+# reviews.
+#
+# A record is not the whole story. The gate also requires the named checks to be present and
+# successful on the head, because "some check run exists" is satisfied by a green lint job on a head
+# whose e2e shards were cancelled, superseded or never started - and a cancelled run overwrote a
+# green one twice in one night. The names come from `scripts/gate-required-checks.mjs`, which reads
+# them out of `tests.yml` and `deploy.yml`, so renaming a job cannot quietly drop it from what the
+# gate demands. That script, the snapshot it is compared against and the `--check` step that keeps
+# them honest ship in #1357 and are consumed here from the base branch; this file adds no guard of
+# its own. The shared owner account is not bound to any agent, so it cannot satisfy the gate: an
 # owner decision arrives through the bot he tells, and the bot records it.
 #
 # The `issue_comment` trigger below has never fired on this repository. A query for `issue_comment`
@@ -65,8 +74,29 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      # The required-check list is generated from the workflows themselves, so this job
+      # needs the repository, not just the API.
+      # The policy comes from the BASE branch, never from the head being judged. Without an explicit
+      # ref, actions/checkout uses the merge commit for a `pull_request` event - so a pull request
+      # could rewrite the script that decides its own merge, and the tighter the gate gets the more
+      # that matters. `github.ref_name` is the dispatch ref (dev) on the on-demand path and the
+      # default branch on the comment and review paths, which is where those workflows come from.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.ref || github.ref_name }}
+      # The list is passed through the environment rather than a file. The gate's own test harness
+      # runs this script through `new AsyncFunction`, where `require` does not exist, and a rule that
+      # can only run inside actions/github-script cannot be exercised by the test that proves it.
+      - id: required
+        run: |
+          # Hard failure, no fallback: the policy is on the base branch before this workflow starts
+          # consuming it (#1357), so a missing script means someone deleted, renamed or moved it. A
+          # gate that reports "not evaluated" in that case reads as present while enforcing nothing.
+          echo "list=$(node ./scripts/gate-required-checks.mjs)" >> "$GITHUB_OUTPUT"
       - name: Evaluate the head and publish the gate check
         uses: actions/github-script@v7
+        env:
+          REQUIRED_CHECKS: ${{ steps.required.outputs.list }}
         with:
           script: |
             const { owner, repo } = context.repo
@@ -154,7 +184,12 @@ jobs:
             //    This workflow's own two checks are not evidence: `Gate evaluation` is this job, and on
             //    a `pull_request` run it is already on the head before any CI workflow has started.
             const ownChecks = ['Merge gate', 'Gate evaluation']
-            const evidence = checkRuns.filter((r) => !ownChecks.includes(r.name))
+            // Evidence is only evidence from the app that runs this repository's workflows. Grouping
+            // by name alone would let any app that can publish a check satisfy the gate by name -
+            // the other half of the boundary the base-branch checkout closes.
+            const ACTIONS_APP_ID = 15368
+            const fromActions = (r) => r.app && r.app.id === ACTIONS_APP_ID
+            const evidence = checkRuns.filter((r) => !ownChecks.includes(r.name) && fromActions(r))
             if (evidence.length === 0) {
               fails.push(
                 `No check runs on head ${short}. That is a trigger problem, not a pass: the push ` +
@@ -163,6 +198,134 @@ jobs:
               )
             } else {
               notes.push(`head ${short} has ${evidence.length} check run(s)`)
+            }
+
+            // 1b. The suite itself, not just some check. Every job in tests.yml and
+            //     deploy.yml that runs on a pull request has to be present and successful on this
+            //     head. A missing check is a failure, not an absence of evidence: a cancelled or
+            //     superseded run leaves a hole, and a head can look green on the two jobs that
+            //     finished first.
+            //
+            //     The one exception is the docs tier, which deliberately skips the database,
+            //     integration and browser jobs when every changed file is documentation. That is
+            //     decided here from the pull request's own file list, by the same rule tests.yml
+            //     uses, rather than trusted from a check output: a `skipped` conclusion is only
+            //     acceptable for a tier-gated job on a docs-only diff, and anything else - a
+            //     cancelled run in particular - fails.
+            // The list comes from `scripts/gate-required-checks.mjs`, run in the step above. Empty
+            // means the generator did not run or produced nothing, and a gate that required nothing
+            // would pass every head, so that is a failure rather than an empty pass.
+            const rawRequired = process.env.REQUIRED_CHECKS
+            if (!rawRequired) {
+              await publish('failure', `#${number} could not be evaluated`, 'No required-check list was provided to the gate.')
+              core.setFailed('REQUIRED_CHECKS was empty: the generator step did not run or produced nothing.')
+              return
+            }
+            const { required } = JSON.parse(rawRequired)
+            // Newest run per name: a re-run adds a check run rather than replacing the old one, and
+            // the newest completed run is the one that describes the head.
+            //
+            // A cancelled run is not evidence in either direction, so it is skipped rather than
+            // allowed to win on recency: a cancellation says nothing about the code on the head, and
+            // letting it supersede a successful run of the same job on the same sha is exactly how a
+            // green head was lost twice in one night. If cancelling is all that happened to a job,
+            // the head has no successful run of it and fails below.
+            const newestByName = new Map()
+            const cancelledOnly = new Set()
+            // A run with no timestamp sorts as the oldest rather than poisoning the comparison:
+            // `new Date(undefined).getTime()` is NaN, every comparison against it is false, and the
+            // newer run would silently lose. Check runs always carry one, but a rule that depends on
+            // that without saying so is a rule that breaks quietly.
+            const at = (run) => {
+              const t = new Date(run.started_at || run.created_at || 0).getTime()
+              return Number.isNaN(t) ? 0 : t
+            }
+            for (const r of checkRuns) {
+              if (!fromActions(r)) continue
+              if (r.conclusion === 'cancelled') {
+                if (!newestByName.has(r.name)) cancelledOnly.add(r.name)
+                continue
+              }
+              const prev = newestByName.get(r.name)
+              if (!prev || at(r) >= at(prev)) newestByName.set(r.name, r)
+            }
+            // The docs tier comes from the `Change tier` job's own check run, which publishes
+            // `tier: docs` or `tier: full`. That job is required and has to have succeeded to get
+            // this far, so its answer is the one CI acted on. Recomputing the rule here would be a
+            // second copy of it, and a widened docs rule in tests.yml would then leave the gate
+            // calling a legitimate head incomplete. The file-list computation is kept only as a
+            // fallback for a run that predates the published tier or whose publish step failed.
+            const tierRun = newestByName.get('Change tier')
+            const publishedTier = ((tierRun && tierRun.output && tierRun.output.summary) || '').match(
+              /tier:\s*(docs|full)/
+            )
+            let docsOnly
+            if (publishedTier) {
+              docsOnly = publishedTier[1] === 'docs'
+              notes.push(`docs tier: ${docsOnly ? 'yes' : 'no'} (from the Change tier job)`)
+            } else {
+              const changedFiles = await github.paginate(github.rest.pulls.listFiles, {
+                owner, repo, pull_number: number, per_page: 100,
+              })
+              docsOnly =
+                changedFiles.length > 0 &&
+                changedFiles.every((f) => /^(docs\/|.*\.md$)/.test(f.filename))
+              notes.push(
+                `docs tier: ${docsOnly ? 'yes' : 'no'} (the Change tier job published no tier; ` +
+                  `decided from the file list)`
+              )
+            }
+            const incomplete = []
+            for (const req of required) {
+              // A skipped job never expands its matrix, so GitHub publishes one check under the
+              // template name (`Web e2e tests (${{ matrix.shard }}/6)`) rather than six under the
+              // expanded names. On a docs tier every matrix job is skipped, so a name that is
+              // missing may still be answered by a skipped run under its template.
+              let run = newestByName.get(req.name)
+              if (!run && req.template && req.template !== req.name && req.tierGated && docsOnly) {
+                const family = newestByName.get(req.template)
+                if (family && family.status === 'completed' && family.conclusion === 'skipped') {
+                  run = family
+                }
+              }
+              if (!run) {
+                incomplete.push({
+                  kind: 'broken',
+                  text: cancelledOnly.has(req.name)
+                    ? `${req.name} - cancelled, no successful run on this head`
+                    : `${req.name} - no run on this head`,
+                })
+              } else if (run.status !== 'completed') {
+                incomplete.push({ kind: 'waiting', text: `${req.name} - ${run.status}` })
+              } else if (run.conclusion === 'success') {
+                continue
+              } else if (run.conclusion === 'skipped' && req.tierGated && docsOnly) {
+                continue
+              } else {
+                incomplete.push({ kind: 'broken', text: `${req.name} - ${run.conclusion}` })
+              }
+            }
+            if (incomplete.length > 0) {
+              // The advice has to match the state. Jobs that are queued or running need waiting;
+              // dispatching the workflow again while the suite is in flight cancels it, because
+              // `tests.yml` cancels superseded pull request runs, and that costs a full suite.
+              const stillGoing = incomplete.every((entry) => entry.kind === 'waiting')
+              const remedy = stillGoing
+                ? `These jobs are still queued or running: wait for the run to finish and re-run the ` +
+                  `gate. Do not dispatch the workflow again - \`tests.yml\` cancels superseded pull ` +
+                  `request runs, so a dispatch now would throw away the run you are waiting on.`
+                : `A job that is missing, cancelled or failed is not a pass. Dispatch the workflow ` +
+                  `again (\`gh workflow run tests.yml --ref <branch>\`) and let it finish, then ` +
+                  `re-run the gate.`
+              fails.push(
+                `The suite is not complete on head ${short}:\n- ${incomplete
+                  .map((entry) => entry.text)
+                  .join('\n- ')}\n\n` +
+                  `A head merges only when every job in \`tests.yml\` and \`deploy.yml\` that runs ` +
+                  `on a pull request has finished successfully on that head. ${remedy}`
+              )
+            } else {
+              notes.push(`${required.length} required check(s) present and successful`)
             }
 
             // 2. A record has to exist on this head, from a bot App that reviews, and not the author.

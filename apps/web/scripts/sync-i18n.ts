@@ -3,7 +3,8 @@
  *
  * Keeps apps/web/src/i18n/resources.ts and i18n.ts in sync with every
  * contract module that ships a locales/index.ts (i.e. exports
- * `<camel>TranslationsEn` and `<camel>TranslationsAr`).
+ * `<camel>TranslationsEn` and `<camel>TranslationsAr`), plus the
+ * hand-maintained extra namespaces in EXTRA_MODULES below.
  *
  * Usage:
  *   pnpm --filter @avuny/books-web sync:i18n          # patch + report
@@ -81,12 +82,53 @@ function discoverModules(): ModuleInfo[] {
 }
 
 // ---------------------------------------------------------------------------
+// 1b. Hand-maintained extra namespaces.
+//
+// Web code already translates through these namespaces, but discovery
+// cannot see them: `crm` is an alias of the lead module's translations,
+// and the `workspace` translations live in contracts/navigation under
+// `workspaceTranslations*` export names, not the slug-derived
+// `navigationTranslations*` discovery looks for. Regenerating without
+// them would delete live namespaces (lead module, workspace screen),
+// so they are listed here and preserved in the generated output.
+// ---------------------------------------------------------------------------
+
+const EXTRA_MODULES: ModuleInfo[] = [
+  {
+    slug: "crm",
+    camel: "lead",
+    importPath: "@avuny/contracts/lead",
+    en: "leadTranslationsEn",
+    ar: "leadTranslationsAr",
+  },
+  {
+    slug: "workspace",
+    camel: "workspace",
+    importPath: "@avuny/contracts/navigation",
+    en: "workspaceTranslationsEn",
+    ar: "workspaceTranslationsAr",
+  },
+]
+
+// ---------------------------------------------------------------------------
 // 2. Build the desired resources.ts content
 // ---------------------------------------------------------------------------
 
 function buildResourcesFile(modules: ModuleInfo[]): string {
-  const imports = modules
-    .map((m) => `import { ${m.ar}, ${m.en} } from "${m.importPath}"`)
+  // Group imports by path: an alias namespace (crm) reuses another
+  // module's exports, and importing the same names twice is an error.
+  const namesByPath = new Map<string, Set<string>>()
+  for (const m of modules) {
+    const names = namesByPath.get(m.importPath) ?? new Set<string>()
+    names.add(m.ar)
+    names.add(m.en)
+    namesByPath.set(m.importPath, names)
+  }
+  const imports = [...namesByPath.entries()]
+    .map(
+      ([importPath, names]) =>
+        `import { ${[...names].sort().join(", ")} } from "${importPath}"`
+    )
     .join("\n")
 
   const enEntries = modules.map((m) => `    "${m.slug}": ${m.en},`).join("\n")
@@ -152,9 +194,12 @@ function formatWithPrettier(content: string, filepath: string): string {
 // ---------------------------------------------------------------------------
 
 function main() {
-  const modules = discoverModules()
+  const modules = [...discoverModules(), ...EXTRA_MODULES].sort((a, b) =>
+    a.slug.localeCompare(b.slug)
+  )
   console.log(
-    `Found ${modules.length} contract modules with locales:\n` +
+    `Found ${modules.length} namespaces ` +
+      `(${EXTRA_MODULES.length} hand-maintained extras):\n` +
       modules.map((m) => `  • ${m.slug}`).join("\n")
   )
 

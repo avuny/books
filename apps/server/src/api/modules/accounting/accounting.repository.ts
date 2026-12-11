@@ -83,8 +83,9 @@ export type LedgerLineRow = {
   lineDescription: string | null
   sourceType: string | null
   sourceRef: string | null
-  debit: number
-  credit: number
+  /** Minor units as text: the raw select bypasses the bigint column mapping, so the driver hands back a string. */
+  debit: string
+  credit: string
 }
 
 export type PeriodWriteResult = { ok: true; row: AccountingPeriod } | { ok: false; reason: "not_found" }
@@ -104,8 +105,8 @@ export const ledgerLineSelect = {
   lineDescription: sql<string | null>`${journalEntryLines.description}`.as("line_description"),
   sourceType: sql<string | null>`${journalEntries.sourceType}`.as("source_type"),
   sourceRef: sql<string | null>`${journalEntries.sourceRef}`.as("source_ref"),
-  debit: sql<number>`${journalEntryLines.debit}`.as("debit"),
-  credit: sql<number>`${journalEntryLines.credit}`.as("credit"),
+  debit: sql<string>`${journalEntryLines.debit}::text`.as("debit"),
+  credit: sql<string>`${journalEntryLines.credit}::text`.as("credit"),
 }
 
 export function createAccountingRepository({ db }: { db: DB }) {
