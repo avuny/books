@@ -17,6 +17,30 @@ import type { PurchaseOrderRepository } from "./purchase-order.types.js"
 
 const escapeLike = (v: string) => v.replace(/[\\%_]/g, "\\$&")
 
+/**
+ * #1317 (batch of #1060): every column taken from a joined table carries an explicit
+ * output name. Without the alias the head select returns two columns called `name`
+ * (warehouse, creator) and the line select four (item, warehouse, location, unit), so a
+ * consumer reading rows by label cannot tell one table's value from another's. Exported
+ * so the integration test can assert the aliases in the generated SQL.
+ */
+export const purchaseOrderDetailHeaderSelect = {
+  order: purchaseOrders,
+  partyName: sql<string | null>`${parties.displayName}`.as("party_name"),
+  warehouseName: sql<string | null>`${warehouses.name}`.as("warehouse_name"),
+  createdByName: sql<string | null>`${users.name}`.as("created_by_name"),
+}
+
+export const purchaseOrderDetailLineSelect = {
+  line: purchaseOrderLines,
+  itemName: sql<string | null>`${items.name}`.as("item_name"),
+  warehouseName: sql<string | null>`${warehouses.name}`.as("warehouse_name"),
+  locationName: sql<string | null>`${warehouseLocations.name}`.as("location_name"),
+  locationCode: sql<string | null>`${warehouseLocations.code}`.as("location_code"),
+  unitName: sql<string | null>`${units.name}`.as("unit_name"),
+  unitSymbol: sql<string | null>`${units.symbol}`.as("unit_symbol"),
+}
+
 export function createPurchaseOrderRepository({ db }: { db: DB }): PurchaseOrderRepository {
   const ex = (tx?: Tx) => tx ?? db
 
@@ -80,12 +104,7 @@ export function createPurchaseOrderRepository({ db }: { db: DB }): PurchaseOrder
     async findDetail(orgId, id, tx) {
       const exec = ex(tx)
       const [head] = await exec
-        .select({
-          order: purchaseOrders,
-          partyName: parties.displayName,
-          warehouseName: warehouses.name,
-          createdByName: users.name,
-        })
+        .select(purchaseOrderDetailHeaderSelect)
         .from(purchaseOrders)
         .leftJoin(parties, and(eq(parties.orgId, purchaseOrders.orgId), eq(parties.id, purchaseOrders.partyId)))
         .leftJoin(
@@ -97,15 +116,7 @@ export function createPurchaseOrderRepository({ db }: { db: DB }): PurchaseOrder
         .limit(1)
       if (!head) return null
       const lineRows = await exec
-        .select({
-          line: purchaseOrderLines,
-          itemName: items.name,
-          warehouseName: warehouses.name,
-          locationName: warehouseLocations.name,
-          locationCode: warehouseLocations.code,
-          unitName: units.name,
-          unitSymbol: units.symbol,
-        })
+        .select(purchaseOrderDetailLineSelect)
         .from(purchaseOrderLines)
         .leftJoin(items, and(eq(items.orgId, purchaseOrderLines.orgId), eq(items.id, purchaseOrderLines.itemId)))
         .leftJoin(
