@@ -75,6 +75,16 @@ describe("system plans", () => {
     }
   })
 
+  it("seeds the free plan retired: hidden from plan selection and not purchasable (#1096)", () => {
+    const free = SYSTEM_PLANS.find((p) => p.code === "free")!
+    // No free tier (owner decision 2026-12-08, plan SPEC 5.4): the row is retired in place, so it ships
+    // hidden and unpurchasable but stays in the catalog and keeps its entitlements for the rows that
+    // already point at it. Removing it from the catalog is the data-migration half, held with #1096.
+    expect(free.isPublic).toBe(false)
+    expect(free.isPurchasable).toBe(false)
+    expect(systemPlanEntitlements(free).some((e) => e.value)).toBe(true)
+  })
+
   it("only hidden plans are unpurchasable among public ones except Free", () => {
     for (const p of SYSTEM_PLANS) {
       if (p.isPurchasable) expect(p.isPublic).toBe(true)
