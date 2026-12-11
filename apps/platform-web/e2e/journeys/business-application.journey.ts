@@ -129,8 +129,12 @@ const seedApplication = async (page: Page): Promise<string> => {
     throw new Error(
       `could not seed an application: ${created.status()} ${await created.text()}`
     )
-  const body = (await created.json()) as { data?: { id?: string } }
-  const id = body.data?.id
+  // `platformBaCreate` answers `{ application, draft }`, not the application alone: the draft it
+  // opened is part of the response, and reading the wrong level is what made the first run fail.
+  const body = (await created.json()) as {
+    data?: { application?: { id?: string } }
+  }
+  const id = body.data?.application?.id
   if (!id) throw new Error("the created application came back without an id")
 
   const base = `${API_URL}/api/platform-business-applications/${id}`
