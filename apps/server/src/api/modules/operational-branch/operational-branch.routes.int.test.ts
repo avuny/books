@@ -71,8 +71,7 @@ describe("operational branch routes (integration)", () => {
 
     const all = await rowsOf(org.id)
     const defaults = all.filter((r: OperationalBranch) => r.isDefault)
-    expect(defaults).toHaveLength(1)
-    expect(defaults[0].id).toBe(branch.id)
+    expect(defaults.map((r) => r.id)).toEqual([branch.id])
     // MAIN is still there, it simply is not the default any more.
     expect(all.filter((r) => r.code === "MAIN")).toHaveLength(1)
   })
@@ -96,16 +95,17 @@ describe("operational branch routes (integration)", () => {
       "OPERATIONAL_BRANCH_NOT_FOUND"
     )
     // And the foreign branch is untouched.
-    const [still] = await db
+    const still = await db
       .select()
       .from(operationalBranches)
       .where(and(eq(operationalBranches.orgId, theirs.org.id), eq(operationalBranches.id, foreign.id)))
-    expect(still.nameEn).toBe("Branch THEIRS")
+    expect(still.map((r) => r.nameEn)).toEqual(["Branch THEIRS"])
   })
 
   it("protects the default branch and says which checks ran", async () => {
     const { owner, org } = await createUserWithOrganization(t.app)
-    const [main] = (await rowsOf(org.id)).filter((r: OperationalBranch) => r.isDefault)
+    const main = (await rowsOf(org.id)).find((r: OperationalBranch) => r.isDefault)
+    if (!main) throw new Error("the seeded organization has no default branch")
 
     expectFailure(
       await owner.api.post(`${base(org.id)}/${main.id}/deactivate`),
@@ -128,10 +128,10 @@ describe("operational branch routes (integration)", () => {
     expectOk(await owner.api.post(`${base(org.id)}/${extra.id}/deactivate`), 200)
 
     const options = expectOk(await owner.api.get<OptionListResponse>(optionsUrl(org.id)), 200)
-    const codes = options.items.map((item) => item.id)
-    expect(codes).toHaveLength(1)
-    expect(options.items[0]).toMatchObject({ isDefault: true })
-    expect(codes).not.toContain(extra.id)
+    const ids = options.items.map((item) => item.id)
+    expect(ids).toHaveLength(1)
+    expect(options.items.map((item) => item.isDefault)).toEqual([true])
+    expect(ids).not.toContain(extra.id)
   })
 
   it("refuses an anonymous caller", async () => {
