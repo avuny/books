@@ -293,7 +293,7 @@ export function createPosSaleService({
         discountAmount: inv.discountAmount ?? "0",
         taxAmount: inv.taxAmount ?? "0",
         total: inv.total,
-        taxStatus: sale.row.taxStatus,
+        taxStatus: sale.row.taxStatus as PosSale["taxStatus"],
         // A quick sale pays either cash or the Card Clearing account, which is a bank-kind payment account.
         paymentMethod: payment.data.method === "cash" ? "CASH" : "CARD",
         paymentNumber: payment.data.number ?? null,
