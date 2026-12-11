@@ -15,6 +15,7 @@ import {
   type RowAction,
 } from "@workspace/ui/blocks/data-table"
 import { parseApiError } from "@workspace/ui/lib/api-error"
+import { ApiErrorState } from "@/components/query-error-state"
 
 import { useRecruitmentLabels } from "../lib/use-recruitment-labels.js"
 import {
@@ -78,7 +79,7 @@ export function ApplicantList({
   )
 
   /* data */
-  const { applicants, total, isLoading, isError, error } =
+  const { applicants, total, isLoading, isError, error, refetch } =
     useApplicantListQuery(orgId, {
       page: pagination.pageIndex + 1,
       pageSize: pagination.pageSize,
@@ -90,8 +91,6 @@ export function ApplicantList({
     useRecruitmentLabels()
   const deleteMutation = useDeleteApplicantMutation(orgId)
   const withdrawMutation = useWithdrawApplicantConsentMutation(orgId)
-
-  const listError = isError ? (parseApiError(error).message ?? null) : null
 
   // Deleting the last row of the last page leaves an empty page: step back.
   useEffect(() => {
@@ -257,11 +256,6 @@ export function ApplicantList({
         }
       />
 
-      {listError ? (
-        <p role="alert" className="text-sm text-destructive">
-          {listError}
-        </p>
-      ) : null}
       {actionError ? (
         <p role="alert" className="text-sm text-destructive">
           {actionError}
@@ -271,6 +265,26 @@ export function ApplicantList({
       <DataTable
         table={table}
         isLoading={isLoading}
+        error={isError}
+        errorState={
+          // A failed fetch is not "nothing here yet" (#1049): say the request
+          // failed and offer a retry instead of the empty copy.
+          <ApiErrorState
+            error={error}
+            onRetry={() => refetch()}
+            testId="applicant-list-error"
+          />
+        }
+        staleErrorState={
+          // The same failure after a successful load: the rows stay, and this strip says
+          // they may be stale with the retry that clears it (#1282, #1295).
+          <ApiErrorState
+            error={error}
+            onRetry={() => refetch()}
+            testId="applicant-list-stale-error"
+            variant="banner"
+          />
+        }
         onRowClick={(applicant) => onViewApplicant(applicant.id)}
         emptyState={
           <div className="flex flex-col items-center gap-1 px-6 py-16 text-center">

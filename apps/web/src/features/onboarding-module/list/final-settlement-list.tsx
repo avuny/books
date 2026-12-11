@@ -14,6 +14,7 @@ import {
   type RowAction,
 } from "@workspace/ui/blocks/data-table"
 import { parseApiError } from "@workspace/ui/lib/api-error"
+import { ApiErrorState } from "@/components/query-error-state"
 
 import { canDeleteFinalSettlement } from "../lib/onboarding-transitions.js"
 import { useOnboardingLabels } from "../lib/use-onboarding-labels.js"
@@ -78,7 +79,7 @@ export function FinalSettlementList({
   )
 
   /* data */
-  const { settlements, total, isLoading, isError, error } =
+  const { settlements, total, isLoading, isError, error, refetch } =
     useFinalSettlementListQuery(orgId, {
       page: pagination.pageIndex + 1,
       pageSize: pagination.pageSize,
@@ -88,8 +89,6 @@ export function FinalSettlementList({
   const { getFinalSettlementStatusLabel, formatDate, formatMinorUnits } =
     useOnboardingLabels()
   const deleteMutation = useDeleteFinalSettlementMutation(orgId)
-
-  const listError = isError ? (parseApiError(error).message ?? null) : null
 
   // Deleting the last row of the last page leaves an empty page: step back.
   useEffect(() => {
@@ -219,11 +218,6 @@ export function FinalSettlementList({
         }
       />
 
-      {listError ? (
-        <p role="alert" className="text-sm text-destructive">
-          {listError}
-        </p>
-      ) : null}
       {actionError ? (
         <p role="alert" className="text-sm text-destructive">
           {actionError}
@@ -233,6 +227,26 @@ export function FinalSettlementList({
       <DataTable
         table={table}
         isLoading={isLoading}
+        error={isError}
+        errorState={
+          // A failed fetch is not "nothing here yet" (#1049): say the request
+          // failed and offer a retry instead of the empty copy.
+          <ApiErrorState
+            error={error}
+            onRetry={() => refetch()}
+            testId="final-settlement-list-error"
+          />
+        }
+        staleErrorState={
+          // The same failure after a successful load: the rows stay, and this strip says
+          // they may be stale with the retry that clears it (#1282, #1295).
+          <ApiErrorState
+            error={error}
+            onRetry={() => refetch()}
+            testId="final-settlement-list-stale-error"
+            variant="banner"
+          />
+        }
         onRowClick={(settlement) => onViewSettlement(settlement.id)}
         emptyState={
           <div className="flex flex-col items-center gap-1 px-6 py-16 text-center">

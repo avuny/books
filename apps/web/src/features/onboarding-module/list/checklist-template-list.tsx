@@ -15,6 +15,7 @@ import {
   type RowAction,
 } from "@workspace/ui/blocks/data-table"
 import { parseApiError } from "@workspace/ui/lib/api-error"
+import { ApiErrorState } from "@/components/query-error-state"
 
 import { useOnboardingLabels } from "../lib/use-onboarding-labels.js"
 import {
@@ -81,7 +82,7 @@ export function ChecklistTemplateList({
   )
 
   /* data */
-  const { templates, total, isLoading, isError, error } =
+  const { templates, total, isLoading, isError, error, refetch } =
     useChecklistTemplateListQuery(orgId, {
       page: pagination.pageIndex + 1,
       pageSize: pagination.pageSize,
@@ -91,8 +92,6 @@ export function ChecklistTemplateList({
   const abilities = useOnboardingAbilities(orgId)
   const { getChecklistTemplateTypeLabel, formatDate } = useOnboardingLabels()
   const deleteMutation = useDeleteChecklistTemplateMutation(orgId)
-
-  const listError = isError ? (parseApiError(error).message ?? null) : null
 
   // Deleting the last row of the last page leaves an empty page: step back.
   useEffect(() => {
@@ -240,11 +239,6 @@ export function ChecklistTemplateList({
         }
       />
 
-      {listError ? (
-        <p role="alert" className="text-sm text-destructive">
-          {listError}
-        </p>
-      ) : null}
       {actionError ? (
         <p role="alert" className="text-sm text-destructive">
           {actionError}
@@ -254,6 +248,26 @@ export function ChecklistTemplateList({
       <DataTable
         table={table}
         isLoading={isLoading}
+        error={isError}
+        errorState={
+          // A failed fetch is not "nothing here yet" (#1049): say the request
+          // failed and offer a retry instead of the empty copy.
+          <ApiErrorState
+            error={error}
+            onRetry={() => refetch()}
+            testId="checklist-template-list-error"
+          />
+        }
+        staleErrorState={
+          // The same failure after a successful load: the rows stay, and this strip says
+          // they may be stale with the retry that clears it (#1282, #1295).
+          <ApiErrorState
+            error={error}
+            onRetry={() => refetch()}
+            testId="checklist-template-list-stale-error"
+            variant="banner"
+          />
+        }
         onRowClick={(template) => onViewTemplate(template.id)}
         emptyState={
           <div className="flex flex-col items-center gap-1 px-6 py-16 text-center">
