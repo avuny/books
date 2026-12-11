@@ -61,7 +61,7 @@ export function createOperationalBranchService(deps: OperationalBranchServiceDep
     /**
      * Creates a branch.
      * Business logic:
-     *  - requires create:operational_branch.
+     *  - requires create:operational-branch.
      *  - MAIN belongs to the branch the system creates for every organization, so a user cannot take
      *    that code.
      *  - the first branch of an organization becomes its default automatically, so a one-branch
@@ -138,7 +138,7 @@ export function createOperationalBranchService(deps: OperationalBranchServiceDep
 
     /**
      * Lists branches for the data table.
-     * Business logic: requires read:operational_branch; offset pagination with total; optional search
+     * Business logic: requires read:operational-branch; offset pagination with total; optional search
      * on code and both names; optional status filter; always scoped to the organization; the default
      * branch is listed first.
      */
@@ -162,7 +162,7 @@ export function createOperationalBranchService(deps: OperationalBranchServiceDep
 
     /**
      * Options for the branch picker.
-     * Business logic: requires read:operational_branch; active branches only, default first then name.
+     * Business logic: requires read:operational-branch; active branches only, default first then name.
      * B1 carries no scope filter; B3 adds member scope here, which is why the route says so.
      */
     async listOptions(
@@ -180,7 +180,7 @@ export function createOperationalBranchService(deps: OperationalBranchServiceDep
 
     /**
      * Reads one branch.
-     * Business logic: requires read:operational_branch; a branch of another organization behaves as
+     * Business logic: requires read:operational-branch; a branch of another organization behaves as
      * not found, so an id from a different tenant reveals nothing.
      */
     async get(actorId: string, orgId: string, id: string): Promise<Result<OperationalBranchDto, Code>> {
@@ -193,7 +193,7 @@ export function createOperationalBranchService(deps: OperationalBranchServiceDep
     /**
      * Updates the editable fields. `null` clears an optional one.
      * Business logic:
-     *  - requires update:operational_branch.
+     *  - requires update:operational-branch.
      *  - the code of the branch the system creates cannot change, and no branch may take a reserved
      *    code.
      *  - a code change is refused once anything references the branch (`OPERATIONAL_BRANCH_CODE_LOCKED`).
@@ -257,7 +257,7 @@ export function createOperationalBranchService(deps: OperationalBranchServiceDep
     /**
      * Deactivates a branch.
      * Business logic:
-     *  - requires deactivate:operational_branch.
+     *  - requires deactivate:operational-branch.
      *  - the registered blocker checks decide: the default branch cannot be deactivated (move the
      *    default first), and any other registered dependency blocks with `DEPENDENCY_ACTIVE`.
      *  - an already inactive branch is a conflict.
@@ -294,7 +294,7 @@ export function createOperationalBranchService(deps: OperationalBranchServiceDep
 
     /**
      * Reactivates a branch.
-     * Business logic: authorized by update:operational_branch (B1-PLAN section 5.1); reactivating an
+     * Business logic: authorized by update:operational-branch (B1-PLAN section 5.1); reactivating an
      * active branch is a conflict. It does not become the default again; that is an explicit choice.
      */
     async reactivate(actorId: string, orgId: string, id: string): Promise<Result<OperationalBranchDto, Code>> {
@@ -319,7 +319,7 @@ export function createOperationalBranchService(deps: OperationalBranchServiceDep
     /**
      * Makes a branch the organization default.
      * Business logic:
-     *  - requires update:operational_branch (default_changed is a logged-only action in the registry).
+     *  - requires update:operational-branch (default_changed is a logged-only action in the registry).
      *  - only an active branch is eligible.
      *  - already the default: nothing changes and nothing is logged.
      *  - the old default is cleared first, then the new one set, in one transaction, because the
@@ -363,7 +363,7 @@ export function createOperationalBranchService(deps: OperationalBranchServiceDep
     /**
      * Hard-deletes a branch that was never used.
      * Business logic:
-     *  - requires delete:operational_branch.
+     *  - requires delete:operational-branch.
      *  - the default branch and the branch the system creates (MAIN) are protected.
      *  - "never used" is answered by the usage registry: B1 has no provider, so nothing references a
      *    branch yet; B2 and B7 add theirs and this rule starts biting without a change here.
@@ -405,7 +405,7 @@ export function createOperationalBranchService(deps: OperationalBranchServiceDep
      * The deactivation read for one branch: the same registered checks the deactivate route runs, so
      * the browser never computes blockers itself. `registeredKinds` names the checks that actually
      * ran, so an empty `blockers` list is never read as "this branch has no dependencies".
-     * Business logic: requires read:operational_branch.
+     * Business logic: requires read:operational-branch.
      */
     async blockers(
       actorId: string,

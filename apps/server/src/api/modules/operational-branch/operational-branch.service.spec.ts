@@ -52,20 +52,20 @@ describe("authorization", () => {
     const t = setup()
     t.repository.list.mockResolvedValue({ rows: [], total: 0 })
     await t.service.list(ACTOR, ORG, { page: 1, pageSize: 20 })
-    expect(t.permissions.check).toHaveBeenCalledWith({ userId: ACTOR }, "read:operational_branch", {
+    expect(t.permissions.check).toHaveBeenCalledWith({ userId: ACTOR }, "read:operational-branch", {
       resourceId: ORG,
       orgId: ORG,
     })
   })
 
-  it("authorizes reactivate and set-default with update:operational_branch", async () => {
+  it("authorizes reactivate and set-default with update:operational-branch", async () => {
     const t = setup()
     t.repository.find.mockResolvedValue(branchRow({ status: "INACTIVE" }))
     t.repository.update.mockResolvedValue({ ok: true, row: branchRow({ status: "ACTIVE" }) })
     await t.service.reactivate(ACTOR, ORG, BRANCH_ID)
     expect(t.permissions.check).toHaveBeenCalledWith(
       { userId: ACTOR },
-      "update:operational_branch",
+      "update:operational-branch",
       expect.anything()
     )
   })

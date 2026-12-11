@@ -27,8 +27,9 @@ describe("MAIN branch seed (integration)", () => {
   it("gives a new organization exactly one MAIN branch and makes it the default", async () => {
     const { org } = await createUserWithOrganization(t.app)
     const all = await rows(org.id)
-    expect(all).toHaveLength(1)
-    expect(all[0]).toMatchObject({ code: "MAIN", isDefault: true, status: "ACTIVE" })
+    expect(all.map((r) => ({ code: r.code, isDefault: r.isDefault, status: r.status }))).toEqual([
+      { code: "MAIN", isDefault: true, status: "ACTIVE" },
+    ])
   })
 
   it("keeps one MAIN and one default after the seed runs again", async () => {
@@ -62,7 +63,8 @@ describe("MAIN branch seed (integration)", () => {
     await runSeed(org.id)
 
     const all = await rows(org.id)
-    expect(all).toHaveLength(1)
-    expect(all[0]).toMatchObject({ code: "MAIN", nameEn: "My own main", isDefault: false })
+    expect(all.map((r) => ({ code: r.code, nameEn: r.nameEn, isDefault: r.isDefault }))).toEqual([
+      { code: "MAIN", nameEn: "My own main", isDefault: false },
+    ])
   })
 })
