@@ -150,6 +150,26 @@ export const DASHBOARD_WIDGETS: readonly DashboardWidgetSpec[] = [
     size: "kpi",
   },
   {
+    id: "hr_headcount",
+    // HR reports widgets (#476, D-REP-13): plain hub read plus the
+    // matching per-report key, both required; no money widget.
+    access: all("read:hr-report", "read_headcount:hr-report"),
+    product: "hr_reports",
+    size: "kpi",
+  },
+  {
+    id: "hr_absence",
+    access: all("read:hr-report", "read_absence:hr-report"),
+    product: "hr_reports",
+    size: "kpi",
+  },
+  {
+    id: "hr_leave_liability",
+    access: all("read:hr-report", "read_leave_liability:hr-report"),
+    product: "hr_reports",
+    size: "kpi",
+  },
+  {
     id: "recent_activity",
     // The rows stay visible to document readers, but the Amount column is money (#1224):
     // read_financial:accounting is an extra, never an access key, so the handler can null the

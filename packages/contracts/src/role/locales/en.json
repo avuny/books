@@ -87,6 +87,7 @@
       "hr_training_session": "Training sessions",
       "hr_enrollment": "Enrollments",
       "hr_certification": "Certifications",
+      "hr_report": "HR reports",
       "*": "Everything",
       "assembly_cost_type": "Assembly cost types",
       "bill_of_materials": "Bills of materials",
@@ -136,7 +137,13 @@
       "pull": "Pull",
       "*": "All actions",
       "signoff": "Sign off",
-      "access": "Open workspace"
+      "access": "Open workspace",
+      "read_headcount": "View headcount report",
+      "read_turnover": "View turnover report",
+      "read_absence": "View absence report",
+      "read_leave_liability": "View leave liability report",
+      "read_payroll_cost": "View payroll cost report",
+      "read_certificates": "View certificates report"
     },
     "effects": {
       "allow": "Allow",

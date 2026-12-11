@@ -14,6 +14,9 @@ export const DASHBOARD_WIDGET_IDS = [
   "stock_snapshot",
   "stock_value",
   "recent_activity",
+  "hr_headcount",
+  "hr_absence",
+  "hr_leave_liability",
 ] as const
 export type DashboardWidgetId = (typeof DASHBOARD_WIDGET_IDS)[number]
 

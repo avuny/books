@@ -19,7 +19,10 @@
     "attention": "To do",
     "stock_snapshot": "Stock",
     "stock_value": "Stock value",
-    "recent_activity": "Recent activity"
+    "recent_activity": "Recent activity",
+    "hr_headcount": "Headcount",
+    "hr_absence": "Absence",
+    "hr_leave_liability": "Leave liability"
   },
   "ui": {
     "title": "Dashboard",

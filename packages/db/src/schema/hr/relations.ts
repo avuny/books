@@ -27,6 +27,8 @@ import { hrJobOpenings } from "./hr-job-openings.js"
 import { hrLoanInstallments } from "./hr-loan-installments.js"
 import { hrLoans } from "./hr-loans.js"
 import { hrOffers } from "./hr-offers.js"
+import { hrReportSnapshotEntries } from "./hr-report-snapshot-entries.js"
+import { hrReportSnapshots } from "./hr-report-snapshots.js"
 import { hrReviewCycles } from "./hr-review-cycles.js"
 import { hrReviewRevisions } from "./hr-review-revisions.js"
 import { hrReviewTemplates } from "./hr-review-templates.js"
@@ -398,6 +400,31 @@ export const hrCertificationRemindersRelations = relations(
                 hrCertificationReminders.certificationId,
             ],
             references: [hrCertifications.orgId, hrCertifications.id],
+        }),
+    })
+)
+
+// HR reports (HR 14, #476): headcount snapshot versions and their
+// entries. Query-time relations only; there is intentionally no
+// database FK on snapshot, employee, department, branch or manager
+// ids (soft refs, D-EMP-1, validated by the service at capture), and
+// no relation to the employee or org-structure tables.
+export const hrReportSnapshotsRelations = relations(
+    hrReportSnapshots,
+    ({ many }) => ({
+        entries: many(hrReportSnapshotEntries),
+    })
+)
+
+export const hrReportSnapshotEntriesRelations = relations(
+    hrReportSnapshotEntries,
+    ({ one }) => ({
+        snapshot: one(hrReportSnapshots, {
+            fields: [
+                hrReportSnapshotEntries.orgId,
+                hrReportSnapshotEntries.snapshotId,
+            ],
+            references: [hrReportSnapshots.orgId, hrReportSnapshots.id],
         }),
     })
 )
