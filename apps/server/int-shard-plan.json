@@ -1,6 +1,8 @@
 {
   "shards": 4,
-  "exclusive": ["src/api/entitlements.default-plan.int.test.ts"],
+  "exclusive": [
+    "src/api/entitlements.default-plan.int.test.ts"
+  ],
   "note": "Per-file integration durations in seconds, from the vitest run on run 48152045116 (job 147781431241, 105 files, 2,296 s of test time). Refresh with scripts/int-shard-plan.mjs --write. Files added after that run carry the median as a placeholder until the next refresh.",
   "durations": {
     "src/api/access-gate.int.test.ts": 10.2,
@@ -8,6 +10,7 @@
     "src/api/billing.transfer.int.test.ts": 11.0,
     "src/api/catalog.sync.int.test.ts": 4.0,
     "src/api/document-quota.int.test.ts": 7.4,
+    "src/api/email-delivery-events.tenant.int.test.ts": 10.2,
     "src/api/entitlement.recompute.int.test.ts": 6.1,
     "src/api/entitlements.default-plan.int.test.ts": 3.9,
     "src/api/feature-gates.int.test.ts": 4.7,
@@ -85,6 +88,7 @@
     "src/api/modules/org-structure/org-structure.routes.int.test.ts": 71.3,
     "src/api/modules/organization-feature/organization-feature.routes.int.test.ts": 4.6,
     "src/api/modules/organization-module/organization-module.routes.int.test.ts": 8.2,
+    "src/api/modules/organization-user/pos-pin.routes.int.test.ts": 12.0,
     "src/api/modules/organization/organization.routes.int.test.ts": 7.8,
     "src/api/modules/party/party.routes.int.test.ts": 15.3,
     "src/api/modules/payment-account/payment-account.adapter.int.test.ts": 5.0,
@@ -123,7 +127,6 @@
     "src/api/subscription-lifecycle.int.test.ts": 6.3,
     "src/api/subscription-start.int.test.ts": 13.1,
     "src/api/subscription-sweep.int.test.ts": 9.0,
-    "src/api/usage.int.test.ts": 4.0,
-    "src/api/modules/organization-user/pos-pin.routes.int.test.ts": 12.0
+    "src/api/usage.int.test.ts": 4.0
   }
 }
