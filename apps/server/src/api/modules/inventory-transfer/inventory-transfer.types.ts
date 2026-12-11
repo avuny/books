@@ -217,12 +217,22 @@ export interface TransferLossCostPort {
   /**
    * Consumes the transit layers the dispatch created, so the lost quantity's value leaves them and is
    * recorded against the loss movement line. No layer is derived: a loss has no destination.
+   *
+   * `uncoveredQty` is the part of `qty` the source line's layers could not cover. It is returned rather
+   * than swallowed: a caller that ignores it lets stock leave the books with its value still attached
+   * nowhere, so the loss posting aborts when it is not zero.
    */
   writeOff(
     orgId: string,
     p: { dispatchMovementLineId: string; qty: string; movementLineId: string },
     tx: Tx
-  ): Promise<void>
+  ): Promise<{ uncoveredQty: string }>
+
+  /**
+   * Whether the item is valued at the weighted-average pool. Step 6b already costs a from-only line for
+   * such an item, so the pool carries the loss and there is nothing in transit to write off.
+   */
+  isWeightedAverage(orgId: string, itemId: string, tx: Tx): Promise<boolean>
 }
 
 export interface TransferStockPort {

@@ -135,6 +135,8 @@ describe("InventoryTransferService drafts", () => {
   let postFails = false
   let posts: any[] = []
   let writeOffs: any[] = []
+  let uncoveredQty = "0"
+  let weightedAverage = false
   let reversed = 0
   let service: ReturnType<typeof createInventoryTransferService>
 
@@ -152,6 +154,8 @@ describe("InventoryTransferService drafts", () => {
     postFails = false
     posts = []
     writeOffs = []
+    uncoveredQty = "0"
+    weightedAverage = false
     reversed = 0
     service = createInventoryTransferService({
       repository: repo,
@@ -196,6 +200,10 @@ describe("InventoryTransferService drafts", () => {
       lossCost: {
         async writeOff(_orgId: string, p: { dispatchMovementLineId: string; qty: string; movementLineId: string }) {
           writeOffs.push(p)
+          return { uncoveredQty }
+        },
+        async isWeightedAverage() {
+          return weightedAverage
         },
       },
     })
@@ -483,6 +491,44 @@ describe("InventoryTransferService drafts", () => {
       expect(writeOffs[0].dispatchMovementLineId).toBe(repo.allocs[0].dispatchMovementLineId)
       expect(writeOffs[0].movementLineId).toBe("ml-3-0")
       expect(writeOffs[0].qty).toBe("2")
+    })
+
+    it("leaves a pool-valued loss to the engine and writes nothing off itself", async () => {
+      const c = await service.create(actorId, orgId, input)
+      if (!c.success) throw new Error("create failed")
+      await service.dispatch(actorId, orgId, c.data.id)
+      const allocationId = repo.allocs[0].id
+      await service.receive(actorId, orgId, c.data.id, { lines: [{ allocationId, baseQuantity: "3" }] })
+      // Step 6b already costed this loss against the pool, and the dispatch wrote no transit layer for it,
+      // so a write-off here would have nothing to consume and an uncovered quantity of the whole loss.
+      weightedAverage = true
+      writeOffs = []
+
+      const res = await service.closeShort(actorId, orgId, c.data.id)
+
+      expect(res.success).toBe(true)
+      expect(writeOffs).toHaveLength(0)
+    })
+
+    it("aborts the loss when the transit layers could not cover the whole quantity", async () => {
+      const c = await service.create(actorId, orgId, input)
+      if (!c.success) throw new Error("create failed")
+      await service.dispatch(actorId, orgId, c.data.id)
+      const allocationId = repo.allocs[0].id
+      await service.receive(actorId, orgId, c.data.id, { lines: [{ allocationId, baseQuantity: "3" }] })
+      // The layers hold less than the lost quantity: a unit of value has nowhere to go.
+      uncoveredQty = "1"
+      const eventsBefore = repo.events.length
+
+      const res = await service.closeShort(actorId, orgId, c.data.id)
+
+      // The stock has already left inside the transaction, so the posting fails and rolls back rather
+      // than closing the transfer with a unit of value unaccounted for.
+      expect(res.success).toBe(false)
+      if (res.success) return
+      expect(res.error).toBe("INVENTORY_TRANSFER_POSTING_FAILED")
+      expect(repo.events.length).toBe(eventsBefore)
+      expect(repo.allocs[0].lostBaseQty).toBe("0")
     })
   })
 })
