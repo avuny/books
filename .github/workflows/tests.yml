@@ -38,6 +38,12 @@ jobs:
     name: Change tier
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    # The tier is published on this job's own check run below, so the merge gate reads the decision
+    # CI actually made instead of recomputing it. One source of truth: if this rule widens, the gate
+    # follows it rather than disagreeing with it.
+    permissions:
+      contents: read
+      checks: write
     outputs:
       expensive: ${{ steps.tier.outputs.expensive }}
     steps:
@@ -59,6 +65,49 @@ jobs:
           else
             echo "expensive=true" >> "$GITHUB_OUTPUT"
           fi
+      # Publish the tier for the merge gate. The gate used to recompute docs-only from the pull
+      # request's file list, which is the same rule written twice and only equal by coincidence: a
+      # widened docs rule here would leave the gate calling a legitimate head incomplete. The gate
+      # reads `tier: docs` or `tier: full` from this check run's output and falls back to its own
+      # computation only if this step did not run.
+      - if: always()
+        uses: actions/github-script@v7
+        env:
+          EXPENSIVE: ${{ steps.tier.outputs.expensive }}
+        with:
+          script: |
+            const { owner, repo } = context.repo
+            // Only the two real values are accepted. A blank output - the tier step failed, or the
+            // step was skipped - must not be published as "docs": that would tell the gate a
+            // documentation diff skipped the suite when in fact nothing decided anything.
+            const raw = process.env.EXPENSIVE
+            if (raw !== 'true' && raw !== 'false') {
+              throw new Error(`the Change tier step produced no tier (got "${raw ?? ''}"), nothing to publish`)
+            }
+            const expensive = raw === 'true'
+            // The job context carries no check run id, so the run is found on the head by name.
+            // It exists: GitHub creates this job's check run before its first step runs.
+            const ref = context.payload.pull_request?.head?.sha || context.sha
+            const runs = await github.paginate(github.rest.checks.listForRef, {
+              owner, repo, ref, check_name: 'Change tier', per_page: 100,
+            })
+            const own = runs
+              .filter((run) => run.name === 'Change tier')
+              .sort((a, b) => new Date(b.started_at || b.created_at) - new Date(a.started_at || a.created_at))[0]
+            // Loud on purpose. A warning here is how this shipped broken the first time: the update
+            // 404'd, the job stayed green, and the gate silently recomputed the tier from the file
+            // list - the second copy of the rule this step exists to remove. Failing the job is the
+            // only outcome that cannot be mistaken for success.
+            if (!own) throw new Error(`no Change tier check run on ${ref} to publish the tier on`)
+            await github.rest.checks.update({
+              owner,
+              repo,
+              check_run_id: own.id,
+              output: {
+                title: expensive ? 'full suite' : 'docs tier',
+                summary: `tier: ${expensive ? 'full' : 'docs'}`,
+              },
+            })
 
   unit:
     name: Unit tests
@@ -209,11 +258,22 @@ jobs:
       - name: Start the test database
         run: docker compose -f apps/server/docker-compose.test.yml up -d --wait
 
-      # The test database has fixed credentials, so it must listen on loopback only.
-      - name: Check the test database ports are loopback only
+      # The test database has fixed credentials, so it must listen on loopback only - and it must
+      # actually be listening. The check used to end its first line with `|| true`, which meant a
+      # port that never opened passed silently: the second line then had nothing to reject. A
+      # database that did not start is exactly the state this step exists to catch, so it fails on
+      # a missing port and says which ones it saw.
+      - name: Check the test database ports are up and loopback only
         run: |
-          ss -ltnH | grep -E ':(5432|4444|5433)\s' || true
-          if ss -ltnH | grep -E ':(5432|4444|5433)\s' | grep -vE '127\.0\.0\.1:'; then
+          listening=$(ss -ltnH | grep -E ':(5432|4444|5433)\s' || true)
+          echo "$listening"
+          for port in 5432 4444 5433; do
+            if ! printf '%s\n' "$listening" | grep -q ":$port\s"; then
+              echo "The test database port $port is not listening; docker compose did not come up" >&2
+              exit 1
+            fi
+          done
+          if printf '%s\n' "$listening" | grep -vE '127\.0\.0\.1:'; then
             echo "A test database port listens on a non-loopback address" >&2
             exit 1
           fi
