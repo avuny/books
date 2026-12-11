@@ -14,6 +14,7 @@ import {
   type TestApp,
   type TestUser,
 } from "../../test-support/index.js"
+import { syncAppCatalogSnapshots } from "./app-catalog.seed.js"
 import { seedGeneralBusiness } from "./general-business.seed.js"
 import { seedGeneralBusinessAssignment } from "./general-business-assignment.seed.js"
 
@@ -41,8 +42,18 @@ describe("the assigned application reaches a tenant (#1269)", () => {
     // than arranged behind its back.
     const org = await createOrganization(owner, { code: organizationCode })
     orgId = org.id
-    // The composition first, exactly as the deploy-time seed orders it.
-    await seedGeneralBusiness(db)
+    // The composition first, exactly as the deploy-time seed orders it: the catalog snapshot, then
+    // the composition that pins it. Without the snapshot `seedGeneralBusiness` skips and there is
+    // nothing for the assignment to point at.
+    const catalog = await syncAppCatalogSnapshots(db)
+    expect(["created", "unchanged"]).toContain(catalog.status)
+    const composition = await seedGeneralBusiness(db)
+    expect(["created", "unchanged"]).toContain(composition.status)
+    expect({
+      modes: composition.modes,
+      sections: composition.sections,
+      modules: composition.modules,
+    }).toEqual({ modes: 5, sections: 15, modules: 37 })
   })
 
   afterAll(async () => {
