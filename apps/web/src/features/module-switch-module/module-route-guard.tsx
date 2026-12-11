@@ -6,7 +6,7 @@ import { buttonVariants } from "@workspace/ui/components/button"
 import { cn } from "@workspace/ui/lib/utils"
 
 import { useModuleData, type ModuleView } from "./module-api"
-import { moduleForPath } from "./route-module"
+import { modulesForPath } from "./route-module"
 
 /**
  * A screen whose module this organization cannot use says so, instead of inviting work the server
@@ -29,19 +29,31 @@ export function ModuleRouteGuard({
 }) {
   const { t, i18n } = useTranslation("organization")
   const location = useLocation()
-  const moduleKey = moduleForPath(location.pathname, orgId)
+  const moduleKeys = modulesForPath(location.pathname, orgId)
   const data = useModuleData(orgId)
 
-  if (!moduleKey) return <>{children}</>
-  const module = data.modules.find((m) => m.key === moduleKey)
-  if (data.isLoading || data.isError || !module) return <>{children}</>
-  if (!isRefused(module)) return <>{children}</>
+  if (!moduleKeys) return <>{children}</>
+  if (data.isLoading || data.isError) return <>{children}</>
+  // A screen can belong to several modules (the party union, data exchange):
+  // the server serves it while any one is effective, so the panel refuses
+  // only when every module it knows about is refused (#1251). A module the
+  // read does not carry fails open, as before.
+  const known = moduleKeys.flatMap((key) => {
+    const found = data.modules.find((m) => m.key === key)
+    return found ? [found] : []
+  })
+  if (known.length === 0 || known.some((m) => !isRefused(m)))
+    return <>{children}</>
+  const module = known[0]
 
   // The product catalog already carries the bilingual name of every module, so the panel says
   // "Sales" and "المبيعات" rather than the raw key. A key the catalog does not know (a module the
   // registry gains later) still reads as words rather than as an identifier.
   const label = (
-    PRODUCT_MODULES as Record<string, { label?: { en: string; ar: string } } | undefined>
+    PRODUCT_MODULES as Record<
+      string,
+      { label?: { en: string; ar: string } } | undefined
+    >
   )[module.key]?.label
   const name =
     label?.[i18n.language === "ar" ? "ar" : "en"] ??
