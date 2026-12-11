@@ -169,12 +169,14 @@ export function createItemService(deps: ItemServiceDeps) {
       const facts = await repo.findUnitFacts(orgId, itemId)
       if (!facts) return fail({ error: Err.ITEM_NOT_FOUND, msg: MSG.notFound })
       return ok({
-        itemId,
-        units: buildItemUnits({
-          baseUnit: facts.baseUnit,
-          collectionUnits: facts.collectionUnits,
-          globalConversions: facts.globalConversions,
-        }),
+        data: {
+          itemId,
+          units: buildItemUnits({
+            baseUnit: facts.baseUnit,
+            collectionUnits: facts.collectionUnits,
+            globalConversions: facts.globalConversions,
+          }),
+        },
       })
     },
 
