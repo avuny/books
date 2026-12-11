@@ -41,7 +41,6 @@
     "subtotal": "Subtotal",
     "discount": "Discount",
     "tax": "Tax",
-    "taxNotConfigured": "Tax not configured",
     "charge": "Charge {amount}",
     "charging": "Processing...",
     "clear": "Clear",
@@ -66,6 +65,7 @@
       "subtotal": "Subtotal",
       "discount": "Discount",
       "tax": "Tax",
+      "taxNotConfigured": "Tax not configured",
       "total": "Total",
       "paidBy": "Paid by",
       "thanks": "Thank you"
