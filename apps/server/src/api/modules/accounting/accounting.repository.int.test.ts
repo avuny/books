@@ -58,6 +58,8 @@ describe("accounting repository against the database", () => {
         date: "2026-12-01",
         description: "Entry description Alpha",
         status: "POSTED",
+        // ck_journal_entry_posted: a non-DRAFT entry must carry posted_at.
+        postedAt: new Date("2026-12-01T00:00:00.000Z"),
         currency: org.defaultCurrency,
         sourceType: "MANUAL",
         sourceRef: "REF-1336",
