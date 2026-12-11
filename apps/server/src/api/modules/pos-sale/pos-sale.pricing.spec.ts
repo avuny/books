@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 import {
   currencyDigits,
+  globalUnitFactor,
   majorToMinor,
   pricePosLine,
   resolveUnitPriceMinor,
@@ -8,7 +9,7 @@ import {
   type PosPricingItem,
 } from "./pos-sale.pricing.js"
 
-const ITEM: PosPricingItem = { id: "item-1", sellingPrice: "20", baseUnitId: "unit-base", unitCollectionId: "coll-1" }
+const ITEM: PosPricingItem = { id: "item-1", sellingPrice: "20", baseUnitId: "unit-base", unitCollectionId: "coll-1", unitMode: "single" }
 
 const ctx = (over: Partial<PosPricingContext> = {}): PosPricingContext => ({
   digits: 2,
@@ -109,5 +110,22 @@ describe("pricePosLine", () => {
     const c = ctx({ digits: 3 })
     expect(pricePosLine(line({ unitPrice: "20000" }), c)).toMatchObject({ ok: true })
     expect(pricePosLine(line({ unitPrice: "2000" }), c)).toEqual({ ok: false, code: "POS_SALE_PRICE_MISMATCH" })
+  })
+
+  describe("global unit factors (#568)", () => {
+    it("inverts a rule that runs from the base unit", () => {
+      const rules = new Map([["unit-base:unit-box", "0.001"]])
+      expect(globalUnitFactor(rules, "unit-base", "unit-box")).toBe("1000")
+    })
+
+    it("takes a rule that runs towards the base unit as it stands", () => {
+      const rules = new Map([["unit-box:unit-base", "1000"]])
+      expect(globalUnitFactor(rules, "unit-base", "unit-box")).toBe("1000")
+    })
+
+    it("answers null when no rule connects the two units", () => {
+      expect(globalUnitFactor(new Map(), "unit-base", "unit-box")).toBeNull()
+      expect(globalUnitFactor(new Map([["unit-base:unit-other", "5"]]), "unit-base", "unit-box")).toBeNull()
+    })
   })
 })
