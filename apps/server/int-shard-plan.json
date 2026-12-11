@@ -74,6 +74,7 @@
     "src/api/modules/inventory-costing/reports/reports.int.test.ts": 63.2,
     "src/api/modules/inventory-transfer/inventory-transfer.costing.int.test.ts": 10.2,
     "src/api/modules/inventory-transfer/inventory-transfer.routes.int.test.ts": 9.1,
+    "src/api/modules/inventory-transfer/inventory-transfer.unit-resolution.int.test.ts": 10.2,
     "src/api/modules/item/item-batch-flag.routes.int.test.ts": 10.2,
     "src/api/modules/item/item-lookup.routes.int.test.ts": 16.2,
     "src/api/modules/item/item-sku-barcode.routes.int.test.ts": 20.5,

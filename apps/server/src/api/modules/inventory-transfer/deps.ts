@@ -3,6 +3,7 @@ import { WAREHOUSE_TYPE_PHYSICAL } from "@avuny/contracts/warehouse"
 import {
   items,
   unitCollectionUnits,
+  unitConversions,
   warehouses,
   warehouseLocations,
   type Tx,
@@ -31,7 +32,8 @@ export function getInventoryTransferRepository(): InventoryTransferRepository {
   return (_repo ??= createInventoryTransferRepository({ db }))
 }
 
-const itemAdapter: TransferItemPort = {
+/** Exported so the unit-resolution integration test drives the same port the service does (#568). */
+export const itemAdapter: TransferItemPort = {
   async findPolicy(orgId: string, itemId: string, tx?: Tx) {
     const [item] = await (tx ?? db)
       .select({ isBatchTracked: items.isBatchTracked, isExpiryTracked: items.isExpiryTracked })
@@ -55,16 +57,49 @@ const itemAdapter: TransferItemPort = {
     if (!item) return { ok: false, reason: "item_not_found" }
     if (!item.isActive) return { ok: false, reason: "item_inactive" }
     if (!item.isInventoryTracked) return { ok: false, reason: "item_not_stocked" }
-    if (unitId === item.baseUnitId) return { ok: true, baseUnitId: item.baseUnitId, factor: "1" }
-    const [row] = await exec
-      .select({ conversionFactor: unitCollectionUnits.conversionFactor })
-      .from(unitCollectionUnits)
+    if (unitId === item.baseUnitId)
+      return { ok: true, baseUnitId: item.baseUnitId, factor: "1", factorSource: "base", derivedFrom: null }
+    // A collection item answers from its own collection and never from a global rule (#568).
+    if (item.unitCollectionId) {
+      const [row] = await exec
+        .select({ conversionFactor: unitCollectionUnits.conversionFactor })
+        .from(unitCollectionUnits)
+        .where(
+          and(eq(unitCollectionUnits.unitCollectionId, item.unitCollectionId), eq(unitCollectionUnits.unitId, unitId))
+        )
+        .limit(1)
+      if (!row) return { ok: false, reason: "unit_not_in_collection" }
+      return {
+        ok: true,
+        baseUnitId: item.baseUnitId,
+        factor: row.conversionFactor,
+        factorSource: "collection",
+        derivedFrom: null,
+      }
+    }
+    // A single-unit item accepts any unit an active global conversion connects to its base unit.
+    const [rule] = await exec
+      .select({ fromUnitId: unitConversions.fromUnitId, toUnitId: unitConversions.toUnitId, factor: unitConversions.factor })
+      .from(unitConversions)
       .where(
-        and(eq(unitCollectionUnits.unitCollectionId, item.unitCollectionId), eq(unitCollectionUnits.unitId, unitId))
+        and(
+          eq(unitConversions.orgId, orgId),
+          eq(unitConversions.isActive, true),
+          or(
+            and(eq(unitConversions.fromUnitId, item.baseUnitId), eq(unitConversions.toUnitId, unitId)),
+            and(eq(unitConversions.fromUnitId, unitId), eq(unitConversions.toUnitId, item.baseUnitId))
+          )
+        )
       )
       .limit(1)
-    if (!row) return { ok: false, reason: "unit_not_in_collection" }
-    return { ok: true, baseUnitId: item.baseUnitId, factor: row.conversionFactor }
+    if (!rule) return { ok: false, reason: "unit_not_in_collection" }
+    return {
+      ok: true,
+      baseUnitId: item.baseUnitId,
+      factor: rule.factor,
+      factorSource: "global",
+      derivedFrom: { fromUnitId: rule.fromUnitId, toUnitId: rule.toUnitId },
+    }
   },
 }
 

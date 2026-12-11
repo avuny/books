@@ -179,7 +179,15 @@ export interface TransferItemPort {
     unitId: string,
     tx?: Tx
   ): Promise<
-    | { ok: true; baseUnitId: string; factor: string }
+    | {
+        ok: true
+        baseUnitId: string
+        factor: string
+        /** Where the factor came from (#568): the base unit, the item's collection, or a global rule. */
+        factorSource: "base" | "collection" | "global"
+        /** The conversion the factor was read from, or null when it is the base unit or a collection factor. */
+        derivedFrom: { fromUnitId: string; toUnitId: string } | null
+      }
     | { ok: false; reason: "item_not_found" | "item_inactive" | "item_not_stocked" | "unit_not_in_collection" }
   >
 }
