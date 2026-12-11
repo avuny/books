@@ -123,7 +123,21 @@ export function installRequestLanguage(): void {
  *   // then pass errorTrans to handleResult
  */
 export function trans({ lang }: { lang: Locale }) {
-  return (key: string): string => i18next.t(key as any, { lng: lang })
+  return (key: string): string => {
+    const message = i18next.t(key as any, { lng: lang })
+    // A missing key comes back as the key itself ("errors.<CODE>"), and
+    // handleResult would print that to the user (#1342). Module routes ask
+    // their own namespace for shared codes (ROLE_PERMISSION_DENIED lives in
+    // "role"), so retry there; still missing means "" so the caller falls
+    // back to the error map's responseMessage instead of a raw key.
+    if (message !== key && !message.startsWith("errors.")) return message
+    const code = key.split(":").pop() ?? ""
+    if (code.startsWith("errors.")) {
+      const shared = i18next.t(("role:" + code) as any, { lng: lang })
+      if (shared !== code) return shared
+    }
+    return ""
+  }
 }
 `
 
