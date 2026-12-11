@@ -17,6 +17,14 @@ export const POS_SALE_MAX_LINES = 200
 export const POS_SALE_PAYMENT_METHODS = ["CASH", "CARD"] as const
 export type PosSalePaymentMethod = (typeof POS_SALE_PAYMENT_METHODS)[number]
 
+/**
+ * Whether the sale's tax came from the organization's own classification (#1041, owner decision 2026-12-11
+ * 12:39 EET, Telegram 95515024). `TAX_NOT_CONFIGURED` is a recorded state, never a zero: the sale is allowed,
+ * and the receipt says the organization has no tax configuration rather than showing a tax line of nothing.
+ */
+export const POS_SALE_TAX_STATUSES = ["TAXED", "TAX_NOT_CONFIGURED"] as const
+export type PosSaleTaxStatus = (typeof POS_SALE_TAX_STATUSES)[number]
+
 /** Name of the system-managed customer used when a sale has no registered customer (one per organization). */
 export const POS_WALK_IN_CUSTOMER_NAME = "Walk-in Customer"
 

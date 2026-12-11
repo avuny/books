@@ -7,6 +7,7 @@ import {
     POS_SALE_REQUEST_HASH_LENGTH,
     POS_SALE_STATUSES,
     POS_SALE_STEPS,
+    POS_SALE_TAX_STATUSES,
 } from "@avuny/contracts/pos-sale"
 import { pk, timestamps } from "../_helpers.js"
 import { orgRef } from "../organization/organizations.js"
@@ -48,6 +49,12 @@ export const posSales = pgTable(
         customerPaymentId: uuid("customer_payment_id"),
         failedStep: posSaleStepEnum("failed_step"),
         errorCode: text("error_code"),
+        /**
+         * TAXED when the sale's tax came from the organization's classification, TAX_NOT_CONFIGURED when the
+         * organization has no tax configuration at all (#1041). The default is the truthful value for every row
+         * written before this column existed: those sales priced zero by construction.
+         */
+        taxStatus: text("tax_status").notNull().default("TAX_NOT_CONFIGURED"),
         createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
         ...timestamps(),
     },
@@ -89,6 +96,10 @@ export const posSales = pgTable(
             sql`${t.errorCode} is null or char_length(${t.errorCode}) <= ${sqlNum(POS_SALE_ERROR_CODE_MAX_LENGTH)}`
         ),
         check("ck_pos_sale_failed_fields", sql`(${t.status} = 'FAILED') = (${t.failedStep} is not null)`),
+        check(
+            "ck_pos_sale_tax_status",
+            sql`${t.taxStatus} in (${sql.raw(POS_SALE_TAX_STATUSES.map((v) => `'${v}'`).join(", "))})`
+        ),
         index("ix_pos_sale_status").on(t.orgId, t.status, t.createdAt),
         index("ix_pos_sale_party").on(t.orgId, t.partyId, t.createdAt),
     ]

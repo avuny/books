@@ -41,6 +41,7 @@
     "subtotal": "المجموع الفرعي",
     "discount": "الخصم",
     "tax": "الضريبة",
+    "taxNotConfigured": "الضريبة غير مُعدَّة",
     "charge": "تحصيل {amount}",
     "charging": "جار المعالجة...",
     "clear": "مسح",

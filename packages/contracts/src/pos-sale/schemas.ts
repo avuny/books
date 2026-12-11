@@ -7,6 +7,7 @@ import {
   POS_SALE_PAYMENT_METHODS,
   POS_SALE_STATUSES,
   POS_SALE_STEPS,
+  POS_SALE_TAX_STATUSES,
 } from "./constants.js"
 
 const id = z.string().uuid()
@@ -16,6 +17,7 @@ const quantity = z.string().trim().regex(UNIT_QUANTITY_PATTERN, "Invalid quantit
 const minorAmount = z.string().trim().regex(/^\d{1,18}$/, "Invalid amount")
 
 export const PosSaleStatusSchema = z.enum(POS_SALE_STATUSES)
+export const PosSaleTaxStatusSchema = z.enum(POS_SALE_TAX_STATUSES)
 export const PosSaleStepSchema = z.enum(POS_SALE_STEPS)
 export const PosSalePaymentMethodSchema = z.enum(POS_SALE_PAYMENT_METHODS)
 
@@ -66,6 +68,8 @@ export const PosSaleSchema = z.object({
   customerPaymentId: id.nullable(),
   failedStep: PosSaleStepSchema.nullable(),
   errorCode: z.string().nullable(),
+  /** TAXED when the classification resolved, TAX_NOT_CONFIGURED when the organization has no tax configuration. */
+  taxStatus: PosSaleTaxStatusSchema,
   createdBy: id.nullable(),
   createdAt: timestamp,
   updatedAt: timestamp,
@@ -116,6 +120,8 @@ export const PosSaleReceiptSchema = z.object({
   discountAmount: z.string(),
   taxAmount: z.string(),
   total: z.string(),
+  /** Read by the receipt so a sale with no tax configuration says so instead of showing an empty tax line. */
+  taxStatus: PosSaleTaxStatusSchema,
   paymentMethod: PosSalePaymentMethodSchema,
   paymentNumber: z.string().nullable(),
 })
