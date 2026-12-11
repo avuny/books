@@ -4,9 +4,9 @@
 | -------- | ----------------------------------------------------------------------------------------------------- |
 | Phase    | B0, enterprise policy and repository preflight                                                        |
 | Author   | Avuny-Bot-008                                                                                         |
-| Baseline | `dev` at `8d3159c6` (2026-12-07). Section 12 re-verified at `b004aa71` (2026-12-11).                                    |
+| Baseline | `dev` at `8d3159c6` (2026-12-07). Section 4 re-verified at `f7278c98` and section 12 at `b004aa71` (both 2026-12-11). |
 | Type     | Read-only audit. No schema, migration, API or code change. Nothing here was run against any database. |
-| Status   | Revision 3 for review. Not a gate sign-off. OD-1 to OD-9 are answered (section 9); the handler-level audit (B0-05) is recorded in section 6 and the transfer-costing evidence (B0-07) in section 12. The B0-07 database evidence is merged on `dev`; the B0 acceptance packet as a whole is not signed off. |
+| Status   | Revision 4 for review. Not a gate sign-off. OD-1 to OD-9 are answered (section 9); the handler-level audit (B0-05) is recorded in section 6 and the transfer-costing evidence (B0-07) in section 12. Revision 4 completes the source-attribution matrix (section 4) with a path per row and the document types it was missing. The B0-07 database evidence is merged on `dev`; the B0 acceptance packet as a whole is not signed off. |
 
 This file is the evidence base for B1 (#658). Policy stays in [SPEC.md](./SPEC.md) and [Shared ERP Foundations](../../architecture/SHARED-ERP-FOUNDATIONS.md). This file adds what the repository holds today, by path, and the gaps between that and the policy. Every claim cites a file in `dev`. A statement marked **Gap** is a difference between code and policy. A statement marked **Decision** needs the owner.
 
@@ -66,24 +66,37 @@ This file is the evidence base for B1 (#658). Policy stays in [SPEC.md](./SPEC.m
 
 ## 4. Source-document attribution status
 
-"Rule" is the settled policy in Foundations 4.1. "Code today" is what the repository holds. "Needed" is the smallest thing B-phases must add, without choosing for the owner.
+"Rule" is the settled policy in Foundations 4.1. "Code today" is what the repository holds, cited by path at `dev` `f7278c98` (2026-12-11). "Needed" is the smallest thing the B-phases must add, without choosing for the owner.
 
-| Domain                                                | Rule (Foundations 4.1)                            | Code today                     | Needed                                       |
-| ----------------------------------------------------- | ------------------------------------------------- | ------------------------------ | -------------------------------------------- |
-| Physical warehouse, location, balance, batch-location | Branch through the warehouse                      | Warehouse has no branch        | B2: `warehouses.branch_id`                   |
-| Stock movement, transfer                              | Two endpoints, TRANSIT neutral                    | Endpoints exist                | B4 validation only                           |
-| Sales order, quotation                                | Header branch, chosen by workflow                 | Nullable header warehouse only | B5-SALES header branch                       |
-| Sales delivery                                        | Derived from the issuing warehouse                | Line warehouse only            | Derive and validate (G1)                     |
-| Sales invoice, credit note                            | Header branch                                     | None                           | B5-SALES                                     |
-| Customer payment                                      | Allocation inherits invoice branch                | Allocations exist, no branch   | Snapshot at allocation                       |
-| Purchase order, receipt, bill, supplier return        | Header branch, receipt from warehouse             | Same pattern as sales          | B5-SALES                                     |
-| Vendor payment                                        | Allocation inherits bill branch                   | Allocations by bill            | Snapshot at allocation                       |
-| Expense, reimbursement                                | Branch per expense allocation                     | HR claims only, no allocation  | **Unassigned**: no allocation model exists   |
-| Payroll                                               | Explicit mapping HR branch to operational branch  | No payroll tables              | **Not yet supported**                        |
-| Fixed asset                                           | Responsible branch                                | No asset tables                | **Not yet supported**                        |
-| Tax                                                   | Branch only where required; external ids separate | No branch or external id       | **Unassigned** pending a tax-regime decision |
-| POS sale, shift                                       | Register's immutable branch                       | No register or shift           | B7                                           |
-| GL journal line                                       | Optional dimension from source allocation         | None                           | B5, legacy stays unassigned (BR-10)          |
+This is a reading of the schema, table by table. It does not audit what each handler does with these columns; that is B0-05 and the B3 work. A search of `packages/db/src/schema` for a `branch` column outside `hr/` finds no table: the only hit for the word is a git branch name in a task note, `crm/crm.todo.md`. No table outside HR carries a branch column today. Every "Needed" cell is therefore about where the value comes from, never about a column that already exists.
+
+| Domain | Rule (Foundations 4.1) | Code today, by path | Needed |
+| --- | --- | --- | --- |
+| Physical warehouse, location, balance, batch-location | Branch through the warehouse | `warehouse/warehouse.ts` `warehouses` has no branch column; `inventory/inventory-item.ts` `inventoryItems` keys stock on warehouse and location, and `inventoryItemBatches` hangs off that row per batch | B2: `warehouses.branch_id` |
+| Stock movement, transfer | Two endpoints, TRANSIT neutral | `inventory/stock-movement.ts` `stockMovementLines` carry from and to location; `inventory/inventory-transfer.ts` `inventoryTransfers` names source and destination warehouse | B4 validation only |
+| Inventory adjustment | Branch from the warehouse the adjustment names | `inventory/inventory-adjustment.ts`: `inventoryAdjustments.warehouseId` is required, `inventoryAdjustmentLines.locationId` is required | Derive from the header warehouse; validate that the line location belongs to it |
+| Assembly order | Branch from the warehouse the order runs in | `inventory/assembly-order.ts`: `assemblyOrders.warehouseId` is required and `bomId` is nullable; `assemblyOrderComponents` carry their own required `warehouseId` plus `fromLocationId`; outputs, consumptions and cost lines hang off the order | Derive from the header; validate that component warehouses agree with it, which is the line-level question G1 asks |
+| Sales order, quotation | Header branch, chosen by workflow | `sales/sales-order.ts`: `salesOrders.warehouseId` is nullable, `salesOrderLines` carry warehouse and location as required | B5-SALES header branch |
+| Sales delivery | Derived from the issuing warehouse | `sales/sales-delivery.ts`: `salesDeliveries` has no warehouse, `salesDeliveryLines` carry warehouse and location as required | Derive and validate (G1) |
+| Sales invoice, credit note | Header branch | `sales/sales-invoice.ts` and `sales/sales-credit-note.ts`: no warehouse on header or lines | B5-SALES |
+| Sales return | Branch from the delivery it returns | `sales/sales-return.ts`: `salesReturns.salesDeliveryId` is required; `salesReturnLines.warehouseId` and `locationId` are nullable, with a check that `RESTOCK` requires both and `WRITE_OFF` requires both null | Derive from the delivery; validate a restock line's warehouse against it |
+| Customer payment | Allocation inherits invoice branch | `sales/customer-payment.ts`: `customerPaymentAllocations` name the invoice, no branch | Snapshot at allocation |
+| Purchase order, receipt, bill, supplier return | Header branch, receipt from warehouse | `purchasing/purchase-order.ts` (header nullable, lines required), `purchasing/purchase-receipt.ts` (lines carry warehouse and location), `purchasing/vendor-bill.ts` (no warehouse), `purchasing/purchase-return.ts` (lines carry warehouse and location) | B5-SALES |
+| Purchase shipment | Branch from the order it ships against | `purchasing/purchase-shipment.ts`: `purchaseShipments.purchaseOrderId` is required and neither header nor lines carry a warehouse | Derive from the order |
+| Purchase receipt run | No branch of its own | `purchasing/purchase-receipt-run.ts`: an idempotent run keyed on `purchaseOrderId`, recording the receipt, bill and payment ids it created; no warehouse | Inherits from the documents it creates |
+| Supplier credit note | Snapshot from the bill | `purchasing/supplier-credit-note.ts`: no warehouse; `supplierCreditNoteAllocations` key on `vendorBillId` | Snapshot from the bill, the way a vendor payment does |
+| Vendor payment | Allocation inherits bill branch | `purchasing/vendor-payment.ts`: `vendorPaymentAllocations` key on the bill | Snapshot at allocation |
+| Inventory reservation | Branch from the source document | `inventory/inventory-reservation.ts`: the header is keyed by `sourceType` and `sourceId`; neither header nor allocations carry a warehouse or location | Derive from the source document |
+| Expense, reimbursement | Branch per expense allocation | `hr/hr-expense-claims.ts` and `hr/hr-expense-claim-lines.ts` carry no warehouse or branch column | **Unassigned**: no allocation model exists |
+| Payroll | Explicit mapping HR branch to operational branch | No payroll tables | **Not yet supported** |
+| Fixed asset | Responsible branch | No asset tables. `hr/hr-asset-handovers.ts` records a handover of something, not an asset register | **Not yet supported** |
+| Tax | Branch only where required; external ids separate | `tax/tax-codes.ts` and `tax/tax-config.ts` hold codes, groups, classes and rules; no branch and no external identifier | **Unassigned** pending a tax-regime decision |
+| POS sale, shift | Register's immutable branch | `sales/pos-sale.ts`: `posSales` has no register, shift, warehouse or location column | B7 |
+| Inventory costing: pools, layers, entries, allocations | Branch through the movement it values | `inventory/inventory-costing.ts`: `inventoryCostPools.scopeWarehouseId` is nullable and null for the organization-wide pool, `inventoryCostLayers.sourceMovementLineId` is required, and `inventoryCostEntries.movementLineId` is nullable, so every costing row hangs off a movement line rather than a branch | Derive from the movement line; costing has no branch of its own |
+| GL journal line | Optional dimension from source allocation | `accounting/journal-entries.ts`: `journalEntries` and `journalEntryLines` carry no branch | B5, legacy stays unassigned (BR-10) |
+| Reconciliation | Optional dimension; unassigned is allowed | `accounting/reconciliation.ts`: `reconciliationRuns` are append-only audits of a subject, `reconciliationLines.warehouseId` and `locationId` are nullable | Record the dimension when the subject has one; leave it null otherwise |
+
+Coverage: every table in `packages/db/src/schema` that represents a transaction or a document is in this table. The tables left out are reference and configuration data (items, parties, accounts, payment accounts, payment terms, BOMs and assembly cost types, batches, billing, CRM, email, data exchange, HR master data and the activity log), which have no branch source of their own.
 
 ## 5. Separation checks (nothing is conflated)
 
@@ -174,7 +187,7 @@ Two consequences of the answers that the later phases inherit: MAIN is seeded fo
 
 | Criterion                                                                                     | Where                         | State                    |
 | --------------------------------------------------------------------------------------------- | ----------------------------- | ------------------------ |
-| Every domain has a source rule or an unassigned/not-yet-supported status                      | Section 4                     | Drafted, awaiting review |
+| Every domain has a source rule or an unassigned/not-yet-supported status                      | Section 4                     | Complete for every document table on `dev`; owner review is part of the packet |
 | One-branch compatibility and organization/legal-entity assumptions recorded                   | Section 1, 7, Foundations 2.1 | Drafted                  |
 | HR branch, operational branch, warehouse, branch, payment account, POS register not conflated | Section 5                     | Drafted                  |
 | Existing schema and code evidence cited by path, unresolved assumptions as owner decisions    | Sections 2, 3, 9              | Drafted                  |
