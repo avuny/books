@@ -53,6 +53,30 @@ So the gate fails a pull request whose base is not `dev` and whose description c
 fix is either to retarget it at `dev` or to write `Refs` instead of `Closes` until the branch that
 carries it merges.
 
+## The commits have to be authored as the bot (#1203)
+
+A bot's commits carry its own App identity: author name `avuny-agent-NNN[bot]` and the App's noreply
+address, `<app id>+avuny-agent-NNN[bot]@users.noreply.github.com`. The gate reads every commit in
+`base..head` and fails the head when a commit is authored as something else, which is the gate half of
+the owner's policy on #884: a commit authored as the shared account publishes the owner's personal
+email on a public repository and names no bot. What the pull request claims decides what is expected,
+so the App that opened it has to agree with its single `agent:avuny-agent-NNN` label.
+
+The failure names each offending sha, the identity it expected, and the author name it found. It never
+prints an author email address: the repository is public and check output is kept, so an address in
+the log is the same exposure the check exists to stop. An author name that is itself an address is
+withheld for the same reason.
+
+Two exceptions, and only two:
+
+- `local` - the owner's local agent runs on his machine as his own account by design.
+- `identity-exception` - history that predates the rule (#439, #1115). Only the coordinator adds it, with
+  a comment naming the commits. An excepted head passes and still reports the offending shas, so they
+  stay visible rather than being forgotten.
+
+History on `dev` is never rewritten for this. A branch is re-authored and force-pushed; a merge that
+already happened is covered by the label, not by a rebase.
+
 ## How the check is published
 
 The `Merge gate` check is created by the job against `pr.head.sha` through the Checks API, not left to
