@@ -5,6 +5,11 @@ import { units } from "@avuny/db"
 import { loadTestEnv } from "./env.js"
 import { bootstrapDatabase } from "./database.js"
 import {
+  seedGeneralBusinessAssignment,
+} from "../modules/business-applications/general-business-assignment.seed.js"
+import { seedGeneralBusiness } from "../modules/business-applications/general-business.seed.js"
+import { syncAppCatalogSnapshots } from "../modules/business-applications/app-catalog.seed.js"
+import {
   createTestApp,
   createUser,
   createOrganization,
@@ -83,6 +88,37 @@ execFileSync(
     org.id,
   ],
   { stdio: "inherit" }
+)
+
+// The composition first, then the assignment to this organization (#1269): nothing in this flow
+// seeds either, and an assignment that points at an application nothing published is a skip. Both
+// are the deploy seed's own steps, run here against the organization this flow just created.
+const catalog = await syncAppCatalogSnapshots(db)
+const composition = await seedGeneralBusiness(db)
+const assignment = await seedGeneralBusinessAssignment({
+  db,
+  organizationCode: org.code,
+})
+console.log(
+  `preview-seed: app-catalog ${catalog.status} ${catalog.version}, general-business ${composition.status} (${composition.modes} modes / ${composition.sections} sections / ${composition.modules} modules), assignment ${assignment.status}${assignment.reason ? ` (${assignment.reason})` : ""}`
+)
+
+// The acceptance read for #1269, captured here so it lands in this job's log on the head that ran
+// it: the request, the response status, and the counts a tenant actually receives.
+const assigned = await owner.api.get<{
+  success: boolean
+  data: { applicationKey: string; versionNumber: number; modes: { key: string; sections: { key: string; moduleKeys: string[] }[] }[] }
+}>(`/businessApplications/organizations/${org.id}`)
+if (assigned.status !== 200 || !assigned.body.success) {
+  throw new Error(
+    `preview-seed: GET /api/businessApplications/organizations/${org.id} returned ${assigned.status}, expected 200 with the assigned application`
+  )
+}
+const assignedModes = assigned.body.data.modes
+const assignedSections = assignedModes.flatMap((mode) => mode.sections)
+const assignedModules = assignedSections.flatMap((section) => section.moduleKeys)
+console.log(
+  `preview-seed: GET /api/businessApplications/organizations/${org.id} -> ${assigned.status} ${assigned.body.data.applicationKey} v${assigned.body.data.versionNumber}: ${assignedModes.length} modes / ${assignedSections.length} sections / ${assignedModules.length} module keys (${assignedModes.map((mode) => mode.key).join(", ")})`
 )
 
 const [unit] = await db

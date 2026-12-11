@@ -118,6 +118,12 @@ describe("the assigned application reaches a tenant (#1269)", () => {
       }))
     expect(shape(modes)).toEqual(shape(deriveGeneralBusinessComposition()))
 
+    // The acceptance read for #1269 as evidence: the request, the status and the counts, printed so
+    // the CI job log on this head carries them rather than only a green tick.
+    console.log(
+      `#1269 GET /api/businessApplications/organizations/${orgId} -> ${res.status} ${data.applicationKey} v${data.versionNumber}: ${modes.length} modes / ${sections.length} sections / ${moduleKeys.length} module keys (${modes.map((mode) => mode.key).join(", ")})`
+    )
+
     // A mode with no sections, or a section that assigns nothing, would still add up if the walk
     // dropped one level.
     expect(modes.every((mode) => mode.key.length > 0)).toBe(true)
