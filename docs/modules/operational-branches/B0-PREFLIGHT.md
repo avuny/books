@@ -68,7 +68,7 @@ This file is the evidence base for B1 (#658). Policy stays in [SPEC.md](./SPEC.m
 
 "Rule" is the settled policy in Foundations 4.1. "Code today" is what the repository holds, cited by path at `dev` `f7278c98` (2026-12-11). "Needed" is the smallest thing the B-phases must add, without choosing for the owner.
 
-This is a reading of the schema, table by table. It does not audit what each handler does with these columns; that is B0-05 and the B3 work. A search of `packages/db/src/schema` for `branch` outside `hr/` returns nothing, so no table outside HR carries a branch column today. Every "Needed" cell is therefore about where the value comes from, never about a column that already exists.
+This is a reading of the schema, table by table. It does not audit what each handler does with these columns; that is B0-05 and the B3 work. A search of `packages/db/src/schema` for a `branch` column outside `hr/` finds no table: the only hit for the word is a git branch name in a task note, `crm/crm.todo.md`. No table outside HR carries a branch column today. Every "Needed" cell is therefore about where the value comes from, never about a column that already exists.
 
 | Domain | Rule (Foundations 4.1) | Code today, by path | Needed |
 | --- | --- | --- | --- |
@@ -92,6 +92,7 @@ This is a reading of the schema, table by table. It does not audit what each han
 | Fixed asset | Responsible branch | No asset tables. `hr/hr-asset-handovers.ts` records a handover of something, not an asset register | **Not yet supported** |
 | Tax | Branch only where required; external ids separate | `tax/tax-codes.ts` and `tax/tax-config.ts` hold codes, groups, classes and rules; no branch and no external identifier | **Unassigned** pending a tax-regime decision |
 | POS sale, shift | Register's immutable branch | `sales/pos-sale.ts`: `posSales` has no register, shift, warehouse or location column | B7 |
+| Inventory costing: pools, layers, entries, allocations | Branch through the movement it values | `inventory/inventory-costing.ts`: `inventoryCostPools.scopeWarehouseId` is nullable and null for the organization-wide pool, `inventoryCostLayers.sourceMovementLineId` is required, and `inventoryCostEntries.movementLineId` is nullable, so every costing row hangs off a movement line rather than a branch | Derive from the movement line; costing has no branch of its own |
 | GL journal line | Optional dimension from source allocation | `accounting/journal-entries.ts`: `journalEntries` and `journalEntryLines` carry no branch | B5, legacy stays unassigned (BR-10) |
 | Reconciliation | Optional dimension; unassigned is allowed | `accounting/reconciliation.ts`: `reconciliationRuns` are append-only audits of a subject, `reconciliationLines.warehouseId` and `locationId` are nullable | Record the dimension when the subject has one; leave it null otherwise |
 
