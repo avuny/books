@@ -47,7 +47,13 @@ function setup(options: { itemsWithTransactions?: readonly string[] } = {}) {
   const features = { has: vi.fn(async () => true) }
   const activityLog = { log: vi.fn(async () => {}) }
   const permissions = { check: vi.fn(async () => true) }
-  const items = new DummyItemTransactions(options.itemsWithTransactions ?? [])
+  const dummy = new DummyItemTransactions(options.itemsWithTransactions ?? [])
+  const items = {
+    hasAnyTransaction: vi.fn((orgId: string, itemId: string) => dummy.hasAnyTransaction(orgId, itemId)),
+    hasAnyTransactionForItems: vi.fn(async (_orgId: string, itemIds: readonly string[]) =>
+      itemIds.some((id) => (options.itemsWithTransactions ?? []).includes(id))
+    ),
+  }
   const service = createUnitCollectionService({
     repository: repository as unknown as UnitCollectionRepository,
     features,
@@ -55,7 +61,7 @@ function setup(options: { itemsWithTransactions?: readonly string[] } = {}) {
     permissions,
     items,
   })
-  return { repository, features, activityLog, permissions, service }
+  return { repository, features, activityLog, permissions, items, service }
 }
 
 describe("unitCollectionService", () => {
@@ -260,5 +266,24 @@ describe("unitCollectionService", () => {
     const res = await t.service.getCollection("org-1", "c-1")
     expect(res.success).toBe(true)
     if (res.success) expect(res.data.isLocked).toBe(true)
+  })
+
+  it("getCollection: asks the item port once for all items, not once per item (#1294)", async () => {
+    t = setup({ itemsWithTransactions: ["item-3"] })
+    t.repository.findCollection.mockResolvedValue(collection())
+    t.repository.listItemIdsUsingCollection.mockResolvedValue(["item-1", "item-2", "item-3"])
+    t.repository.listCollectionUnits.mockResolvedValue([link("u-m", "1")])
+    t.repository.countItems.mockResolvedValue(3)
+
+    const res = await t.service.getCollection("org-1", "c-1")
+    expect(res.success).toBe(true)
+    if (res.success) expect(res.data.isLocked).toBe(true)
+    expect(t.items.hasAnyTransactionForItems).toHaveBeenCalledTimes(1)
+    expect(t.items.hasAnyTransactionForItems).toHaveBeenCalledWith(
+      "org-1",
+      ["item-1", "item-2", "item-3"],
+      undefined
+    )
+    expect(t.items.hasAnyTransaction).not.toHaveBeenCalled()
   })
 })

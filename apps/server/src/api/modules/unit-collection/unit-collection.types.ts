@@ -18,6 +18,8 @@ export type { ActivityLog, ActivityLogEntry }
 /** The one definition of "this item has a transaction", owned by the item module (U0, rule R-C). */
 export interface ItemTransactionsPort {
   hasAnyTransaction(orgId: string, itemId: string, tx?: Tx): Promise<boolean>
+  /** Batch form for read paths: true when ANY of the items has a transaction (#1294). */
+  hasAnyTransactionForItems(orgId: string, itemIds: readonly string[], tx?: Tx): Promise<boolean>
 }
 
 export interface UnitCollectionServiceDeps {
