@@ -321,6 +321,16 @@ export function createFakeEmployeeRepository(
         .map((r) => r.id)
     },
 
+    async findDirectReportUserIds(
+      orgId: string,
+      managerEmployeeId: string,
+      _tx?: Tx
+    ): Promise<string[]> {
+      return alive(orgId)
+        .filter((r) => r.managerId === managerEmployeeId)
+        .flatMap((r) => (r.userId === null ? [] : [r.userId]))
+    },
+
     async aggregateHeadcountForReport(
       orgId: string,
       filter: EmployeeReportFilter,

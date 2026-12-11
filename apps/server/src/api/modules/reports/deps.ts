@@ -2,6 +2,10 @@ import { getEntitlementSnapshot } from "@avuny/entitlements"
 import type { ModuleState, ProductModuleKey } from "@avuny/contracts"
 import { db } from "../../db.js"
 import { activityLogService } from "../activity-log/index.js"
+import {
+  asEmployeeScopeResolver,
+  hrScopeResolver,
+} from "../hr-security/index.js"
 import { getAttendanceRepository } from "../attendance/deps.js"
 import { getEmployeeRepository } from "../employee/deps.js"
 import { getLeaveRepository } from "../leave/deps.js"
@@ -23,7 +27,6 @@ import type {
   OrganizationPort,
   OrgStructureReportPort,
   ReportSnapshotRepository,
-  ReportsScopeResolver,
   ReportsService,
   ReportsServiceDeps,
   TrainingReportPort,
@@ -121,20 +124,6 @@ const organizationPort: OrganizationPort = {
   },
 }
 
-/**
- * Scope resolution (D-REP-5). Default: every actor holding the
- * permission resolves to "all". No scoped grants exist yet — #464
- * (D-HR-22) owns the role grants that will make "direct-reports"
- * and "own" live, at which point this resolver is replaced. The
- * service only depends on the port, so the swap touches this file
- * alone.
- */
-const defaultScopeResolver: ReportsScopeResolver = {
-  async resolve() {
-    return { scope: "all", employeeId: null }
-  },
-}
-
 const clock = { now: () => new Date() }
 
 function getDeps(): ReportsServiceDeps {
@@ -149,7 +138,7 @@ function getDeps(): ReportsServiceDeps {
     leave: leavePort,
     training: trainingPort,
     organization: organizationPort,
-    scope: defaultScopeResolver,
+    scope: asEmployeeScopeResolver(hrScopeResolver),
     clock,
   }
 }

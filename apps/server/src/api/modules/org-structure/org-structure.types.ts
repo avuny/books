@@ -45,9 +45,11 @@ export interface ModuleGate {
  * applies only to the employee nodes of the org chart (AC4): the
  * service filters the chart's employees through the same resolver the
  * employee service uses, and a department head outside the caller's
- * scope reads as no head. No scoped grants exist yet, so the default
- * resolver (deps.ts) returns "all"; #464 (D-HR-22) owns the grants
- * that will make "direct-reports" and "own" live.
+ * scope reads as no head. Production wiring (deps.ts) supplies the
+ * shared HR scope resolver (hr-security, D-SEC-6/7, #464) over the
+ * actor's `hr_scope` grants: owner/Administrator and `scope_all` resolve to "all",
+ * `scope_direct_reports` to "direct-reports", and `scope_own` — or no
+ * scope grant at all — to "own".
  */
 export type OrgStructureScope = "all" | "direct-reports" | "own"
 

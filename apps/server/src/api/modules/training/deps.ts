@@ -5,6 +5,10 @@ import type { EmployeeStatus } from "@avuny/contracts/employee"
 import { db } from "../../db.js"
 import { hrEmployees, organizations } from "@avuny/db"
 import { activityLogService } from "../activity-log/index.js"
+import {
+  asEmployeeScopeResolver,
+  hrScopeResolver,
+} from "../hr-security/index.js"
 import { getEmployeeRepository } from "../employee/deps.js"
 import { getPermissionChecker } from "../role/deps.js"
 import { createCourseRepository } from "./course.repository.js"
@@ -31,7 +35,6 @@ import type {
   EnrollmentService,
   ModuleGate,
   OrganizationPort,
-  TrainingScopeResolver,
   TrainingServiceDeps,
   TrainingSessionRepository,
   TrainingSessionService,
@@ -188,21 +191,6 @@ const settingsPort: TrainingSettingsPort = {
   },
 }
 
-/**
- * Scope resolution (D-EMP-8 pattern, D-TRN-8). Default: every actor
- * holding the permission resolves to "all". No scoped grants exist
- * yet — #464 (D-HR-22) owns the role grants that will make
- * "direct-reports" and "own" live, at which point this resolver is
- * replaced with one that reads the actor's grants and linked
- * employee row. The service only depends on the
- * `TrainingScopeResolver` port, so the swap touches this file alone.
- */
-const defaultScopeResolver: TrainingScopeResolver = {
-  async resolve(_actorId) {
-    return { scope: "all", employeeId: null }
-  },
-}
-
 const clock = { now: () => new Date() }
 
 function getDeps(): TrainingServiceDeps {
@@ -218,7 +206,7 @@ function getDeps(): TrainingServiceDeps {
     employee: employeePort,
     organization: organizationPort,
     settings: settingsPort,
-    scope: defaultScopeResolver,
+    scope: asEmployeeScopeResolver(hrScopeResolver),
     clock,
   }
 }
