@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest"
-import { and, eq, isNull } from "drizzle-orm"
+import { and, eq, isNull, or } from "drizzle-orm"
 import { unitConversions, units, warehouseLocations } from "@avuny/db"
 import {
   createTestApp,
@@ -107,7 +107,7 @@ describe("inventory transfer unit resolution (integration)", { timeout: 120_000 
       }),
       201
     )
-    await db.insert(unitConversions).values({ orgId: w.org.id, fromUnitId: unitA, toUnitId: unitB, factor: "1000" })
+    await setConversion(w.org.id, "1000")
 
     const created = expectOk(
       await w.owner.api.post<{ lines: { baseUnitFactorSnapshot: string; factorSource: string; requestedBaseQty: string }[] }>(
@@ -137,14 +137,29 @@ describe("inventory transfer unit resolution (integration)", { timeout: 120_000 
     expect(Number(line?.requestedBaseQty)).toBeCloseTo(0.5, 6)
   })
 
+  /**
+   * A fresh conversion between the two units for this organization, in the direction asked for.
+   * A new organization may already carry a default rule between two system units, so any existing
+   * pair in either direction is cleared first: the test owns the rule it asserts on.
+   */
+  async function setConversion(orgId: string, factor: string, isActive = true) {
+    await db
+      .delete(unitConversions)
+      .where(
+        and(
+          eq(unitConversions.orgId, orgId),
+          or(
+            and(eq(unitConversions.fromUnitId, unitA), eq(unitConversions.toUnitId, unitB)),
+            and(eq(unitConversions.fromUnitId, unitB), eq(unitConversions.toUnitId, unitA))
+          )
+        )
+      )
+    await db.insert(unitConversions).values({ orgId, fromUnitId: unitA, toUnitId: unitB, factor, isActive })
+  }
+
   it("resolves a globally convertible unit and says where the factor came from", async () => {
     const { org, item } = await arrange()
-    await db.insert(unitConversions).values({
-      orgId: org.id,
-      fromUnitId: unitA,
-      toUnitId: unitB,
-      factor: "1000",
-    })
+    await setConversion(org.id, "1000")
     const resolved = await itemAdapter.resolveUnitConversion(org.id, item.id, unitB)
     expect(resolved).toMatchObject({
       ok: true,
@@ -169,13 +184,7 @@ describe("inventory transfer unit resolution (integration)", { timeout: 120_000 
 
   it("ignores a conversion that was switched off", async () => {
     const { org, item } = await arrange()
-    await db.insert(unitConversions).values({
-      orgId: org.id,
-      fromUnitId: unitA,
-      toUnitId: unitB,
-      factor: "1000",
-      isActive: false,
-    })
+    await setConversion(org.id, "1000", false)
     const resolved = await itemAdapter.resolveUnitConversion(org.id, item.id, unitB)
     expect(resolved).toEqual({ ok: false, reason: "unit_not_in_collection" })
   })
