@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest"
 import { and, eq, isNull } from "drizzle-orm"
-import { unitConversions, units } from "@avuny/db"
+import { unitConversions, units, warehouseLocations } from "@avuny/db"
 import {
   createTestApp,
   createUserWithOrganization,
@@ -20,16 +20,16 @@ import {
 describe("inventory transfer unit resolution (integration)", { timeout: 120_000 }, () => {
   let t: TestApp
   let db: typeof import("../../db.js").db
-  let kilogram: string
-  let gram: string
+  let unitA: string
+  let unitB: string
 
   beforeAll(async () => {
     t = await createTestApp()
     db = (await import("../../db.js")).db
     const globalUnits = await db.select().from(units).where(isNull(units.orgId))
     const bySymbol = (symbol: string) => globalUnits.find((u) => u.symbol === symbol)?.id
-    kilogram = bySymbol("kg") ?? globalUnits[0]!.id
-    gram = bySymbol("g") ?? globalUnits[1]!.id
+    unitA = bySymbol("kg") ?? globalUnits[0]!.id
+    unitB = bySymbol("g") ?? globalUnits[1]!.id
   })
 
   async function arrange() {
@@ -45,7 +45,7 @@ describe("inventory transfer unit resolution (integration)", { timeout: 120_000 
         json: {
           name: "Bulk cement",
           categoryId: category.id,
-          baseUnitId: kilogram,
+          baseUnitId: unitA,
           isInventoryTracked: true,
           inventoryValuationMethod: "fifo",
           allowNegativeStock: false,
@@ -58,33 +58,111 @@ describe("inventory transfer unit resolution (integration)", { timeout: 120_000 
 
   const { itemAdapter } = await import("./deps.js")
 
+  /** A fresh organization with two physical warehouses, each holding one stockable bin. */
+  async function arrangeWarehouses() {
+    const { owner, org } = await createUserWithOrganization(t.app)
+    const { seedInventoryDefaults } = await import("../warehouse/warehouse.defaults.js")
+    await db.transaction((tx) => seedInventoryDefaults(tx, org.id))
+    const binsOf = async () =>
+      db
+        .select({ id: warehouseLocations.id, warehouseId: warehouseLocations.warehouseId })
+        .from(warehouseLocations)
+        .where(
+          and(
+            eq(warehouseLocations.orgId, org.id),
+            eq(warehouseLocations.isStockable, true),
+            isNull(warehouseLocations.systemRole)
+          )
+        )
+    const [sourceBin] = await binsOf()
+    const second = expectOk(
+      await owner.api.post<{ id: string }>(`/warehouse/organizations/${org.id}/warehouses`, {
+        json: { code: "WH2", name: "Second warehouse", createDefaultLocation: true },
+      }),
+      201
+    )
+    const [destBin] = (await binsOf()).filter((b) => b.warehouseId === second.id)
+    return { owner, org, sourceWarehouseId: sourceBin!.warehouseId, sourceLocationId: sourceBin!.id, destLocationId: destBin!.id }
+  }
+
+  it("a transfer created through the route records the global factor and its source", async () => {
+    const w = await arrangeWarehouses()
+    const category = expectOk(
+      await w.owner.api.post<{ id: string }>(`/itemCategory/organizations/${w.org.id}/item-categories`, {
+        json: { name: "Cement" },
+      }),
+      201
+    )
+    const item = expectOk(
+      await w.owner.api.post<{ id: string }>(`/item/organizations/${w.org.id}/items`, {
+        json: {
+          name: "Bulk cement",
+          categoryId: category.id,
+          baseUnitId: unitA,
+          isInventoryTracked: true,
+          inventoryValuationMethod: "fifo",
+          allowNegativeStock: false,
+        },
+      }),
+      201
+    )
+    await db.insert(unitConversions).values({ orgId: w.org.id, fromUnitId: unitA, toUnitId: unitB, factor: "1000" })
+
+    const created = expectOk(
+      await w.owner.api.post<{ lines: { baseUnitFactorSnapshot: string; factorSource: string; requestedBaseQty: string }[] }>(
+        `/inventoryTransfer/organizations/${w.org.id}/inventory-transfers`,
+        {
+          json: {
+            date: "2026-12-11",
+            sourceWarehouseId: w.sourceWarehouseId,
+            destinationWarehouseId: w.sourceWarehouseId,
+            lines: [
+              {
+                itemId: item.id,
+                sourceLocationId: w.sourceLocationId,
+                destinationLocationId: w.destLocationId,
+                unitId: unitB,
+                quantity: "500",
+              },
+            ],
+          },
+        }
+      ),
+      201
+    )
+    const [line] = created.lines
+    expect(line?.baseUnitFactorSnapshot).toBe("1000")
+    expect(line?.factorSource).toBe("global")
+    expect(Number(line?.requestedBaseQty)).toBeCloseTo(0.5, 6)
+  })
+
   it("resolves a globally convertible unit and says where the factor came from", async () => {
     const { org, item } = await arrange()
     await db.insert(unitConversions).values({
       orgId: org.id,
-      fromUnitId: kilogram,
-      toUnitId: gram,
+      fromUnitId: unitA,
+      toUnitId: unitB,
       factor: "1000",
     })
-    const resolved = await itemAdapter.resolveUnitConversion(org.id, item.id, gram)
+    const resolved = await itemAdapter.resolveUnitConversion(org.id, item.id, unitB)
     expect(resolved).toMatchObject({
       ok: true,
-      baseUnitId: kilogram,
+      baseUnitId: unitA,
       factor: "1000",
       factorSource: "global",
-      derivedFrom: { fromUnitId: kilogram, toUnitId: gram },
+      derivedFrom: { fromUnitId: unitA, toUnitId: unitB },
     })
   })
 
   it("answers the base unit with its own source and no derivation", async () => {
     const { org, item } = await arrange()
-    const resolved = await itemAdapter.resolveUnitConversion(org.id, item.id, kilogram)
+    const resolved = await itemAdapter.resolveUnitConversion(org.id, item.id, unitA)
     expect(resolved).toMatchObject({ ok: true, factor: "1", factorSource: "base", derivedFrom: null })
   })
 
   it("still refuses a unit no conversion connects to the item", async () => {
     const { org, item } = await arrange()
-    const resolved = await itemAdapter.resolveUnitConversion(org.id, item.id, gram)
+    const resolved = await itemAdapter.resolveUnitConversion(org.id, item.id, unitB)
     expect(resolved).toEqual({ ok: false, reason: "unit_not_in_collection" })
   })
 
@@ -92,12 +170,12 @@ describe("inventory transfer unit resolution (integration)", { timeout: 120_000 
     const { org, item } = await arrange()
     await db.insert(unitConversions).values({
       orgId: org.id,
-      fromUnitId: kilogram,
-      toUnitId: gram,
+      fromUnitId: unitA,
+      toUnitId: unitB,
       factor: "1000",
       isActive: false,
     })
-    const resolved = await itemAdapter.resolveUnitConversion(org.id, item.id, gram)
+    const resolved = await itemAdapter.resolveUnitConversion(org.id, item.id, unitB)
     expect(resolved).toEqual({ ok: false, reason: "unit_not_in_collection" })
   })
 })
