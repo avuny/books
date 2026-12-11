@@ -34,14 +34,14 @@ function must<T, E extends string>(res: Result<T, E>): T {
  *  2. The value a dispatch carries into TRANSIT, and the layers it leaves at the destination.
  *  3. R34: what an uncosted FIFO dispatch does today.
  *
- * Three cases are known gaps on `dev` and are written as `it.fails`, so the suite stays green while
- * each gap stays visible with its finding written above it:
- *  - F8: a FIFO transfer cannot be dispatched at all (the stock engine and the transfer both cost the
- *    same movement line, so the second allocation hits `ux_inventory_cost_allocation_org_line_layer`);
- *  - the receive case cannot be reached until F8 is fixed, because dispatch throws first;
- *  - F7: a pool-valued item carries no value into TRANSIT (`inventory-transfer/deps.ts:62-105` keeps
- *    only `taken` from `consumeFifo` and drops `uncoveredQty`).
- * When a gap is fixed its `it.fails` becomes `it` and the assertions stay as they are.
+ * One case is a known gap on `dev` and is written as `it.fails`, so the suite stays green while the
+ * gap stays visible with its finding written above it: F7, a pool-valued item carries no value into
+ * TRANSIT (the valuation engine's `move` returns early for a weighted-average item, R33, so no transit
+ * layer is written at all). When it is fixed its `it.fails` becomes `it` and the assertions stay.
+ *
+ * F8, the double cost that blocked every FIFO transfer, is fixed in this change: the transfer no longer
+ * costs the movement lines the stock engine already costs, so the dispatch and receive cases below are
+ * plain `it` again. They were `it.fails` while the defect stood.
  *
  * R34 is a plain `it`: the dispatch refuses stock it has no cost for, and it did so on
  * run 48634212024, which is the opposite of what the B0 record predicted.
@@ -260,19 +260,15 @@ describe("transfer costing (integration, B0-07)", { timeout: 180_000 }, () => {
     expect(await a.entriesCount()).toBe(entriesBefore)
   })
 
-  // Expected to fail against `dev` — F8, and it blocks every FIFO transfer, not just the receive step.
   // A transfer line is a real move (contracts `resolveSides`: from = move_out, to = move_in), so the
-  // stock engine already costs it: `stock-movement.service.ts` step 6b takes `l.fromIntent && l.toIntent`
-  // and calls `deps.costing.moveLine` -> `valuationEngine.move`, which takes the source layers and
-  // writes inherited transit layers for that movement line. The transfer then costs the same line a
-  // second time (`inventory-transfer/deps.ts` costingAdapter.dispatch -> consumeFifo -> takeFrom), and
-  // its allocation for the same (movement line, cost layer) is rejected:
-  // `duplicate key value violates unique constraint "ux_inventory_cost_allocation_org_line_layer"`.
-  // The dispatch transaction rolls back, so the transfer stays DRAFT and no stock moves.
-  // Seen on run 48647278877 job 149515294501 (head 713c7217). WAC items are unaffected: `move` returns
-  // early for them (R33), which is why AC7 passes.
-  // When it is fixed this becomes a plain `it` and the assertions stay as they are.
-  it.skipIf(!realTx).fails("FIFO: dispatch depletes the source layers and creates transit layers of equal value", async () => {
+  // stock engine costs it: `stock-movement.service.ts` step 6b takes `l.fromIntent && l.toIntent` and
+  // calls `deps.costing.moveLine` -> `valuationEngine.move`, which takes the source layers and writes
+  // the inherited transit layers for that movement line. This case was `it.fails` while the transfer
+  // cost the same line a second time (F8, run 48647278877 job 149515294501: a second allocation for the
+  // same (movement line, cost layer), rejected by `ux_inventory_cost_allocation_org_line_layer`). The
+  // transfer no longer does that, so the engine's layers are the only ones written and it is a plain
+  // `it` again.
+  it.skipIf(!realTx)("FIFO: dispatch depletes the source layers and creates transit layers of equal value", async () => {
     const a = await arrange("fifo")
     await a.receive("10", "10000")
 
@@ -296,11 +292,10 @@ describe("transfer costing (integration, B0-07)", { timeout: 180_000 }, () => {
     expect(transitLayers.reduce((sum, l) => sum + Number(l.receivedValue), 0)).toBe(4000)
   })
 
-  // Expected to fail against `dev`: blocked on F8 above. The helper's dispatch throws before the receive
-  // is reached, so nothing here measures receive yet. This case is kept so the receive step's intended
-  // behaviour stays written down and is measured as soon as a FIFO transfer can be dispatched.
-  // When F8 is fixed this becomes a plain `it` and the assertions stay as they are.
-  it.skipIf(!realTx).fails("FIFO: receive moves the transit value to the destination layers", async () => {
+  // The receive step has the same shape as the dispatch: transit -> destination bin is a real move, so
+  // the engine derives the destination layers from the transit layers it just created. Plain `it` since
+  // F8 was fixed; it was `it.fails` only because the dispatch threw before this case could run.
+  it.skipIf(!realTx)("FIFO: receive moves the transit value to the destination layers", async () => {
     const a = await arrange("fifo")
     await a.receive("10", "10000")
     const { received } = await a.transfer("4")

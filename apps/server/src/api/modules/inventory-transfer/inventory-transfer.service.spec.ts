@@ -135,7 +135,6 @@ describe("InventoryTransferService drafts", () => {
   let postFails = false
   let posts: any[] = []
   let reversed = 0
-  let costCalls: string[] = []
   let service: ReturnType<typeof createInventoryTransferService>
 
   const line = { itemId, sourceLocationId: srcLoc, destinationLocationId: dstLoc, unitId, quantity: "5" }
@@ -152,23 +151,8 @@ describe("InventoryTransferService drafts", () => {
     postFails = false
     posts = []
     reversed = 0
-    costCalls = []
     service = createInventoryTransferService({
       repository: repo,
-      costing: {
-        async dispatch(_o: string, p: any) {
-          costCalls.push(`dispatch:${p.qty}`)
-        },
-        async settle(_o: string, p: any) {
-          costCalls.push(`settle:${p.toLocationId ? "to" : "loss"}:${p.qty}`)
-        },
-        async undoDispatch(_o: string, p: any) {
-          costCalls.push(`undoDispatch:${p.qty}`)
-        },
-        async undoSettle(_o: string, p: any) {
-          costCalls.push(`undoSettle:${p.qty}`)
-        },
-      },
       stock: {
         async post(_a: string, _o: string, input: any) {
           if (postFails) return { success: false, error: "STOCK_MOVEMENT_INSUFFICIENT_STOCK" } as any
@@ -456,25 +440,24 @@ describe("InventoryTransferService drafts", () => {
     })
   })
 
-  describe("costing follows the stock", () => {
-    it("moves cost layers on dispatch, receive, loss and the reversals", async () => {
+  // The transfer names both sides of every move it posts (transit included), and the stock movement
+  // engine costs those lines itself: step 6b takes any line with a from and a to intent and runs
+  // costing.moveLine. Costing them again here is what produced F8 (#657): a second allocation for the
+  // same (movement line, cost layer), rejected by ux_inventory_cost_allocation_org_line_layer.
+  describe("leaves costing to the stock movement engine", () => {
+    it("posts dispatch, receive and loss as moves that name the transit side, so the engine costs them", async () => {
       const c = await service.create(actorId, orgId, input)
       if (!c.success) throw new Error("create failed")
       await service.dispatch(actorId, orgId, c.data.id)
       const allocationId = repo.allocs[0].id
       await service.receive(actorId, orgId, c.data.id, { lines: [{ allocationId, baseQuantity: "3" }] })
       await service.closeShort(actorId, orgId, c.data.id)
-      expect(costCalls).toEqual(["dispatch:5", "settle:to:3", "settle:loss:2"])
-      await service.reverseReceipt(actorId, orgId, c.data.id, repo.events[0].id)
-      expect(costCalls.at(-1)).toBe("undoSettle:3")
-    })
 
-    it("undoes the cost of an untouched dispatch when it is reversed", async () => {
-      const c = await service.create(actorId, orgId, input)
-      if (!c.success) throw new Error("create failed")
-      await service.dispatch(actorId, orgId, c.data.id)
-      await service.reverseDispatch(actorId, orgId, c.data.id, {})
-      expect(costCalls).toEqual(["dispatch:5", "undoDispatch:5"])
+      const transit = "99999999-9999-4999-a999-999999999999"
+      const [dispatched, received, lost] = posts.map((p: any) => p.lines[0])
+      expect(dispatched).toMatchObject({ fromLocationId: srcLoc, toLocationId: transit })
+      expect(received).toMatchObject({ fromLocationId: transit, toLocationId: dstLoc })
+      expect(lost).toMatchObject({ fromLocationId: transit })
     })
   })
 })
