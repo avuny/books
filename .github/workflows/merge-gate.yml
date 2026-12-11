@@ -388,7 +388,7 @@ jobs:
               fails.push(
                 `No review record on head ${short} from a bot App that reviews. A pull request merges ` +
                   `only after someone other than ${author} has reviewed this exact head: a formal ` +
-                  `review, or a comment in the house review style naming head ${short}. If the head ` +
+                  `review, or a comment headed **Bot-NNN review ...** or **avuny-agent-NNN review ...** naming head ${short}. If the head ` +
                   `moved after a review, the review is void and has to be redone on the new head.` +
                   (ignored.length
                     ? ` ${ignored.length} record(s) were ignored because their author is not a ` +
