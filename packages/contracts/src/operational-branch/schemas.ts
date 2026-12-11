@@ -96,12 +96,14 @@ export const UpdateOperationalBranchSchema = z.object({
   contactName: contactNameSchema.nullable().optional(),
   contactPhone: contactPhoneSchema.nullable().optional(),
   contactEmail: contactEmailSchema.nullable().optional(),
-  /**
-   * Refused rather than stripped: a caller that asks to move the default must use set-default, and
-   * silently ignoring the field is the same defect class as storing a value the caller did not send.
-   */
-  isDefault: z.never().optional(),
-})
+}).strict()
+/*
+ * The schema is `.strict()` — an `isDefault` key would otherwise be stripped by Zod — so a caller
+ * that asks to move the default gets a validation error naming the key instead of a silent no-op,
+ * and has to use the set-default route, which keeps exactly one default per organization. (`z.never()`
+ * would say the same thing to a reader but the OpenAPI generator cannot render it, and the routes
+ * this schema backs are generated.)
+ */
 export type UpdateOperationalBranchInput = z.infer<typeof UpdateOperationalBranchSchema>
 
 export const OperationalBranchListQuerySchema = z.object({
