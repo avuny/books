@@ -10,6 +10,7 @@ One core product module, `tax`, used by every module that computes or posts tax:
 | [`ACCOUNTING.md`](ACCOUNTING.md) | Posting through accounting: mapping keys, templates, reversal |
 | [`REGISTRY.md`](REGISTRY.md) | Exact registry files and entries: product module, sidebar, permissions, events, gate |
 | [`SEED-EGYPT.md`](SEED-EGYPT.md) | Egypt seed data structure. Every rate is a draft until signed off |
+| [`CLASSIFICATION.md`](CLASSIFICATION.md) | Classification source and precedence, the named failures that stop a sale, and the Egypt-profile receipt checklist (#1041) |
 | [`IMPLEMENTATION-PLAN.md`](IMPLEMENTATION-PLAN.md) | Phases, including per-module adoption order |
 | [`PROGRESS.md`](PROGRESS.md), [`TEST-PLAN.md`](TEST-PLAN.md), [`DECISIONS.md`](DECISIONS.md) | Tracking, tests, open owner decisions |
 | [`KICKOFF-PROMPTS.md`](KICKOFF-PROMPTS.md) | Self-contained kickoff prompts per phase group |
