@@ -13,7 +13,9 @@ The tax module has the classification machinery and nothing feeding it.
   item/party class, result code or group), `tax_groups`, `tax_group_members`, `tax_party_profiles`, `tax_policies`
   and `tax_lines` exist in `packages/db/src/schema/tax/tax-config.ts`; `tax_codes` and `tax_rates` are in
   `packages/db/src/schema/tax/tax-codes.ts`.
-- `resolveRule` (`apps/server/src/api/modules/tax/tax.resolve.ts:27`) is first match wins by ascending priority.
+- `resolveRule` is first match wins by ascending priority. #1334 moves it out of
+  `apps/server/src/api/modules/tax/tax.resolve.ts` into `packages/contracts/src/tax/classification.ts` and deletes the
+  old file, so once that lands, read it there.
   `resolveDefault` (`tax.service.ts:475`) returns `{ taxCodeId, taxGroupId } | null`, so "no match" is a normal
   return value and each caller decides what it means. That is the gap that becomes a silent zero.
 - Nothing resolves a line's tax code from a classification. A sales order line takes `taxCodeId` from the
