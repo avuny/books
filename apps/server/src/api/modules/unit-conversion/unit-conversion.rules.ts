@@ -83,7 +83,16 @@ const toScaled = (value: string): bigint => {
   return BigInt(int + frac.padEnd(SCALE, "0").slice(0, SCALE))
 }
 
-/** 1 / factor, to 12 decimals, rounded half up, as a normalized decimal string. */
+/**
+ * 1 / factor, to 12 decimals, rounded half up, as a normalized decimal string.
+ *
+ * The rounding is half up, not truncation, and that is a decision rather than an accident: a
+ * conversion factor that does not divide evenly loses its last place either way, and rounding is the
+ * closer answer to the true value. Truncating here is wrong - it makes 1/3 come out as
+ * 0.333333333333 against this function's 0.333333333334, so the same conversion resolves to a
+ * different factor depending on which path produced it. If a caller needs a shorter scale, round
+ * again at that scale rather than dividing again with a different helper.
+ */
 export function invertFactor(factor: string): string {
   const scaled = toScaled(factor)
   if (scaled <= 0n) throw new Error("factor must be greater than zero")
