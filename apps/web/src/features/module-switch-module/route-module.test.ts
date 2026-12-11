@@ -1,5 +1,3 @@
-import { readdirSync } from "node:fs"
-import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 
 import { PRODUCT_MODULES } from "@avuny/contracts/modules"
@@ -82,27 +80,25 @@ describe("route to module map (#1080, #1251)", () => {
       // Redirect to /warehouses, which is guarded.
       "warehouse",
     ])
-    const routesDir = join(process.cwd(), "src/routes/organization/$orgId")
-    const unguarded: string[] = []
-    const check = (rest: string) => {
-      if (core.has(rest)) return
-      if (!at(rest)) unguarded.push(rest)
-    }
-    for (const entry of readdirSync(routesDir, { withFileTypes: true })) {
-      if (entry.name.startsWith("index.") || entry.name.startsWith("route."))
-        continue
-      const segment = entry.name.replace(/\.tsx$/, "")
-      if (segment === "crm" || segment === "hr") {
-        for (const sub of readdirSync(join(routesDir, segment), {
-          withFileTypes: true,
-        })) {
-          if (sub.name.startsWith("index.")) continue
-          check(`${segment}/${sub.name.replace(/\.tsx$/, "")}`)
-        }
-      } else {
-        check(segment)
+    const routeFiles = Object.keys(
+      import.meta.glob("../../routes/organization/$orgId/**/*.tsx")
+    )
+    const screens = new Set<string>()
+    for (const file of routeFiles) {
+      const rest = file
+        .split("$orgId/")[1]
+        .replace(/\.tsx$/, "")
+        .replace(/\/index$/, "")
+      const parts = rest.split("/")
+      if (parts[0] === "crm" || parts[0] === "hr") {
+        if (parts.length > 1) screens.add(`${parts[0]}/${parts[1]}`)
+      } else if (parts[0] !== "index" && parts[0] !== "route") {
+        screens.add(parts[0])
       }
     }
+    const unguarded = [...screens].filter(
+      (screen) => !core.has(screen) && !at(screen)
+    )
     expect(unguarded).toEqual([])
   })
 })
