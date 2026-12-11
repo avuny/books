@@ -7,6 +7,7 @@ import {
   PosSaleErrorCode as Code,
   PosSaleSchema,
   RoleErrorCode,
+  TaxErrorCode,
 } from "@avuny/contracts"
 import type { MiddlewareHandler } from "hono"
 import type { PermissionKey } from "@avuny/contracts"
