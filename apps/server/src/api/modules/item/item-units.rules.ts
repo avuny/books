@@ -27,6 +27,8 @@ export type GlobalConversion = {
  */
 export function buildItemUnits(input: {
   baseUnit: UnitLabel
+  /** The item's mode. A single-unit item still carries a hidden one-unit collection, so the mode decides. */
+  unitMode: "single" | "collection"
   collectionUnits: CollectionUnitFactor[] | null
   globalConversions: GlobalConversion[]
 }): ItemUnit[] {
@@ -41,7 +43,7 @@ export function buildItemUnits(input: {
     inverse: false,
   }
 
-  if (input.collectionUnits && input.collectionUnits.length > 0) {
+  if (input.unitMode === "collection" && input.collectionUnits && input.collectionUnits.length > 0) {
     const seen = new Set<string>([base.unitId])
     const entries: ItemUnit[] = [base]
     for (const row of input.collectionUnits) {

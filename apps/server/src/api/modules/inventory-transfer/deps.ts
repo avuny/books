@@ -51,6 +51,7 @@ export const itemAdapter: TransferItemPort = {
         isInventoryTracked: items.isInventoryTracked,
         baseUnitId: items.baseUnitId,
         unitCollectionId: items.unitCollectionId,
+        unitMode: items.unitMode,
       })
       .from(items)
       .where(and(eq(items.orgId, orgId), eq(items.id, itemId)))
@@ -60,8 +61,9 @@ export const itemAdapter: TransferItemPort = {
     if (!item.isInventoryTracked) return { ok: false, reason: "item_not_stocked" }
     if (unitId === item.baseUnitId)
       return { ok: true, baseUnitId: item.baseUnitId, factor: "1", factorSource: "base", derivedFrom: null }
-    // A collection item answers from its own collection and never from a global rule (#568).
-    if (item.unitCollectionId) {
+    // A collection item answers from its own collection and never from a global rule (#568). A
+    // single-unit item still carries a hidden one-unit collection, so the mode decides, not the id.
+    if (item.unitMode === "collection" && item.unitCollectionId) {
       const [row] = await exec
         .select({ conversionFactor: unitCollectionUnits.conversionFactor })
         .from(unitCollectionUnits)

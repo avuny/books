@@ -45,6 +45,7 @@ export const itemConversionAdapter: ItemConversionPort = {
         isBatchTracked: items.isBatchTracked,
         baseUnitId: items.baseUnitId,
         unitCollectionId: items.unitCollectionId,
+        unitMode: items.unitMode,
       })
       .from(items)
       .where(and(eq(items.orgId, orgId), eq(items.id, itemId)))
@@ -67,8 +68,9 @@ export const itemConversionAdapter: ItemConversionPort = {
       }
     }
 
-    // A collection item answers from its own collection and never from a global rule (#568).
-    if (item.unitCollectionId) {
+    // A collection item answers from its own collection and never from a global rule (#568). A
+    // single-unit item still carries a hidden one-unit collection, so the mode decides, not the id.
+    if (item.unitMode === "collection" && item.unitCollectionId) {
       const [row] = await exec
         .select({ conversionFactor: unitCollectionUnits.conversionFactor })
         .from(unitCollectionUnits)

@@ -173,6 +173,7 @@ export function createItemService(deps: ItemServiceDeps) {
           itemId,
           units: buildItemUnits({
             baseUnit: facts.baseUnit,
+            unitMode: facts.item.unitMode as "single" | "collection",
             collectionUnits: facts.collectionUnits,
             globalConversions: facts.globalConversions,
           }),

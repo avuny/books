@@ -8,7 +8,7 @@ const box = { id: "u-box", name: "Box", symbol: "box" }
 
 describe("item units lookup (#568)", () => {
   it("always answers with the base unit, and nothing else for a bare item", () => {
-    const units = buildItemUnits({ baseUnit: kg, collectionUnits: null, globalConversions: [] })
+    const units = buildItemUnits({ baseUnit: kg, unitMode: "single", collectionUnits: null, globalConversions: [] })
     expect(units).toHaveLength(1)
     expect(units[0]).toMatchObject({ unitId: "u-kg", factor: "1", isBase: true, source: "base", derivedFrom: null })
   })
@@ -16,6 +16,7 @@ describe("item units lookup (#568)", () => {
   it("a collection item offers its collection units and ignores global rules", () => {
     const units = buildItemUnits({
       baseUnit: kg,
+      unitMode: "collection",
       collectionUnits: [
         { unit: kg, factor: "1" },
         { unit: box, factor: "12" },
@@ -33,6 +34,7 @@ describe("item units lookup (#568)", () => {
   it("a single-unit item gets the units a global rule connects to its base unit", () => {
     const units = buildItemUnits({
       baseUnit: kg,
+      unitMode: "single",
       collectionUnits: null,
       globalConversions: [
         { fromUnitId: "u-kg", toUnitId: "u-g", factor: "1000", fromUnit: kg, toUnit: g },
@@ -52,6 +54,7 @@ describe("item units lookup (#568)", () => {
   it("a rule that runs the other way is offered as the inverse, with its provenance", () => {
     const units = buildItemUnits({
       baseUnit: kg,
+      unitMode: "single",
       collectionUnits: null,
       globalConversions: [
         { fromUnitId: "u-g", toUnitId: "u-kg", factor: "0.001", fromUnit: g, toUnit: kg },
@@ -68,6 +71,7 @@ describe("item units lookup (#568)", () => {
   it("a unit reachable in both directions keeps the rule that starts at the base unit", () => {
     const units = buildItemUnits({
       baseUnit: kg,
+      unitMode: "single",
       collectionUnits: null,
       globalConversions: [
         { fromUnitId: "u-kg", toUnitId: "u-g", factor: "1000", fromUnit: kg, toUnit: g },
@@ -81,6 +85,7 @@ describe("item units lookup (#568)", () => {
   it("never lists a unit twice and never lists the base unit as a conversion", () => {
     const units = buildItemUnits({
       baseUnit: kg,
+      unitMode: "single",
       collectionUnits: null,
       globalConversions: [
         { fromUnitId: "u-kg", toUnitId: "u-g", factor: "1000", fromUnit: kg, toUnit: g },

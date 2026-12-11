@@ -83,7 +83,14 @@ describe("inventory transfer unit resolution (integration)", { timeout: 120_000 
       201
     )
     const [destBin] = (await binsOf()).filter((b) => b.warehouseId === second.id)
-    return { owner, org, sourceWarehouseId: sourceBin!.warehouseId, sourceLocationId: sourceBin!.id, destLocationId: destBin!.id }
+    return {
+      owner,
+      org,
+      sourceWarehouseId: sourceBin!.warehouseId,
+      sourceLocationId: sourceBin!.id,
+      destWarehouseId: second.id,
+      destLocationId: destBin!.id,
+    }
   }
 
   it("a transfer created through the route records the global factor and its source", async () => {
@@ -116,7 +123,7 @@ describe("inventory transfer unit resolution (integration)", { timeout: 120_000 
           json: {
             date: "2026-12-11",
             sourceWarehouseId: w.sourceWarehouseId,
-            destinationWarehouseId: w.sourceWarehouseId,
+            destinationWarehouseId: w.destWarehouseId,
             lines: [
               {
                 itemId: item.id,
