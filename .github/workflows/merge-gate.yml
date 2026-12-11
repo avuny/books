@@ -92,7 +92,9 @@ jobs:
             }
 
             if (pr.draft) {
-              await publish('success', `#${number} is a draft`, 'The gate does not apply to a draft.')
+              // Neutral, not success (#1288): "not evaluated" must not read as "passed" on the
+              // head after undrafting. ready_for_review re-evaluates and replaces this check.
+              await publish('neutral', `#${number} is a draft`, 'The gate does not apply to a draft.')
               core.info(`#${number} is a draft, the gate does not apply.`)
               return
             }
@@ -165,7 +167,12 @@ jobs:
                 ['APPROVED', 'COMMENTED', 'CHANGES_REQUESTED'].includes(r.state) &&
                 r.commit_id === head
             )
-            const houseStyle = /^\s*\*\*Bot-\d{3} review/im
+            // A record header, wherever it sits in the comment (#1288): the legacy
+            // `**Bot-NNN review`, or the current agent name with review/re-review on the same
+            // bold line. A follow-up re-review is the same verdict in the newer name; keying on
+            // the opening words made it invisible. A status comment in the agent name, with no
+            // review word on its header line, still does not count.
+            const houseStyle = /\*\*(?:Bot-\d{3} review|avuny-agent-\d{3}\b[^\n]*\b(?:re-)?review\b)/i
             // The fleet writes the approval line in bold: `**Review: approved.**`. Allow the emphasis
             // rather than requiring a form the house style does not use.
             const approvalLine = /(^|\n)\s*(?:\*\*)?\s*Review:\s*approved/i
