@@ -25,6 +25,9 @@ export class DummyItemTransactions implements ItemTransactionsPort {
   async hasAnyTransaction(_orgId: string, itemId: string): Promise<boolean> {
     return this.withTransactions.includes(itemId)
   }
+  async hasAnyTransactionForItems(_orgId: string, itemIds: readonly string[]): Promise<boolean> {
+    return itemIds.some((itemId) => this.withTransactions.includes(itemId))
+  }
 }
 
 export { DummyPermissionChecker } from "../role/index.js"

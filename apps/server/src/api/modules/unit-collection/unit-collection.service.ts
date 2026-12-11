@@ -75,6 +75,16 @@ export function createUnitCollectionService(deps: UnitCollectionServiceDeps) {
     return false
   }
 
+  /** Read-path form (#1294): one batch port call for every item, not one call per item. */
+  const isCollectionLockedForRead = async (
+    orgId: string,
+    collectionId: string,
+    tx?: Tx
+  ): Promise<boolean> => {
+    const itemIds = await repo.listItemIdsUsingCollection(orgId, collectionId, tx)
+    return items.hasAnyTransactionForItems(orgId, itemIds, tx)
+  }
+
   const loadCollection = async (
     orgId: string,
     collection: UnitCollection,
@@ -82,7 +92,7 @@ export function createUnitCollectionService(deps: UnitCollectionServiceDeps) {
   ): Promise<UnitCollectionDto> => {
     const records = await repo.listCollectionUnits(collection.id, tx)
     const itemCount = await repo.countItems(orgId, collection.id, tx)
-    const isLocked = await isCollectionLocked(orgId, collection.id, tx)
+    const isLocked = await isCollectionLockedForRead(orgId, collection.id, tx)
     return toCollectionDto(collection, records, itemCount, isLocked)
   }
 

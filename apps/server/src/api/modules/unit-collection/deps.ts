@@ -3,7 +3,7 @@ import { getEntitlementSnapshot, isFeatureEffective } from "@avuny/entitlements"
 import { db } from "../../db.js"
 import { config } from "../../index.js"
 import { activityLogService } from "../activity-log/index.js"
-import { itemHasAnyTransaction } from "../item/item-transactions.js"
+import { itemHasAnyTransaction, itemsHaveAnyTransaction } from "../item/item-transactions.js"
 import { permissionChecker } from "../role/index.js"
 import { createUnitCollectionRepository } from "./unit-collection.repository.js"
 import { createUnitCollectionService } from "./unit-collection.service.js"
@@ -39,7 +39,7 @@ export const getUnitCollectionService = (): UnitCollectionService =>
     activityLog: activityLogService,
     permissions: permissionChecker,
     features,
-    items: { hasAnyTransaction: itemHasAnyTransaction },
+    items: { hasAnyTransaction: itemHasAnyTransaction, hasAnyTransactionForItems: itemsHaveAnyTransaction },
   }))
 
 export const unitCollectionRepository = new Proxy(
