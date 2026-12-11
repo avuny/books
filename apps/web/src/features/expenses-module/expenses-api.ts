@@ -330,6 +330,7 @@ export function useExpenseClaimListQuery(
     isLoading: query.isLoading,
     isError: query.isError,
     error: query.error,
+    refetch: query.refetch,
   }
 }
 
@@ -385,6 +386,7 @@ export function useExpenseAdvanceListQuery(
     isLoading: query.isLoading,
     isError: query.isError,
     error: query.error,
+    refetch: query.refetch,
   }
 }
 
@@ -440,6 +442,7 @@ export function useExpenseLoanListQuery(
     isLoading: query.isLoading,
     isError: query.isError,
     error: query.error,
+    refetch: query.refetch,
   }
 }
 
@@ -523,6 +526,7 @@ export function useExpenseCategoryListQuery(
     isLoading: query.isLoading,
     isError: query.isError,
     error: query.error,
+    refetch: query.refetch,
   }
 }
 

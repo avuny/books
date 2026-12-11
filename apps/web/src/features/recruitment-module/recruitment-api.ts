@@ -154,6 +154,7 @@ export function useJobOpeningListQuery(
     isLoading: query.isLoading,
     isError: query.isError,
     error: query.error,
+    refetch: query.refetch,
   }
 }
 
@@ -208,6 +209,7 @@ export function useApplicantListQuery(
     isLoading: query.isLoading,
     isError: query.isError,
     error: query.error,
+    refetch: query.refetch,
   }
 }
 

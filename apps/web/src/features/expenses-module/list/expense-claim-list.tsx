@@ -24,6 +24,7 @@ import {
 import { Button } from "@workspace/ui/components/button"
 import { Input } from "@workspace/ui/components/input"
 import { parseApiError } from "@workspace/ui/lib/api-error"
+import { ApiErrorState } from "@/components/query-error-state"
 
 import {
   useCancelExpenseClaimMutation,
@@ -113,7 +114,7 @@ export function ExpenseClaimList({
   )
 
   /* data */
-  const { claims, total, isLoading, isError, error } =
+  const { claims, total, isLoading, isError, error, refetch } =
     useExpenseClaimListQuery(orgId, {
       page: pagination.pageIndex + 1,
       pageSize: pagination.pageSize,
@@ -126,8 +127,6 @@ export function ExpenseClaimList({
   const { getEmployeeName } = useEmployeeNames(orgId)
   const cancelMutation = useCancelExpenseClaimMutation(orgId)
   const submitMutation = useSubmitExpenseClaimMutation(orgId)
-
-  const listError = isError ? (parseApiError(error).message ?? null) : null
 
   // Deleting the last row of the last page leaves an empty page: step back.
   useEffect(() => {
@@ -390,15 +389,29 @@ export function ExpenseClaimList({
         </div>
       ) : null}
 
-      {listError ? (
-        <p role="alert" className="text-sm text-destructive">
-          {listError}
-        </p>
-      ) : null}
-
       <DataTable
         table={table}
         isLoading={isLoading}
+        error={isError}
+        errorState={
+          // A failed fetch is not "nothing here yet" (#1049): say the request
+          // failed and offer a retry instead of the empty copy.
+          <ApiErrorState
+            error={error}
+            onRetry={() => refetch()}
+            testId="expense-claim-list-error"
+          />
+        }
+        staleErrorState={
+          // The same failure after a successful load: the rows stay, and this strip says
+          // they may be stale with the retry that clears it (#1282, #1295).
+          <ApiErrorState
+            error={error}
+            onRetry={() => refetch()}
+            testId="expense-claim-list-stale-error"
+            variant="banner"
+          />
+        }
         onRowClick={(claim) => onViewClaim(claim.id)}
         emptyState={
           <div className="flex flex-col items-center gap-1 px-6 py-16 text-center">

@@ -15,6 +15,7 @@ import {
   type RowAction,
 } from "@workspace/ui/blocks/data-table"
 import { parseApiError } from "@workspace/ui/lib/api-error"
+import { ApiErrorState } from "@/components/query-error-state"
 
 import {
   useDeleteExpenseCategoryMutation,
@@ -87,7 +88,7 @@ export function ExpenseCategoryList({
   )
 
   /* data */
-  const { categories, total, isLoading, isError, error } =
+  const { categories, total, isLoading, isError, error, refetch } =
     useExpenseCategoryListQuery(orgId, {
       page: pagination.pageIndex + 1,
       pageSize: pagination.pageSize,
@@ -97,8 +98,6 @@ export function ExpenseCategoryList({
   const abilities = useExpenseAbilities(orgId)
   const { getCategoryStatusLabel } = useExpenseLabels()
   const deleteMutation = useDeleteExpenseCategoryMutation(orgId)
-
-  const listError = isError ? (parseApiError(error).message ?? null) : null
 
   // Deleting the last row of the last page leaves an empty page: step back.
   useEffect(() => {
@@ -271,15 +270,29 @@ export function ExpenseCategoryList({
         }
       />
 
-      {listError ? (
-        <p role="alert" className="text-sm text-destructive">
-          {listError}
-        </p>
-      ) : null}
-
       <DataTable
         table={table}
         isLoading={isLoading}
+        error={isError}
+        errorState={
+          // A failed fetch is not "nothing here yet" (#1049): say the request
+          // failed and offer a retry instead of the empty copy.
+          <ApiErrorState
+            error={error}
+            onRetry={() => refetch()}
+            testId="expense-category-list-error"
+          />
+        }
+        staleErrorState={
+          // The same failure after a successful load: the rows stay, and this strip says
+          // they may be stale with the retry that clears it (#1282, #1295).
+          <ApiErrorState
+            error={error}
+            onRetry={() => refetch()}
+            testId="expense-category-list-stale-error"
+            variant="banner"
+          />
+        }
         emptyState={
           <div className="flex flex-col items-center gap-1 px-6 py-16 text-center">
             <p className="text-sm font-medium text-foreground">
