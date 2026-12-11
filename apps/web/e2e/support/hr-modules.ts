@@ -40,7 +40,7 @@ function assertLocalTestDatabase(): void {
 }
 
 /**
- * Enables hr_core, hr_attendance, hr_leave, hr_expenses, hr_self_service, hr_recruitment, hr_onboarding, hr_performance and accounting
+ * Enables hr_core, hr_attendance, hr_leave, hr_expenses, hr_self_service, hr_recruitment, hr_onboarding, hr_performance, hr_training and accounting
  * for one e2e organization directly in the CI test database, in e2e
  * support code only (Bot-001 decision, #479 comment 7379895270). No new
  * HTTP endpoint, no plan change, nothing in production code: it spawns
@@ -71,6 +71,8 @@ function assertLocalTestDatabase(): void {
  * checklists / settlements journeys are effective (#473).
  * hr_performance (dependsOn hr_core) is enabled as well so the
  * reviews / goals journeys are effective (#474).
+ * hr_training (dependsOn hr_core) is enabled as well so the
+ * training / certifications journeys are effective (#475).
  *
  * A caller may pass a subset instead — e.g. `["hr_core"]` for a test
  * that needs an org-structure position while hr_recruitment stays
@@ -124,4 +126,15 @@ export async function enableHrModulesForE2E(
  */
 export async function enableHrPerformance(orgId: string): Promise<void> {
   await enableHrModulesForE2E(orgId, ["hr_core", "hr_performance"])
+}
+
+/**
+ * Enable just the modules the training journeys need: hr_core (the
+ * employee surface hr_training depends on) and hr_training itself
+ * (#475). The subset goes through the same guarded script as
+ * `enableHrModulesForE2E` — the TEST_DATABASE_URL guard above
+ * applies unchanged.
+ */
+export async function enableHrTraining(orgId: string): Promise<void> {
+  await enableHrModulesForE2E(orgId, ["hr_core", "hr_training"])
 }

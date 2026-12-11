@@ -138,6 +138,12 @@ const DIR_PRODUCT_OVERRIDES: Record<string, readonly ProductModuleKey[]> = {
   // and `hr_review_cycle`, so the kebab-dir = snake-key mapping
   // cannot find it. All of them are hr_performance.
   performance: ["hr_performance"],
+  // Training (HR 11, issue #475): the dir is named after the domain
+  // while the registry resources are `hr_course`,
+  // `hr_training_session`, `hr_enrollment` and `hr_certification`,
+  // so the kebab-dir = snake-key mapping cannot find it. All four
+  // resources are hr_training.
+  training: ["hr_training"],
   // Tax (issue #479): server code exists ahead of its registry module
   // (plannedModules in PRODUCT_MODULES, SPEC 2.4; the registry entry
   // lands with the routes PR, docs/modules/tax/REGISTRY.md).

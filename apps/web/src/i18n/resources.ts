@@ -179,6 +179,10 @@ import {
 } from "@avuny/contracts/supplier-credit-note"
 import { syncTranslationsAr, syncTranslationsEn } from "@avuny/contracts/sync"
 import { taxTranslationsAr, taxTranslationsEn } from "@avuny/contracts/tax"
+import {
+  trainingTranslationsAr,
+  trainingTranslationsEn,
+} from "@avuny/contracts/training"
 import { unitTranslationsAr, unitTranslationsEn } from "@avuny/contracts/unit"
 import {
   unitCollectionTranslationsAr,
@@ -262,6 +266,7 @@ export const resources = {
     "supplier-credit-note": supplierCreditNoteTranslationsEn,
     sync: syncTranslationsEn,
     tax: taxTranslationsEn,
+    training: trainingTranslationsEn,
     unit: unitTranslationsEn,
     "unit-collection": unitCollectionTranslationsEn,
     "unit-conversion": unitConversionTranslationsEn,
@@ -323,6 +328,7 @@ export const resources = {
     "supplier-credit-note": supplierCreditNoteTranslationsAr,
     sync: syncTranslationsAr,
     tax: taxTranslationsAr,
+    training: trainingTranslationsAr,
     unit: unitTranslationsAr,
     "unit-collection": unitCollectionTranslationsAr,
     "unit-conversion": unitConversionTranslationsAr,

@@ -27,7 +27,7 @@ export const MODULE_ROUTE_GROUPS: Readonly<
   assemblyCostType: ["inventory"],
   attendance: ["hr_attendance"],
   assemblyOrder: ["inventory"],
-  attachment: ["sales", "purchasing", "inventory"],
+  attachment: ["sales", "purchasing", "inventory", "hr_training"],
   batch: ["inventory_advanced"],
   campaign: ["crm"],
   billOfMaterials: ["inventory"],
@@ -54,6 +54,7 @@ export const MODULE_ROUTE_GROUPS: Readonly<
   purchaseReturn: ["purchasing"],
   purchaseShipment: ["purchasing"],
   recruitment: ["hr_recruitment"],
+  training: ["hr_training"],
   salesCreditNote: ["sales"],
   salesDelivery: ["sales"],
   salesInvoice: ["sales"],
@@ -82,7 +83,7 @@ export const MODULE_ROUTE_GROUPS: Readonly<
  */
 export const SHARED_ROUTE_GROUPS: Readonly<Record<string, string>> = {
   attachment:
-    "Attachments hang off any parent document, so the file routes are shared by sales, purchasing and inventory. The parent route already enforced its own suite.",
+    "Attachments hang off any parent document, so the file routes are shared by sales, purchasing, inventory and hr_training (certification documents, #475 D-TRN-7). The parent route already enforced its own suite; the attachment service checks the target permission before existence. HR expense-claim and applicant targets predate this entry and still rely on a sales/purchasing/inventory module being effective — adding hr_expenses/hr_recruitment here is flagged for the coordinator, not silently widened.",
   dataExchange:
     "The import/export job routes serve every entity and the entity is in the request body, not the path, so any of inventory, sales, purchasing or accounting may use the surface. The data-exchange service checks the entity's own suite with `isModuleEnabled` before it creates an import job, an export or a sync export, and leaves out package entities of a suite that is off (issue #725).",
   party:

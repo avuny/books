@@ -21,6 +21,11 @@ export const ATTACHMENT_TARGET_TYPES = [
   // HR recruitment (issue #472): CVs attach to an applicant via
   // target_type + target_id; no file bytes live in HR tables.
   "hr_applicant",
+  // HR training (issue #475): certificate documents attach to a
+  // certification via target_type + target_id; no file bytes live in
+  // HR tables. Read needs read:hr-certification, write needs
+  // update:hr-certification (server target registry, D-TRN-7).
+  "hr_certification",
 ] as const
 export type AttachmentTargetType = (typeof ATTACHMENT_TARGET_TYPES)[number]
 

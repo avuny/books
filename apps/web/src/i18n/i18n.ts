@@ -71,6 +71,7 @@ i18n
       "supplier-credit-note",
       "sync",
       "tax",
+      "training",
       "unit",
       "unit-collection",
       "unit-conversion",
