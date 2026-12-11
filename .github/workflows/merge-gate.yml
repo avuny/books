@@ -41,9 +41,16 @@ on:
         required: true
         type: string
 
+# A dispatched evaluation must not share a cancel-in-progress group with the event-driven runs for
+# the same pull request. It did, and the cost was a merge: a record landed, the dispatch started, and
+# a `pull_request` run for the same pull request queued seconds later and cancelled the dispatch, so
+# the gate check on a head that was ready to merge stayed on its pre-record failure. The dispatch path
+# gets its own group and never cancels; the event-driven runs keep one shared group per pull request
+# and keep cancelling their superseded runs, which is what stops a stale evaluation from publishing
+# over a fresh one.
 concurrency:
-  group: merge-gate-${{ inputs.pr || github.event.pull_request.number || github.event.issue.number }}
-  cancel-in-progress: true
+  group: merge-gate-${{ (github.event_name == 'workflow_dispatch' && 'dispatch') || 'event' }}-${{ inputs.pr || github.event.pull_request.number || github.event.issue.number }}
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
 
 permissions:
   contents: read
