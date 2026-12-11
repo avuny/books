@@ -149,6 +149,7 @@ describe("purchase order repository against the database", () => {
       unitId: unit!.id,
       orderedQty: "2",
       orderedBaseQty: "2",
+      baseUnitFactorSnapshot: "1",
       unitPrice: 1000,
       lineNetAmount: 2000,
     })
