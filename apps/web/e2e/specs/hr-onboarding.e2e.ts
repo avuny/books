@@ -987,7 +987,11 @@ test.describe("hr onboarding (real browser, real API, real database)", () => {
       .locator("li", { hasText: "Complete paperwork" })
       .getByRole("button", { name: t("actions.reopen") })
       .click()
-    const reopenDialog = page.getByRole("dialog")
+    // ConfirmDialog is a Base UI AlertDialog (role "alertdialog"), not a
+    // Dialog (role "dialog") — same as the review/post dialogs above.
+    const reopenDialog = page.getByRole("alertdialog", {
+      name: t("checklistInstanceItem.reopen.title"),
+    })
     await reopenDialog
       .getByRole("button", {
         name: t("checklistInstanceItem.reopen.submitLabel"),
@@ -1498,9 +1502,16 @@ test.describe("hr onboarding (real browser, real API, real database)", () => {
     await postDialog
       .getByRole("button", { name: t("finalSettlement.post.submitLabel") })
       .click()
-    await expect(page.getByRole("alert")).toContainText(
-      t("errors.HR_FINAL_SETTLEMENT_POSTING_UNAVAILABLE"),
-    )
+    // The refusal is shown as the post dialog's description: a modal
+    // AlertDialog hides the page behind it from the accessibility
+    // tree while open, so `page.getByRole("alert")` finds nothing
+    // (leave journey precedent). The dialog shows the server's
+    // message, which is the locale string without its trailing full
+    // stop, so match the shared stem instead of the full string.
+    const refusal = t(
+      "errors.HR_FINAL_SETTLEMENT_POSTING_UNAVAILABLE",
+    ).replace(/\.$/, "")
+    await expect(postDialog.getByText(refusal)).toBeVisible()
     expect(
       (await getSettlement(request, account, org.id, settlement.id)).status,
     ).toBe("APPROVED")

@@ -52,17 +52,12 @@ export function PostFinalSettlementDialog({
         open={open}
         onOpenChange={onOpenChange}
         title={t("finalSettlement.post.title")}
-        description={t("finalSettlement.post.description")}
+        description={serverError ?? t("finalSettlement.post.description")}
         confirmLabel={t("finalSettlement.post.submitLabel")}
         cancelLabel={t("actions.cancel")}
         onConfirm={handleConfirm}
         isLoading={postMutation.isPending}
       />
-      {serverError && open ? (
-        <p role="alert" className="text-sm text-destructive">
-          {serverError}
-        </p>
-      ) : null}
     </>
   )
 }
