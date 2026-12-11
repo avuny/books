@@ -49,11 +49,20 @@ describe("the assigned application reaches a tenant (#1269)", () => {
     expect(["created", "unchanged"]).toContain(catalog.status)
     const composition = await seedGeneralBusiness(db)
     expect(["created", "unchanged"]).toContain(composition.status)
+    // The counts are the derivation's, not literals: the catalog is code-owned and grows, so a
+    // literal here would fail on a catalog change that has nothing to do with this seed.
+    const derived = deriveGeneralBusinessComposition()
     expect({
       modes: composition.modes,
       sections: composition.sections,
       modules: composition.modules,
-    }).toEqual({ modes: 5, sections: 15, modules: 37 })
+    }).toEqual({
+      modes: derived.length,
+      sections: derived.flatMap((mode) => mode.sections).length,
+      modules: derived
+        .flatMap((mode) => mode.sections)
+        .flatMap((section) => section.moduleKeys).length,
+    })
   })
 
   afterAll(async () => {
@@ -110,12 +119,21 @@ describe("the assigned application reaches a tenant (#1269)", () => {
     const sections = modes.flatMap((mode) => mode.sections)
     const moduleKeys = sections.flatMap((section) => section.moduleKeys)
 
-    // The counts the issue states, read off the response rather than counted in the database.
+    // The counts, read off the response rather than counted in the database, and compared with the
+    // catalog's own derivation. #1229 recorded 5 / 15 / 37 for this composition; the catalog has
+    // gained modules since, so the module count is the derivation's (43 at this head) rather than
+    // the number in the issue.
+    const derivedComposition = deriveGeneralBusinessComposition()
+    const derivedSections = derivedComposition.flatMap((mode) => mode.sections)
     expect({
       modes: modes.length,
       sections: sections.length,
       modules: moduleKeys.length,
-    }).toEqual({ modes: 5, sections: 15, modules: 37 })
+    }).toEqual({
+      modes: derivedComposition.length,
+      sections: derivedSections.length,
+      modules: derivedSections.flatMap((section) => section.moduleKeys).length,
+    })
 
     // And the same structure the catalog derives, so a stored copy that drifted from the code, or a
     // route that dropped a level on the way out, fails here rather than in a tenant's sidebar.
@@ -127,7 +145,7 @@ describe("the assigned application reaches a tenant (#1269)", () => {
           moduleKeys: [...section.moduleKeys],
         })),
       }))
-    expect(shape(modes)).toEqual(shape(deriveGeneralBusinessComposition()))
+    expect(shape(modes)).toEqual(shape(derivedComposition))
 
     // The acceptance read for #1269 as evidence: the request, the status and the counts, printed so
     // the CI job log on this head carries them rather than only a green tick.

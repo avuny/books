@@ -12,7 +12,8 @@ import {
 /**
  * The assignment row that makes the seeded General Business application reachable (#1269).
  *
- * #1229 seeded the composition - 5 modes, 15 sections, 37 module assignments - and nothing ever
+ * #1229 seeded the composition - 5 modes, 15 sections, and one module assignment per ready web
+ * destination (37 when it merged; the catalog is code-owned and has grown since) - and nothing ever
  * assigned it to an organization, so no tenant could read any of it. This writes that one row, for
  * one organization, and nothing else: the composition itself is not touched here.
  *
