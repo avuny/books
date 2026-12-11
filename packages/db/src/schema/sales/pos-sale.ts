@@ -51,10 +51,15 @@ export const posSales = pgTable(
         errorCode: text("error_code"),
         /**
          * TAXED when the sale's tax came from the organization's classification, TAX_NOT_CONFIGURED when the
-         * organization has no tax configuration at all (#1041). The default is the truthful value for every row
-         * written before this column existed: those sales priced zero by construction.
+         * organization has no tax configuration at all (#1041). The two are different facts, and neither means
+         * "the tax came to zero".
+         *
+         * No default, deliberately: a code path that creates a sale without stating the status must fail rather
+         * than be labelled not-configured by a default, which is a plausible-looking wrong value. The migration
+         * backfills the rows written before this column existed, where not-configured is accurate because every
+         * one of those sales priced zero by construction.
          */
-        taxStatus: text("tax_status").notNull().default("TAX_NOT_CONFIGURED"),
+        taxStatus: text("tax_status").notNull(),
         createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
         ...timestamps(),
     },
