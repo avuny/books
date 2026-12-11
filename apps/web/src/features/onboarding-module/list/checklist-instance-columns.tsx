@@ -23,8 +23,6 @@ export type ChecklistInstanceColumnsCopy = {
   actionsFor: (instanceName: string) => string
   getStatusLabel: (status: ChecklistInstanceStatus) => string
   formatDate: (iso: string) => string
-  /** Resolved client-side; null when the employee is not on the names page. */
-  getEmployeeName: (employeeId: string) => string | null
   /** Resolved client-side; null when the template is not on the names page. */
   getTemplateName: (templateId: string) => string | null
   /** Shown when the employee name cannot be resolved. */
@@ -49,8 +47,7 @@ export function createChecklistInstanceColumns({
       enableSorting: false,
       cell: ({ row }) => (
         <div className="font-medium text-foreground">
-          {copy.getEmployeeName(row.original.employeeId) ??
-            copy.unknownEmployee}
+          {row.original.employeeName ?? copy.unknownEmployee}
         </div>
       ),
     },
@@ -110,7 +107,7 @@ export function createChecklistInstanceColumns({
       headerLabel: copy.actions,
       triggerLabel: (instance) =>
         copy.actionsFor(
-          copy.getEmployeeName(instance.employeeId) ?? instance.employeeId,
+          instance.employeeName ?? instance.employeeId,
         ),
       getActions,
     }),

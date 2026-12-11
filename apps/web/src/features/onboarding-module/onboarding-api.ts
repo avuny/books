@@ -5,9 +5,9 @@
  * RECONCILED (Bot-007, 2026-12-10): the operationIds, DTOs and field
  * names match `packages/contracts/src/onboarding` (R1, branch
  * bot-007/hr-onboarding, head 95dc1988) exactly — see
- * `r2/endpoints.md` (38 endpoints). The server sends no denormalized
- * employee / template names: display names resolve client-side
- * (`useEmployeeNames` / `useTemplateNames`).
+ * `r2/endpoints.md` (38 endpoints). The server carries the employee
+ * display name on the instance and settlement DTOs (fix round 5);
+ * template names still resolve client-side (`useTemplateNames`).
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
@@ -48,7 +48,6 @@ import {
   useDeleteChecklistTemplateItem,
   useDeleteFinalSettlement,
   useDeleteFinalSettlementLine,
-  useEmployeeOptions,
   useGetAssetHandover,
   useGetChecklistInstance,
   useGetChecklistInstanceItem,
@@ -588,33 +587,6 @@ export function useTemplateNames(orgId: string): {
     [byId],
   )
   return { getTemplateName }
-}
-
-/**
- * Employee display names (list/detail employee columns). First options
- * page only; an employee outside it falls back to the `unknownEmployee`
- * copy. Same pattern as the leave module's `useEmployeeNames`.
- */
-export function useEmployeeNames(orgId: string): {
-  getEmployeeName: (employeeId: string) => string | null
-} {
-  const query = useEmployeeOptions(
-    orgId,
-    { limit: 100 },
-    { query: { placeholderData: keepPreviousData } },
-  )
-  const byId = useMemo(() => {
-    const map = new Map<string, string>()
-    for (const item of query.data?.data.items ?? []) {
-      map.set(item.id, item.name)
-    }
-    return map
-  }, [query.data])
-  const getEmployeeName = useCallback(
-    (employeeId: string) => byId.get(employeeId) ?? null,
-    [byId],
-  )
-  return { getEmployeeName }
 }
 
 const TEMPLATE_OPTIONS_PAGE_SIZE = 20

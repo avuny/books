@@ -24,8 +24,6 @@ export type FinalSettlementColumnsCopy = {
   formatDate: (iso: string) => string
   /** Amounts travel as minor-unit strings; null means masked (H7). */
   formatMinorUnits: (amountMinor: string | null) => string
-  /** Resolved client-side; null when the employee is not on the names page. */
-  getEmployeeName: (employeeId: string) => string | null
   /** Shown when the employee name cannot be resolved. */
   unknownEmployee: string
 }
@@ -46,8 +44,7 @@ export function createFinalSettlementColumns({
       enableSorting: false,
       cell: ({ row }) => (
         <div className="font-medium text-foreground">
-          {copy.getEmployeeName(row.original.employeeId) ??
-            copy.unknownEmployee}
+          {row.original.employeeName ?? copy.unknownEmployee}
         </div>
       ),
     },
@@ -96,8 +93,7 @@ export function createFinalSettlementColumns({
       headerLabel: copy.actions,
       triggerLabel: (settlement) =>
         copy.actionsFor(
-          copy.getEmployeeName(settlement.employeeId) ??
-            settlement.employeeId,
+          settlement.employeeName ?? settlement.employeeId,
         ),
       getActions,
     }),

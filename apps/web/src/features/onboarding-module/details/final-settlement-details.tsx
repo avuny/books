@@ -18,7 +18,6 @@ import { useOnboardingLabels } from "../lib/use-onboarding-labels.js"
 import {
   useDeleteFinalSettlementLineMutation,
   useDeleteFinalSettlementMutation,
-  useEmployeeNames,
   useFinalSettlement,
   useFinalSettlementLineListQuery,
   useOnboardingAbilities,
@@ -81,7 +80,6 @@ export function FinalSettlementDetails({
     formatDateTime,
     formatMinorUnits,
   } = useOnboardingLabels()
-  const { getEmployeeName } = useEmployeeNames(orgId)
   const deleteMutation = useDeleteFinalSettlementMutation(orgId)
   const deleteLineMutation = useDeleteFinalSettlementLineMutation(orgId)
 
@@ -131,7 +129,7 @@ export function FinalSettlementDetails({
           {t("finalSettlement.details.back")}
         </Button>
         <h1 className="text-xl font-semibold text-foreground">
-          {getEmployeeName(settlement.employeeId) ?? t("table.unknownEmployee")}
+          {settlement.employeeName ?? t("table.unknownEmployee")}
         </h1>
         <p className="text-sm text-muted-foreground">
           {formatDateTime(settlement.createdAt)}

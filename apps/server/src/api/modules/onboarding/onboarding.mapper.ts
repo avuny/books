@@ -99,17 +99,22 @@ export interface ChecklistInstanceCounts {
  * Instance DTO. `type` lives on the template row, not the instance
  * row, so the service passes the joined template type in;
  * `completedBy` comes from the instance row itself (0109 amendment).
+ * `employeeName` is resolved by the service through the EmployeePort
+ * and passed in — the DTO carries the display name so the web never
+ * joins it from a roster page (002 review 7604287714).
  */
 export function toChecklistInstanceDto(
   row: HrChecklistInstance,
   templateType: ChecklistTemplateType | null,
-  counts: ChecklistInstanceCounts
+  counts: ChecklistInstanceCounts,
+  employeeName: string | null
 ): ChecklistInstanceDto {
   return {
     id: row.id,
     orgId: row.orgId,
     templateId: row.templateId,
     employeeId: row.employeeId,
+    employeeName,
     type: resolveInstanceType(templateType),
     status: row.status as ChecklistInstanceStatus,
     // start_date / due_date / completed_at are `date` columns:
@@ -203,18 +208,22 @@ export interface SettlementTotals {
  * Settlement amounts are sensitive (H7): `includeAmounts` is true
  * only when the caller holds `read_sensitive:hr-final-settlement`;
  * the service decides, the mapper only renders. The lines array is
- * present only on the detail DTO, never on list rows.
+ * present only on the detail DTO, never on list rows. `employeeName`
+ * is resolved by the service through the EmployeePort and passed in
+ * (same reason as the instance DTO).
  */
 export function toFinalSettlementDto(
   row: HrFinalSettlement,
   lines: HrFinalSettlementLine[],
   totals: SettlementTotals,
-  includeAmounts: boolean
+  includeAmounts: boolean,
+  employeeName: string | null
 ): FinalSettlementDto {
   return {
     id: row.id,
     orgId: row.orgId,
     employeeId: row.employeeId,
+    employeeName,
     status: row.status as FinalSettlementStatus,
     approvalNote: row.approvalNote,
     reviewedBy: row.reviewedBy,
@@ -239,12 +248,14 @@ export function toFinalSettlementDto(
 export function toFinalSettlementListItemDto(
   row: HrFinalSettlement,
   totals: SettlementTotals,
-  includeAmounts: boolean
+  includeAmounts: boolean,
+  employeeName: string | null
 ): FinalSettlementListItemDto {
   return {
     id: row.id,
     orgId: row.orgId,
     employeeId: row.employeeId,
+    employeeName,
     status: row.status as FinalSettlementStatus,
     approvalNote: row.approvalNote,
     reviewedBy: row.reviewedBy,

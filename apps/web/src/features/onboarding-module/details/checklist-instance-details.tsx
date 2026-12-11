@@ -25,7 +25,6 @@ import {
   useChecklistInstance,
   useChecklistInstanceItemListQuery,
   useDeleteChecklistInstanceMutation,
-  useEmployeeNames,
   useOnboardingAbilities,
   useTemplateNames,
 } from "../onboarding-api.js"
@@ -93,7 +92,6 @@ export function ChecklistInstanceDetails({
     formatDate,
     formatDateTime,
   } = useOnboardingLabels()
-  const { getEmployeeName } = useEmployeeNames(orgId)
   const { getTemplateName } = useTemplateNames(orgId)
   const deleteMutation = useDeleteChecklistInstanceMutation(orgId)
 
@@ -123,7 +121,7 @@ export function ChecklistInstanceDetails({
           {t("checklistInstance.details.back")}
         </Button>
         <h1 className="text-xl font-semibold text-foreground">
-          {getEmployeeName(instance.employeeId) ?? t("table.unknownEmployee")}
+          {instance.employeeName ?? t("table.unknownEmployee")}
         </h1>
         <p className="text-sm text-muted-foreground">
           {getTemplateName(instance.templateId) ?? t("table.unknownTemplate")}

@@ -102,6 +102,17 @@ export interface EmployeePort {
     orgId: string,
     userId: string
   ): Promise<{ id: string; status: EmployeeStatus } | null>
+  /**
+   * Display names ("First Last", the employee-options name) for a set
+   * of employees, by id. One query, no N+1: list/get resolve every
+   * row's name in a single call. An id with no live employee row is
+   * absent from the map (the DTO carries null and the web falls back
+   * to `unknownEmployee`).
+   */
+  findEmployeeNames(
+    orgId: string,
+    employeeIds: readonly string[]
+  ): Promise<Map<string, string>>
 }
 
 /**

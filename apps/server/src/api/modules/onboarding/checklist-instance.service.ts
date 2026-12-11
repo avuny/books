@@ -192,6 +192,24 @@ export function createChecklistInstanceService(deps: OnboardingServiceDeps) {
     }
   }
 
+  /**
+   * Employee display names for a page of rows: one port call, no N+1.
+   * The DTO carries the name so the web never joins it from a roster
+   * page (002 review 7604287714 — the client join rendered
+   * "Unknown employee" when the name was not on the options page).
+   */
+  const employeeNames = async (
+    orgId: string,
+    employeeIds: readonly string[]
+  ): Promise<Map<string, string>> =>
+    deps.employee.findEmployeeNames(orgId, [...new Set(employeeIds)])
+
+  const employeeName = async (
+    orgId: string,
+    employeeId: string
+  ): Promise<string | null> =>
+    (await employeeNames(orgId, [employeeId])).get(employeeId) ?? null
+
   /** Render an instance DTO with its derived counts. */
   const toDto = async (
     orgId: string,
@@ -199,7 +217,12 @@ export function createChecklistInstanceService(deps: OnboardingServiceDeps) {
   ): Promise<ChecklistInstanceDto> => {
     const counts: ChecklistInstanceCounts =
       await instanceItems.countByInstance(orgId, row.instance.id)
-    return toChecklistInstanceDto(row.instance, row.templateType, counts)
+    return toChecklistInstanceDto(
+      row.instance,
+      row.templateType,
+      counts,
+      await employeeName(orgId, row.instance.employeeId)
+    )
   }
 
   const loadDto = async (
@@ -331,7 +354,8 @@ export function createChecklistInstanceService(deps: OnboardingServiceDeps) {
     const dto = toChecklistInstanceDto(
       inserted,
       template.type as ChecklistTemplateType,
-      { total: templateItems.length, completed: 0, skipped: 0 }
+      { total: templateItems.length, completed: 0, skipped: 0 },
+      await employeeName(orgId, inserted.employeeId)
     )
     await audit(
       orgId,
@@ -401,13 +425,18 @@ export function createChecklistInstanceService(deps: OnboardingServiceDeps) {
     })
     const ids = rows.map((r) => r.instance.id)
     const counts = await instanceItems.countByInstanceMany(orgId, ids)
+    const names = await employeeNames(
+      orgId,
+      rows.map((r) => r.instance.employeeId)
+    )
     return ok({
       data: {
         items: rows.map((r) =>
           toChecklistInstanceDto(
             r.instance,
             r.templateType,
-            counts.get(r.instance.id) ?? { total: 0, completed: 0, skipped: 0 }
+            counts.get(r.instance.id) ?? { total: 0, completed: 0, skipped: 0 },
+            names.get(r.instance.employeeId) ?? null
           )
         ),
         total,

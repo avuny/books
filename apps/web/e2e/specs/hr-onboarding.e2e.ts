@@ -1073,7 +1073,11 @@ test.describe("hr onboarding (real browser, real API, real database)", () => {
 
     // The module switches off cleanly (no open instances, no draft
     // settlements), so the journey below proves the disabled state
-    // itself rather than depending on another spec's org.
+    // itself rather than depending on another spec's org. A module
+    // that was live winds down before it reads as off (Q6 — the
+    // organization-module int test asserts winding_down on switch-off,
+    // and the recruitment journey notes the same); winding_down is
+    // not effective, so writes are refused below.
     const switchedOff = await setOnboardingModule(
       request,
       account,
@@ -1081,7 +1085,9 @@ test.describe("hr onboarding (real browser, real API, real database)", () => {
       false,
     )
     expect(switchedOff.status).toBe(200)
-    expect(await getModuleState(request, account, org.id)).toBe("off")
+    expect(await getModuleState(request, account, org.id)).toBe(
+      "winding_down",
+    )
 
     await page.goto(`/organization/${org.id}/hr/checklists`)
     await expect(

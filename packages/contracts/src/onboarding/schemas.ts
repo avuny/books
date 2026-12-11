@@ -351,6 +351,9 @@ export const ChecklistInstanceDtoSchema = z.object({
   orgId: UuidSchema,
   templateId: UuidSchema,
   employeeId: UuidSchema,
+  // Display name ("First Last") resolved server-side; null when the
+  // employee row is gone. The web never joins it from a roster page.
+  employeeName: z.string().nullable(),
   type: ChecklistTemplateTypeSchema,
   status: ChecklistInstanceStatusSchema,
   startDate: z.string(),
@@ -693,6 +696,9 @@ export const FinalSettlementDtoSchema = z.object({
   id: UuidSchema,
   orgId: UuidSchema,
   employeeId: UuidSchema,
+  // Display name ("First Last") resolved server-side; null when the
+  // employee row is gone. The web never joins it from a roster page.
+  employeeName: z.string().nullable(),
   status: FinalSettlementStatusSchema,
   approvalNote: z.string().nullable(),
   reviewedBy: UuidSchema.nullable(),
@@ -716,6 +722,9 @@ export const FinalSettlementListItemDtoSchema = z.object({
   id: UuidSchema,
   orgId: UuidSchema,
   employeeId: UuidSchema,
+  // Display name ("First Last") resolved server-side; null when the
+  // employee row is gone. The web never joins it from a roster page.
+  employeeName: z.string().nullable(),
   status: FinalSettlementStatusSchema,
   approvalNote: z.string().nullable(),
   reviewedBy: UuidSchema.nullable(),

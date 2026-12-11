@@ -630,6 +630,8 @@ describe("onboarding routes (integration)", { timeout: 120_000 }, () => {
         orgId,
         status: "ACTIVE",
         userId: null,
+        firstNameEn: "E2E",
+        lastNameEn: "Employee",
       })
 
       const created = await expectOk(
@@ -645,6 +647,9 @@ describe("onboarding routes (integration)", { timeout: 120_000 }, () => {
       expect(created).toMatchObject({
         templateId,
         employeeId,
+        // The DTO carries the display name (fix round 5): the web
+        // renders it instead of joining from a roster page.
+        employeeName: "E2E Employee",
         type: "ONBOARDING",
         status: "NOT_STARTED",
         startDate: "2026-01-01",
@@ -1200,6 +1205,8 @@ describe("onboarding routes (integration)", { timeout: 120_000 }, () => {
         orgId: t.orgId,
         status,
         userId: null,
+        firstNameEn: "E2E",
+        lastNameEn: "Employee",
       })
       return employeeId
     }
@@ -1216,6 +1223,9 @@ describe("onboarding routes (integration)", { timeout: 120_000 }, () => {
       )
       expect(created).toMatchObject({
         employeeId,
+        // The DTO carries the display name (fix round 5): the web
+        // renders it instead of joining from a roster page.
+        employeeName: "E2E Employee",
         status: "DRAFT",
         lines: [],
       })

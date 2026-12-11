@@ -4,6 +4,7 @@ import {
   desc,
   eq,
   ilike,
+  inArray,
   isNull,
   or,
   sql,
@@ -176,6 +177,23 @@ export function createEmployeeRepository({ db }: { db: DB }) {
      * SPEC §4 R4 — one organization member links to at most one employee
      * per organization. Returns the employee linked to this member, if any.
      */
+    /**
+     * Batch read for display-name resolution (onboarding DTOs): one
+     * query for a page of rows, no N+1. Alive rows only, same as
+     * findById; an empty input returns an empty array.
+     */
+    async findByIds(
+      orgId: string,
+      ids: readonly string[],
+      tx?: Tx
+    ): Promise<HrEmployee[]> {
+      if (ids.length === 0) return []
+      return exec(tx)
+        .select()
+        .from(hrEmployees)
+        .where(and(alive(orgId), inArray(hrEmployees.id, [...ids])))
+    },
+
     async findByUserId(
       orgId: string,
       userId: string,

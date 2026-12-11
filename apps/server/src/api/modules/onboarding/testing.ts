@@ -1524,6 +1524,9 @@ export interface FakeEmployee {
   orgId: string
   status: EmployeeStatus
   userId: string | null
+  /** Display-name parts; both present => the port resolves a name. */
+  firstNameEn?: string
+  lastNameEn?: string
 }
 
 export class FakeEmployeePort implements EmployeePort {
@@ -1553,6 +1556,21 @@ export class FakeEmployeePort implements EmployeePort {
     )
     if (!row) return null
     return { id: row.id, status: row.status }
+  }
+
+  async findEmployeeNames(
+    orgId: string,
+    employeeIds: readonly string[]
+  ): Promise<Map<string, string>> {
+    const names = new Map<string, string>()
+    for (const id of employeeIds) {
+      const row = this.employees.get(id)
+      if (!row || row.orgId !== orgId) continue
+      if (row.firstNameEn === undefined || row.lastNameEn === undefined)
+        continue
+      names.set(id, `${row.firstNameEn} ${row.lastNameEn}`)
+    }
+    return names
   }
 }
 

@@ -111,9 +111,9 @@ export {
 // RECONCILED (Bot-007, 2026-12-10): every name above is the real
 // `packages/contracts/src/onboarding` export (R1, branch
 // bot-007/hr-onboarding, head 95dc1988) — contracts is the source of
-// truth and the web never redefines a shape. The server sends no
-// denormalized employee / template names: the feature resolves display
-// names client-side (`useEmployeeNames` / `useTemplateNames` in
+// truth and the web never redefines a shape. The server carries the
+// employee display name on the instance and settlement DTOs (fix round
+// 5); template names still resolve client-side (`useTemplateNames` in
 // `onboarding-api.ts`). Template items, instance items and asset
 // handovers are nested rows with no registry resource of their own
 // (D-ONB-8); settlement lines are proposals (D-ONB-1) whose money is

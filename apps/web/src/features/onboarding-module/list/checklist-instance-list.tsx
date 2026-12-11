@@ -24,7 +24,6 @@ import {
   useCancelChecklistInstanceMutation,
   useChecklistInstanceListQuery,
   useDeleteChecklistInstanceMutation,
-  useEmployeeNames,
   useOnboardingAbilities,
   useTemplateNames,
 } from "../onboarding-api.js"
@@ -96,7 +95,6 @@ export function ChecklistInstanceList({
     })
   const abilities = useOnboardingAbilities(orgId)
   const { getChecklistInstanceStatusLabel, formatDate } = useOnboardingLabels()
-  const { getEmployeeName } = useEmployeeNames(orgId)
   const { getTemplateName } = useTemplateNames(orgId)
   const deleteMutation = useDeleteChecklistInstanceMutation(orgId)
   const cancelMutation = useCancelChecklistInstanceMutation(orgId)
@@ -176,12 +174,11 @@ export function ChecklistInstanceList({
       actionsFor: (name) => t("table.actionsFor").replace("{name}", name),
       getStatusLabel: getChecklistInstanceStatusLabel,
       formatDate,
-      getEmployeeName,
       getTemplateName,
       unknownEmployee: t("table.unknownEmployee"),
       unknownTemplate: t("table.unknownTemplate"),
     }),
-    [t, getChecklistInstanceStatusLabel, formatDate, getEmployeeName, getTemplateName],
+    [t, getChecklistInstanceStatusLabel, formatDate, getTemplateName],
   )
 
   const columns = useMemo(

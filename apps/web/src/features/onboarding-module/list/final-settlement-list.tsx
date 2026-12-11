@@ -19,7 +19,6 @@ import { canDeleteFinalSettlement } from "../lib/onboarding-transitions.js"
 import { useOnboardingLabels } from "../lib/use-onboarding-labels.js"
 import {
   useDeleteFinalSettlementMutation,
-  useEmployeeNames,
   useFinalSettlementListQuery,
   useOnboardingAbilities,
 } from "../onboarding-api.js"
@@ -88,7 +87,6 @@ export function FinalSettlementList({
   const abilities = useOnboardingAbilities(orgId)
   const { getFinalSettlementStatusLabel, formatDate, formatMinorUnits } =
     useOnboardingLabels()
-  const { getEmployeeName } = useEmployeeNames(orgId)
   const deleteMutation = useDeleteFinalSettlementMutation(orgId)
 
   const listError = isError ? (parseApiError(error).message ?? null) : null
@@ -141,10 +139,9 @@ export function FinalSettlementList({
       getStatusLabel: getFinalSettlementStatusLabel,
       formatDate,
       formatMinorUnits,
-      getEmployeeName,
       unknownEmployee: t("table.unknownEmployee"),
     }),
-    [t, getFinalSettlementStatusLabel, formatDate, formatMinorUnits, getEmployeeName],
+    [t, getFinalSettlementStatusLabel, formatDate, formatMinorUnits],
   )
 
   const columns = useMemo(

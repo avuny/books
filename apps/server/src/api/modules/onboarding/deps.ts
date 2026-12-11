@@ -132,6 +132,15 @@ const employeePort: EmployeePort = {
     if (!row) return null
     return { id: row.id, status: row.status as EmployeeStatus }
   },
+  async findEmployeeNames(orgId, employeeIds) {
+    const rows = await getEmployeeRepository().findByIds(orgId, employeeIds)
+    return new Map(
+      rows.map((row) => [
+        row.id,
+        `${row.firstNameEn} ${row.lastNameEn}`,
+      ])
+    )
+  },
 }
 
 /**

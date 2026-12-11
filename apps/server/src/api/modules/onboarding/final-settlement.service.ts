@@ -181,6 +181,24 @@ export function createFinalSettlementService(deps: OnboardingServiceDeps) {
     }
   }
 
+  /**
+   * Employee display names for a page of rows: one port call, no N+1.
+   * The DTO carries the name so the web never joins it from a roster
+   * page (002 review 7604287714 — the client join rendered
+   * "Unknown employee" when the name was not on the options page).
+   */
+  const employeeNames = async (
+    orgId: string,
+    employeeIds: readonly string[]
+  ): Promise<Map<string, string>> =>
+    deps.employee.findEmployeeNames(orgId, [...new Set(employeeIds)])
+
+  const employeeName = async (
+    orgId: string,
+    employeeId: string
+  ): Promise<string | null> =>
+    (await employeeNames(orgId, [employeeId])).get(employeeId) ?? null
+
   /* ---------------------------------------------------------------- create */
 
   async function create(
@@ -234,7 +252,8 @@ export function createFinalSettlementService(deps: OnboardingServiceDeps) {
       row,
       [],
       ZERO_TOTALS,
-      await includeAmounts(actorId, orgId)
+      await includeAmounts(actorId, orgId),
+      await employeeName(orgId, row.employeeId)
     )
     await audit(
       orgId,
@@ -266,7 +285,8 @@ export function createFinalSettlementService(deps: OnboardingServiceDeps) {
         row,
         settlementLines,
         totals,
-        await includeAmounts(actorId, orgId)
+        await includeAmounts(actorId, orgId),
+        await employeeName(orgId, row.employeeId)
       ),
       msg: "Final settlement retrieved",
     })
@@ -315,11 +335,16 @@ export function createFinalSettlementService(deps: OnboardingServiceDeps) {
       rows.map((r) => r.id)
     )
     const showAmounts = await includeAmounts(actorId, orgId)
+    const names = await employeeNames(
+      orgId,
+      rows.map((r) => r.employeeId)
+    )
     const items: FinalSettlementListItemDto[] = rows.map((r) =>
       toFinalSettlementListItemDto(
         r,
         computeSettlementTotals(bySettlement.get(r.id) ?? []),
-        showAmounts
+        showAmounts,
+        names.get(r.employeeId) ?? null
       )
     )
     return ok({
@@ -421,7 +446,8 @@ export function createFinalSettlementService(deps: OnboardingServiceDeps) {
       reviewed,
       settlementLines,
       computeSettlementTotals(settlementLines),
-      await includeAmounts(actorId, orgId)
+      await includeAmounts(actorId, orgId),
+      await employeeName(orgId, reviewed.employeeId)
     )
     await audit(
       orgId,
@@ -501,7 +527,8 @@ export function createFinalSettlementService(deps: OnboardingServiceDeps) {
       approved,
       settlementLines,
       computeSettlementTotals(settlementLines),
-      await includeAmounts(actorId, orgId)
+      await includeAmounts(actorId, orgId),
+      await employeeName(orgId, approved.employeeId)
     )
     await audit(
       orgId,
