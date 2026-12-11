@@ -72,7 +72,7 @@ export function ReceiptView({ receipt }: { receipt: PosSaleReceipt }) {
           {receipt.taxStatus === "TAX_NOT_CONFIGURED" ? (
             // #1041: a sale with no tax configuration says so, so the receipt never reads as a sale where tax
             // was calculated and came to nothing.
-            <div className="flex justify-between"><span>{t("ui.receipt.taxNotConfigured", "Tax not configured")}</span></div>
+            <div className="flex justify-between"><span>{t("ui.receipt.taxNotConfigured")}</span></div>
           ) : null}
           <div className="flex justify-between text-sm font-bold"><span>{t("ui.receipt.total")}</span><span dir="ltr">{money(receipt.total)} {receipt.currency}</span></div>
           <div className="flex justify-between"><span>{t("ui.receipt.paidBy")}</span><span>{receipt.paymentMethod === "CASH" ? t("ui.cash") : t("ui.card")}</span></div>
