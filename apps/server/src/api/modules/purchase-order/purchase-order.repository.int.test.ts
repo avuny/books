@@ -149,6 +149,8 @@ describe("purchase order repository against the database", () => {
       unitId: unit!.id,
       orderedQty: "2",
       orderedBaseQty: "2",
+      unitPrice: 1000,
+      lineNetAmount: 2000,
     })
 
     const detail = await createPurchaseOrderRepository({ db }).findDetail(
