@@ -5,10 +5,10 @@
 | Spec | [SPEC.md](./SPEC.md) v1.0 · 2026-12-04 |
 | Plan | [IMPLEMENTATION-PLAN.md](./IMPLEMENTATION-PLAN.md) |
 | Tests | [TEST-PLAN.md](./TEST-PLAN.md) |
-| Last updated | 2026-12-07 |
-| Status | Planned; read-only repository baseline verified |
+| Last updated | 2026-12-11 |
+| Status | Planned; repository baseline verified. The B0-07 transfer-costing evidence is merged on `dev` and the B0 packet is awaiting owner sign-off |
 | Current phase | B0 — policy and repository preflight |
-| Tasks done | 3 / 48 (read-only discovery only) |
+| Tasks done | 3 / 48 (read-only discovery; B0-07's transfer-costing evidence is merged but the task stays partial until the owner signs the packet off) |
 | Gates passed | 0 / 9 |
 
 ## Delivery tracking
@@ -19,7 +19,7 @@
 
 | Phase / slice | Issue | Current status |
 |---|---:|---|
-| B0 — enterprise policy/preflight | [#657](https://github.com/avuny/books/issues/657) | [~] Partial baseline audit is recorded; issue unassigned |
+| B0 — enterprise policy/preflight | [#657](https://github.com/avuny/books/issues/657) | [~] Baseline audit recorded; B0-07 transfer-costing evidence merged (`ce942354`, `7dc836ab`, `d84d9586`, `d79ee65b`); packet awaiting owner sign-off |
 | B1 — branch contracts/master/MAIN | [#658](https://github.com/avuny/books/issues/658) | [ ] Not started |
 | B2 — warehouse ownership/migration | [#659](https://github.com/avuny/books/issues/659) | [ ] Not started |
 | B3 — member scope/API enforcement | [#660](https://github.com/avuny/books/issues/660) | [ ] Not started |
@@ -39,7 +39,7 @@ Read root and relevant package/app AGENTS.md files, then SPEC sections 0-3 and t
 
 ## Next action
 
-> Assign/claim [B0 issue #657](https://github.com/avuny/books/issues/657). Finish the full enterprise-wide source-to-branch attribution matrix, scope/security audit and read-only migration preflight before B1 starts.
+> Get the owner's B0 sign-off on [B0-PREFLIGHT.md](./B0-PREFLIGHT.md) revision 3. The transfer-costing subtask (B0-07) is evidenced and merged; the packet as a whole is not, because the source-to-branch attribution matrix (B0-04), the member/API scope audit (B0-05) and the read-only migration preflight (B0-08) are still partial and none of them was signed off. Do not read B0-07's merge as B0 acceptance, and do not close [#657](https://github.com/avuny/books/issues/657) on it.
 
 ## Enterprise-wide scope
 
@@ -65,7 +65,7 @@ Operational Branches is an organization-wide operating dimension. Its implementa
 
 | Phase | Title | Gate | Status |
 |---|---|---|---|
-| B0 | Policy and repository preflight | Owner policy + migration preflight approved | [~] #657 — partial baseline only |
+| B0 | Policy and repository preflight | Owner policy + migration preflight approved | [~] #657 — baseline plus merged B0-07 evidence; not signed off |
 | B1 | Branch contracts and master | Service/registry tests pass | [ ] #658 |
 | B2 | Warehouse ownership and MAIN migration | Stock remains unchanged | [ ] #659 |
 | B3 | Member branch scope and API enforcement | Cross-branch API tests pass | [ ] #660 |
@@ -85,7 +85,7 @@ Operational Branches is an organization-wide operating dimension. Its implementa
 | B0-04 | Build source-document branch attribution matrix | Each transaction type has authoritative branch source | [~] Drafted in [B0-PREFLIGHT.md](./B0-PREFLIGHT.md) section 4, awaiting review |
 | B0-05 | Audit member/access scope and role semantics | organization_users + RBAC plan recorded | [~] Drafted in B0-PREFLIGHT.md sections 6 and 11; route inventory only, handler audit moves to B3 |
 | B0-06 | Audit POS/Treasury cash account requirements | Register and payment-account relationship recorded | [~] Facts in B0-PREFLIGHT.md sections 2 and 5; decision OD-2 open |
-| B0-07 | Reconcile inventory transfer/costing code with specs | FIFO and WAC paths evidenced by tests | [~] B0-PREFLIGHT.md section 12; gaps G4 and G5 open |
+| B0-07 | Reconcile inventory transfer/costing code with specs | FIFO and WAC paths evidenced by tests | [~] B0-PREFLIGHT.md section 12 revision 3: the database cases are merged (#1278, #1300, #1302, #1308), G4 and G5 are closed, and the one open item is F7, a spec question about TRANSIT value for a WAC item |
 | B0-08 | Define read-only legacy preflight and access compatibility policy | Report and rollback plan approved | [~] Designed in B0-PREFLIGHT.md section 7, not run, not approved |
 
 ## Decision log
@@ -117,3 +117,4 @@ None.
 | 2026-12-04 | Documentation | SPEC, plan, progress and test plan authored | Documentation only; no code/schema/API or tests changed |
 | 2026-12-07 | B6 planning | Read-only audit of shell, routes, list components, server list routes and query schemas on `dev` `dbc6f59dbd`; owner-confirmed B1/B6 boundary and OD-7 to OD-9 recorded in B6-UX-INTEGRATION-MATRIX.md | Documentation only; no code, schema, API or tests changed |
 | 2026-12-07 | B6 reconciliation | Diffed the B6 matrix against the merged `B1-PLAN.md` section 5.1 and `B4-PLAN.md` (#941): movement rows carry two branches, warehouse-location tree and lookup routes take the filter, costing reports are API-only with no web surface, the five B4 error codes and the fail-open warehouse usage guard (#944) are recorded | Documentation only; no code, schema, API or tests changed |
+| 2026-12-11 | B0-07 transfer costing | Read-only re-check of `dev` `b004aa71`: the merged test file's eight cases (seven plain, one `it.fails` for F7), the four merge commits contained in `dev` (`ce942354`, `7dc836ab`, `d84d9586`, `d79ee65b`), the heads that merged green on every code check (`786a4855`, `a7e25256`, `c9a0c627`, `fc68561e`), and `dev` `b004aa71` at 12 check-runs and 0 failures | Documentation only; no code, schema, API or test changed, no database written |
