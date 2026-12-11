@@ -46,7 +46,11 @@ export interface Catalog {
   org: string
   unitId: string
   warehouseId: string
+  /** The warehouse's own name, so a caller can pick it in a picker instead of trusting the default. */
+  warehouseName: string
   locationId: string
+  /** The stockable bin's own name, as the locations endpoint returns it. */
+  locationName: string
   categoryId: string
   itemId: string
   itemName: string
@@ -80,6 +84,7 @@ export async function seedCatalog(
       name: `Category ${tag}`,
     }
   )
+  const warehouseName = `Warehouse ${tag}`
   const warehouse = await call<IdOnly>(
     request,
     account,
@@ -87,18 +92,23 @@ export async function seedCatalog(
     `/warehouse${org}/warehouses`,
     {
       code: `W${tag}`.slice(0, 12).toUpperCase(),
-      name: `Warehouse ${tag}`,
+      name: warehouseName,
       createDefaultLocation: true,
     }
   )
   // The org may already hold other warehouses, so take the stockable bin of the one just created.
   const locations = await call<
-    Page<IdOnly & { warehouseId?: string; isStockable?: boolean }>
+    Page<
+      IdOnly & { name?: string; warehouseId?: string; isStockable?: boolean }
+    >
   >(request, account, "GET", `/warehouseLocation${org}/locations`)
   const all = Array.isArray(locations) ? locations : (locations.items ?? [])
   const mine = all.filter((l) => l.warehouseId === warehouse.id)
   const location = mine.find((l) => l.isStockable) ?? mine[0]
   if (!location) throw new Error("the warehouse has no default location")
+  if (!location.name) {
+    throw new Error(`the location ${location.id} came back with no name`)
+  }
   const itemName = `Widget ${tag}`
   const item = await call<IdOnly>(
     request,
@@ -121,7 +131,9 @@ export async function seedCatalog(
     org,
     unitId: unit.id,
     warehouseId: warehouse.id,
+    warehouseName,
     locationId: location.id,
+    locationName: location.name,
     categoryId: category.id,
     itemId: item.id,
     itemName,

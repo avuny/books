@@ -59,6 +59,9 @@ const OUT = resolve(WEB_ROOT, process.env.CAPTURE_OUT_DIR ?? "captures")
  * of failing (#1015, `docs/ops/ui-captures.md`).
  */
 const READY_TIMEOUT_MS = 60_000
+// One interaction in a capture. Playwright's action default is no timeout at all, so a picker that
+// never opens hangs the whole group and the log says only "Test timeout"; this names the step.
+const STEP_TIMEOUT_MS = 30_000
 
 /**
  * The screens this app owns that a UI PR can change. Add one entry per screen worth reviewing.
@@ -418,6 +421,130 @@ async function captureAdjustmentDialog(
   }
 }
 
+/**
+ * #1261: the row footer with a batch-tracked item chosen and no batch picked.
+ *
+ * The dialog capture above photographs the empty form, where `stockSnapshots` is empty and the
+ * footer can only render the plain "System quantity" label. #1258 (#994) added the relabelled
+ * figure for a `batchRequired` snapshot and the hint beside it, with unit coverage and no pixels
+ * anywhere in the artifact. This picks the seeded warehouse, item and bin and photographs the
+ * footer, so the artifact carries both states and a reviewer can see the difference the label is
+ * for.
+ *
+ * Its own group, not a second shot inside the operations group: #1291 split the set so one slow
+ * screen cannot cost the rest, and the first attempt at this ran the operations group into its
+ * eight-minute budget and took fifteen images down with it.
+ *
+ * Every action carries a timeout. Playwright's default is none, so a picker that never opens hangs
+ * until the group dies and says nothing; a step timeout names the step in the log instead.
+ */
+async function captureAdjustmentBatchFooter(
+  browser: import("@playwright/test").Browser,
+  base: Base,
+  inventory: Inventory
+) {
+  const { account, organization } = base
+  const { itemName, warehouseName, onHandQuantity } = inventory.adjustment
+  const step = STEP_TIMEOUT_MS
+  for (const locale of LOCALES) {
+    const copyFor = copyLocale("inventory-adjustment", locale)
+    for (const scheme of SCHEMES) {
+      for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
+        const where = `${locale} ${scheme} ${viewportName}`
+        const context = await browser.newContext({
+          viewport,
+          colorScheme: scheme,
+          reducedMotion: "reduce",
+          locale: locale === "ar" ? "ar" : "en-US",
+        })
+        await context.addInitScript(
+          ({ token, lng }) => {
+            localStorage.setItem("accessToken", token)
+            localStorage.setItem("i18nextLng", lng)
+          },
+          { token: account.accessToken, lng: locale }
+        )
+        const page = await context.newPage()
+        await page.goto(
+          `${WEB_URL}/organization/${organization.id}/inventory-adjustments`,
+          { waitUntil: "load" }
+        )
+        await page
+          .getByRole("button", { name: copyFor("list.newButton") })
+          .click({ timeout: step })
+        const dialog = page.getByRole("dialog")
+        await expect(dialog).toBeVisible({ timeout: step })
+
+        // The warehouse first: the location list and the stock snapshot both follow from it, and
+        // the form's default is the organization's first warehouse, which does not hold this
+        // item's stock.
+        console.log(`batch footer ${where}: warehouse`)
+        const warehouseSelect = dialog.locator('[id="warehouseId"]')
+        await warehouseSelect.click({ timeout: step })
+        await page
+          .getByRole("option", { name: warehouseName })
+          .first()
+          .click({ timeout: step })
+        // Prove the picker took it before anything else depends on the warehouse: the location list
+        // and the stock snapshot both follow from it, and a click that lands on the wrong option
+        // would otherwise only show up as a location total of zero.
+        await expect(warehouseSelect).toContainText(warehouseName, {
+          timeout: step,
+        })
+
+        // The item picker is an async combobox: typed into, then chosen from a list portaled to
+        // the document body, so the option is not inside the dialog element.
+        console.log(`batch footer ${where}: item`)
+        const itemSearch = dialog.getByRole("combobox", {
+          name: copyFor("fields.item"),
+        })
+        await itemSearch.click({ timeout: step })
+        await itemSearch.fill(itemName, { timeout: step })
+        await page
+          .getByRole("option", { name: itemName })
+          .first()
+          .click({ timeout: step })
+
+        // No location picker step: choosing the item makes the form select that warehouse's first
+        // stockable bin and ask the API for its snapshot, which is the bin the seed put the stock
+        // in. The first attempt clicked the location picker and waited 30s for an option named
+        // "Main" that never appeared; the footer's own figure is the better proof, so the assert
+        // below is what holds this claim rather than a picker walk.
+        console.log(`batch footer ${where}: footer`)
+        const footer = dialog
+          .getByText(copyFor("fields.systemQuantityLocationTotal"), {
+            exact: false,
+          })
+          .first()
+        await expect(footer).toBeVisible({ timeout: step })
+        await expect(footer).toContainText("50.0000", { timeout: step })
+        const batchHint = dialog
+          .getByText(copyFor("fields.batchRequired"), { exact: false })
+          .first()
+        await expect(batchHint).toBeVisible({ timeout: step })
+        await batchHint.scrollIntoViewIfNeeded({ timeout: step })
+        await page.waitForTimeout(400)
+
+        const file = `${locale}-${scheme}-${viewportName}-${EXTRA_CAPTURES.inventoryAdjustmentDialogBatchRequired.screen}.png`
+        await page.screenshot({ path: resolve(OUT, file) })
+        const { size } = await stat(resolve(OUT, file))
+        shots.push({
+          file,
+          screen: EXTRA_CAPTURES.inventoryAdjustmentDialogBatchRequired.screen,
+          locale,
+          scheme,
+          viewport: viewportName,
+          bytes: size,
+        })
+        console.log(
+          `captured ${locale} ${scheme} ${viewportName} inventory-adjustment-dialog-batch-required (${size} bytes, location total ${onHandQuantity})`
+        )
+        await context.close()
+      }
+    }
+  }
+}
+
 async function captureModulesBlocked(
   browser: import("@playwright/test").Browser,
   base: Base
@@ -666,6 +793,21 @@ test("capture the tenant app: inventory operations", async () => {
     buildScreens(base, inventory, [...GROUP_SCREENS.operations])
   )
   await captureAdjustmentDialog(browser, base)
+  await browser.close()
+  await base.api.dispose()
+})
+
+// #1261, its own group so its own budget: the batch-required footer needs an item chosen in the
+// dialog, which is a picker walk per combo rather than a page load. In the operations group that
+// walk ran the group into its eight-minute budget and the index then reported fifteen images
+// missing, which is the failure #1291 split the set to prevent.
+test("capture the tenant app: adjustment batch footer", async () => {
+  test.setTimeout(GROUP_TIMEOUT_MS)
+  await mkdir(OUT, { recursive: true })
+  const base = await arrangeBase()
+  const inventory = await arrangeInventory(base)
+  const browser = await chromium.launch()
+  await captureAdjustmentBatchFooter(browser, base, inventory)
   await browser.close()
   await base.api.dispose()
 })
