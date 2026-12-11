@@ -1251,11 +1251,13 @@ test.describe("hr performance (real browser, real API, real database)", () => {
         variantPage.getByRole("heading", { name: employeeName }),
       ).toBeVisible()
       await expect(
-        variantPage.getByText(
-          variant.locale === "ar"
-            ? tAr("list.feedbackRequests.title")
-            : t("list.feedbackRequests.title"),
-        ),
+        variantPage
+          .getByText(
+            variant.locale === "ar"
+              ? tAr("list.feedbackRequests.title")
+              : t("list.feedbackRequests.title"),
+          )
+          .first(),
       ).toBeVisible()
       await snap(
         variantPage,
@@ -1416,7 +1418,8 @@ test.describe("hr performance (real browser, real API, real database)", () => {
     }
     await revieweePage.close()
     await managerPage.close()
-    await page.evaluate(() => localStorage.setItem("i18nextLng", "en"))
+    // No trailing locale reset: the owner page never navigated in
+    // this journey, so localStorage access is denied on about:blank.
   })
 
   test("module gate: switch-off refused with blocker codes, then clean switch-off and restore", async ({
