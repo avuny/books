@@ -387,6 +387,32 @@ describe("onboarding routes (integration)", { timeout: 120_000 }, () => {
       )
     })
 
+    it("accepts a template name at the 150-character limit and refuses 151 (#1370)", async () => {
+      const t = buildHarness()
+      const nameEn = "N".repeat(150)
+      const nameAr = "ق".repeat(150)
+
+      const created = await expectOk(
+        await t.api.post<ChecklistTemplateDto>(templatesBase(t.orgId), {
+          json: { type: "ONBOARDING", nameEn, nameAr },
+        }),
+        201
+      )
+      expect(created.nameEn).toBe(nameEn)
+      expect(created.nameAr).toBe(nameAr)
+
+      expectFailure(
+        await t.api.post(templatesBase(t.orgId), {
+          json: {
+            type: "ONBOARDING",
+            nameEn: "N".repeat(151),
+            nameAr: "ق".repeat(151),
+          },
+        }),
+        422
+      )
+    })
+
     it("lists, gets and updates a seeded template, and 404s an unknown one", async () => {
       const templateId = randomUUID()
       const t = buildHarness({
