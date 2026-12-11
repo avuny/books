@@ -5,6 +5,7 @@ import type {
 import type { ProductModuleKey } from "@avuny/contracts/modules"
 import type { DB, Tx } from "@avuny/db"
 import { CAPTURE_MODULE_FACTS } from "./module-facts.capture.js"
+import { onboardingModuleFacts } from "../onboarding/onboarding.module-facts.js"
 
 /**
  * Facts a module reports before it may be switched off (#979), one entry per module key, supplied by
@@ -20,7 +21,17 @@ export type ModuleFactsFn = (
   orgId: string
 ) => Promise<ModuleInUseBlocker[]>
 
-export const MODULE_FACTS: Partial<Record<ProductModuleKey, ModuleFactsFn>> = {}
+export const MODULE_FACTS: Partial<Record<ProductModuleKey, ModuleFactsFn>> = {
+  // hr_onboarding (D-ONB-15, #473): open checklist instances and draft
+  // or reviewed final settlements block switching the module off. The
+  // first registered entry: recruitment's `canDisableRecruitment`
+  // exists but is not registered yet (its PROGRESS records the wiring
+  // as open, #979 owns the machinery); the pattern here is the one
+  // `module-switch.ts` documents — each module registers its own facts
+  // in the PR that adds them, because what counts as "in use" is a
+  // product rule per module.
+  hr_onboarding: onboardingModuleFacts,
+}
 
 /**
  * The capture harness's flag, default-deny: the fixture exists only in an environment that says by

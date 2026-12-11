@@ -37,6 +37,7 @@ export const MODULE_ROUTE_GROUPS: Readonly<
   expenses: ["hr_expenses"],
   inventoryAdjustment: ["inventory"],
   leave: ["hr_leave"],
+  onboarding: ["hr_onboarding"],
   inventoryCosting: ["inventory_costing"],
   inventoryTransfer: ["inventory_advanced"],
   item: ["inventory"],

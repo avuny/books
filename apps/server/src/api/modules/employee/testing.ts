@@ -131,6 +131,17 @@ export function createFakeEmployeeRepository(
       return { ...row }
     },
 
+    async findByIds(
+      orgId: string,
+      ids: readonly string[],
+      _tx?: Tx
+    ): Promise<HrEmployee[]> {
+      if (ids.length === 0) return []
+      return alive(orgId)
+        .filter((r) => ids.includes(r.id))
+        .map((r) => ({ ...r }))
+    },
+
     async findByUserId(
       orgId: string,
       userId: string,

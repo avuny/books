@@ -377,11 +377,6 @@ export const PRODUCT_MODULES = {
     switchable: true,
     defaultOn: true,
     showLocked: true,
-    plannedModules: [
-      "hr_checklist_template",
-      "hr_checklist_instance",
-      "hr_final_settlement",
-    ],
   },
   hr_performance: {
     label: { en: "Performance", ar: "الأداء" },

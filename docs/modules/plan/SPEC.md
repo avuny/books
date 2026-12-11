@@ -149,6 +149,7 @@ All feature keys used across the codebase. Adding a new gated feature means addi
 ### 5.4 No free tier
 - There is no free tier (owner decision, 2026-12-08; see [section 6 of the app types, modes and plans page](../../architecture/APP-TYPES-MODES-PLANS.md)). A new organization starts on a **trial subscription** of the plan the platform admin configures, for the configured length (14 or 30 days).
 - The seeded `free` plan row is **retired in place, not deleted**: hidden from plan selection and marked legacy, but still resolvable, because existing subscriptions and invoices can point at it. An organization already on it keeps working and is not moved. (Tracked in [#1096](https://github.com/avuny/books/issues/1096).)
+  - The catalog seeds it hidden and unpurchasable (`SYSTEM_PLANS` in `packages/contracts/src/entitlement/system-plans.ts`), which reaches a database the seed creates. The seed is insert-only by design, so a database that already has the row public keeps it that way until a data migration retires it; that migration is held with [#1096](https://github.com/avuny/books/issues/1096) for a number from the coordinator.
 - What happens at trial expiry (read only, reads and export open) replaces "Free plan limits are enforced immediately" and is tracked in [#1097](https://github.com/avuny/books/issues/1097); until that lands, the line "Free plan limits are enforced immediately" is superseded and not to be built on.
 
 ---

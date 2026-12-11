@@ -1,6 +1,11 @@
 import { relations } from "drizzle-orm"
 import { hrApplicants } from "./hr-applicants.js"
 import { hrApplications } from "./hr-applications.js"
+import { hrAssetHandovers } from "./hr-asset-handovers.js"
+import { hrChecklistInstanceItems } from "./hr-checklist-instance-items.js"
+import { hrChecklistInstances } from "./hr-checklist-instances.js"
+import { hrChecklistTemplateItems } from "./hr-checklist-template-items.js"
+import { hrChecklistTemplates } from "./hr-checklist-templates.js"
 import { hrEmployeeBankAccounts } from "./hr-employee-bank-accounts.js"
 import { hrEmployeeContracts } from "./hr-employee-contracts.js"
 import { hrEmployeeEmergencyContacts } from "./hr-employee-emergency-contacts.js"
@@ -8,6 +13,8 @@ import { hrEmployeeJobHistory } from "./hr-employee-job-history.js"
 import { hrEmployees } from "./hr-employees.js"
 import { hrExpenseClaimLines } from "./hr-expense-claim-lines.js"
 import { hrExpenseClaims } from "./hr-expense-claims.js"
+import { hrFinalSettlementLines } from "./hr-final-settlement-lines.js"
+import { hrFinalSettlements } from "./hr-final-settlements.js"
 import { hrInterviewFeedback } from "./hr-interview-feedback.js"
 import { hrInterviews } from "./hr-interviews.js"
 import { hrJobOpenings } from "./hr-job-openings.js"
@@ -177,3 +184,86 @@ export const hrOffersRelations = relations(hrOffers, ({ one }) => ({
         references: [hrApplications.orgId, hrApplications.id],
     }),
 }))
+
+// hr_checklist_templates owns their items, hr_checklist_instances owns
+// their items and asset handovers, and hr_final_settlements owns their
+// lines. The children reference the parent through the composite key
+// (org_id, parent_id) -> parent (org_id, id), which is unique via
+// ux_hr_checklist_template_org_id / ux_hr_checklist_instance_org_id /
+// ux_hr_final_settlement_org_id. These are query-time relations only:
+// there is intentionally NO database FK on any template_id /
+// instance_id / settlement_id column — the links are soft references
+// (D-EMP-1), validated by the service — and drizzle relations()
+// never creates a FK. employee_id / template_id / asset_id are soft
+// references too, so there is intentionally no relation to employee,
+// template or extras tables here.
+export const hrChecklistTemplatesRelations = relations(
+    hrChecklistTemplates,
+    ({ many }) => ({
+        items: many(hrChecklistTemplateItems),
+    })
+)
+
+export const hrChecklistTemplateItemsRelations = relations(
+    hrChecklistTemplateItems,
+    ({ one }) => ({
+        template: one(hrChecklistTemplates, {
+            fields: [
+                hrChecklistTemplateItems.orgId,
+                hrChecklistTemplateItems.templateId,
+            ],
+            references: [hrChecklistTemplates.orgId, hrChecklistTemplates.id],
+        }),
+    })
+)
+
+export const hrChecklistInstancesRelations = relations(
+    hrChecklistInstances,
+    ({ many }) => ({
+        items: many(hrChecklistInstanceItems),
+        handovers: many(hrAssetHandovers),
+    })
+)
+
+export const hrChecklistInstanceItemsRelations = relations(
+    hrChecklistInstanceItems,
+    ({ one }) => ({
+        instance: one(hrChecklistInstances, {
+            fields: [
+                hrChecklistInstanceItems.orgId,
+                hrChecklistInstanceItems.instanceId,
+            ],
+            references: [hrChecklistInstances.orgId, hrChecklistInstances.id],
+        }),
+    })
+)
+
+export const hrAssetHandoversRelations = relations(
+    hrAssetHandovers,
+    ({ one }) => ({
+        instance: one(hrChecklistInstances, {
+            fields: [hrAssetHandovers.orgId, hrAssetHandovers.instanceId],
+            references: [hrChecklistInstances.orgId, hrChecklistInstances.id],
+        }),
+    })
+)
+
+export const hrFinalSettlementsRelations = relations(
+    hrFinalSettlements,
+    ({ many }) => ({
+        lines: many(hrFinalSettlementLines),
+    })
+)
+
+export const hrFinalSettlementLinesRelations = relations(
+    hrFinalSettlementLines,
+    ({ one }) => ({
+        settlement: one(hrFinalSettlements, {
+            fields: [
+                hrFinalSettlementLines.orgId,
+                hrFinalSettlementLines.settlementId,
+            ],
+            references: [hrFinalSettlements.orgId, hrFinalSettlements.id],
+        }),
+    })
+)

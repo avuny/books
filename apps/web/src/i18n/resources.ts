@@ -94,6 +94,10 @@ import {
   recruitmentTranslationsEn,
 } from "@avuny/contracts/recruitment"
 import {
+  onboardingTranslationsAr,
+  onboardingTranslationsEn,
+} from "@avuny/contracts/onboarding"
+import {
   selfServiceTranslationsAr,
   selfServiceTranslationsEn,
 } from "@avuny/contracts/self-service"
@@ -213,6 +217,7 @@ export const resources = {
     lead: leadTranslationsEn,
     leave: leaveTranslationsEn,
     recruitment: recruitmentTranslationsEn,
+    onboarding: onboardingTranslationsEn,
     "self-service": selfServiceTranslationsEn,
     opportunity: opportunityTranslationsEn,
     organization: organizationTranslationsEn,
@@ -268,6 +273,7 @@ export const resources = {
     lead: leadTranslationsAr,
     leave: leaveTranslationsAr,
     recruitment: recruitmentTranslationsAr,
+    onboarding: onboardingTranslationsAr,
     "self-service": selfServiceTranslationsAr,
     opportunity: opportunityTranslationsAr,
     organization: organizationTranslationsAr,
