@@ -444,8 +444,7 @@ async function captureAdjustmentBatchFooter(
   inventory: Inventory
 ) {
   const { account, organization } = base
-  const { itemName, warehouseName, locationName, onHandQuantity } =
-    inventory.adjustment
+  const { itemName, warehouseName, onHandQuantity } = inventory.adjustment
   const step = STEP_TIMEOUT_MS
   for (const locale of LOCALES) {
     const copyFor = copyLocale("inventory-adjustment", locale)
@@ -480,11 +479,18 @@ async function captureAdjustmentBatchFooter(
         // the form's default is the organization's first warehouse, which does not hold this
         // item's stock.
         console.log(`batch footer ${where}: warehouse`)
-        await dialog.locator('[id="warehouseId"]').click({ timeout: step })
+        const warehouseSelect = dialog.locator('[id="warehouseId"]')
+        await warehouseSelect.click({ timeout: step })
         await page
           .getByRole("option", { name: warehouseName })
           .first()
           .click({ timeout: step })
+        // Prove the picker took it before anything else depends on the warehouse: the location list
+        // and the stock snapshot both follow from it, and a click that lands on the wrong option
+        // would otherwise only show up as a location total of zero.
+        await expect(warehouseSelect).toContainText(warehouseName, {
+          timeout: step,
+        })
 
         // The item picker is an async combobox: typed into, then chosen from a list portaled to
         // the document body, so the option is not inside the dialog element.
@@ -499,20 +505,11 @@ async function captureAdjustmentBatchFooter(
           .first()
           .click({ timeout: step })
 
-        // Name the bin rather than trusting the form's default: the footer's figure is that bin's
-        // location total, and a bin holding nothing would photograph a zero and prove less.
-        console.log(`batch footer ${where}: location`)
-        await dialog
-          .locator('[id="lines.0.locationId"]')
-          .click({ timeout: step })
-        await page
-          .getByRole("option", { name: locationName, exact: true })
-          .first()
-          .click({ timeout: step })
-
-        // Both halves of #994, by their own copy, and the figure itself: a run that renders the
-        // plain label, or a location total of zero, fails here instead of saving a picture that
-        // looks like the state this capture exists to tell apart.
+        // No location picker step: choosing the item makes the form select that warehouse's first
+        // stockable bin and ask the API for its snapshot, which is the bin the seed put the stock
+        // in. The first attempt clicked the location picker and waited 30s for an option named
+        // "Main" that never appeared; the footer's own figure is the better proof, so the assert
+        // below is what holds this claim rather than a picker walk.
         console.log(`batch footer ${where}: footer`)
         const footer = dialog
           .getByText(copyFor("fields.systemQuantityLocationTotal"), {
