@@ -180,6 +180,11 @@
       "import": "./dist/opportunity/index.js",
       "default": "./dist/opportunity/index.js"
     },
+    "./onboarding": {
+      "types": "./dist/onboarding/index.d.ts",
+      "import": "./dist/onboarding/index.js",
+      "default": "./dist/onboarding/index.js"
+    },
     "./org-structure": {
       "types": "./dist/org-structure/index.d.ts",
       "import": "./dist/org-structure/index.js",

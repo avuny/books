@@ -26,7 +26,7 @@ There is no per-module registry file in the repo. All modules live in `registry.
 | `hr_payroll` | Payroll / الرواتب | hr_core, hr_attendance, hr_leave | accounting: payroll journals are posted when Accounting is on, and posting is refused with a clear code when off | hr_payroll_run, hr_payslip, hr_salary_structure, hr_compensation, hr_rule_set |
 | `hr_expenses` | Expenses and loans / المصروفات والقروض | hr_core | hr_payroll (reimburse and recover through payroll), accounting | hr_expense_claim, hr_advance, hr_loan |
 | `hr_recruitment` | Recruitment / التوظيف | hr_core | none | hr_job_opening, hr_applicant, hr_application, hr_interview, hr_offer |
-| `hr_onboarding` | Onboarding and exit / التعيين والإنهاء | hr_core | hr_payroll and hr_leave (settlement), hr_expenses (recoveries), accounting | hr_checklist_template, hr_checklist_instance, hr_final_settlement |
+| `hr_onboarding` | Onboarding and exit / التعيين والإنهاء | hr_core | hr_payroll and hr_leave (settlement), hr_expenses (recoveries), accounting | none — built in #473 |
 | `hr_performance` | Performance / الأداء | hr_core | none | hr_goal, hr_review_cycle, hr_review |
 | `hr_training` | Training / التدريب | hr_core | none | hr_course, hr_training_session, hr_enrollment, hr_certification |
 | `hr_self_service` | My HR / موارد بشرية الخاصة بي | hr_core | each owning HR module (a card shows only when its module is on) | hr_self |
@@ -60,8 +60,8 @@ Event naming follows the registry: an action with `event: "approved"` on resourc
 | `hr_loan` | `hr_expenses` | `/hr/loans` | list:hr_loan create:hr_loan read:hr_loan update:hr_loan approve:hr_loan (hr_advance has the same actions, shown as a tab) |
 | `hr_job_opening` | `hr_recruitment` | `/hr/recruitment` | list:hr_job_opening create:hr_job_opening read:hr_job_opening update:hr_job_opening delete:hr_job_opening |
 | `hr_applicant` | `hr_recruitment` | `/hr/applicants` | list:hr_applicant create:hr_applicant read:hr_applicant update:hr_applicant delete:hr_applicant (hr_application, hr_interview, hr_offer are tabs) |
-| `hr_checklist_instance` | `hr_onboarding` | `/hr/checklists` | list:hr_checklist_instance create:hr_checklist_instance read:hr_checklist_instance update:hr_checklist_instance |
-| `hr_final_settlement` | `hr_onboarding` | `/hr/settlements` | list:hr_final_settlement create:hr_final_settlement read:hr_final_settlement review:hr_final_settlement approve:hr_final_settlement |
+| `hr_checklist_instance` | `hr_onboarding` | `/hr/checklists` | list:hr-checklist-instance create:hr-checklist-instance read:hr-checklist-instance update:hr-checklist-instance delete:hr-checklist-instance (hr_checklist_template is a tab; item complete/skip/reopen and cancel are logged events, not grantable) |
+| `hr_final_settlement` | `hr_onboarding` | `/hr/settlements` | list:hr-final-settlement create:hr-final-settlement read:hr-final-settlement update:hr-final-settlement delete:hr-final-settlement review:hr-final-settlement approve:hr-final-settlement post:hr-final-settlement read_sensitive:hr-final-settlement read_all:hr-final-settlement |
 | `hr_review` | `hr_performance` | `/hr/reviews` | list:hr_review create:hr_review read:hr_review update:hr_review read_all:hr_review close:hr_review |
 | `hr_goal` | `hr_performance` | `/hr/goals` | list:hr_goal create:hr_goal read:hr_goal update:hr_goal delete:hr_goal |
 | `hr_course` | `hr_training` | `/hr/training` | list:hr_course create:hr_course read:hr_course update:hr_course delete:hr_course (hr_training_session, hr_enrollment are tabs) |
@@ -88,9 +88,9 @@ Resources without their own sidebar item:
 | `hr_training_session` | `hr_training` | none (tab or sub-resource) | CRUD |
 | `hr_enrollment` | `hr_training` | none (tab or sub-resource) | CRUD |
 
-Action events (logged as `<resource>.<event>`, proposal): `created`, `updated`, `deleted` from CRUD, plus `terminated` (employee), `activated` and `signed_off` (hr_rule_set), `calculated`, `approved`, `posted`, `reversed` (hr_payroll_run), `approved` and `reimbursed` (hr_expense_claim), `approved` (hr_loan, hr_advance, hr_leave_request, hr_offer, hr_final_settlement), `closed` (hr_review, hr_review_cycle), `generated` (hr_letter), `corrected` (hr_attendance). Read-only actions and sensitive reads have no event, except `read_sensitive` on employee, hr_compensation, hr_grade and hr_payslip when the optional access log is on (D-HR-21).
+Action events (logged as `<resource>.<event>`, proposal): `created`, `updated`, `deleted` from CRUD, plus `terminated` (employee), `activated` and `signed_off` (hr_rule_set), `calculated`, `approved`, `posted`, `reversed` (hr_payroll_run), `approved` and `reimbursed` (hr_expense_claim), `approved` (hr_loan, hr_advance, hr_leave_request, hr_offer, hr_final_settlement), `reviewed` and `posted` (hr_final_settlement), `item_completed`, `item_skipped`, `item_reopened`, `cancelled` (hr_checklist_instance), `closed` (hr_review, hr_review_cycle), `generated` (hr_letter), `corrected` (hr_attendance). Read-only actions and sensitive reads have no event, except `read_sensitive` on employee, hr_compensation, hr_grade and hr_payslip when the optional access log is on (D-HR-21).
 
-Sensitive permission actions: `read_sensitive:employee`, `read_sensitive:hr_compensation`, `read_sensitive:hr-grade`, and `read:hr_payslip` for payslips. Default grants for built-in roles are proposals in D-HR-22.
+Sensitive permission actions: `read_sensitive:employee`, `read_sensitive:hr_compensation`, `read_sensitive:hr-grade`, `read_sensitive:hr-final-settlement`, and `read:hr_payslip` for payslips. Default grants for built-in roles are proposals in D-HR-22.
 
 ## 5. Domain events (platform spec section 10)
 These are the cross-module events in `MODULAR-MULTI-INDUSTRY-PLATFORM.md` format. They are separate from activity-log event names. The event bus and outbox in that spec are not in the repo today (Phase 0 checks), so v1 calls the accounting service through `HrPostingPort` in the same transaction, and these names are reserved for when the bus exists.

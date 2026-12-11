@@ -40,7 +40,7 @@ function assertLocalTestDatabase(): void {
 }
 
 /**
- * Enables hr_core, hr_attendance, hr_leave, hr_expenses, hr_self_service, hr_recruitment and accounting
+ * Enables hr_core, hr_attendance, hr_leave, hr_expenses, hr_self_service, hr_recruitment, hr_onboarding and accounting
  * for one e2e organization directly in the CI test database, in e2e
  * support code only (Bot-001 decision, #479 comment 7379895270). No new
  * HTTP endpoint, no plan change, nothing in production code: it spawns
@@ -67,6 +67,8 @@ function assertLocalTestDatabase(): void {
  * home and its profile-change-request writes are effective.
  * hr_recruitment (dependsOn hr_core) is enabled as well so the job
  * openings / applicants journeys are effective (#472).
+ * hr_onboarding (dependsOn hr_core) is enabled as well so the
+ * checklists / settlements journeys are effective (#473).
  *
  * A caller may pass a subset instead — e.g. `["hr_core"]` for a test
  * that needs an org-structure position while hr_recruitment stays
