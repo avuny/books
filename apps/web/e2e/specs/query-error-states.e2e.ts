@@ -556,7 +556,7 @@ test("a failed refetch on a multi-table screen banners and retries only its own 
   const firstCode = `E2E-${uniqueId()}`.slice(0, 32)
   const firstName = `E2E Calendar ${uniqueId()}`
   const seeded = await request.post(
-    `${API_URL}/attendance/organizations/${org.id}/hr/holiday-calendars`,
+    `${API_URL}/api/attendance/organizations/${org.id}/hr/holiday-calendars`,
     {
       data: { code: firstCode, nameEn: firstName, nameAr: "تقويم اختبار" },
       headers: { authorization: `Bearer ${account.accessToken}` },
