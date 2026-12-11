@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "build": "turbo build",
-    "dev": "turbo dev --concurrency=20",
+    "dev": "turbo dev --concurrency=20 --ui=stream",
     "lint": "turbo lint",
     "format": "turbo format",
     "typecheck": "turbo typecheck",
