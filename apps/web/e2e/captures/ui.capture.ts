@@ -76,7 +76,18 @@ const STEP_TIMEOUT_MS = 30_000
  * route nobody decided about: `scripts/capture-coverage.ts` fails the captures job when a pull
  * request adds one, so a new screen announces itself instead of hiding behind images of other pages.
  */
-export const NOT_CAPTURED: { prefix: string; reason: string }[] = []
+export const NOT_CAPTURED: { prefix: string; reason: string }[] = [
+  {
+    prefix: "/organization/$orgId/hr/training",
+    reason:
+      "HR training screens are photographed by the hr-training e2e journeys (en + ar screenshot pair per acceptance criterion in the Playwright artifact, performance precedent); the course detail route also needs a seeded course this harness does not create (#475).",
+  },
+  {
+    prefix: "/organization/$orgId/hr/certifications",
+    reason:
+      "HR certification screens are photographed by the hr-training e2e journeys (en + ar screenshot pair per acceptance criterion in the Playwright artifact, performance precedent); the certification detail route also needs a seeded certification this harness does not create (#475).",
+  },
+]
 
 /**
  * One capture test per group of screens (#1291). The set used to be a single test, so a slow

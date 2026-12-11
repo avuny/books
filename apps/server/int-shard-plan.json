@@ -108,6 +108,7 @@
     "src/api/modules/sync/__tests__/sync.routes.int.test.ts": 6.1,
     "src/api/modules/tax/tax.int.test.ts": 6.8,
     "src/api/modules/tax/tax.routes.int.test.ts": 18.0,
+    "src/api/modules/training/training.int.test.ts": 10.2,
     "src/api/modules/unit-collection/unit-collection.guard.int.test.ts": 10.2,
     "src/api/modules/unit-conversion/unit-conversion.routes.int.test.ts": 18.5,
     "src/api/modules/vendor-bill/vendor-bill.routes.int.test.ts": 10.2,

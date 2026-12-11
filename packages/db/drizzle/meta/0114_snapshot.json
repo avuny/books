@@ -1,6 +1,6 @@
 {
-  "id": "e38820c8-d524-4618-9a1e-cca24cd8ab05",
-  "prevId": "a8de412b-c5f3-49a4-a229-c21f00869420",
+  "id": "26f5701c-4f0b-464e-b006-f821b5ef78bf",
+  "prevId": "9f09a8c5-b84e-5956-b7a6-00cc3356e75a",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -3190,7 +3190,7 @@
       "checkConstraints": {
         "ck_attachment_target_type": {
           "name": "ck_attachment_target_type",
-          "value": "\"attachments\".\"target_type\" in ('sales_invoice', 'vendor_bill', 'item', 'party', 'hr_expense_claim', 'hr_applicant')"
+          "value": "\"attachments\".\"target_type\" in ('sales_invoice', 'vendor_bill', 'item', 'party', 'hr_expense_claim', 'hr_applicant', 'hr_certification')"
         },
         "ck_attachment_status": {
           "name": "ck_attachment_status",
@@ -47678,6 +47678,1147 @@
         "ck_hr_review_revision_reason_len": {
           "name": "ck_hr_review_revision_reason_len",
           "value": "char_length(\"hr_review_revisions\".\"reason\") BETWEEN 1 AND 2000"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.hr_courses": {
+      "name": "hr_courses",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "org_id": {
+          "name": "org_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "code": {
+          "name": "code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name_en": {
+          "name": "name_en",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name_ar": {
+          "name": "name_ar",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "description_en": {
+          "name": "description_en",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "description_ar": {
+          "name": "description_ar",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "duration_minutes": {
+          "name": "duration_minutes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "provider_name": {
+          "name": "provider_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "mandatory": {
+          "name": "mandatory",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "validity_months": {
+          "name": "validity_months",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'ACTIVE'"
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "deleted_at": {
+          "name": "deleted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "ux_hr_course_org_code": {
+          "name": "ux_hr_course_org_code",
+          "columns": [
+            {
+              "expression": "org_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "lower(\"code\")",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "ix_hr_course_org_status": {
+          "name": "ix_hr_course_org_status",
+          "columns": [
+            {
+              "expression": "org_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "ix_hr_course_org_mandatory": {
+          "name": "ix_hr_course_org_mandatory",
+          "columns": [
+            {
+              "expression": "org_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "mandatory",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "hr_courses_org_id_organizations_id_fk": {
+          "name": "hr_courses_org_id_organizations_id_fk",
+          "tableFrom": "hr_courses",
+          "tableTo": "organizations",
+          "columnsFrom": [
+            "org_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "ux_hr_course_org_id": {
+          "name": "ux_hr_course_org_id",
+          "nullsNotDistinct": false,
+          "columns": [
+            "org_id",
+            "id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "ck_hr_course_status": {
+          "name": "ck_hr_course_status",
+          "value": "\"hr_courses\".\"status\" IN ('ACTIVE', 'ARCHIVED')"
+        },
+        "ck_hr_course_code_len": {
+          "name": "ck_hr_course_code_len",
+          "value": "char_length(\"hr_courses\".\"code\") BETWEEN 1 AND 50"
+        },
+        "ck_hr_course_name_en_len": {
+          "name": "ck_hr_course_name_en_len",
+          "value": "char_length(\"hr_courses\".\"name_en\") BETWEEN 1 AND 200"
+        },
+        "ck_hr_course_name_ar_len": {
+          "name": "ck_hr_course_name_ar_len",
+          "value": "char_length(\"hr_courses\".\"name_ar\") BETWEEN 1 AND 200"
+        },
+        "ck_hr_course_description_en_len": {
+          "name": "ck_hr_course_description_en_len",
+          "value": "char_length(\"hr_courses\".\"description_en\") BETWEEN 0 AND 2000"
+        },
+        "ck_hr_course_description_ar_len": {
+          "name": "ck_hr_course_description_ar_len",
+          "value": "char_length(\"hr_courses\".\"description_ar\") BETWEEN 0 AND 2000"
+        },
+        "ck_hr_course_provider_name_len": {
+          "name": "ck_hr_course_provider_name_len",
+          "value": "char_length(\"hr_courses\".\"provider_name\") BETWEEN 0 AND 200"
+        },
+        "ck_hr_course_duration_minutes": {
+          "name": "ck_hr_course_duration_minutes",
+          "value": "\"hr_courses\".\"duration_minutes\" BETWEEN 1 AND 100000"
+        },
+        "ck_hr_course_validity_months": {
+          "name": "ck_hr_course_validity_months",
+          "value": "\"hr_courses\".\"validity_months\" IS NULL OR \"hr_courses\".\"validity_months\" BETWEEN 1 AND 600"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.hr_training_sessions": {
+      "name": "hr_training_sessions",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "org_id": {
+          "name": "org_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "course_id": {
+          "name": "course_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "title_en": {
+          "name": "title_en",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "title_ar": {
+          "name": "title_ar",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "starts_at": {
+          "name": "starts_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ends_at": {
+          "name": "ends_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "location": {
+          "name": "location",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "capacity": {
+          "name": "capacity",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "trainer_employee_id": {
+          "name": "trainer_employee_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "trainer_name": {
+          "name": "trainer_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'DRAFT'"
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "deleted_at": {
+          "name": "deleted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "ix_hr_training_session_org_course": {
+          "name": "ix_hr_training_session_org_course",
+          "columns": [
+            {
+              "expression": "org_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "course_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "ix_hr_training_session_org_status": {
+          "name": "ix_hr_training_session_org_status",
+          "columns": [
+            {
+              "expression": "org_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "starts_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "ix_hr_training_session_org_starts": {
+          "name": "ix_hr_training_session_org_starts",
+          "columns": [
+            {
+              "expression": "org_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "starts_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "hr_training_sessions_org_id_organizations_id_fk": {
+          "name": "hr_training_sessions_org_id_organizations_id_fk",
+          "tableFrom": "hr_training_sessions",
+          "tableTo": "organizations",
+          "columnsFrom": [
+            "org_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "ux_hr_training_session_org_id": {
+          "name": "ux_hr_training_session_org_id",
+          "nullsNotDistinct": false,
+          "columns": [
+            "org_id",
+            "id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "ck_hr_training_session_status": {
+          "name": "ck_hr_training_session_status",
+          "value": "\"hr_training_sessions\".\"status\" IN ('DRAFT', 'SCHEDULED', 'COMPLETED', 'CANCELLED')"
+        },
+        "ck_hr_training_session_title_en_len": {
+          "name": "ck_hr_training_session_title_en_len",
+          "value": "char_length(\"hr_training_sessions\".\"title_en\") BETWEEN 0 AND 200"
+        },
+        "ck_hr_training_session_title_ar_len": {
+          "name": "ck_hr_training_session_title_ar_len",
+          "value": "char_length(\"hr_training_sessions\".\"title_ar\") BETWEEN 0 AND 200"
+        },
+        "ck_hr_training_session_location_len": {
+          "name": "ck_hr_training_session_location_len",
+          "value": "char_length(\"hr_training_sessions\".\"location\") BETWEEN 0 AND 200"
+        },
+        "ck_hr_training_session_trainer_name_len": {
+          "name": "ck_hr_training_session_trainer_name_len",
+          "value": "char_length(\"hr_training_sessions\".\"trainer_name\") BETWEEN 0 AND 200"
+        },
+        "ck_hr_training_session_capacity": {
+          "name": "ck_hr_training_session_capacity",
+          "value": "\"hr_training_sessions\".\"capacity\" BETWEEN 1 AND 100000"
+        },
+        "ck_hr_training_session_period": {
+          "name": "ck_hr_training_session_period",
+          "value": "\"hr_training_sessions\".\"ends_at\" > \"hr_training_sessions\".\"starts_at\""
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.hr_enrollments": {
+      "name": "hr_enrollments",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "org_id": {
+          "name": "org_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "session_id": {
+          "name": "session_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "employee_id": {
+          "name": "employee_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'ENROLLED'"
+        },
+        "result": {
+          "name": "result",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "notes": {
+          "name": "notes",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "deleted_at": {
+          "name": "deleted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "ux_hr_enrollment_org_session_employee_active": {
+          "name": "ux_hr_enrollment_org_session_employee_active",
+          "columns": [
+            {
+              "expression": "org_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "session_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "employee_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {},
+          "where": "\"hr_enrollments\".\"status\" <> 'CANCELLED' and \"hr_enrollments\".\"deleted_at\" is null"
+        },
+        "ix_hr_enrollment_org_session": {
+          "name": "ix_hr_enrollment_org_session",
+          "columns": [
+            {
+              "expression": "org_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "session_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "ix_hr_enrollment_org_employee": {
+          "name": "ix_hr_enrollment_org_employee",
+          "columns": [
+            {
+              "expression": "org_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "employee_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "hr_enrollments_org_id_organizations_id_fk": {
+          "name": "hr_enrollments_org_id_organizations_id_fk",
+          "tableFrom": "hr_enrollments",
+          "tableTo": "organizations",
+          "columnsFrom": [
+            "org_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "ux_hr_enrollment_org_id": {
+          "name": "ux_hr_enrollment_org_id",
+          "nullsNotDistinct": false,
+          "columns": [
+            "org_id",
+            "id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "ck_hr_enrollment_status": {
+          "name": "ck_hr_enrollment_status",
+          "value": "\"hr_enrollments\".\"status\" IN ('ENROLLED', 'ATTENDED', 'ABSENT', 'CANCELLED')"
+        },
+        "ck_hr_enrollment_result": {
+          "name": "ck_hr_enrollment_result",
+          "value": "\"hr_enrollments\".\"result\" IS NULL OR \"hr_enrollments\".\"result\" IN ('PASSED', 'FAILED')"
+        },
+        "ck_hr_enrollment_result_attended": {
+          "name": "ck_hr_enrollment_result_attended",
+          "value": "\"hr_enrollments\".\"result\" IS NULL OR \"hr_enrollments\".\"status\" = 'ATTENDED'"
+        },
+        "ck_hr_enrollment_notes_len": {
+          "name": "ck_hr_enrollment_notes_len",
+          "value": "char_length(\"hr_enrollments\".\"notes\") BETWEEN 0 AND 2000"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.hr_certifications": {
+      "name": "hr_certifications",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "org_id": {
+          "name": "org_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "employee_id": {
+          "name": "employee_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "course_id": {
+          "name": "course_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "name_en": {
+          "name": "name_en",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "name_ar": {
+          "name": "name_ar",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "certificate_number": {
+          "name": "certificate_number",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "issued_on": {
+          "name": "issued_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "expires_on": {
+          "name": "expires_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "revoked_at": {
+          "name": "revoked_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "revoked_reason": {
+          "name": "revoked_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "deleted_at": {
+          "name": "deleted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "ix_hr_certification_org_employee": {
+          "name": "ix_hr_certification_org_employee",
+          "columns": [
+            {
+              "expression": "org_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "employee_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "ix_hr_certification_org_course": {
+          "name": "ix_hr_certification_org_course",
+          "columns": [
+            {
+              "expression": "org_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "course_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "ix_hr_certification_org_expires": {
+          "name": "ix_hr_certification_org_expires",
+          "columns": [
+            {
+              "expression": "org_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "expires_on",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "ix_hr_certification_org_employee_course": {
+          "name": "ix_hr_certification_org_employee_course",
+          "columns": [
+            {
+              "expression": "org_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "employee_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "course_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "hr_certifications_org_id_organizations_id_fk": {
+          "name": "hr_certifications_org_id_organizations_id_fk",
+          "tableFrom": "hr_certifications",
+          "tableTo": "organizations",
+          "columnsFrom": [
+            "org_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "ux_hr_certification_org_id": {
+          "name": "ux_hr_certification_org_id",
+          "nullsNotDistinct": false,
+          "columns": [
+            "org_id",
+            "id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "ck_hr_certification_name_en_len": {
+          "name": "ck_hr_certification_name_en_len",
+          "value": "char_length(\"hr_certifications\".\"name_en\") BETWEEN 0 AND 200"
+        },
+        "ck_hr_certification_name_ar_len": {
+          "name": "ck_hr_certification_name_ar_len",
+          "value": "char_length(\"hr_certifications\".\"name_ar\") BETWEEN 0 AND 200"
+        },
+        "ck_hr_certification_number_len": {
+          "name": "ck_hr_certification_number_len",
+          "value": "char_length(\"hr_certifications\".\"certificate_number\") BETWEEN 0 AND 100"
+        },
+        "ck_hr_certification_revoked_reason_len": {
+          "name": "ck_hr_certification_revoked_reason_len",
+          "value": "char_length(\"hr_certifications\".\"revoked_reason\") BETWEEN 0 AND 2000"
+        },
+        "ck_hr_certification_course_or_name": {
+          "name": "ck_hr_certification_course_or_name",
+          "value": "\"hr_certifications\".\"course_id\" IS NOT NULL OR \"hr_certifications\".\"name_en\" IS NOT NULL OR \"hr_certifications\".\"name_ar\" IS NOT NULL"
+        },
+        "ck_hr_certification_expiry": {
+          "name": "ck_hr_certification_expiry",
+          "value": "\"hr_certifications\".\"expires_on\" IS NULL OR \"hr_certifications\".\"expires_on\" >= \"hr_certifications\".\"issued_on\""
+        },
+        "ck_hr_certification_revoked_reason": {
+          "name": "ck_hr_certification_revoked_reason",
+          "value": "\"hr_certifications\".\"revoked_reason\" IS NULL OR \"hr_certifications\".\"revoked_at\" IS NOT NULL"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.hr_certification_reminders": {
+      "name": "hr_certification_reminders",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "org_id": {
+          "name": "org_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "certification_id": {
+          "name": "certification_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "employee_id": {
+          "name": "employee_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "lead_days": {
+          "name": "lead_days",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "expires_on": {
+          "name": "expires_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'PENDING'"
+        },
+        "notified_at": {
+          "name": "notified_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "deleted_at": {
+          "name": "deleted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "ix_hr_certification_reminder_org_cert": {
+          "name": "ix_hr_certification_reminder_org_cert",
+          "columns": [
+            {
+              "expression": "org_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "certification_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "ix_hr_certification_reminder_org_employee": {
+          "name": "ix_hr_certification_reminder_org_employee",
+          "columns": [
+            {
+              "expression": "org_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "employee_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "ix_hr_certification_reminder_org_status_expires": {
+          "name": "ix_hr_certification_reminder_org_status_expires",
+          "columns": [
+            {
+              "expression": "org_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "expires_on",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "hr_certification_reminders_org_id_organizations_id_fk": {
+          "name": "hr_certification_reminders_org_id_organizations_id_fk",
+          "tableFrom": "hr_certification_reminders",
+          "tableTo": "organizations",
+          "columnsFrom": [
+            "org_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "ux_hr_certification_reminder_org_id": {
+          "name": "ux_hr_certification_reminder_org_id",
+          "nullsNotDistinct": false,
+          "columns": [
+            "org_id",
+            "id"
+          ]
+        },
+        "ux_hr_certification_reminder_org_cert_lead_expiry": {
+          "name": "ux_hr_certification_reminder_org_cert_lead_expiry",
+          "nullsNotDistinct": false,
+          "columns": [
+            "org_id",
+            "certification_id",
+            "lead_days",
+            "expires_on"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "ck_hr_certification_reminder_status": {
+          "name": "ck_hr_certification_reminder_status",
+          "value": "\"hr_certification_reminders\".\"status\" IN ('PENDING', 'SENT', 'CANCELLED')"
+        },
+        "ck_hr_certification_reminder_lead_days": {
+          "name": "ck_hr_certification_reminder_lead_days",
+          "value": "\"hr_certification_reminders\".\"lead_days\" BETWEEN 0 AND 365"
         }
       },
       "isRLSEnabled": false

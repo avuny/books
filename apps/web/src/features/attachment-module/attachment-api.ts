@@ -22,12 +22,16 @@ const READ: Record<string, string> = {
   // Receipts on an expense claim (HR 07, #470): the attachments
   // module stores the bytes; HR never stores file bytes (EXP-04).
   hr_expense_claim: "read:hr-expense-claim",
+  // Certificate documents (HR 11, #475, D-TRN-7): the attachments
+  // module stores the bytes; HR never stores file bytes.
+  hr_certification: "read:hr-certification",
 }
 const WRITE: Record<string, string> = {
   sales_invoice: "update:sales-invoice",
   vendor_bill: "update:vendor-bill",
   item: "update:item",
   hr_expense_claim: "update:hr-expense-claim",
+  hr_certification: "update:hr-certification",
 }
 
 const listKey = (orgId: string, type: string, id: string) =>

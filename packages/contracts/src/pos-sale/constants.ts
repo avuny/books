@@ -18,9 +18,12 @@ export const POS_SALE_PAYMENT_METHODS = ["CASH", "CARD"] as const
 export type PosSalePaymentMethod = (typeof POS_SALE_PAYMENT_METHODS)[number]
 
 /**
- * Whether the sale's tax came from the organization's own classification (#1041, owner decision 2026-12-11
- * 12:39 EET, Telegram 95515024). `TAX_NOT_CONFIGURED` is a recorded state, never a zero: the sale is allowed,
- * and the receipt says the organization has no tax configuration rather than showing a tax line of nothing.
+ * Whether the sale's tax came from the organization's own classification. `TAX_NOT_CONFIGURED` is a recorded
+ * state, never a zero: the sale is allowed, and the receipt says the organization has no tax configuration
+ * rather than showing a tax line of nothing.
+ *
+ * The rule behind it is section 3 of `docs/modules/tax/CLASSIFICATION.md` (missing configuration must never
+ * resolve to zero) and the behaviour proposed on #1041.
  */
 export const POS_SALE_TAX_STATUSES = ["TAX_RESOLVED", "TAX_NOT_CONFIGURED"] as const
 export type PosSaleTaxStatus = (typeof POS_SALE_TAX_STATUSES)[number]

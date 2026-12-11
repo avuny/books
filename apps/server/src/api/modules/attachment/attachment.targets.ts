@@ -4,6 +4,7 @@ import {
   and,
   eq,
   hrApplicants,
+  hrCertifications,
   hrExpenseClaims,
   salesInvoices,
   items,
@@ -86,6 +87,26 @@ export const ATTACHMENT_TARGETS: Partial<
         .select({ id: hrApplicants.id })
         .from(hrApplicants)
         .where(and(eq(hrApplicants.orgId, orgId), eq(hrApplicants.id, id)))
+      return !!r
+    },
+  },
+  // HR training (issue #475, D-TRN-7): certificate documents attach
+  // to a certification. Reading or downloading needs `read` on the
+  // certification; adding, deleting or restoring needs `update`. No
+  // file bytes live in HR tables.
+  hr_certification: {
+    read: "read:hr-certification",
+    write: "update:hr-certification",
+    async exists(db, orgId, id) {
+      const [r] = await db
+        .select({ id: hrCertifications.id })
+        .from(hrCertifications)
+        .where(
+          and(
+            eq(hrCertifications.orgId, orgId),
+            eq(hrCertifications.id, id)
+          )
+        )
       return !!r
     },
   },

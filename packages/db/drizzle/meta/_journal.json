@@ -905,11 +905,20 @@
       "tag": "0112_hr_performance",
       "breakpoints": true
     },
+
     {
       "idx": 113,
       "version": "7",
-      "when": 1796990000000,
-      "tag": "0113_pos_sale_tax_status",
+      "when": 1796978067750,
+      "tag": "0113_hr_training",
+      "breakpoints": true
+    },
+
+    {
+      "idx": 114,
+      "version": "7",
+      "when": 1797000000000,
+      "tag": "0114_pos_sale_tax_status",
       "breakpoints": true
     }
   ]

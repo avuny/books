@@ -25,6 +25,8 @@ import { loadTestEnv } from "./env.js"
 // checklists / settlements journeys are effective (#473).
 // hr_performance (dependsOn hr_core) is enabled as well so the
 // reviews / goals journeys are effective (#474).
+// hr_training (dependsOn hr_core) is enabled as well so the
+// training / certifications journeys are effective (#475).
 //
 // Enabling accounting alone is NOT enough for the postings: give, disburse,
 // approve, reimburse, settle and recover resolve their mapping keys
@@ -63,6 +65,7 @@ const {
   enableHrPerformance,
   enableHrRecruitment,
   enableHrSelfService,
+  enableHrTraining,
 } = await import("./factories.js")
 const { recomputeEntitlements } = await import("@avuny/entitlements")
 
@@ -90,6 +93,7 @@ const ALL_MODULES = [
   "hr_onboarding",
   "hr_performance",
   "hr_self_service",
+  "hr_training",
   "accounting",
 ] as const
 type ModuleKey = (typeof ALL_MODULES)[number]
@@ -115,6 +119,7 @@ const enablers: Record<ModuleKey, (orgId: string) => Promise<unknown>> = {
   hr_onboarding: enableHrOnboarding,
   hr_performance: enableHrPerformance,
   hr_self_service: enableHrSelfService,
+  hr_training: enableHrTraining,
   accounting: enableAccountingForPosting,
 }
 for (const key of modules) await enablers[key](orgId)

@@ -391,12 +391,6 @@ export const PRODUCT_MODULES = {
     switchable: true,
     defaultOn: true,
     showLocked: true,
-    plannedModules: [
-      "hr_course",
-      "hr_training_session",
-      "hr_enrollment",
-      "hr_certification",
-    ],
   },
   hr_self_service: {
     label: { en: "My HR", ar: "موارد بشرية الخاصة بي" },

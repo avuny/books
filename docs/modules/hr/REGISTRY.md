@@ -28,7 +28,7 @@ There is no per-module registry file in the repo. All modules live in `registry.
 | `hr_recruitment` | Recruitment / التوظيف | hr_core | none | hr_job_opening, hr_applicant, hr_application, hr_interview, hr_offer |
 | `hr_onboarding` | Onboarding and exit / التعيين والإنهاء | hr_core | hr_payroll and hr_leave (settlement), hr_expenses (recoveries), accounting | none — built in #473 |
 | `hr_performance` | Performance / الأداء | hr_core | none | none — built in #474 |
-| `hr_training` | Training / التدريب | hr_core | none | hr_course, hr_training_session, hr_enrollment, hr_certification |
+| `hr_training` | Training / التدريب | hr_core | none | none — built in #475 |
 | `hr_self_service` | My HR / موارد بشرية الخاصة بي | hr_core | each owning HR module (a card shows only when its module is on) | hr_self |
 | `hr_reports` | HR reports / تقارير الموارد البشرية | hr_core | every module a report reads | hr_report |
 | `hr_extras` | HR extras / إضافات الموارد البشرية | hr_core | none | hr_asset, hr_letter, hr_disciplinary |
@@ -64,8 +64,8 @@ Event naming follows the registry: an action with `event: "approved"` on resourc
 | `hr_final_settlement` | `hr_onboarding` | `/hr/settlements` | list:hr-final-settlement create:hr-final-settlement read:hr-final-settlement update:hr-final-settlement delete:hr-final-settlement review:hr-final-settlement approve:hr-final-settlement post:hr-final-settlement read_sensitive:hr-final-settlement read_all:hr-final-settlement |
 | `hr_review` | `hr_performance` | `/hr/reviews` | list:hr-review create:hr-review read:hr-review update:hr-review delete:hr-review read_all:hr-review close:hr-review (hr_review_cycle is a tab; hr_review_template and hr_feedback_request are nested rows) |
 | `hr_goal` | `hr_performance` | `/hr/goals` | list:hr-goal create:hr-goal read:hr-goal update:hr-goal delete:hr-goal |
-| `hr_course` | `hr_training` | `/hr/training` | list:hr_course create:hr_course read:hr_course update:hr_course delete:hr_course (hr_training_session, hr_enrollment are tabs) |
-| `hr_certification` | `hr_training` | `/hr/certifications` | list:hr_certification create:hr_certification read:hr_certification update:hr_certification delete:hr_certification |
+| `hr_course` | `hr_training` | `/hr/training` | list:hr-course create:hr-course read:hr-course update:hr-course delete:hr-course (hr_training_session, hr_enrollment are tabs; hr_certification_reminder is a nested row) |
+| `hr_certification` | `hr_training` | `/hr/certifications` | list:hr-certification create:hr-certification read:hr-certification update:hr-certification delete:hr-certification (revoke and reminder_created are logged events, not grantable) |
 | `hr_report` | `hr_reports` | `/hr/reports` | read:hr_report (per report key) |
 | `hr_asset` | `hr_extras` | `/hr/assets` | list:hr_asset create:hr_asset read:hr_asset update:hr_asset delete:hr_asset |
 | `hr_letter` | `hr_extras` | `/hr/letters` | list:hr_letter create:hr_letter read:hr_letter generate:hr_letter |
@@ -85,10 +85,10 @@ Resources without their own sidebar item:
 | `hr_offer` | `hr_recruitment` | none (tab or sub-resource) | CRUD + approve |
 | `hr_checklist_template` | `hr_onboarding` | none (tab or sub-resource) | CRUD |
 | `hr_review_cycle` | `hr_performance` | none (tab or sub-resource) | list:hr-review-cycle create:hr-review-cycle read:hr-review-cycle update:hr-review-cycle delete:hr-review-cycle close:hr-review-cycle (tab on the reviews page) |
-| `hr_training_session` | `hr_training` | none (tab or sub-resource) | CRUD |
-| `hr_enrollment` | `hr_training` | none (tab or sub-resource) | CRUD |
+| `hr_training_session` | `hr_training` | none (tab or sub-resource) | list:hr-training-session create:hr-training-session read:hr-training-session update:hr-training-session delete:hr-training-session (cancel is a logged event, not grantable; tab on the training page) |
+| `hr_enrollment` | `hr_training` | none (tab or sub-resource) | list:hr-enrollment create:hr-enrollment read:hr-enrollment update:hr-enrollment delete:hr-enrollment (cancel is a logged event, not grantable; tab on the training page) |
 
-Action events (logged as `<resource>.<event>`, proposal): `created`, `updated`, `deleted` from CRUD, plus `terminated` (employee), `activated` and `signed_off` (hr_rule_set), `calculated`, `approved`, `posted`, `reversed` (hr_payroll_run), `approved` and `reimbursed` (hr_expense_claim), `approved` (hr_loan, hr_advance, hr_leave_request, hr_offer, hr_final_settlement), `reviewed` and `posted` (hr_final_settlement), `item_completed`, `item_skipped`, `item_reopened`, `cancelled` (hr_checklist_instance), `closed` (hr_review, hr_review_cycle), `generated` (hr_letter), `corrected` (hr_attendance). Read-only actions and sensitive reads have no event, except `read_sensitive` on employee, hr_compensation, hr_grade and hr_payslip when the optional access log is on (D-HR-21).
+Action events (logged as `<resource>.<event>`, proposal): `created`, `updated`, `deleted` from CRUD, plus `terminated` (employee), `activated` and `signed_off` (hr_rule_set), `calculated`, `approved`, `posted`, `reversed` (hr_payroll_run), `approved` and `reimbursed` (hr_expense_claim), `approved` (hr_loan, hr_advance, hr_leave_request, hr_offer, hr_final_settlement), `reviewed` and `posted` (hr_final_settlement), `item_completed`, `item_skipped`, `item_reopened`, `cancelled` (hr_checklist_instance), `closed` (hr_review, hr_review_cycle), `cancelled` (hr_training_session, hr_enrollment), `revoked` and `reminder_created` (hr_certification), `generated` (hr_letter), `corrected` (hr_attendance). Read-only actions and sensitive reads have no event, except `read_sensitive` on employee, hr_compensation, hr_grade and hr_payslip when the optional access log is on (D-HR-21).
 
 Sensitive permission actions: `read_sensitive:employee`, `read_sensitive:hr_compensation`, `read_sensitive:hr-grade`, `read_sensitive:hr-final-settlement`, and `read:hr_payslip` for payslips. Default grants for built-in roles are proposals in D-HR-22.
 

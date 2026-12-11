@@ -1,8 +1,9 @@
 import type { TaxClassificationOutcome } from "@avuny/contracts/tax"
 
 /**
- * What a quick sale does with the classifier's answer (#1041, owner decision 2026-12-11 12:39 EET,
- * Telegram 95515024). Pure, so the decision is testable without a database or a rate.
+ * What a quick sale does with the classifier's answer. The rule is section 3 of
+ * `docs/modules/tax/CLASSIFICATION.md`, applied to the behaviour proposed on #1041: missing configuration must
+ * never resolve to zero. Pure, so the decision is testable without a database or a rate.
  *
  *  - the classifier resolved a code: the sale carries it and the documents price it;
  *  - the organization has no tax configuration at all: the sale is allowed and records that state rather
