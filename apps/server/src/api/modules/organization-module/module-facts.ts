@@ -7,6 +7,7 @@ import type { DB, Tx } from "@avuny/db"
 import { CAPTURE_MODULE_FACTS } from "./module-facts.capture.js"
 import { onboardingModuleFacts } from "../onboarding/onboarding.module-facts.js"
 import { performanceModuleFacts } from "../performance/performance.module-facts.js"
+import { trainingModuleFacts } from "../training/training.module-facts.js"
 
 /**
  * Facts a module reports before it may be switched off (#979), one entry per module key, supplied by
@@ -40,6 +41,12 @@ export const MODULE_FACTS: Partial<Record<ProductModuleKey, ModuleFactsFn>> = {
   // because recruitment's unregistered `canDisableRecruitment` is the
   // precedent for how easily the second half is dropped.
   hr_performance: performanceModuleFacts,
+  // hr_training (D-TRN-12, #475): future DRAFT/SCHEDULED sessions,
+  // ENROLLED enrollments on future sessions and pending certification
+  // reminders block switching the module off; closed/history states
+  // never block. Both halves land together — `canDisableTraining` in
+  // the training module AND this entry.
+  hr_training: trainingModuleFacts,
 }
 
 /**
