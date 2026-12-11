@@ -85,6 +85,7 @@ test.describe("organizations", () => {
 | `Timed out … waiting for an OTP` | The API was not started by Playwright (a stale server without `MESSAGE_OUTBOX_FILE`), or the UI step before it failed. Stop stale servers on ports 4100/5174. |
 | `strict mode violation` | The locator matches several elements. Scope it (`page.locator("form").getBy…`), use `{ exact: true }`, or fix the accessible name. |
 | `getByRole("option", { name: <seeded name>, exact: true })` times out, though the row exists | The option's accessible name comes from the hook that feeds the select, not from the record's `name` the API returned. Read the options hook (`useWarehouseLocationOptions` and friends) and assert its label, or drop `exact` and match on the label's own copy. |
+| A seed or setup POST fails with `{"success":false,"type":"not_found","message":"Route not found"}` | The URL was built from the server mount without the `/api` prefix the web app calls, so the request never reaches the route: `API_URL` is the origin, and the same call in `hr-attendance.e2e.ts` posts to `${API_URL}/api${path}`. Add `/api`, and read the line number in the log before anything else, because the test died in its own arrangement and never reached an assertion, so the message names the router and not the screen. |
 | 429 from the API | Per-IP throttles are lifted by the config; if you see it, a spec is reusing one identifier. Use the fixtures. |
 
 ## Checklist before you finish
