@@ -43,6 +43,7 @@ import { navigationRoutes } from "./modules/navigation/index.js"
 import { workspaceRoutes } from "./modules/workspace/index.js"
 import { leaveRoutes } from "./modules/leave/index.js"
 import { onboardingRoutes } from "./modules/onboarding/index.js"
+import { performanceRoutes } from "./modules/performance/index.js"
 import { opportunityRoutes } from "./modules/opportunity/index.js"
 import { orgStructureRoutes } from "./modules/org-structure/index.js"
 import { organizationRoutes } from "./modules/organization/index.js"
@@ -201,6 +202,7 @@ app.route("/organizations", navigationRoutes)
 app.route("/organizations", workspaceRoutes)
 app.route("/leave", leaveRoutes)
 app.route("/onboarding", onboardingRoutes)
+app.route("/performance", performanceRoutes)
 app.route("/opportunity", opportunityRoutes)
 app.route("/campaign", campaignRoutes)
 app.route("/orgStructure", orgStructureRoutes)

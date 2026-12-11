@@ -23,6 +23,8 @@ import { loadTestEnv } from "./env.js"
 // module `enabled` only when its own dependencies are on.
 // hr_onboarding (dependsOn hr_core) is enabled as well so the
 // checklists / settlements journeys are effective (#473).
+// hr_performance (dependsOn hr_core) is enabled as well so the
+// reviews / goals journeys are effective (#474).
 //
 // Enabling accounting alone is NOT enough for the postings: give, disburse,
 // approve, reimburse, settle and recover resolve their mapping keys
@@ -58,6 +60,7 @@ const {
   enableHrExpenses,
   enableHrLeave,
   enableHrOnboarding,
+  enableHrPerformance,
   enableHrRecruitment,
   enableHrSelfService,
 } = await import("./factories.js")
@@ -85,6 +88,7 @@ const ALL_MODULES = [
   "hr_expenses",
   "hr_recruitment",
   "hr_onboarding",
+  "hr_performance",
   "hr_self_service",
   "accounting",
 ] as const
@@ -109,6 +113,7 @@ const enablers: Record<ModuleKey, (orgId: string) => Promise<unknown>> = {
   hr_expenses: enableHrExpenses,
   hr_recruitment: enableHrRecruitment,
   hr_onboarding: enableHrOnboarding,
+  hr_performance: enableHrPerformance,
   hr_self_service: enableHrSelfService,
   accounting: enableAccountingForPosting,
 }

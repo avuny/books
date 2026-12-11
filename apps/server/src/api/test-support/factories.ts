@@ -383,6 +383,30 @@ export async function disableHrOnboarding(orgId: string): Promise<void> {
 }
 
 /**
+ * Enables the `hr_performance` product module for one organization in
+ * the test DB (HR 10, #474). Fresh orgs have it locked, so performance
+ * writes return 403 HR_PERFORMANCE_MODULE_DISABLED until it is enabled.
+ */
+export async function enableHrPerformance(orgId: string): Promise<void> {
+  await setModuleOverride(
+    orgId,
+    "module.hr_performance",
+    true,
+    "integration test: enable hr_performance for performance tests"
+  )
+}
+
+/** Disables the `hr_performance` product module for one organization. */
+export async function disableHrPerformance(orgId: string): Promise<void> {
+  await setModuleOverride(
+    orgId,
+    "module.hr_performance",
+    false,
+    "integration test: disable hr_performance for performance tests"
+  )
+}
+
+/**
  * Enables the `accounting` product module for one organization in the
  * test DB. Fresh orgs have it locked; expense approvals, reimbursements,
  * advance gives/settles/recovers and loan disbursements check the

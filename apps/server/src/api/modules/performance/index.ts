@@ -1,8 +1,11 @@
 /**
- * Performance module barrel (HR 10, #474) — SERVER CORE stage: the
- * hono-route files have not landed yet, so there is no routes export
- * here; the routes stage adds it.
+ * Performance module barrel (HR 10, #474) — ROUTES stage: the 29
+ * hono-route files have landed, so the routes export is live.
  */
+export {
+  performanceRoutes,
+  createPerformanceRoutes,
+} from "./hono-routes/index.js"
 export {
   PerformanceErrorCode,
   performanceErrorsHttpMap,
