@@ -2,6 +2,7 @@ import { expect, test } from "../fixtures.ts"
 import { createOrganization, uniqueId } from "../support/api.ts"
 import { copy } from "../support/copy.ts"
 import { API_URL } from "../support/env.ts"
+import { enableHrModulesForE2E } from "../support/hr-modules.ts"
 
 /**
  * An empty state must never render for a failed request (#1049).
@@ -524,4 +525,134 @@ test("a failed refetch keeps the rows and says they may be stale", async ({
   await expect(page.getByText(saved).filter({ visible: true })).toBeVisible(
     BOOT
   )
+})
+
+/**
+ * The same behaviour on a screen with more than one list table (#1282 follow-up).
+ *
+ * The units case above proves it on a screen with one table. Holidays carries three - holiday
+ * calendars, overtime rules and holidays - each bound to its own query, its own stale banner and
+ * its own retry, and the failure a per-file guard cannot see is a banner or a retry wired to the
+ * wrong one of them. So the retry here is proved by the endpoint it reads: after the click, the
+ * repaired request that has to come back is the holiday-calendars one, not the holidays one.
+ *
+ * The tables are on tabs, so only one is mounted at a time. The sibling check is therefore after
+ * the switch: the holidays table renders its own rows with no banner while the calendars query is
+ * the one that was broken.
+ */
+const attendanceCopy = copy("attendance")
+
+const isHolidayCalendarsApi = (orgId: string) => (url: URL) =>
+  url.pathname.includes("/api/") &&
+  url.pathname.endsWith(`/${orgId}/hr/holiday-calendars`)
+
+test("a failed refetch on a multi-table screen banners and retries only its own table", async ({
+  signedInPage: page,
+  account,
+  request,
+}, testInfo) => {
+  const org = await createOrganization(request, account)
+  await enableHrModulesForE2E(org.id)
+  const firstCode = `E2E-${uniqueId()}`.slice(0, 32)
+  const firstName = `E2E Calendar ${uniqueId()}`
+  const seeded = await request.post(
+    `${API_URL}/attendance/organizations/${org.id}/hr/holiday-calendars`,
+    {
+      data: { code: firstCode, nameEn: firstName, nameAr: "تقويم اختبار" },
+      headers: { authorization: `Bearer ${account.accessToken}` },
+    }
+  )
+  expect(seeded.ok(), await seeded.text()).toBe(true)
+
+  await page.goto(`/organization/${org.id}/hr/holidays`)
+  await page
+    .getByRole("tab", {
+      name: attendanceCopy("holiday.list.resourceTabs.calendars"),
+    })
+    .click()
+  // Rows on screen before anything breaks: this is the state the fix has to preserve.
+  await expect(page.getByText(firstName).filter({ visible: true })).toBeVisible(
+    BOOT
+  )
+  await expect(
+    page.getByTestId("holiday-calendar-list-stale-error")
+  ).toHaveCount(0)
+
+  // Break the calendars read only. The create POST shares the path, so the predicate pins the
+  // method: the save has to reach the real API, because the save is what asks for the list again.
+  const api = isHolidayCalendarsApi(org.id)
+  const fail = fulfillJson(500, { success: false })
+  await page.route(api, (route) =>
+    route.request().method() === "GET" ? fail(route) : route.continue()
+  )
+  const refetched = page.waitForRequest(asRequest(api), BOOT)
+  const secondName = `E2E Refetch Calendar ${uniqueId()}`
+  await page
+    .getByRole("button", { name: attendanceCopy("actions.create") })
+    .filter({ visible: true })
+    .click()
+  const dialog = page.getByRole("dialog")
+  await dialog
+    .getByLabel(attendanceCopy("fields.code.label"))
+    .fill(`E2E-${uniqueId()}`.slice(0, 32))
+  await dialog
+    .getByLabel(attendanceCopy("fields.nameEn.label"))
+    .fill(secondName)
+  await dialog
+    .getByLabel(attendanceCopy("fields.nameAr.label"))
+    .fill("تقويم ثان")
+  await dialog
+    .getByRole("button", {
+      name: attendanceCopy("holidayCalendar.create.submitLabel"),
+    })
+    .click()
+  await refetched // the invalidation reached the app, or this test fails here
+
+  const stale = page
+    .getByTestId("holiday-calendar-list-stale-error")
+    .filter({ visible: true })
+  await expect(stale).toBeVisible(BOOT)
+  await expect(stale).toContainText(common("queryError.failed.title"))
+  await expect(
+    stale.getByRole("button", { name: common("queryError.failed.retry") })
+  ).toBeVisible()
+  // The rows stayed, and the first-load panel did not replace them.
+  await expect(
+    page.getByText(firstName).filter({ visible: true })
+  ).toBeVisible()
+  await expect(page.getByTestId("holiday-calendar-list-error")).toHaveCount(0)
+  await testInfo.attach("holiday-calendars-stale-500", {
+    body: await page.screenshot({ fullPage: true, animations: "disabled" }),
+    contentType: "image/png",
+  })
+
+  // The retry has to reach the calendars query, not its sibling: the response waited for is this
+  // table's own list read, and it has to come back 200 before the banner may clear.
+  await page.unroute(api)
+  const retried = page.waitForResponse(
+    (response) =>
+      response.request().method() === "GET" &&
+      api(new URL(response.url())) &&
+      response.status() === 200,
+    BOOT
+  )
+  await stale
+    .getByRole("button", { name: common("queryError.failed.retry") })
+    .click()
+  await retried
+  await expect(
+    page.getByTestId("holiday-calendar-list-stale-error")
+  ).toHaveCount(0)
+  await expect(
+    page.getByText(secondName).filter({ visible: true })
+  ).toBeVisible(BOOT)
+
+  // The sibling table is untouched: its own banner is absent when it mounts.
+  await page
+    .getByRole("tab", {
+      name: attendanceCopy("holiday.list.resourceTabs.holidays"),
+    })
+    .click()
+  await expect(page.getByTestId("holiday-list-stale-error")).toHaveCount(0)
+  await expect(page.getByTestId("holiday-list-error")).toHaveCount(0)
 })
