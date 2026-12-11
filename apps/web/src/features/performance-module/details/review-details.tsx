@@ -299,7 +299,7 @@ export function ReviewDetails({ orgId, reviewId, onBack }: ReviewDetailsProps) {
             </span>
           </div>
         ) : null}
-        <FeedbackRequestList orgId={orgId} reviewId={review.id} />
+        <FeedbackRequestList orgId={orgId} reviewId={review.id} headingLevel="h2" />
       </div>
 
       <div className="flex flex-col gap-2">
