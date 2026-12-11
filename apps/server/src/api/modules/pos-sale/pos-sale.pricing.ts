@@ -1,4 +1,4 @@
-import { divideDecimal } from "../inventory-adjustment/inventory-adjustment.service.js"
+import { invertFactor } from "../unit-conversion/unit-conversion.rules.js"
 /**
  * Server-side price authority for the quick sale (owner decision on #801, 2026-12-07):
  * the cashier never enters, edits or overrides a selling price. The server resolves each
@@ -47,7 +47,7 @@ export function globalUnitFactor(
   unitId: string
 ): string | null {
   const fromBase = rules.get(`${baseUnitId}:${unitId}`)
-  if (fromBase) return divideDecimal("1", fromBase, 6)
+  if (fromBase) return invertFactor(fromBase)
   return rules.get(`${unitId}:${baseUnitId}`) ?? null
 }
 
