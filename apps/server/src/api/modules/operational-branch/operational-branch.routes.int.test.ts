@@ -127,11 +127,13 @@ describe("operational branch routes (integration)", () => {
     const extra = await createBranch(owner, org.id, "BR-03")
     expectOk(await owner.api.post(`${base(org.id)}/${extra.id}/deactivate`), 200)
 
+    const main = (await rowsOf(org.id)).find((r: OperationalBranch) => r.isDefault)
+    if (!main) throw new Error("the seeded organization has no default branch")
+
     const options = expectOk(await owner.api.get<OptionListResponse>(optionsUrl(org.id)), 200)
-    const ids = options.items.map((item) => item.id)
-    expect(ids).toHaveLength(1)
-    expect(options.items.map((item) => item.isDefault)).toEqual([true])
-    expect(ids).not.toContain(extra.id)
+    // The picker item is {id, name}: the default-first order shows as MAIN coming first, and the
+    // deactivated branch is absent.
+    expect(options.items.map((item) => item.id)).toEqual([main.id])
   })
 
   it("refuses an anonymous caller", async () => {
