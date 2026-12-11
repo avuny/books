@@ -323,8 +323,15 @@ export function trans({ lang }: { lang: Locale }) {
     const code = key.split(":").pop() ?? ""
     if (code.startsWith("errors.")) {
       const shared = i18next.t(("role:" + code) as any, { lng: lang })
-      if (typeof shared === "string" && shared !== code) return shared
+      if (typeof shared === "string" && shared !== code && !shared.startsWith("errors.")) return shared
+      // An error code with no translation anywhere: empty is the signal handleResult
+      // relies on to fall back to the error map's responseMessage, because it joins
+      // the two with ||. Returning the key here would print it to the user (#1342).
+      return ""
     }
-    return ""
+    // Anything else missing is a label, a heading or a button. Return the key so the
+    // gap is visible and traceable, rather than an empty string that reads as a
+    // layout problem nobody can find (owner, 2026-12-11).
+    return key
   }
 }

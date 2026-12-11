@@ -50,6 +50,17 @@ describe("server i18n namespaces (#1342)", () => {
     )
   })
 
+  it("renders the key for a missing label so the gap is visible", () => {
+    // A label, a heading or a button with no translation must stay loud. An empty
+    // string would look like a layout gap with nothing to trace.
+    expect(trans({ lang: "en" })("onboarding:labels.NO_SUCH_LABEL")).toBe(
+      "onboarding:labels.NO_SUCH_LABEL"
+    )
+    expect(trans({ lang: "ar" })("training:titles.NO_SUCH_TITLE")).toBe(
+      "training:titles.NO_SUCH_TITLE"
+    )
+  })
+
   it("never hands back a raw key for a missing translation", () => {
     // Empty lets handleResult fall back to the error map's responseMessage
     // instead of printing errors.<CODE> to the user.
