@@ -31,7 +31,7 @@ export function FeedbackRequestButton({
   defaultOpen,
 }: FeedbackRequestButtonProps) {
   const { t } = useTranslation("performance")
-  const [open, setOpen] = useState(defaultOpen ?? Boolean(request))
+  const [open, setOpen] = useState(defaultOpen ?? false)
   const isRespond = Boolean(request)
 
   const label = isRespond ? t("actions.respond") : t("actions.create")

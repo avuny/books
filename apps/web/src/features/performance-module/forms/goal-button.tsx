@@ -29,7 +29,7 @@ export function GoalButton({
   defaultOpen,
 }: GoalButtonProps) {
   const { t } = useTranslation("performance")
-  const [open, setOpen] = useState(defaultOpen ?? Boolean(goal))
+  const [open, setOpen] = useState(defaultOpen ?? false)
   const isUpdate = Boolean(goal)
 
   const label = isUpdate ? t("actions.edit") : t("actions.create")

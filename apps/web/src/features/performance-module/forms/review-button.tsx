@@ -29,7 +29,7 @@ export function ReviewButton({
   defaultOpen,
 }: ReviewButtonProps) {
   const { t } = useTranslation("performance")
-  const [open, setOpen] = useState(defaultOpen ?? Boolean(review))
+  const [open, setOpen] = useState(defaultOpen ?? false)
   const isUpdate = Boolean(review)
 
   const label = isUpdate ? t("actions.edit") : t("actions.create")
