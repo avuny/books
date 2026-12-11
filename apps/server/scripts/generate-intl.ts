@@ -124,19 +124,23 @@ export function installRequestLanguage(): void {
  */
 export function trans({ lang }: { lang: Locale }) {
   return (key: string): string => {
-    const message = i18next.t(key as any, { lng: lang })
-    // A missing key comes back as the key itself ("errors.<CODE>"), and
-    // handleResult would print that to the user (#1342). Module routes ask
-    // their own namespace for shared codes (ROLE_PERMISSION_DENIED lives in
-    // "role"), so retry there; still missing means "" so the caller falls
-    // back to the error map's responseMessage instead of a raw key.
-    // Before installRequestLanguage() runs, i18next.t() returns undefined;
-    // that is a missing translation too, not a crash (#1342).
-    if (typeof message === "string" && message !== key && !message.startsWith("errors.")) return message
+    // i18next answers a missing key with the key itself, either whole or without
+    // its namespace prefix ("labels.X" for "onboarding:labels.X"), so both shapes
+    // count as missing. Before installRequestLanguage() runs it returns undefined,
+    // which is a missing translation too, not a crash (#1342).
+    const resolved = i18next.t(key as any, { lng: lang })
+    const missing =
+      typeof resolved !== "string" || resolved === key || key.endsWith(":" + resolved)
+    if (!missing) return resolved
     const code = key.split(":").pop() ?? ""
     if (code.startsWith("errors.")) {
-      const shared = i18next.t(("role:" + code) as any, { lng: lang })
-      if (typeof shared === "string" && shared !== code && !shared.startsWith("errors.")) return shared
+      // Module routes ask their own namespace for shared codes, and
+      // ROLE_PERMISSION_DENIED lives in "role". Retry there before giving up.
+      const sharedKey = "role:" + code
+      const shared = i18next.t(sharedKey as any, { lng: lang })
+      const sharedMissing =
+        typeof shared !== "string" || shared === sharedKey || sharedKey.endsWith(":" + shared)
+      if (!sharedMissing) return shared
       // An error code with no translation anywhere: empty is the signal handleResult
       // relies on to fall back to the error map's responseMessage, because it joins
       // the two with ||. Returning the key here would print it to the user (#1342).
