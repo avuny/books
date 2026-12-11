@@ -36,7 +36,14 @@ Resolve per line, on the server, by the transaction date:
 4. **None of the above: error.** There is no fallback.
 
 The resolved class then goes through the existing `tax_rules` with the line's direction (`SALES`), document type,
-region and party class, to a tax code or a group. Rule priority and effective dating are unchanged.
+region and party class, to a tax code or a group. Effective dating is unchanged.
+
+The steps are applied in order and a step that finds a class does not fall through to the next one: if the item's
+class matches no rule, the line fails with `TAX_RULE_UNRESOLVED` rather than quietly inheriting the category's
+class or the organization default. A rule that names no item class is the organization default and belongs to
+step 3; it does not answer for a line whose item or category carries a class, or a low-priority catch-all would
+silently outrank the class the item declares. Within a step, rule priority orders the candidates, and the outcome
+reports the step that answered.
 
 ### Where the resolver runs
 
