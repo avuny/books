@@ -317,11 +317,13 @@ export function trans({ lang }: { lang: Locale }) {
     // their own namespace for shared codes (ROLE_PERMISSION_DENIED lives in
     // "role"), so retry there; still missing means "" so the caller falls
     // back to the error map's responseMessage instead of a raw key.
-    if (message !== key && !message.startsWith("errors.")) return message
+    // Before installRequestLanguage() runs, i18next.t() returns undefined;
+    // that is a missing translation too, not a crash (#1342).
+    if (typeof message === "string" && message !== key && !message.startsWith("errors.")) return message
     const code = key.split(":").pop() ?? ""
     if (code.startsWith("errors.")) {
       const shared = i18next.t(("role:" + code) as any, { lng: lang })
-      if (shared !== code) return shared
+      if (typeof shared === "string" && shared !== code) return shared
     }
     return ""
   }
