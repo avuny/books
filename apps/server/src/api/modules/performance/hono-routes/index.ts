@@ -1,3 +1,4 @@
+import { createOpenAPIRouter } from "@avuny/hono"
 import { requireAuth } from "../../auth/index.js"
 import {
   getGoalService,
