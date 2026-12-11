@@ -21,6 +21,7 @@ import type itemEn from "./locales/item/en.json"
 import type itemCategoryEn from "./locales/item-category/en.json"
 import type leadEn from "./locales/lead/en.json"
 import type leaveEn from "./locales/leave/en.json"
+import type onboardingEn from "./locales/onboarding/en.json"
 import type opportunityEn from "./locales/opportunity/en.json"
 import type orgStructureEn from "./locales/org-structure/en.json"
 import type organizationEn from "./locales/organization/en.json"
@@ -30,10 +31,12 @@ import type otpEn from "./locales/otp/en.json"
 import type partyEn from "./locales/party/en.json"
 import type paymentMethodEn from "./locales/payment-method/en.json"
 import type paymentTermEn from "./locales/payment-term/en.json"
+import type performanceEn from "./locales/performance/en.json"
 import type purchaseOrderEn from "./locales/purchase-order/en.json"
 import type purchaseReceiptEn from "./locales/purchase-receipt/en.json"
 import type purchaseReturnEn from "./locales/purchase-return/en.json"
 import type purchaseShipmentEn from "./locales/purchase-shipment/en.json"
+import type recruitmentEn from "./locales/recruitment/en.json"
 import type roleEn from "./locales/role/en.json"
 import type salesCreditNoteEn from "./locales/sales-credit-note/en.json"
 import type salesDeliveryEn from "./locales/sales-delivery/en.json"
@@ -43,6 +46,7 @@ import type sidebarEn from "./locales/sidebar/en.json"
 import type supplierCreditNoteEn from "./locales/supplier-credit-note/en.json"
 import type syncEn from "./locales/sync/en.json"
 import type taxEn from "./locales/tax/en.json"
+import type trainingEn from "./locales/training/en.json"
 import type unitEn from "./locales/unit/en.json"
 import type unitCollectionEn from "./locales/unit-collection/en.json"
 import type unitConversionEn from "./locales/unit-conversion/en.json"
@@ -75,6 +79,7 @@ type ItemMessages = typeof itemEn
 type ItemCategoryMessages = typeof itemCategoryEn
 type LeadMessages = typeof leadEn
 type LeaveMessages = typeof leaveEn
+type OnboardingMessages = typeof onboardingEn
 type OpportunityMessages = typeof opportunityEn
 type OrgStructureMessages = typeof orgStructureEn
 type OrganizationMessages = typeof organizationEn
@@ -84,10 +89,12 @@ type OtpMessages = typeof otpEn
 type PartyMessages = typeof partyEn
 type PaymentMethodMessages = typeof paymentMethodEn
 type PaymentTermMessages = typeof paymentTermEn
+type PerformanceMessages = typeof performanceEn
 type PurchaseOrderMessages = typeof purchaseOrderEn
 type PurchaseReceiptMessages = typeof purchaseReceiptEn
 type PurchaseReturnMessages = typeof purchaseReturnEn
 type PurchaseShipmentMessages = typeof purchaseShipmentEn
+type RecruitmentMessages = typeof recruitmentEn
 type RoleMessages = typeof roleEn
 type SalesCreditNoteMessages = typeof salesCreditNoteEn
 type SalesDeliveryMessages = typeof salesDeliveryEn
@@ -97,6 +104,7 @@ type SidebarMessages = typeof sidebarEn
 type SupplierCreditNoteMessages = typeof supplierCreditNoteEn
 type SyncMessages = typeof syncEn
 type TaxMessages = typeof taxEn
+type TrainingMessages = typeof trainingEn
 type UnitMessages = typeof unitEn
 type UnitCollectionMessages = typeof unitCollectionEn
 type UnitConversionMessages = typeof unitConversionEn
@@ -141,6 +149,7 @@ declare module "i18next" {
       itemCategory: ItemCategoryMessages
       lead: LeadMessages
       leave: LeaveMessages
+      onboarding: OnboardingMessages
       opportunity: OpportunityMessages
       "org-structure": OrgStructureMessages
       orgStructure: OrgStructureMessages
@@ -155,6 +164,7 @@ declare module "i18next" {
       paymentMethod: PaymentMethodMessages
       "payment-term": PaymentTermMessages
       paymentTerm: PaymentTermMessages
+      performance: PerformanceMessages
       "purchase-order": PurchaseOrderMessages
       purchaseOrder: PurchaseOrderMessages
       "purchase-receipt": PurchaseReceiptMessages
@@ -163,6 +173,7 @@ declare module "i18next" {
       purchaseReturn: PurchaseReturnMessages
       "purchase-shipment": PurchaseShipmentMessages
       purchaseShipment: PurchaseShipmentMessages
+      recruitment: RecruitmentMessages
       role: RoleMessages
       "sales-credit-note": SalesCreditNoteMessages
       salesCreditNote: SalesCreditNoteMessages
@@ -177,6 +188,7 @@ declare module "i18next" {
       supplierCreditNote: SupplierCreditNoteMessages
       sync: SyncMessages
       tax: TaxMessages
+      training: TrainingMessages
       unit: UnitMessages
       "unit-collection": UnitCollectionMessages
       unitCollection: UnitCollectionMessages

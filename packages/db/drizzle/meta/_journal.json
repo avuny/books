@@ -920,6 +920,14 @@
       "when": 1796995098903,
       "tag": "0114_checklist_template_name_limit",
       "breakpoints": true
+    },
+
+    {
+      "idx": 115,
+      "version": "7",
+      "when": 1796998854750,
+      "tag": "0115_payment_method_catalogue",
+      "breakpoints": true
     }
   ]
 }
