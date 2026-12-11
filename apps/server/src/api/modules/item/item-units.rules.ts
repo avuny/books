@@ -1,6 +1,6 @@
 import type { ItemUnit } from "@avuny/contracts/item"
 
-import { divideDecimal } from "../inventory-adjustment/inventory-adjustment.service.js"
+import { invertFactor } from "../unit-conversion/unit-conversion.rules.js"
 
 /** A unit row as the repository returns it: enough for the entry's label. */
 export type UnitLabel = { id: string; name: string; symbol: string }
@@ -71,11 +71,14 @@ export function buildItemUnits(input: {
     if (rule.fromUnitId === input.baseUnit.id) {
       if (rule.toUnitId === input.baseUnit.id) continue
       // The rule reads "1 base = factor of this unit", so one of this unit is 1/factor base units.
+      // invertFactor is the conversion module's reciprocal: 12 decimals, rounded half up. The loop
+      // keeps its own branch because it is enumerating the units a rule connects to the base unit,
+      // not answering one lookup; only the arithmetic has one implementation.
       byUnit.set(rule.toUnitId, {
         unitId: rule.toUnitId,
         name: rule.toUnit.name,
         symbol: rule.toUnit.symbol,
-        factor: divideDecimal("1", rule.factor, 12),
+        factor: invertFactor(rule.factor),
         isBase: false,
         source: "global",
         derivedFrom: { fromUnitId: rule.fromUnitId, toUnitId: rule.toUnitId },

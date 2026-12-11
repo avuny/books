@@ -17,7 +17,8 @@ import { permissionChecker } from "../role/index.js"
 import { stockMovementService } from "../stock-movement/index.js"
 import { getWarehouseLocationService } from "../warehouse-location/index.js"
 import { createInventoryAdjustmentRepository } from "./inventory-adjustment.repository.js"
-import { createInventoryAdjustmentService, divideDecimal } from "./inventory-adjustment.service.js"
+import { createInventoryAdjustmentService } from "./inventory-adjustment.service.js"
+import { lookupFactor } from "../unit-conversion/unit-conversion.rules.js"
 import type { InventoryAdjustmentService } from "./inventory-adjustment.service.js"
 import type {
   BatchPort,
@@ -113,9 +114,11 @@ export const itemConversionAdapter: ItemConversionPort = {
       .limit(1)
     if (!rule) return { ok: false, reason: "unit_not_in_collection" }
 
-    // The rule reads "1 from = factor to": from the base unit the requested unit is 1/factor base
-    // units, towards the base unit the stored factor is already base units per one of it.
-    const factor = rule.fromUnitId === item.baseUnitId ? divideDecimal("1", rule.factor, 12) : rule.factor
+    // One rule, one answer: lookupFactor answers "how many base units is one of this unit" and
+    // inverts with the conversion module's own rounding when the stored rule runs the other way.
+    const resolved = lookupFactor([{ ...rule, isActive: true }], unitId, item.baseUnitId)
+    if (!resolved) return { ok: false, reason: "unit_not_in_collection" }
+    const factor = resolved.factor
     return {
       ok: true,
       baseUnitId: item.baseUnitId,
