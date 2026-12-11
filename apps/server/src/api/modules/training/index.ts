@@ -1,13 +1,15 @@
 /**
- * Training module barrel (HR 11, #475) — SERVER-CORE stage: services,
- * repositories, rules, canDisable, module facts, deps singletons and
- * testing fakes. The hono-routes stage adds `trainingRoutes` /
- * `createTrainingRoutes` here; until then the route codegen finds no
- * `*Routes` export in this dir and mounts nothing (endpoint inventory
- * is fixed in the design package: 25 endpoints under
- * `/organizations/{orgId}/hr/training/...` and
- * `/organizations/{orgId}/hr/certifications/...`).
+ * Training module barrel (HR 11, #475): hono routes (25 endpoints
+ * under `/organizations/{orgId}/hr/training/...` and
+ * `/organizations/{orgId}/hr/certifications/...`, mounted at
+ * `/training` by the route codegen from the `trainingRoutes` export
+ * below), services, repositories, rules, canDisable, module facts,
+ * deps singletons and testing fakes.
  */
+export {
+  trainingRoutes,
+  createTrainingRoutes,
+} from "./hono-routes/index.js"
 export {
   TrainingErrorCode,
   courseErrorsHttpMap,
