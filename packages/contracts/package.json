@@ -374,6 +374,11 @@
       "types": "./dist/warehouse-location/index.d.ts",
       "import": "./dist/warehouse-location/index.js",
       "default": "./dist/warehouse-location/index.js"
+    },
+    "./business-application": {
+      "types": "./dist/business-application/index.d.ts",
+      "import": "./dist/business-application/index.js",
+      "default": "./dist/business-application/index.js"
     }
   },
   "scripts": {
