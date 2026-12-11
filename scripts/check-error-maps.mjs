@@ -11,7 +11,16 @@
  * It reads the contract modules in `packages/contracts/src/**` for the code objects, so it needs no
  * build and no database.
  *
- * Usage: node scripts/check-error-maps.mjs   (exit 1 when a map is missing a required code)
+ * Usage: node scripts/check-error-maps.mjs                  (exit 1 when a map is missing a code,
+ *                                                           or when a map that carries the clause
+ *                                                           cannot be read)
+ *        node scripts/check-error-maps.mjs --list-skipped   also name every map that was skipped
+ *
+ * The summary reports what was actually compared. A map is "compared" when the check can read the
+ * type in its `satisfies Record<...>` clause; "skipped by shape" means the file has no such clause
+ * (those maps are built from the contract object, so they are exhaustive by construction);
+ * "unresolved" means the clause is there but the check could not read it, which is a hole and
+ * therefore a failure rather than a footnote (#1285 review, 7604241865).
  */
 import fs from "node:fs"
 import path from "node:path"
@@ -49,24 +58,31 @@ collect(modulesDir)
 
 const problems = []
 const skipped = []
+const unresolved = []
+let compared = 0
+const listSkipped = process.argv.includes("--list-skipped")
+
 for (const file of maps.sort()) {
   const text = fs.readFileSync(file, "utf8")
   // Two shapes exist in the tree: `Record<Code, ErrorMeta>` and `Record<Code, (typeof errors)[...]>`.
   const satisfies = text.match(/satisfies\s+Record<\s*([^,>]+?)\s*,/)
   if (!satisfies) {
-    skipped.push(`${path.relative(root, file)}: no \`satisfies Record<...>\``)
+    skipped.push(`${path.relative(root, file)}: no \`satisfies Record<...>\` clause`)
     continue
   }
   const typeArg = satisfies[1]
   const localAlias = [...typeArg.matchAll(/\b(\w+)\b/g)].map((m) => m[1]).filter((name) => name !== "Record")
   const extraLiterals = [...typeArg.matchAll(/"([^"]+)"/g)].map((m) => m[1])
 
-  // The type name in the map is often an alias (`import { ItemErrorCode as Code }`).
+  // The type name in the map is often an alias (`import { ItemErrorCode as Code }`), and the import
+  // may be type-only (`import type { AccountingErrorCode as Code }`), which is still a real map.
   const required = new Set(extraLiterals)
   let resolved = false
   for (const name of localAlias) {
     let contractName = name
-    const aliasImport = text.match(new RegExp(`import\\s*\\{[^}]*\\b(\\w+)\\s+as\\s+${name}\\b[^}]*\\}`))
+    const aliasImport = text.match(
+      new RegExp(`import\\s+(?:type\\s+)?\\{[^}]*\\b(\\w+)\\s+as\\s+${name}\\b[^}]*\\}`)
+    )
     if (aliasImport) contractName = aliasImport[1]
     const codes = contractCodes.get(contractName)
     if (codes) {
@@ -75,16 +91,26 @@ for (const file of maps.sort()) {
     }
   }
   if (!resolved) {
-    skipped.push(`${path.relative(root, file)}: could not resolve ${typeArg.replace(/\s+/g, " ")}`)
+    unresolved.push(`${path.relative(root, file)}: could not resolve ${typeArg.replace(/\s+/g, " ")}`)
     continue
   }
+  compared++
 
   const declared = new Set([...text.matchAll(/^\s{2}([A-Z][A-Z0-9_]+):/gm)].map((m) => m[1]))
   const missing = [...required].filter((key) => !declared.has(key))
   if (missing.length > 0) problems.push({ file: path.relative(root, file), missing })
 }
 
-for (const entry of skipped) console.log(`skip ${entry}`)
+if (listSkipped) for (const entry of skipped) console.log(`skip ${entry}`)
+if (unresolved.length > 0) {
+  for (const entry of unresolved) console.error(`unresolved ${entry}`)
+  console.error(
+    `\n${unresolved.length} error map(s) carry a \`satisfies Record<...>\` clause this check cannot read, ` +
+      `so a missing code there would be invisible. Teach the resolver the shape, or say in the map why ` +
+      `the check must skip it.`
+  )
+  process.exit(1)
+}
 if (problems.length > 0) {
   for (const problem of problems) {
     console.error(`${problem.file}: missing ${problem.missing.join(", ")}`)
@@ -95,4 +121,7 @@ if (problems.length > 0) {
   )
   process.exit(1)
 }
-console.log(`error maps: ${maps.length} checked, ${contractCodes.size} contract code sets, all complete`)
+console.log(
+  `error maps: ${compared} compared, ${skipped.length} skipped by shape (no \`satisfies Record<...>\` clause), ` +
+    `${contractCodes.size} contract code sets, all complete`
+)
