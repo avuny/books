@@ -45,6 +45,9 @@ step 3; it does not answer for a line whose item or category carries a class, or
 silently outrank the class the item declares. Within a step, rule priority orders the candidates, and the outcome
 reports the step that answered.
 
+In a merchant's terms: a rule that names no item class is the fallback. It cannot override a class that an item or
+a category declares, whatever its priority. Priority decides between rules that name the same class.
+
 ### Where the resolver runs
 
 Resolution happens once, on the document line that first stamps a tax code: the sales order line at entry, and
