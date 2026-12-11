@@ -28,6 +28,7 @@ import {
 } from "./item-opening-stock.rules.js"
 import { postOpeningStock } from "./item-opening-stock.js"
 import { checkExistingOpeningRow, existingOpeningSourceId, type ExistingOpeningRow } from "./existing-opening-stock.rules.js"
+import { config } from "../../index.js"
 import { isModuleEnabled } from "../../module-gate.js"
 import { buildItemUnits } from "./item-units.rules.js"
 import { itemRules, type UnitSource } from "./item.rules.js"
@@ -73,8 +74,12 @@ export function createItemService(deps: ItemServiceDeps) {
     stock.hasAnyTransaction ? stock.hasAnyTransaction(orgId, itemId, tx) : stock.hasMovements(orgId, itemId)
   const activityLog = deps.activityLog ?? new DummyItemActivityLog()
   const rules = deps.rules ?? itemRules
+  // `API_MODULE_GATE=off` means the deployment does not gate modules at all (test and e2e servers run
+  // that way), so every module counts as on. The other module dependencies read the same switch.
   const batchModuleEnabled =
-    deps.batchModuleEnabled ?? ((orgId: string) => isModuleEnabled(orgId, "inventory_advanced"))
+    deps.batchModuleEnabled ??
+    ((orgId: string) =>
+      config.API_MODULE_GATE === "off" ? true : isModuleEnabled(orgId, "inventory_advanced"))
 
   const can = (
     actorId: string,
