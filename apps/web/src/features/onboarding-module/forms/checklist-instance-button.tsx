@@ -16,6 +16,15 @@ export type ChecklistInstanceButtonProps = {
   onSuccess?: (instance: ChecklistInstanceDto) => void
   /** Called when the dialog closes (edit flows in the list use this to clear state). */
   onDone?: () => void
+  /**
+   * Open the dialog on mount. The list edit flow mounts this button
+   * only after the user clicks Edit on a row, so it passes
+   * defaultOpen; a persistently rendered button (the details page)
+   * leaves it closed until the user clicks Edit. Without this the
+   * update dialog opened on every details page load and hid the
+   * page behind the modal (Web e2e 3/6, hr-onboarding.e2e.ts:828).
+   */
+  defaultOpen?: boolean
 }
 
 export function ChecklistInstanceButton({
@@ -25,9 +34,10 @@ export function ChecklistInstanceButton({
   className,
   onSuccess,
   onDone,
+  defaultOpen = false,
 }: ChecklistInstanceButtonProps) {
   const { t } = useTranslation("onboarding")
-  const [open, setOpen] = useState(Boolean(instance))
+  const [open, setOpen] = useState(defaultOpen)
   const isUpdate = Boolean(instance)
 
   const label = isUpdate ? t("actions.edit") : t("actions.create")

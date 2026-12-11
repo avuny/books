@@ -323,6 +323,7 @@ export function ChecklistInstanceList({
           orgId={orgId}
           instance={instanceToEdit}
           onDone={() => setInstanceToEdit(null)}
+          defaultOpen
         />
       ) : null}
 

@@ -1412,7 +1412,11 @@ test.describe("hr onboarding (real browser, real API, real database)", () => {
     await expect(
       approverPage.getByRole("heading", { name: employeeName }),
     ).toBeVisible()
+    // The approver's sidebar carries an "Approve" menu button, so
+    // the bare button locator resolves to two elements (strict-mode
+    // violation); scope to <main>, which holds the details actions.
     await approverPage
+      .getByRole("main")
       .getByRole("button", { name: t("actions.approve") })
       .click()
     const approveDialog = approverPage.getByRole("dialog")
