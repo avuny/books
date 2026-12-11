@@ -22,10 +22,12 @@ describe("inventory transfer unit resolution (integration)", { timeout: 120_000 
   let db: typeof import("../../db.js").db
   let unitA: string
   let unitB: string
+  let itemAdapter: typeof import("./deps.js").itemAdapter
 
   beforeAll(async () => {
     t = await createTestApp()
     db = (await import("../../db.js")).db
+    itemAdapter = (await import("./deps.js")).itemAdapter
     const globalUnits = await db.select().from(units).where(isNull(units.orgId))
     const bySymbol = (symbol: string) => globalUnits.find((u) => u.symbol === symbol)?.id
     unitA = bySymbol("kg") ?? globalUnits[0]!.id
@@ -56,7 +58,6 @@ describe("inventory transfer unit resolution (integration)", { timeout: 120_000 
     return { owner, org, item }
   }
 
-  const { itemAdapter } = await import("./deps.js")
 
   /** A fresh organization with two physical warehouses, each holding one stockable bin. */
   async function arrangeWarehouses() {

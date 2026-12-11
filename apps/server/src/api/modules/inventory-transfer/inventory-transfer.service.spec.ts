@@ -184,7 +184,9 @@ describe("InventoryTransferService drafts", () => {
           return { isBatchTracked: pool.length > 0, isExpiryTracked: true }
         },
         async resolveUnitConversion() {
-          return itemFailure ? { ok: false, reason: itemFailure } : { ok: true, baseUnitId: unitId, factor }
+          return itemFailure
+            ? { ok: false, reason: itemFailure }
+            : { ok: true, baseUnitId: unitId, factor, factorSource: "collection" as const, derivedFrom: null }
         },
       },
       locations: {
