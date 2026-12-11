@@ -1,14 +1,42 @@
 import { createHash } from "node:crypto"
 import { and, desc, eq, inArray } from "drizzle-orm"
-import { items, itemUnitPrices, organizations, parties, posSales, salesInvoices, unitCollectionUnits, warehouseLocations, type DB } from "@avuny/db"
-import type { CreatePosSale, PosSale, PosSaleList, PosSaleReceipt } from "@avuny/contracts"
-import { createPosSaleEngine, type PosSaleRunResult } from "./pos-sale.engine.js"
+import {
+  items,
+  itemUnitPrices,
+  organizations,
+  parties,
+  posSales,
+  salesInvoices,
+  unitCollectionUnits,
+  warehouseLocations,
+  type DB,
+} from "@avuny/db"
+import type {
+  CreatePosSale,
+  PosSale,
+  PosSaleList,
+  PosSaleReceipt,
+} from "@avuny/contracts"
+import {
+  createPosSaleEngine,
+  type PosSaleRunResult,
+} from "./pos-sale.engine.js"
+import { resolvePosTax } from "./pos-sale.tax.js"
 import { createPosSalePorts, type PosSaleServices } from "./pos-sale.ports.js"
 import { createPosSaleStore } from "./pos-sale.repository.js"
-import { ensureCardClearingAccount, ensureWalkInCustomer } from "./pos-sale.setup.js"
-import { currencyDigits, pricePosLine, type PosPricingContext, type PosPricingItem } from "./pos-sale.pricing.js"
+import {
+  ensureCardClearingAccount,
+  ensureWalkInCustomer,
+} from "./pos-sale.setup.js"
+import {
+  currencyDigits,
+  pricePosLine,
+  type PosPricingContext,
+  type PosPricingItem,
+} from "./pos-sale.pricing.js"
 
-const todayIn = (timezone: string) => new Intl.DateTimeFormat("en-CA", { timeZone: timezone }).format(new Date())
+const todayIn = (timezone: string) =>
+  new Intl.DateTimeFormat("en-CA", { timeZone: timezone }).format(new Date())
 
 /**
  * Same request, same hash: key order and the idempotency key itself do not matter. The hash covers
@@ -21,41 +49,89 @@ export function posSaleRequestHash(body: CreatePosSale): string {
     paymentMethod: body.paymentMethod,
     paymentAccountId: body.paymentAccountId ?? null,
     lines: body.lines.map((l) => ({
-      itemId: l.itemId, quantity: l.quantity, unitId: l.unitId, locationId: l.locationId,
-      unitPrice: l.unitPrice, discountAmount: l.discountAmount, taxRateBps: l.taxRateBps,
+      itemId: l.itemId,
+      quantity: l.quantity,
+      unitId: l.unitId,
+      locationId: l.locationId,
+      unitPrice: l.unitPrice,
+      discountAmount: l.discountAmount,
+      taxRateBps: l.taxRateBps,
     })),
   }
   return createHash("sha256").update(JSON.stringify(canonical)).digest("hex")
 }
 
 /** Load everything the price authority needs for one sale, org-scoped. */
-async function loadPricingContext(db: DB, orgId: string, lines: CreatePosSale["lines"]): Promise<PosPricingContext> {
+async function loadPricingContext(
+  db: DB,
+  orgId: string,
+  lines: CreatePosSale["lines"]
+): Promise<PosPricingContext> {
   const itemIds = [...new Set(lines.map((l) => l.itemId))]
   const itemRows = await db
-    .select({ id: items.id, sellingPrice: items.sellingPrice, baseUnitId: items.baseUnitId, unitCollectionId: items.unitCollectionId })
+    .select({
+      id: items.id,
+      sellingPrice: items.sellingPrice,
+      baseUnitId: items.baseUnitId,
+      unitCollectionId: items.unitCollectionId,
+    })
     .from(items)
     .where(and(eq(items.orgId, orgId), inArray(items.id, itemIds)))
-  const itemsById = new Map<string, PosPricingItem>(itemRows.map((r) => [r.id, r]))
-  const nonBaseUnitIds = [...new Set(lines.filter((l) => itemsById.get(l.itemId)?.baseUnitId !== l.unitId).map((l) => l.unitId))]
+  const itemsById = new Map<string, PosPricingItem>(
+    itemRows.map((r) => [r.id, r])
+  )
+  const nonBaseUnitIds = [
+    ...new Set(
+      lines
+        .filter((l) => itemsById.get(l.itemId)?.baseUnitId !== l.unitId)
+        .map((l) => l.unitId)
+    ),
+  ]
   const priceRows = itemIds.length
     ? await db
-        .select({ itemId: itemUnitPrices.itemId, unitId: itemUnitPrices.unitId, sellingPrice: itemUnitPrices.sellingPrice })
+        .select({
+          itemId: itemUnitPrices.itemId,
+          unitId: itemUnitPrices.unitId,
+          sellingPrice: itemUnitPrices.sellingPrice,
+        })
         .from(itemUnitPrices)
-        .where(and(eq(itemUnitPrices.orgId, orgId), inArray(itemUnitPrices.itemId, itemIds)))
+        .where(
+          and(
+            eq(itemUnitPrices.orgId, orgId),
+            inArray(itemUnitPrices.itemId, itemIds)
+          )
+        )
     : []
   const collectionIds = [...new Set(itemRows.map((r) => r.unitCollectionId))]
-  const factorRows = collectionIds.length && nonBaseUnitIds.length
-    ? await db
-        .select({ unitCollectionId: unitCollectionUnits.unitCollectionId, unitId: unitCollectionUnits.unitId, factor: unitCollectionUnits.conversionFactor })
-        .from(unitCollectionUnits)
-        .where(and(inArray(unitCollectionUnits.unitCollectionId, collectionIds), inArray(unitCollectionUnits.unitId, nonBaseUnitIds)))
-    : []
-  const [org] = await db.select({ defaultCurrency: organizations.defaultCurrency }).from(organizations).where(eq(organizations.id, orgId))
+  const factorRows =
+    collectionIds.length && nonBaseUnitIds.length
+      ? await db
+          .select({
+            unitCollectionId: unitCollectionUnits.unitCollectionId,
+            unitId: unitCollectionUnits.unitId,
+            factor: unitCollectionUnits.conversionFactor,
+          })
+          .from(unitCollectionUnits)
+          .where(
+            and(
+              inArray(unitCollectionUnits.unitCollectionId, collectionIds),
+              inArray(unitCollectionUnits.unitId, nonBaseUnitIds)
+            )
+          )
+      : []
+  const [org] = await db
+    .select({ defaultCurrency: organizations.defaultCurrency })
+    .from(organizations)
+    .where(eq(organizations.id, orgId))
   return {
     digits: currencyDigits(org?.defaultCurrency ?? "USD"),
     items: itemsById,
-    unitSellingPrices: new Map(priceRows.map((r) => [`${r.itemId}:${r.unitId}`, r.sellingPrice])),
-    unitFactors: new Map(factorRows.map((r) => [`${r.unitCollectionId}:${r.unitId}`, r.factor])),
+    unitSellingPrices: new Map(
+      priceRows.map((r) => [`${r.itemId}:${r.unitId}`, r.sellingPrice])
+    ),
+    unitFactors: new Map(
+      factorRows.map((r) => [`${r.unitCollectionId}:${r.unitId}`, r.factor])
+    ),
   }
 }
 
@@ -70,12 +146,21 @@ export type PosSaleOutcome =
 export interface PosSaleServiceDeps {
   db: DB
   services: PosSaleServices
-  orgSettings: { get(orgId: string): Promise<{ timezone: string | null } | null> }
+  orgSettings: {
+    get(orgId: string): Promise<{ timezone: string | null } | null>
+  }
 }
 
-export function createPosSaleService({ db, services, orgSettings }: PosSaleServiceDeps) {
+export function createPosSaleService({
+  db,
+  services,
+  orgSettings,
+}: PosSaleServiceDeps) {
   const loadDto = async (orgId: string, key: string): Promise<PosSale> => {
-    const [r] = await db.select().from(posSales).where(and(eq(posSales.orgId, orgId), eq(posSales.idempotencyKey, key)))
+    const [r] = await db
+      .select()
+      .from(posSales)
+      .where(and(eq(posSales.orgId, orgId), eq(posSales.idempotencyKey, key)))
     return {
       id: r!.id,
       idempotencyKey: r!.idempotencyKey,
@@ -111,8 +196,20 @@ export function createPosSaleService({ db, services, orgSettings }: PosSaleServi
           total: salesInvoices.totalAmount,
         })
         .from(posSales)
-        .leftJoin(parties, and(eq(parties.orgId, posSales.orgId), eq(parties.id, posSales.partyId)))
-        .leftJoin(salesInvoices, and(eq(salesInvoices.orgId, posSales.orgId), eq(salesInvoices.id, posSales.salesInvoiceId)))
+        .leftJoin(
+          parties,
+          and(
+            eq(parties.orgId, posSales.orgId),
+            eq(parties.id, posSales.partyId)
+          )
+        )
+        .leftJoin(
+          salesInvoices,
+          and(
+            eq(salesInvoices.orgId, posSales.orgId),
+            eq(salesInvoices.id, posSales.salesInvoiceId)
+          )
+        )
         .where(eq(posSales.orgId, orgId))
         .orderBy(desc(posSales.createdAt), desc(posSales.id))
         .limit(limit)
@@ -132,18 +229,46 @@ export function createPosSaleService({ db, services, orgSettings }: PosSaleServi
     },
 
     /** The receipt of a completed sale, read from its own invoice and payment so a reprint never changes. */
-    async receipt(actorId: string, orgId: string, id: string): Promise<PosSaleReceipt | { error: "NOT_FOUND" | "NOT_COMPLETED" | "UNAVAILABLE" }> {
+    async receipt(
+      actorId: string,
+      orgId: string,
+      id: string
+    ): Promise<
+      PosSaleReceipt | { error: "NOT_FOUND" | "NOT_COMPLETED" | "UNAVAILABLE" }
+    > {
       const [sale] = await db
         .select({ row: posSales, isWalkIn: parties.isWalkIn })
         .from(posSales)
-        .leftJoin(parties, and(eq(parties.orgId, posSales.orgId), eq(parties.id, posSales.partyId)))
+        .leftJoin(
+          parties,
+          and(
+            eq(parties.orgId, posSales.orgId),
+            eq(parties.id, posSales.partyId)
+          )
+        )
         .where(and(eq(posSales.orgId, orgId), eq(posSales.id, id)))
       if (!sale) return { error: "NOT_FOUND" }
-      if (sale.row.status !== "COMPLETED" || !sale.row.salesInvoiceId || !sale.row.customerPaymentId) return { error: "NOT_COMPLETED" }
-      const invoice = await services.invoices.get(actorId, orgId, sale.row.salesInvoiceId)
-      const payment = await services.payments.get(actorId, orgId, sale.row.customerPaymentId)
+      if (
+        sale.row.status !== "COMPLETED" ||
+        !sale.row.salesInvoiceId ||
+        !sale.row.customerPaymentId
+      )
+        return { error: "NOT_COMPLETED" }
+      const invoice = await services.invoices.get(
+        actorId,
+        orgId,
+        sale.row.salesInvoiceId
+      )
+      const payment = await services.payments.get(
+        actorId,
+        orgId,
+        sale.row.customerPaymentId
+      )
       if (!invoice.success || !payment.success) return { error: "UNAVAILABLE" }
-      const [org] = await db.select({ name: organizations.name }).from(organizations).where(eq(organizations.id, orgId))
+      const [org] = await db
+        .select({ name: organizations.name })
+        .from(organizations)
+        .where(eq(organizations.id, orgId))
       const inv = invoice.data
       return {
         saleId: sale.row.id,
@@ -174,17 +299,38 @@ export function createPosSaleService({ db, services, orgSettings }: PosSaleServi
     },
 
     /** Create a quick sale, or resume the one that already has this idempotency key. */
-    async create(actorId: string, orgId: string, body: CreatePosSale): Promise<PosSaleOutcome> {
+    async create(
+      actorId: string,
+      orgId: string,
+      body: CreatePosSale
+    ): Promise<PosSaleOutcome> {
       const locationIds = [...new Set(body.lines.map((l) => l.locationId))]
       const warehouseByLocation: Record<string, string> = {}
       for (const id of locationIds) {
         const [loc] = await db
           .select({ warehouseId: warehouseLocations.warehouseId })
           .from(warehouseLocations)
-          .where(and(eq(warehouseLocations.orgId, orgId), eq(warehouseLocations.id, id)))
-        if (!loc) return { kind: "INVALID", code: "SALES_ORDER_LOCATION_NOT_FOUND" }
+          .where(
+            and(
+              eq(warehouseLocations.orgId, orgId),
+              eq(warehouseLocations.id, id)
+            )
+          )
+        if (!loc)
+          return { kind: "INVALID", code: "SALES_ORDER_LOCATION_NOT_FOUND" }
         warehouseByLocation[id] = loc.warehouseId
       }
+
+      // Tax first (#1041): the classifier answers before anything is created, so a line whose classification is
+      // missing stops the sale instead of being priced at zero. A sale with no tax configuration at all is
+      // allowed and recorded as such; a resolved code travels with the order line, which prices it.
+      const settings = await orgSettings.get(orgId)
+      const tax = await resolvePosTax(
+        db,
+        orgId,
+        todayIn(settings?.timezone ?? "UTC")
+      )
+      if (tax.kind === "INVALID") return { kind: "INVALID", code: tax.code }
 
       // Server price authority (#801): resolve each line from the stored prices and reject conflicts,
       // free-form discounts and client tax rates before anything is created.
@@ -193,28 +339,50 @@ export function createPosSaleService({ db, services, orgSettings }: PosSaleServi
       for (const l of body.lines) {
         const priced = pricePosLine(l, pricing)
         if (!priced.ok) return { kind: "INVALID", code: priced.code }
-        resolvedLines.push({ ...l, unitPrice: priced.unitPrice, discountAmount: priced.discountAmount, taxRateBps: priced.taxRateBps })
+        resolvedLines.push({
+          ...l,
+          unitPrice: priced.unitPrice,
+          discountAmount: priced.discountAmount,
+          taxRateBps: priced.taxRateBps,
+        })
       }
       const resolvedBody: CreatePosSale = { ...body, lines: resolvedLines }
 
       const partyId = body.customerId ?? (await ensureWalkInCustomer(db, orgId))
       const paymentAccountId =
-        body.paymentMethod === "CARD" ? (await ensureCardClearingAccount(db, orgId)).accountId : (body.paymentAccountId ?? null)
-      const settings = await orgSettings.get(orgId)
+        body.paymentMethod === "CARD"
+          ? (await ensureCardClearingAccount(db, orgId)).accountId
+          : (body.paymentAccountId ?? null)
 
       const ports = createPosSalePorts(services, {
-        actorId, orgId, partyId, today: todayIn(settings?.timezone ?? "UTC"),
-        request: { lines: resolvedBody.lines, paymentMethod: body.paymentMethod },
-        paymentAccountId, warehouseByLocation,
+        actorId,
+        orgId,
+        partyId,
+        today: todayIn(settings?.timezone ?? "UTC"),
+        request: {
+          lines: resolvedBody.lines,
+          paymentMethod: body.paymentMethod,
+          taxCodeId: tax.kind === "TAXED" ? tax.taxCodeId : null,
+        },
+        paymentAccountId,
+        warehouseByLocation,
       })
-      const engine = createPosSaleEngine(createPosSaleStore({ db, partyId, createdBy: actorId }), ports)
-      const run: PosSaleRunResult = await engine.run(orgId, body.idempotencyKey, posSaleRequestHash(resolvedBody))
+      const engine = createPosSaleEngine(
+        createPosSaleStore({ db, partyId, createdBy: actorId }),
+        ports
+      )
+      const run: PosSaleRunResult = await engine.run(
+        orgId,
+        body.idempotencyKey,
+        posSaleRequestHash(resolvedBody)
+      )
       if (run.kind === "CONFLICT") return { kind: "CONFLICT" }
       const sale = await loadDto(orgId, body.idempotencyKey)
       sale.isWalkIn = !body.customerId
       if (run.kind === "COMPLETED") return { kind: "COMPLETED", sale }
       if (run.kind === "IN_PROGRESS") return { kind: "IN_PROGRESS", sale }
-      if (run.kind === "RETRYABLE") return { kind: "RETRYABLE", sale, code: run.code }
+      if (run.kind === "RETRYABLE")
+        return { kind: "RETRYABLE", sale, code: run.code }
       return { kind: "COMPENSATED", sale, code: run.code }
     },
   }
