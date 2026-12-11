@@ -194,12 +194,11 @@ export function createEmployeeService(deps: EmployeeServiceDeps) {
       surface,
     })
 
-  /** D-EMP-8 — resolve the actor's scope; absent resolver means "all". */
+  /** D-EMP-8 — resolve the actor's scope via the required resolver (#464). */
   const resolveScope = async (
     actorId: string,
     orgId: string
   ): Promise<{ scope: EmployeeScope; employeeId: string | null }> => {
-    if (!deps.scope) return { scope: "all", employeeId: null }
     return deps.scope.resolve(actorId, orgId)
   }
 

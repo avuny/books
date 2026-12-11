@@ -251,12 +251,11 @@ export function createLeaveService(deps: LeaveServiceDeps) {
     metadata?: Record<string, unknown>
   ) => deps.activityLog.log({ orgId, actorId, action, resourceId, metadata })
 
-  /** D-EMP-8 — resolve the actor's scope; absent resolver means "all". */
+  /** D-EMP-8 — resolve the actor's scope via the required resolver (#464). */
   const resolveScope = async (
     actorId: string,
     orgId: string
   ): Promise<{ scope: LeaveScope; employeeId: string | null }> => {
-    if (!deps.scope) return { scope: "all", employeeId: null }
     return deps.scope.resolve(actorId, orgId)
   }
 
