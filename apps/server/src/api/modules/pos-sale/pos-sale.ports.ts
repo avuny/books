@@ -1,5 +1,9 @@
 import type { CreatePosSale } from "@avuny/contracts"
-import type { PosSalePorts, PosSaleRecord, StepOutcome } from "./pos-sale.engine.js"
+import type {
+  PosSalePorts,
+  PosSaleRecord,
+  StepOutcome,
+} from "./pos-sale.engine.js"
 
 type Res<T> = { success: true; data: T } | { success: false; error: string }
 
@@ -9,59 +13,136 @@ type Res<T> = { success: true; data: T } | { success: false; error: string }
  */
 export interface PosSaleServices {
   orders: {
-    create(actorId: string, orgId: string, input: {
-      partyId: string
-      orderDate: string
-      lines: Array<{
-        itemId: string; warehouseId: string; locationId: string; unitId: string; orderedQty: string
-        unitPrice: string; discountAmount: string; discountRateBps: number; taxRateBps: number
-      }>
-    }, opts?: { skipQuota?: boolean }): Promise<Res<{ id: string }>>
+    create(
+      actorId: string,
+      orgId: string,
+      input: {
+        partyId: string
+        orderDate: string
+        lines: Array<{
+          itemId: string
+          warehouseId: string
+          locationId: string
+          unitId: string
+          orderedQty: string
+          unitPrice: string
+          discountAmount: string
+          discountRateBps: number
+          taxRateBps: number
+          /** Set when the classifier resolved a tax code for the sale; the order prices the code. */
+          taxCodeId?: string | null
+        }>
+      },
+      opts?: { skipQuota?: boolean }
+    ): Promise<Res<{ id: string }>>
     confirm(actorId: string, orgId: string, id: string): Promise<Res<unknown>>
-    get(actorId: string, orgId: string, id: string): Promise<Res<{ lines: Array<{ id: string; orderedQty: string }> }>>
+    get(
+      actorId: string,
+      orgId: string,
+      id: string
+    ): Promise<Res<{ lines: Array<{ id: string; orderedQty: string }> }>>
     delete(actorId: string, orgId: string, id: string): Promise<Res<unknown>>
-    cancel(actorId: string, orgId: string, id: string, input: { reason: string }): Promise<Res<unknown>>
+    cancel(
+      actorId: string,
+      orgId: string,
+      id: string,
+      input: { reason: string }
+    ): Promise<Res<unknown>>
   }
   deliveries: {
-    createForOrder(actorId: string, orgId: string, orderId: string, input: {
-      deliveryDate: string
-      lines: Array<{ salesOrderLineId: string; quantity: string }>
-    }): Promise<Res<{ id: string }>>
+    createForOrder(
+      actorId: string,
+      orgId: string,
+      orderId: string,
+      input: {
+        deliveryDate: string
+        lines: Array<{ salesOrderLineId: string; quantity: string }>
+      }
+    ): Promise<Res<{ id: string }>>
     post(actorId: string, orgId: string, id: string): Promise<Res<unknown>>
     delete(actorId: string, orgId: string, id: string): Promise<Res<unknown>>
-    reverse(actorId: string, orgId: string, id: string, input: { reason: string }): Promise<Res<unknown>>
+    reverse(
+      actorId: string,
+      orgId: string,
+      id: string,
+      input: { reason: string }
+    ): Promise<Res<unknown>>
   }
   invoices: {
-    createFromDelivery(actorId: string, orgId: string, deliveryId: string, input: {
-      invoiceDate: string; dueDate: string
-    }, opts?: { skipQuota?: boolean }): Promise<Res<{ id: string }>>
+    createFromDelivery(
+      actorId: string,
+      orgId: string,
+      deliveryId: string,
+      input: {
+        invoiceDate: string
+        dueDate: string
+      },
+      opts?: { skipQuota?: boolean }
+    ): Promise<Res<{ id: string }>>
     post(actorId: string, orgId: string, id: string): Promise<Res<unknown>>
-    get(actorId: string, orgId: string, id: string): Promise<Res<{
-      id: string; partyId: string; total: string
-      number?: string; invoiceDate?: string; customerName?: string | null; currency?: string
-      subtotal?: string; discountAmount?: string; taxAmount?: string
-      lines?: Array<{
-        itemName?: string | null; unitSymbol?: string | null; quantity: string; unitPrice: string
-        discountAmount: string; taxRateBps: number; lineTotal: string
+    get(
+      actorId: string,
+      orgId: string,
+      id: string
+    ): Promise<
+      Res<{
+        id: string
+        partyId: string
+        total: string
+        number?: string
+        invoiceDate?: string
+        customerName?: string | null
+        currency?: string
+        subtotal?: string
+        discountAmount?: string
+        taxAmount?: string
+        lines?: Array<{
+          itemName?: string | null
+          unitSymbol?: string | null
+          quantity: string
+          unitPrice: string
+          discountAmount: string
+          taxRateBps: number
+          lineTotal: string
+        }>
       }>
-    }>>
+    >
     delete(actorId: string, orgId: string, id: string): Promise<Res<unknown>>
-    reverse(actorId: string, orgId: string, id: string, input: { reason: string }): Promise<Res<unknown>>
+    reverse(
+      actorId: string,
+      orgId: string,
+      id: string,
+      input: { reason: string }
+    ): Promise<Res<unknown>>
   }
   payments: {
-    get(actorId: string, orgId: string, id: string): Promise<Res<{ number?: string; method: string }>>
-    create(actorId: string, orgId: string, input: {
-      partyId: string
-      paymentDate: string
-      method: "cash" | "bank"
-      referenceNumber: string | null
-      paymentAccountId: string | null
-      notes: string
-      allocations: Array<{ salesInvoiceId: string; amountMinor: string }>
-    }, opts?: { skipQuota?: boolean }): Promise<Res<{ id: string }>>
+    get(
+      actorId: string,
+      orgId: string,
+      id: string
+    ): Promise<Res<{ number?: string; method: string }>>
+    create(
+      actorId: string,
+      orgId: string,
+      input: {
+        partyId: string
+        paymentDate: string
+        method: "cash" | "bank"
+        referenceNumber: string | null
+        paymentAccountId: string | null
+        notes: string
+        allocations: Array<{ salesInvoiceId: string; amountMinor: string }>
+      },
+      opts?: { skipQuota?: boolean }
+    ): Promise<Res<{ id: string }>>
     post(actorId: string, orgId: string, id: string): Promise<Res<unknown>>
     delete(actorId: string, orgId: string, id: string): Promise<Res<unknown>>
-    reverse(actorId: string, orgId: string, id: string, input: { reason: string }): Promise<Res<unknown>>
+    reverse(
+      actorId: string,
+      orgId: string,
+      id: string,
+      input: { reason: string }
+    ): Promise<Res<unknown>>
   }
 }
 
@@ -72,7 +153,10 @@ export interface PosSaleContext {
   partyId: string
   /** Organization-local date, YYYY-MM-DD. */
   today: string
-  request: Pick<CreatePosSale, "lines" | "paymentMethod">
+  request: Pick<CreatePosSale, "lines" | "paymentMethod"> & {
+    /** Tax code the classifier resolved for this sale, or null when the organization has no tax configuration. */
+    taxCodeId?: string | null
+  }
   /** Cash: the chosen account, or null for the organization's default. Card: the Card Clearing payment account. */
   paymentAccountId: string | null
   /** Warehouse of each stock location used by the sale (the order line needs both). */
@@ -87,20 +171,35 @@ const fail = (code: string): StepOutcome => ({ ok: false, code })
  * again, so a retry never finds a stray draft. Compensation uses reversal documents only, newest first, and
  * ignores a document that is already reversed, so it is safe to repeat.
  */
-export function createPosSalePorts(s: PosSaleServices, c: PosSaleContext): PosSalePorts {
+export function createPosSalePorts(
+  s: PosSaleServices,
+  c: PosSaleContext
+): PosSalePorts {
   const { actorId: a, orgId: o } = c
   return {
     async createOrder() {
-      const created = await s.orders.create(a, o, {
-        partyId: c.partyId,
-        orderDate: c.today,
-        lines: c.request.lines.map((l) => ({
-          itemId: l.itemId, warehouseId: c.warehouseByLocation[l.locationId]!, locationId: l.locationId,
-          unitId: l.unitId, orderedQty: l.quantity, unitPrice: l.unitPrice, discountAmount: l.discountAmount,
-          discountRateBps: 0, taxRateBps: l.taxRateBps,
-        })),
-      // The sale counts once as a pos_sale. Its generated order is an internal artifact (DOCUMENT-QUOTAS.md, answer 3).
-      }, { skipQuota: true })
+      const created = await s.orders.create(
+        a,
+        o,
+        {
+          partyId: c.partyId,
+          orderDate: c.today,
+          lines: c.request.lines.map((l) => ({
+            itemId: l.itemId,
+            warehouseId: c.warehouseByLocation[l.locationId]!,
+            locationId: l.locationId,
+            unitId: l.unitId,
+            orderedQty: l.quantity,
+            unitPrice: l.unitPrice,
+            discountAmount: l.discountAmount,
+            discountRateBps: 0,
+            taxRateBps: l.taxRateBps,
+            taxCodeId: c.request.taxCodeId ?? null,
+          })),
+          // The sale counts once as a pos_sale. Its generated order is an internal artifact (DOCUMENT-QUOTAS.md, answer 3).
+        },
+        { skipQuota: true }
+      )
       if (!created.success) return fail(created.error)
       const confirmed = await s.orders.confirm(a, o, created.data.id)
       if (!confirmed.success) {
@@ -114,10 +213,18 @@ export function createPosSalePorts(s: PosSaleServices, c: PosSaleContext): PosSa
       if (!sale.salesOrderId) return fail("POS_SALE_ORDER_MISSING")
       const order = await s.orders.get(a, o, sale.salesOrderId)
       if (!order.success) return fail(order.error)
-      const created = await s.deliveries.createForOrder(a, o, sale.salesOrderId, {
-        deliveryDate: c.today,
-        lines: order.data.lines.map((l) => ({ salesOrderLineId: l.id, quantity: l.orderedQty })),
-      })
+      const created = await s.deliveries.createForOrder(
+        a,
+        o,
+        sale.salesOrderId,
+        {
+          deliveryDate: c.today,
+          lines: order.data.lines.map((l) => ({
+            salesOrderLineId: l.id,
+            quantity: l.orderedQty,
+          })),
+        }
+      )
       if (!created.success) return fail(created.error)
       const posted = await s.deliveries.post(a, o, created.data.id)
       if (!posted.success) {
@@ -129,11 +236,17 @@ export function createPosSalePorts(s: PosSaleServices, c: PosSaleContext): PosSa
 
     async createInvoice(sale: PosSaleRecord) {
       if (!sale.salesDeliveryId) return fail("POS_SALE_DELIVERY_MISSING")
-      const created = await s.invoices.createFromDelivery(a, o, sale.salesDeliveryId, {
-        invoiceDate: c.today,
-        dueDate: c.today,
-      // The sale counts once as a pos_sale. Its generated invoice is an internal artifact (DOCUMENT-QUOTAS.md, answer 3).
-      }, { skipQuota: true })
+      const created = await s.invoices.createFromDelivery(
+        a,
+        o,
+        sale.salesDeliveryId,
+        {
+          invoiceDate: c.today,
+          dueDate: c.today,
+          // The sale counts once as a pos_sale. Its generated invoice is an internal artifact (DOCUMENT-QUOTAS.md, answer 3).
+        },
+        { skipQuota: true }
+      )
       if (!created.success) return fail(created.error)
       const posted = await s.invoices.post(a, o, created.data.id)
       if (!posted.success) {
@@ -147,15 +260,25 @@ export function createPosSalePorts(s: PosSaleServices, c: PosSaleContext): PosSa
       if (!sale.salesInvoiceId) return fail("POS_SALE_INVOICE_MISSING")
       const invoice = await s.invoices.get(a, o, sale.salesInvoiceId)
       if (!invoice.success) return fail(invoice.error)
-      const draft = await s.payments.create(a, o, {
-        partyId: invoice.data.partyId,
-        paymentDate: c.today,
-        method: c.request.paymentMethod === "CASH" ? "cash" : "bank",
-        referenceNumber: null,
-        paymentAccountId: c.paymentAccountId,
-        notes: "Quick sale",
-        allocations: [{ salesInvoiceId: invoice.data.id, amountMinor: invoice.data.total }],
-      }, { skipQuota: true })
+      const draft = await s.payments.create(
+        a,
+        o,
+        {
+          partyId: invoice.data.partyId,
+          paymentDate: c.today,
+          method: c.request.paymentMethod === "CASH" ? "cash" : "bank",
+          referenceNumber: null,
+          paymentAccountId: c.paymentAccountId,
+          notes: "Quick sale",
+          allocations: [
+            {
+              salesInvoiceId: invoice.data.id,
+              amountMinor: invoice.data.total,
+            },
+          ],
+        },
+        { skipQuota: true }
+      )
       if (!draft.success) return fail(draft.error)
       const posted = await s.payments.post(a, o, draft.data.id)
       if (!posted.success) {
@@ -178,13 +301,34 @@ export function createPosSalePorts(s: PosSaleServices, c: PosSaleContext): PosSa
       let failure: string | null = null
       const attempt = async (run: () => Promise<Res<unknown>>) => {
         const r = await run()
-        if (!r.success && !alreadyDone.has(r.error) && failure === null) failure = r.error
+        if (!r.success && !alreadyDone.has(r.error) && failure === null)
+          failure = r.error
       }
-      if (sale.customerPaymentId) await attempt(() => s.payments.reverse(a, o, sale.customerPaymentId!, { reason: REVERSE_REASON }))
-      if (sale.salesInvoiceId) await attempt(() => s.invoices.reverse(a, o, sale.salesInvoiceId!, { reason: REVERSE_REASON }))
-      if (sale.salesDeliveryId) await attempt(() => s.deliveries.reverse(a, o, sale.salesDeliveryId!, { reason: REVERSE_REASON }))
-      if (sale.salesOrderId) await attempt(() => s.orders.cancel(a, o, sale.salesOrderId!, { reason: REVERSE_REASON }))
-      return failure === null ? { ok: true as const, id: sale.id } : fail(failure)
+      if (sale.customerPaymentId)
+        await attempt(() =>
+          s.payments.reverse(a, o, sale.customerPaymentId!, {
+            reason: REVERSE_REASON,
+          })
+        )
+      if (sale.salesInvoiceId)
+        await attempt(() =>
+          s.invoices.reverse(a, o, sale.salesInvoiceId!, {
+            reason: REVERSE_REASON,
+          })
+        )
+      if (sale.salesDeliveryId)
+        await attempt(() =>
+          s.deliveries.reverse(a, o, sale.salesDeliveryId!, {
+            reason: REVERSE_REASON,
+          })
+        )
+      if (sale.salesOrderId)
+        await attempt(() =>
+          s.orders.cancel(a, o, sale.salesOrderId!, { reason: REVERSE_REASON })
+        )
+      return failure === null
+        ? { ok: true as const, id: sale.id }
+        : fail(failure)
     },
   }
 }
