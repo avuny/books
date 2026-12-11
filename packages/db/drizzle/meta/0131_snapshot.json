@@ -1,6 +1,6 @@
 {
-  "id": "a4ded4e7-2f24-4f2a-9d49-261ee7c245b0",
-  "prevId": "5658c046-e582-4bcf-9a54-150d52af8dd2",
+  "id": "84fff203-5919-4760-877e-17bda73d02c3",
+  "prevId": "4453f8bd-ccf4-486b-a263-05186ca359cf",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -27909,6 +27909,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "name_ar": {
+          "name": "name_ar",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "symbol": {
           "name": "symbol",
           "type": "text",
@@ -28060,6 +28066,10 @@
           "name": "ck_unit_name_len",
           "value": "char_length(\"units\".\"name\") BETWEEN 1 AND 60"
         },
+        "ck_unit_name_ar_len": {
+          "name": "ck_unit_name_ar_len",
+          "value": "\"units\".\"name_ar\" IS NULL OR char_length(\"units\".\"name_ar\") BETWEEN 1 AND 60"
+        },
         "ck_unit_symbol_len": {
           "name": "ck_unit_symbol_len",
           "value": "char_length(\"units\".\"symbol\") BETWEEN 1 AND 16"
@@ -28108,6 +28118,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": true
+        },
+        "tax_class_id": {
+          "name": "tax_class_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
         },
         "created_at": {
           "name": "created_at",
@@ -28218,6 +28234,21 @@
           "columnsFrom": [
             "org_id",
             "parent_id"
+          ],
+          "columnsTo": [
+            "org_id",
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "fk_item_category_tax_class": {
+          "name": "fk_item_category_tax_class",
+          "tableFrom": "item_categories",
+          "tableTo": "tax_classes",
+          "columnsFrom": [
+            "org_id",
+            "tax_class_id"
           ],
           "columnsTo": [
             "org_id",
@@ -28978,6 +29009,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "tax_class_id": {
+          "name": "tax_class_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "can_assembled": {
           "name": "can_assembled",
           "type": "boolean",
@@ -29196,6 +29233,21 @@
           "columnsFrom": [
             "org_id",
             "category_id"
+          ],
+          "columnsTo": [
+            "org_id",
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "fk_item_tax_class": {
+          "name": "fk_item_tax_class",
+          "tableFrom": "items",
+          "tableTo": "tax_classes",
+          "columnsFrom": [
+            "org_id",
+            "tax_class_id"
           ],
           "columnsTo": [
             "org_id",
@@ -30291,6 +30343,18 @@
           "notNull": true,
           "default": false
         },
+        "removed_at": {
+          "name": "removed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "removed_by": {
+          "name": "removed_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "last_accessed_at": {
           "name": "last_accessed_at",
           "type": "timestamp with time zone",
@@ -30330,6 +30394,7 @@
             }
           ],
           "isUnique": true,
+          "where": "\"organization_users\".\"removed_at\" is null",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -30351,6 +30416,7 @@
             }
           ],
           "isUnique": true,
+          "where": "\"organization_users\".\"removed_at\" is null",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -30418,6 +30484,19 @@
             "id"
           ],
           "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "organization_users_removed_by_organization_users_id_fk": {
+          "name": "organization_users_removed_by_organization_users_id_fk",
+          "tableFrom": "organization_users",
+          "tableTo": "organization_users",
+          "columnsFrom": [
+            "removed_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
           "onUpdate": "no action"
         }
       },
@@ -30513,6 +30592,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "app_type_id": {
+          "name": "app_type_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -30546,6 +30631,21 @@
             }
           ],
           "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "ix_org_app_type": {
+          "name": "ix_org_app_type",
+          "columns": [
+            {
+              "expression": "app_type_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -30589,6 +30689,19 @@
             "name"
           ],
           "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "organizations_app_type_id_app_types_id_fk": {
+          "name": "organizations_app_type_id_app_types_id_fk",
+          "tableFrom": "organizations",
+          "tableTo": "app_types",
+          "columnsFrom": [
+            "app_type_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
           "onUpdate": "no action"
         },
         "fk_org_state": {
@@ -33135,6 +33248,78 @@
       },
       "isRLSEnabled": false
     },
+    "public.app_types": {
+      "name": "app_types",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "key": {
+          "name": "key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name_en": {
+          "name": "name_en",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name_ar": {
+          "name": "name_ar",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "is_active": {
+          "name": "is_active",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "ux_app_types_key": {
+          "name": "ux_app_types_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "key"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "ck_app_types_key_format": {
+          "name": "ck_app_types_key_format",
+          "value": "\"app_types\".\"key\" ~ '^[a-z][a-z0-9-]*$'"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.business_application_modes": {
       "name": "business_application_modes",
       "schema": "",
@@ -33992,6 +34177,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "app_type_id": {
+          "name": "app_type_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -34022,6 +34213,21 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "business_applications_app_type_idx": {
+          "name": "business_applications_app_type_idx",
+          "columns": [
+            {
+              "expression": "app_type_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -34036,6 +34242,19 @@
             "id"
           ],
           "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "business_applications_app_type_id_app_types_id_fk": {
+          "name": "business_applications_app_type_id_app_types_id_fk",
+          "tableFrom": "business_applications",
+          "tableTo": "app_types",
+          "columnsFrom": [
+            "app_type_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
           "onUpdate": "no action"
         }
       },
@@ -34268,7 +34487,7 @@
         },
         "ck_org_business_applications_source": {
           "name": "ck_org_business_applications_source",
-          "value": "\"organization_business_applications\".\"source\" IN ('admin', 'backfill')"
+          "value": "\"organization_business_applications\".\"source\" IN ('admin', 'backfill', 'creation')"
         },
         "ck_org_business_applications_primary_active": {
           "name": "ck_org_business_applications_primary_active",
@@ -34600,6 +34819,24 @@
           "type": "numeric(24, 12)",
           "primaryKey": false,
           "notNull": true
+        },
+        "factor_source": {
+          "name": "factor_source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "factor_from_unit_id": {
+          "name": "factor_from_unit_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "factor_to_unit_id": {
+          "name": "factor_to_unit_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
         },
         "ordered_qty": {
           "name": "ordered_qty",
@@ -38542,6 +38779,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "idempotency_key": {
+          "name": "idempotency_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "status": {
           "name": "status",
           "type": "vendor_payment_status",
@@ -38619,6 +38862,27 @@
             },
             {
               "expression": "number",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "ux_vendor_payment_org_key": {
+          "name": "ux_vendor_payment_org_key",
+          "columns": [
+            {
+              "expression": "org_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "idempotency_key",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -38791,6 +39055,10 @@
         "ck_vendor_payment_text_len": {
           "name": "ck_vendor_payment_text_len",
           "value": "(\"vendor_payments\".\"reference_number\" is null or char_length(\"vendor_payments\".\"reference_number\") <= 100) and (\"vendor_payments\".\"notes\" is null or char_length(\"vendor_payments\".\"notes\") <= 1000) and (\"vendor_payments\".\"reverse_reason\" is null or char_length(\"vendor_payments\".\"reverse_reason\") <= 500)"
+        },
+        "ck_vendor_payment_key_len": {
+          "name": "ck_vendor_payment_key_len",
+          "value": "\"vendor_payments\".\"idempotency_key\" is null or char_length(\"vendor_payments\".\"idempotency_key\") between 8 and 100"
         },
         "ck_vendor_payment_amount_max": {
           "name": "ck_vendor_payment_amount_max",
@@ -39835,6 +40103,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "document_tax_status": {
+          "name": "document_tax_status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
         "line_net_amount": {
           "name": "line_net_amount",
           "type": "bigint",
@@ -40094,6 +40368,10 @@
         "ck_sales_order_line_tax_amount": {
           "name": "ck_sales_order_line_tax_amount",
           "value": "\"sales_order_lines\".\"tax_amount\" between 0 and 999999999999999 and \"sales_order_lines\".\"line_total_amount\" between 0 and 999999999999999"
+        },
+        "ck_sales_order_line_document_tax_status": {
+          "name": "ck_sales_order_line_document_tax_status",
+          "value": "\"sales_order_lines\".\"document_tax_status\" in ('TAX_RESOLVED', 'TAX_NOT_CONFIGURED', 'TAX_UNKNOWN')"
         },
         "ck_sales_order_line_text_len": {
           "name": "ck_sales_order_line_text_len",
@@ -41344,6 +41622,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "document_tax_status": {
+          "name": "document_tax_status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
         "tax_amount": {
           "name": "tax_amount",
           "type": "bigint",
@@ -41582,6 +41866,10 @@
         "ck_sales_invoice_line_tax_rate": {
           "name": "ck_sales_invoice_line_tax_rate",
           "value": "\"sales_invoice_lines\".\"tax_rate_bps\" between 0 and 10000"
+        },
+        "ck_sales_invoice_line_document_tax_status": {
+          "name": "ck_sales_invoice_line_document_tax_status",
+          "value": "\"sales_invoice_lines\".\"document_tax_status\" in ('TAX_RESOLVED', 'TAX_NOT_CONFIGURED', 'TAX_UNKNOWN')"
         },
         "ck_sales_invoice_line_text_len": {
           "name": "ck_sales_invoice_line_text_len",
@@ -43759,6 +44047,30 @@
           "primaryKey": false,
           "notNull": false
         },
+        "tax_status": {
+          "name": "tax_status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "resolved_request": {
+          "name": "resolved_request",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "claimed_until": {
+          "name": "claimed_until",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "claim_token": {
+          "name": "claim_token",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_by": {
           "name": "created_by",
           "type": "uuid",
@@ -43988,6 +44300,10 @@
         "ck_pos_sale_failed_fields": {
           "name": "ck_pos_sale_failed_fields",
           "value": "(\"pos_sales\".\"status\" = 'FAILED') = (\"pos_sales\".\"failed_step\" is not null)"
+        },
+        "ck_pos_sale_tax_status": {
+          "name": "ck_pos_sale_tax_status",
+          "value": "\"pos_sales\".\"tax_status\" in ('TAX_RESOLVED', 'TAX_NOT_CONFIGURED', 'TAX_UNKNOWN')"
         }
       },
       "isRLSEnabled": false
@@ -49257,6 +49573,269 @@
         }
       },
       "isRLSEnabled": false
+    },
+    "public.operational_branches": {
+      "name": "operational_branches",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "org_id": {
+          "name": "org_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "code": {
+          "name": "code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name_en": {
+          "name": "name_en",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name_ar": {
+          "name": "name_ar",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "type": {
+          "name": "type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'store'"
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'ACTIVE'"
+        },
+        "is_default": {
+          "name": "is_default",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "address_line": {
+          "name": "address_line",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "city": {
+          "name": "city",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "region": {
+          "name": "region",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "postal_code": {
+          "name": "postal_code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "country_code": {
+          "name": "country_code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "contact_name": {
+          "name": "contact_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "contact_phone": {
+          "name": "contact_phone",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "contact_email": {
+          "name": "contact_email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "ux_operational_branch_org_code": {
+          "name": "ux_operational_branch_org_code",
+          "columns": [
+            {
+              "expression": "org_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "lower(\"code\")",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "ux_operational_branch_org_default": {
+          "name": "ux_operational_branch_org_default",
+          "columns": [
+            {
+              "expression": "org_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"operational_branches\".\"is_default\"",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "ix_operational_branch_org_status": {
+          "name": "ix_operational_branch_org_status",
+          "columns": [
+            {
+              "expression": "org_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "ix_operational_branch_org_created": {
+          "name": "ix_operational_branch_org_created",
+          "columns": [
+            {
+              "expression": "org_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "operational_branches_org_id_organizations_id_fk": {
+          "name": "operational_branches_org_id_organizations_id_fk",
+          "tableFrom": "operational_branches",
+          "tableTo": "organizations",
+          "columnsFrom": [
+            "org_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "ux_operational_branch_org_id": {
+          "name": "ux_operational_branch_org_id",
+          "nullsNotDistinct": false,
+          "columns": [
+            "org_id",
+            "id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "ck_operational_branch_code_len": {
+          "name": "ck_operational_branch_code_len",
+          "value": "char_length(\"operational_branches\".\"code\") BETWEEN 1 AND 32"
+        },
+        "ck_operational_branch_code_fmt": {
+          "name": "ck_operational_branch_code_fmt",
+          "value": "\"operational_branches\".\"code\" = upper(\"operational_branches\".\"code\") and position('/' in \"operational_branches\".\"code\") = 0"
+        },
+        "ck_operational_branch_name_len": {
+          "name": "ck_operational_branch_name_len",
+          "value": "char_length(\"operational_branches\".\"name_en\") BETWEEN 1 AND 120\n                and char_length(\"operational_branches\".\"name_ar\") BETWEEN 1 AND 120"
+        },
+        "ck_operational_branch_type": {
+          "name": "ck_operational_branch_type",
+          "value": "\"operational_branches\".\"type\" IN ('store', 'distribution_center', 'office', 'showroom', 'workshop', 'other')"
+        },
+        "ck_operational_branch_status": {
+          "name": "ck_operational_branch_status",
+          "value": "\"operational_branches\".\"status\" IN ('ACTIVE', 'INACTIVE')"
+        },
+        "ck_operational_branch_address_len": {
+          "name": "ck_operational_branch_address_len",
+          "value": "(\"operational_branches\".\"address_line\" is null or char_length(\"operational_branches\".\"address_line\") <= 200)\n                and (\"operational_branches\".\"city\" is null or char_length(\"operational_branches\".\"city\") <= 100)\n                and (\"operational_branches\".\"region\" is null or char_length(\"operational_branches\".\"region\") <= 100)\n                and (\"operational_branches\".\"postal_code\" is null or char_length(\"operational_branches\".\"postal_code\") <= 20)"
+        },
+        "ck_operational_branch_country_code": {
+          "name": "ck_operational_branch_country_code",
+          "value": "\"operational_branches\".\"country_code\" is null or char_length(\"operational_branches\".\"country_code\") = 2"
+        },
+        "ck_operational_branch_contact_len": {
+          "name": "ck_operational_branch_contact_len",
+          "value": "(\"operational_branches\".\"contact_name\" is null or char_length(\"operational_branches\".\"contact_name\") <= 120)\n                and (\"operational_branches\".\"contact_phone\" is null or char_length(\"operational_branches\".\"contact_phone\") <= 40)\n                and (\"operational_branches\".\"contact_email\" is null or char_length(\"operational_branches\".\"contact_email\") <= 200)"
+        }
+      },
+      "isRLSEnabled": false
     }
   },
   "enums": {
@@ -49981,7 +50560,8 @@
         "PROCESSING",
         "COMPLETED",
         "FAILED",
-        "COMPENSATED"
+        "COMPENSATED",
+        "CANCELLED"
       ]
     },
     "public.pos_sale_step": {
