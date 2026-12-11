@@ -42,9 +42,9 @@ describe("item units lookup (#568)", () => {
     expect(units[1]).toMatchObject({
       unitId: "u-g",
       name: "Gram",
-      factor: "1000",
+      factor: "0.001",
       source: "global",
-      inverse: false,
+      inverse: true,
       derivedFrom: { fromUnitId: "u-kg", toUnitId: "u-g" },
     })
   })
@@ -60,7 +60,7 @@ describe("item units lookup (#568)", () => {
     expect(units[1]).toMatchObject({
       unitId: "u-g",
       factor: "0.001",
-      inverse: true,
+      inverse: false,
       derivedFrom: { fromUnitId: "u-g", toUnitId: "u-kg" },
     })
   })
@@ -75,7 +75,7 @@ describe("item units lookup (#568)", () => {
       ],
     })
     expect(units).toHaveLength(2)
-    expect(units[1]).toMatchObject({ unitId: "u-g", factor: "1000", inverse: false })
+    expect(units[1]).toMatchObject({ unitId: "u-g", factor: "0.001", inverse: true })
   })
 
   it("never lists a unit twice and never lists the base unit as a conversion", () => {

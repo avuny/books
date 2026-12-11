@@ -1,5 +1,7 @@
 import type { ItemUnit } from "@avuny/contracts/item"
 
+import { divideDecimal } from "../inventory-adjustment/inventory-adjustment.service.js"
+
 /** A unit row as the repository returns it: enough for the entry's label. */
 export type UnitLabel = { id: string; name: string; symbol: string }
 
@@ -66,15 +68,16 @@ export function buildItemUnits(input: {
     if (rule.fromUnitId === rule.toUnitId) continue
     if (rule.fromUnitId === input.baseUnit.id) {
       if (rule.toUnitId === input.baseUnit.id) continue
+      // The rule reads "1 base = factor of this unit", so one of this unit is 1/factor base units.
       byUnit.set(rule.toUnitId, {
         unitId: rule.toUnitId,
         name: rule.toUnit.name,
         symbol: rule.toUnit.symbol,
-        factor: rule.factor,
+        factor: divideDecimal("1", rule.factor, 12),
         isBase: false,
         source: "global",
         derivedFrom: { fromUnitId: rule.fromUnitId, toUnitId: rule.toUnitId },
-        inverse: false,
+        inverse: true,
       })
     } else if (rule.toUnitId === input.baseUnit.id) {
       if (byUnit.has(rule.fromUnitId)) continue
@@ -86,7 +89,7 @@ export function buildItemUnits(input: {
         isBase: false,
         source: "global",
         derivedFrom: { fromUnitId: rule.fromUnitId, toUnitId: rule.toUnitId },
-        inverse: true,
+        inverse: false,
       })
     }
   }

@@ -131,7 +131,7 @@ describe("inventory transfer unit resolution (integration)", { timeout: 120_000 
       201
     )
     const [line] = created.lines
-    expect(line?.baseUnitFactorSnapshot).toBe("1000")
+    expect(line?.baseUnitFactorSnapshot).toBe("0.001")
     expect(line?.factorSource).toBe("global")
     expect(Number(line?.requestedBaseQty)).toBeCloseTo(0.5, 6)
   })
@@ -148,7 +148,7 @@ describe("inventory transfer unit resolution (integration)", { timeout: 120_000 
     expect(resolved).toMatchObject({
       ok: true,
       baseUnitId: unitA,
-      factor: "1000",
+      factor: "0.001",
       factorSource: "global",
       derivedFrom: { fromUnitId: unitA, toUnitId: unitB },
     })

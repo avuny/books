@@ -11,6 +11,7 @@ import {
 import { db } from "../../db.js"
 import { activityLogService } from "../activity-log/index.js"
 import { batchService } from "../batch/index.js"
+import { divideDecimal } from "../inventory-adjustment/inventory-adjustment.service.js"
 import { inventoryCostingService } from "../inventory-costing/index.js"
 import { permissionChecker } from "../role/index.js"
 import { getStockMovementRepository, stockMovementService } from "../stock-movement/index.js"
@@ -93,10 +94,14 @@ export const itemAdapter: TransferItemPort = {
       )
       .limit(1)
     if (!rule) return { ok: false, reason: "unit_not_in_collection" }
+    // The rule reads "1 from = factor to". When it runs from the base unit, one of the requested
+    // unit is 1/factor base units; when it runs towards the base unit, the factor is already the
+    // number of base units per one of it.
+    const factor = rule.fromUnitId === item.baseUnitId ? divideDecimal("1", rule.factor, 12) : rule.factor
     return {
       ok: true,
       baseUnitId: item.baseUnitId,
-      factor: rule.factor,
+      factor,
       factorSource: "global",
       derivedFrom: { fromUnitId: rule.fromUnitId, toUnitId: rule.toUnitId },
     }
