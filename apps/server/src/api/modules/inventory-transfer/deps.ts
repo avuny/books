@@ -10,6 +10,7 @@ import {
 import { db } from "../../db.js"
 import { activityLogService } from "../activity-log/index.js"
 import { batchService } from "../batch/index.js"
+import { inventoryCostingService } from "../inventory-costing/index.js"
 import { permissionChecker } from "../role/index.js"
 import { getStockMovementRepository, stockMovementService } from "../stock-movement/index.js"
 import { warehouseLocationService } from "../warehouse-location/index.js"
@@ -18,6 +19,7 @@ import { createInventoryTransferService, type InventoryTransferService } from ".
 import type {
   InventoryTransferRepository,
   TransferItemPort,
+  TransferLossCostPort,
   TransferLocationPort,
   TransferStockPort,
 } from "./inventory-transfer.types.js"
@@ -112,13 +114,30 @@ const locationAdapter: TransferLocationPort = {
   },
 }
 
+const lossCostAdapter: TransferLossCostPort = {
+  async writeOff(orgId, p, tx) {
+    // Consuming the transit layers is the write-off: the value leaves them and lands on the loss line.
+    // No layer is derived, because a loss has no destination to carry the value to.
+    await inventoryCostingService.consumeLayersOfSourceLine(
+      {
+        orgId,
+        sourceMovementLineId: p.dispatchMovementLineId,
+        qty: p.qty,
+        outgoingMovementLineId: p.movementLineId,
+      },
+      tx
+    )
+  },
+}
+
 export function getInventoryTransferService(): InventoryTransferService {
   return (_service ??= createInventoryTransferService({
     repository: getInventoryTransferRepository(),
     items: itemAdapter,
     locations: locationAdapter,
     stock: stockAdapter,
-      permissions: permissionChecker,
+    lossCost: lossCostAdapter,
+    permissions: permissionChecker,
     activityLog: { record: (entry) => activityLogService.log(entry as any) },
   }))
 }

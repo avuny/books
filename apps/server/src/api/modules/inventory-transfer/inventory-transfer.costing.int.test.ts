@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest"
 import { and, eq, isNull } from "drizzle-orm"
 import {
+  inventoryCostAllocations,
   inventoryCostEntries,
   inventoryCostPools,
   inventoryItems,
@@ -322,6 +323,49 @@ describe("transfer costing (integration, B0-07)", { timeout: 180_000 }, () => {
       await a.movementLineId(dispatched.dispatchStockMovementId),
     )
     expect(transitLayers.reduce((sum, l) => sum + Number(l.receivedValue), 0)).toBe(4000)
+  })
+
+  it.skipIf(!realTx)("FIFO: closing a transfer short writes the lost value off the transit layer", async () => {
+    const a = await arrange("fifo")
+    await a.receive("10", "10000")
+    const { draft, dispatched, allocations } = await a.dispatchOnly("4")
+    await transfers.receive(a.owner.id, a.org.id, draft.id, {
+      lines: [{ allocationId: allocations[0]!.id, baseQuantity: "2" }],
+    })
+
+    // Two of the four are in transit: the dispatch line's layers hold 2 and 2000 of the 4000.
+    const dispatchLineId = await a.movementLineId(dispatched.dispatchStockMovementId)
+    const beforeLoss = await costing.getLayersBySourceLine(a.org.id, dispatchLineId)
+    const openQty = (rows: typeof beforeLoss) => rows.reduce((sum, l) => sum + Number(l.remainingQty), 0)
+    const openValue = (rows: typeof beforeLoss) => rows.reduce((sum, l) => sum + Number(l.remainingValue), 0)
+    expect(openQty(beforeLoss)).toBe(2)
+    expect(openValue(beforeLoss)).toBe(2000)
+
+    const closed = must(await transfers.closeShort(a.owner.id, a.org.id, draft.id))
+    const lossMovementId = closed.events.find((event) => event.kind === "LOSS")?.stockMovementId ?? null
+    const lossLineId = await a.movementLineId(lossMovementId)
+
+    // The write-off empties the transit layers rather than leaving the value behind on them.
+    const afterLoss = await costing.getLayersBySourceLine(a.org.id, dispatchLineId)
+    expect(openQty(afterLoss)).toBe(0)
+    expect(openValue(afterLoss)).toBe(0)
+
+    // And the value is recorded against the loss movement line, which is the whole point of a write-off.
+    const written = await db
+      .select({
+        qty: inventoryCostAllocations.allocatedQty,
+        value: inventoryCostAllocations.allocatedValue,
+      })
+      .from(inventoryCostAllocations)
+      .where(
+        and(
+          eq(inventoryCostAllocations.orgId, a.org.id),
+          eq(inventoryCostAllocations.outgoingMovementLineId, lossLineId)
+        )
+      )
+    expect(written).toHaveLength(1)
+    expect(Number(written[0]!.qty)).toBe(2)
+    expect(Number(written[0]!.value)).toBe(2000)
   })
 
   // R34, and it passes on `dev` today: dispatching more than the stock has refuses rather than

@@ -718,6 +718,20 @@ export function createInventoryTransferService(deps: InventoryTransferServiceDep
           if (!moved.success) throw new PostingAbort(postingFailure((moved as any).error))
           const posted = [...moved.data.lines].sort((a, b) => a.lineNo - b.lineNo)
           if (posted.length !== parts.length) throw new PostingAbort(Err.INVENTORY_TRANSFER_POSTING_FAILED)
+          // The loss is the one line the engine cannot cost: it posts from transit with no destination,
+          // and step 6b only costs a from-only line for a weighted-average item. Without this the stock
+          // leaves and its value stays behind on the transit layer.
+          for (const [i, p] of parts.entries()) {
+            await deps.lossCost.writeOff(
+              orgId,
+              {
+                dispatchMovementLineId: p.a.dispatchMovementLineId!,
+                qty: p.qty,
+                movementLineId: posted[i]!.id,
+              },
+              tx
+            )
+          }
 
           const eventNo = await repo.nextEventNo(orgId, id, tx)
           await repo.insertEvent(

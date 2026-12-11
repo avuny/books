@@ -208,6 +208,23 @@ export interface TransferLocationPort {
   ): Promise<{ ok: true } | { ok: false; reason: "not_pickable" | "not_receivable" | "blocked" }>
 }
 
+/**
+ * The one transfer line the stock engine cannot cost: a loss posts from the transit location with no
+ * destination, and step 6b only costs a from-only line for a weighted-average item. The transfer owns
+ * that write-off, so every other line stays with the engine and this one line has a single writer.
+ */
+export interface TransferLossCostPort {
+  /**
+   * Consumes the transit layers the dispatch created, so the lost quantity's value leaves them and is
+   * recorded against the loss movement line. No layer is derived: a loss has no destination.
+   */
+  writeOff(
+    orgId: string,
+    p: { dispatchMovementLineId: string; qty: string; movementLineId: string },
+    tx: Tx
+  ): Promise<void>
+}
+
 export interface TransferStockPort {
   post(actorId: string, orgId: string, input: PostStockMovementInput, tx: Tx): Promise<Result<StockMovementDto, any>>
   reverse(
@@ -236,6 +253,7 @@ export interface InventoryTransferServiceDeps {
   items: TransferItemPort
   locations: TransferLocationPort
   stock: TransferStockPort
+  lossCost: TransferLossCostPort
   permissions: {
     check(
       actor: { userId: string },

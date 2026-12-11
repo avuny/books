@@ -134,6 +134,7 @@ describe("InventoryTransferService drafts", () => {
   let pool: any[] = []
   let postFails = false
   let posts: any[] = []
+  let writeOffs: any[] = []
   let reversed = 0
   let service: ReturnType<typeof createInventoryTransferService>
 
@@ -150,6 +151,7 @@ describe("InventoryTransferService drafts", () => {
     pool = []
     postFails = false
     posts = []
+    writeOffs = []
     reversed = 0
     service = createInventoryTransferService({
       repository: repo,
@@ -191,6 +193,11 @@ describe("InventoryTransferService drafts", () => {
       },
       permissions: { check: async () => allowed },
       activityLog: { record: async (e) => void audits.push(e.action) },
+      lossCost: {
+        async writeOff(_orgId: string, p: { dispatchMovementLineId: string; qty: string; movementLineId: string }) {
+          writeOffs.push(p)
+        },
+      },
     })
   })
 
@@ -440,11 +447,13 @@ describe("InventoryTransferService drafts", () => {
     })
   })
 
-  // The transfer names both sides of every move it posts (transit included), and the stock movement
-  // engine costs those lines itself: step 6b takes any line with a from and a to intent and runs
-  // costing.moveLine. Costing them again here is what produced F8 (#657): a second allocation for the
-  // same (movement line, cost layer), rejected by ux_inventory_cost_allocation_org_line_layer.
-  describe("leaves costing to the stock movement engine", () => {
+  // The transfer names both sides of every move it posts, and the stock movement engine costs those
+  // lines itself: step 6b takes any line with a from and a to intent and runs costing.moveLine.
+  // Costing them again here is what produced F8 (#657): a second allocation for the same (movement
+  // line, cost layer), rejected by ux_inventory_cost_allocation_org_line_layer. The one line with no
+  // destination is the loss, and the engine only costs a from-only line for a weighted-average item,
+  // so the transfer writes that one off itself.
+  describe("leaves costing to the stock movement engine, except the loss", () => {
     it("posts dispatch, receive and loss as moves that name the transit side, so the engine costs them", async () => {
       const c = await service.create(actorId, orgId, input)
       if (!c.success) throw new Error("create failed")
@@ -458,6 +467,22 @@ describe("InventoryTransferService drafts", () => {
       expect(dispatched).toMatchObject({ fromLocationId: srcLoc, toLocationId: transit })
       expect(received).toMatchObject({ fromLocationId: transit, toLocationId: dstLoc })
       expect(lost).toMatchObject({ fromLocationId: transit })
+    })
+
+    it("writes off the loss line itself, once, against the dispatch line it came from", async () => {
+      const c = await service.create(actorId, orgId, input)
+      if (!c.success) throw new Error("create failed")
+      await service.dispatch(actorId, orgId, c.data.id)
+      const allocationId = repo.allocs[0].id
+      await service.receive(actorId, orgId, c.data.id, { lines: [{ allocationId, baseQuantity: "3" }] })
+      writeOffs = []
+      await service.closeShort(actorId, orgId, c.data.id)
+
+      // One write-off, on the loss movement line, consuming the transit layers the dispatch created.
+      expect(writeOffs).toHaveLength(1)
+      expect(writeOffs[0].dispatchMovementLineId).toBe(repo.allocs[0].dispatchMovementLineId)
+      expect(writeOffs[0].movementLineId).toBe("ml-3-0")
+      expect(writeOffs[0].qty).toBe("2")
     })
   })
 })
