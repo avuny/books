@@ -75,6 +75,8 @@ const APP_MODULE_DETAILS: Readonly<Record<string, AppModuleDetails>> = {
   "people.applicants": d("general.applicants", "Applicants and their applications.", "المتقدمون وطلبات توظيفهم."),
   "people.checklists": d("general.checklists", "Onboarding and offboarding checklists.", "قوائم مهام التعيين والإنهاء."),
   "people.settlements": d("general.settlements", "Final settlements for leaving employees.", "المستحقات النهائية للموظفين المنتهين."),
+  "people.reviews": d("general.reviews", "Performance reviews with self and manager sections.", "تقييمات الأداء بأقسام التقييم الذاتي وتقييم المدير."),
+  "people.goals": d("general.goals", "Employee goals with weights that total 10000 basis points per cycle.", "أهداف الموظفين بأوزان مجموعها 10000 نقطة أساس لكل دورة."),
   "people.attendance": d("general.attendance", "Daily attendance records.", "سجلات الحضور اليومية."),
   "people.shifts": d("general.shifts", "Work shifts and schedules.", "الورديات وجداول العمل."),
   "people.holidays": d("general.holidays", "Holiday calendar used by leave and attendance.", "تقويم العطلات المستخدم في الإجازات والحضور."),

@@ -13,14 +13,20 @@ import { hrEmployeeJobHistory } from "./hr-employee-job-history.js"
 import { hrEmployees } from "./hr-employees.js"
 import { hrExpenseClaimLines } from "./hr-expense-claim-lines.js"
 import { hrExpenseClaims } from "./hr-expense-claims.js"
+import { hrFeedbackRequests } from "./hr-feedback-requests.js"
 import { hrFinalSettlementLines } from "./hr-final-settlement-lines.js"
 import { hrFinalSettlements } from "./hr-final-settlements.js"
+import { hrGoals } from "./hr-goals.js"
 import { hrInterviewFeedback } from "./hr-interview-feedback.js"
 import { hrInterviews } from "./hr-interviews.js"
 import { hrJobOpenings } from "./hr-job-openings.js"
 import { hrLoanInstallments } from "./hr-loan-installments.js"
 import { hrLoans } from "./hr-loans.js"
 import { hrOffers } from "./hr-offers.js"
+import { hrReviewCycles } from "./hr-review-cycles.js"
+import { hrReviewRevisions } from "./hr-review-revisions.js"
+import { hrReviewTemplates } from "./hr-review-templates.js"
+import { hrReviews } from "./hr-reviews.js"
 
 // hr_employees owns its four child tables. The children reference the
 // employee through the composite key (org_id, employee_id) ->
@@ -264,6 +270,73 @@ export const hrFinalSettlementLinesRelations = relations(
                 hrFinalSettlementLines.settlementId,
             ],
             references: [hrFinalSettlements.orgId, hrFinalSettlements.id],
+        }),
+    })
+)
+
+// Performance (HR 10, #474): goals, review cycles, review templates,
+// reviews, feedback requests and review revisions. Query-time relations
+// only; there is intentionally no database FK on any cycle, template,
+// review or employee id (soft refs, D-EMP-1, validated by the service),
+// and no relation to employee or template tables.
+export const hrGoalsRelations = relations(hrGoals, ({ one }) => ({
+    cycle: one(hrReviewCycles, {
+        fields: [hrGoals.orgId, hrGoals.cycleId],
+        references: [hrReviewCycles.orgId, hrReviewCycles.id],
+    }),
+}))
+
+export const hrReviewCyclesRelations = relations(
+    hrReviewCycles,
+    ({ many }) => ({
+        goals: many(hrGoals),
+        templates: many(hrReviewTemplates),
+        reviews: many(hrReviews),
+    })
+)
+
+export const hrReviewTemplatesRelations = relations(
+    hrReviewTemplates,
+    ({ one }) => ({
+        cycle: one(hrReviewCycles, {
+            fields: [hrReviewTemplates.orgId, hrReviewTemplates.cycleId],
+            references: [hrReviewCycles.orgId, hrReviewCycles.id],
+        }),
+    })
+)
+
+export const hrReviewsRelations = relations(
+    hrReviews,
+    ({ many, one }) => ({
+        cycle: one(hrReviewCycles, {
+            fields: [hrReviews.orgId, hrReviews.cycleId],
+            references: [hrReviewCycles.orgId, hrReviewCycles.id],
+        }),
+        template: one(hrReviewTemplates, {
+            fields: [hrReviews.orgId, hrReviews.templateId],
+            references: [hrReviewTemplates.orgId, hrReviewTemplates.id],
+        }),
+        feedbackRequests: many(hrFeedbackRequests),
+        revisions: many(hrReviewRevisions),
+    })
+)
+
+export const hrFeedbackRequestsRelations = relations(
+    hrFeedbackRequests,
+    ({ one }) => ({
+        review: one(hrReviews, {
+            fields: [hrFeedbackRequests.orgId, hrFeedbackRequests.reviewId],
+            references: [hrReviews.orgId, hrReviews.id],
+        }),
+    })
+)
+
+export const hrReviewRevisionsRelations = relations(
+    hrReviewRevisions,
+    ({ one }) => ({
+        review: one(hrReviews, {
+            fields: [hrReviewRevisions.orgId, hrReviewRevisions.reviewId],
+            references: [hrReviews.orgId, hrReviews.id],
         }),
     })
 )
