@@ -1608,7 +1608,9 @@ test.describe("hr onboarding (real browser, real API, real database)", () => {
     expect(memberDetail.netMinor).toBeNull()
     expect(memberDetail.unrecoveredMinor).toBeNull()
     expect(memberDetail.lines).toHaveLength(1)
-    expect(memberDetail.lines?.[0]?.amountMinor).toBe("50000")
+    // #464/G1: line amounts mask without read_sensitive too; the
+    // previous "50000" here was the pre-#464 line-amount leak.
+    expect(memberDetail.lines?.[0]?.amountMinor).toBeNull()
     const memberList = await listSettlements(request, member, org.id)
     expect(memberList.items[0]?.totalEarningsMinor).toBeNull()
     expect(memberList.items[0]?.netMinor).toBeNull()
