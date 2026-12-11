@@ -1514,6 +1514,9 @@ describe("training routes (integration)", { timeout: 120_000 }, () => {
       own(t)
       addEmployee(t, mineId, { userId: actorId })
       addEmployee(t, otherId)
+      // The live resolver (#464) supplies the linked employee id; a
+      // present resolver is authoritative, with no user-id fallback.
+      t.fake.scope.employeeId = mineId
 
       // The literal my-certificates segment is not swallowed by
       // {certificationId} (registration order in hono-routes/index).
@@ -1525,7 +1528,12 @@ describe("training routes (integration)", { timeout: 120_000 }, () => {
       )
       expect(mine.items.map((c) => c.id)).toEqual([myCertId])
 
-      // An actor with no linked employee gets an empty page.
+      // An actor with no linked employee gets an empty page. The fake
+      // resolver ignores the actor (#464), so arrange the stranger's
+      // own-unlinked resolution explicitly: own scope with no linked
+      // employee row.
+      t.fake.scope.scope = "own"
+      t.fake.scope.employeeId = null
       const unlinked = await expectOk(
         await t.anonymous
           .withToken(randomUUID())
@@ -1535,6 +1543,18 @@ describe("training routes (integration)", { timeout: 120_000 }, () => {
         200
       )
       expect(unlinked).toMatchObject({ total: 0, items: [] })
+
+      // A denied own scope (#464) suppresses the linked row in the
+      // resolver; employeeId null must not fall back to the user link.
+      t.fake.scope.scope = "own"
+      t.fake.scope.employeeId = null
+      const denied = await expectOk(
+        await t.api.get<MyCertificationsResponse>(
+          `${certificationsBase(t.orgId)}/my-certificates`
+        ),
+        200
+      )
+      expect(denied).toMatchObject({ total: 0, items: [] })
     })
   })
 

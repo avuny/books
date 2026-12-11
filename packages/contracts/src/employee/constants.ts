@@ -20,14 +20,14 @@ export type EmployeeUpdatableStatus =
   (typeof EMPLOYEE_UPDATABLE_STATUSES)[number]
 
 // Audit events (SPEC §6, H13; security SPEC R5). The action strings are
-// derived from the registry (modules/registry.ts) once the employee
-// resource lands. `read_sensitive` has no event: the D-HR-21 sensitive
-// access log is not built (D-EMP-3).
+// derived from the registry (modules/registry.ts). `SENSITIVE_READ` is
+// logged once per unmasked disclosure (D-SEC-1/2, #464).
 export const EMPLOYEE_AUDIT_EVENTS = {
   CREATED: "employee.created",
   UPDATED: "employee.updated",
   DELETED: "employee.deleted",
   TERMINATED: "employee.terminated",
+  SENSITIVE_READ: "employee.sensitive_read",
 } as const satisfies Record<string, ActivityLogAction>
 
 // Limits that back database check constraints

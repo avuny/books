@@ -612,6 +612,90 @@ describe("recruitment service", () => {
     }
   })
 
+  it("audits every unmasked offer disclosure, once per surface (#464)", async () => {
+    const t = setup({
+      offers: [makeOfferRow({ createdBy: ACTOR })],
+      applications: [makeApplicationRow()],
+    })
+    t.permissions.allow("read_sensitive:hr-offer")
+
+    const created = await t.offers.create(ACTOR, ORG, "application-1", {
+      salaryAmount: 1200000,
+      salaryCurrency: "EGP",
+    })
+    expect(created.success).toBe(true)
+    await t.offers.get(ACTOR, ORG, "offer-1")
+    await t.offers.update(ACTOR, ORG, "offer-1", { salaryAmount: 1300000 })
+    await t.offers.approve(OTHER, ORG, "offer-1")
+    await t.offers.recordOutcome(ACTOR, ORG, "offer-1", {
+      outcome: "ACCEPTED",
+    })
+    // List rows carry no terms and a 404 discloses nothing: no entry.
+    await t.offers.list(ACTOR, ORG, "application-1", pageQuery)
+    await t.offers.get(ACTOR, ORG, "offer-missing")
+
+    const sensitive = t.activityLog.entries.filter(
+      (e) => e.action === "hr_offer.sensitive_read"
+    )
+    expect(sensitive.map((e) => e.metadata)).toEqual([
+      { grant: "read_sensitive:hr-offer", surface: "create" },
+      { grant: "read_sensitive:hr-offer", surface: "detail" },
+      { grant: "read_sensitive:hr-offer", surface: "update" },
+      { grant: "read_sensitive:hr-offer", surface: "approve" },
+      { grant: "read_sensitive:hr-offer", surface: "record_outcome" },
+    ])
+    expect(sensitive.slice(1).every((e) => e.resourceId === "offer-1")).toBe(
+      true
+    )
+    // Metadata allowlist (D-SEC-4): no term value ever travels.
+    expect(JSON.stringify(t.activityLog.entries)).not.toContain("1200000")
+    expect(JSON.stringify(t.activityLog.entries)).not.toContain("1300000")
+    expect(
+      t.activityLog.calls
+        .filter((c) => c.entry.action === "hr_offer.sensitive_read")
+        .every((c) => c.opts?.required === true)
+    ).toBe(true)
+    // State entry first, sensitive entry second, on writes.
+    const actions = t.activityLog.entries.map((e) => e.action)
+    expect(actions.indexOf("hr_offer.created")).toBeLessThan(
+      actions.indexOf("hr_offer.sensitive_read")
+    )
+  })
+
+  it("writes no sensitive-read entry for a masked offer read (#464)", async () => {
+    const t = setup({ offers: [makeOfferRow()] })
+    const masked = await t.offers.get(ACTOR, ORG, "offer-1")
+    expect(masked.success).toBe(true)
+    expect(t.activityLog.entries).toEqual([])
+  })
+
+  it("masks offer terms when the sensitive-read entry fails, write stands (#464)", async () => {
+    const t = setup({
+      offers: [makeOfferRow()],
+      applications: [makeApplicationRow()],
+    })
+    t.permissions.allow("read_sensitive:hr-offer")
+    t.activityLog.failNext = true
+    const read = await t.offers.get(ACTOR, ORG, "offer-1")
+    expect(read.success).toBe(true)
+    if (read.success) expect(read.data.salaryAmount).toBeNull()
+
+    t.activityLog.failNext = true
+    const created = await t.offers.create(ACTOR, ORG, "application-1", {
+      salaryAmount: 1200000,
+    })
+    expect(created.success).toBe(true)
+    if (created.success) expect(created.data.salaryAmount).toBeNull()
+    expect(
+      t.activityLog.entries.some((e) => e.action === "hr_offer.created")
+    ).toBe(true)
+    expect(
+      t.activityLog.entries.some(
+        (e) => e.action === "hr_offer.sensitive_read"
+      )
+    ).toBe(false)
+  })
+
   /* ------------------------------------------------------------ canDisable */
 
   it("blocks disabling with draft openings or pending offers", async () => {

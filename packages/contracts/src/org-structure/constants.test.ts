@@ -78,6 +78,7 @@ describe("org-structure constants (CT-ENUM)", () => {
       CREATED: "hr_grade.created",
       UPDATED: "hr_grade.updated",
       DELETED: "hr_grade.deleted",
+      SENSITIVE_READ: "hr_grade.sensitive_read",
     })
   })
 })

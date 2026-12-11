@@ -4,9 +4,9 @@ export const ORG_STRUCTURE_STATUSES = ["ACTIVE", "INACTIVE"] as const
 export type OrgStructureStatus = (typeof ORG_STRUCTURE_STATUSES)[number]
 
 // Audit events (SPEC §6, H13; security SPEC R5). The action strings are
-// derived from the registry (modules/registry.ts) once the org-structure
-// resources land. `read_sensitive` has no event: the D-HR-21 sensitive
-// access log is not built (D-EMP-3 / D-ORG-10).
+// derived from the registry (modules/registry.ts). The grade
+// `SENSITIVE_READ` event is logged once per unmasked disclosure of a
+// salary band (D-SEC-1/2, #464; D-ORG-10).
 export const DEPARTMENT_AUDIT_EVENTS = {
   CREATED: "hr_department.created",
   UPDATED: "hr_department.updated",
@@ -29,6 +29,7 @@ export const GRADE_AUDIT_EVENTS = {
   CREATED: "hr_grade.created",
   UPDATED: "hr_grade.updated",
   DELETED: "hr_grade.deleted",
+  SENSITIVE_READ: "hr_grade.sensitive_read",
 } as const satisfies Record<string, ActivityLogAction>
 
 // Limits that back database check constraints

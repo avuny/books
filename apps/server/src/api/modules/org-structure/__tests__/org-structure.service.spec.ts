@@ -832,6 +832,143 @@ describe("org-structure service", () => {
     expect(item).not.toHaveProperty("salaryBandMax")
   })
 
+  /* ------------------------------------------------- sensitive-read audit */
+
+  it("audits an unmasked grade detail read exactly once, with allowlisted metadata (D-SEC-2/4)", async () => {
+    const t = setup({ grades: [makeGradeRow()] })
+
+    const result = await t.service.getGrade(ACTOR, ORG, "grade-1")
+
+    expect(result.success).toBe(true)
+    if (!result.success) return
+    expect(result.data.salaryBandMin).toBe(5000000)
+    expect(result.data.salaryBandMax).toBe(9000000)
+    expect(t.activityLog.entries).toEqual([
+      {
+        orgId: ORG,
+        actorId: ACTOR,
+        action: "hr_grade.sensitive_read",
+        resourceId: "grade-1",
+        metadata: { grant: "read_sensitive:hr-grade", surface: "detail" },
+      },
+    ])
+    expect(t.activityLog.calls).toEqual([
+      expect.objectContaining({ opts: { required: true } }),
+    ])
+    const serialized = JSON.stringify(t.activityLog.entries)
+    expect(serialized).not.toContain("5000000")
+    expect(serialized).not.toContain("9000000")
+  })
+
+  it("audits grade create and update disclosures, state entry first (D-SEC-2)", async () => {
+    const created = setup()
+    const createResult = await created.service.createGrade(
+      ACTOR,
+      ORG,
+      gradeInput
+    )
+    expect(createResult.success).toBe(true)
+    if (!createResult.success) return
+    expect(created.activityLog.entries.map((e) => e.action)).toEqual([
+      "hr_grade.created",
+      "hr_grade.sensitive_read",
+    ])
+    expect(created.activityLog.entries[1]?.metadata).toEqual({
+      grant: "read_sensitive:hr-grade",
+      surface: "create",
+    })
+    const serialized = JSON.stringify(created.activityLog.entries)
+    expect(serialized).not.toContain("6000000")
+    expect(serialized).not.toContain("10000000")
+
+    const updated = setup({ grades: [makeGradeRow()] })
+    const updateResult = await updated.service.updateGrade(
+      ACTOR,
+      ORG,
+      "grade-1",
+      { name: "Principal" }
+    )
+    expect(updateResult.success).toBe(true)
+    if (!updateResult.success) return
+    expect(updateResult.data.salaryBandMin).toBe(5000000)
+    expect(updated.activityLog.entries.map((e) => e.action)).toEqual([
+      "hr_grade.updated",
+      "hr_grade.sensitive_read",
+    ])
+    expect(updated.activityLog.entries[1]?.metadata).toEqual({
+      grant: "read_sensitive:hr-grade",
+      surface: "update",
+    })
+  })
+
+  it("writes no sensitive-read entry for masked, 404 or list grade reads", async () => {
+    const masked = setup({ grades: [makeGradeRow()] })
+    masked.permissions.deny("read_sensitive:hr-grade")
+    const got = await masked.service.getGrade(ACTOR, ORG, "grade-1")
+    expect(got.success).toBe(true)
+    expect(masked.activityLog.entries).toHaveLength(0)
+
+    const missing = setup({ grades: [makeGradeRow()] })
+    const notFound = await missing.service.getGrade(ACTOR, ORG, "grade-404")
+    expect(notFound).toMatchObject({
+      success: false,
+      error: OrgStructureErrorCode.HR_GRADE_NOT_FOUND,
+    })
+    expect(missing.activityLog.entries).toHaveLength(0)
+
+    const listed = setup({ grades: [makeGradeRow()] })
+    const list = await listed.service.listGrades(ACTOR, ORG, {
+      page: 1,
+      pageSize: 20,
+    })
+    expect(list.success).toBe(true)
+    expect(listed.activityLog.entries).toHaveLength(0)
+  })
+
+  it("nulls the band when the required audit write fails, but writes stand (D-SEC-3)", async () => {
+    const detail = setup({ grades: [makeGradeRow()] })
+    detail.activityLog.failNext = true
+    const got = await detail.service.getGrade(ACTOR, ORG, "grade-1")
+    expect(got.success).toBe(true)
+    if (!got.success) return
+    expect(got.data.salaryBandMin).toBeNull()
+    expect(got.data.salaryBandMax).toBeNull()
+    expect(detail.activityLog.entries).toHaveLength(0)
+
+    const created = setup()
+    created.activityLog.failNext = true
+    const createResult = await created.service.createGrade(
+      ACTOR,
+      ORG,
+      gradeInput
+    )
+    expect(createResult.success).toBe(true)
+    if (!createResult.success) return
+    expect(createResult.data.salaryBandMin).toBeNull()
+    expect(createResult.data.salaryBandMax).toBeNull()
+    expect(created.repository.grades.has(createResult.data.id)).toBe(true)
+    expect(created.activityLog.entries.map((e) => e.action)).toEqual([
+      "hr_grade.created",
+    ])
+
+    const updated = setup({ grades: [makeGradeRow()] })
+    updated.activityLog.failNext = true
+    const updateResult = await updated.service.updateGrade(
+      ACTOR,
+      ORG,
+      "grade-1",
+      { name: "Principal" }
+    )
+    expect(updateResult.success).toBe(true)
+    if (!updateResult.success) return
+    expect(updateResult.data.name).toBe("Principal")
+    expect(updateResult.data.salaryBandMin).toBeNull()
+    expect(updateResult.data.salaryBandMax).toBeNull()
+    expect(updated.activityLog.entries.map((e) => e.action)).toEqual([
+      "hr_grade.updated",
+    ])
+  })
+
   it("refuses to delete a grade used by positions (SPEC §4 R2, AC3)", async () => {
     const grade = makeGradeRow()
     const position = makePositionRow({ gradeId: "grade-1" })

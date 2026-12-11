@@ -71,6 +71,7 @@
       "hr_loan": "القروض",
       "hr_expense_category": "فئات المصروفات",
       "hr_self": "موارد بشرية الخاصة بي",
+      "hr_scope": "نطاق الموارد البشرية",
       "hr_job_opening": "الوظائف الشاغرة",
       "hr_applicant": "المتقدمون",
       "hr_application": "طلبات التوظيف",
@@ -131,6 +132,9 @@
       "decide": "اتخاذ قرار",
       "read_all": "عرض الكل",
       "read_sensitive": "عرض البيانات الحساسة",
+      "scope_own": "النطاق: سجلاتي الخاصة",
+      "scope_direct_reports": "النطاق: المرؤوسون المباشرون",
+      "scope_all": "النطاق: جميع الموظفين",
       "post": "ترحيل",
       "reverse": "عكس",
       "push": "إرسال",
@@ -152,7 +156,12 @@
     "systemRoles": {
       "Administrator": "مدير النظام",
       "Team manager": "مدير الفريق",
-      "Viewer": "مشاهد"
+      "Viewer": "مشاهد",
+      "HR Admin": "مسؤول الموارد البشرية",
+      "HR Officer": "أخصائي الموارد البشرية",
+      "Payroll Officer": "موظف الرواتب",
+      "Manager": "مدير",
+      "Employee": "موظف"
     }
   },
   "msgs": {

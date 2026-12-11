@@ -64,9 +64,11 @@ export interface PartyPort {
  * - "own": the actor sees only their own employee row (linked via
  *   `user_id`).
  *
- * No scoped grants exist yet, so the default resolver (deps.ts) returns
- * "all" for every actor holding the permission; #464 (D-HR-22) owns the
- * role grants that will make "direct-reports" and "own" live. The
+ * Production wiring (deps.ts) supplies the
+ * shared HR scope resolver (hr-security, D-SEC-6/7, #464) over the
+ * actor's `hr_scope` grants: owner/Administrator and `scope_all` resolve to "all",
+ * `scope_direct_reports` to "direct-reports", and `scope_own` — or no
+ * scope grant at all — to "own". The
  * service only depends on this port, so the resolver can be swapped
  * without touching the service. `employeeId` is the actor's own
  * employee row id in this organization, or null when the actor has no

@@ -2,6 +2,10 @@ import { getEntitlementSnapshot } from "@avuny/entitlements"
 import type { ModuleState, ProductModuleKey } from "@avuny/contracts"
 import { db } from "../../db.js"
 import { activityLogService } from "../activity-log/index.js"
+import {
+  asUserIdsScopeResolver,
+  hrScopeResolver,
+} from "../hr-security/index.js"
 import { getOrgStructureRepository } from "../org-structure/deps.js"
 import { getPermissionChecker } from "../role/deps.js"
 import { createApplicantRepository } from "./applicant.repository.js"
@@ -30,7 +34,6 @@ import type {
   OfferRepository,
   OfferService,
   PositionPort,
-  RecruitmentScopeResolver,
 } from "./recruitment.types.js"
 
 let _jobOpeningRepo: JobOpeningRepository | undefined
@@ -134,21 +137,6 @@ const positionPort: PositionPort = {
   },
 }
 
-/**
- * Scope resolution (D-EMP-8 pattern). Default: every actor holding the
- * permission resolves to "all". No scoped grants exist yet — #464
- * (D-HR-22) owns the role grants that will make "direct-reports" and
- * "own" live, at which point this resolver is replaced with one that
- * reads the actor's grants and linked employee row. The service only
- * depends on the `RecruitmentScopeResolver` port, so the swap touches
- * this file alone.
- */
-const defaultScopeResolver: RecruitmentScopeResolver = {
-  async resolve(actorId) {
-    return { scope: "all", userIds: [actorId] }
-  },
-}
-
 function getDeps() {
   return {
     jobOpenings: getJobOpeningRepository(),
@@ -161,7 +149,7 @@ function getDeps() {
     modules: moduleGate,
     employee: employeePort,
     position: positionPort,
-    scope: defaultScopeResolver,
+    scope: asUserIdsScopeResolver(hrScopeResolver),
   }
 }
 

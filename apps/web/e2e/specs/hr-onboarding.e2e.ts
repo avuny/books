@@ -1199,6 +1199,11 @@ test.describe("hr onboarding (real browser, real API, real database)", () => {
         { resource: "hr_final_settlement", action: "approve" },
         { resource: "employee", action: "list" },
         { resource: "employee", action: "read" },
+        // #464: the member is not linked to an employee row, so
+        // without scope_all they resolve own-unlinked and cannot
+        // create/read rows for the journey employee; this member
+        // acts org-wide in these journeys.
+        { resource: "hr_scope", action: "scope_all" },
       ],
       "Settlement-approver",
     )
@@ -1584,6 +1589,11 @@ test.describe("hr onboarding (real browser, real API, real database)", () => {
         { resource: "hr_final_settlement", action: "read" },
         { resource: "employee", action: "list" },
         { resource: "employee", action: "read" },
+        // #464: the member is not linked to an employee row, so
+        // without scope_all they resolve own-unlinked and cannot
+        // create/read rows for the journey employee; this member
+        // acts org-wide in these journeys.
+        { resource: "hr_scope", action: "scope_all" },
       ],
       "Settlement-viewer",
     )
@@ -1598,7 +1608,9 @@ test.describe("hr onboarding (real browser, real API, real database)", () => {
     expect(memberDetail.netMinor).toBeNull()
     expect(memberDetail.unrecoveredMinor).toBeNull()
     expect(memberDetail.lines).toHaveLength(1)
-    expect(memberDetail.lines?.[0]?.amountMinor).toBe("50000")
+    // #464/G1: line amounts mask without read_sensitive too; the
+    // previous "50000" here was the pre-#464 line-amount leak.
+    expect(memberDetail.lines?.[0]?.amountMinor).toBeNull()
     const memberList = await listSettlements(request, member, org.id)
     expect(memberList.items[0]?.totalEarningsMinor).toBeNull()
     expect(memberList.items[0]?.netMinor).toBeNull()

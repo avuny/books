@@ -1004,16 +1004,46 @@ describe("org-structure routes (integration)", { timeout: 120_000 }, () => {
     it("returns full salary bands to the owner, who holds read_sensitive (D-ORG-10)", async () => {
       const { owner, org } = await createHrTenant()
       const created = await createGrade(owner, org, {
-        salaryBandMin: 1000000,
-        salaryBandMax: 2000000,
+        salaryBandMin: 1234567,
+        salaryBandMax: 2345678,
       })
 
       const fetched = expectOk(
         await owner.api.get<GradeDto>(`${gradeBase(org.id)}/${created.id}`),
         200
       )
-      expect(fetched.salaryBandMin).toBe(1000000)
-      expect(fetched.salaryBandMax).toBe(2000000)
+      expect(fetched.salaryBandMin).toBe(1234567)
+      expect(fetched.salaryBandMax).toBe(2345678)
+
+      // The create response and this detail read each disclosed the
+      // band: one sensitive_read row per disclosure (D-SEC-2), with
+      // allowlisted metadata and no band values.
+      const rows = await db
+        .select()
+        .from(organizationActivityLogs)
+        .where(
+          and(
+            eq(organizationActivityLogs.orgId, org.id),
+            eq(organizationActivityLogs.resourceId, created.id),
+            eq(organizationActivityLogs.action, "hr_grade.sensitive_read")
+          )
+        )
+      expect(rows).toHaveLength(2)
+      expect(rows.map((r) => r.metadata.surface).sort()).toEqual([
+        "create",
+        "detail",
+      ])
+      const detail = rows.find((r) => r.metadata.surface === "detail")
+      expect(detail).toMatchObject({
+        orgId: org.id,
+        resource: "hr_grade",
+        resourceId: created.id,
+        metadata: { grant: "read_sensitive:hr-grade", surface: "detail" },
+      })
+      expect(detail?.actorId).not.toBeNull()
+      const serialized = JSON.stringify(rows)
+      expect(serialized).not.toContain("1234567")
+      expect(serialized).not.toContain("2345678")
     })
 
     it("writes audit rows with no sensitive values (SPEC R3 / H7)", async () => {
@@ -1038,11 +1068,27 @@ describe("org-structure routes (integration)", { timeout: 120_000 }, () => {
             eq(organizationActivityLogs.resourceId, created.id)
           )
         )
-      expect(rows.length).toBeGreaterThanOrEqual(2)
+      expect(rows).toHaveLength(4)
       expect(rows.map((r) => r.action).sort()).toEqual([
         "hr_grade.created",
+        "hr_grade.sensitive_read",
+        "hr_grade.sensitive_read",
         "hr_grade.updated",
       ])
+      expect(
+        rows
+          .filter((r) => r.action === "hr_grade.sensitive_read")
+          .map((r) => r.metadata.surface)
+          .sort()
+      ).toEqual(["create", "update"])
+      for (const row of rows.filter(
+        (r) => r.action === "hr_grade.sensitive_read"
+      )) {
+        expect(row.metadata).toEqual({
+          grant: "read_sensitive:hr-grade",
+          surface: row.metadata.surface,
+        })
+      }
       const serialized = JSON.stringify(rows)
       expect(serialized).not.toContain("1234567")
       expect(serialized).not.toContain("2345678")

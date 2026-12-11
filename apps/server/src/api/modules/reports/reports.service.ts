@@ -117,7 +117,8 @@ const WIDGET_REPORT_KEYS: Record<ReportWidgetId, ReportKey> = {
  * (D-REP-16). A caller without the key learns nothing about module
  * state. Scope (own / direct-reports / all, D-REP-5) is resolved
  * once and handed to every aggregate port as an employee-id
- * restriction; the live resolver defaults to "all" pending #464.
+ * restriction; the live resolver (#464) reads `hr_scope` grants
+ * and no scope grant resolves to "own".
  *
  * Data access is ports only (AC4, D-REP-6): the service never
  * queries another module's tables and never calls a
@@ -149,7 +150,18 @@ export function createReportsService(deps: ReportsServiceDeps) {
 
   /* ------------------------------------------------------------ gates */
 
-  /** Permission for one report, including the payroll sensitive leg. */
+  /**
+   * Permission for one report, including the payroll sensitive leg.
+   *
+   * No `hr_report.sensitive_read` entry is written here or anywhere
+   * in #464: payroll-cost figures do not exist until #469, and the
+   * catalog probe, export and gated payroll shell disclose none
+   * (D-SEC-2). When #469 lands real figures, a successful payroll
+   * read/export writes the required entry then, with
+   * resourceId = orgId and metadata exactly
+   * `{ grant: "read_sensitive:hr-report", surface }` (D-SEC-4;
+   * reportKey is not in the metadata allowlist).
+   */
   async function assertReportPermission(
     actorId: string,
     orgId: string,
@@ -239,6 +251,9 @@ export function createReportsService(deps: ReportsServiceDeps) {
     }
     if (resolved.employeeId === null) {
       // Narrowed scope with no linked employee: empty, never a leak.
+      // The data computes refuse this actor outright (scopeNotFound,
+      // D-SEC-10); the empty set still guards the catalog and
+      // snapshot-list scope labels, which stay readable.
       return { scope: resolved.scope, employeeId: null, employeeIds: [] }
     }
     if (resolved.scope === "own") {
@@ -258,6 +273,21 @@ export function createReportsService(deps: ReportsServiceDeps) {
       employeeIds: [resolved.employeeId, ...direct],
     }
   }
+
+  /**
+   * Unlinked narrowed actor (D-SEC-10, issue #464): a scope of own
+   * or direct-reports with no linked employee row has no visible
+   * report, so the data computes answer HR_REPORT_NOT_FOUND rather
+   * than an empty aggregate. Export and the dashboard widgets
+   * delegate to the same computes and inherit the refusal (a
+   * refused export writes no exported audit row). The catalog,
+   * snapshot list/capture and the payroll-cost gated shell do not
+   * call this and are unchanged.
+   */
+  const scopeNotFound = (scope: ResolvedScope): Failure | null =>
+    scope.scope !== "all" && scope.employeeId === null
+      ? failure(ReportErrorCode.HR_REPORT_NOT_FOUND, "Report not found")
+      : null
 
   const filterFor = (
     scope: ResolvedScope,
@@ -372,6 +402,8 @@ export function createReportsService(deps: ReportsServiceDeps) {
     }
 
     const scope = await resolveScope(actorId, orgId)
+    const notFound = scopeNotFound(scope)
+    if (notFound) return notFound
     const filter = filterFor(scope, query)
     const pastMonthEnd = asOf < today && isMonthEnd(asOf)
 
@@ -502,6 +534,8 @@ export function createReportsService(deps: ReportsServiceDeps) {
       return check.reason === "too_long" ? periodTooLong() : invalidPeriod()
     }
     const scope = await resolveScope(actorId, orgId)
+    const notFound = scopeNotFound(scope)
+    if (notFound) return notFound
     const aggregate = await deps.employee.aggregateTurnover(orgId, {
       ...filterFor(scope, query),
       from,
@@ -578,6 +612,8 @@ export function createReportsService(deps: ReportsServiceDeps) {
       return check.reason === "too_long" ? periodTooLong() : invalidPeriod()
     }
     const scope = await resolveScope(actorId, orgId)
+    const notFound = scopeNotFound(scope)
+    if (notFound) return notFound
     const filter = { ...filterFor(scope, query), from, to }
     const [inputs, approvedLeave] = await Promise.all([
       deps.attendance.listAbsenceInputs(orgId, filter),
@@ -645,6 +681,8 @@ export function createReportsService(deps: ReportsServiceDeps) {
       }
     }
     const scope = await resolveScope(actorId, orgId)
+    const notFound = scopeNotFound(scope)
+    if (notFound) return notFound
     const balances = await deps.leave.listBalances(orgId, {
       ...filterFor(scope, query),
       asOf: query.asOf ?? null,
@@ -747,6 +785,8 @@ export function createReportsService(deps: ReportsServiceDeps) {
     }
     const withinDays = normalizeWithinDays(query.withinDays)
     const scope = await resolveScope(actorId, orgId)
+    const notFound = scopeNotFound(scope)
+    if (notFound) return notFound
     const filter = filterFor(scope, query)
     const [counted, active, mandatoryCourses] = await Promise.all([
       deps.employee.listEmployees(orgId, {

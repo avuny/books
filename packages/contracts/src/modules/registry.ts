@@ -308,10 +308,25 @@ export const MODULES = {
   },
 
   // -- hr --------------------------------------------------------------------
+  // HR scope (issue #464, D-SEC-6): grantable scope actions only, no
+  // sidebar. Role-level HR scope (D-HR-22); keys are
+  // `scope_own:hr-scope`, `scope_direct_reports:hr-scope` and
+  // `scope_all:hr-scope`. First in the HR block so the role editor
+  // shows it at the top of the HR resources.
+  hr_scope: {
+    product: "hr_core",
+    actions: {
+      scope_own: { permission: true },
+      scope_direct_reports: { permission: true },
+      scope_all: { permission: true },
+    },
+  },
+
   // Employee self-service (HR-12, issue #471): the /me home. My HR is
-  // item #1 in the hr section (NAV.md §2 row 1), so this entry comes
-  // first, before employee. `read` has no event (read-only actions
-  // are never logged, REGISTRY.md §4). `request_change` logs
+  // item #1 in the hr section (NAV.md §2 row 1), so this is the first
+  // sidebar entry, before employee (hr_scope above has no sidebar).
+  // `read` has no event (read-only actions are never logged,
+  // REGISTRY.md §4). `request_change` logs
   // `hr_self.change_requested` and `decide` logs
   // `hr_self.change_decided` (H13, D-SS-1). The decider is never the
   // requester (H12, HR_SELF_SELF_DECISION, 403); `decide` is
@@ -339,8 +354,8 @@ export const MODULES = {
   // Employee (HR-01, issue #463): the first HR resource. `list` is a
   // distinct action (lead precedent). `terminate` is a grantable lifecycle
   // permission (D-EMP-4) with event `terminated`; TERMINATED is terminal.
-  // `read_sensitive` is grantable but never logged: the D-HR-21 sensitive
-  // access log is not built (D-EMP-3). Activation / suspension go through
+  // `read_sensitive` logs `employee.sensitive_read` once per unmasked
+  // disclosure (D-SEC-1/2, #464). Activation / suspension go through
   // `update` with a status limited to ACTIVE / SUSPENDED (D-EMP-6).
   employee: {
     product: "hr_core",
@@ -354,7 +369,7 @@ export const MODULES = {
     actions: {
       list: { permission: true },
       ...CRUD,
-      read_sensitive: { permission: true },
+      read_sensitive: { permission: true, event: "sensitive_read" },
       terminate: { permission: true, event: "terminated" },
     },
   },
@@ -366,9 +381,8 @@ export const MODULES = {
   // branches and grades are tabs inside those screens, so they have no
   // sidebar entry. Statuses are ACTIVE / INACTIVE only (no DRAFT).
   // Grade salary bands are sensitive (H7 / D-ORG-10): `read_sensitive`
-  // is grantable but never logged — the D-HR-21 sensitive access log is
-  // not built (D-EMP-3). Bot-001 was asked about this key in #479
-  // (comment 7342632855); if he answers no it is a one-line removal.
+  // logs `hr_grade.sensitive_read` once per unmasked disclosure
+  // (D-SEC-1/2, #464).
   hr_department: {
     product: "hr_core",
     sidebar: {
@@ -409,7 +423,7 @@ export const MODULES = {
     actions: {
       list: { permission: true },
       ...CRUD,
-      read_sensitive: { permission: true },
+      read_sensitive: { permission: true, event: "sensitive_read" },
     },
   },
 
@@ -659,8 +673,8 @@ export const MODULES = {
   // (TEST-PLAN.md delete rule): an opening with applications and an
   // applicant with applications are refused (409), not cancelled.
   // Offers: proposed terms are sensitive (H7 / D-REC-4):
-  // `read_sensitive` is grantable but never logged — the D-HR-21
-  // sensitive access log is not built (D-EMP-3). Offer approval follows
+  // `read_sensitive` logs `hr_offer.sensitive_read` once per unmasked
+  // disclosure (D-SEC-1/2, #464). Offer approval follows
   // H12 (D-REC-4): the actor who created the offer cannot approve it
   // (HR_OFFER_SELF_APPROVAL, 403). Applications move only through
   // `move` (D-REC-7): there is no generic status update, so the
@@ -746,7 +760,7 @@ export const MODULES = {
       delete: { permission: true, event: "deleted" },
       approve: { permission: true, event: "approved" },
       record_outcome: { permission: true, event: "outcome_recorded" },
-      read_sensitive: { permission: true },
+      read_sensitive: { permission: true, event: "sensitive_read" },
       read_all: { permission: true },
     },
   },
@@ -761,7 +775,8 @@ export const MODULES = {
   // are logged but not grantable (lifecycle via endpoints,
   // never PATCH status). `review`, `approve` and `post` on the
   // settlement are grantable; `read_sensitive` masks amounts in the
-  // list DTO (H7, D-ONB-1). Posting refuses until the accounting owner
+  // list DTO (H7, D-ONB-1) and logs `hr_final_settlement.sensitive_read`
+  // once per unmasked disclosure (D-SEC-1/2, #464). Posting refuses until the accounting owner
   // lands SALARIES_PAYABLE + the final_settlement event (D-ONB-2).
   hr_checklist_template: {
     product: "hr_onboarding",
@@ -806,7 +821,7 @@ export const MODULES = {
       review: { permission: true, event: "reviewed" },
       approve: { permission: true, event: "approved" },
       post: { permission: true, event: "posted" },
-      read_sensitive: { permission: true },
+      read_sensitive: { permission: true, event: "sensitive_read" },
       read_all: { permission: true },
     },
   },
@@ -923,7 +938,9 @@ export const MODULES = {
   // sidebar only and grants no report data (Viewer keeps plain read);
   // each report key has its own read_* action enforced per endpoint.
   // Payroll cost additionally requires read_sensitive (interim leg
-  // until payroll #469 lands its own sensitive key, D-REP-4). `create`
+  // until payroll #469 lands its own sensitive key, D-REP-4);
+  // `read_sensitive` carries `hr_report.sensitive_read`, emitted only
+  // once payroll figures exist (#469) (D-SEC-1/2, #464). `create`
   // is snapshot capture (event snapshot_captured, not "created") and
   // `export` is CSV export (event exported); both are grantable.
   // Permission keys are hyphenated (read:hr-report etc., D-REC-3
@@ -948,7 +965,7 @@ export const MODULES = {
       read_certificates: { permission: true },
       create: { permission: true, event: "snapshot_captured" },
       export: { permission: true, event: "exported" },
-      read_sensitive: { permission: true },
+      read_sensitive: { permission: true, event: "sensitive_read" },
     },
   },
 

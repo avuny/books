@@ -88,14 +88,18 @@ export function getCreateFinalSettlementLineDefaults(): FinalSettlementLineFormI
 
 export function getUpdateFinalSettlementLineDefaults(input: {
   label: string
-  amountMinor: string
+  // Null when the amount is masked for this reader (no
+  // read_sensitive, #464): the update field is optional, so a masked
+  // amount stays undefined and submitting the form never overwrites
+  // the stored amount with a placeholder.
+  amountMinor: string | null
   balanceHalfUnits: number | null
   isPayable: boolean
   note: string | null
 }): UpdateFinalSettlementLineFormInput {
   return {
     label: input.label,
-    amountMinor: input.amountMinor,
+    amountMinor: input.amountMinor ?? undefined,
     balanceHalfUnits: input.balanceHalfUnits,
     isPayable: input.isPayable,
     note: input.note,
