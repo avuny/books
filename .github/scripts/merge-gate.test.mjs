@@ -219,10 +219,38 @@ test("zero check runs is a trigger problem, not a pass", async () => {
   assert.match(out.text, /No check runs on head/)
 })
 
-test("a draft is left alone", async () => {
+test("a draft is left alone, and not evaluated reads neutral, never success (#1288)", async () => {
   const out = await run(pull({ draft: true }))
-  assert.equal(out.conclusion, "success")
+  assert.equal(out.conclusion, "neutral")
   assert.match(out.text, /draft/)
+})
+
+test("a follow-up re-review in the agent name counts as a record (#1288)", async () => {
+  const reReview = record({
+    user: { login: "avuny-agent-008[bot]" },
+    body: `**avuny-agent-008 — re-review of the new head \`${SHORT}\`, replacing my earlier record.**\n\nReview: approved`,
+  })
+  const out = await run(pull(), { comments: [reReview] })
+  assert.equal(out.conclusion, "success")
+  assert.match(out.text, /reviewed by avuny-agent-008\[bot\]/)
+})
+
+test("a legacy header below an opening line still counts (#1288)", async () => {
+  const buried = record({
+    body: `Re-checking after the push.\n\n**Bot-003 review, #999 at head \`${SHORT}\`.**\n\nReview: approved`,
+  })
+  const out = await run(pull(), { comments: [buried] })
+  assert.equal(out.conclusion, "success")
+})
+
+test("an agent-name comment that is not a review does not count (#1288)", async () => {
+  const status = record({
+    user: { login: "avuny-agent-008[bot]" },
+    body: `**avuny-agent-008 — status.** Head \`${SHORT}\` is green.\n\nReview: approved`,
+  })
+  const out = await run(pull(), { comments: [status] })
+  assert.equal(out.conclusion, "failure")
+  assert.match(out.text, /No review record on head/)
 })
 
 test("a pull request based on a feature branch that closes an issue fails", async () => {
