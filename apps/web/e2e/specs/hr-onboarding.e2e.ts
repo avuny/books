@@ -1483,6 +1483,11 @@ test.describe("hr onboarding (real browser, real API, real database)", () => {
     // D-ONB-2: posting refuses until the accounting owner lands
     // SALARIES_PAYABLE + the final_settlement event — the button is
     // offered so the refusal is visible, never an accounting call.
+    // The variant screenshot loop leaves i18nextLng=ar in the
+    // shared localStorage (its last variant is Arabic); reset it so
+    // the reload renders in English and the English copy below
+    // matches (the Arabic button reads "ترحيل", not "Post").
+    await page.evaluate(() => localStorage.setItem("i18nextLng", "en"))
     await page.reload()
     await page.getByRole("button", { name: t("actions.post") }).click()
     // ConfirmDialog is a Base UI AlertDialog (role "alertdialog"), not a

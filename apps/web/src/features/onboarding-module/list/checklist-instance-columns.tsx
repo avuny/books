@@ -89,7 +89,8 @@ export function createChecklistInstanceColumns({
       enableSorting: false,
       cell: ({ row }) => (
         <span className="text-muted-foreground text-sm tabular-nums">
-          {row.original.completedItems}/{row.original.totalItems}
+          {row.original.completedItems + row.original.skippedItems}/
+          {row.original.totalItems}
         </span>
       ),
     },

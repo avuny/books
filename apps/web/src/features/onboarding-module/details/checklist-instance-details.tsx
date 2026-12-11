@@ -145,7 +145,10 @@ export function ChecklistInstanceDetails({
             {t("checklistInstance.details.progressTitle")}
           </dt>
           <dd className="text-foreground tabular-nums">
-            {instance.completedItems}/{instance.totalItems}
+            {/* Progress counts finished items: a skipped item is done,
+                so a COMPLETED instance with a skipped item reads 2/2. */}
+            {instance.completedItems + instance.skippedItems}/
+            {instance.totalItems}
           </dd>
         </div>
         <div className="flex gap-2">
