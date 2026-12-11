@@ -1,4 +1,7 @@
-export { businessApplicationRoutes } from "./hono-routes/index.js"
+export {
+  businessApplicationRoutes,
+  createBusinessApplicationRoutes,
+} from "./hono-routes/index.js"
 export {
   createAssignedApplicationService,
   assignedApplicationService,

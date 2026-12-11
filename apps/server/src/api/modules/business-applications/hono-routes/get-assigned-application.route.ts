@@ -7,17 +7,20 @@ import {
   BUSINESS_APPLICATION_NOT_ASSIGNED,
 } from "@avuny/contracts/business-application"
 import { RoleErrorCode } from "@avuny/contracts"
+import { requireAuth as defaultRequireAuth } from "../../auth/index.js"
 import { requirePermission as defaultRequirePermission } from "../../role/role.middleware.js"
 import { honoPath, jsonError } from "../../shared/route-helpers.js"
 import { assignedApplicationService } from "../assigned-application.service.js"
-import type { RouteDeps } from "../../item/hono-routes/module-routes.types.js"
 
 const router = createOpenAPIRouter()
 
 export const getAssignedApplicationRoute = ({
-  requireAuth,
+  requireAuth = defaultRequireAuth,
   requirePermission = defaultRequirePermission,
-}: RouteDeps) => {
+}: {
+  requireAuth?: typeof defaultRequireAuth
+  requirePermission?: typeof defaultRequirePermission
+} = {}) => {
   const route = createRoute({
     method: "get",
     path: "/organizations/{orgId}",
