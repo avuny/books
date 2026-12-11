@@ -1225,7 +1225,7 @@ test.describe("hr performance (real browser, real API, real database)", () => {
       page.getByRole("heading", { name: employeeName }),
     ).toBeVisible()
     await expect(
-      page.getByText(t("list.feedbackRequests.title")),
+      page.getByText(t("list.feedbackRequests.title")).first(),
     ).toBeVisible()
     await expect(page.getByText(anonymousTextA)).toHaveCount(0)
     await expect(page.getByText(anonymousTextB)).toHaveCount(0)
@@ -1299,12 +1299,13 @@ test.describe("hr performance (real browser, real API, real database)", () => {
       "Performance-manager",
     )
     // Not the Viewer role: it carries default read grants, so a true
-    // no-grant actor needs a custom role with zero permissions.
+    // no-performance-grant actor needs a custom role (permissions
+    // must be non-empty, so one harmless employee-list grant).
     const noGrantMember = await inviteMemberWithGrants(
       request,
       account,
       org.id,
-      [],
+      [{ resource: "employee", action: "list" }],
       "Performance-nogrant",
     )
 
