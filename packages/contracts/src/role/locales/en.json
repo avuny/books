@@ -156,7 +156,12 @@
     "systemRoles": {
       "Administrator": "Administrator",
       "Team manager": "Team manager",
-      "Viewer": "Viewer"
+      "Viewer": "Viewer",
+      "HR Admin": "HR Admin",
+      "HR Officer": "HR Officer",
+      "Payroll Officer": "Payroll Officer",
+      "Manager": "Manager",
+      "Employee": "Employee"
     }
   },
   "msgs": {

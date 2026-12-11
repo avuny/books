@@ -1111,20 +1111,53 @@ describe("reports routes (integration)", { timeout: 120_000 }, () => {
       expect(all.summary.total).toBe(4)
     })
 
-    it("unlinked narrowed scope answers empty, never a leak", async () => {
+    it("unlinked narrowed scope is 404, never a leak (D-SEC-10)", async () => {
       const t = buildHarness()
       seedLeaveBalances(t)
       t.fake.scope.scope = "own"
       t.fake.scope.employeeId = null
-      const headcount = expectOk<HeadcountReportResponse>(
-        await t.api.get(headcountPath(t.orgId))
+      // A narrowed actor with no linked employee row has no visible
+      // report: data endpoints answer HR_REPORT_NOT_FOUND, not an
+      // empty aggregate (#464).
+      expectFailure(
+        await t.api.get(headcountPath(t.orgId)),
+        404,
+        ReportErrorCode.HR_REPORT_NOT_FOUND
       )
-      expect(headcount.summary.total).toBe(0)
-      expect(headcount.rows).toEqual([])
-      const liability = expectOk<LeaveLiabilityReportResponse>(
-        await t.api.get(leaveLiabilityPath(t.orgId))
+      expectFailure(
+        await t.api.get(leaveLiabilityPath(t.orgId)),
+        404,
+        ReportErrorCode.HR_REPORT_NOT_FOUND
       )
-      expect(liability.summary).toEqual({ employeeCount: 0, totalHalfUnits: 0 })
+      // Export delegates to the same compute and inherits the 404;
+      // the refused export writes no exported audit entry.
+      expectFailure(
+        await t.api.get(exportPath(t.orgId, "headcount")),
+        404,
+        ReportErrorCode.HR_REPORT_NOT_FOUND
+      )
+      expect(
+        t.fake.activityLog.entries.filter(
+          (e) => e.action === "hr_report.exported"
+        )
+      ).toEqual([])
+      // Direct-reports scope is narrowed the same way when unlinked.
+      t.fake.scope.scope = "direct-reports"
+      expectFailure(
+        await t.api.get(headcountPath(t.orgId)),
+        404,
+        ReportErrorCode.HR_REPORT_NOT_FOUND
+      )
+      // The catalog and snapshot list carry scope labels only and
+      // stay readable for the same actor (D-SEC-10 untouched legs).
+      const catalog = expectOk<ReportCatalogResponse>(
+        await t.api.get(catalogPath(t.orgId))
+      )
+      expect(catalog.scope).toBe("direct-reports")
+      const snapshots = expectOk<ReportSnapshotListResponse>(
+        await t.api.get(snapshotsPath(t.orgId))
+      )
+      expect(snapshots.scope).toBe("direct-reports")
     })
 
     it("own scope narrows leave liability and snapshot reads", async () => {
@@ -1248,6 +1281,15 @@ describe("reports routes (integration)", { timeout: 120_000 }, () => {
       const partial = await handlers.hr_headcount(ctx(t))
       expect(partial.success && partial.data.scope).toBe("partial")
       expect(partial.success && partial.data.total).toBe(1)
+
+      // Unlinked narrowed scope: the widget inherits the report
+      // 404 (D-SEC-10), translated to the dashboard namespace.
+      t.fake.scope.employeeId = null
+      const unlinked = await handlers.hr_headcount(ctx(t))
+      expect(unlinked.success).toBe(false)
+      if (!unlinked.success) {
+        expect(unlinked.error).toBe("DASHBOARD_WIDGET_NOT_FOUND")
+      }
 
       t.fake.scope.scope = "all"
       t.fake.scope.employeeId = null

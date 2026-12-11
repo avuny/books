@@ -252,17 +252,66 @@ describe("reports service", () => {
     }
   })
 
-  it("own scope narrows aggregates; unlinked own scope is empty", async () => {
-    const { service, scope } = build()
+  it("own scope narrows aggregates; unlinked narrowed scope is 404 (D-SEC-10)", async () => {
+    const { service, scope, activityLog } = build()
     scope.scope = "own"
     scope.employeeId = "employee-2"
     const own = await service.getHeadcount(ACTOR, ORG, query)
     expect(own.success && own.data.summary.total).toBe(1)
     expect(own.success && own.data.scope).toBe("own")
 
+    // No linked employee row: every data compute answers
+    // HR_REPORT_NOT_FOUND instead of an empty aggregate (#464),
+    // and export and widgets inherit it from the same computes.
     scope.employeeId = null
-    const empty = await service.getHeadcount(ACTOR, ORG, query)
-    expect(empty.success && empty.data.summary.total).toBe(0)
+    for (const result of [
+      await service.getHeadcount(ACTOR, ORG, query),
+      await service.getTurnover(ACTOR, ORG, query),
+      await service.getAbsence(ACTOR, ORG, query),
+      await service.getLeaveLiability(ACTOR, ORG, query),
+      await service.getCertificates(ACTOR, ORG, { ...query, withinDays: 30 }),
+    ]) {
+      expect(result.success).toBe(false)
+      if (!result.success) expect(result.error).toBe("HR_REPORT_NOT_FOUND")
+    }
+    const exported = await service.exportReport(ACTOR, ORG, "headcount", {
+      ...query,
+      withinDays: 30,
+    })
+    expect(exported.success).toBe(false)
+    if (!exported.success) {
+      expect(exported.error).toBe("HR_REPORT_NOT_FOUND")
+    }
+    // A refused export writes no exported audit entry.
+    expect(
+      activityLog.entries.filter((e) => e.action === "hr_report.exported")
+    ).toEqual([])
+    const widget = await service.getWidgetData(ACTOR, ORG, "hr_headcount", {
+      from: "2026-06-01",
+      to: "2026-06-15",
+      today: "2026-06-15",
+    })
+    expect(widget.success).toBe(false)
+    if (!widget.success) expect(widget.error).toBe("HR_REPORT_NOT_FOUND")
+
+    // Direct-reports scope is narrowed the same way when unlinked.
+    scope.scope = "direct-reports"
+    const direct = await service.getHeadcount(ACTOR, ORG, query)
+    expect(direct.success).toBe(false)
+    if (!direct.success) expect(direct.error).toBe("HR_REPORT_NOT_FOUND")
+
+    // Untouched legs: the catalog and snapshot list stay readable
+    // (scope label only), and the payroll-cost gated shell keeps
+    // its source-unavailable refusal, not the scope 404.
+    const catalog = await service.getCatalog(ACTOR, ORG)
+    expect(catalog.success && catalog.data.scope).toBe("direct-reports")
+    const snapshots = await service.listSnapshots(ACTOR, ORG, query)
+    expect(snapshots.success && snapshots.data.scope).toBe("direct-reports")
+    const payroll = await service.getPayrollCost(ACTOR, ORG, query)
+    expect(payroll.success).toBe(false)
+    if (!payroll.success) {
+      expect(payroll.error).toBe("HR_REPORT_SOURCE_UNAVAILABLE")
+    }
   })
 
   it("export needs export plus the per-report key and audits", async () => {

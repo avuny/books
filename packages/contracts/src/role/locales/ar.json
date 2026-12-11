@@ -156,7 +156,12 @@
     "systemRoles": {
       "Administrator": "مدير النظام",
       "Team manager": "مدير الفريق",
-      "Viewer": "مشاهد"
+      "Viewer": "مشاهد",
+      "HR Admin": "مسؤول الموارد البشرية",
+      "HR Officer": "أخصائي الموارد البشرية",
+      "Payroll Officer": "موظف الرواتب",
+      "Manager": "مدير",
+      "Employee": "موظف"
     }
   },
   "msgs": {
