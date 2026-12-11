@@ -178,7 +178,8 @@ export function ImportHistory({
 }
 
 export function ImportJobDetail({ orgId, jobId }: { orgId: string; jobId: string }) {
-  const { t } = useTranslation("data-exchange")
+  const { t, i18n } = useTranslation("data-exchange")
+  const lang = i18n.resolvedLanguage ?? i18n.language
   const [job, setJob] = useState<ImportJobDto | null>(null)
   const [error, setError] = useState<string | null>(null)
 
