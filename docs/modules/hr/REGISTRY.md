@@ -30,7 +30,7 @@ There is no per-module registry file in the repo. All modules live in `registry.
 | `hr_performance` | Performance / الأداء | hr_core | none | none — built in #474 |
 | `hr_training` | Training / التدريب | hr_core | none | none — built in #475 |
 | `hr_self_service` | My HR / موارد بشرية الخاصة بي | hr_core | each owning HR module (a card shows only when its module is on) | hr_self |
-| `hr_reports` | HR reports / تقارير الموارد البشرية | hr_core | every module a report reads | hr_report |
+| `hr_reports` | HR reports / تقارير الموارد البشرية | hr_core | hr_attendance, hr_leave, hr_training (a report is unavailable when its source module is off; payroll cost is a gated shell until #469) | none — built in #476 |
 | `hr_extras` | HR extras / إضافات الموارد البشرية | hr_core | none | hr_asset, hr_letter, hr_disciplinary |
 
 Arabic labels are proposals for a native reviewer. A key moves out of `plannedModules` in the same PR that adds its `MODULES` entry.
@@ -66,7 +66,7 @@ Event naming follows the registry: an action with `event: "approved"` on resourc
 | `hr_goal` | `hr_performance` | `/hr/goals` | list:hr-goal create:hr-goal read:hr-goal update:hr-goal delete:hr-goal |
 | `hr_course` | `hr_training` | `/hr/training` | list:hr-course create:hr-course read:hr-course update:hr-course delete:hr-course (hr_training_session, hr_enrollment are tabs; hr_certification_reminder is a nested row) |
 | `hr_certification` | `hr_training` | `/hr/certifications` | list:hr-certification create:hr-certification read:hr-certification update:hr-certification delete:hr-certification (revoke and reminder_created are logged events, not grantable) |
-| `hr_report` | `hr_reports` | `/hr/reports` | read:hr_report (per report key) |
+| `hr_report` | `hr_reports` | `/hr/reports` | read:hr-report read_headcount:hr-report read_turnover:hr-report read_absence:hr-report read_leave_liability:hr-report read_payroll_cost:hr-report read_certificates:hr-report create:hr-report (snapshot capture, event snapshot_captured) export:hr-report (event exported) read_sensitive:hr-report |
 | `hr_asset` | `hr_extras` | `/hr/assets` | list:hr_asset create:hr_asset read:hr_asset update:hr_asset delete:hr_asset |
 | `hr_letter` | `hr_extras` | `/hr/letters` | list:hr_letter create:hr_letter read:hr_letter generate:hr_letter |
 | `hr_disciplinary` | `hr_extras` | `/hr/disciplinary` | list:hr_disciplinary create:hr_disciplinary read:hr_disciplinary update:hr_disciplinary |

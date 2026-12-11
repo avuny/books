@@ -6,6 +6,7 @@ import {
   ilike,
   inArray,
   isNull,
+  ne,
   or,
   sql,
   type SQL,
@@ -87,6 +88,45 @@ export type EmployeeJobHistoryValues = {
   newValue: string | null
   effectiveDate: string
   reason: string | null
+}
+
+
+/**
+ * HR reports (#476, D-REP-6/8/9) read aggregates. Reports reads
+ * through these owning-repository methods via its employee port; it
+ * never queries hr_employees itself and never calls the
+ * permission-checked employee service for aggregation.
+ * `employeeIds: null` is the whole organization; an array (possibly
+ * empty) is the reports scope restriction (own / direct-reports).
+ * Only slim, non-sensitive columns are selected (H7).
+ */
+export type EmployeeReportFilter = {
+  employeeIds: readonly string[] | null
+  departmentId: string | null
+  branchId: string | null
+}
+
+export type EmployeeReportSummary = {
+  id: string
+  name: string
+  status: string
+  departmentId: string | null
+  branchId: string | null
+  managerId: string | null
+}
+
+export type EmployeeHeadcountAggregateRow = {
+  departmentId: string | null
+  branchId: string | null
+  status: "ACTIVE" | "ON_LEAVE" | "SUSPENDED"
+  count: number
+}
+
+export type EmployeeTurnoverAggregateRow = {
+  departmentId: string | null
+  terminations: number
+  openingHeadcount: number
+  closingHeadcount: number
 }
 
 // ── helpers ────────────────────────────────────────────────────────────────
@@ -370,6 +410,199 @@ export function createEmployeeRepository({ db }: { db: DB }) {
         )
       return counted?.total ?? 0
     },
+    /* ------------------------------------------------- HR reports (#476) */
+
+    /** Direct reports of one employee (manager_id, one level). */
+    async findDirectReportIds(
+      orgId: string,
+      managerEmployeeId: string,
+      tx?: Tx
+    ): Promise<string[]> {
+      const rows = await exec(tx)
+        .select({ id: hrEmployees.id })
+        .from(hrEmployees)
+        .where(
+          and(alive(orgId), eq(hrEmployees.managerId, managerEmployeeId))
+        )
+      return rows.map((r) => r.id)
+    },
+
+    /**
+     * Live counted headcount (ACTIVE / ON_LEAVE / SUSPENDED,
+     * D-REP-8) grouped by department, HR branch and status.
+     */
+    async aggregateHeadcountForReport(
+      orgId: string,
+      filter: EmployeeReportFilter,
+      tx?: Tx
+    ): Promise<EmployeeHeadcountAggregateRow[]> {
+      if (filter.employeeIds !== null && filter.employeeIds.length === 0) {
+        return []
+      }
+      const rows = await exec(tx)
+        .select({
+          departmentId: hrEmployees.departmentId,
+          branchId: hrEmployees.branchId,
+          status: hrEmployees.status,
+          count: sql<number>`count(*)::int`,
+        })
+        .from(hrEmployees)
+        .where(
+          and(
+            alive(orgId),
+            inArray(hrEmployees.status, ["ACTIVE", "ON_LEAVE", "SUSPENDED"]),
+            filter.employeeIds !== null
+              ? inArray(hrEmployees.id, [...filter.employeeIds])
+              : undefined,
+            filter.departmentId
+              ? eq(hrEmployees.departmentId, filter.departmentId)
+              : undefined,
+            filter.branchId
+              ? eq(hrEmployees.branchId, filter.branchId)
+              : undefined
+          )
+        )
+        .groupBy(
+          hrEmployees.departmentId,
+          hrEmployees.branchId,
+          hrEmployees.status
+        )
+      return rows.map((row) => ({
+        departmentId: row.departmentId,
+        branchId: row.branchId,
+        status: row.status as EmployeeHeadcountAggregateRow["status"],
+        count: row.count,
+      }))
+    },
+
+    /**
+     * Hires and terminations by hire/termination date in a period
+     * (D-REP-8). DRAFT employees never count: a draft's hire date
+     * is not a hire yet (the counted set excludes DRAFT), while an
+     * employee hired and terminated inside the period counts in
+     * both legs.
+     */
+    async countMovementForReport(
+      orgId: string,
+      filter: EmployeeReportFilter & { from: string; to: string },
+      tx?: Tx
+    ): Promise<{ hires: number; terminations: number }> {
+      if (filter.employeeIds !== null && filter.employeeIds.length === 0) {
+        return { hires: 0, terminations: 0 }
+      }
+      const scoped = and(
+        alive(orgId),
+        ne(hrEmployees.status, "DRAFT"),
+        filter.employeeIds !== null
+          ? inArray(hrEmployees.id, [...filter.employeeIds])
+          : undefined,
+        filter.departmentId
+          ? eq(hrEmployees.departmentId, filter.departmentId)
+          : undefined,
+        filter.branchId ? eq(hrEmployees.branchId, filter.branchId) : undefined
+      )
+      const [row] = await exec(tx)
+        .select({
+          hires: sql<number>`count(*) filter (where ${hrEmployees.hireDate} >= ${filter.from} and ${hrEmployees.hireDate} <= ${filter.to})::int`,
+          terminations: sql<number>`count(*) filter (where ${hrEmployees.terminationDate} >= ${filter.from} and ${hrEmployees.terminationDate} <= ${filter.to})::int`,
+        })
+        .from(hrEmployees)
+        .where(scoped)
+      return {
+        hires: row?.hires ?? 0,
+        terminations: row?.terminations ?? 0,
+      }
+    },
+
+    /**
+     * Turnover inputs by department (D-REP-9): terminations inside
+     * the period, counted headcount the day before `from` (opening)
+     * and on `to` (closing). Counted on a date means: not DRAFT,
+     * hired on or before it (a null hire date counts as hired), and
+     * not terminated on or before it. Department is the current
+     * department; history is not reconstructed.
+     */
+    async aggregateTurnoverForReport(
+      orgId: string,
+      filter: EmployeeReportFilter & { from: string; to: string },
+      tx?: Tx
+    ): Promise<EmployeeTurnoverAggregateRow[]> {
+      if (filter.employeeIds !== null && filter.employeeIds.length === 0) {
+        return []
+      }
+      const opening = new Date(`${filter.from}T00:00:00Z`)
+      opening.setUTCDate(opening.getUTCDate() - 1)
+      const openingDate = opening.toISOString().slice(0, 10)
+      const countedAt = (date: string) =>
+        sql`(${hrEmployees.status} <> 'DRAFT' and (${hrEmployees.hireDate} is null or ${hrEmployees.hireDate} <= ${date}) and (${hrEmployees.terminationDate} is null or ${hrEmployees.terminationDate} > ${date}))`
+      return exec(tx)
+        .select({
+          departmentId: hrEmployees.departmentId,
+          terminations: sql<number>`count(*) filter (where ${hrEmployees.terminationDate} >= ${filter.from} and ${hrEmployees.terminationDate} <= ${filter.to})::int`,
+          openingHeadcount: sql<number>`count(*) filter (where ${countedAt(openingDate)})::int`,
+          closingHeadcount: sql<number>`count(*) filter (where ${countedAt(filter.to)})::int`,
+        })
+        .from(hrEmployees)
+        .where(
+          and(
+            alive(orgId),
+            filter.employeeIds !== null
+              ? inArray(hrEmployees.id, [...filter.employeeIds])
+              : undefined,
+            filter.departmentId
+              ? eq(hrEmployees.departmentId, filter.departmentId)
+              : undefined,
+            filter.branchId
+              ? eq(hrEmployees.branchId, filter.branchId)
+              : undefined
+          )
+        )
+        .groupBy(hrEmployees.departmentId)
+    },
+
+    /**
+     * Slim employee summaries for the given statuses (snapshot
+     * capture, certificates). No sensitive columns are selected.
+     */
+    async listEmployeesForReport(
+      orgId: string,
+      filter: EmployeeReportFilter & { statuses: readonly string[] },
+      tx?: Tx
+    ): Promise<EmployeeReportSummary[]> {
+      if (
+        filter.statuses.length === 0 ||
+        (filter.employeeIds !== null && filter.employeeIds.length === 0)
+      ) {
+        return []
+      }
+      return exec(tx)
+        .select({
+          id: hrEmployees.id,
+          name: optionName,
+          status: hrEmployees.status,
+          departmentId: hrEmployees.departmentId,
+          branchId: hrEmployees.branchId,
+          managerId: hrEmployees.managerId,
+        })
+        .from(hrEmployees)
+        .where(
+          and(
+            alive(orgId),
+            inArray(hrEmployees.status, [...filter.statuses]),
+            filter.employeeIds !== null
+              ? inArray(hrEmployees.id, [...filter.employeeIds])
+              : undefined,
+            filter.departmentId
+              ? eq(hrEmployees.departmentId, filter.departmentId)
+              : undefined,
+            filter.branchId
+              ? eq(hrEmployees.branchId, filter.branchId)
+              : undefined
+          )
+        )
+        .orderBy(asc(hrEmployees.id))
+    },
+
   }
 }
 

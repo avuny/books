@@ -16,6 +16,7 @@ import { getSalesInvoiceService } from "../sales-invoice/deps.js"
 import { getVendorBillService } from "../vendor-bill/deps.js"
 import { createDashboardChartDocuments } from "./dashboard.chart.js"
 import { getAccountingService } from "../accounting/index.js"
+import { getReportsService } from "../reports/deps.js"
 
 let instance: DashboardService | undefined
 
@@ -36,6 +37,7 @@ export function getDashboardService(): DashboardService {
       stock,
       aging,
       activity: createDashboardActivity(db),
+      hrReports: getReportsService(),
     }),
   })
   return instance

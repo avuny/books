@@ -6,10 +6,18 @@
 #                  dev once a day, which is the only thing that catches two merges that are each
 #                  fine and wrong together.
 #   push to main   the full matrix, because that is the release proof.
+#
+# The six browser shards are the expensive half, so a pull request runs them once it is ready for
+# review rather than on every push to a draft. Undrafting re-runs the head, so the head that merges
+# still carries them; `scripts/ci-tier.mjs` holds the rule and the unit job tests it.
 name: Tests
 
 on:
+  # ready_for_review is not one of GitHub's default pull_request actions, and it is the event that
+  # re-runs a head when its author asks for review. Without it the browser shards the draft tier
+  # skipped would never land on the head that merges, and no ready head could pass the gate.
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   merge_group:
   push:
     branches: [main, dev]
@@ -49,6 +57,7 @@ jobs:
       checks: write
     outputs:
       expensive: ${{ steps.tier.outputs.expensive }}
+      e2e: ${{ steps.tier.outputs.e2e }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -57,17 +66,19 @@ jobs:
         env:
           EVENT_NAME: ${{ github.event_name }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          IS_DRAFT: ${{ github.event.pull_request.draft }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          REF_NAME: ${{ github.ref_name }}
         run: |
-          if [ "$EVENT_NAME" != "pull_request" ]; then
-            echo "expensive=true" >> "$GITHUB_OUTPUT"; exit 0
-          fi
-          files=$(git diff --name-only "$BASE_SHA"...HEAD)
-          echo "$files"
-          if [ -n "$files" ] && ! printf '%s\n' "$files" | grep -qvE '^(docs/|.*\.md$)'; then
-            echo "expensive=false" >> "$GITHUB_OUTPUT"
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            files=$(git diff --name-only "$BASE_SHA"...HEAD)
+            echo "$files"
           else
-            echo "expensive=true" >> "$GITHUB_OUTPUT"
+            files=""
           fi
+          # Both decisions live in scripts/ci-tier.mjs so they can be tested by running them;
+          # `--check` in the unit job holds the scenarios and this file's own wiring.
+          printf '%s\n' "$files" | node scripts/ci-tier.mjs | tee -a "$GITHUB_OUTPUT"
       # Publish the tier for the merge gate. The gate used to recompute docs-only from the pull
       # request's file list, which is the same rule written twice and only equal by coincidence: a
       # widened docs rule here would leave the gate calling a legitimate head incomplete. The gate
@@ -77,6 +88,7 @@ jobs:
         uses: actions/github-script@v7
         env:
           EXPENSIVE: ${{ steps.tier.outputs.expensive }}
+          E2E: ${{ steps.tier.outputs.e2e }}
         with:
           script: |
             const { owner, repo } = context.repo
@@ -88,6 +100,11 @@ jobs:
               throw new Error(`the Change tier step produced no tier (got "${raw ?? ''}"), nothing to publish`)
             }
             const expensive = raw === 'true'
+            const rawE2e = process.env.E2E
+            if (rawE2e !== 'true' && rawE2e !== 'false') {
+              throw new Error(`the Change tier step produced no e2e decision (got "${rawE2e ?? ''}")`)
+            }
+            const e2e = rawE2e === 'true'
             // The job context carries no check run id, so the run is found on the head by name.
             // It exists: GitHub creates this job's check run before its first step runs.
             const ref = context.payload.pull_request?.head?.sha || context.sha
@@ -108,7 +125,7 @@ jobs:
               check_run_id: own.id,
               output: {
                 title: expensive ? 'full suite' : 'docs tier',
-                summary: `tier: ${expensive ? 'full' : 'docs'}`,
+                summary: `tier: ${expensive ? 'full' : 'docs'}\nbrowser suite: ${e2e ? 'on' : 'off'}`,
               },
             })
 
@@ -128,6 +145,12 @@ jobs:
       # the gate's idea of "the suite ran" from drifting away from the suite that actually runs.
       # Pure node, no install, so it costs about a second at the front of the job.
       - run: node ./scripts/gate-required-checks.mjs --check
+
+      # The browser suite runs on a ready head, not on every push, and that only holds together if
+      # undrafting re-runs the head and this workflow reads the decision instead of keeping a
+      # second copy of it. This fails if a ready head would fall to the light tier, or if the
+      # ready_for_review event is removed from the pull_request types. Pure node, about a second.
+      - run: node ./scripts/ci-tier.mjs --check
 
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
@@ -371,7 +394,11 @@ jobs:
     # job that reads a real database, because that is where a mapping bug lives (#1051). The
     # nightly full run on dev is `nightly-dev.yml`.
     needs: changes
-    if: needs.changes.outputs.expensive == 'true' && (github.event_name != 'push' || github.ref != 'refs/heads/dev')
+    # The browser suite runs when the Change tier job says so: a pull request that is ready for
+    # review and based on dev or main, a push to main, a merge group, a dispatch. A draft and a
+    # push to dev keep the light tier, and the decision is published on the Change tier check so
+    # the gate reads the same rule this job obeys.
+    if: needs.changes.outputs.e2e == 'true'
     # Pinned (#1260): ubuntu-26.04 archives lack the font packages playwright install-deps needs.
     runs-on: ubuntu-24.04
     # Back to 30: with the two shards the slowest e2e job measured 15.1 minutes (12.5 of tests), so

@@ -76,6 +76,7 @@ describe("module gate", () => {
       "admin",
       "auth",
       "billing",
+      "businessApplications",
       "dashboard",
       "geo",
       "lead",
@@ -88,6 +89,10 @@ describe("module gate", () => {
       "sidebar",
       "sync",
       "users",
+      // Mounted on `dev` without an entry here: `workspace` was registered by the routes generator
+      // before this list was updated, so a regenerated `routes.ts` surfaces it. Its routes are not
+      // module-gated.
+      "workspace",
     ])
     const src = readFileSync(new URL("./routes.ts", import.meta.url), "utf8")
     const mounted = [...src.matchAll(/app\.route\("\/(\w+)"/g)].map(

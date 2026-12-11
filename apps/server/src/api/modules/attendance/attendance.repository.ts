@@ -182,6 +182,40 @@ export type OvertimeRulePatch = Partial<
   >
 >
 
+
+/**
+ * HR reports (#476, D-REP-10) absence inputs. Reports derives
+ * expected / attended / absent / approved-leave / late figures from
+ * these bounded raw inputs in its pure rules; it never queries
+ * attendance tables itself. `employeeIds: null` is the whole
+ * organization; an array (possibly empty) is the reports scope
+ * restriction. Department/branch are the employee's current HR
+ * department / work unit.
+ */
+export type AttendanceReportFilter = {
+  employeeIds: readonly string[] | null
+  departmentId: string | null
+  branchId: string | null
+  from: string
+  to: string
+}
+
+export type AttendanceAbsenceInputs = {
+  assignments: {
+    employeeId: string
+    departmentId: string | null
+    branchId: string | null
+    status: string
+    hireDate: string | null
+    terminationDate: string | null
+    weeklyOffDays: readonly number[]
+    effectiveFrom: string
+    effectiveTo: string | null
+  }[]
+  records: { employeeId: string; workDate: string; lateMinutes: number }[]
+  holidayDates: string[]
+}
+
 // ── helpers ────────────────────────────────────────────────────────────────
 
 const escapeLike = (s: string) => s.replace(/[\\%_]/g, (m) => `\\${m}`)
@@ -1267,6 +1301,131 @@ export function createAttendanceRepository({ db }: { db: DB }) {
         .returning()
       return row ?? null
     },
+    /* ------------------------------------------------- HR reports (#476) */
+
+    /**
+     * Absence derivation inputs for a bounded period (D-REP-10):
+     * shift assignments overlapping the period joined to their shift
+     * (weekly-off days) and employee (department, HR branch, status,
+     * hire/termination dates), attendance records inside the period
+     * (work date + late minutes only), and active-calendar holiday
+     * dates inside the period (the findHolidaysOnDate rule: any
+     * ACTIVE calendar of the organization). All reads are
+     * organization-scoped and scope/filter restricted; the caller
+     * bounds the period to 92 days.
+     */
+    async listAbsenceInputsForReport(
+      orgId: string,
+      filter: AttendanceReportFilter,
+      tx?: Tx
+    ): Promise<AttendanceAbsenceInputs> {
+      if (filter.employeeIds !== null && filter.employeeIds.length === 0) {
+        return { assignments: [], records: [], holidayDates: [] }
+      }
+      const employeeScope = and(
+        filter.employeeIds !== null
+          ? inArray(hrEmployees.id, [...filter.employeeIds])
+          : undefined,
+        filter.departmentId
+          ? eq(hrEmployees.departmentId, filter.departmentId)
+          : undefined,
+        filter.branchId ? eq(hrEmployees.branchId, filter.branchId) : undefined
+      )
+      const assignments = await exec(tx)
+        .select({
+          employeeId: hrShiftAssignments.employeeId,
+          departmentId: hrEmployees.departmentId,
+          branchId: hrEmployees.branchId,
+          status: hrEmployees.status,
+          hireDate: hrEmployees.hireDate,
+          terminationDate: hrEmployees.terminationDate,
+          weeklyOffDays: hrShifts.weeklyOffDays,
+          effectiveFrom: hrShiftAssignments.effectiveFrom,
+          effectiveTo: hrShiftAssignments.effectiveTo,
+        })
+        .from(hrShiftAssignments)
+        .innerJoin(
+          hrShifts,
+          and(
+            eq(hrShifts.orgId, orgId),
+            eq(hrShifts.id, hrShiftAssignments.shiftId),
+            isNull(hrShifts.deletedAt)
+          )
+        )
+        .innerJoin(
+          hrEmployees,
+          and(
+            aliveEmployee(orgId),
+            eq(hrEmployees.id, hrShiftAssignments.employeeId)
+          )
+        )
+        .where(
+          and(
+            aliveAssignment(orgId),
+            lte(hrShiftAssignments.effectiveFrom, filter.to),
+            or(
+              isNull(hrShiftAssignments.effectiveTo),
+              gte(hrShiftAssignments.effectiveTo, filter.from)
+            ),
+            employeeScope
+          )
+        )
+      const records = await exec(tx)
+        .select({
+          employeeId: hrAttendanceRecords.employeeId,
+          workDate: hrAttendanceRecords.workDate,
+          lateMinutes: hrAttendanceRecords.lateMinutes,
+        })
+        .from(hrAttendanceRecords)
+        .innerJoin(
+          hrEmployees,
+          and(
+            aliveEmployee(orgId),
+            eq(hrEmployees.id, hrAttendanceRecords.employeeId)
+          )
+        )
+        .where(
+          and(
+            aliveRecord(orgId),
+            gte(hrAttendanceRecords.workDate, filter.from),
+            lte(hrAttendanceRecords.workDate, filter.to),
+            employeeScope
+          )
+        )
+      const holidays = await exec(tx)
+        .select({ date: hrHolidays.date })
+        .from(hrHolidays)
+        .innerJoin(
+          hrHolidayCalendars,
+          and(
+            eq(hrHolidayCalendars.orgId, orgId),
+            eq(hrHolidays.calendarId, hrHolidayCalendars.id)
+          )
+        )
+        .where(
+          and(
+            aliveHoliday(orgId),
+            gte(hrHolidays.date, filter.from),
+            lte(hrHolidays.date, filter.to),
+            eq(hrHolidayCalendars.status, "ACTIVE"),
+            isNull(hrHolidayCalendars.deletedAt)
+          )
+        )
+      return {
+        assignments: assignments.map((row) => ({
+          ...row,
+          weeklyOffDays: row.weeklyOffDays ?? [],
+        })),
+        // late_minutes is nullable; the report input is not — an
+        // uncomputed lateness counts as 0 late minutes.
+        records: records.map((row) => ({
+          ...row,
+          lateMinutes: row.lateMinutes ?? 0,
+        })),
+        holidayDates: [...new Set(holidays.map((row) => row.date))],
+      }
+    },
+
   }
 }
 

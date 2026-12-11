@@ -87,6 +87,11 @@ export const NOT_CAPTURED: { prefix: string; reason: string }[] = [
     reason:
       "HR certification screens are photographed by the hr-training e2e journeys (en + ar screenshot pair per acceptance criterion in the Playwright artifact, performance precedent); the certification detail route also needs a seeded certification this harness does not create (#475).",
   },
+  {
+    prefix: "/organization/$orgId/hr/reports",
+    reason:
+      "HR reports screens are photographed by the hr-reports e2e journeys (en + ar screenshot pair per acceptance criterion in the Playwright artifact, training precedent); the hub also needs seeded employees, attendance, leave and training data this harness does not create (#476).",
+  },
 ]
 
 /**

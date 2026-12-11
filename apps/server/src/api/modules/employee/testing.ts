@@ -1,12 +1,16 @@
 import type { HrEmployee, NewHrEmployee, Tx } from "@avuny/db"
 import type {
+  EmployeeHeadcountAggregateRow,
   EmployeeJobHistoryValues,
   EmployeeListFilters,
   EmployeeOptionRow,
   EmployeeOptionsFilters,
   EmployeePatch,
+  EmployeeReportFilter,
+  EmployeeReportSummary,
   EmployeeRepository,
   EmployeeScopeFilter,
+  EmployeeTurnoverAggregateRow,
 } from "./employee.repository.js"
 import {
   EMPLOYEE_CODE_PREFIX,
@@ -82,6 +86,19 @@ export function createFakeEmployeeRepository(
 
   const alive = (orgId: string): HrEmployee[] =>
     [...rows.values()].filter((r) => r.orgId === orgId && r.deletedAt === null)
+
+  /** HR reports (#476) scope/filter restriction over alive rows. */
+  const reportRows = (
+    orgId: string,
+    filter: EmployeeReportFilter
+  ): HrEmployee[] =>
+    alive(orgId)
+      .filter(
+        (r) =>
+          filter.employeeIds === null || filter.employeeIds.includes(r.id)
+      )
+      .filter((r) => !filter.departmentId || r.departmentId === filter.departmentId)
+      .filter((r) => !filter.branchId || r.branchId === filter.branchId)
 
   const repo: EmployeeRepository = {
     async transaction<T>(fn: (tx: Tx) => Promise<T>): Promise<T> {
@@ -289,6 +306,117 @@ export function createFakeEmployeeRepository(
       _tx?: Tx
     ): Promise<number> {
       return jobHistory.filter((h) => h.employeeId === employeeId).length
+    },
+
+    /* ------------------------------------------------- HR reports (#476) */
+
+    async findDirectReportIds(
+      orgId: string,
+      managerEmployeeId: string,
+      _tx?: Tx
+    ): Promise<string[]> {
+      return alive(orgId)
+        .filter((r) => r.managerId === managerEmployeeId)
+        .map((r) => r.id)
+    },
+
+    async aggregateHeadcountForReport(
+      orgId: string,
+      filter: EmployeeReportFilter,
+      _tx?: Tx
+    ): Promise<EmployeeHeadcountAggregateRow[]> {
+      const counted = ["ACTIVE", "ON_LEAVE", "SUSPENDED"]
+      const groups = new Map<string, EmployeeHeadcountAggregateRow>()
+      for (const row of reportRows(orgId, filter)) {
+        if (!counted.includes(row.status)) continue
+        const key = `${row.departmentId ?? ""}:${row.branchId ?? ""}:${row.status}`
+        const group = groups.get(key)
+        if (group) group.count += 1
+        else
+          groups.set(key, {
+            departmentId: row.departmentId,
+            branchId: row.branchId,
+            status: row.status as EmployeeHeadcountAggregateRow["status"],
+            count: 1,
+          })
+      }
+      return [...groups.values()]
+    },
+
+    async countMovementForReport(
+      orgId: string,
+      filter: EmployeeReportFilter & { from: string; to: string },
+      _tx?: Tx
+    ): Promise<{ hires: number; terminations: number }> {
+      // DRAFT never counts as movement (D-REP-8), mirroring the
+      // Drizzle method: a draft's hire date is not a hire yet.
+      const rows = reportRows(orgId, filter).filter(
+        (r) => r.status !== "DRAFT"
+      )
+      const inPeriod = (date: string | null) =>
+        date !== null && date >= filter.from && date <= filter.to
+      return {
+        hires: rows.filter((r) => inPeriod(r.hireDate)).length,
+        terminations: rows.filter((r) => inPeriod(r.terminationDate)).length,
+      }
+    },
+
+    async aggregateTurnoverForReport(
+      orgId: string,
+      filter: EmployeeReportFilter & { from: string; to: string },
+      _tx?: Tx
+    ): Promise<EmployeeTurnoverAggregateRow[]> {
+      const opening = new Date(`${filter.from}T00:00:00Z`)
+      opening.setUTCDate(opening.getUTCDate() - 1)
+      const openingDate = opening.toISOString().slice(0, 10)
+      const countedAt = (row: HrEmployee, date: string) =>
+        row.status !== "DRAFT" &&
+        // hireDate is notNull on the row; the SQL guard for a null
+        // hire date has no fake counterpart.
+        row.hireDate <= date &&
+        (row.terminationDate === null || row.terminationDate > date)
+      const groups = new Map<string, EmployeeTurnoverAggregateRow>()
+      for (const row of reportRows(orgId, filter)) {
+        const key = row.departmentId ?? ""
+        let group = groups.get(key)
+        if (!group) {
+          group = {
+            departmentId: row.departmentId,
+            terminations: 0,
+            openingHeadcount: 0,
+            closingHeadcount: 0,
+          }
+          groups.set(key, group)
+        }
+        if (
+          row.terminationDate !== null &&
+          row.terminationDate >= filter.from &&
+          row.terminationDate <= filter.to
+        )
+          group.terminations += 1
+        if (countedAt(row, openingDate)) group.openingHeadcount += 1
+        if (countedAt(row, filter.to)) group.closingHeadcount += 1
+      }
+      return [...groups.values()]
+    },
+
+    async listEmployeesForReport(
+      orgId: string,
+      filter: EmployeeReportFilter & { statuses: readonly string[] },
+      _tx?: Tx
+    ): Promise<EmployeeReportSummary[]> {
+      if (filter.statuses.length === 0) return []
+      return reportRows(orgId, filter)
+        .filter((r) => filter.statuses.includes(r.status))
+        .sort((a, b) => a.id.localeCompare(b.id))
+        .map((r) => ({
+          id: r.id,
+          name: optionNameOf(r),
+          status: r.status,
+          departmentId: r.departmentId,
+          branchId: r.branchId,
+          managerId: r.managerId,
+        }))
     },
   }
 

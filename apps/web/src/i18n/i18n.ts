@@ -60,6 +60,7 @@ i18n
       "purchase-return",
       "purchase-shipment",
       "recruitment",
+      "reports",
       "role",
       "sales-credit-note",
       "sales-delivery",

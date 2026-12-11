@@ -1,17 +1,18 @@
 import type { ReactNode } from "react"
 import { useTranslation } from "react-i18next"
-import { Banknote, Coins, PiggyBank, Receipt, ShoppingCart, TrendingUp, Warehouse } from "lucide-react"
+import { Banknote, CalendarDays, Coins, PiggyBank, Receipt, ShoppingCart, Timer, TrendingUp, Users, Warehouse } from "lucide-react"
 import { Button } from "@workspace/ui/components/button"
 import { Skeleton } from "@workspace/ui/components/skeleton"
 import type { DashboardWidgetId } from "@avuny/contracts/dashboard"
 
 import { useDashboardLayout } from "../dashboard-api"
-import { isKpiWidget, type DashboardSearch } from "../lib"
+import { isHrKpiWidget, isKpiWidget, type DashboardSearch } from "../lib"
 import { ActivityCard } from "./activity-card"
 import { AgingCard } from "./aging-card"
 import { AttentionCard } from "./attention-card"
 import { CashCard } from "./cash-card"
 import { ChartCard } from "./chart-card"
+import { HrKpiCard } from "./hr-kpi-card"
 import { KpiCard } from "./kpi-card"
 import { PeriodTabs } from "./period-tabs"
 import { StockCard } from "./stock-card"
@@ -31,6 +32,9 @@ const KPI_ICONS: Record<string, ReactNode> = {
   sales: <Coins className="size-4" />,
   purchases: <ShoppingCart className="size-4" />,
   stock_value: <Warehouse className="size-4" />,
+  hr_headcount: <Users className="size-4" />,
+  hr_absence: <Timer className="size-4" />,
+  hr_leave_liability: <CalendarDays className="size-4" />,
 }
 
 const KPI_SPAN = "col-span-12 sm:col-span-6 xl:col-span-3"
@@ -45,6 +49,11 @@ export function DashboardPage({ orgId, search, onSearchChange, onOpenOrganizatio
   const widgets = layout.data?.widgets ?? []
 
   const render = (id: DashboardWidgetId) => {
+    // HR KPIs are KPI-sized but not money KPIs (D-REP-13): they
+    // render through HrKpiCard, never the money KpiCard.
+    if (isHrKpiWidget(id)) {
+      return <div key={id} className={KPI_SPAN}><HrKpiCard orgId={orgId} id={id} search={search} icon={KPI_ICONS[id]} /></div>
+    }
     if (isKpiWidget(id)) {
       return <div key={id} className={KPI_SPAN}><KpiCard orgId={orgId} id={id} search={search} icon={KPI_ICONS[id]} /></div>
     }

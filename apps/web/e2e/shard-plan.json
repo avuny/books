@@ -78,6 +78,7 @@
     "e2e/specs/inventory-adjustment-counted-quantity.e2e.ts": 45.0,
     "e2e/specs/hr-onboarding.e2e.ts": 33.1,
     "e2e/specs/hr-performance.e2e.ts": 33.0,
-    "e2e/specs/hr-training.e2e.ts": 33.0
+    "e2e/specs/hr-training.e2e.ts": 33.0,
+    "e2e/specs/hr-reports.e2e.ts": 33.0
   }
 }

@@ -44,6 +44,7 @@ import type {
   LeaveRequestStatus,
   LeaveTypeStatus,
 } from "@avuny/contracts/leave"
+import { computeBalance } from "./leave.rules.js"
 
 // ── filter types ───────────────────────────────────────────────────────────
 
@@ -142,6 +143,29 @@ export type LeaveRequestPatch = Partial<
     | "reason"
   >
 >
+
+
+/**
+ * HR reports (#476, D-REP-10/11) read aggregates. Reports reads
+ * through these owning-repository methods via its leave port; it
+ * never queries leave tables itself. `employeeIds: null` is the
+ * whole organization; an array (possibly empty) is the reports
+ * scope restriction.
+ */
+export type LeaveReportFilter = {
+  employeeIds: readonly string[] | null
+  departmentId: string | null
+  branchId: string | null
+}
+
+export type LeaveReportBalance = {
+  employeeId: string
+  departmentId: string | null
+  leaveTypeId: string
+  leaveTypeNameEn: string | null
+  leaveTypeNameAr: string | null
+  balanceHalfUnits: number
+}
 
 // ── helpers ────────────────────────────────────────────────────────────────
 
@@ -1003,6 +1027,167 @@ export function createLeaveRepository({ db }: { db: DB }) {
       }
       return sums
     },
+    /* ------------------------------------------------- HR reports (#476) */
+
+    /**
+     * Approved leave ranges overlapping a bounded period, for the
+     * reports absence derivation (D-REP-10): a day covered by
+     * approved leave is reported separately and is never absent.
+     * Organization-scoped and scope/filter restricted.
+     */
+    async listApprovedLeaveForReport(
+      orgId: string,
+      filter: LeaveReportFilter & { from: string; to: string },
+      tx?: Tx
+    ): Promise<{ employeeId: string; startDate: string; endDate: string }[]> {
+      if (filter.employeeIds !== null && filter.employeeIds.length === 0) {
+        return []
+      }
+      return exec(tx)
+        .select({
+          employeeId: hrLeaveRequests.employeeId,
+          startDate: hrLeaveRequests.startDate,
+          endDate: hrLeaveRequests.endDate,
+        })
+        .from(hrLeaveRequests)
+        .innerJoin(
+          hrEmployees,
+          and(
+            aliveEmployee(orgId),
+            eq(hrEmployees.id, hrLeaveRequests.employeeId)
+          )
+        )
+        .where(
+          and(
+            aliveRequest(orgId),
+            eq(hrLeaveRequests.status, "APPROVED"),
+            lte(hrLeaveRequests.startDate, filter.to),
+            gte(hrLeaveRequests.endDate, filter.from),
+            filter.employeeIds !== null
+              ? inArray(hrLeaveRequests.employeeId, [...filter.employeeIds])
+              : undefined,
+            filter.departmentId
+              ? eq(hrEmployees.departmentId, filter.departmentId)
+              : undefined,
+            filter.branchId
+              ? eq(hrEmployees.branchId, filter.branchId)
+              : undefined
+          )
+        )
+        .orderBy(asc(hrLeaveRequests.startDate))
+    },
+
+    /**
+     * Leave-liability inputs (D-REP-11): per-employee, per-ACTIVE-
+     * type ledger balances in exact half-units for counted
+     * employees (ACTIVE / ON_LEAVE / SUSPENDED), grouped in one
+     * query instead of the per-employee-per-type balance loop.
+     * Balance semantics are the leave module's own `computeBalance`
+     * over the signed per-kind sums — reused, not re-derived. An
+     * `asOf` date cuts the ledger off at that effective date. The
+     * caller keeps positive balances only and groups by type and
+     * department. No money, no journal (D-HR-26).
+     */
+    async aggregateLeaveLiabilityForReport(
+      orgId: string,
+      filter: LeaveReportFilter & { asOf: string | null },
+      tx?: Tx
+    ): Promise<LeaveReportBalance[]> {
+      if (filter.employeeIds !== null && filter.employeeIds.length === 0) {
+        return []
+      }
+      const rows = await exec(tx)
+        .select({
+          employeeId: hrLeaveLedger.employeeId,
+          departmentId: hrEmployees.departmentId,
+          leaveTypeId: hrLeaveLedger.leaveTypeId,
+          leaveTypeNameEn: hrLeaveTypes.nameEn,
+          leaveTypeNameAr: hrLeaveTypes.nameAr,
+          kind: hrLeaveLedger.kind,
+          total: sql<string>`coalesce(sum(${hrLeaveLedger.days}), 0)`,
+        })
+        .from(hrLeaveLedger)
+        .innerJoin(
+          hrLeaveTypes,
+          and(
+            aliveType(orgId),
+            eq(hrLeaveTypes.id, hrLeaveLedger.leaveTypeId),
+            eq(hrLeaveTypes.status, "ACTIVE")
+          )
+        )
+        .innerJoin(
+          hrEmployees,
+          and(
+            aliveEmployee(orgId),
+            eq(hrEmployees.id, hrLeaveLedger.employeeId),
+            inArray(hrEmployees.status, ["ACTIVE", "ON_LEAVE", "SUSPENDED"])
+          )
+        )
+        .where(
+          and(
+            aliveLedger(orgId),
+            filter.asOf
+              ? lte(hrLeaveLedger.effectiveDate, filter.asOf)
+              : undefined,
+            filter.employeeIds !== null
+              ? inArray(hrLeaveLedger.employeeId, [...filter.employeeIds])
+              : undefined,
+            filter.departmentId
+              ? eq(hrEmployees.departmentId, filter.departmentId)
+              : undefined,
+            filter.branchId
+              ? eq(hrEmployees.branchId, filter.branchId)
+              : undefined
+          )
+        )
+        .groupBy(
+          hrLeaveLedger.employeeId,
+          hrEmployees.departmentId,
+          hrLeaveLedger.leaveTypeId,
+          hrLeaveTypes.nameEn,
+          hrLeaveTypes.nameAr,
+          hrLeaveLedger.kind
+        )
+      const byEmployeeType = new Map<
+        string,
+        LeaveReportBalance & { sums: LeaveLedgerHalfUnitSums }
+      >()
+      for (const row of rows) {
+        const key = `${row.employeeId}:${row.leaveTypeId}`
+        let entry = byEmployeeType.get(key)
+        if (!entry) {
+          entry = {
+            employeeId: row.employeeId,
+            departmentId: row.departmentId,
+            leaveTypeId: row.leaveTypeId,
+            leaveTypeNameEn: row.leaveTypeNameEn,
+            leaveTypeNameAr: row.leaveTypeNameAr,
+            balanceHalfUnits: 0,
+            sums: {
+              accrualHalfUnits: 0,
+              usageHalfUnits: 0,
+              adjustmentHalfUnits: 0,
+              expiryHalfUnits: 0,
+              carryOverHalfUnits: 0,
+            },
+          }
+          byEmployeeType.set(key, entry)
+        }
+        // numeric(10, 2) days -> integer half-day units (days * 2),
+        // the sumLedgerHalfUnitsByKind conversion.
+        const value = Math.round(Number.parseFloat(row.total) * 2)
+        if (row.kind === "ACCRUAL") entry.sums.accrualHalfUnits = value
+        else if (row.kind === "USAGE") entry.sums.usageHalfUnits = value
+        else if (row.kind === "ADJUSTMENT") entry.sums.adjustmentHalfUnits = value
+        else if (row.kind === "EXPIRY") entry.sums.expiryHalfUnits = value
+        else if (row.kind === "CARRY_OVER") entry.sums.carryOverHalfUnits = value
+      }
+      return [...byEmployeeType.values()].map(({ sums, ...balance }) => ({
+        ...balance,
+        balanceHalfUnits: computeBalance(sums).balanceHalfUnits,
+      }))
+    },
+
   }
 }
 

@@ -54,3 +54,19 @@ export function changeTone(
   const up = v > 0n
   return up === !HIGHER_IS_WORSE.has(id) ? "good" : "bad"
 }
+
+/**
+ * HR KPI widgets (D-REP-13, #476): KPI-sized in the contracts
+ * registry but not money KPIs — their data has no currency, so
+ * they render through HrKpiCard, never parseKpi. Keeping them out
+ * of KPI_WIDGET_IDS is deliberate.
+ */
+export const HR_KPI_WIDGET_IDS = [
+  "hr_headcount",
+  "hr_absence",
+  "hr_leave_liability",
+] as const
+export type HrKpiWidgetId = (typeof HR_KPI_WIDGET_IDS)[number]
+
+export const isHrKpiWidget = (id: string): id is HrKpiWidgetId =>
+  (HR_KPI_WIDGET_IDS as readonly string[]).includes(id)

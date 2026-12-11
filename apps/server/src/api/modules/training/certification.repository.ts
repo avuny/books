@@ -398,6 +398,55 @@ export function createCertificationRepository({ db }: { db: DB | Tx }) {
     return row?.count ?? 0
   }
 
+  /**
+   * HR reports (#476, D-REP-12): slim expiring-certificate rows for
+   * a scope-restricted employee set — non-revoked, expires_on on or
+   * before the window end (already-expired rows included; the
+   * caller splits expired from expiring against the organization-
+   * zone today). The certificate number is deliberately not
+   * selected: it is detail-only (D-TRN-14) and never appears in a
+   * report. Organization-scoped; an empty employee set reads
+   * nothing.
+   */
+  async function listExpiringForReport(
+    orgId: string,
+    input: { employeeIds: readonly string[]; expiresOnTo: string },
+    tx?: Tx
+  ): Promise<
+    {
+      employeeId: string
+      courseId: string | null
+      certificateNameEn: string | null
+      certificateNameAr: string | null
+      expiresOn: string
+    }[]
+  > {
+    if (input.employeeIds.length === 0) return []
+    const rows = await exec(tx)
+      .select({
+        employeeId: hrCertifications.employeeId,
+        courseId: hrCertifications.courseId,
+        certificateNameEn: hrCertifications.nameEn,
+        certificateNameAr: hrCertifications.nameAr,
+        expiresOn: hrCertifications.expiresOn,
+      })
+      .from(hrCertifications)
+      .where(
+        and(
+          aliveCertification(orgId),
+          inArray(hrCertifications.employeeId, [...input.employeeIds]),
+          isNull(hrCertifications.revokedAt),
+          isNotNull(hrCertifications.expiresOn),
+          lte(hrCertifications.expiresOn, input.expiresOnTo)
+        )
+      )
+      .orderBy(asc(hrCertifications.expiresOn), asc(hrCertifications.id))
+    return rows.filter(
+      (row): row is typeof row & { expiresOn: string } =>
+        row.expiresOn !== null
+    )
+  }
+
   return {
     transaction,
     insert,
@@ -408,6 +457,7 @@ export function createCertificationRepository({ db }: { db: DB | Tx }) {
     softDelete,
     countByCourseIds,
     listMandatoryCoverage,
+    listExpiringForReport,
     listReminderCandidates,
     hasNewerCertification,
     countAttachments,

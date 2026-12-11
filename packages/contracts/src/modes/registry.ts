@@ -639,6 +639,18 @@ export const APP_MODES: readonly AppModeDef[] = [
         offline: "online_only",
       },
       {
+        id: "people.reports",
+        section: "directory",
+        module: "hr_report",
+        route: "/hr/reports",
+        label: { en: "HR reports", ar: "تقارير الموارد البشرية" },
+        icon: "chart-column",
+        permissionKeys: ["read:hr-report"],
+        ready: { web: true, mobile: false },
+        primaryForModule: true,
+        offline: "online_only",
+      },
+      {
         id: "people.attendance",
         section: "time",
         module: "hr_attendance",

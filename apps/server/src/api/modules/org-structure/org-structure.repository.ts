@@ -880,6 +880,46 @@ export function createOrgStructureRepository({ db }: { db: DB }) {
           and(alivePosition(orgId), inArray(hrPositions.id, positionIds))
         )
     },
+    /* ------------------------------------------------- HR reports (#476) */
+
+    /**
+     * Department labels for HR report aggregate rows (D-REP-6):
+     * slim id -> nameEn read, organization-scoped. An id with no
+     * live department is absent from the map (the report row then
+     * carries a null name).
+     */
+    async findDepartmentNames(
+      orgId: string,
+      departmentIds: readonly string[],
+      tx?: Tx
+    ): Promise<Map<string, string>> {
+      if (departmentIds.length === 0) return new Map()
+      const rows = await exec(tx)
+        .select({ id: hrDepartments.id, name: hrDepartments.nameEn })
+        .from(hrDepartments)
+        .where(
+          and(
+            aliveDepartment(orgId),
+            inArray(hrDepartments.id, [...departmentIds])
+          )
+        )
+      return new Map(rows.map((row) => [row.id, row.name]))
+    },
+
+    /** HR-branch (work unit) labels for HR report aggregate rows. */
+    async findBranchNames(
+      orgId: string,
+      branchIds: readonly string[],
+      tx?: Tx
+    ): Promise<Map<string, string>> {
+      if (branchIds.length === 0) return new Map()
+      const rows = await exec(tx)
+        .select({ id: hrBranches.id, name: hrBranches.name })
+        .from(hrBranches)
+        .where(and(aliveBranch(orgId), inArray(hrBranches.id, [...branchIds])))
+      return new Map(rows.map((row) => [row.id, row.name]))
+    },
+
   }
 }
 

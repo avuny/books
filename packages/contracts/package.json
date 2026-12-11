@@ -65,6 +65,11 @@
       "import": "./dist/bill-of-materials/index.js",
       "default": "./dist/bill-of-materials/index.js"
     },
+    "./business-application": {
+      "types": "./dist/business-application/index.d.ts",
+      "import": "./dist/business-application/index.js",
+      "default": "./dist/business-application/index.js"
+    },
     "./campaign": {
       "types": "./dist/campaign/index.d.ts",
       "import": "./dist/campaign/index.js",
@@ -175,15 +180,15 @@
       "import": "./dist/navigation/index.js",
       "default": "./dist/navigation/index.js"
     },
-    "./opportunity": {
-      "types": "./dist/opportunity/index.d.ts",
-      "import": "./dist/opportunity/index.js",
-      "default": "./dist/opportunity/index.js"
-    },
     "./onboarding": {
       "types": "./dist/onboarding/index.d.ts",
       "import": "./dist/onboarding/index.js",
       "default": "./dist/onboarding/index.js"
+    },
+    "./opportunity": {
+      "types": "./dist/opportunity/index.d.ts",
+      "import": "./dist/opportunity/index.js",
+      "default": "./dist/opportunity/index.js"
     },
     "./org-structure": {
       "types": "./dist/org-structure/index.d.ts",
@@ -269,6 +274,11 @@
       "types": "./dist/recruitment/index.d.ts",
       "import": "./dist/recruitment/index.js",
       "default": "./dist/recruitment/index.js"
+    },
+    "./reports": {
+      "types": "./dist/reports/index.d.ts",
+      "import": "./dist/reports/index.js",
+      "default": "./dist/reports/index.js"
     },
     "./role": {
       "types": "./dist/role/index.d.ts",
