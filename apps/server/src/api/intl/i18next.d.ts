@@ -22,6 +22,7 @@ import type itemCategoryEn from "./locales/item-category/en.json"
 import type leadEn from "./locales/lead/en.json"
 import type leaveEn from "./locales/leave/en.json"
 import type onboardingEn from "./locales/onboarding/en.json"
+import type operationalBranchEn from "./locales/operational-branch/en.json"
 import type opportunityEn from "./locales/opportunity/en.json"
 import type orgStructureEn from "./locales/org-structure/en.json"
 import type organizationEn from "./locales/organization/en.json"
@@ -80,6 +81,7 @@ type ItemCategoryMessages = typeof itemCategoryEn
 type LeadMessages = typeof leadEn
 type LeaveMessages = typeof leaveEn
 type OnboardingMessages = typeof onboardingEn
+type OperationalBranchMessages = typeof operationalBranchEn
 type OpportunityMessages = typeof opportunityEn
 type OrgStructureMessages = typeof orgStructureEn
 type OrganizationMessages = typeof organizationEn
@@ -150,6 +152,8 @@ declare module "i18next" {
       lead: LeadMessages
       leave: LeaveMessages
       onboarding: OnboardingMessages
+      "operational-branch": OperationalBranchMessages
+      operationalBranch: OperationalBranchMessages
       opportunity: OpportunityMessages
       "org-structure": OrgStructureMessages
       orgStructure: OrgStructureMessages

@@ -43,6 +43,7 @@ import { itemCategoryRoutes } from "./modules/item-category/index.js"
 import { leadRoutes } from "./modules/lead/index.js"
 import { leaveRoutes } from "./modules/leave/index.js"
 import { navigationRoutes } from "./modules/navigation/index.js"
+import { operationalBranchRoutes } from "./modules/operational-branch/index.js"
 import { onboardingRoutes } from "./modules/onboarding/index.js"
 import { opportunityRoutes } from "./modules/opportunity/index.js"
 import { orgStructureRoutes } from "./modules/org-structure/index.js"
@@ -209,6 +210,7 @@ app.route("/inventoryTransfer", inventoryTransferRoutes)
 app.route("/item", itemRoutes)
 app.route("/itemCategory", itemCategoryRoutes)
 app.route("/lead", leadRoutes)
+app.route("/operationalBranch", operationalBranchRoutes)
 app.route("/leave", leaveRoutes)
 app.route("/organizations", navigationRoutes)
 app.route("/onboarding", onboardingRoutes)
