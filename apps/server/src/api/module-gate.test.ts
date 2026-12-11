@@ -84,6 +84,9 @@ describe("module gate", () => {
       "organizationFeature",
       "organizationModule",
       "organizations",
+      // Branches are a `core` resource (OD-7 on #658): every organization has them, there is no
+      // module to gate them on, and a one-branch organization never turns anything on.
+      "operationalBranch",
       "otp",
       "roles",
       "sidebar",
