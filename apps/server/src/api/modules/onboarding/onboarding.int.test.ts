@@ -967,6 +967,17 @@ describe("onboarding routes (integration)", { timeout: 120_000 }, () => {
       const { t, instanceId, items } = seedInstanceWithItems()
       const itemId = items[0]!.id
 
+      // Name the instance's employee ("employee-1" by default) so the
+      // GET resolves employeeName — the e2e details heading reads it.
+      t.fake.employee.addEmployee({
+        id: "employee-1",
+        orgId: t.orgId,
+        status: "ACTIVE",
+        userId: null,
+        firstNameEn: "E2E",
+        lastNameEn: "Employee",
+      })
+
       const list = await expectOk(
         await t.api.get<ChecklistInstanceItemOffsetListResponse>(
           instanceItemsBase(t.orgId, instanceId)
@@ -996,6 +1007,7 @@ describe("onboarding routes (integration)", { timeout: 120_000 }, () => {
         status: "COMPLETED",
         completedBy: t.actorId,
         completedAt: "2026-01-01",
+        employeeName: "E2E Employee",
       })
 
       await expectFailure(

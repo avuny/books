@@ -1039,6 +1039,9 @@ test.describe("hr onboarding (real browser, real API, real database)", () => {
         (await getInstance(request, account, org.id, instance.id)).status,
       )
       .toBe("COMPLETED")
+    // The instance is COMPLETED, so switching off is allowed — but
+    // the module winds down before it reads as off (Q6, same as the
+    // disable journey); the data survives the switch and the re-enable.
     const switchedOff = await setOnboardingModule(
       request,
       account,
@@ -1046,7 +1049,9 @@ test.describe("hr onboarding (real browser, real API, real database)", () => {
       false,
     )
     expect(switchedOff.status).toBe(200)
-    expect(await getModuleState(request, account, org.id)).toBe("off")
+    expect(await getModuleState(request, account, org.id)).toBe(
+      "winding_down",
+    )
     const switchedOn = await setOnboardingModule(
       request,
       account,
@@ -1350,7 +1355,13 @@ test.describe("hr onboarding (real browser, real API, real database)", () => {
     await page
       .getByRole("button", { name: t("actions.review") })
       .click()
-    const reviewDialog = page.getByRole("dialog")
+    // ConfirmDialog is a Base UI AlertDialog (role "alertdialog"), not a
+    // Dialog (role "dialog"): getByRole("dialog") never matches it, so
+    // the confirm click timed out (leave journey precedent, Web e2e job
+    // 144297502841). Scope by the dialog title so the button is found.
+    const reviewDialog = page.getByRole("alertdialog", {
+      name: t("finalSettlement.review.title"),
+    })
     await reviewDialog
       .getByRole("button", { name: t("finalSettlement.review.submitLabel") })
       .click()
@@ -1470,7 +1481,11 @@ test.describe("hr onboarding (real browser, real API, real database)", () => {
     // offered so the refusal is visible, never an accounting call.
     await page.reload()
     await page.getByRole("button", { name: t("actions.post") }).click()
-    const postDialog = page.getByRole("dialog")
+    // ConfirmDialog is a Base UI AlertDialog (role "alertdialog"), not a
+    // Dialog (role "dialog") — same as the review dialog above.
+    const postDialog = page.getByRole("alertdialog", {
+      name: t("finalSettlement.post.title"),
+    })
     await postDialog
       .getByRole("button", { name: t("finalSettlement.post.submitLabel") })
       .click()
@@ -1482,7 +1497,8 @@ test.describe("hr onboarding (real browser, real API, real database)", () => {
     ).toBe("APPROVED")
 
     // An APPROVED settlement does not block switching off; the data
-    // survives the switch and the re-enable.
+    // survives the switch and the re-enable. The module winds down
+    // before it reads as off (Q6, same as the disable journey).
     const switchedOff = await setOnboardingModule(
       request,
       account,
@@ -1490,7 +1506,9 @@ test.describe("hr onboarding (real browser, real API, real database)", () => {
       false,
     )
     expect(switchedOff.status).toBe(200)
-    expect(await getModuleState(request, account, org.id)).toBe("off")
+    expect(await getModuleState(request, account, org.id)).toBe(
+      "winding_down",
+    )
     const switchedOn = await setOnboardingModule(
       request,
       account,
