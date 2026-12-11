@@ -368,6 +368,45 @@ describe("transfer costing (integration, B0-07)", { timeout: 180_000 }, () => {
     expect(Number(written[0]!.value)).toBe(2000)
   })
 
+  // The counterpart to the FIFO case above, and the reason the write-off is safe to call for every item:
+  // step 6b costs a from-only line for a weighted-average item, so the engine already writes that loss
+  // off the pool and the transfer's write-off must find no layers and create no allocation. If it did
+  // create one, both would cost the same line and `ux_inventory_cost_allocation_org_line_layer` would
+  // reject the posting. This case fails if the write-off ever starts costing a pool-valued loss twice.
+  it.skipIf(!realTx)("WAC: closing a transfer short lets the engine cost the loss and writes nothing off itself", async () => {
+    const a = await arrange("weighted_average")
+    await a.receive("10", "10000")
+    const poolBefore = await a.poolOf()
+    expect(poolBefore).not.toBeNull()
+
+    const { draft, allocations } = await a.dispatchOnly("4")
+    await transfers.receive(a.owner.id, a.org.id, draft.id, {
+      lines: [{ allocationId: allocations[0]!.id, baseQuantity: "2" }],
+    })
+
+    const closed = must(await transfers.closeShort(a.owner.id, a.org.id, draft.id))
+    const lossMovementId = closed.events.find((event) => event.kind === "LOSS")?.stockMovementId ?? null
+    const lossLineId = await a.movementLineId(lossMovementId)
+
+    // No allocation on the loss line: the pool carried the value, and only the engine costed it.
+    const written = await db
+      .select({ id: inventoryCostAllocations.id })
+      .from(inventoryCostAllocations)
+      .where(
+        and(
+          eq(inventoryCostAllocations.orgId, a.org.id),
+          eq(inventoryCostAllocations.outgoingMovementLineId, lossLineId)
+        )
+      )
+    expect(written).toHaveLength(0)
+
+    // The two lost units left the pool at its average of 1000 each. The two received ones did not: a
+    // transfer is not a value movement for the pool (AC7).
+    const after = await a.poolOf()
+    expect(Number(after!.onHandQty)).toBe(Number(poolBefore!.onHandQty) - 2)
+    expect(Number(after!.totalValue)).toBe(Number(poolBefore!.totalValue) - 2000)
+  })
+
   // R34, and it passes on `dev` today: dispatching more than the stock has refuses rather than
   // moving it silently. The B0 record (finding F6, #657 7563830685) predicted the opposite, so this
   // was written as `it.fails`; run 48634212024 showed the dispatch does throw, and the prediction is

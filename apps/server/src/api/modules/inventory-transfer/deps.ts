@@ -118,7 +118,7 @@ const lossCostAdapter: TransferLossCostPort = {
   async writeOff(orgId, p, tx) {
     // Consuming the transit layers is the write-off: the value leaves them and lands on the loss line.
     // No layer is derived, because a loss has no destination to carry the value to.
-    await inventoryCostingService.consumeLayersOfSourceLine(
+    const { uncoveredQty } = await inventoryCostingService.consumeLayersOfSourceLine(
       {
         orgId,
         sourceMovementLineId: p.dispatchMovementLineId,
@@ -127,6 +127,15 @@ const lossCostAdapter: TransferLossCostPort = {
       },
       tx
     )
+    return { uncoveredQty }
+  },
+  async isWeightedAverage(orgId, itemId, tx) {
+    const [row] = await (tx ?? db)
+      .select({ method: items.inventoryValuationMethod })
+      .from(items)
+      .where(and(eq(items.orgId, orgId), eq(items.id, itemId)))
+      .limit(1)
+    return row?.method === "weighted_average"
   },
 }
 
