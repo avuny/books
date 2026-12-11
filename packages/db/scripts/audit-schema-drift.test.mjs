@@ -96,7 +96,9 @@ const SNAPSHOT = {
       name: "widgets",
       policies: {},
       schema: "public",
-      uniqueConstraints: {},
+      uniqueConstraints: {
+        ux_widget_code: { name: "ux_widget_code", nullsNotDistinct: false, columns: ["code"] },
+      },
     },
   },
   enums: {
@@ -120,7 +122,8 @@ CREATE TABLE "widgets" (
 	"status" "public"."thing_status" DEFAULT 'DRAFT' NOT NULL,
 	"tags" text[] DEFAULT '{}'::text[] NOT NULL,
 	"created_at" timestamp DEFAULT now() NOT NULL,
-	CONSTRAINT "ck_widget_score" CHECK ("score" >= 0)
+	CONSTRAINT "ck_widget_score" CHECK ("score" >= 0),
+	CONSTRAINT "ux_widget_code" UNIQUE ("code")
 );
 --> statement-breakpoint
 CREATE UNIQUE INDEX "ux_widget_org_code" ON "widgets" USING btree ("name", lower("code"));
@@ -246,6 +249,14 @@ test("baseline: the fixture SQL matches the fixture snapshot", () => {
   assert.equal(result.status, 0, "baseline audit failed:\n" + result.stdout + result.stderr)
   assert.ok(result.stdout.includes("compared 1 tables"), "fixture was not read:\n" + result.stdout)
   assert.ok(result.stdout.includes("no divergences between the migrations and the schema"))
+})
+
+test("unique name: constraint renamed in the SQL, same columns (#1264)", () => {
+  expectDivergence(
+    runAudit(mutate('CONSTRAINT "ux_widget_code" UNIQUE', 'CONSTRAINT "ux_widgets_code" UNIQUE')),
+    "unique-name",
+    "ux_widgets_code",
+  )
 })
 
 test("default value: score default 0 changed to 1 in the SQL", () => {
