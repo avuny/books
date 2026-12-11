@@ -1,5 +1,5 @@
 {
-  "id": "a87fbf9d-70e3-45bc-82c7-0b47571a1d24",
+  "id": "5658c046-e582-4bcf-9a54-150d52af8dd2",
   "prevId": "2951a6b6-911d-4a2b-92ca-3fb172833bf9",
   "version": "7",
   "dialect": "postgresql",
@@ -18538,6 +18538,383 @@
       },
       "isRLSEnabled": false
     },
+    "public.hr_report_snapshot_entries": {
+      "name": "hr_report_snapshot_entries",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "org_id": {
+          "name": "org_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "snapshot_id": {
+          "name": "snapshot_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "employee_id": {
+          "name": "employee_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "department_id": {
+          "name": "department_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "branch_id": {
+          "name": "branch_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "manager_id": {
+          "name": "manager_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "deleted_at": {
+          "name": "deleted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "ix_hr_report_snapshot_entry_org_snapshot": {
+          "name": "ix_hr_report_snapshot_entry_org_snapshot",
+          "columns": [
+            {
+              "expression": "org_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "snapshot_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "ix_hr_report_snapshot_entry_org_snapshot_department": {
+          "name": "ix_hr_report_snapshot_entry_org_snapshot_department",
+          "columns": [
+            {
+              "expression": "org_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "snapshot_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "department_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "ix_hr_report_snapshot_entry_org_snapshot_branch": {
+          "name": "ix_hr_report_snapshot_entry_org_snapshot_branch",
+          "columns": [
+            {
+              "expression": "org_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "snapshot_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "branch_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "ix_hr_report_snapshot_entry_org_employee": {
+          "name": "ix_hr_report_snapshot_entry_org_employee",
+          "columns": [
+            {
+              "expression": "org_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "employee_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "hr_report_snapshot_entries_org_id_organizations_id_fk": {
+          "name": "hr_report_snapshot_entries_org_id_organizations_id_fk",
+          "tableFrom": "hr_report_snapshot_entries",
+          "tableTo": "organizations",
+          "columnsFrom": [
+            "org_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "ux_hr_report_snapshot_entry_org_id": {
+          "name": "ux_hr_report_snapshot_entry_org_id",
+          "nullsNotDistinct": false,
+          "columns": [
+            "org_id",
+            "id"
+          ]
+        },
+        "ux_hr_report_snapshot_entry_snapshot_employee": {
+          "name": "ux_hr_report_snapshot_entry_snapshot_employee",
+          "nullsNotDistinct": false,
+          "columns": [
+            "snapshot_id",
+            "employee_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "ck_hr_report_snapshot_entry_status": {
+          "name": "ck_hr_report_snapshot_entry_status",
+          "value": "\"hr_report_snapshot_entries\".\"status\" IN ('ACTIVE', 'ON_LEAVE', 'SUSPENDED')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.hr_report_snapshots": {
+      "name": "hr_report_snapshots",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "org_id": {
+          "name": "org_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "month": {
+          "name": "month",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'CAPTURED'"
+        },
+        "entry_count": {
+          "name": "entry_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "captured_at": {
+          "name": "captured_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "deleted_at": {
+          "name": "deleted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "ix_hr_report_snapshot_org_month": {
+          "name": "ix_hr_report_snapshot_org_month",
+          "columns": [
+            {
+              "expression": "org_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "month",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "hr_report_snapshots_org_id_organizations_id_fk": {
+          "name": "hr_report_snapshots_org_id_organizations_id_fk",
+          "tableFrom": "hr_report_snapshots",
+          "tableTo": "organizations",
+          "columnsFrom": [
+            "org_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "ux_hr_report_snapshot_org_id": {
+          "name": "ux_hr_report_snapshot_org_id",
+          "nullsNotDistinct": false,
+          "columns": [
+            "org_id",
+            "id"
+          ]
+        },
+        "ux_hr_report_snapshot_org_month_version": {
+          "name": "ux_hr_report_snapshot_org_month_version",
+          "nullsNotDistinct": false,
+          "columns": [
+            "org_id",
+            "month",
+            "version"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "ck_hr_report_snapshot_status": {
+          "name": "ck_hr_report_snapshot_status",
+          "value": "\"hr_report_snapshots\".\"status\" IN ('CAPTURED')"
+        },
+        "ck_hr_report_snapshot_version": {
+          "name": "ck_hr_report_snapshot_version",
+          "value": "\"hr_report_snapshots\".\"version\" >= 1"
+        },
+        "ck_hr_report_snapshot_entry_count": {
+          "name": "ck_hr_report_snapshot_entry_count",
+          "value": "\"hr_report_snapshots\".\"entry_count\" >= 0"
+        },
+        "ck_hr_report_snapshot_month_start": {
+          "name": "ck_hr_report_snapshot_month_start",
+          "value": "extract(day from \"hr_report_snapshots\".\"month\") = 1"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.hr_review_cycles": {
       "name": "hr_review_cycles",
       "schema": "",
@@ -25313,6 +25690,30 @@
           "primaryKey": false,
           "notNull": false
         },
+        "base_unit_factor_snapshot": {
+          "name": "base_unit_factor_snapshot",
+          "type": "numeric(24, 12)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "factor_source": {
+          "name": "factor_source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "factor_from_unit_id": {
+          "name": "factor_from_unit_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "factor_to_unit_id": {
+          "name": "factor_to_unit_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "cost_value_minor": {
           "name": "cost_value_minor",
           "type": "bigint",
@@ -26704,6 +27105,30 @@
         "notes": {
           "name": "notes",
           "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "base_unit_factor_snapshot": {
+          "name": "base_unit_factor_snapshot",
+          "type": "numeric(24, 12)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "factor_source": {
+          "name": "factor_source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "factor_from_unit_id": {
+          "name": "factor_from_unit_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "factor_to_unit_id": {
+          "name": "factor_to_unit_id",
+          "type": "uuid",
           "primaryKey": false,
           "notNull": false
         },
@@ -43335,12 +43760,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
-        },
-        "tax_status": {
-          "name": "tax_status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
         }
       },
       "indexes": {
@@ -43551,10 +43970,6 @@
         "ck_pos_sale_failed_fields": {
           "name": "ck_pos_sale_failed_fields",
           "value": "(\"pos_sales\".\"status\" = 'FAILED') = (\"pos_sales\".\"failed_step\" is not null)"
-        },
-        "ck_pos_sale_tax_status": {
-          "name": "ck_pos_sale_tax_status",
-          "value": "\"pos_sales\".\"tax_status\" in ('TAX_RESOLVED', 'TAX_NOT_CONFIGURED')"
         }
       },
       "isRLSEnabled": false
@@ -48821,383 +49236,6 @@
         "ck_warehouse_virtual_no_address": {
           "name": "ck_warehouse_virtual_no_address",
           "value": "\"warehouses\".\"type\" = 'physical'\n                or (\"warehouses\".\"address_line\" is null and \"warehouses\".\"city\" is null and \"warehouses\".\"region\" is null\n                    and \"warehouses\".\"postal_code\" is null and \"warehouses\".\"country_code\" is null)"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.hr_report_snapshots": {
-      "name": "hr_report_snapshots",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "org_id": {
-          "name": "org_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "month": {
-          "name": "month",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "version": {
-          "name": "version",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "status": {
-          "name": "status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'CAPTURED'"
-        },
-        "entry_count": {
-          "name": "entry_count",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "captured_at": {
-          "name": "captured_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "deleted_at": {
-          "name": "deleted_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "ix_hr_report_snapshot_org_month": {
-          "name": "ix_hr_report_snapshot_org_month",
-          "columns": [
-            {
-              "expression": "org_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "month",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "hr_report_snapshots_org_id_organizations_id_fk": {
-          "name": "hr_report_snapshots_org_id_organizations_id_fk",
-          "tableFrom": "hr_report_snapshots",
-          "tableTo": "organizations",
-          "columnsFrom": [
-            "org_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "ux_hr_report_snapshot_org_id": {
-          "name": "ux_hr_report_snapshot_org_id",
-          "nullsNotDistinct": false,
-          "columns": [
-            "org_id",
-            "id"
-          ]
-        },
-        "ux_hr_report_snapshot_org_month_version": {
-          "name": "ux_hr_report_snapshot_org_month_version",
-          "nullsNotDistinct": false,
-          "columns": [
-            "org_id",
-            "month",
-            "version"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "ck_hr_report_snapshot_status": {
-          "name": "ck_hr_report_snapshot_status",
-          "value": "\"hr_report_snapshots\".\"status\" IN ('CAPTURED')"
-        },
-        "ck_hr_report_snapshot_version": {
-          "name": "ck_hr_report_snapshot_version",
-          "value": "\"hr_report_snapshots\".\"version\" >= 1"
-        },
-        "ck_hr_report_snapshot_entry_count": {
-          "name": "ck_hr_report_snapshot_entry_count",
-          "value": "\"hr_report_snapshots\".\"entry_count\" >= 0"
-        },
-        "ck_hr_report_snapshot_month_start": {
-          "name": "ck_hr_report_snapshot_month_start",
-          "value": "extract(day from \"hr_report_snapshots\".\"month\") = 1"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.hr_report_snapshot_entries": {
-      "name": "hr_report_snapshot_entries",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "org_id": {
-          "name": "org_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "snapshot_id": {
-          "name": "snapshot_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "employee_id": {
-          "name": "employee_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "department_id": {
-          "name": "department_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "branch_id": {
-          "name": "branch_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "manager_id": {
-          "name": "manager_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "status": {
-          "name": "status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "deleted_at": {
-          "name": "deleted_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "ix_hr_report_snapshot_entry_org_snapshot": {
-          "name": "ix_hr_report_snapshot_entry_org_snapshot",
-          "columns": [
-            {
-              "expression": "org_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "snapshot_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "ix_hr_report_snapshot_entry_org_snapshot_department": {
-          "name": "ix_hr_report_snapshot_entry_org_snapshot_department",
-          "columns": [
-            {
-              "expression": "org_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "snapshot_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "department_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "ix_hr_report_snapshot_entry_org_snapshot_branch": {
-          "name": "ix_hr_report_snapshot_entry_org_snapshot_branch",
-          "columns": [
-            {
-              "expression": "org_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "snapshot_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "branch_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "ix_hr_report_snapshot_entry_org_employee": {
-          "name": "ix_hr_report_snapshot_entry_org_employee",
-          "columns": [
-            {
-              "expression": "org_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "employee_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "hr_report_snapshot_entries_org_id_organizations_id_fk": {
-          "name": "hr_report_snapshot_entries_org_id_organizations_id_fk",
-          "tableFrom": "hr_report_snapshot_entries",
-          "tableTo": "organizations",
-          "columnsFrom": [
-            "org_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "ux_hr_report_snapshot_entry_org_id": {
-          "name": "ux_hr_report_snapshot_entry_org_id",
-          "nullsNotDistinct": false,
-          "columns": [
-            "org_id",
-            "id"
-          ]
-        },
-        "ux_hr_report_snapshot_entry_snapshot_employee": {
-          "name": "ux_hr_report_snapshot_entry_snapshot_employee",
-          "nullsNotDistinct": false,
-          "columns": [
-            "snapshot_id",
-            "employee_id"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "ck_hr_report_snapshot_entry_status": {
-          "name": "ck_hr_report_snapshot_entry_status",
-          "value": "\"hr_report_snapshot_entries\".\"status\" IN ('ACTIVE', 'ON_LEAVE', 'SUSPENDED')"
         }
       },
       "isRLSEnabled": false

@@ -821,12 +821,19 @@
       "tag": "0116_hr_reports",
       "breakpoints": true
     },
-
     {
       "idx": 117,
       "version": "7",
-      "when": 1797011136330,
-      "tag": "0117_pos_sale_tax_status",
+      "when": 1797010023945,
+      "tag": "0117_inventory_line_factor_provenance",
+      "breakpoints": true
+    },
+
+    {
+      "idx": 118,
+      "version": "7",
+      "when": 1797018229096,
+      "tag": "0118_pos_sale_tax_status",
       "breakpoints": true
     }
   ]
