@@ -1,3 +1,4 @@
+import { useMemo } from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useForm, useWatch } from "react-hook-form"
 
@@ -13,7 +14,7 @@ import { Label } from "@workspace/ui/components/label"
 import { Textarea } from "@workspace/ui/components/textarea"
 
 import {
-  CompleteActivityFormSchema,
+  completeActivityFormSchema,
   getCompleteActivityDefaults,
   type CompleteActivityFormInput,
   type CompleteActivityFormValues,
@@ -40,12 +41,16 @@ export function CompleteActivityForm({
   isPending,
   errorMessage,
 }: CompleteActivityFormProps) {
+  const schema = useMemo(
+    () => completeActivityFormSchema(copy.validation),
+    [copy.validation]
+  )
   const form = useForm<
     CompleteActivityFormInput,
     unknown,
     CompleteActivityFormValues
   >({
-    resolver: zodResolver(CompleteActivityFormSchema),
+    resolver: zodResolver(schema),
     defaultValues: getCompleteActivityDefaults(),
   })
 
@@ -61,7 +66,7 @@ export function CompleteActivityForm({
       className="space-y-6"
     >
       {errorMessage ? (
-        <p className="text-destructive text-sm" role="alert">
+        <p className="text-sm text-destructive" role="alert">
           {errorMessage}
         </p>
       ) : null}
@@ -75,7 +80,7 @@ export function CompleteActivityForm({
           {...form.register("outcome")}
         />
         {form.formState.errors.outcome ? (
-          <p className="text-destructive text-sm">
+          <p className="text-sm text-destructive">
             {form.formState.errors.outcome.message}
           </p>
         ) : null}
@@ -107,6 +112,11 @@ export function CompleteActivityForm({
               disabled={isPending}
               {...form.register("followUpBody")}
             />
+            {form.formState.errors.followUpBody ? (
+              <p className="text-sm text-destructive">
+                {form.formState.errors.followUpBody.message}
+              </p>
+            ) : null}
           </div>
           <InputField
             control={form.control}

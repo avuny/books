@@ -1,6 +1,7 @@
 # Changelog
 
 ## [Unreleased]
+
 - Fleet: PR throughput policy — Ready/Needs work/Draft flow control, review rotation, no-automatic-rebase, risk-based CI tiers and sequential merge train codified in `.agents/rules/70-bot-coordination.md` (owner, 2026-12-10).
 
 ### Changed
@@ -33,6 +34,7 @@
 
 - Lead conversion rate report (CRM): `GET /organizations/{orgId}/crm/leads/reports/conversion-rate` returns `CONVERTED / (CONVERTED + DISQUALIFIED)` by source over a selected period, derived live from leads and gated on `list:lead`.
 - Lead disable/re-enable and Sales-disabled flow verified: writes are rejected while CRM is disabled with data retained, re-enabling restores the exact prior state, and the full create → qualify → convert flow works with Sales disabled and creates no Sales document (unit tests pass; route integration tests are written and await a test database).
+
 ### Fixed
 
 - Onboarding, recruitment and performance refusals now read as sentences in English and Arabic (#1342): their server locale namespaces existed on disk but were never registered in the generated server i18n resources, so every refusal returned its raw `errors.<CODE>` key. The generator template also stops handing back a raw key for a missing translation — shared codes such as `ROLE_PERMISSION_DENIED` resolve from the role namespace, and anything still missing falls back to the error map's message — with a guard test deriving the namespace set from the locale directories on disk.
@@ -41,6 +43,7 @@
 - Dashboard money figures inside document widgets now follow the financial grant (#1224): the overdue total in the To do widget and the Amount column in Recent activity are omitted for a role without `read_financial:accounting`, while the documents themselves stay listed.
 - Sales-receipt and POS compensation now surface reversal failures (#973): a failed invoice reversal is reported instead of claiming the invoice was reversed, and a POS sale is never marked COMPENSATED while a posted document could not be reversed.
 - Item form validation messages now render in the user's language (#1176, item module only): the 19 messages the create/edit item forms can surface are `validation.*` keys in the item locale files, in English and Arabic, instead of English literals and zod defaults. English wording is unchanged.
+- Activity form validation messages now render in the user's language (#1176, activity module only): the 10 messages the create/edit/complete/cancel activity forms can surface are `validation.*` keys in the activity locale files, in English and Arabic, instead of English literals and zod defaults. English wording is unchanged.
 - Tax liability settlement is now a documented interim process (#975): until a guided settlement event exists, `OUTPUT_TAX` / `WITHHOLDING_TAX_PAYABLE` balances are cleared by manual journal, one entry per tax type, period and payment, with the money leg on the actual cash/bank account selected and the method and reference recorded in the entry description.
 - Partial supplier credits of one bill line now round tax cumulatively (#964): credits of 33/33/34 on net 100 / tax 14 reverse 5+4+5 instead of 5+5+5, and a credit after an over-credit carries a negative tax line reversing the excess so credits tie back to the original document's tax.
 - Sign-in uses less CPU: default bcrypt cost is 10 (was 12), and a successful sign-in moves an older higher-cost hash to the current cost. Existing hashes still verify. Prod showed intermittent Cloudflare error 1102 (Worker CPU limit) on sign-in.

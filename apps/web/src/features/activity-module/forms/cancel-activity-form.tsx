@@ -1,3 +1,4 @@
+import { useMemo } from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useForm } from "react-hook-form"
 
@@ -6,7 +7,7 @@ import { Label } from "@workspace/ui/components/label"
 import { Textarea } from "@workspace/ui/components/textarea"
 
 import {
-  CancelActivityFormSchema,
+  cancelActivityFormSchema,
   getCancelActivityDefaults,
   type CancelActivityFormInput,
   type CancelActivityFormValues,
@@ -28,8 +29,16 @@ export function CancelActivityForm({
   isPending,
   errorMessage,
 }: CancelActivityFormProps) {
-  const form = useForm<CancelActivityFormInput, unknown, CancelActivityFormValues>({
-    resolver: zodResolver(CancelActivityFormSchema),
+  const schema = useMemo(
+    () => cancelActivityFormSchema(copy.validation),
+    [copy.validation]
+  )
+  const form = useForm<
+    CancelActivityFormInput,
+    unknown,
+    CancelActivityFormValues
+  >({
+    resolver: zodResolver(schema),
     defaultValues: getCancelActivityDefaults(),
   })
 
@@ -40,7 +49,7 @@ export function CancelActivityForm({
       className="space-y-6"
     >
       {errorMessage ? (
-        <p className="text-destructive text-sm" role="alert">
+        <p className="text-sm text-destructive" role="alert">
           {errorMessage}
         </p>
       ) : null}
@@ -54,7 +63,7 @@ export function CancelActivityForm({
           {...form.register("reason")}
         />
         {form.formState.errors.reason ? (
-          <p className="text-destructive text-sm">
+          <p className="text-sm text-destructive">
             {form.formState.errors.reason.message}
           </p>
         ) : null}
