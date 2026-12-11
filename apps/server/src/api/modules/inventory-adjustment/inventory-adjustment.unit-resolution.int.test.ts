@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest"
 import { and, eq, isNull, or } from "drizzle-orm"
 import { unitConversions, units } from "@avuny/db"
+import { db } from "../../db.js"
 import { createTestApp, createUserWithOrganization, expectOk, type TestApp } from "../../test-support/index.js"
 
 /**
@@ -10,25 +11,27 @@ import { createTestApp, createUserWithOrganization, expectOk, type TestApp } fro
  * This drives the port the adjustment service resolves units through, not the whole adjustment
  * journey: that one needs stock on hand and cost fields for gains. What is proven here is the
  * resolution rule the service depends on, against a real database.
+ *
+ * Setup follows `inventory-adjustment.repository.int.test.ts`: the same static `db` import, the same
+ * `createUserWithOrganization` + item-route arrange, and the test clears any conversion an
+ * organization already carries before inserting the rule it asserts on.
  */
 describe("inventory adjustment unit resolution (integration)", { timeout: 120_000 }, () => {
   let t: TestApp
-  let db: typeof import("../../db.js").db
   let itemConversionAdapter: typeof import("./deps.js").itemConversionAdapter
   let unitA: string
   let unitB: string
 
   beforeAll(async () => {
     t = await createTestApp()
-    db = (await import("../../db.js")).db
     itemConversionAdapter = (await import("./deps.js")).itemConversionAdapter
     const globalUnits = await db.select().from(units).where(isNull(units.orgId))
     unitA = globalUnits[0]!.id
     unitB = globalUnits[1]!.id
   })
 
-  /** The test owns the rule it asserts on: any default pair for this organization is cleared first. */
-  async function setConversion(orgId: string, factor: string, isActive = true) {
+  /** A new organization may already carry a default rule between two system units. */
+  async function clearConversions(orgId: string) {
     await db
       .delete(unitConversions)
       .where(
@@ -40,7 +43,6 @@ describe("inventory adjustment unit resolution (integration)", { timeout: 120_00
           )
         )
       )
-    await db.insert(unitConversions).values({ orgId, fromUnitId: unitA, toUnitId: unitB, factor, isActive })
   }
 
   async function arrange() {
@@ -69,7 +71,8 @@ describe("inventory adjustment unit resolution (integration)", { timeout: 120_00
 
   it("resolves a globally convertible unit with its provenance", async () => {
     const { org, item } = await arrange()
-    await setConversion(org.id, "1000")
+    await clearConversions(org.id)
+    await db.insert(unitConversions).values({ orgId: org.id, fromUnitId: unitA, toUnitId: unitB, factor: "1000" })
     const resolved = await itemConversionAdapter.resolveUnitConversion(org.id, item.id, unitB)
     expect(resolved).toMatchObject({
       ok: true,
@@ -88,6 +91,7 @@ describe("inventory adjustment unit resolution (integration)", { timeout: 120_00
 
   it("still refuses a unit no conversion connects to the item", async () => {
     const { org, item } = await arrange()
+    await clearConversions(org.id)
     const resolved = await itemConversionAdapter.resolveUnitConversion(org.id, item.id, unitB)
     expect(resolved).toEqual({ ok: false, reason: "unit_not_in_collection" })
   })
