@@ -10,13 +10,17 @@ open, and listed at the end.
 The tax module has the classification machinery and nothing feeding it.
 
 - `tax_classes` (ITEM or PARTY), `tax_rules` (priority, effective dates, direction, document type, region,
-  item/party class, result code or group), `tax_codes`, `tax_rates` and `tax_groups` exist in
-  `packages/db/src/schema/tax/tax-config.ts`.
-- `resolveRule` (`apps/server/src/api/modules/tax/tax.resolve.ts`) is first match wins by ascending priority, and
-  `resolveDefault` hands a `null` back to the caller. "No match" is a normal return value, and each caller
-  decides what it means. That is the gap that becomes a silent zero.
-- Nothing resolves a line's tax code. Sales orders and invoices take `taxCodeId` from the request line
-  (`sales-order.service.ts:145`, `sales-invoice.service.ts:150`). Items carry a category but no tax class.
+  item/party class, result code or group), `tax_groups`, `tax_group_members`, `tax_party_profiles`, `tax_policies`
+  and `tax_lines` exist in `packages/db/src/schema/tax/tax-config.ts`; `tax_codes` and `tax_rates` are in
+  `packages/db/src/schema/tax/tax-codes.ts`.
+- `resolveRule` (`apps/server/src/api/modules/tax/tax.resolve.ts:27`) is first match wins by ascending priority.
+  `resolveDefault` (`tax.service.ts:475`) returns `{ taxCodeId, taxGroupId } | null`, so "no match" is a normal
+  return value and each caller decides what it means. That is the gap that becomes a silent zero.
+- Nothing resolves a line's tax code from a classification. A sales order line takes `taxCodeId` from the
+  request (`sales-order.service.ts:145`). An invoice line has no tax code field at all: `buildLines` reads
+  `o.taxCodeId` off the order line it bills (`sales-invoice.service.ts:150`), so an invoice inherits whatever the
+  order carried and a line whose order had no code stays uncoded through delivery and invoicing. Items carry a
+  category but no tax class.
 - POS is the sharpest case: `pos-sale.pricing.ts:99` rejects a non-zero client `taxRateBps` with
   `POS_SALE_TAX_NOT_CONFIGURED` and then prices every line at `taxRateBps: 0`, so a POS sale records zero tax by
   construction. It refuses a client-supplied rate, which is honest, but it does not stop the sale.
@@ -33,6 +37,18 @@ Resolve per line, on the server, by the transaction date:
 
 The resolved class then goes through the existing `tax_rules` with the line's direction (`SALES`), document type,
 region and party class, to a tax code or a group. Rule priority and effective dating are unchanged.
+
+### Where the resolver runs
+
+Resolution happens once, on the document line that first stamps a tax code: the sales order line at entry, and
+the POS sale line at sale time. Downstream documents inherit the stamped code and never re-resolve it, because
+re-resolving would price an invoice from a different classification than the order it bills, and a posted
+document keeps its `tax_lines` snapshot that later changes must not rewrite.
+
+The consequence has to be stated rather than discovered: an order entered before the resolver, or one whose line
+carried no code, produces an uncoded invoice. That is not a new zero path, it is the existing one, and it falls
+under the same open decision as `NOT_CONFIGURED` below. Resolving at invoice time for uncoded order lines is a
+deliberate change with its own decision, not a side effect of this one.
 
 ## 3. Failure behaviour
 
@@ -69,15 +85,16 @@ sale.
 
 ## 5. What exists and what is missing
 
-| Piece                                                              | State                                         |
-| ------------------------------------------------------------------ | --------------------------------------------- |
-| `tax_classes`, `tax_rules`, `tax_codes`, `tax_rates`, `tax_groups` | exist                                         |
-| `resolveRule`, `resolveDefault`                                    | exist, return `null` on no match              |
-| Pure resolver returning a named error                              | missing (schema-free, first PR)               |
-| Tax class on item and on category                                  | missing (nullable columns, migration-bearing) |
-| ETA item code on item                                              | missing (nullable column, migration-bearing)  |
-| Tax code to ETA type/subtype mapping                               | missing, and its contents need the accountant |
-| POS calling a resolver                                             | missing, POS prices zero today                |
+| Piece                                                              | State                                                                 |
+| ------------------------------------------------------------------ | --------------------------------------------------------------------- |
+| `tax_classes`, `tax_rules`, `tax_codes`, `tax_rates`, `tax_groups` | exist                                                                 |
+| `resolveRule`, `resolveDefault`                                    | exist, return `null` on no match                                      |
+| Pure resolver returning a named outcome                            | in #1334 (schema-free), not yet called by anything                    |
+| Tax class on item and on category                                  | missing (nullable columns, migration-bearing)                         |
+| ETA item code on item                                              | missing (nullable column, migration-bearing)                          |
+| Tax code to ETA type/subtype mapping                               | missing, and its contents need the accountant                         |
+| POS calling a resolver                                             | missing, POS prices zero today                                        |
+| A resolver call site at order entry and at POS                     | missing; invoices inherit the order line's code by design (see above) |
 
 ## 6. Egypt-profile receipt checklist
 
