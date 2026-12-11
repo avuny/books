@@ -10,14 +10,18 @@ import {
   expectOk,
   type TestApp,
 } from "../../test-support/index.js"
+import { setModuleOverride } from "../../test-support/factories.js"
 
 /**
  * #824: a request may not ask for a batch flag the tracking rule overrides.
  *
- * Batches are always on for a stocked item, so `isBatchTracked: false` used to be accepted and
- * silently stored as `true`. The caller only found out downstream, through a refusal that named
- * a different field. The rule now refuses the request itself, and this file drives that refusal
- * through the real routes so the 422 and its code are proven where a caller sees them.
+ * With Advanced Inventory on, batches are always on for a stocked item, so `isBatchTracked: false`
+ * used to be accepted and silently stored as `true`. The caller only found out downstream, through
+ * a refusal that named a different field. The rule refuses the request itself, and this file drives
+ * that refusal through the real routes so the 422 and its code are proven where a caller sees them.
+ *
+ * With Advanced Inventory off there is no batch master to keep, so the requested flag stands and the
+ * item is created exactly as asked (owner decision 2026-12-09).
  */
 describe("item batch flag (integration)", { timeout: 120_000 }, () => {
   let t: TestApp
@@ -31,8 +35,14 @@ describe("item batch flag (integration)", { timeout: 120_000 }, () => {
     unitId = unit!.id
   })
 
-  async function arrange() {
+  async function arrange(options: { advancedInventory?: boolean } = {}) {
     const { owner, org } = await createUserWithOrganization(t.app)
+    await setModuleOverride(
+      org.id,
+      "module.inventory_advanced",
+      options.advancedInventory ?? true,
+      "item batch flag integration"
+    )
     const category = expectOk(
       await owner.api.post<{ id: string }>(`/itemCategory/organizations/${org.id}/item-categories`, {
         json: { name: "Cement" },
@@ -142,5 +152,47 @@ describe("item batch flag (integration)", { timeout: 120_000 }, () => {
     )
     expect(updated.isBatchTracked).toBe(true)
     expect(updated.isReturnable).toBe(false)
+  })
+
+  it("with Advanced Inventory off, a stocked item keeps the flag the request asks for", async () => {
+    const { create, stored } = await arrange({ advancedInventory: false })
+    const item = expectOk(
+      await create({
+        name: "Stocked without the module",
+        isInventoryTracked: true,
+        isBatchTracked: false,
+        inventoryValuationMethod: "fifo",
+        allowNegativeStock: false,
+      }),
+      201
+    )
+    expect(item.isInventoryTracked).toBe(true)
+    expect(item.isBatchTracked).toBe(false)
+    const [row] = await stored("Stocked without the module")
+    expect(row?.isBatchTracked).toBe(false)
+  })
+
+  it("with Advanced Inventory off, asking for batches on a stocked item is honoured", async () => {
+    const { create } = await arrange({ advancedInventory: false })
+    const item = expectOk(
+      await create({
+        name: "Stocked with batches, no module",
+        isInventoryTracked: true,
+        isBatchTracked: true,
+        inventoryValuationMethod: "fifo",
+        allowNegativeStock: false,
+      }),
+      201
+    )
+    expect(item.isBatchTracked).toBe(true)
+  })
+
+  it("with Advanced Inventory off, batches without inventory tracking are still refused", async () => {
+    const { create } = await arrange({ advancedInventory: false })
+    expectFailure(
+      await create({ name: "Batches on loose item", isInventoryTracked: false, isBatchTracked: true }),
+      422,
+      ItemErrorCode.ITEM_BATCH_REQUIRES_TRACKING
+    )
   })
 })
