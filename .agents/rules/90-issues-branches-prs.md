@@ -10,6 +10,6 @@
 - PR must link its issue with Refs #N or Closes #N only when merge truly completes the issue; use the repository PR template.
 - Before requesting merge, merge/rebase latest dev, re-check migration numbers and generated SQL, rerun affected checks and update docs/progress.
 - PR-open and CI-running means In Review, not Done. Close issue only after merge and all acceptance/Definition-of-Done evidence is committed.
-- Bot-001 merges eligible PRs to `dev` on green CI under the owner's delegated authority, its own PRs included. Other bot authors do not self-merge: Bot-001 or a bot the owner explicitly authorizes reviews and merges. No bot merges to `main` or approves or executes a production release. The reviewer follows the pull-request-review skill and current CI/owner policy.
+- Bot-001 merges eligible PRs to `dev` on green CI under the owner's delegated authority, its own PRs included - and its own PRs still need an independent review record on the exact head from another reviewing bot, because the merge gate does not accept the author's own record. Other bot authors do not self-merge: Bot-001 or a bot the owner explicitly authorizes reviews and merges. No bot merges to `main` or approves or executes a production release. The reviewer follows the pull-request-review skill and current CI/owner policy.
 - Every handoff records owner, branch/PR, completed work, changed paths, exact test commands/results, migration/reconciliation evidence, decisions/blockers and next action.
 - Never claim code, tests, review or merge work that was not performed.
