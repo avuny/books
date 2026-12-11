@@ -93,8 +93,9 @@ describe("accounting repository against the database", () => {
       lineDescription: "Line description Bravo",
       sourceType: "MANUAL",
       sourceRef: "REF-1336",
-      debit: 1500,
-      credit: 0,
+      // numeric columns come back as strings from the driver.
+      debit: "1500",
+      credit: "0",
     })
   })
 
