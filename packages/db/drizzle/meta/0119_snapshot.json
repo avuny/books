@@ -1,5 +1,5 @@
 {
-  "id": "0c928df3-c71d-43bf-8203-57e354c5c909",
+  "id": "e268923a-5d35-4581-a614-7b476a642159",
   "prevId": "a4ded4e7-2f24-4f2a-9d49-261ee7c245b0",
   "version": "7",
   "dialect": "postgresql",
@@ -39755,6 +39755,24 @@
           "type": "numeric(24, 12)",
           "primaryKey": false,
           "notNull": true
+        },
+        "factor_source": {
+          "name": "factor_source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "factor_from_unit_id": {
+          "name": "factor_from_unit_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "factor_to_unit_id": {
+          "name": "factor_to_unit_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
         },
         "ordered_qty": {
           "name": "ordered_qty",
