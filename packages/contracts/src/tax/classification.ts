@@ -105,40 +105,82 @@ export type TaxClassificationInput = {
 
 /**
  * Resolve one line's tax classification. The caller supplies the item's class, its category's class, and whether
- * the organization has any tax configuration; this function applies the recorded precedence and reports which
- * step answered.
+ * the organization has any tax configuration; this function applies the recorded precedence and reports the step
+ * that answered.
+ *
+ * The steps are applied in order and a step that finds a class does not fall through to a later one: an item whose
+ * class matches no rule fails with `RULE_UNRESOLVED` rather than quietly inheriting the category's class or the
+ * organization default. Within a step, rule priority orders the candidates.
  */
 export function resolveLineTaxClassification<T extends RuleCandidate>(
   input: TaxClassificationInput,
   rules: readonly T[]
 ): TaxClassificationOutcome {
-  const picked =
-    input.itemClassId !== null
-      ? { classId: input.itemClassId, source: TaxClassSource.ITEM }
-      : input.categoryClassId !== null
-        ? { classId: input.categoryClassId, source: TaxClassSource.CATEGORY }
-        : null
+  const context = { ...input.context }
 
-  // No class on the item or its category: an explicit default rule (one with no item class) may still answer,
-  // which is the third step of the precedence and not a fallback to zero.
-  const hit = resolveRule(rules, {
-    ...input.context,
-    itemClassId: picked?.classId ?? null,
-  })
-
-  if (hit === null) {
-    if (picked !== null) {
-      return {
-        kind: "RULE_UNRESOLVED",
-        code: TaxErrorCode.TAX_RULE_UNRESOLVED,
-        classId: picked.classId,
-      }
-    }
-    return input.organizationHasTaxConfiguration
-      ? { kind: "CLASS_UNRESOLVED", code: TaxErrorCode.TAX_CLASS_UNRESOLVED }
-      : { kind: "NOT_CONFIGURED" }
+  if (input.itemClassId !== null) {
+    return answer(input.itemClassId, TaxClassSource.ITEM, rules, context)
+  }
+  if (input.categoryClassId !== null) {
+    return answer(
+      input.categoryClassId,
+      TaxClassSource.CATEGORY,
+      rules,
+      context
+    )
   }
 
+  // No class anywhere: an explicit default rule (one with no item class) is the third step, and it is a rule
+  // rather than a class, so it answers directly.
+  const fallback = resolveRule(withoutItemClass(rules), {
+    ...context,
+    itemClassId: null,
+  })
+  if (fallback !== null)
+    return resolved(fallback, TaxClassSource.ORGANIZATION_DEFAULT, null)
+  return input.organizationHasTaxConfiguration
+    ? { kind: "CLASS_UNRESOLVED", code: TaxErrorCode.TAX_CLASS_UNRESOLVED }
+    : { kind: "NOT_CONFIGURED" }
+}
+
+/**
+ * The rules that can answer for one class: only those that name it. A rule with no item class is the
+ * organization default and belongs to the third step, so it does not answer for a line that carries a class -
+ * otherwise a low-priority catch-all would silently outrank the class the item declares.
+ */
+const forClass = <T extends RuleCandidate>(
+  rules: readonly T[],
+  classId: string
+): T[] => rules.filter((r) => r.itemClassId === classId)
+
+/** The rules that can answer when no class is configured: only those that name no item class. */
+const withoutItemClass = <T extends RuleCandidate>(rules: readonly T[]): T[] =>
+  rules.filter((r) => r.itemClassId === null)
+
+function answer<T extends RuleCandidate>(
+  classId: string,
+  source: TaxClassSource,
+  rules: readonly T[],
+  context: Omit<RuleContext, "itemClassId">
+): TaxClassificationOutcome {
+  const hit = resolveRule(forClass(rules, classId), {
+    ...context,
+    itemClassId: classId,
+  })
+  if (hit === null)
+    return {
+      kind: "RULE_UNRESOLVED",
+      code: TaxErrorCode.TAX_RULE_UNRESOLVED,
+      classId,
+    }
+  return resolved(hit, source, classId)
+}
+
+function resolved<T extends RuleCandidate>(
+  hit: T,
+  source: TaxClassSource,
+  classId: string | null
+): TaxClassificationOutcome {
   if (hit.resultTaxCodeId === null && hit.resultTaxGroupId === null) {
     return {
       kind: "RULE_INVALID",
@@ -146,11 +188,10 @@ export function resolveLineTaxClassification<T extends RuleCandidate>(
       ruleId: hit.id,
     }
   }
-
   return {
     kind: "RESOLVED",
-    source: picked?.source ?? TaxClassSource.ORGANIZATION_DEFAULT,
-    classId: picked?.classId ?? null,
+    source,
+    classId,
     ruleId: hit.id,
     taxCodeId: hit.resultTaxCodeId,
     taxGroupId: hit.resultTaxGroupId,

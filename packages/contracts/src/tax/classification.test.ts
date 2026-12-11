@@ -139,6 +139,30 @@ describe("resolveLineTaxClassification failures", () => {
     })
   })
 
+  it("does not let a default rule answer for a line whose item carries a class", () => {
+    const rules = [rule("default", 1)]
+    expect(
+      resolveLineTaxClassification(input({ itemClassId: "item-class" }), rules)
+    ).toEqual({
+      kind: "RULE_UNRESOLVED",
+      code: "TAX_RULE_UNRESOLVED",
+      classId: "item-class",
+    })
+  })
+
+  it("orders candidates by priority inside one step", () => {
+    const rules = [
+      rule("later", 9, { itemClassId: "item-class" }),
+      rule("first", 2, { itemClassId: "item-class" }),
+    ]
+    expect(
+      resolveLineTaxClassification(input({ itemClassId: "item-class" }), rules)
+    ).toMatchObject({
+      kind: "RESOLVED",
+      ruleId: "first",
+    })
+  })
+
   it("does not match a party-class rule for a walk-in sale", () => {
     const rules = [rule("business", 1, { partyClassId: "party-class" })]
     expect(resolveLineTaxClassification(input(), rules)).toEqual({
