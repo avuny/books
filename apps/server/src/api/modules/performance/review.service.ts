@@ -144,18 +144,14 @@ export function createReviewService(deps: PerformanceServiceDeps) {
     actorId: string,
     orgId: string
   ): Promise<EmployeeScopeFilter> => {
-    const resolved = await deps.scope?.resolve(actorId, orgId)
-    const scope = resolved?.scope ?? "all"
+    const resolved = await deps.scope.resolve(actorId, orgId)
+    const scope = resolved.scope
     if (scope === "all") return { kind: "all" }
-    // A present resolver is authoritative: employeeId null means
-    // unlinked or an explicit deny of scope_own (#464), so there is
-    // no findEmployeeByUserId fallback — that would resurrect the
-    // denied actor's own rows. The fallback is only for an absent
-    // resolver (unit fakes).
-    const employeeId = resolved
-      ? resolved.employeeId
-      : ((await deps.employee.findEmployeeByUserId(orgId, actorId))?.id ??
-        null)
+    // The resolver is authoritative: employeeId null means unlinked
+    // or an explicit deny of scope_own (#464), so there is no
+    // findEmployeeByUserId fallback — that would resurrect the
+    // denied actor's own rows.
+    const employeeId = resolved.employeeId
     if (!employeeId) return { kind: "none" }
     if (scope === "own") return { kind: "employee", employeeIds: [employeeId] }
     const directReports = await deps.employee.findDirectReportIds(

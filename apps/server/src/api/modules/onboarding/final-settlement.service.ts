@@ -183,21 +183,17 @@ export function createFinalSettlementService(deps: OnboardingServiceDeps) {
   ): Promise<RowScopeFilter> => {
     if (await can(actorId, P.SETTLEMENT_READ_ALL, orgId))
       return { kind: "all" }
-    const resolved = await deps.scope?.resolve(actorId, orgId)
-    const scope: OnboardingScope = resolved?.scope ?? "all"
+    const resolved = await deps.scope.resolve(actorId, orgId)
+    const scope: OnboardingScope = resolved.scope
     if (scope === "all") return { kind: "all" }
     if (scope === "direct-reports") {
-      return { kind: "created-by", userIds: resolved?.userIds ?? [] }
+      return { kind: "created-by", userIds: resolved.userIds }
     }
-    // A present resolver is authoritative: employeeId null means
-    // unlinked or an explicit deny of scope_own (#464), so there is
-    // no findEmployeeByUserId fallback — that would resurrect the
-    // denied actor's own rows. The fallback is only for an absent
-    // resolver (unit fakes).
-    const employeeId = resolved
-      ? resolved.employeeId
-      : ((await deps.employee.findEmployeeByUserId(orgId, actorId))?.id ??
-        null)
+    // The resolver is authoritative: employeeId null means unlinked
+    // or an explicit deny of scope_own (#464), so there is no
+    // findEmployeeByUserId fallback — that would resurrect the
+    // denied actor's own rows.
+    const employeeId = resolved.employeeId
     if (!employeeId) return { kind: "none" }
     return { kind: "employee", employeeId }
   }

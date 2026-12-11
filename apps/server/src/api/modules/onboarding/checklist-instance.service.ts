@@ -162,21 +162,17 @@ export function createChecklistInstanceService(deps: OnboardingServiceDeps) {
     actorId: string,
     orgId: string
   ): Promise<RowScopeFilter> => {
-    const resolved = await deps.scope?.resolve(actorId, orgId)
-    const scope: OnboardingScope = resolved?.scope ?? "all"
+    const resolved = await deps.scope.resolve(actorId, orgId)
+    const scope: OnboardingScope = resolved.scope
     if (scope === "all") return { kind: "all" }
     if (scope === "direct-reports") {
-      return { kind: "created-by", userIds: resolved?.userIds ?? [] }
+      return { kind: "created-by", userIds: resolved.userIds }
     }
-    // A present resolver is authoritative: employeeId null means
-    // unlinked or an explicit deny of scope_own (#464), so there is
-    // no findEmployeeByUserId fallback — that would resurrect the
-    // denied actor's own rows. The fallback is only for an absent
-    // resolver (unit fakes).
-    const employeeId = resolved
-      ? resolved.employeeId
-      : ((await deps.employee.findEmployeeByUserId(orgId, actorId))?.id ??
-        null)
+    // The resolver is authoritative: employeeId null means unlinked
+    // or an explicit deny of scope_own (#464), so there is no
+    // findEmployeeByUserId fallback — that would resurrect the
+    // denied actor's own rows.
+    const employeeId = resolved.employeeId
     if (!employeeId) return { kind: "none" }
     return { kind: "employee", employeeId }
   }
@@ -591,16 +587,12 @@ export function createChecklistInstanceService(deps: OnboardingServiceDeps) {
 
     // My tasks are inherently own-scoped (D-ONB-10): no read_all
     // bypass, no module gate on the read.
-    const resolved = await deps.scope?.resolve(actorId, orgId)
-    // A present resolver is authoritative: employeeId null means
-    // unlinked or an explicit deny of scope_own (#464), so there is
-    // no findEmployeeByUserId fallback — that would resurrect the
-    // denied actor's own rows. The fallback is only for an absent
-    // resolver (unit fakes).
-    const employeeId = resolved
-      ? resolved.employeeId
-      : ((await deps.employee.findEmployeeByUserId(orgId, actorId))?.id ??
-        null)
+    const resolved = await deps.scope.resolve(actorId, orgId)
+    // The resolver is authoritative: employeeId null means unlinked
+    // or an explicit deny of scope_own (#464), so there is no
+    // findEmployeeByUserId fallback — that would resurrect the
+    // denied actor's own rows.
+    const employeeId = resolved.employeeId
     const { rows, total } = await instanceItems.listMyTasks(orgId, {
       assigneeUserId: actorId,
       employeeId,
