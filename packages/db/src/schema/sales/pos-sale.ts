@@ -50,7 +50,7 @@ export const posSales = pgTable(
         failedStep: posSaleStepEnum("failed_step"),
         errorCode: text("error_code"),
         /**
-         * TAXED when the sale's tax came from the organization's classification, TAX_NOT_CONFIGURED when the
+         * TAX_RESOLVED when the sale's tax came from the organization's classification, TAX_NOT_CONFIGURED when the
          * organization has no tax configuration at all (#1041). The two are different facts, and neither means
          * "the tax came to zero".
          *

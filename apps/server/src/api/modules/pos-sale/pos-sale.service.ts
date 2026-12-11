@@ -374,7 +374,7 @@ export function createPosSaleService({
           db,
           partyId,
           createdBy: actorId,
-          taxStatus: tax.kind === "TAXED" ? "TAXED" : "TAX_NOT_CONFIGURED",
+          taxStatus: tax.kind === "TAXED" ? "TAX_RESOLVED" : "TAX_NOT_CONFIGURED",
         }),
         ports
       )

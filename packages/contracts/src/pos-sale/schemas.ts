@@ -68,7 +68,7 @@ export const PosSaleSchema = z.object({
   customerPaymentId: id.nullable(),
   failedStep: PosSaleStepSchema.nullable(),
   errorCode: z.string().nullable(),
-  /** TAXED when the classification resolved, TAX_NOT_CONFIGURED when the organization has no tax configuration. */
+  /** TAX_RESOLVED when the classification resolved, TAX_NOT_CONFIGURED when the organization has no tax configuration. */
   taxStatus: PosSaleTaxStatusSchema,
   createdBy: id.nullable(),
   createdAt: timestamp,

@@ -4,4 +4,4 @@ UPDATE "pos_sales" SET "tax_status" = 'TAX_NOT_CONFIGURED' WHERE "tax_status" IS
 --> statement-breakpoint
 ALTER TABLE "pos_sales" ALTER COLUMN "tax_status" SET NOT NULL;
 --> statement-breakpoint
-ALTER TABLE "pos_sales" ADD CONSTRAINT "ck_pos_sale_tax_status" CHECK ("tax_status" in ('TAXED', 'TAX_NOT_CONFIGURED'));
+ALTER TABLE "pos_sales" ADD CONSTRAINT "ck_pos_sale_tax_status" CHECK ("tax_status" in ('TAX_RESOLVED', 'TAX_NOT_CONFIGURED'));

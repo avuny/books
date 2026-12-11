@@ -24,7 +24,7 @@ export interface PosSaleRecord {
   customerPaymentId: string | null
   failedStep: PosSaleStep | null
   errorCode: string | null
-  /** TAXED when the classification resolved, TAX_NOT_CONFIGURED when the org has no tax configuration. */
+  /** TAX_RESOLVED when the classification resolved, TAX_NOT_CONFIGURED when the org has no tax configuration. */
   taxStatus: PosSaleTaxStatus
 }
 

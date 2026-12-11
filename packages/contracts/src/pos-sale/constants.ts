@@ -22,7 +22,7 @@ export type PosSalePaymentMethod = (typeof POS_SALE_PAYMENT_METHODS)[number]
  * 12:39 EET, Telegram 95515024). `TAX_NOT_CONFIGURED` is a recorded state, never a zero: the sale is allowed,
  * and the receipt says the organization has no tax configuration rather than showing a tax line of nothing.
  */
-export const POS_SALE_TAX_STATUSES = ["TAXED", "TAX_NOT_CONFIGURED"] as const
+export const POS_SALE_TAX_STATUSES = ["TAX_RESOLVED", "TAX_NOT_CONFIGURED"] as const
 export type PosSaleTaxStatus = (typeof POS_SALE_TAX_STATUSES)[number]
 
 /** Name of the system-managed customer used when a sale has no registered customer (one per organization). */
