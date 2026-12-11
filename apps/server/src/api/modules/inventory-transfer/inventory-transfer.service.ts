@@ -394,6 +394,10 @@ export function createInventoryTransferService(deps: InventoryTransferServiceDep
           )
           if (!moved.success) throw new PostingAbort(postingFailure((moved as any).error))
           const posted = [...moved.data.lines].sort((a, b) => a.lineNo - b.lineNo)
+          // parts[i] and posted[i] are the same line only because the engine numbers the lines in the order it
+          // was given them. This guard catches a count mismatch, not a reorder, so a future engine that
+          // renumbers differently would pair the wrong lines silently; the numbering is the assumption to test
+          // if that ever changes.
           if (posted.length !== parts.length) throw new PostingAbort(Err.INVENTORY_TRANSFER_POSTING_FAILED)
 
           // 5. document: allocations, dispatched quantities, dropped lines, status
