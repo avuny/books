@@ -359,8 +359,8 @@ export function createFakeAccountingRepository(): FakeAccountingRepository {
           lineDescription: line.description,
           sourceType: entry.sourceType,
           sourceRef: entry.sourceRef,
-          debit: line.debit,
-          credit: line.credit,
+          debit: String(line.debit),
+          credit: String(line.credit),
         }))
     },
     async sumLedgerPrefix(orgId, f, rowCount) {
