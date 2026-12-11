@@ -24,11 +24,7 @@ import {
 } from "../performance-api.js"
 import type { ReviewSectionResponse } from "../types.js"
 import { FeedbackRequestList } from "../list/index.js"
-import {
-  CloseReviewDialog,
-  FeedbackRequestButton,
-  ReviewButton,
-} from "../forms/index.js"
+import { CloseReviewDialog, ReviewButton } from "../forms/index.js"
 
 export type ReviewDetailsProps = {
   orgId: string
@@ -289,18 +285,11 @@ export function ReviewDetails({ orgId, reviewId, onBack }: ReviewDetailsProps) {
         </div>
       </div>
 
-      {/* No section heading here: FeedbackRequestList renders its own
-          title (same key), so a heading above it printed twice (#1354). */}
-      <div className="flex flex-col gap-2">
-        {abilities.canCreateFeedbackRequest ? (
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="ms-auto">
-              <FeedbackRequestButton orgId={orgId} reviewId={review.id} />
-            </span>
-          </div>
-        ) : null}
-        <FeedbackRequestList orgId={orgId} reviewId={review.id} headingLevel="h2" />
-      </div>
+      {/* No section heading or create button here: FeedbackRequestList
+          renders its own title (same key) and its toolbar owns the create
+          action under the same ability, so either one above it printed
+          twice (#1354). */}
+      <FeedbackRequestList orgId={orgId} reviewId={review.id} headingLevel="h2" />
 
       <div className="flex flex-col gap-2">
         <h2 className="text-base font-semibold text-foreground">
