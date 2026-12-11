@@ -436,7 +436,7 @@ describe("transfer costing (integration, B0-07)", { timeout: 180_000 }, () => {
     expect(open.reduce((sum, l) => sum + Number(l.remainingQty), 0)).toBe(2)
     await db
       .update(inventoryCostLayers)
-      .set({ remainingQty: "1", remainingValue: "1000" })
+      .set({ remainingQty: 1, remainingValue: 1000 })
       .where(eq(inventoryCostLayers.id, open[0]!.id))
 
     const snapshot = async () => {
@@ -475,7 +475,7 @@ describe("transfer costing (integration, B0-07)", { timeout: 180_000 }, () => {
     }
 
     const before = await snapshot()
-    expect(before.onHandAtTransit).toBe("2")
+    expect(before.onHandAtTransit).toBe(2)
 
     const res = await transfers.closeShort(a.owner.id, a.org.id, draft.id)
     expect(res.success).toBe(false)
