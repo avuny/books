@@ -214,6 +214,14 @@ export function ReviewTemplateList({
             testId="review-template-list-error"
           />
         }
+        staleErrorState={
+          <ApiErrorState
+            error={error}
+            onRetry={() => refetch()}
+            testId="review-template-list-stale-error"
+            variant="banner"
+          />
+        }
         onRowClick={(template) => onViewTemplate(template.id)}
         emptyState={
           <div className="flex flex-col items-center gap-1 px-6 py-16 text-center">

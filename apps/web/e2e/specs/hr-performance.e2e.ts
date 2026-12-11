@@ -1298,10 +1298,13 @@ test.describe("hr performance (real browser, real API, real database)", () => {
       reviewGrants,
       "Performance-manager",
     )
-    const noGrantMember = await inviteViewer(
+    // Not the Viewer role: it carries default read grants, so a true
+    // no-grant actor needs a custom role with zero permissions.
+    const noGrantMember = await inviteMemberWithGrants(
       request,
       account,
       org.id,
+      [],
       "Performance-nogrant",
     )
 
