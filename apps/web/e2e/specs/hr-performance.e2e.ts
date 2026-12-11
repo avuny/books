@@ -75,12 +75,12 @@ const tAr = copyLocale("performance", "ar")
 // (`performance.module-facts.ts` → `canDisablePerformance`) + the
 // registration contract, not against a live S2 mount.
 
-// AC4 dependency (#464 scoped grants): the S1 default scope resolver
-// returns "all" for every permissioned actor, so the 404 leg of AC4
-// cannot be exercised end to end until #464 lands scoped grants — see
-// the `test.fixme` at the end of this file. The AC4 journey asserts
-// the legs that are exercisable today (own, direct reports, HR
-// read_all) plus the 403 an actor without the grant gets.
+// AC4 scope (#464 scoped grants): the live resolver reads the
+// actor's `hr_scope` grants, so the AC4 journey grants scope_own to
+// the reviewee and scope_direct_reports to the manager, and the 404
+// leg at the end of this file exercises a grant-holding outsider
+// with no scope grant (own, unlinked) plus the 403 an actor without
+// the grant gets.
 
 // AC3 dependency (settings read): the S1 settings port returns null
 // (no settings read exists in code), which is exactly the "setting
@@ -1277,9 +1277,10 @@ test.describe("hr performance (real browser, real API, real database)", () => {
     const org = await createOrganization(request, account)
     await enableHrPerformance(org.id)
 
-    // Two members with read:hr-review: the reviewee and their direct
-    // manager. A third member has no performance grants at all. The
-    // unrelated grant-holder leg (404) is the test.fixme below.
+    // Two members with read:hr-review: the reviewee (scope_own) and
+    // their direct manager (scope_direct_reports, #464). A third
+    // member has no performance grants at all. The unrelated
+    // grant-holder leg (404) is the last test in this file.
     const reviewGrants = [
       { resource: "hr_review", action: "list" },
       { resource: "hr_review", action: "read" },
@@ -1290,14 +1291,17 @@ test.describe("hr performance (real browser, real API, real database)", () => {
       request,
       account,
       org.id,
-      reviewGrants,
+      [...reviewGrants, { resource: "hr_scope", action: "scope_own" }],
       "Performance-reviewee",
     )
     const managerMember = await inviteMemberWithGrants(
       request,
       account,
       org.id,
-      reviewGrants,
+      [
+        ...reviewGrants,
+        { resource: "hr_scope", action: "scope_direct_reports" },
+      ],
       "Performance-manager",
     )
     // Not the Viewer role: it carries default read grants, so a true
@@ -1359,7 +1363,7 @@ test.describe("hr performance (real browser, real API, real database)", () => {
 
     // Without the grant there is no visibility at all (403, not a 404
     // — the 404 leg for a grant-holding non-visible actor is the
-    // test.fixme below, blocked on #464).
+    // last test in this file).
     const noGrant = await apiGetExpectError(
       request,
       `${REVIEWS_BASE(org.id)}/${review.id}`,
@@ -1369,8 +1373,7 @@ test.describe("hr performance (real browser, real API, real database)", () => {
     expect(noGrant.code).toBe("ROLE_PERMISSION_DENIED")
 
     // UI: the reviewee's and the manager's reviews lists both show
-    // the review. (The outsider's empty list is asserted only once
-    // the 404 leg lands — see the fixme.)
+    // the review. (The outsider's 404 is the last test in this file.)
     const revieweePage = await pageAs(page, revieweeMember)
     await revieweePage.goto(`/organization/${org.id}/hr/reviews`)
     await expect(
@@ -1579,14 +1582,11 @@ test.describe("hr performance (real browser, real API, real database)", () => {
     expect(restored.status).toBe("DRAFT")
   })
 
-  // AC4, 404 leg — blocked on #464 scoped grants. The S1 default
-  // scope resolver returns "all" for every permissioned actor
-  // (`performance/deps.ts`), so a grant-holding outsider reads the
-  // review today instead of getting scope→404. Lift this fixme when
-  // #464 lands the scoped grants and the resolver reads them; the
-  // assertion below is the journey that proves it.
-  test.fixme(
-    "AC4: a non-visible actor gets 404 (blocked on #464 scoped grants)",
+  // AC4, 404 leg (#464 scoped grants): the outsider holds plain
+  // read/list with no scope grant and no linked employee row, so the
+  // live resolver resolves own-unlinked and the review is scope→404.
+  test(
+    "AC4: a non-visible actor gets 404",
     async ({ request, account }) => {
       const org = await createOrganization(request, account)
       await enableHrModulesForE2E(org.id)

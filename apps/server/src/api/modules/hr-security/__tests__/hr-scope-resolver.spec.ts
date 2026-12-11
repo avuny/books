@@ -201,14 +201,14 @@ describe("createHrScopeResolver (D-SEC-6/7/8, #464)", () => {
     })
   })
 
-  it("suppresses the linked row on explicit deny scope_own", async () => {
+  it("suppresses the linked row and user ids on explicit deny scope_own", async () => {
     const employees = fakeEmployees()
     const resolver = resolverFor(member([deny("scope_own")]), employees)
 
     await expect(resolver.resolve(ACTOR, ORG)).resolves.toEqual({
       scope: "own",
       employeeId: null,
-      userIds: [ACTOR],
+      userIds: [],
     })
     expect(employees.findByUserIdCalls).toBe(0)
   })
@@ -221,6 +221,7 @@ describe("createHrScopeResolver (D-SEC-6/7/8, #464)", () => {
     await expect(resolver.resolve(ACTOR, ORG)).resolves.toMatchObject({
       scope: "own",
       employeeId: null,
+      userIds: [],
     })
   })
 

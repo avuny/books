@@ -21,8 +21,9 @@ import type {
  *   read/list no longer implies "all", and an unlinked own actor sees
  *   nothing / scope-404. No backfill is applied to existing roles.
  * - An explicit deny of `scope_own` with no wider allow ⇒ "own" with
- *   the linked employee row suppressed (`employeeId: null`), so the
- *   actor sees nothing. `evaluate` alone cannot distinguish that deny
+ *   the linked employee row suppressed (`employeeId: null`) and
+ *   `userIds: []`, so the actor sees nothing — not even rows they
+ *   created. `evaluate` alone cannot distinguish that deny
  *   from no grant, hence the statement scan.
  * - `kind: "none"` (not an active managed member) ⇒ "own" with no
  *   linked row; the route permission check refuses anyway.
@@ -76,7 +77,7 @@ export function createHrScopeResolver(deps: HrScopeDeps): HrScopeResolver {
       const employeeId = linked?.id ?? null
 
       let userIds: string[]
-      if (scope === "all") {
+      if (scope === "all" || suppressLinkedRow) {
         userIds = []
       } else if (scope === "own" || employeeId === null) {
         userIds = [actorId]

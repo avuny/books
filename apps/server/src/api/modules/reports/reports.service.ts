@@ -117,7 +117,8 @@ const WIDGET_REPORT_KEYS: Record<ReportWidgetId, ReportKey> = {
  * (D-REP-16). A caller without the key learns nothing about module
  * state. Scope (own / direct-reports / all, D-REP-5) is resolved
  * once and handed to every aggregate port as an employee-id
- * restriction; the live resolver defaults to "all" pending #464.
+ * restriction; the live resolver (#464) reads `hr_scope` grants
+ * and no scope grant resolves to "own".
  *
  * Data access is ports only (AC4, D-REP-6): the service never
  * queries another module's tables and never calls a

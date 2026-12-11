@@ -49,14 +49,14 @@ const tDashboardAr = copyLocale("dashboard", "ar")
 // then changes the live set (one more hire) and reads the past month
 // end back: the answer must still be the snapshot's, named as such.
 //
-// Scope dependency (#464 scoped grants): the default scope resolver
-// returns "all" for every permissioned actor, so the scope-404
-// visibility leg cannot be exercised end to end until #464 lands —
-// see the test.fixme at the end of this file. Own / direct-reports
-// legs, and the widgets' partial-scope label, are fake-covered in
-// the server spec tests meanwhile; the AC3 journey therefore proves
-// value / real-zero / failure live and names partial as not
-// seedable until #464. AC3 failure is a genuine load failure
+// Scope (#464 scoped grants): the live resolver reads the actor's
+// `hr_scope` grants, and an unlinked own/direct-reports actor gets
+// HR_REPORT_NOT_FOUND on report data (D-SEC-10) — the scope-404 leg
+// is the last test in this file. Own / direct-reports narrowed
+// aggregates, and the widgets' partial-scope label, are fake-covered
+// in the server spec tests; the AC3 journey proves value / real-zero
+// / failure live as the owner (scope "all", so no partial label).
+// AC3 failure is a genuine load failure
 // (route-interception 500 on the widget endpoint, dashboard-retry
 // precedent): a widget whose source module is off is omitted from
 // the layout (D-REP-13), not an error card, and the journey asserts
@@ -976,6 +976,9 @@ test.describe("hr reports (real browser, real API, real database)", () => {
         { resource: "hr_leave_type", action: "read" },
         { resource: "employee", action: "list" },
         { resource: "employee", action: "read" },
+        // The requester acts for another employee, so under the live
+        // resolver (#464) they need an explicit scope_all grant.
+        { resource: "hr_scope", action: "scope_all" },
       ],
       "Reports-requester",
     )
@@ -1344,8 +1347,8 @@ test.describe("hr reports (real browser, real API, real database)", () => {
     await expect(absenceCard).toHaveAttribute("data-state", "ready")
     await expect(absenceCard).toContainText("0")
     await expect(liabilityCard).toContainText("10")
-    // Partial scope is labelled when narrowed; the live resolver
-    // returns "all" until #464, so no partial label may appear here.
+    // Partial scope is labelled when narrowed; the owner resolves
+    // to "all" (#464), so no partial label may appear here.
     await expect(page.getByText(t("scope.partial"))).toHaveCount(0)
 
     await snapVariants(
@@ -1676,16 +1679,14 @@ test.describe("hr reports (real browser, real API, real database)", () => {
     await viewerPage.close()
   })
 
-  // Scope visibility, 404 leg — blocked on #464 scoped grants. The
-  // default scope resolver returns "all" for every permissioned
-  // actor (reports/deps.ts), so a grant-holding outsider reads the
-  // whole-organization aggregates today instead of a scope-narrowed
-  // answer (D-REP-5). Lift this fixme when #464 lands the scoped
-  // grants and the resolver reads them; the assertions below are
-  // the journey that proves it. The own / direct-reports legs are
-  // fake-covered in the server spec tests meanwhile.
-  test.fixme(
-    "scope: a non-visible actor gets 404 (blocked on #464 scoped grants)",
+  // Scope visibility, 404 leg (#464 scoped grants, D-SEC-10): the
+  // outsider holds plain report read grants with no scope grant and
+  // no linked employee row, so the live resolver resolves
+  // own-unlinked and the headcount data answers HR_REPORT_NOT_FOUND
+  // (D-REP-5). The linked own / direct-reports narrowed legs are
+  // fake-covered in the server spec tests.
+  test(
+    "scope: a non-visible actor gets 404",
     async ({ request, account }) => {
       const org = await createOrganization(request, account)
       await enableHrReports(org.id)

@@ -118,10 +118,10 @@ const HR_DEPENDENT_MODULES: readonly ProductModuleKey[] = [
  * 3. Single-row reads/writes (`get`/`update`/`delete`/`terminate`)
  *    fetch the row first and answer 404 when it is outside the actor's
  *    scope — existence is not leaked across scopes.
- * No scoped grants exist yet, so the default resolver returns "all";
- * #464 (D-HR-22) owns the grants that will make "direct-reports" and
- * "own" live. The own/direct-reports paths are covered by unit tests
- * with a fake resolver.
+ * The live resolver (#464, D-HR-22) reads the actor's `hr_scope`
+ * grants: "direct-reports" and "own" are live, and no scope grant
+ * resolves to "own". The own/direct-reports paths are also covered
+ * by unit tests with a fake resolver.
  *
  * Permission vs gate (D-EMP-5) — lead precedent: the permission check
  * runs FIRST, then the module gate, and only on writes. Reads are not

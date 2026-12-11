@@ -932,6 +932,9 @@ describe("onboarding routes (integration)", { timeout: 120_000 }, () => {
         status: "ACTIVE",
         userId: t.actorId,
       })
+      // The live resolver (#464) supplies the linked employee id; a
+      // present resolver is authoritative, with no user-id fallback.
+      t.fake.scope.employeeId = employeeId
 
       // If my-tasks were registered after /{instanceId}, "my-tasks" would
       // be captured as an instanceId and fail uuid validation (422).
@@ -948,6 +951,94 @@ describe("onboarding routes (integration)", { timeout: 120_000 }, () => {
         employeeId,
         status: "PENDING",
       })
+    })
+
+    it("a denied own scope sees nothing, even with a linked employee row (#464)", async () => {
+      const instanceId = randomUUID()
+      const templateId = randomUUID()
+      const employeeId = randomUUID()
+      const settlementId = randomUUID()
+      const t = buildHarness({
+        templates: [
+          makeChecklistTemplateRow({ id: templateId, orgId: "org-1" }),
+        ],
+        instances: [
+          makeChecklistInstanceRow({
+            id: instanceId,
+            orgId: "org-1",
+            templateId,
+            employeeId,
+            status: "IN_PROGRESS",
+            createdBy: "user-1",
+          }),
+        ],
+        instanceItems: [
+          makeChecklistInstanceItemRow({
+            id: randomUUID(),
+            orgId: "org-1",
+            instanceId,
+            ownerRole: "EMPLOYEE",
+            status: "PENDING",
+          }),
+        ],
+        settlements: [
+          makeFinalSettlementRow({
+            id: settlementId,
+            orgId: "org-1",
+            employeeId,
+            createdBy: "user-1",
+          }),
+        ],
+      })
+      t.fake.templateRepository.rows.get(templateId)!.orgId = t.orgId
+      t.fake.instanceRepository.rows.get(instanceId)!.orgId = t.orgId
+      for (const row of t.fake.instanceItemRepository.rows.values())
+        row.orgId = t.orgId
+      t.fake.settlementRepository.rows.get(settlementId)!.orgId = t.orgId
+      // The actor IS linked to the employee row, but an explicit deny
+      // of scope_own makes the live resolver suppress it (#464):
+      // employeeId null must not fall back to findEmployeeByUserId.
+      t.fake.employee.addEmployee({
+        id: employeeId,
+        orgId: t.orgId,
+        status: "ACTIVE",
+        userId: t.actorId,
+      })
+      t.fake.scope.scope = "own"
+      t.fake.scope.employeeId = null
+      t.fake.scope.userIds = []
+
+      const instances = await expectOk(
+        await t.api.get<ChecklistInstanceOffsetListResponse>(
+          instancesBase(t.orgId)
+        ),
+        200
+      )
+      expect(instances).toMatchObject({ total: 0, items: [] })
+      await expectFailure(
+        await t.api.get(instanceBase(t.orgId, instanceId)),
+        404,
+        OnboardingErrorCode.HR_CHECKLIST_INSTANCE_NOT_FOUND
+      )
+      const settlements = await expectOk(
+        await t.api.get<FinalSettlementOffsetListResponse>(
+          settlementsBase(t.orgId)
+        ),
+        200
+      )
+      expect(settlements).toMatchObject({ total: 0, items: [] })
+      await expectFailure(
+        await t.api.get(settlementBase(t.orgId, settlementId)),
+        404,
+        OnboardingErrorCode.HR_FINAL_SETTLEMENT_NOT_FOUND
+      )
+      const mine = await expectOk(
+        await t.api.get<MyChecklistTasksResponse>(
+          `${instancesBase(t.orgId)}/my-tasks`
+        ),
+        200
+      )
+      expect(mine).toMatchObject({ total: 0, items: [] })
     })
   })
 

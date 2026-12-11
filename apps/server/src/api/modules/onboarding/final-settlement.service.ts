@@ -174,8 +174,8 @@ export function createFinalSettlementService(deps: OnboardingServiceDeps) {
    * Scope filter for list/get (D-EMP-8 pattern). `read_all` bypasses
    * the scope; otherwise own scope means rows whose employeeId is
    * the caller's employee (D-ONB-10) and direct-reports restricts to
-   * the resolved user ids (created_by). No scoped grants exist yet
-   * (#464), so the default resolver returns "all".
+   * the resolved user ids (created_by). The live resolver (#464)
+   * reads the actor's `hr_scope` grants; no scope grant is "own".
    */
   const resolveRowScope = async (
     actorId: string,
@@ -189,10 +189,15 @@ export function createFinalSettlementService(deps: OnboardingServiceDeps) {
     if (scope === "direct-reports") {
       return { kind: "created-by", userIds: resolved?.userIds ?? [] }
     }
-    const employeeId =
-      resolved?.employeeId ??
-      (await deps.employee.findEmployeeByUserId(orgId, actorId))?.id ??
-      null
+    // A present resolver is authoritative: employeeId null means
+    // unlinked or an explicit deny of scope_own (#464), so there is
+    // no findEmployeeByUserId fallback — that would resurrect the
+    // denied actor's own rows. The fallback is only for an absent
+    // resolver (unit fakes).
+    const employeeId = resolved
+      ? resolved.employeeId
+      : ((await deps.employee.findEmployeeByUserId(orgId, actorId))?.id ??
+        null)
     if (!employeeId) return { kind: "none" }
     return { kind: "employee", employeeId }
   }

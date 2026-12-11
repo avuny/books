@@ -84,11 +84,10 @@ const tAr = copyLocale("training", "ar")
 // registered BEFORE `/{certificationId}`, and `mandatory-gaps`
 // before `/{courseId}` (Hono matches in registration order).
 //
-// Scope dependency (#464 scoped grants): the default scope resolver
-// returns "all" for every permissioned actor, so the 404 visibility
-// leg for enrollments/certifications cannot be exercised end to end
-// until #464 lands scoped grants — see the `test.fixme` at the end
-// of this file. The journeys above run as the owner (scope "all").
+// Scope (#464 scoped grants): the live resolver reads the actor's
+// `hr_scope` grants; the 404 visibility leg for enrollments and
+// certifications is the last test in this file. The journeys above
+// run as the owner (scope "all").
 
 const TRAINING_MOUNT = "/training"
 const EMPLOYEE_MOUNT = "/employee"
@@ -453,7 +452,7 @@ async function getModuleState(
 }
 
 /**
- * A member with exactly the grants named (the #464 fixme's outsider).
+ * A member with exactly the grants named (the scope-404 outsider).
  * Register BEFORE inviting: the invitation service's sign-up auto-link
  * has no caller in the sign-up / OTP-verify paths, so an invitation
  * created for an unregistered identifier never gets `invitee_user_id`
@@ -1172,16 +1171,13 @@ test.describe("hr training (real browser, real API, real database)", () => {
     ).toHaveCount(1)
   })
 
-  // Scope visibility, 404 leg — blocked on #464 scoped grants. The
-  // default scope resolver returns "all" for every permissioned actor
-  // (training/deps.ts), so a grant-holding outsider reads the
-  // enrollment and the certification today instead of getting
-  // scope→404 (D-TRN-8). Lift this fixme when #464 lands the scoped
-  // grants and the resolver reads them; the assertions below are the
-  // journey that proves it. The own / direct-reports legs are
-  // fake-covered in the integration test meanwhile.
-  test.fixme(
-    "scope: a non-visible actor gets 404 (blocked on #464 scoped grants)",
+  // Scope visibility, 404 leg (#464 scoped grants): the outsider
+  // holds plain read/list with no scope grant and no linked employee
+  // row, so the live resolver resolves own-unlinked and both rows
+  // are scope→404 (D-TRN-8). The own / direct-reports legs are also
+  // fake-covered in the integration test.
+  test(
+    "scope: a non-visible actor gets 404",
     async ({ request, account }) => {
       const org = await createOrganization(request, account)
       await enableHrTraining(org.id)
