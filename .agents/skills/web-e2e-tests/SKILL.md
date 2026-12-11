@@ -31,13 +31,14 @@ Not here: every field-validation permutation (component/unit tests), API status 
 1. **Drive the UI only for what the spec is about; arrange through the API.** Use the `account` and `signedInPage` fixtures or `registerAccount()`. The UI sign-up journey is covered once in `auth.e2e.ts`; do not repeat it as setup.
 2. **Locators are role/label based and use the real copy:** `getByRole`, `getByLabel`, `getByText` with strings from `copy("<namespace>")` (`const t = copy("organization"); t("create.name.label")`). Never hard-code UI text, never use CSS classes, XPath or DOM position. If an element has no accessible name, give the component a proper label/role (preferred) or add a `data-testid`, and say so in your summary.
 3. **A seeded value is not an accessible name.** A select's options are labelled by whatever hook feeds it, which is often not the record's raw name the API returned (`seedCatalog` reads a location's `name`, while the adjustment line's picker is fed by `useWarehouseLocationOptions` and labels its options itself). Before asserting on seed data in a picker, read that hook; `{ exact: true }` against the seeded string waits forever for an option that never exists.
-4. **No sleeps.** No `waitForTimeout`. Rely on auto-waiting and web-first assertions (`expect(locator).toBeVisible()`); poll with `expect.poll`; wait for a specific call with `page.waitForResponse`.
-5. **Check side effects through the API** (helpers in `support/api.ts`, add one when missing), not the database and not by re-navigating the UI.
-6. **Every test owns its data.** Fresh user from a fixture, unique values from `uniqueId()`, no order dependence, no shared state (`fullyParallel` is on).
-7. **No network mocking** (`page.route`) except to simulate a failure the real stack cannot produce on demand (for example a 500), and then say so in a comment.
-8. **OTPs and invitation links come from the outbox helpers**, never from the database or the server logs.
-9. **Passing specs are requirements.** Never delete, skip or loosen a failing spec to get green. Selector drift → fix the locator from the component source. Behaviour drift → decide whether the app or the spec is wrong and say which in your summary.
-10. Arabic/RTL: only for critical journeys, with `test.use({ locale: "ar" })` and Arabic copy; default specs run in English.
+4. **A request wait must pin the method when a write shares the path.** `page.waitForRequest(asRequest(api))` matches on the URL, and on a REST route the create POST is the same path as the list GET, so the wait resolves on the save while the line under it claims the refetch reached the app. Pin it the way `isListRead` in `query-error-states.e2e.ts` does, `(request) => request.method() === "GET" && api(new URL(request.url()))`, and use that one predicate for the route injection, the request wait and the response wait, so the file has one expression of "the list read". The same holds for `waitForResponse`. A test that passes is not evidence the wait caught the event its comment names.
+5. **No sleeps.** No `waitForTimeout`. Rely on auto-waiting and web-first assertions (`expect(locator).toBeVisible()`); poll with `expect.poll`; wait for a specific call with `page.waitForResponse`.
+6. **Check side effects through the API** (helpers in `support/api.ts`, add one when missing), not the database and not by re-navigating the UI.
+7. **Every test owns its data.** Fresh user from a fixture, unique values from `uniqueId()`, no order dependence, no shared state (`fullyParallel` is on).
+8. **No network mocking** (`page.route`) except to simulate a failure the real stack cannot produce on demand (for example a 500), and then say so in a comment.
+9. **OTPs and invitation links come from the outbox helpers**, never from the database or the server logs.
+10. **Passing specs are requirements.** Never delete, skip or loosen a failing spec to get green. Selector drift → fix the locator from the component source. Behaviour drift → decide whether the app or the spec is wrong and say which in your summary.
+11. Arabic/RTL: only for critical journeys, with `test.use({ locale: "ar" })` and Arabic copy; default specs run in English.
 
 ## Procedure
 
