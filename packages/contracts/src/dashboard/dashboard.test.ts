@@ -52,8 +52,11 @@ describe("dashboard widget registry", () => {
       }
     }
     expect(getDashboardWidget("hr_headcount")?.requires).toEqual(["hr_core"])
+    // Absence derives from attendance AND approved leave, so both
+    // sources gate the widget (CI fix round 3).
     expect(getDashboardWidget("hr_absence")?.requires).toEqual([
       "hr_attendance",
+      "hr_leave",
     ])
     expect(getDashboardWidget("hr_leave_liability")?.requires).toEqual([
       "hr_leave",

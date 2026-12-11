@@ -23,7 +23,9 @@ export interface DashboardWidgetSpec {
   /**
    * Source product modules the widget reads from, beyond `product`
    * itself (HR reports widgets, #476 D-REP-13: the absence widget
-   * reads hr_attendance, the leave-liability widget hr_leave). A
+   * reads hr_attendance AND hr_leave — approved-leave days are an
+   * absence input, so leave off omits it too — and the
+   * leave-liability widget hr_leave). A
    * widget whose source module is not `enabled` is omitted from the
    * layout exactly like a widget whose own product is off — it must
    * not sit on a default dashboard as a perpetual error card for a
@@ -175,7 +177,7 @@ export const DASHBOARD_WIDGETS: readonly DashboardWidgetSpec[] = [
     id: "hr_absence",
     access: all("read:hr-report", "read_absence:hr-report"),
     product: "hr_reports",
-    requires: ["hr_attendance"],
+    requires: ["hr_attendance", "hr_leave"],
     size: "kpi",
   },
   {

@@ -60,6 +60,21 @@ export const REPORT_SOURCE_MODULES = {
 } as const satisfies Record<ReportKey, ProductModuleKey>
 
 /**
+ * Additional source modules a report derives from, beyond its
+ * primary REPORT_SOURCE_MODULES entry. Absence derives from shift
+ * attendance AND approved leave (D-REP-10): with hr_leave off it
+ * must refuse / read SOURCE_MODULE_DISABLED rather than classify
+ * approved-leave days as absent — the catalog, the endpoint gate
+ * and the hr_absence widget `requires` all name both inputs
+ * (CI fix round 3).
+ */
+export const REPORT_ADDITIONAL_SOURCE_MODULES: Partial<
+  Record<ReportKey, readonly ProductModuleKey[]>
+> = {
+  absence: ["hr_leave"],
+}
+
+/**
  * Catalog availability per report (D-REP-7): AVAILABLE when the source
  * module is enabled, SOURCE_MODULE_DISABLED when a soft dependency is
  * off (endpoint refuses HR_REPORT_SOURCE_MODULE_DISABLED), and

@@ -128,19 +128,25 @@ export function extractReportErrorCode(error: unknown): string | null {
   // The API envelope carries the code at the top level
   // ({ success: false, code, message, type }); the generated
   // client surfaces that body under `data` (or axios-style
-  // `response.data`), so read `code` there too, not only a nested
-  // `error` — otherwise the localized refusal reason never renders.
+  // `response.data`), so read `code` there FIRST. The thrown
+  // AxiosError carries its own transport `code`
+  // ("ERR_BAD_REQUEST" / "ERR_BAD_RESPONSE") at the top level:
+  // reading record.code first shadows the server code, the
+  // known-code check then fails, and the localized refusal reason
+  // never renders (CI fix round 3: AC2 payroll unavailable and the
+  // module gate both lost their reason line this way). The bare
+  // top-level code is only a last resort for plain thrown bodies.
   const data = record.data as Record<string, unknown> | undefined
   const responseData = (
     record.response as Record<string, unknown> | undefined
   )?.data as Record<string, unknown> | undefined
   const candidates: unknown[] = [
-    record.code,
-    record.error,
-    data?.code,
-    data?.error,
     responseData?.code,
     responseData?.error,
+    data?.code,
+    data?.error,
+    record.error,
+    record.code,
   ]
   for (const candidate of candidates) {
     if (typeof candidate === "string" && candidate) return candidate

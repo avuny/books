@@ -497,11 +497,20 @@ async function selectReport(
     .click()
 }
 
-/** The summary stat value rendered beside its label (dl dt/dd pair). */
+/**
+ * The summary stat value rendered beside its label (dl dt/dd pair).
+ * The dt must match the label EXACTLY (anchored, escaped): substring
+ * matching lets one stat's label claim another stat whose label
+ * contains it. The scope stat is labelled "Scope" (summary.scope),
+ * never the report name, so no two dt terms collide (CI fix round 3:
+ * scope dt "Turnover" vs turnover-rate dt "Turnover").
+ */
 function summaryValue(page: Page, label: string) {
+  const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+  const exact = new RegExp(`^${escaped}$`)
   return page
     .locator("dl > div")
-    .filter({ has: page.locator("dt", { hasText: label }) })
+    .filter({ has: page.locator("dt", { hasText: exact }) })
     .locator("dd")
 }
 
@@ -770,13 +779,13 @@ test.describe("hr reports (real browser, real API, real database)", () => {
       account.accessToken,
     )
     expect(past.summary.total).toBe(3)
-    expect(past.summary.answeredFrom).toBe("SNAPSHOT")
-    const live = await apiGet<{ summary: { total: number } }>(
-      request,
-      `${REPORTS_BASE(org.id)}/headcount`,
-      account.accessToken,
-    )
+    // Contracts HEADCOUNT_SOURCES is lowercase ("snapshot" | "live").
+    expect(past.summary.answeredFrom).toBe("snapshot")
+    const live = await apiGet<{
+      summary: { total: number; answeredFrom: string }
+    }>(request, `${REPORTS_BASE(org.id)}/headcount`, account.accessToken)
     expect(live.summary.total).toBe(4)
+    expect(live.summary.answeredFrom).toBe("live")
 
     // Same read through the hub's as-of filter, named as snapshot.
     await page.getByLabel(t("filters.asOf")).fill(monthEnd)
@@ -1316,6 +1325,11 @@ test.describe("hr reports (real browser, real API, real database)", () => {
       tDashboard("widgets.hr_headcount"),
     )
     await expect(headcountCard).toContainText("2")
+    // No shift assignments in this org: absence is a ready real zero,
+    // never an error card (CI fix round 3: assert it, do not just
+    // assert the card exists).
+    await expect(absenceCard).toHaveAttribute("data-state", "ready")
+    await expect(absenceCard).toContainText("0")
     await expect(liabilityCard).toContainText("10")
     // Partial scope is labelled when narrowed; the live resolver
     // returns "all" until #464, so no partial label may appear here.
@@ -1357,6 +1371,11 @@ test.describe("hr reports (real browser, real API, real database)", () => {
     await expect(page.getByTestId("kpi-hr_leave_liability")).toContainText(
       "0",
     )
+    await expect(page.getByTestId("kpi-hr_absence")).toHaveAttribute(
+      "data-state",
+      "ready",
+    )
+    await expect(page.getByTestId("kpi-hr_absence")).toContainText("0")
 
     // Failure: a genuine load failure of a listed widget (500 on
     // the widget endpoint, dashboard-retry precedent) renders the
@@ -1413,10 +1432,14 @@ test.describe("hr reports (real browser, real API, real database)", () => {
     await expect(failedAbsence.getByRole("alert")).toHaveCount(0)
 
     // Source off is a fourth, distinct outcome: switching hr_leave
-    // off (dependents first, via the support helper) omits the
-    // leave-liability widget from the layout entirely — no error
-    // card, no fabricated zero — while the other HR widgets keep
-    // answering. The hub catalog still names the source off.
+    // off (dependents first, via the support helper) omits BOTH
+    // widgets that read leave — leave liability and absence (absence
+    // derives from attendance AND approved leave; without leave it
+    // must not misclassify approved-leave days as absent, CI fix
+    // round 3) — from the layout entirely: no error card, no
+    // fabricated zero, and no 500 from an unmapped refusal. The
+    // headcount widget keeps answering. The hub catalog still names
+    // the source off.
     await switchModuleOff(request, account, zeroOrg.id, "hr_leave")
     await page.reload()
     await expect(
@@ -1427,8 +1450,8 @@ test.describe("hr reports (real browser, real API, real database)", () => {
     ).toBeVisible()
     await page.waitForLoadState("networkidle")
     await expect(page.getByTestId("kpi-hr_leave_liability")).toHaveCount(0)
+    await expect(page.getByTestId("kpi-hr_absence")).toHaveCount(0)
     await expect(page.getByTestId("kpi-hr_headcount")).toContainText("0")
-    await expect(page.getByTestId("kpi-hr_absence")).toContainText("0")
     await expect(
       page.locator('[data-state="error"], [data-state="loading"]'),
     ).toHaveCount(0)

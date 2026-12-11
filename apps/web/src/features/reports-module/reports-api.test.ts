@@ -101,6 +101,27 @@ describe("extractReportErrorCode", () => {
         data: { success: false, code: "HR_REPORT_MODULE_DISABLED" },
       }),
     ).toBe("errors.HR_REPORT_MODULE_DISABLED")
+    // The live AxiosError shape: its own transport code at the top
+    // level must not shadow the server code in response.data
+    // (CI fix round 3).
+    expect(
+      extractReportErrorCode({
+        code: "ERR_BAD_RESPONSE",
+        response: {
+          status: 503,
+          data: { success: false, code: "HR_REPORT_SOURCE_UNAVAILABLE" },
+        },
+      }),
+    ).toBe("HR_REPORT_SOURCE_UNAVAILABLE")
+    expect(
+      reportErrorMessageKey({
+        code: "ERR_BAD_REQUEST",
+        response: {
+          status: 403,
+          data: { success: false, code: "HR_REPORT_MODULE_DISABLED" },
+        },
+      }),
+    ).toBe("errors.HR_REPORT_MODULE_DISABLED")
     expect(extractReportErrorCode(new Error("boom"))).toBeNull()
     expect(extractReportErrorCode(null)).toBeNull()
   })

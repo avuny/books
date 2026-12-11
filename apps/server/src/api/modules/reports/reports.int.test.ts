@@ -544,12 +544,20 @@ describe("reports routes (integration)", { timeout: 120_000 }, () => {
       const leaveOff = buildHarness()
       leaveOff.fake.modules.setState("hr_leave", "disabled")
       // Absence derives from attendance AND approved leave, so it
-      // refuses rather than deriving from half its inputs.
+      // refuses rather than deriving from half its inputs — and the
+      // catalog names it source-off, not AVAILABLE (CI fix round 3).
       expectFailure(
         await leaveOff.api.get(absencePath(leaveOff.orgId)),
         403,
         ReportErrorCode.HR_REPORT_SOURCE_MODULE_DISABLED
       )
+      const leaveOffCatalog = expectOk<ReportCatalogResponse>(
+        await leaveOff.api.get(catalogPath(leaveOff.orgId))
+      )
+      expect(
+        leaveOffCatalog.reports.find((r) => r.reportKey === "absence")
+          ?.source.availability
+      ).toBe("SOURCE_MODULE_DISABLED")
       expectFailure(
         await leaveOff.api.get(leaveLiabilityPath(leaveOff.orgId)),
         403,
@@ -1247,9 +1255,10 @@ describe("reports routes (integration)", { timeout: 120_000 }, () => {
       const failed = await handlers.hr_absence(ctx(t))
       expect(failed.success).toBe(false)
       if (!failed.success) {
-        expect(failed.error).toBe(
-          ReportErrorCode.HR_REPORT_SOURCE_MODULE_DISABLED
-        )
+        // The dashboard handler translates reports refusals to the
+        // dashboard namespace its route maps; an untranslated
+        // HR_REPORT_* code fell through to a 500 (CI fix round 3).
+        expect(failed.error).toBe("DASHBOARD_MODULE_NOT_ENABLED")
       }
     })
   })

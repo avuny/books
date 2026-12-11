@@ -7,6 +7,7 @@ import {
   REPORT_KEYS,
   REPORT_MAX_PAGE_SIZE,
   REPORT_MAX_PERIOD_DAYS,
+  REPORT_ADDITIONAL_SOURCE_MODULES,
   REPORT_PERMISSION_KEYS,
   REPORT_SCOPES,
   REPORT_SOURCE_MODULES,
@@ -40,6 +41,8 @@ describe("reports constants", () => {
     expect(REPORT_SOURCE_MODULES.leave_liability).toBe("hr_leave")
     expect(REPORT_SOURCE_MODULES.certificates).toBe("hr_training")
     expect(REPORT_SOURCE_MODULES.payroll_cost).toBe("hr_payroll")
+    // Absence's second derivation input (approved leave).
+    expect(REPORT_ADDITIONAL_SOURCE_MODULES.absence).toEqual(["hr_leave"])
   })
 
   it("availability distinguishes off from not-yet-built", () => {

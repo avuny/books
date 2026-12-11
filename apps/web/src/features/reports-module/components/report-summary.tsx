@@ -16,10 +16,15 @@ type Stat = { label: string; value: string }
  * as a whole-organization total (D-REP-5).
  */
 export function ReportSummary({ report }: { report: ReportResponse }) {
-  const { t, getReportLabel, getScopeLabel, getAnsweredFromLabel, formatCount } =
+  const { t, getScopeLabel, getAnsweredFromLabel, formatCount } =
     useReportsLabels()
+  // The scope stat's term is "Scope", never the report name: the
+  // report name already labels the selector card and the section,
+  // and repeating it as a dt collides with a same-named stat
+  // (turnover report: scope dt "Turnover" vs rate dt "Turnover",
+  // CI fix round 3) and misnames the definition that follows.
   const stats: Stat[] = [
-    { label: getReportLabel(report.reportKey), value: getScopeLabel(report.scope) },
+    { label: t("summary.scope"), value: getScopeLabel(report.scope) },
   ]
 
   switch (report.reportKey) {

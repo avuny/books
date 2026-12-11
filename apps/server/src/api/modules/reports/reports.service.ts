@@ -1,6 +1,7 @@
 import { fail, ok, type Result } from "@avuny/utils"
 import {
   HEADCOUNT_COUNTED_STATUSES,
+  REPORT_ADDITIONAL_SOURCE_MODULES,
   REPORT_AUDIT_EVENTS,
   REPORT_KEYS,
   REPORT_SOURCE_MODULES,
@@ -192,7 +193,13 @@ export function createReportsService(deps: ReportsServiceDeps) {
       )
     }
     const states = await deps.modules.getModuleStates(orgId)
-    if (states[REPORT_SOURCE_MODULES[reportKey]] !== "enabled") {
+    // Primary source plus any additional derivation inputs
+    // (absence: hr_attendance + hr_leave, D-REP-10).
+    const sources = [
+      REPORT_SOURCE_MODULES[reportKey],
+      ...(REPORT_ADDITIONAL_SOURCE_MODULES[reportKey] ?? []),
+    ]
+    if (sources.some((source) => states[source] !== "enabled")) {
       return sourceDisabled()
     }
     return { ok: true as const, value: true as const }
@@ -296,10 +303,18 @@ export function createReportsService(deps: ReportsServiceDeps) {
     const reports = await Promise.all(
       REPORT_KEYS.map(async (reportKey) => {
         const sourceModule = REPORT_SOURCE_MODULES[reportKey]
+        // Availability names every derivation input, not only the
+        // primary source: absence with hr_leave off is
+        // SOURCE_MODULE_DISABLED in the catalog exactly as its
+        // endpoint refuses (CI fix round 3).
+        const sources = [
+          sourceModule,
+          ...(REPORT_ADDITIONAL_SOURCE_MODULES[reportKey] ?? []),
+        ]
         const availability =
           reportKey === "payroll_cost"
             ? ("SOURCE_UNAVAILABLE" as const)
-            : states[sourceModule] === "enabled"
+            : sources.every((source) => states[source] === "enabled")
               ? ("AVAILABLE" as const)
               : ("SOURCE_MODULE_DISABLED" as const)
         return {
@@ -551,10 +566,10 @@ export function createReportsService(deps: ReportsServiceDeps) {
     orgId: string,
     query: ReportQuery
   ): Promise<Outcome<AbsenceReportResponse>> {
+    // assertReportAccess gates BOTH absence inputs (hr_attendance
+    // + hr_leave via REPORT_ADDITIONAL_SOURCE_MODULES).
     const access = await assertReportAccess(actorId, orgId, "absence")
     if (!access.ok) return access
-    const states = await deps.modules.getModuleStates(orgId)
-    if (states["hr_leave"] !== "enabled") return sourceDisabled()
     const today = await todayFor(orgId)
     const to = query.to ?? query.asOf ?? today
     const from = query.from ?? monthStartOf(to)

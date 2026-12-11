@@ -59,6 +59,40 @@ describe("reports service", () => {
     }
   })
 
+  it("absence with hr_leave off refuses and catalogs source-off (D-REP-10)", async () => {
+    const { service, modules } = build()
+    modules.setState("hr_leave", "disabled")
+    // Approved leave is an absence input: refuse rather than
+    // classify approved-leave days as absent, and the catalog must
+    // say so instead of AVAILABLE (CI fix round 3).
+    const result = await service.getAbsence(ACTOR, ORG, query)
+    expect(result.success).toBe(false)
+    if (!result.success) {
+      expect(result.error).toBe("HR_REPORT_SOURCE_MODULE_DISABLED")
+    }
+    const catalog = await service.getCatalog(ACTOR, ORG)
+    expect(catalog.success).toBe(true)
+    if (catalog.success) {
+      expect(
+        catalog.data.reports.find((r) => r.reportKey === "absence")?.source
+          .availability
+      ).toBe("SOURCE_MODULE_DISABLED")
+      expect(
+        catalog.data.reports.find((r) => r.reportKey === "headcount")
+          ?.source.availability
+      ).toBe("AVAILABLE")
+    }
+    const widget = await service.getWidgetData(ACTOR, ORG, "hr_absence", {
+      from: "2026-06-01",
+      to: "2026-06-15",
+      today: "2026-06-15",
+    })
+    expect(widget.success).toBe(false)
+    if (!widget.success) {
+      expect(widget.error).toBe("HR_REPORT_SOURCE_MODULE_DISABLED")
+    }
+  })
+
   it("catalog marks payroll unavailable and per-report permission", async () => {
     const { service, permissions } = build()
     permissions.setAllow(false).allow(P.READ, P.READ_HEADCOUNT)
