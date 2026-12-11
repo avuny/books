@@ -1,4 +1,5 @@
 export * from "./calculator.js"
+export * from "./classification.js"
 export * from "./constants.js"
 export * from "./errors.js"
 export * from "./schemas.js"

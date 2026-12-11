@@ -4,7 +4,7 @@ import type { Tx } from "@avuny/db"
 import { createTaxService } from "./tax.service.js"
 import type { TaxAction, TaxRepository } from "./tax.types.js"
 import { pickEffectiveRate, planRateInsert, type RateWindow } from "./tax.rates.js"
-import { resolveRule } from "./tax.resolve.js"
+import { resolveRule } from "@avuny/contracts/tax"
 
 /** TEST rates only, not statutory figures. */
 const TEST_RATE_10 = 1000
