@@ -36,6 +36,7 @@ import type purchaseReceiptEn from "./locales/purchase-receipt/en.json"
 import type purchaseReturnEn from "./locales/purchase-return/en.json"
 import type purchaseShipmentEn from "./locales/purchase-shipment/en.json"
 import type recruitmentEn from "./locales/recruitment/en.json"
+import type reportsEn from "./locales/reports/en.json"
 import type roleEn from "./locales/role/en.json"
 import type salesCreditNoteEn from "./locales/sales-credit-note/en.json"
 import type salesDeliveryEn from "./locales/sales-delivery/en.json"
@@ -93,6 +94,7 @@ type PurchaseReceiptMessages = typeof purchaseReceiptEn
 type PurchaseReturnMessages = typeof purchaseReturnEn
 type PurchaseShipmentMessages = typeof purchaseShipmentEn
 type RecruitmentMessages = typeof recruitmentEn
+type ReportsMessages = typeof reportsEn
 type RoleMessages = typeof roleEn
 type SalesCreditNoteMessages = typeof salesCreditNoteEn
 type SalesDeliveryMessages = typeof salesDeliveryEn
@@ -170,6 +172,7 @@ declare module "i18next" {
       "purchase-shipment": PurchaseShipmentMessages
       purchaseShipment: PurchaseShipmentMessages
       recruitment: RecruitmentMessages
+      reports: ReportsMessages
       role: RoleMessages
       "sales-credit-note": SalesCreditNoteMessages
       salesCreditNote: SalesCreditNoteMessages
