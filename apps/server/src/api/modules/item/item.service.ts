@@ -9,6 +9,7 @@ import {
   type ItemOffsetListResponse,
   type ItemSaleOption,
   type ItemSaleOptionsQuery,
+  type ItemUnitsResponse,
   type OptionListQuery,
   type OptionListResponse,
   type PermissionKey,
@@ -27,6 +28,7 @@ import {
 } from "./item-opening-stock.rules.js"
 import { postOpeningStock } from "./item-opening-stock.js"
 import { checkExistingOpeningRow, existingOpeningSourceId, type ExistingOpeningRow } from "./existing-opening-stock.rules.js"
+import { buildItemUnits } from "./item-units.rules.js"
 import { itemRules, type UnitSource } from "./item.rules.js"
 import { DummyItemActivityLog, DummyPermissionChecker, DummyStockHistory } from "./testing.js"
 import type { ItemServiceDeps } from "./item.types.js"
@@ -154,6 +156,28 @@ export function createItemService(deps: ItemServiceDeps) {
   }
 
   return {
+    /**
+     * The units a document line may name for this item, with the provenance of each factor (#568).
+     * Read-only: nothing here decides what a line stores, the document services do.
+     */
+    async units(
+      orgId: string,
+      itemId: string,
+      actorId?: string
+    ): Promise<Result<ItemUnitsResponse, Code>> {
+      if (actorId && !(await can(actorId, "read:item", orgId))) return forbidden()
+      const facts = await repo.findUnitFacts(orgId, itemId)
+      if (!facts) return fail({ error: Err.ITEM_NOT_FOUND, msg: MSG.notFound })
+      return ok({
+        itemId,
+        units: buildItemUnits({
+          baseUnit: facts.baseUnit,
+          collectionUnits: facts.collectionUnits,
+          globalConversions: facts.globalConversions,
+        }),
+      })
+    },
+
     async list(
       orgId: string,
       query: ItemOffsetListQuery,

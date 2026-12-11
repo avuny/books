@@ -1,4 +1,5 @@
 import { and, asc, eq, ilike, inArray, ne, or, sql, type SQL } from "drizzle-orm"
+import { alias } from "drizzle-orm/pg-core"
 import {
   batches,
   inventoryCostLayers,
@@ -9,6 +10,7 @@ import {
   itemUnitMigrations,
   itemUnitPrices,
   items,
+  unitConversions,
   unitCollectionUnits,
   units,
   warehouses,
@@ -62,6 +64,14 @@ export type SaleOptionRow = {
   stockOnHand: string | null
   units: { unit: Unit; factor: string; sellingPrice: string | null }[]
 }
+/** What the units lookup needs: the item's mode, its base unit, its collection and its global rules. */
+export type ItemUnitFacts = {
+  item: { id: string; baseUnitId: string; unitCollectionId: string | null; unitMode: string }
+  baseUnit: Unit
+  collectionUnits: { unit: Unit; factor: string }[] | null
+  globalConversions: { fromUnitId: string; toUnitId: string; factor: string; fromUnit: Unit; toUnit: Unit }[]
+}
+
 export type ItemWriteResult =
   | { ok: true; row: Item }
   | { ok: false; reason: "name_taken" | "sku_taken" | "barcode_taken" | "not_found" }
@@ -233,6 +243,61 @@ export function createItemRepository({ db }: { db: DB }) {
         .where(and(eq(items.orgId, orgId), eq(items.id, id)))
         .limit(1)
       return row ?? null
+    },
+
+    /** The units an item may be named in, with the facts the lookup rule needs (#568). */
+    async findUnitFacts(orgId: string, itemId: string, tx?: Tx): Promise<ItemUnitFacts | null> {
+      const [row] = await exec(tx)
+        .select({ item: items, unit: units })
+        .from(items)
+        .innerJoin(units, eq(units.id, items.baseUnitId))
+        .where(and(eq(items.orgId, orgId), eq(items.id, itemId)))
+        .limit(1)
+      if (!row) return null
+      const collectionUnits = row.item.unitCollectionId
+        ? await exec(tx)
+            .select({ unit: units, factor: unitCollectionUnits.conversionFactor })
+            .from(unitCollectionUnits)
+            .innerJoin(units, eq(units.id, unitCollectionUnits.unitId))
+            .where(eq(unitCollectionUnits.unitCollectionId, row.item.unitCollectionId))
+        : null
+      // A collection item never consults global rules, so the read is skipped for it.
+      const fromUnits = alias(units, "from_unit")
+      const toUnits = alias(units, "to_unit")
+      const globalConversions = row.item.unitCollectionId
+        ? []
+        : await exec(tx)
+            .select({
+              fromUnitId: unitConversions.fromUnitId,
+              toUnitId: unitConversions.toUnitId,
+              factor: unitConversions.factor,
+              fromUnit: fromUnits,
+              toUnit: toUnits,
+            })
+            .from(unitConversions)
+            .innerJoin(fromUnits, eq(fromUnits.id, unitConversions.fromUnitId))
+            .innerJoin(toUnits, eq(toUnits.id, unitConversions.toUnitId))
+            .where(
+              and(
+                eq(unitConversions.orgId, orgId),
+                eq(unitConversions.isActive, true),
+                or(
+                  eq(unitConversions.fromUnitId, row.item.baseUnitId),
+                  eq(unitConversions.toUnitId, row.item.baseUnitId)
+                )
+              )
+            )
+      return {
+        item: {
+          id: row.item.id,
+          baseUnitId: row.item.baseUnitId,
+          unitCollectionId: row.item.unitCollectionId ?? null,
+          unitMode: row.item.unitMode,
+        },
+        baseUnit: row.unit,
+        collectionUnits,
+        globalConversions,
+      }
     },
 
     async findDetail(orgId: string, id: string, tx?: Tx): Promise<ItemRow | null> {
