@@ -7,6 +7,7 @@ import {
   inviteMember,
   registerAccount,
   setModule,
+  switchModuleOff,
   uniqueId,
   type Account,
 } from "../support/api.ts"
@@ -55,7 +56,11 @@ const tDashboardAr = copyLocale("dashboard", "ar")
 // legs, and the widgets' partial-scope label, are fake-covered in
 // the server spec tests meanwhile; the AC3 journey therefore proves
 // value / real-zero / failure live and names partial as not
-// seedable until #464.
+// seedable until #464. AC3 failure is a genuine load failure
+// (route-interception 500 on the widget endpoint, dashboard-retry
+// precedent): a widget whose source module is off is omitted from
+// the layout (D-REP-13), not an error card, and the journey asserts
+// that absence distinctly from both zero and failure.
 //
 // Screenshots: one en + ar pair per acceptance criterion and one
 // each for the report set, the disabled gate and the Viewer hub
@@ -441,7 +446,19 @@ async function snapVariants(
     )
     await variantPage.close()
   }
-  await page.evaluate(() => localStorage.setItem("i18nextLng", "en"))
+  // Reset the shared locale. The shared page may never have
+  // navigated (the Viewer journey drives a member page and only
+  // photographs variants), leaving it on about:blank where
+  // localStorage access throws SecurityError; ensure an origin
+  // first, on a throwaway page so the shared page is undisturbed.
+  if (/^https?:/.test(page.url())) {
+    await page.evaluate(() => localStorage.setItem("i18nextLng", "en"))
+  } else {
+    const resetPage = await page.context().newPage()
+    await resetPage.goto(`/organization/${orgId}`)
+    await resetPage.evaluate(() => localStorage.setItem("i18nextLng", "en"))
+    await resetPage.close()
+  }
 }
 
 const REPORT_KEYS = [
@@ -645,10 +662,20 @@ test.describe("hr reports (real browser, real API, real database)", () => {
           }),
       ).toBeVisible()
     }
-    // Headcount is the default report: totals and movement on screen.
+    // Headcount is the default report: totals on screen, and the
+    // movement for the same 30-day period once it is filled in
+    // (no period means no movement window, D-REP-8). The From/To
+    // date inputs are addressed by role: a bare getByLabel("To")
+    // also matches the sidebar rail's "Toggle Sidebar" button.
     await expect(summaryValue(page, t("summary.totalHeadcount"))).toHaveText(
       "3",
     )
+    await page
+      .getByRole("textbox", { name: t("filters.from"), exact: true })
+      .fill(orgDate(-30))
+    await page
+      .getByRole("textbox", { name: t("filters.to"), exact: true })
+      .fill(orgDate(0))
     await expect(summaryValue(page, t("summary.hires"))).toHaveText("2")
     await expect(summaryValue(page, t("summary.terminations"))).toHaveText(
       "1",
@@ -1058,8 +1085,12 @@ test.describe("hr reports (real browser, real API, real database)", () => {
 
     await openHub(page, org.id)
     await selectReport(page, t, "absence")
-    await page.getByLabel(t("filters.from")).fill(workingDays[0])
-    await page.getByLabel(t("filters.to")).fill(orgDate(0))
+    await page
+      .getByRole("textbox", { name: t("filters.from"), exact: true })
+      .fill(workingDays[0])
+    await page
+      .getByRole("textbox", { name: t("filters.to"), exact: true })
+      .fill(orgDate(0))
     await expect(summaryValue(page, t("columns.expectedDays"))).toHaveText(
       String(expectedDays),
     )
@@ -1146,7 +1177,9 @@ test.describe("hr reports (real browser, real API, real database)", () => {
       noSensitive.accessToken,
     )
     expect(refused.status).toBe(403)
-    expect(refused.code).toBe("HR_REPORT_FORBIDDEN")
+    // A missing permission leg is the permission layer's own code;
+    // HR_REPORT_FORBIDDEN is the scope denial (contracts errors).
+    expect(refused.code).toBe("ROLE_PERMISSION_DENIED")
     expectNoSensitiveFields(refused.text)
     expect(refused.text).not.toContain("amountMinor")
     const exportRefused = await apiGetExpectError(
@@ -1155,6 +1188,7 @@ test.describe("hr reports (real browser, real API, real database)", () => {
       noSensitive.accessToken,
     )
     expect(exportRefused.status).toBe(403)
+    expect(exportRefused.code).toBe("ROLE_PERMISSION_DENIED")
     expect(exportRefused.text).not.toContain("amountMinor")
 
     const memberPage = await pageAs(page, noSensitive)
@@ -1324,13 +1358,23 @@ test.describe("hr reports (real browser, real API, real database)", () => {
       "0",
     )
 
-    // Failure: switching the absence source module off fails that
-    // widget with its error state (D-REP-7/13) while headcount
-    // still answers its real zero — failure never reads as zero.
-    await setModule(request, account, zeroOrg.id, "hr_attendance", false)
+    // Failure: a genuine load failure of a listed widget (500 on
+    // the widget endpoint, dashboard-retry precedent) renders the
+    // error state with retry, while headcount still answers its
+    // real zero — failure never reads as zero. A source module
+    // being off is NOT this state any more (see below).
+    const absencePattern = `**/api/dashboard/organizations/${zeroOrg.id}/widgets/hr_absence*`
+    await page.context().route(absencePattern, (route) =>
+      route.fulfill({
+        status: 500,
+        contentType: "application/json",
+        body: JSON.stringify({ success: false }),
+      }),
+    )
     await page.reload()
     const failedAbsence = page.getByTestId("kpi-hr_absence")
     await expect(failedAbsence).toBeVisible()
+    await expect(failedAbsence).toHaveAttribute("data-state", "error")
     await expect(failedAbsence.getByRole("alert")).toBeVisible()
     await expect(failedAbsence).toContainText(tDashboard("ui.error"))
     await expect(page.getByTestId("kpi-hr_headcount")).toContainText("0")
@@ -1358,8 +1402,39 @@ test.describe("hr reports (real browser, real API, real database)", () => {
         ).toContainText("0")
       },
     )
-    // Restore the source module so the org is left as arranged.
-    await setModule(request, account, zeroOrg.id, "hr_attendance", true)
+
+    // Recovery: the same card retries into its real zero.
+    await page.context().unroute(absencePattern)
+    await failedAbsence
+      .getByRole("button", { name: tDashboard("ui.retry") })
+      .click()
+    await expect(failedAbsence).toHaveAttribute("data-state", "ready")
+    await expect(failedAbsence).toContainText("0")
+    await expect(failedAbsence.getByRole("alert")).toHaveCount(0)
+
+    // Source off is a fourth, distinct outcome: switching hr_leave
+    // off (dependents first, via the support helper) omits the
+    // leave-liability widget from the layout entirely — no error
+    // card, no fabricated zero — while the other HR widgets keep
+    // answering. The hub catalog still names the source off.
+    await switchModuleOff(request, account, zeroOrg.id, "hr_leave")
+    await page.reload()
+    await expect(
+      page.getByRole("heading", {
+        level: 1,
+        name: tDashboard("ui.title"),
+      }),
+    ).toBeVisible()
+    await page.waitForLoadState("networkidle")
+    await expect(page.getByTestId("kpi-hr_leave_liability")).toHaveCount(0)
+    await expect(page.getByTestId("kpi-hr_headcount")).toContainText("0")
+    await expect(page.getByTestId("kpi-hr_absence")).toContainText("0")
+    await expect(
+      page.locator('[data-state="error"], [data-state="loading"]'),
+    ).toHaveCount(0)
+    // Restore the source module; dependents the helper switched off
+    // stay off in this disposable org.
+    await setModule(request, account, zeroOrg.id, "hr_leave", true)
   })
 
   test("module gate: hr_reports off hides sidebar and widgets and the route refuses, re-enable restores", async ({
@@ -1443,6 +1518,9 @@ test.describe("hr reports (real browser, real API, real database)", () => {
         ).toBeVisible()
         await expect(
           variantPage.getByText(tt("states.errorTitle")),
+        ).toBeVisible()
+        await expect(
+          variantPage.getByText(tt("errors.HR_REPORT_MODULE_DISABLED")),
         ).toBeVisible()
       },
     )

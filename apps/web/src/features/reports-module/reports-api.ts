@@ -125,15 +125,22 @@ const KNOWN_REPORT_ERROR_CODES: ReadonlySet<string> = new Set(
 export function extractReportErrorCode(error: unknown): string | null {
   if (typeof error !== "object" || error === null) return null
   const record = error as Record<string, unknown>
+  // The API envelope carries the code at the top level
+  // ({ success: false, code, message, type }); the generated
+  // client surfaces that body under `data` (or axios-style
+  // `response.data`), so read `code` there too, not only a nested
+  // `error` — otherwise the localized refusal reason never renders.
+  const data = record.data as Record<string, unknown> | undefined
+  const responseData = (
+    record.response as Record<string, unknown> | undefined
+  )?.data as Record<string, unknown> | undefined
   const candidates: unknown[] = [
     record.code,
     record.error,
-    (record.data as Record<string, unknown> | undefined)?.error,
-    (
-      (record.response as Record<string, unknown> | undefined)?.data as
-        | Record<string, unknown>
-        | undefined
-    )?.error,
+    data?.code,
+    data?.error,
+    responseData?.code,
+    responseData?.error,
   ]
   for (const candidate of candidates) {
     if (typeof candidate === "string" && candidate) return candidate

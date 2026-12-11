@@ -348,7 +348,11 @@ export function createFakeEmployeeRepository(
       filter: EmployeeReportFilter & { from: string; to: string },
       _tx?: Tx
     ): Promise<{ hires: number; terminations: number }> {
-      const rows = reportRows(orgId, filter)
+      // DRAFT never counts as movement (D-REP-8), mirroring the
+      // Drizzle method: a draft's hire date is not a hire yet.
+      const rows = reportRows(orgId, filter).filter(
+        (r) => r.status !== "DRAFT"
+      )
       const inPeriod = (date: string | null) =>
         date !== null && date >= filter.from && date <= filter.to
       return {

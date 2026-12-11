@@ -43,6 +43,23 @@ describe("dashboard widget registry", () => {
     }
   })
 
+  it("HR widgets name their source module in requires (#476 D-REP-13)", () => {
+    // Source-off widgets are omitted from the layout, never error
+    // cards; every requires entry must be a real product module.
+    for (const widget of DASHBOARD_WIDGETS) {
+      for (const required of widget.requires ?? []) {
+        expect(PRODUCT_MODULE_KEYS, widget.id).toContain(required)
+      }
+    }
+    expect(getDashboardWidget("hr_headcount")?.requires).toEqual(["hr_core"])
+    expect(getDashboardWidget("hr_absence")?.requires).toEqual([
+      "hr_attendance",
+    ])
+    expect(getDashboardWidget("hr_leave_liability")?.requires).toEqual([
+      "hr_leave",
+    ])
+  })
+
   it("composite widgets need all of their inputs (SPEC composite rule)", () => {
     expect(getDashboardWidget("stock_snapshot")?.access).toEqual({
       mode: "all",

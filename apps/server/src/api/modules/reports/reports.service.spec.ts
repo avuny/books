@@ -71,6 +71,24 @@ describe("reports service", () => {
       expect(payroll?.source.availability).toBe("SOURCE_UNAVAILABLE")
       expect(payroll?.requiresSensitive).toBe(true)
       expect(payroll?.permitted).toBe(false)
+      // The payroll key alone does not permit: the sensitive leg is
+      // part of permitted (D-REP-4), so the hub locks the report.
+      permissions.allow(P.READ_PAYROLL_COST)
+      const oneLeg = await service.getCatalog(ACTOR, ORG)
+      if (oneLeg.success) {
+        expect(
+          oneLeg.data.reports.find((r) => r.reportKey === "payroll_cost")
+            ?.permitted
+        ).toBe(false)
+      }
+      permissions.allow(P.READ_SENSITIVE)
+      const bothLegs = await service.getCatalog(ACTOR, ORG)
+      if (bothLegs.success) {
+        expect(
+          bothLegs.data.reports.find((r) => r.reportKey === "payroll_cost")
+            ?.permitted
+        ).toBe(true)
+      }
       const headcount = result.data.reports.find(
         (r) => r.reportKey === "headcount"
       )

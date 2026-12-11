@@ -81,6 +81,26 @@ describe("extractReportErrorCode", () => {
     expect(extractReportErrorCode({ error: "HR_REPORT_FORBIDDEN" })).toBe(
       "HR_REPORT_FORBIDDEN",
     )
+    // The live envelope shape: top-level code under data /
+    // response.data (module-gate journey, CI fix round 2).
+    expect(
+      extractReportErrorCode({
+        status: 403,
+        data: { success: false, code: "HR_REPORT_MODULE_DISABLED" },
+      }),
+    ).toBe("HR_REPORT_MODULE_DISABLED")
+    expect(
+      extractReportErrorCode({
+        response: {
+          data: { success: false, code: "HR_REPORT_SOURCE_UNAVAILABLE" },
+        },
+      }),
+    ).toBe("HR_REPORT_SOURCE_UNAVAILABLE")
+    expect(
+      reportErrorMessageKey({
+        data: { success: false, code: "HR_REPORT_MODULE_DISABLED" },
+      }),
+    ).toBe("errors.HR_REPORT_MODULE_DISABLED")
     expect(extractReportErrorCode(new Error("boom"))).toBeNull()
     expect(extractReportErrorCode(null)).toBeNull()
   })

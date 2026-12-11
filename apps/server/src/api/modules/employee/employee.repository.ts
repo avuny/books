@@ -6,6 +6,7 @@ import {
   ilike,
   inArray,
   isNull,
+  ne,
   or,
   sql,
   type SQL,
@@ -474,7 +475,13 @@ export function createEmployeeRepository({ db }: { db: DB }) {
       }))
     },
 
-    /** Hires and terminations by hire/termination date in a period. */
+    /**
+     * Hires and terminations by hire/termination date in a period
+     * (D-REP-8). DRAFT employees never count: a draft's hire date
+     * is not a hire yet (the counted set excludes DRAFT), while an
+     * employee hired and terminated inside the period counts in
+     * both legs.
+     */
     async countMovementForReport(
       orgId: string,
       filter: EmployeeReportFilter & { from: string; to: string },
@@ -485,6 +492,7 @@ export function createEmployeeRepository({ db }: { db: DB }) {
       }
       const scoped = and(
         alive(orgId),
+        ne(hrEmployees.status, "DRAFT"),
         filter.employeeIds !== null
           ? inArray(hrEmployees.id, [...filter.employeeIds])
           : undefined,

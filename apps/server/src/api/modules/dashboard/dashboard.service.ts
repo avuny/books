@@ -162,7 +162,16 @@ export function createDashboardService({
     if (!(await repository.isOrgMember(orgId, userId))) return denied()
     const states = await repository.getModuleStates(orgId)
     const check = memoCheck(userId, orgId)
-    const candidates = registry.filter((w) => handlers[w.id] && states[w.product] === "enabled")
+    // A widget is listed only when its own product AND every source
+    // module it reads from (`requires`, HR reports D-REP-13) are
+    // enabled: a source-off widget is omitted, never a perpetual
+    // error card on a default dashboard.
+    const candidates = registry.filter(
+      (w) =>
+        handlers[w.id] &&
+        states[w.product] === "enabled" &&
+        (w.requires ?? []).every((m) => states[m] === "enabled")
+    )
     const allowed = await Promise.all(candidates.map((w) => grantedKeys(userId, orgId, w, check)))
     const widgets: DashboardLayout["widgets"] = candidates
       .filter((_, i) => allowed[i])
@@ -194,7 +203,10 @@ export function createDashboardService({
 
     // 3. Entitlement. The module's own API may still answer (route gating is not built yet).
     const states = await repository.getModuleStates(orgId)
-    if (states[widget.product] !== "enabled") {
+    if (
+      states[widget.product] !== "enabled" ||
+      (widget.requires ?? []).some((m) => states[m] !== "enabled")
+    ) {
       return fail({
         error: DashboardErrorCode.DASHBOARD_MODULE_NOT_ENABLED,
         msg: "This dashboard widget needs a module that is not enabled",

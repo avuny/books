@@ -20,6 +20,19 @@ export interface DashboardWidgetSpec {
    * (W7, W11, W14) use `core` here and their handler checks each part's own module.
    */
   product: ProductModuleKey
+  /**
+   * Source product modules the widget reads from, beyond `product`
+   * itself (HR reports widgets, #476 D-REP-13: the absence widget
+   * reads hr_attendance, the leave-liability widget hr_leave). A
+   * widget whose source module is not `enabled` is omitted from the
+   * layout exactly like a widget whose own product is off — it must
+   * not sit on a default dashboard as a perpetual error card for a
+   * module the organization never switched on. The reports hub
+   * still names the unavailable source distinctly (catalog
+   * SOURCE_MODULE_DISABLED); the dashboard simply does not list
+   * the widget until its source is on.
+   */
+  requires?: readonly ProductModuleKey[]
   size: DashboardWidgetSize
 }
 
@@ -155,18 +168,21 @@ export const DASHBOARD_WIDGETS: readonly DashboardWidgetSpec[] = [
     // matching per-report key, both required; no money widget.
     access: all("read:hr-report", "read_headcount:hr-report"),
     product: "hr_reports",
+    requires: ["hr_core"],
     size: "kpi",
   },
   {
     id: "hr_absence",
     access: all("read:hr-report", "read_absence:hr-report"),
     product: "hr_reports",
+    requires: ["hr_attendance"],
     size: "kpi",
   },
   {
     id: "hr_leave_liability",
     access: all("read:hr-report", "read_leave_liability:hr-report"),
     product: "hr_reports",
+    requires: ["hr_leave"],
     size: "kpi",
   },
   {

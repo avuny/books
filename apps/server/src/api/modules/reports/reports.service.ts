@@ -307,11 +307,11 @@ export function createReportsService(deps: ReportsServiceDeps) {
           permissionKey: reportPermissionKey(reportKey),
           source: { module: sourceModule, availability },
           requiresSensitive: reportKey === "payroll_cost",
-          permitted: await can(
-            actorId,
-            reportPermissionKey(reportKey),
-            orgId
-          ),
+          // Permitted means the caller may open the report: for
+          // payroll cost that includes the sensitive leg (D-REP-4),
+          // so the hub renders it locked, not as a fetch refusal.
+          permitted: (await assertReportPermission(actorId, orgId, reportKey))
+            .ok,
         }
       })
     )

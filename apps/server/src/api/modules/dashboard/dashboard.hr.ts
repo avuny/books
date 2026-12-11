@@ -11,9 +11,15 @@ import type { WidgetHandler } from "./dashboard.service.js"
  * source-module gate and scope behave exactly as the report
  * endpoints.
  *
- * A source module that is off fails the widget with
- * HR_REPORT_SOURCE_MODULE_DISABLED — distinct from a real zero, so
- * the card renders its failure state, never a fabricated 0 (AC3).
+ * A widget whose source module is off is omitted from the layout
+ * by the dashboard service (`requires` in the contracts widget
+ * registry, D-REP-13) and a direct fetch answers
+ * DASHBOARD_MODULE_NOT_ENABLED — it never sits on a default
+ * dashboard as a perpetual error card, and never reads as a
+ * fabricated 0. The failure state (AC3) is for a genuine load
+ * failure of a listed widget. The reports service still refuses
+ * HR_REPORT_SOURCE_MODULE_DISABLED on its own endpoints, and the
+ * hub catalog names the unavailable source distinctly.
  * Scope-narrowed data carries envelope scope "partial" (the
  * reserved scope key protocol in dashboard.service.ts), and the
  * widget data shapes are exactly the web-fixed ones:

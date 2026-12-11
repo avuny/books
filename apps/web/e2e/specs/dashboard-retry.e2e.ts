@@ -11,6 +11,9 @@ test("dashboard widget failures show retry rather than plausible zeros, and reco
 }, testInfo) => {
   // Created without the suite's sales and purchasing switch, so this organization stays the fresh one
   // this spec describes: the attention, chart, stock and activity widgets, and no money widgets.
+  // The HR KPI widgets (#476) are listed too — hr_reports and its source modules are default-on
+  // for the owner — and the widgets/* failure injection hits them as well, so they error and
+  // recover through the same retry as every other card; they are asserted, not ignored.
   const org = await createOrganization(request, account, {
     switchOnModules: false,
   })
@@ -37,6 +40,8 @@ test("dashboard widget failures show retry rather than plausible zeros, and reco
   await expect(page.getByTestId("dashboard-grid")).toBeVisible()
   const cards = page.locator('[data-testid^="widget-"]')
   await expect(cards).toHaveCount(4)
+  const hrCards = page.locator('[data-testid^="kpi-hr_"]')
+  await expect(hrCards).toHaveCount(3)
   for (const id of [
     "attention",
     "main_chart",
@@ -44,6 +49,14 @@ test("dashboard widget failures show retry rather than plausible zeros, and reco
     "recent_activity",
   ]) {
     const card = page.getByTestId(`widget-${id}`)
+    await expect(card).toHaveAttribute("data-state", "error")
+    await expect(card.getByRole("alert")).toContainText(t("ui.error"))
+    await expect(
+      card.getByRole("button", { name: t("ui.retry") })
+    ).toBeVisible()
+  }
+  for (const id of ["hr_headcount", "hr_absence", "hr_leave_liability"]) {
+    const card = page.getByTestId(`kpi-${id}`)
     await expect(card).toHaveAttribute("data-state", "error")
     await expect(card.getByRole("alert")).toContainText(t("ui.error"))
     await expect(
@@ -62,6 +75,12 @@ test("dashboard widget failures show retry rather than plausible zeros, and reco
     "recent_activity",
   ]) {
     const card = page.getByTestId(`widget-${id}`)
+    await card.getByRole("button", { name: t("ui.retry") }).click()
+    await expect(card).toHaveAttribute("data-state", "ready")
+    await expect(card.getByRole("alert")).toHaveCount(0)
+  }
+  for (const id of ["hr_headcount", "hr_absence", "hr_leave_liability"]) {
+    const card = page.getByTestId(`kpi-${id}`)
     await card.getByRole("button", { name: t("ui.retry") }).click()
     await expect(card).toHaveAttribute("data-state", "ready")
     await expect(card.getByRole("alert")).toHaveCount(0)
