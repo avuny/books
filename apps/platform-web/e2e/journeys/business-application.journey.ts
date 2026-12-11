@@ -38,6 +38,9 @@ const COPY = {
   reason: "Reason for publishing",
   publish: "Publish version",
   revertReason: "Why revert (recorded in the audit log)",
+  draftNext: "Draft (becomes v1)",
+  draftAfterRevert: "Draft (becomes v2)",
+  revertTo: "Revert to v1",
 } as const
 
 type Step = { n: number; what: string; observed: string }
@@ -170,10 +173,14 @@ test("the editor validates, publishes and reverts a draft", async ({ page }) => 
 
   const applicationId = await seedApplication(page)
   await page.goto(`${APP_URL}/business-applications/${applicationId}`)
-  await expect(page.getByText(COPY.immutable)).toBeVisible({
+
+  // The draft the create opened is the version the panel starts on, so the first thing on screen is
+  // the draft chip rather than the immutable notice - that notice belongs to a published version
+  // and reading it here was my first mistake on this journey.
+  await expect(page.getByText(COPY.draftNext)).toBeVisible({
     timeout: STEP_TIMEOUT_MS,
   })
-  await record("opened the draft", "versions panel shows the draft", {
+  await record("opened the draft", COPY.draftNext, {
     page,
     name: "editor-draft",
   })
@@ -187,11 +194,9 @@ test("the editor validates, publishes and reverts a draft", async ({ page }) => 
     name: "editor-validated",
   })
 
-  await page
-    .getByLabel(COPY.reason, { exact: false })
-    .fill("Journey publish: the seeded composition is valid")
+  await page.getByLabel(COPY.reason).fill("Journey publish: the seeded composition is valid")
   await page.getByRole("button", { name: COPY.publish, exact: true }).click()
-  await expect(page.getByText(/v1\b/).first()).toBeVisible({
+  await expect(page.getByText(COPY.immutable)).toBeVisible({
     timeout: STEP_TIMEOUT_MS,
   })
   const published = (await page.locator("main").innerText())
@@ -203,15 +208,13 @@ test("the editor validates, publishes and reverts a draft", async ({ page }) => 
   })
 
   // Rollback: with nothing open, the panel offers a revert to the version just published, and the
-  // result is a new draft built from it rather than an edit of the published row.
-  await page
-    .getByRole("button", { name: /^Revert to v1$/ })
-    .click({ timeout: STEP_TIMEOUT_MS })
-  await page
-    .getByLabel(COPY.revertReason, { exact: false })
-    .fill("Journey revert: prove the published row is never edited")
-  await page.getByRole("button", { name: /^Revert to v1$/ }).last().click()
-  await expect(page.getByText(/Draft \(becomes v2\)/)).toBeVisible({
+  // result is a new draft built from it rather than an edit of the published row. The reason has to
+  // be typed before the button enables - it is what the audit row records.
+  await page.getByLabel(COPY.revertReason).fill(
+    "Journey revert: prove the published row is never edited"
+  )
+  await page.getByRole("button", { name: COPY.revertTo }).click()
+  await expect(page.getByText(COPY.draftAfterRevert)).toBeVisible({
     timeout: STEP_TIMEOUT_MS,
   })
   const reverted = (await page.locator("main").innerText())
