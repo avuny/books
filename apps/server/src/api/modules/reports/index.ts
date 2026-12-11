@@ -1,20 +1,19 @@
 /**
- * Reports module barrel (HR 14, #476): service, snapshot repository,
- * rules, permissions, canDisable, module facts, deps singletons and
- * testing fakes.
- *
- * There is deliberately no `reportsRoutes` export yet: the routes
- * stage adds `hono-routes/` (one file per endpoint under
- * `/organizations/{orgId}/hr/reports/...`) and the barrel export the
- * route codegen scans for, together with the routes.ts codegen
- * import/mount. A placeholder routes export would mount an empty
- * router and hide that the endpoints do not exist yet. The routes
- * stage uses the fixed operationIds (web model stand-in):
- * getHrReportCatalog, getHrHeadcountReport, getHrTurnoverReport,
- * getHrAbsenceReport, getHrLeaveLiabilityReport,
- * getHrPayrollCostReport, getHrCertificatesReport,
- * captureHrReportSnapshot, listHrReportSnapshots, exportHrReport.
+ * Reports module barrel (HR 14, #476): hono routes (10 endpoints
+ * under `/organizations/{orgId}/hr/reports/...`, mounted at
+ * `/reports` by the route codegen from the `reportsRoutes` export
+ * below), service, snapshot repository, rules, permissions,
+ * canDisable, module facts, deps singletons and testing fakes.
+ * OperationIds: getHrReportCatalog, getHrHeadcountReport,
+ * getHrTurnoverReport, getHrAbsenceReport,
+ * getHrLeaveLiabilityReport, getHrPayrollCostReport,
+ * getHrCertificatesReport, captureHrReportSnapshot,
+ * listHrReportSnapshots, exportHrReport.
  */
+export {
+  reportsRoutes,
+  createReportsRoutes,
+} from "./hono-routes/index.js"
 export {
   ReportErrorCode,
   reportsErrorsHttpMap,
