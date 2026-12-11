@@ -20,6 +20,9 @@
     "scripts",
     "metro.config.js",
     "babel.config.js",
-    "uniwind-types.d.ts"
-  ]
+    "uniwind-types.d.ts",
+    ".expo/types/**/*.ts",
+    "expo-env.d.ts"
+  ],
+  "extends": "expo/tsconfig.base"
 }
