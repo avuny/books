@@ -17,7 +17,7 @@ import { permissionChecker } from "../role/index.js"
 import { stockMovementService } from "../stock-movement/index.js"
 import { getWarehouseLocationService } from "../warehouse-location/index.js"
 import { createInventoryAdjustmentRepository } from "./inventory-adjustment.repository.js"
-import { createInventoryAdjustmentService } from "./inventory-adjustment.service.js"
+import { createInventoryAdjustmentService, divideDecimal } from "./inventory-adjustment.service.js"
 import type { InventoryAdjustmentService } from "./inventory-adjustment.service.js"
 import type {
   BatchPort,

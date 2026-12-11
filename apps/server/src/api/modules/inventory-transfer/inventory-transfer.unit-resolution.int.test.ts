@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest"
 import { and, eq, isNull, or } from "drizzle-orm"
-import { unitConversions, units, warehouseLocations } from "@avuny/db"
+import { inventoryTransferLines, unitConversions, units, warehouseLocations } from "@avuny/db"
 import {
   createTestApp,
   createUserWithOrganization,
@@ -116,8 +116,8 @@ describe("inventory transfer unit resolution (integration)", { timeout: 120_000 
     )
     await setConversion(w.org.id, "1000")
 
-    const created = expectOk(
-      await w.owner.api.post<{ lines: { baseUnitFactorSnapshot: string; factorSource: string; requestedBaseQty: string }[] }>(
+    expectOk(
+      await w.owner.api.post<{ id: string }>(
         `/inventoryTransfer/organizations/${w.org.id}/inventory-transfers`,
         {
           json: {
@@ -138,10 +138,17 @@ describe("inventory transfer unit resolution (integration)", { timeout: 120_000 
       ),
       201
     )
-    const [line] = created.lines
-    expect(line?.baseUnitFactorSnapshot).toBe("0.001")
-    expect(line?.factorSource).toBe("global")
-    expect(Number(line?.requestedBaseQty)).toBeCloseTo(0.5, 6)
+    const [stored] = await db
+      .select({
+        factor: inventoryTransferLines.baseUnitFactorSnapshot,
+        source: inventoryTransferLines.factorSource,
+        baseQty: inventoryTransferLines.requestedBaseQty,
+      })
+      .from(inventoryTransferLines)
+      .where(eq(inventoryTransferLines.orgId, w.org.id))
+    expect(stored?.factor).toBe("0.001")
+    expect(stored?.source).toBe("global")
+    expect(Number(stored?.baseQty)).toBeCloseTo(0.5, 6)
   })
 
   /**
@@ -149,7 +156,7 @@ describe("inventory transfer unit resolution (integration)", { timeout: 120_000 
    * A new organization may already carry a default rule between two system units, so any existing
    * pair in either direction is cleared first: the test owns the rule it asserts on.
    */
-  async function setConversion(orgId: string, factor: string, isActive = true) {
+  async function clearConversions(orgId: string) {
     await db
       .delete(unitConversions)
       .where(
@@ -161,6 +168,10 @@ describe("inventory transfer unit resolution (integration)", { timeout: 120_000 
           )
         )
       )
+  }
+
+  async function setConversion(orgId: string, factor: string, isActive = true) {
+    await clearConversions(orgId)
     await db.insert(unitConversions).values({ orgId, fromUnitId: unitA, toUnitId: unitB, factor, isActive })
   }
 
@@ -185,6 +196,7 @@ describe("inventory transfer unit resolution (integration)", { timeout: 120_000 
 
   it("still refuses a unit no conversion connects to the item", async () => {
     const { org, item } = await arrange()
+    await clearConversions(org.id)
     const resolved = await itemAdapter.resolveUnitConversion(org.id, item.id, unitB)
     expect(resolved).toEqual({ ok: false, reason: "unit_not_in_collection" })
   })
