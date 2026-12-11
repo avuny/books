@@ -63,6 +63,8 @@ import partyEn from "./locales/party/en.json" with { type: "json" }
 import partyAr from "./locales/party/ar.json" with { type: "json" }
 import paymentTermEn from "./locales/payment-term/en.json" with { type: "json" }
 import paymentTermAr from "./locales/payment-term/ar.json" with { type: "json" }
+import reportsEn from "./locales/reports/en.json" with { type: "json" }
+import reportsAr from "./locales/reports/ar.json" with { type: "json" }
 import performanceEn from "./locales/performance/en.json" with { type: "json" }
 import performanceAr from "./locales/performance/ar.json" with { type: "json" }
 import purchaseOrderEn from "./locales/purchase-order/en.json" with { type: "json" }
@@ -159,6 +161,7 @@ export const resources = {
         party: partyEn,
         "payment-term": paymentTermEn,
         paymentTerm: paymentTermEn,
+        reports: reportsEn,
         performance: performanceEn,
         "purchase-order": purchaseOrderEn,
         purchaseOrder: purchaseOrderEn,
@@ -243,6 +246,7 @@ export const resources = {
         party: partyAr,
         "payment-term": paymentTermAr,
         paymentTerm: paymentTermAr,
+        reports: reportsAr,
         performance: performanceAr,
         "purchase-order": purchaseOrderAr,
         purchaseOrder: purchaseOrderAr,
@@ -294,7 +298,7 @@ export function installRequestLanguage(): void {
   i18next.init({
     lng: "en",
     fallbackLng: "en",
-    ns: ["accounting", "activity", "admin", "assembly-cost-type", "assemblyCostType", "assembly-order", "assemblyOrder", "attendance", "auth", "batch", "bill-of-materials", "billOfMaterials", "campaign", "customer-payment", "customerPayment", "dashboard", "employee", "entitlement", "expenses", "geo", "inventory-adjustment", "inventoryAdjustment", "inventory-costing", "inventoryCosting", "inventory-transfer", "inventoryTransfer", "item", "item-category", "itemCategory", "lead", "leave", "onboarding", "opportunity", "org-structure", "orgStructure", "organization", "organization-invitation", "organizationInvitation", "organization-user", "organizationUser", "otp", "party", "payment-term", "paymentTerm", "performance", "purchase-order", "purchaseOrder", "purchase-receipt", "purchaseReceipt", "purchase-return", "purchaseReturn", "purchase-shipment", "purchaseShipment", "recruitment", "role", "sales-credit-note", "salesCreditNote", "sales-delivery", "salesDelivery", "sales-invoice", "salesInvoice", "sales-order", "salesOrder", "sidebar", "supplier-credit-note", "supplierCreditNote", "sync", "tax", "training", "unit", "unit-collection", "unitCollection", "unit-conversion", "unitConversion", "users", "vendor-bill", "vendorBill", "vendor-payment", "vendorPayment", "warehouse", "warehouse-location", "warehouseLocation"],
+    ns: ["accounting", "activity", "admin", "assembly-cost-type", "assemblyCostType", "assembly-order", "assemblyOrder", "attendance", "auth", "batch", "bill-of-materials", "billOfMaterials", "campaign", "customer-payment", "customerPayment", "dashboard", "employee", "entitlement", "expenses", "geo", "inventory-adjustment", "inventoryAdjustment", "inventory-costing", "inventoryCosting", "inventory-transfer", "inventoryTransfer", "item", "item-category", "itemCategory", "lead", "leave", "onboarding", "opportunity", "org-structure", "orgStructure", "organization", "organization-invitation", "organizationInvitation", "organization-user", "organizationUser", "otp", "party", "payment-term", "paymentTerm", "performance", "purchase-order", "purchaseOrder", "purchase-receipt", "purchaseReceipt", "purchase-return", "purchaseReturn", "purchase-shipment", "purchaseShipment", "recruitment", "reports", "role", "sales-credit-note", "salesCreditNote", "sales-delivery", "salesDelivery", "sales-invoice", "salesInvoice", "sales-order", "salesOrder", "sidebar", "supplier-credit-note", "supplierCreditNote", "sync", "tax", "training", "unit", "unit-collection", "unitCollection", "unit-conversion", "unitConversion", "users", "vendor-bill", "vendorBill", "vendor-payment", "vendorPayment", "warehouse", "warehouse-location", "warehouseLocation"],
     defaultNS: "otp",
     resources,
     interpolation: { escapeValue: false },
