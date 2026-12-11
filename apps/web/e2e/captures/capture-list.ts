@@ -246,6 +246,14 @@ export const EXTRA_CAPTURES = {
     screen: "inventory-adjustment-dialog",
     combos: ALL_COMBOS,
   },
+  // #1261: the same dialog with a batch-tracked item, a location and no batch chosen, so the row
+  // footer's "System quantity (location total)" label and its "Batch required" hint have pixels.
+  // Beside `inventory-adjustment-dialog` above, which photographs the empty form and the plain
+  // "System quantity" label, the pair is the comparison #994 is about.
+  inventoryAdjustmentDialogBatchRequired: {
+    screen: "inventory-adjustment-dialog-batch-required",
+    combos: ALL_COMBOS,
+  },
   dashboardOwner: { screen: "dashboard-owner", combos: DESKTOP_COMBOS },
   dashboardViewer: { screen: "dashboard-viewer", combos: DESKTOP_COMBOS },
   modulesBlocked: { screen: "modules-blocked", combos: ONE_COMBO },

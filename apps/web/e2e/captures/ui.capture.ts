@@ -355,14 +355,22 @@ async function captureScreens(
 
 async function captureAdjustmentDialog(
   browser: import("@playwright/test").Browser,
-  base: Base
+  base: Base,
+  inventory: Inventory
 ) {
   const { account, organization } = base
+  const { itemName, warehouseName, locationName } = inventory.adjustment
   // The adjustment dialog is where the counted quantity field lives, and #1190 changes what that
   // field does and what it is called, so the list and details captures above cannot show it. Opened
   // the way an operator opens it, from the list, in every locale, scheme and viewport the review
   // rule asks for, and scrolled to the field itself so a narrow screen photographs the label rather
   // than the top of the dialog.
+  //
+  // #1261: the same session then photographs the row footer with a batch-tracked item chosen and no
+  // batch picked. #994's claim is that a location total must not read like a batch quantity, and the
+  // empty form can only ever show the plain "System quantity" label, so the location-total label and
+  // the "Batch required" hint had unit coverage and no pixels. Both states come out of one context,
+  // so a reviewer sees them side by side from the same head.
   for (const locale of LOCALES) {
     const copyFor = copyLocale("inventory-adjustment", locale)
     for (const scheme of SCHEMES) {
@@ -411,6 +419,71 @@ async function captureAdjustmentDialog(
         })
         console.log(
           `captured ${locale} ${scheme} ${viewportName} inventory-adjustment-dialog (${size} bytes)`
+        )
+
+        // The batch-required state (#1261). The warehouse first: the location list and the stock
+        // snapshot both follow from it, and the form's default is the organization's first
+        // warehouse, which is not the one holding this item's stock.
+        const warehouseSelect = dialog.locator('[id="warehouseId"]')
+        await expect(warehouseSelect).toBeVisible({ timeout: READY_TIMEOUT_MS })
+        await warehouseSelect.click()
+        // Not exact: the picker's option carries the warehouse's name as the options endpoint returns
+        // it, which the module's own spec matches the same way.
+        await page
+          .getByRole("option", { name: warehouseName })
+          .first()
+          .click()
+
+        // The item picker is an async combobox: typed into, then chosen from a list portaled to the
+        // document body, so the option is not inside the dialog element.
+        const itemSearch = dialog.getByRole("combobox", {
+          name: copyFor("fields.item"),
+        })
+        await expect(itemSearch).toBeVisible({ timeout: READY_TIMEOUT_MS })
+        await itemSearch.click()
+        await itemSearch.fill(itemName)
+        await page.getByRole("option", { name: itemName }).first().click()
+
+        // Name the bin rather than trusting the form's default: the footer's figure is that bin's
+        // location total, and a bin holding nothing would photograph a zero and prove less.
+        const locationSelect = dialog.locator('[id="lines.0.locationId"]')
+        await expect(locationSelect).toBeVisible({ timeout: READY_TIMEOUT_MS })
+        await locationSelect.click()
+        await page
+          .getByRole("option", { name: locationName, exact: true })
+          .first()
+          .click()
+
+        // Both halves of #994, by their own copy: the relabelled figure and the hint that says why
+        // no batch quantity can be shown yet. Waiting on them means a run that renders neither
+        // fails here instead of saving a picture that looks like the plain footer.
+        const locationTotalLabel = dialog
+          .getByText(copyFor("fields.systemQuantityLocationTotal"), {
+            exact: false,
+          })
+          .first()
+        await expect(locationTotalLabel).toBeVisible({
+          timeout: READY_TIMEOUT_MS,
+        })
+        const batchHint = dialog
+          .getByText(copyFor("fields.batchRequired"), { exact: false })
+          .first()
+        await expect(batchHint).toBeVisible({ timeout: READY_TIMEOUT_MS })
+        await batchHint.scrollIntoViewIfNeeded()
+        await page.waitForTimeout(400)
+        const batchFile = `${locale}-${scheme}-${viewportName}-${EXTRA_CAPTURES.inventoryAdjustmentDialogBatchRequired.screen}.png`
+        await page.screenshot({ path: resolve(OUT, batchFile) })
+        const batchSize = (await stat(resolve(OUT, batchFile))).size
+        shots.push({
+          file: batchFile,
+          screen: EXTRA_CAPTURES.inventoryAdjustmentDialogBatchRequired.screen,
+          locale,
+          scheme,
+          viewport: viewportName,
+          bytes: batchSize,
+        })
+        console.log(
+          `captured ${locale} ${scheme} ${viewportName} inventory-adjustment-dialog-batch-required (${batchSize} bytes)`
         )
         await context.close()
       }
@@ -665,7 +738,7 @@ test("capture the tenant app: inventory operations", async () => {
     base,
     buildScreens(base, inventory, [...GROUP_SCREENS.operations])
   )
-  await captureAdjustmentDialog(browser, base)
+  await captureAdjustmentDialog(browser, base, inventory)
   await browser.close()
   await base.api.dispose()
 })
