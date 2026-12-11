@@ -3,10 +3,12 @@ import { and, eq, isNull } from "drizzle-orm"
 import {
   inventoryCostAllocations,
   inventoryCostEntries,
+  inventoryCostLayers,
   inventoryCostPools,
   inventoryItems,
   items,
   stockMovementLines,
+  stockMovements,
   units,
   warehouseLocations,
 } from "@avuny/db"
@@ -405,6 +407,89 @@ describe("transfer costing (integration, B0-07)", { timeout: 180_000 }, () => {
     const after = await a.poolOf()
     expect(Number(after!.onHandQty)).toBe(Number(poolBefore!.onHandQty) - 2)
     expect(Number(after!.totalValue)).toBe(Number(poolBefore!.totalValue) - 2000)
+  })
+
+  // 001's ask on #1303, and 002's: the service-level abort case runs on a fake port, so it shows the
+  // service stops, not that the writes it already made are rolled back. This case forces the state the
+  // abort exists for - a transit layer set that cannot cover the loss - inside a real transaction, fails
+  // the close-short, and then reads the database back to prove nothing from the failed attempt survived.
+  // Forcing the layers means reaching for the row: no application path produces this state, which is the
+  // whole reason the abort is an assertion rather than a branch.
+  it.skipIf(!realTx)("FIFO: a loss the transit layers cannot cover aborts the close-short and rolls every write back", async () => {
+    const a = await arrange("fifo")
+    await a.receive("10", "10000")
+    const { draft, dispatched, allocations } = await a.dispatchOnly("4")
+    await transfers.receive(a.owner.id, a.org.id, draft.id, {
+      lines: [{ allocationId: allocations[0]!.id, baseQuantity: "2" }],
+    })
+
+    const dispatchLineId = await a.movementLineId(dispatched.dispatchStockMovementId)
+    const [dispatchLine] = await db
+      .select({ toLocationId: stockMovementLines.toLocationId })
+      .from(stockMovementLines)
+      .where(eq(stockMovementLines.id, dispatchLineId))
+    const transitInventoryItemId = await a.invItemAt(dispatchLine!.toLocationId!)
+
+    // Two units are still in transit and their layers hold 2000. Leave one unit on the layer, so the loss
+    // of two cannot be covered and one unit's value would have nowhere to go.
+    const open = await costing.getLayersBySourceLine(a.org.id, dispatchLineId)
+    expect(open.reduce((sum, l) => sum + Number(l.remainingQty), 0)).toBe(2)
+    await db
+      .update(inventoryCostLayers)
+      // quantity() is numeric and reads back as a decimal string; money() is a bigint in number mode.
+      .set({ remainingQty: "1", remainingValue: 1000 })
+      .where(eq(inventoryCostLayers.id, open[0]!.id))
+
+    const snapshot = async () => {
+      const [transit] = await db
+        .select({ onHandQty: inventoryItems.onHandQty })
+        .from(inventoryItems)
+        .where(eq(inventoryItems.id, transitInventoryItemId))
+      const allocationsCount = (
+        await db
+          .select({ id: inventoryCostAllocations.id })
+          .from(inventoryCostAllocations)
+          .where(eq(inventoryCostAllocations.orgId, a.org.id))
+      ).length
+      const layersCount = (
+        await db
+          .select({ id: inventoryCostLayers.id })
+          .from(inventoryCostLayers)
+          .where(eq(inventoryCostLayers.orgId, a.org.id))
+      ).length
+      const movementsCount = (
+        await db
+          .select({ id: stockMovements.id })
+          .from(stockMovements)
+          .where(eq(stockMovements.orgId, a.org.id))
+      ).length
+      const detail = must(await transfers.get(a.owner.id, a.org.id, draft.id))
+      return {
+        onHandAtTransit: transit!.onHandQty,
+        allocations: allocationsCount,
+        layers: layersCount,
+        movements: movementsCount,
+        status: detail.status,
+        events: detail.events.length,
+        lostQty: detail.lines.flatMap((l) => l.allocations).find((x) => x.id === allocations[0]!.id)?.lostBaseQty,
+      }
+    }
+
+    const before = await snapshot()
+    // numeric reads back at the column's scale, so compare the value rather than its formatting.
+    expect(Number(before.onHandAtTransit)).toBe(2)
+
+    const res = await transfers.closeShort(a.owner.id, a.org.id, draft.id)
+    expect(res.success).toBe(false)
+    if (res.success) return
+    expect(res.error).toBe("INVENTORY_TRANSFER_POSTING_FAILED")
+
+    // Everything the failed attempt wrote inside the transaction is gone: the movement the loss posted, the
+    // on-hand it took from transit, the allocations and the layers it touched, the event, and the counters.
+    const after = await snapshot()
+    expect(after).toEqual(before)
+    // And the transfer is still open, so the operator can retry once the layer set is right.
+    expect(after.status).toBe("PARTIALLY_RECEIVED")
   })
 
   // R34, and it passes on `dev` today: dispatching more than the stock has refuses rather than
