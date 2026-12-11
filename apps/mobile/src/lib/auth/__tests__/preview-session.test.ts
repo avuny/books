@@ -39,6 +39,57 @@ const ORG_ID = "22222222-2222-4222-8222-222222222222"
 const MEMBERSHIP_ID = "33333333-3333-4333-8333-333333333333"
 const TOKEN = "preview-access-token"
 
+function authBody() {
+  return {
+    success: true,
+    data: {
+      user: {
+        id: USER_ID,
+        name: "Preview Owner",
+        identifier: "preview@example.com",
+        identifierType: "email",
+        avatarUrl: null,
+        platformRole: "user",
+      },
+      tokens: {
+        accessToken: TOKEN,
+        accessTokenExpiresAt: "2099-01-01T00:00:00.000Z",
+      },
+    },
+  }
+}
+
+function orgsBody() {
+  return {
+    success: true,
+    data: {
+      items: [
+        {
+          membershipId: MEMBERSHIP_ID,
+          orgId: ORG_ID,
+          code: "preview-org",
+          name: "Preview Org",
+          orgStatus: "active",
+          lastAccessedAt: null,
+        },
+      ],
+    },
+  }
+}
+
+/** The three build-time env vars the emulator workflow sets together. */
+function enablePreview() {
+  process.env.EXPO_PUBLIC_PREVIEW_SESSION = "1"
+  process.env.EXPO_PUBLIC_PREVIEW_IDENTIFIER = "preview@example.com"
+  process.env.EXPO_PUBLIC_PREVIEW_PASSWORD = "preview-password"
+}
+
+function disablePreview() {
+  delete process.env.EXPO_PUBLIC_PREVIEW_SESSION
+  delete process.env.EXPO_PUBLIC_PREVIEW_IDENTIFIER
+  delete process.env.EXPO_PUBLIC_PREVIEW_PASSWORD
+}
+
 /**
  * The hook talks to the API through XMLHttpRequest with
  * `responseType = "text"` (see previewRequest), so the stub is a tiny
@@ -183,9 +234,10 @@ describe("preview session hook", () => {
       spy.mockRestore()
     }
     const logged = lines.join("\n")
-    // A successful sign-in body carries the token. The probe may name the field; it may never
-    // print the value.
-    expect(logged).toContain("accessToken")
+    // A successful sign-in body carries the token. The probe logs the body's
+    // shape (key names and types, depth-capped in shapeOf so the tokens
+    // object itself is never opened); it may never print the value.
+    expect(logged).toContain('"tokens":"object"')
     expect(logged).not.toContain(TOKEN)
   })
 
