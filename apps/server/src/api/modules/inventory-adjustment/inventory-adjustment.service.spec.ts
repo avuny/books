@@ -506,6 +506,8 @@ describe("InventoryAdjustmentService", () => {
             ok: true,
             baseUnitId: unitId,
             factor: "1",
+            factorSource: "base" as const,
+            derivedFrom: null,
             tracksStock: true,
             isBatchTracked: true,
             allowNegativeStock: false,

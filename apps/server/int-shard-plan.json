@@ -69,6 +69,7 @@
     "src/api/modules/import-natural-keys.int.test.ts": 9.5,
     "src/api/modules/inventory-adjustment/inventory-adjustment.costing.int.test.ts": 13.8,
     "src/api/modules/inventory-adjustment/inventory-adjustment.repository.int.test.ts": 10.2,
+    "src/api/modules/inventory-adjustment/inventory-adjustment.unit-resolution.int.test.ts": 10.2,
     "src/api/modules/inventory-costing/inventory-costing.conversion.int.test.ts": 11.5,
     "src/api/modules/inventory-costing/inventory-costing.wac.int.test.ts": 14.6,
     "src/api/modules/inventory-costing/reports/reports.int.test.ts": 63.2,

@@ -226,6 +226,8 @@ export const dummyItemConversion: ItemConversionPort = {
       ok: true,
       baseUnitId: unitId,
       factor: "1",
+      factorSource: "base",
+      derivedFrom: null,
       tracksStock: true,
       isBatchTracked: false,
       allowNegativeStock: false,
