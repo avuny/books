@@ -87,7 +87,11 @@ describe("resolveLineTaxClassification precedence", () => {
 
   it("reports a group result as well as a code result", () => {
     const rules = [
-      rule("grp", 1, { resultTaxCodeId: null, resultTaxGroupId: "group-1" }),
+      rule("grp", 1, {
+        itemClassId: "item-class",
+        resultTaxCodeId: null,
+        resultTaxGroupId: "group-1",
+      }),
     ]
     const out = resolveLineTaxClassification(
       input({ itemClassId: "item-class" }),
