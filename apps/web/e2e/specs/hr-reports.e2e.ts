@@ -1258,7 +1258,20 @@ test.describe("hr reports (real browser, real API, real database)", () => {
     )
   })
 
-  test("AC3: dashboard HR widgets show values, a real zero, and a failure as three different states", async ({
+  // AC3 is two journeys, not one (CI fix round 4, e2e shard 2 job
+  // 150124575445): values in a seeded org, then zero / failure /
+  // recovery / source-off in a fresh org. As one test it arranged
+  // two organizations (each enableHrReports spawns the DB helper),
+  // loaded the dashboard three times on the shared page and four
+  // more times in snapVariants, and waited out the widget retry
+  // cycle three times — over the config's 90s test timeout on both
+  // attempts, dying inside the failure screenshot's alert wait
+  // after the same alert had already passed on the shared page.
+  // The interception pattern and the card's role="alert" error
+  // state were never the failure; the journey's clock was. Each
+  // half now fits the 90s budget the other journeys fit, with no
+  // assertion dropped between them.
+  test("AC3: dashboard HR widgets show values", async ({
     signedInPage: page,
     account,
     request,
@@ -1358,7 +1371,13 @@ test.describe("hr reports (real browser, real API, real database)", () => {
         ).toContainText("10")
       },
     )
+  })
 
+  test("AC3: dashboard HR widgets show a real zero, a failure with retry recovery, and source-off omission as different states", async ({
+    signedInPage: page,
+    account,
+    request,
+  }, testInfo) => {
     // Real zero: a fresh org with the modules on and nobody counted
     // renders 0 as a value, not as an error and not as loading.
     const zeroOrg = await createOrganization(request, account)
@@ -1393,8 +1412,18 @@ test.describe("hr reports (real browser, real API, real database)", () => {
     await page.reload()
     const failedAbsence = page.getByTestId("kpi-hr_absence")
     await expect(failedAbsence).toBeVisible()
-    await expect(failedAbsence).toHaveAttribute("data-state", "error")
-    await expect(failedAbsence.getByRole("alert")).toBeVisible()
+    // The error state is only reached after the widget query's two
+    // retries (dashboard-api retry count < 2, default 1s + 2s
+    // backoff) on top of sign-in bootstrap and the layout call
+    // (2-3s in parallel CI, dashboard-retry precedent), so the
+    // error assertions carry a 20s wait instead of the config's
+    // 15s expect default. The assertion itself is unchanged.
+    await expect(failedAbsence).toHaveAttribute("data-state", "error", {
+      timeout: 20_000,
+    })
+    await expect(failedAbsence.getByRole("alert")).toBeVisible({
+      timeout: 20_000,
+    })
     await expect(failedAbsence).toContainText(tDashboard("ui.error"))
     await expect(page.getByTestId("kpi-hr_headcount")).toContainText("0")
     await expect(
@@ -1410,9 +1439,14 @@ test.describe("hr reports (real browser, real API, real database)", () => {
       async (variantPage, _tt, locale) => {
         const td = locale === "ar" ? tDashboardAr : tDashboard
         await variantPage.goto(`/organization/${zeroOrg.id}`)
+        // Same 20s error-state budget as the shared page: a fresh
+        // variant page pays bootstrap + layout + the full retry
+        // cycle before the alert exists. The context-level route
+        // above intercepts variant pages too (same browser
+        // context), so the 500 applies here exactly as there.
         await expect(
           variantPage.getByTestId("kpi-hr_absence").getByRole("alert"),
-        ).toBeVisible()
+        ).toBeVisible({ timeout: 20_000 })
         await expect(
           variantPage.getByTestId("kpi-hr_absence"),
         ).toContainText(td("ui.error"))
@@ -1448,10 +1482,15 @@ test.describe("hr reports (real browser, real API, real database)", () => {
         name: tDashboard("ui.title"),
       }),
     ).toBeVisible()
-    await page.waitForLoadState("networkidle")
+    // No networkidle wait (CI fix round 4): it is a clock, not a
+    // signal, and any slow unrelated widget request holds it open.
+    // The headcount card answering its real zero is the positive
+    // proof the new layout rendered; only then do the count-0
+    // assertions below mean "omitted", not "not loaded yet".
+    await expect(page.getByTestId("kpi-hr_headcount")).toBeVisible()
+    await expect(page.getByTestId("kpi-hr_headcount")).toContainText("0")
     await expect(page.getByTestId("kpi-hr_leave_liability")).toHaveCount(0)
     await expect(page.getByTestId("kpi-hr_absence")).toHaveCount(0)
-    await expect(page.getByTestId("kpi-hr_headcount")).toContainText("0")
     await expect(
       page.locator('[data-state="error"], [data-state="loading"]'),
     ).toHaveCount(0)
