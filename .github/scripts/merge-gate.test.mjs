@@ -188,6 +188,14 @@ test("a head with no review record fails even when everything else is green", as
   assert.match(out.text, /No review record on head/)
 })
 
+test("the no-record failure names both accepted review-record header forms (#1174)", async () => {
+  const out = await run(pull())
+  assert.equal(out.conclusion, "failure")
+  assert.match(out.text, /No review record on head/)
+  assert.match(out.text, /Bot-NNN review/)
+  assert.match(out.text, /avuny-agent-NNN review/)
+})
+
 test("changes requested on the head fails", async () => {
   const out = await run(pull(), { reviews: [formalReview({ state: "CHANGES_REQUESTED" })] })
   assert.equal(out.conclusion, "failure")
