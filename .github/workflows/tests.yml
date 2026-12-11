@@ -15,9 +15,12 @@ on:
     branches: [main, dev]
   workflow_dispatch:
 
-# PRs cancel superseded runs. Pushes to dev and main are never cancelled, so every merge gets a finished result.
+# PRs cancel superseded runs. A push to dev or main gets its own group, keyed by its commit, so a
+# merge that lands while the previous push run is still queued does not replace it: sharing one group
+# per branch drops the queued run, and that merge then has no Tests result at all rather than a red
+# one (#1360).
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}${{ github.event_name == 'push' && format('-{0}', github.sha) || '' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
