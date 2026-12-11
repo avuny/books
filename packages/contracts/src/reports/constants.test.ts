@@ -73,5 +73,8 @@ describe("reports constants", () => {
       "hr_report.snapshot_captured"
     )
     expect(REPORT_AUDIT_EVENTS.EXPORTED).toBe("hr_report.exported")
+    expect(REPORT_AUDIT_EVENTS.SENSITIVE_READ).toBe(
+      "hr_report.sensitive_read"
+    )
   })
 })

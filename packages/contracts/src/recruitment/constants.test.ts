@@ -92,6 +92,7 @@ describe("recruitment constants (CT-ENUM)", () => {
       OFFER_DELETED: "hr_offer.deleted",
       OFFER_APPROVED: "hr_offer.approved",
       OFFER_OUTCOME_RECORDED: "hr_offer.outcome_recorded",
+      OFFER_SENSITIVE_READ: "hr_offer.sensitive_read",
     })
   })
 })

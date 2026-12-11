@@ -83,8 +83,8 @@ export type AttendanceWeekday = (typeof ATTENDANCE_WEEKDAYS)[number]
 // here — `as const satisfies Record<string, ActivityLogAction>` would
 // fail typecheck otherwise. Approving a correction logs
 // `hr_attendance.corrected` (REGISTRY.md §4 event note); `read_all` has
-// no event, like `read` and `read_sensitive` (D-HR-21 log not built,
-// D-EMP-3). Holiday calendars, overtime rules and corrections have
+// no event, like `read`. Holiday calendars, overtime rules and
+// corrections have
 // their own no-sidebar MODULES entries (hr_branch / hr_grade
 // precedent, server phase of #466), so their events typecheck here.
 // A correction request logs `hr_attendance_correction.created`; a

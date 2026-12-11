@@ -137,12 +137,15 @@ export type CertificateReportRowKind =
   (typeof CERTIFICATE_REPORT_ROW_KINDS)[number]
 
 // Audit events (D-REP-15). The action strings are derived from the
-// registry (modules/registry.ts) `create` / `export` actions on
-// hr_report; shipped names are permanent. Reads are never logged and
-// no sensitive values appear in metadata.
+// registry (modules/registry.ts) actions on hr_report; shipped names
+// are permanent. Ordinary reads are never logged and no sensitive
+// values appear in metadata. `SENSITIVE_READ` is the payroll-cost
+// sensitive read: it will log once payroll figures exist (#469);
+// nothing emits it yet (D-SEC-1/2, #464).
 export const REPORT_AUDIT_EVENTS = {
   SNAPSHOT_CAPTURED: "hr_report.snapshot_captured",
   EXPORTED: "hr_report.exported",
+  SENSITIVE_READ: "hr_report.sensitive_read",
 } as const satisfies Record<string, ActivityLogAction>
 
 // Bounds (D-REP-16, SPEC R5): every report is bounded by period and
