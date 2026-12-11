@@ -4,8 +4,8 @@
 |---|---|
 | Spec | [`SPEC.md`](./SPEC.md) |
 | Last updated | 2026-12-11 |
-| Current phase | R1 staged (contracts, registry, dashboard contracts, schema, docs) |
-| Tasks done | R1 staged; R2 server/web and R3 PR/CI/review not started |
+| Current phase | R2 web staged (reports hub, route, i18n, dashboard HR cards); R1 contracts/registry/schema on branch |
+| Tasks done | R1 on branch; R2 web staged; R2 server/e2e and R3 PR/CI/review not started |
 | Gates passed | Gate verified (below); no CI or screenshot evidence yet |
 
 ## How to use this file
@@ -20,13 +20,13 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked · `[-]` 
 - Branch `bot-007/hr-reports` off dev `eec22159927444da4e1cb6c017d61cc13fcfb0fb`. Starting comment #476 7621801309; design package #476 7621925890 (D-REP-1..16 defaults, building unless rotation objects).
 
 ## Next action
-> **R2** — server module `apps/server/src/api/modules/reports/` (ports over owning repositories, service, canDisable + module facts, 10 routes, server intl en/ar, int tests) and web `reports-module` + route `/hr/reports` + dashboard widget cards, per [`IMPLEMENTATION-PLAN.md`](./IMPLEMENTATION-PLAN.md). R1 is staged only: no repo tests, CI or screenshots have run for it yet.
+> **R2 server + e2e** — server module `apps/server/src/api/modules/reports/` (ports over owning repositories, service, canDisable + module facts, 10 routes with the operationIds fixed in `apps/web/src/api/model/reports.ts`, server intl en/ar, dashboard handlers returning the HR widget data shapes in `dashboard-hr-widgets.ts`, int tests) and e2e journeys + inspected en/ar screenshots, per [`IMPLEMENTATION-PLAN.md`](./IMPLEMENTATION-PLAN.md). R2 web is staged only: no repo tests, typecheck, CI, routeTree regeneration or screenshots have run for it yet.
 
 ## Status board
 | Phase | Title | Tasks | Gate | Status |
 |---|---|---|---|---|
 | R1 | Contracts, registry, dashboard contracts, schema, docs | contracts + wiring + registry + widgets + 2-table schema/migration + docs | locale parity, SQL ↔ snapshot cross-check, journal diff only the new entry | [~] staged, script-verified only |
-| R2 | Server, web, dashboard handlers/cards, e2e | server core + routes + int tests, web feature + route, widget handlers/cards, e2e journeys | int + e2e green on exact head, inspected en/ar screenshots | [ ] not started |
+| R2 | Server, web, dashboard handlers/cards, e2e | server core + routes + int tests, web feature + route, widget handlers/cards, e2e journeys | int + e2e green on exact head, inspected en/ar screenshots | [~] web staged; server/e2e not started |
 | R3 | PR, CI, review, merge | PR to dev, CI green, independent review record, merge by agent-001, evidence line on #476 | definition of done | [ ] not started |
 
 ## Tasks
@@ -39,6 +39,13 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked · `[-]` 
 | R1-4 | Dashboard contracts | widget ids `hr_headcount`/`hr_absence`/`hr_leave_liability`, KPI entries (product `hr_reports`, plain read + matching per-report key), dashboard locales en/ar, app-catalog widget details | [~] staged |
 | R1-5 | DB schema + migration | `hr_report_snapshots` + `hr_report_snapshot_entries`, schema index + relations, migration 0114 (PROVISIONAL — agent-001 allocates at merge) + snapshot transform + journal idx 114 | [~] staged |
 | R1-6 | Docs | this file, TEST-PLAN, IMPLEMENTATION-PLAN; HR PROGRESS/REGISTRY/NAV/CHANGELOG updated | [~] staged |
+
+### R2 — Web (staged)
+| ID | Task | Done when | Status |
+|---|---|---|---|
+| R2-W1 | Web feature `reports-module` | catalog-driven selector (locked/unavailable from catalog), period/as-of/department/HR-branch filters (org-structure options endpoints) + certificates withinDays, table/chart toggle with accessible bars, summary, empty/loading/error/unavailable/locked states, snapshot capture/list, CSV export download with refusal surfaced, cosmetic permission abilities, en/ar `reports` namespace, RTL logical utilities, keyboard operable, dark/light semantic tokens | [~] staged |
+| R2-W2 | Generated-client stand-in + route + i18n | `apps/web/src/api/model/reports.ts` (NOTE header, 10 fixed operationIds), thin route `/organization/$orgId/hr/reports/`, `reports` namespace in web i18n resources/ns list; routeTree NOT staged (generator, agent-001/010) | [~] staged |
+| R2-W3 | Dashboard HR cards | `hr_headcount`/`hr_absence`/`hr_leave_liability` data schemas, HR KPI card distinguishing loading/failure/real zero + partial scope, dashboard-page classification + icons | [~] staged |
 
 ## Decision log
 D-REP-1..16 are proposals implemented as defaults pending rotation review (design package #476 comment 7621925890), same precedent as D-REC/D-ONB/D-PERF/D-TRN.
@@ -71,3 +78,4 @@ D-REP-1..16 are proposals implemented as defaults pending rotation review (desig
 | Date | Task | Command | Result |
 |---|---|---|---|
 | 2026-12-11 | R1 staging | staged-text verification script (JSON validity, en/ar locale parity + error coverage, schema/migration/snapshot/journal consistency, registry/mode/app-catalog/sidebar/role-label completeness) | staged only — see PR/issue evidence for the run; repo tests, CI and screenshots have NOT run for R1 |
+| 2026-12-11 | R2 web staging | staged-text verification script (inventory, operationIds, permission keys, locale wiring, widget ids, no routeTree, hygiene) | staged only — repo tests, typecheck, CI, routeTree regeneration and screenshots have NOT run for R2 web |
