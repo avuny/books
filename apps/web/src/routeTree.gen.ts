@@ -106,6 +106,8 @@ import { Route as OrganizationOrgIdHrApplicantsIndexRouteImport } from './routes
 import { Route as OrganizationOrgIdHrApplicantsApplicantIdRouteImport } from './routes/organization/$orgId/hr/applicants/$applicantId'
 import { Route as OrganizationOrgIdHrAttendanceIndexRouteImport } from './routes/organization/$orgId/hr/attendance/index'
 import { Route as OrganizationOrgIdHrAttendanceRecordIdRouteImport } from './routes/organization/$orgId/hr/attendance/$recordId'
+import { Route as OrganizationOrgIdHrCertificationsIndexRouteImport } from './routes/organization/$orgId/hr/certifications/index'
+import { Route as OrganizationOrgIdHrCertificationsCertificationIdRouteImport } from './routes/organization/$orgId/hr/certifications/$certificationId'
 import { Route as OrganizationOrgIdHrChecklistsIndexRouteImport } from './routes/organization/$orgId/hr/checklists/index'
 import { Route as OrganizationOrgIdHrChecklistsChecklistInstanceIdRouteImport } from './routes/organization/$orgId/hr/checklists/$checklistInstanceId'
 import { Route as OrganizationOrgIdHrDepartmentsIndexRouteImport } from './routes/organization/$orgId/hr/departments/index'
@@ -135,6 +137,8 @@ import { Route as OrganizationOrgIdHrSettlementsIndexRouteImport } from './route
 import { Route as OrganizationOrgIdHrSettlementsSettlementIdRouteImport } from './routes/organization/$orgId/hr/settlements/$settlementId'
 import { Route as OrganizationOrgIdHrShiftsIndexRouteImport } from './routes/organization/$orgId/hr/shifts/index'
 import { Route as OrganizationOrgIdHrShiftsShiftIdRouteImport } from './routes/organization/$orgId/hr/shifts/$shiftId'
+import { Route as OrganizationOrgIdHrTrainingIndexRouteImport } from './routes/organization/$orgId/hr/training/index'
+import { Route as OrganizationOrgIdHrTrainingCourseIdRouteImport } from './routes/organization/$orgId/hr/training/$courseId'
 import { Route as OrganizationOrgIdPurchaseOrdersEditOrderIdRouteImport } from './routes/organization/$orgId/purchase-orders/edit.$orderId'
 import { Route as OrganizationOrgIdSalesOrdersEditOrderIdRouteImport } from './routes/organization/$orgId/sales-orders/edit.$orderId'
 import { Route as OrganizationOrgIdWarehousesWarehouseIdIndexRouteImport } from './routes/organization/$orgId/warehouses/$warehouseId/index'
@@ -710,6 +714,18 @@ const OrganizationOrgIdHrAttendanceRecordIdRoute =
     path: '/hr/attendance/$recordId',
     getParentRoute: () => OrganizationOrgIdRouteRoute,
   } as any)
+const OrganizationOrgIdHrCertificationsIndexRoute =
+  OrganizationOrgIdHrCertificationsIndexRouteImport.update({
+    id: '/hr/certifications/',
+    path: '/hr/certifications/',
+    getParentRoute: () => OrganizationOrgIdRouteRoute,
+  } as any)
+const OrganizationOrgIdHrCertificationsCertificationIdRoute =
+  OrganizationOrgIdHrCertificationsCertificationIdRouteImport.update({
+    id: '/hr/certifications/$certificationId',
+    path: '/hr/certifications/$certificationId',
+    getParentRoute: () => OrganizationOrgIdRouteRoute,
+  } as any)
 const OrganizationOrgIdHrChecklistsIndexRoute =
   OrganizationOrgIdHrChecklistsIndexRouteImport.update({
     id: '/hr/checklists/',
@@ -884,6 +900,18 @@ const OrganizationOrgIdHrShiftsShiftIdRoute =
     path: '/hr/shifts/$shiftId',
     getParentRoute: () => OrganizationOrgIdRouteRoute,
   } as any)
+const OrganizationOrgIdHrTrainingIndexRoute =
+  OrganizationOrgIdHrTrainingIndexRouteImport.update({
+    id: '/hr/training/',
+    path: '/hr/training/',
+    getParentRoute: () => OrganizationOrgIdRouteRoute,
+  } as any)
+const OrganizationOrgIdHrTrainingCourseIdRoute =
+  OrganizationOrgIdHrTrainingCourseIdRouteImport.update({
+    id: '/hr/training/$courseId',
+    path: '/hr/training/$courseId',
+    getParentRoute: () => OrganizationOrgIdRouteRoute,
+  } as any)
 const OrganizationOrgIdPurchaseOrdersEditOrderIdRoute =
   OrganizationOrgIdPurchaseOrdersEditOrderIdRouteImport.update({
     id: '/purchase-orders/edit/$orderId',
@@ -1036,6 +1064,7 @@ export interface FileRoutesByFullPath {
   '/organization/$orgId/data/export/history': typeof OrganizationOrgIdDataExportHistoryRoute
   '/organization/$orgId/hr/applicants/$applicantId': typeof OrganizationOrgIdHrApplicantsApplicantIdRoute
   '/organization/$orgId/hr/attendance/$recordId': typeof OrganizationOrgIdHrAttendanceRecordIdRoute
+  '/organization/$orgId/hr/certifications/$certificationId': typeof OrganizationOrgIdHrCertificationsCertificationIdRoute
   '/organization/$orgId/hr/checklists/$checklistInstanceId': typeof OrganizationOrgIdHrChecklistsChecklistInstanceIdRoute
   '/organization/$orgId/hr/departments/$departmentId': typeof OrganizationOrgIdHrDepartmentsDepartmentIdRoute
   '/organization/$orgId/hr/employees/$employeeId': typeof OrganizationOrgIdHrEmployeesEmployeeIdRoute
@@ -1049,6 +1078,7 @@ export interface FileRoutesByFullPath {
   '/organization/$orgId/hr/reviews/$reviewId': typeof OrganizationOrgIdHrReviewsReviewIdRoute
   '/organization/$orgId/hr/settlements/$settlementId': typeof OrganizationOrgIdHrSettlementsSettlementIdRoute
   '/organization/$orgId/hr/shifts/$shiftId': typeof OrganizationOrgIdHrShiftsShiftIdRoute
+  '/organization/$orgId/hr/training/$courseId': typeof OrganizationOrgIdHrTrainingCourseIdRoute
   '/organization/$orgId/purchase-orders/edit/$orderId': typeof OrganizationOrgIdPurchaseOrdersEditOrderIdRoute
   '/organization/$orgId/sales-orders/edit/$orderId': typeof OrganizationOrgIdSalesOrdersEditOrderIdRoute
   '/organization/$orgId/assembly-orders/reports/': typeof OrganizationOrgIdAssemblyOrdersReportsIndexRoute
@@ -1060,6 +1090,7 @@ export interface FileRoutesByFullPath {
   '/organization/$orgId/data/import/': typeof OrganizationOrgIdDataImportIndexRoute
   '/organization/$orgId/hr/applicants/': typeof OrganizationOrgIdHrApplicantsIndexRoute
   '/organization/$orgId/hr/attendance/': typeof OrganizationOrgIdHrAttendanceIndexRoute
+  '/organization/$orgId/hr/certifications/': typeof OrganizationOrgIdHrCertificationsIndexRoute
   '/organization/$orgId/hr/checklists/': typeof OrganizationOrgIdHrChecklistsIndexRoute
   '/organization/$orgId/hr/departments/': typeof OrganizationOrgIdHrDepartmentsIndexRoute
   '/organization/$orgId/hr/employees/': typeof OrganizationOrgIdHrEmployeesIndexRoute
@@ -1076,6 +1107,7 @@ export interface FileRoutesByFullPath {
   '/organization/$orgId/hr/reviews/': typeof OrganizationOrgIdHrReviewsIndexRoute
   '/organization/$orgId/hr/settlements/': typeof OrganizationOrgIdHrSettlementsIndexRoute
   '/organization/$orgId/hr/shifts/': typeof OrganizationOrgIdHrShiftsIndexRoute
+  '/organization/$orgId/hr/training/': typeof OrganizationOrgIdHrTrainingIndexRoute
   '/organization/$orgId/warehouses/$warehouseId/': typeof OrganizationOrgIdWarehousesWarehouseIdIndexRoute
   '/organization/$orgId/data/import/history/$jobId': typeof OrganizationOrgIdDataImportHistoryJobIdRoute
   '/organization/$orgId/hr/loans/advances/$expenseAdvanceId': typeof OrganizationOrgIdHrLoansAdvancesExpenseAdvanceIdRoute
@@ -1168,6 +1200,7 @@ export interface FileRoutesByTo {
   '/organization/$orgId/data/export/history': typeof OrganizationOrgIdDataExportHistoryRoute
   '/organization/$orgId/hr/applicants/$applicantId': typeof OrganizationOrgIdHrApplicantsApplicantIdRoute
   '/organization/$orgId/hr/attendance/$recordId': typeof OrganizationOrgIdHrAttendanceRecordIdRoute
+  '/organization/$orgId/hr/certifications/$certificationId': typeof OrganizationOrgIdHrCertificationsCertificationIdRoute
   '/organization/$orgId/hr/checklists/$checklistInstanceId': typeof OrganizationOrgIdHrChecklistsChecklistInstanceIdRoute
   '/organization/$orgId/hr/departments/$departmentId': typeof OrganizationOrgIdHrDepartmentsDepartmentIdRoute
   '/organization/$orgId/hr/employees/$employeeId': typeof OrganizationOrgIdHrEmployeesEmployeeIdRoute
@@ -1181,6 +1214,7 @@ export interface FileRoutesByTo {
   '/organization/$orgId/hr/reviews/$reviewId': typeof OrganizationOrgIdHrReviewsReviewIdRoute
   '/organization/$orgId/hr/settlements/$settlementId': typeof OrganizationOrgIdHrSettlementsSettlementIdRoute
   '/organization/$orgId/hr/shifts/$shiftId': typeof OrganizationOrgIdHrShiftsShiftIdRoute
+  '/organization/$orgId/hr/training/$courseId': typeof OrganizationOrgIdHrTrainingCourseIdRoute
   '/organization/$orgId/purchase-orders/edit/$orderId': typeof OrganizationOrgIdPurchaseOrdersEditOrderIdRoute
   '/organization/$orgId/sales-orders/edit/$orderId': typeof OrganizationOrgIdSalesOrdersEditOrderIdRoute
   '/organization/$orgId/assembly-orders/reports': typeof OrganizationOrgIdAssemblyOrdersReportsIndexRoute
@@ -1192,6 +1226,7 @@ export interface FileRoutesByTo {
   '/organization/$orgId/data/import': typeof OrganizationOrgIdDataImportIndexRoute
   '/organization/$orgId/hr/applicants': typeof OrganizationOrgIdHrApplicantsIndexRoute
   '/organization/$orgId/hr/attendance': typeof OrganizationOrgIdHrAttendanceIndexRoute
+  '/organization/$orgId/hr/certifications': typeof OrganizationOrgIdHrCertificationsIndexRoute
   '/organization/$orgId/hr/checklists': typeof OrganizationOrgIdHrChecklistsIndexRoute
   '/organization/$orgId/hr/departments': typeof OrganizationOrgIdHrDepartmentsIndexRoute
   '/organization/$orgId/hr/employees': typeof OrganizationOrgIdHrEmployeesIndexRoute
@@ -1208,6 +1243,7 @@ export interface FileRoutesByTo {
   '/organization/$orgId/hr/reviews': typeof OrganizationOrgIdHrReviewsIndexRoute
   '/organization/$orgId/hr/settlements': typeof OrganizationOrgIdHrSettlementsIndexRoute
   '/organization/$orgId/hr/shifts': typeof OrganizationOrgIdHrShiftsIndexRoute
+  '/organization/$orgId/hr/training': typeof OrganizationOrgIdHrTrainingIndexRoute
   '/organization/$orgId/warehouses/$warehouseId': typeof OrganizationOrgIdWarehousesWarehouseIdIndexRoute
   '/organization/$orgId/data/import/history/$jobId': typeof OrganizationOrgIdDataImportHistoryJobIdRoute
   '/organization/$orgId/hr/loans/advances/$expenseAdvanceId': typeof OrganizationOrgIdHrLoansAdvancesExpenseAdvanceIdRoute
@@ -1307,6 +1343,7 @@ export interface FileRoutesById {
   '/organization/$orgId/data/export/history': typeof OrganizationOrgIdDataExportHistoryRoute
   '/organization/$orgId/hr/applicants/$applicantId': typeof OrganizationOrgIdHrApplicantsApplicantIdRoute
   '/organization/$orgId/hr/attendance/$recordId': typeof OrganizationOrgIdHrAttendanceRecordIdRoute
+  '/organization/$orgId/hr/certifications/$certificationId': typeof OrganizationOrgIdHrCertificationsCertificationIdRoute
   '/organization/$orgId/hr/checklists/$checklistInstanceId': typeof OrganizationOrgIdHrChecklistsChecklistInstanceIdRoute
   '/organization/$orgId/hr/departments/$departmentId': typeof OrganizationOrgIdHrDepartmentsDepartmentIdRoute
   '/organization/$orgId/hr/employees/$employeeId': typeof OrganizationOrgIdHrEmployeesEmployeeIdRoute
@@ -1320,6 +1357,7 @@ export interface FileRoutesById {
   '/organization/$orgId/hr/reviews/$reviewId': typeof OrganizationOrgIdHrReviewsReviewIdRoute
   '/organization/$orgId/hr/settlements/$settlementId': typeof OrganizationOrgIdHrSettlementsSettlementIdRoute
   '/organization/$orgId/hr/shifts/$shiftId': typeof OrganizationOrgIdHrShiftsShiftIdRoute
+  '/organization/$orgId/hr/training/$courseId': typeof OrganizationOrgIdHrTrainingCourseIdRoute
   '/organization/$orgId/purchase-orders/edit/$orderId': typeof OrganizationOrgIdPurchaseOrdersEditOrderIdRoute
   '/organization/$orgId/sales-orders/edit/$orderId': typeof OrganizationOrgIdSalesOrdersEditOrderIdRoute
   '/organization/$orgId/assembly-orders/reports/': typeof OrganizationOrgIdAssemblyOrdersReportsIndexRoute
@@ -1331,6 +1369,7 @@ export interface FileRoutesById {
   '/organization/$orgId/data/import/': typeof OrganizationOrgIdDataImportIndexRoute
   '/organization/$orgId/hr/applicants/': typeof OrganizationOrgIdHrApplicantsIndexRoute
   '/organization/$orgId/hr/attendance/': typeof OrganizationOrgIdHrAttendanceIndexRoute
+  '/organization/$orgId/hr/certifications/': typeof OrganizationOrgIdHrCertificationsIndexRoute
   '/organization/$orgId/hr/checklists/': typeof OrganizationOrgIdHrChecklistsIndexRoute
   '/organization/$orgId/hr/departments/': typeof OrganizationOrgIdHrDepartmentsIndexRoute
   '/organization/$orgId/hr/employees/': typeof OrganizationOrgIdHrEmployeesIndexRoute
@@ -1347,6 +1386,7 @@ export interface FileRoutesById {
   '/organization/$orgId/hr/reviews/': typeof OrganizationOrgIdHrReviewsIndexRoute
   '/organization/$orgId/hr/settlements/': typeof OrganizationOrgIdHrSettlementsIndexRoute
   '/organization/$orgId/hr/shifts/': typeof OrganizationOrgIdHrShiftsIndexRoute
+  '/organization/$orgId/hr/training/': typeof OrganizationOrgIdHrTrainingIndexRoute
   '/organization/$orgId/warehouses/$warehouseId/': typeof OrganizationOrgIdWarehousesWarehouseIdIndexRoute
   '/organization/$orgId/data/import/history/$jobId': typeof OrganizationOrgIdDataImportHistoryJobIdRoute
   '/organization/$orgId/hr/loans/advances/$expenseAdvanceId': typeof OrganizationOrgIdHrLoansAdvancesExpenseAdvanceIdRoute
@@ -1447,6 +1487,7 @@ export interface FileRouteTypes {
     | '/organization/$orgId/data/export/history'
     | '/organization/$orgId/hr/applicants/$applicantId'
     | '/organization/$orgId/hr/attendance/$recordId'
+    | '/organization/$orgId/hr/certifications/$certificationId'
     | '/organization/$orgId/hr/checklists/$checklistInstanceId'
     | '/organization/$orgId/hr/departments/$departmentId'
     | '/organization/$orgId/hr/employees/$employeeId'
@@ -1460,6 +1501,7 @@ export interface FileRouteTypes {
     | '/organization/$orgId/hr/reviews/$reviewId'
     | '/organization/$orgId/hr/settlements/$settlementId'
     | '/organization/$orgId/hr/shifts/$shiftId'
+    | '/organization/$orgId/hr/training/$courseId'
     | '/organization/$orgId/purchase-orders/edit/$orderId'
     | '/organization/$orgId/sales-orders/edit/$orderId'
     | '/organization/$orgId/assembly-orders/reports/'
@@ -1471,6 +1513,7 @@ export interface FileRouteTypes {
     | '/organization/$orgId/data/import/'
     | '/organization/$orgId/hr/applicants/'
     | '/organization/$orgId/hr/attendance/'
+    | '/organization/$orgId/hr/certifications/'
     | '/organization/$orgId/hr/checklists/'
     | '/organization/$orgId/hr/departments/'
     | '/organization/$orgId/hr/employees/'
@@ -1487,6 +1530,7 @@ export interface FileRouteTypes {
     | '/organization/$orgId/hr/reviews/'
     | '/organization/$orgId/hr/settlements/'
     | '/organization/$orgId/hr/shifts/'
+    | '/organization/$orgId/hr/training/'
     | '/organization/$orgId/warehouses/$warehouseId/'
     | '/organization/$orgId/data/import/history/$jobId'
     | '/organization/$orgId/hr/loans/advances/$expenseAdvanceId'
@@ -1579,6 +1623,7 @@ export interface FileRouteTypes {
     | '/organization/$orgId/data/export/history'
     | '/organization/$orgId/hr/applicants/$applicantId'
     | '/organization/$orgId/hr/attendance/$recordId'
+    | '/organization/$orgId/hr/certifications/$certificationId'
     | '/organization/$orgId/hr/checklists/$checklistInstanceId'
     | '/organization/$orgId/hr/departments/$departmentId'
     | '/organization/$orgId/hr/employees/$employeeId'
@@ -1592,6 +1637,7 @@ export interface FileRouteTypes {
     | '/organization/$orgId/hr/reviews/$reviewId'
     | '/organization/$orgId/hr/settlements/$settlementId'
     | '/organization/$orgId/hr/shifts/$shiftId'
+    | '/organization/$orgId/hr/training/$courseId'
     | '/organization/$orgId/purchase-orders/edit/$orderId'
     | '/organization/$orgId/sales-orders/edit/$orderId'
     | '/organization/$orgId/assembly-orders/reports'
@@ -1603,6 +1649,7 @@ export interface FileRouteTypes {
     | '/organization/$orgId/data/import'
     | '/organization/$orgId/hr/applicants'
     | '/organization/$orgId/hr/attendance'
+    | '/organization/$orgId/hr/certifications'
     | '/organization/$orgId/hr/checklists'
     | '/organization/$orgId/hr/departments'
     | '/organization/$orgId/hr/employees'
@@ -1619,6 +1666,7 @@ export interface FileRouteTypes {
     | '/organization/$orgId/hr/reviews'
     | '/organization/$orgId/hr/settlements'
     | '/organization/$orgId/hr/shifts'
+    | '/organization/$orgId/hr/training'
     | '/organization/$orgId/warehouses/$warehouseId'
     | '/organization/$orgId/data/import/history/$jobId'
     | '/organization/$orgId/hr/loans/advances/$expenseAdvanceId'
@@ -1717,6 +1765,7 @@ export interface FileRouteTypes {
     | '/organization/$orgId/data/export/history'
     | '/organization/$orgId/hr/applicants/$applicantId'
     | '/organization/$orgId/hr/attendance/$recordId'
+    | '/organization/$orgId/hr/certifications/$certificationId'
     | '/organization/$orgId/hr/checklists/$checklistInstanceId'
     | '/organization/$orgId/hr/departments/$departmentId'
     | '/organization/$orgId/hr/employees/$employeeId'
@@ -1730,6 +1779,7 @@ export interface FileRouteTypes {
     | '/organization/$orgId/hr/reviews/$reviewId'
     | '/organization/$orgId/hr/settlements/$settlementId'
     | '/organization/$orgId/hr/shifts/$shiftId'
+    | '/organization/$orgId/hr/training/$courseId'
     | '/organization/$orgId/purchase-orders/edit/$orderId'
     | '/organization/$orgId/sales-orders/edit/$orderId'
     | '/organization/$orgId/assembly-orders/reports/'
@@ -1741,6 +1791,7 @@ export interface FileRouteTypes {
     | '/organization/$orgId/data/import/'
     | '/organization/$orgId/hr/applicants/'
     | '/organization/$orgId/hr/attendance/'
+    | '/organization/$orgId/hr/certifications/'
     | '/organization/$orgId/hr/checklists/'
     | '/organization/$orgId/hr/departments/'
     | '/organization/$orgId/hr/employees/'
@@ -1757,6 +1808,7 @@ export interface FileRouteTypes {
     | '/organization/$orgId/hr/reviews/'
     | '/organization/$orgId/hr/settlements/'
     | '/organization/$orgId/hr/shifts/'
+    | '/organization/$orgId/hr/training/'
     | '/organization/$orgId/warehouses/$warehouseId/'
     | '/organization/$orgId/data/import/history/$jobId'
     | '/organization/$orgId/hr/loans/advances/$expenseAdvanceId'
@@ -2456,6 +2508,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof OrganizationOrgIdHrAttendanceRecordIdRouteImport
       parentRoute: typeof OrganizationOrgIdRouteRoute
     }
+    '/organization/$orgId/hr/certifications/': {
+      id: '/organization/$orgId/hr/certifications/'
+      path: '/hr/certifications'
+      fullPath: '/organization/$orgId/hr/certifications/'
+      preLoaderRoute: typeof OrganizationOrgIdHrCertificationsIndexRouteImport
+      parentRoute: typeof OrganizationOrgIdRouteRoute
+    }
+    '/organization/$orgId/hr/certifications/$certificationId': {
+      id: '/organization/$orgId/hr/certifications/$certificationId'
+      path: '/hr/certifications/$certificationId'
+      fullPath: '/organization/$orgId/hr/certifications/$certificationId'
+      preLoaderRoute: typeof OrganizationOrgIdHrCertificationsCertificationIdRouteImport
+      parentRoute: typeof OrganizationOrgIdRouteRoute
+    }
     '/organization/$orgId/hr/checklists/': {
       id: '/organization/$orgId/hr/checklists/'
       path: '/hr/checklists'
@@ -2659,6 +2725,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof OrganizationOrgIdHrShiftsShiftIdRouteImport
       parentRoute: typeof OrganizationOrgIdRouteRoute
     }
+    '/organization/$orgId/hr/training/': {
+      id: '/organization/$orgId/hr/training/'
+      path: '/hr/training'
+      fullPath: '/organization/$orgId/hr/training/'
+      preLoaderRoute: typeof OrganizationOrgIdHrTrainingIndexRouteImport
+      parentRoute: typeof OrganizationOrgIdRouteRoute
+    }
+    '/organization/$orgId/hr/training/$courseId': {
+      id: '/organization/$orgId/hr/training/$courseId'
+      path: '/hr/training/$courseId'
+      fullPath: '/organization/$orgId/hr/training/$courseId'
+      preLoaderRoute: typeof OrganizationOrgIdHrTrainingCourseIdRouteImport
+      parentRoute: typeof OrganizationOrgIdRouteRoute
+    }
     '/organization/$orgId/purchase-orders/edit/$orderId': {
       id: '/organization/$orgId/purchase-orders/edit/$orderId'
       path: '/purchase-orders/edit/$orderId'
@@ -2855,6 +2935,7 @@ interface OrganizationOrgIdRouteRouteChildren {
   OrganizationOrgIdDataExportHistoryRoute: typeof OrganizationOrgIdDataExportHistoryRoute
   OrganizationOrgIdHrApplicantsApplicantIdRoute: typeof OrganizationOrgIdHrApplicantsApplicantIdRoute
   OrganizationOrgIdHrAttendanceRecordIdRoute: typeof OrganizationOrgIdHrAttendanceRecordIdRoute
+  OrganizationOrgIdHrCertificationsCertificationIdRoute: typeof OrganizationOrgIdHrCertificationsCertificationIdRoute
   OrganizationOrgIdHrChecklistsChecklistInstanceIdRoute: typeof OrganizationOrgIdHrChecklistsChecklistInstanceIdRoute
   OrganizationOrgIdHrDepartmentsDepartmentIdRoute: typeof OrganizationOrgIdHrDepartmentsDepartmentIdRoute
   OrganizationOrgIdHrEmployeesEmployeeIdRoute: typeof OrganizationOrgIdHrEmployeesEmployeeIdRoute
@@ -2868,6 +2949,7 @@ interface OrganizationOrgIdRouteRouteChildren {
   OrganizationOrgIdHrReviewsReviewIdRoute: typeof OrganizationOrgIdHrReviewsReviewIdRoute
   OrganizationOrgIdHrSettlementsSettlementIdRoute: typeof OrganizationOrgIdHrSettlementsSettlementIdRoute
   OrganizationOrgIdHrShiftsShiftIdRoute: typeof OrganizationOrgIdHrShiftsShiftIdRoute
+  OrganizationOrgIdHrTrainingCourseIdRoute: typeof OrganizationOrgIdHrTrainingCourseIdRoute
   OrganizationOrgIdPurchaseOrdersEditOrderIdRoute: typeof OrganizationOrgIdPurchaseOrdersEditOrderIdRoute
   OrganizationOrgIdSalesOrdersEditOrderIdRoute: typeof OrganizationOrgIdSalesOrdersEditOrderIdRoute
   OrganizationOrgIdAssemblyOrdersReportsIndexRoute: typeof OrganizationOrgIdAssemblyOrdersReportsIndexRoute
@@ -2879,6 +2961,7 @@ interface OrganizationOrgIdRouteRouteChildren {
   OrganizationOrgIdDataImportIndexRoute: typeof OrganizationOrgIdDataImportIndexRoute
   OrganizationOrgIdHrApplicantsIndexRoute: typeof OrganizationOrgIdHrApplicantsIndexRoute
   OrganizationOrgIdHrAttendanceIndexRoute: typeof OrganizationOrgIdHrAttendanceIndexRoute
+  OrganizationOrgIdHrCertificationsIndexRoute: typeof OrganizationOrgIdHrCertificationsIndexRoute
   OrganizationOrgIdHrChecklistsIndexRoute: typeof OrganizationOrgIdHrChecklistsIndexRoute
   OrganizationOrgIdHrDepartmentsIndexRoute: typeof OrganizationOrgIdHrDepartmentsIndexRoute
   OrganizationOrgIdHrEmployeesIndexRoute: typeof OrganizationOrgIdHrEmployeesIndexRoute
@@ -2895,6 +2978,7 @@ interface OrganizationOrgIdRouteRouteChildren {
   OrganizationOrgIdHrReviewsIndexRoute: typeof OrganizationOrgIdHrReviewsIndexRoute
   OrganizationOrgIdHrSettlementsIndexRoute: typeof OrganizationOrgIdHrSettlementsIndexRoute
   OrganizationOrgIdHrShiftsIndexRoute: typeof OrganizationOrgIdHrShiftsIndexRoute
+  OrganizationOrgIdHrTrainingIndexRoute: typeof OrganizationOrgIdHrTrainingIndexRoute
   OrganizationOrgIdWarehousesWarehouseIdIndexRoute: typeof OrganizationOrgIdWarehousesWarehouseIdIndexRoute
   OrganizationOrgIdDataImportHistoryJobIdRoute: typeof OrganizationOrgIdDataImportHistoryJobIdRoute
   OrganizationOrgIdHrLoansAdvancesExpenseAdvanceIdRoute: typeof OrganizationOrgIdHrLoansAdvancesExpenseAdvanceIdRoute
@@ -3016,6 +3100,8 @@ const OrganizationOrgIdRouteRouteChildren: OrganizationOrgIdRouteRouteChildren =
       OrganizationOrgIdHrApplicantsApplicantIdRoute,
     OrganizationOrgIdHrAttendanceRecordIdRoute:
       OrganizationOrgIdHrAttendanceRecordIdRoute,
+    OrganizationOrgIdHrCertificationsCertificationIdRoute:
+      OrganizationOrgIdHrCertificationsCertificationIdRoute,
     OrganizationOrgIdHrChecklistsChecklistInstanceIdRoute:
       OrganizationOrgIdHrChecklistsChecklistInstanceIdRoute,
     OrganizationOrgIdHrDepartmentsDepartmentIdRoute:
@@ -3041,6 +3127,8 @@ const OrganizationOrgIdRouteRouteChildren: OrganizationOrgIdRouteRouteChildren =
       OrganizationOrgIdHrSettlementsSettlementIdRoute,
     OrganizationOrgIdHrShiftsShiftIdRoute:
       OrganizationOrgIdHrShiftsShiftIdRoute,
+    OrganizationOrgIdHrTrainingCourseIdRoute:
+      OrganizationOrgIdHrTrainingCourseIdRoute,
     OrganizationOrgIdPurchaseOrdersEditOrderIdRoute:
       OrganizationOrgIdPurchaseOrdersEditOrderIdRoute,
     OrganizationOrgIdSalesOrdersEditOrderIdRoute:
@@ -3062,6 +3150,8 @@ const OrganizationOrgIdRouteRouteChildren: OrganizationOrgIdRouteRouteChildren =
       OrganizationOrgIdHrApplicantsIndexRoute,
     OrganizationOrgIdHrAttendanceIndexRoute:
       OrganizationOrgIdHrAttendanceIndexRoute,
+    OrganizationOrgIdHrCertificationsIndexRoute:
+      OrganizationOrgIdHrCertificationsIndexRoute,
     OrganizationOrgIdHrChecklistsIndexRoute:
       OrganizationOrgIdHrChecklistsIndexRoute,
     OrganizationOrgIdHrDepartmentsIndexRoute:
@@ -3088,6 +3178,8 @@ const OrganizationOrgIdRouteRouteChildren: OrganizationOrgIdRouteRouteChildren =
     OrganizationOrgIdHrSettlementsIndexRoute:
       OrganizationOrgIdHrSettlementsIndexRoute,
     OrganizationOrgIdHrShiftsIndexRoute: OrganizationOrgIdHrShiftsIndexRoute,
+    OrganizationOrgIdHrTrainingIndexRoute:
+      OrganizationOrgIdHrTrainingIndexRoute,
     OrganizationOrgIdWarehousesWarehouseIdIndexRoute:
       OrganizationOrgIdWarehousesWarehouseIdIndexRoute,
     OrganizationOrgIdDataImportHistoryJobIdRoute:
