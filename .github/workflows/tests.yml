@@ -436,6 +436,14 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+
+      # #1387: a 403 from packages.microsoft.com makes apt refuse the whole update ("The repository
+      # ... is no longer signed"), which fails the dependency install below before any spec runs.
+      # Nothing in this job installs a Microsoft package, so the source is removed rather than a
+      # retry being stacked on top of it.
+      - name: Drop the Microsoft apt source nothing here uses
+        run: |
+          sudo grep -rl "packages.microsoft.com" /etc/apt/sources.list.d/ 2>/dev/null | xargs -r sudo rm -f
       - name: Install Playwright browsers
         if: steps.pw-cache.outputs.cache-hit != 'true'
         run: pnpm --filter @avuny/books-web exec playwright install --with-deps chromium
