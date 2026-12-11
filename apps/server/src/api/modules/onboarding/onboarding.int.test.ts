@@ -1516,6 +1516,9 @@ describe("onboarding routes (integration)", { timeout: 120_000 }, () => {
       )
       expect(masked.totalEarningsMinor).toBeNull()
       expect(masked.lines).toHaveLength(1)
+      // Line amounts follow the same grant (D-SEC-5/G1).
+      expect(masked.lines[0]?.amountMinor).toBeNull()
+      expect(masked.lines[0]?.sourceData).toBeNull()
 
       const maskedList = await expectOk(
         await t.api.get<FinalSettlementOffsetListResponse>(
@@ -1524,6 +1527,12 @@ describe("onboarding routes (integration)", { timeout: 120_000 }, () => {
         200
       )
       expect(maskedList.items[0]?.totalEarningsMinor).toBeNull()
+      // Masked reads write no sensitive-read entry.
+      expect(
+        t.fake.activityLog.entries.filter(
+          (e) => e.action === "hr_final_settlement.sensitive_read"
+        )
+      ).toEqual([])
 
       t.fake.permissions.allow("read_sensitive:hr-final-settlement")
       const shown = await expectOk(
@@ -1534,6 +1543,7 @@ describe("onboarding routes (integration)", { timeout: 120_000 }, () => {
       )
       expect(shown.totalEarningsMinor).toBe("50000")
       expect(shown.netMinor).toBe("50000")
+      expect(shown.lines[0]?.amountMinor).toBe("50000")
       const shownList = await expectOk(
         await t.api.get<FinalSettlementOffsetListResponse>(
           settlementsBase(t.orgId)
@@ -1541,6 +1551,173 @@ describe("onboarding routes (integration)", { timeout: 120_000 }, () => {
         200
       )
       expect(shownList.items[0]?.totalEarningsMinor).toBe("50000")
+      // One required entry per unmasked disclosure (#464).
+      const sensitive = t.fake.activityLog.entries.filter(
+        (e) => e.action === "hr_final_settlement.sensitive_read"
+      )
+      expect(sensitive.map((e) => e.metadata)).toEqual([
+        {
+          grant: "read_sensitive:hr-final-settlement",
+          surface: "detail",
+        },
+        { grant: "read_sensitive:hr-final-settlement", surface: "list" },
+      ])
+      expect(sensitive.every((e) => e.resourceId === settlementId)).toBe(true)
+      expect(JSON.stringify(sensitive)).not.toContain("50000")
+    })
+
+    it("audits create, review and approve disclosures; list emits per row (#464)", async () => {
+      const employeeId = randomUUID()
+      const settlementId = randomUUID()
+      const secondId = randomUUID()
+      const t = buildHarness({
+        settlements: [
+          makeFinalSettlementRow({
+            id: settlementId,
+            orgId: "org-1",
+            employeeId,
+            status: "DRAFT",
+          }),
+          makeFinalSettlementRow({
+            id: secondId,
+            orgId: "org-1",
+            employeeId: randomUUID(),
+            status: "DRAFT",
+          }),
+        ],
+        settlementLines: [
+          makeFinalSettlementLineRow({
+            id: randomUUID(),
+            orgId: "org-1",
+            settlementId,
+            amountMinor: 50000,
+          }),
+        ],
+      })
+      for (const row of t.fake.settlementRepository.rows.values())
+        row.orgId = t.orgId
+      for (const row of t.fake.settlementLineRepository.rows.values())
+        row.orgId = t.orgId
+      t.fake.employee.addEmployee({
+        id: employeeId,
+        orgId: t.orgId,
+        status: "TERMINATED",
+        userId: null,
+      })
+      t.fake.permissions.allow("read_sensitive:hr-final-settlement")
+
+      const createdFor = seedEmployee(t, "ACTIVE")
+      await expectOk(
+        await t.api.post<FinalSettlementDto>(settlementsBase(t.orgId), {
+          json: { employeeId: createdFor },
+        }),
+        201
+      )
+      await expectOk(
+        await t.api.post<FinalSettlementDto>(
+          `${settlementBase(t.orgId, settlementId)}/review`
+        ),
+        200
+      )
+      await expectOk(
+        await t.api.post<FinalSettlementDto>(
+          `${settlementBase(t.orgId, settlementId)}/approve`,
+          { json: {} }
+        ),
+        200
+      )
+      await expectOk(
+        await t.api.get<FinalSettlementOffsetListResponse>(
+          settlementsBase(t.orgId)
+        ),
+        200
+      )
+      // A 404 discloses nothing and writes no entry.
+      await expectFailure(
+        await t.api.get(settlementBase(t.orgId, randomUUID())),
+        404,
+        OnboardingErrorCode.HR_FINAL_SETTLEMENT_NOT_FOUND
+      )
+
+      const sensitive = t.fake.activityLog.entries.filter(
+        (e) => e.action === "hr_final_settlement.sensitive_read"
+      )
+      expect(
+        sensitive.map(
+          (e) => (e.metadata as { surface: string }).surface
+        )
+      ).toEqual(["create", "review", "approve", "list", "list", "list"])
+      // The three list entries name the three listed settlements.
+      expect(
+        new Set(sensitive.slice(3).map((e) => e.resourceId)).size
+      ).toBe(3)
+      expect(
+        t.fake.activityLog.calls
+          .filter(
+            (c) => c.entry.action === "hr_final_settlement.sensitive_read"
+          )
+          .every((c) => c.opts?.required === true)
+      ).toBe(true)
+    })
+
+    it("masks amounts when the sensitive-read entry fails, write stands (#464)", async () => {
+      const settlementId = randomUUID()
+      const t = buildHarness({
+        settlements: [
+          makeFinalSettlementRow({
+            id: settlementId,
+            orgId: "org-1",
+            employeeId: randomUUID(),
+            status: "DRAFT",
+          }),
+        ],
+        settlementLines: [
+          makeFinalSettlementLineRow({
+            id: randomUUID(),
+            orgId: "org-1",
+            settlementId,
+            amountMinor: 50000,
+            sourceData: { outstandingMinor: "50000" },
+          }),
+        ],
+      })
+      for (const row of t.fake.settlementRepository.rows.values())
+        row.orgId = t.orgId
+      for (const row of t.fake.settlementLineRepository.rows.values())
+        row.orgId = t.orgId
+      t.fake.permissions.allow("read_sensitive:hr-final-settlement")
+
+      t.fake.activityLog.failNext = true
+      const masked = await expectOk(
+        await t.api.get<FinalSettlementDto>(
+          settlementBase(t.orgId, settlementId)
+        ),
+        200
+      )
+      expect(masked.totalEarningsMinor).toBeNull()
+      expect(masked.lines[0]?.amountMinor).toBeNull()
+      expect(masked.lines[0]?.sourceData).toBeNull()
+
+      // The create still stands; only its response is masked.
+      const employeeId = seedEmployee(t, "ACTIVE")
+      t.fake.activityLog.failNext = true
+      const created = await expectOk(
+        await t.api.post<FinalSettlementDto>(settlementsBase(t.orgId), {
+          json: { employeeId },
+        }),
+        201
+      )
+      expect(created.totalEarningsMinor).toBeNull()
+      expect(
+        t.fake.activityLog.entries.some(
+          (e) => e.action === "hr_final_settlement.created"
+        )
+      ).toBe(true)
+      expect(
+        t.fake.activityLog.entries.some(
+          (e) => e.action === "hr_final_settlement.sensitive_read"
+        )
+      ).toBe(false)
     })
   })
 
@@ -1560,6 +1737,9 @@ describe("onboarding routes (integration)", { timeout: 120_000 }, () => {
       })
       for (const row of t.fake.settlementRepository.rows.values())
         row.orgId = t.orgId
+      // Line amounts are masked without the grant (G1); these flow
+      // tests assert the amounts, so the actor holds it.
+      t.fake.permissions.allow("read_sensitive:hr-final-settlement")
       return { t, settlementId }
     }
 
@@ -1808,6 +1988,136 @@ describe("onboarding routes (integration)", { timeout: 120_000 }, () => {
         409,
         OnboardingErrorCode.HR_FINAL_SETTLEMENT_LINE_INVALID_STATE
       )
+    })
+    it("masks standalone line amounts without the grant and audits with it (G1, #464)", async () => {
+      const settlementId = randomUUID()
+      const lineId = randomUUID()
+      const t = buildHarness({
+        settlements: [
+          makeFinalSettlementRow({
+            id: settlementId,
+            orgId: "org-1",
+            employeeId: randomUUID(),
+            status: "DRAFT",
+          }),
+        ],
+        settlementLines: [
+          makeFinalSettlementLineRow({
+            id: lineId,
+            orgId: "org-1",
+            settlementId,
+            amountMinor: 50000,
+            sourceData: { outstandingMinor: "50000" },
+          }),
+        ],
+      })
+      for (const row of t.fake.settlementRepository.rows.values())
+        row.orgId = t.orgId
+      for (const row of t.fake.settlementLineRepository.rows.values())
+        row.orgId = t.orgId
+
+      // Without read_sensitive every standalone line surface masks
+      // amountMinor and sourceData, and writes no entry.
+      const maskedGet = await expectOk(
+        await t.api.get<FinalSettlementLineDto>(
+          settlementLineBase(t.orgId, settlementId, lineId)
+        ),
+        200
+      )
+      expect(maskedGet.amountMinor).toBeNull()
+      expect(maskedGet.sourceData).toBeNull()
+      const maskedList = await expectOk(
+        await t.api.get<FinalSettlementLineOffsetListResponse>(
+          settlementLinesBase(t.orgId, settlementId)
+        ),
+        200
+      )
+      expect(maskedList.items[0]?.amountMinor).toBeNull()
+      const maskedCreate = await expectOk(
+        await t.api.post<FinalSettlementLineDto>(
+          settlementLinesBase(t.orgId, settlementId),
+          {
+            json: {
+              kind: "OTHER_EARNING",
+              label: "Extra",
+              amountMinor: "100",
+            },
+          }
+        ),
+        201
+      )
+      expect(maskedCreate.amountMinor).toBeNull()
+      const maskedUpdate = await expectOk(
+        await t.api.patch<FinalSettlementLineDto>(
+          settlementLineBase(t.orgId, settlementId, lineId),
+          { json: { label: "Salary (revised)" } }
+        ),
+        200
+      )
+      expect(maskedUpdate.amountMinor).toBeNull()
+      expect(
+        t.fake.activityLog.entries.filter(
+          (e) => e.action === "hr_final_settlement.sensitive_read"
+        )
+      ).toEqual([])
+
+      // With the grant the amounts show and each disclosure is
+      // audited against the settlement, one entry per list row.
+      t.fake.permissions.allow("read_sensitive:hr-final-settlement")
+      const shownGet = await expectOk(
+        await t.api.get<FinalSettlementLineDto>(
+          settlementLineBase(t.orgId, settlementId, lineId)
+        ),
+        200
+      )
+      expect(shownGet.amountMinor).toBe("50000")
+      expect(shownGet.sourceData).toEqual({ outstandingMinor: "50000" })
+      const shownList = await expectOk(
+        await t.api.get<FinalSettlementLineOffsetListResponse>(
+          settlementLinesBase(t.orgId, settlementId)
+        ),
+        200
+      )
+      expect(shownList.items).toHaveLength(2)
+      await expectOk(
+        await t.api.post<FinalSettlementLineDto>(
+          settlementLinesBase(t.orgId, settlementId),
+          {
+            json: {
+              kind: "OTHER_EARNING",
+              label: "More",
+              amountMinor: "200",
+            },
+          }
+        ),
+        201
+      )
+      await expectOk(
+        await t.api.patch<FinalSettlementLineDto>(
+          settlementLineBase(t.orgId, settlementId, lineId),
+          { json: { label: "Salary (final)" } }
+        ),
+        200
+      )
+      const sensitive = t.fake.activityLog.entries.filter(
+        (e) => e.action === "hr_final_settlement.sensitive_read"
+      )
+      expect(
+        sensitive.map((e) => (e.metadata as { surface: string }).surface)
+      ).toEqual(["detail", "list", "list", "create", "update"])
+      expect(sensitive.every((e) => e.resourceId === settlementId)).toBe(true)
+      expect(JSON.stringify(sensitive)).not.toContain("50000")
+
+      // A failed required entry masks the line response instead.
+      t.fake.activityLog.failNext = true
+      const fallback = await expectOk(
+        await t.api.get<FinalSettlementLineDto>(
+          settlementLineBase(t.orgId, settlementId, lineId)
+        ),
+        200
+      )
+      expect(fallback.amountMinor).toBeNull()
+      expect(fallback.sourceData).toBeNull()
     })
   })
 

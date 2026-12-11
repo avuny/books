@@ -40,6 +40,7 @@ import type {
   ProfileChangeRequestListFilters,
   ProfileChangeRequestPatch,
 } from "./self-service.repository.js"
+import type { ActivityLogOptions } from "../activity-log/index.js"
 import type {
   ActivityLog,
   ActivityLogEntry,
@@ -371,8 +372,23 @@ export function createFakeSelfServiceRepository(
 
 export class FakeActivityLog implements ActivityLog {
   entries: ActivityLogEntry[] = []
-  async log(entry: ActivityLogEntry): Promise<void> {
+  /** Every successful call with its options, for `required`-mode assertions. */
+  readonly calls: { entry: ActivityLogEntry; opts?: ActivityLogOptions }[] = []
+  /**
+   * Set to make the next `required` call throw once, recording
+   * nothing (sensitive-read audit failure, D-SEC-3). Best-effort
+   * state-change entries never throw, mirroring the production
+   * port, whose best-effort mode swallows write failures.
+   */
+  failNext = false
+
+  async log(entry: ActivityLogEntry, opts?: ActivityLogOptions): Promise<void> {
+    if (this.failNext && opts?.required) {
+      this.failNext = false
+      throw new Error("FakeActivityLog: failNext")
+    }
     this.entries.push(entry)
+    this.calls.push({ entry, opts })
   }
 }
 

@@ -15,6 +15,10 @@ import {
   type ActivityLogAction,
   type PermissionKey,
 } from "@avuny/contracts"
+import {
+  auditSensitiveRead,
+  type SensitiveReadSurface,
+} from "../hr-security/index.js"
 import { RECRUITMENT_PERMISSIONS as P } from "./recruitment.permissions.js"
 import type { OfferPatch } from "./offer.repository.js"
 import {
@@ -90,6 +94,27 @@ export function createOfferService(deps: RecruitmentServiceDeps) {
   ) => deps.activityLog.log({ orgId, actorId, action, resourceId, metadata })
 
   /**
+   * D-SEC-2/3 — audit an unmasked terms disclosure before returning
+   * it. False means the required entry failed: rebuild the DTO
+   * masked. Callers emit only when terms are included, after any
+   * state-change audit entry.
+   */
+  const auditSensitive = (
+    orgId: string,
+    actorId: string,
+    resourceId: string,
+    surface: SensitiveReadSurface
+  ) =>
+    auditSensitiveRead(deps.activityLog, {
+      orgId,
+      actorId,
+      action: RECRUITMENT_AUDIT_EVENTS.OFFER_SENSITIVE_READ,
+      resourceId,
+      grant: P.OFFER_READ_SENSITIVE,
+      surface,
+    })
+
+  /**
    * Scope filter for list/get (D-EMP-8 pattern). `read_all` bypasses.
    * No scoped grants exist yet (#464), so the default resolver returns
    * "all".
@@ -117,7 +142,11 @@ export function createOfferService(deps: RecruitmentServiceDeps) {
   /**
    * Offer terms are sensitive (D-REC-4): detail reads mask the terms
    * unless the caller holds `read_sensitive:hr-offer`. List rows never
-   * carry terms at all (the repository select excludes them).
+   * carry terms at all (the repository select excludes them). Every
+   * unmasked disclosure (detail, and create/update/approve/
+   * record-outcome responses) first writes a required
+   * `hr_offer.sensitive_read` audit entry (D-HR-21, D-SEC-2/3); if
+   * that write fails the response is masked instead.
    */
   const includeTerms = (actorId: string, orgId: string) =>
     can(actorId, P.OFFER_READ_SENSITIVE, orgId)
@@ -162,8 +191,11 @@ export function createOfferService(deps: RecruitmentServiceDeps) {
       )
     })
 
-    const dto = toOfferDto(row, await includeTerms(actorId, orgId))
+    const terms = await includeTerms(actorId, orgId)
+    let dto = toOfferDto(row, terms)
     await audit(orgId, actorId, RECRUITMENT_AUDIT_EVENTS.OFFER_CREATED, dto.id)
+    if (terms && !(await auditSensitive(orgId, actorId, dto.id, "create")))
+      dto = toOfferDto(row, false)
     return ok({ data: dto, msg: "Offer created" })
   }
 
@@ -181,7 +213,10 @@ export function createOfferService(deps: RecruitmentServiceDeps) {
     if (!row) return toFailure(notFound())
     if (!(await inScope(actorId, orgId, row.createdBy)))
       return toFailure(notFound())
-    const dto = toOfferDto(row, await includeTerms(actorId, orgId))
+    const terms = await includeTerms(actorId, orgId)
+    let dto = toOfferDto(row, terms)
+    if (terms && !(await auditSensitive(orgId, actorId, row.id, "detail")))
+      dto = toOfferDto(row, false)
     return ok({ data: dto, msg: "Offer retrieved" })
   }
 
@@ -261,8 +296,11 @@ export function createOfferService(deps: RecruitmentServiceDeps) {
       })
     }
 
-    const dto = toOfferDto(row, await includeTerms(actorId, orgId))
+    const terms = await includeTerms(actorId, orgId)
+    let dto = toOfferDto(row, terms)
     await audit(orgId, actorId, RECRUITMENT_AUDIT_EVENTS.OFFER_UPDATED, dto.id)
+    if (terms && !(await auditSensitive(orgId, actorId, dto.id, "update")))
+      dto = toOfferDto(row, false)
     return ok({ data: dto, msg: "Offer updated" })
   }
 
@@ -332,8 +370,11 @@ export function createOfferService(deps: RecruitmentServiceDeps) {
       })
     }
 
-    const dto = toOfferDto(row, await includeTerms(actorId, orgId))
+    const terms = await includeTerms(actorId, orgId)
+    let dto = toOfferDto(row, terms)
     await audit(orgId, actorId, RECRUITMENT_AUDIT_EVENTS.OFFER_APPROVED, dto.id)
+    if (terms && !(await auditSensitive(orgId, actorId, dto.id, "approve")))
+      dto = toOfferDto(row, false)
     return ok({ data: dto, msg: "Offer approved" })
   }
 
@@ -370,7 +411,8 @@ export function createOfferService(deps: RecruitmentServiceDeps) {
       })
     }
 
-    const dto = toOfferDto(row, await includeTerms(actorId, orgId))
+    const terms = await includeTerms(actorId, orgId)
+    let dto = toOfferDto(row, terms)
     await audit(
       orgId,
       actorId,
@@ -378,6 +420,11 @@ export function createOfferService(deps: RecruitmentServiceDeps) {
       dto.id,
       { outcome: input.outcome }
     )
+    if (
+      terms &&
+      !(await auditSensitive(orgId, actorId, dto.id, "record_outcome"))
+    )
+      dto = toOfferDto(row, false)
     return ok({ data: dto, msg: "Offer outcome recorded" })
   }
 

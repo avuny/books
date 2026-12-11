@@ -149,7 +149,18 @@ export function createReportsService(deps: ReportsServiceDeps) {
 
   /* ------------------------------------------------------------ gates */
 
-  /** Permission for one report, including the payroll sensitive leg. */
+  /**
+   * Permission for one report, including the payroll sensitive leg.
+   *
+   * No `hr_report.sensitive_read` entry is written here or anywhere
+   * in #464: payroll-cost figures do not exist until #469, and the
+   * catalog probe, export and gated payroll shell disclose none
+   * (D-SEC-2). When #469 lands real figures, a successful payroll
+   * read/export writes the required entry then, with
+   * resourceId = orgId and metadata exactly
+   * `{ grant: "read_sensitive:hr-report", surface }` (D-SEC-4;
+   * reportKey is not in the metadata allowlist).
+   */
   async function assertReportPermission(
     actorId: string,
     orgId: string,

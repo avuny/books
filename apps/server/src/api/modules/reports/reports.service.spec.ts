@@ -168,6 +168,27 @@ describe("reports service", () => {
     }
   })
 
+  it("writes no hr_report.sensitive_read before payroll figures exist (#464)", async () => {
+    const { service, activityLog } = build()
+    // Catalog probe, a non-payroll export, and both payroll-cost
+    // gated-shell paths disclose no figures until #469 (D-SEC-2).
+    await service.getCatalog(ACTOR, ORG)
+    await service.exportReport(ACTOR, ORG, "headcount", {
+      ...query,
+      withinDays: 30,
+    })
+    await service.getPayrollCost(ACTOR, ORG, query)
+    await service.exportReport(ACTOR, ORG, "payroll_cost", {
+      ...query,
+      withinDays: 30,
+    })
+    expect(
+      activityLog.entries.filter(
+        (e) => e.action === "hr_report.sensitive_read"
+      )
+    ).toEqual([])
+  })
+
   it("live headcount counts ACTIVE/ON_LEAVE/SUSPENDED only", async () => {
     const { service } = build()
     const result = await service.getHeadcount(ACTOR, ORG, query)

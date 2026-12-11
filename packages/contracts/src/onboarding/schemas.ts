@@ -665,6 +665,13 @@ export type PostFinalSettlementInput = z.infer<
   typeof PostFinalSettlementSchema
 >
 
+/**
+ * FinalSettlementLineDtoSchema — one settlement line. `amountMinor`
+ * and `sourceData` are nullable: without
+ * read_sensitive:hr-final-settlement they come back null (H7,
+ * D-SEC-5/G1), on the detail DTO's lines and on the standalone
+ * line endpoints alike.
+ */
 export const FinalSettlementLineDtoSchema = z.object({
   id: UuidSchema,
   orgId: UuidSchema,
@@ -674,7 +681,7 @@ export const FinalSettlementLineDtoSchema = z.object({
   sourceId: UuidSchema.nullable(),
   sourceData: z.record(z.string(), z.unknown()).nullable(),
   label: z.string(),
-  amountMinor: MinorUnitsSchema,
+  amountMinor: MinorUnitsSchema.nullable(),
   balanceHalfUnits: z.number().int().min(0).nullable(),
   isPayable: z.boolean(),
   note: z.string().nullable(),

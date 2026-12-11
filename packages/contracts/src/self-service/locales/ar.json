@@ -95,6 +95,7 @@
       "submittingLabel": "جارٍ الإرسال…"
     },
     "listTitle": "طلبات التغيير الخاصة بي",
+    "maskedValue": "مخفي",
     "newRequest": "طلب تغيير جديد",
     "statuses": {
       "APPROVED": "معتمَد",

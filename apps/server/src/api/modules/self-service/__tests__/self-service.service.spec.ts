@@ -590,6 +590,175 @@ describe("self-service service", () => {
     })
   })
 
+  describe("sensitive proposals (D-SEC-5/G2, #464)", () => {
+    const sensitiveRow = () =>
+      makeProfileChangeRequestRow({
+        field: "nationalId",
+        proposedValue: "29901011234567",
+      })
+
+    it("shows the requester their own proposal, with no sensitive-read entry", async () => {
+      const { service, permissions, activityLog } = setup({
+        changeRequests: [sensitiveRow()],
+      })
+      permissions.deny("read_sensitive:employee")
+      const read = unwrap(
+        await service.getMyProfileChangeRequest(
+          ACTOR,
+          ORG,
+          "profile-change-request-1"
+        )
+      )
+      expect(read.proposedValue).toBe("29901011234567")
+      const page = unwrap(
+        await service.listMyProfileChangeRequests(ACTOR, ORG, {
+          page: 1,
+          pageSize: 20,
+        })
+      )
+      expect(page.items[0]?.proposedValue).toBe("29901011234567")
+      const created = unwrap(
+        await service.createProfileChangeRequest(ACTOR, ORG, {
+          field: "birthDate",
+          proposedValue: "1999-01-01",
+        })
+      )
+      expect(created.proposedValue).toBe("1999-01-01")
+      expect(
+        activityLog.entries.filter(
+          (e) => e.action === "employee.sensitive_read"
+        )
+      ).toEqual([])
+    })
+
+    it("masks a sensitive proposal for a non-requester without read_sensitive:employee", async () => {
+      const { service, permissions, activityLog } = setup({
+        changeRequests: [sensitiveRow()],
+      })
+      permissions.deny("read_sensitive:employee")
+      const read = unwrap(
+        await service.getMyProfileChangeRequest(
+          APPROVER,
+          ORG,
+          "profile-change-request-1"
+        )
+      )
+      expect(read.proposedValue).toBeNull()
+      const decided = unwrap(
+        await service.decideProfileChangeRequest(
+          APPROVER,
+          ORG,
+          "profile-change-request-1",
+          { decision: "REJECTED" }
+        )
+      )
+      expect(decided.request.proposedValue).toBeNull()
+      expect(
+        activityLog.entries.filter(
+          (e) => e.action === "employee.sensitive_read"
+        )
+      ).toEqual([])
+      expect(JSON.stringify(activityLog.entries)).not.toContain(
+        "29901011234567"
+      )
+    })
+
+    it("audits a non-requester unmasked view as employee.sensitive_read", async () => {
+      const { service, activityLog } = setup({
+        changeRequests: [sensitiveRow()],
+      })
+      // The fake grants read_sensitive:employee unless denied.
+      const read = unwrap(
+        await service.getMyProfileChangeRequest(
+          APPROVER,
+          ORG,
+          "profile-change-request-1"
+        )
+      )
+      expect(read.proposedValue).toBe("29901011234567")
+      const decided = unwrap(
+        await service.decideProfileChangeRequest(
+          APPROVER,
+          ORG,
+          "profile-change-request-1",
+          { decision: "APPROVED" }
+        )
+      )
+      expect(decided.request.proposedValue).toBe("29901011234567")
+      const sensitive = activityLog.entries.filter(
+        (e) => e.action === "employee.sensitive_read"
+      )
+      expect(sensitive).toHaveLength(2)
+      for (const entry of sensitive) {
+        expect(entry).toMatchObject({
+          orgId: ORG,
+          actorId: APPROVER,
+          resourceId: "employee-1",
+          metadata: {
+            grant: "read_sensitive:employee",
+            surface: "detail",
+          },
+        })
+      }
+      expect(JSON.stringify(activityLog.entries)).not.toContain(
+        "29901011234567"
+      )
+      expect(
+        activityLog.calls
+          .filter((c) => c.entry.action === "employee.sensitive_read")
+          .every((c) => c.opts?.required === true)
+      ).toBe(true)
+      // State entry first, sensitive entry second, on decide.
+      const actions = activityLog.entries.map((e) => e.action)
+      expect(actions.indexOf("hr_self.change_decided")).toBeLessThan(
+        actions.lastIndexOf("employee.sensitive_read")
+      )
+    })
+
+    it("masks the proposal when the sensitive-read entry fails, decision stands", async () => {
+      const { service, activityLog } = setup({
+        changeRequests: [sensitiveRow()],
+      })
+      activityLog.failNext = true
+      const decided = unwrap(
+        await service.decideProfileChangeRequest(
+          APPROVER,
+          ORG,
+          "profile-change-request-1",
+          { decision: "APPROVED" }
+        )
+      )
+      expect(decided.request.status).toBe("APPROVED")
+      expect(decided.request.proposedValue).toBeNull()
+      expect(
+        activityLog.entries.some(
+          (e) => e.action === "hr_self.change_decided"
+        )
+      ).toBe(true)
+      expect(
+        activityLog.entries.some(
+          (e) => e.action === "employee.sensitive_read"
+        )
+      ).toBe(false)
+    })
+
+    it("never masks a non-sensitive proposal for a non-requester", async () => {
+      const { service, permissions, activityLog } = setup({
+        changeRequests: [makeProfileChangeRequestRow()],
+      })
+      permissions.deny("read_sensitive:employee")
+      const read = unwrap(
+        await service.getMyProfileChangeRequest(
+          APPROVER,
+          ORG,
+          "profile-change-request-1"
+        )
+      )
+      expect(read.proposedValue).toBe("Ada")
+      expect(activityLog.entries).toEqual([])
+    })
+  })
+
   describe("canDisable", () => {
     it("allows disabling with no unresolved requests", async () => {
       const { service } = setup()

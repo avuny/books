@@ -16,8 +16,9 @@ import type { PermissionKey } from "@avuny/contracts"
  * event-only actions in the registry (lead disqualify/reopen
  * precedent): their endpoints check `update:hr-checklist-instance`.
  * Settlement review / approve / post are grantable. Amounts are
- * sensitive (H7): `read_sensitive:hr-final-settlement` is grantable
- * but never logged.
+ * sensitive (H7): `read_sensitive:hr-final-settlement` gates them;
+ * every unmasked disclosure is logged as
+ * `hr_final_settlement.sensitive_read` (#464).
  */
 export const ONBOARDING_PERMISSIONS = {
   TEMPLATE_LIST: "list:hr-checklist-template",

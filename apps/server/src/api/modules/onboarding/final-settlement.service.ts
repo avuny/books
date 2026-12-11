@@ -23,6 +23,10 @@ import {
   type ActivityLogAction,
   type PermissionKey,
 } from "@avuny/contracts"
+import {
+  auditSensitiveRead,
+  type SensitiveReadSurface,
+} from "../hr-security/index.js"
 import { ONBOARDING_PERMISSIONS as P } from "./onboarding.permissions.js"
 import type { FinalSettlementLinePatch } from "./final-settlement.repository.js"
 import {
@@ -133,10 +137,38 @@ export function createFinalSettlementService(deps: OnboardingServiceDeps) {
 
   /**
    * Amounts masking (H7): without `read_sensitive:hr-final-settlement`
-   * all amount fields come back null on BOTH list and detail DTOs.
+   * all amount fields come back null on BOTH list and detail DTOs,
+   * line amounts and line `sourceData` included (D-SEC-5/G1). Every
+   * unmasked disclosure first writes a required
+   * `hr_final_settlement.sensitive_read` audit entry (D-HR-21,
+   * D-SEC-2/3) — one per settlement row on lists, and one per line
+   * row on the standalone line list; if that write fails the
+   * response is masked instead.
    */
   const includeAmounts = (actorId: string, orgId: string) =>
     can(actorId, P.SETTLEMENT_READ_SENSITIVE, orgId)
+
+  /**
+   * D-SEC-2/3 — audit an unmasked amounts disclosure before
+   * returning it. False means the required entry failed: rebuild
+   * the DTO masked. Callers emit only when amounts are included,
+   * after any state-change audit entry. Line disclosures name the
+   * settlement as the resource: it is the sensitive record (G1).
+   */
+  const auditSensitive = (
+    orgId: string,
+    actorId: string,
+    resourceId: string,
+    surface: SensitiveReadSurface
+  ) =>
+    auditSensitiveRead(deps.activityLog, {
+      orgId,
+      actorId,
+      action: ONBOARDING_AUDIT_EVENTS.FINAL_SETTLEMENT_SENSITIVE_READ,
+      resourceId,
+      grant: P.SETTLEMENT_READ_SENSITIVE,
+      surface,
+    })
 
   /**
    * Scope filter for list/get (D-EMP-8 pattern). `read_all` bypasses
@@ -248,19 +280,20 @@ export function createFinalSettlementService(deps: OnboardingServiceDeps) {
       )
     })
 
-    const dto = toFinalSettlementDto(
-      row,
-      [],
-      ZERO_TOTALS,
-      await includeAmounts(actorId, orgId),
-      await employeeName(orgId, row.employeeId)
-    )
+    const showAmounts = await includeAmounts(actorId, orgId)
+    const name = await employeeName(orgId, row.employeeId)
+    let dto = toFinalSettlementDto(row, [], ZERO_TOTALS, showAmounts, name)
     await audit(
       orgId,
       actorId,
       ONBOARDING_AUDIT_EVENTS.FINAL_SETTLEMENT_CREATED,
       dto.id
     )
+    if (
+      showAmounts &&
+      !(await auditSensitive(orgId, actorId, dto.id, "create"))
+    )
+      dto = toFinalSettlementDto(row, [], ZERO_TOTALS, false, name)
     return ok({ data: dto, msg: "Final settlement created" })
   }
 
@@ -280,16 +313,21 @@ export function createFinalSettlementService(deps: OnboardingServiceDeps) {
     if (!inScope(filter, row)) return toFailure(settlementNotFound())
     const settlementLines = await lines.listBySettlement(orgId, id)
     const totals = computeSettlementTotals(settlementLines)
-    return ok({
-      data: toFinalSettlementDto(
-        row,
-        settlementLines,
-        totals,
-        await includeAmounts(actorId, orgId),
-        await employeeName(orgId, row.employeeId)
-      ),
-      msg: "Final settlement retrieved",
-    })
+    const showAmounts = await includeAmounts(actorId, orgId)
+    const name = await employeeName(orgId, row.employeeId)
+    let dto = toFinalSettlementDto(
+      row,
+      settlementLines,
+      totals,
+      showAmounts,
+      name
+    )
+    if (
+      showAmounts &&
+      !(await auditSensitive(orgId, actorId, row.id, "detail"))
+    )
+      dto = toFinalSettlementDto(row, settlementLines, totals, false, name)
+    return ok({ data: dto, msg: "Final settlement retrieved" })
   }
 
   /* ------------------------------------------------------------------ list */
@@ -339,14 +377,27 @@ export function createFinalSettlementService(deps: OnboardingServiceDeps) {
       orgId,
       rows.map((r) => r.employeeId)
     )
-    const items: FinalSettlementListItemDto[] = rows.map((r) =>
-      toFinalSettlementListItemDto(
-        r,
-        computeSettlementTotals(bySettlement.get(r.id) ?? []),
-        showAmounts,
-        names.get(r.employeeId) ?? null
+    const mapItems = (amounts: boolean): FinalSettlementListItemDto[] =>
+      rows.map((r) =>
+        toFinalSettlementListItemDto(
+          r,
+          computeSettlementTotals(bySettlement.get(r.id) ?? []),
+          amounts,
+          names.get(r.employeeId) ?? null
+        )
       )
-    )
+    let items = mapItems(showAmounts)
+    if (showAmounts) {
+      // One required entry per row whose amounts are shown. The
+      // fallback is all-or-nothing: if any entry fails, the whole
+      // page is re-mapped masked (entries already written stand).
+      for (const r of rows) {
+        if (!(await auditSensitive(orgId, actorId, r.id, "list"))) {
+          items = mapItems(false)
+          break
+        }
+      }
+    }
     return ok({
       data: { items, total, page: query.page, pageSize: query.pageSize },
       msg: "Final settlements retrieved",
@@ -442,12 +493,15 @@ export function createFinalSettlementService(deps: OnboardingServiceDeps) {
     }
 
     const settlementLines = await lines.listBySettlement(orgId, id)
-    const dto = toFinalSettlementDto(
+    const totals = computeSettlementTotals(settlementLines)
+    const showAmounts = await includeAmounts(actorId, orgId)
+    const name = await employeeName(orgId, reviewed.employeeId)
+    let dto = toFinalSettlementDto(
       reviewed,
       settlementLines,
-      computeSettlementTotals(settlementLines),
-      await includeAmounts(actorId, orgId),
-      await employeeName(orgId, reviewed.employeeId)
+      totals,
+      showAmounts,
+      name
     )
     await audit(
       orgId,
@@ -455,6 +509,11 @@ export function createFinalSettlementService(deps: OnboardingServiceDeps) {
       ONBOARDING_AUDIT_EVENTS.FINAL_SETTLEMENT_REVIEWED,
       dto.id
     )
+    if (
+      showAmounts &&
+      !(await auditSensitive(orgId, actorId, dto.id, "review"))
+    )
+      dto = toFinalSettlementDto(reviewed, settlementLines, totals, false, name)
     return ok({ data: dto, msg: "Final settlement reviewed" })
   }
 
@@ -523,12 +582,15 @@ export function createFinalSettlementService(deps: OnboardingServiceDeps) {
     }
 
     const settlementLines = await lines.listBySettlement(orgId, id)
-    const dto = toFinalSettlementDto(
+    const totals = computeSettlementTotals(settlementLines)
+    const showAmounts = await includeAmounts(actorId, orgId)
+    const name = await employeeName(orgId, approved.employeeId)
+    let dto = toFinalSettlementDto(
       approved,
       settlementLines,
-      computeSettlementTotals(settlementLines),
-      await includeAmounts(actorId, orgId),
-      await employeeName(orgId, approved.employeeId)
+      totals,
+      showAmounts,
+      name
     )
     await audit(
       orgId,
@@ -536,6 +598,11 @@ export function createFinalSettlementService(deps: OnboardingServiceDeps) {
       ONBOARDING_AUDIT_EVENTS.FINAL_SETTLEMENT_APPROVED,
       dto.id
     )
+    if (
+      showAmounts &&
+      !(await auditSensitive(orgId, actorId, dto.id, "approve"))
+    )
+      dto = toFinalSettlementDto(approved, settlementLines, totals, false, name)
     return ok({ data: dto, msg: "Final settlement approved" })
   }
 
@@ -684,7 +751,8 @@ export function createFinalSettlementService(deps: OnboardingServiceDeps) {
       )
     })
 
-    const dto = toFinalSettlementLineDto(row)
+    const showAmounts = await includeAmounts(actorId, orgId)
+    let dto = toFinalSettlementLineDto(row, showAmounts)
     // Lines have no registry resource and no audit event of their own
     // (D-ONB-1): the change is logged as a settlement update.
     await audit(
@@ -694,6 +762,11 @@ export function createFinalSettlementService(deps: OnboardingServiceDeps) {
       settlementId,
       { lineId: dto.id }
     )
+    if (
+      showAmounts &&
+      !(await auditSensitive(orgId, actorId, settlementId, "create"))
+    )
+      dto = toFinalSettlementLineDto(row, false)
     return ok({ data: dto, msg: "Final settlement line created" })
   }
 
@@ -715,9 +788,21 @@ export function createFinalSettlementService(deps: OnboardingServiceDeps) {
       page: query.page,
       pageSize: query.pageSize,
     })
+    const showAmounts = await includeAmounts(actorId, orgId)
+    let items = rows.map((row) => toFinalSettlementLineDto(row, showAmounts))
+    if (showAmounts) {
+      // One required entry per line row, naming the settlement.
+      // All-or-nothing fallback, as on the settlement list.
+      for (let i = 0; i < rows.length; i++) {
+        if (!(await auditSensitive(orgId, actorId, settlementId, "list"))) {
+          items = rows.map((r) => toFinalSettlementLineDto(r, false))
+          break
+        }
+      }
+    }
     return ok({
       data: {
-        items: rows.map(toFinalSettlementLineDto),
+        items,
         total,
         page: query.page,
         pageSize: query.pageSize,
@@ -741,7 +826,14 @@ export function createFinalSettlementService(deps: OnboardingServiceDeps) {
     if (!inScope(filter, settlement)) return toFailure(settlementNotFound())
     const row = await lines.findById(orgId, settlementId, lineId)
     if (!row) return toFailure(lineNotFound())
-    return ok({ data: toFinalSettlementLineDto(row), msg: "Final settlement line retrieved" })
+    const showAmounts = await includeAmounts(actorId, orgId)
+    let dto = toFinalSettlementLineDto(row, showAmounts)
+    if (
+      showAmounts &&
+      !(await auditSensitive(orgId, actorId, settlementId, "detail"))
+    )
+      dto = toFinalSettlementLineDto(row, false)
+    return ok({ data: dto, msg: "Final settlement line retrieved" })
   }
 
   async function updateLine(
@@ -799,7 +891,8 @@ export function createFinalSettlementService(deps: OnboardingServiceDeps) {
     })
     if (!row) return toFailure(lineNotFound())
 
-    const dto = toFinalSettlementLineDto(row)
+    const showAmounts = await includeAmounts(actorId, orgId)
+    let dto = toFinalSettlementLineDto(row, showAmounts)
     await audit(
       orgId,
       actorId,
@@ -807,6 +900,11 @@ export function createFinalSettlementService(deps: OnboardingServiceDeps) {
       settlementId,
       { lineId: dto.id }
     )
+    if (
+      showAmounts &&
+      !(await auditSensitive(orgId, actorId, settlementId, "update"))
+    )
+      dto = toFinalSettlementLineDto(row, false)
     return ok({ data: dto, msg: "Final settlement line updated" })
   }
 
