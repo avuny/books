@@ -798,6 +798,7 @@ test.describe("hr training (real browser, real API, real database)", () => {
       page.getByRole("heading", { name: t("list.certifications.title") }),
     ).toBeVisible()
     await page
+      .getByRole("tablist", { name: t("tabs.certifications.aria") })
       .getByRole("tab", { name: t("tabs.certifications.expiring") })
       .click()
     await expect(
@@ -825,6 +826,7 @@ test.describe("hr training (real browser, real API, real database)", () => {
       async (variantPage, tt) => {
         await variantPage.goto(`/organization/${org.id}/hr/certifications`)
         await variantPage
+          .getByRole("tablist", { name: tt("tabs.certifications.aria") })
           .getByRole("tab", { name: tt("tabs.certifications.expiring") })
           .click()
         await expect(
