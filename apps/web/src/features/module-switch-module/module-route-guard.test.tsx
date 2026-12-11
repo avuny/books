@@ -99,7 +99,7 @@ describe("ModuleRouteGuard (#1080)", () => {
     state.modules = [
       {
         ...moduleIn("enabled"),
-        key: "purchasing",
+        key: "inventory",
         state: "off",
         switchedOn: false,
       },
@@ -148,6 +148,24 @@ describe("ModuleRouteGuard (#1080)", () => {
     expect(html).not.toContain("THE SCREEN")
     expect(html).toContain('data-state="blocked_by_dependency"')
     expect(html).toContain("modules.blockedBy:inventory")
+  })
+
+  it("renders a party screen while either side of the union is effective (#1251)", () => {
+    reset()
+    state.pathname = "/organization/org-1/vendors"
+    state.modules = [
+      moduleIn("enabled"),
+      { ...moduleIn("off"), key: "purchasing", switchedOn: false },
+    ]
+    expect(render()).toContain("THE SCREEN")
+    // Both sides refused: the panel replaces the screen.
+    state.modules = [
+      moduleIn("off"),
+      { ...moduleIn("off"), key: "purchasing", switchedOn: false },
+    ]
+    const html = render()
+    expect(html).not.toContain("THE SCREEN")
+    expect(html).toContain('data-testid="module-locked-state"')
   })
 
   it("still renders a module that is winding down or frozen, because reads stay open", () => {
