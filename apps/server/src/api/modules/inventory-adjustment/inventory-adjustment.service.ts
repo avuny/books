@@ -262,6 +262,10 @@ export function createInventoryAdjustmentService(deps: InventoryAdjustmentServic
             quantityDeltaBase,
             snapshotToken: line.snapshotToken || makeSnapshotToken(systemQuantityBase),
             notes: line.notes ?? null,
+            baseUnitFactorSnapshot: itemCheck.factor,
+            factorSource: itemCheck.factorSource,
+            factorFromUnitId: itemCheck.derivedFrom?.fromUnitId ?? null,
+            factorToUnitId: itemCheck.derivedFrom?.toUnitId ?? null,
             ...(await costFields(orgId, line, tx)),
           })
         }
@@ -410,6 +414,10 @@ export function createInventoryAdjustmentService(deps: InventoryAdjustmentServic
               quantityDeltaBase,
               snapshotToken: line.snapshotToken || makeSnapshotToken(systemQuantityBase),
               notes: line.notes ?? null,
+              baseUnitFactorSnapshot: itemCheck.factor,
+              factorSource: itemCheck.factorSource,
+              factorFromUnitId: itemCheck.derivedFrom?.fromUnitId ?? null,
+              factorToUnitId: itemCheck.derivedFrom?.toUnitId ?? null,
               ...(await costFields(orgId, line, tx)),
             })
           }

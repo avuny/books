@@ -149,7 +149,18 @@ export interface ItemConversionPort {
     unitId: string,
     tx?: Tx
   ): Promise<
-    | { ok: true; baseUnitId: string; factor: string; tracksStock: boolean; isBatchTracked: boolean; allowNegativeStock: boolean }
+    | {
+        ok: true
+        baseUnitId: string
+        factor: string
+        /** Where the factor came from (#568): the base unit, the item's collection, or a global rule. */
+        factorSource: "base" | "collection" | "global"
+        /** The conversion the factor was read from, or null for the base unit and collection factors. */
+        derivedFrom: { fromUnitId: string; toUnitId: string } | null
+        tracksStock: boolean
+        isBatchTracked: boolean
+        allowNegativeStock: boolean
+      }
     | { ok: false; reason: "item_not_found" | "item_inactive" | "item_not_stocked" | "unit_not_in_collection" }
   >
 }

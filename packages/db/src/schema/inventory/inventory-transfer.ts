@@ -1,10 +1,15 @@
 import { sql } from "drizzle-orm"
 import {
+    CONVERSION_FACTOR_PRECISION,
+    CONVERSION_FACTOR_SCALE,
+} from "@avuny/contracts/unit-collection"
+import {
     check,
     date,
     foreignKey,
     index,
     integer,
+    numeric,
     pgEnum,
     pgTable,
     text,
@@ -131,6 +136,22 @@ export const inventoryTransferLines = pgTable(
         requestedBaseQty: quantity("requested_base_qty").notNull(),
         dispatchedBaseQty: quantity("dispatched_base_qty").notNull().default("0"),
         notes: text("notes"),
+
+        /**
+         * Provenance of the factor that turned `unitId` into base units (#568). Nullable and
+         * additive: null means the conversion provenance was not recorded for this line, which is
+         * every line written before these columns existed. It does not say how the quantity was
+         * derived; that is exactly what we cannot verify, and inventing a cause would be worse
+         * than admitting the gap. No default and no constraint requires a value, so this is a
+         * metadata change on a live table, not a rewrite.
+         */
+        baseUnitFactorSnapshot: numeric("base_unit_factor_snapshot", {
+            precision: CONVERSION_FACTOR_PRECISION,
+            scale: CONVERSION_FACTOR_SCALE,
+        }),
+        factorSource: text("factor_source"),
+        factorFromUnitId: uuid("factor_from_unit_id"),
+        factorToUnitId: uuid("factor_to_unit_id"),
         ...timestamps(),
     },
     (t) => [

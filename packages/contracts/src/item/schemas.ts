@@ -384,6 +384,39 @@ export const ItemDtoSchema = z.object({
 })
 export type ItemDto = z.infer<typeof ItemDtoSchema>
 
+/* ---------- the units a document line may name for an item (U2, #568) ---------- */
+
+/** Where a unit's factor came from. Collection beats global when both would answer (#568). */
+export const ItemUnitSourceSchema = z.enum(["base", "collection", "global"])
+export type ItemUnitSource = z.infer<typeof ItemUnitSourceSchema>
+
+/**
+ * One unit a document line may use for this item, with the provenance of its factor.
+ *
+ * `derivedFrom` names the pair the factor was computed from, so a line that snapshots this entry
+ * can still answer "why is this 12 and not 14" after a global conversion is edited months later.
+ * `inverse` is true when the stored rule ran the other way (1 unit = 1/factor of the other unit).
+ */
+export const ItemUnitSchema = z.object({
+  unitId: id,
+  name: z.string(),
+  symbol: z.string(),
+  /** How many base units one of this unit equals, a decimal string. */
+  factor: z.string(),
+  isBase: z.boolean(),
+  source: ItemUnitSourceSchema,
+  derivedFrom: z.object({ fromUnitId: id, toUnitId: id }).nullable(),
+  inverse: z.boolean(),
+})
+export type ItemUnit = z.infer<typeof ItemUnitSchema>
+
+export const ItemUnitsResponseSchema = z.object({
+  itemId: id,
+  /** The base unit first, then the units a line may name. Empty is impossible: the base unit is always there. */
+  units: z.array(ItemUnitSchema),
+})
+export type ItemUnitsResponse = z.infer<typeof ItemUnitsResponseSchema>
+
 /* ---------- sale item options and exact code lookup (POS omni field) ---------- */
 
 /** One unit an item can be sold in: the base unit (factor 1) and the other units of its collection. */

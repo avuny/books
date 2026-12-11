@@ -150,6 +150,10 @@ export function createInventoryTransferService(deps: InventoryTransferServiceDep
         requestedBaseQty: base,
         dispatchedBaseQty: "0",
         notes: l.notes ?? null,
+        baseUnitFactorSnapshot: item.factor,
+        factorSource: item.factorSource,
+        factorFromUnitId: item.derivedFrom?.fromUnitId ?? null,
+        factorToUnitId: item.derivedFrom?.toUnitId ?? null,
       })
     }
     return { ok: true, value: out }
