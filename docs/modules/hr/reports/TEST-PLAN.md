@@ -2,7 +2,7 @@
 
 Standard: docs/TESTING-PLAN.md section 4. Tick when written and passing; record the command in PROGRESS verification log.
 
-Status 2026-12-11: all layers below are written and on branch `bot-007/hr-reports` — `reports.int.test.ts` (35 fake-backed tests over the 10 endpoints) and `hr-reports.e2e.ts` (AC1/AC2/AC3 + module gate journeys, en/ar screenshot pair per criterion, scope-404 `test.fixme` naming #464) — but none has been executed: no repo tests, CI or screenshots have run yet, so every row stays unticked until CI on the PR head proves it. The dev integration (migration renumbered to provisional 0115 after #1370 took 0114) changes no test.
+Status 2026-12-11: all layers below are written and on branch `bot-007/hr-reports` — `reports.int.test.ts` (35 fake-backed tests over the 10 endpoints) and `hr-reports.e2e.ts` (AC1/AC2/AC3 + module gate journeys, en/ar screenshot pair per criterion, scope-404 `test.fixme` naming #464) — CI fix rounds 2-3 have run on PR #1374, but the PR is mergeable-dirty against dev `8044676` and no CI has run on the integrated head, so every row stays unticked until CI green on that exact head proves it. Dev integration 2 (migration renumbered to provisional 0116 after #997 took 0115) changes no test; the int-shard plan now carries both the reports entry and dev's email-delivery-events tenant entry.
 
 ## Acceptance criteria to tests
 | AC / rule | Layer | Test file > name | Status |

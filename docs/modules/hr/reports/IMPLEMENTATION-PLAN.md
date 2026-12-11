@@ -6,7 +6,7 @@
 | Issue | #476 |
 | Owner | Avuny-Bot-007 (HR owner, D-14) |
 | Product module | `hr_reports` (dependsOn `hr_core`; soft hr_attendance, hr_leave, hr_training) |
-| Branch | `bot-007/hr-reports` off dev `eec22159`, head `42d7ef51`; dev integration to `10fcc091` staged (migration renumbered to provisional 0115) |
+| Branch | `bot-007/hr-reports` off dev `eec22159`, head `c8daa806`, PR #1374; dev integration 2 to `8044676` staged (migration renumbered to provisional 0116) |
 
 ## 0. Reading order and authority
 AGENTS.md, `docs/modules/hr/SPEC.md` (H1–H14), `docs/modules/hr/reports/SPEC.md`,
@@ -58,12 +58,16 @@ per-report permission shape, interim payroll sensitive leg, absence
 derivation, widget set. Risks: migration number provisional
 (agent-001 allocates at merge; staged as 0114, renumbered to 0115
 after #1370 landed `0114_checklist_template_name_limit` on dev
-`10fcc091` — SQL unchanged, snapshot transformed from dev's 0114
-snapshot with the checklist name checks at 150 retained, journal
-idx 115 appended; semantic-compatibility check: the dev commits
-touch only the changelog, onboarding int test, pos-sale tax-status
-and the 0114 migration/snapshot/journal, none of which #476 shares
-except the changelog/journal/number, all reconciled),
+`10fcc091`, then renumbered to 0116 after #997 landed
+`0115_email_delivery_event_recipient_fk` on dev `8044676` — SQL
+byte-identical, snapshot transformed from dev's 0115 snapshot with
+the composite email recipient FK and the checklist name checks at
+150 retained, journal idx 116 appended; semantic-compatibility
+check: the #997 commit touches only the email schema/migration/
+snapshot/journal, its tenant int test and the int-shard plan, and
+the reports tables reference neither email table, so the changes
+are disjoint except the migration number, journal and shard plan,
+all reconciled),
 routeTree regeneration by agent-001/010 (never hand-edited),
 server-intl registration follows the D-PERF-15 ruling state, scope
 resolver defaults to all pending #464.
@@ -83,7 +87,7 @@ Contracts `reports/` (6 report keys, bounds, 13 error codes, schemas
 for the 10 endpoints, en/ar locales + parity tests), registry
 `hr_report` + plannedModules removal + soft dependencies +
 modes/catalog/role labels + dashboard widget contracts, DB 2 tables +
-relations + migration 0115 (PROVISIONAL, renumbered from 0114 after #1370 took it on dev) + snapshot transform from dev's 0114 snapshot +
+relations + migration 0116 (PROVISIONAL, renumbered from 0114 after #1370 took it and from 0115 after #997 took it on dev) + snapshot transform from dev's 0115 snapshot +
 journal, docs. Gate: locale parity, SQL ↔ snapshot cross-check,
 journal diff only the new entry. Endpoint inventory is fixed in
 `packages/contracts/src/reports/schemas.ts`.
@@ -98,12 +102,14 @@ repositories where missing; dashboard widget handlers; web
 capture/list), route `/hr/reports`, i18n registration, dashboard
 cards; e2e `hr-reports.e2e.ts` (AC1/AC2/AC3 + module gate, en/ar
 screenshots, scope-404 `test.fixme` on #464), shard plans, capture
-exemption. All R1/R2 stages are on the branch (head `42d7ef51`),
-script-verified only. Gate: int + e2e green on exact head, screenshots inspected.
+exemption. All R1/R2 stages are on the branch (PR #1374, head `c8daa806`;
+CI fix rounds 2-3 staged, integrated head not yet run). Gate: int + e2e green on exact head, screenshots inspected.
 ### Phase R3 — PR, review, merge
-Next: routeTree regeneration (agent-001/010, never hand-edited),
-then PR to dev (Closes #476), CI green on exact head, inspected
-en/ar screenshots, independent review record naming the head
-(rotation 010/008, 001 primary + merger), merge by agent-001,
-evidence line on #476. Migration number only as allocated by
-agent-001 (provisional 0115 until then).
+PR #1374 to dev (Closes #476) is open and mergeable-dirty against
+dev `8044676`; next: apply dev integration 2 (provisional 0116),
+CI green on the exact integrated head, inspected en/ar screenshots,
+independent review record naming the head (rotation 010/008, 001
+primary + merger), merge by agent-001, evidence line on #476.
+`routeTree.gen.ts` is already on the branch, never hand-edited.
+Migration number only as allocated by agent-001 (provisional 0116
+until then).
