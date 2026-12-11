@@ -828,6 +828,34 @@ export function createFakeOrgStructureRepository(
         .filter((r) => positionIds.includes(r.id))
         .map((r) => ({ ...r }))
     },
+
+    /* ------------------------------------------------- HR reports (#476) */
+
+    async findDepartmentNames(
+      orgId: string,
+      departmentIds: readonly string[],
+      _tx?: Tx
+    ): Promise<Map<string, string>> {
+      if (departmentIds.length === 0) return new Map()
+      return new Map(
+        aliveDept(orgId)
+          .filter((r) => departmentIds.includes(r.id))
+          .map((r) => [r.id, r.nameEn] as const)
+      )
+    },
+
+    async findBranchNames(
+      orgId: string,
+      branchIds: readonly string[],
+      _tx?: Tx
+    ): Promise<Map<string, string>> {
+      if (branchIds.length === 0) return new Map()
+      return new Map(
+        aliveBranch(orgId)
+          .filter((r) => branchIds.includes(r.id))
+          .map((r) => [r.id, r.name] as const)
+      )
+    },
   }
 
   return { ...repo, departments, positions, branches, grades, employees }

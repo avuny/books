@@ -275,6 +275,11 @@
       "import": "./dist/recruitment/index.js",
       "default": "./dist/recruitment/index.js"
     },
+    "./reports": {
+      "types": "./dist/reports/index.d.ts",
+      "import": "./dist/reports/index.js",
+      "default": "./dist/reports/index.js"
+    },
     "./role": {
       "types": "./dist/role/index.d.ts",
       "import": "./dist/role/index.js",

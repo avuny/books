@@ -8,6 +8,7 @@ import { CAPTURE_MODULE_FACTS } from "./module-facts.capture.js"
 import { onboardingModuleFacts } from "../onboarding/onboarding.module-facts.js"
 import { performanceModuleFacts } from "../performance/performance.module-facts.js"
 import { trainingModuleFacts } from "../training/training.module-facts.js"
+import { reportsModuleFacts } from "../reports/reports.module-facts.js"
 
 /**
  * Facts a module reports before it may be switched off (#979), one entry per module key, supplied by
@@ -47,6 +48,12 @@ export const MODULE_FACTS: Partial<Record<ProductModuleKey, ModuleFactsFn>> = {
   // never block. Both halves land together — `canDisableTraining` in
   // the training module AND this entry.
   hr_training: trainingModuleFacts,
+  // hr_reports (D-REP-14, #476): read-only over other modules' data,
+  // no drafts or pending approvals, and snapshot history never
+  // blocks — the facts are always empty, so switching off is the
+  // plain switch. Both halves land together —
+  // `canDisableReports` in the reports module AND this entry.
+  hr_reports: reportsModuleFacts,
 }
 
 /**

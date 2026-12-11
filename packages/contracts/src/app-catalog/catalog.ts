@@ -79,6 +79,7 @@ const APP_MODULE_DETAILS: Readonly<Record<string, AppModuleDetails>> = {
   "people.goals": d("general.goals", "Employee goals with weights that total 10000 basis points per cycle.", "أهداف الموظفين بأوزان مجموعها 10000 نقطة أساس لكل دورة."),
   "people.training": d("general.training", "Course catalog, sessions, enrollments and mandatory-course gaps.", "دليل الدورات والجلسات والتسجيلات وفجوات الدورات الإلزامية."),
   "people.certifications": d("general.certifications", "Employee certifications with expiry tracking and in-app reminders.", "شهادات الموظفين مع تتبع الانتهاء والتذكيرات داخل التطبيق."),
+  "people.reports": d("general.reports", "HR reports: headcount, turnover, absence, leave liability and certificates.", "تقارير الموارد البشرية: عدد الموظفين والدوران والغياب والتزام الإجازات والشهادات."),
   "people.attendance": d("general.attendance", "Daily attendance records.", "سجلات الحضور اليومية."),
   "people.shifts": d("general.shifts", "Work shifts and schedules.", "الورديات وجداول العمل."),
   "people.holidays": d("general.holidays", "Holiday calendar used by leave and attendance.", "تقويم العطلات المستخدم في الإجازات والحضور."),
@@ -115,6 +116,9 @@ const APP_WIDGET_DETAILS: Readonly<Record<DashboardWidgetId, { description: Loca
   stock_snapshot: w("Stock alerts: items below reorder point or out of stock.", "تنبيهات المخزون: أصناف دون حد إعادة الطلب أو نفدت من المخزون."),
   stock_value: w("Total value of stock on hand.", "القيمة الإجمالية للمخزون المتاح."),
   recent_activity: w("Latest business documents and payments.", "أحدث المستندات والمدفوعات."),
+  hr_headcount: w("Counted employees in the organization.", "الموظفون المحسوبون في المؤسسة."),
+  hr_absence: w("Absent employee-days in the selected period.", "أيام غياب الموظفين في الفترة المحددة."),
+  hr_leave_liability: w("Positive leave balances in exact days.", "أرصدة الإجازات الموجبة بالأيام الدقيقة."),
 }
 
 /* ---------- derivation: navigation fields come from the registries ---------- */

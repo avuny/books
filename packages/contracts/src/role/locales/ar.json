@@ -87,6 +87,7 @@
       "hr_training_session": "جلسات التدريب",
       "hr_enrollment": "التسجيلات",
       "hr_certification": "الشهادات",
+      "hr_report": "تقارير الموارد البشرية",
       "*": "كل شيء",
       "assembly_cost_type": "أنواع تكلفة التجميع",
       "bill_of_materials": "قوائم المواد",
@@ -136,7 +137,13 @@
       "pull": "استرجاع",
       "*": "كل الإجراءات",
       "signoff": "اعتماد",
-      "access": "فتح مساحة العمل"
+      "access": "فتح مساحة العمل",
+      "read_headcount": "عرض تقرير عدد الموظفين",
+      "read_turnover": "عرض تقرير الدوران",
+      "read_absence": "عرض تقرير الغياب",
+      "read_leave_liability": "عرض تقرير التزام الإجازات",
+      "read_payroll_cost": "عرض تقرير تكلفة الرواتب",
+      "read_certificates": "عرض تقرير الشهادات"
     },
     "effects": {
       "allow": "السماح",

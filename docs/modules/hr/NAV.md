@@ -38,7 +38,7 @@ Each item is one registry module (resource) with `product` set to its product mo
 | 21 | `hr_performance` | `hr_goal` | Goals / الأهداف | `/hr/goals` | `/organizations/{orgId}/hr/goals` | list:hr-goal create:hr-goal read:hr-goal update:hr-goal delete:hr-goal |
 | 22 | `hr_training` | `hr_course` | Training / التدريب | `/hr/training` | `/organizations/{orgId}/hr/training` | list:hr-course create:hr-course read:hr-course update:hr-course delete:hr-course (hr_training_session, hr_enrollment are tabs) |
 | 23 | `hr_training` | `hr_certification` | Certifications / الشهادات | `/hr/certifications` | `/organizations/{orgId}/hr/certifications` | list:hr-certification create:hr-certification read:hr-certification update:hr-certification delete:hr-certification (my certificates, expiring and reminders are tabs) |
-| 24 | `hr_reports` | `hr_report` | HR reports / تقارير الموارد البشرية | `/hr/reports` | `/organizations/{orgId}/hr/reports` | read:hr_report (per report key) |
+| 24 | `hr_reports` | `hr_report` | HR reports / تقارير الموارد البشرية | `/hr/reports` | `/organizations/{orgId}/hr/reports` | read:hr-report read_headcount:hr-report read_turnover:hr-report read_absence:hr-report read_leave_liability:hr-report read_payroll_cost:hr-report read_certificates:hr-report create:hr-report export:hr-report read_sensitive:hr-report (built in #476) |
 | 25 | `hr_extras` | `hr_asset` | Assets / العهد والأصول | `/hr/assets` | `/organizations/{orgId}/hr/assets` | list:hr_asset create:hr_asset read:hr_asset update:hr_asset delete:hr_asset |
 | 26 | `hr_extras` | `hr_letter` | Letters / الخطابات | `/hr/letters` | `/organizations/{orgId}/hr/letters` | list:hr_letter create:hr_letter read:hr_letter generate:hr_letter |
 | 27 | `hr_extras` | `hr_disciplinary` | Disciplinary / الإجراءات التأديبية | `/hr/disciplinary` | `/organizations/{orgId}/hr/disciplinary` | list:hr_disciplinary create:hr_disciplinary read:hr_disciplinary update:hr_disciplinary |
@@ -66,7 +66,7 @@ Web routes live under `/organization/$orgId/hr/...`. Icons are suggestions, conf
 | `hr_performance` | hr_core | none | Reviews, Goals |
 | `hr_training` | hr_core | none | Training, Certifications |
 | `hr_self_service` | hr_core | each owning module for its card | My HR |
-| `hr_reports` | hr_core | every module a report reads | HR reports |
+| `hr_reports` | hr_core | hr_attendance, hr_leave, hr_training (per-report source modules) | HR reports |
 | `hr_extras` | hr_core | none | Assets, Letters, Disciplinary |
 
 ## 5. Copy

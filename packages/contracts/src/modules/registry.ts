@@ -918,6 +918,40 @@ export const MODULES = {
     },
   },
 
+  // HR reports (HR 14, #476, D-REP-3/4/15). One registry resource,
+  // hr_report, is the complete surface: plain `read` opens the hub and
+  // sidebar only and grants no report data (Viewer keeps plain read);
+  // each report key has its own read_* action enforced per endpoint.
+  // Payroll cost additionally requires read_sensitive (interim leg
+  // until payroll #469 lands its own sensitive key, D-REP-4). `create`
+  // is snapshot capture (event snapshot_captured, not "created") and
+  // `export` is CSV export (event exported); both are grantable.
+  // Permission keys are hyphenated (read:hr-report etc., D-REC-3
+  // precedent); NAV.md / REGISTRY.md underscore rows are corrected in
+  // this PR. Icon chart-column already exists in the web ICON_MAP.
+  hr_report: {
+    product: "hr_reports",
+    sidebar: {
+      group: "hr",
+      icon: "chart-column",
+      path: "/hr/reports",
+      label: { en: "HR reports", ar: "تقارير الموارد البشرية" },
+      requiresModuleEnabled: true,
+    },
+    actions: {
+      read: { permission: true },
+      read_headcount: { permission: true },
+      read_turnover: { permission: true },
+      read_absence: { permission: true },
+      read_leave_liability: { permission: true },
+      read_payroll_cost: { permission: true },
+      read_certificates: { permission: true },
+      create: { permission: true, event: "snapshot_captured" },
+      export: { permission: true, event: "exported" },
+      read_sensitive: { permission: true },
+    },
+  },
+
   // -- purchases -----------------------------------------------------------
   vendor: {
     product: "purchasing",

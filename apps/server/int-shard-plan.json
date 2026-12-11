@@ -102,6 +102,7 @@
     "src/api/modules/purchase-order/purchase-order.routes.int.test.ts": 7.8,
     "src/api/modules/purchase-return/purchase-return.int.test.ts": 58.8,
     "src/api/modules/recruitment/recruitment.routes.int.test.ts": 10.2,
+    "src/api/modules/reports/reports.int.test.ts": 10.2,
     "src/api/modules/sales-delivery/sales-delivery.allocation.int.test.ts": 11.7,
     "src/api/modules/sales-order/sales-order.repository.int.test.ts": 10.0,
     "src/api/modules/sales-order/sales-order.routes.int.test.ts": 8.3,

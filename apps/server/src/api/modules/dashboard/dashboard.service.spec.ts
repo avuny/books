@@ -31,6 +31,14 @@ const stateEnabled = {
   sales: "enabled",
   purchasing: "enabled",
   inventory: "enabled",
+  // HR reports widgets (#476) are product hr_reports and require
+  // their source modules (hr_core / hr_attendance+hr_leave / hr_leave);
+  // "all modules enabled" must include all four or the owner
+  // layout omits the HR widgets.
+  hr_reports: "enabled",
+  hr_core: "enabled",
+  hr_attendance: "enabled",
+  hr_leave: "enabled",
 } as const
 
 interface Person {
@@ -266,6 +274,26 @@ describe("dashboard service: entitlements (AC7)", () => {
       expect(handler).not.toHaveBeenCalled()
     }
   )
+  it("a source module off omits only that HR widget, never an error card (#476 D-REP-13)", async () => {
+    const { service, handler } = build(
+      { owner: { type: "owner" } },
+      { ...stateEnabled, hr_leave: "off" }
+    )
+    const ids = await layoutIds(service, "owner")
+    expect(ids).not.toContain("hr_leave_liability")
+    // Absence reads approved leave too, so hr_leave off omits it as
+    // well — never an error card, never a fabricated zero
+    // (CI fix round 3).
+    expect(ids).not.toContain("hr_absence")
+    expect(ids).toContain("hr_headcount")
+    // A guessed id answers the dashboard module code, handler unrun.
+    const r = await service.getWidget("owner", ORG, "hr_absence", query)
+    expect(r).toMatchObject({
+      success: false,
+      error: "DASHBOARD_MODULE_NOT_ENABLED",
+    })
+    expect(handler).not.toHaveBeenCalled()
+  })
   it("a missing module in the snapshot counts as not enabled", async () => {
     const { service } = build({ owner: { type: "owner" } }, {})
     expect(await layoutIds(service, "owner")).toEqual([])

@@ -909,6 +909,42 @@ export function createFakeCertificationRepository(
     ): Promise<number> {
       return attachmentCounts.get(certificationId) ?? 0
     },
+
+    /* ------------------------------------------------- HR reports (#476) */
+
+    async listExpiringForReport(
+      orgId: string,
+      input: { employeeIds: readonly string[]; expiresOnTo: string },
+      _tx?: Tx
+    ): Promise<
+      {
+        employeeId: string
+        courseId: string | null
+        certificateNameEn: string | null
+        certificateNameAr: string | null
+        expiresOn: string
+      }[]
+    > {
+      if (input.employeeIds.length === 0) return []
+      return alive(orgId)
+        .filter((r) => input.employeeIds.includes(r.employeeId))
+        .filter((r) => r.revokedAt === null)
+        .filter(
+          (r): r is typeof r & { expiresOn: string } =>
+            r.expiresOn !== null && r.expiresOn <= input.expiresOnTo
+        )
+        .sort(
+          (a, b) =>
+            a.expiresOn.localeCompare(b.expiresOn) || a.id.localeCompare(b.id)
+        )
+        .map((r) => ({
+          employeeId: r.employeeId,
+          courseId: r.courseId,
+          certificateNameEn: r.nameEn,
+          certificateNameAr: r.nameAr,
+          expiresOn: r.expiresOn,
+        }))
+    },
   }
   return Object.assign(repo, { rows, attachmentCounts })
 }

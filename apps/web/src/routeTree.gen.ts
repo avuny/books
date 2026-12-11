@@ -131,6 +131,7 @@ import { Route as OrganizationOrgIdHrPositionsIndexRouteImport } from './routes/
 import { Route as OrganizationOrgIdHrPositionsPositionIdRouteImport } from './routes/organization/$orgId/hr/positions/$positionId'
 import { Route as OrganizationOrgIdHrRecruitmentIndexRouteImport } from './routes/organization/$orgId/hr/recruitment/index'
 import { Route as OrganizationOrgIdHrRecruitmentJobOpeningIdRouteImport } from './routes/organization/$orgId/hr/recruitment/$jobOpeningId'
+import { Route as OrganizationOrgIdHrReportsIndexRouteImport } from './routes/organization/$orgId/hr/reports/index'
 import { Route as OrganizationOrgIdHrReviewsIndexRouteImport } from './routes/organization/$orgId/hr/reviews/index'
 import { Route as OrganizationOrgIdHrReviewsReviewIdRouteImport } from './routes/organization/$orgId/hr/reviews/$reviewId'
 import { Route as OrganizationOrgIdHrSettlementsIndexRouteImport } from './routes/organization/$orgId/hr/settlements/index'
@@ -864,6 +865,12 @@ const OrganizationOrgIdHrRecruitmentJobOpeningIdRoute =
     path: '/hr/recruitment/$jobOpeningId',
     getParentRoute: () => OrganizationOrgIdRouteRoute,
   } as any)
+const OrganizationOrgIdHrReportsIndexRoute =
+  OrganizationOrgIdHrReportsIndexRouteImport.update({
+    id: '/hr/reports/',
+    path: '/hr/reports/',
+    getParentRoute: () => OrganizationOrgIdRouteRoute,
+  } as any)
 const OrganizationOrgIdHrReviewsIndexRoute =
   OrganizationOrgIdHrReviewsIndexRouteImport.update({
     id: '/hr/reviews/',
@@ -1104,6 +1111,7 @@ export interface FileRoutesByFullPath {
   '/organization/$orgId/hr/org-chart/': typeof OrganizationOrgIdHrOrgChartIndexRoute
   '/organization/$orgId/hr/positions/': typeof OrganizationOrgIdHrPositionsIndexRoute
   '/organization/$orgId/hr/recruitment/': typeof OrganizationOrgIdHrRecruitmentIndexRoute
+  '/organization/$orgId/hr/reports/': typeof OrganizationOrgIdHrReportsIndexRoute
   '/organization/$orgId/hr/reviews/': typeof OrganizationOrgIdHrReviewsIndexRoute
   '/organization/$orgId/hr/settlements/': typeof OrganizationOrgIdHrSettlementsIndexRoute
   '/organization/$orgId/hr/shifts/': typeof OrganizationOrgIdHrShiftsIndexRoute
@@ -1240,6 +1248,7 @@ export interface FileRoutesByTo {
   '/organization/$orgId/hr/org-chart': typeof OrganizationOrgIdHrOrgChartIndexRoute
   '/organization/$orgId/hr/positions': typeof OrganizationOrgIdHrPositionsIndexRoute
   '/organization/$orgId/hr/recruitment': typeof OrganizationOrgIdHrRecruitmentIndexRoute
+  '/organization/$orgId/hr/reports': typeof OrganizationOrgIdHrReportsIndexRoute
   '/organization/$orgId/hr/reviews': typeof OrganizationOrgIdHrReviewsIndexRoute
   '/organization/$orgId/hr/settlements': typeof OrganizationOrgIdHrSettlementsIndexRoute
   '/organization/$orgId/hr/shifts': typeof OrganizationOrgIdHrShiftsIndexRoute
@@ -1383,6 +1392,7 @@ export interface FileRoutesById {
   '/organization/$orgId/hr/org-chart/': typeof OrganizationOrgIdHrOrgChartIndexRoute
   '/organization/$orgId/hr/positions/': typeof OrganizationOrgIdHrPositionsIndexRoute
   '/organization/$orgId/hr/recruitment/': typeof OrganizationOrgIdHrRecruitmentIndexRoute
+  '/organization/$orgId/hr/reports/': typeof OrganizationOrgIdHrReportsIndexRoute
   '/organization/$orgId/hr/reviews/': typeof OrganizationOrgIdHrReviewsIndexRoute
   '/organization/$orgId/hr/settlements/': typeof OrganizationOrgIdHrSettlementsIndexRoute
   '/organization/$orgId/hr/shifts/': typeof OrganizationOrgIdHrShiftsIndexRoute
@@ -1527,6 +1537,7 @@ export interface FileRouteTypes {
     | '/organization/$orgId/hr/org-chart/'
     | '/organization/$orgId/hr/positions/'
     | '/organization/$orgId/hr/recruitment/'
+    | '/organization/$orgId/hr/reports/'
     | '/organization/$orgId/hr/reviews/'
     | '/organization/$orgId/hr/settlements/'
     | '/organization/$orgId/hr/shifts/'
@@ -1663,6 +1674,7 @@ export interface FileRouteTypes {
     | '/organization/$orgId/hr/org-chart'
     | '/organization/$orgId/hr/positions'
     | '/organization/$orgId/hr/recruitment'
+    | '/organization/$orgId/hr/reports'
     | '/organization/$orgId/hr/reviews'
     | '/organization/$orgId/hr/settlements'
     | '/organization/$orgId/hr/shifts'
@@ -1805,6 +1817,7 @@ export interface FileRouteTypes {
     | '/organization/$orgId/hr/org-chart/'
     | '/organization/$orgId/hr/positions/'
     | '/organization/$orgId/hr/recruitment/'
+    | '/organization/$orgId/hr/reports/'
     | '/organization/$orgId/hr/reviews/'
     | '/organization/$orgId/hr/settlements/'
     | '/organization/$orgId/hr/shifts/'
@@ -2683,6 +2696,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof OrganizationOrgIdHrRecruitmentJobOpeningIdRouteImport
       parentRoute: typeof OrganizationOrgIdRouteRoute
     }
+    '/organization/$orgId/hr/reports/': {
+      id: '/organization/$orgId/hr/reports/'
+      path: '/hr/reports'
+      fullPath: '/organization/$orgId/hr/reports/'
+      preLoaderRoute: typeof OrganizationOrgIdHrReportsIndexRouteImport
+      parentRoute: typeof OrganizationOrgIdRouteRoute
+    }
     '/organization/$orgId/hr/reviews/': {
       id: '/organization/$orgId/hr/reviews/'
       path: '/hr/reviews'
@@ -2975,6 +2995,7 @@ interface OrganizationOrgIdRouteRouteChildren {
   OrganizationOrgIdHrOrgChartIndexRoute: typeof OrganizationOrgIdHrOrgChartIndexRoute
   OrganizationOrgIdHrPositionsIndexRoute: typeof OrganizationOrgIdHrPositionsIndexRoute
   OrganizationOrgIdHrRecruitmentIndexRoute: typeof OrganizationOrgIdHrRecruitmentIndexRoute
+  OrganizationOrgIdHrReportsIndexRoute: typeof OrganizationOrgIdHrReportsIndexRoute
   OrganizationOrgIdHrReviewsIndexRoute: typeof OrganizationOrgIdHrReviewsIndexRoute
   OrganizationOrgIdHrSettlementsIndexRoute: typeof OrganizationOrgIdHrSettlementsIndexRoute
   OrganizationOrgIdHrShiftsIndexRoute: typeof OrganizationOrgIdHrShiftsIndexRoute
@@ -3174,6 +3195,7 @@ const OrganizationOrgIdRouteRouteChildren: OrganizationOrgIdRouteRouteChildren =
       OrganizationOrgIdHrPositionsIndexRoute,
     OrganizationOrgIdHrRecruitmentIndexRoute:
       OrganizationOrgIdHrRecruitmentIndexRoute,
+    OrganizationOrgIdHrReportsIndexRoute: OrganizationOrgIdHrReportsIndexRoute,
     OrganizationOrgIdHrReviewsIndexRoute: OrganizationOrgIdHrReviewsIndexRoute,
     OrganizationOrgIdHrSettlementsIndexRoute:
       OrganizationOrgIdHrSettlementsIndexRoute,

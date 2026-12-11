@@ -144,6 +144,10 @@ import {
   recruitmentTranslationsAr,
   recruitmentTranslationsEn,
 } from "@avuny/contracts/recruitment"
+import {
+  reportsTranslationsAr,
+  reportsTranslationsEn,
+} from "@avuny/contracts/reports"
 import { roleTranslationsAr, roleTranslationsEn } from "@avuny/contracts/role"
 import {
   salesCreditNoteTranslationsAr,
@@ -255,6 +259,7 @@ export const resources = {
     "purchase-return": purchaseReturnTranslationsEn,
     "purchase-shipment": purchaseShipmentTranslationsEn,
     recruitment: recruitmentTranslationsEn,
+    reports: reportsTranslationsEn,
     role: roleTranslationsEn,
     "sales-credit-note": salesCreditNoteTranslationsEn,
     "sales-delivery": salesDeliveryTranslationsEn,
@@ -317,6 +322,7 @@ export const resources = {
     "purchase-return": purchaseReturnTranslationsAr,
     "purchase-shipment": purchaseShipmentTranslationsAr,
     recruitment: recruitmentTranslationsAr,
+    reports: reportsTranslationsAr,
     role: roleTranslationsAr,
     "sales-credit-note": salesCreditNoteTranslationsAr,
     "sales-delivery": salesDeliveryTranslationsAr,
