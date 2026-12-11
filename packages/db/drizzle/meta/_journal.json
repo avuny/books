@@ -834,6 +834,13 @@
       "when": 1797018892525,
       "tag": "0118_sales_order_factor_provenance",
       "breakpoints": true
+    },
+    {
+      "idx": 119,
+      "version": "7",
+      "when": 1797018962525,
+      "tag": "0119_purchase_order_factor_provenance",
+      "breakpoints": true
     }
   ]
 }
