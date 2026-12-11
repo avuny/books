@@ -67,10 +67,20 @@ export interface WidgetContext {
   modules?: Partial<Record<ProductModuleKey, ModuleState>>
 }
 
-/** A widget handler returns only its own `data`. The service adds id and scope, so no response lacks them. */
+/**
+ * A widget handler returns only its own `data`. The service adds id
+ * and scope, so no response lacks them. A handler whose answer is
+ * scope-narrowed (HR reports, #476 D-REP-13) may carry the reserved
+ * `scope: "partial"` key in its record: the service strips it from
+ * `data` and puts it on the envelope, so partial data never reads
+ * as a whole-organization total and the widget `data` shape stays
+ * exactly what the card schema fixes.
+ */
 export type WidgetHandler = (
   ctx: WidgetContext
-) => Promise<Result<Record<string, unknown>, string>>
+) => Promise<
+  Result<Record<string, unknown> & { scope?: "organization" | "partial" }, string>
+>
 
 export type DashboardError =
   | typeof RoleErrorCode.ROLE_PERMISSION_DENIED
@@ -216,11 +226,12 @@ export function createDashboardService({
       modules: states,
     })
     if (!result.success) return result as never
+    const { scope, ...data } = result.data
     return ok({
       data: {
         id: widget.id,
-        scope: "organization" as const,
-        data: result.data,
+        scope: scope ?? ("organization" as const),
+        data,
       },
     })
   }

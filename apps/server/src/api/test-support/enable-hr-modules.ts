@@ -27,6 +27,9 @@ import { loadTestEnv } from "./env.js"
 // reviews / goals journeys are effective (#474).
 // hr_training (dependsOn hr_core) is enabled as well so the
 // training / certifications journeys are effective (#475).
+// hr_reports (dependsOn hr_core, soft-depends on hr_attendance /
+// hr_leave / hr_training) is enabled as well so the reports hub
+// and dashboard widgets are effective (#476).
 //
 // Enabling accounting alone is NOT enough for the postings: give, disburse,
 // approve, reimburse, settle and recover resolve their mapping keys
@@ -64,6 +67,7 @@ const {
   enableHrOnboarding,
   enableHrPerformance,
   enableHrRecruitment,
+  enableHrReports,
   enableHrSelfService,
   enableHrTraining,
 } = await import("./factories.js")
@@ -94,6 +98,7 @@ const ALL_MODULES = [
   "hr_performance",
   "hr_self_service",
   "hr_training",
+  "hr_reports",
   "accounting",
 ] as const
 type ModuleKey = (typeof ALL_MODULES)[number]
@@ -120,6 +125,7 @@ const enablers: Record<ModuleKey, (orgId: string) => Promise<unknown>> = {
   hr_performance: enableHrPerformance,
   hr_self_service: enableHrSelfService,
   hr_training: enableHrTraining,
+  hr_reports: enableHrReports,
   accounting: enableAccountingForPosting,
 }
 for (const key of modules) await enablers[key](orgId)

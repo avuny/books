@@ -1,0 +1,17 @@
+{
+  "errors": {
+    "HR_REPORT_FORBIDDEN": "ليست لديك صلاحية لهذا التقرير.",
+    "HR_REPORT_INVALID_PERIOD": "الفترة غير صالحة.",
+    "HR_REPORT_INVALID_STATE": "لا يمكن فتح هذا التقرير في حالته الحالية.",
+    "HR_REPORT_MODULE_DISABLED": "تقارير الموارد البشرية غير مفعّلة في مؤسستك.",
+    "HR_REPORT_NOT_FOUND": "التقرير غير موجود.",
+    "HR_REPORT_PERIOD_TOO_LONG": "الفترة طويلة جدًا لهذا التقرير.",
+    "HR_REPORT_SNAPSHOT_FORBIDDEN": "ليست لديك صلاحية للقطات.",
+    "HR_REPORT_SNAPSHOT_INVALID_MONTH": "اختر شهرًا صالحًا للالتقاط.",
+    "HR_REPORT_SNAPSHOT_INVALID_STATE": "لا يمكن التقاط هذه اللقطة في حالتها الحالية.",
+    "HR_REPORT_SNAPSHOT_MODULE_DISABLED": "تقارير الموارد البشرية غير مفعّلة في مؤسستك.",
+    "HR_REPORT_SNAPSHOT_NOT_FOUND": "اللقطة غير موجودة.",
+    "HR_REPORT_SOURCE_MODULE_DISABLED": "الوحدة التي يقرأ منها هذا التقرير غير مفعّلة.",
+    "HR_REPORT_SOURCE_UNAVAILABLE": "هذا التقرير غير متاح بعد."
+  }
+}
