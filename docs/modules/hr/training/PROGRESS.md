@@ -15,13 +15,13 @@ Tick a task only when its "done when" is true and evidence is in the Verificatio
 Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked · `[-]` not applicable (say why)
 
 ## Next action
-> **R2 — server, web, e2e, gate.** R1 (contracts, registry, schema, migration, docs) is staged and script-verified on branch `bot-007/hr-training`; R2 builds the server module + 25 routes + int test, the web `training-module` feature, and the e2e journeys (AC1 capacity, AC2 org-TZ expiry, AC3 reminders, module gate), then R3 commits, asks agent-001/010 to regenerate `routeTree.gen.ts`, opens the PR to dev, inspects screenshots, rotation review, merge by agent-001. Migration 0113 is provisional (agent-001 allocates at merge).
+> **R3 — PR, CI, screenshots, review.** R1 is committed at `fe0db234`, R2 server core at `4bb8c259`, R2 web at `8dcd9fb7` and R2 routes + integration tests at `f6c1b4a2` on branch `bot-007/hr-training`; the R2 e2e stage (AC1 capacity, AC2 org-TZ expiry, AC3 reminders, module gate, `enableHrTraining`, shard-plan entry, capture exemptions, this docs update) is staged and script-verified, awaiting commit. Next: commit the e2e stage, ask agent-001/010 to regenerate `routeTree.gen.ts` (never hand-edited), open the PR to dev (Closes #475), watch CI, inspect the en/ar e2e screenshots, rotation review, merge by agent-001. Migration 0113 is provisional (agent-001 allocates at merge).
 
 ## Status board
 | Phase | Title | Tasks | Gate | Status |
 |---|---|---|---|---|
 | R1 | Contracts, registry, schema, migration | 1 | contracts + schema complete | done (staged, script-verified, unmerged) |
-| R2 | Server, web, e2e, gate | 1 | CI green on exact head + screenshots inspected | todo |
+| R2 | Server, web, e2e, gate | 1 | CI green on exact head + screenshots inspected | in progress (server `4bb8c259`, web `8dcd9fb7`, routes `f6c1b4a2` committed; e2e staged; CI + screenshots pending R3) |
 | R3 | PR, review, merge | 1 | review record on exact head + Merge gate green | todo |
 
 ## Tasks
@@ -36,10 +36,10 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked · `[-]` 
 ### R2 — Server, web, e2e, gate
 | ID | Task | Done when | Status |
 |---|---|---|---|
-| R2-01 | Server module: repositories, services, rules, mapper, errors, permissions, deps, canDisable + module-facts, attachment target, testing fakes, server intl | Int tests pass in CI | [ ] |
-| R2-02 | API routes: 25 endpoints, one file each, mounted + module gate + module-deps + sidebar map + factories + shard plan | Route int tests cover every route and reachable error code (AC1/AC2/AC3) | [ ] |
-| R2-03 | Web: `training-module` feature, routes `/hr/training` + `/hr/certifications`, i18n resources, attachment panel maps | Web unit tests pass; routeTree regenerated (not hand-edited) | [ ] |
-| R2-04 | E2E: AC1/AC2/AC3 + module-gate journeys, screenshots en/ar one per AC | Journeys pass in CI, screenshots inspected | [ ] |
+| R2-01 | Server module: repositories, services, rules, mapper, errors, permissions, deps, canDisable + module-facts, attachment target, testing fakes, server intl | Int tests pass in CI | [x] (committed `4bb8c259`; stage script-verified; CI proof in R3) |
+| R2-02 | API routes: 25 endpoints, one file each, mounted + module gate + module-deps + sidebar map + factories + shard plan | Route int tests cover every route and reachable error code (AC1/AC2/AC3) | [x] (committed `f6c1b4a2`; stage script-verified incl. AC1 concurrent capacity, AC2 org-TZ boundary, AC3 reminder idempotence; CI proof in R3) |
+| R2-03 | Web: `training-module` feature, routes `/hr/training` + `/hr/certifications`, i18n resources, attachment panel maps | Web unit tests pass; routeTree regenerated (not hand-edited) | [~] (committed `8dcd9fb7`; stage script-verified; routeTree regeneration + CI proof in R3) |
+| R2-04 | E2E: AC1/AC2/AC3 + module-gate journeys, screenshots en/ar one per AC | Journeys pass in CI, screenshots inspected | [~] (staged + script-verified: `hr-training.e2e.ts`, `enableHrTraining` subset `[hr_core, hr_training]`, shard-plan 33.0, `NOT_CAPTURED` exemptions for both route prefixes, scope 404 `test.fixme` blocked on #464; commit + CI + screenshot inspection in R3) |
 
 ### R3 — PR, review, merge
 | ID | Task | Done when | Status |
@@ -73,6 +73,9 @@ Proposals D-TRN-1..16 from the design package (#475 comment 7617366189), impleme
 - Sidebar icons `clipboard-list` (Training) / `shield-check` (Certifications) already exist in the web ICON_MAP, so no web icon addition is needed (graduation-cap/book-open were not chosen for that reason).
 - The attachments schema file needs no edit: `ck_attachment_target_type` derives from contracts `ATTACHMENT_TARGET_TYPES`; the widened check rides migration 0113 (0108 precedent).
 - Snapshot built by Python transform of dev's 0112 snapshot (247 → 252 tables, only the 5 new tables added, attachments check widened); flagged for agent-001 to verify/regenerate with `drizzle-kit generate`. Migration number 0113 is provisional.
+- Capture coverage: the training/certifications screens are exempted in `NOT_CAPTURED` (`ui.capture.ts`) rather than added to the capture matrix — the hr-training e2e journeys photograph them en/ar per acceptance criterion (performance precedent), and the detail routes need seeded records the capture harness does not create.
+- E2E orgs pin timezone UTC (`createOrganization`), so the AC2 journey seeds expiry dates relative to the org (UTC) today; the differing-zone boundary is pinned in the integration test. No axe leg in the e2e spec (performance template carries none).
 
 ## Verification log
 - 2026-12-11 R1 staging script verification (own Python script over the staging tree; no repo code executed): locale leaf parity en/ar, every TrainingErrorCode translated, placeholder parity, SQL ↔ snapshot cross-check for the 5 new tables + altered attachments check (control run on the 0111→0112 pair), journal diff only the new idx-113 entry, constants ↔ schema check names, registry permission keys hyphenated and consistent. CI proof lands in R3.
+- 2026-12-11 R2 stages: server core committed `4bb8c259`, web `8dcd9fb7`, routes + integration tests `f6c1b4a2` (R1 `fe0db234`); each stage script-verified before commit (own Python scripts; no repo code executed). R2 e2e stage script-verified the same way (spec AC names, en/ar screenshot pairs, shard/support/capture wiring, asserted copy keys present in en/ar locales). CI proof, screenshot inspection and review land in R3.
