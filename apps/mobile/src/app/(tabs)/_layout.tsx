@@ -17,6 +17,7 @@ import {
   getVisibleCreateActions,
   type CreateActionId,
 } from '../../lib/navigation/create-actions';
+import { resolveTabBarTheme } from '../../lib/navigation/tab-bar-theme';
 
 /**
  * Tab bar. Web has a sidebar (packages/ui sidebar); mobile has tabs:
@@ -35,10 +36,13 @@ import {
  *   They are non-directional geometric shapes, so they need no RTL
  *   mirroring. A proper icon set is a follow-up, not a new dependency
  *   smuggled into this change.
- * - Tab-bar tints come from the Uniwind semantic tokens
- *   (`useCSSVariable` resolves `--color-*` for the current theme);
- *   when a token cannot be resolved the navigator's default tint
- *   applies — the bar never crashes on a missing token.
+ * - Tab-bar colours come from the Uniwind semantic tokens
+ *   (`useCSSVariable` resolves `--color-*` for the current theme):
+ *   tints AND bar background/border, because react-navigation's
+ *   default bar is white in both themes and the dark active tint
+ *   is near-white (#1280). When a token cannot be resolved the
+ *   navigator's default applies — the bar never crashes on a
+ *   missing token.
  * - The middle tab is the Create action, not a destination: its
  *   `tabBarButton` is a raised circular button that opens the Create
  *   sheet instead of navigating. The `create` route exists only so
@@ -61,8 +65,12 @@ export default function TabsLayout() {
   const router = useRouter();
   const [sheetVisible, setSheetVisible] = useState(false);
 
-  const activeTint = useCSSVariable('--color-primary');
-  const inactiveTint = useCSSVariable('--color-muted-foreground');
+  const tabBarTheme = resolveTabBarTheme({
+    primary: useCSSVariable('--color-primary'),
+    mutedForeground: useCSSVariable('--color-muted-foreground'),
+    background: useCSSVariable('--color-background'),
+    border: useCSSVariable('--color-border'),
+  });
 
   // The Create sheet is gated per-key by `useMyPermissions` (GET
   // /roles/me/organizations/{orgId}/permissions) — an action is
@@ -116,10 +124,12 @@ export default function TabsLayout() {
       <Tabs
         screenOptions={{
           headerShown: false,
-          tabBarActiveTintColor:
-            typeof activeTint === 'string' ? activeTint : undefined,
-          tabBarInactiveTintColor:
-            typeof inactiveTint === 'string' ? inactiveTint : undefined,
+          tabBarActiveTintColor: tabBarTheme.activeTint,
+          tabBarInactiveTintColor: tabBarTheme.inactiveTint,
+          tabBarStyle: {
+            backgroundColor: tabBarTheme.backgroundColor,
+            borderTopColor: tabBarTheme.borderTopColor,
+          },
         }}
       >
         <Tabs.Screen
