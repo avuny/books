@@ -29,6 +29,8 @@
     "TAX_CALC_INVALID_BASE": "أساس الخصم غير صالح لهذا الحساب",
     "TAX_CALC_AMOUNT_OUT_OF_BOUNDS": "أحد المبالغ خارج النطاق المدعوم",
     "TAX_CALC_INVALID_BRACKETS": "شرائح الضريبة غير صالحة",
-    "TAX_CALC_INVALID_PERIOD_SCALE": "المقياس الزمني غير صالح لهذه الشرائح"
+    "TAX_CALC_INVALID_PERIOD_SCALE": "المقياس الزمني غير صالح لهذه الشرائح",
+    "TAX_CLASS_UNRESOLVED": "لا يوجد تصنيف ضريبي ينطبق على هذا البند، والمؤسسة لديها إعدادات ضريبية",
+    "TAX_RULE_UNRESOLVED": "لا توجد قاعدة ضريبية تطابق تصنيف هذا البند"
   }
 }
