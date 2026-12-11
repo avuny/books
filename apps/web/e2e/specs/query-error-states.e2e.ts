@@ -581,11 +581,16 @@ test("a failed refetch on a multi-table screen banners and retries only its own 
   // Break the calendars read only. The create POST shares the path, so the predicate pins the
   // method: the save has to reach the real API, because the save is what asks for the list again.
   const api = isHolidayCalendarsApi(org.id)
+  // The create POST is the same path as the list GET, so the wait pins the method too. What the
+  // line below claims is that the save's invalidation asked for the list again; without the pin
+  // it would also resolve on the save itself.
+  const isListRead = (request: { url: () => string; method: () => string }) =>
+    request.method() === "GET" && api(new URL(request.url()))
   const fail = fulfillJson(500, { success: false })
   await page.route(api, (route) =>
     route.request().method() === "GET" ? fail(route) : route.continue()
   )
-  const refetched = page.waitForRequest(asRequest(api), BOOT)
+  const refetched = page.waitForRequest(isListRead, BOOT)
   const secondName = `E2E Refetch Calendar ${uniqueId()}`
   await page
     .getByRole("button", { name: attendanceCopy("actions.create") })
