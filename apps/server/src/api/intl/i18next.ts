@@ -63,6 +63,8 @@ import partyEn from "./locales/party/en.json" with { type: "json" }
 import partyAr from "./locales/party/ar.json" with { type: "json" }
 import paymentTermEn from "./locales/payment-term/en.json" with { type: "json" }
 import paymentTermAr from "./locales/payment-term/ar.json" with { type: "json" }
+import reportsEn from "./locales/reports/en.json" with { type: "json" }
+import reportsAr from "./locales/reports/ar.json" with { type: "json" }
 import performanceEn from "./locales/performance/en.json" with { type: "json" }
 import performanceAr from "./locales/performance/ar.json" with { type: "json" }
 import purchaseOrderEn from "./locales/purchase-order/en.json" with { type: "json" }
@@ -159,6 +161,7 @@ export const resources = {
         party: partyEn,
         "payment-term": paymentTermEn,
         paymentTerm: paymentTermEn,
+        reports: reportsEn,
         performance: performanceEn,
         "purchase-order": purchaseOrderEn,
         purchaseOrder: purchaseOrderEn,
@@ -243,6 +246,7 @@ export const resources = {
         party: partyAr,
         "payment-term": paymentTermAr,
         paymentTerm: paymentTermAr,
+        reports: reportsAr,
         performance: performanceAr,
         "purchase-order": purchaseOrderAr,
         purchaseOrder: purchaseOrderAr,
@@ -294,7 +298,7 @@ export function installRequestLanguage(): void {
   i18next.init({
     lng: "en",
     fallbackLng: "en",
-    ns: ["accounting", "activity", "admin", "assembly-cost-type", "assemblyCostType", "assembly-order", "assemblyOrder", "attendance", "auth", "batch", "bill-of-materials", "billOfMaterials", "campaign", "customer-payment", "customerPayment", "dashboard", "employee", "entitlement", "expenses", "geo", "inventory-adjustment", "inventoryAdjustment", "inventory-costing", "inventoryCosting", "inventory-transfer", "inventoryTransfer", "item", "item-category", "itemCategory", "lead", "leave", "onboarding", "opportunity", "org-structure", "orgStructure", "organization", "organization-invitation", "organizationInvitation", "organization-user", "organizationUser", "otp", "party", "payment-term", "paymentTerm", "performance", "purchase-order", "purchaseOrder", "purchase-receipt", "purchaseReceipt", "purchase-return", "purchaseReturn", "purchase-shipment", "purchaseShipment", "recruitment", "role", "sales-credit-note", "salesCreditNote", "sales-delivery", "salesDelivery", "sales-invoice", "salesInvoice", "sales-order", "salesOrder", "sidebar", "supplier-credit-note", "supplierCreditNote", "sync", "tax", "training", "unit", "unit-collection", "unitCollection", "unit-conversion", "unitConversion", "users", "vendor-bill", "vendorBill", "vendor-payment", "vendorPayment", "warehouse", "warehouse-location", "warehouseLocation"],
+    ns: ["accounting", "activity", "admin", "assembly-cost-type", "assemblyCostType", "assembly-order", "assemblyOrder", "attendance", "auth", "batch", "bill-of-materials", "billOfMaterials", "campaign", "customer-payment", "customerPayment", "dashboard", "employee", "entitlement", "expenses", "geo", "inventory-adjustment", "inventoryAdjustment", "inventory-costing", "inventoryCosting", "inventory-transfer", "inventoryTransfer", "item", "item-category", "itemCategory", "lead", "leave", "onboarding", "opportunity", "org-structure", "orgStructure", "organization", "organization-invitation", "organizationInvitation", "organization-user", "organizationUser", "otp", "party", "payment-term", "paymentTerm", "performance", "purchase-order", "purchaseOrder", "purchase-receipt", "purchaseReceipt", "purchase-return", "purchaseReturn", "purchase-shipment", "purchaseShipment", "recruitment", "reports", "role", "sales-credit-note", "salesCreditNote", "sales-delivery", "salesDelivery", "sales-invoice", "salesInvoice", "sales-order", "salesOrder", "sidebar", "supplier-credit-note", "supplierCreditNote", "sync", "tax", "training", "unit", "unit-collection", "unitCollection", "unit-conversion", "unitConversion", "users", "vendor-bill", "vendorBill", "vendor-payment", "vendorPayment", "warehouse", "warehouse-location", "warehouseLocation"],
     defaultNS: "otp",
     resources,
     interpolation: { escapeValue: false },
@@ -311,20 +315,31 @@ export function installRequestLanguage(): void {
  */
 export function trans({ lang }: { lang: Locale }) {
   return (key: string): string => {
-    const message = i18next.t(key as any, { lng: lang })
-    // A missing key comes back as the key itself ("errors.<CODE>"), and
-    // handleResult would print that to the user (#1342). Module routes ask
-    // their own namespace for shared codes (ROLE_PERMISSION_DENIED lives in
-    // "role"), so retry there; still missing means "" so the caller falls
-    // back to the error map's responseMessage instead of a raw key.
-    // Before installRequestLanguage() runs, i18next.t() returns undefined;
-    // that is a missing translation too, not a crash (#1342).
-    if (typeof message === "string" && message !== key && !message.startsWith("errors.")) return message
+    // i18next answers a missing key with the key itself, either whole or without
+    // its namespace prefix ("labels.X" for "onboarding:labels.X"), so both shapes
+    // count as missing. Before installRequestLanguage() runs it returns undefined,
+    // which is a missing translation too, not a crash (#1342).
+    const resolved = i18next.t(key as any, { lng: lang })
+    const missing =
+      typeof resolved !== "string" || resolved === key || key.endsWith(":" + resolved)
+    if (!missing) return resolved
     const code = key.split(":").pop() ?? ""
     if (code.startsWith("errors.")) {
-      const shared = i18next.t(("role:" + code) as any, { lng: lang })
-      if (typeof shared === "string" && shared !== code) return shared
+      // Module routes ask their own namespace for shared codes, and
+      // ROLE_PERMISSION_DENIED lives in "role". Retry there before giving up.
+      const sharedKey = "role:" + code
+      const shared = i18next.t(sharedKey as any, { lng: lang })
+      const sharedMissing =
+        typeof shared !== "string" || shared === sharedKey || sharedKey.endsWith(":" + shared)
+      if (!sharedMissing) return shared
+      // An error code with no translation anywhere: empty is the signal handleResult
+      // relies on to fall back to the error map's responseMessage, because it joins
+      // the two with ||. Returning the key here would print it to the user (#1342).
+      return ""
     }
-    return ""
+    // Anything else missing is a label, a heading or a button. Return the key so the
+    // gap is visible and traceable, rather than an empty string that reads as a
+    // layout problem nobody can find (owner, 2026-12-11).
+    return key
   }
 }
