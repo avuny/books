@@ -89,6 +89,25 @@ export type LedgerLineRow = {
 
 export type PeriodWriteResult = { ok: true; row: AccountingPeriod } | { ok: false; reason: "not_found" }
 
+/**
+ * #1336 (batch of #1060): every column taken from a joined table carries an explicit
+ * output name. Without the aliases the ledger select returns two columns called
+ * `description` (the entry's and the line's), so a consumer reading rows by label
+ * cannot tell one table's value from another's. Exported so the integration test can
+ * assert the aliases in the generated SQL.
+ */
+export const ledgerLineSelect = {
+  entryId: sql<string>`${journalEntries.id}`.as("entry_id"),
+  entryNumber: sql<string>`${journalEntries.entryNumber}`.as("entry_number"),
+  date: sql<string>`${journalEntries.date}`.as("entry_date"),
+  entryDescription: sql<string | null>`${journalEntries.description}`.as("entry_description"),
+  lineDescription: sql<string | null>`${journalEntryLines.description}`.as("line_description"),
+  sourceType: sql<string | null>`${journalEntries.sourceType}`.as("source_type"),
+  sourceRef: sql<string | null>`${journalEntries.sourceRef}`.as("source_ref"),
+  debit: sql<number>`${journalEntryLines.debit}`.as("debit"),
+  credit: sql<number>`${journalEntryLines.credit}`.as("credit"),
+}
+
 export function createAccountingRepository({ db }: { db: DB }) {
   const exec = (tx?: Tx): DB | Tx => tx ?? db
 
@@ -531,17 +550,7 @@ export function createAccountingRepository({ db }: { db: DB }) {
       tx?: Tx
     ): Promise<LedgerLineRow[]> {
       return exec(tx)
-        .select({
-          entryId: journalEntries.id,
-          entryNumber: journalEntries.entryNumber,
-          date: journalEntries.date,
-          entryDescription: journalEntries.description,
-          lineDescription: journalEntryLines.description,
-          sourceType: journalEntries.sourceType,
-          sourceRef: journalEntries.sourceRef,
-          debit: journalEntryLines.debit,
-          credit: journalEntryLines.credit,
-        })
+        .select(ledgerLineSelect)
         .from(journalEntryLines)
         .innerJoin(journalEntries, linesToEntries)
         .where(ledgerWhere(orgId, f))
