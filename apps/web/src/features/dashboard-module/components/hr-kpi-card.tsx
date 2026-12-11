@@ -7,7 +7,9 @@ import { useDashboardWidget } from "../dashboard-api"
 import {
   formatHrBasisPoints,
   formatHrHalfUnits,
-  HR_WIDGET_DATA_SCHEMAS,
+  HrAbsenceWidgetDataSchema,
+  HrHeadcountWidgetDataSchema,
+  HrLeaveLiabilityWidgetDataSchema,
   parseWith,
   widgetRangeInput,
   type DashboardSearch,
@@ -35,32 +37,40 @@ type Props = {
 export function HrKpiCard({ orgId, id, search, icon }: Props) {
   const { t, i18n } = useTranslation(["dashboard", "reports"])
   const q = useDashboardWidget(orgId, id, widgetRangeInput(search))
-  const data = q.data
-    ? parseWith(HR_WIDGET_DATA_SCHEMAS[id], q.data.data)
-    : null
+  // Parse with the concrete schema for this widget id: indexing the
+  // schema record by a union id loses the output type, and the three
+  // data shapes do not overlap enough to cast between them.
+  const raw = q.data?.data
+  const headcount =
+    id === "hr_headcount" && raw
+      ? parseWith(HrHeadcountWidgetDataSchema, raw)
+      : null
+  const absence =
+    id === "hr_absence" && raw
+      ? parseWith(HrAbsenceWidgetDataSchema, raw)
+      : null
+  const leaveLiability =
+    id === "hr_leave_liability" && raw
+      ? parseWith(HrLeaveLiabilityWidgetDataSchema, raw)
+      : null
+  const data = headcount ?? absence ?? leaveLiability
   const state = q.isLoading ? "loading" : data ? "ready" : "error"
   const partial = q.data?.scope === "partial"
   const count = (value: number) => value.toLocaleString(i18n.language)
 
   let value = ""
   let detail = ""
-  if (data && id === "hr_headcount") {
-    const d = data as { total: number; hires: number; terminations: number; asOf: string | null }
-    value = count(d.total)
-    detail = `${t("summary.hires", { ns: "reports" })} ${ltr(count(d.hires))} · ${t("summary.terminations", { ns: "reports" })} ${ltr(count(d.terminations))}`
-    if (d.asOf) detail += ` · ${t("ui.asOf", { ns: "dashboard", date: ltr(d.asOf) })}`
-  } else if (data && id === "hr_absence") {
-    const d = data as {
-      absentDays: number
-      absenceBasisPoints: number | null
-      lateCount: number
-    }
-    value = count(d.absentDays)
-    detail = `${t("columns.absenceRate", { ns: "reports" })} ${ltr(formatHrBasisPoints(d.absenceBasisPoints))} · ${t("columns.lateCount", { ns: "reports" })} ${ltr(count(d.lateCount))}`
-  } else if (data && id === "hr_leave_liability") {
-    const d = data as { employeeCount: number; totalHalfUnits: number }
-    value = formatHrHalfUnits(d.totalHalfUnits)
-    detail = `${t("columns.employees", { ns: "reports" })} ${ltr(count(d.employeeCount))}`
+  if (headcount) {
+    value = count(headcount.total)
+    detail = `${t("summary.hires", { ns: "reports" })} ${ltr(count(headcount.hires))} · ${t("summary.terminations", { ns: "reports" })} ${ltr(count(headcount.terminations))}`
+    if (headcount.asOf)
+      detail += ` · ${t("ui.asOf", { ns: "dashboard", date: ltr(headcount.asOf) })}`
+  } else if (absence) {
+    value = count(absence.absentDays)
+    detail = `${t("columns.absenceRate", { ns: "reports" })} ${ltr(formatHrBasisPoints(absence.absenceBasisPoints))} · ${t("columns.lateCount", { ns: "reports" })} ${ltr(count(absence.lateCount))}`
+  } else if (leaveLiability) {
+    value = formatHrHalfUnits(leaveLiability.totalHalfUnits)
+    detail = `${t("columns.employees", { ns: "reports" })} ${ltr(count(leaveLiability.employeeCount))}`
   }
 
   return (

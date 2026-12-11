@@ -21,13 +21,15 @@ import type {
   LeaveLedgerListFilters,
   LeavePolicyListFilters,
   LeavePolicyPatch,
+  LeaveReportBalance,
+  LeaveReportFilter,
   LeaveRepository,
   LeaveRequestListFilters,
   LeaveRequestPatch,
   LeaveTypeListFilters,
   LeaveTypePatch,
 } from "./leave.repository.js"
-import { rangesOverlap } from "./leave.rules.js"
+import { computeBalance, rangesOverlap } from "./leave.rules.js"
 import type {
   ActivityLog,
   ActivityLogEntry,
@@ -954,6 +956,121 @@ export function createFakeLeaveRepository(
         else if (row.kind === "CARRY_OVER") sums.carryOverHalfUnits += value
       }
       return sums
+    },
+
+    /* ------------------------------------------------- HR reports (#476) */
+
+    async listApprovedLeaveForReport(
+      orgId: string,
+      filter: LeaveReportFilter & { from: string; to: string },
+      _tx?: Tx
+    ): Promise<{ employeeId: string; startDate: string; endDate: string }[]> {
+      if (filter.employeeIds !== null && filter.employeeIds.length === 0) {
+        return []
+      }
+      return aliveRequests(orgId)
+        .filter((r) => r.status === "APPROVED")
+        .filter((r) => r.startDate <= filter.to && r.endDate >= filter.from)
+        .filter(
+          (r) =>
+            filter.employeeIds === null ||
+            filter.employeeIds.includes(r.employeeId)
+        )
+        .filter((r) => {
+          const employee = employees.get(r.employeeId)
+          if (
+            !employee ||
+            employee.orgId !== orgId ||
+            employee.deletedAt !== null
+          )
+            return false
+          if (filter.departmentId && employee.departmentId !== filter.departmentId)
+            return false
+          if (filter.branchId && employee.branchId !== filter.branchId)
+            return false
+          return true
+        })
+        .sort((a, b) => a.startDate.localeCompare(b.startDate))
+        .map((r) => ({
+          employeeId: r.employeeId,
+          startDate: r.startDate,
+          endDate: r.endDate,
+        }))
+    },
+
+    async aggregateLeaveLiabilityForReport(
+      orgId: string,
+      filter: LeaveReportFilter & { asOf: string | null },
+      _tx?: Tx
+    ): Promise<LeaveReportBalance[]> {
+      if (filter.employeeIds !== null && filter.employeeIds.length === 0) {
+        return []
+      }
+      const counted = ["ACTIVE", "ON_LEAVE", "SUSPENDED"]
+      const byEmployeeType = new Map<
+        string,
+        LeaveReportBalance & { daysByKind: Record<string, number> }
+      >()
+      for (const row of aliveLedger(orgId)) {
+        if (filter.asOf && row.effectiveDate > filter.asOf) continue
+        if (
+          filter.employeeIds !== null &&
+          !filter.employeeIds.includes(row.employeeId)
+        )
+          continue
+        const type = types.get(row.leaveTypeId)
+        if (
+          !type ||
+          type.orgId !== orgId ||
+          type.deletedAt !== null ||
+          type.status !== "ACTIVE"
+        )
+          continue
+        const employee = employees.get(row.employeeId)
+        if (
+          !employee ||
+          employee.orgId !== orgId ||
+          employee.deletedAt !== null ||
+          !counted.includes(employee.status)
+        )
+          continue
+        if (filter.departmentId && employee.departmentId !== filter.departmentId)
+          continue
+        if (filter.branchId && employee.branchId !== filter.branchId) continue
+        const key = `${row.employeeId}:${row.leaveTypeId}`
+        let entry = byEmployeeType.get(key)
+        if (!entry) {
+          entry = {
+            employeeId: row.employeeId,
+            departmentId: employee.departmentId,
+            leaveTypeId: row.leaveTypeId,
+            leaveTypeNameEn: type.nameEn,
+            leaveTypeNameAr: type.nameAr,
+            balanceHalfUnits: 0,
+            daysByKind: {},
+          }
+          byEmployeeType.set(key, entry)
+        }
+        entry.daysByKind[row.kind] =
+          (entry.daysByKind[row.kind] ?? 0) + Number.parseFloat(row.days)
+      }
+      return [...byEmployeeType.values()].map(({ daysByKind, ...balance }) => {
+        // numeric(10, 2) days -> integer half-day units (days * 2),
+        // summed per kind first like the Drizzle aggregate.
+        const halfUnits = (kind: string) =>
+          Math.round((daysByKind[kind] ?? 0) * 2)
+        const sums: LeaveLedgerHalfUnitSums = {
+          accrualHalfUnits: halfUnits("ACCRUAL"),
+          usageHalfUnits: halfUnits("USAGE"),
+          adjustmentHalfUnits: halfUnits("ADJUSTMENT"),
+          expiryHalfUnits: halfUnits("EXPIRY"),
+          carryOverHalfUnits: halfUnits("CARRY_OVER"),
+        }
+        return {
+          ...balance,
+          balanceHalfUnits: computeBalance(sums).balanceHalfUnits,
+        }
+      })
     },
   }
 

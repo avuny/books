@@ -1416,7 +1416,12 @@ export function createAttendanceRepository({ db }: { db: DB }) {
           ...row,
           weeklyOffDays: row.weeklyOffDays ?? [],
         })),
-        records,
+        // late_minutes is nullable; the report input is not — an
+        // uncomputed lateness counts as 0 late minutes.
+        records: records.map((row) => ({
+          ...row,
+          lateMinutes: row.lateMinutes ?? 0,
+        })),
         holidayDates: [...new Set(holidays.map((row) => row.date))],
       }
     },

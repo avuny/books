@@ -31,6 +31,9 @@ const stateEnabled = {
   sales: "enabled",
   purchasing: "enabled",
   inventory: "enabled",
+  // HR reports widgets (#476) are product hr_reports; "all modules
+  // enabled" must include it or the owner layout omits them.
+  hr_reports: "enabled",
 } as const
 
 interface Person {

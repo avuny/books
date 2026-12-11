@@ -91,7 +91,7 @@ export function buildReportParams(
   return params
 }
 
-const KNOWN_REPORT_ERROR_CODES = new Set([
+const KNOWN_REPORT_ERROR_CODE_LIST = [
   "HR_REPORT_NOT_FOUND",
   "HR_REPORT_FORBIDDEN",
   "HR_REPORT_MODULE_DISABLED",
@@ -105,7 +105,16 @@ const KNOWN_REPORT_ERROR_CODES = new Set([
   "HR_REPORT_SNAPSHOT_MODULE_DISABLED",
   "HR_REPORT_SNAPSHOT_INVALID_STATE",
   "HR_REPORT_SNAPSHOT_INVALID_MONTH",
-])
+] as const
+
+type KnownReportErrorCode = (typeof KNOWN_REPORT_ERROR_CODE_LIST)[number]
+
+/** Typed i18n key union, so t(errorKey) typechecks in components. */
+export type ReportErrorMessageKey = `errors.${KnownReportErrorCode}`
+
+const KNOWN_REPORT_ERROR_CODES: ReadonlySet<string> = new Set(
+  KNOWN_REPORT_ERROR_CODE_LIST,
+)
 
 /**
  * The server error code from whatever shape the client threw
@@ -137,10 +146,12 @@ export function extractReportErrorCode(error: unknown): string | null {
 }
 
 /** i18n key under the reports namespace for a known error code. */
-export function reportErrorMessageKey(error: unknown): string | null {
+export function reportErrorMessageKey(
+  error: unknown,
+): ReportErrorMessageKey | null {
   const code = extractReportErrorCode(error)
   return code && KNOWN_REPORT_ERROR_CODES.has(code)
-    ? `errors.${code}`
+    ? (`errors.${code}` as ReportErrorMessageKey)
     : null
 }
 

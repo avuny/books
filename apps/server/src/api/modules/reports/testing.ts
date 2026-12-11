@@ -221,16 +221,23 @@ export class FakeActivityLog implements ActivityLog {
 
 export class FakePermissionChecker implements PermissionChecker {
   allowed = new Set<string>()
+  denied = new Set<string>()
   checks: { key: PermissionKey; orgId?: string; resourceId?: string }[] = []
   private allowAll: boolean | null = null
 
   allow(...keys: PermissionKey[]): this {
-    for (const key of keys) this.allowed.add(key)
+    for (const key of keys) {
+      this.allowed.add(key)
+      this.denied.delete(key)
+    }
     return this
   }
 
   deny(...keys: PermissionKey[]): this {
-    for (const key of keys) this.allowed.delete(key)
+    for (const key of keys) {
+      this.allowed.delete(key)
+      this.denied.add(key)
+    }
     return this
   }
 
@@ -245,7 +252,12 @@ export class FakePermissionChecker implements PermissionChecker {
     ctx?: { orgId?: string; resourceId?: string }
   ): Promise<boolean> {
     this.checks.push({ key, orgId: ctx?.orgId, resourceId: ctx?.resourceId })
-    if (this.allowAll !== null) return this.allowAll
+    if (this.denied.has(key)) return false
+    // setAllow(true) is allow-all; setAllow(false) is deny-by-default
+    // with the allow() list still honoured, so a spec can grant
+    // exactly the keys under test (per-report key, sensitive leg,
+    // export) and nothing else.
+    if (this.allowAll === true) return true
     return this.allowed.has(key)
   }
 }
