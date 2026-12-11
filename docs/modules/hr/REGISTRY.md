@@ -27,7 +27,7 @@ There is no per-module registry file in the repo. All modules live in `registry.
 | `hr_expenses` | Expenses and loans / المصروفات والقروض | hr_core | hr_payroll (reimburse and recover through payroll), accounting | hr_expense_claim, hr_advance, hr_loan |
 | `hr_recruitment` | Recruitment / التوظيف | hr_core | none | hr_job_opening, hr_applicant, hr_application, hr_interview, hr_offer |
 | `hr_onboarding` | Onboarding and exit / التعيين والإنهاء | hr_core | hr_payroll and hr_leave (settlement), hr_expenses (recoveries), accounting | none — built in #473 |
-| `hr_performance` | Performance / الأداء | hr_core | none | hr_goal, hr_review_cycle, hr_review |
+| `hr_performance` | Performance / الأداء | hr_core | none | none — built in #474 |
 | `hr_training` | Training / التدريب | hr_core | none | hr_course, hr_training_session, hr_enrollment, hr_certification |
 | `hr_self_service` | My HR / موارد بشرية الخاصة بي | hr_core | each owning HR module (a card shows only when its module is on) | hr_self |
 | `hr_reports` | HR reports / تقارير الموارد البشرية | hr_core | every module a report reads | hr_report |
@@ -62,8 +62,8 @@ Event naming follows the registry: an action with `event: "approved"` on resourc
 | `hr_applicant` | `hr_recruitment` | `/hr/applicants` | list:hr_applicant create:hr_applicant read:hr_applicant update:hr_applicant delete:hr_applicant (hr_application, hr_interview, hr_offer are tabs) |
 | `hr_checklist_instance` | `hr_onboarding` | `/hr/checklists` | list:hr-checklist-instance create:hr-checklist-instance read:hr-checklist-instance update:hr-checklist-instance delete:hr-checklist-instance (hr_checklist_template is a tab; item complete/skip/reopen and cancel are logged events, not grantable) |
 | `hr_final_settlement` | `hr_onboarding` | `/hr/settlements` | list:hr-final-settlement create:hr-final-settlement read:hr-final-settlement update:hr-final-settlement delete:hr-final-settlement review:hr-final-settlement approve:hr-final-settlement post:hr-final-settlement read_sensitive:hr-final-settlement read_all:hr-final-settlement |
-| `hr_review` | `hr_performance` | `/hr/reviews` | list:hr_review create:hr_review read:hr_review update:hr_review read_all:hr_review close:hr_review |
-| `hr_goal` | `hr_performance` | `/hr/goals` | list:hr_goal create:hr_goal read:hr_goal update:hr_goal delete:hr_goal |
+| `hr_review` | `hr_performance` | `/hr/reviews` | list:hr-review create:hr-review read:hr-review update:hr-review delete:hr-review read_all:hr-review close:hr-review (hr_review_cycle is a tab; hr_review_template and hr_feedback_request are nested rows) |
+| `hr_goal` | `hr_performance` | `/hr/goals` | list:hr-goal create:hr-goal read:hr-goal update:hr-goal delete:hr-goal |
 | `hr_course` | `hr_training` | `/hr/training` | list:hr_course create:hr_course read:hr_course update:hr_course delete:hr_course (hr_training_session, hr_enrollment are tabs) |
 | `hr_certification` | `hr_training` | `/hr/certifications` | list:hr_certification create:hr_certification read:hr_certification update:hr_certification delete:hr_certification |
 | `hr_report` | `hr_reports` | `/hr/reports` | read:hr_report (per report key) |
@@ -84,7 +84,7 @@ Resources without their own sidebar item:
 | `hr_interview` | `hr_recruitment` | none (tab or sub-resource) | CRUD |
 | `hr_offer` | `hr_recruitment` | none (tab or sub-resource) | CRUD + approve |
 | `hr_checklist_template` | `hr_onboarding` | none (tab or sub-resource) | CRUD |
-| `hr_review_cycle` | `hr_performance` | none (tab or sub-resource) | CRUD + close |
+| `hr_review_cycle` | `hr_performance` | none (tab or sub-resource) | list:hr-review-cycle create:hr-review-cycle read:hr-review-cycle update:hr-review-cycle delete:hr-review-cycle close:hr-review-cycle (tab on the reviews page) |
 | `hr_training_session` | `hr_training` | none (tab or sub-resource) | CRUD |
 | `hr_enrollment` | `hr_training` | none (tab or sub-resource) | CRUD |
 

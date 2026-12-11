@@ -811,6 +811,55 @@ export const MODULES = {
     },
   },
 
+  // Performance management (HR 10, #474). The three registry resources
+  // are the complete surface (D-PERF-1): review templates and feedback
+  // requests are nested rows managed through their parents, with no
+  // registry resource of their own. The cycle has no sidebar entry: it
+  // is edited as a tab on the reviews page. `close` is grantable on
+  // both hr_review and hr_review_cycle (REGISTRY.md §4); hr_review
+  // keeps `delete` (D-PERF-2: SPEC §5 wins), allowed only while the
+  // review is not CLOSED and its cycle is not CLOSED. Goal weights
+  // must total 10000 bps before a review can close (SPEC §4 R1,
+  // D-PERF-13). Icons are the D-PERF-16 placeholders (star / target).
+  hr_review: {
+    product: "hr_performance",
+    sidebar: {
+      group: "hr",
+      icon: "star",
+      path: "/hr/reviews",
+      label: { en: "Reviews", ar: "التقييمات" },
+      requiresModuleEnabled: true,
+    },
+    actions: {
+      list: { permission: true },
+      ...CRUD,
+      read_all: { permission: true },
+      close: { permission: true, event: "closed" },
+    },
+  },
+  hr_goal: {
+    product: "hr_performance",
+    sidebar: {
+      group: "hr",
+      icon: "target",
+      path: "/hr/goals",
+      label: { en: "Goals", ar: "الأهداف" },
+      requiresModuleEnabled: true,
+    },
+    actions: {
+      list: { permission: true },
+      ...CRUD,
+    },
+  },
+  hr_review_cycle: {
+    product: "hr_performance",
+    actions: {
+      list: { permission: true },
+      ...CRUD,
+      close: { permission: true, event: "closed" },
+    },
+  },
+
   // -- purchases -----------------------------------------------------------
   vendor: {
     product: "purchasing",

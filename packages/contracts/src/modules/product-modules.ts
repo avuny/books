@@ -384,7 +384,6 @@ export const PRODUCT_MODULES = {
     switchable: true,
     defaultOn: true,
     showLocked: true,
-    plannedModules: ["hr_goal", "hr_review_cycle", "hr_review"],
   },
   hr_training: {
     label: { en: "Training", ar: "التدريب" },

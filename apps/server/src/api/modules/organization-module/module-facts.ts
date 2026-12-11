@@ -6,6 +6,7 @@ import type { ProductModuleKey } from "@avuny/contracts/modules"
 import type { DB, Tx } from "@avuny/db"
 import { CAPTURE_MODULE_FACTS } from "./module-facts.capture.js"
 import { onboardingModuleFacts } from "../onboarding/onboarding.module-facts.js"
+import { performanceModuleFacts } from "../performance/performance.module-facts.js"
 
 /**
  * Facts a module reports before it may be switched off (#979), one entry per module key, supplied by
@@ -31,6 +32,14 @@ export const MODULE_FACTS: Partial<Record<ProductModuleKey, ModuleFactsFn>> = {
   // in the PR that adds them, because what counts as "in use" is a
   // product rule per module.
   hr_onboarding: onboardingModuleFacts,
+  // hr_performance (D-PERF-11, #474): draft goals, open review
+  // cycles, non-CLOSED reviews and invited feedback requests block
+  // switching the module off; closed cycles and closed reviews are
+  // read-only history and never block. Both halves land together —
+  // `canDisablePerformance` in the performance module AND this entry —
+  // because recruitment's unregistered `canDisableRecruitment` is the
+  // precedent for how easily the second half is dropped.
+  hr_performance: performanceModuleFacts,
 }
 
 /**
