@@ -54,7 +54,7 @@ function goalSearchCondition(search: string): SQL {
   return sql`(${hrGoals.title} ILIKE ${pattern} OR ${hrGoals.target} ILIKE ${pattern})`
 }
 
-export function createGoalRepository({ db }: { db: DB }) {
+export function createGoalRepository({ db }: { db: DB | Tx }) {
   const exec = (tx?: Tx): DB | Tx => tx ?? db
 
   const transaction = async <T>(fn: (tx: Tx) => Promise<T>): Promise<T> =>

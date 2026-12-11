@@ -47,7 +47,7 @@ function cycleSearchCondition(search: string): SQL {
   return sql`${hrReviewCycles.name} ILIKE ${pattern}`
 }
 
-export function createReviewCycleRepository({ db }: { db: DB }) {
+export function createReviewCycleRepository({ db }: { db: DB | Tx }) {
   const exec = (tx?: Tx): DB | Tx => tx ?? db
 
   const transaction = async <T>(fn: (tx: Tx) => Promise<T>): Promise<T> =>
@@ -182,7 +182,7 @@ const aliveTemplate = (orgId: string) =>
     isNull(hrReviewTemplates.deletedAt)
   )
 
-export function createReviewTemplateRepository({ db }: { db: DB }) {
+export function createReviewTemplateRepository({ db }: { db: DB | Tx }) {
   const exec = (tx?: Tx): DB | Tx => tx ?? db
 
   const transaction = async <T>(fn: (tx: Tx) => Promise<T>): Promise<T> =>

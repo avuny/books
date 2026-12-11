@@ -14,7 +14,9 @@ import {
 } from "@avuny/contracts/performance"
 
 /**
- * Pure, unit-testable transition/validation rules; no I/O.
+ * Pure, unit-testable transition/validation rules; no I/O. Status
+ * params are `string` because DB rows type status as varchar; an
+ * unknown status simply matches no transition.
  * (lead.rules.ts pattern.)
  */
 
@@ -25,7 +27,7 @@ import {
  * employee has no goals yet; SUSPENDED / ON_LEAVE / TERMINATED never
  * start one.
  */
-export function employeeCanStartReview(status: EmployeeStatus): boolean {
+export function employeeCanStartReview(status: string): boolean {
   return status === "ACTIVE"
 }
 
@@ -44,17 +46,17 @@ const GOAL_TRANSITIONS: Record<GoalStatus, readonly GoalStatus[]> = {
   CANCELLED: [],
 }
 
-export function canMoveGoalStatus(from: GoalStatus, to: GoalStatus): boolean {
-  return from === to || GOAL_TRANSITIONS[from].includes(to)
+export function canMoveGoalStatus(from: string, to: string): boolean {
+  return from === to || (GOAL_TRANSITIONS[from as GoalStatus] ?? []).includes(to as GoalStatus)
 }
 
 /** Delete is DRAFT only (hr_goals comment: service-enforced). */
-export function canDeleteGoal(status: GoalStatus): boolean {
+export function canDeleteGoal(status: string): boolean {
   return status === "DRAFT"
 }
 
 /** Draft goal statuses for canDisable (D-PERF-11). */
-export function isGoalDraft(status: GoalStatus): boolean {
+export function isGoalDraft(status: string): boolean {
   return (GOAL_DRAFT_STATUSES as readonly string[]).includes(status)
 }
 
@@ -66,30 +68,30 @@ export function isGoalDraft(status: GoalStatus): boolean {
  * (D-PERF-4), and a CLOSED cycle refuses edits (R2).
  */
 export function canMoveCycleStatus(
-  from: ReviewCycleStatus,
-  to: ReviewCycleStatus
+  from: string,
+  to: string
 ): boolean {
   if (to === "CLOSED") return false
   return from === to || (from === "DRAFT" && to === "OPEN")
 }
 
 /** Close moves OPEN → CLOSED only (D-PERF-4). */
-export function canCloseCycle(status: ReviewCycleStatus): boolean {
+export function canCloseCycle(status: string): boolean {
   return status === "OPEN"
 }
 
 /** A CLOSED cycle is read-only (R2). */
-export function isCycleClosed(status: ReviewCycleStatus): boolean {
+export function isCycleClosed(status: string): boolean {
   return status === "CLOSED"
 }
 
 /** Delete is refused on a CLOSED cycle (R2 read-only). */
-export function canDeleteCycle(status: ReviewCycleStatus): boolean {
+export function canDeleteCycle(status: string): boolean {
   return !isCycleClosed(status)
 }
 
 /** Open cycle statuses for canDisable (D-PERF-11). */
-export function isCycleOpen(status: ReviewCycleStatus): boolean {
+export function isCycleOpen(status: string): boolean {
   return (REVIEW_CYCLE_OPEN_STATUSES as readonly string[]).includes(status)
 }
 
@@ -110,20 +112,20 @@ const REVIEW_TRANSITIONS: Record<ReviewStatus, readonly ReviewStatus[]> = {
 }
 
 export function canMoveReviewStatus(
-  from: ReviewStatus,
-  to: ReviewStatus
+  from: string,
+  to: string
 ): boolean {
   if (to === "CLOSED") return false
-  return from === to || REVIEW_TRANSITIONS[from].includes(to)
+  return from === to || (REVIEW_TRANSITIONS[from as ReviewStatus] ?? []).includes(to as ReviewStatus)
 }
 
 /** Close moves REVIEWED → CLOSED only (D-PERF-4). */
-export function canCloseReview(status: ReviewStatus): boolean {
+export function canCloseReview(status: string): boolean {
   return status === "REVIEWED"
 }
 
 /** A CLOSED review is read-only (R2). */
-export function isReviewClosed(status: ReviewStatus): boolean {
+export function isReviewClosed(status: string): boolean {
   return status === "CLOSED"
 }
 
@@ -132,14 +134,14 @@ export function isReviewClosed(status: ReviewStatus): boolean {
  * is not CLOSED (D-PERF-2).
  */
 export function canDeleteReview(
-  status: ReviewStatus,
-  cycleStatus: ReviewCycleStatus
+  status: string,
+  cycleStatus: string
 ): boolean {
   return !isReviewClosed(status) && !isCycleClosed(cycleStatus)
 }
 
 /** Open review statuses for canDisable (D-PERF-11). */
-export function isReviewOpen(status: ReviewStatus): boolean {
+export function isReviewOpen(status: string): boolean {
   return (REVIEW_OPEN_STATUSES as readonly string[]).includes(status)
 }
 
@@ -191,12 +193,12 @@ export function reviewSectionKeysValid(
 /* ---------- 360 feedback (D-PERF-6, R3) ---------- */
 
 /** A feedback request is created only while the review is IN_PROGRESS. */
-export function canCreateFeedbackRequest(status: ReviewStatus): boolean {
+export function canCreateFeedbackRequest(status: string): boolean {
   return status === "IN_PROGRESS"
 }
 
 /** Responding moves INVITED → SUBMITTED only (D-PERF-17). */
-export function canRespondFeedback(status: FeedbackRequestStatus): boolean {
+export function canRespondFeedback(status: string): boolean {
   return status === "INVITED"
 }
 
@@ -204,12 +206,12 @@ export function canRespondFeedback(status: FeedbackRequestStatus): boolean {
  * Delete is INVITED only: a SUBMITTED response is history (interview
  * feedback precedent — no delete of a submitted response).
  */
-export function canDeleteFeedbackRequest(status: FeedbackRequestStatus): boolean {
+export function canDeleteFeedbackRequest(status: string): boolean {
   return status === "INVITED"
 }
 
 /** Pending feedback statuses for canDisable (D-PERF-11). */
-export function isFeedbackPending(status: FeedbackRequestStatus): boolean {
+export function isFeedbackPending(status: string): boolean {
   return (FEEDBACK_REQUEST_PENDING_STATUSES as readonly string[]).includes(
     status
   )

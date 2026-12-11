@@ -234,7 +234,7 @@ export function ReviewList({
       <DataTableToolbar
         actions={
           abilities.canCreateReview ? (
-            <ReviewButton orgId={orgId} cycleId={cycleId} />
+            <ReviewButton orgId={orgId} />
           ) : null
         }
       />

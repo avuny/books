@@ -26,11 +26,9 @@ import type { PermissionSnapshot } from "@avuny/contracts"
 import type { AsyncOptionsSource } from "@workspace/ui/blocks/form"
 
 import {
-  getGetFeedbackRequestQueryKey,
   getGetGoalQueryKey,
   getGetReviewCycleQueryKey,
   getGetReviewQueryKey,
-  getGetReviewTemplateQueryKey,
   getListFeedbackRequestsQueryKey,
   getListGoalsQueryKey,
   getListMyGoalsQueryKey,
@@ -294,6 +292,7 @@ export function useReviewTemplateListQuery(
     isLoading: query.isLoading,
     isError: query.isError,
     error: query.error,
+    refetch: query.refetch,
   }
 }
 
@@ -407,6 +406,7 @@ export function useFeedbackRequestListQuery(
     isLoading: query.isLoading,
     isError: query.isError,
     error: query.error,
+    refetch: query.refetch,
   }
 }
 

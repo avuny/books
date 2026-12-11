@@ -52,7 +52,7 @@ export type ReviewPatch = Partial<
 const aliveReview = (orgId: string) =>
   and(eq(hrReviews.orgId, orgId), isNull(hrReviews.deletedAt))
 
-export function createReviewRepository({ db }: { db: DB }) {
+export function createReviewRepository({ db }: { db: DB | Tx }) {
   const exec = (tx?: Tx): DB | Tx => tx ?? db
 
   const transaction = async <T>(fn: (tx: Tx) => Promise<T>): Promise<T> =>
@@ -274,7 +274,7 @@ const aliveFeedback = (orgId: string) =>
     isNull(hrFeedbackRequests.deletedAt)
   )
 
-export function createFeedbackRequestRepository({ db }: { db: DB }) {
+export function createFeedbackRequestRepository({ db }: { db: DB | Tx }) {
   const exec = (tx?: Tx): DB | Tx => tx ?? db
 
   const transaction = async <T>(fn: (tx: Tx) => Promise<T>): Promise<T> =>
@@ -454,7 +454,7 @@ export interface ReviewRevisionListFilters {
  * this table — a correction is a new row with a required reason, and
  * history rows are never deleted (no `deleted_at` on the table).
  */
-export function createReviewRevisionRepository({ db }: { db: DB }) {
+export function createReviewRevisionRepository({ db }: { db: DB | Tx }) {
   const exec = (tx?: Tx): DB | Tx => tx ?? db
 
   const transaction = async <T>(fn: (tx: Tx) => Promise<T>): Promise<T> =>
