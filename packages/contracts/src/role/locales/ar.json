@@ -103,7 +103,8 @@
       "tax_policy": "سياسة الضرائب",
       "tax_report": "التقارير الضريبية",
       "mode": "مساحات العمل",
-      "assembly_costing_settings": "تكلفة التجميع"
+      "assembly_costing_settings": "تكلفة التجميع",
+      "operational_branch": "الفروع"
     },
     "actions": {
       "create": "إنشاء",

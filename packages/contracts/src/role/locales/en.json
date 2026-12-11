@@ -103,7 +103,8 @@
       "tax_policy": "Tax policy",
       "tax_report": "Tax reports",
       "mode": "Workspaces",
-      "assembly_costing_settings": "Assembly costing"
+      "assembly_costing_settings": "Assembly costing",
+      "operational_branch": "Branches"
     },
     "actions": {
       "create": "Create",
