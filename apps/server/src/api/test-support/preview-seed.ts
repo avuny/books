@@ -105,20 +105,25 @@ console.log(
 
 // The acceptance read for #1269, captured here so it lands in this job's log on the head that ran
 // it: the request, the response status, and the counts a tenant actually receives.
-const assigned = await owner.api.get<{
-  success: boolean
-  data: { applicationKey: string; versionNumber: number; modes: { key: string; sections: { key: string; moduleKeys: string[] }[] }[] }
-}>(`/businessApplications/organizations/${org.id}`)
+type AssignedRead = {
+  applicationKey: string
+  versionNumber: number
+  modes: { key: string; sections: { key: string; moduleKeys: string[] }[] }[]
+}
+const assigned = await owner.api.get<AssignedRead>(
+  `/businessApplications/organizations/${org.id}`
+)
 if (assigned.status !== 200 || !assigned.body.success) {
   throw new Error(
     `preview-seed: GET /api/businessApplications/organizations/${org.id} returned ${assigned.status}, expected 200 with the assigned application`
   )
 }
-const assignedModes = assigned.body.data.modes
+const assignedData: AssignedRead = assigned.body.data
+const assignedModes = assignedData.modes
 const assignedSections = assignedModes.flatMap((mode) => mode.sections)
 const assignedModules = assignedSections.flatMap((section) => section.moduleKeys)
 console.log(
-  `preview-seed: GET /api/businessApplications/organizations/${org.id} -> ${assigned.status} ${assigned.body.data.applicationKey} v${assigned.body.data.versionNumber}: ${assignedModes.length} modes / ${assignedSections.length} sections / ${assignedModules.length} module keys (${assignedModes.map((mode) => mode.key).join(", ")})`
+  `preview-seed: GET /api/businessApplications/organizations/${org.id} -> ${assigned.status} ${assignedData.applicationKey} v${assignedData.versionNumber}: ${assignedModes.length} modes / ${assignedSections.length} sections / ${assignedModules.length} module keys (${assignedModes.map((mode) => mode.key).join(", ")})`
 )
 
 const [unit] = await db

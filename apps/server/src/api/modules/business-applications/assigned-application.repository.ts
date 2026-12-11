@@ -41,7 +41,7 @@ export function createAssignedApplicationRepository({ db }: { db: DB }) {
         .select({
           applicationId: businessApplications.id,
           applicationKey: businessApplications.key,
-          applicationName: businessApplications.name,
+          applicationName: businessApplications.labelEn,
           versionId: businessApplicationVersions.id,
           versionNumber: businessApplicationVersions.versionNumber,
           assignedAt: organizationBusinessApplications.createdAt,

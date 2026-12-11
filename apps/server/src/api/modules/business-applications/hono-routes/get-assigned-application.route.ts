@@ -1,7 +1,7 @@
 import { createRoute } from "@hono/zod-openapi"
 import { z } from "@avuny/zod"
-import { createOpenAPIRouter } from "@avuny/hono"
-import { createResponseSchema, globalErrorResponses } from "@avuny/utils"
+import { createOpenAPIRouter, getRequestLocale, handleResult } from "@avuny/hono"
+import { createResponseSchema, fail, globalErrorResponses, ok } from "@avuny/utils"
 import {
   AssignedBusinessApplicationSchema,
   BUSINESS_APPLICATION_NOT_ASSIGNED,
@@ -9,6 +9,7 @@ import {
 import { RoleErrorCode } from "@avuny/contracts"
 import { requireAuth as defaultRequireAuth } from "../../auth/index.js"
 import { requirePermission as defaultRequirePermission } from "../../role/role.middleware.js"
+import { trans } from "../../../intl/i18next.js"
 import { honoPath, jsonError } from "../../shared/route-helpers.js"
 import { assignedApplicationService } from "../assigned-application.service.js"
 
@@ -54,21 +55,26 @@ export const getAssignedApplicationRoute = ({
   router.openapi(route, async (c) => {
     const { orgId } = c.req.valid("param")
     const result = await assignedApplicationService.forOrganization(orgId)
-    if (!result.ok) {
-      return c.json(
-        {
-          success: false as const,
-          error: {
-            code: result.code,
-            message: "This organization has no Business Application assigned.",
-          },
-        },
-        404
-      )
-    }
     // The composition belongs to the caller's organization: never let a shared cache store it.
     c.header("Cache-Control", "private, no-store")
-    return c.json({ success: true as const, data: result.application }, 200)
+    return handleResult({
+      c,
+      result: result.ok
+        ? ok({ data: result.application })
+        : fail({
+            error: BUSINESS_APPLICATION_NOT_ASSIGNED,
+            msg: "This organization has no Business Application assigned",
+          }),
+      successStatus: 200,
+      errorMap: {
+        [BUSINESS_APPLICATION_NOT_ASSIGNED]: {
+          statusCode: 404,
+          responseMessage: "This organization has no Business Application assigned",
+        },
+      },
+      errorTrans: trans({ lang: getRequestLocale() }),
+      moduleName: "business-application",
+    })
   })
 
   return router
