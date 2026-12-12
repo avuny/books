@@ -831,7 +831,13 @@ test.describe("hr onboarding (real browser, real API, real database)", () => {
     ).toBeVisible()
     await expect(page.getByText("Complete paperwork")).toBeVisible()
     await expect(page.getByText("Set up workstation")).toBeVisible()
-    await expect(page.getByText("0/2")).toBeVisible()
+    // Same row-scoped counter as below (#1403): "0/2" is a substring of a
+    // date such as 12/02/2026, so bare text is ambiguous on some days.
+    await expect(
+      page.locator(
+        `dt:has-text("${t("checklistInstance.details.progressTitle")}") + dd`,
+      ),
+    ).toHaveText("0/2")
 
     // A required item cannot be skipped (409); the server refuses even
     // though the UI offers skip for every PENDING item (the DTO carries
@@ -894,7 +900,16 @@ test.describe("hr onboarding (real browser, real API, real database)", () => {
     expect(completed.completedAt).toBeTruthy()
     expect(completed.completedItems).toBe(1)
     expect(completed.skippedItems).toBe(1)
-    await expect(page.getByText("2/2")).toBeVisible()
+    // The counter, asked for by its row rather than by text that looks like it
+    // (#1403). The instance detail renders the progress count and its dates as
+    // sibling <dt>/<dd> pairs, so a bare getByText("2/2") also matched the
+    // timestamp "12/12/2026, 12:00:00 AM" on the 12th of a month and the
+    // assertion failed on the calendar instead of on the code.
+    await expect(
+      page.locator(
+        `dt:has-text("${t("checklistInstance.details.progressTitle")}") + dd`,
+      ),
+    ).toHaveText("2/2")
     expect((await getEmployee(request, account, org.id, employee.id)).status)
       .toBe("ACTIVE")
 
