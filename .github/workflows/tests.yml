@@ -322,7 +322,8 @@ jobs:
             exit 0
           fi
           echo "Alone: $(echo "$files" | wc -w) test files"
-          pnpm --filter @avuny/books-server exec vitest run --project integration $files
+          pnpm --filter @avuny/books-server exec vitest run --project integration $files \
+            --reporter=default --reporter=json --outputFile.json=int-report-exclusive.json
         env:
           LOCAL_NEON_WS_PORT: "5433"
 
@@ -330,10 +331,23 @@ jobs:
         run: |
           files=$(node scripts/int-shard-plan.mjs --files ${{ matrix.shard }} | tr '\n' ' ')
           echo "Shard ${{ matrix.shard }}: $(echo "$files" | wc -w) test files"
-          pnpm --filter @avuny/books-server exec vitest run --project integration $files
+          pnpm --filter @avuny/books-server exec vitest run --project integration $files \
+            --reporter=default --reporter=json --outputFile.json=int-report-${{ matrix.shard }}.json
         env:
           # Real BEGIN/COMMIT/ROLLBACK and row locks through the wsproxy service (see docs/TESTING.md).
           LOCAL_NEON_WS_PORT: "5433"
+
+      # #1440: the shard plan is only as good as the numbers in it, and there was no way to
+      # re-measure them - `scripts/int-shard-plan.mjs --write` reads vitest JSON reports and this
+      # job produced none, so 19 of its 128 files still carry the median as a placeholder. The e2e
+      # half already does this with Playwright's `--reporter=html,json` (#644).
+      - name: Upload the vitest report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: int-report-${{ matrix.shard }}
+          path: apps/server/int-report-*.json
+          retention-days: 7
 
       - name: Database logs
         if: failure()
