@@ -6,7 +6,11 @@ import {
   REVIEW_TEMPLATE_SECTION_TITLE_MAX_LENGTH,
 } from "@avuny/contracts/performance"
 
-import type { CreateReviewInput, UpdateReviewInput } from "../types.js"
+import type {
+  CreateReviewInput,
+  ReviewStatus,
+  UpdateReviewInput,
+} from "../types.js"
 
 export const ReviewFormSchema = z.object({
   cycleId: z.string().uuid(),
@@ -63,6 +67,7 @@ export function getUpdateReviewDefaults(input: {
   selfSections: { key: string; title: string; text: string | null; rating: number | null }[]
   managerSections: { key: string; title: string; text: string | null; rating: number | null }[]
   finalRating: number | null
+  status: ReviewStatus
 }): UpdateReviewFormInput {
   const mapSections = (
     sections: { key: string; title: string; text: string | null; rating: number | null }[],
@@ -77,7 +82,7 @@ export function getUpdateReviewDefaults(input: {
     selfSections: mapSections(input.selfSections),
     managerSections: mapSections(input.managerSections),
     finalRating: input.finalRating,
-    status: undefined,
+    status: input.status,
   }
 }
 
@@ -90,6 +95,7 @@ export function toCreateReviewInput(values: ReviewFormValues): CreateReviewInput
 
 export function toUpdateReviewInput(
   values: UpdateReviewFormValues,
+  currentStatus: ReviewStatus,
 ): UpdateReviewInput {
   const mapSections = (
     sections: UpdateReviewFormValues["selfSections"],
@@ -105,6 +111,6 @@ export function toUpdateReviewInput(
     managerSections: mapSections(values.managerSections),
     finalRating:
       values.finalRating === "" ? null : (values.finalRating ?? null),
-    status: values.status,
+    status: values.status === currentStatus ? undefined : values.status,
   }
 }
