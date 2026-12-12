@@ -44015,7 +44015,7 @@
         },
         "ck_pos_sale_tax_status": {
           "name": "ck_pos_sale_tax_status",
-          "value": "\"pos_sales\".\"tax_status\" in ('TAX_RESOLVED', 'TAX_NOT_CONFIGURED')"
+          "value": "\"pos_sales\".\"tax_status\" in ('TAX_RESOLVED', 'TAX_NOT_CONFIGURED', 'TAX_UNKNOWN')"
         }
       },
       "isRLSEnabled": false

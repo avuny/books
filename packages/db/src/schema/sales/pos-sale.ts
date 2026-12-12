@@ -55,9 +55,12 @@ export const posSales = pgTable(
          * "the tax came to zero".
          *
          * No default, deliberately: a code path that creates a sale without stating the status must fail rather
-         * than be labelled not-configured by a default, which is a plausible-looking wrong value. The migration
-         * backfills the rows written before this column existed, where not-configured is accurate because every
-         * one of those sales priced zero by construction.
+         * than be labelled not-configured by a default, which is a plausible-looking wrong value.
+         *
+         * TAX_UNKNOWN is history only. The migration backfills a sale as TAX_RESOLVED when its own invoice line
+         * carries a tax code, which proves the classifier resolved one, and TAX_UNKNOWN otherwise, because a null
+         * code cannot tell a sale that never consulted configuration from one the classifier answered as
+         * not-configured. New code writes only RESOLVED or NOT_CONFIGURED.
          */
         taxStatus: text("tax_status").notNull(),
         createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),

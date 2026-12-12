@@ -22,11 +22,20 @@ export type PosSalePaymentMethod = (typeof POS_SALE_PAYMENT_METHODS)[number]
  * state, never a zero: the sale is allowed, and the receipt says the organization has no tax configuration
  * rather than showing a tax line of nothing.
  *
+ * `TAX_UNKNOWN` is history only. It marks rows written before this column existed whose stored evidence cannot
+ * say whether a classification happened: a sale created after #1358 could carry a resolved code and a
+ * legitimate zero, so calling those not-configured would state something false about the customer's tax. New
+ * code never writes it (`posSaleTaxStatus`), and nothing may upgrade it to NOT_CONFIGURED.
+ *
  * The rule behind it is section 3 of `docs/modules/tax/CLASSIFICATION.md` (missing configuration must never
  * resolve to zero) and the behaviour proposed on #1041.
  */
-export const POS_SALE_TAX_STATUSES = ["TAX_RESOLVED", "TAX_NOT_CONFIGURED"] as const
+export const POS_SALE_TAX_STATUSES = ["TAX_RESOLVED", "TAX_NOT_CONFIGURED", "TAX_UNKNOWN"] as const
 export type PosSaleTaxStatus = (typeof POS_SALE_TAX_STATUSES)[number]
+
+/** The statuses new code may write. `TAX_UNKNOWN` is deliberately absent. */
+export const POS_SALE_TAX_STATUSES_WRITABLE = ["TAX_RESOLVED", "TAX_NOT_CONFIGURED"] as const
+export type PosSaleTaxStatusWritable = (typeof POS_SALE_TAX_STATUSES_WRITABLE)[number]
 
 /** Name of the system-managed customer used when a sale has no registered customer (one per organization). */
 export const POS_WALK_IN_CUSTOMER_NAME = "Walk-in Customer"

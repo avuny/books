@@ -23,6 +23,7 @@ import {
   type PosSaleRunResult,
 } from "./pos-sale.engine.js"
 import { resolvePosTax } from "./pos-sale.tax.js"
+import { posSaleTaxStatus } from "./pos-sale.tax-status.js"
 import { createPosSalePorts, type PosSaleServices } from "./pos-sale.ports.js"
 import { createPosSaleStore } from "./pos-sale.repository.js"
 import {
@@ -421,7 +422,7 @@ export function createPosSaleService({
           db,
           partyId,
           createdBy: actorId,
-          taxStatus: tax.kind === "TAXED" ? "TAX_RESOLVED" : "TAX_NOT_CONFIGURED",
+          taxStatus: posSaleTaxStatus(tax),
         }),
         ports
       )

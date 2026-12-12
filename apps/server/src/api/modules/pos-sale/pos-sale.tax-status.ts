@@ -1,4 +1,5 @@
 import type { TaxClassificationOutcome } from "@avuny/contracts/tax"
+import type { PosSaleTaxStatusWritable } from "@avuny/contracts/pos-sale"
 
 /**
  * What a quick sale does with the classifier's answer (#1041). The behaviour rests on the proposal recorded in
@@ -41,4 +42,12 @@ export function posTaxFromClassification(
       )
     }
   }
+}
+
+/**
+ * The status a new sale records for a resolution. It never returns `TAX_UNKNOWN`: that value exists only on rows
+ * the backfill could not decide, and a classification write must always be able to say what happened.
+ */
+export function posSaleTaxStatus(tax: PosTaxResolution): PosSaleTaxStatusWritable {
+  return tax.kind === "TAXED" ? "TAX_RESOLVED" : "TAX_NOT_CONFIGURED"
 }
