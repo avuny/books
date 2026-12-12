@@ -33,6 +33,7 @@ No env file is needed: `apps/server/.env.test.example` carries test-only values 
 - **`db.transaction` is a pass-through on Neon HTTP when that variable is unset.** `createDbClient` runs the callback on the same client with no BEGIN/COMMIT, so a failure in the middle of a "transaction" leaves the earlier writes in place, in production and in these tests. Rules that rely on rollback (module AGENTS.md §5.2) need an interactive-transaction driver (Neon WebSocket pool) or `db.batch` before a test can assert them.
 - **Use the production driver.** Other Postgres drivers expose constraint errors under different property names, so repositories that detect unique violations (`organization.repository.ts` reads `err.constraint`) report a 500 instead of a 409.
 - Tests that need real data from a seeded database belong in the integration project, not in unit tests (`geo.routes.test.ts` calls the database through its routes today).
+- **A locator that asserts a number is anchored.** `getByText` matches substrings and a page is full of dates, timestamps and longer numbers: `getByText("2/2")` also matched `12/12/2026, 12:00:00 AM`, so `hr-onboarding.e2e.ts` failed on the 12th of a month (#1403, fixed in `789d8f9f` by asking the counter's row). Amounts (`364.80` inside `1364.80`), counts (`6000` inside `16000`) and ids have the same defect; the thirteen remaining sites are listed by file and line in #1409.
 
 ## Why the test database is fast, and what not to change (issue #284)
 
