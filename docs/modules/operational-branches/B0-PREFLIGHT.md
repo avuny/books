@@ -6,7 +6,7 @@
 | Author   | Avuny-Bot-008                                                                                         |
 | Baseline | `dev` at `8d3159c6` (2026-12-07). Section 4 re-verified at `f7278c98` and section 12 at `b004aa71` (both 2026-12-11). |
 | Type     | Read-only audit. No schema, migration, API or code change. Nothing here was run against any database. |
-| Status   | Revision 5 for review. Not a gate sign-off. OD-1 to OD-9 are answered (section 9); the handler-level audit (B0-05) is recorded in section 6 and the transfer-costing evidence (B0-07) in section 12. Revision 4 completed the source-attribution matrix (section 4) with a path per row and the document types it was missing; revision 5 records B0-06's cash-account and POS facts by path. The B0-07 database evidence is merged on `dev`; the B0 acceptance packet as a whole is not signed off. |
+| Status   | Revision 6 for review. Not a gate sign-off. OD-1 to OD-9 are answered (section 9); the handler-level audit (B0-05) is recorded in section 6 and the transfer-costing evidence (B0-07) in section 12. Revision 4 completed the source-attribution matrix (section 4) with a path per row and the document types it was missing; revision 5 recorded B0-06's cash-account and POS facts by path; revision 6 closes B0-05 at the route level with a per-module category matrix over all 704 route declarations on `dev` `df002263`, and states what that method cannot see. The B0-07 database evidence is merged on `dev`; the B0 acceptance packet as a whole is not signed off. |
 
 This file is the evidence base for B1 (#658). Policy stays in [SPEC.md](./SPEC.md) and [Shared ERP Foundations](../../architecture/SHARED-ERP-FOUNDATIONS.md). This file adds what the repository holds today, by path, and the gaps between that and the policy. Every claim cites a file in `dev`. A statement marked **Gap** is a difference between code and policy. A statement marked **Decision** needs the owner.
 
@@ -126,7 +126,7 @@ What does not exist: any member-level data scope, any branch assignment, any que
 
 Paths B3 must cover, by module directory under `apps/server/src/api/modules`: `warehouse`, `warehouse-location`, `inventory-projection`, `stock-movement`, `inventory-transfer`, `inventory-adjustment`, `inventory-reservation`, `inventory-costing`, `batch`, `assembly-order`, `sales-order`, `sales-delivery`, `sales-invoice`, `sales-credit-note`, `sales-return`, `purchase-order`, `purchase-receipt`, `purchase-return`, `purchase-shipment`, `vendor-bill`, `supplier-credit-note`, `customer-payment`, `vendor-payment`, `payment-account`, `pos-sale`, `accounting` (reports), `dashboard`, `expenses`, `data-exchange` (import and export), `activity` and `activity-log`, and `sync`. For each, B3 tests need list, detail, options, create, update, post, reverse, report and export checks, and aggregate checks (totals, counts, dashboard tiles) that must not include hidden branches. Aggregate and export paths are the likely leaks because they read projections without a per-record guard.
 
-The list is derived from the directory listing of `apps/server/src/api/modules` at the baseline above. Whether each module actually exposes a path in each category is not audited here. B3 must confirm per module, using the route inventory, before enforcement. That per-route audit is the open part of B0-05.
+The list is derived from the directory listing of `apps/server/src/api/modules` at the baseline above. Whether each module actually exposes a path in each category was the open part of B0-05; revision 3 closes it at the route level with a per-module category matrix in section 11, which also records what a path inventory cannot see. B3 still confirms per module, by reading handlers, before enforcement.
 
 ## 7. Read-only legacy preflight (design)
 
@@ -236,6 +236,96 @@ The route inventory above is the map. This is what the handlers do with it, read
 - **Internal writers with no actor check, by design.** `stock-movement/stock-movement.service.ts:437-438` (`post`, `reverse`) and `batch/batch.service.ts:43-44` are documented INTERNAL: the calling module authorized its own operation. Safe only while no route exposes them. Checked: `stock-movement/hono-routes` holds three routes, all reads, each with `requirePermission("read:stock-movement")`, and none reaches those writers. That is the property B3 must not break.
 - **The offline-sync channel, in detail.** `sync/sync.service.ts:910` (`pull`) and `:1037` (`bootstrap`) guard on `pull:sync` plus `orgId` and then read the whole organization change log; `postMutations` (`:783`) guards on `push:sync` plus `orgId` and stages captures, with promotion delegating to the domain service (`sync/deps.ts:97-99`) so domain permissions apply at promotion. The PowerSync streams (`sync/sync.powersync.ts`) filter on `org_id = auth.parameter('org_id')` only, and `sync_stock` streams `stock_movements` and `stock_movement_lines` for the whole organization. A member restricted to one branch would receive every branch's stock, orders and documents through all three.
 - **Nothing to filter on yet.** No branch column exists on any branch-owned table: `warehouses` has none, stock lines carry `from_location_id` and `to_location_id`, and the WAC pool is org-wide. B2's `warehouses.branch_id` is a prerequisite for B3 enforcement, not a parallel task.
+
+### B0-05: route-category coverage (revision 3)
+
+The section above counts route files per module. This closes the question section 6 left open — *whether each module actually exposes a path in each category* — by reading every `createRoute` declaration rather than the file names.
+
+**Method.** Every `.ts` file under `apps/server/src/api/modules` was scanned for `createRoute({...})`, excluding `*.test.ts`, `*.spec.ts` and `__tests__`. The `method` and `path` of each declaration were taken from the declaration itself, and `${name}` templates were resolved from a `const name = "..."` in the same file. Duplicate `(module, method, path)` triples were collapsed. Baseline: `dev` `df002263`. Result: **704 distinct method+path declarations in 63 modules**, 172 list, 80 detail, 22 options, 170 create, 73 update, 68 delete, 75 posting/state actions, 11 reverse, 24 report, 8 export, 1 aggregate.
+
+Categories are assigned by declaration, not by behaviour: `options` is a path whose last segment contains `option`; `report` a path containing `/reports/`; `export` a path containing `export`; `reverse` a path ending `/reverse`; a posting/state action is a `POST`/`PATCH` whose last segment is a verb (`post`, `confirm`, `complete`, `close`, `deactivate`, `set-default`, `assign` and so on); `create` is a `POST` on a collection; `update` a `PUT`/`PATCH` on one record; `detail` a `GET` ending in a parameter; `list` any other `GET`.
+
+| Module | list | detail | options | create | update | delete | post | reverse | report | export | aggregate | total |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| `accounting` | 3 | 2 | - | 4 | 3 | 2 | 2 | 1 | 4 | - | 1 | 22 |
+| `activity` | 1 | 1 | 1 | 1 | 1 | 1 | 2 | - | 1 | - | - | 9 |
+| `admin` | 3 | 1 | - | 2 | - | - | 1 | - | - | - | - | 7 |
+| `attendance` | 7 | 7 | 2 | 9 | 5 | 5 | - | - | - | - | - | 35 |
+| `auth` | 1 | - | - | 7 | - | 1 | 2 | - | - | - | - | 11 |
+| `batch` | 1 | - | - | 1 | - | - | - | - | - | - | - | 2 |
+| `billing` | 2 | 1 | - | 4 | - | - | 1 | - | - | - | - | 8 |
+| `business-applications` | - | 1 | - | - | - | - | - | - | - | - | - | 1 |
+| `campaign` | 2 | 1 | - | 2 | 1 | 2 | 3 | - | 1 | - | - | 12 |
+| `customer-payment` | 1 | 1 | - | 1 | 1 | 1 | 1 | 1 | - | - | - | 7 |
+| `dashboard` | 1 | 1 | - | - | - | - | - | - | - | - | - | 2 |
+| `data-exchange` | 10 | 1 | - | 9 | 1 | 1 | 4 | - | 2 | 8 | - | 36 |
+| `employee` | 1 | 1 | 1 | 2 | 1 | 1 | - | - | - | - | - | 7 |
+| `expenses` | 6 | 4 | 1 | 15 | 4 | 1 | 6 | - | - | - | - | 37 |
+| `geo` | 5 | 1 | - | - | - | - | - | - | - | - | - | 6 |
+| `inventory-adjustment` | 3 | 1 | 1 | 1 | 1 | 1 | 2 | - | - | - | - | 10 |
+| `inventory-costing` | 5 | - | - | 1 | - | - | - | - | - | - | - | 6 |
+| `inventory-transfer` | - | 1 | 1 | - | 1 | 1 | 2 | 1 | - | - | - | 7 |
+| `item` | 3 | 1 | 2 | 2 | 1 | 1 | 1 | - | - | - | - | 11 |
+| `item-category` | 2 | 1 | 1 | 1 | 1 | 1 | - | - | - | - | - | 7 |
+| `lead` | 1 | 1 | 1 | 3 | 1 | 1 | 2 | - | 1 | - | - | 11 |
+| `leave` | 5 | 3 | - | 7 | 3 | 2 | 2 | - | - | - | - | 22 |
+| `navigation` | 1 | - | - | - | - | - | - | - | - | - | - | 1 |
+| `onboarding` | 8 | 7 | - | 8 | 4 | 5 | 6 | - | - | - | - | 38 |
+| `opportunity` | 2 | 1 | 1 | 4 | 1 | - | 1 | - | 1 | - | - | 11 |
+| `org-structure` | 5 | 4 | 4 | 4 | 4 | 4 | - | - | - | - | - | 25 |
+| `organization` | 1 | 1 | - | 1 | 1 | - | - | - | - | - | - | 4 |
+| `organization-feature` | 1 | - | - | - | 1 | - | - | - | - | - | - | 2 |
+| `organization-invitation` | 2 | - | - | 7 | - | - | - | - | - | - | - | 9 |
+| `organization-module` | 1 | - | - | - | 1 | - | - | - | - | - | - | 2 |
+| `organization-user` | 4 | - | - | 5 | 1 | - | 3 | - | - | - | - | 13 |
+| `otp` | - | - | - | 1 | - | - | - | - | - | - | - | 1 |
+| `party` | 1 | 1 | 1 | 2 | 1 | 1 | - | - | - | - | - | 7 |
+| `payment-account` | - | - | - | - | - | 1 | 1 | - | - | - | - | 2 |
+| `payment-term` | 1 | - | - | 1 | 1 | - | - | - | - | - | - | 3 |
+| `performance` | 7 | 5 | - | 5 | 5 | 5 | 2 | - | - | - | - | 29 |
+| `pos-sale` | 2 | - | - | 1 | - | - | - | - | - | - | - | 3 |
+| `purchase-order` | 2 | 1 | - | 1 | 1 | 1 | 3 | - | - | - | - | 9 |
+| `purchase-receipt` | 1 | 1 | - | 1 | 1 | 1 | 1 | 1 | - | - | - | 7 |
+| `purchase-shipment` | 1 | 1 | - | 1 | 1 | 1 | 1 | 1 | - | - | - | 7 |
+| `recruitment` | 7 | 5 | - | 12 | 4 | 5 | 3 | - | - | - | - | 36 |
+| `reports` | - | - | - | - | - | - | - | - | 10 | - | - | 10 |
+| `role` | 5 | 1 | 1 | 1 | 1 | 1 | 1 | - | - | - | - | 11 |
+| `sales-credit-note` | 1 | 1 | - | 1 | 1 | 1 | 1 | 1 | - | - | - | 7 |
+| `sales-delivery` | 1 | 1 | - | 1 | 1 | 1 | 1 | 1 | - | - | - | 7 |
+| `sales-invoice` | 5 | 1 | - | 3 | 1 | 1 | 1 | 1 | - | - | - | 13 |
+| `sales-order` | 2 | 1 | - | 1 | 1 | 1 | 3 | - | - | - | - | 9 |
+| `sales-return` | 2 | 1 | - | 1 | 1 | 1 | 1 | 1 | - | - | - | 8 |
+| `self-service` | 6 | 1 | - | 5 | - | - | - | - | - | - | - | 12 |
+| `sidebar` | 1 | - | - | - | - | - | - | - | - | - | - | 1 |
+| `stock-movement` | 3 | - | - | - | - | - | - | - | - | - | - | 3 |
+| `sync` | 5 | 1 | - | 6 | - | - | 1 | - | - | - | - | 13 |
+| `tax` | 7 | 3 | - | 7 | 4 | 5 | 6 | - | 4 | - | - | 36 |
+| `training` | 8 | 4 | - | 5 | 4 | 4 | - | - | - | - | - | 25 |
+| `unit` | 1 | 1 | 1 | 1 | 1 | 1 | - | - | - | - | - | 6 |
+| `unit-collection` | 1 | 1 | 1 | 1 | 1 | 1 | - | - | - | - | - | 6 |
+| `unit-conversion` | 2 | 1 | - | 1 | 1 | 1 | - | - | - | - | - | 6 |
+| `users` | 1 | - | - | - | - | - | 1 | - | - | - | - | 2 |
+| `vendor-bill` | 4 | 1 | - | 2 | 1 | 1 | 1 | 1 | - | - | - | 11 |
+| `vendor-payment` | 1 | 1 | - | 1 | 1 | 1 | 1 | 1 | - | - | - | 7 |
+| `warehouse` | 1 | 1 | 1 | 1 | 1 | 1 | 3 | - | - | - | - | 9 |
+| `warehouse-location` | 4 | 1 | 1 | 6 | 1 | 1 | 2 | - | - | - | - | 16 |
+| `workspace` | 1 | - | - | - | - | - | - | - | - | - | - | 1 |
+| **all** | 172 | 80 | 22 | 170 | 73 | 68 | 75 | 11 | 24 | 8 | 1 | 704 |
+
+**What this changes for B3.**
+
+- **Export is one module.** Only `data-exchange` has export paths, and they are job-scoped: `POST /data-exchange/exports`, `POST /data-exchange/packages/export`, `GET /data-exchange/exports/{jobId}/download`, and the sync and advance/cancel controls around them. B3's export checks belong there, plus any future export added elsewhere; there is no per-module export surface to test today.
+- **Report paths are eight modules.** `accounting` (4), `tax` (4), `reports` (9, HR), `data-exchange` (2), `activity`, `campaign`, `lead`, `opportunity`. These are the cross-organization reads that must not include a hidden branch, and they are the only places a branch filter has to reach a pre-aggregated read.
+- **Aggregates are not identifiable by path.** The scan finds exactly one path with an aggregate-looking name, so a path-based inventory cannot enumerate them. The aggregates that matter — dashboard widget payloads, list totals, projection reads such as `inventory-adjustment`'s stock snapshot and `stock-movement` balances — sit inside handlers whose paths look ordinary. B3 has to read those handlers; this table cannot hand it a list.
+- **`options` is absent in 46 of 63 modules**, including every module a branch selector would need: `sales-order`, `purchase-order`, `stock-movement`, `pos-sale`, `payment-account`. So B6's branch picker cannot assume an options path exists anywhere it needs one; either B3 adds them or the picker reads the branch list module's own options.
+
+**What this method does not see, stated so the table is not read as exhaustive.**
+
+- Routes generated inside a loop over a list appear once. `inventory-transfer` declares its dispatch, receive and return family in one loop and `payment-account` its default setters in another, so their rows undercount distinct endpoints; the section 11 file counts (9 and 4) remain the accurate endpoint numbers for those two.
+- Module-internal routers mounted by another module are counted under their own directory, not under the mounting module.
+- A declaration is not proof the path answers: reachability, permissions and handler behaviour are the handler-level audit above, and the two are meant to be read together.
+
+**Reproduce.** `rg -c 'createRoute\(' apps/server/src/api/modules` gives the raw count per file; the classification above was produced by a script over those declarations at the stated baseline. A later reader should re-run it rather than trust the totals if the baseline has moved.
 
 ## 12. FIFO, WAC and transfer reconciliation (B0-07)
 
