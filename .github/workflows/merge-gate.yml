@@ -328,112 +328,18 @@ jobs:
               notes.push(`${required.length} required check(s) present and successful`)
             }
 
-            // 1c. Commits are authored as the bot's own App identity, never the shared account
-            //     (#1203, the gate half of the owner's policy on #884). The expected identity is
-            //     what the pull request claims: the App that opened it, cross-checked against its
-            //     single `agent:avuny-agent-NNN` label. Output names the sha and the author name
-            //     found, never an author address (coordinator amendment, 2026-12-10): the repo is
-            //     public and check output is kept, so an address here is the exposure the check
-            //     exists to stop.
-            const labels = (pr.labels || []).map((l) => (typeof l === 'string' ? l : l.name))
-            const FLEET_BOT = /^avuny-agent-(\d{3})\[bot\]$/
-            const claimed = FLEET_BOT.exec(author)
-            const agentLabels = labels
-              .map((l) => /^agent:avuny-agent-(\d{3})$/.exec(l))
-              .filter(Boolean)
-              .map((m) => m[1])
-            // The two exceptions are exact and closed: `local` is the owner's own machine, and
-            // `identity-exception` is history that predates the rule (#439, #1115), added only by
-            // the coordinator. An excepted head still reports the offending shas.
-            const identityException = ['local', 'identity-exception'].find((l) => labels.includes(l))
-            const commits = await github.paginate(github.rest.pulls.listCommits, {
-              owner, repo, pull_number: number, per_page: 100,
-            })
-            // A git name can be an address, and printing it would leak what the rule withholds.
-            const shownName = (name) =>
-              !name
-                ? 'no author name'
-                : name.includes('@')
-                  ? '(a name containing an address, withheld)'
-                  : name
-            const identityFails = []
-            const offenders = []
-            if (commits.length === 0) {
-              identityFails.push(
-                `No commits could be read on head ${short}, so the authorship of what would merge is ` +
-                  `unknown. That is a failure to evaluate, not a pass.`
-              )
-            } else if (!claimed) {
-              identityFails.push(
-                `#${number} was opened by \`${author}\`, which is not a fleet bot App, so its ` +
-                  `commits cannot be checked against the bot identity they claim (#1203). A fleet ` +
-                  `bot opens its pull request as \`avuny-agent-NNN[bot]\`. The owner's own runs are ` +
-                  `the exception and pass with the \`local\` label.`
-              )
-            } else if (agentLabels.length > 1) {
-              identityFails.push(
-                `#${number} carries ${agentLabels.length} agent labels (${agentLabels
-                  .map((n) => `\`agent:avuny-agent-${n}\``)
-                  .join(', ')}), so the identity its commits should carry is ambiguous. Leave ` +
-                  `exactly one agent label on the pull request.`
-              )
-            } else {
-              const expected = claimed[1]
-              const expectedLogin = `avuny-agent-${expected}[bot]`
-              const expectedEmail = new RegExp(
-                `^\\d+\\+avuny-agent-${expected}\\[bot\\]@users\\.noreply\\.github\\.com$`
-              )
-              if (agentLabels.length === 1 && agentLabels[0] !== expected) {
-                identityFails.push(
-                  `#${number} is opened by \`${expectedLogin}\` but labelled ` +
-                    `\`agent:avuny-agent-${agentLabels[0]}\`. The label and the App that opened it ` +
-                    `have to agree, or the gate cannot tell whose commits it is checking.`
-                )
-              }
-              for (const c of commits) {
-                const commitAuthor = (c.commit && c.commit.author) || {}
-                if (
-                  commitAuthor.name !== expectedLogin ||
-                  !expectedEmail.test(commitAuthor.email || '')
-                ) {
-                  offenders.push(c)
-                }
-              }
-              if (offenders.length > 0) {
-                identityFails.push(
-                  `${offenders.length} of ${commits.length} commit(s) on head ${short} are not ` +
-                    `authored as \`${expectedLogin}\`, the identity #${number} claims (#1203):\n- ` +
-                    offenders
-                      .map(
-                        (c) =>
-                          `\`${String(c.sha).slice(0, 8)}\` - authored as ` +
-                          shownName(c.commit && c.commit.author && c.commit.author.name)
-                      )
-                      .join('\n- ') +
-                    `\n\nExpected author name \`${expectedLogin}\` and an author email matching ` +
-                    `\`<app id>+${expectedLogin}@users.noreply.github.com\`. A commit authored as the ` +
-                    `shared account publishes the owner's personal email on a public repository and ` +
-                    `names no bot. Re-author the commits (\`git rebase --exec\`) and force-push the ` +
-                    `branch; history already on \`dev\` is never rewritten.`
-                )
-              }
-            }
-            if (identityFails.length > 0) {
-              if (identityException) {
-                notes.push(
-                  `commit identity: passed by the \`${identityException}\` label with ` +
-                    `${identityFails.length} finding(s) still visible` +
-                    (offenders.length
-                      ? ` (${offenders.map((c) => String(c.sha).slice(0, 8)).join(', ')})`
-                      : '') +
-                    ` - the label is the coordinator's, and it does not clear the history it covers.`
-                )
-              } else {
-                fails.push(...identityFails)
-              }
-            } else if (commits.length > 0) {
-              notes.push(`commit identity: ${commits.length} commit(s) authored as the bot App`)
-            }
+            // 1c. Commit authorship (#1203, the gate half of the owner's policy on #884). The rule
+            //     lives in `.github/scripts/commit-identity.cjs`: it reads the author and committer
+            //     field of every commit in `base..head`, checks them against the App that opened the
+            //     pull request and its agent label, reads who applied an exception label from the
+            //     timeline, and never prints an address. In its own file because this script is at
+            //     GitHub's 21,000-character limit for a workflow's expressions, and because a rule
+            //     that can be exercised alone is a rule that stays exercised.
+            const root = process.env.GITHUB_WORKSPACE || process.cwd()
+            const { checkCommitIdentity } = require(`${root}/.github/scripts/commit-identity.cjs`)
+            const identity = await checkCommitIdentity({ github, owner, repo, number, pr })
+            fails.push(...identity.fails)
+            notes.push(...identity.notes)
 
             // 2. A record has to exist on this head, from a bot App that reviews, and not the author.
             const botLogin = /^avuny-agent-\d{3}\[bot\]$/

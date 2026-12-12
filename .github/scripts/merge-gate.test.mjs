@@ -12,13 +12,20 @@
  */
 import assert from "node:assert/strict"
 import fs from "node:fs"
+import { createRequire } from "node:module"
 import { dirname, resolve } from "node:path"
 import { test } from "node:test"
 import { fileURLToPath } from "node:url"
 
 import { requiredChecks } from "../../scripts/gate-required-checks.mjs"
 
-const WORKFLOW = resolve(dirname(fileURLToPath(import.meta.url)), "../workflows/merge-gate.yml")
+const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
+const WORKFLOW = resolve(SCRIPT_DIR, "../workflows/merge-gate.yml")
+const REPO_ROOT = resolve(SCRIPT_DIR, "../..")
+// The gate loads the commit-identity rule with `require` of an absolute path under the workspace,
+// which is what `actions/github-script` gives it. The harness supplies the same thing.
+process.env.GITHUB_WORKSPACE = REPO_ROOT
+const requireFromHere = createRequire(import.meta.url)
 const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor
 
 /**
@@ -115,14 +122,13 @@ const withCheck = (name, replacement) => {
  * `avuny-agent-001[bot]`, and a bot's commits carry its App's numeric id in front of the login, so
  * the default here is the shape a correct head has.
  */
+const BOT = {
+  name: AUTHOR,
+  email: "6086094+avuny-agent-001[bot]@users.noreply.github.com",
+}
 const botCommit = (over = {}) => ({
   sha: HEAD,
-  commit: {
-    author: {
-      name: AUTHOR,
-      email: "6086094+avuny-agent-001[bot]@users.noreply.github.com",
-    },
-  },
+  commit: { author: { ...BOT }, committer: { ...BOT } },
   ...over,
 })
 const botCommits = [botCommit()]
@@ -132,7 +138,16 @@ const botCommits = [botCommit()]
  * returning `[]`: an empty list makes the cases that expect a failure pass while exercising
  * nothing, which is the same silent-empty the extractor guard above prevents, one level down.
  */
-const client = ({ pr, reviews = [], comments = [], checkRuns = greenChecks, files, commits = botCommits, published = [] } = {}) => {
+const client = ({
+  pr,
+  reviews = [],
+  comments = [],
+  checkRuns = greenChecks,
+  files,
+  commits = botCommits,
+  events = [],
+  published = [],
+} = {}) => {
   const changedFiles = files ?? [{ filename: "apps/server/src/api/modules/item/item.service.ts" }]
   const github = {
     rest: {
@@ -142,7 +157,7 @@ const client = ({ pr, reviews = [], comments = [], checkRuns = greenChecks, file
         listFiles: () => {},
         listCommits: () => {},
       },
-      issues: { listComments: () => {} },
+      issues: { listComments: () => {}, listEvents: () => {} },
       checks: {
         listForRef: () => {},
         create: async (args) => {
@@ -157,6 +172,7 @@ const client = ({ pr, reviews = [], comments = [], checkRuns = greenChecks, file
       if (fn === github.rest.checks.listForRef) return checkRuns
       if (fn === github.rest.pulls.listFiles) return changedFiles
       if (fn === github.rest.pulls.listCommits) return commits
+      if (fn === github.rest.issues.listEvents) return events
       throw new Error(
         "the gate paginated a target this stub does not recognise. Returning [] here would hand every " +
           "list back empty, and the cases that expect a failure would pass while exercising nothing."
@@ -167,13 +183,13 @@ const client = ({ pr, reviews = [], comments = [], checkRuns = greenChecks, file
 }
 
 /** Run the gate's own script against a stubbed client and return what it published. */
-const run = async (pr, { reviews = [], comments = [], checkRuns = greenChecks, files, commits } = {}) => {
+const run = async (pr, { reviews = [], comments = [], checkRuns = greenChecks, files, commits, events } = {}) => {
   const published = []
   const failed = []
-  const github = client({ pr, reviews, comments, checkRuns, files, commits, published })
+  const github = client({ pr, reviews, comments, checkRuns, files, commits, events, published })
   const core = { info: () => {}, warning: () => {}, setFailed: (m) => failed.push(m) }
   const context = { repo: { owner: "avuny", repo: "books" }, payload: { pull_request: { number: 999 } } }
-  await new AsyncFunction("context", "github", "core", SCRIPT)(context, github, core)
+  await new AsyncFunction("context", "github", "core", "require", SCRIPT)(context, github, core, requireFromHere)
   const check = published.at(-1)
   assert.ok(check, "the gate published no check at all, which is a failure to evaluate rather than a pass")
   return {
@@ -472,7 +488,7 @@ test("the extractor refuses a workflow whose shape changed, rather than testing 
 test("a head whose commits carry the bot identity passes (#1203)", async () => {
   const out = await run(pull(), { comments: [record()] })
   assert.equal(out.conclusion, "success")
-  assert.match(out.text, /commit identity: 1 commit\(s\) authored as the bot App/)
+  assert.match(out.text, /commit identity: 1 commit\(s\) authored and committed as the bot App/)
 })
 
 test("a commit authored as the shared account fails, names the sha, and prints no address (#1203)", async () => {
@@ -482,9 +498,9 @@ test("a commit authored as the shared account fails, names the sha, and prints n
   })
   const out = await run(pull(), { comments: [record()], commits: [shared] })
   assert.equal(out.conclusion, "failure")
-  assert.match(out.text, /are not authored as `avuny-agent-001\[bot\]`/)
+  assert.match(out.text, /field\(s\) across 1 commit\(s\) on this head are not `avuny-agent-001\[bot\]`/)
   assert.match(out.text, /badc0ffe/)
-  assert.match(out.text, /authored as avuny/)
+  assert.match(out.text, /author avuny/)
   assert.doesNotMatch(out.text, /khaled\.personal@example\.com/)
 })
 
@@ -502,7 +518,7 @@ test("a commit authored as a different bot number fails (#1203)", async () => {
   })
   const out = await run(pull(), { comments: [record()], commits: [other] })
   assert.equal(out.conclusion, "failure")
-  assert.match(out.text, /authored as avuny-agent-004\[bot\]/)
+  assert.match(out.text, /author avuny-agent-004\[bot\]/)
 })
 
 test("the right name with a wrong address still fails (#1203)", async () => {
@@ -512,20 +528,73 @@ test("the right name with a wrong address still fails (#1203)", async () => {
   assert.doesNotMatch(out.text, /khaled\.personal@example\.com/)
 })
 
-test("a `local` label passes the head and still reports the sha (#1203)", async () => {
-  const shared = botCommit({ sha: "0123456789abcdef", commit: { author: { name: "avuny", email: "khaled.personal@example.com" } } })
-  const out = await run(pull({ labels: [{ name: "local" }] }), { comments: [record()], commits: [shared] })
+/** The coordinator applying an exception label, as the timeline records it. */
+const labelled = (name, actor = "avuny-agent-001[bot]") => ({
+  event: "labeled",
+  label: { name },
+  actor: { login: actor },
+  created_at: "2026-12-11T20:00:00Z",
+})
+const sharedCommit = (sha) =>
+  botCommit({ sha, commit: { author: { name: "avuny", email: "khaled.personal@example.com" } } })
+
+test("a `local` label applied by the coordinator passes the head and still reports the sha (#1203)", async () => {
+  const out = await run(pull({ labels: [{ name: "local" }] }), {
+    comments: [record()],
+    commits: [sharedCommit("0123456789abcdef")],
+    events: [labelled("local")],
+  })
   assert.equal(out.conclusion, "success")
-  assert.match(out.text, /passed by the `local` label/)
+  assert.match(out.text, /passed by the `local` label, applied by `avuny-agent-001\[bot\]`/)
   assert.match(out.text, /01234567/)
 })
 
-test("an `identity-exception` label passes the head and still reports the sha (#1203)", async () => {
-  const shared = botCommit({ sha: "fedcba9876543210", commit: { author: { name: "avuny", email: "khaled.personal@example.com" } } })
-  const out = await run(pull({ labels: [{ name: "identity-exception" }] }), { comments: [record()], commits: [shared] })
+test("an `identity-exception` label applied by the coordinator passes and reports the sha (#1203)", async () => {
+  const out = await run(pull({ labels: [{ name: "identity-exception" }] }), {
+    comments: [record()],
+    commits: [sharedCommit("fedcba9876543210")],
+    events: [labelled("identity-exception")],
+  })
   assert.equal(out.conclusion, "success")
   assert.match(out.text, /passed by the `identity-exception` label/)
   assert.match(out.text, /fedcba98/)
+})
+
+test("an exception label applied by anyone else does not excuse the head (#1203)", async () => {
+  const out = await run(pull({ labels: [{ name: "identity-exception" }] }), {
+    comments: [record()],
+    commits: [sharedCommit("0123456789abcdef")],
+    events: [labelled("identity-exception", "avuny-agent-003[bot]")],
+  })
+  assert.equal(out.conclusion, "failure", "a bot must not be able to label its own exception")
+  assert.match(out.text, /it was applied by `avuny-agent-003\[bot\]`/)
+})
+
+test("an exception label with no attribution in the timeline fails closed (#1203)", async () => {
+  const out = await run(pull({ labels: [{ name: "local" }] }), {
+    comments: [record()],
+    commits: [sharedCommit("0123456789abcdef")],
+    events: [],
+  })
+  assert.equal(out.conclusion, "failure")
+  assert.match(out.text, /an actor the timeline does not name/)
+})
+
+test("a clean head with an exception label is not held up by the label (#1203)", async () => {
+  const out = await run(pull({ labels: [{ name: "local" }] }), { comments: [record()] })
+  assert.equal(out.conclusion, "success")
+  assert.match(out.text, /authored and committed as the bot App/)
+})
+
+test("a commit whose author is right and whose committer is not fails (#1203)", async () => {
+  const commit = botCommit({
+    sha: "3dd76237aabbccdd",
+    commit: { author: { ...BOT }, committer: { name: "avuny", email: "khaled.personal@example.com" } },
+  })
+  const out = await run(pull(), { comments: [record()], commits: [commit] })
+  assert.equal(out.conclusion, "failure")
+  assert.match(out.text, /`3dd76237` - committer avuny/)
+  assert.doesNotMatch(out.text, /khaled\.personal@example\.com/)
 })
 
 test("a pull request opened by the shared account fails without a label (#1203)", async () => {
