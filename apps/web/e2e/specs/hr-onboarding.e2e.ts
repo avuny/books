@@ -16,26 +16,6 @@ import { enableHrModulesForE2E } from "../support/hr-modules.ts"
 const t = copy("onboarding")
 const tAr = copyLocale("onboarding", "ar")
 
-/**
- * The detail value rendered beside its label (dl dt/dd pair), scoped
- * to that row (hr-reports `summaryValue` precedent). A bare
- * `getByText` matches by substring, so a progress fraction like
- * "2/2" also matches the completed-at datetime rendered beside it
- * on 12/12 ("12/12/2026" contains "2/2") and strict mode fails the
- * assertion on a second element that is not the progress at all
- * (agent-002, #1206 comment 7640304953). The dt must match the
- * label EXACTLY (anchored, escaped) so one row's label cannot claim
- * another row whose label contains it.
- */
-function detailValue(page: Page, label: string) {
-  const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
-  const exact = new RegExp(`^${escaped}$`)
-  return page
-    .locator("dl > div")
-    .filter({ has: page.locator("dt", { hasText: exact }) })
-    .locator("dd")
-}
-
 // HR 09 Onboarding (#473): real browser, real API, real database.
 // Each test arranges its own org and enables hr_core + hr_onboarding
 // through the e2e-only DB helper (no HTTP endpoint, no plan change), so
@@ -840,16 +820,19 @@ test.describe("hr onboarding (real browser, real API, real database)", () => {
       .click()
 
     // Instance detail shows both snapshot items, progress 0/2, and the
-    // NOT_STARTED badge. Status and progress are read from their
-    // labelled detail rows, not bare getByText: the list page's
-    // status filter tabs carry the same status label, and a bare
-    // progress fraction substring-matches the dates beside it.
+    // NOT_STARTED badge (scoped here because the list page's status
+    // filter tabs carry the same label).
     await page.goto(`/organization/${org.id}/hr/checklists/${instance.id}`)
     await expect(
       page.getByRole("heading", { name: employeeName }),
     ).toBeVisible()
+    // Status asked for by its row, like the counter below: the list
+    // page's status filter tabs carry the same label, so bare text
+    // is ambiguous wherever both render.
     await expect(
-      detailValue(page, t("checklistInstance.details.statusTitle")),
+      page.locator(
+        `dt:has-text("${t("checklistInstance.details.statusTitle")}") + dd`,
+      ),
     ).toHaveText(t("labels.checklistInstanceStatuses.NOT_STARTED"))
     await expect(
       page.locator("li", { hasText: "Complete paperwork" }),
@@ -857,8 +840,12 @@ test.describe("hr onboarding (real browser, real API, real database)", () => {
     await expect(
       page.locator("li", { hasText: "Set up workstation" }),
     ).toBeVisible()
+    // Same row-scoped counter as below (#1403): "0/2" is a substring of a
+    // date such as 12/02/2026, so bare text is ambiguous on some days.
     await expect(
-      detailValue(page, t("checklistInstance.details.progressTitle")),
+      page.locator(
+        `dt:has-text("${t("checklistInstance.details.progressTitle")}") + dd`,
+      ),
     ).toHaveText("0/2")
 
     // A required item cannot be skipped (409); the server refuses even
@@ -922,12 +909,15 @@ test.describe("hr onboarding (real browser, real API, real database)", () => {
     expect(completed.completedAt).toBeTruthy()
     expect(completed.completedItems).toBe(1)
     expect(completed.skippedItems).toBe(1)
-    // Scoped to the progress row with exact text: a bare
-    // getByText("2/2") substring-matches the completed-at datetime
-    // on 12/12 and strict mode resolved it to 2 elements on
-    // unrelated PRs (agent-002, #1206 comment 7640304953).
+    // The counter, asked for by its row rather than by text that looks like it
+    // (#1403). The instance detail renders the progress count and its dates as
+    // sibling <dt>/<dd> pairs, so a bare getByText("2/2") also matched the
+    // timestamp "12/12/2026, 12:00:00 AM" on the 12th of a month and the
+    // assertion failed on the calendar instead of on the code.
     await expect(
-      detailValue(page, t("checklistInstance.details.progressTitle")),
+      page.locator(
+        `dt:has-text("${t("checklistInstance.details.progressTitle")}") + dd`,
+      ),
     ).toHaveText("2/2")
     expect((await getEmployee(request, account, org.id, employee.id)).status)
       .toBe("ACTIVE")
@@ -1390,7 +1380,9 @@ test.describe("hr onboarding (real browser, real API, real database)", () => {
       page.locator("li", { hasText: "Loan recovery" }),
     ).toBeVisible()
     await expect(
-      detailValue(page, t("finalSettlement.details.statusTitle")),
+      page.locator(
+        `dt:has-text("${t("finalSettlement.details.statusTitle")}") + dd`,
+      ),
     ).toHaveText(t("labels.finalSettlementStatuses.DRAFT"))
 
     // Terminate the employee (a separate permissioned action, R4),
