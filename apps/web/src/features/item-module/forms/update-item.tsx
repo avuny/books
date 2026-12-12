@@ -9,6 +9,7 @@ import { normalizeItem, useItem, useUpdateItemMutation } from "../item-api"
 import type { ItemDto } from "../types"
 import { toUpdateItemInput } from "./item-form-schema"
 import { toCollectionUnitOptions } from "./collection-units"
+import { AdvancedInventoryOffNotice } from "./advanced-inventory-off-notice"
 import { UpdateItemForm, type UpdateItemFormValues } from "./update-item-form"
 import {
   useItemFormCopy,
@@ -90,6 +91,7 @@ export function UpdateItem({ orgId, itemId, onSuccess }: UpdateItemProps) {
     <>
       <UpdateItemForm
         copy={copy}
+        trackingNotice={<AdvancedInventoryOffNotice orgId={orgId} copy={copy.advancedInventoryOff} />}
         pickers={pickers}
         valuationOptions={valuationOptions}
         shelfLifeUnitOptions={shelfLifeUnitOptions}

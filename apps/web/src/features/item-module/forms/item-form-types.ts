@@ -27,6 +27,8 @@ export type ItemFormCopy = {
   isReturnable: FieldCopy
   isInventoryTracked: FieldCopy
   isBatchTracked: FieldCopy
+  /** Shown under the tracking fields when Advanced Inventory is off (#824). */
+  advancedInventoryOff: { text: string; linkLabel: string }
   isExpiryTracked: FieldCopy
   shelfLifeValue: FieldCopy
   shelfLifeUnit: FieldCopy

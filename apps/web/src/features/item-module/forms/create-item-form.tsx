@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useState, type ReactNode } from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useForm, useWatch } from "react-hook-form"
 
@@ -63,6 +63,8 @@ const fill = (template: string, values: Record<string, string | number>) =>
 
 type CreateItemFormProps = {
   copy: ItemFormCopy
+  /** Rendered under the tracking fields when Advanced Inventory is off (#824). */
+  trackingNotice?: ReactNode
   pickers: ItemPickers
   valuationOptions: ValuationOption[]
   shelfLifeUnitOptions: ShelfLifeUnitOption[]
@@ -82,6 +84,7 @@ type CreateItemFormProps = {
 // UI + validation only. No i18n, API, auth or navigation knowledge.
 export function CreateItemForm({
   copy,
+  trackingNotice,
   pickers,
   valuationOptions,
   shelfLifeUnitOptions,
@@ -175,6 +178,7 @@ export function CreateItemForm({
                 <ItemFields
                   control={control}
                   copy={copy}
+                  trackingNotice={trackingNotice}
                   pickers={pickers}
                   valuationOptions={valuationOptions}
                   shelfLifeUnitOptions={shelfLifeUnitOptions}

@@ -135,8 +135,9 @@
     },
     "isBatchTracked": {
       "label": "Track batches",
-      "description": "Requires inventory tracking."
-    },
+      "description": "Requires inventory tracking.",
+      "moduleOff": "Batch tracking stays off while Advanced Inventory is not enabled for this organization.",
+      "moduleOffLink": "Open Advanced Inventory"    },
     "isExpiryTracked": {
       "label": "Track expiry",
       "description": "Requires batch tracking and inventory tracking."
