@@ -19,6 +19,10 @@ function translate(locale: Locale, key: string): string {
   return typeof node === "string" ? node : key
 }
 
+const taxLabel = (locale: Locale) => translate(locale, "ui.receipt.tax")
+/** The tax amount row, as the label and amount sit in one flex row. */
+const taxRow = (locale: Locale) => `>${taxLabel(locale)}<`
+
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({
     t: (key: string) => translate(state.locale, key),
@@ -78,5 +82,36 @@ describe("ReceiptView tax status", () => {
     const html = renderToString(<ReceiptView receipt={receipt({ taxStatus: "TAX_UNKNOWN" })} />)
     expect(html).toContain(translate("ar", "ui.receipt.taxStatusUnknown"))
     expect(html).not.toContain("ui.receipt.taxStatusUnknown")
+  })
+
+  // #1041: the printed receipt must say when tax was never configured, so a zero tax line is never read as a sale
+  // whose tax was calculated and came to nothing.
+  it("prints the not-configured status and no amount when the organization has no tax configuration", () => {
+    const html = renderToString(<ReceiptView receipt={receipt({ taxStatus: "TAX_NOT_CONFIGURED" })} />)
+    expect(html).toContain(translate("en", "ui.receipt.taxNotConfigured"))
+    expect(html).not.toContain(taxRow("en"))
+  })
+
+  // A resolved zero is an answer, not an absence: the classifier looked and found a zero rate, so the receipt
+  // prints neither a status nor an amount. This is the case that keeps the status line meaning "never configured".
+  it("prints neither a status nor an amount when the classification resolved to zero", () => {
+    const html = renderToString(<ReceiptView receipt={receipt({ taxStatus: "TAX_RESOLVED", taxAmount: "0" })} />)
+    expect(html).not.toContain(translate("en", "ui.receipt.taxNotConfigured"))
+    expect(html).not.toContain(taxRow("en"))
+  })
+
+  it("prints the amount and no status when the classification resolved to a configured rate", () => {
+    const html = renderToString(
+      <ReceiptView receipt={receipt({ taxStatus: "TAX_RESOLVED", taxAmount: "1400", total: "11400" })} />
+    )
+    expect(html).toContain(taxRow("en"))
+    expect(html).not.toContain(translate("en", "ui.receipt.taxNotConfigured"))
+  })
+
+  it("prints the Arabic status, not a raw key, on an Arabic receipt", () => {
+    state.locale = "ar"
+    const html = renderToString(<ReceiptView receipt={receipt({ taxStatus: "TAX_NOT_CONFIGURED" })} />)
+    expect(html).toContain(translate("ar", "ui.receipt.taxNotConfigured"))
+    expect(html).not.toContain("ui.receipt.taxNotConfigured")
   })
 })
