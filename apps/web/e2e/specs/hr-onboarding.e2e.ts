@@ -16,6 +16,26 @@ import { enableHrModulesForE2E } from "../support/hr-modules.ts"
 const t = copy("onboarding")
 const tAr = copyLocale("onboarding", "ar")
 
+/**
+ * The detail value rendered beside its label (dl dt/dd pair), scoped
+ * to that row (hr-reports `summaryValue` precedent). A bare
+ * `getByText` matches by substring, so a progress fraction like
+ * "2/2" also matches the completed-at datetime rendered beside it
+ * on 12/12 ("12/12/2026" contains "2/2") and strict mode fails the
+ * assertion on a second element that is not the progress at all
+ * (agent-002, #1206 comment 7640304953). The dt must match the
+ * label EXACTLY (anchored, escaped) so one row's label cannot claim
+ * another row whose label contains it.
+ */
+function detailValue(page: Page, label: string) {
+  const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+  const exact = new RegExp(`^${escaped}$`)
+  return page
+    .locator("dl > div")
+    .filter({ has: page.locator("dt", { hasText: exact }) })
+    .locator("dd")
+}
+
 // HR 09 Onboarding (#473): real browser, real API, real database.
 // Each test arranges its own org and enables hr_core + hr_onboarding
 // through the e2e-only DB helper (no HTTP endpoint, no plan change), so
@@ -820,18 +840,26 @@ test.describe("hr onboarding (real browser, real API, real database)", () => {
       .click()
 
     // Instance detail shows both snapshot items, progress 0/2, and the
-    // NOT_STARTED badge (scoped here because the list page's status
-    // filter tabs carry the same label).
+    // NOT_STARTED badge. Status and progress are read from their
+    // labelled detail rows, not bare getByText: the list page's
+    // status filter tabs carry the same status label, and a bare
+    // progress fraction substring-matches the dates beside it.
     await page.goto(`/organization/${org.id}/hr/checklists/${instance.id}`)
     await expect(
       page.getByRole("heading", { name: employeeName }),
     ).toBeVisible()
     await expect(
-      page.getByText(t("labels.checklistInstanceStatuses.NOT_STARTED")),
+      detailValue(page, t("checklistInstance.details.statusTitle")),
+    ).toHaveText(t("labels.checklistInstanceStatuses.NOT_STARTED"))
+    await expect(
+      page.locator("li", { hasText: "Complete paperwork" }),
     ).toBeVisible()
-    await expect(page.getByText("Complete paperwork")).toBeVisible()
-    await expect(page.getByText("Set up workstation")).toBeVisible()
-    await expect(page.getByText("0/2")).toBeVisible()
+    await expect(
+      page.locator("li", { hasText: "Set up workstation" }),
+    ).toBeVisible()
+    await expect(
+      detailValue(page, t("checklistInstance.details.progressTitle")),
+    ).toHaveText("0/2")
 
     // A required item cannot be skipped (409); the server refuses even
     // though the UI offers skip for every PENDING item (the DTO carries
@@ -894,7 +922,13 @@ test.describe("hr onboarding (real browser, real API, real database)", () => {
     expect(completed.completedAt).toBeTruthy()
     expect(completed.completedItems).toBe(1)
     expect(completed.skippedItems).toBe(1)
-    await expect(page.getByText("2/2")).toBeVisible()
+    // Scoped to the progress row with exact text: a bare
+    // getByText("2/2") substring-matches the completed-at datetime
+    // on 12/12 and strict mode resolved it to 2 elements on
+    // unrelated PRs (agent-002, #1206 comment 7640304953).
+    await expect(
+      detailValue(page, t("checklistInstance.details.progressTitle")),
+    ).toHaveText("2/2")
     expect((await getEmployee(request, account, org.id, employee.id)).status)
       .toBe("ACTIVE")
 
@@ -903,7 +937,7 @@ test.describe("hr onboarding (real browser, real API, real database)", () => {
     const assetId = randomUUID()
     await createHandover(request, account, org.id, instance.id, assetId)
     await page.reload()
-    await expect(page.getByText(assetId)).toBeVisible()
+    await expect(page.locator("li", { hasText: assetId })).toBeVisible()
     await expect(
       page
         .locator("li", { hasText: assetId })
@@ -967,11 +1001,12 @@ test.describe("hr onboarding (real browser, real API, real database)", () => {
         variantPage.getByRole("heading", { name: employeeName }),
       ).toBeVisible()
       await expect(
-        variantPage.getByText(
-          variant.locale === "ar"
-            ? "إكمال الأوراق"
-            : "Complete paperwork",
-        ),
+        variantPage.locator("li", {
+          hasText:
+            variant.locale === "ar"
+              ? "إكمال الأوراق"
+              : "Complete paperwork",
+        }),
       ).toBeVisible()
       await snap(
         variantPage,
@@ -1355,8 +1390,8 @@ test.describe("hr onboarding (real browser, real API, real database)", () => {
       page.locator("li", { hasText: "Loan recovery" }),
     ).toBeVisible()
     await expect(
-      page.getByText(t("labels.finalSettlementStatuses.DRAFT")),
-    ).toBeVisible()
+      detailValue(page, t("finalSettlement.details.statusTitle")),
+    ).toHaveText(t("labels.finalSettlementStatuses.DRAFT"))
 
     // Terminate the employee (a separate permissioned action, R4),
     // then review through the UI dialog.
