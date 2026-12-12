@@ -1,6 +1,6 @@
 {
   "shards": 4,
-  "note": "Per-file integration durations in seconds, measured from the vitest JSON reports of run 48968889773 on 2026-12-12 (four shards plus the exclusive run, 127 files, every assertion passed). The reports are uploaded as the int-report-<shard> artifacts, so a refresh needs no local database. Refresh with scripts/int-shard-plan.mjs --write <report.json>... --note=<where they came from>. One entry, sales-order.unit-resolution.int.test.ts at 8.0 s, is an estimate pending the next measured refresh.",
+  "note": "Per-file integration durations in seconds, measured from the vitest JSON reports of run 48968889773 on 2026-12-12 (four shards plus the exclusive run, 127 files, every assertion passed). The reports are uploaded as the int-report-<shard> artifacts, so a refresh needs no local database. Refresh with scripts/int-shard-plan.mjs --write <report.json>... --note=<where they came from>. One entry, sales-order.unit-resolution.int.test.ts at 8.0 s, is an estimate pending the next measured refresh. One entry, purchase-order.unit-resolution.int.test.ts at 8.0 s, is an estimate pending the next measured refresh.",
   "exclusive": [
     "src/api/entitlements.default-plan.int.test.ts"
   ],
@@ -103,6 +103,7 @@
     "src/api/modules/pos-sale/pos-sale.setup.int.test.ts": 1,
     "src/api/modules/purchase-order/purchase-order.repository.int.test.ts": 3,
     "src/api/modules/purchase-order/purchase-order.routes.int.test.ts": 4.4,
+    "src/api/modules/purchase-order/purchase-order.unit-resolution.int.test.ts": 8,
     "src/api/modules/purchase-return/purchase-return.int.test.ts": 53.6,
     "src/api/modules/recruitment/recruitment.routes.int.test.ts": 48.1,
     "src/api/modules/reports/reports.int.test.ts": 0.3,
