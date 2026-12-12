@@ -170,7 +170,7 @@ export function createRoleService(deps: RoleServiceDeps) {
           { err, orgId },
           "organization mode catalog read failed, serving this build's registry to the role editor"
         )
-        const known = new Set(APP_MODES.map((m) => m.id))
+        const known = new Set<string>(APP_MODES.map((m) => m.id))
         return ok({
           data: {
             resources,
