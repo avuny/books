@@ -5,10 +5,10 @@
 | Spec | [SPEC.md](./SPEC.md) v1.0 · 2026-12-04 |
 | Plan | [IMPLEMENTATION-PLAN.md](./IMPLEMENTATION-PLAN.md) |
 | Tests | [TEST-PLAN.md](./TEST-PLAN.md) |
-| Last updated | 2026-12-11 |
+| Last updated | 2026-12-12 |
 | Status | Planned; repository baseline verified. The B0-07 transfer-costing evidence is merged on `dev` and the B0 packet is awaiting owner sign-off |
 | Current phase | B0 — policy and repository preflight |
-| Tasks done | 4 / 48 (read-only discovery and documentation; B0-07's transfer-costing evidence is merged, but the packet as a whole stays partial until the owner signs it off) |
+| Tasks done | 5 / 48 (read-only discovery and documentation; B0-07's transfer-costing evidence is merged, but the packet as a whole stays partial until the owner signs it off) |
 | Gates passed | 0 / 9 |
 
 ## Delivery tracking
@@ -84,7 +84,7 @@ Operational Branches is an organization-wide operating dimension. Its implementa
 | B0-03 | Audit location-level inventory, batch, movement and costing baseline | Exact source paths and non-duplication rules recorded | [x] |
 | B0-04 | Build source-document branch attribution matrix | Each transaction type has authoritative branch source | [x] [B0-PREFLIGHT.md](./B0-PREFLIGHT.md) section 4: every document table on `dev` `f7278c98` has a source or an explicit unassigned/not-yet-supported status, each row cited by path. Owner review is part of the packet |
 | B0-05 | Audit member/access scope and role semantics | organization_users + RBAC plan recorded | [~] Drafted in B0-PREFLIGHT.md sections 6 and 11; route inventory only, handler audit moves to B3 |
-| B0-06 | Audit POS/Treasury cash account requirements | Register and payment-account relationship recorded | [~] Facts in B0-PREFLIGHT.md sections 2 and 5; decision OD-2 open |
+| B0-06 | Audit POS/Treasury cash account requirements | Register and payment-account relationship recorded | [x] Facts in [B0-PREFLIGHT.md](./B0-PREFLIGHT.md) sections 2 and 5: a cash account is a marked GL account with one default receipt and one default payment, a POS sale is a workflow record that creates the ordinary documents and payment, and there is no register, shift or till anywhere. OD-2 is answered - recorded at #657 comment 7474676831 and quoted in [B0-PREFLIGHT.md](./B0-PREFLIGHT.md) section 9: nullable branch plus a branch-availability table, decided at B7 |
 | B0-07 | Reconcile inventory transfer/costing code with specs | FIFO and WAC paths evidenced by tests | [~] B0-PREFLIGHT.md section 12 revision 3: the database cases are merged (#1278, #1300, #1302, #1308), G4 and G5 are closed, and the one open item is F7, a spec question about TRANSIT value for a WAC item |
 | B0-08 | Define read-only legacy preflight and access compatibility policy | Report and rollback plan approved | [~] Designed in B0-PREFLIGHT.md section 7, not run, not approved |
 
@@ -117,5 +117,6 @@ None.
 | 2026-12-04 | Documentation | SPEC, plan, progress and test plan authored | Documentation only; no code/schema/API or tests changed |
 | 2026-12-07 | B6 planning | Read-only audit of shell, routes, list components, server list routes and query schemas on `dev` `dbc6f59dbd`; owner-confirmed B1/B6 boundary and OD-7 to OD-9 recorded in B6-UX-INTEGRATION-MATRIX.md | Documentation only; no code, schema, API or tests changed |
 | 2026-12-07 | B6 reconciliation | Diffed the B6 matrix against the merged `B1-PLAN.md` section 5.1 and `B4-PLAN.md` (#941): movement rows carry two branches, warehouse-location tree and lookup routes take the filter, costing reports are API-only with no web surface, the five B4 error codes and the fail-open warehouse usage guard (#944) are recorded | Documentation only; no code, schema, API or tests changed |
+| 2026-12-12 | B0-06 cash accounts and POS | Read-only schema pass on `dev` `64eedeca`: `accounting/payment-accounts.ts` (kind cash/bank/clearing, one default receipt and one default payment per org, no branch) and `sales/pos-sale.ts` (idempotent workflow record, no register, shift or till), recorded in B0-PREFLIGHT sections 2 and 5 | Documentation only; no code, schema, API or test changed, no database written |
 | 2026-12-11 | B0-04 attribution matrix | Read-only schema pass on `dev` `f7278c98`: every `pgTable` in `packages/db/src/schema` classified, six document types added to the matrix (inventory adjustment, assembly order, sales return, purchase shipment, purchase receipt run, reconciliation) plus supplier credit notes and inventory reservations, each row cited by path, no `branch` column anywhere outside `hr/` | Documentation only; no code, schema, API or test changed, no database written |
 | 2026-12-11 | B0-07 transfer costing | Read-only re-check of `dev` `b004aa71`: the merged test file's eight cases (seven plain, one `it.fails` for F7), the four merge commits contained in `dev` (`ce942354`, `7dc836ab`, `d84d9586`, `d79ee65b`), the heads that merged green on every code check (`786a4855`, `a7e25256`, `c9a0c627`, `fc68561e`), and `dev` `b004aa71` at 12 check-runs and 0 failures | Documentation only; no code, schema, API or test changed, no database written |

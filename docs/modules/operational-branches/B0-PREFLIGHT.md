@@ -6,7 +6,7 @@
 | Author   | Avuny-Bot-008                                                                                         |
 | Baseline | `dev` at `8d3159c6` (2026-12-07). Section 4 re-verified at `f7278c98` and section 12 at `b004aa71` (both 2026-12-11). |
 | Type     | Read-only audit. No schema, migration, API or code change. Nothing here was run against any database. |
-| Status   | Revision 4 for review. Not a gate sign-off. OD-1 to OD-9 are answered (section 9); the handler-level audit (B0-05) is recorded in section 6 and the transfer-costing evidence (B0-07) in section 12. Revision 4 completes the source-attribution matrix (section 4) with a path per row and the document types it was missing. The B0-07 database evidence is merged on `dev`; the B0 acceptance packet as a whole is not signed off. |
+| Status   | Revision 5 for review. Not a gate sign-off. OD-1 to OD-9 are answered (section 9); the handler-level audit (B0-05) is recorded in section 6 and the transfer-costing evidence (B0-07) in section 12. Revision 4 completed the source-attribution matrix (section 4) with a path per row and the document types it was missing; revision 5 records B0-06's cash-account and POS facts by path. The B0-07 database evidence is merged on `dev`; the B0 acceptance packet as a whole is not signed off. |
 
 This file is the evidence base for B1 (#658). Policy stays in [SPEC.md](./SPEC.md) and [Shared ERP Foundations](../../architecture/SHARED-ERP-FOUNDATIONS.md). This file adds what the repository holds today, by path, and the gaps between that and the policy. Every claim cites a file in `dev`. A statement marked **Gap** is a difference between code and policy. A statement marked **Decision** needs the owner.
 
@@ -45,6 +45,7 @@ This file is the evidence base for B1 (#658). Policy stays in [SPEC.md](./SPEC.m
 | POS sale has no register or branch                                 | `sales/pos-sale.ts:35-51`: idempotency key, party, sales order, delivery, invoice, payment ids. No register, shift, warehouse or branch.                                                                                                                                                            |
 | Expenses are HR expense claims                                     | `apps/server/src/api/modules/expenses` over `hr/hr-expense-claims.ts` and `hr-expense-claim-lines.ts` (employee, requester, category). No branch, no warehouse.                                                                                                                                     |
 | Tax tables                                                         | `tax/tax-codes.ts`, `tax/tax-config.ts`: groups, classes, rules. No branch, no external registration identity.                                                                                                                                                                                      |
+| Cash accounts are GL accounts marked as payment accounts | `accounting/payment-accounts.ts`: `paymentAccounts` carries `orgId`, `accountId` (composite FK to `accounts`, on delete restrict), `kind` in `cash`, `bank`, `clearing`, and `isDefaultReceipt` / `isDefaultPayment` with partial unique indexes giving one default of each per organization. No branch column, no availability table, no link to a register |
 
 ## 3. Document and warehouse columns
 
@@ -108,6 +109,8 @@ Coverage: every table in `packages/db/src/schema` that represents a transaction 
 | Payment account vs branch                   | No link                                                                  | Shared bank accounts must stay possible.                                                          |
 | POS register vs branch                      | No register exists                                                       | A register will need its own immutable branch (B7).                                               |
 | App Mode, RBAC, entitlement vs branch scope | Mode access lives in `role/role.mode-access.ts`; entitlements in billing | Branch scope is a fourth, independent check.                                                      |
+
+**B0-06, the cash-account facts.** A cash account is a GL asset account marked as a payment account, and the organization may name one default for receipts and one for payments. That is the whole treasury model today: there is no register, no shift, no till, and no per-branch availability anywhere. The POS row above is the other half: a sale is a workflow record that creates the ordinary sales order, delivery, invoice and customer payment and remembers their ids, so the money side of a POS sale is a normal customer payment against a payment account, and the register the policy wants has nothing in the schema to attach to. OD-2 was answered on 2026-12-07 as a nullable single branch plus a branch-availability table for shared accounts, decided at B7, so what B7 inherits is a table with no branch column and no register to hang one on rather than a half-built one.
 
 ## 6. Member scope and API enforcement
 
