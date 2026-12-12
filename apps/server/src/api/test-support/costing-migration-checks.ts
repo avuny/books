@@ -1,0 +1,190 @@
+/**
+ * The checks the P1-04 rehearsal asserts (#1406).
+ *
+ * P1-04 is the costing migration applied to a database that already holds rows. It has never run:
+ * every existing migration run starts from an empty schema, so `0037_inventory_costing_foundation`
+ * has only ever been applied where there was nothing for its `NOT NULL` defaults or its foreign keys
+ * to meet. These checks are what a rehearsal asserts once it has rows in place.
+ *
+ * What the migration does is read out of the migration's own SQL rather than restated here: a list
+ * of columns copied into this file would be a second copy of the rule, and it would go stale the day
+ * someone edits the migration. `parseAddedNotNullColumns` and `parseAddedForeignKeys` are pure, so
+ * they are tested without a database.
+ */
+import { readFileSync } from "node:fs"
+import { join } from "node:path"
+import { sql, type Database } from "@avuny/db"
+import { MIGRATIONS_DIR } from "./env.js"
+
+export interface CheckResult {
+  name: string
+  ok: boolean
+  detail: string
+}
+
+export interface AddedColumn {
+  table: string
+  column: string
+}
+
+export interface AddedForeignKey {
+  name: string
+  table: string
+  column: string
+  refTable: string
+  refColumn: string
+}
+
+/** `ALTER TABLE "t" ADD COLUMN "c" ... NOT NULL` - the columns that rewrite every existing row. */
+export function parseAddedNotNullColumns(migrationSql: string): AddedColumn[] {
+  const pattern = /ALTER TABLE "(\w+)" ADD COLUMN "(\w+)"([^;]*?)NOT NULL/g
+  const out: AddedColumn[] = []
+  for (const match of migrationSql.matchAll(pattern)) {
+    out.push({ table: match[1], column: match[2] })
+  }
+  return out
+}
+
+/**
+ * The foreign keys that touch the tables the migration alters, read from the catalog rather than
+ * from the migration's text. Most of the constraints this migration adds are declared inline inside
+ * its two `CREATE TABLE` statements, so a parser over `ALTER TABLE` alone would miss them, and a
+ * hand-kept list would go stale. The catalog is the same source the database enforces from.
+ */
+export async function foreignKeysFor(db: Database, tables: string[]): Promise<AddedForeignKey[]> {
+  const result = (await db.execute(sql`
+    select c.conname as name,
+           rel.relname as "table",
+           att.attname as column,
+           frel.relname as "refTable",
+           fatt.attname as "refColumn"
+    from pg_constraint c
+    join pg_class rel on rel.oid = c.conrelid
+    join pg_class frel on frel.oid = c.confrelid
+    join lateral unnest(c.conkey) with ordinality as k(attnum, ord) on true
+    join lateral unnest(c.confkey) with ordinality as fk(attnum, ord) on fk.ord = k.ord
+    join pg_attribute att on att.attrelid = c.conrelid and att.attnum = k.attnum
+    join pg_attribute fatt on fatt.attrelid = c.confrelid and fatt.attnum = fk.attnum
+    where c.contype = 'f'
+      and rel.relname = any(${tables})
+  `)) as unknown as { rows?: AddedForeignKey[] } | AddedForeignKey[]
+  return Array.isArray(result) ? result : (result.rows ?? [])
+}
+
+const migrationSql = (tag: string): string => readFileSync(join(MIGRATIONS_DIR, `${tag}.sql`), "utf8")
+
+const count = async (db: Database, query: ReturnType<typeof sql>): Promise<number> => {
+  const result = (await db.execute(query)) as unknown as
+    | { rows?: { n: string | number }[] }
+    | { n: string | number }[]
+  const rows = Array.isArray(result) ? result : (result.rows ?? [])
+  return Number(rows[0]?.n ?? 0)
+}
+
+/**
+ * The rehearsal is only worth anything if it had rows to migrate. An empty database passes every
+ * check below for the same reason it passes the current CI job: there was nothing to meet the
+ * defaults or validate the foreign keys. Failing here is the difference between a rehearsal and a
+ * second empty run.
+ */
+export async function checkLegacyRowsLoaded(
+  db: Database,
+  table: string = "inventory_cost_layers"
+): Promise<CheckResult> {
+  const n = await count(db, sql.raw(`select count(*)::int as n from "${table}"`))
+  return {
+    name: `legacy rows present in ${table}`,
+    ok: n > 0,
+    detail: n > 0 ? `${n} row(s)` : `no rows: the rehearsal would assert against an empty table`,
+  }
+}
+
+/** Every row that existed before the column did has to carry a value, not a NULL. */
+export async function checkNoNullsInAddedColumns(
+  db: Database,
+  tag: string
+): Promise<CheckResult[]> {
+  const columns = parseAddedNotNullColumns(migrationSql(tag))
+  const out: CheckResult[] = []
+  for (const { table, column } of columns) {
+    const n = await count(db, sql.raw(`select count(*)::int as n from "${table}" where "${column}" is null`))
+    out.push({
+      name: `${table}.${column} not null`,
+      ok: n === 0,
+      detail: n === 0 ? "no NULLs" : `${n} row(s) with no value`,
+    })
+  }
+  return out
+}
+
+/** A foreign key has to hold for the rows that were already there. */
+export async function checkForeignKeysValidate(
+  db: Database,
+  tables: string[]
+): Promise<CheckResult[]> {
+  const keys = await foreignKeysFor(db, tables)
+  const out: CheckResult[] = []
+  for (const fk of keys) {
+    const n = await count(
+      db,
+      sql.raw(
+        `select count(*)::int as n from "${fk.table}" c left join "public"."${fk.refTable}" p ` +
+          `on p."${fk.refColumn}" = c."${fk.column}" ` +
+          `where c."${fk.column}" is not null and p."${fk.refColumn}" is null`
+      )
+    )
+    out.push({
+      name: `fk ${fk.name} has no orphans`,
+      ok: n === 0,
+      detail: n === 0 ? `${fk.table}.${fk.column} -> ${fk.refTable}.${fk.refColumn}` : `${n} orphan row(s)`,
+    })
+  }
+  return out
+}
+
+/**
+ * W7: legacy layers with value 0 are flagged for review rather than changed. The flag is set by the
+ * readiness backfill (`inventory-costing.conversion.ts`), not by the migration, so this check runs
+ * after that backfill and asserts the two counts agree.
+ */
+export async function checkLegacyZeroLayersFlagged(db: Database): Promise<CheckResult> {
+  const zero = await count(
+    db,
+    sql`select count(*)::int as n from inventory_cost_layers
+        where received_value = 0 and cost_source is null`
+  )
+  const flagged = await count(
+    db,
+    sql`select count(*)::int as n from inventory_cost_layers
+        where received_value = 0 and cost_source is null and needs_review = true`
+  )
+  return {
+    name: "legacy zero-value layers flagged for review",
+    ok: zero === flagged,
+    detail:
+      zero === flagged
+        ? `${flagged} layer(s), all flagged`
+        : `${zero} legacy zero-value layer(s), ${flagged} flagged`,
+  }
+}
+
+/** Everything above, in the order a rehearsal should report it. */
+export async function runCostingMigrationChecks(
+  db: Database,
+  options: { tag?: string; tables?: string[] } = {}
+): Promise<CheckResult[]> {
+  const tag = options.tag ?? "0037_inventory_costing_foundation"
+  const tables = options.tables ?? [
+    "inventory_cost_pools",
+    "inventory_cost_entries",
+    "inventory_cost_layers",
+    "inventory_cost_allocations",
+    "inventory_adjustment_lines",
+  ]
+  return [
+    await checkLegacyRowsLoaded(db),
+    ...(await checkNoNullsInAddedColumns(db, tag)),
+    ...(await checkForeignKeysValidate(db, tables)),
+    await checkLegacyZeroLayersFlagged(db),
+  ]
+}
