@@ -23,7 +23,8 @@ const PAGE_SIZE = 20
 
 type CountKey = "total" | "valid" | "invalid" | "created" | "updated" | "unchanged" | "skipped" | "failed" | "warnings"
 
-const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString() : "-")
+const when = (iso: string | null, language: string) =>
+  iso ? new Date(iso).toLocaleString(language) : "-"
 
 export function ImportHistory({
   orgId,
@@ -152,7 +153,7 @@ export function ImportHistory({
                   {j.stalled ? ` (${t("import.history.stalled")})` : ""}
                 </td>
                 <td className="p-2">{j.totalRows}</td>
-                <td className="p-2">{when(j.createdAt)}</td>
+                <td className="p-2">{when(j.createdAt, lang)}</td>
                 <td className="p-2 text-end">
                   <Link to="/organization/$orgId/data/import/history/$jobId" params={{ orgId, jobId: j.id }} className="underline">
                     {t("import.history.view")}
@@ -177,7 +178,8 @@ export function ImportHistory({
 }
 
 export function ImportJobDetail({ orgId, jobId }: { orgId: string; jobId: string }) {
-  const { t } = useTranslation("data-exchange")
+  const { t, i18n } = useTranslation("data-exchange")
+  const lang = i18n.resolvedLanguage ?? i18n.language
   const [job, setJob] = useState<ImportJobDto | null>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -246,9 +248,9 @@ export function ImportJobDetail({ orgId, jobId }: { orgId: string; jobId: string
               </div>
             ))}
           </dl>
-          <p>{t("import.history.startedAt")}: {when(job.startedAt)}</p>
-          <p>{t("import.history.finishedAt")}: {when(job.finishedAt)}</p>
-          <p>{t("import.history.expiresAt")}: {when(job.expiresAt)}</p>
+          <p>{t("import.history.startedAt")}: {when(job.startedAt, lang)}</p>
+          <p>{t("import.history.finishedAt")}: {when(job.finishedAt, lang)}</p>
+          <p>{t("import.history.expiresAt")}: {when(job.expiresAt, lang)}</p>
           {job.invalidRows + job.failedCount > 0 ? (
             <Button variant="outline" onClick={() => void downloadRejected()}>
               <DownloadIcon aria-hidden="true" />
