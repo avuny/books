@@ -66,7 +66,7 @@ export async function foreignKeysFor(db: Database, tables: string[]): Promise<Ad
     join pg_attribute att on att.attrelid = c.conrelid and att.attnum = k.attnum
     join pg_attribute fatt on fatt.attrelid = c.confrelid and fatt.attnum = fk.attnum
     where c.contype = 'f'
-      and rel.relname = any(${tables})
+      and rel.relname in (${sql.raw(tables.map((table) => `'${table.replace(/'/g, "''")}'`).join(", "))})
   `)) as unknown as { rows?: AddedForeignKey[] } | AddedForeignKey[]
   return Array.isArray(result) ? result : (result.rows ?? [])
 }
