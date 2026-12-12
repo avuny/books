@@ -43,7 +43,7 @@ export function UpdateGoal({ orgId, goalId, onSuccess }: UpdateGoalProps) {
       const res = await updateMutation.mutateAsync({
         orgId,
         goalId,
-        data: toUpdateGoalInput(values),
+        data: toUpdateGoalInput(values, goal.status),
       })
       onSuccess?.(res.data as GoalDto)
     } catch (e) {
