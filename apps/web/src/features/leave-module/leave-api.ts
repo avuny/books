@@ -23,9 +23,10 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query"
-import type {
-  PermissionSnapshot,
-  PermissionStatement,
+import {
+  EMPLOYEE_OPTION_MAX_LIMIT,
+  type PermissionSnapshot,
+  type PermissionStatement,
 } from "@avuny/contracts"
 import type {
   AsyncOptionsSource,
@@ -747,7 +748,7 @@ export function useEmployeeNames(orgId: string): {
 } {
   const query = useEmployeeOptions(
     orgId,
-    { limit: 100 },
+    { limit: EMPLOYEE_OPTION_MAX_LIMIT },
     { query: { placeholderData: keepPreviousData } },
   )
   const byId = useMemo(() => {

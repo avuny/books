@@ -8,7 +8,7 @@ import {
   switchModuleOff,
   uniqueId,
 } from "../support/api.ts"
-import { copy } from "../support/copy.ts"
+import { copy, copyLocale } from "../support/copy.ts"
 
 const t = copy("activity")
 
@@ -151,3 +151,75 @@ test.describe("crm activities (real browser, real API, real database)", () => {
     await expect(page.getByText(title)).toBeVisible()
   })
 })
+
+/**
+ * Activity create validation (#1176): submitting with a title but no parent
+ * must say why in the interface language. The message is read from the
+ * activity locale files, so the Arabic variants assert the Arabic string
+ * itself after a real validation failure, not a hard-coded copy.
+ */
+const desktop = { width: 1440, height: 900 }
+const mobile = { width: 390, height: 844 }
+const BOOT = { timeout: 30_000 }
+
+const validationVariants = [
+  { name: "en-light-desktop", locale: "en", theme: "light", viewport: desktop },
+  { name: "en-dark-desktop", locale: "en", theme: "dark", viewport: desktop },
+  { name: "ar-light-desktop", locale: "ar", theme: "light", viewport: desktop },
+  { name: "ar-dark-desktop", locale: "ar", theme: "dark", viewport: desktop },
+  { name: "en-light-mobile", locale: "en", theme: "light", viewport: mobile },
+  { name: "en-dark-mobile", locale: "en", theme: "dark", viewport: mobile },
+  { name: "ar-light-mobile", locale: "ar", theme: "light", viewport: mobile },
+  { name: "ar-dark-mobile", locale: "ar", theme: "dark", viewport: mobile },
+] as const
+
+for (const v of validationVariants) {
+  const localeCopy = copyLocale("activity", v.locale)
+
+  test.describe(`crm activity validation, ${v.name}`, () => {
+    test.use({ viewport: v.viewport })
+
+    test.beforeEach(async ({ page }) => {
+      await page.addInitScript(
+        ([locale, theme]) => {
+          localStorage.setItem("i18nextLng", locale!)
+          localStorage.setItem("theme", theme!)
+        },
+        [v.locale, v.theme]
+      )
+    })
+
+    test("create without a parent shows the localized validation message", async ({
+      signedInPage: page,
+      account,
+      request,
+    }, testInfo) => {
+      const org = await createOrganization(request, account)
+
+      await page.goto(`/organization/${org.id}/crm/follow-ups`)
+      await expect(
+        page.getByRole("heading", { name: localeCopy("followUps.title") })
+      ).toBeVisible(BOOT)
+      await page
+        .getByRole("button", { name: localeCopy("actions.create") })
+        .click()
+
+      const dialog = page.getByRole("dialog")
+      await expect(dialog).toBeVisible(BOOT)
+      await dialog
+        .getByLabel(localeCopy("fields.title.label"))
+        .fill(`E2E validation ${uniqueId()}`)
+      await dialog
+        .getByRole("button", { name: localeCopy("create.submitLabel") })
+        .click()
+
+      await expect(
+        dialog.getByText(localeCopy("validation.chooseLeadOrDeal"))
+      ).toBeVisible(BOOT)
+      await testInfo.attach(`crm-activity-validation-${v.name}`, {
+        body: await page.screenshot({ animations: "disabled" }),
+        contentType: "image/png",
+      })
+    })
+  })
+}
