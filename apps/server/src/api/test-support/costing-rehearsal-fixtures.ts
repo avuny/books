@@ -17,6 +17,7 @@
  * they stood before 0037, and they cannot drift while the journal keeps 0037 where it is. If one is
  * wrong the inserts fail loudly, which is the rehearsal's own first check.
  */
+import { sql, type Database } from "@avuny/db"
 
 /** One named size. Every field is an input, so a real shape replaces the numbers, not the code. */
 export interface RehearsalScale {
@@ -164,10 +165,7 @@ export const MINIMUM_REFERENCE_STATEMENTS = [
 ]
 
 /** Writes the minimum reference rows through the driver. */
-export async function loadMinimumReferenceData(db: {
-  execute: (query: unknown) => Promise<unknown>
-}): Promise<void> {
-  const { sql } = await import("@avuny/db")
+export async function loadMinimumReferenceData(db: Database): Promise<void> {
   for (const statement of MINIMUM_REFERENCE_STATEMENTS) await db.execute(sql.raw(statement))
 }
 
@@ -588,13 +586,11 @@ export function legacyFixtureStatements(
 
 /** Writes the fixtures through the driver, in order, and reports what it wrote. */
 export async function loadLegacyFixtures(
-  db: { execute: (query: unknown) => Promise<unknown> },
+  db: Database,
   scale: RehearsalScale,
   refs: RehearsalReferences
 ): Promise<RehearsalVolume> {
   const { statements, volume } = legacyFixtureStatements(scale, refs)
-  // `sql` comes from the caller's driver module; importing it here would tie this file to one.
-  const { sql } = await import("@avuny/db")
   for (const statement of statements) await db.execute(sql.raw(statement))
   return volume
 }

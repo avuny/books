@@ -41,7 +41,7 @@ export function parseAddedNotNullColumns(migrationSql: string): AddedColumn[] {
   const pattern = /ALTER TABLE "(\w+)" ADD COLUMN "(\w+)"([^;]*?)NOT NULL/g
   const out: AddedColumn[] = []
   for (const match of migrationSql.matchAll(pattern)) {
-    out.push({ table: match[1], column: match[2] })
+    out.push({ table: match[1] ?? "", column: match[2] ?? "" })
   }
   return out
 }
@@ -63,9 +63,9 @@ export async function foreignKeysFor(db: Database, tables: string[]): Promise<Ad
   const result = (await db.execute(sql`
     select c.conname as name,
            rel.relname as "table",
-           array_agg(att.attname order by k.ord) as "columns",
+           string_agg(att.attname, ',' order by k.ord) as "columns",
            frel.relname as "refTable",
-           array_agg(fatt.attname order by fk.ord) as "refColumns"
+           string_agg(fatt.attname, ',' order by fk.ord) as "refColumns"
     from pg_constraint c
     join pg_class rel on rel.oid = c.conrelid
     join pg_class frel on frel.oid = c.confrelid
@@ -76,8 +76,16 @@ export async function foreignKeysFor(db: Database, tables: string[]): Promise<Ad
     where c.contype = 'f'
       and rel.relname in (${sql.raw(tables.map((table) => `'${table.replace(/'/g, "''")}'`).join(", "))})
     group by c.conname, rel.relname, frel.relname
-  `)) as unknown as { rows?: AddedForeignKey[] } | AddedForeignKey[]
-  return Array.isArray(result) ? result : (result.rows ?? [])
+  `)) as unknown as { rows?: (Omit<AddedForeignKey, "columns" | "refColumns"> & { columns: string; refColumns: string })[] } | (Omit<AddedForeignKey, "columns" | "refColumns"> & { columns: string; refColumns: string })[]
+  const rows = Array.isArray(result) ? result : (result.rows ?? [])
+  // The column lists come back as one delimited string rather than an array: an array column would
+  // need the driver to parse its type, and this check has to read the same on every driver it runs
+  // through.
+  return rows.map((row) => ({
+    ...row,
+    columns: String(row.columns).split(","),
+    refColumns: String(row.refColumns).split(","),
+  }))
 }
 
 /**
