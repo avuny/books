@@ -1205,6 +1205,12 @@ test.describe("hr onboarding (real browser, real API, real database)", () => {
     account,
     request,
   }, testInfo) => {
+    // #1432: this one test arranges an organization, an employee and an approving member, then
+    // drives lines → totals → review → approve → post-refused in the same journey. It measured
+    // 61.9s in a green full-matrix run and passed 90s on a busy shard, so it carries its own
+    // budget instead of riding the suite default. Splitting it by phase is the better fix and
+    // belongs with the onboarding work; this keeps the shard honest until then.
+    test.setTimeout(180_000)
     const org = await createOrganization(request, account)
     await enableHrModulesForE2E(org.id)
 
