@@ -211,6 +211,26 @@ jobs:
         env:
           VITE_API_URL: http://localhost:3000
 
+      # The mobile app's own unit suite (#1418). `apps/mobile` declares `test: vitest run` and no
+      # job invoked it, so its tests ran only on whoever's laptop: the numbers in a PR body, never
+      # a check. The dependencies build first for the same reason the server's do above - the app
+      # imports the built `@avuny/sync`, and without it nothing resolves.
+      #
+      # Three files are held out by name, and the reason is in #1457: they load the real
+      # `@powersync/react-native` and `expo-secure-store`, which vitest cannot parse headless, and
+      # once that is stubbed they fail on the host-injection seam rather than on the stub. Excluding
+      # them by name rather than listing the files that do run means a new test file runs here
+      # without anyone remembering to add it, and the three that do not are visible rather than
+      # silently absent.
+      - run: pnpm --filter "@avuny/books-mobile^..." build
+      - run: >-
+          pnpm --filter @avuny/books-mobile exec vitest run
+          --exclude 'src/lib/sync/__tests__/checkpoint-apply.test.ts'
+          --exclude 'src/lib/sync/__tests__/sync-contract.test.ts'
+          --exclude 'src/lib/sync/__tests__/engine.test.ts'
+        env:
+          EXPO_PUBLIC_API_URL: http://localhost:3000
+
       # The merge gate decides whether a pull request may merge, so its rules are
       # tested rather than trusted. This reads the workflow file and runs its
       # script against a stubbed client: no network, no token, and no copy of the
