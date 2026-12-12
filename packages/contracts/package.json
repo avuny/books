@@ -180,6 +180,11 @@
       "import": "./dist/navigation/index.js",
       "default": "./dist/navigation/index.js"
     },
+    "./operational-branch": {
+      "types": "./dist/operational-branch/index.d.ts",
+      "import": "./dist/operational-branch/index.js",
+      "default": "./dist/operational-branch/index.js"
+    },
     "./onboarding": {
       "types": "./dist/onboarding/index.d.ts",
       "import": "./dist/onboarding/index.js",

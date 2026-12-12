@@ -1,0 +1,15 @@
+{
+  "errors": {
+    "OPERATIONAL_BRANCH_NOT_FOUND": "الفرع غير موجود",
+    "OPERATIONAL_BRANCH_CODE_TAKEN": "يوجد فرع بهذا الرمز بالفعل",
+    "OPERATIONAL_BRANCH_CODE_RESERVED": "هذا الرمز محجوز للفرع الذي ينشئه النظام",
+    "OPERATIONAL_BRANCH_ALREADY_ACTIVE": "الفرع نشط بالفعل",
+    "OPERATIONAL_BRANCH_ALREADY_INACTIVE": "الفرع غير نشط بالفعل",
+    "OPERATIONAL_BRANCH_DEFAULT_PROTECTED": "لا يمكن إيقاف الفرع الافتراضي أو حذفه؛ اختر فرعاً افتراضياً آخر أولاً",
+    "OPERATIONAL_BRANCH_DEPENDENCY_ACTIVE": "لا يزال للفرع تبعيات نشطة",
+    "OPERATIONAL_BRANCH_CODE_LOCKED": "لا يمكن تغيير الرمز بعد استخدام الفرع في مستند مُرحّل",
+    "OPERATIONAL_BRANCH_IN_USE": "الفرع مستخدم في سجلات أخرى",
+    "OPERATIONAL_BRANCH_DEFAULT_TAKEN": "يوجد فرع آخر هو الافتراضي بالفعل؛ استخدم تعيين الافتراضي لنقله",
+    "OPERATIONAL_BRANCH_DEFAULT_NOT_ELIGIBLE": "لا يمكن تعيين إلا فرع نشط كافتراضي"
+  }
+}

@@ -42,6 +42,7 @@ import { itemCategoryRoutes } from "./modules/item-category/index.js"
 import { leadRoutes } from "./modules/lead/index.js"
 import { navigationRoutes } from "./modules/navigation/index.js"
 import { workspaceRoutes } from "./modules/workspace/index.js"
+import { operationalBranchRoutes } from "./modules/operational-branch/index.js"
 import { leaveRoutes } from "./modules/leave/index.js"
 import { onboardingRoutes } from "./modules/onboarding/index.js"
 import { performanceRoutes } from "./modules/performance/index.js"
@@ -204,6 +205,7 @@ app.route("/organizations", navigationRoutes)
 // plus the route's own "/{orgId}/workspace" (get-workspace.route.ts); nothing is mounted at
 // "/workspace", so /api/workspace/{orgId}/workspace answers 404 (#1142).
 app.route("/organizations", workspaceRoutes)
+app.route("/operationalBranch", operationalBranchRoutes)
 app.route("/leave", leaveRoutes)
 app.route("/onboarding", onboardingRoutes)
 app.route("/performance", performanceRoutes)

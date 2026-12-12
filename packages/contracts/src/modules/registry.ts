@@ -1254,6 +1254,20 @@ export const MODULES = {
     product: "inventory",
     actions: { ...CRUD },
   },
+  // -- operational branches (#658) -----------------------------------------
+  // The branch master every organization owns. Branches serve every product, so the resource belongs
+  // to `core` (OD-7, owner answer 2026-12-07 07:10 EET on #658): no organization needs Inventory to
+  // manage them. `reactivate` and `set_default` are logged-only, like their warehouse counterparts.
+  operational_branch: {
+    product: "core",
+    actions: {
+      list: { permission: true },
+      ...CRUD,
+      deactivate: { permission: true, event: "deactivated" },
+      reactivate: { event: "reactivated" },
+      set_default: { event: "default_changed" },
+    },
+  },
   warehouse: {
     product: "inventory",
     sidebar: {
