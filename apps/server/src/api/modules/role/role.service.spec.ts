@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import type { OrganizationUser, Role, Tx } from "@avuny/db"
-import type { EffectivePermissions, PermissionStatement } from "@avuny/contracts"
+import { REGISTERED_MODE_IDS, type EffectivePermissions, type PermissionStatement } from "@avuny/contracts"
 import { createRoleService } from "./role.service.js"
 import type { PermissionResolver } from "./role.permissions.js"
 import type { RoleRepository } from "./role.repository.js"
@@ -527,6 +527,16 @@ describe("roleService", () => {
       // would strip grants on the next save.
       expect(res.data.modes.length).toBeGreaterThan(0)
       expect(res.data.modes.map((m) => m.id)).toContain("inventory")
+
+      // And the retired set is computed against that same registry rather than left empty, so a
+      // stored grant on a retired mode still renders instead of vanishing. With MODE_RETIRED_IDS
+      // empty at launch this pins the relationship (every registered id that is not offered is
+      // reported as retired, and none that is offered is) rather than a non-empty list, which is
+      // the strongest claim the current registry supports.
+      const offered = new Set(res.data.modes.map((m) => m.id))
+      expect(res.data.retiredModeIds).toEqual(
+        REGISTERED_MODE_IDS.filter((id) => !offered.has(id))
+      )
     })
 
     it("returns the retired ids a stored grant may still name, apart from the offered modes", async () => {
