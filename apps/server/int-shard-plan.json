@@ -74,6 +74,7 @@
     "src/api/modules/inventory-costing/inventory-costing.wac.int.test.ts": 12,
     "src/api/modules/inventory-costing/reports/reports.int.test.ts": 50.5,
     "src/api/modules/inventory-transfer/inventory-transfer.costing.int.test.ts": 23.7,
+    "src/api/modules/inventory-transfer/inventory-transfer.detail-received.int.test.ts": 10.2,
     "src/api/modules/inventory-transfer/inventory-transfer.repository.int.test.ts": 6.3,
     "src/api/modules/inventory-transfer/inventory-transfer.routes.int.test.ts": 9.4,
     "src/api/modules/inventory-transfer/inventory-transfer.unit-resolution.int.test.ts": 5.8,
