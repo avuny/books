@@ -30,9 +30,10 @@ export interface AddedColumn {
 export interface AddedForeignKey {
   name: string
   table: string
-  column: string
+  /** Every column of the constraint, in constraint order: composite keys arrive as several. */
+  columns: string[]
   refTable: string
-  refColumn: string
+  refColumns: string[]
 }
 
 /** `ALTER TABLE "t" ADD COLUMN "c" ... NOT NULL` - the columns that rewrite every existing row. */
@@ -50,14 +51,21 @@ export function parseAddedNotNullColumns(migrationSql: string): AddedColumn[] {
  * from the migration's text. Most of the constraints this migration adds are declared inline inside
  * its two `CREATE TABLE` statements, so a parser over `ALTER TABLE` alone would miss them, and a
  * hand-kept list would go stale. The catalog is the same source the database enforces from.
+ *
+ * One row per constraint, with its columns collected in constraint order. An earlier version of this
+ * function unnested the columns and returned one row per column, which turned a composite key like
+ * `(org_id, inventory_item_id, item_id) -> inventory_items(org_id, id, item_id)` into three separate
+ * single-column keys - and then reported 810 phantom orphans on the rehearsal's own fixtures, because
+ * `org_id -> inventory_items.org_id` matches nothing on its own. A composite key has to be checked as
+ * a tuple, so the shape here is the tuple.
  */
 export async function foreignKeysFor(db: Database, tables: string[]): Promise<AddedForeignKey[]> {
   const result = (await db.execute(sql`
     select c.conname as name,
            rel.relname as "table",
-           att.attname as column,
+           array_agg(att.attname order by k.ord) as "columns",
            frel.relname as "refTable",
-           fatt.attname as "refColumn"
+           array_agg(fatt.attname order by fk.ord) as "refColumns"
     from pg_constraint c
     join pg_class rel on rel.oid = c.conrelid
     join pg_class frel on frel.oid = c.confrelid
@@ -67,8 +75,27 @@ export async function foreignKeysFor(db: Database, tables: string[]): Promise<Ad
     join pg_attribute fatt on fatt.attrelid = c.confrelid and fatt.attnum = fk.attnum
     where c.contype = 'f'
       and rel.relname in (${sql.raw(tables.map((table) => `'${table.replace(/'/g, "''")}'`).join(", "))})
+    group by c.conname, rel.relname, frel.relname
   `)) as unknown as { rows?: AddedForeignKey[] } | AddedForeignKey[]
   return Array.isArray(result) ? result : (result.rows ?? [])
+}
+
+/**
+ * The orphans a foreign key would leave behind, as one tuple test.
+ *
+ * `is not null` on the row constructor means every column is non-null, which is the MATCH SIMPLE
+ * rule: a row with any NULL in the key satisfies the constraint without a parent. Checking the
+ * columns one at a time cannot express that, which is what the tuple form fixes.
+ */
+export function orphanQuery(fk: AddedForeignKey): string {
+  const quoted = (name: string) => `"${name}"`
+  const child = fk.columns.map((c) => `c.${quoted(c)}`).join(", ")
+  const parent = fk.refColumns.map((c) => `p.${quoted(c)}`).join(", ")
+  return (
+    `select count(*)::int as n from ${quoted(fk.table)} c ` +
+    `where (${child}) is not null ` +
+    `and not exists (select 1 from "public".${quoted(fk.refTable)} p where (${parent}) = (${child}))`
+  )
 }
 
 const migrationSql = (tag: string): string => readFileSync(join(MIGRATIONS_DIR, `${tag}.sql`), "utf8")
@@ -125,18 +152,14 @@ export async function checkForeignKeysValidate(
   const keys = await foreignKeysFor(db, tables)
   const out: CheckResult[] = []
   for (const fk of keys) {
-    const n = await count(
-      db,
-      sql.raw(
-        `select count(*)::int as n from "${fk.table}" c left join "public"."${fk.refTable}" p ` +
-          `on p."${fk.refColumn}" = c."${fk.column}" ` +
-          `where c."${fk.column}" is not null and p."${fk.refColumn}" is null`
-      )
-    )
+    const n = await count(db, sql.raw(orphanQuery(fk)))
     out.push({
       name: `fk ${fk.name} has no orphans`,
       ok: n === 0,
-      detail: n === 0 ? `${fk.table}.${fk.column} -> ${fk.refTable}.${fk.refColumn}` : `${n} orphan row(s)`,
+      detail:
+        n === 0
+          ? `${fk.table}(${fk.columns.join(", ")}) -> ${fk.refTable}(${fk.refColumns.join(", ")})`
+          : `${n} orphan row(s)`,
     })
   }
   return out

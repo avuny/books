@@ -10,7 +10,7 @@ import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import { MIGRATIONS_DIR } from "./env.js"
-import { parseAddedNotNullColumns } from "./costing-migration-checks.js"
+import { orphanQuery, parseAddedNotNullColumns } from "./costing-migration-checks.js"
 
 const TAG = "0037_inventory_costing_foundation"
 const sql = readFileSync(join(MIGRATIONS_DIR, `${TAG}.sql`), "utf8")
@@ -44,5 +44,39 @@ describe("parseAddedNotNullColumns", () => {
   it("reads the migration the rehearsal names", () => {
     // A renamed or renumbered migration must not turn the rehearsal into a no-op that passes.
     assert.ok(sql.includes("CREATE TABLE"), "the migration file should still create tables")
+  })
+})
+
+describe("orphanQuery", () => {
+  it("tests a composite key as one tuple, not one column at a time", () => {
+    const query = orphanQuery({
+      name: "fk_inventory_cost_layer_inventory_item",
+      table: "inventory_cost_layers",
+      columns: ["org_id", "inventory_item_id", "item_id"],
+      refTable: "inventory_items",
+      refColumns: ["org_id", "id", "item_id"],
+    })
+    // One EXISTS over the tuple. A per-column version of this check reported 810 phantom orphans on
+    // the rehearsal's own fixtures, because `org_id -> inventory_items.org_id` matches nothing alone.
+    expect(query).toContain(
+      "where (c.\"org_id\", c.\"inventory_item_id\", c.\"item_id\") is not null"
+    )
+    expect(query).toContain(
+      'where (p."org_id", p."id", p."item_id") = (c."org_id", c."inventory_item_id", c."item_id")'
+    )
+    // MATCH SIMPLE: a row with any NULL in the key satisfies the constraint without a parent.
+    expect(query).toContain("is not null")
+  })
+
+  it("handles a single-column key", () => {
+    const query = orphanQuery({
+      name: "inventory_adjustments_reason_id_inventory_adjustment_reasons_id",
+      table: "inventory_adjustments",
+      columns: ["reason_id"],
+      refTable: "inventory_adjustment_reasons",
+      refColumns: ["id"],
+    })
+    expect(query).toContain('where (c."reason_id") is not null')
+    expect(query).toContain('where (p."id") = (c."reason_id")')
   })
 })
