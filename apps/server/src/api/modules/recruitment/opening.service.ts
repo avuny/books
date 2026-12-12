@@ -94,16 +94,16 @@ export function createJobOpeningService(deps: RecruitmentServiceDeps) {
   /**
    * Scope filter for list/get (D-EMP-8 pattern). `read_all` bypasses.
    * "all" needs no filter; "own"/"direct-reports" restrict to the
-   * resolved user ids. No scoped grants exist yet (#464), so the
-   * default resolver returns "all".
+   * resolved user ids. The live resolver (#464) reads `hr_scope`
+   * grants; no scope grant resolves to "own".
    */
   const scopeFilter = async (
     actorId: string,
     orgId: string
   ): Promise<string[] | undefined> => {
     if (await can(actorId, P.JOB_OPENING_READ_ALL, orgId)) return undefined
-    const resolved = await deps.scope?.resolve(actorId, orgId)
-    if (!resolved || resolved.scope === "all") return undefined
+    const resolved = await deps.scope.resolve(actorId, orgId)
+    if (resolved.scope === "all") return undefined
     return resolved.userIds
   }
 

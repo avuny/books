@@ -89,5 +89,8 @@ describe("onboarding constants", () => {
     expect(ONBOARDING_AUDIT_EVENTS.FINAL_SETTLEMENT_POSTED).toBe(
       "hr_final_settlement.posted"
     )
+    expect(ONBOARDING_AUDIT_EVENTS.FINAL_SETTLEMENT_SENSITIVE_READ).toBe(
+      "hr_final_settlement.sensitive_read"
+    )
   })
 })

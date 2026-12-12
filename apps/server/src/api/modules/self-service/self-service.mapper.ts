@@ -13,6 +13,12 @@ import type {
  * resolved display names (`requestedByName` / `decidedByName`, #835) —
  * never employee PII (H7): no nationalId / birthDate anywhere.
  *
+ * A profile-change proposal for `nationalId` / `birthDate` is
+ * sensitive (H7, D-SEC-5/G2): the mapper masks `proposedValue` to
+ * null unless the service passes `includeSensitive` (the requester
+ * viewing their own proposal, or a non-requester holding
+ * `read_sensitive:employee` whose disclosure was audited).
+ *
  * The home employee summary carries NO sensitive fields at all
  * (D-EMP-3): `MeEmployeeSummaryDto` is the employee DTO minus
  * `nationalId` / `birthDate` (contracts `schemas.ts`), omitted
@@ -33,14 +39,17 @@ export type ProfileChangeRequestNames = {
 
 export function toProfileChangeRequestDto(
   row: HrProfileChangeRequest,
-  names: ProfileChangeRequestNames
+  names: ProfileChangeRequestNames,
+  includeSensitive: boolean
 ): ProfileChangeRequestDto {
+  const sensitiveField = row.field === "nationalId" || row.field === "birthDate"
   return {
     id: row.id,
     orgId: row.orgId,
     employeeId: row.employeeId,
     field: row.field as ProfileChangeRequestDto["field"],
-    proposedValue: row.proposedValue,
+    proposedValue:
+      sensitiveField && !includeSensitive ? null : row.proposedValue,
     requestedBy: row.requestedBy,
     requestedByName: names.requestedByName,
     status: row.status as ProfileChangeRequestStatus,

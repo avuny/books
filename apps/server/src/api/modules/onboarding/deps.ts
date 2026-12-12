@@ -3,6 +3,10 @@ import type { ModuleState, ProductModuleKey } from "@avuny/contracts"
 import type { EmployeeStatus } from "@avuny/contracts/employee"
 import { db } from "../../db.js"
 import { activityLogService } from "../activity-log/index.js"
+import {
+  asOnboardingScopeResolver,
+  hrScopeResolver,
+} from "../hr-security/index.js"
 import { getEmployeeRepository } from "../employee/deps.js"
 import { getExpensesRepository } from "../expenses/deps.js"
 import { loanOutstandingMinor } from "../expenses/expenses.rules.js"
@@ -40,7 +44,7 @@ import type {
   FinalSettlementRepository,
   FinalSettlementService,
   ModuleGate,
-  OnboardingScopeResolver,
+  OnboardingServiceDeps,
   OrganizationPort,
   SettlementSourcePort,
 } from "./onboarding.types.js"
@@ -208,24 +212,9 @@ const sourcesPort: SettlementSourcePort = {
   },
 }
 
-/**
- * Scope resolution (D-EMP-8 pattern). Default: every actor holding the
- * permission resolves to "all". No scoped grants exist yet — #464
- * (D-HR-22) owns the role grants that will make "direct-reports" and
- * "own" live, at which point this resolver is replaced with one that
- * reads the actor's grants and linked employee row. The service only
- * depends on the `OnboardingScopeResolver` port, so the swap touches
- * this file alone.
- */
-const defaultScopeResolver: OnboardingScopeResolver = {
-  async resolve(actorId) {
-    return { scope: "all", userIds: [actorId], employeeId: null }
-  },
-}
-
 const clock = { now: () => new Date() }
 
-function getDeps() {
+function getDeps(): OnboardingServiceDeps {
   return {
     templates: getChecklistTemplateRepository(),
     templateItems: getChecklistTemplateItemRepository(),
@@ -240,7 +229,7 @@ function getDeps() {
     employee: employeePort,
     organization: organizationPort,
     sources: sourcesPort,
-    scope: defaultScopeResolver,
+    scope: asOnboardingScopeResolver(hrScopeResolver),
     clock,
   }
 }

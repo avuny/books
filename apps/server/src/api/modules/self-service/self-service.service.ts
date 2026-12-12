@@ -37,7 +37,9 @@ import {
   type PermissionKey,
   type ProductModuleKey,
 } from "@avuny/contracts"
+import { EMPLOYEE_AUDIT_EVENTS } from "@avuny/contracts/employee"
 import type { HrEmployee, HrProfileChangeRequest } from "@avuny/db"
+import { auditSensitiveRead } from "../hr-security/index.js"
 import {
   toMeEmployeeSummaryDto,
   toProfileChangeRequestDto,
@@ -132,7 +134,13 @@ const toFailure = (outcome: Failure) =>
  * `hr_self.change_decided` on decide. No sensitive values in metadata:
  * only the field name and the decision travel in metadata; the
  * proposed value never does (it may carry a corrected national id or
- * birth date). Reads have no event. Delegated state changes (leave
+ * birth date). A nationalId/birthDate proposal is masked for a
+ * non-requester without `read_sensitive:employee`; the requester
+ * sees their own. A non-requester who sees it unmasked (detail,
+ * create or decide response) first writes a required
+ * `employee.sensitive_read` entry naming the employee (D-SEC-2/3,
+ * G2); if that write fails the proposal is masked instead. The
+ * own-only list writes no such entry. Delegated state changes (leave
  * request created, clock in/out) are logged by their owning service,
  * not twice here.
  *
@@ -227,8 +235,17 @@ export function createSelfServiceService(deps: SelfServiceServiceDeps) {
       : null,
   })
 
-  /** One row to its DTO, with display names resolved. */
+  /**
+   * One row to its DTO, with display names resolved and the
+   * D-SEC-5/G2 masking applied. Callers run any state-change audit
+   * BEFORE this, so the sensitive-read entry follows it. The
+   * requester sees their own proposal with no entry; a
+   * non-requester needs `read_sensitive:employee` and a landed
+   * required `employee.sensitive_read` entry (surface `detail`,
+   * resourceId = employeeId), else the proposal is masked.
+   */
   const toChangeRequestDto = async (
+    actorId: string,
     orgId: string,
     row: HrProfileChangeRequest
   ): Promise<ProfileChangeRequestDto> => {
@@ -236,11 +253,37 @@ export function createSelfServiceService(deps: SelfServiceServiceDeps) {
       row.requestedBy,
       ...(row.decidedBy ? [row.decidedBy] : []),
     ])
-    return toProfileChangeRequestDto(row, namesFor(row, names))
+    const sensitiveField =
+      row.field === "nationalId" || row.field === "birthDate"
+    let includeSensitive = true
+    if (sensitiveField && actorId !== row.requestedBy) {
+      includeSensitive =
+        (await can(actorId, P.EMPLOYEE_READ_SENSITIVE, orgId)) &&
+        (await auditSensitiveRead(deps.activityLog, {
+          orgId,
+          actorId,
+          action: EMPLOYEE_AUDIT_EVENTS.SENSITIVE_READ,
+          resourceId: row.employeeId,
+          grant: P.EMPLOYEE_READ_SENSITIVE,
+          surface: "detail",
+        }))
+    }
+    return toProfileChangeRequestDto(
+      row,
+      namesFor(row, names),
+      includeSensitive
+    )
   }
 
-  /** A page of rows to DTOs, with display names resolved once per member. */
+  /**
+   * A page of rows to DTOs, with display names resolved once per
+   * member. The list is the requester's own, so their proposals
+   * show unmasked and no sensitive-read entry is written; a row
+   * requested by someone else (not reachable through the own-only
+   * list) is masked rather than disclosed unaudited.
+   */
   const toChangeRequestDtos = async (
+    actorId: string,
     orgId: string,
     rows: HrProfileChangeRequest[]
   ): Promise<ProfileChangeRequestDto[]> => {
@@ -252,7 +295,11 @@ export function createSelfServiceService(deps: SelfServiceServiceDeps) {
       ])
     )
     return rows.map((row) =>
-      toProfileChangeRequestDto(row, namesFor(row, names))
+      toProfileChangeRequestDto(
+        row,
+        namesFor(row, names),
+        actorId === row.requestedBy
+      )
     )
   }
 
@@ -623,7 +670,7 @@ export function createSelfServiceService(deps: SelfServiceServiceDeps) {
       { field: row.field }
     )
     return ok({
-      data: await toChangeRequestDto(orgId, row),
+      data: await toChangeRequestDto(actorId, orgId, row),
       msg: "Profile change request created",
     })
   }
@@ -647,7 +694,7 @@ export function createSelfServiceService(deps: SelfServiceServiceDeps) {
       page: query.page,
       pageSize: query.pageSize,
     })
-    const items = await toChangeRequestDtos(orgId, rows)
+    const items = await toChangeRequestDtos(actorId, orgId, rows)
     return ok({
       data: {
         items,
@@ -681,7 +728,7 @@ export function createSelfServiceService(deps: SelfServiceServiceDeps) {
         )
       }
       return ok({
-        data: await toChangeRequestDto(orgId, row),
+        data: await toChangeRequestDto(actorId, orgId, row),
         msg: "Profile change request retrieved",
       })
     }
@@ -707,7 +754,7 @@ export function createSelfServiceService(deps: SelfServiceServiceDeps) {
       )
     }
     return ok({
-      data: await toChangeRequestDto(orgId, row),
+      data: await toChangeRequestDto(actorId, orgId, row),
       msg: "Profile change request retrieved",
     })
   }
@@ -760,7 +807,7 @@ export function createSelfServiceService(deps: SelfServiceServiceDeps) {
       { field: decided.field, decision: decided.status }
     )
     return ok({
-      data: { request: await toChangeRequestDto(orgId, decided) },
+      data: { request: await toChangeRequestDto(actorId, orgId, decided) },
       msg: "Profile change request decided",
     })
   }

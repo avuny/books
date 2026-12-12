@@ -5,6 +5,7 @@ import {
   CreateChecklistTemplateSchema,
   CreateFinalSettlementLineSchema,
   CreateFinalSettlementSchema,
+  FinalSettlementLineDtoSchema,
   UpdateChecklistTemplateSchema,
   UpdateFinalSettlementLineSchema,
 } from "./schemas.js"
@@ -123,6 +124,34 @@ describe("onboarding schemas", () => {
         amountMinor: "12.5",
       })
     ).toThrow()
+  })
+
+  it("accepts a masked line DTO with null amount and sourceData (#464)", () => {
+    const line = {
+      id: "00000000-0000-4000-8000-000000000001",
+      orgId: "00000000-0000-4000-8000-000000000002",
+      settlementId: "00000000-0000-4000-8000-000000000003",
+      kind: "SALARY_TO_DATE",
+      sourceType: "MANUAL",
+      sourceId: null,
+      sourceData: null,
+      label: "Salary to date",
+      amountMinor: null,
+      balanceHalfUnits: null,
+      isPayable: true,
+      note: null,
+      sortOrder: 0,
+      createdBy: "00000000-0000-4000-8000-000000000004",
+      createdAt: "2026-01-01T00:00:00.000Z",
+      updatedAt: "2026-01-01T00:00:00.000Z",
+    }
+    expect(FinalSettlementLineDtoSchema.parse(line)).toMatchObject({
+      amountMinor: null,
+      sourceData: null,
+    })
+    expect(
+      FinalSettlementLineDtoSchema.parse({ ...line, amountMinor: "50000" })
+    ).toMatchObject({ amountMinor: "50000" })
   })
 
   it("rejects a line update that sends no field", () => {

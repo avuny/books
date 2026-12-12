@@ -92,7 +92,7 @@ export const CERTIFICATION_REMINDER_BATCH_LIMIT = 200
 /**
  * Certification service (HR 11, #475, D-TRN-6..11). Certifications
  * are employee-owned: own / direct-reports / all scope via the
- * resolver port (default "all" until #464). Permission first, then
+ * resolver port (live `hr_scope` grants, #464). Permission first, then
  * the module gate on writes; reads stay open while the module is
  * off (D-TRN-12). Validity is derived in the organization time zone
  * and never stored; renewal is a new row (append-only history);
@@ -131,13 +131,14 @@ export function createCertificationService(deps: TrainingServiceDeps) {
     actorId: string,
     orgId: string
   ): Promise<EmployeeScopeFilter> => {
-    const resolved = await deps.scope?.resolve(actorId, orgId)
-    const scope = resolved?.scope ?? "all"
+    const resolved = await deps.scope.resolve(actorId, orgId)
+    const scope = resolved.scope
     if (scope === "all") return { kind: "all" }
-    const employeeId =
-      resolved?.employeeId ??
-      (await deps.employee.findEmployeeByUserId(orgId, actorId))?.id ??
-      null
+    // The resolver is authoritative: employeeId null means unlinked
+    // or an explicit deny of scope_own (#464), so there is no
+    // findEmployeeByUserId fallback — that would resurrect the
+    // denied actor's own rows.
+    const employeeId = resolved.employeeId
     if (!employeeId) return { kind: "none" }
     if (scope === "own") return { kind: "employee", employeeIds: [employeeId] }
     const directReports = await deps.employee.findDirectReportIds(
@@ -430,11 +431,12 @@ export function createCertificationService(deps: TrainingServiceDeps) {
     if (!(await can(actorId, P.CERTIFICATION_READ, orgId)))
       return toFailure(forbidden())
 
-    const resolved = await deps.scope?.resolve(actorId, orgId)
-    const employeeId =
-      resolved?.employeeId ??
-      (await deps.employee.findEmployeeByUserId(orgId, actorId))?.id ??
-      null
+    const resolved = await deps.scope.resolve(actorId, orgId)
+    // The resolver is authoritative: employeeId null means unlinked
+    // or an explicit deny of scope_own (#464), so there is no
+    // findEmployeeByUserId fallback — that would resurrect the
+    // denied actor's own rows.
+    const employeeId = resolved.employeeId
     if (!employeeId) {
       return ok({
         data: emptyPage<CertificationListItemDto>(query),

@@ -1,4 +1,4 @@
-import type { APIRequestContext } from "@playwright/test"
+import type { APIRequestContext, Page, TestInfo } from "@playwright/test"
 import { expect, test } from "../fixtures.ts"
 import {
   acceptInvitation,
@@ -12,6 +12,7 @@ import {
 } from "../support/api.ts"
 import { copy, copyLocale } from "../support/copy.ts"
 import { API_URL } from "../support/env.ts"
+import { enableHrModulesForE2E } from "../support/hr-modules.ts"
 
 const t = copy("employee")
 const tAr = copyLocale("employee", "ar")
@@ -26,6 +27,12 @@ const EMPLOYEE_BASE = (orgId: string) =>
 interface Envelope<T> {
   success: boolean
   data: T
+}
+
+interface ErrorBody {
+  success: boolean
+  code?: string
+  error?: { code?: string }
 }
 
 async function apiPost<T>(
@@ -62,6 +69,23 @@ async function apiGet<T>(
     )
   }
   return body.data
+}
+
+async function apiGetExpectError(
+  request: APIRequestContext,
+  path: string,
+  token: string,
+): Promise<{ status: number; code: string }> {
+  const res = await request.get(`${API_URL}/api${path}`, {
+    headers: { authorization: `Bearer ${token}` },
+  })
+  const body = (await res.json().catch(() => ({}))) as ErrorBody
+  if (res.ok() && body.success) {
+    throw new Error(`GET ${path} unexpectedly succeeded`)
+  }
+  // The API envelope carries the code at the top level
+  // (`handleResult` returns `{ success: false, code, message, type }`).
+  return { status: res.status(), code: body.code ?? body.error?.code ?? "" }
 }
 
 export interface EmployeeListItem {
@@ -103,6 +127,7 @@ async function createEmployee(
     firstNameAr: string
     lastNameAr: string
     nationalId?: string | null
+    userId?: string
     birthDate?: string | null
     hireDate?: string | null
   },
@@ -153,10 +178,175 @@ async function terminateEmployee(
   )
 }
 
+/**
+ * A member with exactly the grants named. Register BEFORE inviting:
+ * the invitation service's sign-up auto-link has no caller in the
+ * sign-up / OTP-verify paths, so an invitation created for an
+ * unregistered identifier never gets `invitee_user_id` set and
+ * accept-by-id 404s (training/reports precedent). `effect` defaults
+ * to allow server-side; a deny statement is accepted as-is, which
+ * the deny-beats-allow leg below relies on.
+ */
+async function inviteMemberWithGrants(
+  request: APIRequestContext,
+  account: Account,
+  orgId: string,
+  grants: { resource: string; action: string; effect?: "allow" | "deny" }[],
+  roleName: string,
+): Promise<Account> {
+  const role = await apiPost<{ id: string }>(
+    request,
+    `/roles/organizations/${orgId}/roles`,
+    {
+      name: `${roleName} ${uniqueId().slice(0, 8)}`,
+      permissions: grants,
+    },
+    account.accessToken,
+  )
+  const identifier = `e2e-${roleName.toLowerCase()}-${uniqueId()}@example.com`
+  const member = await registerAccount(request, identifier)
+  const invitation = await inviteMember(
+    request,
+    account,
+    orgId,
+    identifier,
+    role.id,
+  )
+  await acceptInvitation(request, member, invitation.id)
+  return member
+}
+
+/** A fresh page signed in as `account` (the fixture page is the owner). */
+async function pageAs(page: Page, account: Account): Promise<Page> {
+  const memberPage = await page.context().newPage()
+  await memberPage.addInitScript(
+    (token) => localStorage.setItem("accessToken", token),
+    account.accessToken,
+  )
+  return memberPage
+}
+
+/** Attach a full-page screenshot to the test report (CI artifacts). */
+async function snap(page: Page, testInfo: TestInfo, name: string) {
+  await testInfo.attach(name, {
+    body: await page.screenshot({ fullPage: true }),
+    contentType: "image/png",
+  })
+}
+
+/**
+ * The en + ar screenshot pair for one state: a fresh page per locale
+ * at desktop size, light theme, signed in as `account`; `prepare`
+ * drives the variant page to the state being photographed and asserts
+ * its localized copy before the shot. Resets the shared page's locale
+ * afterwards (the variant loop leaves i18nextLng=ar in the shared
+ * localStorage — the #473 fix-round lesson; reports precedent).
+ */
+async function snapVariants(
+  page: Page,
+  testInfo: TestInfo,
+  account: Account,
+  orgId: string,
+  slug: string,
+  prepare: (
+    variantPage: Page,
+    tt: (key: string) => string,
+    locale: "en" | "ar",
+  ) => Promise<void>,
+) {
+  for (const variant of [
+    { name: "en-light-desktop", locale: "en" },
+    { name: "ar-light-desktop", locale: "ar" },
+  ] as const) {
+    const variantPage = await page.context().newPage()
+    await variantPage.setViewportSize({ width: 1280, height: 720 })
+    await variantPage.addInitScript(
+      ([token, locale]) => {
+        localStorage.setItem("accessToken", token)
+        localStorage.setItem("i18nextLng", locale)
+        localStorage.setItem("theme", "light")
+      },
+      [account.accessToken, variant.locale],
+    )
+    await prepare(
+      variantPage,
+      variant.locale === "ar" ? tAr : t,
+      variant.locale,
+    )
+    await snap(
+      variantPage,
+      testInfo,
+      `employee-${slug}-${orgId.slice(0, 8)}-${variant.name}`,
+    )
+    await variantPage.close()
+  }
+  // Reset the shared locale. The shared page may never have
+  // navigated (the viewer journey drives a member page and only
+  // photographs variants), leaving it on about:blank where
+  // localStorage access throws SecurityError; ensure an origin
+  // first, on a throwaway page so the shared page is undisturbed.
+  if (/^https?:/.test(page.url())) {
+    await page.evaluate(() => localStorage.setItem("i18nextLng", "en"))
+  } else {
+    const resetPage = await page.context().newPage()
+    await resetPage.goto(`/organization/${orgId}`)
+    await resetPage.evaluate(() => localStorage.setItem("i18nextLng", "en"))
+    await resetPage.close()
+  }
+}
+
 // The e2e default plan includes HR (apps/server/src/api/test-support/database.ts), so the
 // module-disabled journey switches `hr_core` off itself instead of inheriting an organization
-// whose plan lacks it; every `createEmployee` arrange below still answers
-// HR_EMPLOYEE_MODULE_DISABLED. The rest are `test.fixme` on their own arrange, not on entitlement.
+// whose plan lacks it. The viewer journeys below enable `hr_core` through the e2e-only DB
+// helper before arranging employees (the create write gate refuses otherwise) and run for
+// real; the remaining two `test.fixme` journeys still need that same enable/arrange
+// treatment before they can be lifted.
+
+/**
+ * Arrange one viewer journey state in its own organization. The
+ * unlinked and linked states are separate tests (#1410): together
+ * they measured 94.2s against Playwright's 90s test budget, while
+ * every API request answered correctly. Splitting the states keeps
+ * every assertion and capture below, with each test comfortably
+ * inside the budget instead of depending on runner speed.
+ */
+async function arrangeViewer(
+  request: APIRequestContext,
+  account: Account,
+): Promise<{
+  org: Awaited<ReturnType<typeof createOrganization>>
+  member: Account
+  other: EmployeeListItem
+  otherName: string
+}> {
+  const org = await createOrganization(request, account)
+  await enableHrModulesForE2E(org.id, ["hr_core"])
+  const other = await createEmployee(request, account, org.id, {
+    firstNameEn: `E2E ${uniqueId()}`,
+    lastNameEn: "Other",
+    firstNameAr: "موظف",
+    lastNameAr: "آخر",
+    nationalId: "12345678901234",
+    birthDate: "1990-05-01",
+    hireDate: "2026-01-05",
+  })
+  const otherName = `${other.firstNameEn} ${other.lastNameEn}`
+
+  // Register BEFORE inviting (see inviteMemberWithGrants): an
+  // invitation for an unregistered identifier never auto-links.
+  const viewerRoleId = await getViewerRoleId(request, account, org.id)
+  const identifier = `e2e-viewer-${uniqueId()}@example.com`
+  const member = await registerAccount(request, identifier)
+  const invitation = await inviteMember(
+    request,
+    account,
+    org.id,
+    identifier,
+    viewerRoleId,
+  )
+  await acceptInvitation(request, member, invitation.id)
+  return { org, member, other, otherName }
+}
 
 test.describe("hr employees (real browser, real API, real database)", () => {
   test("with HR disabled the sidebar has no Employees entry, the list is empty, and create is rejected", async ({
@@ -337,65 +527,242 @@ test.describe("hr employees (real browser, real API, real database)", () => {
     ).toBeVisible()
   })
 
-  test.fixme("a viewer sees the employee list but no create or terminate buttons, and sensitive fields are locked", async ({
+  // Viewer scope (#464 scoped grants): the Viewer role holds plain
+  // read/list on employee but no `hr_scope` grant and no
+  // read_sensitive/create/terminate, so the live resolver narrows it
+  // to its own linked employee row. The unlinked and linked states
+  // are separate tests with separate organizations/members (#1410
+  // test-budget split); together they exceeded the 90s cap even
+  // though every request answered correctly.
+  test("an unlinked viewer sees no employees and another employee detail is hidden", async ({
     signedInPage: page,
     account,
     request,
+  }, testInfo) => {
+    const { org, member, other, otherName } = await arrangeViewer(
+      request,
+      account,
+    )
+
+    // Unlinked own scope: the list answers empty and the other
+    // employee's detail is a scope 404, not a permission refusal.
+    const unlinkedList = await listEmployees(request, member, org.id)
+    expect(unlinkedList.total).toBe(0)
+    expect(unlinkedList.items).toEqual([])
+    const hidden = await apiGetExpectError(
+      request,
+      `${EMPLOYEE_BASE(org.id)}/${other.id}`,
+      member.accessToken,
+    )
+    expect(hidden.status).toBe(404)
+    expect(hidden.code).toBe("HR_EMPLOYEE_NOT_FOUND")
+
+    const memberPage = await pageAs(page, member)
+    await memberPage.goto(`/organization/${org.id}/hr/employees`)
+    await expect(
+      memberPage.getByRole("heading", { name: t("list.title") }),
+    ).toBeVisible()
+    // The shared DataTable renders the empty state twice (desktop
+    // table + `md:hidden` mobile block); exactly one is visible.
+    await expect(memberPage.getByText(t("empty.title")).first()).toBeVisible()
+    await expect(memberPage.getByText(otherName)).toHaveCount(0)
+    await expect(
+      memberPage.getByRole("button", { name: t("actions.create") }),
+    ).toHaveCount(0)
+
+    await snapVariants(
+      page,
+      testInfo,
+      member,
+      org.id,
+      "viewer-empty-list",
+      async (variantPage, tt) => {
+        await variantPage.goto(`/organization/${org.id}/hr/employees`)
+        await expect(
+          variantPage.getByRole("heading", { name: tt("list.title") }),
+        ).toBeVisible()
+        await expect(
+          variantPage.getByText(tt("empty.title")).first(),
+        ).toBeVisible()
+        await expect(variantPage.getByText(otherName)).toHaveCount(0)
+        await expect(
+          variantPage.getByRole("button", { name: tt("actions.create") }),
+        ).toHaveCount(0)
+      },
+    )
+
+    // The detail URL of a non-visible employee shows the back link
+    // and an alert only: no name, no masked label, no terminate, no
+    // national ID. The alert text itself is not asserted (the error
+    // namespace locale can lag); the code is asserted at the API
+    // layer above.
+    await memberPage.goto(`/organization/${org.id}/hr/employees/${other.id}`)
+    await expect(memberPage.getByText(t("details.back"))).toBeVisible()
+    await expect(memberPage.getByRole("alert").first()).toBeVisible()
+    await expect(memberPage.getByText(otherName)).toHaveCount(0)
+    await expect(memberPage.getByText(t("details.maskedLabel"))).toHaveCount(
+      0,
+    )
+    await expect(
+      memberPage.getByRole("button", { name: t("actions.terminate") }),
+    ).toHaveCount(0)
+    await expect(memberPage.getByText("12345678901234")).toHaveCount(0)
+
+    await snapVariants(
+      page,
+      testInfo,
+      member,
+      org.id,
+      "viewer-detail-404",
+      async (variantPage, tt) => {
+        await variantPage.goto(
+          `/organization/${org.id}/hr/employees/${other.id}`,
+        )
+        await expect(variantPage.getByText(tt("details.back"))).toBeVisible()
+        await expect(variantPage.getByRole("alert").first()).toBeVisible()
+        await expect(variantPage.getByText(otherName)).toHaveCount(0)
+        await expect(
+          variantPage.getByText(tt("details.maskedLabel")),
+        ).toHaveCount(0)
+        await expect(
+          variantPage.getByRole("button", {
+            name: tt("actions.terminate"),
+          }),
+        ).toHaveCount(0)
+        await expect(variantPage.getByText("12345678901234")).toHaveCount(0)
+      },
+    )
+    await memberPage.close()
+  })
+
+  test("a viewer sees only its own linked employee, with no create or terminate buttons and sensitive fields masked", async ({
+    signedInPage: page,
+    account,
+    request,
+  }, testInfo) => {
+    const { org, member, other, otherName } = await arrangeViewer(
+      request,
+      account,
+    )
+    const memberPage = await pageAs(page, member)
+
+    // Link the viewer to its own employee row; a second, unlinked
+    // employee (`other`, above) stays invisible.
+    const own = await createEmployee(request, account, org.id, {
+      firstNameEn: `E2E ${uniqueId()}`,
+      lastNameEn: "Viewer",
+      firstNameAr: "موظف",
+      lastNameAr: "مشاهد",
+      nationalId: "23456789012345",
+      birthDate: "1991-06-02",
+      hireDate: "2026-01-05",
+      userId: member.id,
+    })
+    const ownName = `${own.firstNameEn} ${own.lastNameEn}`
+
+    const linkedList = await listEmployees(request, member, org.id)
+    expect(linkedList.total).toBe(1)
+    expect(linkedList.items.map((item) => item.id)).toEqual([own.id])
+    const stillHidden = await apiGetExpectError(
+      request,
+      `${EMPLOYEE_BASE(org.id)}/${other.id}`,
+      member.accessToken,
+    )
+    expect(stillHidden.status).toBe(404)
+    expect(stillHidden.code).toBe("HR_EMPLOYEE_NOT_FOUND")
+
+    await memberPage.goto(`/organization/${org.id}/hr/employees`)
+    await expect(
+      memberPage.getByRole("heading", { name: t("list.title") }),
+    ).toBeVisible()
+    await expect(memberPage.getByText(ownName).first()).toBeVisible()
+    await expect(memberPage.getByText(otherName)).toHaveCount(0)
+    await expect(
+      memberPage.getByRole("button", { name: t("actions.create") }),
+    ).toHaveCount(0)
+
+    // Own detail: no read_sensitive, so the national ID shows the
+    // masked label, never the value, and there is no terminate.
+    await memberPage.goto(`/organization/${org.id}/hr/employees/${own.id}`)
+    await expect(
+      memberPage.getByRole("heading", { name: ownName }),
+    ).toBeVisible()
+    await expect(
+      memberPage.getByText(t("details.maskedLabel")).first(),
+    ).toBeVisible()
+    await expect(memberPage.getByText("23456789012345")).toHaveCount(0)
+    await expect(
+      memberPage.getByRole("button", { name: t("actions.terminate") }),
+    ).toHaveCount(0)
+
+    await snapVariants(
+      page,
+      testInfo,
+      member,
+      org.id,
+      "viewer-own-masked",
+      async (variantPage, tt) => {
+        await variantPage.goto(
+          `/organization/${org.id}/hr/employees/${own.id}`,
+        )
+        await expect(
+          variantPage.getByRole("heading", { name: ownName }),
+        ).toBeVisible()
+        await expect(
+          variantPage.getByText(tt("details.maskedLabel")).first(),
+        ).toBeVisible()
+        await expect(variantPage.getByText("23456789012345")).toHaveCount(0)
+        await expect(
+          variantPage.getByRole("button", {
+            name: tt("actions.terminate"),
+          }),
+        ).toHaveCount(0)
+      },
+    )
+    await memberPage.close()
+  })
+
+  // Deny beats allow (#464 scoped grants), API-only: a custom role
+  // granting employee read+list and `hr_scope` scope_all, with a
+  // second scope_all statement denying it, resolves as if the scope
+  // grant were absent — own-unlinked, so the list is empty and the
+  // detail is the same scope 404. Without the deny, scope_all would
+  // make the seeded employee visible.
+  test("a scope_all deny beats the scope_all allow", async ({
+    account,
+    request,
   }) => {
-    // Blocked on #464 as well as entitlement: the Viewer role needs an
-    // explicit `list:employee` grant (CRM precedent) before it can see the
-    // list at all. Verify this arrange when the fixme is lifted.
     const org = await createOrganization(request, account)
+    await enableHrModulesForE2E(org.id, ["hr_core"])
     const employee = await createEmployee(request, account, org.id, {
       firstNameEn: `E2E ${uniqueId()}`,
       lastNameEn: "Employee",
       firstNameAr: "موظف",
       lastNameAr: "اختبار",
-      nationalId: "12345678901234",
-      birthDate: "1990-05-01",
       hireDate: "2026-01-05",
     })
-
-    const viewerRoleId = await getViewerRoleId(request, account, org.id)
-    const inviteeIdentifier = `e2e-viewer-${uniqueId()}@example.com`
-    const invitation = await inviteMember(
+    const member = await inviteMemberWithGrants(
       request,
       account,
       org.id,
-      inviteeIdentifier,
-      viewerRoleId,
+      [
+        { resource: "employee", action: "read" },
+        { resource: "employee", action: "list" },
+        { resource: "hr_scope", action: "scope_all" },
+        { resource: "hr_scope", action: "scope_all", effect: "deny" },
+      ],
+      "Employee-deny-scope",
     )
-    const member = await registerAccount(request, inviteeIdentifier)
-    await acceptInvitation(request, member, invitation.id)
 
-    // The signed-in fixture page carries the owner's token, so the member
-    // gets a fresh page with their own token.
-    const memberPage = await page.context().newPage()
-    await memberPage.addInitScript(
-      (token) => localStorage.setItem("accessToken", token),
+    const list = await listEmployees(request, member, org.id)
+    expect(list.total).toBe(0)
+    expect(list.items).toEqual([])
+    const hidden = await apiGetExpectError(
+      request,
+      `${EMPLOYEE_BASE(org.id)}/${employee.id}`,
       member.accessToken,
     )
-    await memberPage.goto(`/organization/${org.id}/hr/employees`)
-    await expect(
-      memberPage.getByRole("heading", { name: t("list.title") }),
-    ).toBeVisible()
-    await expect(
-      memberPage.getByRole("button", { name: t("actions.create") }),
-    ).toHaveCount(0)
-    await expect(
-      memberPage.getByText(`${employee.firstNameEn} ${employee.lastNameEn}`),
-    ).toBeVisible()
-
-    await memberPage.goto(
-      `/organization/${org.id}/hr/employees/${employee.id}`,
-    )
-    await expect(
-      memberPage.getByRole("button", { name: t("actions.terminate") }),
-    ).toHaveCount(0)
-    // No read_sensitive: the national id shows the lock label, never the value.
-    await expect(
-      memberPage.getByText(t("details.maskedLabel")),
-    ).toBeVisible()
-    await expect(memberPage.getByText("12345678901234")).toHaveCount(0)
+    expect(hidden.status).toBe(404)
+    expect(hidden.code).toBe("HR_EMPLOYEE_NOT_FOUND")
   })
 })

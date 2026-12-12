@@ -826,12 +826,27 @@ test.describe("hr onboarding (real browser, real API, real database)", () => {
     await expect(
       page.getByRole("heading", { name: employeeName }),
     ).toBeVisible()
+    // Status asked for by its row, like the counter below: the list
+    // page's status filter tabs carry the same label, so bare text
+    // is ambiguous wherever both render.
     await expect(
-      page.getByText(t("labels.checklistInstanceStatuses.NOT_STARTED")),
+      page.locator(
+        `dt:has-text("${t("checklistInstance.details.statusTitle")}") + dd`,
+      ),
+    ).toHaveText(t("labels.checklistInstanceStatuses.NOT_STARTED"))
+    await expect(
+      page.locator("li", { hasText: "Complete paperwork" }),
     ).toBeVisible()
-    await expect(page.getByText("Complete paperwork")).toBeVisible()
-    await expect(page.getByText("Set up workstation")).toBeVisible()
-    await expect(page.getByText("0/2")).toBeVisible()
+    await expect(
+      page.locator("li", { hasText: "Set up workstation" }),
+    ).toBeVisible()
+    // Same row-scoped counter as below (#1403): "0/2" is a substring of a
+    // date such as 12/02/2026, so bare text is ambiguous on some days.
+    await expect(
+      page.locator(
+        `dt:has-text("${t("checklistInstance.details.progressTitle")}") + dd`,
+      ),
+    ).toHaveText("0/2")
 
     // A required item cannot be skipped (409); the server refuses even
     // though the UI offers skip for every PENDING item (the DTO carries
@@ -894,7 +909,16 @@ test.describe("hr onboarding (real browser, real API, real database)", () => {
     expect(completed.completedAt).toBeTruthy()
     expect(completed.completedItems).toBe(1)
     expect(completed.skippedItems).toBe(1)
-    await expect(page.getByText("2/2")).toBeVisible()
+    // The counter, asked for by its row rather than by text that looks like it
+    // (#1403). The instance detail renders the progress count and its dates as
+    // sibling <dt>/<dd> pairs, so a bare getByText("2/2") also matched the
+    // timestamp "12/12/2026, 12:00:00 AM" on the 12th of a month and the
+    // assertion failed on the calendar instead of on the code.
+    await expect(
+      page.locator(
+        `dt:has-text("${t("checklistInstance.details.progressTitle")}") + dd`,
+      ),
+    ).toHaveText("2/2")
     expect((await getEmployee(request, account, org.id, employee.id)).status)
       .toBe("ACTIVE")
 
@@ -903,7 +927,7 @@ test.describe("hr onboarding (real browser, real API, real database)", () => {
     const assetId = randomUUID()
     await createHandover(request, account, org.id, instance.id, assetId)
     await page.reload()
-    await expect(page.getByText(assetId)).toBeVisible()
+    await expect(page.locator("li", { hasText: assetId })).toBeVisible()
     await expect(
       page
         .locator("li", { hasText: assetId })
@@ -967,11 +991,12 @@ test.describe("hr onboarding (real browser, real API, real database)", () => {
         variantPage.getByRole("heading", { name: employeeName }),
       ).toBeVisible()
       await expect(
-        variantPage.getByText(
-          variant.locale === "ar"
-            ? "إكمال الأوراق"
-            : "Complete paperwork",
-        ),
+        variantPage.locator("li", {
+          hasText:
+            variant.locale === "ar"
+              ? "إكمال الأوراق"
+              : "Complete paperwork",
+        }),
       ).toBeVisible()
       await snap(
         variantPage,
@@ -1199,6 +1224,11 @@ test.describe("hr onboarding (real browser, real API, real database)", () => {
         { resource: "hr_final_settlement", action: "approve" },
         { resource: "employee", action: "list" },
         { resource: "employee", action: "read" },
+        // #464: the member is not linked to an employee row, so
+        // without scope_all they resolve own-unlinked and cannot
+        // create/read rows for the journey employee; this member
+        // acts org-wide in these journeys.
+        { resource: "hr_scope", action: "scope_all" },
       ],
       "Settlement-approver",
     )
@@ -1350,8 +1380,10 @@ test.describe("hr onboarding (real browser, real API, real database)", () => {
       page.locator("li", { hasText: "Loan recovery" }),
     ).toBeVisible()
     await expect(
-      page.getByText(t("labels.finalSettlementStatuses.DRAFT")),
-    ).toBeVisible()
+      page.locator(
+        `dt:has-text("${t("finalSettlement.details.statusTitle")}") + dd`,
+      ),
+    ).toHaveText(t("labels.finalSettlementStatuses.DRAFT"))
 
     // Terminate the employee (a separate permissioned action, R4),
     // then review through the UI dialog.
@@ -1584,6 +1616,11 @@ test.describe("hr onboarding (real browser, real API, real database)", () => {
         { resource: "hr_final_settlement", action: "read" },
         { resource: "employee", action: "list" },
         { resource: "employee", action: "read" },
+        // #464: the member is not linked to an employee row, so
+        // without scope_all they resolve own-unlinked and cannot
+        // create/read rows for the journey employee; this member
+        // acts org-wide in these journeys.
+        { resource: "hr_scope", action: "scope_all" },
       ],
       "Settlement-viewer",
     )
@@ -1598,7 +1635,9 @@ test.describe("hr onboarding (real browser, real API, real database)", () => {
     expect(memberDetail.netMinor).toBeNull()
     expect(memberDetail.unrecoveredMinor).toBeNull()
     expect(memberDetail.lines).toHaveLength(1)
-    expect(memberDetail.lines?.[0]?.amountMinor).toBe("50000")
+    // #464/G1: line amounts mask without read_sensitive too; the
+    // previous "50000" here was the pre-#464 line-amount leak.
+    expect(memberDetail.lines?.[0]?.amountMinor).toBeNull()
     const memberList = await listSettlements(request, member, org.id)
     expect(memberList.items[0]?.totalEarningsMinor).toBeNull()
     expect(memberList.items[0]?.netMinor).toBeNull()

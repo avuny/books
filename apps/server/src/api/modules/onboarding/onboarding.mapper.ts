@@ -237,7 +237,7 @@ export function toFinalSettlementDto(
     totalRecoveriesMinor: includeAmounts ? totals.totalRecoveriesMinor : null,
     netMinor: includeAmounts ? totals.netMinor : null,
     unrecoveredMinor: includeAmounts ? totals.unrecoveredMinor : null,
-    lines: lines.map(toFinalSettlementLineDto),
+    lines: lines.map((line) => toFinalSettlementLineDto(line, includeAmounts)),
     createdBy: row.createdBy,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
@@ -275,13 +275,16 @@ export function toFinalSettlementListItemDto(
 
 /**
  * Line DTO. Money is bigint minor units in the DB (H2) and travels
- * as a string (MinorUnitsSchema). Line amounts are NOT masked: the
- * line DTO schema has no nullable amount, so H7 masking covers the
- * four settlement totals only (flagged as a question for rotation
- * review — see the service).
+ * as a string (MinorUnitsSchema). Line amounts follow the same
+ * `read_sensitive:hr-final-settlement` boolean as the settlement
+ * totals (D-SEC-5/G1, #464): without it `amountMinor` and
+ * `sourceData` (an open record that can carry amounts) come back
+ * null. `label` and `note` stay: free text the settlement reader
+ * already sees.
  */
 export function toFinalSettlementLineDto(
-  row: HrFinalSettlementLine
+  row: HrFinalSettlementLine,
+  includeAmounts: boolean
 ): FinalSettlementLineDto {
   return {
     id: row.id,
@@ -290,9 +293,11 @@ export function toFinalSettlementLineDto(
     kind: row.kind as FinalSettlementLineKind,
     sourceType: row.sourceType as FinalSettlementLineSourceType,
     sourceId: row.sourceId,
-    sourceData: (row.sourceData as Record<string, unknown> | null) ?? null,
+    sourceData: includeAmounts
+      ? ((row.sourceData as Record<string, unknown> | null) ?? null)
+      : null,
     label: row.label,
-    amountMinor: String(row.amountMinor),
+    amountMinor: includeAmounts ? String(row.amountMinor) : null,
     balanceHalfUnits: row.balanceHalfUnits,
     isPayable: row.isPayable,
     note: row.note,

@@ -2,6 +2,10 @@ import { getEntitlementSnapshot } from "@avuny/entitlements"
 import type { ModuleState, ProductModuleKey } from "@avuny/contracts"
 import { db } from "../../db.js"
 import { activityLogService } from "../activity-log/index.js"
+import {
+  asEmployeeScopeResolver,
+  hrScopeResolver,
+} from "../hr-security/index.js"
 import { assertActiveRole } from "../party/deps.js"
 import { getPermissionChecker } from "../role/deps.js"
 import { createEmployeeRepository } from "./employee.repository.js"
@@ -11,7 +15,6 @@ import type {
   EmployeeService,
   ModuleGate,
   PartyPort,
-  ScopeResolver,
 } from "./employee.types.js"
 
 let _repoInstance: EmployeeRepository | undefined
@@ -51,21 +54,6 @@ const partyPort: PartyPort = {
   },
 }
 
-/**
- * Scope resolution (D-EMP-8). Default: every actor holding the
- * permission resolves to "all". No scoped grants exist yet — #464
- * (D-HR-22) owns the role grants that will make "direct-reports" and
- * "own" live, at which point this resolver is replaced with one that
- * reads the actor's grants and linked employee row. The service only
- * depends on the `ScopeResolver` port, so the swap touches this file
- * alone.
- */
-const defaultScopeResolver: ScopeResolver = {
-  async resolve() {
-    return { scope: "all", employeeId: null }
-  },
-}
-
 export function getEmployeeService(): EmployeeService {
   if (!_serviceInstance) {
     _serviceInstance = createEmployeeService({
@@ -74,7 +62,7 @@ export function getEmployeeService(): EmployeeService {
       activityLog: activityLogService,
       modules: moduleGate,
       party: partyPort,
-      scope: defaultScopeResolver,
+      scope: asEmployeeScopeResolver(hrScopeResolver),
     })
   }
   return _serviceInstance

@@ -555,6 +555,9 @@ describe("performance routes (integration)", { timeout: 120_000 }, () => {
       own(t)
       addEmployee(t, employeeId, { userId: t.actorId })
       addEmployee(t, otherEmployeeId)
+      // The live resolver (#464) supplies the linked employee id; a
+      // present resolver is authoritative, with no user-id fallback.
+      t.fake.scope.employeeId = employeeId
 
       // Registered before /{goalId}: this is the my-goals list (200 with
       // items), not a goal lookup for the id "my-goals".
@@ -569,6 +572,11 @@ describe("performance routes (integration)", { timeout: 120_000 }, () => {
       })
 
       // An actor with no linked employee row gets an empty page, not a 403.
+      // The fake resolver ignores the actor (#464), so arrange the
+      // stranger's own-unlinked resolution explicitly: own scope with
+      // no linked employee row.
+      t.fake.scope.scope = "own"
+      t.fake.scope.employeeId = null
       const stranger = await expectOk(
         await t.api
           .withToken(randomUUID())
@@ -576,6 +584,16 @@ describe("performance routes (integration)", { timeout: 120_000 }, () => {
         200
       )
       expect(stranger).toMatchObject({ total: 0, items: [] })
+
+      // A denied own scope (#464) suppresses the linked row in the
+      // resolver; employeeId null must not fall back to the user link.
+      t.fake.scope.scope = "own"
+      t.fake.scope.employeeId = null
+      const denied = await expectOk(
+        await t.api.get<MyGoalsResponse>(myGoalsBase(t.orgId)),
+        200
+      )
+      expect(denied).toMatchObject({ total: 0, items: [] })
     })
 
     it("refuses bad goal transitions, edits in a closed cycle and non-draft deletes", async () => {

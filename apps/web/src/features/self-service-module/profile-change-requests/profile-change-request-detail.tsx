@@ -91,6 +91,7 @@ export function ProfileChangeRequestDetail({
           decisionNote: t("changeRequests.fields.decisionNote"),
           createdAt: t("changeRequests.fields.createdAt"),
         },
+        maskedValue: t("changeRequests.maskedValue"),
         fieldLabels: {
           firstNameEn: t("changeRequests.fieldLabels.firstNameEn"),
           lastNameEn: t("changeRequests.fieldLabels.lastNameEn"),

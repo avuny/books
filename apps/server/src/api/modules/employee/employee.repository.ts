@@ -5,6 +5,7 @@ import {
   eq,
   ilike,
   inArray,
+  isNotNull,
   isNull,
   ne,
   or,
@@ -425,6 +426,31 @@ export function createEmployeeRepository({ db }: { db: DB }) {
           and(alive(orgId), eq(hrEmployees.managerId, managerEmployeeId))
         )
       return rows.map((r) => r.id)
+    },
+
+    /**
+     * User ids of one employee's direct reports (manager_id, one
+     * level), for the shared HR scope resolver's `created_by` set
+     * (D-SEC-7, #464). Selects only `userId` — never full rows, which
+     * carry sensitive fields a scope check must not read — and
+     * excludes reports with no linked user.
+     */
+    async findDirectReportUserIds(
+      orgId: string,
+      managerEmployeeId: string,
+      tx?: Tx
+    ): Promise<string[]> {
+      const rows = await exec(tx)
+        .select({ userId: hrEmployees.userId })
+        .from(hrEmployees)
+        .where(
+          and(
+            alive(orgId),
+            eq(hrEmployees.managerId, managerEmployeeId),
+            isNotNull(hrEmployees.userId)
+          )
+        )
+      return rows.flatMap((r) => (r.userId === null ? [] : [r.userId]))
     },
 
     /**

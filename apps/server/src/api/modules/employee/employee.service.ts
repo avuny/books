@@ -21,6 +21,10 @@ import {
   type ProductModuleKey,
 } from "@avuny/contracts"
 import type { HrEmployee } from "@avuny/db"
+import {
+  auditSensitiveRead,
+  type SensitiveReadSurface,
+} from "../hr-security/index.js"
 import { toEmployeeDto, toEmployeeListItemDto } from "./employee.mapper.js"
 import { EMPLOYEE_PERMISSIONS as P } from "./employee.permissions.js"
 import {
@@ -114,10 +118,10 @@ const HR_DEPENDENT_MODULES: readonly ProductModuleKey[] = [
  * 3. Single-row reads/writes (`get`/`update`/`delete`/`terminate`)
  *    fetch the row first and answer 404 when it is outside the actor's
  *    scope — existence is not leaked across scopes.
- * No scoped grants exist yet, so the default resolver returns "all";
- * #464 (D-HR-22) owns the grants that will make "direct-reports" and
- * "own" live. The own/direct-reports paths are covered by unit tests
- * with a fake resolver.
+ * The live resolver (#464, D-HR-22) reads the actor's `hr_scope`
+ * grants: "direct-reports" and "own" are live, and no scope grant
+ * resolves to "own". The own/direct-reports paths are also covered
+ * by unit tests with a fake resolver.
  *
  * Permission vs gate (D-EMP-5) — lead precedent: the permission check
  * runs FIRST, then the module gate, and only on writes. Reads are not
@@ -126,8 +130,12 @@ const HR_DEPENDENT_MODULES: readonly ProductModuleKey[] = [
  * Sensitive fields (D-EMP-3, SPEC R3/H7) — the service asks the
  * permission checker for `read_sensitive:employee` and passes the
  * boolean to the mapper; `get` masks nationalId/birthDate without it,
- * and `list` never carries them at all. No sensitive value ever goes
- * into an audit-log entry or a log line.
+ * and `list` never carries them at all. Every unmasked disclosure
+ * (detail, and create/update/terminate responses) first writes a
+ * required `employee.sensitive_read` audit entry (D-HR-21, D-SEC-2/3);
+ * if that write fails the response is masked instead. Masked, denied,
+ * 404 and list responses write no such entry. No sensitive value ever
+ * goes into an audit-log entry or a log line.
  *
  * Employee codes (SPEC R1) — generated per organization as
  * HR-EMP-000001, max existing suffix + 1 inside the write transaction
@@ -165,12 +173,32 @@ export function createEmployeeService(deps: EmployeeServiceDeps) {
     metadata?: Record<string, unknown>
   ) => deps.activityLog.log({ orgId, actorId, action, resourceId, metadata })
 
-  /** D-EMP-8 — resolve the actor's scope; absent resolver means "all". */
+  /**
+   * D-SEC-2/3 — audit an unmasked disclosure before returning it.
+   * False means the required entry failed: rebuild the DTO masked.
+   * Callers emit only when `includeSensitive` is true, after any
+   * state-change audit entry.
+   */
+  const auditSensitive = (
+    orgId: string,
+    actorId: string,
+    resourceId: string,
+    surface: SensitiveReadSurface
+  ) =>
+    auditSensitiveRead(deps.activityLog, {
+      orgId,
+      actorId,
+      action: EMPLOYEE_AUDIT_EVENTS.SENSITIVE_READ,
+      resourceId,
+      grant: P.READ_SENSITIVE,
+      surface,
+    })
+
+  /** D-EMP-8 — resolve the actor's scope via the required resolver (#464). */
   const resolveScope = async (
     actorId: string,
     orgId: string
   ): Promise<{ scope: EmployeeScope; employeeId: string | null }> => {
-    if (!deps.scope) return { scope: "all", employeeId: null }
     return deps.scope.resolve(actorId, orgId)
   }
 
@@ -352,11 +380,17 @@ export function createEmployeeService(deps: EmployeeServiceDeps) {
     })
 
     const includeSensitive = await canReadSensitive(actorId, orgId)
-    const dto = toEmployeeDto(row, includeSensitive)
+    let dto = toEmployeeDto(row, includeSensitive)
     // Audit metadata carries the code only — never a sensitive value.
     await audit(orgId, actorId, EMPLOYEE_AUDIT_EVENTS.CREATED, dto.id, {
       code: dto.code,
     })
+    if (
+      includeSensitive &&
+      !(await auditSensitive(orgId, actorId, dto.id, "create"))
+    ) {
+      dto = toEmployeeDto(row, false)
+    }
     return ok({ data: dto, msg: "Employee created" })
   }
 
@@ -373,8 +407,15 @@ export function createEmployeeService(deps: EmployeeServiceDeps) {
     const row = await repo.findById(orgId, id)
     if (!row || !isVisible(row, resolved)) return toFailure(notFound())
     const includeSensitive = await canReadSensitive(actorId, orgId)
+    let dto = toEmployeeDto(row, includeSensitive)
+    if (
+      includeSensitive &&
+      !(await auditSensitive(orgId, actorId, row.id, "detail"))
+    ) {
+      dto = toEmployeeDto(row, false)
+    }
     return ok({
-      data: toEmployeeDto(row, includeSensitive),
+      data: dto,
       msg: "Employee retrieved",
     })
   }
@@ -574,13 +615,19 @@ export function createEmployeeService(deps: EmployeeServiceDeps) {
 
     if (!outcome.ok) return toFailure(outcome)
     const includeSensitive = await canReadSensitive(actorId, orgId)
-    const dto = toEmployeeDto(outcome.value, includeSensitive)
+    let dto = toEmployeeDto(outcome.value, includeSensitive)
     // Audit metadata carries field names only — never values.
     await audit(orgId, actorId, EMPLOYEE_AUDIT_EVENTS.UPDATED, id, {
       changedFields: Object.keys(input).filter(
         (k) => input[k as keyof UpdateEmployeeInput] !== undefined
       ),
     })
+    if (
+      includeSensitive &&
+      !(await auditSensitive(orgId, actorId, id, "update"))
+    ) {
+      dto = toEmployeeDto(outcome.value, false)
+    }
     return ok({ data: dto, msg: "Employee updated" })
   }
 
@@ -708,11 +755,17 @@ export function createEmployeeService(deps: EmployeeServiceDeps) {
 
     if (!outcome.ok) return toFailure(outcome)
     const includeSensitive = await canReadSensitive(actorId, orgId)
-    const dto = toEmployeeDto(outcome.value.dto, includeSensitive)
+    let dto = toEmployeeDto(outcome.value.dto, includeSensitive)
     await audit(orgId, actorId, EMPLOYEE_AUDIT_EVENTS.TERMINATED, id, {
       from: outcome.value.from,
       to: "TERMINATED",
     })
+    if (
+      includeSensitive &&
+      !(await auditSensitive(orgId, actorId, id, "terminate"))
+    ) {
+      dto = toEmployeeDto(outcome.value.dto, false)
+    }
     return ok({ data: dto, msg: "Employee terminated" })
   }
 

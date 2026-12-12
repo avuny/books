@@ -74,7 +74,7 @@ type EmployeeScopeFilter =
 /**
  * Enrollment service (HR 11, #475, D-TRN-4, D-TRN-5). Enrollments
  * are employee-owned: own / direct-reports / all scope via the
- * resolver port (default "all" until #464 scoped grants). Permission
+ * resolver port (live `hr_scope` grants, #464). Permission
  * first, then the module gate on writes; reads stay open while the
  * module is off (D-TRN-12). Capacity (AC1): create runs in a DB
  * transaction that row-locks the session (`for no key update`),
@@ -114,13 +114,14 @@ export function createEnrollmentService(deps: TrainingServiceDeps) {
     actorId: string,
     orgId: string
   ): Promise<EmployeeScopeFilter> => {
-    const resolved = await deps.scope?.resolve(actorId, orgId)
-    const scope = resolved?.scope ?? "all"
+    const resolved = await deps.scope.resolve(actorId, orgId)
+    const scope = resolved.scope
     if (scope === "all") return { kind: "all" }
-    const employeeId =
-      resolved?.employeeId ??
-      (await deps.employee.findEmployeeByUserId(orgId, actorId))?.id ??
-      null
+    // The resolver is authoritative: employeeId null means unlinked
+    // or an explicit deny of scope_own (#464), so there is no
+    // findEmployeeByUserId fallback — that would resurrect the
+    // denied actor's own rows.
+    const employeeId = resolved.employeeId
     if (!employeeId) return { kind: "none" }
     if (scope === "own") return { kind: "employee", employeeIds: [employeeId] }
     const directReports = await deps.employee.findDirectReportIds(

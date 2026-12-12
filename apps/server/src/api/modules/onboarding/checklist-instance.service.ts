@@ -155,23 +155,24 @@ export function createChecklistInstanceService(deps: OnboardingServiceDeps) {
    * `read_all` action in the registry, so the scope resolves
    * directly. Own scope means rows whose employeeId is the caller's
    * employee (D-ONB-10); direct-reports restricts to the resolved
-   * user ids (created_by). No scoped grants exist yet (#464), so the
-   * default resolver returns "all".
+   * user ids (created_by). The live resolver (#464) reads the
+   * actor's `hr_scope` grants; no scope grant resolves to "own".
    */
   const resolveRowScope = async (
     actorId: string,
     orgId: string
   ): Promise<RowScopeFilter> => {
-    const resolved = await deps.scope?.resolve(actorId, orgId)
-    const scope: OnboardingScope = resolved?.scope ?? "all"
+    const resolved = await deps.scope.resolve(actorId, orgId)
+    const scope: OnboardingScope = resolved.scope
     if (scope === "all") return { kind: "all" }
     if (scope === "direct-reports") {
-      return { kind: "created-by", userIds: resolved?.userIds ?? [] }
+      return { kind: "created-by", userIds: resolved.userIds }
     }
-    const employeeId =
-      resolved?.employeeId ??
-      (await deps.employee.findEmployeeByUserId(orgId, actorId))?.id ??
-      null
+    // The resolver is authoritative: employeeId null means unlinked
+    // or an explicit deny of scope_own (#464), so there is no
+    // findEmployeeByUserId fallback — that would resurrect the
+    // denied actor's own rows.
+    const employeeId = resolved.employeeId
     if (!employeeId) return { kind: "none" }
     return { kind: "employee", employeeId }
   }
@@ -586,11 +587,12 @@ export function createChecklistInstanceService(deps: OnboardingServiceDeps) {
 
     // My tasks are inherently own-scoped (D-ONB-10): no read_all
     // bypass, no module gate on the read.
-    const resolved = await deps.scope?.resolve(actorId, orgId)
-    const employeeId =
-      resolved?.employeeId ??
-      (await deps.employee.findEmployeeByUserId(orgId, actorId))?.id ??
-      null
+    const resolved = await deps.scope.resolve(actorId, orgId)
+    // The resolver is authoritative: employeeId null means unlinked
+    // or an explicit deny of scope_own (#464), so there is no
+    // findEmployeeByUserId fallback — that would resurrect the
+    // denied actor's own rows.
+    const employeeId = resolved.employeeId
     const { rows, total } = await instanceItems.listMyTasks(orgId, {
       assigneeUserId: actorId,
       employeeId,

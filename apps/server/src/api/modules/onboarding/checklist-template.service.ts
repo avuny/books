@@ -101,15 +101,16 @@ export function createChecklistTemplateService(deps: OnboardingServiceDeps) {
    * Scope filter for list/get (D-EMP-8 pattern). Templates have no
    * `read_all` action in the registry, so the scope resolves
    * directly: "all" needs no filter; "own"/"direct-reports"
-   * restrict to the resolved user ids. No scoped grants exist yet
-   * (#464), so the default resolver returns "all".
+   * restrict to the resolved user ids. The live resolver (#464)
+   * reads the actor's `hr_scope` grants; no scope grant resolves
+   * to "own".
    */
   const scopeFilter = async (
     actorId: string,
     orgId: string
   ): Promise<string[] | undefined> => {
-    const resolved = await deps.scope?.resolve(actorId, orgId)
-    if (!resolved || resolved.scope === "all") return undefined
+    const resolved = await deps.scope.resolve(actorId, orgId)
+    if (resolved.scope === "all") return undefined
     return resolved.userIds
   }
 

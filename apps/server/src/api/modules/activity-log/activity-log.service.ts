@@ -88,7 +88,31 @@ export function createActivityLogService(deps: ActivityLogServiceDeps) {
     async log(entry: ActivityLogEntry, opts: ActivityLogOptions = {}): Promise<void> {
       if (opts.tx) {
         // Atomic mode: let errors propagate so the caller's transaction rolls back too.
+        // `tx` wins over `required`: it already propagates.
         await repo.insert(toRow(entry), opts.tx)
+        return
+      }
+
+      if (opts.required) {
+        // Required mode (sensitive-read audit, D-SEC-3): await the insert and
+        // rethrow on failure so the caller can mask the response instead of
+        // disclosing unaudited. Logged loudly, without metadata (it may hold
+        // personal data). Programmer errors from `toRow` propagate the same way.
+        try {
+          await repo.insert(toRow(entry))
+        } catch (err) {
+          logger.error(
+            {
+              err,
+              action: entry.action ?? entry.type,
+              orgId: entry.orgId,
+              resource: entry.resource ?? entry.entityType,
+              resourceId: entry.resourceId ?? entry.entityId,
+            },
+            "Activity log write failed"
+          )
+          throw err
+        }
         return
       }
 

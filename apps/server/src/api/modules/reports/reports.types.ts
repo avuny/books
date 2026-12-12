@@ -272,9 +272,11 @@ export interface OrganizationPort {
 /**
  * Scope resolution (D-REP-5). The service applies own /
  * direct-reports / all to every aggregate and snapshot read.
- * No scoped grants exist yet, so the default resolver (deps.ts)
- * returns "all" for every actor holding the permission; #464
- * (D-HR-22) owns making direct-reports/own live. `employeeId` is the
+ * Production wiring (deps.ts) supplies the
+ * shared HR scope resolver (hr-security, D-SEC-6/7, #464) over the
+ * actor's `hr_scope` grants: owner/Administrator and `scope_all` resolve to "all",
+ * `scope_direct_reports` to "direct-reports", and `scope_own` — or no
+ * scope grant at all — to "own". `employeeId` is the
  * actor's own employee row id, or null when unlinked.
  */
 export interface ReportsScopeResolver {
@@ -313,8 +315,8 @@ export interface ReportsServiceDeps {
   leave: LeaveReportPort
   training: TrainingReportPort
   organization: OrganizationPort
-  /** Optional; when absent every actor resolves to "all" (#464). */
-  scope?: ReportsScopeResolver
+  /** Scope resolution. Required (#464): no absent-resolver "all" default. */
+  scope: ReportsScopeResolver
   /** Optional; when absent the service uses the real current time. */
   clock?: Clock
 }

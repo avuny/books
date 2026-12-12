@@ -91,16 +91,16 @@ export function createApplicationService(deps: RecruitmentServiceDeps) {
 
   /**
    * Scope filter for list/get (D-EMP-8 pattern). `read_all` bypasses.
-   * No scoped grants exist yet (#464), so the default resolver returns
-   * "all".
+   * The live resolver (#464) reads `hr_scope` grants; no scope
+     * grant resolves to "own" (created-by the actor only).
    */
   const scopeFilter = async (
     actorId: string,
     orgId: string
   ): Promise<string[] | undefined> => {
     if (await can(actorId, P.APPLICATION_READ_ALL, orgId)) return undefined
-    const resolved = await deps.scope?.resolve(actorId, orgId)
-    if (!resolved || resolved.scope === "all") return undefined
+    const resolved = await deps.scope.resolve(actorId, orgId)
+    if (resolved.scope === "all") return undefined
     return resolved.userIds
   }
 

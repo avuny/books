@@ -82,15 +82,16 @@ Resources without their own sidebar item:
 | `hr_advance` | `hr_expenses` | none (tab or sub-resource) | CRUD + approve |
 | `hr_application` | `hr_recruitment` | none (tab or sub-resource) | CRUD |
 | `hr_interview` | `hr_recruitment` | none (tab or sub-resource) | CRUD |
-| `hr_offer` | `hr_recruitment` | none (tab or sub-resource) | CRUD + approve |
+| `hr_offer` | `hr_recruitment` | none (tab or sub-resource) | CRUD + approve + read_sensitive |
+| `hr_scope` | `hr_core` | none (grantable scope actions only, #464) | scope_own:hr-scope scope_direct_reports:hr-scope scope_all:hr-scope |
 | `hr_checklist_template` | `hr_onboarding` | none (tab or sub-resource) | CRUD |
 | `hr_review_cycle` | `hr_performance` | none (tab or sub-resource) | list:hr-review-cycle create:hr-review-cycle read:hr-review-cycle update:hr-review-cycle delete:hr-review-cycle close:hr-review-cycle (tab on the reviews page) |
 | `hr_training_session` | `hr_training` | none (tab or sub-resource) | list:hr-training-session create:hr-training-session read:hr-training-session update:hr-training-session delete:hr-training-session (cancel is a logged event, not grantable; tab on the training page) |
 | `hr_enrollment` | `hr_training` | none (tab or sub-resource) | list:hr-enrollment create:hr-enrollment read:hr-enrollment update:hr-enrollment delete:hr-enrollment (cancel is a logged event, not grantable; tab on the training page) |
 
-Action events (logged as `<resource>.<event>`, proposal): `created`, `updated`, `deleted` from CRUD, plus `terminated` (employee), `activated` and `signed_off` (hr_rule_set), `calculated`, `approved`, `posted`, `reversed` (hr_payroll_run), `approved` and `reimbursed` (hr_expense_claim), `approved` (hr_loan, hr_advance, hr_leave_request, hr_offer, hr_final_settlement), `reviewed` and `posted` (hr_final_settlement), `item_completed`, `item_skipped`, `item_reopened`, `cancelled` (hr_checklist_instance), `closed` (hr_review, hr_review_cycle), `cancelled` (hr_training_session, hr_enrollment), `revoked` and `reminder_created` (hr_certification), `generated` (hr_letter), `corrected` (hr_attendance). Read-only actions and sensitive reads have no event, except `read_sensitive` on employee, hr_compensation, hr_grade and hr_payslip when the optional access log is on (D-HR-21).
+Action events (logged as `<resource>.<event>`, proposal): `created`, `updated`, `deleted` from CRUD, plus `terminated` (employee), `activated` and `signed_off` (hr_rule_set), `calculated`, `approved`, `posted`, `reversed` (hr_payroll_run), `approved` and `reimbursed` (hr_expense_claim), `approved` (hr_loan, hr_advance, hr_leave_request, hr_offer, hr_final_settlement), `reviewed` and `posted` (hr_final_settlement), `item_completed`, `item_skipped`, `item_reopened`, `cancelled` (hr_checklist_instance), `closed` (hr_review, hr_review_cycle), `cancelled` (hr_training_session, hr_enrollment), `revoked` and `reminder_created` (hr_certification), `generated` (hr_letter), `corrected` (hr_attendance). Read-only actions have no event. As built in #464, `read_sensitive` carries the `sensitive_read` event on employee, hr_grade, hr_offer, hr_final_settlement and hr_report (logged as `<resource>.sensitive_read`, one required entry per unmasked disclosure, always on — D-HR-21); hr_compensation and hr_payslip adopt the same facet when payroll (#469) is built, and `hr_report.sensitive_read` first emits when payroll-cost figures exist.
 
-Sensitive permission actions: `read_sensitive:employee`, `read_sensitive:hr_compensation`, `read_sensitive:hr-grade`, `read_sensitive:hr-final-settlement`, and `read:hr_payslip` for payslips. Default grants for built-in roles are proposals in D-HR-22.
+Sensitive permission actions: `read_sensitive:employee`, `read_sensitive:hr_compensation`, `read_sensitive:hr-grade`, `read_sensitive:hr-offer`, `read_sensitive:hr-final-settlement`, `read_sensitive:hr-report`, and `read:hr_payslip` for payslips. Default grants for the built-in roles are D-HR-22 (approved 2026-12-01, seeded in #464).
 
 ## 5. Domain events (platform spec section 10)
 These are the cross-module events in `MODULAR-MULTI-INDUSTRY-PLATFORM.md` format. They are separate from activity-log event names. The event bus and outbox in that spec are not in the repo today (Phase 0 checks), so v1 calls the accounting service through `HrPostingPort` in the same transaction, and these names are reserved for when the bus exists.
@@ -107,7 +108,7 @@ These are the cross-module events in `MODULAR-MULTI-INDUSTRY-PLATFORM.md` format
 | `hr.employee.hired` | hr_recruitment | hr_core, hr_onboarding | Create a DRAFT employee and start the onboarding instance |
 
 ## 6. Feature keys
-No `feature.*` keys in v1. The product module key is the gate for each HR module. A per-organization option inside a module (for example the sensitive access log) uses the organization feature switch later, with its own `touchesPostedData` class from `FEATURES-SPEC.md` section 6.
+No `feature.*` keys in v1. The product module key is the gate for each HR module. The sensitive-read access log is always on as built in #464 (D-SEC-1) — it is not a per-organization option and has no feature switch. Any future per-organization option inside a module uses the organization feature switch, with its own `touchesPostedData` class from `FEATURES-SPEC.md` section 6.
 
 ## 7. Phase 0 checks before any of this is written as code
 1. The real `registry.ts` and `product-modules.ts` shapes and the dependency tests.

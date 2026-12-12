@@ -17,6 +17,9 @@ const rawErrorMap = {
   ROLE_PERMISSION_DENIED: errors.ROLE_PERMISSION_DENIED,
   HR_REPORT_MODULE_DISABLED: errors.HR_REPORT_MODULE_DISABLED,
   HR_REPORT_SOURCE_MODULE_DISABLED: errors.HR_REPORT_SOURCE_MODULE_DISABLED,
+  // Scope-hidden reports answer HR_REPORT_NOT_FOUND (#464): an
+  // unlinked own-scope actor must get the 404, not a 500.
+  HR_REPORT_NOT_FOUND: errors.HR_REPORT_NOT_FOUND,
   HR_REPORT_INVALID_PERIOD: errors.HR_REPORT_INVALID_PERIOD,
   HR_REPORT_PERIOD_TOO_LONG: errors.HR_REPORT_PERIOD_TOO_LONG,
 } as const
@@ -48,6 +51,7 @@ export const getHrTurnoverReportRoute = ({ reports, requireAuth }: RouteDeps) =>
         Code.HR_REPORT_MODULE_DISABLED,
         Code.HR_REPORT_SOURCE_MODULE_DISABLED,
       ]),
+      404: jsonError("Report not found", [Code.HR_REPORT_NOT_FOUND]),
       422: jsonError("Invalid period", [
         Code.HR_REPORT_INVALID_PERIOD,
         Code.HR_REPORT_PERIOD_TOO_LONG,

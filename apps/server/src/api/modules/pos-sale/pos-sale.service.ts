@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto"
-import { and, desc, eq, inArray } from "drizzle-orm"
+import { and, desc, eq, inArray, or } from "drizzle-orm"
 import {
   items,
   itemUnitPrices,
@@ -8,6 +8,7 @@ import {
   posSales,
   salesInvoices,
   unitCollectionUnits,
+  unitConversions,
   warehouseLocations,
   type DB,
 } from "@avuny/db"
@@ -30,6 +31,7 @@ import {
 } from "./pos-sale.setup.js"
 import {
   currencyDigits,
+  globalUnitFactor,
   pricePosLine,
   type PosPricingContext,
   type PosPricingItem,
@@ -74,6 +76,7 @@ async function loadPricingContext(
       sellingPrice: items.sellingPrice,
       baseUnitId: items.baseUnitId,
       unitCollectionId: items.unitCollectionId,
+      unitMode: items.unitMode,
     })
     .from(items)
     .where(and(eq(items.orgId, orgId), inArray(items.id, itemIds)))
@@ -119,6 +122,52 @@ async function loadPricingContext(
             )
           )
       : []
+  // Single-unit items carry a hidden one-unit collection, so a unit an active global conversion
+  // connects to the base unit has no row there (#568). The map means base units per one of the
+  // unit, so a rule running from the base unit is inverted.
+  const unitFactors = new Map(factorRows.map((r) => [`${r.unitCollectionId}:${r.unitId}`, r.factor]))
+  const pending = lines
+    .map((l) => ({ unitId: l.unitId, item: itemsById.get(l.itemId) }))
+    .filter(
+      (p): p is { unitId: string; item: PosPricingItem } =>
+        p.item != null &&
+        p.item.unitMode !== "collection" &&
+        p.item.baseUnitId !== p.unitId &&
+        !unitFactors.has(`${p.item.unitCollectionId}:${p.unitId}`)
+    )
+  if (pending.length) {
+    const baseUnitIds = [...new Set(pending.map((p) => p.item.baseUnitId))]
+    const requestedUnitIds = [...new Set(pending.map((p) => p.unitId))]
+    const rules = await db
+      .select({
+        fromUnitId: unitConversions.fromUnitId,
+        toUnitId: unitConversions.toUnitId,
+        factor: unitConversions.factor,
+      })
+      .from(unitConversions)
+      .where(
+        and(
+          eq(unitConversions.orgId, orgId),
+          eq(unitConversions.isActive, true),
+          or(
+            and(
+              inArray(unitConversions.fromUnitId, baseUnitIds),
+              inArray(unitConversions.toUnitId, requestedUnitIds)
+            ),
+            and(
+              inArray(unitConversions.fromUnitId, requestedUnitIds),
+              inArray(unitConversions.toUnitId, baseUnitIds)
+            )
+          )
+        )
+      )
+    const byPair = new Map(rules.map((r) => [`${r.fromUnitId}:${r.toUnitId}`, r.factor]))
+    for (const p of pending) {
+      const factor = globalUnitFactor(byPair, p.item.baseUnitId, p.unitId)
+      if (factor) unitFactors.set(`${p.item.unitCollectionId}:${p.unitId}`, factor)
+    }
+  }
+
   const [org] = await db
     .select({ defaultCurrency: organizations.defaultCurrency })
     .from(organizations)
@@ -129,9 +178,7 @@ async function loadPricingContext(
     unitSellingPrices: new Map(
       priceRows.map((r) => [`${r.itemId}:${r.unitId}`, r.sellingPrice])
     ),
-    unitFactors: new Map(
-      factorRows.map((r) => [`${r.unitCollectionId}:${r.unitId}`, r.factor])
-    ),
+    unitFactors,
   }
 }
 

@@ -58,7 +58,8 @@ export const APPLICATION_STAGE_TRANSITIONS: Record<
 } as const
 
 // Audit events (SPEC §8, H13). The action strings are derived from the
-// registry (modules/registry.ts) once the recruitment resources land.
+// registry (modules/registry.ts). `OFFER_SENSITIVE_READ` is logged once
+// per unmasked disclosure of offer terms (D-SEC-1/2, #464).
 export const RECRUITMENT_AUDIT_EVENTS = {
   JOB_OPENING_CREATED: "hr_job_opening.created",
   JOB_OPENING_UPDATED: "hr_job_opening.updated",
@@ -84,6 +85,7 @@ export const RECRUITMENT_AUDIT_EVENTS = {
   OFFER_DELETED: "hr_offer.deleted",
   OFFER_APPROVED: "hr_offer.approved",
   OFFER_OUTCOME_RECORDED: "hr_offer.outcome_recorded",
+  OFFER_SENSITIVE_READ: "hr_offer.sensitive_read",
 } as const satisfies Record<string, ActivityLogAction>
 
 // Limits that back database check constraints

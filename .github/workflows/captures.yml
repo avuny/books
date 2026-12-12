@@ -81,6 +81,14 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+
+      # #1387: a 403 from packages.microsoft.com makes apt refuse the whole update ("The repository
+      # ... is no longer signed"), which fails the dependency install below before any spec runs.
+      # Nothing in this job installs a Microsoft package, so the source is removed rather than a
+      # retry being stacked on top of it.
+      - name: Drop the Microsoft apt source nothing here uses
+        run: |
+          sudo grep -rl "packages.microsoft.com" /etc/apt/sources.list.d/ 2>/dev/null | xargs -r sudo rm -f
       - name: Install Playwright browsers
         if: steps.pw-cache.outputs.cache-hit != 'true'
         run: pnpm --filter @avuny/books-web exec playwright install --with-deps chromium
@@ -195,6 +203,14 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+
+      # #1387: a 403 from packages.microsoft.com makes apt refuse the whole update ("The repository
+      # ... is no longer signed"), which fails the dependency install below before any spec runs.
+      # Nothing in this job installs a Microsoft package, so the source is removed rather than a
+      # retry being stacked on top of it.
+      - name: Drop the Microsoft apt source nothing here uses
+        run: |
+          sudo grep -rl "packages.microsoft.com" /etc/apt/sources.list.d/ 2>/dev/null | xargs -r sudo rm -f
       - name: Install Playwright browsers
         if: steps.pw-cache.outputs.cache-hit != 'true'
         run: pnpm --filter @avuny/platform-web exec playwright install --with-deps chromium
@@ -229,6 +245,17 @@ jobs:
           pnpm --filter @avuny/books-server build
           pnpm --filter @avuny/platform-server build
           pnpm --filter @avuny/books-server test:db:reset
+          # The reset writes the schema and the migrations, not the reference data. The head pass
+          # seeds it above; the base pass did not, so a capture that reads reference data or needs
+          # a published app catalog snapshot failed here and `continue-on-error` swallowed it: the
+          # before set has been empty for this job since the editor capture started needing one.
+          # The base worktree runs the base version of the script, which is what the comparison
+          # should see; a base old enough not to have it says so instead of failing.
+          if [ -n "$(node -p "require('./apps/server/package.json').scripts['seed:test'] || ''")" ]; then
+            pnpm --filter @avuny/books-server seed:test
+          else
+            echo "The base commit has no seed:test script, so the before set is captured unseeded."
+          fi
           pnpm --filter @avuny/platform-web api:generate
           pnpm --filter @avuny/platform-web exec playwright test -c playwright.captures.config.ts
           # A base commit older than this change ignores CAPTURE_OUT_DIR and writes to the app's

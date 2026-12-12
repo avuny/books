@@ -16,7 +16,8 @@ import type { PermissionKey } from "@avuny/contracts"
  * under `update:hr-application`; `hire` is grantable. Feedback has no
  * update or delete key of its own: one row per interviewer per interview,
  * history (D-REC-22). Offer terms are sensitive (D-REC-4):
- * `read_sensitive:hr-offer` is grantable but never logged.
+ * `read_sensitive:hr-offer` gates the terms; every unmasked
+ * disclosure is logged as `hr_offer.sensitive_read` (#464).
  */
 export const RECRUITMENT_PERMISSIONS = {
   JOB_OPENING_LIST: "list:hr-job-opening",

@@ -96,9 +96,11 @@ export interface PositionPort {
  *   their direct reports (created_by in the resolved user ids).
  * - "own": the actor sees only rows they created (created_by = actorId).
  *
- * No scoped grants exist yet, so the default resolver (deps.ts) returns
- * "all" for every actor holding the permission; #464 (D-HR-22) owns the
- * role grants that will make "direct-reports" and "own" live. The
+ * Production wiring (deps.ts) supplies the
+ * shared HR scope resolver (hr-security, D-SEC-6/7, #464) over the
+ * actor's `hr_scope` grants: owner/Administrator and `scope_all` resolve to "all",
+ * `scope_direct_reports` to "direct-reports", and `scope_own` — or no
+ * scope grant at all — to "own". The
  * service only depends on this port, so the resolver can be swapped
  * without touching the service. `userIds` is the set of user ids whose
  * rows the actor may see (for "own": [actorId]; for "direct-reports":
@@ -147,8 +149,9 @@ export interface RecruitmentServiceDeps {
   employee: EmployeePort
   position: PositionPort
   /**
-   * Scope resolution (D-EMP-8 pattern). Optional so existing callers keep
-   * working; when absent the service resolves every actor to "all".
+   * Scope resolution (D-EMP-8 pattern). Required (#464): every
+   * construction supplies a resolver, so an omitted resolver
+   * can never widen an actor to "all".
    */
-  scope?: RecruitmentScopeResolver
+  scope: RecruitmentScopeResolver
 }

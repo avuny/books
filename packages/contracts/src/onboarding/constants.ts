@@ -82,7 +82,9 @@ export const FINAL_SETTLEMENT_PENDING_STATUSES = [
 ] as const
 
 // Audit events (SPEC §8, H13). The action strings are derived from the
-// registry (modules/registry.ts) once the onboarding resources land.
+// registry (modules/registry.ts). `FINAL_SETTLEMENT_SENSITIVE_READ` is
+// logged once per unmasked disclosure of settlement amounts
+// (D-SEC-1/2, #464).
 export const ONBOARDING_AUDIT_EVENTS = {
   CHECKLIST_TEMPLATE_CREATED: "hr_checklist_template.created",
   CHECKLIST_TEMPLATE_UPDATED: "hr_checklist_template.updated",
@@ -104,6 +106,7 @@ export const ONBOARDING_AUDIT_EVENTS = {
   FINAL_SETTLEMENT_REVIEWED: "hr_final_settlement.reviewed",
   FINAL_SETTLEMENT_APPROVED: "hr_final_settlement.approved",
   FINAL_SETTLEMENT_POSTED: "hr_final_settlement.posted",
+  FINAL_SETTLEMENT_SENSITIVE_READ: "hr_final_settlement.sensitive_read",
 } as const satisfies Record<string, ActivityLogAction>
 
 // Limits that back database check constraints
