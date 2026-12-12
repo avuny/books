@@ -25,7 +25,7 @@ import {
   describeScale,
   loadLegacyFixtures,
   loadMinimumReferenceData,
-  scaleFromEnv,
+  profileFromEnv,
   type RehearsalReferences,
 } from "./costing-rehearsal-fixtures.js"
 import { applyMigrations, resetSchema } from "./database.js"
@@ -97,7 +97,8 @@ async function sampleLockWaits<T>(
 
 describe("P1-04 rehearsal: the costing migration meets populated tables (#1406)", { timeout: 900_000 }, () => {
   it("applies 0037 to legacy rows and reports every check with its counts and timings", async () => {
-    const scale = scaleFromEnv()
+    const profile = profileFromEnv()
+    const scale = profile.scale
 
     // Phase one: the schema as 0037 was written against, then reference data, then rows in it.
     await resetSchema(db)
@@ -128,7 +129,7 @@ describe("P1-04 rehearsal: the costing migration meets populated tables (#1406)"
     const line = (check: CheckResult) => `${check.ok ? "ok  " : "FAIL"} ${check.name}: ${check.detail}`
     console.log(
       [
-        `P1-04 rehearsal - ${describeScale(scale)}`,
+        `P1-04 rehearsal (${profile.name}) - ${describeScale(scale)}`,
         `volume: ${volume.rows} row(s) staged across ${Object.keys(volume).length - 1} tables ` +
           `(${volume.items} items, ${volume.stockMovements} movements, ${volume.stockMovementLines} lines, ` +
           `${volume.costLayers} cost layers of which ${volume.zeroValueLayers} legacy zero-value, ` +
@@ -149,6 +150,16 @@ describe("P1-04 rehearsal: the costing migration meets populated tables (#1406)"
     expect(phaseTwo.map((m) => m.tag)).toContain(TAG)
     // And it ran after the rows were there, not before.
     expect(phaseOne.map((m) => m.tag)).not.toContain(TAG)
+
+    // The volume profile is the one that answers the deploy-window question: a migration that stops
+    // being fast fails here with its own number rather than passing quietly.
+    const costing = phaseTwo.find((m) => m.tag === TAG)
+    expect(costing).toBeDefined()
+    expect(
+      costing!.ms,
+      `${TAG} took ${costing!.ms}ms on ${volume.costLayers} legacy layer(s), over the ` +
+        `${profile.costingMigrationBudgetMs}ms budget the ${profile.name} profile declares`
+    ).toBeLessThanOrEqual(profile.costingMigrationBudgetMs)
 
     expect(flaggedLayers).toBe(volume.zeroValueLayers)
     expect(failed.map((check) => `${check.name}: ${check.detail}`)).toEqual([])

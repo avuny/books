@@ -60,8 +60,11 @@ const ENV_KEYS: Record<keyof RehearsalScale, string> = {
 }
 
 /** The assumed scale, with any `REHEARSAL_*` override applied. Unset or unparseable keeps the default. */
-export function scaleFromEnv(env: NodeJS.ProcessEnv = process.env): RehearsalScale {
-  const scale = { ...ASSUMED_SCALE }
+export function scaleFromEnv(
+  env: NodeJS.ProcessEnv = process.env,
+  base: RehearsalScale = ASSUMED_SCALE
+): RehearsalScale {
+  const scale = { ...base }
   for (const [field, key] of Object.entries(ENV_KEYS) as [keyof RehearsalScale, string][]) {
     const raw = env[key]
     if (raw === undefined || raw.trim() === "") continue
@@ -72,6 +75,52 @@ export function scaleFromEnv(env: NodeJS.ProcessEnv = process.env): RehearsalSca
     scale[field] = value
   }
   return scale
+}
+
+/**
+ * A named run: the rows it stages and the wall time its costing migration is allowed.
+ *
+ * Two profiles, because they answer different questions. `correctness` is small and answers "did the
+ * migration do the right thing to rows"; `volume` is large and answers "how long does it take when
+ * the tables are not small", which is the only question a deploy window cares about. A 69ms figure on
+ * 810 layers says nothing about a deploy window, so the volume run carries a budget and fails loudly
+ * when the migration stops being fast. Both are assumed scales, and both print that they are.
+ */
+export interface RehearsalProfile {
+  name: "correctness" | "volume"
+  scale: RehearsalScale
+  /** The costing migration's own wall time must stay under this, or the volume run fails. */
+  costingMigrationBudgetMs: number
+}
+
+export const PROFILES: Record<RehearsalProfile["name"], RehearsalProfile> = {
+  correctness: { name: "correctness", scale: ASSUMED_SCALE, costingMigrationBudgetMs: 30_000 },
+  volume: {
+    name: "volume",
+    scale: {
+      organizations: 1,
+      itemsPerOrganization: 2_000,
+      movementsPerItem: 100,
+      layersPerMovement: 1,
+      allocationsPerLayer: 1,
+      zeroValueLayersPerOrganization: 25,
+    },
+    // Generous on purpose: it is a ceiling that catches a migration that stops being fast (a
+    // blocking rewrite, a validation scan that was not there before), not a performance target.
+    costingMigrationBudgetMs: 120_000,
+  },
+}
+
+/** The profile named by `REHEARSAL_PROFILE` (correctness by default), with any scale overrides applied. */
+export function profileFromEnv(env: NodeJS.ProcessEnv = process.env): RehearsalProfile {
+  const name = (env.REHEARSAL_PROFILE ?? "correctness").trim() as RehearsalProfile["name"]
+  const profile = PROFILES[name]
+  if (!profile) {
+    throw new Error(
+      `REHEARSAL_PROFILE must be one of ${Object.keys(PROFILES).join(", ")}, got "${name}"`
+    )
+  }
+  return { ...profile, scale: scaleFromEnv(env, profile.scale) }
 }
 
 /** The shape as one line, for the run output and the issue. */
