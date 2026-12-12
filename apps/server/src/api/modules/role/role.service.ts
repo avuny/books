@@ -1,4 +1,5 @@
 import {
+  APP_MODES,
   catalogModeIds,
   findInvalidStatement,
   grantsAll,
@@ -11,6 +12,7 @@ import {
   type PermissionCatalogResponse,
   type PermissionStatement,
   type RoleDto,
+  type RoleModeCatalogResponse,
   type RoleOffsetListQuery,
   type RoleOffsetListResponse,
   type SetMemberRolesInput,
@@ -139,6 +141,69 @@ export function createRoleService(deps: RoleServiceDeps) {
           })),
         },
         msg: "Permission catalog retrieved successfully",
+      })
+    },
+
+    /**
+     * What the role editor's Mode Access rows read (#735): the organization's own modes, each with
+     * the application and published version that carry it, plus the retired ids its assignments
+     * still name. The ids come from the same resolver that validates a statement, so the editor
+     * cannot offer a mode the save path would reject, or hide one it would accept.
+     *
+     * A failed catalog read is served as this build's registry with `modeSource: "fallback"`, never
+     * as an empty list: an editor that read a failure as "no modes" would strip grants on the next
+     * save. An organization with no application assigned is the other case, and it is a real
+     * answer: an empty catalog with `modeSource: "catalog"`, so the screen can say so.
+     */
+    async getModeCatalog(orgId: string): Promise<Result<RoleModeCatalogResponse, Code>> {
+      const resources = PERMISSION_CATALOG.map((e) => ({
+        resource: e.resource,
+        actions: [...e.actions],
+        scopable: "scopable" in e ? Boolean(e.scopable) : false,
+      }))
+
+      let catalog: OrganizationModeCatalog
+      try {
+        catalog = await catalogSource.catalog(orgId)
+      } catch (err) {
+        logger.warn(
+          { err, orgId },
+          "organization mode catalog read failed, serving this build's registry to the role editor"
+        )
+        const known = new Set(APP_MODES.map((m) => m.id))
+        return ok({
+          data: {
+            resources,
+            modes: APP_MODES.map((m) => ({
+              id: m.id,
+              label: { en: m.label.en, ar: m.label.ar },
+              isDefault: false,
+              applicationKey: "registry",
+              versionNumber: null,
+              order: m.order,
+            })),
+            retiredModeIds: REGISTERED_MODE_IDS.filter((id) => !known.has(id)),
+            modeSource: "fallback",
+          },
+          msg: "Permission and mode catalog retrieved from this build's registry",
+        })
+      }
+
+      return ok({
+        data: {
+          resources,
+          modes: catalog.entries.map((entry) => ({
+            id: entry.modeId,
+            label: { en: entry.labelEn, ar: entry.labelAr },
+            isDefault: entry.isDefault,
+            applicationKey: entry.applicationKey,
+            versionNumber: entry.versionNumber,
+            order: entry.order,
+          })),
+          retiredModeIds: [...catalog.retiredModeIds],
+          modeSource: "catalog",
+        },
+        msg: "Permission and mode catalog retrieved successfully",
       })
     },
 

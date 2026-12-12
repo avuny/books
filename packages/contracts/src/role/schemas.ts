@@ -47,6 +47,41 @@ export const PermissionCatalogResponseSchema = z.object({
 })
 export type PermissionCatalogResponse = z.infer<typeof PermissionCatalogResponseSchema>
 
+/* ---------- the organization's mode rows, for the role editor (#735) ---------- */
+
+/**
+ * One mode the organization may grant, with the application and published version that carry it.
+ * The ids come from the organization's assignments (#1192), never from a compiled list: the same
+ * resolver that validates a statement decides what the editor offers.
+ */
+export const RoleModeEntrySchema = z.object({
+  id: z.string().min(1),
+  label: z.object({ en: z.string(), ar: z.string() }),
+  isDefault: z.boolean(),
+  applicationKey: z.string().min(1),
+  versionNumber: z.number().int().nullable(),
+  order: z.number().int(),
+})
+export type RoleModeEntry = z.infer<typeof RoleModeEntrySchema>
+
+/**
+ * `catalog` means the organization's own assignments answered; `fallback` means that read failed and
+ * this build's registry is being shown instead. The distinction is the whole point of the field: an
+ * empty list and a failed read must never look the same to an editor, because an editor that treats
+ * a failure as "no modes" will strip grants on the next save.
+ */
+export const ROLE_MODE_CATALOG_SOURCES = ["catalog", "fallback"] as const
+export type RoleModeCatalogSource = (typeof ROLE_MODE_CATALOG_SOURCES)[number]
+
+export const RoleModeCatalogResponseSchema = z.object({
+  resources: PermissionCatalogResponseSchema.shape.resources,
+  modes: z.array(RoleModeEntrySchema),
+  /** Stored grants on these ids stay valid but cannot be newly granted (SPEC 4.2 rule 4). */
+  retiredModeIds: z.array(z.string()),
+  modeSource: z.enum(ROLE_MODE_CATALOG_SOURCES),
+})
+export type RoleModeCatalogResponse = z.infer<typeof RoleModeCatalogResponseSchema>
+
 /* ---------- roles ---------- */
 
 const RoleNameSchema = z
