@@ -180,5 +180,17 @@
     "submitLabel": "حفظ التغييرات",
     "submittingLabel": "جارٍ الحفظ...",
     "title": "تعديل النشاط"
+  },
+  "validation": {
+    "invalidId": "معرّف غير صالح",
+    "invalidDate": "تاريخ غير صالح",
+    "chooseLeadOrDeal": "اختر عميلًا محتملًا أو صفقة",
+    "followUpTaskDueDate": "تحتاج مهمة المتابعة إلى تاريخ استحقاق",
+    "followUpTitleRequired": "تحتاج المتابعة إلى عنوان",
+    "titleTooShort": "العنوان مطلوب",
+    "titleTooLong": "يجب ألا يتجاوز العنوان 150 حرفًا",
+    "bodyTooLong": "يجب ألا تتجاوز التفاصيل 2000 حرف",
+    "outcomeTooLong": "يجب ألا تتجاوز النتيجة 1000 حرف",
+    "reasonTooLong": "يجب ألا يتجاوز السبب 1000 حرف"
   }
 }

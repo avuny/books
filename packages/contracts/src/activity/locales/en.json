@@ -180,5 +180,17 @@
     "submitLabel": "Save changes",
     "submittingLabel": "Saving...",
     "title": "Edit activity"
+  },
+  "validation": {
+    "invalidId": "Invalid id",
+    "invalidDate": "Invalid date",
+    "chooseLeadOrDeal": "Choose a lead or a deal",
+    "followUpTaskDueDate": "A follow-up task needs a due date",
+    "followUpTitleRequired": "A follow-up needs a title",
+    "titleTooShort": "Too small: expected string to have >=1 characters",
+    "titleTooLong": "Too big: expected string to have <=150 characters",
+    "bodyTooLong": "Too big: expected string to have <=2000 characters",
+    "outcomeTooLong": "Too big: expected string to have <=1000 characters",
+    "reasonTooLong": "Too big: expected string to have <=1000 characters"
   }
 }

@@ -2,11 +2,14 @@ import type { FieldCopy } from "@workspace/ui/blocks/types"
 import type { AsyncComboboxCopy } from "@workspace/ui/blocks/form"
 
 import type { ActivityType } from "../types.js"
+import type { ActivityFormValidationStrings } from "./activity-form-schema.js"
 
 /** Localized strings shared by the create and update forms. */
 export type ActivityFormCopy = {
   title: string
   description: string
+  /** Already-translated validation messages; the form builds its schema from these. */
+  validation: ActivityFormValidationStrings
   parentKind: FieldCopy
   lead: FieldCopy
   opportunity: FieldCopy
@@ -23,6 +26,8 @@ export type ActivityFormCopy = {
 export type CompleteActivityFormCopy = {
   title: string
   description: string
+  /** Already-translated validation messages; the form builds its schema from these. */
+  validation: ActivityFormValidationStrings
   outcome: FieldCopy
   createFollowUpLabel: string
   followUpTitle: FieldCopy
@@ -37,6 +42,8 @@ export type CompleteActivityFormCopy = {
 export type CancelActivityFormCopy = {
   title: string
   description: string
+  /** Already-translated validation messages; the form builds its schema from these. */
+  validation: ActivityFormValidationStrings
   reason: FieldCopy
   submitLabel: string
   submittingLabel: string
