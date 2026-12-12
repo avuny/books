@@ -28,6 +28,8 @@ import {
 } from "./item-opening-stock.rules.js"
 import { postOpeningStock } from "./item-opening-stock.js"
 import { checkExistingOpeningRow, existingOpeningSourceId, type ExistingOpeningRow } from "./existing-opening-stock.rules.js"
+import { config } from "../../index.js"
+import { isModuleEnabled } from "../../module-gate.js"
 import { buildItemUnits } from "./item-units.rules.js"
 import { itemRules, type UnitSource } from "./item.rules.js"
 import { DummyItemActivityLog, DummyPermissionChecker, DummyStockHistory } from "./testing.js"
@@ -72,6 +74,12 @@ export function createItemService(deps: ItemServiceDeps) {
     stock.hasAnyTransaction ? stock.hasAnyTransaction(orgId, itemId, tx) : stock.hasMovements(orgId, itemId)
   const activityLog = deps.activityLog ?? new DummyItemActivityLog()
   const rules = deps.rules ?? itemRules
+  // `API_MODULE_GATE=off` means the deployment does not gate modules at all (test and e2e servers run
+  // that way), so every module counts as on. The other module dependencies read the same switch.
+  const batchModuleEnabled =
+    deps.batchModuleEnabled ??
+    ((orgId: string) =>
+      config.API_MODULE_GATE === "off" ? true : isModuleEnabled(orgId, "inventory_advanced"))
 
   const can = (
     actorId: string,
@@ -275,13 +283,19 @@ export function createItemService(deps: ItemServiceDeps) {
       outerTx?: Tx
     ): Promise<Result<ItemDto, Code>> {
       if (!(await can(actorId, "create:item", orgId))) return forbidden()
-      // The batch flag is optional on create (the stored value follows inventory tracking), so the
-      // tracking rule is asked about the flags the item will actually have, not the raw request.
-      const trackingViolation = rules.checkTracking({
-        isInventoryTracked: input.isInventoryTracked ?? false,
-        isBatchTracked: input.isBatchTracked ?? false,
-        isExpiryTracked: input.isExpiryTracked ?? false,
-      })
+      // Advanced Inventory decides whether the batch flag is a choice (#824), so the tracking rule is
+      // asked about the flags the item will actually have, not the raw request.
+      const batchModuleOn = await batchModuleEnabled(orgId)
+      // Asking for batches on a non-stocked item is a contradiction in either module state, and it is
+      // refused before any query runs rather than being dropped by the effective flags.
+      if (input.isBatchTracked === true && !(input.isInventoryTracked ?? false))
+        return fail({ error: Err.ITEM_BATCH_REQUIRES_TRACKING, msg: "Batch tracking requires inventory tracking" })
+      const tracking = rules.effectiveTracking(
+        { isInventoryTracked: false, isBatchTracked: false, isExpiryTracked: false },
+        input,
+        { batchModuleOn }
+      )
+      const trackingViolation = rules.checkTracking(tracking)
       if (trackingViolation) return failWith(trackingViolation)
       const openingStockViolation = checkOpeningStock(input)
       if (openingStockViolation)
@@ -341,15 +355,8 @@ export function createItemService(deps: ItemServiceDeps) {
             openingLines = normalized.lines
           }
 
-          // A request may not ask for a batch flag the tracking rule overrides (#824).
-          const requestedBatch = rules.checkRequestedBatchFlag(
-            { isBatchTracked: input.isBatchTracked },
-            {
-              isInventoryTracked: input.isInventoryTracked ?? false,
-              isBatchTracked: input.isInventoryTracked ?? false,
-              isExpiryTracked: input.isExpiryTracked ?? false,
-            }
-          )
+          // With Advanced Inventory on, a request may not ask for a batch flag the rule overrides (#824).
+          const requestedBatch = rules.checkRequestedBatchFlag(input, tracking, { batchModuleOn })
           if (requestedBatch) return fromViolation(requestedBatch)
 
           const unit = await resolveUnit(orgId, source, tx)
@@ -369,9 +376,9 @@ export function createItemService(deps: ItemServiceDeps) {
               unitMode,
               canAssembled: input.canAssembled,
               isReturnable: input.isReturnable,
-              isInventoryTracked: input.isInventoryTracked,
-              isBatchTracked: input.isInventoryTracked === true,
-              isExpiryTracked: input.isExpiryTracked,
+              isInventoryTracked: tracking.isInventoryTracked,
+              isBatchTracked: tracking.isBatchTracked,
+              isExpiryTracked: tracking.isExpiryTracked,
               inventoryValuationMethod: input.inventoryValuationMethod,
               costPrice: input.costPrice ?? null,
               sellingPrice: input.sellingPrice ?? null,
@@ -406,7 +413,7 @@ export function createItemService(deps: ItemServiceDeps) {
               orgId,
               itemId: res.row.id,
               itemName: res.row.name,
-              isBatchTracked: input.isInventoryTracked === true,
+              isBatchTracked: tracking.isBatchTracked,
               opening: { lines: openingLines },
             })
             if (!posted.ok) {
@@ -541,6 +548,7 @@ export function createItemService(deps: ItemServiceDeps) {
       input: UpdateItemInput
     ): Promise<Result<ItemDto, Code>> {
       if (!(await can(actorId, "update:item", orgId))) return forbidden()
+      const batchModuleOn = await batchModuleEnabled(orgId)
       const outcome = await abortable(() =>
         repo.transaction(async (tx) => {
           await repo.lockOrgItems(orgId, tx)
@@ -585,12 +593,12 @@ export function createItemService(deps: ItemServiceDeps) {
             if (bomViolation) return fromViolation(bomViolation as unknown as RuleViolation<Code>)
           }
 
-          const trackingViolation = rules.checkTracking(rules.effectiveTracking(current, input))
+          const tracking = rules.effectiveTracking(current, input, { batchModuleOn })
+          if (input.isBatchTracked === true && !tracking.isInventoryTracked)
+            return failure(Err.ITEM_BATCH_REQUIRES_TRACKING, "Batch tracking requires inventory tracking")
+          const trackingViolation = rules.checkTracking(tracking)
           if (trackingViolation) return fromViolation(trackingViolation)
-          const requestedBatch = rules.checkRequestedBatchFlag(
-            input,
-            rules.effectiveTracking(current, input)
-          )
+          const requestedBatch = rules.checkRequestedBatchFlag(input, tracking, { batchModuleOn })
           if (requestedBatch) return fromViolation(requestedBatch)
 
           // The unit mode, base unit and collection never change on update (U0). Only a migration does.
@@ -627,9 +635,11 @@ export function createItemService(deps: ItemServiceDeps) {
               ...(input.costPrice !== undefined && { costPrice: input.costPrice }),
               ...(input.sellingPrice !== undefined && { sellingPrice: input.sellingPrice }),
               ...(input.isInventoryTracked !== undefined && {
-                isInventoryTracked: input.isInventoryTracked,
+                isInventoryTracked: tracking.isInventoryTracked,
               }),
-              ...(input.isInventoryTracked !== undefined && { isBatchTracked: input.isInventoryTracked }),
+              ...((input.isInventoryTracked !== undefined || input.isBatchTracked !== undefined) && {
+                isBatchTracked: tracking.isBatchTracked,
+              }),
               ...(input.isExpiryTracked !== undefined && { isExpiryTracked: input.isExpiryTracked }),
               ...(input.inventoryValuationMethod !== undefined && {
                 inventoryValuationMethod: input.inventoryValuationMethod,

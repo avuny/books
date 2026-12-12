@@ -23,6 +23,10 @@ const current = {
   inventoryValuationMethod: "fifo" as const,
 }
 
+/** Advanced Inventory, the module that decides whether batches are a choice (#824). */
+const ON = { batchModuleOn: true } as const
+const OFF = { batchModuleOn: false } as const
+
 describe("tracking", () => {
   it("batch tracking requires inventory tracking", () => {
     expect(checkTracking({ isInventoryTracked: true, isBatchTracked: true })).toBeNull()
@@ -47,16 +51,48 @@ describe("tracking", () => {
     })
   })
   it("effectiveTracking applies a patch over the current flags", () => {
-    expect(effectiveTracking({ isInventoryTracked: true, isBatchTracked: true }, { isInventoryTracked: false })).toEqual({
+    expect(
+      effectiveTracking({ isInventoryTracked: true, isBatchTracked: true }, { isInventoryTracked: false }, ON)
+    ).toEqual({
       isInventoryTracked: false,
       isBatchTracked: false,
       isExpiryTracked: false,
     })
   })
 
-  it("batch tracking follows inventory tracking, whatever the patch says", () => {
-    expect(effectiveTracking({ isInventoryTracked: false, isBatchTracked: false }, { isInventoryTracked: true }).isBatchTracked).toBe(true)
-    expect(effectiveTracking({ isInventoryTracked: true, isBatchTracked: true }, { isBatchTracked: false }).isBatchTracked).toBe(true)
+  it("with Advanced Inventory on, batch tracking follows inventory tracking whatever the patch says", () => {
+    expect(
+      effectiveTracking({ isInventoryTracked: false, isBatchTracked: false }, { isInventoryTracked: true }, ON)
+        .isBatchTracked
+    ).toBe(true)
+    expect(
+      effectiveTracking({ isInventoryTracked: true, isBatchTracked: true }, { isBatchTracked: false }, ON)
+        .isBatchTracked
+    ).toBe(true)
+  })
+
+  it("with Advanced Inventory off, the requested flag stands on a stocked item", () => {
+    expect(
+      effectiveTracking({ isInventoryTracked: false, isBatchTracked: false }, { isInventoryTracked: true }, OFF)
+        .isBatchTracked
+    ).toBe(false)
+    expect(
+      effectiveTracking(
+        { isInventoryTracked: false, isBatchTracked: false },
+        { isInventoryTracked: true, isBatchTracked: true },
+        OFF
+      ).isBatchTracked
+    ).toBe(true)
+  })
+
+  it("with Advanced Inventory off, the database rule still holds: no batch without inventory tracking", () => {
+    const flags = effectiveTracking(
+      { isInventoryTracked: true, isBatchTracked: true },
+      { isInventoryTracked: false, isBatchTracked: true },
+      OFF
+    )
+    expect(flags.isBatchTracked).toBe(false)
+    expect(checkTracking(flags)).toBeNull()
   })
 })
 
@@ -136,20 +172,24 @@ describe("requested batch flag (#824)", () => {
   const stocked = { isInventoryTracked: true, isBatchTracked: true, isExpiryTracked: false }
   const loose = { isInventoryTracked: false, isBatchTracked: false, isExpiryTracked: false }
 
-  it("refuses isBatchTracked: false on a stocked item instead of overriding it", () => {
-    const violation = checkRequestedBatchFlag({ isBatchTracked: false }, stocked)
+  it("with Advanced Inventory on, refuses isBatchTracked: false on a stocked item instead of overriding it", () => {
+    const violation = checkRequestedBatchFlag({ isBatchTracked: false }, stocked, ON)
     expect(violation?.error).toBe("ITEM_BATCH_TRACKING_FOLLOWS_INVENTORY")
   })
 
   it("accepts the flag the rule would store", () => {
-    expect(checkRequestedBatchFlag({ isBatchTracked: true }, stocked)).toBeNull()
+    expect(checkRequestedBatchFlag({ isBatchTracked: true }, stocked, ON)).toBeNull()
   })
 
   it("leaves a non-stocked item alone", () => {
-    expect(checkRequestedBatchFlag({ isBatchTracked: false }, loose)).toBeNull()
+    expect(checkRequestedBatchFlag({ isBatchTracked: false }, loose, ON)).toBeNull()
   })
 
   it("says nothing when the request does not mention the flag", () => {
-    expect(checkRequestedBatchFlag({}, stocked)).toBeNull()
+    expect(checkRequestedBatchFlag({}, stocked, ON)).toBeNull()
+  })
+
+  it("with Advanced Inventory off nothing overrides the flag, so a false flag is accepted", () => {
+    expect(checkRequestedBatchFlag({ isBatchTracked: false }, stocked, OFF)).toBeNull()
   })
 })

@@ -48,16 +48,24 @@ export function checkTracking(flags: TrackingFlags): RuleViolation<Code> | null 
   return null
 }
 
-/** The tracking flags the item will have after `patch` is applied. */
+/**
+ * The tracking flags the item will have after `patch` is applied.
+ *
+ * Advanced Inventory decides whether batches are a choice. With the module on, batches are always
+ * on for stocked items and the flag follows inventory tracking. With it off there is no batch
+ * master to keep, so the requested flag stands and a stocked item may stay non-batch until the
+ * module is switched on (owner decision 2026-12-09, #824).
+ */
 export function effectiveTracking(
   current: TrackingFlags,
-  patch: Partial<TrackingFlags>
+  patch: Partial<TrackingFlags>,
+  options: { batchModuleOn: boolean }
 ): TrackingFlags {
   const isInventoryTracked = patch.isInventoryTracked ?? current.isInventoryTracked
+  const requestedBatch = patch.isBatchTracked ?? current.isBatchTracked ?? false
   return {
     isInventoryTracked,
-    // Batches are always on for stocked items: the flag follows inventory tracking, it is not a choice.
-    isBatchTracked: isInventoryTracked,
+    isBatchTracked: options.batchModuleOn ? isInventoryTracked : requestedBatch && isInventoryTracked,
     isExpiryTracked: patch.isExpiryTracked ?? current.isExpiryTracked ?? false,
   }
 }
@@ -65,14 +73,17 @@ export function effectiveTracking(
 /**
  * A request may not ask for a batch flag the tracking rule will override (#824).
  *
- * `effectiveTracking` decides the stored flag from inventory tracking, which is right: batches are
- * always on for stocked items. What is not right is accepting `isBatchTracked: false` for a stocked
- * item and storing `true`, because the caller only finds out through a downstream refusal.
+ * With Advanced Inventory on, `effectiveTracking` decides the stored flag from inventory tracking:
+ * batches are always on for stocked items. Accepting `isBatchTracked: false` there and storing
+ * `true` would tell the caller only through a downstream refusal, so it is refused here instead.
+ * With the module off nothing overrides the request, so there is nothing to refuse.
  */
 export function checkRequestedBatchFlag(
   requested: { isBatchTracked?: boolean | null },
-  effective: TrackingFlags
+  effective: TrackingFlags,
+  options: { batchModuleOn: boolean }
 ): RuleViolation<Code> | null {
+  if (!options.batchModuleOn) return null
   if (requested.isBatchTracked === false && effective.isInventoryTracked) {
     return violation(
       Err.ITEM_BATCH_TRACKING_FOLLOWS_INVENTORY,
