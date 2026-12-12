@@ -29,7 +29,13 @@ export default defineConfig({
   use: { baseURL: WEB_URL },
   webServer: [
     {
-      command: `pnpm --filter @avuny/platform-server exec tsx scripts/seed-capture-admin.ts && pnpm --filter @avuny/platform-server exec tsx scripts/serve-local.ts`,
+      // The reference seed first, then the admin: publishing a Business Application needs a
+      // current app catalog snapshot, and that snapshot comes from the books server's own seed
+      // (`seed:test` runs `apps/server/src/api/seed.ts`). Without it the editor's publish answers
+      // 409 CATALOG_SNAPSHOT_MISSING, which is what the first two runs of the editor journey hit -
+      // the capture job seeds this earlier in the run, but the base capture resets the database
+      // before the journeys start, so a journey cannot rely on it being there.
+      command: `pnpm --filter @avuny/books-server seed:test && pnpm --filter @avuny/platform-server exec tsx scripts/seed-capture-admin.ts && pnpm --filter @avuny/platform-server exec tsx scripts/serve-local.ts`,
       cwd: process.cwd(),
       url: `${API_URL}/api/health`,
       timeout: 300_000,
