@@ -67,23 +67,53 @@ export async function retryOnDeadlock<T>(
   }
 }
 
+export interface AppliedMigration {
+  tag: string
+  /** Wall time for the whole file, statements included. */
+  ms: number
+}
+
 /**
  * Applies packages/db/drizzle/*.sql in journal order, one statement per request (the HTTP
  * driver has no sessions). Running the real migrations on an empty database every run also
  * proves they apply cleanly from scratch.
+ *
+ * `stopBefore` stops at one tag, applying everything before it and nothing from it on: the P1-04
+ * rehearsal (#1406) needs a database in the state a migration was written against, with rows in it,
+ * before that migration runs. A tag that is not in the journal throws rather than falling through to
+ * a full apply, because "apply everything" is exactly the state the caller asked not to reach, and
+ * a rehearsal that silently ran every migration would assert against a database it never staged.
+ *
+ * The per-migration timings are returned rather than logged: the rehearsal reports them, and the
+ * bootstrap callers ignore them.
  */
-export async function applyMigrations(db: Database): Promise<void> {
+export async function applyMigrations(
+  db: Database,
+  options: { stopBefore?: string } = {}
+): Promise<AppliedMigration[]> {
   const journal = JSON.parse(
     readFileSync(join(MIGRATIONS_DIR, "meta", "_journal.json"), "utf8")
   ) as { entries: { tag: string }[] }
 
+  if (options.stopBefore && !journal.entries.some(({ tag }) => tag === options.stopBefore)) {
+    throw new Error(
+      `stopBefore tag "${options.stopBefore}" is not in ${join(MIGRATIONS_DIR, "meta", "_journal.json")}. ` +
+        `Refusing to apply every migration instead.`
+    )
+  }
+
+  const applied: AppliedMigration[] = []
   for (const { tag } of journal.entries) {
+    if (options.stopBefore && tag === options.stopBefore) break
+    const startedAt = Date.now()
     const file = readFileSync(join(MIGRATIONS_DIR, `${tag}.sql`), "utf8")
     for (const chunk of file.split("--> statement-breakpoint")) {
       const statement = chunk.trim()
       if (statement) await db.execute(sql.raw(statement))
     }
+    applied.push({ tag, ms: Date.now() - startedAt })
   }
+  return applied
 }
 
 /**
