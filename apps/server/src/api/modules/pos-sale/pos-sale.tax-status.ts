@@ -1,11 +1,11 @@
 import type { TaxClassificationOutcome } from "@avuny/contracts/tax"
 
 /**
- * What a quick sale does with the classifier's answer (#1041). The behaviour is the proposal recorded in
- * `docs/modules/tax/CLASSIFICATION.md` section 3 and on #1041 (comment 7614216731), not an owner approval:
- * the attribution that used to sit here cited a message that cannot be opened from this repository or from
- * any channel linked to this account, so it is withdrawn rather than repeated. Pure, so the behaviour is
- * testable without a database or a rate.
+ * What a quick sale does with the classifier's answer (#1041). The behaviour rests on the proposal recorded in
+ * `docs/modules/tax/CLASSIFICATION.md` section 3 and on #1041 (comment 7614216731), which is the reason it is
+ * correct and the only reason a reader of this repository can check. An owner confirmation is claimed for this
+ * behaviour but cannot be opened from this repository, so it is recorded here as a claim and not relied on.
+ * Pure, so the behaviour is testable without a database or a rate.
  *
  *  - the classifier resolved a code: the sale carries it and the documents price it;
  *  - the organization has no tax configuration at all: the sale is allowed and records that state rather

@@ -1,4 +1,4 @@
-import type { PosSaleStatus, PosSaleStep } from "@avuny/contracts"
+import type { PosSaleStatus, PosSaleStep, PosSaleTaxStatus } from "@avuny/contracts"
 
 /**
  * Quick sale step engine. Pure orchestration: the order, delivery, invoice and payment steps are ports, so the
@@ -24,6 +24,8 @@ export interface PosSaleRecord {
   customerPaymentId: string | null
   failedStep: PosSaleStep | null
   errorCode: string | null
+  /** TAX_RESOLVED when the classification resolved, TAX_NOT_CONFIGURED when the org has no tax configuration. */
+  taxStatus: PosSaleTaxStatus
 }
 
 export interface PosSaleStore {

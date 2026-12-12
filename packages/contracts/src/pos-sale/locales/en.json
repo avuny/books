@@ -65,6 +65,7 @@
       "subtotal": "Subtotal",
       "discount": "Discount",
       "tax": "Tax",
+      "taxNotConfigured": "Tax not configured",
       "total": "Total",
       "paidBy": "Paid by",
       "thanks": "Thank you"

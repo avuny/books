@@ -4,7 +4,8 @@ import type { PosSaleRecord } from "./pos-sale.engine.js"
 
 const sale = (over: Partial<PosSaleRecord> = {}): PosSaleRecord => ({
   id: "s1", status: "PROCESSING", requestHash: "h", salesOrderId: null, salesDeliveryId: null,
-  salesInvoiceId: null, customerPaymentId: null, failedStep: null, errorCode: null, ...over,
+  salesInvoiceId: null, customerPaymentId: null, failedStep: null, errorCode: null,
+      taxStatus: "TAX_NOT_CONFIGURED", ...over,
 })
 const ctx = (method: "CASH" | "CARD" = "CASH"): PosSaleContext => ({
   actorId: "u", orgId: "o", partyId: "p", today: "2026-12-01", paymentAccountId: "acc", warehouseByLocation: { lo: "wh" },

@@ -220,6 +220,7 @@ export function createPosSaleService({
       customerPaymentId: r!.customerPaymentId,
       failedStep: r!.failedStep,
       errorCode: r!.errorCode,
+      taxStatus: r!.taxStatus as PosSale["taxStatus"],
       createdBy: r!.createdBy,
       createdAt: r!.createdAt.toISOString(),
       updatedAt: r!.updatedAt.toISOString(),
@@ -339,6 +340,7 @@ export function createPosSaleService({
         discountAmount: inv.discountAmount ?? "0",
         taxAmount: inv.taxAmount ?? "0",
         total: inv.total,
+        taxStatus: sale.row.taxStatus as PosSale["taxStatus"],
         // A quick sale pays either cash or the Card Clearing account, which is a bank-kind payment account.
         paymentMethod: payment.data.method === "cash" ? "CASH" : "CARD",
         paymentNumber: payment.data.number ?? null,
@@ -415,7 +417,12 @@ export function createPosSaleService({
         warehouseByLocation,
       })
       const engine = createPosSaleEngine(
-        createPosSaleStore({ db, partyId, createdBy: actorId }),
+        createPosSaleStore({
+          db,
+          partyId,
+          createdBy: actorId,
+          taxStatus: tax.kind === "TAXED" ? "TAX_RESOLVED" : "TAX_NOT_CONFIGURED",
+        }),
         ports
       )
       const run: PosSaleRunResult = await engine.run(

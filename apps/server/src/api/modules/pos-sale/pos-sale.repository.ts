@@ -1,6 +1,6 @@
 import { and, eq, or, sql } from "drizzle-orm"
 import { posSales, type DB, type PosSale } from "@avuny/db"
-import type { PosSaleStep } from "@avuny/contracts"
+import type { PosSaleStep, PosSaleTaxStatus } from "@avuny/contracts"
 import type { PosSaleRecord, PosSaleStore } from "./pos-sale.engine.js"
 
 /** A PROCESSING sale whose last write is older than this is treated as abandoned and can be taken over. */
@@ -23,13 +23,14 @@ const toRecord = (r: PosSale): PosSaleRecord => ({
   customerPaymentId: r.customerPaymentId,
   failedStep: r.failedStep,
   errorCode: r.errorCode,
+  taxStatus: r.taxStatus as PosSaleTaxStatus,
 })
 
 /**
  * pos_sales store. The sale row is the only thing written here; the business documents are written by the existing
  * services inside their own transactions. Every write also refreshes updated_at, which is the lease clock.
  */
-export function createPosSaleStore({ db, partyId, createdBy }: { db: DB; partyId: string; createdBy: string | null }): PosSaleStore {
+export function createPosSaleStore({ db, partyId, createdBy, taxStatus }: { db: DB; partyId: string; createdBy: string | null; taxStatus: PosSaleTaxStatus }): PosSaleStore {
   return {
     async findByKey(orgId, key) {
       const [row] = await db.select().from(posSales).where(and(eq(posSales.orgId, orgId), eq(posSales.idempotencyKey, key)))
@@ -39,7 +40,7 @@ export function createPosSaleStore({ db, partyId, createdBy }: { db: DB; partyId
     async insert(orgId, key, requestHash) {
       const [inserted] = await db
         .insert(posSales)
-        .values({ orgId, idempotencyKey: key, requestHash, partyId, createdBy })
+        .values({ orgId, idempotencyKey: key, requestHash, partyId, createdBy, taxStatus })
         .onConflictDoNothing({ target: [posSales.orgId, posSales.idempotencyKey] })
         .returning()
       if (inserted) return { sale: toRecord(inserted), created: true }
