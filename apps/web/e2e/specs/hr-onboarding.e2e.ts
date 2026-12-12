@@ -826,11 +826,20 @@ test.describe("hr onboarding (real browser, real API, real database)", () => {
     await expect(
       page.getByRole("heading", { name: employeeName }),
     ).toBeVisible()
+    // Status asked for by its row, like the counter below: the list
+    // page's status filter tabs carry the same label, so bare text
+    // is ambiguous wherever both render.
     await expect(
-      page.getByText(t("labels.checklistInstanceStatuses.NOT_STARTED")),
+      page.locator(
+        `dt:has-text("${t("checklistInstance.details.statusTitle")}") + dd`,
+      ),
+    ).toHaveText(t("labels.checklistInstanceStatuses.NOT_STARTED"))
+    await expect(
+      page.locator("li", { hasText: "Complete paperwork" }),
     ).toBeVisible()
-    await expect(page.getByText("Complete paperwork")).toBeVisible()
-    await expect(page.getByText("Set up workstation")).toBeVisible()
+    await expect(
+      page.locator("li", { hasText: "Set up workstation" }),
+    ).toBeVisible()
     // Same row-scoped counter as below (#1403): "0/2" is a substring of a
     // date such as 12/02/2026, so bare text is ambiguous on some days.
     await expect(
@@ -918,7 +927,7 @@ test.describe("hr onboarding (real browser, real API, real database)", () => {
     const assetId = randomUUID()
     await createHandover(request, account, org.id, instance.id, assetId)
     await page.reload()
-    await expect(page.getByText(assetId)).toBeVisible()
+    await expect(page.locator("li", { hasText: assetId })).toBeVisible()
     await expect(
       page
         .locator("li", { hasText: assetId })
@@ -982,11 +991,12 @@ test.describe("hr onboarding (real browser, real API, real database)", () => {
         variantPage.getByRole("heading", { name: employeeName }),
       ).toBeVisible()
       await expect(
-        variantPage.getByText(
-          variant.locale === "ar"
-            ? "إكمال الأوراق"
-            : "Complete paperwork",
-        ),
+        variantPage.locator("li", {
+          hasText:
+            variant.locale === "ar"
+              ? "إكمال الأوراق"
+              : "Complete paperwork",
+        }),
       ).toBeVisible()
       await snap(
         variantPage,
@@ -1370,8 +1380,10 @@ test.describe("hr onboarding (real browser, real API, real database)", () => {
       page.locator("li", { hasText: "Loan recovery" }),
     ).toBeVisible()
     await expect(
-      page.getByText(t("labels.finalSettlementStatuses.DRAFT")),
-    ).toBeVisible()
+      page.locator(
+        `dt:has-text("${t("finalSettlement.details.statusTitle")}") + dd`,
+      ),
+    ).toHaveText(t("labels.finalSettlementStatuses.DRAFT"))
 
     // Terminate the employee (a separate permissioned action, R4),
     // then review through the UI dialog.
