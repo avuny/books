@@ -225,6 +225,9 @@ test("the editor validates, publishes and reverts a draft", async ({ page }) => 
     name: "editor-reverted",
   })
 
+  // A file of its own, not `index.md`: both journeys write into the same `JOURNEY_OUT_DIR`, and the
+  // publish journey runs after this one, so sharing the name meant the artifact carried one record
+  // and the other was overwritten (seen in run 48903093085).
   const lines = [
     "# Business Application editor journey (#733)",
     "",
@@ -233,5 +236,9 @@ test("the editor validates, publishes and reverts a draft", async ({ page }) => 
     ...steps.map((s) => `${s.n}. **${s.what}** - ${s.observed}`),
     "",
   ]
-  await writeFile(resolve(OUT, "index.md"), lines.join("\n"), "utf8")
+  await writeFile(
+    resolve(OUT, "business-application.md"),
+    lines.join("\n"),
+    "utf8"
+  )
 })
