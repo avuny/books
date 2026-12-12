@@ -302,6 +302,52 @@ async function snapVariants(
 // real; the remaining two `test.fixme` journeys still need that same enable/arrange
 // treatment before they can be lifted.
 
+/**
+ * Arrange one viewer journey state in its own organization. The
+ * unlinked and linked states are separate tests (#1410): together
+ * they measured 94.2s against Playwright's 90s test budget, while
+ * every API request answered correctly. Splitting the states keeps
+ * every assertion and capture below, with each test comfortably
+ * inside the budget instead of depending on runner speed.
+ */
+async function arrangeViewer(
+  request: APIRequestContext,
+  account: Account,
+): Promise<{
+  org: Awaited<ReturnType<typeof createOrganization>>
+  member: Account
+  other: EmployeeListItem
+  otherName: string
+}> {
+  const org = await createOrganization(request, account)
+  await enableHrModulesForE2E(org.id, ["hr_core"])
+  const other = await createEmployee(request, account, org.id, {
+    firstNameEn: `E2E ${uniqueId()}`,
+    lastNameEn: "Other",
+    firstNameAr: "موظف",
+    lastNameAr: "آخر",
+    nationalId: "12345678901234",
+    birthDate: "1990-05-01",
+    hireDate: "2026-01-05",
+  })
+  const otherName = `${other.firstNameEn} ${other.lastNameEn}`
+
+  // Register BEFORE inviting (see inviteMemberWithGrants): an
+  // invitation for an unregistered identifier never auto-links.
+  const viewerRoleId = await getViewerRoleId(request, account, org.id)
+  const identifier = `e2e-viewer-${uniqueId()}@example.com`
+  const member = await registerAccount(request, identifier)
+  const invitation = await inviteMember(
+    request,
+    account,
+    org.id,
+    identifier,
+    viewerRoleId,
+  )
+  await acceptInvitation(request, member, invitation.id)
+  return { org, member, other, otherName }
+}
+
 test.describe("hr employees (real browser, real API, real database)", () => {
   test("with HR disabled the sidebar has no Employees entry, the list is empty, and create is rejected", async ({
     signedInPage: page,
@@ -484,41 +530,19 @@ test.describe("hr employees (real browser, real API, real database)", () => {
   // Viewer scope (#464 scoped grants): the Viewer role holds plain
   // read/list on employee but no `hr_scope` grant and no
   // read_sensitive/create/terminate, so the live resolver narrows it
-  // to its own linked employee row. One journey sequences the two
-  // states in order — first unlinked (nothing visible), then linked
-  // (exactly its own row, sensitive fields masked) — so the empty
-  // and 404 states are photographed before the link exists.
-  test("a viewer sees only its own linked employee, with no create or terminate buttons and sensitive fields masked", async ({
+  // to its own linked employee row. The unlinked and linked states
+  // are separate tests with separate organizations/members (#1410
+  // test-budget split); together they exceeded the 90s cap even
+  // though every request answered correctly.
+  test("an unlinked viewer sees no employees and another employee detail is hidden", async ({
     signedInPage: page,
     account,
     request,
   }, testInfo) => {
-    const org = await createOrganization(request, account)
-    await enableHrModulesForE2E(org.id, ["hr_core"])
-    const other = await createEmployee(request, account, org.id, {
-      firstNameEn: `E2E ${uniqueId()}`,
-      lastNameEn: "Other",
-      firstNameAr: "موظف",
-      lastNameAr: "آخر",
-      nationalId: "12345678901234",
-      birthDate: "1990-05-01",
-      hireDate: "2026-01-05",
-    })
-    const otherName = `${other.firstNameEn} ${other.lastNameEn}`
-
-    // Register BEFORE inviting (see inviteMemberWithGrants): an
-    // invitation for an unregistered identifier never auto-links.
-    const viewerRoleId = await getViewerRoleId(request, account, org.id)
-    const identifier = `e2e-viewer-${uniqueId()}@example.com`
-    const member = await registerAccount(request, identifier)
-    const invitation = await inviteMember(
+    const { org, member, other, otherName } = await arrangeViewer(
       request,
       account,
-      org.id,
-      identifier,
-      viewerRoleId,
     )
-    await acceptInvitation(request, member, invitation.id)
 
     // Unlinked own scope: the list answers empty and the other
     // employee's detail is a scope 404, not a permission refusal.
@@ -608,6 +632,19 @@ test.describe("hr employees (real browser, real API, real database)", () => {
         await expect(variantPage.getByText("12345678901234")).toHaveCount(0)
       },
     )
+    await memberPage.close()
+  })
+
+  test("a viewer sees only its own linked employee, with no create or terminate buttons and sensitive fields masked", async ({
+    signedInPage: page,
+    account,
+    request,
+  }, testInfo) => {
+    const { org, member, other, otherName } = await arrangeViewer(
+      request,
+      account,
+    )
+    const memberPage = await pageAs(page, member)
 
     // Link the viewer to its own employee row; a second, unlinked
     // employee (`other`, above) stays invisible.

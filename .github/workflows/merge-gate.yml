@@ -328,6 +328,19 @@ jobs:
               notes.push(`${required.length} required check(s) present and successful`)
             }
 
+            // 1c. Commit authorship (#1203, the gate half of the owner's policy on #884). The rule
+            //     lives in `.github/scripts/commit-identity.cjs`: it reads the author and committer
+            //     field of every commit in `base..head`, checks them against the App that opened the
+            //     pull request and its agent label, reads who applied an exception label from the
+            //     timeline, and never prints an address. In its own file because this script is at
+            //     GitHub's 21,000-character limit for a workflow's expressions, and because a rule
+            //     that can be exercised alone is a rule that stays exercised.
+            const root = process.env.GITHUB_WORKSPACE || process.cwd()
+            const { checkCommitIdentity } = require(`${root}/.github/scripts/commit-identity.cjs`)
+            const identity = await checkCommitIdentity({ github, owner, repo, number, pr })
+            fails.push(...identity.fails)
+            notes.push(...identity.notes)
+
             // 2. A record has to exist on this head, from a bot App that reviews, and not the author.
             const botLogin = /^avuny-agent-\d{3}\[bot\]$/
             const formal = reviews.filter(
