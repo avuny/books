@@ -437,6 +437,59 @@ describe("expenses service", () => {
       expect(again.error).toBe(ExpenseErrorCode.HR_EXPENSE_CLAIM_INVALID_STATE)
     })
 
+    it("#1425: a create-only member can submit and cancel their draft claim; neither create nor update is refused", async () => {
+      const t = setup()
+      const created = await t.service.createExpenseClaim(
+        ACTOR,
+        ORG,
+        createClaimInput
+      )
+      expect(created.success).toBe(true)
+      if (!created.success) throw new Error("create failed")
+      // Self-service role: create + list, no update.
+      t.permissions.deny("update:hr-expense-claim")
+      const submitted = await t.service.submitExpenseClaim(
+        ACTOR,
+        ORG,
+        created.data.id
+      )
+      expect(submitted.success).toBe(true)
+      if (!submitted.success) throw new Error("submit failed")
+      expect(submitted.data.status).toBe("SUBMITTED")
+
+      const second = await t.service.createExpenseClaim(
+        ACTOR,
+        ORG,
+        createClaimInput
+      )
+      expect(second.success).toBe(true)
+      if (!second.success) throw new Error("create failed")
+      const cancelled = await t.service.cancelExpenseClaim(
+        ACTOR,
+        ORG,
+        second.data.id,
+        {}
+      )
+      expect(cancelled.success).toBe(true)
+
+      const third = await t.service.createExpenseClaim(
+        ACTOR,
+        ORG,
+        createClaimInput
+      )
+      expect(third.success).toBe(true)
+      if (!third.success) throw new Error("create failed")
+      t.permissions.deny("create:hr-expense-claim")
+      const refused = await t.service.submitExpenseClaim(
+        ACTOR,
+        ORG,
+        third.data.id
+      )
+      expect(refused.success).toBe(false)
+      if (refused.success) throw new Error("expected failure")
+      expect(refused.error).toBe(RoleErrorCode.ROLE_PERMISSION_DENIED)
+    })
+
     it("refuses self-approval (H12, 403)", async () => {
       const t = setup()
       const claim = await submittedClaim(t)
