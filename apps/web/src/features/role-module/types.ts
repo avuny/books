@@ -21,3 +21,22 @@ export type PermissionGroup = {
 }
 
 export type RoleScope = "all" | "system" | "custom"
+
+/** One mode the organization may grant, as the editor needs it. */
+export type RoleModeOption = {
+  id: string
+  label: { en: string; ar: string }
+  isDefault: boolean
+  applicationKey: string
+  versionNumber: number | null
+  order: number
+  /** Stored grants on a retired id stay valid but cannot be newly granted. */
+  retired: boolean
+}
+
+/** The organization's mode catalog, with the source that answered it. */
+export type RoleModeCatalog = {
+  modes: RoleModeOption[]
+  /** `catalog` = the organization's assignments answered; `fallback` = the read failed. */
+  modeSource: "catalog" | "fallback"
+}
