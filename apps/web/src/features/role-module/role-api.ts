@@ -42,6 +42,9 @@ const NO_ROLES: RoleListItemDto[] = []
 const NO_GROUPS: PermissionGroup[] = []
 const NO_MODES: RoleModeOption[] = []
 
+/** The envelope the role routes answer with (`{ success, data }`). */
+type ModeCatalogEnvelope = { success: boolean; data: RoleModeCatalogResponse }
+
 export function normalizeStatement(s: {
   effect?: "allow" | "deny" | string
   resource: string
@@ -224,11 +227,18 @@ export function useRoleOptions(orgId: string) {
 export function useRoleModeCatalog(orgId: string) {
   const query = useQuery({
     queryKey: ["role", "mode-catalog", orgId],
-    queryFn: () =>
-      customInstance<RoleModeCatalogResponse>({
+    // The server answers `{ success, data }` (`role-mode-catalog.route.ts` returns
+    // `c.json({ success: true, data: result.data })`), the same envelope every generated function in
+    // `apps/web/src/api/index.ts` hands back to its callers. Reading the envelope as if it were the
+    // payload made `normalizeModeCatalog` iterate `undefined`, which took the dialog down once the
+    // request started succeeding.
+    queryFn: async () => {
+      const envelope = await customInstance<ModeCatalogEnvelope>({
         url: roleModeCatalogUrl(orgId),
         method: "GET",
-      }),
+      })
+      return envelope?.data ?? null
+    },
     enabled: Boolean(orgId),
     staleTime: 60_000,
   })
@@ -241,7 +251,9 @@ export function useRoleModeCatalog(orgId: string) {
   return {
     catalog,
     modes: catalog?.modes ?? NO_MODES,
-    modeSource: catalog?.modeSource ?? null,
+    // A payload this build cannot read is the same situation as a read that failed: say so rather
+    // than let a missing list look like an organization with no modes.
+    modeSource: catalog?.modeSource ?? (query.isError ? "fallback" : null),
     isLoading: query.isLoading,
     isError: query.isError,
   }

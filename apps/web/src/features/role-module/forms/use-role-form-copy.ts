@@ -65,8 +65,9 @@ export function useRolePermissionsOptions(orgId: string): RolePermissionsOptions
     })),
     // A failed read is not an empty catalog: the screen has to say the list could not be read
     // rather than tell an editor the organization owns no modes, which would invite it to strip
-    // grants on the next save.
-    modeSource: modes.isError ? "fallback" : modes.modeSource,
+    // grants on the next save. The hook already reports "fallback" for a read that failed or a
+    // payload it could not read, so this only carries that through.
+    modeSource: modes.modeSource,
     modesLoading: modes.isLoading,
   }
 }
