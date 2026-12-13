@@ -19,14 +19,11 @@ name: Costing migration rehearsal
 on:
   # GitHub fires `schedule` and accepts `workflow_dispatch` only for a workflow that exists on the
   # default branch, and this repo's default is `main`. Until an authorised release puts this file
-  # there, both of those triggers are inert - the workflow is not even registered, and a dispatch
-  # returns 404. The push trigger is what gives the job its first real run: it fires the moment this
-  # file reaches `dev`, against a real dev database rather than a fixture on someone's laptop.
-  push:
-    branches: [dev]
+  # there, both triggers are inert: the workflow is not even registered, and a dispatch against any
+  # other ref returns 404. That is stated in the PR body rather than worked around with a trigger
+  # that fires from a branch.
   schedule:
-    # 03:20 UTC, an hour after the dev nightly, so the two do not compete for runners. Live once the
-    # file is on `main`.
+    # 03:20 UTC, an hour after the dev nightly, so the two do not compete for runners.
     - cron: "20 3 * * *"
   workflow_dispatch:
     inputs:
@@ -35,6 +32,12 @@ on:
         type: choice
         options: [correctness, volume, both]
         default: both
+
+# One run at a time per ref: two overlapping dispatches would stack two 40-minute matrices against
+# the job cap for a job that gates nothing.
+concurrency:
+  group: costing-rehearsal-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
