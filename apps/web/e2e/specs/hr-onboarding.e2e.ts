@@ -1324,7 +1324,7 @@ test.describe("hr onboarding (real browser, real API, real database)", () => {
     // (D-ONB-3 — no auto-valuation). Hand-calculated: earnings
     // 50000 + 25000 = 75000, recoveries 10000, net 65000,
     // unrecovered 0.
-    const salaryLine = await createSettlementLine(
+    await createSettlementLine(
       request,
       account,
       org.id,
