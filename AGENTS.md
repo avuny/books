@@ -407,8 +407,8 @@ Every inventory-tracked item is batch-tracked (`is_batch_tracked` follows `is_in
 
 ## Rules that stop a class of defect
 
-Three rules, each from a defect that shipped green. The long version of the first two lives in
-`docs/ops/ui-captures.md`; the third has no long version because the rule is the whole of it.
+Each of these comes from a defect that shipped green. The long version of the first two lives in
+`docs/ops/ui-captures.md`; the others have no long version because the rule is the whole of it.
 
 - **Alias every column in a select that reads more than one table.** A join that selects `id`, `name`
   or any other column from both sides returns duplicate column names, the driver keeps the last one,
@@ -425,3 +425,11 @@ Three rules, each from a defect that shipped green. The long version of the firs
 - **A capture waits for a specific element or a specific response, never for the network to be
   quiet.** `waitForLoadState("networkidle")` never resolves on a page that polls, so it burns the
   whole test timeout instead of failing (#1015).
+
+- **A generated file is regenerated, never hand-edited, and CI now proves it.** `apps/web/src/routeTree.gen.ts`,
+  `packages/contracts/src/index.ts` and the contracts `exports` map are committed files, and the `unit`
+  job regenerates them and fails on any diff (#1469, landed as #1483). Run
+  `node ./scripts/generate-routes.mjs` in `apps/web` and `pnpm --filter @avuny/contracts barrel:generate`,
+  then commit the output. A red `Unit tests` on a change that added a route or a contracts module is
+  usually this and nothing else. Never "fix" it by editing the generated file: the next regeneration
+  reverts it.
