@@ -248,16 +248,26 @@ jobs:
       # a stale tree, and `routeTree.gen.ts` has been rotated by hand twice in a day (#1324, #1374),
       # each rotation moving a branch head and voiding a record. Both generators are seconds, need no
       # database, and produce no diff on a clean tree today, so the first run of this step cannot
-      # fail. The diff is scoped to the generated files on purpose: an unscoped `git diff` would also
-      # fail on anything an earlier step happened to write, which is not what this check is for.
-      - run: node ./scripts/generate-routes.mjs
-        working-directory: apps/web
-      - run: pnpm --filter @avuny/contracts barrel:generate
-      - run: >-
-          git diff --exit-code --
-          apps/web/src/routeTree.gen.ts
-          packages/contracts/src/index.ts
-          packages/contracts/package.json
+      # fail.
+      #
+      # This compares `git status` before and after the generators rather than running
+      # `git diff --exit-code` on their output, because diff sees tracked changes only: a generator
+      # that started emitting a *new* file would make the check go quiet instead of red (#1483
+      # review). Taking the status either side of the generators also means a tree an earlier step
+      # already dirtied is not a failure, since only what these two generators change is compared.
+      - name: Generated files are current
+        run: |
+          before=$(git status --porcelain=v1 --untracked-files=all)
+          ( cd apps/web && node ./scripts/generate-routes.mjs )
+          pnpm --filter @avuny/contracts barrel:generate
+          after=$(git status --porcelain=v1 --untracked-files=all)
+          if [ "$before" != "$after" ]; then
+            echo "::error::A generated file is not what its generator produces. Regenerate and commit."
+            echo "--- git status before ---"; echo "${before:-(clean)}"
+            echo "--- git status after ---";  echo "${after:-(clean)}"
+            git --no-pager diff
+            exit 1
+          fi
 
       # The merge gate decides whether a pull request may merge, so its rules are
       # tested rather than trusted. This reads the workflow file and runs its
