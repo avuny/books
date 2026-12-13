@@ -1025,15 +1025,18 @@ async function captureRoleDialogs(
   browser: import("@playwright/test").Browser,
   base: Base
 ) {
-  const { api, account, organization } = base
-  const seed = await seedRoleForDialog(api, account, organization.id)
+  // The populated organization, not the fresh one: the Mode Access rows come from the
+  // organization's assigned Business Application, and a fresh organization has none — the first
+  // run of this group photographed the empty state, which is a real state but not the change.
+  const { api, account, populated } = base
+  const seed = await seedRoleForDialog(api, account, populated.id)
   const step = STEP_TIMEOUT_MS
   const dialogs = [
     {
       extra: EXTRA_CAPTURES.roleCreateDialog,
       titleKey: "create.title",
       open: async (page: import("@playwright/test").Page, create: string) => {
-        await page.goto(`${WEB_URL}/organization/${organization.id}/roles`, {
+        await page.goto(`${WEB_URL}/organization/${populated.id}/roles`, {
           waitUntil: "load",
         })
         await page
@@ -1047,7 +1050,7 @@ async function captureRoleDialogs(
       titleKey: "update.title",
       open: async (page: import("@playwright/test").Page, _create: string, edit: string) => {
         await page.goto(
-          `${WEB_URL}/organization/${organization.id}/roles/${seed.roleId}`,
+          `${WEB_URL}/organization/${populated.id}/roles/${seed.roleId}`,
           { waitUntil: "load" }
         )
         await page
