@@ -1088,6 +1088,7 @@ async function captureRoleDialogs(
     {
       extra: EXTRA_CAPTURES.roleCreateDialog,
       titleKey: "create.title",
+      submitKey: "create.submitLabel",
       open: async (page: import("@playwright/test").Page, create: string) => {
         await page.goto(`${WEB_URL}/organization/${populated.id}/roles`, {
           waitUntil: "load",
@@ -1101,6 +1102,7 @@ async function captureRoleDialogs(
     {
       extra: EXTRA_CAPTURES.roleUpdateDialog,
       titleKey: "update.title",
+      submitKey: "update.submitLabel",
       open: async (page: import("@playwright/test").Page, _create: string, edit: string) => {
         await page.goto(
           `${WEB_URL}/organization/${populated.id}/roles/${seed.roleId}`,
@@ -1139,7 +1141,7 @@ async function captureRoleDialogs(
             line: `mode-catalog body ${body.length} bytes: ${body.slice(0, 300)}`,
           })
         )
-        for (const { extra, titleKey, open } of dialogs) {
+        for (const { extra, titleKey, submitKey, open } of dialogs) {
           console.log(`role dialogs ${where}: ${extra.screen}`)
           await open(page, copyFor("actions.create"), copyFor("actions.edit"))
           const dialog = page.getByRole("dialog")
@@ -1158,6 +1160,19 @@ async function captureRoleDialogs(
           ).toBeVisible({ timeout: step })
           await section.scrollIntoViewIfNeeded({ timeout: step })
           await page.waitForTimeout(400)
+          // The dialog scrolls, so on a 390px screen the submit button starts below the fold. The
+          // picture cannot show that it is reachable, so this asserts it: scroll it into view and
+          // require it to be visible. A modal form whose action cannot be reached is not a
+          // limitation to document, it is a bug.
+          await dialog
+            .getByRole("button", { name: copyFor(submitKey), exact: false })
+            .first()
+            .scrollIntoViewIfNeeded({ timeout: step })
+          await expect(
+            dialog.getByRole("button", { name: copyFor(submitKey), exact: false }).first()
+          ).toBeVisible({ timeout: step })
+          await section.scrollIntoViewIfNeeded({ timeout: step })
+          await page.waitForTimeout(200)
           const file = `${locale}-${scheme}-${viewportName}-${extra.screen}.png`
           await page.screenshot({ path: resolve(OUT, file) })
           const { size } = await stat(resolve(OUT, file))

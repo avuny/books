@@ -68,7 +68,12 @@ export function RolePermissionsField({
           {copy.empty}
         </p>
       ) : (
-        <div className="grid max-h-72 gap-3 overflow-y-auto pe-1">
+        // No inner scroll: the dialog already scrolls (`RoleDialog` sets max-h-[90dvh]
+        // overflow-y-auto), and a capped list inside a scrolling dialog clipped the last
+        // permission group mid-row at the point the Mode Access section begins. In the
+        // captures that read as the new section overlapping the Members card, and on a
+        // 390px screen it hid that group entirely.
+        <div className="grid gap-3">
           {groups.map((group) => (
             <PermissionGroupCard
               key={group.resource}
