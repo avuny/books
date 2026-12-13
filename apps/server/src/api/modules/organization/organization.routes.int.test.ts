@@ -119,6 +119,36 @@ describe("organization routes (integration)", () => {
     })
   })
 
+  describe("missing geo reference data (#1455)", () => {
+    it("maps a currency with no reference row to 422 naming the field, not a bare 500", async () => {
+      const owner = await createUser(t.app)
+      expectFailure(
+        await owner.api.post("/organizations", {
+          json: {
+            code: `ref-missing-${Date.now()}`,
+            name: "Reference Missing Co",
+            defaultCurrency: "ZZZ",
+            timezone: "UTC",
+            ownerUsername: "ref-missing-owner",
+          },
+        }),
+        422,
+        "ORGANIZATION_REFERENCE_MISSING"
+      )
+    })
+
+    it("maps an update to a timezone with no reference row to the same 422", async () => {
+      const { owner, org } = await createUserWithOrganization(t.app)
+      expectFailure(
+        await owner.api.patch(`/organizations/${org.id}`, {
+          json: { timezone: "Nowhere/Special" },
+        }),
+        422,
+        "ORGANIZATION_REFERENCE_MISSING"
+      )
+    })
+  })
+
   describe("input validation", () => {
     it("rejects a malformed body with 422 and field details", async () => {
       const owner = await createUser(t.app)

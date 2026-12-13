@@ -16,6 +16,7 @@ const rawErrorMap = {
   ORGANIZATION_NOT_FOUND: errors.ORGANIZATION_NOT_FOUND,
   ORGANIZATION_FORBIDDEN: errors.ORGANIZATION_FORBIDDEN,
   ORGANIZATION_NAME_TAKEN: errors.ORGANIZATION_NAME_TAKEN,
+  ORGANIZATION_REFERENCE_MISSING: errors.ORGANIZATION_REFERENCE_MISSING,
 } as const
 
 const updateOrganizationErrorMap = rawErrorMap as Record<
@@ -51,6 +52,9 @@ export const updateOrganizationRoute = ({ service, requireAuth }: RouteDeps) => 
       404: jsonError("Organization not found", [Code.ORGANIZATION_NOT_FOUND]),
       409: jsonError("Organization name already taken", [
         Code.ORGANIZATION_NAME_TAKEN,
+      ]),
+      422: jsonError("A referenced value is missing", [
+        Code.ORGANIZATION_REFERENCE_MISSING,
       ]),
       ...globalErrorResponses,
     },
