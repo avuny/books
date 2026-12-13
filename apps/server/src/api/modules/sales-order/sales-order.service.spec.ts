@@ -457,9 +457,12 @@ describe("SalesOrderService", () => {
       expect(!res.success && res.error).toBe("TAX_CLASS_UNRESOLVED")
     })
 
-    it("writes only a status new code may write, never TAX_UNKNOWN", async () => {
-      // TAX_UNKNOWN is history only: it marks rows that predate the column, where the stored evidence cannot
-      // say which of the other two applied. A write path that produced it would invent history.
+    it("a classification write never produces TAX_UNKNOWN", async () => {
+      // TAX_UNKNOWN is history only: it marks rows that predate the column, where the stored evidence cannot say
+      // which of the other two applied. The invariant is about the classification write, not about the column:
+      // the classifier always answers TAXED or NOT_CONFIGURED, so an order line can never be stamped UNKNOWN. An
+      // inheriting write is different - an invoice from a pre-migration order line carries UNKNOWN through, and
+      // that is covered in the sales-invoice spec.
       for (const answer of [{ kind: "TAXED" as const, taxCodeId: null }, { kind: "NOT_CONFIGURED" as const }]) {
         overrides = { taxClassification: { resolve: async () => answer } }
         const po = await createDraft()

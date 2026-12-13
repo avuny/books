@@ -434,6 +434,22 @@ describe("sales invoice service", () => {
       expect(res.data.lines[0]).toMatchObject({ documentTaxStatus: "TAX_NOT_CONFIGURED" })
     })
 
+    it("carries TAX_UNKNOWN through unchanged from an order line written before the column existed", async () => {
+      // The mixed-age path: an order line backfilled to TAX_UNKNOWN, invoiced after the migration. Inheritance is
+      // not classification, so the invoice repeats UNKNOWN rather than deciding one of the two outcomes for it -
+      // and it must never be upgraded to TAX_NOT_CONFIGURED on the way through, which would turn a fact nobody
+      // recorded into a false statement.
+      const historical = deliveryLine({
+        orderLine: { ...deliveryLine().orderLine, documentTaxStatus: "TAX_UNKNOWN" } as any,
+      })
+      const { service } = setup({ lines: [historical] })
+      const res = await service.createFromDelivery(ACTOR, ORG, "dl-1", { invoiceDate: "2026-12-02" })
+      expect(res.success).toBe(true)
+      if (!res.success) return
+      expect(res.data.lines[0]).toMatchObject({ documentTaxStatus: "TAX_UNKNOWN" })
+      expect(res.data.lines[0]!.documentTaxStatus).not.toBe("TAX_NOT_CONFIGURED")
+    })
+
     it("prices a code line at the invoice date and keeps the code on the invoice line", async () => {
       const tax = fakeTax()
       const { service } = setup({ tax, lines: [coded(VAT)] })
