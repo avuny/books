@@ -364,14 +364,27 @@ jobs:
       - name: API integration tests (run alone)
         if: matrix.shard == 1
         run: |
-          files=$(node scripts/int-shard-plan.mjs --exclusive | tr '\n' ' ')
+          files=$(node scripts/int-shard-plan.mjs --exclusive)
           if [ -z "$(echo "$files" | tr -d ' ')" ]; then
             echo "No files are listed as exclusive; nothing to run here."
             exit 0
           fi
-          echo "Alone: $(echo "$files" | wc -w) test files"
-          pnpm --filter @avuny/books-server exec vitest run --project integration $files \
-            --reporter=default --reporter=json --outputFile.json=int-report-exclusive.json
+          echo "Alone: $(echo "$files" | wc -w) test file(s), one process each"
+          # One process per file, not one process for all of them. Two exclusive files in a single
+          # run are not alone: the entitlements default-plan file mutates a global the product reads
+          # while it creates an organization, and the P1-04 rehearsal resets the schema mid-run
+          # (#1406), so whichever ran second took the other's data away and it failed with
+          # "relation plans does not exist" for a reason that had nothing to do with it.
+          status=0
+          index=0
+          while IFS= read -r file; do
+            [ -z "$file" ] && continue
+            index=$((index + 1))
+            echo "--- $file"
+            pnpm --filter @avuny/books-server exec vitest run --project integration "$file" \
+              --reporter=default --reporter=json --outputFile.json="int-report-exclusive-${index}.json" || status=1
+          done <<< "$files"
+          exit $status
         env:
           LOCAL_NEON_WS_PORT: "5433"
 
