@@ -17,8 +17,16 @@
 name: Costing migration rehearsal
 
 on:
+  # GitHub fires `schedule` and accepts `workflow_dispatch` only for a workflow that exists on the
+  # default branch, and this repo's default is `main`. Until an authorised release puts this file
+  # there, both of those triggers are inert - the workflow is not even registered, and a dispatch
+  # returns 404. The push trigger is what gives the job its first real run: it fires the moment this
+  # file reaches `dev`, against a real dev database rather than a fixture on someone's laptop.
+  push:
+    branches: [dev]
   schedule:
-    # 03:20 UTC, an hour after the dev nightly, so the two do not compete for runners.
+    # 03:20 UTC, an hour after the dev nightly, so the two do not compete for runners. Live once the
+    # file is on `main`.
     - cron: "20 3 * * *"
   workflow_dispatch:
     inputs:
