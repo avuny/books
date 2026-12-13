@@ -1511,6 +1511,90 @@ test("capture the tenant app: draft leave and expense submit actions", async () 
 })
 
 /**
+ * #1478: the New review dialog with the Employee picker open. The field
+ * used to be a plain text input bound to a UUID schema, so a real name
+ * came back "Invalid UUID" and no employee-options request was ever made.
+ * The shot is taken only once the seeded active employee is a visible
+ * option in the open list, so a dialog without a working picker fails
+ * here instead of photographing the bug.
+ */
+async function capturePerformanceReviewCreateDialog(
+  browser: import("@playwright/test").Browser,
+  base: Base
+) {
+  const { api, account, organization } = base
+  const seed = await seedPerformanceDialogs(api, account, organization.id)
+  const step = STEP_TIMEOUT_MS
+  const extra = EXTRA_CAPTURES.performanceReviewCreateDialog
+  for (const locale of LOCALES) {
+    const copyFor = copyLocale("performance", locale)
+    for (const scheme of SCHEMES) {
+      for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
+        const where = `${locale} ${scheme} ${viewportName}`
+        const context = await browser.newContext({
+          viewport,
+          colorScheme: scheme,
+          reducedMotion: "reduce",
+          locale: locale === "ar" ? "ar" : "en-US",
+        })
+        await context.addInitScript(
+          ({ token, lng }) => {
+            localStorage.setItem("accessToken", token)
+            localStorage.setItem("i18nextLng", lng)
+          },
+          { token: account.accessToken, lng: locale }
+        )
+        const page = await context.newPage()
+        console.log(`performance create dialog ${where}: ${extra.screen}`)
+        await page.goto(
+          `${WEB_URL}/organization/${organization.id}/hr/reviews`,
+          { waitUntil: "load" }
+        )
+        await page
+          .getByRole("button", { name: copyFor("actions.create"), exact: true })
+          .first()
+          .click({ timeout: step })
+        const dialog = page.getByRole("dialog")
+        await expect(dialog).toBeVisible({ timeout: step })
+        await expect(
+          dialog.getByText(copyFor("review.create.title"), { exact: true }).first()
+        ).toBeVisible({ timeout: step })
+        await dialog.locator('[id="employeeId"]').click({ timeout: step })
+        await expect(
+          page.getByRole("option", { name: seed.employeeName })
+        ).toBeVisible({ timeout: step })
+        await page.waitForTimeout(400)
+        const file = `${locale}-${scheme}-${viewportName}-${extra.screen}.png`
+        await page.screenshot({ path: resolve(OUT, file) })
+        const { size } = await stat(resolve(OUT, file))
+        shots.push({
+          file,
+          screen: extra.screen,
+          locale,
+          scheme,
+          viewport: viewportName,
+          bytes: size,
+        })
+        console.log(
+          `captured ${locale} ${scheme} ${viewportName} ${extra.screen} (${size} bytes)`
+        )
+        await context.close()
+      }
+    }
+  }
+}
+
+test("capture the tenant app: performance review create dialog", async () => {
+  test.setTimeout(GROUP_TIMEOUT_MS)
+  await mkdir(OUT, { recursive: true })
+  const base = await arrangeBase()
+  const browser = await chromium.launch()
+  await capturePerformanceReviewCreateDialog(browser, base)
+  await browser.close()
+  await base.api.dispose()
+})
+
+/**
  * Last, so it lists whatever the groups above actually produced. A group that failed names itself
  * in the run; the index then shows which images are missing instead of implying a complete set.
  */

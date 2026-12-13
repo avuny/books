@@ -301,6 +301,13 @@ export const EXTRA_CAPTURES = {
     screen: "expense-claim-detail-draft",
     combos: ALL_COMBOS,
   },
+  // #1478: the New review dialog with the Employee picker open on the
+  // seeded active employee — before the fix this field was a plain text
+  // input that rejected a real name as Invalid UUID.
+  performanceReviewCreateDialog: {
+    screen: "performance-review-create-dialog",
+    combos: ALL_COMBOS,
+  },
   dashboardOwner: { screen: "dashboard-owner", combos: DESKTOP_COMBOS },
   dashboardViewer: { screen: "dashboard-viewer", combos: DESKTOP_COMBOS },
   modulesBlocked: { screen: "modules-blocked", combos: ONE_COMBO },
