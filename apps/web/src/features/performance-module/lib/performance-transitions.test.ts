@@ -16,7 +16,9 @@ import {
   canEditReview,
   canEditReviewCycle,
   canEditReviewTemplate,
+  canOpenReviewCycle,
   canRespondFeedbackRequest,
+  reviewTransitionAction,
 } from "./performance-transitions.js"
 
 describe("performance transitions", () => {
@@ -45,6 +47,9 @@ describe("performance transitions", () => {
     expect(canEditReviewCycle("CLOSED")).toBe(false)
     expect(canDeleteReviewCycle("OPEN")).toBe(true)
     expect(canDeleteReviewCycle("CLOSED")).toBe(false)
+    expect(canOpenReviewCycle("DRAFT")).toBe(true)
+    expect(canOpenReviewCycle("OPEN")).toBe(false)
+    expect(canOpenReviewCycle("CLOSED")).toBe(false)
     expect(canCloseReviewCycle("OPEN")).toBe(true)
     expect(canCloseReviewCycle("DRAFT")).toBe(false)
     expect(canCloseReviewCycle("CLOSED")).toBe(false)
@@ -79,6 +84,24 @@ describe("performance transitions", () => {
     expect(allowedReviewStatusTargets("SUBMITTED")).toEqual(["REVIEWED"])
     expect(allowedReviewStatusTargets("REVIEWED")).toEqual([])
     expect(allowedReviewStatusTargets("CLOSED")).toEqual([])
+  })
+
+  it("reviews name their forward header action per status (#1353)", () => {
+    expect(reviewTransitionAction("DRAFT")).toEqual({
+      action: "start",
+      target: "IN_PROGRESS",
+    })
+    expect(reviewTransitionAction("IN_PROGRESS")).toEqual({
+      action: "submit",
+      target: "SUBMITTED",
+    })
+    expect(reviewTransitionAction("SUBMITTED")).toEqual({
+      action: "markReviewed",
+      target: "REVIEWED",
+    })
+    // REVIEWED moves only through the close endpoint; CLOSED is terminal.
+    expect(reviewTransitionAction("REVIEWED")).toBeNull()
+    expect(reviewTransitionAction("CLOSED")).toBeNull()
   })
 
   it("feedback responds only while INVITED; revisions only for CLOSED reviews", () => {

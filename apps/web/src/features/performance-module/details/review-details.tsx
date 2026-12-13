@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { Trash2, X } from "lucide-react"
+import { ArrowRight, Trash2, X } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
 import { Button } from "@workspace/ui/components/button"
@@ -11,6 +11,7 @@ import {
   canCloseReview,
   canDeleteReview,
   canEditReview,
+  reviewTransitionAction,
 } from "../lib/performance-transitions.js"
 import { usePerformanceLabels } from "../lib/use-performance-labels.js"
 import {
@@ -24,7 +25,11 @@ import {
 } from "../performance-api.js"
 import type { ReviewSectionResponse } from "../types.js"
 import { FeedbackRequestList } from "../list/index.js"
-import { CloseReviewDialog, ReviewButton } from "../forms/index.js"
+import {
+  CloseReviewDialog,
+  ReviewButton,
+  ReviewTransitionDialog,
+} from "../forms/index.js"
 
 export type ReviewDetailsProps = {
   orgId: string
@@ -76,6 +81,7 @@ function SectionList({
 export function ReviewDetails({ orgId, reviewId, onBack }: ReviewDetailsProps) {
   const { t } = useTranslation("performance")
   const [showClose, setShowClose] = useState(false)
+  const [showTransition, setShowTransition] = useState(false)
   const [showDelete, setShowDelete] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
 
@@ -119,6 +125,8 @@ export function ReviewDetails({ orgId, reviewId, onBack }: ReviewDetailsProps) {
         .map((label) => `${label.value}: ${label.label}`)
         .join(" · ")
     : null
+
+  const transition = reviewTransitionAction(review.status)
 
   return (
     <div className="flex flex-col gap-4">
@@ -233,6 +241,17 @@ export function ReviewDetails({ orgId, reviewId, onBack }: ReviewDetailsProps) {
         {abilities.canUpdateReview && canEditReview(review.status) ? (
           <ReviewButton orgId={orgId} review={review} />
         ) : null}
+        {abilities.canUpdateReview && transition ? (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setShowTransition(true)}
+          >
+            <ArrowRight className="size-4 rtl:rotate-180" aria-hidden />
+            {t(`review.transition.${transition.action}.submitLabel`)}
+          </Button>
+        ) : null}
         {abilities.canCloseReview && canCloseReview(review.status) ? (
           <Button
             type="button"
@@ -332,6 +351,17 @@ export function ReviewDetails({ orgId, reviewId, onBack }: ReviewDetailsProps) {
         )}
       </div>
 
+      {transition ? (
+        <ReviewTransitionDialog
+          orgId={orgId}
+          reviewId={review.id}
+          action={transition.action}
+          target={transition.target}
+          open={showTransition}
+          onOpenChange={setShowTransition}
+          onSuccess={() => setShowTransition(false)}
+        />
+      ) : null}
       <CloseReviewDialog
         orgId={orgId}
         reviewId={review.id}

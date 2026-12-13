@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { Trash2, X } from "lucide-react"
+import { ArrowRight, Trash2, X } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
 import { Button } from "@workspace/ui/components/button"
@@ -11,6 +11,7 @@ import {
   canCloseReviewCycle,
   canDeleteReviewCycle,
   canEditReviewCycle,
+  canOpenReviewCycle,
 } from "../lib/performance-transitions.js"
 import { usePerformanceLabels } from "../lib/use-performance-labels.js"
 import {
@@ -22,6 +23,7 @@ import {
 import { CalibrationGrid, ReviewList, ReviewTemplateList } from "../list/index.js"
 import {
   CloseReviewCycleDialog,
+  OpenReviewCycleDialog,
   ReviewCycleButton,
 } from "../forms/index.js"
 import { ReviewTemplateDetails } from "./review-template-details.js"
@@ -51,6 +53,7 @@ export function ReviewCycleDetails({
   const [tab, setTab] = useState<ReviewCycleTab>("templates")
   const [templateId, setTemplateId] = useState<string | null>(null)
   const [showClose, setShowClose] = useState(false)
+  const [showOpen, setShowOpen] = useState(false)
   const [showDelete, setShowDelete] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
 
@@ -164,6 +167,18 @@ export function ReviewCycleDetails({
         canEditReviewCycle(cycle.status) ? (
           <ReviewCycleButton orgId={orgId} cycle={cycle} />
         ) : null}
+        {abilities.canUpdateReviewCycle &&
+        canOpenReviewCycle(cycle.status) ? (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setShowOpen(true)}
+          >
+            <ArrowRight className="size-4 rtl:rotate-180" aria-hidden />
+            {t("reviewCycle.open.submitLabel")}
+          </Button>
+        ) : null}
         {abilities.canCloseReviewCycle &&
         canCloseReviewCycle(cycle.status) ? (
           <Button
@@ -239,6 +254,13 @@ export function ReviewCycleDetails({
         <CalibrationGrid orgId={orgId} cycleId={cycle.id} />
       )}
 
+      <OpenReviewCycleDialog
+        orgId={orgId}
+        cycleId={cycle.id}
+        open={showOpen}
+        onOpenChange={setShowOpen}
+        onSuccess={() => setShowOpen(false)}
+      />
       <CloseReviewCycleDialog
         orgId={orgId}
         cycleId={cycle.id}

@@ -269,6 +269,17 @@ export const EXTRA_CAPTURES = {
     screen: "performance-review-edit-dialog",
     combos: ALL_COMBOS,
   },
+  // #1353: the named transition actions on the detail headers — a
+  // SUBMITTED review offers Mark as reviewed, a DRAFT cycle offers
+  // Open cycle; neither needed the Edit dialog any more.
+  performanceReviewDetailTransition: {
+    screen: "performance-review-detail-transition",
+    combos: ALL_COMBOS,
+  },
+  performanceReviewCycleDetailOpen: {
+    screen: "performance-review-cycle-detail-open",
+    combos: ALL_COMBOS,
+  },
   dashboardOwner: { screen: "dashboard-owner", combos: DESKTOP_COMBOS },
   dashboardViewer: { screen: "dashboard-viewer", combos: DESKTOP_COMBOS },
   modulesBlocked: { screen: "modules-blocked", combos: ONE_COMBO },
