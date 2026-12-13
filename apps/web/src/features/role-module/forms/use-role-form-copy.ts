@@ -30,6 +30,7 @@ export function useRoleFormCopy(mode: "create" | "update"): RoleFormCopy {
         empty: t("modeAccess.empty"),
         fallback: t("modeAccess.fallback"),
         retired: t("modeAccess.retired"),
+        wildcardDeny: t("modeAccess.wildcardDeny"),
         state: {
           inherit: t("modeAccess.states.inherit"),
           allow: t("modeAccess.states.allow"),
@@ -44,7 +45,7 @@ export function useRoleFormCopy(mode: "create" | "update"): RoleFormCopy {
 
 /** Permission catalog + localized labels for the permissions field. */
 export function useRolePermissionsOptions(orgId: string): RolePermissionsOptions {
-  const { t, i18n } = useTranslation("role")
+  const { i18n } = useTranslation("role")
   const { groups, isLoading } = usePermissionGroups()
   const { getResourceLabel, getActionLabel } = usePermissionLabels()
   const modes = useRoleModeCatalog(orgId)

@@ -31,6 +31,8 @@ export type RoleModeAccessCopy = {
   /** The catalog read failed and the build's registry is being shown instead. */
   fallback: string
   retired: string
+  /** Shown on a row whose mode is closed by a role-wide rule, beside the disabled Allow. */
+  wildcardDeny: string
   state: {
     inherit: string
     allow: string

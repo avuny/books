@@ -1,5 +1,6 @@
 import { Checkbox } from "@workspace/ui/components/checkbox"
 import { modeAccessState, setModeAccess } from "@avuny/contracts"
+import type { PermissionStatement } from "@avuny/contracts"
 import { Skeleton } from "@workspace/ui/components/skeleton"
 import { cn } from "@workspace/ui/lib/utils"
 
@@ -161,6 +162,20 @@ function PermissionGroupCard({
   )
 }
 
+/**
+ * What the row's select shows for a computed state.
+ *
+ * A wildcard state has no scoped statement of its own, so the control shows the effect the server
+ * will apply rather than the absence that produced it: `wildcard-deny` reads as Deny, and the Allow
+ * option is disabled beside it with the reason, because offering a choice the server ignores is the
+ * silent no-op this section exists to avoid.
+ */
+export function displayState(state: string): "inherit" | "allow" | "deny" {
+  if (state === "deny" || state === "wildcard-deny") return "deny"
+  if (state === "allow" || state === "wildcard-allow") return "allow"
+  return "inherit"
+}
+
 interface ModeAccessRowsProps {
   copy: RolePermissionsFieldCopy
   rows: RoleModeRowOption[]
@@ -194,17 +209,23 @@ function ModeAccessRows({
 }: ModeAccessRowsProps) {
   if (isLoading) return null
 
+  // The editor's statements arrive as the API's DTO, whose `resource` and `action` are plain
+  // strings; the shared helpers take the typed statement. Narrowing once here keeps every call
+  // below honest instead of casting each result.
+  const asStatements = (list: PermissionStatementDto[]): PermissionStatement[] =>
+    list.map((s) => ({
+      effect: s.effect,
+      resource: s.resource as PermissionStatement["resource"],
+      action: s.action as PermissionStatement["action"],
+      resourceId: s.resourceId,
+    }))
+
   const choose = (modeId: string, raw: string) => {
     const choice = raw === "allow" || raw === "deny" ? raw : "inherit"
-    onChange(setModeAccess(value, modeId, choice) as PermissionStatementDto[])
+    onChange(setModeAccess(asStatements(value), modeId, choice))
   }
 
-  const shownState = (modeId: string) => {
-    const state = modeAccessState(value, modeId)
-    if (state === "deny" || state === "wildcard-deny") return "deny"
-    if (state === "allow" || state === "wildcard-allow") return "allow"
-    return "inherit"
-  }
+  const shownState = (modeId: string) => modeAccessState(asStatements(value), modeId)
 
   return (
     <div className="grid gap-2 rounded-lg border border-border p-3">
@@ -238,15 +259,25 @@ function ModeAccessRows({
                   </span>
                 ) : null}
               </span>
+              {shownState(row.id) === "wildcard-deny" ? (
+                <p className="basis-full text-xs text-muted-foreground">
+                  {copy.modes.wildcardDeny}
+                </p>
+              ) : null}
               <select
                 className="h-8 rounded-md border border-input bg-background px-2 text-sm"
                 aria-label={row.label}
-                value={shownState(row.id)}
+                value={displayState(shownState(row.id))}
                 disabled={disabled || row.retired}
                 onChange={(e) => choose(row.id, e.target.value)}
               >
                 <option value="inherit">{copy.modes.state.inherit}</option>
-                <option value="allow">{copy.modes.state.allow}</option>
+                <option
+                  value="allow"
+                  disabled={shownState(row.id) === "wildcard-deny"}
+                >
+                  {copy.modes.state.allow}
+                </option>
                 <option value="deny">{copy.modes.state.deny}</option>
               </select>
             </li>
