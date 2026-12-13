@@ -6,7 +6,7 @@
 | Author   | Avuny-Bot-008                                                                                         |
 | Baseline | `dev` at `8d3159c6` (2026-12-07). Section 4 re-verified at `f7278c98` and section 12 at `b004aa71` (both 2026-12-11). |
 | Type     | Read-only audit. No schema, migration, API or code change. Nothing here was run against any database. |
-| Status   | Revision 7 for review. Not a gate sign-off. OD-1 to OD-9 are answered (section 9); the handler-level audit (B0-05) is recorded in section 6, the transfer-costing evidence (B0-07) in section 12, and B0-05's route-level matrix in section 11. Revision 6 closed B0-05 with a per-module category matrix over 756 route declarations on `dev` `df002263`; revision 7 turns B0-08's design into a read-only run sheet of nine statements written against verified columns, explicitly unrun because no database has been named. The B0-07 database evidence is merged on `dev`; the B0 acceptance packet as a whole is not signed off. |
+| Status   | Revision 8 for review. Not a gate sign-off. OD-1 to OD-9 are answered (section 9); the handler-level audit (B0-05) is recorded in section 6, the transfer-costing evidence (B0-07) in section 12, and B0-05's route-level matrix in section 11. Revision 7 turned B0-08's design into a read-only run sheet of nine statements; revision 8 adds output 5, the multi-warehouse document query, written against the line columns of eight document families at `dev` `cd23509c`. None of it has been run: no database has been named. The B0-07 database evidence is merged on `dev`; the B0 acceptance packet as a whole is not signed off. |
 
 This file is the evidence base for B1 (#658). Policy stays in [SPEC.md](./SPEC.md) and [Shared ERP Foundations](../../architecture/SHARED-ERP-FOUNDATIONS.md). This file adds what the repository holds today, by path, and the gaps between that and the policy. Every claim cites a file in `dev`. A statement marked **Gap** is a difference between code and policy. A statement marked **Decision** needs the owner.
 
@@ -278,6 +278,74 @@ order by b.status;
 ```
 
 **The one query left unwritten, deliberately.** Output 5 of the design — posted documents whose lines use more than one warehouse — spans the sales, purchasing and assembly line tables. Writing it here without reading each of those schemas at this baseline would mean inventing column names in a document whose whole value is that its statements run. It is the next piece of B0-08 work, and it needs the same treatment as the nine above: read the line tables, then write the union.
+
+### B0-08: output 5, the multi-warehouse document query (revision 4, unrun)
+
+**Status: unrun, like the rest of the run sheet.** No database has been named. This is the one statement revision 3 deliberately left out, now written against columns verified at `dev` `cd23509c`.
+
+The design asks for *posted documents whose lines use more than one warehouse*, because those are the documents a per-warehouse branch assignment cannot attribute cleanly — the G1 finding. Every family carries `warehouse_id` on its **lines**, not only on its header, and this reads the line columns rather than the header so a document whose lines were entered against different warehouses is visible even when the header looks single-warehouse.
+
+Columns verified at this baseline: `sales_order_lines.warehouse_id` and `sales_order_lines.sales_order_id`; `sales_delivery_lines.warehouse_id`, `.sales_delivery_id`; `sales_return_lines.warehouse_id` (nullable), `.sales_return_id`; `purchase_order_lines.warehouse_id`, `.purchase_order_id`; `purchase_receipt_lines.warehouse_id`, `.purchase_receipt_id`; `purchase_return_lines.warehouse_id`, `.purchase_return_id`; `assembly_order_components.warehouse_id`, `.assembly_order_id`; `assembly_order_outputs.warehouse_id`, `.assembly_order_id`. Every parent has `org_id` and a `status` column, and the assembly header carries its own `warehouse_id` for comparison.
+
+```sql
+with doc_lines as (
+  select 'sales_order' as kind, l.sales_order_id as doc_id, o.status::text as status, l.warehouse_id
+    from sales_order_lines l join sales_orders o on o.id = l.sales_order_id
+   where o.org_id = :org
+  union all
+  select 'sales_delivery', l.sales_delivery_id, d.status::text, l.warehouse_id
+    from sales_delivery_lines l join sales_deliveries d on d.id = l.sales_delivery_id
+   where d.org_id = :org
+  union all
+  select 'sales_return', l.sales_return_id, r.status::text, l.warehouse_id
+    from sales_return_lines l join sales_returns r on r.id = l.sales_return_id
+   where r.org_id = :org and l.warehouse_id is not null
+  union all
+  select 'purchase_order', l.purchase_order_id, o.status::text, l.warehouse_id
+    from purchase_order_lines l join purchase_orders o on o.id = l.purchase_order_id
+   where o.org_id = :org
+  union all
+  select 'purchase_receipt', l.purchase_receipt_id, r.status::text, l.warehouse_id
+    from purchase_receipt_lines l join purchase_receipts r on r.id = l.purchase_receipt_id
+   where r.org_id = :org
+  union all
+  select 'purchase_return', l.purchase_return_id, r.status::text, l.warehouse_id
+    from purchase_return_lines l join purchase_returns r on r.id = l.purchase_return_id
+   where r.org_id = :org
+  union all
+  select 'assembly_component', c.assembly_order_id, a.status::text, c.warehouse_id
+    from assembly_order_components c join assembly_orders a on a.id = c.assembly_order_id
+   where a.org_id = :org
+  union all
+  select 'assembly_output', x.assembly_order_id, a.status::text, x.warehouse_id
+    from assembly_order_outputs x join assembly_orders a on a.id = x.assembly_order_id
+   where a.org_id = :org
+)
+select kind, status, count(*) as documents_with_more_than_one_warehouse
+from (
+  select kind, doc_id, status, count(distinct warehouse_id) as warehouses
+    from doc_lines
+   group by kind, doc_id, status
+) d
+where warehouses > 1
+group by kind, status
+order by kind, status;
+```
+
+**Two readings of the same query**, both worth running: grouped by `kind, status` for the summary above, and the document ids themselves for the ones that need a person to look at them:
+
+```sql
+-- same CTE, then:
+select kind, status, doc_id, count(distinct warehouse_id) as warehouses
+  from doc_lines
+ group by kind, status, doc_id
+having count(distinct warehouse_id) > 1
+ order by kind, warehouses desc, doc_id;
+```
+
+**What this query cannot tell you.** It shows where attribution is ambiguous; it does not decide which warehouse a document belongs to. Section 4 already records the authoritative source per document type — for these families it is the line's own warehouse, and a document with lines in two warehouses has two answers. That is the finding, not a defect in the query.
+
+**Not covered here, deliberately.** Documents that are posted through a movement rather than a document line (adjustments, transfers) are already covered by queries 3 and 4, which count movements per warehouse. `sales_invoice_lines` and `sales_credit_note` lines carry no warehouse of their own and take it from the delivery or the order they settle, so they are not separate rows here — adding them would double-count the same ambiguity.
 
 **What a run would produce, and what it would not.** These statements produce the per-organization picture the design asks for. They do not decide anything: a preflight failure blocks the B2 migration for that organization (section 7) and nothing else, and no output from this sheet is a branch assignment.
 
