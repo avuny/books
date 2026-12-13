@@ -1023,6 +1023,117 @@ test("capture the tenant app: performance edit dialogs", async () => {
 })
 
 /**
+ * #1353: the named transition actions. A SUBMITTED review's detail
+ * header must offer Mark as reviewed and a DRAFT cycle's detail header
+ * must offer Open cycle — before the fix both moves existed only as
+ * the single unnamed option in the Edit dialog's Status select. The
+ * shot is taken only once that button is visible, so a header without
+ * the action fails instead of photographing the bug.
+ */
+async function capturePerformanceTransitionActions(
+  browser: import("@playwright/test").Browser,
+  base: Base
+) {
+  const { api, account, organization } = base
+  const seed = await seedPerformanceDialogs(api, account, organization.id)
+  const step = STEP_TIMEOUT_MS
+  const screens = [
+    {
+      extra: EXTRA_CAPTURES.performanceReviewDetailTransition,
+      actionKey: "review.transition.markReviewed.submitLabel",
+      open: async (
+        page: import("@playwright/test").Page,
+        _copyFor: (key: string) => string
+      ) => {
+        await page.goto(
+          `${WEB_URL}/organization/${organization.id}/hr/reviews/${seed.reviewId}`,
+          { waitUntil: "load" }
+        )
+      },
+    },
+    {
+      extra: EXTRA_CAPTURES.performanceReviewCycleDetailOpen,
+      actionKey: "reviewCycle.open.submitLabel",
+      open: async (
+        page: import("@playwright/test").Page,
+        copyFor: (key: string) => string
+      ) => {
+        await page.goto(
+          `${WEB_URL}/organization/${organization.id}/hr/reviews`,
+          { waitUntil: "load" }
+        )
+        await page
+          .getByRole("tab", { name: copyFor("list.reviewCycles.title") })
+          .click({ timeout: step })
+        await page
+          .getByText(seed.draftCycleName, { exact: true })
+          .first()
+          .click({ timeout: step })
+      },
+    },
+  ] as const
+  for (const locale of LOCALES) {
+    const copyFor = copyLocale("performance", locale)
+    for (const scheme of SCHEMES) {
+      for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
+        const where = `${locale} ${scheme} ${viewportName}`
+        const context = await browser.newContext({
+          viewport,
+          colorScheme: scheme,
+          reducedMotion: "reduce",
+          locale: locale === "ar" ? "ar" : "en-US",
+        })
+        await context.addInitScript(
+          ({ token, lng }) => {
+            localStorage.setItem("accessToken", token)
+            localStorage.setItem("i18nextLng", lng)
+          },
+          { token: account.accessToken, lng: locale }
+        )
+        const page = await context.newPage()
+        for (const { extra, actionKey, open } of screens) {
+          console.log(`performance transitions ${where}: ${extra.screen}`)
+          await open(page, copyFor)
+          const action = page.getByRole("button", {
+            name: copyFor(actionKey),
+            exact: true,
+          })
+          await expect(action).toBeVisible({ timeout: step })
+          await action.scrollIntoViewIfNeeded({ timeout: step })
+          await page.waitForTimeout(400)
+          const file = `${locale}-${scheme}-${viewportName}-${extra.screen}.png`
+          await page.screenshot({ path: resolve(OUT, file) })
+          const { size } = await stat(resolve(OUT, file))
+          shots.push({
+            file,
+            screen: extra.screen,
+            locale,
+            scheme,
+            viewport: viewportName,
+            bytes: size,
+          })
+          console.log(
+            `captured ${locale} ${scheme} ${viewportName} ${extra.screen} (${size} bytes)`
+          )
+        }
+        await context.close()
+      }
+    }
+  }
+}
+
+test("capture the tenant app: performance transition actions", async () => {
+  test.setTimeout(GROUP_TIMEOUT_MS)
+  await mkdir(OUT, { recursive: true })
+  const base = await arrangeBase()
+  const browser = await chromium.launch()
+  await capturePerformanceTransitionActions(browser, base)
+  await browser.close()
+  await base.api.dispose()
+})
+
+
+/**
  * Last, so it lists whatever the groups above actually produced. A group that failed names itself
  * in the run; the index then shows which images are missing instead of implying a complete set.
  */

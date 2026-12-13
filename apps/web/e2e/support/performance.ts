@@ -46,6 +46,7 @@ export interface PerformanceDialogSeed {
   goalId: string
   goalTitle: string
   cycleName: string
+  draftCycleName: string
   reviewId: string
 }
 
@@ -133,5 +134,29 @@ export async function seedPerformanceDialogs(
     throw new Error(`seeded review is ${submittedReview.status}, not SUBMITTED`)
   }
 
-  return { goalId: goal.id, goalTitle, cycleName, reviewId: review.id }
+  // #1353: a second cycle left DRAFT, so its detail header carries the
+  // named Open action the transition captures photograph.
+  const draftCycleName = `Capture Draft Cycle ${uniqueId()}`
+  const draftCycle = await call<{ status: string }>(
+    request,
+    account,
+    "POST",
+    cycles,
+    {
+      name: draftCycleName,
+      periodStart: "2026-01-01",
+      periodEnd: "2026-12-31",
+    }
+  )
+  if (draftCycle.status !== "DRAFT") {
+    throw new Error(`seeded draft cycle is ${draftCycle.status}, not DRAFT`)
+  }
+
+  return {
+    goalId: goal.id,
+    goalTitle,
+    cycleName,
+    draftCycleName,
+    reviewId: review.id,
+  }
 }
