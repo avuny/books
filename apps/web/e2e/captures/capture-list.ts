@@ -280,6 +280,16 @@ export const EXTRA_CAPTURES = {
     screen: "performance-review-cycle-detail-open",
     combos: ALL_COMBOS,
   },
+  // #1425 (#1477): the draft leave-request and expense-claim details,
+  // seeded DRAFT so the header Submit/Cancel actions are in the picture.
+  leaveRequestDetailDraft: {
+    screen: "leave-request-detail-draft",
+    combos: ALL_COMBOS,
+  },
+  expenseClaimDetailDraft: {
+    screen: "expense-claim-detail-draft",
+    combos: ALL_COMBOS,
+  },
   dashboardOwner: { screen: "dashboard-owner", combos: DESKTOP_COMBOS },
   dashboardViewer: { screen: "dashboard-viewer", combos: DESKTOP_COMBOS },
   modulesBlocked: { screen: "modules-blocked", combos: ONE_COMBO },
