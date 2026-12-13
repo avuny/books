@@ -19,6 +19,7 @@ const toLineDto = (l: SalesInvoiceLineDetailRow): SalesInvoiceLineDto => ({
   discountAmount: String(l.discountAmount),
   netAmount: String(l.netAmount),
   taxRateBps: l.taxRateBps,
+  documentTaxStatus: l.documentTaxStatus,
   taxCodeId: l.taxCodeId ?? null,
   taxRateVersionId: l.taxRateVersionId ?? null,
   taxAmount: String(l.taxAmount),

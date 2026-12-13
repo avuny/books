@@ -23,6 +23,7 @@ const deliveryLine = (over: Partial<InvoiceableDeliveryLine> = {}): InvoiceableD
       discountAmount: 10000,
       lineNetAmount: 90000,
       taxRateBps: 1400,
+      documentTaxStatus: "TAX_RESOLVED",
     },
     invoicedBaseQty: "0",
     ...over,
@@ -419,6 +420,19 @@ describe("sales invoice service", () => {
     }
     const coded = (code: string) =>
       deliveryLine({ orderLine: { ...deliveryLine().orderLine, taxCodeId: code, taxRateBps: 0, taxAmount: 0 } as any })
+
+    it("carries the order line's document tax status instead of recomputing it", async () => {
+      // The invoice says what the order said (#1390). The order line here was written when the organization had
+      // no tax configuration, so the invoice line must repeat that rather than resolve again at the invoice date.
+      const unconfigured = deliveryLine({
+        orderLine: { ...deliveryLine().orderLine, documentTaxStatus: "TAX_NOT_CONFIGURED" } as any,
+      })
+      const { service } = setup({ lines: [unconfigured] })
+      const res = await service.createFromDelivery(ACTOR, ORG, "dl-1", { invoiceDate: "2026-12-02" })
+      expect(res.success).toBe(true)
+      if (!res.success) return
+      expect(res.data.lines[0]).toMatchObject({ documentTaxStatus: "TAX_NOT_CONFIGURED" })
+    })
 
     it("prices a code line at the invoice date and keeps the code on the invoice line", async () => {
       const tax = fakeTax()
