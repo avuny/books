@@ -29,7 +29,7 @@ export async function seedRoleForDialog(
   orgId: string
 ): Promise<RoleDialogSeed> {
   const roleName = `Capture role ${uniqueId()}`
-  const res = await request.fetch(`${API_URL}/api/organizations/${orgId}/roles`, {
+  const res = await request.fetch(`${API_URL}/api/roles/organizations/${orgId}/roles`, {
     method: "POST",
     data: {
       name: roleName,
