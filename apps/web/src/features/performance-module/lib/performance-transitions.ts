@@ -23,6 +23,18 @@ export function canDeleteGoal(status: GoalStatus): boolean {
   return status === "DRAFT"
 }
 
+/**
+ * Edit-dialog status options (#1352): the record's current status
+ * first, then the legal targets, so the select opens on the current
+ * value instead of the placeholder. Re-selecting the current status
+ * sends no status (the mappers strip it).
+ */
+export function goalStatusOptions(
+  status: GoalStatus,
+): readonly GoalStatus[] {
+  return [status, ...allowedGoalStatusTargets(status)]
+}
+
 export function allowedGoalStatusTargets(
   status: GoalStatus,
 ): readonly GoalStatus[] {
@@ -50,6 +62,12 @@ export function canDeleteReviewCycle(status: ReviewCycleStatus): boolean {
 /** Cycle close moves OPEN → CLOSED (D-PERF-4); DRAFT opens via PATCH. */
 export function canCloseReviewCycle(status: ReviewCycleStatus): boolean {
   return status === "OPEN"
+}
+
+export function reviewCycleStatusOptions(
+  status: ReviewCycleStatus,
+): readonly ReviewCycleStatus[] {
+  return [status, ...allowedReviewCycleStatusTargets(status)]
 }
 
 export function allowedReviewCycleStatusTargets(
@@ -96,6 +114,12 @@ export function canDeleteReview(
 /** Review close moves REVIEWED → CLOSED and enforces R1 (D-PERF-4). */
 export function canCloseReview(status: ReviewStatus): boolean {
   return status === "REVIEWED"
+}
+
+export function reviewStatusOptions(
+  status: ReviewStatus,
+): readonly ReviewStatus[] {
+  return [status, ...allowedReviewStatusTargets(status)]
 }
 
 export function allowedReviewStatusTargets(

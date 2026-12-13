@@ -7,6 +7,7 @@ import {
 
 import type {
   CreateReviewCycleInput,
+  ReviewCycleStatus,
   UpdateReviewCycleInput,
 } from "../types.js"
 
@@ -65,13 +66,14 @@ export function getUpdateReviewCycleDefaults(input: {
   periodStart: string
   periodEnd: string
   templateId: string | null
+  status: ReviewCycleStatus
 }): UpdateReviewCycleFormInput {
   return {
     name: input.name,
     periodStart: input.periodStart,
     periodEnd: input.periodEnd,
     templateId: input.templateId ?? "",
-    status: undefined,
+    status: input.status,
   }
 }
 
@@ -87,12 +89,13 @@ export function toCreateReviewCycleInput(
 
 export function toUpdateReviewCycleInput(
   values: UpdateReviewCycleFormValues,
+  currentStatus: ReviewCycleStatus,
 ): UpdateReviewCycleInput {
   return {
     name: values.name,
     periodStart: values.periodStart,
     periodEnd: values.periodEnd,
     templateId: values.templateId === "" ? null : values.templateId,
-    status: values.status,
+    status: values.status === currentStatus ? undefined : values.status,
   }
 }

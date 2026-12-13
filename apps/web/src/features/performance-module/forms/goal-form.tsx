@@ -154,9 +154,9 @@ export type UpdateGoalFormProps = {
 }
 
 // UI + validation only. No i18n, API, auth or navigation knowledge.
-// Status moves through PATCH (D-PERF-17); the select offers only the
-// legal targets from the current status, and CLOSED is never offered
-// (it is reached through the close endpoint only).
+// Status moves through PATCH (D-PERF-17); the select opens on the
+// current status and offers the legal targets from it (#1352), and
+// CLOSED is never offered (close endpoint only).
 export function UpdateGoalForm({
   copy,
   defaultValues,
