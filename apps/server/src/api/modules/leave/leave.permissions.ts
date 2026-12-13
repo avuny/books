@@ -9,6 +9,9 @@ import type { PermissionKey } from "@avuny/contracts"
  *
  * Requests are never deleted (H8): a request ends CANCELLED, so there
  * is no DELETE key for hr-leave-request. The ledger has no create/update
+ * Submit / cancel run under create OR update (#1425) so a
+ * create-only self-service member can submit their own draft;
+ * editing stays update-only. The ledger has no create/update
  * keys of its own: rows are written by approval (USAGE), accrual
  * (ACCRUAL) and the adjust endpoint, all under `adjust:hr-leave-ledger`.
  */
