@@ -1,3 +1,4 @@
+import { useMemo } from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useForm } from "react-hook-form"
 
@@ -12,7 +13,7 @@ import {
 } from "@workspace/ui/blocks/form"
 
 import {
-  ShiftAssignmentFormSchema,
+  shiftAssignmentFormSchema,
   type ShiftAssignmentFormInput,
   type ShiftAssignmentFormValues,
 } from "./attendance-form-schema.js"
@@ -52,8 +53,16 @@ export function ShiftAssignmentForm({
   isPending,
   errorMessage,
 }: ShiftAssignmentFormProps) {
-  const form = useForm<ShiftAssignmentFormInput, unknown, ShiftAssignmentFormValues>({
-    resolver: zodResolver(ShiftAssignmentFormSchema),
+  const schema = useMemo(
+    () => shiftAssignmentFormSchema(copy.validation),
+    [copy.validation]
+  )
+  const form = useForm<
+    ShiftAssignmentFormInput,
+    unknown,
+    ShiftAssignmentFormValues
+  >({
+    resolver: zodResolver(schema),
     defaultValues,
   })
 
