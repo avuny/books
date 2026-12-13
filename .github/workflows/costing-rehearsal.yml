@@ -86,6 +86,12 @@ jobs:
             exit 1
           fi
 
+      # The job exists to diagnose a migration. When it fails because the database did not come up,
+      # the log that says why is currently thrown away with the container - this keeps it.
+      - name: Database logs
+        if: failure()
+        run: docker compose -f apps/server/docker-compose.test.yml logs --no-color
+
       - name: Rehearsal (${{ matrix.profile }})
         env:
           LOCAL_NEON_WS_PORT: "5433"
