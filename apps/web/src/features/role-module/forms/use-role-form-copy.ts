@@ -63,7 +63,10 @@ export function useRolePermissionsOptions(orgId: string): RolePermissionsOptions
       isDefault: m.isDefault,
       retired: m.retired,
     })),
-    modeSource: modes.modeSource,
+    // A failed read is not an empty catalog: the screen has to say the list could not be read
+    // rather than tell an editor the organization owns no modes, which would invite it to strip
+    // grants on the next save.
+    modeSource: modes.isError ? "fallback" : modes.modeSource,
     modesLoading: modes.isLoading,
   }
 }
