@@ -228,7 +228,10 @@ function ModeAccessRows({
   const shownState = (modeId: string) => modeAccessState(asStatements(value), modeId)
 
   return (
-    <div className="grid gap-2 rounded-lg border border-border p-3">
+    <div
+      className="grid gap-2 rounded-lg border border-border p-3"
+      data-testid="role-mode-access"
+    >
       <div className="grid gap-1">
         <p className="text-sm font-medium text-foreground">{copy.modes.label}</p>
         <p className="text-xs text-muted-foreground">{copy.modes.description}</p>

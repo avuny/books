@@ -1088,14 +1088,16 @@ async function captureRoleDialogs(
           await expect(
             dialog.getByText(copyFor(titleKey), { exact: true }).first()
           ).toBeVisible({ timeout: step })
-          // The claim under review: the Mode Access section is rendered with its own heading.
+          // The claim under review: the Mode Access section itself is on screen. Its heading reads
+          // "Workspaces", which is also the label of the `mode` permission card beside it, so the
+          // first run of this group scrolled to the card and photographed a dialog without the
+          // section in frame. The test id is the unambiguous handle.
+          const section = dialog.getByTestId("role-mode-access")
+          await expect(section).toBeVisible({ timeout: step })
           await expect(
-            dialog.getByText(copyFor("modeAccess.title"), { exact: true }).first()
+            section.getByText(copyFor("modeAccess.description"), { exact: true })
           ).toBeVisible({ timeout: step })
-          await dialog
-            .getByText(copyFor("modeAccess.title"), { exact: true })
-            .first()
-            .scrollIntoViewIfNeeded({ timeout: step })
+          await section.scrollIntoViewIfNeeded({ timeout: step })
           await page.waitForTimeout(400)
           const file = `${locale}-${scheme}-${viewportName}-${extra.screen}.png`
           await page.screenshot({ path: resolve(OUT, file) })
