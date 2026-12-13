@@ -482,9 +482,12 @@ function runAuditTree({ sql = {}, meta = {}, journal = JOURNAL, args = [] }) {
 
 /**
  * The same fixture split across two migrations: 0000 builds the table without
- * `score`, 0001 adds the column, the check and the indexes. Applying both, in
- * either order of the two phases, has to reach SNAPSHOT - so a rehearsal that
- * silently skips 0001 fails the comparison instead of passing quietly.
+ * `score`, 0001 adds the column, the check and the indexes. Both phases land in
+ * the same empty PGlite in journal order, so applying them split and applying
+ * them whole reach the same schema by construction - the split cannot diverge
+ * from from-scratch, and these tests do not claim it can. What they cover is the
+ * split itself: tag resolution, the no-op notice, and the loud failure on an
+ * unknown tag.
  */
 const SPLIT_JOURNAL = {
   version: "7",
@@ -524,15 +527,15 @@ const SPLIT_TREE = {
 
 test("--from: the pending migrations apply on top of the baseline and compare clean", () => {
   const result = runAuditTree({ ...SPLIT_TREE, args: ["--from", "0000"] })
-  assert.equal(result.status, 0, "the upgrade rehearsal should compare clean:\n" + result.stdout + result.stderr)
-  assert.ok(result.stdout.includes("upgrade rehearsal"), "expected the rehearsal line in:\n" + result.stdout)
+  assert.equal(result.status, 0, "the split run should compare clean:\n" + result.stdout + result.stderr)
+  assert.ok(result.stdout.includes("journal split at"), "expected the split line in:\n" + result.stdout)
   assert.ok(result.stdout.includes("0000_test"), "expected the baseline tag in:\n" + result.stdout)
 })
 
 test("--from: the same tree still passes from scratch, so the test above measures the baseline path", () => {
   const result = runAuditTree(SPLIT_TREE)
   assert.equal(result.status, 0, "from-scratch on the split fixture should pass:\n" + result.stdout + result.stderr)
-  assert.ok(!result.stdout.includes("upgrade rehearsal"), "no rehearsal line without --from:\n" + result.stdout)
+  assert.ok(!result.stdout.includes("journal split at"), "no split line without --from:\n" + result.stdout)
 })
 
 test("--from: the baseline tag can be given as a full tag instead of an index", () => {
@@ -548,8 +551,8 @@ test("--from: an unknown baseline fails and says what it matched", () => {
 
 test("--from: a baseline that is the last entry says so instead of implying an upgrade ran", () => {
   const result = runAuditTree({ ...SPLIT_TREE, args: ["--from", "0001"] })
-  assert.equal(result.status, 0, "a no-op rehearsal should still compare:\n" + result.stdout + result.stderr)
-  assert.ok(result.stdout.includes("nothing to rehearse"), "expected the no-op notice in:\n" + result.stdout)
+  assert.equal(result.status, 0, "a no-op split should still compare:\n" + result.stdout + result.stderr)
+  assert.ok(result.stdout.includes("no pending migrations after 0001_add_score"), "expected the no-op notice in:\n" + result.stdout)
 })
 
 test("--from: a missing value fails rather than falling back to from-scratch", () => {

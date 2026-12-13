@@ -296,22 +296,27 @@ jobs:
       # hand-written migration drifting from the schema (#937).
       - run: pnpm --filter @avuny/db db:audit-schema
 
-      # The upgrade rehearsal (#1492). The run above starts from an empty
-      # database, which is what a new database needs and not what production is:
-      # production is a database with rows in the tables the pending migrations
-      # alter, and a migration can be correct from empty and wrong from a
-      # populated older state. This applies `main`'s journal first, then the rest
-      # of this branch's migrations on top of it, and compares the result against
-      # the same newest snapshot. The baseline is read from main's own journal so
-      # it follows the release baseline instead of being a number to remember to
-      # bump. A branch that is behind main's journal fails here with "matched 0
-      # journal entries" rather than silently rehearsing nothing.
+      # A branch-behind-main check, not an upgrade check (#1496, and the real
+      # rehearsal is #1497). This reads `main`'s journal tail and splits the
+      # apply at it. Both phases land in the same empty PGlite in journal order,
+      # so the run is identical to the from-scratch run above by construction -
+      # what it proves is that main's tail resolves to exactly one entry inside
+      # this branch's journal, and where the split falls. A branch that does not
+      # contain main's tail fails here with "matched 0 journal entries" instead
+      # of passing as if the upgrade had been rehearsed.
       - name: Read main's journal tail
         id: baseline
         run: |
-          git fetch --depth=1 origin main
+          if ! git fetch --depth=1 origin main; then
+            echo "::error::could not fetch origin/main, so the baseline check cannot run - that is the fetch failing, not a journal mismatch"
+            exit 1
+          fi
           tag=$(git show origin/main:packages/db/drizzle/meta/_journal.json \
             | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const e=JSON.parse(s).entries;console.log(e[e.length-1].tag)})')
+          if [ -z "$tag" ]; then
+            echo "::error::read main's journal but found no entries, so there is no baseline to split at"
+            exit 1
+          fi
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "main journal tail: $tag"
       - run: pnpm --filter @avuny/db run db:audit-schema -- --from "${{ steps.baseline.outputs.tag }}"

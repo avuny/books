@@ -68,21 +68,24 @@ const snapshots = readdirSync(META).filter((f) => f.endsWith("_snapshot.json")).
 const snapshot = JSON.parse(readFileSync(join(META, snapshots[snapshots.length - 1]), "utf8"))
 
 /**
- * `--from <idx|tag>`: apply the journal up to and including that entry, then
- * apply the rest on top of it. The default run proves the migrations build the
- * schema from nothing, which is what a new database needs and not what a
- * database with rows in it needs. A migration can be correct from empty and
- * wrong from a populated older state, so the upgrade path is its own check
- * (#1492).
+ * `--from <idx|tag>`: splits the apply at a journal entry and reports how many
+ * statements fall on each side of the split.
  *
- * The comparison below is unchanged by the flag: it still runs against the
- * newest snapshot. The only thing the flag changes is the state the remaining
- * migrations are applied to.
+ * What this does NOT do, written here so the next reader does not inherit the
+ * wrong idea: both phases run into the same empty PGlite, in journal order, so
+ * the two slices concatenate to the whole journal and the run is identical to
+ * the from-scratch run by construction. It cannot reach a different schema, so
+ * it cannot catch a migration that is correct from empty and wrong from a
+ * populated older state - the tables the pending migrations alter hold no rows
+ * in either run.
  *
- * The baseline entry's own snapshot is not compared. Fifteen journal entries
- * have no committed snapshot, so requiring one would fail on the real tree for
- * reasons unrelated to the migrations. The check is that the baseline applies,
- * that the rest applies on top of it, and that the result is the schema.
+ * What it does prove: that the named entry resolves to exactly one journal
+ * entry inside this branch's journal, and where the split falls. The
+ * schema-drift job uses that as a branch-behind-main check - it reads main's
+ * journal tail and fails loudly when this branch does not contain it.
+ *
+ * The rehearsal that would prove the upgrade is #1497: the pending migrations
+ * applied on top of a copy with rows in the tables they touch.
  */
 function fail(message) {
   console.error(message)
@@ -768,7 +771,7 @@ for (const [phase, entries] of phases.entries()) {
   }
 }
 if (baseline !== null && phases[1].length === 0) {
-  console.log("nothing to rehearse: " + baseline.tag + " is the last journal entry")
+  console.log("no pending migrations after " + baseline.tag + ": this run is the from-scratch run")
 }
 
 const columns = (await db.query(`
@@ -1078,7 +1081,7 @@ console.log(
     Object.keys(snapshotTables).length + " tables against " + snapshots[snapshots.length - 1] +
     (baseline === null
       ? ""
-      : " (upgrade rehearsal: " + appliedBaseline + " statements to reach " + baseline.tag + ", " +
+      : " (journal split at " + baseline.tag + ": " + appliedBaseline + " statements before it, " +
         (applied - appliedBaseline) + " on top of it)")
 )
 if (divergences.length === 0) {
