@@ -716,6 +716,75 @@ async function snap(page: Page, testInfo: TestInfo, name: string) {
   })
 }
 
+/**
+ * The settlement approver: list/read/approve on settlements plus
+ * employee read, and scope_all because the member is not linked to
+ * an employee row (#464 — without it they resolve own-unlinked and
+ * cannot read rows for the journey employee).
+ */
+async function inviteSettlementApprover(
+  request: APIRequestContext,
+  account: Account,
+  orgId: string,
+): Promise<Account> {
+  return inviteMemberWithGrants(
+    request,
+    account,
+    orgId,
+    [
+      { resource: "hr_final_settlement", action: "list" },
+      { resource: "hr_final_settlement", action: "read" },
+      { resource: "hr_final_settlement", action: "approve" },
+      { resource: "employee", action: "list" },
+      { resource: "employee", action: "read" },
+      { resource: "hr_scope", action: "scope_all" },
+    ],
+    "Settlement-approver",
+  )
+}
+
+/**
+ * A DRAFT settlement in the unrecovered state phase 1 of the
+ * settlement journey proves line by line: salary 50000 + bonus 30000
+ * earnings, loan recovery -90000, so net -10000 and unrecovered
+ * 10000. Phase 2 arranges it directly instead of replaying phase 1.
+ */
+async function arrangeUnrecoveredSettlement(
+  request: APIRequestContext,
+  account: Account,
+  orgId: string,
+  employeeId: string,
+): Promise<{ settlement: FinalSettlement; salaryLine: FinalSettlementLine }> {
+  const settlement = await createSettlement(
+    request,
+    account,
+    orgId,
+    employeeId,
+  )
+  const salaryLine = await createSettlementLine(
+    request,
+    account,
+    orgId,
+    settlement.id,
+    {
+      kind: "SALARY_TO_DATE",
+      label: "Salary to date",
+      amountMinor: "50000",
+    },
+  )
+  await createSettlementLine(request, account, orgId, settlement.id, {
+    kind: "OTHER_EARNING",
+    label: "Performance bonus",
+    amountMinor: "30000",
+  })
+  await createSettlementLine(request, account, orgId, settlement.id, {
+    kind: "LOAN_RECOVERY",
+    label: "Loan recovery",
+    amountMinor: "-90000",
+  })
+  return { settlement, salaryLine }
+}
+
 test.describe("hr onboarding (real browser, real API, real database)", () => {
   test("onboarding journey: template → instance → complete/skip → COMPLETED → reopen", async ({
     signedInPage: page,
@@ -1200,44 +1269,30 @@ test.describe("hr onboarding (real browser, real API, real database)", () => {
     ).toHaveCount(1)
   })
 
-  test("settlement journey: lines → totals → review → approve → post refused", async ({
+  // #1432 phase split: the settlement journey used to run lines →
+  // totals → review → approve → post-refused in one test. It measured
+  // 61.9s in a green full-matrix run and passed the 90s suite default
+  // on a busy shard, so PR #1449 gave it a 180s budget as a stopgap.
+  // It is now two phase tests, each arranging its own org (the
+  // order-independence rule at the top of this file), so neither
+  // needs an explicit budget: phase 1 proves the draft worksheet
+  // (lines, totals, unrecovered balance, list/detail rendering) and
+  // phase 2 proves review → approve → post-refused from the same
+  // unrecovered state, arranged directly by
+  // `arrangeUnrecoveredSettlement`. No assertion from the single
+  // journey is dropped; the approver invite moves to phase 2, the
+  // only phase that approves.
+  test("settlement journey phase 1: draft lines → totals → unrecovered balance", async ({
     signedInPage: page,
     account,
     request,
-  }, testInfo) => {
-    // #1432: this one test arranges an organization, an employee and an approving member, then
-    // drives lines → totals → review → approve → post-refused in the same journey. It measured
-    // 61.9s in a green full-matrix run and passed 90s on a busy shard, so it carries its own
-    // budget instead of riding the suite default. Splitting it by phase is the better fix and
-    // belongs with the onboarding work; this keeps the shard honest until then.
-    test.setTimeout(180_000)
+  }) => {
     const org = await createOrganization(request, account)
     await enableHrModulesForE2E(org.id)
 
     const employee = await createEmployee(request, account, org.id)
     await activateEmployee(request, account, org.id, employee.id)
     const employeeName = `${employee.firstNameEn} ${employee.lastNameEn}`
-
-    // A second member approves: the creator (owner) can never approve
-    // their own settlement (H12).
-    const approver = await inviteMemberWithGrants(
-      request,
-      account,
-      org.id,
-      [
-        { resource: "hr_final_settlement", action: "list" },
-        { resource: "hr_final_settlement", action: "read" },
-        { resource: "hr_final_settlement", action: "approve" },
-        { resource: "employee", action: "list" },
-        { resource: "employee", action: "read" },
-        // #464: the member is not linked to an employee row, so
-        // without scope_all they resolve own-unlinked and cannot
-        // create/read rows for the journey employee; this member
-        // acts org-wide in these journeys.
-        { resource: "hr_scope", action: "scope_all" },
-      ],
-      "Settlement-approver",
-    )
 
     // A DRAFT settlement is preparable while the employee is ACTIVE;
     // review needs them TERMINATED.
@@ -1390,6 +1445,38 @@ test.describe("hr onboarding (real browser, real API, real database)", () => {
         `dt:has-text("${t("finalSettlement.details.statusTitle")}") + dd`,
       ),
     ).toHaveText(t("labels.finalSettlementStatuses.DRAFT"))
+  })
+
+  test("settlement journey phase 2: review → approve → post refused", async ({
+    signedInPage: page,
+    account,
+    request,
+  }, testInfo) => {
+    const org = await createOrganization(request, account)
+    await enableHrModulesForE2E(org.id)
+
+    const employee = await createEmployee(request, account, org.id)
+    await activateEmployee(request, account, org.id, employee.id)
+    const employeeName = `${employee.firstNameEn} ${employee.lastNameEn}`
+
+    // A second member approves: the creator (owner) can never approve
+    // their own settlement (H12).
+    const approver = await inviteSettlementApprover(request, account, org.id)
+
+    // The unrecovered state phase 1 ends in, arranged directly:
+    // earnings 80000, recoveries 90000, net -10000, unrecovered 10000.
+    const { settlement, salaryLine } = await arrangeUnrecoveredSettlement(
+      request,
+      account,
+      org.id,
+      employee.id,
+    )
+    expect(settlement.status).toBe("DRAFT")
+
+    await page.goto(`/organization/${org.id}/hr/settlements/${settlement.id}`)
+    await expect(
+      page.getByRole("heading", { name: employeeName }),
+    ).toBeVisible()
 
     // Terminate the employee (a separate permissioned action, R4),
     // then review through the UI dialog.
