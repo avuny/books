@@ -1021,6 +1021,58 @@ async function capturePerformanceEditDialogs(
  * and for at least one row's select, so a dialog that renders without the section fails here
  * instead of photographing the old form.
  */
+/**
+ * What the page's own API calls did, written beside the images.
+ *
+ * A screenshot shows the consequence of a request and never the request: five capture rounds went
+ * into guessing why the Mode Access list was empty, and each guess cost a 20-minute run. This
+ * records every failed response, every failed request and the mode catalog's own answer, so the
+ * artifact carries the status and the final URL the browser actually used.
+ */
+type TrafficEntry = { where: string; line: string }
+
+const apiTraffic: TrafficEntry[] = []
+
+function recordApiTraffic(
+  page: import("@playwright/test").Page,
+  where: string,
+  onCatalogBody: (body: string) => void
+) {
+  page.on("response", (response) => {
+    const url = response.url()
+    const isCatalog = url.includes("/mode-catalog")
+    if (!isCatalog && response.status() < 400) return
+    const line = `${response.request().method()} ${response.status()} ${url}`
+    apiTraffic.push({ where, line })
+    if (isCatalog && response.ok()) {
+      response
+        .text()
+        .then((body) => onCatalogBody(body))
+        .catch(() => onCatalogBody("<body could not be read>"))
+    }
+  })
+  page.on("requestfailed", (request) => {
+    apiTraffic.push({
+      where,
+      line: `${request.method()} FAILED ${request.url()} ${request.failure()?.errorText ?? ""}`,
+    })
+  })
+}
+
+async function writeApiTraffic() {
+  const header = [
+    "# API traffic during the role editor captures",
+    "# One line per failed response, failed request and mode-catalog answer.",
+  ]
+  const lines = apiTraffic.map((entry) => `${entry.where} | ${entry.line}`)
+  await writeFile(
+    resolve(OUT, "role-api-traffic.log"),
+    [...header, ...lines, ""].join("\n"),
+    "utf8"
+  )
+  console.log(`wrote role-api-traffic.log (${lines.length} entries)`)
+}
+
 async function captureRoleDialogs(
   browser: import("@playwright/test").Browser,
   base: Base
@@ -1080,6 +1132,12 @@ async function captureRoleDialogs(
           { token: account.accessToken, lng: locale }
         )
         const page = await context.newPage()
+        recordApiTraffic(page, where, (body) =>
+          apiTraffic.push({
+            where,
+            line: `mode-catalog body ${body.length} bytes: ${body.slice(0, 300)}`,
+          })
+        )
         for (const { extra, titleKey, open } of dialogs) {
           console.log(`role dialogs ${where}: ${extra.screen}`)
           await open(page, copyFor("actions.create"), copyFor("actions.edit"))
@@ -1122,6 +1180,7 @@ async function captureRoleDialogs(
       }
     }
   }
+  await writeApiTraffic()
 }
 
 test("capture the tenant app: role editor dialogs", async () => {
