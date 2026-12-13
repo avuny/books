@@ -560,3 +560,84 @@ test("--from: a missing value fails rather than falling back to from-scratch", (
   assert.equal(result.status, 1, "--from with no value should fail:\n" + result.stdout + result.stderr)
   assert.ok(result.stderr.includes("--from needs a value"), "expected the usage message in:\n" + result.stderr)
 })
+
+/**
+ * The case the populated rehearsal exists for, and the one the from-scratch run
+ * cannot see: a migration that adds a NOT NULL column with no default. On an
+ * empty table it succeeds; on a table with rows it fails. The pair below is the
+ * proof that --seed-touched can fail in the direction it is meant to cover -
+ * same tree, same head, different answer because one run has rows.
+ */
+const DIVERGENCE_JOURNAL = {
+  version: "7",
+  dialect: "postgresql",
+  entries: [
+    { idx: 0, version: "7", when: 1700000000000, tag: "0000_test", breakpoints: true },
+    { idx: 1, version: "7", when: 1700000001000, tag: "0001_require_score", breakpoints: true },
+  ],
+}
+const DIVERGENCE_0000 = `CREATE TABLE "widgets" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"name" text NOT NULL
+);
+`
+const DIVERGENCE_0001 = `ALTER TABLE "widgets" ADD COLUMN "score" integer NOT NULL;
+`
+const DIVERGENCE_SNAPSHOT = {
+  id: "00000000-0000-0000-0000-000000000001",
+  prevId: null,
+  version: "7",
+  dialect: "postgresql",
+  tables: {
+    "public.widgets": {
+      name: "widgets",
+      schema: "",
+      columns: {
+        id: { name: "id", type: "uuid", primaryKey: true, notNull: true, default: "gen_random_uuid()" },
+        name: { name: "name", type: "text", primaryKey: false, notNull: true },
+        score: { name: "score", type: "integer", primaryKey: false, notNull: true },
+      },
+      indexes: {},
+      foreignKeys: {},
+      compositePrimaryKeys: {},
+      uniqueConstraints: {},
+      checkConstraints: {},
+    },
+  },
+  enums: {},
+}
+const DIVERGENCE_TREE = {
+  sql: { "0000_test.sql": DIVERGENCE_0000, "0001_require_score.sql": DIVERGENCE_0001 },
+  meta: { "0000_snapshot.json": DIVERGENCE_SNAPSHOT, "0001_snapshot.json": DIVERGENCE_SNAPSHOT },
+  journal: DIVERGENCE_JOURNAL,
+}
+
+test("--seed-touched: a NOT NULL column with no default passes on an empty table and fails on a populated one", () => {
+  const empty = runAuditTree({ ...DIVERGENCE_TREE, args: ["--from", "0000"] })
+  assert.equal(empty.status, 0, "the empty baseline path should still pass:\n" + empty.stdout + empty.stderr)
+  assert.ok(!empty.stdout.includes("populated rehearsal"), "no seeding without the flag:\n" + empty.stdout)
+
+  const populated = runAuditTree({ ...DIVERGENCE_TREE, args: ["--from", "0000", "--seed-touched"] })
+  assert.notEqual(
+    populated.status,
+    0,
+    "the populated path must fail where the empty path passes, or the rehearsal proves nothing:\n" +
+      populated.stdout +
+      populated.stderr
+  )
+  assert.ok(
+    populated.stdout.includes("populated rehearsal: seeded 1 of 1"),
+    "expected the seed to reach the one touched table:\n" + populated.stdout
+  )
+})
+
+test("--seed-touched: from scratch the same tree still passes, so the failure above is the rows", () => {
+  const result = runAuditTree(DIVERGENCE_TREE)
+  assert.equal(result.status, 0, "from-scratch on the divergence fixture should pass:\n" + result.stdout + result.stderr)
+})
+
+test("--seed-touched: refused without a baseline, because there is nothing to populate", () => {
+  const result = runAuditTree({ ...DIVERGENCE_TREE, args: ["--seed-touched"] })
+  assert.equal(result.status, 1, "--seed-touched without --from should fail:\n" + result.stdout + result.stderr)
+  assert.ok(result.stderr.includes("needs --from"), "expected the usage message in:\n" + result.stderr)
+})

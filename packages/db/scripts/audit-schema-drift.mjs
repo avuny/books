@@ -100,7 +100,15 @@ const fromArg = (() => {
   return value
 })()
 
+// --seed-touched: after the baseline phase, put one row into every table the
+// pending migrations touch, then apply the rest on top. This is the populated
+// rehearsal (#1497): a NOT NULL column added with no default, a backfill that
+// assumes no nulls, or an UPDATE whose join misses its rows all pass on empty
+// tables and fail on a table with rows in it. Requires --from.
+const seedTouched = process.argv.includes("--seed-touched")
+
 const baseline = (() => {
+  if (seedTouched && fromArg === null) fail("--seed-touched needs --from: there is no baseline to populate")
   if (fromArg === null) return null
   const matches = journal.entries.filter((e) => e.tag === fromArg || String(e.idx).padStart(4, "0") === fromArg)
   if (matches.length !== 1) {
@@ -756,20 +764,162 @@ let appliedBaseline = 0
 const baselineEnd = baseline === null ? 0 : journal.entries.findIndex((e) => e.idx === baseline.idx) + 1
 const phases =
   baseline === null
-    ? [journal.entries]
+    ? [journal.entries, []]
     : [journal.entries.slice(0, baselineEnd), journal.entries.slice(baselineEnd)]
-for (const [phase, entries] of phases.entries()) {
+
+const sqlFor = (entry) => readFileSync(join(DRIZZLE, entry.tag + ".sql"), "utf8")
+async function applyEntries(entries, counter) {
   for (const entry of entries) {
-    const sql = readFileSync(join(DRIZZLE, entry.tag + ".sql"), "utf8")
-    for (const chunk of sql.split("--> statement-breakpoint")) {
+    for (const chunk of sqlFor(entry).split("--> statement-breakpoint")) {
       const statement = chunk.trim()
       if (!statement) continue
       await db.exec(statement + ";")
       applied++
-      if (phase === 0) appliedBaseline++
+      counter()
     }
   }
 }
+
+await applyEntries(phases[0], () => {
+  appliedBaseline++
+})
+
+/**
+ * The populated rehearsal (#1497). One row per table that a pending migration
+ * mentions, inserted after the baseline and before the rest is applied, so a
+ * NOT NULL column added with no default, a backfill that assumes no nulls or an
+ * UPDATE whose join misses its rows has rows to fail on. On an empty table all
+ * three pass, which is why the from-scratch run cannot see them.
+ *
+ * FK triggers are relaxed while seeding, because a generic one-row-per-table
+ * insert has no dependency order and would otherwise be blocked by a parent row
+ * it has not inserted yet. That means this rehearses column-level and
+ * row-count-dependent migration behaviour, not foreign-key correctness.
+ *
+ * A table whose required columns include a type with no literal below is
+ * skipped and named in the output rather than silently left empty.
+ */
+async function seedTouchedTables(pendingSql) {
+  const touched = new Set()
+  const re =
+    /(?:ALTER TABLE|UPDATE|INSERT INTO)\s+(?:IF NOT EXISTS\s+)?(?:"?public"?\.)?"?([a-z0-9_]+)"?|CREATE\s+(?:UNIQUE\s+)?INDEX[^;]*?\sON\s+(?:"?public"?\.)?"?([a-z0-9_]+)"?/gi
+  for (const sql of pendingSql) {
+    for (const m of sql.matchAll(re)) touched.add(m[1] || m[2])
+  }
+  const present = new Set(
+    (await db.query("select tablename from pg_tables where schemaname = 'public'")).rows.map((r) => r.tablename)
+  )
+  const targets = [...touched].filter((t) => present.has(t)).sort()
+  if (targets.length === 0) {
+    fail(
+      "--seed-touched found no table that both exists at the baseline and is mentioned by a pending migration; the rehearsal would be vacuous"
+    )
+  }
+
+  const enums = new Map()
+  const enumRows = await db.query(
+    "select t.typname as typ, e.enumlabel as label from pg_type t join pg_enum e on e.enumtypid = t.oid order by t.typname, e.enumsortorder"
+  )
+  for (const r of enumRows.rows) {
+    if (!enums.has(r.typ)) enums.set(r.typ, r.label)
+  }
+
+  const required = new Map()
+  const requiredRows = await db.query(
+    "select c.table_name as tbl, c.column_name as col, c.udt_name as udt, t.typtype as typtype " +
+      "from information_schema.columns c join pg_type t on t.typname = c.udt_name " +
+      "where c.table_schema = 'public' and c.is_nullable = 'NO' and c.column_default is null"
+  )
+  for (const r of requiredRows.rows) {
+    if (!required.has(r.tbl)) required.set(r.tbl, [])
+    required.get(r.tbl).push(r)
+  }
+
+  const literal = (col) => {
+    if (col.typtype === "e") return enums.has(col.udt) ? "'" + enums.get(col.udt) + "'" : null
+    if (col.udt === "uuid") return "gen_random_uuid()"
+    if (["text", "varchar", "bpchar", "citext", "name"].includes(col.udt)) return "'x'"
+    if (["int2", "int4", "int8", "numeric", "float4", "float8", "money"].includes(col.udt)) return "1"
+    if (col.udt === "bool") return "false"
+    if (["timestamptz", "timestamp", "date", "time"].includes(col.udt)) return "now()"
+    if (["jsonb", "json"].includes(col.udt)) return "'{}'"
+    if (col.udt === "interval") return "'0 seconds'"
+    if (col.udt.startsWith("_")) return "'{}'"
+    return null
+  }
+
+  let relaxed = false
+  try {
+    await db.exec("SET session_replication_role = replica;")
+    relaxed = true
+  } catch {
+    // Not fatal: tables blocked by a missing parent row are reported below.
+  }
+
+  const seeded = []
+  const skipped = []
+  for (const table of targets) {
+    const cols = required.get(table) || []
+    const values = []
+    let unsupported = null
+    for (const col of cols) {
+      const lit = literal(col)
+      if (lit === null) {
+        unsupported = col.col + " (" + col.udt + ")"
+        break
+      }
+      values.push({ col: col.col, lit })
+    }
+    if (unsupported !== null) {
+      skipped.push(table + ": no literal for " + unsupported)
+      continue
+    }
+    const insert =
+      values.length === 0
+        ? 'INSERT INTO "' + table + '" DEFAULT VALUES;'
+        : 'INSERT INTO "' +
+          table +
+          '" (' +
+          values.map((v) => '"' + v.col + '"').join(", ") +
+          ") VALUES (" +
+          values.map((v) => v.lit).join(", ") +
+          ");"
+    try {
+      await db.exec(insert)
+      seeded.push(table)
+    } catch (error) {
+      skipped.push(table + ": " + String(error.message || error).split("\n")[0])
+    }
+  }
+  if (relaxed) {
+    try {
+      await db.exec("SET session_replication_role = origin;")
+    } catch {
+      // The session ends with the process; nothing to restore before the comparison.
+    }
+  }
+  return { targets, seeded, skipped }
+}
+
+if (seedTouched) {
+  const pendingSql = phases[1].map(sqlFor)
+  const { targets, seeded, skipped } = await seedTouchedTables(pendingSql)
+  console.log(
+    "populated rehearsal: seeded " +
+      seeded.length +
+      " of " +
+      targets.length +
+      " touched tables" +
+      (skipped.length === 0 ? "" : ", skipped " + skipped.length)
+  )
+  for (const line of skipped) console.log("  skipped " + line)
+  if (seeded.length === 0) {
+    fail("--seed-touched seeded nothing: every touched table was skipped, so the rehearsal proves nothing")
+  }
+}
+
+await applyEntries(phases[1], () => {})
+
 if (baseline !== null && phases[1].length === 0) {
   console.log("no pending migrations after " + baseline.tag + ": this run is the from-scratch run")
 }
