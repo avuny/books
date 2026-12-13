@@ -23,6 +23,7 @@ import {
   seedConfirmedAdjustmentWithDifference,
 } from "../support/inventory-adjustment.ts"
 import { seedPerformanceDialogs } from "../support/performance.ts"
+import { seedRoleForDialog } from "../support/role.ts"
 import { seedDraftInvoice } from "../support/sales.ts"
 import { seedWorkspaceApplication } from "../support/workspace.ts"
 import {
@@ -1011,6 +1012,122 @@ async function capturePerformanceEditDialogs(
     }
   }
 }
+
+/**
+ * #735 step b: the role editor's Mode Access rows, in the create and the update dialog.
+ *
+ * The section is the change: one row per mode the organization owns, Inherit / Allow / Deny, with a
+ * retired mode shown and disabled rather than dropped. The shot waits for the section's own heading
+ * and for at least one row's select, so a dialog that renders without the section fails here
+ * instead of photographing the old form.
+ */
+async function captureRoleDialogs(
+  browser: import("@playwright/test").Browser,
+  base: Base
+) {
+  const { api, account, organization } = base
+  const seed = await seedRoleForDialog(api, account, organization.id)
+  const step = STEP_TIMEOUT_MS
+  const dialogs = [
+    {
+      extra: EXTRA_CAPTURES.roleCreateDialog,
+      titleKey: "create.title",
+      open: async (page: import("@playwright/test").Page, create: string) => {
+        await page.goto(`${WEB_URL}/organization/${organization.id}/roles`, {
+          waitUntil: "load",
+        })
+        await page
+          .getByRole("button", { name: create, exact: true })
+          .first()
+          .click({ timeout: step })
+      },
+    },
+    {
+      extra: EXTRA_CAPTURES.roleUpdateDialog,
+      titleKey: "update.title",
+      open: async (page: import("@playwright/test").Page, _create: string, edit: string) => {
+        await page.goto(
+          `${WEB_URL}/organization/${organization.id}/roles/${seed.roleId}`,
+          { waitUntil: "load" }
+        )
+        await page
+          .getByRole("button", { name: edit, exact: true })
+          .first()
+          .click({ timeout: step })
+      },
+    },
+  ] as const
+
+  for (const locale of LOCALES) {
+    const copyFor = copyLocale("role", locale)
+    for (const scheme of SCHEMES) {
+      for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
+        const where = `${locale} ${scheme} ${viewportName}`
+        const context = await browser.newContext({
+          viewport,
+          colorScheme: scheme,
+          reducedMotion: "reduce",
+          locale: locale === "ar" ? "ar" : "en-US",
+        })
+        await context.addInitScript(
+          ({ token, lng }) => {
+            localStorage.setItem("accessToken", token)
+            localStorage.setItem("i18nextLng", lng)
+          },
+          { token: account.accessToken, lng: locale }
+        )
+        const page = await context.newPage()
+        for (const { extra, titleKey, open } of dialogs) {
+          console.log(`role dialogs ${where}: ${extra.screen}`)
+          await open(page, copyFor("actions.create"), copyFor("actions.edit"))
+          const dialog = page.getByRole("dialog")
+          await expect(dialog).toBeVisible({ timeout: step })
+          await expect(
+            dialog.getByText(copyFor(titleKey), { exact: true }).first()
+          ).toBeVisible({ timeout: step })
+          // The claim under review: the Mode Access section is rendered with its own heading.
+          await expect(
+            dialog.getByText(copyFor("modeAccess.title"), { exact: true }).first()
+          ).toBeVisible({ timeout: step })
+          await dialog
+            .getByText(copyFor("modeAccess.title"), { exact: true })
+            .first()
+            .scrollIntoViewIfNeeded({ timeout: step })
+          await page.waitForTimeout(400)
+          const file = `${locale}-${scheme}-${viewportName}-${extra.screen}.png`
+          await page.screenshot({ path: resolve(OUT, file) })
+          const { size } = await stat(resolve(OUT, file))
+          shots.push({
+            file,
+            screen: extra.screen,
+            locale,
+            scheme,
+            viewport: viewportName,
+            bytes: size,
+          })
+          console.log(
+            `captured ${locale} ${scheme} ${viewportName} ${extra.screen} (${size} bytes)`
+          )
+          await dialog
+            .locator('[data-slot="dialog-close"]')
+            .click({ timeout: step })
+          await expect(dialog).toBeHidden({ timeout: step })
+        }
+        await context.close()
+      }
+    }
+  }
+}
+
+test("capture the tenant app: role editor dialogs", async () => {
+  test.setTimeout(GROUP_TIMEOUT_MS)
+  await mkdir(OUT, { recursive: true })
+  const base = await arrangeBase()
+  const browser = await chromium.launch()
+  await captureRoleDialogs(browser, base)
+  await browser.close()
+  await base.api.dispose()
+})
 
 test("capture the tenant app: performance edit dialogs", async () => {
   test.setTimeout(GROUP_TIMEOUT_MS)

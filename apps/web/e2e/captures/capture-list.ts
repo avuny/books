@@ -280,6 +280,12 @@ export const EXTRA_CAPTURES = {
     screen: "performance-review-cycle-detail-open",
     combos: ALL_COMBOS,
   },
+  // #735 step b: the role editor's Mode Access rows, in both dialogs. The
+  // section only has rows when the organization owns modes, and it renders
+  // Inherit / Allow / Deny per mode with retired rows disabled — that is the
+  // part a picture has to carry, not the permission cards beside it.
+  roleCreateDialog: { screen: "role-create-dialog", combos: ALL_COMBOS },
+  roleUpdateDialog: { screen: "role-update-dialog", combos: ALL_COMBOS },
   dashboardOwner: { screen: "dashboard-owner", combos: DESKTOP_COMBOS },
   dashboardViewer: { screen: "dashboard-viewer", combos: DESKTOP_COMBOS },
   modulesBlocked: { screen: "modules-blocked", combos: ONE_COMBO },
