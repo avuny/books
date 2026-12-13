@@ -8,7 +8,7 @@
 | Last updated | 2026-12-12 |
 | Status | Planned; repository baseline verified. The B0-07 transfer-costing evidence is merged on `dev` and the B0 packet is awaiting owner sign-off |
 | Current phase | B0 — policy and repository preflight |
-| Tasks done | 6 / 48 (read-only discovery and documentation; B0-07's transfer-costing evidence is merged, but B0-05's route-level audit is recorded in revision 6; the packet as a whole stays partial until the owner signs it off) |
+| Tasks done | 7 / 48 (read-only discovery and documentation; B0-07's transfer-costing evidence is merged, but B0-05's route-level audit is recorded in revision 6; the packet as a whole stays partial until the owner signs it off) |
 | Gates passed | 0 / 9 |
 
 ## Delivery tracking
@@ -39,7 +39,7 @@ Read root and relevant package/app AGENTS.md files, then SPEC sections 0-3 and t
 
 ## Next action
 
-> Get the owner's B0 sign-off on [B0-PREFLIGHT.md](./B0-PREFLIGHT.md) revision 8. The transfer-costing subtask (B0-07) is evidenced and merged; the packet as a whole is not, because the source-to-branch attribution matrix (B0-04) is recorded and the member/API scope audit (B0-05) is recorded at the route and handler level, while the read-only migration preflight (B0-08) is still design only and none of them was signed off. Do not read B0-07's merge as B0 acceptance, and do not close [#657](https://github.com/avuny/books/issues/657) on it.
+> Get the owner's B0 sign-off on [B0-PREFLIGHT.md](./B0-PREFLIGHT.md) revision 9. The transfer-costing subtask (B0-07) is evidenced and merged; the packet as a whole is not, because the source-to-branch attribution matrix (B0-04) is recorded and the member/API scope audit (B0-05) is recorded at the route and handler level, while the read-only migration preflight (B0-08) is designed and its run sheet is merged but nothing has been run, because no database has been named and none of them was signed off. Do not read B0-07's merge as B0 acceptance, and do not close [#657](https://github.com/avuny/books/issues/657) on it.
 
 ## Enterprise-wide scope
 
@@ -85,7 +85,7 @@ Operational Branches is an organization-wide operating dimension. Its implementa
 | B0-04 | Build source-document branch attribution matrix | Each transaction type has authoritative branch source | [x] [B0-PREFLIGHT.md](./B0-PREFLIGHT.md) section 4: every document table on `dev` `f7278c98` has a source or an explicit unassigned/not-yet-supported status, each row cited by path. Owner review is part of the packet |
 | B0-05 | Audit member/access scope and role semantics | organization_users + RBAC plan recorded | [x] [B0-PREFLIGHT.md](./B0-PREFLIGHT.md) sections 6, 11 and 11 revision 3: the membership and permission model, the enforcement split (route middleware vs service `can()`), the offline-sync channel as a second read and write path (G3), the per-module route inventory, and a category matrix over all 756 route declarations in 68 modules on `dev` `df002263` — 9 export paths in two modules, 27 report paths in nine, and no path-identifiable aggregates, which is why B3 reads handlers |
 | B0-06 | Audit POS/Treasury cash account requirements | Register and payment-account relationship recorded | [x] Facts in [B0-PREFLIGHT.md](./B0-PREFLIGHT.md) sections 2 and 5: a cash account is a marked GL account with one default receipt and one default payment, a POS sale is a workflow record that creates the ordinary documents and payment, and there is no register, shift or till anywhere. OD-2 is answered - recorded at #657 comment 7474676831 and quoted in [B0-PREFLIGHT.md](./B0-PREFLIGHT.md) section 9: nullable branch plus a branch-availability table, decided at B7 |
-| B0-07 | Reconcile inventory transfer/costing code with specs | FIFO and WAC paths evidenced by tests | [~] B0-PREFLIGHT.md section 12 revision 3: the database cases are merged (#1278, #1300, #1302, #1308), G4 and G5 are closed, and the one open item is F7, a spec question about TRANSIT value for a WAC item |
+| B0-07 | Reconcile inventory transfer/costing code with specs | FIFO and WAC paths evidenced by tests | [x] [B0-PREFLIGHT.md](./B0-PREFLIGHT.md) section 12 revisions 3 and 4: the database cases are merged (#1278, #1300, #1302, #1308), G4 and G5 are closed, and F7 is answered - the `it.fails` case asserts a per-location TRANSIT layer that R33 and AC7 forbid for a pool-valued item, with the recommended inversion written down for the costing lane |
 | B0-08 | Read-only migration preflight | Design recorded; no writes | [~] [B0-PREFLIGHT.md](./B0-PREFLIGHT.md) section 7 with revisions 3 and 4: ten read-only statements - the nine per-organization outputs plus the multi-warehouse document query across eight document families - each inside `BEGIN READ ONLY` with a 60s statement timeout and counts-only output. **Unrun** - no database has been named (#1206 7659972493) |
 
 ## Decision log

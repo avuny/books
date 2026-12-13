@@ -6,7 +6,7 @@
 | Author   | Avuny-Bot-008                                                                                         |
 | Baseline | `dev` at `8d3159c6` (2026-12-07). Section 4 re-verified at `f7278c98` and section 12 at `b004aa71` (both 2026-12-11). |
 | Type     | Read-only audit. No schema, migration, API or code change. Nothing here was run against any database. |
-| Status   | Revision 8 for review. Not a gate sign-off. OD-1 to OD-9 are answered (section 9); the handler-level audit (B0-05) is recorded in section 6, the transfer-costing evidence (B0-07) in section 12, and B0-05's route-level matrix in section 11. Revision 7 turned B0-08's design into a read-only run sheet of nine statements; revision 8 adds output 5, the multi-warehouse document query, written against the line columns of eight document families at `dev` `cd23509c`. None of it has been run: no database has been named. The B0-07 database evidence is merged on `dev`; the B0 acceptance packet as a whole is not signed off. |
+| Status   | Revision 9 for review. Not a gate sign-off. OD-1 to OD-9 are answered (section 9); the handler-level audit (B0-05) is recorded in section 6, the transfer-costing evidence (B0-07) in section 12, and B0-05's route-level matrix in section 11. Revision 7 turned B0-08's design into a read-only run sheet of nine statements and revision 8 added output 5; revision 9 closes B0-07's last item, F7, by reading it against R33, AC7 and the engine - the `it.fails` case asserts a transit layer the spec forbids, and the recommended inversion is written down rather than shipped unrun. None of the B0-08 statements has been run: no database has been named. The B0-07 database evidence is merged on `dev`; the B0 acceptance packet as a whole is not signed off. |
 
 This file is the evidence base for B1 (#658). Policy stays in [SPEC.md](./SPEC.md) and [Shared ERP Foundations](../../architecture/SHARED-ERP-FOUNDATIONS.md). This file adds what the repository holds today, by path, and the gaps between that and the policy. Every claim cites a file in `dev`. A statement marked **Gap** is a difference between code and policy. A statement marked **Decision** needs the owner.
 
@@ -553,7 +553,18 @@ Policy reference: `docs/modules/inventory-costing/SPEC.md` R33 (WAC transfer is 
 **Findings carried from the issue thread, corrected against `dev` `b004aa71`.** These are the issue's finding identifiers, kept so the thread and this file agree.
 
 - **F6 is stale.** Revision 2 recorded that an uncosted FIFO dispatch raises nothing. The R34 case is a plain green `it`: the dispatch refuses stock it has no cost for.
-- **F7 is a question for the spec, not a defect.** The organization-wide pool is not expected to create per-location TRANSIT layers under R33, so the case may be asserting the wrong expectation. It stays as `it.fails` with its finding written above it until the spec is reconciled. It is not evidence of a code fault.
+**F7 is answered, and the answer is that the case asserts something the spec forbids.** Reading, not a code change:
+
+- **What the code does.** `apps/server/src/api/modules/inventory-costing/valuation-engine.ts:319-324` — `move` returns before touching anything when `input.method === "WAC"`: `return { ok: true, movedQuantity: input.quantity, totalValueMinor: 0n }`. No layer is created, no allocation is recorded, no value moves. The comment on that line cites R33 by name.
+- **What the spec says.** `docs/modules/inventory-costing/SPEC.md:154` (R33): *"Transfer (WAC, global pool): internal move, no entries, pool unchanged. The transfer module calls the engine, which no-ops for WAC items and keeps the FIFO derive logic for FIFO items."* And `:380` (AC7): *"Transfers between locations and through transit leave the pool unchanged, FIFO transfers keep their layers."*
+- **What the case expects.** `apps/server/src/api/modules/inventory-transfer/inventory-transfer.costing.int.test.ts:319-328` dispatches four units of a `weighted_average` item and asserts a TRANSIT layer carrying `4000`. That is the behaviour R33 and AC7 rule out for a pool-valued item.
+
+**So F7 is not an open question and not a defect: it is a test that encodes the opposite of the spec.** The pool is organization-wide and covers every location; writing a per-location TRANSIT layer for a WAC transfer would count the same value twice, once in the pool and once in transit.
+
+**The trap this leaves, which is worth naming.** The case is `it.fails`, so it passes today by failing. If someone later "fixed" the engine to create that transit layer, the case would start passing — and the suite would call a double-count a success while R33 broke. An `it.fails` that asserts spec-forbidden behaviour is not a placeholder for a decision; it is a direction pointer the wrong way.
+
+**What should happen next, and why I am not doing it here.** The case should be inverted into a positive assertion: a WAC dispatch creates **no** transit layer, and the pool's total value is unchanged by the transfer. That is a two-line change to the same file, and it needs a real transaction to prove (`it.skipIf(!realTx)`), which means CI and not my machine — so it belongs in the costing lane with the evidence that can run it. It is written here as the recommendation, with the paths, rather than shipped unrun.
+
 - **F8 is fixed** in `7dc836ab` (#1300): the transfer no longer costs what the stock engine costs, so a FIFO dispatch and a FIFO receive both complete.
 - **The temporary loss gap is fixed** in `d84d9586` (#1302), and its abort path proved in `d79ee65b` (#1308). #1300 removed the transfer's loss settle, which left a from-only FIFO adjustment uncosted with an open transit layer; #1302 writes that value off, #1308 proves the uncovered case rolls back.
 
