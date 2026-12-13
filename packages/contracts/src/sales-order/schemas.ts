@@ -92,7 +92,7 @@ export const SalesOrderLineDtoSchema = z.object({
   /** Tax module: the rate row snapshotted at confirmation, null before confirmation and on legacy lines. */
   taxRateVersionId: id.nullable(),
   /** Whether this line's tax came from the organization's classification (#1390). TAX_UNKNOWN is history only. */
-  taxStatus: z.enum(TAX_LINE_STATUSES),
+  documentTaxStatus: z.enum(TAX_LINE_STATUSES),
   lineNetAmount: z.string(),
   taxAmount: z.string(),
   lineTotalAmount: z.string(),

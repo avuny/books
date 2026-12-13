@@ -56,7 +56,7 @@ export const SalesInvoiceLineDtoSchema = z.object({
   taxCodeId: id.nullable(),
   taxRateVersionId: id.nullable(),
   /** Carried from the line this invoice line was created from (#1390). TAX_UNKNOWN is history only. */
-  taxStatus: z.enum(TAX_LINE_STATUSES),
+  documentTaxStatus: z.enum(TAX_LINE_STATUSES),
   taxAmount: z.string(),
   lineTotal: z.string(),
 })

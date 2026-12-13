@@ -144,10 +144,12 @@ export const salesInvoiceLines = pgTable(
         taxCodeId: uuid("tax_code_id"),
         taxRateVersionId: uuid("tax_rate_version_id"),
         /**
-         * Carried from the line this invoice line was created from (#1390), never recomputed here, so the
-         * document says what the order said. TAX_UNKNOWN appears only on rows that predate the column.
+         * Carried from the order line this invoice line was created from (#1390), never recomputed here, so the
+         * document says what the order said. It is the document's classification outcome, not a statement about
+         * this line's own taxability (that is `taxCodeId` and `taxRateBps`). TAX_UNKNOWN appears only on rows that
+         * predate the column.
          */
-        taxStatus: text("tax_status").notNull(),
+        documentTaxStatus: text("document_tax_status").notNull(),
         taxAmount: money("tax_amount").default(0),
         lineTotalAmount: money("line_total_amount").default(0),
         ...timestamps(),
@@ -198,8 +200,8 @@ export const salesInvoiceLines = pgTable(
         check("ck_sales_invoice_line_tax_rate", sql`${t.taxRateBps} between 0 and 10000`
         ),
         check(
-            "ck_sales_invoice_line_tax_status",
-            sql`${t.taxStatus} in (${sql.raw(TAX_LINE_STATUSES.map((v) => `'${v}'`).join(", "))})`),
+            "ck_sales_invoice_line_document_tax_status",
+            sql`${t.documentTaxStatus} in (${sql.raw(TAX_LINE_STATUSES.map((v) => `'${v}'`).join(", "))})`),
         check(
             "ck_sales_invoice_line_text_len",
             sql`${t.description} is null or char_length(${t.description}) <= ${sqlNum(SALES_INVOICE_LINE_DESCRIPTION_MAX_LENGTH)}`

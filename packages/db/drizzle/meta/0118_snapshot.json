@@ -39863,8 +39863,8 @@
           "notNull": true,
           "default": "now()"
         },
-        "tax_status": {
-          "name": "tax_status",
+        "document_tax_status": {
+          "name": "document_tax_status",
           "type": "text",
           "primaryKey": false,
           "notNull": true
@@ -40087,8 +40087,8 @@
           "name": "ck_sales_order_line_text_len",
           "value": "(\"sales_order_lines\".\"notes\" is null or char_length(\"sales_order_lines\".\"notes\") <= 500) and (\"sales_order_lines\".\"description_snapshot\" is null or char_length(\"sales_order_lines\".\"description_snapshot\") <= 500)"
         },
-        "ck_sales_order_line_tax_status": {
-          "name": "ck_sales_order_line_tax_status",
+        "ck_sales_order_line_document_tax_status": {
+          "name": "ck_sales_order_line_document_tax_status",
           "value": "\"sales_order_lines\".\"tax_status\" in ('TAX_RESOLVED', 'TAX_NOT_CONFIGURED', 'TAX_UNKNOWN')"
         }
       },
@@ -41364,8 +41364,8 @@
           "notNull": true,
           "default": "now()"
         },
-        "tax_status": {
-          "name": "tax_status",
+        "document_tax_status": {
+          "name": "document_tax_status",
           "type": "text",
           "primaryKey": false,
           "notNull": true
@@ -41585,8 +41585,8 @@
           "name": "ck_sales_invoice_line_text_len",
           "value": "\"sales_invoice_lines\".\"description\" is null or char_length(\"sales_invoice_lines\".\"description\") <= 500"
         },
-        "ck_sales_invoice_line_tax_status": {
-          "name": "ck_sales_invoice_line_tax_status",
+        "ck_sales_invoice_line_document_tax_status": {
+          "name": "ck_sales_invoice_line_document_tax_status",
           "value": "\"sales_invoice_lines\".\"tax_status\" in ('TAX_RESOLVED', 'TAX_NOT_CONFIGURED', 'TAX_UNKNOWN')"
         }
       },
