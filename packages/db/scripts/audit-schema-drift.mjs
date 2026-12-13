@@ -67,6 +67,54 @@ const journal = JSON.parse(readFileSync(join(META, "_journal.json"), "utf8"))
 const snapshots = readdirSync(META).filter((f) => f.endsWith("_snapshot.json")).sort()
 const snapshot = JSON.parse(readFileSync(join(META, snapshots[snapshots.length - 1]), "utf8"))
 
+/**
+ * `--from <idx|tag>`: splits the apply at a journal entry and reports how many
+ * statements fall on each side of the split.
+ *
+ * What this does NOT do, written here so the next reader does not inherit the
+ * wrong idea: both phases run into the same empty PGlite, in journal order, so
+ * the two slices concatenate to the whole journal and the run is identical to
+ * the from-scratch run by construction. It cannot reach a different schema, so
+ * it cannot catch a migration that is correct from empty and wrong from a
+ * populated older state - the tables the pending migrations alter hold no rows
+ * in either run.
+ *
+ * What it does prove: that the named entry resolves to exactly one journal
+ * entry inside this branch's journal, and where the split falls. The
+ * schema-drift job uses that as a branch-behind-main check - it reads main's
+ * journal tail and fails loudly when this branch does not contain it.
+ *
+ * The rehearsal that would prove the upgrade is #1497: the pending migrations
+ * applied on top of a copy with rows in the tables they touch.
+ */
+function fail(message) {
+  console.error(message)
+  process.exit(1)
+}
+
+const fromArg = (() => {
+  const at = process.argv.indexOf("--from")
+  if (at === -1) return null
+  const value = process.argv[at + 1]
+  if (!value || value.startsWith("--")) fail("--from needs a value: a journal index (e.g. 0120) or a full tag")
+  return value
+})()
+
+const baseline = (() => {
+  if (fromArg === null) return null
+  const matches = journal.entries.filter((e) => e.tag === fromArg || String(e.idx).padStart(4, "0") === fromArg)
+  if (matches.length !== 1) {
+    const tail = journal.entries
+      .slice(-5)
+      .map((e) => String(e.idx).padStart(4, "0") + " " + e.tag)
+      .join("\n  ")
+    fail(
+      "--from " + JSON.stringify(fromArg) + " matched " + matches.length + " journal entries; it must match exactly one. Recent entries:\n  " + tail
+    )
+  }
+  return matches[0]
+})()
+
 /** Postgres and Drizzle spell the same type differently; compare one spelling. */
 function normalizeType(type) {
   if (!type) return ""
@@ -704,14 +752,26 @@ function splitTopLevel(value) {
 
 const db = new PGlite()
 let applied = 0
-for (const entry of journal.entries) {
-  const sql = readFileSync(join(DRIZZLE, entry.tag + ".sql"), "utf8")
-  for (const chunk of sql.split("--> statement-breakpoint")) {
-    const statement = chunk.trim()
-    if (!statement) continue
-    await db.exec(statement + ";")
-    applied++
+let appliedBaseline = 0
+const baselineEnd = baseline === null ? 0 : journal.entries.findIndex((e) => e.idx === baseline.idx) + 1
+const phases =
+  baseline === null
+    ? [journal.entries]
+    : [journal.entries.slice(0, baselineEnd), journal.entries.slice(baselineEnd)]
+for (const [phase, entries] of phases.entries()) {
+  for (const entry of entries) {
+    const sql = readFileSync(join(DRIZZLE, entry.tag + ".sql"), "utf8")
+    for (const chunk of sql.split("--> statement-breakpoint")) {
+      const statement = chunk.trim()
+      if (!statement) continue
+      await db.exec(statement + ";")
+      applied++
+      if (phase === 0) appliedBaseline++
+    }
   }
+}
+if (baseline !== null && phases[1].length === 0) {
+  console.log("no pending migrations after " + baseline.tag + ": this run is the from-scratch run")
 }
 
 const columns = (await db.query(`
@@ -1018,7 +1078,11 @@ for (const name of Object.keys(dbEnums)) {
 
 console.log(
   "applied " + applied + " statements from " + journal.entries.length + " migrations, compared " +
-    Object.keys(snapshotTables).length + " tables against " + snapshots[snapshots.length - 1]
+    Object.keys(snapshotTables).length + " tables against " + snapshots[snapshots.length - 1] +
+    (baseline === null
+      ? ""
+      : " (journal split at " + baseline.tag + ": " + appliedBaseline + " statements before it, " +
+        (applied - appliedBaseline) + " on top of it)")
 )
 if (divergences.length === 0) {
   console.log("no divergences between the migrations and the schema")
