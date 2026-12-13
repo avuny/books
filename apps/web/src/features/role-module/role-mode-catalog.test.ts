@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import type { RoleModeCatalogResponse } from "@avuny/contracts"
 
+import { roleModeCatalogUrl } from "./lib/mode-catalog-url"
 import { normalizeModeCatalog } from "./lib/mode-catalog"
 
 const mode = (
@@ -57,5 +58,15 @@ describe("role mode catalog normalizer (#735 step b)", () => {
       applicationKey: "inventory",
       versionNumber: null,
     })
+  })
+})
+
+describe("roleModeCatalogUrl", () => {
+  it("reaches the roles mount under the API prefix the client actually uses", () => {
+    // The mutator's base URL is the host root, and every generated path starts with /api. Dropping
+    // either segment answers 404 and the editor then shows an empty catalog.
+    expect(roleModeCatalogUrl("3f1c2b9e-0000-4000-8000-000000000001")).toBe(
+      "/api/roles/organizations/3f1c2b9e-0000-4000-8000-000000000001/roles/permissions/mode-catalog"
+    )
   })
 })

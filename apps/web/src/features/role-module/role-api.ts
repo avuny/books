@@ -35,6 +35,7 @@ import type {
 import { useCursorOptions } from "../lib/options/use-cursor-options"
 import { customInstance } from "@/mutator/custom-instance"
 import { normalizeModeCatalog } from "./lib/mode-catalog"
+import { roleModeCatalogUrl } from "./lib/mode-catalog-url"
 import type { RoleModeCatalogResponse } from "@avuny/contracts"
 
 const NO_ROLES: RoleListItemDto[] = []
@@ -225,10 +226,7 @@ export function useRoleModeCatalog(orgId: string) {
     queryKey: ["role", "mode-catalog", orgId],
     queryFn: () =>
       customInstance<RoleModeCatalogResponse>({
-        // Roles are mounted at `/roles` on the server (`apps/server/src/api/routes.ts`), so the
-        // module's own `/organizations/...` path is served under that prefix — the generated client
-        // for the rest of this module shows the same shape.
-        url: `/roles/organizations/${orgId}/roles/permissions/mode-catalog`,
+        url: roleModeCatalogUrl(orgId),
         method: "GET",
       }),
     enabled: Boolean(orgId),
