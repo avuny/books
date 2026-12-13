@@ -231,6 +231,21 @@ export function createLeaveService(deps: LeaveServiceDeps) {
     })
 
   /**
+   * Submit / cancel run under create OR update (#1425): a self-service
+   * member holding only `create:hr-leave-request` creates a DRAFT and
+   * must be able to send it for a decision (or withdraw it), or the
+   * approval path is unreachable. Visibility scope is still enforced
+   * on the row, so create alone reaches only requests in scope.
+   * Editing a draft stays update-only, and cancelling an APPROVED
+   * request stays update-only too: it reverses someone else's
+   * decision and refunds the balance, so `create` covers cancel
+   * only for DRAFT / PENDING (agent-001 record, PR #1476).
+   */
+  const canSubmitOrCancelRequest = async (actorId: string, orgId: string) =>
+    (await can(actorId, P.REQUEST_UPDATE, orgId)) ||
+    (await can(actorId, P.REQUEST_CREATE, orgId))
+
+  /**
    * Service-level module gate (attendance precedent). Permission is
    * checked BEFORE the gate. Reads are not gated — only writes.
    */
@@ -1147,7 +1162,7 @@ export function createLeaveService(deps: LeaveServiceDeps) {
     orgId: string,
     id: string
   ): Promise<Result<LeaveRequestDto, Code>> {
-    if (!(await can(actorId, P.REQUEST_UPDATE, orgId)))
+    if (!(await canSubmitOrCancelRequest(actorId, orgId)))
       return toFailure(forbidden())
     const gate = await assertModuleEnabled(
       orgId,
@@ -1427,7 +1442,7 @@ export function createLeaveService(deps: LeaveServiceDeps) {
     orgId: string,
     id: string
   ): Promise<Result<LeaveRequestDto, Code>> {
-    if (!(await can(actorId, P.REQUEST_UPDATE, orgId)))
+    if (!(await canSubmitOrCancelRequest(actorId, orgId)))
       return toFailure(forbidden())
     const gate = await assertModuleEnabled(
       orgId,
@@ -1463,6 +1478,12 @@ export function createLeaveService(deps: LeaveServiceDeps) {
           )
         }
         const wasApproved = current.status === "APPROVED"
+        if (
+          wasApproved &&
+          !(await can(actorId, P.REQUEST_UPDATE, orgId))
+        ) {
+          return forbidden()
+        }
         if (wasApproved) {
           // R1 — cancelling an approved request refunds the balance
           // with a compensating ADJUSTMENT row (append-only, H8).

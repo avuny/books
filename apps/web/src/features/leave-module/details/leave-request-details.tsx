@@ -17,6 +17,7 @@ import {
   useLeaveLedgerQuery,
   useLeaveRequest,
   useLeaveTypeNames,
+  useSubmitLeaveRequestMutation,
 } from "../leave-api.js"
 import { formatLeaveDays } from "../lib/leave-days.js"
 import { allowedLeaveRequestActions } from "../lib/leave-transitions.js"
@@ -54,11 +55,13 @@ export function LeaveRequestDetails({
 
   const [isRejectOpen, setIsRejectOpen] = useState(false)
   const [isCancelOpen, setIsCancelOpen] = useState(false)
+  const [isSubmitOpen, setIsSubmitOpen] = useState(false)
   const [isApproveOpen, setIsApproveOpen] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
 
   const decideMutation = useDecideLeaveRequestMutation(orgId)
   const cancelMutation = useCancelLeaveRequestMutation(orgId)
+  const submitMutation = useSubmitLeaveRequestMutation(orgId)
 
   const formatDate = useCallback(
     (iso: string) => {
@@ -121,7 +124,10 @@ export function LeaveRequestDetails({
   )
 
   const allowed = request ? allowedLeaveRequestActions(request.status) : null
-  const busy = decideMutation.isPending || cancelMutation.isPending
+  const busy =
+    decideMutation.isPending ||
+    cancelMutation.isPending ||
+    submitMutation.isPending
 
   const requestName = request
     ? `${request.startDate} – ${request.endDate}`
@@ -143,6 +149,17 @@ export function LeaveRequestDetails({
     }
   }
 
+  const handleSubmit = async () => {
+    if (!request) return
+    setActionError(null)
+    try {
+      await submitMutation.mutateAsync({ orgId, requestId: request.id })
+      setIsSubmitOpen(false)
+    } catch (e) {
+      setActionError(parseApiError(e).message || null)
+    }
+  }
+
   const handleCancel = async () => {
     if (!request) return
     setActionError(null)
@@ -158,6 +175,16 @@ export function LeaveRequestDetails({
     <div className="flex flex-wrap gap-2">
       {abilities.canUpdateRequest && allowed?.canEdit ? (
         <LeaveRequestButton orgId={orgId} leaveRequestId={request.id} />
+      ) : null}
+      {(abilities.canCreateRequest || abilities.canUpdateRequest) &&
+      allowed?.canSubmit ? (
+        <Button
+          type="button"
+          onClick={() => setIsSubmitOpen(true)}
+          disabled={busy}
+        >
+          {t("actions.submit")}
+        </Button>
       ) : null}
       {abilities.canApproveRequest && allowed?.canApprove ? (
         <>
@@ -178,7 +205,8 @@ export function LeaveRequestDetails({
           </Button>
         </>
       ) : null}
-      {allowed?.canCancel ? (
+      {(abilities.canCreateRequest || abilities.canUpdateRequest) &&
+      allowed?.canCancel ? (
         <Button
           type="button"
           variant="outline"
@@ -260,6 +288,22 @@ export function LeaveRequestDetails({
         cancelLabel={t("actions.cancel")}
         isLoading={decideMutation.isPending}
         onConfirm={handleApprove}
+      />
+
+      <ConfirmDialog
+        open={isSubmitOpen}
+        onOpenChange={(open) => {
+          if (!open) setIsSubmitOpen(false)
+        }}
+        title={t("submit.title")}
+        description={
+          actionError ??
+          t("submit.description").replace("{name}", requestName)
+        }
+        confirmLabel={t("submit.submitLabel")}
+        cancelLabel={t("actions.cancel")}
+        isLoading={submitMutation.isPending}
+        onConfirm={handleSubmit}
       />
 
       <ConfirmDialog

@@ -171,7 +171,7 @@ export function LeaveRequestList({
         },
       ]
       const allowed = allowedLeaveRequestActions(request.status)
-      if (abilities.canUpdateRequest && allowed.canSubmit) {
+      if ((abilities.canCreateRequest || abilities.canUpdateRequest) && allowed.canSubmit) {
         actions.push({
           id: "submit",
           label: t("actions.submit"),
@@ -201,7 +201,7 @@ export function LeaveRequestList({
           onSelect: () => setRequestToReject(request),
         })
       }
-      if (allowed.canCancel) {
+      if ((abilities.canCreateRequest || abilities.canUpdateRequest) && allowed.canCancel) {
         actions.push({
           id: "cancel",
           label: t("actions.cancel"),
@@ -214,6 +214,7 @@ export function LeaveRequestList({
     [
       t,
       onViewRequest,
+      abilities.canCreateRequest,
       abilities.canUpdateRequest,
       abilities.canApproveRequest,
     ],

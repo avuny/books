@@ -13,8 +13,9 @@ import type { PermissionKey } from "@avuny/contracts"
  * there is no DELETE key for hr-expense-claim / hr-advance /
  * hr-loan. Giving, settling, recovering and disbursing are not
  * separately grantable actions (D-EXP-2): they run under
- * `update:hr-advance` / `update:hr-loan`, and submit / cancel run
- * under `update:*` (leave precedent). Reimbursement is its own
+ * `update:hr-advance` / `update:hr-loan`; claim submit / cancel run
+ * under create OR update (#1425, leave precedent) so a create-only
+ * self-service member can submit their own draft. Reimbursement is its own
  * grantable action (`reimburse:hr-expense-claim`): paying money back
  * is not the same as editing a claim.
  */
