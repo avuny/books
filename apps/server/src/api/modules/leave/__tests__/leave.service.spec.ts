@@ -344,6 +344,38 @@ describe("leave service", () => {
     expect(refused.error).toBe(RoleErrorCode.ROLE_PERMISSION_DENIED)
   })
 
+  it("#1425: create alone cannot cancel an APPROVED request; update still can, with the refund", async () => {
+    const t = setup()
+    await fundBalance(t, 10)
+    const draft = await draftRequest(t)
+    await t.service.submitLeaveRequest(ACTOR, ORG, draft.id)
+    await t.service.decideLeaveRequest(MANAGER_USER, ORG, draft.id, {
+      decision: "APPROVED",
+    })
+    const ledgerBefore = t.repository.ledger.size
+    t.permissions.deny("update:hr-leave-request")
+    const refused = await t.service.cancelLeaveRequest(ACTOR, ORG, draft.id)
+    expect(refused.success).toBe(false)
+    if (refused.success) throw new Error("expected failure")
+    expect(refused.error).toBe(RoleErrorCode.ROLE_PERMISSION_DENIED)
+    // Balance untouched: no compensating ADJUSTMENT was written.
+    expect(t.repository.ledger.size).toBe(ledgerBefore)
+    t.permissions.allow("update:hr-leave-request")
+    const cancelled = await t.service.cancelLeaveRequest(ACTOR, ORG, draft.id)
+    expect(cancelled.success).toBe(true)
+    if (!cancelled.success) throw new Error("cancel failed")
+    expect(cancelled.data.status).toBe("CANCELLED")
+    const balances = await t.service.listLeaveBalances(ACTOR, ORG, {
+      employeeId: "employee-1",
+      page: 1,
+      pageSize: 20,
+    })
+    expect(balances.success).toBe(true)
+    if (!balances.success) throw new Error("balances failed")
+    // 20 funded - 4 used + 4 refunded = 20 half units.
+    expect(balances.data.items[0]?.balanceHalfUnits).toBe(20)
+  })
+
   /* ---------------------------------------------------------- approval (R4) */
 
   it("R4/H12: refuses self-approval, accepts the manager, refuses a non-manager", async () => {

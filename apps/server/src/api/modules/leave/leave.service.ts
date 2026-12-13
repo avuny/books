@@ -236,7 +236,10 @@ export function createLeaveService(deps: LeaveServiceDeps) {
    * must be able to send it for a decision (or withdraw it), or the
    * approval path is unreachable. Visibility scope is still enforced
    * on the row, so create alone reaches only requests in scope.
-   * Editing a draft stays update-only.
+   * Editing a draft stays update-only, and cancelling an APPROVED
+   * request stays update-only too: it reverses someone else's
+   * decision and refunds the balance, so `create` covers cancel
+   * only for DRAFT / PENDING (agent-001 record, PR #1476).
    */
   const canSubmitOrCancelRequest = async (actorId: string, orgId: string) =>
     (await can(actorId, P.REQUEST_UPDATE, orgId)) ||
@@ -1475,6 +1478,12 @@ export function createLeaveService(deps: LeaveServiceDeps) {
           )
         }
         const wasApproved = current.status === "APPROVED"
+        if (
+          wasApproved &&
+          !(await can(actorId, P.REQUEST_UPDATE, orgId))
+        ) {
+          return forbidden()
+        }
         if (wasApproved) {
           // R1 — cancelling an approved request refunds the balance
           // with a compensating ADJUSTMENT row (append-only, H8).
