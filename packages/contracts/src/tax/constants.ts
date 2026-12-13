@@ -21,6 +21,22 @@ export type TaxRoundingMode = (typeof TAX_ROUNDING_MODES)[number]
 export const TAX_DEFAULT_ROUNDING_MODE: TaxRoundingMode = "PER_LINE"
 
 /** Basis points: 10000 bps is 100 percent. */
+/**
+ * Whether a document line's tax came from the organization's classification (#1390). `TAX_RESOLVED` means a
+ * classification was found and priced; `TAX_NOT_CONFIGURED` means the organization has none, and the line is
+ * allowed to proceed with that stated rather than as a zero that looks rated. Neither means "the tax came to
+ * zero": a resolved code can legitimately be zero-rated or exempt.
+ *
+ * `TAX_UNKNOWN` is history only: rows written before the status existed, where the stored evidence cannot say
+ * which of the other two applied. It is never written by new code, and it will never shrink - a count of it is
+ * a record of how long the unrecorded path was open, not a backlog to clear.
+ */
+export const TAX_LINE_STATUSES = ["TAX_RESOLVED", "TAX_NOT_CONFIGURED", "TAX_UNKNOWN"] as const
+export type TaxLineStatus = (typeof TAX_LINE_STATUSES)[number]
+
+/** The statuses new code may write. `TAX_UNKNOWN` is deliberately absent. */
+export const TAX_WRITABLE_LINE_STATUSES = ["TAX_RESOLVED", "TAX_NOT_CONFIGURED"] as const
+
 export const TAX_BPS_DENOMINATOR = 10000n
 export const TAX_RATE_BPS_MIN = 0
 export const TAX_RATE_BPS_MAX = 10000

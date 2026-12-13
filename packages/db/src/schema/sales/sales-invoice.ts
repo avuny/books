@@ -7,6 +7,7 @@ import {
     SALES_INVOICE_REASON_MAX_LENGTH,
     SALES_INVOICE_STATUSES,
 } from "@avuny/contracts/sales-invoice"
+import { TAX_LINE_STATUSES } from "@avuny/contracts/tax"
 import { conversionFactor, currency, matchesRegex, money, pk, quantity, timestamps, timestamptz } from "../_helpers.js"
 import { orgRef } from "../organization/organizations.js"
 import { users } from "../user/users.js"
@@ -142,6 +143,11 @@ export const salesInvoiceLines = pgTable(
         /** Tax module: inherited from the order line. Null means the legacy rate path (T1). */
         taxCodeId: uuid("tax_code_id"),
         taxRateVersionId: uuid("tax_rate_version_id"),
+        /**
+         * Carried from the line this invoice line was created from (#1390), never recomputed here, so the
+         * document says what the order said. TAX_UNKNOWN appears only on rows that predate the column.
+         */
+        taxStatus: text("tax_status").notNull(),
         taxAmount: money("tax_amount").default(0),
         lineTotalAmount: money("line_total_amount").default(0),
         ...timestamps(),
@@ -189,7 +195,11 @@ export const salesInvoiceLines = pgTable(
             "ck_sales_invoice_line_amount",
             sql`${t.unitPrice} between 0 and ${sqlNum(SALES_INVOICE_MAX_MINOR_AMOUNT)} and ${t.discountAmount} between 0 and ${sqlNum(SALES_INVOICE_MAX_MINOR_AMOUNT)} and ${t.netAmount} between 0 and ${sqlNum(SALES_INVOICE_MAX_MINOR_AMOUNT)} and ${t.taxAmount} between 0 and ${sqlNum(SALES_INVOICE_MAX_MINOR_AMOUNT)} and ${t.lineTotalAmount} = ${t.netAmount} + ${t.taxAmount}`
         ),
-        check("ck_sales_invoice_line_tax_rate", sql`${t.taxRateBps} between 0 and 10000`),
+        check("ck_sales_invoice_line_tax_rate", sql`${t.taxRateBps} between 0 and 10000`
+        ),
+        check(
+            "ck_sales_invoice_line_tax_status",
+            sql`${t.taxStatus} in (${sql.raw(TAX_LINE_STATUSES.map((v) => `'${v}'`).join(", "))})`),
         check(
             "ck_sales_invoice_line_text_len",
             sql`${t.description} is null or char_length(${t.description}) <= ${sqlNum(SALES_INVOICE_LINE_DESCRIPTION_MAX_LENGTH)}`
