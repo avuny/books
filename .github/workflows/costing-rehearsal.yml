@@ -93,3 +93,11 @@ jobs:
         run: |
           pnpm --filter @avuny/books-server exec vitest run --project integration \
             src/api/test-support/costing-rehearsal.int.test.ts
+
+      # Below the rehearsal, not above it: GitHub evaluates a step's `if:` when it reaches that step,
+      # so a `failure()` step placed earlier is skipped before the rehearsal runs and is not
+      # re-evaluated when it fails. Here it covers both - the rehearsal skipped because the database
+      # never came up, and the rehearsal failing with a log that explains it.
+      - name: Database logs
+        if: failure()
+        run: docker compose -f apps/server/docker-compose.test.yml logs --no-color

@@ -286,6 +286,16 @@ export const EXTRA_CAPTURES = {
   // part a picture has to carry, not the permission cards beside it.
   roleCreateDialog: { screen: "role-create-dialog", combos: ALL_COMBOS },
   roleUpdateDialog: { screen: "role-update-dialog", combos: ALL_COMBOS },
+  // #1425 (#1477): the draft leave-request and expense-claim details,
+  // seeded DRAFT so the header Submit/Cancel actions are in the picture.
+  leaveRequestDetailDraft: {
+    screen: "leave-request-detail-draft",
+    combos: ALL_COMBOS,
+  },
+  expenseClaimDetailDraft: {
+    screen: "expense-claim-detail-draft",
+    combos: ALL_COMBOS,
+  },
   dashboardOwner: { screen: "dashboard-owner", combos: DESKTOP_COMBOS },
   dashboardViewer: { screen: "dashboard-viewer", combos: DESKTOP_COMBOS },
   modulesBlocked: { screen: "modules-blocked", combos: ONE_COMBO },
