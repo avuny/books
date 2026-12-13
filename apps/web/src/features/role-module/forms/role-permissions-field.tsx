@@ -1,4 +1,5 @@
 import { Checkbox } from "@workspace/ui/components/checkbox"
+import { modeAccessState, setModeAccess } from "@avuny/contracts"
 import { Skeleton } from "@workspace/ui/components/skeleton"
 import { cn } from "@workspace/ui/lib/utils"
 
@@ -11,6 +12,7 @@ import {
 } from "../lib"
 import type { PermissionGroup, PermissionStatementDto } from "../types"
 import type {
+  RoleModeRowOption,
   RolePermissionsFieldCopy,
   RolePermissionsOptions,
 } from "./role-form-types"
@@ -80,6 +82,16 @@ export function RolePermissionsField({
         </div>
       )}
 
+      <ModeAccessRows
+        copy={copy}
+        rows={options.modes}
+        modeSource={options.modeSource}
+        isLoading={options.modesLoading}
+        value={value}
+        onChange={onChange}
+        disabled={disabled}
+      />
+
       {hiddenCount > 0 ? (
         <p className="text-xs text-muted-foreground">
           {copy.advancedNote(hiddenCount)}
@@ -145,6 +157,102 @@ function PermissionGroupCard({
           </label>
         ))}
       </div>
+    </div>
+  )
+}
+
+interface ModeAccessRowsProps {
+  copy: RolePermissionsFieldCopy
+  rows: RoleModeRowOption[]
+  modeSource: "catalog" | "fallback" | null
+  isLoading: boolean
+  value: PermissionStatementDto[]
+  onChange: (value: PermissionStatementDto[]) => void
+  disabled: boolean
+}
+
+/**
+ * Mode Access (#735 step b, SPEC 4.6): one row per mode the organization owns.
+ *
+ * Three states, and "Inherit" is a real choice rather than a blank: the absence of a statement
+ * means another role may still open the mode, so the row says so instead of implying a denial.
+ * A retired mode is shown and disabled rather than dropped — a stored grant on it stays valid, and
+ * a picker that hid it would strip that grant on the next save.
+ *
+ * The two "not a list" states are kept apart on purpose: an organization with no application
+ * assigned really has no modes, while a failed catalog read is showing this build's registry and
+ * must say so, because an editor that read a failure as "no modes" would strip grants on save.
+ */
+function ModeAccessRows({
+  copy,
+  rows,
+  modeSource,
+  isLoading,
+  value,
+  onChange,
+  disabled,
+}: ModeAccessRowsProps) {
+  if (isLoading) return null
+
+  const choose = (modeId: string, raw: string) => {
+    const choice = raw === "allow" || raw === "deny" ? raw : "inherit"
+    onChange(setModeAccess(value, modeId, choice) as PermissionStatementDto[])
+  }
+
+  const shownState = (modeId: string) => {
+    const state = modeAccessState(value, modeId)
+    if (state === "deny" || state === "wildcard-deny") return "deny"
+    if (state === "allow" || state === "wildcard-allow") return "allow"
+    return "inherit"
+  }
+
+  return (
+    <div className="grid gap-2 rounded-lg border border-border p-3">
+      <div className="grid gap-1">
+        <p className="text-sm font-medium text-foreground">{copy.modes.label}</p>
+        <p className="text-xs text-muted-foreground">{copy.modes.description}</p>
+      </div>
+
+      {modeSource === "fallback" ? (
+        <p role="status" className="rounded-md bg-muted p-2 text-xs text-muted-foreground">
+          {copy.modes.fallback}
+        </p>
+      ) : null}
+
+      {rows.length === 0 ? (
+        <p className="rounded-lg border border-dashed border-border p-4 text-center text-sm text-muted-foreground">
+          {copy.modes.empty}
+        </p>
+      ) : (
+        <ul className="grid gap-2">
+          {rows.map((row) => (
+            <li
+              key={row.id}
+              className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-card p-2"
+            >
+              <span className="text-sm text-foreground">
+                {row.label}
+                {row.retired ? (
+                  <span className="ms-2 text-xs text-muted-foreground">
+                    {copy.modes.retired}
+                  </span>
+                ) : null}
+              </span>
+              <select
+                className="h-8 rounded-md border border-input bg-background px-2 text-sm"
+                aria-label={row.label}
+                value={shownState(row.id)}
+                disabled={disabled || row.retired}
+                onChange={(e) => choose(row.id, e.target.value)}
+              >
+                <option value="inherit">{copy.modes.state.inherit}</option>
+                <option value="allow">{copy.modes.state.allow}</option>
+                <option value="deny">{copy.modes.state.deny}</option>
+              </select>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   )
 }

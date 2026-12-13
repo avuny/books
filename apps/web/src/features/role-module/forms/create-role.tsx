@@ -22,7 +22,7 @@ export function CreateRole({ orgId, defaultName, onSuccess }: CreateRoleProps) {
 
   const createMutation = useCreateRoleMutation(orgId)
   const copy = useRoleFormCopy("create")
-  const permissions = useRolePermissionsOptions()
+  const permissions = useRolePermissionsOptions(orgId)
 
   // Called only when Zod validation passes (react-hook-form guards the fields).
   const handleSubmit = async (values: CreateRoleFormValues) => {
