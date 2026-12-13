@@ -1,5 +1,6 @@
 import {
   openToDeliverBaseQty,
+  toTaxLineStatus,
   unreservedOpenBaseQty,
   type SalesOrderDto,
   type SalesOrderLineDto,
@@ -36,7 +37,7 @@ export const toLineDto = (l: SalesOrderLineDetailRow): SalesOrderLineDto => ({
   discountAmount: String(l.discountAmount),
   discountRateBps: l.discountRateBps,
   taxRateBps: l.taxRateBps,
-  documentTaxStatus: l.documentTaxStatus,
+  documentTaxStatus: toTaxLineStatus(l.documentTaxStatus),
   taxCodeId: l.taxCodeId ?? null,
   taxRateVersionId: l.taxRateVersionId ?? null,
   lineNetAmount: String(l.lineNetAmount),

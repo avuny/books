@@ -34,6 +34,16 @@ export const TAX_DEFAULT_ROUNDING_MODE: TaxRoundingMode = "PER_LINE"
 export const TAX_LINE_STATUSES = ["TAX_RESOLVED", "TAX_NOT_CONFIGURED", "TAX_UNKNOWN"] as const
 export type TaxLineStatus = (typeof TAX_LINE_STATUSES)[number]
 
+/**
+ * Narrows a stored text column to the status union. The database CHECK constraint already guarantees the set,
+ * so a value outside it means the schema and the code have drifted, which is worth an error rather than a cast.
+ */
+export function toTaxLineStatus(value: string): TaxLineStatus {
+  const found = TAX_LINE_STATUSES.find((status) => status === value)
+  if (!found) throw new Error(`unknown tax line status: ${value}`)
+  return found
+}
+
 /** The statuses new code may write. `TAX_UNKNOWN` is deliberately absent. */
 export const TAX_WRITABLE_LINE_STATUSES = ["TAX_RESOLVED", "TAX_NOT_CONFIGURED"] as const
 
