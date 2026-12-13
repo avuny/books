@@ -225,6 +225,24 @@ jobs:
         env:
           EXPO_PUBLIC_API_URL: http://localhost:3000
 
+      # Six packages had tests that no job invoked (#1465): there is no root `test` script and no
+      # `test` task in turbo.json, so only the suites named in this file ever ran. `@avuny/i18n` and
+      # `@avuny/zod` also declare a `test` script and are left out on purpose - neither has a test
+      # file, so `vitest run` exits non-zero on them and there is nothing to run.
+      #
+      # `@avuny/platform-server` is here for the same reason and was the easiest to miss: its `test`
+      # script runs the unit project, and the only reference to that package anywhere else in this
+      # file is `test:int:raw`, which is the integration project. 17 files and 74 tests were
+      # uninvoked behind a name that looked covered.
+      #
+      # Listed by name rather than reached recursively: a package added here cannot silently stop
+      # running, and a new package has to be added on purpose rather than turning this job red the
+      # moment it declares a script.
+      - run: >-
+          pnpm --filter @avuny/utils --filter @avuny/hono --filter @avuny/logger
+          --filter @avuny/entitlements --filter @workspace/ui --filter @avuny/landing
+          --filter @avuny/platform-server test
+
       # The merge gate decides whether a pull request may merge, so its rules are
       # tested rather than trusted. This reads the workflow file and runs its
       # script against a stubbed client: no network, no token, and no copy of the
