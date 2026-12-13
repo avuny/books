@@ -209,12 +209,11 @@ export function createOrgStructureService(deps: OrgStructureServiceDeps) {
       surface,
     })
 
-  /** D-EMP-8 — resolve the actor's scope; absent resolver means "all". */
+  /** D-EMP-8 — resolve the actor's scope via the required resolver (#464). */
   const resolveScope = async (
     actorId: string,
     orgId: string
   ): Promise<{ scope: OrgStructureScope; employeeId: string | null }> => {
-    if (!deps.scope) return { scope: "all", employeeId: null }
     return deps.scope.resolve(actorId, orgId)
   }
 

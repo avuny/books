@@ -315,8 +315,8 @@ export interface ReportsServiceDeps {
   leave: LeaveReportPort
   training: TrainingReportPort
   organization: OrganizationPort
-  /** Optional; when absent every actor resolves to "all" (#464). */
-  scope?: ReportsScopeResolver
+  /** Scope resolution. Required (#464): no absent-resolver "all" default. */
+  scope: ReportsScopeResolver
   /** Optional; when absent the service uses the real current time. */
   clock?: Clock
 }

@@ -11,6 +11,11 @@ import { dbTimingEnabled, neonRegionOf, newDbTimingScope, runWithDbTiming } from
 export const DB_TIMING_ROUTES: { method: string; pattern: RegExp }[] = [
   { method: "POST", pattern: /^\/api\/auth\/sign-in$/ },
   { method: "GET", pattern: /^\/api\/purchaseOrder\/organizations\/[^/]+\/purchase-orders$/ },
+  // #1442: the two routes the sidebar N+1 report measured. The sidebar resolves permissions once
+  // per request now, and the organization list is the request that ran alongside it, so both are
+  // here to make the before/after a query count rather than an argument.
+  { method: "GET", pattern: /^\/api\/organizations$/ },
+  { method: "GET", pattern: /^\/api\/sidebar\/[^/]+\/sidebar$/ },
 ]
 
 export const isTimedRoute = (method: string, path: string): boolean =>

@@ -155,7 +155,9 @@ export class FakeProjection {
 
 export const okItems: ItemUnitPort = {
   async resolve(_o, _i, unitId) {
-    return unitId === "box" ? { ok: true, baseUnitId: "pc", factor: "12" } : { ok: true, baseUnitId: "pc", factor: "1" }
+    return unitId === "box"
+      ? { ok: true, baseUnitId: "pc", factor: "12", factorSource: "collection", derivedFrom: null }
+      : { ok: true, baseUnitId: "pc", factor: "1", factorSource: "base", derivedFrom: null }
   },
 }
 export const okLocations: LocationPort = { validate: async () => ({ ok: true }) }

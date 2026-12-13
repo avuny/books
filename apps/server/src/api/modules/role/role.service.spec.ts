@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import type { OrganizationUser, Role, Tx } from "@avuny/db"
-import type { EffectivePermissions, PermissionStatement } from "@avuny/contracts"
+import { REGISTERED_MODE_IDS, type EffectivePermissions, type PermissionStatement } from "@avuny/contracts"
 import { createRoleService } from "./role.service.js"
 import type { PermissionResolver } from "./role.permissions.js"
 import type { RoleRepository } from "./role.repository.js"
@@ -457,6 +457,113 @@ describe("roleService", () => {
 
       t.resolver.resolve.mockResolvedValueOnce({ kind: "none" })
       expect(await t.service.myPermissions("u1", "org-1")).toMatchObject({ success: false, error: "ROLE_PERMISSION_DENIED" })
+    })
+  })
+
+  describe("getModeCatalog (#735)", () => {
+    const withCatalog = (catalog: OrganizationModeCatalogSource) =>
+      createRoleService({
+        repository: t.repository as unknown as RoleRepository,
+        resolver: t.resolver as unknown as PermissionResolver,
+        features: t.features,
+        activityLog: t.activityLog,
+        catalog,
+      })
+
+    it("offers the organization's own modes, with the application that carries each one", async () => {
+      const service = withCatalog({
+        catalog: async () => ({
+          entries: [
+            {
+              applicationKey: "clinic",
+              versionId: "version-2",
+              versionNumber: 2,
+              isPrimary: true,
+              applicationOrder: 1,
+              modeId: "clinic-mode",
+              labelEn: "Clinic",
+              labelAr: "ar:Clinic",
+              isDefault: true,
+              order: 1,
+            },
+          ],
+          retiredModeIds: [],
+        }),
+      })
+
+      const res = await service.getModeCatalog("org-1")
+      expect(res).toMatchObject({ success: true, data: { modeSource: "catalog" } })
+      if (!res.success) throw new Error("expected ok")
+      expect(res.data.modes).toEqual([
+        {
+          id: "clinic-mode",
+          label: { en: "Clinic", ar: "ar:Clinic" },
+          isDefault: true,
+          applicationKey: "clinic",
+          versionNumber: 2,
+          order: 1,
+        },
+      ])
+      expect(res.data.retiredModeIds).toEqual([])
+    })
+
+    it("answers an empty catalog, not a fallback, when the organization has no application assigned", async () => {
+      // The default source is the no-assignment case: an empty catalog is a real answer.
+      const res = await t.service.getModeCatalog("org-1")
+      expect(res).toMatchObject({ success: true, data: { modeSource: "catalog", modes: [] } })
+    })
+
+    it("serves this build's registry marked as a fallback when the catalog read fails", async () => {
+      const service = withCatalog({
+        catalog: async () => {
+          throw new Error("catalog read failed")
+        },
+      })
+
+      const res = await service.getModeCatalog("org-1")
+      expect(res).toMatchObject({ success: true, data: { modeSource: "fallback" } })
+      if (!res.success) throw new Error("expected ok")
+      // A failed read must never look like "this organization has no modes": that reading is what
+      // would strip grants on the next save.
+      expect(res.data.modes.length).toBeGreaterThan(0)
+      expect(res.data.modes.map((m) => m.id)).toContain("inventory")
+
+      // And the retired set is computed against that same registry rather than left empty, so a
+      // stored grant on a retired mode still renders instead of vanishing. With MODE_RETIRED_IDS
+      // empty at launch this pins the relationship (every registered id that is not offered is
+      // reported as retired, and none that is offered is) rather than a non-empty list, which is
+      // the strongest claim the current registry supports.
+      const offered = new Set(res.data.modes.map((m) => m.id))
+      expect(res.data.retiredModeIds).toEqual(
+        REGISTERED_MODE_IDS.filter((id) => !offered.has(id))
+      )
+    })
+
+    it("returns the retired ids a stored grant may still name, apart from the offered modes", async () => {
+      const service = withCatalog({
+        catalog: async () => ({
+          entries: [
+            {
+              applicationKey: "clinic",
+              versionId: "version-2",
+              versionNumber: 2,
+              isPrimary: true,
+              applicationOrder: 1,
+              modeId: "clinic-mode",
+              labelEn: "Clinic",
+              labelAr: "ar:Clinic",
+              isDefault: true,
+              order: 1,
+            },
+          ],
+          retiredModeIds: ["old-clinic"],
+        }),
+      })
+
+      const res = await service.getModeCatalog("org-1")
+      if (!res.success) throw new Error("expected ok")
+      expect(res.data.retiredModeIds).toEqual(["old-clinic"])
+      expect(res.data.modes.map((m) => m.id)).not.toContain("old-clinic")
     })
   })
 })

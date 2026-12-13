@@ -243,9 +243,7 @@ export function createReportsService(deps: ReportsServiceDeps) {
     actorId: string,
     orgId: string
   ): Promise<ResolvedScope> {
-    const resolved = deps.scope
-      ? await deps.scope.resolve(actorId, orgId)
-      : { scope: "all" as const, employeeId: null }
+    const resolved = await deps.scope.resolve(actorId, orgId)
     if (resolved.scope === "all") {
       return { scope: "all", employeeId: resolved.employeeId, employeeIds: null }
     }

@@ -211,6 +211,54 @@ jobs:
         env:
           VITE_API_URL: http://localhost:3000
 
+      # The mobile app's own unit suite (#1418). `apps/mobile` declares `test: vitest run` and no
+      # job invoked it, so its tests ran only on whoever's laptop: the numbers in a PR body, never
+      # a check. The dependencies build first for the same reason the server's do above - the app
+      # imports the built `@avuny/sync`, and without it nothing resolves.
+      #
+      # Nothing is excluded: the two native modules the suite needs cannot be loaded headless, so
+      # `vitest.config.ts` aliases them to test-only stubs (#1457), and every test that exercises
+      # either behaviour mocks the app's own module above them. The 100 tests that run here are the
+      # 100 a laptop runs.
+      - run: pnpm --filter "@avuny/books-mobile^..." build
+      - run: pnpm --filter @avuny/books-mobile test
+        env:
+          EXPO_PUBLIC_API_URL: http://localhost:3000
+
+      # Six packages had tests that no job invoked (#1465): there is no root `test` script and no
+      # `test` task in turbo.json, so only the suites named in this file ever ran. `@avuny/i18n` and
+      # `@avuny/zod` also declare a `test` script and are left out on purpose - neither has a test
+      # file, so `vitest run` exits non-zero on them and there is nothing to run.
+      #
+      # `@avuny/platform-server` is here for the same reason and was the easiest to miss: its `test`
+      # script runs the unit project, and the only reference to that package anywhere else in this
+      # file is `test:int:raw`, which is the integration project. 17 files and 74 tests were
+      # uninvoked behind a name that looked covered.
+      #
+      # Listed by name rather than reached recursively: a package added here cannot silently stop
+      # running, and a new package has to be added on purpose rather than turning this job red the
+      # moment it declares a script.
+      - run: >-
+          pnpm --filter @avuny/utils --filter @avuny/hono --filter @avuny/logger
+          --filter @avuny/entitlements --filter @workspace/ui --filter @avuny/landing
+          --filter @avuny/platform-server test
+
+      # Generated files are committed, and nothing checked that the committed copy is what the
+      # generator produces (#1469). A route added without regenerating the tree type-checks against
+      # a stale tree, and `routeTree.gen.ts` has been rotated by hand twice in a day (#1324, #1374),
+      # each rotation moving a branch head and voiding a record. Both generators are seconds, need no
+      # database, and produce no diff on a clean tree today, so the first run of this step cannot
+      # fail. The diff is scoped to the generated files on purpose: an unscoped `git diff` would also
+      # fail on anything an earlier step happened to write, which is not what this check is for.
+      - run: node ./scripts/generate-routes.mjs
+        working-directory: apps/web
+      - run: pnpm --filter @avuny/contracts barrel:generate
+      - run: >-
+          git diff --exit-code --
+          apps/web/src/routeTree.gen.ts
+          packages/contracts/src/index.ts
+          packages/contracts/package.json
+
       # The merge gate decides whether a pull request may merge, so its rules are
       # tested rather than trusted. This reads the workflow file and runs its
       # script against a stubbed client: no network, no token, and no copy of the
@@ -316,13 +364,27 @@ jobs:
       - name: API integration tests (run alone)
         if: matrix.shard == 1
         run: |
-          files=$(node scripts/int-shard-plan.mjs --exclusive | tr '\n' ' ')
+          files=$(node scripts/int-shard-plan.mjs --exclusive)
           if [ -z "$(echo "$files" | tr -d ' ')" ]; then
             echo "No files are listed as exclusive; nothing to run here."
             exit 0
           fi
-          echo "Alone: $(echo "$files" | wc -w) test files"
-          pnpm --filter @avuny/books-server exec vitest run --project integration $files
+          echo "Alone: $(echo "$files" | wc -w) test file(s), one process each"
+          # One process per file, not one process for all of them. Two exclusive files in a single
+          # run are not alone: the entitlements default-plan file mutates a global the product reads
+          # while it creates an organization, and the P1-04 rehearsal resets the schema mid-run
+          # (#1406), so whichever ran second took the other's data away and it failed with
+          # "relation plans does not exist" for a reason that had nothing to do with it.
+          status=0
+          index=0
+          while IFS= read -r file; do
+            [ -z "$file" ] && continue
+            index=$((index + 1))
+            echo "--- $file"
+            pnpm --filter @avuny/books-server exec vitest run --project integration "$file" \
+              --reporter=default --reporter=json --outputFile.json="int-report-exclusive-${index}.json" || status=1
+          done <<< "$files"
+          exit $status
         env:
           LOCAL_NEON_WS_PORT: "5433"
 
@@ -330,10 +392,23 @@ jobs:
         run: |
           files=$(node scripts/int-shard-plan.mjs --files ${{ matrix.shard }} | tr '\n' ' ')
           echo "Shard ${{ matrix.shard }}: $(echo "$files" | wc -w) test files"
-          pnpm --filter @avuny/books-server exec vitest run --project integration $files
+          pnpm --filter @avuny/books-server exec vitest run --project integration $files \
+            --reporter=default --reporter=json --outputFile.json=int-report-${{ matrix.shard }}.json
         env:
           # Real BEGIN/COMMIT/ROLLBACK and row locks through the wsproxy service (see docs/TESTING.md).
           LOCAL_NEON_WS_PORT: "5433"
+
+      # #1440: the shard plan is only as good as the numbers in it, and there was no way to
+      # re-measure them - `scripts/int-shard-plan.mjs --write` reads vitest JSON reports and this
+      # job produced none, so 19 of its 128 files still carry the median as a placeholder. The e2e
+      # half already does this with Playwright's `--reporter=html,json` (#644).
+      - name: Upload the vitest report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: int-report-${{ matrix.shard }}
+          path: apps/server/int-report-*.json
+          retention-days: 7
 
       - name: Database logs
         if: failure()

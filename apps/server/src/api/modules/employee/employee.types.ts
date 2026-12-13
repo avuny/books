@@ -112,8 +112,9 @@ export interface EmployeeServiceDeps {
   modules: ModuleGate
   party: PartyPort
   /**
-   * Scope resolution (D-EMP-8). Optional so existing callers keep
-   * working; when absent the service resolves every actor to "all".
+   * Scope resolution (D-EMP-8). Required (#464): every construction
+   * supplies a resolver, so an omitted resolver can never widen
+   * an actor to "all".
    */
-  scope?: ScopeResolver
+  scope: ScopeResolver
 }

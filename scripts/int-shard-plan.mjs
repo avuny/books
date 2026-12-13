@@ -145,7 +145,11 @@ if (mode === "--table") {
 }
 
 if (mode === "--write") {
-  const reports = process.argv.slice(3)
+  // The note is how a reader dates the table, so it is passed in rather than overwritten with a
+  // generic sentence: the run id is the whole reason a stale number can be spotted (#1440).
+  const argv = process.argv.slice(3)
+  const noteArg = argv.find((a) => a.startsWith("--note="))
+  const reports = argv.filter((a) => !a.startsWith("--note="))
   if (!reports.length) fail("--write needs one or more vitest JSON report paths")
   const durations = new Map()
   for (const path of reports) {
@@ -173,8 +177,9 @@ if (mode === "--write") {
   const next = {
     shards,
     note:
+      noteArg?.slice("--note=".length) ??
       "Per-file integration durations in seconds, from vitest JSON reports. " +
-      "Refresh with scripts/int-shard-plan.mjs --write.",
+        "Refresh with scripts/int-shard-plan.mjs --write <report.json>... --note=<where they came from>.",
     ...(exclusive.length ? { exclusive } : {}),
     durations: kept,
   }

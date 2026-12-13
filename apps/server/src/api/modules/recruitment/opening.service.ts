@@ -102,8 +102,8 @@ export function createJobOpeningService(deps: RecruitmentServiceDeps) {
     orgId: string
   ): Promise<string[] | undefined> => {
     if (await can(actorId, P.JOB_OPENING_READ_ALL, orgId)) return undefined
-    const resolved = await deps.scope?.resolve(actorId, orgId)
-    if (!resolved || resolved.scope === "all") return undefined
+    const resolved = await deps.scope.resolve(actorId, orgId)
+    if (resolved.scope === "all") return undefined
     return resolved.userIds
   }
 

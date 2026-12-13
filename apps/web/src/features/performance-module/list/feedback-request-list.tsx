@@ -45,6 +45,7 @@ export type FeedbackRequestListProps = {
   reviewId: string
   title?: string
   description?: string
+  headingLevel?: "h1" | "h2"
   emptyTitle?: string
   emptyDescription?: string
   initialScope?: FeedbackRequestScope
@@ -60,11 +61,13 @@ export function FeedbackRequestList({
   reviewId,
   title,
   description,
+  headingLevel = "h1",
   emptyTitle,
   emptyDescription,
   initialScope = "all",
 }: FeedbackRequestListProps) {
   const { t } = useTranslation("performance")
+  const Heading = headingLevel
 
   /* state */
   const [scope, setScope] = useState<FeedbackRequestScope>(initialScope)
@@ -183,9 +186,15 @@ export function FeedbackRequestList({
   return (
     <div className="flex flex-col gap-4">
       <div className="min-w-0">
-        <h1 className="text-xl font-semibold text-foreground">
+        <Heading
+          className={
+            headingLevel === "h2"
+              ? "text-base font-semibold text-foreground"
+              : "text-xl font-semibold text-foreground"
+          }
+        >
           {title ?? t("list.feedbackRequests.title")}
-        </h1>
+        </Heading>
         <p className="text-sm text-muted-foreground">
           {description ?? t("list.feedbackRequests.description")}
         </p>

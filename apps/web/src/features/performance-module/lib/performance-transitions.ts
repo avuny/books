@@ -23,6 +23,18 @@ export function canDeleteGoal(status: GoalStatus): boolean {
   return status === "DRAFT"
 }
 
+/**
+ * Edit-dialog status options (#1352): the record's current status
+ * first, then the legal targets, so the select opens on the current
+ * value instead of the placeholder. Re-selecting the current status
+ * sends no status (the mappers strip it).
+ */
+export function goalStatusOptions(
+  status: GoalStatus,
+): readonly GoalStatus[] {
+  return [status, ...allowedGoalStatusTargets(status)]
+}
+
 export function allowedGoalStatusTargets(
   status: GoalStatus,
 ): readonly GoalStatus[] {
@@ -47,9 +59,21 @@ export function canDeleteReviewCycle(status: ReviewCycleStatus): boolean {
   return status !== "CLOSED"
 }
 
+/** Cycle open moves DRAFT → OPEN (#1353: a named header action, not
+ * only the Edit dialog's Status select). */
+export function canOpenReviewCycle(status: ReviewCycleStatus): boolean {
+  return status === "DRAFT"
+}
+
 /** Cycle close moves OPEN → CLOSED (D-PERF-4); DRAFT opens via PATCH. */
 export function canCloseReviewCycle(status: ReviewCycleStatus): boolean {
   return status === "OPEN"
+}
+
+export function reviewCycleStatusOptions(
+  status: ReviewCycleStatus,
+): readonly ReviewCycleStatus[] {
+  return [status, ...allowedReviewCycleStatusTargets(status)]
 }
 
 export function allowedReviewCycleStatusTargets(
@@ -98,6 +122,12 @@ export function canCloseReview(status: ReviewStatus): boolean {
   return status === "REVIEWED"
 }
 
+export function reviewStatusOptions(
+  status: ReviewStatus,
+): readonly ReviewStatus[] {
+  return [status, ...allowedReviewStatusTargets(status)]
+}
+
 export function allowedReviewStatusTargets(
   status: ReviewStatus,
 ): readonly ReviewStatus[] {
@@ -110,6 +140,30 @@ export function allowedReviewStatusTargets(
       return ["REVIEWED"]
     default:
       return []
+  }
+}
+
+/**
+ * The named forward action a review offers in its detail header
+ * (#1353), or null when the lifecycle has no PATCH move left
+ * (REVIEWED closes through the close endpoint; CLOSED is terminal).
+ * Before this, Submit/Review existed only as the single unnamed
+ * option in the Edit dialog's Status select.
+ */
+export type ReviewTransitionAction = "start" | "submit" | "markReviewed"
+
+export function reviewTransitionAction(
+  status: ReviewStatus,
+): { action: ReviewTransitionAction; target: ReviewStatus } | null {
+  switch (status) {
+    case "DRAFT":
+      return { action: "start", target: "IN_PROGRESS" }
+    case "IN_PROGRESS":
+      return { action: "submit", target: "SUBMITTED" }
+    case "SUBMITTED":
+      return { action: "markReviewed", target: "REVIEWED" }
+    default:
+      return null
   }
 }
 

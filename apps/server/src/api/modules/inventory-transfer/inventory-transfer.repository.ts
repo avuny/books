@@ -31,6 +31,40 @@ function constraintOf(err: unknown, sqlState: string): string | null {
   return e?.cause ? constraintOf(e.cause, sqlState) : null
 }
 
+// Every column taken from a joined table carries an explicit output name (#1339, part of
+// #1060; see the joined-column rule in AGENTS.md). Without one, the generated SQL emits
+// the bare column name twice — two `name`s for source and destination warehouse, two
+// `code`s for the locations, two `symbol`s for the units — and the SQL carries no
+// unambiguous label per column. This is a defensive convention: the mapped Drizzle/Neon
+// path maps rows by selected-field position, so duplicate labels do not collapse there.
+// The select objects are exported so the integration test can assert the generated SQL
+// carries the aliases; that assertion is the regression test.
+const srcWh = aliasedTable(warehouses, "src_wh")
+const dstWh = aliasedTable(warehouses, "dst_wh")
+const srcLoc = aliasedTable(warehouseLocations, "src_loc")
+const dstLoc = aliasedTable(warehouseLocations, "dst_loc")
+const baseUnits = aliasedTable(units, "base_units")
+
+export const inventoryTransferDetailHeaderSelect = {
+  transfer: inventoryTransfers,
+  sourceWarehouseName: sql<string | null>`${srcWh.name}`.as("source_warehouse_name"),
+  destinationWarehouseName: sql<string | null>`${dstWh.name}`.as("destination_warehouse_name"),
+}
+
+export const inventoryTransferDetailLineSelect = {
+  line: inventoryTransferLines,
+  itemName: sql<string | null>`${items.name}`.as("item_name"),
+  sourceLocationCode: sql<string | null>`${srcLoc.code}`.as("source_location_code"),
+  destinationLocationCode: sql<string | null>`${dstLoc.code}`.as("destination_location_code"),
+  unitSymbol: sql<string | null>`${units.symbol}`.as("unit_symbol"),
+  baseUnitSymbol: sql<string | null>`${baseUnits.symbol}`.as("base_unit_symbol"),
+}
+
+export const inventoryTransferListJoinedSelect = {
+  sourceWarehouseName: sql<string | null>`${srcWh.name}`.as("source_warehouse_name"),
+  destinationWarehouseName: sql<string | null>`${dstWh.name}`.as("destination_warehouse_name"),
+}
+
 export function createInventoryTransferRepository({ db }: { db: DB }): InventoryTransferRepository {
   const exec = (tx?: Tx) => tx ?? db
 
@@ -92,14 +126,8 @@ export function createInventoryTransferRepository({ db }: { db: DB }): Inventory
 
     async findDetail(orgId, id, tx): Promise<InventoryTransferDetail | null> {
       const e = exec(tx)
-      const srcWh = aliasedTable(warehouses, "src_wh")
-      const dstWh = aliasedTable(warehouses, "dst_wh")
       const [header] = await e
-        .select({
-          transfer: inventoryTransfers,
-          sourceWarehouseName: srcWh.name,
-          destinationWarehouseName: dstWh.name,
-        })
+        .select(inventoryTransferDetailHeaderSelect)
         .from(inventoryTransfers)
         .leftJoin(srcWh, eq(inventoryTransfers.sourceWarehouseId, srcWh.id))
         .leftJoin(dstWh, eq(inventoryTransfers.destinationWarehouseId, dstWh.id))
@@ -107,18 +135,8 @@ export function createInventoryTransferRepository({ db }: { db: DB }): Inventory
         .limit(1)
       if (!header) return null
 
-      const srcLoc = aliasedTable(warehouseLocations, "src_loc")
-      const dstLoc = aliasedTable(warehouseLocations, "dst_loc")
-      const baseUnits = aliasedTable(units, "base_units")
       const lineRows = await e
-        .select({
-          line: inventoryTransferLines,
-          itemName: items.name,
-          sourceLocationCode: srcLoc.code,
-          destinationLocationCode: dstLoc.code,
-          unitSymbol: units.symbol,
-          baseUnitSymbol: baseUnits.symbol,
-        })
+        .select(inventoryTransferDetailLineSelect)
         .from(inventoryTransferLines)
         .leftJoin(items, eq(inventoryTransferLines.itemId, items.id))
         .leftJoin(srcLoc, eq(inventoryTransferLines.sourceLocationId, srcLoc.id))
@@ -131,7 +149,10 @@ export function createInventoryTransferRepository({ db }: { db: DB }): Inventory
 
       const allocRows = lineIds.length
         ? await e
-            .select({ allocation: inventoryTransferAllocations, batchNumber: batches.batchNumber })
+            .select({
+              allocation: inventoryTransferAllocations,
+              batchNumber: sql<string | null>`${batches.batchNumber}`.as("batch_number"),
+            })
             .from(inventoryTransferAllocations)
             .leftJoin(batches, eq(inventoryTransferAllocations.batchId, batches.id))
             .where(
@@ -249,14 +270,11 @@ export function createInventoryTransferRepository({ db }: { db: DB }): Inventory
       if (filters.toDate) c.push(lte(inventoryTransfers.date, filters.toDate))
       const where = and(...c)
 
-      const srcWh = aliasedTable(warehouses, "src_wh")
-      const dstWh = aliasedTable(warehouses, "dst_wh")
       const rows = await exec(tx)
         .select({
           transfer: inventoryTransfers,
           lineCount: sql<number>`(select count(*)::int from ${inventoryTransferLines} l where l.transfer_id = ${inventoryTransfers.id})`,
-          sourceWarehouseName: srcWh.name,
-          destinationWarehouseName: dstWh.name,
+          ...inventoryTransferListJoinedSelect,
         })
         .from(inventoryTransfers)
         .leftJoin(srcWh, eq(inventoryTransfers.sourceWarehouseId, srcWh.id))

@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next"
 
-import { allowedGoalStatusTargets } from "../lib/performance-transitions.js"
+import { goalStatusOptions } from "../lib/performance-transitions.js"
 import { usePerformanceLabels } from "../lib/use-performance-labels.js"
 import type { GoalStatus } from "../types.js"
 import type {
@@ -60,7 +60,7 @@ export function useGoalFormCopy(
         label: t("fields.status.label"),
         placeholder: t("fields.status.placeholder"),
       },
-      statusOptions: allowedGoalStatusTargets(
+      statusOptions: goalStatusOptions(
         status ?? "DRAFT",
       ).map((value) => ({ value, label: getGoalStatusLabel(value) })),
     }

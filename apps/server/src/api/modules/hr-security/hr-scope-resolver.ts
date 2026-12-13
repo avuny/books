@@ -31,9 +31,11 @@ import type {
  * "direct-reports" is self plus one manager level, matching the
  * existing service semantics. The linked row is looked up for every
  * other case, including "all" (adapters may pass the id through;
- * services key visibility off the scope first). An absent resolver in
- * unit fakes still means "all" in each service; production wiring
- * (deps.ts) always supplies this resolver.
+ * services key visibility off the scope first). The resolver is a
+ * required dependency in every HR service (#464 follow-up):
+ * production wiring (deps.ts) supplies this resolver and unit fakes
+ * supply their own, so omitting it can never widen an actor to
+ * "all".
  */
 export function createHrScopeResolver(deps: HrScopeDeps): HrScopeResolver {
   return {

@@ -47,7 +47,7 @@ export function UpdateReviewCycle({
       const res = await updateMutation.mutateAsync({
         orgId,
         cycleId,
-        data: toUpdateReviewCycleInput(values),
+        data: toUpdateReviewCycleInput(values, cycle.status),
       })
       onSuccess?.(res.data as ReviewCycleDto)
     } catch (e) {

@@ -12,6 +12,7 @@ import {
 
 import type {
   CreateGoalInput,
+  GoalStatus,
   UpdateGoalInput,
 } from "../types.js"
 
@@ -106,6 +107,7 @@ export function getUpdateGoalDefaults(input: {
   weightBps: number
   dueDate: string | null
   progress: number
+  status: GoalStatus
 }): UpdateGoalFormInput {
   return {
     cycleId: input.cycleId ?? "",
@@ -114,7 +116,7 @@ export function getUpdateGoalDefaults(input: {
     weightBps: input.weightBps,
     dueDate: input.dueDate,
     progress: input.progress,
-    status: undefined,
+    status: input.status,
   }
 }
 
@@ -132,6 +134,7 @@ export function toCreateGoalInput(values: GoalFormValues): CreateGoalInput {
 
 export function toUpdateGoalInput(
   values: UpdateGoalFormValues,
+  currentStatus: GoalStatus,
 ): UpdateGoalInput {
   return {
     cycleId: values.cycleId === "" ? null : values.cycleId,
@@ -140,6 +143,8 @@ export function toUpdateGoalInput(
     weightBps: values.weightBps,
     dueDate: values.dueDate ?? null,
     progress: values.progress,
-    status: values.status,
+    // #1352: the select opens on the current status; an untouched
+    // (or re-selected) status sends nothing, as before.
+    status: values.status === currentStatus ? undefined : values.status,
   }
 }

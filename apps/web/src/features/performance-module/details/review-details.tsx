@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { Trash2, X } from "lucide-react"
+import { ArrowRight, Trash2, X } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
 import { Button } from "@workspace/ui/components/button"
@@ -11,6 +11,7 @@ import {
   canCloseReview,
   canDeleteReview,
   canEditReview,
+  reviewTransitionAction,
 } from "../lib/performance-transitions.js"
 import { usePerformanceLabels } from "../lib/use-performance-labels.js"
 import {
@@ -26,8 +27,8 @@ import type { ReviewSectionResponse } from "../types.js"
 import { FeedbackRequestList } from "../list/index.js"
 import {
   CloseReviewDialog,
-  FeedbackRequestButton,
   ReviewButton,
+  ReviewTransitionDialog,
 } from "../forms/index.js"
 
 export type ReviewDetailsProps = {
@@ -80,6 +81,7 @@ function SectionList({
 export function ReviewDetails({ orgId, reviewId, onBack }: ReviewDetailsProps) {
   const { t } = useTranslation("performance")
   const [showClose, setShowClose] = useState(false)
+  const [showTransition, setShowTransition] = useState(false)
   const [showDelete, setShowDelete] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
 
@@ -123,6 +125,8 @@ export function ReviewDetails({ orgId, reviewId, onBack }: ReviewDetailsProps) {
         .map((label) => `${label.value}: ${label.label}`)
         .join(" · ")
     : null
+
+  const transition = reviewTransitionAction(review.status)
 
   return (
     <div className="flex flex-col gap-4">
@@ -237,6 +241,17 @@ export function ReviewDetails({ orgId, reviewId, onBack }: ReviewDetailsProps) {
         {abilities.canUpdateReview && canEditReview(review.status) ? (
           <ReviewButton orgId={orgId} review={review} />
         ) : null}
+        {abilities.canUpdateReview && transition ? (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setShowTransition(true)}
+          >
+            <ArrowRight className="size-4 rtl:rotate-180" aria-hidden />
+            {t(`review.transition.${transition.action}.submitLabel`)}
+          </Button>
+        ) : null}
         {abilities.canCloseReview && canCloseReview(review.status) ? (
           <Button
             type="button"
@@ -289,19 +304,11 @@ export function ReviewDetails({ orgId, reviewId, onBack }: ReviewDetailsProps) {
         </div>
       </div>
 
-      <div className="flex flex-col gap-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <h2 className="text-base font-semibold text-foreground">
-            {t("list.feedbackRequests.title")}
-          </h2>
-          {abilities.canCreateFeedbackRequest ? (
-            <span className="ms-auto">
-              <FeedbackRequestButton orgId={orgId} reviewId={review.id} />
-            </span>
-          ) : null}
-        </div>
-        <FeedbackRequestList orgId={orgId} reviewId={review.id} />
-      </div>
+      {/* No section heading or create button here: FeedbackRequestList
+          renders its own title (same key) and its toolbar owns the create
+          action under the same ability, so either one above it printed
+          twice (#1354). */}
+      <FeedbackRequestList orgId={orgId} reviewId={review.id} headingLevel="h2" />
 
       <div className="flex flex-col gap-2">
         <h2 className="text-base font-semibold text-foreground">
@@ -344,6 +351,17 @@ export function ReviewDetails({ orgId, reviewId, onBack }: ReviewDetailsProps) {
         )}
       </div>
 
+      {transition ? (
+        <ReviewTransitionDialog
+          orgId={orgId}
+          reviewId={review.id}
+          action={transition.action}
+          target={transition.target}
+          open={showTransition}
+          onOpenChange={setShowTransition}
+          onSuccess={() => setShowTransition(false)}
+        />
+      ) : null}
       <CloseReviewDialog
         orgId={orgId}
         reviewId={review.id}

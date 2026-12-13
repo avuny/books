@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next"
 
-import { allowedReviewCycleStatusTargets } from "../lib/performance-transitions.js"
+import { reviewCycleStatusOptions } from "../lib/performance-transitions.js"
 import { usePerformanceLabels } from "../lib/use-performance-labels.js"
 import type { ReviewCycleStatus } from "../types.js"
 import type {
@@ -48,7 +48,7 @@ export function useReviewCycleFormCopy(
         label: t("fields.status.label"),
         placeholder: t("fields.status.placeholder"),
       },
-      statusOptions: allowedReviewCycleStatusTargets(
+      statusOptions: reviewCycleStatusOptions(
         status ?? "DRAFT",
       ).map((value) => ({ value, label: getReviewCycleStatusLabel(value) })),
     }

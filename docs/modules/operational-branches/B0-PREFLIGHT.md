@@ -4,9 +4,9 @@
 | -------- | ----------------------------------------------------------------------------------------------------- |
 | Phase    | B0, enterprise policy and repository preflight                                                        |
 | Author   | Avuny-Bot-008                                                                                         |
-| Baseline | `dev` at `8d3159c6` (2026-12-07). Section 12 re-verified at `b004aa71` (2026-12-11).                                    |
+| Baseline | `dev` at `8d3159c6` (2026-12-07). Section 4 re-verified at `f7278c98` and section 12 at `b004aa71` (both 2026-12-11). |
 | Type     | Read-only audit. No schema, migration, API or code change. Nothing here was run against any database. |
-| Status   | Revision 3 for review. Not a gate sign-off. OD-1 to OD-9 are answered (section 9); the handler-level audit (B0-05) is recorded in section 6 and the transfer-costing evidence (B0-07) in section 12. The B0-07 database evidence is merged on `dev`; the B0 acceptance packet as a whole is not signed off. |
+| Status   | Revision 9 for review. Not a gate sign-off. OD-1 to OD-9 are answered (section 9); the handler-level audit (B0-05) is recorded in section 6, the transfer-costing evidence (B0-07) in section 12, and B0-05's route-level matrix in section 11. Revision 7 turned B0-08's design into a read-only run sheet of nine statements and revision 8 added output 5; revision 9 closes B0-07's last item, F7, by reading it against R33, AC7 and the engine - the `it.fails` case asserts a transit layer the spec forbids, and the recommended inversion is written down rather than shipped unrun. None of the B0-08 statements has been run: no database has been named. The B0-07 database evidence is merged on `dev`; the B0 acceptance packet as a whole is not signed off. |
 
 This file is the evidence base for B1 (#658). Policy stays in [SPEC.md](./SPEC.md) and [Shared ERP Foundations](../../architecture/SHARED-ERP-FOUNDATIONS.md). This file adds what the repository holds today, by path, and the gaps between that and the policy. Every claim cites a file in `dev`. A statement marked **Gap** is a difference between code and policy. A statement marked **Decision** needs the owner.
 
@@ -45,6 +45,7 @@ This file is the evidence base for B1 (#658). Policy stays in [SPEC.md](./SPEC.m
 | POS sale has no register or branch                                 | `sales/pos-sale.ts:35-51`: idempotency key, party, sales order, delivery, invoice, payment ids. No register, shift, warehouse or branch.                                                                                                                                                            |
 | Expenses are HR expense claims                                     | `apps/server/src/api/modules/expenses` over `hr/hr-expense-claims.ts` and `hr-expense-claim-lines.ts` (employee, requester, category). No branch, no warehouse.                                                                                                                                     |
 | Tax tables                                                         | `tax/tax-codes.ts`, `tax/tax-config.ts`: groups, classes, rules. No branch, no external registration identity.                                                                                                                                                                                      |
+| Cash accounts are GL accounts marked as payment accounts | `accounting/payment-accounts.ts`: `paymentAccounts` carries `orgId`, `accountId` (composite FK to `accounts`, on delete restrict), `kind` in `cash`, `bank`, `clearing`, and `isDefaultReceipt` / `isDefaultPayment` with partial unique indexes giving one default of each per organization. No branch column, no availability table, no link to a register |
 
 ## 3. Document and warehouse columns
 
@@ -66,24 +67,37 @@ This file is the evidence base for B1 (#658). Policy stays in [SPEC.md](./SPEC.m
 
 ## 4. Source-document attribution status
 
-"Rule" is the settled policy in Foundations 4.1. "Code today" is what the repository holds. "Needed" is the smallest thing B-phases must add, without choosing for the owner.
+"Rule" is the settled policy in Foundations 4.1. "Code today" is what the repository holds, cited by path at `dev` `f7278c98` (2026-12-11). "Needed" is the smallest thing the B-phases must add, without choosing for the owner.
 
-| Domain                                                | Rule (Foundations 4.1)                            | Code today                     | Needed                                       |
-| ----------------------------------------------------- | ------------------------------------------------- | ------------------------------ | -------------------------------------------- |
-| Physical warehouse, location, balance, batch-location | Branch through the warehouse                      | Warehouse has no branch        | B2: `warehouses.branch_id`                   |
-| Stock movement, transfer                              | Two endpoints, TRANSIT neutral                    | Endpoints exist                | B4 validation only                           |
-| Sales order, quotation                                | Header branch, chosen by workflow                 | Nullable header warehouse only | B5-SALES header branch                       |
-| Sales delivery                                        | Derived from the issuing warehouse                | Line warehouse only            | Derive and validate (G1)                     |
-| Sales invoice, credit note                            | Header branch                                     | None                           | B5-SALES                                     |
-| Customer payment                                      | Allocation inherits invoice branch                | Allocations exist, no branch   | Snapshot at allocation                       |
-| Purchase order, receipt, bill, supplier return        | Header branch, receipt from warehouse             | Same pattern as sales          | B5-SALES                                     |
-| Vendor payment                                        | Allocation inherits bill branch                   | Allocations by bill            | Snapshot at allocation                       |
-| Expense, reimbursement                                | Branch per expense allocation                     | HR claims only, no allocation  | **Unassigned**: no allocation model exists   |
-| Payroll                                               | Explicit mapping HR branch to operational branch  | No payroll tables              | **Not yet supported**                        |
-| Fixed asset                                           | Responsible branch                                | No asset tables                | **Not yet supported**                        |
-| Tax                                                   | Branch only where required; external ids separate | No branch or external id       | **Unassigned** pending a tax-regime decision |
-| POS sale, shift                                       | Register's immutable branch                       | No register or shift           | B7                                           |
-| GL journal line                                       | Optional dimension from source allocation         | None                           | B5, legacy stays unassigned (BR-10)          |
+This is a reading of the schema, table by table. It does not audit what each handler does with these columns; that is B0-05 and the B3 work. A search of `packages/db/src/schema` for a `branch` column outside `hr/` finds no table: the only hit for the word is a git branch name in a task note, `crm/crm.todo.md`. No table outside HR carries a branch column today. Every "Needed" cell is therefore about where the value comes from, never about a column that already exists.
+
+| Domain | Rule (Foundations 4.1) | Code today, by path | Needed |
+| --- | --- | --- | --- |
+| Physical warehouse, location, balance, batch-location | Branch through the warehouse | `warehouse/warehouse.ts` `warehouses` has no branch column; `inventory/inventory-item.ts` `inventoryItems` keys stock on warehouse and location, and `inventoryItemBatches` hangs off that row per batch | B2: `warehouses.branch_id` |
+| Stock movement, transfer | Two endpoints, TRANSIT neutral | `inventory/stock-movement.ts` `stockMovementLines` carry from and to location; `inventory/inventory-transfer.ts` `inventoryTransfers` names source and destination warehouse | B4 validation only |
+| Inventory adjustment | Branch from the warehouse the adjustment names | `inventory/inventory-adjustment.ts`: `inventoryAdjustments.warehouseId` is required, `inventoryAdjustmentLines.locationId` is required | Derive from the header warehouse; validate that the line location belongs to it |
+| Assembly order | Branch from the warehouse the order runs in | `inventory/assembly-order.ts`: `assemblyOrders.warehouseId` is required and `bomId` is nullable; `assemblyOrderComponents` carry their own required `warehouseId` plus `fromLocationId`; outputs, consumptions and cost lines hang off the order | Derive from the header; validate that component warehouses agree with it, which is the line-level question G1 asks |
+| Sales order, quotation | Header branch, chosen by workflow | `sales/sales-order.ts`: `salesOrders.warehouseId` is nullable, `salesOrderLines` carry warehouse and location as required | B5-SALES header branch |
+| Sales delivery | Derived from the issuing warehouse | `sales/sales-delivery.ts`: `salesDeliveries` has no warehouse, `salesDeliveryLines` carry warehouse and location as required | Derive and validate (G1) |
+| Sales invoice, credit note | Header branch | `sales/sales-invoice.ts` and `sales/sales-credit-note.ts`: no warehouse on header or lines | B5-SALES |
+| Sales return | Branch from the delivery it returns | `sales/sales-return.ts`: `salesReturns.salesDeliveryId` is required; `salesReturnLines.warehouseId` and `locationId` are nullable, with a check that `RESTOCK` requires both and `WRITE_OFF` requires both null | Derive from the delivery; validate a restock line's warehouse against it |
+| Customer payment | Allocation inherits invoice branch | `sales/customer-payment.ts`: `customerPaymentAllocations` name the invoice, no branch | Snapshot at allocation |
+| Purchase order, receipt, bill, supplier return | Header branch, receipt from warehouse | `purchasing/purchase-order.ts` (header nullable, lines required), `purchasing/purchase-receipt.ts` (lines carry warehouse and location), `purchasing/vendor-bill.ts` (no warehouse), `purchasing/purchase-return.ts` (lines carry warehouse and location) | B5-SALES |
+| Purchase shipment | Branch from the order it ships against | `purchasing/purchase-shipment.ts`: `purchaseShipments.purchaseOrderId` is required and neither header nor lines carry a warehouse | Derive from the order |
+| Purchase receipt run | No branch of its own | `purchasing/purchase-receipt-run.ts`: an idempotent run keyed on `purchaseOrderId`, recording the receipt, bill and payment ids it created; no warehouse | Inherits from the documents it creates |
+| Supplier credit note | Snapshot from the bill | `purchasing/supplier-credit-note.ts`: no warehouse; `supplierCreditNoteAllocations` key on `vendorBillId` | Snapshot from the bill, the way a vendor payment does |
+| Vendor payment | Allocation inherits bill branch | `purchasing/vendor-payment.ts`: `vendorPaymentAllocations` key on the bill | Snapshot at allocation |
+| Inventory reservation | Branch from the source document | `inventory/inventory-reservation.ts`: the header is keyed by `sourceType` and `sourceId`; neither header nor allocations carry a warehouse or location | Derive from the source document |
+| Expense, reimbursement | Branch per expense allocation | `hr/hr-expense-claims.ts` and `hr/hr-expense-claim-lines.ts` carry no warehouse or branch column | **Unassigned**: no allocation model exists |
+| Payroll | Explicit mapping HR branch to operational branch | No payroll tables | **Not yet supported** |
+| Fixed asset | Responsible branch | No asset tables. `hr/hr-asset-handovers.ts` records a handover of something, not an asset register | **Not yet supported** |
+| Tax | Branch only where required; external ids separate | `tax/tax-codes.ts` and `tax/tax-config.ts` hold codes, groups, classes and rules; no branch and no external identifier | **Unassigned** pending a tax-regime decision |
+| POS sale, shift | Register's immutable branch | `sales/pos-sale.ts`: `posSales` has no register, shift, warehouse or location column | B7 |
+| Inventory costing: pools, layers, entries, allocations | Branch through the movement it values | `inventory/inventory-costing.ts`: `inventoryCostPools.scopeWarehouseId` is nullable and null for the organization-wide pool, `inventoryCostLayers.sourceMovementLineId` is required, and `inventoryCostEntries.movementLineId` is nullable, so every costing row hangs off a movement line rather than a branch | Derive from the movement line; costing has no branch of its own |
+| GL journal line | Optional dimension from source allocation | `accounting/journal-entries.ts`: `journalEntries` and `journalEntryLines` carry no branch | B5, legacy stays unassigned (BR-10) |
+| Reconciliation | Optional dimension; unassigned is allowed | `accounting/reconciliation.ts`: `reconciliationRuns` are append-only audits of a subject, `reconciliationLines.warehouseId` and `locationId` are nullable | Record the dimension when the subject has one; leave it null otherwise |
+
+Coverage: every table in `packages/db/src/schema` that represents a transaction or a document is in this table. The tables left out are reference and configuration data (items, parties, accounts, payment accounts, payment terms, BOMs and assembly cost types, batches, billing, CRM, email, data exchange, HR master data and the activity log), which have no branch source of their own.
 
 ## 5. Separation checks (nothing is conflated)
 
@@ -95,6 +109,8 @@ This file is the evidence base for B1 (#658). Policy stays in [SPEC.md](./SPEC.m
 | Payment account vs branch                   | No link                                                                  | Shared bank accounts must stay possible.                                                          |
 | POS register vs branch                      | No register exists                                                       | A register will need its own immutable branch (B7).                                               |
 | App Mode, RBAC, entitlement vs branch scope | Mode access lives in `role/role.mode-access.ts`; entitlements in billing | Branch scope is a fourth, independent check.                                                      |
+
+**B0-06, the cash-account facts.** A cash account is a GL asset account marked as a payment account, and the organization may name one default for receipts and one for payments. That is the whole treasury model today: there is no register, no shift, no till, and no per-branch availability anywhere. The POS row above is the other half: a sale is a workflow record that creates the ordinary sales order, delivery, invoice and customer payment and remembers their ids, so the money side of a POS sale is a normal customer payment against a payment account, and the register the policy wants has nothing in the schema to attach to. OD-2 was answered on 2026-12-07 as a nullable single branch plus a branch-availability table for shared accounts, decided at B7, so what B7 inherits is a table with no branch column and no register to hang one on rather than a half-built one.
 
 ## 6. Member scope and API enforcement
 
@@ -110,7 +126,7 @@ What does not exist: any member-level data scope, any branch assignment, any que
 
 Paths B3 must cover, by module directory under `apps/server/src/api/modules`: `warehouse`, `warehouse-location`, `inventory-projection`, `stock-movement`, `inventory-transfer`, `inventory-adjustment`, `inventory-reservation`, `inventory-costing`, `batch`, `assembly-order`, `sales-order`, `sales-delivery`, `sales-invoice`, `sales-credit-note`, `sales-return`, `purchase-order`, `purchase-receipt`, `purchase-return`, `purchase-shipment`, `vendor-bill`, `supplier-credit-note`, `customer-payment`, `vendor-payment`, `payment-account`, `pos-sale`, `accounting` (reports), `dashboard`, `expenses`, `data-exchange` (import and export), `activity` and `activity-log`, and `sync`. For each, B3 tests need list, detail, options, create, update, post, reverse, report and export checks, and aggregate checks (totals, counts, dashboard tiles) that must not include hidden branches. Aggregate and export paths are the likely leaks because they read projections without a per-record guard.
 
-The list is derived from the directory listing of `apps/server/src/api/modules` at the baseline above. Whether each module actually exposes a path in each category is not audited here. B3 must confirm per module, using the route inventory, before enforcement. That per-route audit is the open part of B0-05.
+The list is derived from the directory listing of `apps/server/src/api/modules` at the baseline above. Whether each module actually exposes a path in each category was the open part of B0-05; revision 3 closes it at the route level with a per-module category matrix in section 11, which also records what a path inventory cannot see. B3 still confirms per module, by reading handlers, before enforcement.
 
 ## 7. Read-only legacy preflight (design)
 
@@ -144,6 +160,195 @@ Rollback and access compatibility requirements for the later migration (B2, B3).
 - Documents already posted keep their attribution forever (Foundations 4.2). Legacy journal lines stay unassigned.
 - Migration numbers come after the latest on `dev` at merge time. `dev` is at `0098_module_overrides` at this baseline. The owner migration gate is closed: no migration, snapshot or journal change is part of B0.
 
+### B0-08: read-only preflight run sheet (revision 3, unrun)
+
+**Status: nothing here has been run.** No database has been named for it — asked on #657 and #1206 (7659972493) — so this is the design above turned into statements a person can run in one sitting, not evidence. Every query is written against columns verified at `dev` `19978474`; the one query deliberately left unwritten is named at the end rather than guessed.
+
+**Safety contract, unchanged from the design above and repeated because these statements are meant to be pasted.** `SELECT` only. Run inside `BEGIN TRANSACTION READ ONLY; SET LOCAL statement_timeout = '60s';`. Counts and ids only — no usernames, no addresses, no document text. Nothing is written to a business table. Output is a file. Re-running produces the same numbers apart from the timestamp.
+
+**Query 1 — physical warehouses.** `warehouses.code`, `name`, `is_default`, `is_system`, `is_active`; address fields are shown, never used to infer a branch.
+
+```sql
+select w.code, w.name, w.is_default, w.is_system, w.is_active,
+       (w.address_line is not null) as has_address,
+       (select count(*) from warehouse_locations l
+         where l.warehouse_id = w.id and l.is_active and l.is_stockable) as stockable_locations
+from warehouses w
+where w.org_id = :org
+order by w.is_default desc, w.code;
+```
+
+**Query 2 — virtual and system warehouses.** TRANSIT present, and every other `is_system` row.
+
+```sql
+select w.code, w.name, w.is_system, w.is_active,
+       (select count(*) from inventory_items i where i.warehouse_id = w.id and i.on_hand_qty <> 0) as rows_with_balance
+from warehouses w
+where w.org_id = :org and w.is_system
+order by w.code;
+```
+
+**Query 3 — stock position per warehouse.** Balances are location-level (`inventory_items.on_hand_qty`, `reserved_qty`, `in_transit_qty`, all `numeric(18,6)` in the base unit); the roll-up to a warehouse is the only aggregation here.
+
+```sql
+select w.code,
+       count(distinct i.item_id)                     as items,
+       coalesce(sum(i.on_hand_qty), 0)               as on_hand,
+       coalesce(sum(i.reserved_qty), 0)              as reserved,
+       coalesce(sum(i.in_transit_qty), 0)            as in_transit,
+       count(*) filter (where i.on_hand_qty <> 0)    as location_rows_with_balance
+from warehouses w
+left join inventory_items i on i.warehouse_id = w.id
+where w.org_id = :org
+group by w.code
+order by w.code;
+```
+
+**Query 4 — history that locks branch ownership (BR-09).** Posted movements, cost layers and transfers per warehouse. Movement lines carry locations rather than warehouses, so the warehouse comes through `warehouse_locations`.
+
+```sql
+select w.code,
+       (select count(*) from stock_movement_lines l
+          join warehouse_locations wl on wl.id = l.from_location_id
+         where wl.warehouse_id = w.id)                                  as movement_lines_out,
+       (select count(*) from inventory_cost_layers c
+          join inventory_items i on i.id = c.inventory_item_id
+         where i.warehouse_id = w.id and c.remaining_qty <> 0)          as open_cost_layers,
+       (select count(*) from inventory_transfers t
+         where t.org_id = w.org_id
+           and (t.source_warehouse_id = w.id or t.destination_warehouse_id = w.id)) as transfers
+from warehouses w
+where w.org_id = :org
+order by w.code;
+```
+
+**Query 5 — cost layers that need review.** Values are integer minor units (`money()` is `bigint`), so the sum is money, not a ratio. The B0-07 evidence fixed the zero-cost and legacy-layer defects; this is the read-only count of what a migration would find before touching it.
+
+```sql
+select count(*) filter (where c.is_zero_cost)   as zero_cost_layers,
+       count(*) filter (where c.needs_review)   as needs_review_layers,
+       count(*) filter (where c.cost_source is null) as legacy_layers,
+       coalesce(sum(c.remaining_value), 0)      as remaining_value  -- minor units, not a decimal
+from inventory_cost_layers c
+join inventory_items i on i.id = c.inventory_item_id
+where i.org_id = :org and c.remaining_qty <> 0;
+```
+
+**Query 6 — default warehouse validity.** Exactly one default, active, physical. `ux_warehouse_org_default` enforces at most one; this shows whether the one that exists is usable.
+
+```sql
+select count(*) filter (where is_default and is_active and not is_system) as valid_defaults,
+       count(*) filter (where is_default)                                 as defaults,
+       count(*) filter (where is_default and (not is_active or is_system)) as unusable_defaults
+from warehouses
+where org_id = :org;
+```
+
+**Query 7 — members by type.** The proof that default scope `ALL` preserves current access: counts only, never usernames.
+
+```sql
+select u.type, count(*) as members
+from organization_users u
+where u.org_id = :org and u.is_active
+group by u.type
+order by u.type;
+```
+
+**Query 8 — payment accounts and POS.** Cash accounts are marked GL accounts with one default receipt and one default payment (section 2); registers and shifts do not exist and are reported as zero rather than queried.
+
+```sql
+select p.kind,
+       count(*)                                    as accounts,
+       count(*) filter (where p.is_default_receipt) as default_receipts,
+       count(*) filter (where p.is_default_payment) as default_payments
+from payment_accounts p
+where p.org_id = :org
+group by p.kind
+order by p.kind;
+```
+
+**Query 9 — HR branches present.** Reported, never mapped automatically (BR-01).
+
+```sql
+select b.status, count(*) as branches
+from hr_branches b
+where b.org_id = :org
+group by b.status
+order by b.status;
+```
+
+**The one query left unwritten, deliberately.** Output 5 of the design — posted documents whose lines use more than one warehouse — spans the sales, purchasing and assembly line tables. Writing it here without reading each of those schemas at this baseline would mean inventing column names in a document whose whole value is that its statements run. It is the next piece of B0-08 work, and it needs the same treatment as the nine above: read the line tables, then write the union.
+
+### B0-08: output 5, the multi-warehouse document query (revision 4, unrun)
+
+**Status: unrun, like the rest of the run sheet.** No database has been named. This is the one statement revision 3 deliberately left out, now written against columns verified at `dev` `cd23509c`.
+
+The design asks for *posted documents whose lines use more than one warehouse*, because those are the documents a per-warehouse branch assignment cannot attribute cleanly — the G1 finding. Every family carries `warehouse_id` on its **lines**, not only on its header, and this reads the line columns rather than the header so a document whose lines were entered against different warehouses is visible even when the header looks single-warehouse.
+
+Columns verified at this baseline: `sales_order_lines.warehouse_id` and `sales_order_lines.sales_order_id`; `sales_delivery_lines.warehouse_id`, `.sales_delivery_id`; `sales_return_lines.warehouse_id` (nullable), `.sales_return_id`; `purchase_order_lines.warehouse_id`, `.purchase_order_id`; `purchase_receipt_lines.warehouse_id`, `.purchase_receipt_id`; `purchase_return_lines.warehouse_id`, `.purchase_return_id`; `assembly_order_components.warehouse_id`, `.assembly_order_id`; `assembly_order_outputs.warehouse_id`, `.assembly_order_id`. Every parent has `org_id` and a `status` column, and the assembly header carries its own `warehouse_id` for comparison.
+
+```sql
+with doc_lines as (
+  select 'sales_order' as kind, l.sales_order_id as doc_id, o.status::text as status, l.warehouse_id
+    from sales_order_lines l join sales_orders o on o.id = l.sales_order_id
+   where o.org_id = :org
+  union all
+  select 'sales_delivery', l.sales_delivery_id, d.status::text, l.warehouse_id
+    from sales_delivery_lines l join sales_deliveries d on d.id = l.sales_delivery_id
+   where d.org_id = :org
+  union all
+  select 'sales_return', l.sales_return_id, r.status::text, l.warehouse_id
+    from sales_return_lines l join sales_returns r on r.id = l.sales_return_id
+   where r.org_id = :org and l.warehouse_id is not null
+  union all
+  select 'purchase_order', l.purchase_order_id, o.status::text, l.warehouse_id
+    from purchase_order_lines l join purchase_orders o on o.id = l.purchase_order_id
+   where o.org_id = :org
+  union all
+  select 'purchase_receipt', l.purchase_receipt_id, r.status::text, l.warehouse_id
+    from purchase_receipt_lines l join purchase_receipts r on r.id = l.purchase_receipt_id
+   where r.org_id = :org
+  union all
+  select 'purchase_return', l.purchase_return_id, r.status::text, l.warehouse_id
+    from purchase_return_lines l join purchase_returns r on r.id = l.purchase_return_id
+   where r.org_id = :org
+  union all
+  select 'assembly_component', c.assembly_order_id, a.status::text, c.warehouse_id
+    from assembly_order_components c join assembly_orders a on a.id = c.assembly_order_id
+   where a.org_id = :org
+  union all
+  select 'assembly_output', x.assembly_order_id, a.status::text, x.warehouse_id
+    from assembly_order_outputs x join assembly_orders a on a.id = x.assembly_order_id
+   where a.org_id = :org
+)
+select kind, status, count(*) as documents_with_more_than_one_warehouse
+from (
+  select kind, doc_id, status, count(distinct warehouse_id) as warehouses
+    from doc_lines
+   group by kind, doc_id, status
+) d
+where warehouses > 1
+group by kind, status
+order by kind, status;
+```
+
+**Two readings of the same query**, both worth running: grouped by `kind, status` for the summary above, and the document ids themselves for the ones that need a person to look at them:
+
+```sql
+-- same CTE, then:
+select kind, status, doc_id, count(distinct warehouse_id) as warehouses
+  from doc_lines
+ group by kind, status, doc_id
+having count(distinct warehouse_id) > 1
+ order by kind, warehouses desc, doc_id;
+```
+
+**What this query cannot tell you.** It shows where attribution is ambiguous; it does not decide which warehouse a document belongs to. Section 4 already records the authoritative source per document type — for these families it is the line's own warehouse, and a document with lines in two warehouses has two answers. That is the finding, not a defect in the query.
+
+**Not covered here, deliberately.** Documents that are posted through a movement rather than a document line (adjustments, transfers) are already covered by queries 3 and 4, which count movements per warehouse. `sales_invoice_lines` and `sales_credit_note` lines carry no warehouse of their own and take it from the delivery or the order they settle, so they are not separate rows here — adding them would double-count the same ambiguity.
+
+**What a run would produce, and what it would not.** These statements produce the per-organization picture the design asks for. They do not decide anything: a preflight failure blocks the B2 migration for that organization (section 7) and nothing else, and no output from this sheet is a branch assignment.
+
 ## 8. B1 handoff facts (for #658, #661, #665)
 
 These are findings, not decisions. Names are proposals until B0 is accepted.
@@ -174,7 +379,7 @@ Two consequences of the answers that the later phases inherit: MAIN is seeded fo
 
 | Criterion                                                                                     | Where                         | State                    |
 | --------------------------------------------------------------------------------------------- | ----------------------------- | ------------------------ |
-| Every domain has a source rule or an unassigned/not-yet-supported status                      | Section 4                     | Drafted, awaiting review |
+| Every domain has a source rule or an unassigned/not-yet-supported status                      | Section 4                     | Complete for every document table on `dev`; owner review is part of the packet |
 | One-branch compatibility and organization/legal-entity assumptions recorded                   | Section 1, 7, Foundations 2.1 | Drafted                  |
 | HR branch, operational branch, warehouse, branch, payment account, POS register not conflated | Section 5                     | Drafted                  |
 | Existing schema and code evidence cited by path, unresolved assumptions as owner decisions    | Sections 2, 3, 9              | Drafted                  |
@@ -221,6 +426,106 @@ The route inventory above is the map. This is what the handlers do with it, read
 - **The offline-sync channel, in detail.** `sync/sync.service.ts:910` (`pull`) and `:1037` (`bootstrap`) guard on `pull:sync` plus `orgId` and then read the whole organization change log; `postMutations` (`:783`) guards on `push:sync` plus `orgId` and stages captures, with promotion delegating to the domain service (`sync/deps.ts:97-99`) so domain permissions apply at promotion. The PowerSync streams (`sync/sync.powersync.ts`) filter on `org_id = auth.parameter('org_id')` only, and `sync_stock` streams `stock_movements` and `stock_movement_lines` for the whole organization. A member restricted to one branch would receive every branch's stock, orders and documents through all three.
 - **Nothing to filter on yet.** No branch column exists on any branch-owned table: `warehouses` has none, stock lines carry `from_location_id` and `to_location_id`, and the WAC pool is org-wide. B2's `warehouses.branch_id` is a prerequisite for B3 enforcement, not a parallel task.
 
+### B0-05: route-category coverage (revision 3)
+
+The section above counts route files per module. This closes the question section 6 left open — *whether each module actually exposes a path in each category* — by reading every route declaration rather than the file names.
+
+**Method.** Every `.ts` file under `apps/server/src/api/modules` was scanned for `createRoute(...)`, excluding `*.test.ts`, `*.spec.ts` and `__tests__`. There are two declaration forms and both are read:
+
+- an object literal with `method:` and `path:` keys, where `path` is a string, a template with `${base}`, or a bare identifier resolved from a `const base = "..."` in the same file;
+- a positional helper, `...base("read:assembly-order", "get", "/organizations/{orgId}/assembly-orders", ...)`, where the method and path are the second and third arguments. Five modules declare every route this way — `assembly-order`, `bill-of-materials`, `purchase-return`, `supplier-credit-note`, `assembly-cost-type` — and a scanner that reads only `method:`/`path:` keys silently omits all 48 of their routes. That was this document's own first error, recorded here so the next reader running the same scan knows the blind spot.
+
+A route whose path contains both `/reports/` and `export` (`/hr/reports/export/{reportKey}`) is counted in both the report and export columns, which is why the columns sum to 757 across 756 distinct declarations. Baseline: `dev` `df002263`. Result: **756 distinct method+path declarations in 68 modules** — 189 list, 85 detail, 22 options, 178 create, 87 update, 73 delete, 73 posting/state actions, 14 reverse, 27 report, 9 export, 0 aggregate.
+
+Categories are assigned by declaration, not by behaviour: `options` is a path whose last segment contains `option`; `export` a path containing `export`; `report` a path containing `/reports/`; `reverse` a path ending `/reverse`; a posting/state action is a `POST` whose last segment is a verb (`post`, `confirm`, `complete`, `close`, `deactivate`, `set-default`, `assign` and so on); `create` is a `POST` on a collection; `update` a `PUT`/`PATCH` on one record or singleton; `detail` a `GET` ending in a parameter; `list` any other `GET`.
+
+| Module | list | detail | options | create | update | delete | post | reverse | report | export | aggregate | total |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| `accounting` | 4 | 2 | - | 4 | 3 | 2 | 2 | 1 | 4 | - | - | 22 |
+| `activity` | 1 | 1 | 1 | 1 | 1 | 1 | 2 | - | 1 | - | - | 9 |
+| `admin` | 3 | 1 | - | 2 | - | - | 1 | - | - | - | - | 7 |
+| `assembly-cost-type` | 1 | 1 | - | 1 | 1 | 1 | - | - | - | - | - | 5 |
+| `assembly-order` | 4 | 1 | - | 2 | 1 | 1 | 2 | 1 | 3 | - | - | 15 |
+| `attendance` | 7 | 7 | 2 | 9 | 5 | 5 | - | - | - | - | - | 35 |
+| `auth` | 1 | - | - | 7 | 1 | 1 | 1 | - | - | - | - | 11 |
+| `batch` | 1 | - | - | 1 | - | - | - | - | - | - | - | 2 |
+| `bill-of-materials` | 5 | 1 | - | 1 | 1 | 1 | 3 | - | - | - | - | 12 |
+| `billing` | 2 | 1 | - | 4 | - | - | 1 | - | - | - | - | 8 |
+| `business-applications` | - | 1 | - | - | - | - | - | - | - | - | - | 1 |
+| `campaign` | 2 | 1 | - | 2 | 1 | 2 | 3 | - | 1 | - | - | 12 |
+| `customer-payment` | 1 | 1 | - | 1 | 1 | 1 | 1 | 1 | - | - | - | 7 |
+| `dashboard` | 1 | 1 | - | - | - | - | - | - | - | - | - | 2 |
+| `data-exchange` | 10 | 1 | - | 9 | 2 | 1 | 3 | - | 2 | 8 | - | 36 |
+| `employee` | 1 | 1 | 1 | 2 | 1 | 1 | - | - | - | - | - | 7 |
+| `expenses` | 6 | 4 | 1 | 15 | 4 | 1 | 6 | - | - | - | - | 37 |
+| `geo` | 5 | 1 | - | - | - | - | - | - | - | - | - | 6 |
+| `inventory-adjustment` | 3 | 1 | 1 | 1 | 1 | 1 | 2 | - | - | - | - | 10 |
+| `inventory-costing` | 5 | - | - | 1 | - | - | - | - | - | - | - | 6 |
+| `inventory-transfer` | 1 | 1 | 1 | 1 | 1 | 1 | 2 | 1 | - | - | - | 9 |
+| `item` | 3 | 1 | 2 | 2 | 1 | 1 | 1 | - | - | - | - | 11 |
+| `item-category` | 2 | 1 | 1 | 1 | 1 | 1 | - | - | - | - | - | 7 |
+| `lead` | 1 | 1 | 1 | 3 | 1 | 1 | 2 | - | 1 | - | - | 11 |
+| `leave` | 5 | 3 | - | 7 | 3 | 2 | 2 | - | - | - | - | 22 |
+| `navigation` | 1 | - | - | - | - | - | - | - | - | - | - | 1 |
+| `onboarding` | 8 | 7 | - | 8 | 4 | 5 | 6 | - | - | - | - | 38 |
+| `opportunity` | 2 | 1 | 1 | 4 | 1 | - | 1 | - | 1 | - | - | 11 |
+| `org-structure` | 5 | 4 | 4 | 4 | 4 | 4 | - | - | - | - | - | 25 |
+| `organization` | 1 | 1 | - | 1 | 1 | - | - | - | - | - | - | 4 |
+| `organization-feature` | 1 | - | - | - | 1 | - | - | - | - | - | - | 2 |
+| `organization-invitation` | 2 | - | - | 7 | - | - | - | - | - | - | - | 9 |
+| `organization-module` | 1 | - | - | - | 1 | - | - | - | - | - | - | 2 |
+| `organization-user` | 4 | - | - | 5 | 3 | - | 1 | - | - | - | - | 13 |
+| `otp` | - | - | - | 1 | - | - | - | - | - | - | - | 1 |
+| `party` | 1 | 1 | 1 | 2 | 1 | 1 | - | - | - | - | - | 7 |
+| `payment-account` | 1 | - | - | 1 | 1 | 1 | - | - | - | - | - | 4 |
+| `payment-term` | 1 | - | - | 1 | 1 | - | - | - | - | - | - | 3 |
+| `performance` | 7 | 5 | - | 5 | 5 | 5 | 2 | - | - | - | - | 29 |
+| `pos-sale` | 2 | - | - | 1 | - | - | - | - | - | - | - | 3 |
+| `purchase-order` | 2 | 1 | - | 1 | 1 | 1 | 3 | - | - | - | - | 9 |
+| `purchase-receipt` | 1 | 1 | - | 1 | 1 | 1 | 1 | 1 | - | - | - | 7 |
+| `purchase-return` | 2 | 1 | - | 1 | 1 | 1 | 1 | 1 | - | - | - | 8 |
+| `purchase-shipment` | 1 | 1 | - | 1 | 1 | 1 | 1 | 1 | - | - | - | 7 |
+| `recruitment` | 7 | 5 | - | 12 | 4 | 5 | 3 | - | - | - | - | 36 |
+| `reports` | - | - | - | - | - | - | - | - | 10 | 1 | - | 10 |
+| `role` | 5 | 1 | 1 | 1 | 2 | 1 | - | - | - | - | - | 11 |
+| `sales-credit-note` | 1 | 1 | - | 1 | 1 | 1 | 1 | 1 | - | - | - | 7 |
+| `sales-delivery` | 1 | 1 | - | 1 | 1 | 1 | 1 | 1 | - | - | - | 7 |
+| `sales-invoice` | 5 | 1 | - | 3 | 1 | 1 | 1 | 1 | - | - | - | 13 |
+| `sales-order` | 2 | 1 | - | 1 | 1 | 1 | 3 | - | - | - | - | 9 |
+| `sales-return` | 2 | 1 | - | 1 | 1 | 1 | 1 | 1 | - | - | - | 8 |
+| `self-service` | 6 | 1 | - | 5 | - | - | - | - | - | - | - | 12 |
+| `sidebar` | 1 | - | - | - | - | - | - | - | - | - | - | 1 |
+| `stock-movement` | 3 | - | - | - | - | - | - | - | - | - | - | 3 |
+| `supplier-credit-note` | 2 | 1 | - | 1 | 1 | 1 | 1 | 1 | - | - | - | 8 |
+| `sync` | 5 | 1 | - | 6 | - | - | 1 | - | - | - | - | 13 |
+| `tax` | 7 | 3 | - | 7 | 6 | 5 | 4 | - | 4 | - | - | 36 |
+| `training` | 8 | 4 | - | 5 | 4 | 4 | - | - | - | - | - | 25 |
+| `unit` | 1 | 1 | 1 | 1 | 1 | 1 | - | - | - | - | - | 6 |
+| `unit-collection` | 1 | 1 | 1 | 1 | 1 | 1 | - | - | - | - | - | 6 |
+| `unit-conversion` | 2 | 1 | - | 1 | 1 | 1 | - | - | - | - | - | 6 |
+| `users` | 1 | - | - | - | 1 | - | - | - | - | - | - | 2 |
+| `vendor-bill` | 4 | 1 | - | 2 | 1 | 1 | 1 | 1 | - | - | - | 11 |
+| `vendor-payment` | 1 | 1 | - | 1 | 1 | 1 | 1 | 1 | - | - | - | 7 |
+| `warehouse` | 1 | 1 | 1 | 1 | 1 | 1 | 3 | - | - | - | - | 9 |
+| `warehouse-location` | 4 | 1 | 1 | 6 | 1 | 1 | 2 | - | - | - | - | 16 |
+| `workspace` | 1 | - | - | - | - | - | - | - | - | - | - | 1 |
+| **all** | 189 | 85 | 22 | 178 | 87 | 73 | 73 | 14 | 27 | 9 | 0 | 756 |
+
+**What this changes for B3.**
+
+- **Export is nine paths in two modules**, not one module. `data-exchange` holds eight, all job-scoped: `POST /data-exchange/exports`, `POST /data-exchange/packages/export`, `GET /data-exchange/exports/{jobId}/download`, plus the sync and advance/cancel controls around them. `reports` holds the ninth: `GET /hr/reports/export/{reportKey}`. An export check that only looks at `data-exchange` misses the HR one.
+- **Report paths are 27 across nine modules**: `accounting` (4), `reports` (10, HR), `tax` (4), `assembly-order` (3), `data-exchange` (2), `activity`, `campaign`, `lead`, `opportunity`. These are the cross-organization reads that must not include a hidden branch. `assembly-order`'s three — `orders-summary`, `component-usage`, `absorption` — are the shape this warning is about: an assembly report over the whole organization, in a module nobody would have listed from the module directory alone.
+- **Aggregates cannot be found by path at all.** No path is named like an aggregate; the earlier draft of this section reported one, which was a false positive from matching `counts` inside `accounts`. The aggregates that matter — dashboard widget payloads, list totals, projection reads such as `inventory-adjustment`'s stock snapshot and `stock-movement` balances — sit inside handlers whose paths look ordinary. B3 has to read those handlers; this table cannot hand it a list.
+- **`options` is absent in 51 of 68 modules**, including every module a branch picker would need: `sales-order`, `purchase-order`, `stock-movement`, `pos-sale`, `payment-account`. B6's branch picker cannot assume an options path exists anywhere it needs one; either B3 adds them or the picker reads the branch list module's own options.
+
+**What this method does not see, stated so the table is not read as exhaustive.**
+
+- **A declaration inside a helper is one row for several endpoints.** `inventory-transfer` declares its dispatch, receive, return and reverse family through one `action()` helper invoked four times, so its nine declarations serve twelve endpoints. Section 11's file-level count of 9 and this table's 9 agree with each other and both undercount the endpoints.
+- **Module-internal routers mounted by another module** are counted under their own directory, not under the mounting module.
+- **A declaration is not proof the path answers.** Reachability, permissions and handler behaviour are the handler-level audit above; the two are meant to be read together.
+
+**Reproduce.** `rg -l '\.\.\.base\(' apps/server/src/api/modules` returns the five positional-helper modules; `rg -c 'createRoute\(' apps/server/src/api/modules` gives 756 literal occurrences in 656 files, which is what the extraction above returns after resolving identifiers and templates. A later reader should re-run it rather than trust the totals if the baseline has moved.
+
 ## 12. FIFO, WAC and transfer reconciliation (B0-07)
 
 Policy reference: `docs/modules/inventory-costing/SPEC.md` R33 (WAC transfer is an internal move, pool unchanged), R34 (uncosted FIFO fails), AC7 (transfers through transit leave the pool unchanged, FIFO transfers keep their layers), and SPEC 3.6 of this module (WAC stays organization-wide).
@@ -248,7 +553,18 @@ Policy reference: `docs/modules/inventory-costing/SPEC.md` R33 (WAC transfer is 
 **Findings carried from the issue thread, corrected against `dev` `b004aa71`.** These are the issue's finding identifiers, kept so the thread and this file agree.
 
 - **F6 is stale.** Revision 2 recorded that an uncosted FIFO dispatch raises nothing. The R34 case is a plain green `it`: the dispatch refuses stock it has no cost for.
-- **F7 is a question for the spec, not a defect.** The organization-wide pool is not expected to create per-location TRANSIT layers under R33, so the case may be asserting the wrong expectation. It stays as `it.fails` with its finding written above it until the spec is reconciled. It is not evidence of a code fault.
+**F7 is answered, and the answer is that the case asserts something the spec forbids.** Reading, not a code change:
+
+- **What the code does.** `apps/server/src/api/modules/inventory-costing/valuation-engine.ts:319-324` — `move` returns before touching anything when `input.method === "WAC"`: `return { ok: true, movedQuantity: input.quantity, totalValueMinor: 0n }`. No layer is created, no allocation is recorded, no value moves. The comment on that line cites R33 by name.
+- **What the spec says.** `docs/modules/inventory-costing/SPEC.md:154` (R33): *"Transfer (WAC, global pool): internal move, no entries, pool unchanged. The transfer module calls the engine, which no-ops for WAC items and keeps the FIFO derive logic for FIFO items."* And `:380` (AC7): *"Transfers between locations and through transit leave the pool unchanged, FIFO transfers keep their layers."*
+- **What the case expects.** `apps/server/src/api/modules/inventory-transfer/inventory-transfer.costing.int.test.ts:319-328` dispatches four units of a `weighted_average` item and asserts a TRANSIT layer carrying `4000`. That is the behaviour R33 and AC7 rule out for a pool-valued item.
+
+**So F7 is not an open question and not a defect: it is a test that encodes the opposite of the spec.** The pool is organization-wide and covers every location; writing a per-location TRANSIT layer for a WAC transfer would count the same value twice, once in the pool and once in transit.
+
+**The trap this leaves, which is worth naming.** The case is `it.fails`, so it passes today by failing. If someone later "fixed" the engine to create that transit layer, the case would start passing — and the suite would call a double-count a success while R33 broke. An `it.fails` that asserts spec-forbidden behaviour is not a placeholder for a decision; it is a direction pointer the wrong way.
+
+**What should happen next, and why I am not doing it here.** The case should be inverted into a positive assertion: a WAC dispatch creates **no** transit layer, and the pool's total value is unchanged by the transfer. That is a two-line change to the same file, and it needs a real transaction to prove (`it.skipIf(!realTx)`), which means CI and not my machine — so it belongs in the costing lane with the evidence that can run it. It is written here as the recommendation, with the paths, rather than shipped unrun.
+
 - **F8 is fixed** in `7dc836ab` (#1300): the transfer no longer costs what the stock engine costs, so a FIFO dispatch and a FIFO receive both complete.
 - **The temporary loss gap is fixed** in `d84d9586` (#1302), and its abort path proved in `d79ee65b` (#1308). #1300 removed the transfer's loss settle, which left a from-only FIFO adjustment uncosted with an open transit layer; #1302 writes that value off, #1308 proves the uncovered case rolls back.
 

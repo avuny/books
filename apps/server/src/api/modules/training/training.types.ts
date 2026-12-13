@@ -235,11 +235,11 @@ export interface TrainingServiceDeps {
    */
   settings?: TrainingSettingsPort
   /**
-   * Scope resolution (D-EMP-8 pattern). Optional so existing callers
-   * keep working; when absent the service resolves every actor to
-   * "all".
+   * Scope resolution (D-EMP-8 pattern). Required (#464): every
+   * construction supplies a resolver, so an omitted resolver
+   * can never widen an actor to "all".
    */
-  scope?: TrainingScopeResolver
+  scope: TrainingScopeResolver
   /**
    * Clock for business-date derivations. Optional; when absent the
    * service uses the real current time.

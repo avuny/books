@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest"
 import { randomUUID } from "node:crypto"
-import { itemUnitPrices } from "@avuny/db"
+import { itemUnitPrices, unitConversions } from "@avuny/db"
 import { createTestApp, createUserWithOrganization, expectFailure, expectOk, uniqueId, type TestApp } from "../../test-support/index.js"
 
 interface Sale {
@@ -133,6 +133,30 @@ describe("pos-sale journey (integration)", { timeout: 120_000 }, () => {
     expect(made.salesInvoiceId).toBeTruthy()
     // A wrong client price is still rejected against the per-unit row.
     expectFailure(await f.owner.api.post(f.url, { json: f.sale({ lines: lines("13") }) }), 422, "POS_SALE_PRICE_MISMATCH")
+  })
+
+  it("completes a quick sale in a globally convertible unit on a single-unit item (#1369)", async () => {
+    const f = await fixture()
+    const db = (await import("../../db.js")).db
+    const base = `/organizations/${f.org.id}`
+    const tag = uniqueId()
+    const box = expectOk(
+      await f.owner.api.post<{ id: string }>(`/unit${base}/units`, { json: { name: `Box ${tag}`, symbol: `bx${tag}`.slice(0, 8), type: "count" } }),
+      201
+    )
+    // A single-unit item carries a hidden one-unit collection, so the only rule that can price
+    // another unit for it is a global conversion to its base unit (#568, #1368). Stored as
+    // "1 from = factor to": one box is ten pieces, so a box costs ten times the base price.
+    await db.insert(unitConversions).values({ orgId: f.org.id, fromUnitId: box.id, toUnitId: f.unit.id, factor: "10" })
+    const lines = (unitPrice: string) => [
+      { itemId: f.item.id, quantity: "1", unitId: box.id, locationId: f.location.id, unitPrice, taxRateBps: 0 },
+    ]
+    const made = expectOk(await f.owner.api.post<Sale>(f.url, { json: f.sale({ lines: lines("20000") }) }), 201)
+    expect(made.status).toBe("COMPLETED")
+    for (const id of [made.salesOrderId, made.salesDeliveryId, made.salesInvoiceId, made.customerPaymentId]) expect(id).toBeTruthy()
+    // The price is the server's, resolved from the base price and the factor: a client price one
+    // minor unit away is refused, so the completed sale above cannot have been accepted on trust.
+    expectFailure(await f.owner.api.post(f.url, { json: f.sale({ lines: lines("19999") }) }), 422, "POS_SALE_PRICE_MISMATCH")
   })
 
   it("derives a non-base price from a stored base row when the item column is null (bug #995)", async () => {

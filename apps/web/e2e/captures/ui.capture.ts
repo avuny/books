@@ -22,6 +22,7 @@ import {
   seedAdjustmentWithDifference,
   seedConfirmedAdjustmentWithDifference,
 } from "../support/inventory-adjustment.ts"
+import { seedPerformanceDialogs } from "../support/performance.ts"
 import { seedDraftInvoice } from "../support/sales.ts"
 import { seedWorkspaceApplication } from "../support/workspace.ts"
 import {
@@ -855,6 +856,282 @@ test("capture the tenant app: organization and access", async () => {
   await browser.close()
   await base.api.dispose()
 })
+
+/**
+ * #1352: the three performance edit dialogs. The fix is what the Status
+ * select opens on, so each dialog is opened the way an operator opens it
+ * (detail page or list row, then Edit) on a seeded record whose status is
+ * not the create default, and the shot is only taken once the select
+ * shows that current status and not the placeholder. Its own group, like
+ * the batch footer, so the picker walks cannot eat another group's budget.
+ */
+async function capturePerformanceEditDialogs(
+  browser: import("@playwright/test").Browser,
+  base: Base
+) {
+  const { api, account, organization } = base
+  const seed = await seedPerformanceDialogs(api, account, organization.id)
+  const step = STEP_TIMEOUT_MS
+  const dialogs = [
+    {
+      extra: EXTRA_CAPTURES.performanceGoalEditDialog,
+      titleKey: "goal.update.title",
+      statusKey: "labels.goalStatuses.ACTIVE",
+      open: async (
+        page: import("@playwright/test").Page,
+        edit: string,
+        _copyFor: (key: string) => string
+      ) => {
+        await page.goto(
+          `${WEB_URL}/organization/${organization.id}/hr/goals/${seed.goalId}`,
+          { waitUntil: "load" }
+        )
+        await page
+          .getByRole("button", { name: edit, exact: true })
+          .first()
+          .click({ timeout: step })
+      },
+    },
+    {
+      extra: EXTRA_CAPTURES.performanceReviewCycleEditDialog,
+      titleKey: "reviewCycle.update.title",
+      statusKey: "labels.reviewCycleStatuses.OPEN",
+      open: async (
+        page: import("@playwright/test").Page,
+        edit: string,
+        copyFor: (key: string) => string
+      ) => {
+        await page.goto(
+          `${WEB_URL}/organization/${organization.id}/hr/reviews`,
+          { waitUntil: "load" }
+        )
+        await page
+          .getByRole("tab", { name: copyFor("list.reviewCycles.title") })
+          .click({ timeout: step })
+        await page
+          .getByText(seed.cycleName, { exact: true })
+          .first()
+          .click({ timeout: step })
+        await page
+          .getByRole("button", { name: edit, exact: true })
+          .first()
+          .click({ timeout: step })
+      },
+    },
+    {
+      extra: EXTRA_CAPTURES.performanceReviewEditDialog,
+      titleKey: "review.update.title",
+      statusKey: "labels.reviewStatuses.SUBMITTED",
+      open: async (
+        page: import("@playwright/test").Page,
+        edit: string,
+        _copyFor: (key: string) => string
+      ) => {
+        await page.goto(
+          `${WEB_URL}/organization/${organization.id}/hr/reviews/${seed.reviewId}`,
+          { waitUntil: "load" }
+        )
+        await page
+          .getByRole("button", { name: edit, exact: true })
+          .first()
+          .click({ timeout: step })
+      },
+    },
+  ] as const
+  for (const locale of LOCALES) {
+    const copyFor = copyLocale("performance", locale)
+    for (const scheme of SCHEMES) {
+      for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
+        const where = `${locale} ${scheme} ${viewportName}`
+        const context = await browser.newContext({
+          viewport,
+          colorScheme: scheme,
+          reducedMotion: "reduce",
+          locale: locale === "ar" ? "ar" : "en-US",
+        })
+        await context.addInitScript(
+          ({ token, lng }) => {
+            localStorage.setItem("accessToken", token)
+            localStorage.setItem("i18nextLng", lng)
+          },
+          { token: account.accessToken, lng: locale }
+        )
+        const page = await context.newPage()
+        for (const { extra, titleKey, statusKey, open } of dialogs) {
+          console.log(`performance dialogs ${where}: ${extra.screen}`)
+          await open(page, copyFor("actions.edit"), copyFor)
+          const dialog = page.getByRole("dialog")
+          await expect(dialog).toBeVisible({ timeout: step })
+          await expect(
+            dialog.getByText(copyFor(titleKey), { exact: true }).first()
+          ).toBeVisible({ timeout: step })
+          // The claim under review: the Status select carries the seeded
+          // record's current status, and the placeholder is nowhere in
+          // the dialog. A dialog that renders without either fails here
+          // instead of saving a picture of the bug.
+          await expect(
+            dialog
+              .getByText(copyFor("fields.status.label"), { exact: true })
+              .first()
+          ).toBeVisible({ timeout: step })
+          const statusSelect = dialog.locator('[id="status"]')
+          await expect(statusSelect).toContainText(copyFor(statusKey), {
+            timeout: step,
+          })
+          await expect(
+            dialog.getByText(copyFor("fields.status.placeholder"), {
+              exact: true,
+            })
+          ).toHaveCount(0)
+          await statusSelect.scrollIntoViewIfNeeded({ timeout: step })
+          await page.waitForTimeout(400)
+          const file = `${locale}-${scheme}-${viewportName}-${extra.screen}.png`
+          await page.screenshot({ path: resolve(OUT, file) })
+          const { size } = await stat(resolve(OUT, file))
+          shots.push({
+            file,
+            screen: extra.screen,
+            locale,
+            scheme,
+            viewport: viewportName,
+            bytes: size,
+          })
+          console.log(
+            `captured ${locale} ${scheme} ${viewportName} ${extra.screen} (${size} bytes)`
+          )
+          // Escape does not close these dialogs (run 49056665827); the
+          // dialog's own close button does.
+          await dialog
+            .locator('[data-slot="dialog-close"]')
+            .click({ timeout: step })
+          await expect(dialog).toBeHidden({ timeout: step })
+        }
+        await context.close()
+      }
+    }
+  }
+}
+
+test("capture the tenant app: performance edit dialogs", async () => {
+  test.setTimeout(GROUP_TIMEOUT_MS)
+  await mkdir(OUT, { recursive: true })
+  const base = await arrangeBase()
+  const browser = await chromium.launch()
+  await capturePerformanceEditDialogs(browser, base)
+  await browser.close()
+  await base.api.dispose()
+})
+
+/**
+ * #1353: the named transition actions. A SUBMITTED review's detail
+ * header must offer Mark as reviewed and a DRAFT cycle's detail header
+ * must offer Open cycle — before the fix both moves existed only as
+ * the single unnamed option in the Edit dialog's Status select. The
+ * shot is taken only once that button is visible, so a header without
+ * the action fails instead of photographing the bug.
+ */
+async function capturePerformanceTransitionActions(
+  browser: import("@playwright/test").Browser,
+  base: Base
+) {
+  const { api, account, organization } = base
+  const seed = await seedPerformanceDialogs(api, account, organization.id)
+  const step = STEP_TIMEOUT_MS
+  const screens = [
+    {
+      extra: EXTRA_CAPTURES.performanceReviewDetailTransition,
+      actionKey: "review.transition.markReviewed.submitLabel",
+      open: async (
+        page: import("@playwright/test").Page,
+        _copyFor: (key: string) => string
+      ) => {
+        await page.goto(
+          `${WEB_URL}/organization/${organization.id}/hr/reviews/${seed.reviewId}`,
+          { waitUntil: "load" }
+        )
+      },
+    },
+    {
+      extra: EXTRA_CAPTURES.performanceReviewCycleDetailOpen,
+      actionKey: "reviewCycle.open.submitLabel",
+      open: async (
+        page: import("@playwright/test").Page,
+        copyFor: (key: string) => string
+      ) => {
+        await page.goto(
+          `${WEB_URL}/organization/${organization.id}/hr/reviews`,
+          { waitUntil: "load" }
+        )
+        await page
+          .getByRole("tab", { name: copyFor("list.reviewCycles.title") })
+          .click({ timeout: step })
+        await page
+          .getByText(seed.draftCycleName, { exact: true })
+          .first()
+          .click({ timeout: step })
+      },
+    },
+  ] as const
+  for (const locale of LOCALES) {
+    const copyFor = copyLocale("performance", locale)
+    for (const scheme of SCHEMES) {
+      for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
+        const where = `${locale} ${scheme} ${viewportName}`
+        const context = await browser.newContext({
+          viewport,
+          colorScheme: scheme,
+          reducedMotion: "reduce",
+          locale: locale === "ar" ? "ar" : "en-US",
+        })
+        await context.addInitScript(
+          ({ token, lng }) => {
+            localStorage.setItem("accessToken", token)
+            localStorage.setItem("i18nextLng", lng)
+          },
+          { token: account.accessToken, lng: locale }
+        )
+        const page = await context.newPage()
+        for (const { extra, actionKey, open } of screens) {
+          console.log(`performance transitions ${where}: ${extra.screen}`)
+          await open(page, copyFor)
+          const action = page.getByRole("button", {
+            name: copyFor(actionKey),
+            exact: true,
+          })
+          await expect(action).toBeVisible({ timeout: step })
+          await action.scrollIntoViewIfNeeded({ timeout: step })
+          await page.waitForTimeout(400)
+          const file = `${locale}-${scheme}-${viewportName}-${extra.screen}.png`
+          await page.screenshot({ path: resolve(OUT, file) })
+          const { size } = await stat(resolve(OUT, file))
+          shots.push({
+            file,
+            screen: extra.screen,
+            locale,
+            scheme,
+            viewport: viewportName,
+            bytes: size,
+          })
+          console.log(
+            `captured ${locale} ${scheme} ${viewportName} ${extra.screen} (${size} bytes)`
+          )
+        }
+        await context.close()
+      }
+    }
+  }
+}
+
+test("capture the tenant app: performance transition actions", async () => {
+  test.setTimeout(GROUP_TIMEOUT_MS)
+  await mkdir(OUT, { recursive: true })
+  const base = await arrangeBase()
+  const browser = await chromium.launch()
+  await capturePerformanceTransitionActions(browser, base)
+  await browser.close()
+  await base.api.dispose()
+})
+
 
 /**
  * Last, so it lists whatever the groups above actually produced. A group that failed names itself

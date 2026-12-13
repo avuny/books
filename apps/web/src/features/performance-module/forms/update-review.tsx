@@ -37,7 +37,7 @@ export function UpdateReview({ orgId, reviewId, onSuccess }: UpdateReviewProps) 
       const res = await updateMutation.mutateAsync({
         orgId,
         reviewId,
-        data: toUpdateReviewInput(values),
+        data: toUpdateReviewInput(values, review.status),
       })
       onSuccess?.(res.data as ReviewDto)
     } catch (e) {

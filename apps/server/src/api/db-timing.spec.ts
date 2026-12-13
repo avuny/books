@@ -3,11 +3,17 @@ import { neonRegionOf, newDbTimingScope, recordDbCall, runWithDbTiming, timed } 
 import { isTimedRoute } from "./db-timing.js"
 
 describe("db timing", () => {
-  it("only times sign-in and the purchase order list", () => {
+  it("times sign-in, the purchase order list, and the two routes #1442 measured", () => {
     expect(isTimedRoute("POST", "/api/auth/sign-in")).toBe(true)
     expect(isTimedRoute("GET", "/api/purchaseOrder/organizations/abc/purchase-orders")).toBe(true)
+    expect(isTimedRoute("GET", "/api/organizations")).toBe(true)
+    expect(isTimedRoute("GET", "/api/sidebar/abc/sidebar")).toBe(true)
     expect(isTimedRoute("GET", "/api/auth/sign-in")).toBe(false)
     expect(isTimedRoute("GET", "/api/purchaseOrder/organizations/abc/purchase-orders/xyz")).toBe(false)
+    // The organization list is timed at the collection only: a single organization is a
+    // different query and is not part of the measurement #1442 asked for.
+    expect(isTimedRoute("GET", "/api/organizations/abc")).toBe(false)
+    expect(isTimedRoute("GET", "/api/sidebar/abc/sidebar/extra")).toBe(false)
     expect(isTimedRoute("GET", "/api/health")).toBe(false)
   })
 

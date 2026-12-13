@@ -34,6 +34,7 @@ import type {
   OfferRepository,
   OfferService,
   PositionPort,
+  RecruitmentServiceDeps,
 } from "./recruitment.types.js"
 
 let _jobOpeningRepo: JobOpeningRepository | undefined
@@ -137,7 +138,7 @@ const positionPort: PositionPort = {
   },
 }
 
-function getDeps() {
+function getDeps(): RecruitmentServiceDeps {
   return {
     jobOpenings: getJobOpeningRepository(),
     applicants: getApplicantRepository(),

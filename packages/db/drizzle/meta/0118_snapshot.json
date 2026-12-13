@@ -1,5 +1,5 @@
 {
-  "id": "15ec6d50-71fb-4858-b30a-7dc7695dabc1",
+  "id": "a4ded4e7-2f24-4f2a-9d49-261ee7c245b0",
   "prevId": "5658c046-e582-4bcf-9a54-150d52af8dd2",
   "version": "7",
   "dialect": "postgresql",
@@ -39738,6 +39738,24 @@
           "primaryKey": false,
           "notNull": true
         },
+        "factor_source": {
+          "name": "factor_source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "factor_from_unit_id": {
+          "name": "factor_from_unit_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "factor_to_unit_id": {
+          "name": "factor_to_unit_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "ordered_qty": {
           "name": "ordered_qty",
           "type": "numeric(18, 6)",
@@ -39862,12 +39880,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
-        },
-        "document_tax_status": {
-          "name": "document_tax_status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
         }
       },
       "indexes": {
@@ -40086,10 +40098,6 @@
         "ck_sales_order_line_text_len": {
           "name": "ck_sales_order_line_text_len",
           "value": "(\"sales_order_lines\".\"notes\" is null or char_length(\"sales_order_lines\".\"notes\") <= 500) and (\"sales_order_lines\".\"description_snapshot\" is null or char_length(\"sales_order_lines\".\"description_snapshot\") <= 500)"
-        },
-        "ck_sales_order_line_document_tax_status": {
-          "name": "ck_sales_order_line_document_tax_status",
-          "value": "\"sales_order_lines\".\"tax_status\" in ('TAX_RESOLVED', 'TAX_NOT_CONFIGURED', 'TAX_UNKNOWN')"
         }
       },
       "isRLSEnabled": false
@@ -41363,12 +41371,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
-        },
-        "document_tax_status": {
-          "name": "document_tax_status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
         }
       },
       "indexes": {
@@ -41584,10 +41586,6 @@
         "ck_sales_invoice_line_text_len": {
           "name": "ck_sales_invoice_line_text_len",
           "value": "\"sales_invoice_lines\".\"description\" is null or char_length(\"sales_invoice_lines\".\"description\") <= 500"
-        },
-        "ck_sales_invoice_line_document_tax_status": {
-          "name": "ck_sales_invoice_line_document_tax_status",
-          "value": "\"sales_invoice_lines\".\"tax_status\" in ('TAX_RESOLVED', 'TAX_NOT_CONFIGURED', 'TAX_UNKNOWN')"
         }
       },
       "isRLSEnabled": false

@@ -44,6 +44,7 @@ import type {
   FinalSettlementRepository,
   FinalSettlementService,
   ModuleGate,
+  OnboardingServiceDeps,
   OrganizationPort,
   SettlementSourcePort,
 } from "./onboarding.types.js"
@@ -213,7 +214,7 @@ const sourcesPort: SettlementSourcePort = {
 
 const clock = { now: () => new Date() }
 
-function getDeps() {
+function getDeps(): OnboardingServiceDeps {
   return {
     templates: getChecklistTemplateRepository(),
     templateItems: getChecklistTemplateItemRepository(),

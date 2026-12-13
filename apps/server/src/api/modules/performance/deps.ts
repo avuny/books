@@ -32,6 +32,7 @@ import type {
   GoalRepository,
   GoalService,
   ModuleGate,
+  PerformanceServiceDeps,
   PerformanceSettingsPort,
   ReviewCycleRepository,
   ReviewCycleService,
@@ -168,7 +169,7 @@ const settingsPort: PerformanceSettingsPort = {
 
 const clock = { now: () => new Date() }
 
-function getDeps() {
+function getDeps(): PerformanceServiceDeps {
   return {
     goals: getGoalRepository(),
     cycles: getReviewCycleRepository(),
