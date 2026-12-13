@@ -71,13 +71,32 @@ const walkReport = (suite, parentFile, into) => {
     // A retried test keeps every attempt; the last one is what the test really costs.
     const last = (spec.tests ?? []).map((t) => (t.results ?? []).at(-1)).filter(Boolean)
     const seconds = last.reduce((sum, r) => sum + (r.duration ?? 0), 0) / 1000
-    if (file) into.set(normalize(file), (into.get(normalize(file)) ?? 0) + seconds)
+    const skipped = last.filter((r) => r.status === "skipped").length
+    if (file) {
+      const key = normalize(file)
+      const entry = into.get(key) ?? { seconds: 0, skipped: 0 }
+      into.set(key, { seconds: entry.seconds + seconds, skipped: entry.skipped + skipped })
+    }
   }
   for (const child of suite.suites ?? []) walkReport(child, suiteFile, into)
 }
 
+/**
+ * How many tests a spec parks in its own source with `test.fixme`, so a permanently parked test does
+ * not make the spec permanently unmeasurable: those tests do not run today, so what the shard spends
+ * on that spec today is what its running tests cost. `test.skip` is deliberately not counted here -
+ * it is usually a condition, and a conditional skip that fired tells us nothing about the cost of
+ * the run where it does not.
+ */
+const declaredParked = (file) => {
+  const source = readFileSync(join(SPECS_DIR, basename(file)), "utf8")
+  return (source.match(/\btest\.fixme\s*\(/g) ?? []).length
+}
+
 const mode = process.argv[2]
-const plan = mode === "--write" ? null : readPlan()
+// --write needs the previous table as well: a spec this run cannot measure keeps its old value,
+// which is the rule in the plan's own note (#1428).
+const plan = mode === "--write" && !existsSync(PLAN_FILE) ? null : readPlan()
 
 if (mode === "--check") {
   const disk = specsOnDisk()
@@ -120,7 +139,9 @@ if (mode === "--table") {
 }
 
 if (mode === "--write") {
-  const reports = process.argv.slice(3)
+  const args = process.argv.slice(3)
+  const allowSkipped = args.includes("--allow-skipped")
+  const reports = args.filter((arg) => !arg.startsWith("--"))
   if (!reports.length) fail("--write needs one or more Playwright JSON report paths")
   const durations = new Map()
   for (const path of reports) {
@@ -130,14 +151,39 @@ if (mode === "--write") {
   }
   const disk = specsOnDisk()
   const kept = {}
+  const unmeasured = []
+  const skippedFiles = []
   for (const file of disk) {
     if (!durations.has(file)) fail(`Report has no duration for ${file}; it did not run in these reports.`)
-    kept[file] = Number(durations.get(file).toFixed(1))
+    const measured = durations.get(file)
+    // A spec is re-recorded only from a run in which the tests that ran are the tests it declares:
+    // a skipped test costs nothing, so recording it would write a number that is smaller than the
+    // spec's real cost and the balancer would hand that shard more work (#1428).
+    const parked = declaredParked(file)
+    if (!allowSkipped && measured.skipped > parked) {
+      if (!(file in plan.durations)) {
+        fail(
+          `${file} skipped ${measured.skipped - parked} test(s) it declares and has no recorded value to keep. ` +
+            `Run it without skips, or pass --allow-skipped to record ${measured.seconds.toFixed(1)}s anyway.`,
+        )
+      }
+      kept[file] = plan.durations[file]
+      unmeasured.push(`${file} (${measured.skipped - parked} skipped, kept ${plan.durations[file]}s)`)
+      continue
+    }
+    kept[file] = Number(measured.seconds.toFixed(1))
+    if (measured.skipped > 0) skippedFiles.push(`${file} (${measured.skipped} skipped, ${parked} parked in source, recorded ${measured.seconds.toFixed(1)}s)`)
   }
   const shards = plan?.shards ?? 4
   const next = { shards, note: "Per-spec e2e durations, seconds, from the Playwright JSON reports. Refresh with scripts/e2e-shard-plan.mjs --write.", durations: kept }
   writeFileSync(PLAN_FILE, `${JSON.stringify(next, null, 2)}\n`)
   const { loads } = assign(kept, shards)
+  if (skippedFiles.length) {
+    console.log(`Recorded a spec that skipped tests, because the skips are parked in its source:\n  ${skippedFiles.join("\n  ")}`)
+  }
+  if (unmeasured.length) {
+    console.log(`Kept the previous value for ${unmeasured.length} spec(s) this run could not measure:\n  ${unmeasured.join("\n  ")}`)
+  }
   console.log(`Wrote ${PLAN_FILE}: ${Object.keys(kept).length} specs, shards ${loads.map((s) => (s / 60).toFixed(1) + "m").join(" / ")}`)
   process.exit(0)
 }
