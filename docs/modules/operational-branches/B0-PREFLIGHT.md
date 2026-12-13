@@ -6,7 +6,7 @@
 | Author   | Avuny-Bot-008                                                                                         |
 | Baseline | `dev` at `8d3159c6` (2026-12-07). Section 4 re-verified at `f7278c98` and section 12 at `b004aa71` (both 2026-12-11). |
 | Type     | Read-only audit. No schema, migration, API or code change. Nothing here was run against any database. |
-| Status   | Revision 6 for review. Not a gate sign-off. OD-1 to OD-9 are answered (section 9); the handler-level audit (B0-05) is recorded in section 6 and the transfer-costing evidence (B0-07) in section 12. Revision 4 completed the source-attribution matrix (section 4) with a path per row and the document types it was missing; revision 5 recorded B0-06's cash-account and POS facts by path; revision 6 closes B0-05 at the route level with a per-module category matrix over all 756 route declarations on `dev` `df002263`, including the five modules that declare routes through a positional helper, and states what that method cannot see. The B0-07 database evidence is merged on `dev`; the B0 acceptance packet as a whole is not signed off. |
+| Status   | Revision 7 for review. Not a gate sign-off. OD-1 to OD-9 are answered (section 9); the handler-level audit (B0-05) is recorded in section 6, the transfer-costing evidence (B0-07) in section 12, and B0-05's route-level matrix in section 11. Revision 6 closed B0-05 with a per-module category matrix over 756 route declarations on `dev` `df002263`; revision 7 turns B0-08's design into a read-only run sheet of nine statements written against verified columns, explicitly unrun because no database has been named. The B0-07 database evidence is merged on `dev`; the B0 acceptance packet as a whole is not signed off. |
 
 This file is the evidence base for B1 (#658). Policy stays in [SPEC.md](./SPEC.md) and [Shared ERP Foundations](../../architecture/SHARED-ERP-FOUNDATIONS.md). This file adds what the repository holds today, by path, and the gaps between that and the policy. Every claim cites a file in `dev`. A statement marked **Gap** is a difference between code and policy. A statement marked **Decision** needs the owner.
 
@@ -159,6 +159,127 @@ Rollback and access compatibility requirements for the later migration (B2, B3).
 - Member scope backfill gives every existing member `ALL`. Restrictive `SELECTED` is only enabled per organization after the access report and tests pass (SPEC 9.7). Owners always have full access.
 - Documents already posted keep their attribution forever (Foundations 4.2). Legacy journal lines stay unassigned.
 - Migration numbers come after the latest on `dev` at merge time. `dev` is at `0098_module_overrides` at this baseline. The owner migration gate is closed: no migration, snapshot or journal change is part of B0.
+
+### B0-08: read-only preflight run sheet (revision 3, unrun)
+
+**Status: nothing here has been run.** No database has been named for it — asked on #657 and #1206 (7659972493) — so this is the design above turned into statements a person can run in one sitting, not evidence. Every query is written against columns verified at `dev` `19978474`; the one query deliberately left unwritten is named at the end rather than guessed.
+
+**Safety contract, unchanged from the design above and repeated because these statements are meant to be pasted.** `SELECT` only. Run inside `BEGIN TRANSACTION READ ONLY; SET LOCAL statement_timeout = '60s';`. Counts and ids only — no usernames, no addresses, no document text. Nothing is written to a business table. Output is a file. Re-running produces the same numbers apart from the timestamp.
+
+**Query 1 — physical warehouses.** `warehouses.code`, `name`, `is_default`, `is_system`, `is_active`; address fields are shown, never used to infer a branch.
+
+```sql
+select w.code, w.name, w.is_default, w.is_system, w.is_active,
+       (w.address_line is not null) as has_address,
+       (select count(*) from warehouse_locations l
+         where l.warehouse_id = w.id and l.is_active and l.is_stockable) as stockable_locations
+from warehouses w
+where w.org_id = :org
+order by w.is_default desc, w.code;
+```
+
+**Query 2 — virtual and system warehouses.** TRANSIT present, and every other `is_system` row.
+
+```sql
+select w.code, w.name, w.is_system, w.is_active,
+       (select count(*) from inventory_items i where i.warehouse_id = w.id and i.on_hand_qty <> 0) as rows_with_balance
+from warehouses w
+where w.org_id = :org and w.is_system
+order by w.code;
+```
+
+**Query 3 — stock position per warehouse.** Balances are location-level (`inventory_items.on_hand_qty`, `reserved_qty`, `in_transit_qty`, all `numeric(18,6)` in the base unit); the roll-up to a warehouse is the only aggregation here.
+
+```sql
+select w.code,
+       count(distinct i.item_id)                     as items,
+       coalesce(sum(i.on_hand_qty), 0)               as on_hand,
+       coalesce(sum(i.reserved_qty), 0)              as reserved,
+       coalesce(sum(i.in_transit_qty), 0)            as in_transit,
+       count(*) filter (where i.on_hand_qty <> 0)    as location_rows_with_balance
+from warehouses w
+left join inventory_items i on i.warehouse_id = w.id
+where w.org_id = :org
+group by w.code
+order by w.code;
+```
+
+**Query 4 — history that locks branch ownership (BR-09).** Posted movements, cost layers and transfers per warehouse. Movement lines carry locations rather than warehouses, so the warehouse comes through `warehouse_locations`.
+
+```sql
+select w.code,
+       (select count(*) from stock_movement_lines l
+          join warehouse_locations wl on wl.id = l.from_location_id
+         where wl.warehouse_id = w.id)                                  as movement_lines_out,
+       (select count(*) from inventory_cost_layers c
+          join inventory_items i on i.id = c.inventory_item_id
+         where i.warehouse_id = w.id and c.remaining_qty <> 0)          as open_cost_layers,
+       (select count(*) from inventory_transfers t
+         where t.org_id = w.org_id
+           and (t.source_warehouse_id = w.id or t.destination_warehouse_id = w.id)) as transfers
+from warehouses w
+where w.org_id = :org
+order by w.code;
+```
+
+**Query 5 — cost layers that need review.** Values are integer minor units (`money()` is `bigint`), so the sum is money, not a ratio. The B0-07 evidence fixed the zero-cost and legacy-layer defects; this is the read-only count of what a migration would find before touching it.
+
+```sql
+select count(*) filter (where c.is_zero_cost)   as zero_cost_layers,
+       count(*) filter (where c.needs_review)   as needs_review_layers,
+       count(*) filter (where c.cost_source is null) as legacy_layers,
+       coalesce(sum(c.remaining_value), 0)      as remaining_value  -- minor units, not a decimal
+from inventory_cost_layers c
+join inventory_items i on i.id = c.inventory_item_id
+where i.org_id = :org and c.remaining_qty <> 0;
+```
+
+**Query 6 — default warehouse validity.** Exactly one default, active, physical. `ux_warehouse_org_default` enforces at most one; this shows whether the one that exists is usable.
+
+```sql
+select count(*) filter (where is_default and is_active and not is_system) as valid_defaults,
+       count(*) filter (where is_default)                                 as defaults,
+       count(*) filter (where is_default and (not is_active or is_system)) as unusable_defaults
+from warehouses
+where org_id = :org;
+```
+
+**Query 7 — members by type.** The proof that default scope `ALL` preserves current access: counts only, never usernames.
+
+```sql
+select u.type, count(*) as members
+from organization_users u
+where u.org_id = :org and u.is_active
+group by u.type
+order by u.type;
+```
+
+**Query 8 — payment accounts and POS.** Cash accounts are marked GL accounts with one default receipt and one default payment (section 2); registers and shifts do not exist and are reported as zero rather than queried.
+
+```sql
+select p.kind,
+       count(*)                                    as accounts,
+       count(*) filter (where p.is_default_receipt) as default_receipts,
+       count(*) filter (where p.is_default_payment) as default_payments
+from payment_accounts p
+where p.org_id = :org
+group by p.kind
+order by p.kind;
+```
+
+**Query 9 — HR branches present.** Reported, never mapped automatically (BR-01).
+
+```sql
+select b.status, count(*) as branches
+from hr_branches b
+where b.org_id = :org
+group by b.status
+order by b.status;
+```
+
+**The one query left unwritten, deliberately.** Output 5 of the design — posted documents whose lines use more than one warehouse — spans the sales, purchasing and assembly line tables. Writing it here without reading each of those schemas at this baseline would mean inventing column names in a document whose whole value is that its statements run. It is the next piece of B0-08 work, and it needs the same treatment as the nine above: read the line tables, then write the union.
+
+**What a run would produce, and what it would not.** These statements produce the per-organization picture the design asks for. They do not decide anything: a preflight failure blocks the B2 migration for that organization (section 7) and nothing else, and no output from this sheet is a branch assignment.
 
 ## 8. B1 handoff facts (for #658, #661, #665)
 
