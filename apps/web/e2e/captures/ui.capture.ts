@@ -999,7 +999,11 @@ async function capturePerformanceEditDialogs(
           console.log(
             `captured ${locale} ${scheme} ${viewportName} ${extra.screen} (${size} bytes)`
           )
-          await page.keyboard.press("Escape")
+          // Escape does not close these dialogs (run 49056665827); the
+          // dialog's own close button does.
+          await dialog
+            .locator('[data-slot="dialog-close"]')
+            .click({ timeout: step })
           await expect(dialog).toBeHidden({ timeout: step })
         }
         await context.close()
