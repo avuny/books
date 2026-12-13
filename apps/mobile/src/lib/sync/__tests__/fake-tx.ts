@@ -36,6 +36,9 @@ export interface FakeQueryTarget {
       where: (cond: unknown) => {
         limit: (n: number) => Promise<Record<string, unknown>[]>;
       };
+      // #1457: `getOutboxCounts` in @avuny/sync counts the queue with
+      // `select({...}).from(outbox).groupBy(outbox.status)`, so the fake has to answer for it.
+      groupBy: (...cols: unknown[]) => Promise<Record<string, unknown>[]>;
     };
   };
 }
@@ -86,29 +89,33 @@ export function createFakeQueryTarget(
       };
     },
     select: (fields: Record<string, unknown>) => ({
-      from: (table: unknown) => ({
-        where: () => ({
-          limit: () => {
-            calls.push({
-              kind: 'select',
-              table: getTableName(table as never),
-              values: fields,
-            });
-            return Promise.resolve(selectRows());
-          },
-        }),
-      }),
+      from: (table: unknown) => {
+        const record = () => {
+          calls.push({
+            kind: 'select',
+            table: getTableName(table as never),
+            values: fields,
+          });
+          return selectRows();
+        };
+        return {
+          where: () => ({
+            limit: () => Promise.resolve(record()),
+          }),
+          groupBy: (..._cols: unknown[]) => Promise.resolve(record()),
+        };
+      },
     }),
   };
   return target;
 }
 
 /** Fake tx: the same query surface, usable as a transaction tx. */
-export function createFakeTx(): {
+export function createFakeTx(selectRows: () => Record<string, unknown>[] = () => []): {
   tx: FakeQueryTarget;
   calls: RecordedCall[];
 } {
-  const tx = createFakeQueryTarget(() => []);
+  const tx = createFakeQueryTarget(selectRows);
   return { tx, calls: tx.calls };
 }
 
