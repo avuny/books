@@ -88,10 +88,11 @@ const toScaled = (value: string): bigint => {
  *
  * The rounding is half up, not truncation, and that is a decision rather than an accident: a
  * conversion factor that does not divide evenly loses its last place either way, and rounding is the
- * closer answer to the true value. Truncating here is wrong - it makes 1/3 come out as
- * 0.333333333333 against this function's 0.333333333334, so the same conversion resolves to a
- * different factor depending on which path produced it. If a caller needs a shorter scale, round
- * again at that scale rather than dividing again with a different helper.
+ * closer answer to the true value. Truncating here is wrong, and 1/6 is the case that shows it:
+ * truncating gives 0.166666666666 where this function gives 0.166666666667, so the same conversion
+ * resolves to a different factor depending on which path produced it. (1/3 is not that case - its
+ * thirteenth digit is 3, so rounding and truncation agree at 12 places.) If a caller needs a shorter
+ * scale, round again at that scale rather than dividing again with a different helper.
  */
 export function invertFactor(factor: string): string {
   const scaled = toScaled(factor)
