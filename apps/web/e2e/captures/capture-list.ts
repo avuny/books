@@ -254,6 +254,21 @@ export const EXTRA_CAPTURES = {
     screen: "inventory-adjustment-dialog-batch-required",
     combos: ALL_COMBOS,
   },
+  // #1352: the three performance edit dialogs, opened on seeded records
+  // (ACTIVE goal, OPEN cycle, SUBMITTED review) so the Status select's
+  // current value is in the picture, not its placeholder.
+  performanceGoalEditDialog: {
+    screen: "performance-goal-edit-dialog",
+    combos: ALL_COMBOS,
+  },
+  performanceReviewCycleEditDialog: {
+    screen: "performance-review-cycle-edit-dialog",
+    combos: ALL_COMBOS,
+  },
+  performanceReviewEditDialog: {
+    screen: "performance-review-edit-dialog",
+    combos: ALL_COMBOS,
+  },
   dashboardOwner: { screen: "dashboard-owner", combos: DESKTOP_COMBOS },
   dashboardViewer: { screen: "dashboard-viewer", combos: DESKTOP_COMBOS },
   modulesBlocked: { screen: "modules-blocked", combos: ONE_COMBO },
