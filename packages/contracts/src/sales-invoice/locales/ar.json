@@ -69,6 +69,8 @@
     "subtotal": "المجموع الفرعي",
     "discount": "الخصم",
     "tax": "الضريبة",
+    "taxNotConfigured": "الضريبة غير مُعدَّة",
+    "taxStatusUnknown": "حالة الضريبة غير مسجّلة",
     "paid": "المدفوع",
     "outstanding": "المتبقي",
     "status": "الحالة",
