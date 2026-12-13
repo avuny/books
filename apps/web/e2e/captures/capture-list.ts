@@ -280,6 +280,11 @@ export const EXTRA_CAPTURES = {
     screen: "performance-review-cycle-detail-open",
     combos: ALL_COMBOS,
   },
+  // #1381: the receipt, which no routed screen reaches - it is a dialog behind a sale that exists,
+  // and `SCREENS` is a list of paths. Seeded sale, then the sale history's Reprint, in every locale,
+  // scheme and viewport: the receipt follows the page direction, so Arabic is a different picture
+  // rather than a translated one.
+  posReceipt: { screen: "pos-receipt", combos: ALL_COMBOS },
   dashboardOwner: { screen: "dashboard-owner", combos: DESKTOP_COMBOS },
   dashboardViewer: { screen: "dashboard-viewer", combos: DESKTOP_COMBOS },
   modulesBlocked: { screen: "modules-blocked", combos: ONE_COMBO },
