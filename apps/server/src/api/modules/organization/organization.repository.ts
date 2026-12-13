@@ -61,6 +61,37 @@ export const isUniqueViolation = (err: unknown, constraint?: string): boolean =>
   return pg?.code === "23505" && (!constraint || pg.constraint === constraint)
 }
 
+/**
+ * The organization field whose geo reference row is missing, when `err` is a foreign-key
+ * violation (23503) against one of the seeded reference tables (`currencies`, `countries`,
+ * `timezones`, `states`); otherwise null. On a database where the geo seed has not run,
+ * organization creation used to surface this as a bare 500 (#1455); naming the field turns
+ * it into an answer the caller can act on. Constraint names are matched by the column they
+ * carry, with the error detail as a fallback, so a renamed constraint still maps.
+ */
+export const referenceMissingField = (err: unknown): string | null => {
+  const pg = ((err as { cause?: unknown } | null)?.cause ?? err) as {
+    code?: string
+    constraint?: string
+    detail?: string
+  } | null
+  if (pg?.code !== "23503") return null
+  const haystack = `${pg.constraint ?? ""} ${pg.detail ?? ""}`
+  if (haystack.includes("default_currency") || haystack.includes('"currencies"')) {
+    return "defaultCurrency"
+  }
+  if (haystack.includes("country_code") || haystack.includes('"countries"')) {
+    return "countryCode"
+  }
+  if (haystack.includes("timezone") || haystack.includes('"timezones"')) {
+    return "timezone"
+  }
+  if (haystack.includes("fk_org_state") || haystack.includes('"states"')) {
+    return "stateId"
+  }
+  return null
+}
+
 /* ---------- repository ---------- */
 
 export const createOrganizationRepository = ({ db }: { db: DB }) => {

@@ -11,7 +11,10 @@ import {
   type UpdateOrganizationInput,
   type PermissionKey,
 } from "@avuny/contracts"
-import { isUniqueViolation } from "./organization.repository.js"
+import {
+  isUniqueViolation,
+  referenceMissingField,
+} from "./organization.repository.js"
 import { toOrganizationDto } from "./organization.mapper.js"
 import { seedInventoryDefaults } from "../warehouse/warehouse.defaults.js"
 import { seedUnitConversionDefaults } from "../unit-conversion/unit-conversion.seed.js"
@@ -144,6 +147,15 @@ export const createOrganizationService = ({
             msg: "This organization code is already taken",
           })
         }
+        // A missing geo reference row (unseeded currencies/countries/timezones) is a
+        // 422 naming the field, not a bare 500 (#1455).
+        const referenceField = referenceMissingField(err)
+        if (referenceField) {
+          return fail({
+            error: Err.ORGANIZATION_REFERENCE_MISSING,
+            msg: `The ${referenceField} reference does not exist; the reference data may not be seeded in this environment`,
+          })
+        }
         throw err
       }
     },
@@ -153,7 +165,9 @@ export const createOrganizationService = ({
 
       const name = input.name?.trim()
 
-      const result = await repo.transaction(async (tx) => {
+      let result
+      try {
+        result = await repo.transaction(async (tx) => {
         const current = await repo.findById({ id, tx })
         if (!current) return notFound()
 
@@ -192,11 +206,23 @@ export const createOrganizationService = ({
           },
           { tx }
         )
-        return ok({
-          data: toOrganizationDto(updated),
-          msg: "Organization updated successfully",
+          return ok({
+            data: toOrganizationDto(updated),
+            msg: "Organization updated successfully",
+          })
         })
-      })
+      } catch (err) {
+        // Same reference-table guard as create (#1455): a currency/country/timezone
+        // value with no seeded reference row is a 422 naming the field, not a 500.
+        const referenceField = referenceMissingField(err)
+        if (referenceField) {
+          return fail({
+            error: Err.ORGANIZATION_REFERENCE_MISSING,
+            msg: `The ${referenceField} reference does not exist; the reference data may not be seeded in this environment`,
+          })
+        }
+        throw err
+      }
 
       await cache.del(cacheKey(id)) // after commit; harmless when the update failed
       return result
