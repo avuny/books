@@ -841,6 +841,13 @@
       "when": 1797018962525,
       "tag": "0119_purchase_order_factor_provenance",
       "breakpoints": true
+    },
+    {
+      "idx": 120,
+      "version": "7",
+      "when": 1797018962526,
+      "tag": "0120_pos_sale_tax_status",
+      "breakpoints": true
     }
   ]
 }

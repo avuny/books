@@ -69,6 +69,16 @@ export function ReceiptView({ receipt }: { receipt: PosSaleReceipt }) {
           {BigInt(receipt.taxAmount) > 0n ? (
             <div className="flex justify-between"><span>{t("ui.receipt.tax")}</span><span dir="ltr">{money(receipt.taxAmount)}</span></div>
           ) : null}
+          {receipt.taxStatus === "TAX_UNKNOWN" ? (
+            // #1041: a sale written before the status existed, whose stored evidence cannot say whether a
+            // classification happened. It says so rather than printing a zero that reads as a rated sale.
+            <div className="flex justify-between"><span>{t("ui.receipt.taxStatusUnknown")}</span></div>
+          ) : null}
+          {receipt.taxStatus === "TAX_NOT_CONFIGURED" ? (
+            // #1041: a sale with no tax configuration says so, so the receipt never reads as a sale where tax
+            // was calculated and came to nothing.
+            <div className="flex justify-between"><span>{t("ui.receipt.taxNotConfigured")}</span></div>
+          ) : null}
           <div className="flex justify-between text-sm font-bold"><span>{t("ui.receipt.total")}</span><span dir="ltr">{money(receipt.total)} {receipt.currency}</span></div>
           <div className="flex justify-between"><span>{t("ui.receipt.paidBy")}</span><span>{receipt.paymentMethod === "CASH" ? t("ui.cash") : t("ui.card")}</span></div>
         </div>
