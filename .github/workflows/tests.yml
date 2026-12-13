@@ -296,6 +296,26 @@ jobs:
       # hand-written migration drifting from the schema (#937).
       - run: pnpm --filter @avuny/db db:audit-schema
 
+      # The upgrade rehearsal (#1492). The run above starts from an empty
+      # database, which is what a new database needs and not what production is:
+      # production is a database with rows in the tables the pending migrations
+      # alter, and a migration can be correct from empty and wrong from a
+      # populated older state. This applies `main`'s journal first, then the rest
+      # of this branch's migrations on top of it, and compares the result against
+      # the same newest snapshot. The baseline is read from main's own journal so
+      # it follows the release baseline instead of being a number to remember to
+      # bump. A branch that is behind main's journal fails here with "matched 0
+      # journal entries" rather than silently rehearsing nothing.
+      - name: Read main's journal tail
+        id: baseline
+        run: |
+          git fetch --depth=1 origin main
+          tag=$(git show origin/main:packages/db/drizzle/meta/_journal.json \
+            | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const e=JSON.parse(s).entries;console.log(e[e.length-1].tag)})')
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "main journal tail: $tag"
+      - run: pnpm --filter @avuny/db run db:audit-schema -- --from "${{ steps.baseline.outputs.tag }}"
+
       # Mutation tests for the audit itself (#945): each test changes the SQL
       # of a minimal fixture tree and expects the audit to fail with the
       # right divergence kind, so a comparison that stops working is caught

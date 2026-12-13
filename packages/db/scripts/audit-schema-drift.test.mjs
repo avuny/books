@@ -458,3 +458,102 @@ test("check exclusion: a migration-only check on another table still fails", () 
     "ck_widget_extra",
   )
 })
+
+/** Write an arbitrary fixture tree and run the audit with extra arguments. */
+function runAuditTree({ sql = {}, meta = {}, journal = JOURNAL, args = [] }) {
+  const dir = mkdtempSync(join(tmpdir(), "audit-schema-drift-"))
+  try {
+    const drizzle = join(dir, "drizzle")
+    const metaDir = join(drizzle, "meta")
+    mkdirSync(metaDir, { recursive: true })
+    writeFileSync(join(metaDir, "_journal.json"), JSON.stringify(journal))
+    for (const [name, value] of Object.entries(meta)) writeFileSync(join(metaDir, name), JSON.stringify(value))
+    for (const [name, value] of Object.entries(sql)) writeFileSync(join(drizzle, name), value)
+    const result = spawnSync(process.execPath, [AUDIT, ...args], {
+      env: { ...process.env, AUDIT_SCHEMA_DRIFT_DRIZZLE: drizzle },
+      encoding: "utf8",
+      timeout: 120_000,
+    })
+    return { status: result.status, stdout: result.stdout || "", stderr: result.stderr || "" }
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+}
+
+/**
+ * The same fixture split across two migrations: 0000 builds the table without
+ * `score`, 0001 adds the column, the check and the indexes. Applying both, in
+ * either order of the two phases, has to reach SNAPSHOT - so a rehearsal that
+ * silently skips 0001 fails the comparison instead of passing quietly.
+ */
+const SPLIT_JOURNAL = {
+  version: "7",
+  dialect: "postgresql",
+  entries: [
+    { idx: 0, version: "7", when: 1700000000000, tag: "0000_test", breakpoints: true },
+    { idx: 1, version: "7", when: 1700000001000, tag: "0001_add_score", breakpoints: true },
+  ],
+}
+const SPLIT_0000 = `CREATE TYPE "public"."thing_status" AS ENUM('DRAFT', 'ACTIVE', 'RETIRED');
+--> statement-breakpoint
+CREATE TABLE "widgets" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"name" text NOT NULL,
+	"code" text NOT NULL,
+	"status" "public"."thing_status" DEFAULT 'DRAFT' NOT NULL,
+	"tags" text[] DEFAULT '{}'::text[] NOT NULL,
+	"created_at" timestamp DEFAULT now() NOT NULL,
+	CONSTRAINT "ux_widget_code" UNIQUE ("code")
+);
+`
+const SPLIT_0001 = `ALTER TABLE "widgets" ADD COLUMN "score" integer DEFAULT 0 NOT NULL;
+--> statement-breakpoint
+ALTER TABLE "widgets" ADD CONSTRAINT "ck_widget_score" CHECK ("score" >= 0);
+--> statement-breakpoint
+CREATE UNIQUE INDEX "ux_widget_org_code" ON "widgets" USING btree ("name", lower("code"));
+--> statement-breakpoint
+CREATE INDEX "ix_widget_active_name" ON "widgets" USING btree ("name") WHERE "status" = 'ACTIVE';
+--> statement-breakpoint
+CREATE INDEX "ix_widget_tags" ON "widgets" USING gin ("tags");
+`
+const SPLIT_TREE = {
+  sql: { "0000_test.sql": SPLIT_0000, "0001_add_score.sql": SPLIT_0001 },
+  meta: { "0000_snapshot.json": SNAPSHOT, "0001_snapshot.json": SNAPSHOT },
+  journal: SPLIT_JOURNAL,
+}
+
+test("--from: the pending migrations apply on top of the baseline and compare clean", () => {
+  const result = runAuditTree({ ...SPLIT_TREE, args: ["--from", "0000"] })
+  assert.equal(result.status, 0, "the upgrade rehearsal should compare clean:\n" + result.stdout + result.stderr)
+  assert.ok(result.stdout.includes("upgrade rehearsal"), "expected the rehearsal line in:\n" + result.stdout)
+  assert.ok(result.stdout.includes("0000_test"), "expected the baseline tag in:\n" + result.stdout)
+})
+
+test("--from: the same tree still passes from scratch, so the test above measures the baseline path", () => {
+  const result = runAuditTree(SPLIT_TREE)
+  assert.equal(result.status, 0, "from-scratch on the split fixture should pass:\n" + result.stdout + result.stderr)
+  assert.ok(!result.stdout.includes("upgrade rehearsal"), "no rehearsal line without --from:\n" + result.stdout)
+})
+
+test("--from: the baseline tag can be given as a full tag instead of an index", () => {
+  const result = runAuditTree({ ...SPLIT_TREE, args: ["--from", "0000_test"] })
+  assert.equal(result.status, 0, "a full tag should resolve the same baseline:\n" + result.stdout + result.stderr)
+})
+
+test("--from: an unknown baseline fails and says what it matched", () => {
+  const result = runAuditTree({ ...SPLIT_TREE, args: ["--from", "9999"] })
+  assert.equal(result.status, 1, "an unknown --from should fail:\n" + result.stdout + result.stderr)
+  assert.ok(result.stderr.includes("matched 0 journal entries"), "expected the match count in:\n" + result.stderr)
+})
+
+test("--from: a baseline that is the last entry says so instead of implying an upgrade ran", () => {
+  const result = runAuditTree({ ...SPLIT_TREE, args: ["--from", "0001"] })
+  assert.equal(result.status, 0, "a no-op rehearsal should still compare:\n" + result.stdout + result.stderr)
+  assert.ok(result.stdout.includes("nothing to rehearse"), "expected the no-op notice in:\n" + result.stdout)
+})
+
+test("--from: a missing value fails rather than falling back to from-scratch", () => {
+  const result = runAuditTree({ ...SPLIT_TREE, args: ["--from"] })
+  assert.equal(result.status, 1, "--from with no value should fail:\n" + result.stdout + result.stderr)
+  assert.ok(result.stderr.includes("--from needs a value"), "expected the usage message in:\n" + result.stderr)
+})

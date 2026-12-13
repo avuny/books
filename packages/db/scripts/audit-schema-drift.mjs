@@ -67,6 +67,51 @@ const journal = JSON.parse(readFileSync(join(META, "_journal.json"), "utf8"))
 const snapshots = readdirSync(META).filter((f) => f.endsWith("_snapshot.json")).sort()
 const snapshot = JSON.parse(readFileSync(join(META, snapshots[snapshots.length - 1]), "utf8"))
 
+/**
+ * `--from <idx|tag>`: apply the journal up to and including that entry, then
+ * apply the rest on top of it. The default run proves the migrations build the
+ * schema from nothing, which is what a new database needs and not what a
+ * database with rows in it needs. A migration can be correct from empty and
+ * wrong from a populated older state, so the upgrade path is its own check
+ * (#1492).
+ *
+ * The comparison below is unchanged by the flag: it still runs against the
+ * newest snapshot. The only thing the flag changes is the state the remaining
+ * migrations are applied to.
+ *
+ * The baseline entry's own snapshot is not compared. Fifteen journal entries
+ * have no committed snapshot, so requiring one would fail on the real tree for
+ * reasons unrelated to the migrations. The check is that the baseline applies,
+ * that the rest applies on top of it, and that the result is the schema.
+ */
+function fail(message) {
+  console.error(message)
+  process.exit(1)
+}
+
+const fromArg = (() => {
+  const at = process.argv.indexOf("--from")
+  if (at === -1) return null
+  const value = process.argv[at + 1]
+  if (!value || value.startsWith("--")) fail("--from needs a value: a journal index (e.g. 0120) or a full tag")
+  return value
+})()
+
+const baseline = (() => {
+  if (fromArg === null) return null
+  const matches = journal.entries.filter((e) => e.tag === fromArg || String(e.idx).padStart(4, "0") === fromArg)
+  if (matches.length !== 1) {
+    const tail = journal.entries
+      .slice(-5)
+      .map((e) => String(e.idx).padStart(4, "0") + " " + e.tag)
+      .join("\n  ")
+    fail(
+      "--from " + JSON.stringify(fromArg) + " matched " + matches.length + " journal entries; it must match exactly one. Recent entries:\n  " + tail
+    )
+  }
+  return matches[0]
+})()
+
 /** Postgres and Drizzle spell the same type differently; compare one spelling. */
 function normalizeType(type) {
   if (!type) return ""
@@ -704,14 +749,26 @@ function splitTopLevel(value) {
 
 const db = new PGlite()
 let applied = 0
-for (const entry of journal.entries) {
-  const sql = readFileSync(join(DRIZZLE, entry.tag + ".sql"), "utf8")
-  for (const chunk of sql.split("--> statement-breakpoint")) {
-    const statement = chunk.trim()
-    if (!statement) continue
-    await db.exec(statement + ";")
-    applied++
+let appliedBaseline = 0
+const baselineEnd = baseline === null ? 0 : journal.entries.findIndex((e) => e.idx === baseline.idx) + 1
+const phases =
+  baseline === null
+    ? [journal.entries]
+    : [journal.entries.slice(0, baselineEnd), journal.entries.slice(baselineEnd)]
+for (const [phase, entries] of phases.entries()) {
+  for (const entry of entries) {
+    const sql = readFileSync(join(DRIZZLE, entry.tag + ".sql"), "utf8")
+    for (const chunk of sql.split("--> statement-breakpoint")) {
+      const statement = chunk.trim()
+      if (!statement) continue
+      await db.exec(statement + ";")
+      applied++
+      if (phase === 0) appliedBaseline++
+    }
   }
+}
+if (baseline !== null && phases[1].length === 0) {
+  console.log("nothing to rehearse: " + baseline.tag + " is the last journal entry")
 }
 
 const columns = (await db.query(`
@@ -1018,7 +1075,11 @@ for (const name of Object.keys(dbEnums)) {
 
 console.log(
   "applied " + applied + " statements from " + journal.entries.length + " migrations, compared " +
-    Object.keys(snapshotTables).length + " tables against " + snapshots[snapshots.length - 1]
+    Object.keys(snapshotTables).length + " tables against " + snapshots[snapshots.length - 1] +
+    (baseline === null
+      ? ""
+      : " (upgrade rehearsal: " + appliedBaseline + " statements to reach " + baseline.tag + ", " +
+        (applied - appliedBaseline) + " on top of it)")
 )
 if (divergences.length === 0) {
   console.log("no divergences between the migrations and the schema")
