@@ -20,7 +20,6 @@ export const TAX_ROUNDING_MODES = ["PER_LINE", "PER_DOCUMENT"] as const
 export type TaxRoundingMode = (typeof TAX_ROUNDING_MODES)[number]
 export const TAX_DEFAULT_ROUNDING_MODE: TaxRoundingMode = "PER_LINE"
 
-/** Basis points: 10000 bps is 100 percent. */
 /**
  * Whether a document line's tax came from the organization's classification (#1390). `TAX_RESOLVED` means a
  * classification was found and priced; `TAX_NOT_CONFIGURED` means the organization has none, and the line is
@@ -47,6 +46,7 @@ export function toTaxLineStatus(value: string): TaxLineStatus {
 /** The statuses new code may write. `TAX_UNKNOWN` is deliberately absent. */
 export const TAX_WRITABLE_LINE_STATUSES = ["TAX_RESOLVED", "TAX_NOT_CONFIGURED"] as const
 
+/** Basis points: 10000 bps is 100 percent. */
 export const TAX_BPS_DENOMINATOR = 10000n
 export const TAX_RATE_BPS_MIN = 0
 export const TAX_RATE_BPS_MAX = 10000
