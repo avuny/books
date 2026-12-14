@@ -23,6 +23,7 @@
     "test:db:down": "docker compose -f apps/server/docker-compose.test.yml down",
     "print-files": "node ./scripts/print-files.js",
     "check:error-maps": "node ./scripts/check-error-maps.mjs",
+    "check:test-assertions": "node ./scripts/check-test-assertions.mjs",
     "diff:copy": "bash scripts/diff-copy.sh",
     "release": "bash scripts/release.sh"
   },

@@ -152,6 +152,14 @@ jobs:
       # ready_for_review event is removed from the pull_request types. Pure node, about a second.
       - run: node ./scripts/ci-tier.mjs --check
 
+      # No `.fails(` in a suite (#1510). `it.fails` inverts what green means: the case is green while
+      # the behaviour it describes is still wrong, and it turns red when somebody fixes the bug - so
+      # the fix reads as a regression, and a case written that way can assert the opposite of the
+      # spec and stay green indefinitely. The F7 case in the transfer costing suite did exactly that
+      # for weeks (#1471, fixed in #1509), with a comment above it naming the finding. So this is a
+      # guard rather than a convention. Pure node, reads source only, about 300 ms.
+      - run: node ./scripts/check-test-assertions.mjs
+
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
