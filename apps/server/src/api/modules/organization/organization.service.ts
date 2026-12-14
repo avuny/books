@@ -1,10 +1,10 @@
 import { ok, fail } from "@avuny/utils"
 import {
-  loadNewOrgDefaults,
   NEW_ORG_DEFAULTS_SETTING_KEY,
   recomputeEntitlements,
   startSubscription,
 } from "@avuny/entitlements"
+import { NewOrgDefaultsSchema } from "@avuny/contracts/entitlement"
 import { eq, plans, platformSettings, type Tx } from "@avuny/db"
 import {
   ActivityLogAction,
@@ -51,12 +51,19 @@ const clamp = (n: number, min: number, max: number) =>
  * what creation did before this change: resolve whatever plan is flagged
  * `metadata.defaultForNewOrgs`.
  *
- * **The fallback is also the answer when no admin has saved the setting.** `loadNewOrgDefaults`
- * answers with `DEFAULT_NEW_ORG_DEFAULTS` - the starter plan, mirroring today's behaviour - when no
- * row exists, so consuming it unconditionally would subscribe every organization to the starter
- * plan even in an environment where no plan carries the flag, and #1039's invariant (no flagged
- * plan means a new organization is locked out of every switchable module) would silently stop
- * holding. So the row's existence is the switch: no row, no change from today.
+ * **The fallback is also the answer when no admin has saved the setting, or saved one that no longer
+ * parses.** `loadNewOrgDefaults` answers with `DEFAULT_NEW_ORG_DEFAULTS` - the starter plan,
+ * mirroring today's behaviour - in both cases, so consuming it unconditionally would subscribe
+ * every organization to the starter plan even in an environment where no plan carries the flag, and
+ * #1039's invariant (no flagged plan means a new organization is locked out of every switchable
+ * module) would silently stop holding. The stored value is parsed here for that reason: a document
+ * that fails the schema is not an admin's decision, it is a corrupt row, and it falls back.
+ *
+ * **A configured trial that cannot be granted starts nothing.** `requireTrial` refuses a subscription
+ * with no trial, so an owner who already used theirs (Q11) falls back to the pre-#1089 behaviour
+ * instead of receiving the configured plan for free and indefinitely - a `created` subscription has
+ * no period end and nothing for the lifecycle sweep (#188) to act on. An admin who saved
+ * `trialDays: 0` still gets a subscription, because that is the intent they stated.
  *
  * The snapshot is written by the subscription path itself (`trial_started` or
  * `subscription_created`), which is why this runs before the recompute below rather than after it:
@@ -64,11 +71,13 @@ const clamp = (n: number, min: number, max: number) =>
  */
 const startDefaultSubscription = async (tx: Tx, orgId: string) => {
   const [configured] = await tx
-    .select({ key: platformSettings.key })
+    .select({ value: platformSettings.value })
     .from(platformSettings)
     .where(eq(platformSettings.key, NEW_ORG_DEFAULTS_SETTING_KEY))
   if (!configured) return false
-  const defaults = await loadNewOrgDefaults(tx)
+  const parsed = NewOrgDefaultsSchema.safeParse(configured.value)
+  if (!parsed.success) return false
+  const defaults = parsed.data
   if (!defaults.defaultPlanCode) return false
   const [plan] = await tx
     .select({ id: plans.id })
@@ -79,6 +88,7 @@ const startDefaultSubscription = async (tx: Tx, orgId: string) => {
     orgId,
     planId: plan.id,
     trialDays: defaults.trialDays,
+    requireTrial: defaults.trialDays > 0,
     reason: "organization_created",
   })
   return started.ok

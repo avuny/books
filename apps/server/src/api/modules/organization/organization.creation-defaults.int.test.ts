@@ -139,4 +139,39 @@ describe("organization creation consumes the new-organization defaults (integrat
     expect(await subscriptionsOf(org.id), "an unsaved setting changes nothing").toHaveLength(0)
     expect(await snapshotOf(org.id)).toBeDefined()
   })
+
+  it("starts nothing when the saved row no longer parses (#1039, second branch)", async () => {
+    // A corrupt row is not an admin decision. The accessor falls back to the starter defaults for
+    // display; the creation path must not, or a malformed value would subscribe every new
+    // organization to the starter plan - the same hole as the no-row case, one branch over.
+    await db
+      .insert(platformSettings)
+      .values({ key: NEW_ORG_DEFAULTS_SETTING_KEY, value: { defaultPlanCode: "pro", trialDays: "fourteen" } })
+      .onConflictDoUpdate({
+        target: platformSettings.key,
+        set: { value: { defaultPlanCode: "pro", trialDays: "fourteen" } },
+      })
+    const owner = await createUser(t.app)
+    const org = await createOrganization(owner)
+
+    expect(await subscriptionsOf(org.id), "a row that does not parse starts nothing").toHaveLength(0)
+    expect(await snapshotOf(org.id)).toBeDefined()
+  })
+
+  it("starts nothing for an owner who already used their trial (Q11)", async () => {
+    // The first organization takes the configured trial and burns `trialUsedAt`. A second one cannot
+    // have a trial, and a subscription with no trial has no period end: starting one would hand the
+    // configured plan out for free and indefinitely, with nothing for the lifecycle sweep to end.
+    await setDefaults({ defaultPlanCode: "pro", trialDays: 14, defaultAppMode: null })
+    const owner = await createUser(t.app)
+    const first = await createOrganization(owner)
+    expect((await subscriptionsOf(first.id))[0]!.status).toBe("trialing")
+
+    const second = await createOrganization(owner)
+    expect(
+      await subscriptionsOf(second.id),
+      "an owner who used their trial does not get the configured plan for free"
+    ).toHaveLength(0)
+    expect(await snapshotOf(second.id), "the fallback path still owes the second organization a snapshot").toBeDefined()
+  })
 })

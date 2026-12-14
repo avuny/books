@@ -32,6 +32,7 @@ export type StartResult =
         | "ORG_NOT_FOUND"
         | "ALREADY_SUBSCRIBED"
         | "TRANSITION_FAILED"
+        | "TRIAL_NOT_ELIGIBLE"
     }
 
 /**
@@ -79,6 +80,15 @@ export interface StartOptions {
    * plan's own number governs there. 0 means no trial, the same as the setting does.
    */
   trialDays?: number
+  /**
+   * Refuse to start at all when a trial was asked for and the organization cannot get one - the
+   * owner already used their trial on another organization (Q11), or this organization did. Used by
+   * the creation path (#1089): a subscription with no trial has no period end and nothing for the
+   * lifecycle sweep (#188) to act on, so starting one on a paid plan would hand out the plan for
+   * free and indefinitely. Callers that are selling a subscription leave this false and get a
+   * non-trial subscription as before.
+   */
+  requireTrial?: boolean
   /** Admin back office writes the reason into the snapshot audit (R22). */
   reason?: string
 }
@@ -123,11 +133,13 @@ export async function startSubscription(
   if (live) return { ok: false, code: "ALREADY_SUBSCRIBED" }
 
   const trialDays = o.trialDays ?? plan.trialDays
-  const trial =
-    (o.allowTrial ?? true) &&
-    trialDays > 0 &&
-    !org.trialUsedAt &&
-    !(await ownerHadTrial(tx, o.orgId))
+  const eligibleForTrial = trialDays > 0 && !org.trialUsedAt && !(await ownerHadTrial(tx, o.orgId))
+  // Asked for a trial, cannot have one: start nothing rather than start a subscription that never
+  // ends. Checked before the writes below so no row, snapshot or audit entry is left behind.
+  if (o.requireTrial === true && trialDays > 0 && !eligibleForTrial) {
+    return { ok: false, code: "TRIAL_NOT_ELIGIBLE" }
+  }
+  const trial = (o.allowTrial ?? true) && eligibleForTrial
   // Everything below writes. Run it in its own unit so a failure leaves nothing behind (#860):
   // on a caller's transaction this is a savepoint, so the caller's own writes (and the organization
   // lock taken above) stay in place; on a bare connection it is a real transaction. A failed trial
