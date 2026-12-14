@@ -123,11 +123,17 @@ describe("pos-sale journey (integration)", { timeout: 120_000 }, () => {
   it("reverses everything when the stock is not enough", async () => {
     const f = await fixture()
     const body = f.sale({}, "1000")
-    const res = await f.owner.api.post(f.url, { json: body })
+    // The create only prices and records the sale; the order is the first step, so the stock failure lands
+    // on the advance request that tries to make it (#1549).
+    const created = expectOk(await f.owner.api.post<Sale>(f.url, { json: body }), 201)
+    const res = await f.owner.api.post(`${f.url}/${created.id}/advance`, {})
     expect(res.status).toBe(422)
     expect((res.body as { code?: string }).code).toBe("POS_SALE_COMPENSATED")
-    const retry = await f.owner.api.post(f.url, { json: body })
-    expect(retry.status).toBe(422)
+    // Retrying the same sale, by advancing it or by re-sending the same key, never charges anything.
+    const retryAdvance = await f.owner.api.post(`${f.url}/${created.id}/advance`, {})
+    expect(retryAdvance.status).toBe(422)
+    const retryCreate = await f.owner.api.post(f.url, { json: body })
+    expect(retryCreate.status).toBe(422)
   })
 
   it("rejects a client price that conflicts with the stored selling price", async () => {
