@@ -521,12 +521,19 @@ async function captureAdjustmentCalculator(
       .click({ timeout: step })
 
     log("open the calculator from the field trigger")
-    const trigger = page.getByRole("button", {
-      name: copyFor("calculator.title"),
-    })
+    // The line renders twice, once for the desktop row and once for the phone card, so the same
+    // field and its trigger exist in the DOM twice and only one of them is on screen (#1523:
+    // "getByRole('button', { name: 'Calculator' }) resolved to 2 elements").
+    const trigger = page
+      .getByRole("button", { name: copyFor("calculator.title") })
+      .filter({ visible: true })
+      .first()
     await expect(trigger).toBeEnabled({ timeout: step })
     await trigger.click({ timeout: step })
-    const panel = page.getByRole("group", { name: copyFor("calculator.title") })
+    const panel = page
+      .getByRole("group", { name: copyFor("calculator.title") })
+      .filter({ visible: true })
+      .first()
     await expect(panel).toBeVisible({ timeout: step })
     const expression = panel.getByRole("textbox", {
       name: copyFor("calculator.expressionLabel"),
@@ -576,7 +583,10 @@ async function captureAdjustmentCalculator(
     await panel
       .getByRole("button", { name: copyFor("calculator.apply") })
       .click({ timeout: step })
-    const countedInput = page.locator('input[id="lines.0.countedQuantity"]')
+    const countedInput = page
+      .locator('input[id="lines.0.countedQuantity"]')
+      .filter({ visible: true })
+      .first()
     await expect(countedInput).toHaveValue("36", { timeout: step })
     await page.waitForTimeout(200)
 
