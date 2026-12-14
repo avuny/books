@@ -540,10 +540,9 @@ async function captureAdjustmentCalculator(
     })
     await expect(expression).toBeVisible({ timeout: step })
 
-    log("clear the seeded zero and key 12*3")
-    await panel
-      .getByRole("button", { name: copyFor("calculator.clear") })
-      .click({ timeout: step })
+    // No Clear: the field seeds 0 and the first digit must replace it, so keying 12*3 straight
+    // into the seeded zero is also the assertion that 05 cannot happen (#1529).
+    log("key 12*3 into the seeded zero")
     for (const digit of ["1", "2"]) {
       await panel
         .getByRole("button", { name: digit, exact: true })
@@ -557,6 +556,8 @@ async function captureAdjustmentCalculator(
       .click({ timeout: step })
 
     await expect(expression).toHaveText("12*3", { timeout: step })
+    // No raw translation key may reach a user, whatever the build did (#1529).
+    await expect(panel).not.toContainText("calculator.", { timeout: step })
     await expect(
       panel.getByRole("status", { name: copyFor("calculator.resultLabel") })
     ).toHaveText("36", { timeout: step })
