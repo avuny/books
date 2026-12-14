@@ -127,6 +127,7 @@
     "src/api/modules/vendor-bill/vendor-bill.routes.int.test.ts": 7.7,
     "src/api/modules/vendor-payment/vendor-payment.routes.int.test.ts": 6.5,
     "src/api/modules/warehouse/warehouse-usage-guard.int.test.ts": 6.5,
+    "src/api/modules/warehouse/warehouse.create-duplicate.int.test.ts": 6.55,
     "src/api/modules/workspace/workspace.routes.int.test.ts": 19,
     "src/api/plan-propagation.int.test.ts": 5.3,
     "src/api/plan-version.int.test.ts": 4.4,
