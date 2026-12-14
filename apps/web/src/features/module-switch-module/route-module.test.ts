@@ -55,6 +55,14 @@ describe("route to module map (#1080, #1251)", () => {
     expect(at("payment-terms")).toEqual(["purchasing", "sales"])
   })
 
+  it("leaves the read-only journals screen unguarded (#1151)", () => {
+    // Journals post while accounting is off; the screen that shows them must not render
+    // the locked panel. The accounting screens themselves stay guarded.
+    expect(at("journals")).toBeUndefined()
+    expect(at("journals/abc")).toBeUndefined()
+    expect(at("accounting")).toEqual(["accounting"])
+  })
+
   it("matches on a segment boundary and leaves core screens alone", () => {
     const other = "22222222-2222-2222-2222-222222222222"
     // Settings holds the switch itself, so it must never be guarded by its own module.
@@ -72,6 +80,10 @@ describe("route to module map (#1080, #1251)", () => {
     const core = new Set([
       "details",
       "invitations",
+      // Read-only journals (#1151): journals post while accounting is off, so this screen
+      // stays reachable with the module off. The server still enforces read:accounting and
+      // gates every mutating journal route; guarding it here would hide posted journals.
+      "journals",
       "role",
       "roles",
       "settings",

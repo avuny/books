@@ -54,6 +54,8 @@ import { Route as OrganizationOrgIdItemCategoriesIndexRouteImport } from './rout
 import { Route as OrganizationOrgIdItemCategoriesCategoryIdRouteImport } from './routes/organization/$orgId/item-categories/$categoryId'
 import { Route as OrganizationOrgIdItemsIndexRouteImport } from './routes/organization/$orgId/items/index'
 import { Route as OrganizationOrgIdItemsItemIdRouteImport } from './routes/organization/$orgId/items/$itemId'
+import { Route as OrganizationOrgIdJournalsIndexRouteImport } from './routes/organization/$orgId/journals/index'
+import { Route as OrganizationOrgIdJournalsEntryIdRouteImport } from './routes/organization/$orgId/journals/$entryId'
 import { Route as OrganizationOrgIdPosSalesIndexRouteImport } from './routes/organization/$orgId/pos-sales/index'
 import { Route as OrganizationOrgIdPosSalesNewRouteImport } from './routes/organization/$orgId/pos-sales/new'
 import { Route as OrganizationOrgIdPurchaseOrdersIndexRouteImport } from './routes/organization/$orgId/purchase-orders/index'
@@ -401,6 +403,18 @@ const OrganizationOrgIdItemsItemIdRoute =
   OrganizationOrgIdItemsItemIdRouteImport.update({
     id: '/items/$itemId',
     path: '/items/$itemId',
+    getParentRoute: () => OrganizationOrgIdRouteRoute,
+  } as any)
+const OrganizationOrgIdJournalsIndexRoute =
+  OrganizationOrgIdJournalsIndexRouteImport.update({
+    id: '/journals/',
+    path: '/journals/',
+    getParentRoute: () => OrganizationOrgIdRouteRoute,
+  } as any)
+const OrganizationOrgIdJournalsEntryIdRoute =
+  OrganizationOrgIdJournalsEntryIdRouteImport.update({
+    id: '/journals/$entryId',
+    path: '/journals/$entryId',
     getParentRoute: () => OrganizationOrgIdRouteRoute,
   } as any)
 const OrganizationOrgIdPosSalesIndexRoute =
@@ -1018,6 +1032,7 @@ export interface FileRoutesByFullPath {
   '/organization/$orgId/inventory-transfers/$transferId': typeof OrganizationOrgIdInventoryTransfersTransferIdRoute
   '/organization/$orgId/item-categories/$categoryId': typeof OrganizationOrgIdItemCategoriesCategoryIdRoute
   '/organization/$orgId/items/$itemId': typeof OrganizationOrgIdItemsItemIdRoute
+  '/organization/$orgId/journals/$entryId': typeof OrganizationOrgIdJournalsEntryIdRoute
   '/organization/$orgId/pos-sales/new': typeof OrganizationOrgIdPosSalesNewRoute
   '/organization/$orgId/purchase-orders/$orderId': typeof OrganizationOrgIdPurchaseOrdersOrderIdRoute
   '/organization/$orgId/purchase-orders/new': typeof OrganizationOrgIdPurchaseOrdersNewRoute
@@ -1044,6 +1059,7 @@ export interface FileRoutesByFullPath {
   '/organization/$orgId/invitations/': typeof OrganizationOrgIdInvitationsIndexRoute
   '/organization/$orgId/item-categories/': typeof OrganizationOrgIdItemCategoriesIndexRoute
   '/organization/$orgId/items/': typeof OrganizationOrgIdItemsIndexRoute
+  '/organization/$orgId/journals/': typeof OrganizationOrgIdJournalsIndexRoute
   '/organization/$orgId/pos-sales/': typeof OrganizationOrgIdPosSalesIndexRoute
   '/organization/$orgId/purchase-orders/': typeof OrganizationOrgIdPurchaseOrdersIndexRoute
   '/organization/$orgId/roles/': typeof OrganizationOrgIdRolesIndexRoute
@@ -1155,6 +1171,7 @@ export interface FileRoutesByTo {
   '/organization/$orgId/inventory-transfers/$transferId': typeof OrganizationOrgIdInventoryTransfersTransferIdRoute
   '/organization/$orgId/item-categories/$categoryId': typeof OrganizationOrgIdItemCategoriesCategoryIdRoute
   '/organization/$orgId/items/$itemId': typeof OrganizationOrgIdItemsItemIdRoute
+  '/organization/$orgId/journals/$entryId': typeof OrganizationOrgIdJournalsEntryIdRoute
   '/organization/$orgId/pos-sales/new': typeof OrganizationOrgIdPosSalesNewRoute
   '/organization/$orgId/purchase-orders/$orderId': typeof OrganizationOrgIdPurchaseOrdersOrderIdRoute
   '/organization/$orgId/purchase-orders/new': typeof OrganizationOrgIdPurchaseOrdersNewRoute
@@ -1181,6 +1198,7 @@ export interface FileRoutesByTo {
   '/organization/$orgId/invitations': typeof OrganizationOrgIdInvitationsIndexRoute
   '/organization/$orgId/item-categories': typeof OrganizationOrgIdItemCategoriesIndexRoute
   '/organization/$orgId/items': typeof OrganizationOrgIdItemsIndexRoute
+  '/organization/$orgId/journals': typeof OrganizationOrgIdJournalsIndexRoute
   '/organization/$orgId/pos-sales': typeof OrganizationOrgIdPosSalesIndexRoute
   '/organization/$orgId/purchase-orders': typeof OrganizationOrgIdPurchaseOrdersIndexRoute
   '/organization/$orgId/roles': typeof OrganizationOrgIdRolesIndexRoute
@@ -1299,6 +1317,7 @@ export interface FileRoutesById {
   '/organization/$orgId/inventory-transfers/$transferId': typeof OrganizationOrgIdInventoryTransfersTransferIdRoute
   '/organization/$orgId/item-categories/$categoryId': typeof OrganizationOrgIdItemCategoriesCategoryIdRoute
   '/organization/$orgId/items/$itemId': typeof OrganizationOrgIdItemsItemIdRoute
+  '/organization/$orgId/journals/$entryId': typeof OrganizationOrgIdJournalsEntryIdRoute
   '/organization/$orgId/pos-sales/new': typeof OrganizationOrgIdPosSalesNewRoute
   '/organization/$orgId/purchase-orders/$orderId': typeof OrganizationOrgIdPurchaseOrdersOrderIdRoute
   '/organization/$orgId/purchase-orders/new': typeof OrganizationOrgIdPurchaseOrdersNewRoute
@@ -1325,6 +1344,7 @@ export interface FileRoutesById {
   '/organization/$orgId/invitations/': typeof OrganizationOrgIdInvitationsIndexRoute
   '/organization/$orgId/item-categories/': typeof OrganizationOrgIdItemCategoriesIndexRoute
   '/organization/$orgId/items/': typeof OrganizationOrgIdItemsIndexRoute
+  '/organization/$orgId/journals/': typeof OrganizationOrgIdJournalsIndexRoute
   '/organization/$orgId/pos-sales/': typeof OrganizationOrgIdPosSalesIndexRoute
   '/organization/$orgId/purchase-orders/': typeof OrganizationOrgIdPurchaseOrdersIndexRoute
   '/organization/$orgId/roles/': typeof OrganizationOrgIdRolesIndexRoute
@@ -1444,6 +1464,7 @@ export interface FileRouteTypes {
     | '/organization/$orgId/inventory-transfers/$transferId'
     | '/organization/$orgId/item-categories/$categoryId'
     | '/organization/$orgId/items/$itemId'
+    | '/organization/$orgId/journals/$entryId'
     | '/organization/$orgId/pos-sales/new'
     | '/organization/$orgId/purchase-orders/$orderId'
     | '/organization/$orgId/purchase-orders/new'
@@ -1470,6 +1491,7 @@ export interface FileRouteTypes {
     | '/organization/$orgId/invitations/'
     | '/organization/$orgId/item-categories/'
     | '/organization/$orgId/items/'
+    | '/organization/$orgId/journals/'
     | '/organization/$orgId/pos-sales/'
     | '/organization/$orgId/purchase-orders/'
     | '/organization/$orgId/roles/'
@@ -1581,6 +1603,7 @@ export interface FileRouteTypes {
     | '/organization/$orgId/inventory-transfers/$transferId'
     | '/organization/$orgId/item-categories/$categoryId'
     | '/organization/$orgId/items/$itemId'
+    | '/organization/$orgId/journals/$entryId'
     | '/organization/$orgId/pos-sales/new'
     | '/organization/$orgId/purchase-orders/$orderId'
     | '/organization/$orgId/purchase-orders/new'
@@ -1607,6 +1630,7 @@ export interface FileRouteTypes {
     | '/organization/$orgId/invitations'
     | '/organization/$orgId/item-categories'
     | '/organization/$orgId/items'
+    | '/organization/$orgId/journals'
     | '/organization/$orgId/pos-sales'
     | '/organization/$orgId/purchase-orders'
     | '/organization/$orgId/roles'
@@ -1724,6 +1748,7 @@ export interface FileRouteTypes {
     | '/organization/$orgId/inventory-transfers/$transferId'
     | '/organization/$orgId/item-categories/$categoryId'
     | '/organization/$orgId/items/$itemId'
+    | '/organization/$orgId/journals/$entryId'
     | '/organization/$orgId/pos-sales/new'
     | '/organization/$orgId/purchase-orders/$orderId'
     | '/organization/$orgId/purchase-orders/new'
@@ -1750,6 +1775,7 @@ export interface FileRouteTypes {
     | '/organization/$orgId/invitations/'
     | '/organization/$orgId/item-categories/'
     | '/organization/$orgId/items/'
+    | '/organization/$orgId/journals/'
     | '/organization/$orgId/pos-sales/'
     | '/organization/$orgId/purchase-orders/'
     | '/organization/$orgId/roles/'
@@ -2155,6 +2181,20 @@ declare module '@tanstack/react-router' {
       path: '/items/$itemId'
       fullPath: '/organization/$orgId/items/$itemId'
       preLoaderRoute: typeof OrganizationOrgIdItemsItemIdRouteImport
+      parentRoute: typeof OrganizationOrgIdRouteRoute
+    }
+    '/organization/$orgId/journals/': {
+      id: '/organization/$orgId/journals/'
+      path: '/journals'
+      fullPath: '/organization/$orgId/journals/'
+      preLoaderRoute: typeof OrganizationOrgIdJournalsIndexRouteImport
+      parentRoute: typeof OrganizationOrgIdRouteRoute
+    }
+    '/organization/$orgId/journals/$entryId': {
+      id: '/organization/$orgId/journals/$entryId'
+      path: '/journals/$entryId'
+      fullPath: '/organization/$orgId/journals/$entryId'
+      preLoaderRoute: typeof OrganizationOrgIdJournalsEntryIdRouteImport
       parentRoute: typeof OrganizationOrgIdRouteRoute
     }
     '/organization/$orgId/pos-sales/': {
@@ -2906,6 +2946,7 @@ interface OrganizationOrgIdRouteRouteChildren {
   OrganizationOrgIdInventoryTransfersTransferIdRoute: typeof OrganizationOrgIdInventoryTransfersTransferIdRoute
   OrganizationOrgIdItemCategoriesCategoryIdRoute: typeof OrganizationOrgIdItemCategoriesCategoryIdRoute
   OrganizationOrgIdItemsItemIdRoute: typeof OrganizationOrgIdItemsItemIdRoute
+  OrganizationOrgIdJournalsEntryIdRoute: typeof OrganizationOrgIdJournalsEntryIdRoute
   OrganizationOrgIdPosSalesNewRoute: typeof OrganizationOrgIdPosSalesNewRoute
   OrganizationOrgIdPurchaseOrdersOrderIdRoute: typeof OrganizationOrgIdPurchaseOrdersOrderIdRoute
   OrganizationOrgIdPurchaseOrdersNewRoute: typeof OrganizationOrgIdPurchaseOrdersNewRoute
@@ -2929,6 +2970,7 @@ interface OrganizationOrgIdRouteRouteChildren {
   OrganizationOrgIdInvitationsIndexRoute: typeof OrganizationOrgIdInvitationsIndexRoute
   OrganizationOrgIdItemCategoriesIndexRoute: typeof OrganizationOrgIdItemCategoriesIndexRoute
   OrganizationOrgIdItemsIndexRoute: typeof OrganizationOrgIdItemsIndexRoute
+  OrganizationOrgIdJournalsIndexRoute: typeof OrganizationOrgIdJournalsIndexRoute
   OrganizationOrgIdPosSalesIndexRoute: typeof OrganizationOrgIdPosSalesIndexRoute
   OrganizationOrgIdPurchaseOrdersIndexRoute: typeof OrganizationOrgIdPurchaseOrdersIndexRoute
   OrganizationOrgIdRolesIndexRoute: typeof OrganizationOrgIdRolesIndexRoute
@@ -3039,6 +3081,8 @@ const OrganizationOrgIdRouteRouteChildren: OrganizationOrgIdRouteRouteChildren =
     OrganizationOrgIdItemCategoriesCategoryIdRoute:
       OrganizationOrgIdItemCategoriesCategoryIdRoute,
     OrganizationOrgIdItemsItemIdRoute: OrganizationOrgIdItemsItemIdRoute,
+    OrganizationOrgIdJournalsEntryIdRoute:
+      OrganizationOrgIdJournalsEntryIdRoute,
     OrganizationOrgIdPosSalesNewRoute: OrganizationOrgIdPosSalesNewRoute,
     OrganizationOrgIdPurchaseOrdersOrderIdRoute:
       OrganizationOrgIdPurchaseOrdersOrderIdRoute,
@@ -3077,6 +3121,7 @@ const OrganizationOrgIdRouteRouteChildren: OrganizationOrgIdRouteRouteChildren =
     OrganizationOrgIdItemCategoriesIndexRoute:
       OrganizationOrgIdItemCategoriesIndexRoute,
     OrganizationOrgIdItemsIndexRoute: OrganizationOrgIdItemsIndexRoute,
+    OrganizationOrgIdJournalsIndexRoute: OrganizationOrgIdJournalsIndexRoute,
     OrganizationOrgIdPosSalesIndexRoute: OrganizationOrgIdPosSalesIndexRoute,
     OrganizationOrgIdPurchaseOrdersIndexRoute:
       OrganizationOrgIdPurchaseOrdersIndexRoute,
