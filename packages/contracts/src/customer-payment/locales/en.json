@@ -74,6 +74,11 @@
       "reference": "Reference (optional)",
       "confirm": "Receive payment",
       "amountInvalid": "Enter an amount greater than zero and not more than the outstanding amount."
+    },
+    "pick": {
+      "title": "Record payment",
+      "description": "Pick a posted invoice with money still owed.",
+      "none": "No posted invoice has money still owed."
     }
   }
 }

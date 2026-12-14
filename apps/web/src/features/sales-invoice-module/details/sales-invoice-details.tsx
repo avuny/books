@@ -123,12 +123,21 @@ export function SalesInvoiceDetails({ orgId, invoiceId, onBack }: Props) {
           {invoice.status === "POSTED" && noteAbilities.canCreateNote && noteAbilities.canPostNote && BigInt(invoice.outstandingAmount) > 0n ? (
             <Button variant="outline" onClick={() => setDialog("credit")}>{tc("ui.dialog.open")}</Button>
           ) : null}
+          {/* #1554 ruling (b): a fully paid invoice cannot be credited (the credit
+              cannot exceed what is still owed, and there is no refund/customer-credit
+              document yet, #968) — say so instead of the action disappearing. */}
+          {invoice.status === "POSTED" && noteAbilities.canCreateNote && noteAbilities.canPostNote && BigInt(invoice.outstandingAmount) === 0n ? (
+            <Button variant="outline" disabled title={tc("ui.dialog.paidReason")}>{tc("ui.dialog.open")}</Button>
+          ) : null}
           {invoice.status === "POSTED" && abilities.canReverseInvoice ? (
             <Button variant="outline" onClick={() => setDialog("reverse")}>{t("ui.reverse")}</Button>
           ) : null}
         </div>
       </div>
       {error && !dialog ? <p className="text-sm text-destructive">{error}</p> : null}
+      {invoice.status === "POSTED" && noteAbilities.canCreateNote && noteAbilities.canPostNote && BigInt(invoice.outstandingAmount) === 0n ? (
+        <p className="text-sm text-muted-foreground">{tc("ui.dialog.paidReason")}</p>
+      ) : null}
 
       <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
         <Field label={t("ui.customer")} value={invoice.customerName} />
