@@ -28,7 +28,10 @@ describe("warehouse duplicate keys (integration)", { timeout: 120_000 }, () => {
   })
 
   const warehousesOf = async (orgId: string) =>
-    db.select({ id: warehouses.id, code: warehouses.code }).from(warehouses).where(eq(warehouses.orgId, orgId))
+    db
+      .select({ id: warehouses.id, code: warehouses.code, name: warehouses.name })
+      .from(warehouses)
+      .where(eq(warehouses.orgId, orgId))
 
   it("names the conflict when the code is already taken", async () => {
     const { owner, org } = await createUserWithOrganization(t.app)
@@ -45,9 +48,12 @@ describe("warehouse duplicate keys (integration)", { timeout: 120_000 }, () => {
       Code.WAREHOUSE_CODE_TAKEN
     )
 
-    // The refused create wrote nothing: one warehouse, and it is the first one.
+    // The refused create wrote nothing: one row carries the code and it is the first one. Every
+    // organization also carries the system warehouses (TRANSIT, VIRTUAL, WH), so the assertion is on
+    // the code under test rather than on the whole list.
     const rows = await warehousesOf(org.id)
-    expect(rows.map((r) => r.code)).toEqual(["QAW1"])
+    expect(rows.filter((r) => r.code === "QAW1")).toHaveLength(1)
+    expect(rows.some((r) => r.code === "QAW1" && r.name === "QA Warehouse Two")).toBe(false)
   })
 
   it("treats a case variant as the same code, because the index is on lower(code)", async () => {
@@ -66,7 +72,7 @@ describe("warehouse duplicate keys (integration)", { timeout: 120_000 }, () => {
     )
 
     const rows = await warehousesOf(org.id)
-    expect(rows.map((r) => r.code)).toEqual(["QAW2"])
+    expect(rows.filter((r) => r.code.toUpperCase() === "QAW2")).toHaveLength(1)
   })
 
   it("names the conflict when an update moves a warehouse onto a taken code", async () => {
