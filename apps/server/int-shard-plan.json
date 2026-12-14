@@ -3,6 +3,7 @@
   "note": "Per-file integration durations in seconds, from the vitest run on run 48152045116 (job 147781431241, 105 files, 2,296 s of test time). Refresh with scripts/int-shard-plan.mjs --write. Files added after that run carry the median as a placeholder until the next refresh. `src/api/test-support/costing-rehearsal.int.test.ts` is exclusive because it resets the schema mid-run (#1406): it stages the database before a migration, so it cannot share one with another file.",
   "exclusive": [
     "src/api/entitlements.default-plan.int.test.ts",
+    "src/api/modules/business-applications/app-catalog.seed.int.test.ts",
     "src/api/test-support/costing-rehearsal.int.test.ts"
   ],
   "durations": {
@@ -127,6 +128,7 @@
     "src/api/modules/vendor-bill/vendor-bill.routes.int.test.ts": 7.7,
     "src/api/modules/vendor-payment/vendor-payment.routes.int.test.ts": 6.5,
     "src/api/modules/warehouse/warehouse-usage-guard.int.test.ts": 6.5,
+    "src/api/modules/warehouse/warehouse.create-duplicate.int.test.ts": 6.05,
     "src/api/modules/workspace/workspace.routes.int.test.ts": 19,
     "src/api/plan-propagation.int.test.ts": 5.3,
     "src/api/plan-version.int.test.ts": 4.4,
