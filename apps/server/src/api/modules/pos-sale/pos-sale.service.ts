@@ -70,7 +70,8 @@ export function posSaleRequestHash(body: CreatePosSale): string {
 async function loadPricingContext(
   db: DB,
   orgId: string,
-  lines: CreatePosSale["lines"]
+  lines: CreatePosSale["lines"],
+  currency: string | null
 ): Promise<PosPricingContext> {
   const itemIds = [...new Set(lines.map((l) => l.itemId))]
   const itemRows = await db
@@ -171,12 +172,10 @@ async function loadPricingContext(
     }
   }
 
-  const [org] = await db
-    .select({ defaultCurrency: organizations.defaultCurrency })
-    .from(organizations)
-    .where(eq(organizations.id, orgId))
+  // The organization row was already read for the sale's currency and timezone (orgSettings), so pricing
+  // does not read it a second time (#1549).
   return {
-    digits: currencyDigits(org?.defaultCurrency ?? "USD"),
+    digits: currencyDigits(currency ?? "USD"),
     items: itemsById,
     unitSellingPrices: new Map(
       priceRows.map((r) => [`${r.itemId}:${r.unitId}`, r.sellingPrice])
@@ -199,7 +198,7 @@ export interface PosSaleServiceDeps {
   db: DB
   services: PosSaleServices
   orgSettings: {
-    get(orgId: string): Promise<{ timezone: string | null } | null>
+    get(orgId: string): Promise<{ timezone: string | null; currency: string | null } | null>
   }
 }
 
@@ -413,21 +412,24 @@ export function createPosSaleService({
       body: CreatePosSale
     ): Promise<PosSaleOutcome> {
       const locationIds = [...new Set(body.lines.map((l) => l.locationId))]
-      const warehouseByLocation: Record<string, string> = {}
-      for (const id of locationIds) {
-        const [loc] = await db
-          .select({ warehouseId: warehouseLocations.warehouseId })
-          .from(warehouseLocations)
-          .where(
-            and(
-              eq(warehouseLocations.orgId, orgId),
-              eq(warehouseLocations.id, id)
-            )
+      // One round trip for every stock location on the sale, not one per location (#1549).
+      const locationRows = await db
+        .select({
+          id: warehouseLocations.id,
+          warehouseId: warehouseLocations.warehouseId,
+        })
+        .from(warehouseLocations)
+        .where(
+          and(
+            eq(warehouseLocations.orgId, orgId),
+            inArray(warehouseLocations.id, locationIds)
           )
-        if (!loc)
-          return { kind: "INVALID", code: "SALES_ORDER_LOCATION_NOT_FOUND" }
-        warehouseByLocation[id] = loc.warehouseId
-      }
+        )
+      if (locationRows.length !== locationIds.length)
+        return { kind: "INVALID", code: "SALES_ORDER_LOCATION_NOT_FOUND" }
+      const warehouseByLocation: Record<string, string> = Object.fromEntries(
+        locationRows.map((l) => [l.id, l.warehouseId])
+      )
 
       // Tax first (#1041): the classifier answers before anything is created, so a line whose classification is
       // missing stops the sale instead of being priced at zero. A sale with no tax configuration at all is
@@ -442,7 +444,12 @@ export function createPosSaleService({
 
       // Server price authority (#801): resolve each line from the stored prices and reject conflicts,
       // free-form discounts and client tax rates before anything is created.
-      const pricing = await loadPricingContext(db, orgId, body.lines)
+      const pricing = await loadPricingContext(
+        db,
+        orgId,
+        body.lines,
+        settings?.currency ?? null
+      )
       const resolvedLines: CreatePosSale["lines"] = []
       for (const l of body.lines) {
         const priced = pricePosLine(l, pricing)
