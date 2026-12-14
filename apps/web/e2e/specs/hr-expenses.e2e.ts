@@ -539,7 +539,15 @@ test.describe("hr expenses (real browser, real API, real database)", () => {
       .getByRole("button", { name: t("create.button") })
       .click()
     const dialog = memberPage.getByRole("dialog")
-    await dialog.getByLabel(t("form.employeeId")).fill(employee.id)
+    // Employee is a picker (#1478), not a raw UUID input: open it and
+    // choose the employee by name (option portaled to document.body).
+    await dialog.getByLabel(t("form.employeeId")).click()
+    await memberPage
+      .getByRole("option", {
+        name: `${employee.firstNameEn} ${employee.lastNameEn}`,
+      })
+      .first()
+      .click()
     await dialog.getByLabel(t("form.category")).click()
     // The combobox popup renders in a Base UI portal on document.body,
     // outside the dialog element, so a dialog-scoped option locator
@@ -714,7 +722,15 @@ test.describe("hr expenses (real browser, real API, real database)", () => {
       .getByRole("button", { name: t("advance.create.button") })
       .click()
     const dialog = memberPage.getByRole("dialog")
-    await dialog.getByLabel(t("form.employeeId")).fill(employee.id)
+    // Employee is a picker (#1478), not a raw UUID input: open it and
+    // choose the employee by name (option portaled to document.body).
+    await dialog.getByLabel(t("form.employeeId")).click()
+    await memberPage
+      .getByRole("option", {
+        name: `${employee.firstNameEn} ${employee.lastNameEn}`,
+      })
+      .first()
+      .click()
     await dialog.getByLabel(t("form.amount")).fill("500.00")
     await dialog.getByLabel(t("form.purpose")).fill("Field trip float")
     await dialog
@@ -835,7 +851,15 @@ test.describe("hr expenses (real browser, real API, real database)", () => {
       .getByRole("button", { name: t("loan.create.button") })
       .click()
     const dialog = memberPage.getByRole("dialog")
-    await dialog.getByLabel(t("form.employeeId")).fill(employee.id)
+    // Employee is a picker (#1478), not a raw UUID input: open it and
+    // choose the employee by name (option portaled to document.body).
+    await dialog.getByLabel(t("form.employeeId")).click()
+    await memberPage
+      .getByRole("option", {
+        name: `${employee.firstNameEn} ${employee.lastNameEn}`,
+      })
+      .first()
+      .click()
     await dialog.getByLabel(t("loan.form.principal")).fill("1000.00")
     await dialog.getByLabel(t("form.purpose")).fill("Emergency loan")
     await dialog.getByLabel(t("loan.form.installmentCount")).fill("3")

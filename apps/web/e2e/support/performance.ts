@@ -43,6 +43,7 @@ async function call<T>(
 }
 
 export interface PerformanceDialogSeed {
+  employeeName: string
   goalId: string
   goalTitle: string
   cycleName: string
@@ -64,13 +65,14 @@ export async function seedPerformanceDialogs(
   const goals = `/performance/organizations/${orgId}/hr/goals`
   const reviews = `/performance/organizations/${orgId}/hr/reviews`
 
+  const employeeFirstName = `Capture ${uniqueId()}`
   const employee = await call<{ id: string }>(
     request,
     account,
     "POST",
     employees,
     {
-      firstNameEn: `Capture ${uniqueId()}`,
+      firstNameEn: employeeFirstName,
       lastNameEn: "Employee",
       firstNameAr: "موظف",
       lastNameAr: "التقاط",
@@ -153,6 +155,7 @@ export async function seedPerformanceDialogs(
   }
 
   return {
+    employeeName: `${employeeFirstName} Employee`,
     goalId: goal.id,
     goalTitle,
     cycleName,

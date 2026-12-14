@@ -430,7 +430,7 @@
     "saving": "Saving...",
     "cancel": "Cancel",
     "employeeId": "Employee",
-    "employeeIdPlaceholder": "Employee id",
+    "employeeIdPlaceholder": "Select an employee",
     "currency": "Currency",
     "currencyPlaceholder": "USD",
     "category": "Category",
