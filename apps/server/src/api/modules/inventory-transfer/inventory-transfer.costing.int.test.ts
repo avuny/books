@@ -37,10 +37,12 @@ function must<T, E extends string>(res: Result<T, E>): T {
  *  2. The value a dispatch carries into TRANSIT, and the layers it leaves at the destination.
  *  3. R34: what an uncosted FIFO dispatch does today.
  *
- * One case is a known gap on `dev` and is written as `it.fails`, so the suite stays green while the
- * gap stays visible with its finding written above it: F7, a pool-valued item carries no value into
- * TRANSIT (the valuation engine's `move` returns early for a weighted-average item, R33, so no transit
- * layer is written at all). When it is fixed its `it.fails` becomes `it` and the assertions stay.
+ * F7 is a plain `it`: R33 and AC7 say a transfer on the global WAC pool is an internal move - the
+ * valuation engine's `move` returns early for a weighted-average item, so a dispatch writes no transit
+ * layer and the pool's value is unchanged. The case asserts that, and it is the assertion the engine has
+ * to move with: whoever changes `valuation-engine.move` for WAC converts this case in the same change.
+ * It was `it.fails` until #1471, which is the trap - `it.fails` passes by failing, so an engine change
+ * that wrote the transit layer would have turned the suite green while double-counting the pool.
  *
  * F8, the double cost that blocked every FIFO transfer, is fixed in this change: the transfer no longer
  * costs the movement lines the stock engine already costs, so the dispatch and receive cases below are
@@ -314,17 +316,34 @@ describe("transfer costing (integration, B0-07)", { timeout: 180_000 }, () => {
     expect(destLayers.reduce((sum, l) => sum + Number(l.receivedValue), 0)).toBe(4000)
   })
 
-  // Expected to fail against `dev`: the transfer path never calls the weighted-average strategy, so a
-  // pool-valued item carries no value into TRANSIT. This is finding F7 in #657 comment 7563830685.
-  it.skipIf(!realTx).fails("F7: a pool-valued item carries value into TRANSIT", async () => {
+  // R33 (`docs/modules/inventory-costing/SPEC.md:154`) and AC7 (`SPEC.md:380`): a transfer on the global
+  // WAC pool is an internal move - the pool is unchanged and nothing is carried into TRANSIT.
+  // `valuation-engine.move` returns before touching anything when the method is WAC, so the dispatch
+  // writes no layer at all.
+  //
+  // This assertion and that early return move together. An engine change that starts writing a transit
+  // layer for WAC makes the pool's value count twice - once in the pool, once in transit - and this case
+  // is what fails when it does. It was `it.fails` until #1471: `it.fails` passes by failing, so the same
+  // change would have turned the suite green. Finding F7 in #657 comment 7563830685.
+  it.skipIf(!realTx)("F7: a WAC transfer carries no value into TRANSIT and leaves the pool's value alone", async () => {
     const a = await arrange("weighted_average")
     await a.receive("10", "10000")
-    const { dispatched } = await a.dispatchOnly("4")
+    const before = await a.poolOf()
+    expect(before).not.toBeNull()
+    const entriesBefore = await a.entriesCount()
+
+    const { dispatched } = await a.transfer("4")
+
     const transitLayers = await costing.getLayersBySourceLine(
       a.org.id,
       await a.movementLineId(dispatched.dispatchStockMovementId),
     )
-    expect(transitLayers.reduce((sum, l) => sum + Number(l.receivedValue), 0)).toBe(4000)
+    expect(transitLayers).toHaveLength(0)
+
+    const after = await a.poolOf()
+    expect(after!.totalValue).toBe(before!.totalValue)
+    // A WAC transfer is not a value movement for the pool, so neither leg writes an entry.
+    expect(await a.entriesCount()).toBe(entriesBefore)
   })
 
   it.skipIf(!realTx)("FIFO: closing a transfer short writes the lost value off the transit layer", async () => {
