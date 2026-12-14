@@ -447,23 +447,30 @@ async function captureAdjustmentDialog(
  * The second one is asserted, not assumed - the run fails unless the input holds the result the
  * calculator previewed - so the artifact cannot show a control that renders but writes nothing.
  *
+ * The row has to have an item before its fields accept input: `LineItems` disables every custom
+ * field until an item is chosen (#1523 first run: the trigger resolved, with the right accessible
+ * name, and never became enabled). So this walks the same warehouse and item pickers the batch
+ * footer does, then clears the seeded "0" before keying, so the expression in the picture is the
+ * one the assertions name.
+ *
  * One locale and one viewport per call, so a stuck combo costs two schemes rather than every image
- * in the set (#1523 review: eight combos in one eight-minute test could not absorb a single bad
- * wait, and ended as a bare timeout with nothing to read). Every action carries its own timeout and
- * every step logs before it runs, so a failure names the step it stopped on.
+ * in the set. Every action carries its own timeout and every step logs before it runs.
  */
 async function captureAdjustmentCalculator(
   browser: import("@playwright/test").Browser,
   base: Base,
+  inventory: Inventory,
   target: { locale: (typeof LOCALES)[number]; viewportName: string }
 ) {
   const { account, organization } = base
+  const { itemName, warehouseName } = inventory.adjustment
   const { locale, viewportName } = target
   const viewport = VIEWPORTS[viewportName as keyof typeof VIEWPORTS]
   const copyFor = copyLocale("inventory-adjustment", locale)
+  const step = STEP_TIMEOUT_MS
 
   for (const scheme of SCHEMES) {
-    const step = (message: string) =>
+    const log = (message: string) =>
       console.log(`[calculator ${locale} ${scheme} ${viewportName}] ${message}`)
 
     const context = await browser.newContext({
@@ -480,57 +487,79 @@ async function captureAdjustmentCalculator(
       { token: account.accessToken, lng: locale }
     )
     const page = await context.newPage()
-    step("open the adjustments list")
+    log("open the adjustments list")
     await page.goto(
       `${WEB_URL}/organization/${organization.id}/inventory-adjustments`,
-      { waitUntil: "load", timeout: READY_TIMEOUT_MS }
+      { waitUntil: "load", timeout: step }
     )
     await page
       .getByRole("button", { name: copyFor("list.newButton") })
-      .click({ timeout: READY_TIMEOUT_MS })
+      .click({ timeout: step })
     const dialog = page.getByRole("dialog")
-    await expect(dialog).toBeVisible({ timeout: READY_TIMEOUT_MS })
-    await expect(
-      dialog
-        .getByText(copyFor("fields.countedQuantity"), { exact: false })
-        .first()
-    ).toBeVisible({ timeout: READY_TIMEOUT_MS })
+    await expect(dialog).toBeVisible({ timeout: step })
 
-    step("open the calculator from the field trigger")
+    log("pick the warehouse")
+    const warehouseSelect = dialog.locator('[id="warehouseId"]')
+    await warehouseSelect.click({ timeout: step })
     await page
-      .getByRole("button", { name: copyFor("calculator.title") })
-      .click({ timeout: READY_TIMEOUT_MS })
+      .getByRole("option", { name: warehouseName })
+      .first()
+      .click({ timeout: step })
+    await expect(warehouseSelect).toContainText(warehouseName, {
+      timeout: step,
+    })
+
+    log("pick the item, which enables the row")
+    const itemSearch = dialog.getByRole("combobox", {
+      name: copyFor("fields.item"),
+    })
+    await itemSearch.click({ timeout: step })
+    await itemSearch.fill(itemName, { timeout: step })
+    await page
+      .getByRole("option", { name: itemName })
+      .first()
+      .click({ timeout: step })
+
+    log("open the calculator from the field trigger")
+    const trigger = page.getByRole("button", {
+      name: copyFor("calculator.title"),
+    })
+    await expect(trigger).toBeEnabled({ timeout: step })
+    await trigger.click({ timeout: step })
     const panel = page.getByRole("group", { name: copyFor("calculator.title") })
-    await expect(panel).toBeVisible({ timeout: READY_TIMEOUT_MS })
+    await expect(panel).toBeVisible({ timeout: step })
     const expression = panel.getByRole("textbox", {
       name: copyFor("calculator.expressionLabel"),
     })
-    await expect(expression).toBeVisible({ timeout: READY_TIMEOUT_MS })
+    await expect(expression).toBeVisible({ timeout: step })
 
-    step("key 12*3")
+    log("clear the seeded zero and key 12*3")
+    await panel
+      .getByRole("button", { name: copyFor("calculator.clear") })
+      .click({ timeout: step })
     for (const digit of ["1", "2"]) {
       await panel
         .getByRole("button", { name: digit, exact: true })
-        .click({ timeout: READY_TIMEOUT_MS })
+        .click({ timeout: step })
     }
     await panel
       .getByRole("button", { name: copyFor("calculator.keys.multiply") })
-      .click({ timeout: READY_TIMEOUT_MS })
+      .click({ timeout: step })
     await panel
       .getByRole("button", { name: "3", exact: true })
-      .click({ timeout: READY_TIMEOUT_MS })
+      .click({ timeout: step })
 
-    await expect(expression).toHaveText("12*3", { timeout: READY_TIMEOUT_MS })
+    await expect(expression).toHaveText("12*3", { timeout: step })
     await expect(
       panel.getByRole("status", { name: copyFor("calculator.resultLabel") })
-    ).toHaveText("36", { timeout: READY_TIMEOUT_MS })
+    ).toHaveText("36", { timeout: step })
     await page.waitForTimeout(400)
 
-    step("shoot the open calculator")
+    log("shoot the open calculator")
     const openFile = `${locale}-${scheme}-${viewportName}-${EXTRA_CAPTURES.inventoryAdjustmentCalculator.screen}.png`
     await page.screenshot({
       path: resolve(OUT, openFile),
-      timeout: READY_TIMEOUT_MS,
+      timeout: step,
       animations: "disabled",
     })
     const openSize = (await stat(resolve(OUT, openFile))).size
@@ -543,18 +572,18 @@ async function captureAdjustmentCalculator(
       bytes: openSize,
     })
 
-    step("apply and shoot the field")
+    log("apply and shoot the field")
     await panel
       .getByRole("button", { name: copyFor("calculator.apply") })
-      .click({ timeout: READY_TIMEOUT_MS })
+      .click({ timeout: step })
     const countedInput = page.locator('input[id="lines.0.countedQuantity"]')
-    await expect(countedInput).toHaveValue("36", { timeout: READY_TIMEOUT_MS })
+    await expect(countedInput).toHaveValue("36", { timeout: step })
     await page.waitForTimeout(200)
 
     const appliedFile = `${locale}-${scheme}-${viewportName}-${EXTRA_CAPTURES.inventoryAdjustmentCalculatorApplied.screen}.png`
     await page.screenshot({
       path: resolve(OUT, appliedFile),
-      timeout: READY_TIMEOUT_MS,
+      timeout: step,
       animations: "disabled",
     })
     const appliedSize = (await stat(resolve(OUT, appliedFile))).size
@@ -566,7 +595,7 @@ async function captureAdjustmentCalculator(
       viewport: viewportName,
       bytes: appliedSize,
     })
-    step(`captured (${openSize} / ${appliedSize} bytes)`)
+    log(`captured (${openSize} / ${appliedSize} bytes)`)
     await context.close()
   }
 }
@@ -1043,8 +1072,12 @@ for (const locale of LOCALES) {
       test.setTimeout(GROUP_TIMEOUT_MS)
       await mkdir(OUT, { recursive: true })
       const base = await arrangeBase()
+      const inventory = await arrangeInventory(base)
       const browser = await chromium.launch()
-      await captureAdjustmentCalculator(browser, base, { locale, viewportName })
+      await captureAdjustmentCalculator(browser, base, inventory, {
+        locale,
+        viewportName,
+      })
       await browser.close()
       await base.api.dispose()
     })
