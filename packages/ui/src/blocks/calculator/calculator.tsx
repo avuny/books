@@ -62,6 +62,7 @@ export type CalculatorProps = {
 type KeypadButtonProps = {
   label: string
   onPress: () => void
+  disabled?: boolean
   className?: string
   variant?: React.ComponentProps<typeof Button>["variant"]
   children: React.ReactNode
@@ -70,6 +71,7 @@ type KeypadButtonProps = {
 function KeypadButton({
   label,
   onPress,
+  disabled = false,
   className,
   variant,
   children,
@@ -79,6 +81,7 @@ function KeypadButton({
       type="button"
       variant={variant ?? "outline"}
       aria-label={label}
+      disabled={disabled}
       onClick={onPress}
       className={cn("h-8 min-w-8 px-0 text-base", className)}
     >
@@ -155,7 +158,14 @@ export function Calculator({
   const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
     if (disabled) return
 
+    // A keydown that starts on a button belongs to that button: Enter must activate it (Apply
+    // applies once through its own click, Cancel cancels, a digit inserts), rather than being
+    // swallowed by the panel and turned into Apply (agent-007's ask 7696914828 on #1522).
+    const target = event.target as HTMLElement | null
+    const onButton = Boolean(target?.closest("button"))
+
     if (event.key === "Enter") {
+      if (onButton) return
       event.preventDefault()
       event.stopPropagation()
       apply()
@@ -170,16 +180,20 @@ export function Calculator({
     }
 
     if (event.key === "Backspace") {
+      if (onButton) return
       event.preventDefault()
       backspace()
       return
     }
 
     if (event.key === "Delete") {
+      if (onButton) return
       event.preventDefault()
       clear()
       return
     }
+
+    if (onButton) return
 
     const isKey = /^[0-9.+\-*/()]$/.test(event.key) && event.key.length === 1
     if (isKey) {
@@ -230,15 +244,24 @@ export function Calculator({
       </div>
 
       <div className="grid grid-cols-4 gap-1">
-        <KeypadButton label={keyLabel("(")} onPress={() => insert("(")}>
+        <KeypadButton
+          label={keyLabel("(")}
+          onPress={() => insert("(")}
+          disabled={disabled}
+        >
           (
         </KeypadButton>
-        <KeypadButton label={keyLabel(")")} onPress={() => insert(")")}>
+        <KeypadButton
+          label={keyLabel(")")}
+          onPress={() => insert(")")}
+          disabled={disabled}
+        >
           )
         </KeypadButton>
         <KeypadButton
           label={copy.backspace}
           onPress={backspace}
+          disabled={disabled}
           className="text-muted-foreground"
         >
           <Delete className="size-4" aria-hidden />
@@ -246,6 +269,7 @@ export function Calculator({
         <KeypadButton
           label={copy.clear}
           onPress={clear}
+          disabled={disabled}
           className="text-muted-foreground"
         >
           C
@@ -256,11 +280,16 @@ export function Calculator({
             key={key}
             label={keyLabel(key)}
             onPress={() => insert(key)}
+            disabled={disabled}
           >
             {key}
           </KeypadButton>
         ))}
-        <KeypadButton label={keyLabel("/")} onPress={() => insert("/")}>
+        <KeypadButton
+          label={keyLabel("/")}
+          onPress={() => insert("/")}
+          disabled={disabled}
+        >
           ÷
         </KeypadButton>
 
@@ -269,11 +298,16 @@ export function Calculator({
             key={key}
             label={keyLabel(key)}
             onPress={() => insert(key)}
+            disabled={disabled}
           >
             {key}
           </KeypadButton>
         ))}
-        <KeypadButton label={keyLabel("*")} onPress={() => insert("*")}>
+        <KeypadButton
+          label={keyLabel("*")}
+          onPress={() => insert("*")}
+          disabled={disabled}
+        >
           ×
         </KeypadButton>
 
@@ -282,25 +316,39 @@ export function Calculator({
             key={key}
             label={keyLabel(key)}
             onPress={() => insert(key)}
+            disabled={disabled}
           >
             {key}
           </KeypadButton>
         ))}
-        <KeypadButton label={keyLabel("-")} onPress={() => insert("-")}>
+        <KeypadButton
+          label={keyLabel("-")}
+          onPress={() => insert("-")}
+          disabled={disabled}
+        >
           −
         </KeypadButton>
 
         <KeypadButton
           label={keyLabel("0")}
           onPress={() => insert("0")}
+          disabled={disabled}
           className="col-span-2"
         >
           0
         </KeypadButton>
-        <KeypadButton label={keyLabel(".")} onPress={() => insert(".")}>
+        <KeypadButton
+          label={keyLabel(".")}
+          onPress={() => insert(".")}
+          disabled={disabled}
+        >
           .
         </KeypadButton>
-        <KeypadButton label={keyLabel("+")} onPress={() => insert("+")}>
+        <KeypadButton
+          label={keyLabel("+")}
+          onPress={() => insert("+")}
+          disabled={disabled}
+        >
           +
         </KeypadButton>
       </div>

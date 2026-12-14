@@ -148,6 +148,33 @@ describe("Calculator", () => {
     expect(onApply).not.toHaveBeenCalled()
   })
 
+  it("lets a focused button take Enter instead of applying from the panel", async () => {
+    const user = userEvent.setup()
+    const { onApply, onCancel } = renderCalculator({ initialExpression: "1+1" })
+
+    screen.getByRole("button", { name: "Cancel" }).focus()
+    await user.keyboard("{Enter}")
+    expect(onCancel).toHaveBeenCalledTimes(1)
+    expect(onApply).not.toHaveBeenCalled()
+
+    screen.getByRole("button", { name: "5" }).focus()
+    await user.keyboard("{Enter}")
+    expect(onApply).not.toHaveBeenCalled()
+    expect(expression()).toHaveTextContent("1+15")
+
+    screen.getByRole("button", { name: "Apply" }).focus()
+    await user.keyboard("{Enter}")
+    expect(onApply).toHaveBeenCalledTimes(1)
+    expect(onApply).toHaveBeenCalledWith("16")
+  })
+
+  it("disables every keypad button when the panel is disabled", () => {
+    renderCalculator({ initialExpression: "1+1", disabled: true })
+    for (const button of screen.getAllByRole("button")) {
+      expect(button).toBeDisabled()
+    }
+  })
+
   it("cancels on Escape", () => {
     const onCancel = vi.fn()
     render(
