@@ -225,10 +225,10 @@ describe("pos-sale journey (integration)", { timeout: 120_000 }, () => {
     const db = (await import("../../db.js")).db
     const body = f.sale()
 
-    // Stop after the order. The sale exists, is visibly unfinished, and says so in the history list.
+    // Stop right after the create. The sale exists, is visibly unfinished, and says so in the history list.
     let sale = expectOk(await f.owner.api.post<Sale>(f.url, { json: body }), 201)
     expect(sale.status).toBe("PROCESSING")
-    expect(sale.salesOrderId).toBeTruthy()
+    expect(sale.salesOrderId).toBeNull()
     expect(sale.salesDeliveryId).toBeNull()
     expect(sale.salesInvoiceId).toBeNull()
     expect(sale.customerPaymentId).toBeNull()
@@ -239,6 +239,8 @@ describe("pos-sale journey (integration)", { timeout: 120_000 }, () => {
     expect(listed.items.find((i) => i.id === sale.id)?.status).toBe("PROCESSING")
 
     // Resume: every request continues at the first step with no document, and what is already posted stays.
+    sale = expectOk(await f.owner.api.post<Sale>(`${f.url}/${sale.id}/advance`, {}), 200)
+    expect(sale.salesOrderId).toBeTruthy()
     const orderId = sale.salesOrderId
     sale = expectOk(await f.owner.api.post<Sale>(`${f.url}/${sale.id}/advance`, {}), 200)
     expect(sale.salesOrderId).toBe(orderId)
@@ -271,6 +273,7 @@ describe("pos-sale journey (integration)", { timeout: 120_000 }, () => {
     const db = (await import("../../db.js")).db
     const body = f.sale()
     let sale = expectOk(await f.owner.api.post<Sale>(f.url, { json: body }), 201)
+    sale = expectOk(await f.owner.api.post<Sale>(`${f.url}/${sale.id}/advance`, {}), 200)
     sale = expectOk(await f.owner.api.post<Sale>(`${f.url}/${sale.id}/advance`, {}), 200)
     expect(sale.salesDeliveryId).toBeTruthy()
     const orderId = sale.salesOrderId

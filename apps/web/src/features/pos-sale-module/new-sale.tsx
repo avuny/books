@@ -260,7 +260,9 @@ export function NewSale({ orgId, onOpenHistory }: Props) {
 
           <Button size="lg" onClick={submit} disabled={!canCharge} loading={pending}>
             {pending
-              ? step === "DELIVERY"
+              ? step === "ORDER"
+                ? t("ui.step.order")
+                : step === "DELIVERY"
                 ? t("ui.step.delivery")
                 : step === "INVOICE"
                   ? t("ui.step.invoice")

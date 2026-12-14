@@ -6,7 +6,7 @@ export type SaleProgress = Pick<
   "id" | "status" | "salesOrderId" | "salesDeliveryId" | "salesInvoiceId" | "customerPaymentId"
 >
 
-export type SaleStep = "DELIVERY" | "INVOICE" | "PAYMENT"
+export type SaleStep = "ORDER" | "DELIVERY" | "INVOICE" | "PAYMENT"
 
 /**
  * Which document the next request will post (#1549). A quick sale is driven one document at a time because a
@@ -14,6 +14,7 @@ export type SaleStep = "DELIVERY" | "INVOICE" | "PAYMENT"
  * is being posted right now instead of one anonymous wait.
  */
 export function nextStep(sale: SaleProgress): SaleStep {
+  if (!sale.salesOrderId) return "ORDER"
   if (!sale.salesDeliveryId) return "DELIVERY"
   if (!sale.salesInvoiceId) return "INVOICE"
   return "PAYMENT"

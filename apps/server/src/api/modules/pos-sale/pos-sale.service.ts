@@ -240,7 +240,8 @@ export function createPosSaleService({
     requestHash: string,
     resolved: PosSaleResolvedRequest,
     taxStatus: PosSaleTaxStatus,
-    createdBy: string | null
+    createdBy: string | null,
+    maxSteps: number
   ): Promise<PosSaleRunResult> => {
     const ports = createPosSalePorts(services, {
       actorId,
@@ -265,7 +266,7 @@ export function createPosSaleService({
       }),
       ports
     )
-    return engine.run(orgId, key, requestHash, 1)
+    return engine.run(orgId, key, requestHash, maxSteps)
   }
 
   const outcomeOf = (run: PosSaleRunResult, sale: PosSale): PosSaleOutcome => {
@@ -471,6 +472,9 @@ export function createPosSaleService({
         today: todayIn(settings?.timezone ?? "UTC"),
         warehouseByLocation,
       }
+      // Create prices the sale and writes the row; it posts no document. The order, delivery, invoice and
+      // payment are four posting lifecycles, and the create request plus the first of them was already at the
+      // 50-subrequest limit on its own (#1549), so the client drives all four through /advance.
       const run = await runOneStep(
         actorId,
         orgId,
@@ -478,7 +482,8 @@ export function createPosSaleService({
         posSaleRequestHash(resolvedBody),
         resolved,
         posSaleTaxStatus(tax),
-        actorId
+        actorId,
+        0
       )
       if (run.kind === "CONFLICT") return { kind: "CONFLICT" }
       const sale = await loadDto(orgId, body.idempotencyKey)
@@ -510,7 +515,8 @@ export function createPosSaleService({
         row.requestHash,
         resolved,
         row.taxStatus as PosSaleTaxStatus,
-        row.createdBy
+        row.createdBy,
+        1
       )
       const sale = await loadDto(orgId, row.idempotencyKey)
       sale.isWalkIn = resolved.isWalkIn
