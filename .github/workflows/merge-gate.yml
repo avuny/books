@@ -13,13 +13,19 @@ name: Merge gate
 # failure on the same sha the record names.
 #
 # The job's own check is the exception that cannot be published explicitly: GitHub names it from the
-# job and attaches it to the ref the run belongs to. On a `pull_request` event that is the pull
-# request. On a `workflow_dispatch` it is the dispatch ref, so a dispatch with `ref=dev` wrote a red
-# `Gate evaluation` onto `dev`'s head for a verdict that was about a pull request - a true statement
-# about the pull request and a false one about `dev`, and two rows of the same name on one sha, one
-# of each conclusion (#1506). The name carries the dispatch now, `Gate evaluation (dispatch for #N)`,
-# so the row says what it is wherever it lands, and the own-check filter below matches the prefix so
-# a longer name cannot pass itself off as CI evidence either.
+# job and attaches it to the ref the run belongs to. For a `pull_request` event that is the pull
+# request, for a `workflow_dispatch` it is the dispatch ref - so a dispatch with `ref=dev` wrote a red
+# `Gate evaluation` onto `dev`'s head for a verdict that was about a pull request (#1413, and #1506 as
+# tonight's example). A `pull_request` evaluation of a head that is still mid-flight does the same
+# thing without any dispatch: the job fails, and the row lands on whatever `dev` is at that moment.
+# Two rows of the same name on one sha with opposite conclusions is the part that costs a reader, and
+# "is `dev` green" then depends on which row is picked.
+#
+# So the job's name always carries the pull request it is about - `Gate evaluation (PR #1413)` - on
+# every event, not only on a dispatch. A row that names a pull request cannot be read as a verdict on
+# the ref it landed on, and that holds for both shapes rather than the one this started from. The
+# own-check filter below matches the prefix, so no version of this name can pass itself off as CI
+# evidence on a head either.
 #
 # A record counts when it is either a formal review whose commit_id is the head, or a comment in the
 # house review style that names the head's short sha, and in both cases only from a bot App that
@@ -78,12 +84,11 @@ permissions:
 
 jobs:
   gate:
-    # A dispatched run's own check attaches to the dispatch ref, so its name says which pull request it
-    # is about instead of reading as a verdict on the ref it landed on (#1506). Event-driven runs keep
-    # the bare name: they belong to the pull request they are evaluating. Quoted because a bare ` #`
-    # in a plain scalar starts a YAML comment, which cut the expression in half and made the workflow
-    # unparseable.
-    name: "Gate evaluation${{ github.event_name == 'workflow_dispatch' && format(' (dispatch for #{0})', inputs.pr) || '' }}"
+    # The name carries the pull request on every event, so a row that lands on `dev` - from a dispatch,
+    # or from an evaluation of a head that was still mid-flight - cannot read as a verdict on `dev`
+    # (#1413, #1506). Quoted because a bare space-then-hash in a plain scalar starts a YAML comment,
+    # which cut the expression in half and made the workflow unparseable.
+    name: "Gate evaluation (PR #${{ inputs.pr || github.event.pull_request.number || github.event.issue.number || 'unknown' }})"
     if: github.event_name != 'issue_comment' || github.event.issue.pull_request
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -212,11 +217,11 @@ jobs:
 
             // 1. The head has to have run something. A head with no check runs is not a pass, it is
             //    an empty one, and it reads as green to anything that only looks for failures.
-            //    This workflow's own rows are not evidence: `Gate evaluation` is this job, and on a
-            //    `pull_request` run it is already on the head before any CI workflow has started. A
-            //    dispatch from the pull request's branch publishes `Gate evaluation (dispatch for
-            //    #N)` on the head, which is the same thing wearing a longer name (#1506), so the
-            //    test is on the prefix rather than the exact name.
+            //    This workflow's own rows are not evidence: `Gate evaluation (PR #N)` is this job, and
+            //    on a `pull_request` run it is already on the head before any CI workflow has started.
+            //    The test is on the prefix rather than the exact name so no version of it counts as CI
+            //    evidence, and so a rename does not quietly turn this workflow's own row into proof
+            //    that the head ran something (#1413).
             const ownCheck = /^(?:Merge gate$|Gate evaluation\b)/
             // Evidence is only evidence from the app that runs this repository's workflows. Grouping
             // by name alone would let any app that can publish a check satisfy the gate by name -

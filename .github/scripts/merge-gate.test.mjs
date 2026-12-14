@@ -638,10 +638,13 @@ test("an unreadable commit list is a failure to evaluate, not a pass (#1203)", a
 })
 
 /**
- * #1506: a dispatched run's own check attaches to the dispatch ref, so a dispatch with `ref=dev`
- * wrote a red `Gate evaluation` onto `dev`'s head for a verdict about a pull request. The job name
- * carries the dispatch now, and the script warns when the dispatch ref is not the pull request's
- * branch. What the check that counts does is unchanged: it is published on the head sha.
+ * #1413: a run's own check attaches to the ref the run belongs to, and that ref is not always the
+ * pull request - a dispatch lands on the dispatch ref, and an evaluation of a head that is still
+ * mid-flight lands on whatever `dev` is at that moment. Either way a red `Gate evaluation` appeared on
+ * `dev` for a verdict about a pull request (#1506 was tonight's example of the dispatch shape). The
+ * job's name carries the pull request on every event now, and the script warns when a dispatch ref is
+ * not the pull request's branch. What the check that counts does is unchanged: it is published on the
+ * head sha.
  */
 const dispatchContext = (ref) => ({
   repo: { owner: "avuny", repo: "books" },
@@ -673,21 +676,31 @@ test("a dispatch from the pull request's own branch needs no warning, because th
   assert.deepEqual(out.warnings, [], "no warning when the dispatch ref is the branch being judged")
 })
 
-test("a dispatched gate row on the head is not evidence that CI ran there (#1506)", async () => {
+test("a dispatched gate row on the head is not evidence that CI ran there (#1413)", async () => {
   const out = await run(pull(), {
     comments: [record()],
     checkRuns: [
-      { name: "Gate evaluation (dispatch for #999)", status: "completed", conclusion: "failure", app: ACTIONS_APP },
+      { name: "Gate evaluation (PR #999)", status: "completed", conclusion: "failure", app: ACTIONS_APP },
     ],
   })
   assert.equal(out.conclusion, "failure")
-  assert.match(out.text, /No check runs on head/, "the longer name is this workflow's own row, not CI evidence")
+  assert.match(out.text, /No check runs on head/, "this workflow's own row is not CI evidence")
 })
 
-test("the gate job's name carries the dispatch suffix, so a row cannot read as a verdict on dev (#1506)", () => {
+test("the gate job's name names the pull request, so a row cannot read as a verdict on dev (#1413)", () => {
   const yaml = fs.readFileSync(WORKFLOW, "utf8")
-  const jobName = yaml.split("\n").find((line) => /^\s*name:\s*Gate evaluation/.test(line))
-  assert.ok(jobName, "no job named Gate evaluation in merge-gate.yml: the shape changed and this test can no longer check it")
-  assert.match(jobName, /workflow_dispatch/, "the name has to be conditional on the event")
-  assert.match(jobName, /dispatch for #\{0\}/, "a dispatched run's row must name the pull request it is about")
+  // The scalar is quoted, because a bare space-then-hash inside it starts a YAML comment and the
+  // expression never closes. The quote is optional here so that quoting it again is not a failure.
+  const jobName = yaml.split("\n").find((line) => /^\s*name:\s*"?Gate evaluation/.test(line))
+  assert.ok(
+    jobName,
+    "no job named Gate evaluation in merge-gate.yml: the shape changed and this test can no longer check it"
+  )
+  assert.match(jobName, /PR #\$\{\{/, "a row has to name the pull request it evaluates")
+  assert.doesNotMatch(
+    jobName,
+    /workflow_dispatch/,
+    "the name must not be conditional on the event: a pull_request evaluation of a mid-flight head " +
+      "lands on dev just the same, and a dispatch-only fix misses it (#1413)"
+  )
 })
