@@ -280,20 +280,17 @@ export const EXTRA_CAPTURES = {
     screen: "performance-review-cycle-detail-open",
     combos: ALL_COMBOS,
   },
-<<<<<<< HEAD
   // #735 step b: the role editor's Mode Access rows, in both dialogs. The
   // section only has rows when the organization owns modes, and it renders
   // Inherit / Allow / Deny per mode with retired rows disabled — that is the
   // part a picture has to carry, not the permission cards beside it.
   roleCreateDialog: { screen: "role-create-dialog", combos: ALL_COMBOS },
   roleUpdateDialog: { screen: "role-update-dialog", combos: ALL_COMBOS },
-=======
   // #1381: the receipt, which no routed screen reaches - it is a dialog behind a sale that exists,
   // and `SCREENS` is a list of paths. Seeded sale, then the sale history's Reprint, in every locale,
   // scheme and viewport: the receipt follows the page direction, so Arabic is a different picture
   // rather than a translated one.
   posReceipt: { screen: "pos-receipt", combos: ALL_COMBOS },
->>>>>>> origin/dev
   // #1425 (#1477): the draft leave-request and expense-claim details,
   // seeded DRAFT so the header Submit/Cancel actions are in the picture.
   leaveRequestDetailDraft: {
