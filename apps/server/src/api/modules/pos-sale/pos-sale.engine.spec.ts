@@ -21,6 +21,11 @@ class MemStore implements PosSaleStore {
   async claim() {
     return !this.busy
   }
+  async release() {}
+  async findById(_o: string, id: string) {
+    const sale = [...this.rows.values()].find((r) => r.id === id)
+    return sale ? { sale, resolvedRequest: null } : undefined
+  }
   async recordStep(_o: string, id: string, step: string, doc: string) {
     const r = this.byId(id)
     const f = { ORDER: "salesOrderId", DELIVERY: "salesDeliveryId", INVOICE: "salesInvoiceId", PAYMENT: "customerPaymentId" }[step] as keyof PosSaleRecord

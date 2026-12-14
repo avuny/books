@@ -31,10 +31,10 @@ interface Sale {
  * Drive a sale the way the cashier's client does since #1549: the create request runs the order, and each
  * advance request runs the next document, until the sale is no longer PROCESSING.
  */
-async function runSale(f: { owner: { api: any }; url: string }, body: Record<string, unknown>): Promise<Sale> {
-  let sale = expectOk(await f.owner.api.post<Sale>(f.url, { json: body }), 201)
+async function runSale(f: { owner: any; url: string }, body: Record<string, unknown>): Promise<Sale> {
+  let sale = expectOk(await f.owner.api.post(f.url, { json: body }), 201) as Sale
   while (sale.status === "PROCESSING") {
-    sale = expectOk(await f.owner.api.post<Sale>(`${f.url}/${sale.id}/advance`, {}), 200)
+    sale = expectOk(await f.owner.api.post(`${f.url}/${sale.id}/advance`, {}), 200) as Sale
   }
   return sale
 }
