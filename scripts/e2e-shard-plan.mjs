@@ -87,6 +87,12 @@ const walkReport = (suite, parentFile, into) => {
  * on that spec today is what its running tests cost. `test.skip` is deliberately not counted here -
  * it is usually a condition, and a conditional skip that fired tells us nothing about the cost of
  * the run where it does not.
+ *
+ * The count is textual, and two shapes follow from that: `test.describe.fixme(...)` parks a block
+ * and is not counted, so its skips read as unexpected and the spec keeps its previous value; and a
+ * `test.fixme(` inside a comment or a string is counted, which makes the guard more permissive than
+ * it should be. Both are known and both are cheaper to live with than a parser here, but the next
+ * person to touch this should know which shapes it sees.
  */
 const declaredParked = (file) => {
   const source = readFileSync(join(SPECS_DIR, basename(file)), "utf8")
@@ -161,14 +167,19 @@ if (mode === "--write") {
     // spec's real cost and the balancer would hand that shard more work (#1428).
     const parked = declaredParked(file)
     if (!allowSkipped && measured.skipped > parked) {
-      if (!(file in plan.durations)) {
+      // `plan` is null on the bootstrap run - the first `--write` is what creates the table - so the
+      // lookup has to survive it: this branch exists to keep a value that was never recorded, and it
+      // must say so rather than throw on the case it was written for (#1511 review).
+      const previous = plan?.durations?.[file]
+      if (previous === undefined) {
         fail(
-          `${file} skipped ${measured.skipped - parked} test(s) it declares and has no recorded value to keep. ` +
-            `Run it without skips, or pass --allow-skipped to record ${measured.seconds.toFixed(1)}s anyway.`,
+          `${file} skipped ${measured.skipped - parked} test(s) it does not park in source and there is no recorded value to keep` +
+            (plan ? "" : `, because ${PLAN_FILE} does not exist yet`) +
+            `. Run it without skips, or pass --allow-skipped to record ${measured.seconds.toFixed(1)}s anyway.`,
         )
       }
-      kept[file] = plan.durations[file]
-      unmeasured.push(`${file} (${measured.skipped - parked} skipped, kept ${plan.durations[file]}s)`)
+      kept[file] = previous
+      unmeasured.push(`${file} (${measured.skipped - parked} skipped, kept ${previous}s)`)
       continue
     }
     kept[file] = Number(measured.seconds.toFixed(1))
