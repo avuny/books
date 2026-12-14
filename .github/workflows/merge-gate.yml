@@ -80,8 +80,10 @@ jobs:
   gate:
     # A dispatched run's own check attaches to the dispatch ref, so its name says which pull request it
     # is about instead of reading as a verdict on the ref it landed on (#1506). Event-driven runs keep
-    # the bare name: they belong to the pull request they are evaluating.
-    name: Gate evaluation${{ github.event_name == 'workflow_dispatch' && format(' (dispatch for #{0})', inputs.pr) || '' }}
+    # the bare name: they belong to the pull request they are evaluating. Quoted because a bare ` #`
+    # in a plain scalar starts a YAML comment, which cut the expression in half and made the workflow
+    # unparseable.
+    name: "Gate evaluation${{ github.event_name == 'workflow_dispatch' && format(' (dispatch for #{0})', inputs.pr) || '' }}"
     if: github.event_name != 'issue_comment' || github.event.issue.pull_request
     runs-on: ubuntu-latest
     timeout-minutes: 5
