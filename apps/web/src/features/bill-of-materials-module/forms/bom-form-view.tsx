@@ -12,6 +12,24 @@ import type {
 
 export type BomUnitOption = { value: string; label: string }
 
+/** A control with a visible label above it, matching the header fields. */
+function Field({
+  label,
+  className,
+  children,
+}: {
+  label: string
+  className?: string
+  children: ReactNode
+}) {
+  return (
+    <label className={className ? `block ${className}` : "block"}>
+      <span className="mb-1 block text-xs text-muted-foreground">{label}</span>
+      {children}
+    </label>
+  )
+}
+
 export type BomFormViewProps = {
   copy: BomFormCopy
   isPending: boolean
@@ -114,7 +132,7 @@ export function BomFormView({
             aria-label={copy.unit.label}
             disabled={isPending}
           >
-            <option value="">{copy.unit.label}</option>
+            <option value="">{copy.unit.placeholder}</option>
             {unitsFor(header.outputItemId).map((u) => (
               <option key={u.value} value={u.value}>
                 {u.label}
@@ -160,48 +178,62 @@ export function BomFormView({
             key={index}
             className="grid grid-cols-2 items-end gap-2 sm:grid-cols-12"
           >
-            <div className="col-span-2 sm:col-span-5">
+            <Field
+              label={copy.component.label}
+              className="col-span-2 sm:col-span-5"
+            >
               {renderItemPicker({
                 value: line.itemId,
-                onChange: (itemId) => onLineChange(index, { itemId, unitId: "" }),
+                onChange: (itemId) =>
+                  onLineChange(index, { itemId, unitId: "" }),
                 placeholder: copy.component.label,
                 disabled: isPending,
               })}
-            </div>
-            <select
-              className="h-9 rounded-md border bg-background px-2 text-sm sm:col-span-2"
-              value={line.unitId}
-              onChange={(e) => onLineChange(index, { unitId: e.target.value })}
-              aria-label={copy.unit.label}
-              disabled={isPending}
-            >
-              <option value="">{copy.unit.label}</option>
-              {unitsFor(line.itemId).map((u) => (
-                <option key={u.value} value={u.value}>
-                  {u.label}
-                </option>
-              ))}
-            </select>
-            <Input
-              className="sm:col-span-2"
-              value={line.quantity}
-              onChange={(e) => onLineChange(index, { quantity: e.target.value })}
-              placeholder={copy.quantity.label}
-              aria-label={copy.quantity.label}
-              inputMode="decimal"
-              disabled={isPending}
-            />
-            <Input
-              className="sm:col-span-2"
-              value={line.scrapPercent}
-              onChange={(e) =>
-                onLineChange(index, { scrapPercent: e.target.value })
-              }
-              placeholder={copy.scrap.label}
-              aria-label={copy.scrap.label}
-              inputMode="decimal"
-              disabled={isPending}
-            />
+            </Field>
+            <Field label={copy.unit.label} className="sm:col-span-2">
+              <select
+                className="h-9 w-full rounded-md border bg-background px-2 text-sm"
+                value={line.unitId}
+                onChange={(e) =>
+                  onLineChange(index, { unitId: e.target.value })
+                }
+                aria-label={copy.unit.label}
+                disabled={isPending}
+              >
+                <option value="">{copy.unit.placeholder}</option>
+                {unitsFor(line.itemId).map((u) => (
+                  <option key={u.value} value={u.value}>
+                    {u.label}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field label={copy.quantity.label} className="sm:col-span-2">
+              <Input
+                className="w-full"
+                value={line.quantity}
+                onChange={(e) =>
+                  onLineChange(index, { quantity: e.target.value })
+                }
+                placeholder={copy.quantity.label}
+                aria-label={copy.quantity.label}
+                inputMode="decimal"
+                disabled={isPending}
+              />
+            </Field>
+            <Field label={copy.scrap.label} className="sm:col-span-2">
+              <Input
+                className="w-full"
+                value={line.scrapPercent}
+                onChange={(e) =>
+                  onLineChange(index, { scrapPercent: e.target.value })
+                }
+                placeholder={copy.scrap.label}
+                aria-label={copy.scrap.label}
+                inputMode="decimal"
+                disabled={isPending}
+              />
+            </Field>
             <Button
               size="sm"
               variant="outline"
@@ -235,57 +267,73 @@ export function BomFormView({
             key={index}
             className="grid grid-cols-2 items-end gap-2 sm:grid-cols-12"
           >
-            <select
-              className="h-9 rounded-md border bg-background px-2 text-sm sm:col-span-3"
-              value={cost.costTypeId}
-              onChange={(e) => onCostChange(index, { costTypeId: e.target.value })}
-              aria-label={copy.costType.label}
-              disabled={isPending}
-            >
-              <option value="">{copy.costType.label}</option>
-              {costTypeOptions.map((ct) => (
-                <option key={ct.value} value={ct.value}>
-                  {ct.label}
-                </option>
-              ))}
-            </select>
-            <Input
-              className="sm:col-span-3"
-              value={cost.description}
-              onChange={(e) =>
-                onCostChange(index, { description: e.target.value })
-              }
-              placeholder={copy.costDescription.label}
-              aria-label={copy.costDescription.label}
-              disabled={isPending}
-            />
-            <Input
-              className="sm:col-span-2"
-              value={cost.quantity}
-              onChange={(e) => onCostChange(index, { quantity: e.target.value })}
-              placeholder={copy.quantity.label}
-              aria-label={copy.quantity.label}
-              inputMode="decimal"
-              disabled={isPending}
-            />
-            <Input
-              className="sm:col-span-2"
-              value={cost.rate}
-              onChange={(e) => onCostChange(index, { rate: e.target.value })}
-              placeholder={copy.rate.label}
-              aria-label={copy.rate.label}
-              inputMode="decimal"
-              disabled={isPending}
-            />
-            <Input
-              className="sm:col-span-1"
-              value={cost.amount}
-              onChange={(e) => onCostChange(index, { amount: e.target.value })}
-              placeholder={copy.amount.label}
-              aria-label={copy.amount.label}
-              inputMode="decimal"
-              disabled={isPending}
-            />
+            <Field label={copy.costType.label} className="sm:col-span-3">
+              <select
+                className="h-9 w-full rounded-md border bg-background px-2 text-sm"
+                value={cost.costTypeId}
+                onChange={(e) =>
+                  onCostChange(index, { costTypeId: e.target.value })
+                }
+                aria-label={copy.costType.label}
+                disabled={isPending}
+              >
+                <option value="">{copy.costType.placeholder}</option>
+                {costTypeOptions.map((ct) => (
+                  <option key={ct.value} value={ct.value}>
+                    {ct.label}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field label={copy.costDescription.label} className="sm:col-span-3">
+              <Input
+                className="w-full"
+                value={cost.description}
+                onChange={(e) =>
+                  onCostChange(index, { description: e.target.value })
+                }
+                placeholder={copy.costDescription.label}
+                aria-label={copy.costDescription.label}
+                disabled={isPending}
+              />
+            </Field>
+            <Field label={copy.quantity.label} className="sm:col-span-2">
+              <Input
+                className="w-full"
+                value={cost.quantity}
+                onChange={(e) =>
+                  onCostChange(index, { quantity: e.target.value })
+                }
+                placeholder={copy.quantity.label}
+                aria-label={copy.quantity.label}
+                inputMode="decimal"
+                disabled={isPending}
+              />
+            </Field>
+            <Field label={copy.rate.label} className="sm:col-span-2">
+              <Input
+                className="w-full"
+                value={cost.rate}
+                onChange={(e) => onCostChange(index, { rate: e.target.value })}
+                placeholder={copy.rate.label}
+                aria-label={copy.rate.label}
+                inputMode="decimal"
+                disabled={isPending}
+              />
+            </Field>
+            <Field label={copy.amount.label} className="sm:col-span-1">
+              <Input
+                className="w-full"
+                value={cost.amount}
+                onChange={(e) =>
+                  onCostChange(index, { amount: e.target.value })
+                }
+                placeholder={copy.amount.label}
+                aria-label={copy.amount.label}
+                inputMode="decimal"
+                disabled={isPending}
+              />
+            </Field>
             <label className="flex items-center gap-1 text-xs text-muted-foreground sm:col-span-1">
               <input
                 type="checkbox"
