@@ -2,7 +2,7 @@ import { createRoute } from "@hono/zod-openapi"
 import { z } from "@avuny/zod"
 import { createOpenAPIRouter, handleResult, getRequestLocale } from "@avuny/hono"
 import { globalErrorResponses } from "@avuny/utils"
-import { RoleErrorCode, WarehouseErrorCode as Code, WarehouseOffsetListQuerySchema, WarehouseOffsetListResponseSchema } from "@avuny/contracts"
+import { RoleErrorCode, WarehouseOffsetListQuerySchema, WarehouseOffsetListResponseSchema } from "@avuny/contracts"
 import { trans } from "../../../intl/i18next.js"
 import { honoPath, jsonError, jsonOk } from "../../shared/route-helpers.js"
 import { roleErrorsHttpMap } from "../../role/index.js"
@@ -12,7 +12,7 @@ const rawErrorMap = {
   ROLE_PERMISSION_DENIED: roleErrorsHttpMap.ROLE_PERMISSION_DENIED,
 } as const
 
-const errorMap = rawErrorMap as Record<Code | RoleErrorCode, (typeof rawErrorMap)[keyof typeof rawErrorMap]>
+const errorMap = rawErrorMap
 
 export const listWarehousesRoute = ({ service, requireAuth }: RouteDeps) => {
   const router = createOpenAPIRouter()

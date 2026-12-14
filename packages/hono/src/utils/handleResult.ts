@@ -1,11 +1,7 @@
 import { z } from "@avuny/zod"
 import { ContentfulStatusCode } from "hono/utils/http-status"
 import { Context } from "hono"
-import {
-  Result,
-  resultToErrorResponse,
-  resultToSuccessResponse,
-} from "@avuny/utils"
+import { Result, resultToSuccessResponse } from "@avuny/utils"
 import { logHttpRequest } from "../create-log.js"
 
 type ErrorKey<M extends string, E extends string> = `${M}:errors.${E}`
@@ -53,7 +49,16 @@ export function handleResult<
   c: Context
   result: Result<T, E>
   successStatus: S
-  errorMap: Record<E, { statusCode: SE; responseMessage: string }>
+  /**
+   * The codes this route can answer, and not necessarily every code its service can return.
+   *
+   * It used to be a full `Record<E, ...>`, which every route satisfied with
+   * `as unknown as Record<...>` - an assertion that the map was complete. It was not: #1473 shipped
+   * a 500 whose body named a domain code the route could not answer, and the cast is why the
+   * compiler said nothing. `Partial` says what these maps already are, and the unmapped-code guard
+   * is what catches a missing entry, at the first test that exercises the path.
+   */
+  errorMap: Partial<Record<E, { statusCode: SE; responseMessage: string }>>
 
   onSuccess?: (result: T) => void
   onError?: (error: E) => void
@@ -77,8 +82,19 @@ export function handleResult<
       mapped?.responseMessage ||
       "An error occurred"
 
+    // Built inline rather than through `resultToErrorResponse`, which requires a complete map: the
+    // branch below only runs when `mapped` is defined, so the response is the same and no assertion
+    // is needed to say so.
     const err = mapped
-      ? resultToErrorResponse(result.error, errorMap)
+      ? {
+          body: {
+            success: false as const,
+            code: result.error,
+            message: errMsg,
+            type: "domain" as const,
+          },
+          status: mapped.statusCode,
+        }
       : {
           body: {
             success: false as const,

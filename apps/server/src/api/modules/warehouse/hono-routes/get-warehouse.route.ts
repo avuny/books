@@ -14,7 +14,7 @@ const rawErrorMap = {
   ROLE_PERMISSION_DENIED: roleErrorsHttpMap.ROLE_PERMISSION_DENIED,
 } as const
 
-const errorMap = rawErrorMap as Record<Code | RoleErrorCode, (typeof rawErrorMap)[keyof typeof rawErrorMap]>
+const errorMap = rawErrorMap
 
 export const getWarehouseRoute = ({ service, requireAuth }: RouteDeps) => {
   const router = createOpenAPIRouter()
