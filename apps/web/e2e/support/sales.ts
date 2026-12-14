@@ -54,6 +54,8 @@ export interface Catalog {
   categoryId: string
   itemId: string
   itemName: string
+  /** The item's selling price in major units, as it was created: what a sale line must send. */
+  sellingPrice: string
 }
 
 /** Unit, category, warehouse with a stockable bin, and an item with 50 on hand, all through the real API. */
@@ -137,6 +139,7 @@ export async function seedCatalog(
     categoryId: category.id,
     itemId: item.id,
     itemName,
+    sellingPrice: "100",
   }
 }
 

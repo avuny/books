@@ -1,0 +1,67 @@
+import type { APIRequestContext } from "@playwright/test"
+
+import { uniqueId, type Account } from "./api.ts"
+import { call, seedCatalog, type Catalog } from "./sales.ts"
+
+/** One completed quick sale, and the catalog it was rung up from. */
+export interface CompletedPosSale {
+  saleId: string
+  /** The item's name as the receipt prints it, so a caller can assert the line rather than a blank. */
+  itemName: string
+  catalog: Catalog
+}
+
+/**
+ * One quick sale, completed through the real API (#1381).
+ *
+ * The receipt is the one customer-facing screen no routed capture reaches: it is a dialog behind a
+ * sale that exists, and `SCREENS` is a list of paths. Ringing the sale up through the POS screen
+ * inside every locale, scheme and viewport would make the capture pay for the whole cashier flow
+ * each time, so the sale is created the way this harness already seeds posted invoices and
+ * adjustments - through the API - and the capture opens the receipt from the sale history. That is
+ * the same dialog a cashier sees after a sale: `sale-history.tsx` and `new-sale.tsx` both render
+ * `ReceiptDialog`, so a picture taken from the history is a picture of the post-sale receipt.
+ *
+ * Two units at the item's own price, so the receipt shows a line total that is not the unit price
+ * and a reviewer can see the arithmetic on the paper. The price is the catalog's, not a number of
+ * my own: the endpoint refuses a line whose price is not the one it resolves for the item
+ * (`POS_SALE_PRICE_MISMATCH`, the price lockdown of #801), which is what the first run of this
+ * capture learned the honest way.
+ */
+export async function seedCompletedPosSale(
+  request: APIRequestContext,
+  account: Account,
+  orgId: string
+): Promise<CompletedPosSale> {
+  const catalog = await seedCatalog(request, account, orgId)
+  const sale = await call<{ id: string }>(
+    request,
+    account,
+    "POST",
+    `/posSale/organizations/${orgId}/pos-sales`,
+    {
+      // A fresh key per seed: the endpoint treats a repeated key as a retry of the same sale and
+      // would hand back the previous one instead of ringing a second.
+      idempotencyKey: `capture-pos-${uniqueId()}`,
+      lines: [
+        {
+          itemId: catalog.itemId,
+          quantity: "2",
+          unitId: catalog.unitId,
+          locationId: catalog.locationId,
+          unitPrice: toMinorUnits(catalog.sellingPrice),
+          discountAmount: "0",
+          taxRateBps: 0,
+        },
+      ],
+      paymentMethod: "CASH",
+    }
+  )
+  return { saleId: sale.id, itemName: catalog.itemName, catalog }
+}
+
+/** Major units to the integer minor units a POS line carries ("100" -> "10000"). */
+function toMinorUnits(major: string): string {
+  const [whole, fraction = ""] = major.split(".")
+  return `${whole}${fraction.padEnd(2, "0").slice(0, 2)}`
+}

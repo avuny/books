@@ -25,6 +25,7 @@ import {
 import { seedDraftLeaveAndExpense } from "../support/hr-submit.ts"
 import { seedPerformanceDialogs } from "../support/performance.ts"
 import { seedRoleForDialog } from "../support/role.ts"
+import { seedCompletedPosSale } from "../support/pos.ts"
 import { seedDraftInvoice } from "../support/sales.ts"
 import { seedWorkspaceApplication } from "../support/workspace.ts"
 import {
@@ -564,6 +565,74 @@ async function captureAdjustmentBatchFooter(
   }
 }
 
+/**
+ * The receipt (#1381). It is a dialog behind a sale that exists, so no routed screen can reach it:
+ * the capture opens the seeded sale's receipt from the sale history, which renders the same
+ * `ReceiptDialog` a cashier sees after a sale. `#pos-receipt` is the element the receipt prints
+ * itself from, so waiting for it is waiting for the paper, not for the dialog frame.
+ */
+async function capturePosReceipt(
+  browser: import("@playwright/test").Browser,
+  base: Base,
+  sale: { itemName: string }
+) {
+  const { account, organization } = base
+  for (const locale of LOCALES) {
+    const copyFor = copyLocale("pos-sale", locale)
+    for (const scheme of SCHEMES) {
+      for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
+        const context = await browser.newContext({
+          viewport,
+          colorScheme: scheme,
+          reducedMotion: "reduce",
+          locale: locale === "ar" ? "ar" : "en-US",
+        })
+        await context.addInitScript(
+          ({ token, lng }) => {
+            localStorage.setItem("accessToken", token)
+            localStorage.setItem("i18nextLng", lng)
+          },
+          { token: account.accessToken, lng: locale }
+        )
+        const page = await context.newPage()
+        await page.goto(`${WEB_URL}/organization/${organization.id}/pos-sales`, {
+          waitUntil: "load",
+        })
+        // Reprint is the same dialog the cashier sees when a sale completes, reached from the
+        // history so the capture does not depend on the cashier flow staying unchanged.
+        await page
+          .getByRole("button", { name: copyFor("ui.history.reprint") })
+          .first()
+          .click()
+        const receipt = page.locator("#pos-receipt")
+        await expect(receipt).toBeVisible({ timeout: READY_TIMEOUT_MS })
+        // The line the sale was rung up with: a receipt that rendered empty would otherwise be a
+        // picture of a heading, and the artifact would look complete.
+        await expect(
+          receipt.getByText(sale.itemName, { exact: false }).first()
+        ).toBeVisible({ timeout: READY_TIMEOUT_MS })
+        await receipt.scrollIntoViewIfNeeded()
+        await page.waitForTimeout(400)
+        const file = `${locale}-${scheme}-${viewportName}-${EXTRA_CAPTURES.posReceipt.screen}.png`
+        await page.screenshot({ path: resolve(OUT, file) })
+        const { size } = await stat(resolve(OUT, file))
+        shots.push({
+          file,
+          screen: EXTRA_CAPTURES.posReceipt.screen,
+          locale,
+          scheme,
+          viewport: viewportName,
+          bytes: size,
+        })
+        console.log(
+          `captured ${locale} ${scheme} ${viewportName} pos-receipt (${size} bytes)`
+        )
+        await context.close()
+      }
+    }
+  }
+}
+
 async function captureModulesBlocked(
   browser: import("@playwright/test").Browser,
   base: Base
@@ -1015,14 +1084,6 @@ async function capturePerformanceEditDialogs(
 }
 
 /**
- * #735 step b: the role editor's Mode Access rows, in the create and the update dialog.
- *
- * The section is the change: one row per mode the organization owns, Inherit / Allow / Deny, with a
- * retired mode shown and disabled rather than dropped. The shot waits for the section's own heading
- * and for at least one row's select, so a dialog that renders without the section fails here
- * instead of photographing the old form.
- */
-/**
  * What the page's own API calls did, written beside the images.
  *
  * A screenshot shows the consequence of a request and never the request: five capture rounds went
@@ -1041,7 +1102,10 @@ function recordApiTraffic(
 ) {
   page.on("response", (response) => {
     const url = response.url()
-    const isCatalog = url.includes("/mode-catalog")
+    // The API origin only: `/mode-catalog` alone also matches the dev server's own module paths,
+    // which filled the log with source files and their bodies (agent-002's first observation on
+    // #1490). The request under review is the one that carries `/api/`.
+    const isCatalog = url.includes("/api/") && url.includes("/mode-catalog")
     if (!isCatalog && response.status() < 400) return
     const line = `${response.request().method()} ${response.status()} ${url}`
     apiTraffic.push({ where, line })
@@ -1205,6 +1269,23 @@ test("capture the tenant app: role editor dialogs", async () => {
   const base = await arrangeBase()
   const browser = await chromium.launch()
   await captureRoleDialogs(browser, base)
+  await browser.close()
+  await base.api.dispose()
+})
+
+test("capture the tenant app: POS receipt", async () => {
+  test.setTimeout(GROUP_TIMEOUT_MS)
+  await mkdir(OUT, { recursive: true })
+  const base = await arrangeBase()
+  // The sale is seeded through the API on the fresh organization: the receipt needs a sale, not a
+  // cashier, and the POS screen's own flow is covered by the e2e specs.
+  const sale = await seedCompletedPosSale(
+    base.api,
+    base.account,
+    base.organization.id
+  )
+  const browser = await chromium.launch()
+  await capturePosReceipt(browser, base, sale)
   await browser.close()
   await base.api.dispose()
 })
