@@ -69,6 +69,7 @@ export function CreateOrganizationForm({
 }: CreateOrganizationFormProps) {
   const form = useForm<CreateOrganizationFormValues>({
     resolver: zodResolver(CreateOrganizationSchema),
+    mode: "onTouched",
     defaultValues: {
       name: "",
       code: "",
@@ -115,12 +116,15 @@ export function CreateOrganizationForm({
     if (next !== current) form.setValue("timezone", next)
   }, [watchedCountry, selectedCountryCode, timezoneOptions, form])
 
-  // Automatically generate code slug from name if code is empty
+  // Automatically generate code slug from name until the user edits code manually
   const watchedName = form.watch("name")
   useEffect(() => {
-    const currentCode = form.getValues("code")
-    if (!currentCode && watchedName) {
-      form.setValue("code", slugify(watchedName), { shouldValidate: true })
+    const { isDirty } = form.getFieldState("code")
+    if (!isDirty) {
+      form.setValue("code", watchedName ? slugify(watchedName) : "", {
+        shouldValidate:
+          form.formState.isSubmitted || Boolean(form.formState.errors.code),
+      })
     }
   }, [watchedName, form])
 

@@ -1,0 +1,3 @@
+ALTER TABLE "assembly_cost_types" ADD COLUMN "expense_account_id" uuid;--> statement-breakpoint
+ALTER TABLE "assembly_cost_types" ADD CONSTRAINT "fk_assembly_cost_type_expense_account" FOREIGN KEY ("org_id","expense_account_id") REFERENCES "public"."accounts"("org_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+CREATE INDEX "ix_assembly_cost_type_org_expense_account" ON "assembly_cost_types" USING btree ("org_id","expense_account_id");

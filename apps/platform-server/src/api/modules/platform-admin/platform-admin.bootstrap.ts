@@ -54,9 +54,7 @@ export async function bootstrapPlatformAdmin(
 
   const email = normalizePlatformEmail(input.email)
   const token = randomBytes(PLATFORM_TOKEN_BYTES).toString("hex")
-  const expiresAt = new Date(
-    Date.now() + PLATFORM_INVITE_TTL_HOURS * 3_600_000
-  )
+  const expiresAt = new Date(Date.now() + PLATFORM_INVITE_TTL_HOURS * 3_600_000)
 
   const [invite] = await db
     .insert(platformInvites)

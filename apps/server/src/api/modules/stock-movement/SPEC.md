@@ -23,6 +23,16 @@ Internal files:
   - `list-stock-balances.route.ts` (`listStockBalances`)
   - `get-item-stock.route.ts` (`getItemStock`)
 
+### Warehouse usage provider
+This module owns the stock answers the warehouse usage guard asks for
+(`inventory_items` balances and `stock_movement_lines` history). The API
+bootstrap (`routes.ts`) registers it as the guard's `stock-movement`
+provider via `registerStockMovementUsageProvider()` in `deps.ts` — the
+registration lives in the composition root, not in a module-scope import
+side effect (#944, Bot-001 review). Until a provider is registered the
+guard refuses warehouse/location writes with the usage-unavailable code
+(503), never IN_USE (409).
+
 ---
 
 ## 2. Endpoint Implementation

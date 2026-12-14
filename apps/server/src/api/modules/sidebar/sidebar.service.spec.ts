@@ -1,12 +1,18 @@
 import { describe, it, expect, vi } from "vitest"
-import { SIDEBAR_TREE } from "@avuny/contracts"
+import {
+  SIDEBAR_TREE,
+  type ModuleState,
+  type ProductModuleKey,
+} from "@avuny/contracts"
 import {
   createSidebarService,
   SIDEBAR_CATALOG_CACHE_KEY,
   type SidebarCache,
+  type SidebarModuleGate,
 } from "./sidebar.service.js"
 import type { SidebarCatalogRow } from "./sidebar.repository.js"
 import { createPermissionCheckerGate } from "./sidebar.permissions.js"
+import { createPermissionResolver, type PermissionChecker } from "../role/index.js"
 
 const row = (
   headingName: SidebarCatalogRow["headingName"],
@@ -37,6 +43,10 @@ function gateFor(granted: string[]) {
     hasAny: vi.fn(async (_s: unknown, keys: readonly string[]) =>
       keys.some((k) => granted.includes(k))
     ),
+    filterAllowed: vi.fn(
+      async (_s: unknown, keysByOption: readonly (readonly string[])[]) =>
+        keysByOption.map((keys) => keys.some((k) => granted.includes(k)))
+    ),
   }
 }
 
@@ -54,7 +64,10 @@ const unwrap = <T>(r: { success: boolean; data?: T }): T => {
 
 describe("sidebarService.getForUser, options without a web page (audit B5)", () => {
   it("hides the accounting link even for a user who holds its permissions", async () => {
-    const rows = [row("inventory", "item"), row("accounting", "accounting")] as SidebarCatalogRow[]
+    const rows = [
+      row("inventory", "item"),
+      row("accounting", "accounting"),
+    ] as SidebarCatalogRow[]
     const { service } = build(["read:item", "read:accounting"], rows)
     const data = unwrap(await service.getForUser(input))
     const names = data.flatMap((h) => h.options.map((o) => o.name))
@@ -84,7 +97,9 @@ describe("sidebarService.getForUser", () => {
   it("any action the module defines counts, not only create/read/update/delete", async () => {
     const { service } = build(["deactivate:organization-user"])
     const data = unwrap(await service.getForUser(input))
-    expect(data.flatMap((h) => h.options.map((o) => o.name))).toEqual(["organizationUser"])
+    expect(data.flatMap((h) => h.options.map((o) => o.name))).toEqual([
+      "organizationUser",
+    ])
   })
 
   it("returns an empty sidebar when the user has no permissions", async () => {
@@ -94,7 +109,9 @@ describe("sidebarService.getForUser", () => {
   })
 
   it("returns everything in registry order, whatever order the database returns", async () => {
-    const all = SIDEBAR_TREE.flatMap((h) => h.options).flatMap((o) => o.permissionKeys)
+    const all = SIDEBAR_TREE.flatMap((h) => h.options).flatMap(
+      (o) => o.permissionKeys
+    )
     const { service } = build(all)
     const data = unwrap(await service.getForUser(input))
     expect(data.map((h) => h.name)).toEqual(["users", "inventory"])
@@ -108,10 +125,12 @@ describe("sidebarService.getForUser", () => {
   it("asks the gate for every grantable action of the option's module", async () => {
     const { service, gate } = build([], [row("users", "organizationUser")])
     await service.getForUser(input)
-    expect(gate.hasAny).toHaveBeenCalledWith({ userId: "u1", orgId: "org1" }, [
-      "read:organization-user",
-      "update:organization-user",
-      "deactivate:organization-user",
+    expect(gate.filterAllowed).toHaveBeenCalledWith({ userId: "u1", orgId: "org1" }, [
+      [
+        "read:organization-user",
+        "update:organization-user",
+        "deactivate:organization-user",
+      ],
     ])
   })
 
@@ -127,10 +146,13 @@ describe("sidebarService.getForUser", () => {
 
   it("ignores catalog rows the registry no longer knows (until the next seed removes them)", async () => {
     const stale = row("users", "legacyThing" as SidebarCatalogRow["optionName"])
-    const { service, gate } = build(["read:role"], [row("users", "role"), stale])
+    const { service, gate } = build(
+      ["read:role"],
+      [row("users", "role"), stale]
+    )
     const data = unwrap(await service.getForUser(input))
     expect(data.flatMap((h) => h.options.map((o) => o.name))).toEqual(["role"])
-    expect(gate.hasAny).toHaveBeenCalledTimes(1)
+    expect(gate.filterAllowed).toHaveBeenCalledTimes(1)
   })
 
   describe("catalog cache", () => {
@@ -170,7 +192,7 @@ describe("sidebarService.getForUser", () => {
         set: async () => {
           throw new Error("down")
         },
-        del: async () => { },
+        del: async () => {},
       }
       const { service } = build(["read:role"], catalog, broken)
       expect(unwrap(await service.getForUser(input))).toHaveLength(1)
@@ -185,22 +207,322 @@ describe("sidebarService.getForUser", () => {
   })
 })
 
+describe("sidebarService.getForUser, module gating (lead SPEC §B)", () => {
+  const leadRows = [
+    row("crm", "lead"),
+    row("inventory", "item"),
+  ] as SidebarCatalogRow[]
+
+  function buildWithModules(
+    granted: string[],
+    crmState: ModuleState,
+    rows = leadRows,
+    overrides: Partial<Record<ProductModuleKey, ModuleState>> = {}
+  ) {
+    const repository = { listActiveCatalog: vi.fn(async () => rows) }
+    const modules: SidebarModuleGate = {
+      getModuleStates: vi.fn(async (_orgId: string) => ({
+        crm: crmState,
+        inventory: "enabled" as ModuleState,
+        ...overrides,
+      })),
+    }
+    const service = createSidebarService({
+      repository,
+      gate: gateFor(granted),
+      modules,
+    })
+    return { service, modules }
+  }
+
+  it("shows the lead option marked locked when crm is locked, because crm is showLocked", async () => {
+    const { service, modules } = buildWithModules(
+      ["read:lead", "read:item"],
+      "locked"
+    )
+    const data = unwrap(await service.getForUser(input))
+    expect(data.map((h) => h.name)).toEqual(["crm", "inventory"])
+    const lead = data
+      .flatMap((h) => h.options)
+      .find((o) => o.name === "lead")
+    expect(lead?.locked).toEqual({ module: "crm", plan: "Pro" })
+    expect(modules.getModuleStates).toHaveBeenCalledWith("org1")
+  })
+
+  it("hides the lead option when crm is switched off", async () => {
+    const { service } = buildWithModules(["read:lead", "read:item"], "off")
+    const data = unwrap(await service.getForUser(input))
+    expect(data.flatMap((h) => h.options.map((o) => o.name))).toEqual([
+      "item",
+    ])
+  })
+
+  it("shows the lead option when crm is enabled", async () => {
+    const { service } = buildWithModules(["read:lead", "read:item"], "enabled")
+    const data = unwrap(await service.getForUser(input))
+    expect(data.map((h) => h.name)).toEqual(["crm", "inventory"])
+    expect(data.flatMap((h) => h.options.map((o) => o.name))).toEqual([
+      "lead",
+      "item",
+    ])
+  })
+
+  it("shows the lead option on permission alone when no module gate is wired", async () => {
+    const { service } = build(["read:lead", "read:item"], leadRows)
+    const data = unwrap(await service.getForUser(input))
+    expect(data.flatMap((h) => h.options.map((o) => o.name))).toEqual([
+      "lead",
+      "item",
+    ])
+  })
+
+  it("does not consult the module gate when no candidate requires it", async () => {
+    const { service, modules } = buildWithModules(["read:role"], "locked", [
+      row("users", "role"),
+    ] as SidebarCatalogRow[])
+    const data = unwrap(await service.getForUser(input))
+    expect(data.flatMap((h) => h.options.map((o) => o.name))).toEqual([
+      "role",
+    ])
+    expect(modules.getModuleStates).not.toHaveBeenCalled()
+  })
+
+  it("marks Customers/Vendors locked on a plan without sales/purchasing, hides them when switched off (#986)", async () => {
+    const partyRows = [
+      row("sales", "customer"),
+      row("purchases", "vendor"),
+      row("inventory", "item"),
+    ] as SidebarCatalogRow[]
+    const granted = ["read:customer", "read:vendor", "read:item"]
+
+    // Free plan: sales/purchasing locked (showLocked), inventory enabled.
+    const lockedSvc = buildWithModules(granted, "locked", partyRows, {
+      sales: "locked",
+      purchasing: "locked",
+    })
+    const lockedData = unwrap(await lockedSvc.service.getForUser(input))
+    const lockedOpts = lockedData.flatMap((h) => h.options)
+    expect(lockedOpts.find((o) => o.name === "customer")?.locked).toEqual({
+      module: "sales",
+      plan: "Pro",
+    })
+    expect(lockedOpts.find((o) => o.name === "vendor")?.locked).toEqual({
+      module: "purchasing",
+      plan: "Pro",
+    })
+    expect(lockedOpts.find((o) => o.name === "item")?.locked).toBeUndefined()
+
+    // Owner switched the suites off: entries hidden, no fillable form offered.
+    const offSvc = buildWithModules(granted, "locked", partyRows, {
+      sales: "off",
+      purchasing: "off",
+    })
+    const offData = unwrap(await offSvc.service.getForUser(input))
+    expect(offData.flatMap((h) => h.options.map((o) => o.name))).toEqual([
+      "item",
+    ])
+  })
+})
+
 describe("createPermissionCheckerGate", () => {
   it("stops at the first granted key", async () => {
-    const check = vi.fn(async (_s: unknown, key: string) => key === "read:role")
-    const gate = createPermissionCheckerGate({ check } as never)
+    const check = vi.fn(async (_s: unknown, key: unknown) => key === "read:role")
+    const checker: PermissionChecker = { check }
+    const gate = createPermissionCheckerGate(checker)
     expect(
-      await gate.hasAny({ userId: "u", orgId: "o" }, ["read:role", "create:role"])
+      await gate.hasAny({ userId: "u", orgId: "o" }, [
+        "read:role",
+        "create:role",
+      ])
     ).toBe(true)
     expect(check).toHaveBeenCalledTimes(1)
   })
 
   it("returns false when nothing is granted", async () => {
     const check = vi.fn(async () => false)
-    const gate = createPermissionCheckerGate({ check } as never)
+    const gate = createPermissionCheckerGate({ check })
     expect(
-      await gate.hasAny({ userId: "u", orgId: "o" }, ["read:role", "create:role"])
+      await gate.hasAny({ userId: "u", orgId: "o" }, [
+        "read:role",
+        "create:role",
+      ])
     ).toBe(false)
     expect(check).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe("sidebarService.getForUser, admin overrides (A3-02)", () => {
+  const none = { labelAr: null, icon: null, sortOrder: null, hidden: null }
+
+  it("applies a label override to a permitted option", async () => {
+    const repository = {
+      listActiveCatalog: vi.fn(async () => catalog),
+      listOverrides: vi.fn(async () => [
+        { kind: "option" as const, name: "item", ...none, labelEn: "Products" },
+      ]),
+    }
+    const service = createSidebarService({
+      repository,
+      gate: gateFor(["read:item"]),
+    })
+    const data = unwrap(await service.getForUser(input))
+    expect(data[0]!.options[0]!.label).toBe("Products")
+  })
+
+  it("cannot reveal an option the user has no permission for (PA-R15)", async () => {
+    const repository = {
+      listActiveCatalog: vi.fn(async () => catalog),
+      listOverrides: vi.fn(async () => [
+        {
+          kind: "option" as const,
+          name: "role",
+          ...none,
+          labelEn: null,
+          hidden: false,
+          sortOrder: 0,
+        },
+      ]),
+    }
+    const service = createSidebarService({
+      repository,
+      gate: gateFor(["read:item"]),
+    })
+    const data = unwrap(await service.getForUser(input))
+    expect(data.flatMap((h) => h.options.map((o) => o.name))).toEqual(["item"])
+  })
+
+  it("falls back to the registry when the override read fails", async () => {
+    const repository = {
+      listActiveCatalog: vi.fn(async () => catalog),
+      listOverrides: vi.fn(async () => {
+        throw new Error("db down")
+      }),
+    }
+    const service = createSidebarService({
+      repository,
+      gate: gateFor(["read:item"]),
+    })
+    expect(unwrap(await service.getForUser(input))).toHaveLength(1)
+  })
+})
+
+describe("sidebarService.getForUser, HR group (#949)", () => {
+  it("shows the HR group when hr_core is enabled, marks it locked when the plan lacks it, and hides it when the owner switched it off", async () => {
+    const hrRows = [
+      row("hr", "employee"),
+      row("inventory", "item"),
+    ] as SidebarCatalogRow[]
+    const repository = { listActiveCatalog: vi.fn(async () => hrRows) }
+    const serviceFor = (hrCore: ModuleState) =>
+      createSidebarService({
+        repository,
+        gate: gateFor(["read:employee", "read:item"]),
+        modules: {
+          getModuleStates: vi.fn(async () => ({
+            hr_core: hrCore,
+            inventory: "enabled" as ModuleState,
+          })),
+        },
+      })
+    const shown = unwrap(await serviceFor("enabled").getForUser(input))
+    expect(shown.map((h) => h.name)).toEqual(["hr", "inventory"])
+    expect(shown.flatMap((h) => h.options.map((o) => o.name))).toEqual([
+      "employee",
+      "item",
+    ])
+    expect(
+      shown.flatMap((h) => h.options).find((o) => o.name === "employee")?.locked
+    ).toBeUndefined()
+
+    // A plan that does not include hr_core shows the suite marked with the plan that
+    // unlocks it (Q9, #957) instead of hiding it.
+    const locked = unwrap(await serviceFor("locked").getForUser(input))
+    expect(locked.map((h) => h.name)).toEqual(["hr", "inventory"])
+    expect(
+      locked.flatMap((h) => h.options).find((o) => o.name === "employee")
+        ?.locked
+    ).toEqual({ module: "hr_core", plan: "Pro" })
+
+    // An entitled module the owner switched off is a choice, not an advert, so it stays hidden.
+    const off = unwrap(await serviceFor("off").getForUser(input))
+    expect(off.map((h) => h.name)).toEqual(["inventory"])
+  })
+})
+
+describe("one permission resolution per sidebar request (#1442)", () => {
+  type Membership = { id: string; isActive: boolean; type: string } | null
+
+  /** The real resolver over a repository that counts what it is asked. */
+  function realGate(membership: Membership, statements: unknown[] = []) {
+    const findMembership = vi.fn(async () => membership)
+    const listStatementsForMember = vi.fn(async () => statements)
+    const resolver = createPermissionResolver({
+      repository: {
+        findMembership,
+        listStatementsForMember,
+        listAssignedOrgUserIds: vi.fn(async () => []),
+      } as never,
+    })
+    const checker: PermissionChecker = { check: vi.fn(async () => false) }
+    return {
+      gate: createPermissionCheckerGate(checker, resolver),
+      findMembership,
+      listStatementsForMember,
+    }
+  }
+
+  it("reads the membership once for an owner, however many options the catalog holds", async () => {
+    const { gate, findMembership } = realGate({ id: "m1", isActive: true, type: "owner" })
+    const service = createSidebarService({
+      repository: { listActiveCatalog: vi.fn(async () => catalog) },
+      gate,
+    })
+
+    const data = unwrap(await service.getForUser(input))
+
+    expect(findMembership).toHaveBeenCalledTimes(1)
+    // The owner keeps every option the catalog lists, so the single read is not a short circuit.
+    expect(data.flatMap((h) => h.options.map((o) => o.name))).toEqual([
+      "role",
+      "organizationUser",
+      "item",
+    ])
+  })
+
+  it("reads the membership and the statements once for a managed member, and still honours a deny", async () => {
+    const { gate, findMembership, listStatementsForMember } = realGate(
+      { id: "m2", isActive: true, type: "managed" },
+      [
+        { effect: "allow", resource: "item", action: "read", resourceId: "*" },
+        { effect: "allow", resource: "role", action: "read", resourceId: "*" },
+        { effect: "deny", resource: "role", action: "read", resourceId: "*" },
+      ]
+    )
+    const service = createSidebarService({
+      repository: { listActiveCatalog: vi.fn(async () => catalog) },
+      gate,
+    })
+
+    const data = unwrap(await service.getForUser(input))
+    const names = data.flatMap((h) => h.options.map((o) => o.name))
+
+    expect(findMembership).toHaveBeenCalledTimes(1)
+    expect(listStatementsForMember).toHaveBeenCalledTimes(1)
+    expect(names).toContain("item")
+    // The deny beats the allow, exactly as the checker would have decided it.
+    expect(names).not.toContain("role")
+  })
+
+  it("gives a caller with no membership no options and one read", async () => {
+    const { gate, findMembership } = realGate(null)
+    const service = createSidebarService({
+      repository: { listActiveCatalog: vi.fn(async () => catalog) },
+      gate,
+    })
+
+    const data = unwrap(await service.getForUser(input))
+
+    expect(findMembership).toHaveBeenCalledTimes(1)
+    expect(data).toEqual([])
   })
 })

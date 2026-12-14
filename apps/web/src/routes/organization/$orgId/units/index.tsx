@@ -1,5 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router"
 
+import { EntityDataLinks } from "@/features/data-exchange-module"
 import { UnitList } from "@/features/unit-module"
 
 export const Route = createFileRoute("/organization/$orgId/units/")({
@@ -11,7 +12,9 @@ function UnitsPage() {
   const navigate = useNavigate()
 
   return (
-    <UnitList
+    <>
+      <EntityDataLinks orgId={orgId} entity="unit" />
+      <UnitList
       orgId={orgId}
       onViewUnit={(unitId) =>
         navigate({
@@ -20,5 +23,6 @@ function UnitsPage() {
         })
       }
     />
+    </>
   )
 }

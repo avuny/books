@@ -8,6 +8,7 @@ import type {
 } from "@avuny/contracts"
 import type { NewPurchaseOrder, NewPurchaseOrderLine, PurchaseOrder, PurchaseOrderLine, Tx } from "@avuny/db"
 import type { InboundDelta } from "../inventory-projection/index.js"
+import type { TaxPort } from "../tax/tax-port.js"
 
 export type Code = PurchaseOrderErrorCode | RoleErrorCode
 
@@ -65,6 +66,13 @@ export interface PurchaseOrderRepository {
     tx?: Tx
   ): Promise<PurchaseOrder | null>
   replaceLines(orgId: string, id: string, lines: readonly NewLine[], tx?: Tx): Promise<PurchaseOrderLine[]>
+  /** Re-stamps the tax fields of one line at confirmation (amounts, rate version). */
+  setLineTax(
+    orgId: string,
+    lineId: string,
+    patch: { lineNetAmount: number; taxAmount: number; lineTotalAmount: number; taxRateVersionId: string | null },
+    tx: Tx
+  ): Promise<void>
   setLineCancelled(orgId: string, lineId: string, cancelledBaseQty: string, tx?: Tx): Promise<void>
   setLineShipped(orgId: string, lineId: string, shippedBaseQty: string, tx?: Tx): Promise<void>
   /** Sets both counters in one write: a receipt can change shipped (rejected goods) and received together. */
@@ -75,7 +83,15 @@ export interface PurchaseOrderRepository {
 }
 
 export type ItemUnitResolution =
-  | { ok: true; baseUnitId: string; factor: string }
+  | {
+      ok: true
+      baseUnitId: string
+      factor: string
+      /** Where the factor came from (#568): the base unit, the item's collection, or a global rule. */
+      factorSource: "base" | "collection" | "global"
+      /** The conversion the factor was read from, or null for the base unit and collection factors. */
+      derivedFrom: { fromUnitId: string; toUnitId: string } | null
+    }
   | {
       ok: false
       reason: "item_not_found" | "item_inactive" | "item_not_stocked" | "unit_not_in_collection"
@@ -136,14 +152,26 @@ export interface InventoryProjectionDeps {
   applyInboundDeltas(orgId: string, deltas: readonly InboundDelta[], tx?: Tx): Promise<void>
 }
 
+/** Document quota port (DOCUMENT-QUOTAS.md). Runs inside the creating transaction. */
+export interface DocumentQuotaPort {
+  consume(
+    tx: Tx,
+    input: { orgId: string; documentId: string; createdAt?: Date }
+  ): Promise<{ ok: true } | { ok: false; limit: number; used: number }>
+}
+
 export interface PurchaseOrderServiceDeps {
   repository: PurchaseOrderRepository
+  /** Optional so unit tests without a database can omit it. Production wiring always sets it. */
+  quota?: DocumentQuotaPort
   items: ItemUnitPort
   locations: LocationPort
   suppliers: SupplierPort
   paymentTerms: PaymentTermPort
   orgSettings: OrgSettingsPort
   projection: InventoryProjectionDeps
+  /** Optional so tests and orgs without the tax module keep the legacy rate-in-basis-points path. */
+  tax?: TaxPort
   permissions: {
     check(
       actor: { userId: string },

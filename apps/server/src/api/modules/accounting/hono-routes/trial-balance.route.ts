@@ -25,7 +25,7 @@ export const trialBalanceRoute = ({
     operationId: "getTrialBalance",
     tags: ["accounting"],
     summary: "Trial balance from posted journal entries",
-    middleware: [requireAuth, requirePermission("read:accounting")] as const,
+    middleware: [requireAuth, requirePermission("read:accounting"), requirePermission("read_financial:accounting")] as const,
     request: {
       params: z.object({ orgId: z.string().uuid() }),
       query: TrialBalanceQuerySchema,

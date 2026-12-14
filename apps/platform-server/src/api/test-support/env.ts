@@ -60,7 +60,8 @@ let loaded = false
 export function loadTestEnv(): void {
   if (loaded) return
 
-  const envFile = process.env.TEST_ENV_FILE ?? resolve(PLATFORM_SERVER_ROOT, ".env.test")
+  const envFile =
+    process.env.TEST_ENV_FILE ?? resolve(PLATFORM_SERVER_ROOT, ".env.test")
   process.env.DOTENV_CONFIG_PATH = envFile
   process.env.DOTENV_CONFIG_QUIET = "true"
   // dotenv never overrides a variable that is already set.

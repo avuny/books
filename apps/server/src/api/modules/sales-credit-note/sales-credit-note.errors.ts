@@ -12,5 +12,6 @@ export const salesCreditNoteErrorsHttpMap = {
   SALES_CREDIT_NOTE_AMOUNT_NOT_POSITIVE: { statusCode: 422, responseMessage: "The credit must be greater than zero" },
   SALES_CREDIT_NOTE_EXCEEDS_OUTSTANDING: { statusCode: 409, responseMessage: "The credit is more than what is still owed on the invoice" },
   SALES_CREDIT_NOTE_POSTING_FAILED: { statusCode: 409, responseMessage: "Posting the credit note failed. Nothing was changed. Please try again" },
+  SALES_CREDIT_NOTE_TAX_REJECTED: { statusCode: 409, responseMessage: "The tax of the invoice could not be credited. Nothing was changed. Please try again" },
   SALES_CREDIT_NOTE_NUMBER_TAKEN: { statusCode: 409, responseMessage: "Could not allocate a credit note number. Please try again" },
 } as const satisfies Record<SalesCreditNoteErrorCode, ErrorMeta>

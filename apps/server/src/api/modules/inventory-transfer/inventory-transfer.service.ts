@@ -16,7 +16,7 @@ import {
   type ReverseInventoryTransferInput,
   type ActivityLogAction,
 } from "@avuny/contracts"
-import { allocateBatches, addDecimal, compareDecimal, negateDecimal } from "@avuny/contracts"
+import { allocateBatches, addDecimal, compareDecimal, isPositiveQty, negateDecimal } from "@avuny/contracts"
 import { INVENTORY_TRANSFER_SOURCE_TYPES } from "@avuny/contracts/inventory-transfer"
 import { randomUUID } from "node:crypto"
 import { fail, ok, type Result } from "@avuny/utils"
@@ -150,6 +150,10 @@ export function createInventoryTransferService(deps: InventoryTransferServiceDep
         requestedBaseQty: base,
         dispatchedBaseQty: "0",
         notes: l.notes ?? null,
+        baseUnitFactorSnapshot: item.factor,
+        factorSource: item.factorSource,
+        factorFromUnitId: item.derivedFrom?.fromUnitId ?? null,
+        factorToUnitId: item.derivedFrom?.toUnitId ?? null,
       })
     }
     return { ok: true, value: out }
@@ -394,15 +398,11 @@ export function createInventoryTransferService(deps: InventoryTransferServiceDep
           )
           if (!moved.success) throw new PostingAbort(postingFailure((moved as any).error))
           const posted = [...moved.data.lines].sort((a, b) => a.lineNo - b.lineNo)
+          // parts[i] and posted[i] are the same line only because the engine numbers the lines in the order it
+          // was given them. This guard catches a count mismatch, not a reorder, so a future engine that
+          // renumbers differently would pair the wrong lines silently; the numbering is the assumption to test
+          // if that ever changes.
           if (posted.length !== parts.length) throw new PostingAbort(Err.INVENTORY_TRANSFER_POSTING_FAILED)
-
-          for (const [i, p] of parts.entries()) {
-            await deps.costing.dispatch(
-              orgId,
-              { itemId: p.itemId, batchId: p.batchId, fromLocationId: p.fromLocationId, toLocationId: transitId, qty: p.quantity, movementLineId: posted[i]!.id },
-              tx
-            )
-          }
 
           // 5. document: allocations, dispatched quantities, dropped lines, status
           await repo.insertAllocations(
@@ -511,13 +511,6 @@ export function createInventoryTransferService(deps: InventoryTransferServiceDep
           const posted = [...moved.data.lines].sort((a, b) => a.lineNo - b.lineNo)
           if (posted.length !== parts.length) throw new PostingAbort(Err.INVENTORY_TRANSFER_POSTING_FAILED)
 
-          for (const [i, p] of parts.entries()) {
-            await deps.costing.settle(
-              orgId,
-              { dispatchMovementLineId: p.a.dispatchMovementLineId!, itemId: p.a.itemId, batchId: p.a.batchId, toLocationId: p.toLocationId, qty: p.qty, movementLineId: posted[i]!.id },
-              tx
-            )
-          }
           const eventNo = await repo.nextEventNo(orgId, id, tx)
           await repo.insertEvent(
             orgId,
@@ -629,13 +622,6 @@ export function createInventoryTransferService(deps: InventoryTransferServiceDep
           const posted = [...moved.data.lines].sort((a, b) => a.lineNo - b.lineNo)
           if (posted.length !== parts.length) throw new PostingAbort(Err.INVENTORY_TRANSFER_POSTING_FAILED)
 
-          for (const [i, p] of parts.entries()) {
-            await deps.costing.settle(
-              orgId,
-              { dispatchMovementLineId: p.a.dispatchMovementLineId!, itemId: p.a.itemId, batchId: p.a.batchId, toLocationId: p.toLocationId, qty: p.qty, movementLineId: posted[i]!.id },
-              tx
-            )
-          }
           const eventNo = await repo.nextEventNo(orgId, id, tx)
           await repo.insertEvent(
             orgId,
@@ -740,14 +726,33 @@ export function createInventoryTransferService(deps: InventoryTransferServiceDep
           if (!moved.success) throw new PostingAbort(postingFailure((moved as any).error))
           const posted = [...moved.data.lines].sort((a, b) => a.lineNo - b.lineNo)
           if (posted.length !== parts.length) throw new PostingAbort(Err.INVENTORY_TRANSFER_POSTING_FAILED)
-
+          // The loss is the one line the engine cannot cost: it posts from transit with no destination,
+          // and step 6b only costs a from-only line for a weighted-average item. Without this the stock
+          // leaves and its value stays behind on the transit layer.
+          const pooled = new Map<string, boolean>()
           for (const [i, p] of parts.entries()) {
-            await deps.costing.settle(
+            // A pool-valued item's loss is already costed: step 6b costs a from-only line against the pool,
+            // and no layer is written into TRANSIT for it at dispatch, so there is nothing to write off here.
+            let weightedAverage = pooled.get(p.a.itemId)
+            if (weightedAverage === undefined) {
+              weightedAverage = await deps.lossCost.isWeightedAverage(orgId, p.a.itemId, tx)
+              pooled.set(p.a.itemId, weightedAverage)
+            }
+            if (weightedAverage) continue
+            // A loss with no dispatch line behind it cannot be written off against anything, and a write-off
+            // against the wrong source line would cost the wrong layers, so both fail the posting instead.
+            const dispatchMovementLineId = p.a.dispatchMovementLineId
+            if (!dispatchMovementLineId) throw new PostingAbort(Err.INVENTORY_TRANSFER_POSTING_FAILED)
+            const { uncoveredQty } = await deps.lossCost.writeOff(
               orgId,
-              { dispatchMovementLineId: p.a.dispatchMovementLineId!, itemId: p.a.itemId, batchId: p.a.batchId, toLocationId: null, qty: p.qty, movementLineId: posted[i]!.id },
+              { dispatchMovementLineId, qty: p.qty, movementLineId: posted[i]!.id },
               tx
             )
+            // The stock has already left in this transaction. If the transit layers did not hold all of it,
+            // the difference would vanish with no allocation and no layer to carry its value, so roll back.
+            if (isPositiveQty(uncoveredQty)) throw new PostingAbort(Err.INVENTORY_TRANSFER_POSTING_FAILED)
           }
+
           const eventNo = await repo.nextEventNo(orgId, id, tx)
           await repo.insertEvent(
             orgId,
@@ -823,11 +828,6 @@ export function createInventoryTransferService(deps: InventoryTransferServiceDep
           )
           if (!reversed.success) throw new PostingAbort(postingFailure((reversed as any).error))
 
-          for (const l of event.lines) {
-            if (l.stockMovementLineId) {
-              await deps.costing.undoSettle(orgId, { movementLineId: l.stockMovementLineId, qty: l.baseQuantity }, tx)
-            }
-          }
           const updated = allocations.map((a) => ({ ...a }))
           for (const l of event.lines) {
             const a = updated.find((x) => x.id === l.allocationId)
@@ -887,9 +887,6 @@ export function createInventoryTransferService(deps: InventoryTransferServiceDep
             tx
           )
           if (!reversed.success) throw new PostingAbort(postingFailure((reversed as any).error))
-          for (const a of allocations) {
-            await deps.costing.undoDispatch(orgId, { dispatchMovementLineId: a.dispatchMovementLineId!, qty: a.dispatchedBaseQty }, tx)
-          }
           // Everything went back to the source: record it in the counters so they still add up.
           for (const a of allocations) {
             await repo.updateAllocationCounters(orgId, a.id, { returnedBaseQty: a.dispatchedBaseQty }, tx)

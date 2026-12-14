@@ -1,0 +1,151 @@
+import { zodResolver } from "@hookform/resolvers/zod"
+import { FormShell, InputField, LineItems, SubmitButton } from "@workspace/ui/blocks/form"
+import { Button } from "@workspace/ui/components/button"
+import { useForm, useWatch } from "react-hook-form"
+
+import { useAsyncComboboxCopy } from "@/features/lib/options/use-async-combobox-copy"
+import { useExpenseCategoryOptions } from "../expenses-api.js"
+import { currencyDigits, formatMinorAmount, sumMinorUnits, toMinorUnits } from "../lib/index.js"
+import {
+  blankExpenseClaimLine,
+  expenseClaimFormSchema,
+  type ExpenseClaimFormValues,
+} from "./expense-claim-form-schema.js"
+import type { ExpenseClaimFormCopy } from "./expense-claim-form-types.js"
+
+export interface ExpenseClaimFormProps {
+  orgId: string
+  copy: ExpenseClaimFormCopy
+  defaultValues: ExpenseClaimFormValues
+  serverError: string | null
+  isSubmitting: boolean
+  onSubmit: (values: ExpenseClaimFormValues) => void
+  onCancel?: () => void
+}
+
+export function ExpenseClaimForm({
+  orgId,
+  copy,
+  defaultValues,
+  serverError,
+  isSubmitting,
+  onSubmit,
+  onCancel,
+}: ExpenseClaimFormProps) {
+  const form = useForm<ExpenseClaimFormValues>({
+    resolver: zodResolver(expenseClaimFormSchema),
+    defaultValues,
+    mode: "onSubmit",
+  })
+  const { control, handleSubmit } = form
+  const comboboxCopy = useAsyncComboboxCopy()
+  const categorySource = useExpenseCategoryOptions(orgId)
+
+  const currency = useWatch({ control, name: "currency" })
+  const lines = useWatch({ control, name: "lines" })
+  const digits = currencyDigits(currency || "USD")
+  const totalMinor = sumMinorUnits(
+    (lines ?? []).map(
+      (line) => toMinorUnits(line.amount?.trim() ?? "", digits) ?? "0",
+    ),
+  )
+
+  return (
+    <FormShell
+      title={copy.title}
+      description={copy.description}
+      errorMessage={serverError}
+    >
+      <form
+        onSubmit={handleSubmit(onSubmit)}
+        noValidate
+        className="space-y-6"
+      >
+      <div className="grid gap-4 sm:grid-cols-2">
+        <InputField
+          control={control}
+          name="employeeId"
+          copy={copy.employeeId}
+          autoComplete="off"
+        />
+        <InputField
+          control={control}
+          name="currency"
+          copy={copy.currency}
+          autoComplete="off"
+        />
+      </div>
+
+      <LineItems
+        control={control}
+        name="lines"
+        blankLine={blankExpenseClaimLine()}
+        itemFieldName="categoryId"
+        copy={{
+          title: copy.lines.title,
+          addLine: copy.lines.addLine,
+          removeLine: copy.lines.removeLine,
+          noLines: copy.lines.noLines,
+          item: copy.line.category,
+        }}
+        itemSource={categorySource}
+        itemComboboxCopy={comboboxCopy}
+        disabled={isSubmitting}
+        renderFields={({ index, disabled }) => (
+          <>
+            <div className="sm:col-span-3">
+              <InputField
+                control={control}
+                name={`lines.${index}.expenseDate`}
+                copy={copy.line.expenseDate}
+                type="date"
+                disabled={disabled}
+              />
+            </div>
+            <div className="sm:col-span-5">
+              <InputField
+                control={control}
+                name={`lines.${index}.description`}
+                copy={copy.line.description}
+                disabled={disabled}
+              />
+            </div>
+            <div className="sm:col-span-4">
+              <InputField
+                control={control}
+                name={`lines.${index}.amount`}
+                copy={copy.line.amount}
+                inputMode="decimal"
+                disabled={disabled}
+              />
+            </div>
+          </>
+        )}
+      />
+
+      <p className="text-sm font-medium text-foreground" aria-live="polite">
+        {copy.lines.total}: {formatMinorAmount(totalMinor, currency || "USD")}
+      </p>
+
+      <InputField control={control} name="note" copy={copy.note} />
+        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          {onCancel ? (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={onCancel}
+              disabled={isSubmitting}
+            >
+              {copy.cancelLabel}
+            </Button>
+          ) : null}
+          <SubmitButton
+            loading={isSubmitting}
+            label={copy.submitLabel}
+            loadingLabel={copy.submittingLabel}
+          />
+        </div>
+      </form>
+    </FormShell>
+  )
+}

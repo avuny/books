@@ -1,3 +1,4 @@
+import { EntityDataLinks } from "@/features/data-exchange-module"
 import { createFileRoute, useNavigate } from "@tanstack/react-router"
 
 import { PartyList } from "@/features/party-module"
@@ -11,6 +12,8 @@ function VendorsPage() {
   const navigate = useNavigate()
 
   return (
+    <>
+      <EntityDataLinks orgId={orgId} entity="vendor" />
     <PartyList
       orgId={orgId}
       role="VENDOR"
@@ -21,5 +24,6 @@ function VendorsPage() {
         })
       }
     />
+    </>
   )
 }

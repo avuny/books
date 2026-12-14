@@ -1,0 +1,99 @@
+
+import { z } from "@avuny/zod"
+import {
+  ENROLLMENT_NOTES_MAX_LENGTH,
+  ENROLLMENT_RESULTS,
+  ENROLLMENT_STATUSES,
+} from "@avuny/contracts/training"
+
+import type { CreateEnrollmentInput, UpdateEnrollmentInput } from "../types.js"
+
+export const EnrollmentFormSchema = z.object({
+  sessionId: z.string().uuid(),
+  employeeId: z.string().uuid(),
+  notes: z
+    .string()
+    .trim()
+    .max(ENROLLMENT_NOTES_MAX_LENGTH)
+    .nullable()
+    .optional(),
+})
+
+export type EnrollmentFormInput = z.input<typeof EnrollmentFormSchema>
+export type EnrollmentFormValues = z.output<typeof EnrollmentFormSchema>
+
+export const UpdateEnrollmentFormSchema = z
+  .object({
+    status: z.enum(ENROLLMENT_STATUSES).optional(),
+    result: z.enum(ENROLLMENT_RESULTS).nullable().optional(),
+    notes: z
+      .string()
+      .trim()
+      .max(ENROLLMENT_NOTES_MAX_LENGTH)
+      .nullable()
+      .optional(),
+  })
+  .refine(
+    (v) =>
+      v.result === undefined ||
+      v.result === null ||
+      v.status === undefined ||
+      v.status === "ATTENDED",
+    { message: "Result is only recorded for an attended enrollment" },
+  )
+
+export type UpdateEnrollmentFormInput = z.input<
+  typeof UpdateEnrollmentFormSchema
+>
+export type UpdateEnrollmentFormValues = z.output<
+  typeof UpdateEnrollmentFormSchema
+>
+
+export function getCreateEnrollmentDefaults(
+  initialSessionId?: string,
+): EnrollmentFormInput {
+  return {
+    sessionId: initialSessionId ?? "",
+    employeeId: "",
+    notes: null,
+  }
+}
+
+export function getUpdateEnrollmentDefaults(input: {
+  result: "PASSED" | "FAILED" | null
+  notes: string | null
+}): UpdateEnrollmentFormInput {
+  return {
+    status: undefined,
+    result: input.result ?? undefined,
+    notes: input.notes,
+  }
+}
+
+const emptyToNull = (v: string | null | undefined): string | null =>
+  v && v.trim() !== "" ? v : null
+
+export function toCreateEnrollmentInput(
+  values: EnrollmentFormValues,
+): CreateEnrollmentInput {
+  return {
+    sessionId: values.sessionId,
+    employeeId: values.employeeId,
+    notes: emptyToNull(values.notes),
+  }
+}
+
+export function toUpdateEnrollmentInput(
+  values: UpdateEnrollmentFormValues,
+): UpdateEnrollmentInput {
+  return {
+    status: values.status,
+    // A result only rides along with ATTENDED (or an unchanged
+    // status, where the server checks the stored status).
+    result:
+      values.status === undefined || values.status === "ATTENDED"
+        ? (values.result ?? null)
+        : null,
+    notes: emptyToNull(values.notes),
+  }
+}

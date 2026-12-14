@@ -46,6 +46,7 @@ const headerFields = {
   paymentDate: date,
   method: VendorPaymentMethodSchema,
   referenceNumber: text(VENDOR_PAYMENT_REFERENCE_MAX_LENGTH).nullish(),
+  paymentAccountId: id.nullish(),
   notes: text(VENDOR_PAYMENT_NOTES_MAX_LENGTH).nullish(),
 }
 
@@ -57,6 +58,7 @@ export const UpdateVendorPaymentSchema = z
     paymentDate: date.optional(),
     method: VendorPaymentMethodSchema.optional(),
     referenceNumber: headerFields.referenceNumber,
+    paymentAccountId: headerFields.paymentAccountId,
     notes: headerFields.notes,
     allocations: allocations.optional(),
   })
@@ -76,6 +78,7 @@ export const VendorPaymentDtoSchema = z.object({
   paymentDate: z.string(),
   method: VendorPaymentMethodSchema,
   referenceNumber: z.string().nullable(),
+  paymentAccountId: z.string().nullable(),
   notes: z.string().nullable(),
   status: VendorPaymentStatusSchema,
   currency: z.string(),

@@ -141,6 +141,19 @@ export function createPartyRepository({ db }: { db: DB }) {
       return db.transaction(fn)
     },
 
+    /**
+     * Natural key lookup for the importer. Display names are NOT unique (no party code yet), so this
+     * returns every party with that name (case-insensitive) and the importer decides: more than one
+     * match is an ambiguous reference. Capped at 2 rows, enough to tell "one" from "more than one".
+     */
+    async findByDisplayName(orgId: string, displayName: string, tx?: Tx): Promise<Party[]> {
+      return exec(tx)
+        .select()
+        .from(parties)
+        .where(and(eq(parties.orgId, orgId), sql`lower(${parties.displayName}) = lower(${displayName.trim()})`))
+        .limit(2)
+    },
+
     // ── aggregate ──────────────────────────────────────────────────────────
 
     async findAggregate(

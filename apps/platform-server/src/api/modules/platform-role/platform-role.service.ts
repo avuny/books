@@ -28,7 +28,10 @@ import type { RequestContext } from "../platform-auth/platform-auth.service.js"
 
 type RoleResult<T, E extends string> = Result<T, E>
 
-async function toRoleDto(db: DB, role: PlatformRoleRow): Promise<PlatformRoleDto> {
+async function toRoleDto(
+  db: DB,
+  role: PlatformRoleRow
+): Promise<PlatformRoleDto> {
   const grants = await db
     .select({ permissionKey: platformRolePermissions.permissionKey })
     .from(platformRolePermissions)
@@ -61,7 +64,10 @@ function validatePermissionKeys(
     })
   }
   if (new Set(permissions).size !== permissions.length) {
-    return fail({ error: Code.INVALID_PERMISSIONS, msg: "Duplicate permissions" })
+    return fail({
+      error: Code.INVALID_PERMISSIONS,
+      msg: "Duplicate permissions",
+    })
   }
   return ok({ data: null })
 }
@@ -120,7 +126,12 @@ export async function getRole(
 export async function createRole(
   db: DB,
   caller: PlatformAdmin,
-  input: { key: string; name: string; description?: string; permissions: string[] },
+  input: {
+    key: string
+    name: string
+    description?: string
+    permissions: string[]
+  },
   ctx: RequestContext
 ): Promise<
   RoleResult<
@@ -132,7 +143,11 @@ export async function createRole(
 > {
   const valid = validatePermissionKeys(input.permissions)
   if (!valid.success) return valid
-  const within = await assertWithinOwnPermissions(db, caller.id, input.permissions)
+  const within = await assertWithinOwnPermissions(
+    db,
+    caller.id,
+    input.permissions
+  )
   if (!within.success) return within
 
   const [taken] = await db
@@ -157,7 +172,10 @@ export async function createRole(
       .returning()
   } catch (error) {
     if (isRoleKeyViolation(error)) {
-      return fail({ error: Code.ROLE_KEY_TAKEN, msg: "Role key already exists" })
+      return fail({
+        error: Code.ROLE_KEY_TAKEN,
+        msg: "Role key already exists",
+      })
     }
     throw error
   }
@@ -386,13 +404,19 @@ export async function cloneRole(
       .returning()
   } catch (error) {
     if (isRoleKeyViolation(error)) {
-      return fail({ error: Code.ROLE_KEY_TAKEN, msg: "Role key already exists" })
+      return fail({
+        error: Code.ROLE_KEY_TAKEN,
+        msg: "Role key already exists",
+      })
     }
     throw error
   }
   if (permissions.length > 0) {
     await db.insert(platformRolePermissions).values(
-      permissions.map((permissionKey) => ({ roleId: role!.id, permissionKey }))
+      permissions.map((permissionKey) => ({
+        roleId: role!.id,
+        permissionKey,
+      }))
     )
   }
 

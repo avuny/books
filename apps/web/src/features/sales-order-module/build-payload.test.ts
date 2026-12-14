@@ -67,3 +67,47 @@ describe("buildSalesOrderPayload", () => {
     expect(buildSalesOrderPayload(w, 2)).toEqual({ ok: false, message: "rate-conflict" })
   })
 })
+
+describe("tax code on a line (tax module M1)", () => {
+  const base = {
+    partyId: "11111111-1111-4111-8111-111111111111",
+    orderDate: "2026-11-26",
+    requestedDeliveryDate: "",
+    paymentTermId: "",
+    warehouseId: "",
+    customerReference: "",
+    notes: "",
+  }
+  const line = (over: Record<string, unknown>) => ({
+    itemId: "22222222-2222-4222-8222-222222222222",
+    locationId: "33333333-3333-4333-8333-333333333333",
+    unitId: "44444444-4444-4444-8444-444444444444",
+    orderedQty: "1",
+    unitPrice: "10",
+    discountAmount: "0",
+    discountRate: "0",
+    taxRate: "0",
+    requestedDeliveryDate: "",
+    notes: "",
+    ...over,
+  })
+
+  it("sends the code and no rate", () => {
+    const r = buildSalesOrderPayload({ ...base, lines: [line({ taxCodeId: "55555555-5555-4555-8555-555555555555" })] } as never, 2)
+    expect(r.ok && r.data.lines[0]).toMatchObject({ taxCodeId: "55555555-5555-4555-8555-555555555555", taxRateBps: 0 })
+  })
+
+  it("refuses a code together with a rate", () => {
+    const r = buildSalesOrderPayload(
+      { ...base, lines: [line({ taxCodeId: "55555555-5555-4555-8555-555555555555", taxRate: "14" })] } as never,
+      2
+    )
+    expect(r).toEqual({ ok: false, message: "tax-conflict" })
+  })
+
+  it("keeps the legacy rate when no code is chosen", () => {
+    const r = buildSalesOrderPayload({ ...base, lines: [line({ taxRate: "14" })] } as never, 2)
+    expect(r.ok && r.data.lines[0]).toMatchObject({ taxRateBps: 1400 })
+    expect(r.ok && "taxCodeId" in r.data.lines[0]!).toBe(false)
+  })
+})

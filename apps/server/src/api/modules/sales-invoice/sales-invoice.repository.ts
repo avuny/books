@@ -42,11 +42,11 @@ async function paidByInvoice(exec: DB | Tx, orgId: string, invoiceIds: readonly 
   return new Map(rows.map((r) => [r.id, Number(r.paid)]))
 }
 
-/** Sum of POSTED credit note totals per invoice. */
+/** Sum of POSTED credit note receivable shares (total minus withheld, #972) per invoice. */
 async function creditedByInvoice(exec: DB | Tx, orgId: string, invoiceIds: readonly string[]): Promise<Map<string, number>> {
   if (invoiceIds.length === 0) return new Map()
   const rows = await exec
-    .select({ id: salesCreditNotes.salesInvoiceId, credited: sql<string>`sum(${salesCreditNotes.totalAmount})::text` })
+    .select({ id: salesCreditNotes.salesInvoiceId, credited: sql<string>`sum(${salesCreditNotes.totalAmount} - ${salesCreditNotes.withheldAmount})::text` })
     .from(salesCreditNotes)
     .where(and(eq(salesCreditNotes.orgId, orgId), inArray(salesCreditNotes.salesInvoiceId, [...invoiceIds]), eq(salesCreditNotes.status, "POSTED")))
     .groupBy(salesCreditNotes.salesInvoiceId)
@@ -62,8 +62,11 @@ export function createSalesInvoiceRepository({ db }: { db: DB }): SalesInvoiceRe
     salesInvoiceId: string,
     lines: Parameters<SalesInvoiceRepository["replaceLines"]>[2]
   ) => {
-    if (lines.length === 0) return
-    await exec.insert(salesInvoiceLines).values(lines.map((l) => ({ ...l, orgId, salesInvoiceId })))
+    if (lines.length === 0) return []
+    return exec
+      .insert(salesInvoiceLines)
+      .values(lines.map((l) => ({ ...l, orgId, salesInvoiceId })))
+      .returning({ id: salesInvoiceLines.id, lineNo: salesInvoiceLines.lineNo })
   }
 
   const detailLines = (exec: DB | Tx, orgId: string, invoiceIds: readonly string[]) =>
@@ -249,7 +252,7 @@ export function createSalesInvoiceRepository({ db }: { db: DB }): SalesInvoiceRe
     async replaceLines(orgId, id, lines, tx) {
       const exec = ex(tx)
       await exec.delete(salesInvoiceLines).where(and(eq(salesInvoiceLines.orgId, orgId), eq(salesInvoiceLines.salesInvoiceId, id)))
-      await insertLines(exec, orgId, id, lines)
+      return insertLines(exec, orgId, id, lines)
     },
 
     async deleteById(orgId, id, tx) {
@@ -266,7 +269,8 @@ export function createSalesInvoiceRepository({ db }: { db: DB }): SalesInvoiceRe
           currency: salesInvoices.currency,
           invoiceDate: salesInvoices.invoiceDate,
           dueDate: salesInvoices.dueDate,
-          total: sql<string>`${salesInvoices.totalAmount}::text`,
+          // Receivable only: what the customer withholds is not owed in cash (tax module T11).
+          total: sql<string>`(${salesInvoices.totalAmount} - ${salesInvoices.withheldAmount})::text`,
           paid: sql<string>`(coalesce((select sum(cpa.allocated_amount) from ${customerPaymentAllocations} cpa join ${customerPayments} cp on cp.org_id = cpa.org_id and cp.id = cpa.customer_payment_id where cpa.org_id = ${salesInvoices.orgId} and cpa.sales_invoice_id = ${salesInvoices.id} and cp.status = 'POSTED'), 0) + coalesce((select sum(cn.total_amount) from ${salesCreditNotes} cn where cn.org_id = ${salesInvoices.orgId} and cn.sales_invoice_id = ${salesInvoices.id} and cn.status = 'POSTED'), 0))::text`,
         })
         .from(salesInvoices)
@@ -283,7 +287,7 @@ export function createSalesInvoiceRepository({ db }: { db: DB }): SalesInvoiceRe
         .limit(1)
       if (!party) return null
       const invoices = await db
-        .select({ number: salesInvoices.number, date: salesInvoices.invoiceDate, amount: sql<string>`${salesInvoices.totalAmount}::text`, currency: salesInvoices.currency })
+        .select({ number: salesInvoices.number, date: salesInvoices.invoiceDate, amount: sql<string>`(${salesInvoices.totalAmount} - ${salesInvoices.withheldAmount})::text`, currency: salesInvoices.currency })
         .from(salesInvoices)
         .where(and(eq(salesInvoices.orgId, orgId), eq(salesInvoices.partyId, partyId), eq(salesInvoices.status, "POSTED")))
       const pays = await db
@@ -331,6 +335,30 @@ export function createSalesInvoiceRepository({ db }: { db: DB }): SalesInvoiceRe
 
     async loadDeliveryForInvoicing(orgId, deliveryId, tx) {
       return deliveryRows(ex(tx), orgId, eq(salesDeliveryLines.salesDeliveryId, deliveryId), false)
+    },
+
+    async loadOrderForInvoicing(orgId, salesOrderId, tx) {
+      const rows = await deliveryRows(
+        ex(tx),
+        orgId,
+        and(eq(salesDeliveries.salesOrderId, salesOrderId), eq(salesDeliveries.status, "POSTED")),
+        false
+      )
+      if (rows.length === 0) return []
+      const itemIds = [...new Set(rows.map((r) => r.line.itemId))]
+      const unitIds = [...new Set(rows.map((r) => r.line.unitId))]
+      const itemRows = await ex(tx)
+        .select({ id: items.id, name: items.name })
+        .from(items)
+        .where(and(eq(items.orgId, orgId), inArray(items.id, itemIds)))
+      const unitRows = await ex(tx).select({ id: units.id, symbol: units.symbol }).from(units).where(inArray(units.id, unitIds))
+      const itemName = new Map(itemRows.map((r) => [r.id, r.name]))
+      const unitSymbol = new Map(unitRows.map((r) => [r.id, r.symbol]))
+      return rows.map((r) => ({
+        ...r,
+        itemName: itemName.get(r.line.itemId) ?? null,
+        unitSymbol: unitSymbol.get(r.line.unitId) ?? null,
+      }))
     },
 
     async customerName(orgId, partyId, tx) {

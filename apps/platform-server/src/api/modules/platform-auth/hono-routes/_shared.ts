@@ -1,9 +1,15 @@
-import { createDomainErrorResponseSchema, createResponseSchema } from "@avuny/utils"
+import {
+  createDomainErrorResponseSchema,
+  createResponseSchema,
+} from "@avuny/utils"
 import type { z } from "@avuny/zod"
 import type { DB } from "@avuny/db"
 import type { createRequirePlatformAuth } from "../platform-auth.middleware.js"
 
-export const jsonOk = <T extends z.ZodTypeAny>(description: string, schema: T) => ({
+export const jsonOk = <T extends z.ZodTypeAny>(
+  description: string,
+  schema: T
+) => ({
   description,
   content: { "application/json": { schema: createResponseSchema(schema) } },
 })

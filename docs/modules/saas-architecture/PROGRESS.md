@@ -57,7 +57,7 @@ Each has a proposed default. "Blocks" says which phase cannot start without the 
 | Q8 | Enterprise | (a) Not self-serve in v1; an admin grants a plan and overrides by hand after a sales conversation; (b) build self-serve custom pricing | (a) (same as fixes plan D7). | S5 |
 | Q9 | Show locked modules in the sidebar with an upgrade prompt | (a) Yes, per module configurable; (b) never, hide them | (a), on for the main modules, because it is how customers discover paid modules. | S4 |
 | Q10 | Existing organizations at launch | (a) Keep them on a hidden Legacy all-access plan until you decide a date, then move them with notice; (b) move everyone to Free or a trial on launch day; (c) grandfather them on Pro forever | (a). Nothing changes for current users, and you choose the migration date and terms later. All current data so far is test data you control, so (b) is safe too if you prefer a clean start. | S2 |
-| Q11 | Trial rules | One trial per organization; question is whether one person creating a second organization gets another trial | One trial per organization, but a second trial for the same owner account is not allowed (tracked on the user). Stops trial farming. | S5 |
+| Q11 | Trial rules | One trial per organization; question is whether one person creating a second organization gets another trial | **Decided by owner (Nov 29): one trial per owner.** A second organization by the same owner gets no trial. Enforced in startSubscription via the owner's organizations. | S5 |
 | Q12 | Invoice numbering | (a) Provider-generated numbers; (b) our own per-organization sequence | (b) if the local processor is used (Egyptian tax invoices may need our own sequence, verify in S0-03), otherwise (a). | S6 |
 | Q13 | Cap on organizations one user may own | Highest cap among the user's organizations, Free default when none | As proposed in SPEC 2.5. | S3 |
 | Q14 | Backfill accounting when Accounting is turned on after Purchasing already ran | (a) Offer a one-time backfill; (b) never, start from the date it is enabled | (b) for v1. Backfill is a separate feature with its own risk. | S3 |
@@ -76,6 +76,8 @@ Each has a proposed default. "Blocks" says which phase cannot start without the 
 | Q22 | Admin app language | (a) English; (b) English and Arabic | (a) | none |
 | Q23 | Admin hostname | `admin.<your domain>` if you have a domain; otherwise a workers.dev subdomain for now | What domain should the product use? Needed for cookies, email links, provider webhooks. | A1 |
 | Q24 | Reminder channels | (a) Email through the existing messaging module; (b) also WhatsApp or SMS | (a) | A6 |
+| Q25 | Payment gateways | (a) One hardcoded gateway; (b) several gateways side by side, enabled and configured in the admin app, chosen at checkout | (b), owner decision 2026-11-29 (WhatsApp). Paymob first, Stripe second, manual transfer third | S6, A5 |
+| Q25b | Paid plan access: before or after payment | (a) Access when the buyer starts checkout; (b) access only after the payment is confirmed | **Decided by owner (Nov 30):** (b). A paid plan starts only when payment is confirmed (a gateway event or a billing admin confirming a bank transfer). | S6 |
 
 ### Landing site decisions (see `LANDING-SPEC.md`)
 | # | Decision | Options | Proposed default | Blocks |
@@ -128,10 +130,10 @@ Every task: "done when" is checkable. Every phase ends with a gate. Run `pnpm ty
 
 ### Phase S2: Entitlement core
 - [x] **S2-01** Contracts: plan, entitlement, snapshot, module-state schemas, error codes (contracts first, `z` from `@avuny/zod`). Done 2026-11-28: `packages/contracts/src/entitlement/` holds the shared vocabulary (entitlement kinds, module states per SPEC 3.3, access states per SPEC 3.2, subscription statuses per SPEC 3.1, billing intervals, `LIMIT_UNLIMITED`), the schemas (key format `module./feature./limit.` with kind-from-prefix, value-shape-by-kind plan entitlements, plans/prices/add-ons, owner switches, admin overrides, and the versioned snapshot with per-module resolution), and the eight SPEC 6.2 error codes. `@avuny/entitlements` now re-exports the kinds from contracts instead of redefining them.
-- [ ] **S2-02** DB schema and one migration: plans, plan_prices, plan_entitlements, addons, subscriptions tables (from the existing specs), organization_modules, overrides, organization_entitlements, `organizations.trial_used_at`, `limits_grace_until`. Money in minor units. Done when: migration applies on a clean database and on a copy of production data.
-- [ ] **S2-03** Resolver as a pure function with unit tests for R1 to R8 (AC1). Done when: tests pass.
-- [ ] **S2-04** Seed: catalog-validated plans per Q1 to Q3, plus `legacy` plan; assign `legacy` to every existing organization, and Free or Legacy by Q10 to new ones. Done when: seed is idempotent, unknown keys rejected (R6), AC6 suite passes.
-- [ ] **S2-05** Entitlement service and snapshot recompute inside transactions (R5), version bump, audit events (R22). Done when: unit and integration tests pass.
+- [~] **S2-02** DB schema and one migration: plans, plan_prices, plan_entitlements, addons, subscriptions tables (from the existing specs), organization_modules, overrides, organization_entitlements, `organizations.trial_used_at`, `limits_grace_until`. Money in minor units. Done when: migration applies on a clean database and on a copy of production data. Written 2026-11-28 (Refs #150, PR pending CI): migration `0038_billing_entitlement_schema` adds 10 tables under `packages/db/src/schema/billing/` (plans, plan_prices, plan_entitlements, addons, addon_prices, subscriptions with a partial unique index on live statuses, subscription_addons, organization_modules, organization_entitlement_overrides, organization_entitlements) and `organizations.trial_used_at` and `limits_grace_until`. `plan_versions` and `catalog_*` tables are left to A2-01. Tick when the migration is verified on a copy of production data.
+- [x] **S2-03** Resolver as a pure function with unit tests for R1 to R8 (AC1). Done when: tests pass. Done 2026-11-28 (Refs #151): `packages/entitlements/src/resolver.ts` `resolveEntitlements`, 31 unit tests in `resolver.test.ts` (plan, add-ons, overrides incl. expiry, module states and dependency chains, winding down, unknown keys and value shapes, access state passthrough). Pure: the caller supplies the plan entitlements (Free or legacy when no subscription, R8), `now`, the next version and the previous module states.
+- [x] **S2-04** Seed: catalog-validated plans per Q1 to Q3, plus `legacy` plan; assign `legacy` to every existing organization, and Free or Legacy by Q10 to new ones. Done when: seed is idempotent, unknown keys rejected (R6), AC6 suite passes. (Bot-002, PR: seed of the 4 system plans with module keys only until limits and features are enforceable (R7); migration 0039 puts existing organizations on legacy; new orgs are assigned at signup in S2-05/S2-06.)
+- [x] **S2-05** Entitlement service and snapshot recompute inside transactions (R5), version bump, audit events (R22). Done when: unit and integration tests pass. Done 2026-11-28 (Bot-002): `recomputeEntitlements` and `getEntitlementSnapshot` in `@avuny/entitlements`; new organizations get a Free snapshot at creation; audit rows `entitlement.recomputed`, `module_enabled`, `module_disabled`. Callers for subscription, add-on, override and switch changes wire it in S3 and the platform admin phases.
 - **Gate S2**: deployed to production with every organization on `legacy`; production smoke test shows no behavior change.
 
 ### Phase S3: Enforcement
@@ -144,23 +146,23 @@ Every task: "done when" is checkable. Every phase ends with a gate. Run `pnpm ty
 
 ### Phase S4: Module management UI and gating UI
 - [ ] **S4-01** `useEntitlement`, `<Gate>`, upgrade prompt, limit banner components. Done when: Storybook or e2e shows each.
-- [ ] **S4-02** Settings, Modules page with switches, dependency hints, wind-down copy (Q6). Done when: e2e switches a module off and on.
+- [~] **S4-02** Settings, Modules page with switches, dependency hints, wind-down copy (Q6). In review (2026-12-07, Bot-002): the switch routes on `organization_modules` (#978) and the Modules screen stacked on them (#980); switching a module off winds it down rather than deleting it, a refusal names the module that blocks it, and an integration test switches a module off and on through the route. Left: dependency hints in the UI and the staging journey.
 - [ ] **S4-03** Onboarding modules step (Q7). Done when: new org flow shows it and respects the choice.
-- [ ] **S4-04** Locked sidebar entries per Q9; en and ar strings; RTL screenshots (AC11).
+- [~] **S4-04** Locked sidebar entries per Q9; en and ar strings; RTL screenshots (AC11). In review (2026-12-07, Bot-002): the navigation resolver returns a destination whose module the plan excludes as `locked` when the catalog asks to show it (Q9) instead of hiding it, carries the cheapest public plan that includes the module for the upgrade prompt, and the web sidebar renders it; a switched-off suite offers none of its destinations. A Free organization therefore sees the paid suites, locked, rather than a shortened sidebar. Left: RTL screenshots (AC11).
 - **Gate S4**: owner can run the full journey on a staging organization: pick modules, hit a limit, see upgrade prompt.
 
 ### Phase S5: Subscriptions and lifecycle
-- [ ] **S5-01** Subscription state machine, access states (SPEC 3.2), grace and restricted behavior. Done when: AC7 passes with a fake provider.
-- [ ] **S5-02** Trials and trial eligibility (R21, Q11), downgrade preview and period-end downgrade (R17).
-- [ ] **S5-03** Admin back office: assign plan, grant override with reason and expiry (Q8), audit.
-- [ ] **S5-04** Scheduled jobs on Workers cron triggers: trial ending, grace expiry, entitlement drift check.
+- [x] **S5-01** Subscription state machine, access states (SPEC 3.2), grace and restricted behavior. Done when: AC7 passes with a fake provider.
+- [~] **S5-02** Trials and trial eligibility (R21, Q11), downgrade preview and period-end downgrade (R17).
+- [~] **S5-03** Admin back office: assign plan, grant override with reason and expiry (Q8), audit.
+- [x] **S5-04** Scheduled jobs on Workers cron triggers: trial ending, grace expiry, entitlement drift check.
 - **Gate S5**: plans can be assigned by hand and the full lifecycle runs with a fake provider. Requires S0-04.
 
 ### Phase S6: Payments
-- [ ] **S6-01** `BillingProvider` port, event ledger, ordering guard (R18, AC8).
-- [ ] **S6-02** First adapter per Q5 (default Stripe, fetch HTTP client, raw-body webhook route, test mode). Done when: AC12 passes in staging.
-- [ ] **S6-03** Invoices, credits, proration, numbering per Q12.
-- [ ] **S6-04** Second adapter (local processor) and manual bank transfer adapter, if chosen in Q5.
+- [x] **S6-01** `BillingProvider` port and `BillingProviderRegistry`, `payment_providers` table, per-provider price refs (`plan_price_provider_refs`), event ledger, ordering guard (R18, AC8). Gateways are data, enabled per environment (Q25).
+- [~] **S6-02** (shared plumbing done: gateway factory and registry, `/api/webhooks/:provider` raw-body route, Books `POST /billing/organizations/:id/checkout`, `fake` adapter, payment-ref settlement; Paymob and Stripe adapters done, unit-tested against documented payload shapes, not yet against live sandboxes; Fawry waits for the onboarding pack, whose card-page signature layout is not public) First adapter: Paymob (fetch HTTP client, raw-body webhook route, test mode), per PROVIDER-SPIKE.md and Q25. Done when: AC12 passes in staging.
+- [~] **S6-03** Invoices, credits, proration, numbering per Q12.
+- [ ] **S6-04** Second adapter: Stripe (needs a supported-country entity before live), and the manual bank transfer adapter. Done when: AC13 passes (two gateways enabled at once).
 - **Gate S6**: a real test-mode payment moves a staging organization from Free to Pro and back, with correct invoice and audit.
 
 ### Phase S7: Billing UI, pricing page, jobs
@@ -186,55 +188,65 @@ Spec: `PLATFORM-ADMIN-SPEC.md`. A1 needs Q15, Q16, Q18, Q23. Docs only so far.
 - **Gate A1**: the owner logs into the admin web, invites a second admin, who enrolls and logs in; every denial case tested.
 
 #### Phase A2: Plan and catalog configurator (needs S2 and Q20)
-- [ ] **A2-01** Catalog sync from code into `catalog_*` tables by seed, with display-field overrides kept (PAC7).
-- [ ] **A2-02** Plans CRUD, versions, drafts, publish with validation and dependency closure (PA-R8 to PA-R10, PAC5).
-- [ ] **A2-03** Matrix editor UI and per-plan prices and add-ons.
-- [ ] **A2-04** Impact preview, history, diff, rollback; propagation rules from Q20 (additions now, removals at renewal).
-- [ ] **A2-05** Public pricing preview; end-to-end check that a published plan changes a test organization's entitlements (PAC6).
+- [x] **A2-01** Catalog sync from code into `catalog_*` tables by seed, with display-field overrides kept (PAC7). Done 2026-11-29 (Bot-002): migration 0042 `catalog_modules`, `catalog_features`, `catalog_limits`; `syncCatalog` in `@avuny/entitlements` takes the code catalog as an argument and never overwrites display columns; dropped keys stay with `is_active = false`.
+- [~] **A2-02** Plans CRUD, versions, drafts, publish with validation and dependency closure (PA-R8 to PA-R10, PAC5). Schema part done 2026-11-29 (Bot-002): migration 0043 `plan_versions`, entitlements and prices hang off a version, `subscriptions.plan_version_id`; recompute uses the pinned or published version. Plans CRUD, publish validation and the API are next. Service part done 2026-11-29 (Bot-002): `createDraft`, `setDraftEntries`, `validateDraft`, `publishDraft`, `rollbackToVersion` in `@avuny/entitlements` (PA-R8 to PA-R10, history kept). Platform API routes done (A2-02, Bot-002): catalog, list, get, draft, validate, publish, rollback, each gated and audited. Matrix UI (A2-03) is next.
+- [~] **A2-03** Matrix editor UI and per-plan prices and add-ons. Matrix part done 2026-11-29 (Bot-002): plans list, plan editor (modules, features, limits from the catalog), save draft, check, publish with reason, history and rollback. Prices and add-ons editing are still open (S6/A5).
+- [~] **A2-04** Impact preview, history, diff, rollback; propagation rules from Q20 (additions now, removals at renewal). Propagation done 2026-11-29 (Bot-002): migration 0044 `subscriptions.pending_plan_version_id`; `propagatePublish`, `applyPendingAtRenewal`, `previewImpact` in `@avuny/entitlements`; recompute shows the more generous of pinned and pending. Impact preview route and UI, apply-now (publish_now permission plus reason) done in the follow-up PR; a per-version diff view is still open. Renewal flow (S5) must call `applyPendingAtRenewal`.
+- [~] **A2-05** Public pricing preview; end-to-end check that a published plan changes a test organization's entitlements (PAC6). Pricing preview done 2026-11-29 (Bot-002): `GET /platform-plans/pricing-preview` and the Pricing preview page. The org-entitlements end-to-end check (PAC6) is covered by `plan-propagation.int.test.ts`. Prices editing is still S6/A5.
 - **Gate A2**: the owner builds Free, Pro, Max in the panel, publishes, and a staging organization shows the right modules and limits.
 
 #### Phase A3: Sidebar, permissions, catalog viewer and overrides (after S1)
-- [ ] **A3-01** Read-only viewer for tenant modules, actions, sidebar tree and platform permissions, derived from the registry and seed.
-- [ ] **A3-02** Override storage and resolution order (override then registry) for labels, icons, order, hidden; tenant web reads them (PAC8, PA-R15).
-- [ ] **A3-03** Change request flow for default grants: diff view and exported seed patch, nothing applied silently.
+- [x] **A3-01** Read-only viewer for tenant modules, actions, sidebar tree and platform permissions, derived from the registry and seed.
+- [x] **A3-02** Override storage and resolution order (override then registry) for labels, icons, order, hidden and group assignment; tenant web reads them (PAC8, PA-R15). Module display name and description (en and ar) now have storage, resolution and API (migration 0096, audited, text only, no permission effect); the admin screen that edits them is the remaining slice.
+  - [x] storage (migration 0045), resolver, tenant sidebar applies it, platform API (list, set, remove, audited)
+  - [x] editor UI in the admin app (label en/ar, icon, order, hidden, reset)
+  - [x] group reassignment (#354)
+  - [x] module name and description overrides (migration 0096, platform API, admin screen: #844)
+- [x] **A3-03** Change request flow for default grants: diff view and exported seed patch, nothing applied silently.
+  - [x] pure diff, effective-permission delta and patch export (contracts), storage (migration 0046), platform API (list, create, export, close, audited)
+  - [x] admin app screen (Role defaults: per-role grants, propose, diff, export patch, close)
 - **Gate A3**: an override shows up in the tenant sidebar and is reversible; no permission was removed by any UI action.
 
 #### Phase A4: Organizations, users, subscriptions (needs S5)
-- [ ] **A4-01** Organization list and detail: plan, usage vs limits, module states, subscription timeline (PA-R13, PA-R14).
-- [ ] **A4-02** Organization actions: assign plan, overrides with reason and expiry, extend trial, suspend (audited).
-- [ ] **A4-03** Tenant users screens, migrated from the old `/admin` routes (suspend, reactivate, revoke sessions).
-- [ ] **A4-04** Subscriptions list and detail with cancel, resume, change.
+- [x] **A4-01** Organization list and detail: plan, usage vs limits, module states, subscription timeline (PA-R13, PA-R14). List, search, status filter, keyset pagination and read-only detail done 2026-11-29 (Bot-002); usage beside the limits (#862) and the subscription timeline (#863) landed 2026-12-06, closing the slice.
+- [x] **A4-02** Organization actions: assign plan, overrides with reason and expiry, extend trial, suspend (audited). Done 2026-12-06: plan assignment, overrides with reason and expiry, trial extension, and suspend/unsuspend (#865), each audited, proven end to end by the Gate A4 acceptance flow (#866).
+- [x] **A4-03** Tenant users screens, migrated from the old `/admin` routes (suspend, reactivate, revoke sessions).
+- [x] **A4-04** Subscriptions list and detail with cancel, resume, change.
 - **Gate A4**: support can look up a customer and fix a plan issue without database access.
 
 #### Phase A5: Payments and provider events (needs S6)
-- [ ] **A5-01** Payments, invoices, refunds with reasons and idempotency (PA-R12).
-- [ ] **A5-02** Manual bank transfer confirmation flow.
-- [ ] **A5-03** Provider event ledger viewer with safe replay and secret redaction (PA-R11, PAC12).
-- **Gate A5**: a failed payment and a refund are handled entirely from the panel in staging.
+- [x] **A5-01** Payments, invoices, refunds with reasons and idempotency (PA-R12). On dev: payments list with a status filter, confirm or reject a manual transfer with a reason, refund with a reason and a client idempotency key (ledger only), CSV export and per-currency metrics; invoices list and void with a reason. 2026-12-06 (Bot-002): the gateway's failure reason is kept on the payment (`meta.providerFailure`) and returned on the payment row, and the line shows only when the gateway gave one; the text is third-party input, so it is bounded to 300 characters, flattened to one line and stripped of credential-shaped text on the way in (`sanitizeFailureReason` in `packages/entitlements/src/billing/provider-failure.ts`), and the ledger payload view caps long strings the same way; the list pages with a keyset cursor on `(createdAt, id)` and searches by organization name or code (PA-R13). Proven at the route level by the Gate A5 acceptance case below. One item is still open and tracked here and on #155: mapping each gateway's own failure text onto the event (Stripe `last_payment_error.message`, Paymob's transaction failure message) with a test per gateway, which waits on the owner's provider accounts (AC12/AC13).
+- [x] **A5-02** Manual bank transfer confirmation flow.
+- [x] **A5-04** Payment gateways screen: enable or disable per environment, countries and currencies, order, credential status and rotation (Q25).
+- [x] **A5-03** Provider event ledger viewer with safe replay and secret redaction (PA-R11, PAC12). Done 2026-12-06 (Bot-002 verification): the payments screen lists the ledger with an outcome filter, shows each payload with the secret redacted server-side (`redact.ts`), and offers replay for failed and unmatched events only, under `replay:platform-provider-event`.
+- **Gate A5**: a failed payment and a refund are handled entirely from the panel in staging. Proven at the route level on dev, 2026-12-06 (Bot-002), by `platform-payment.routes.int.test.ts` > "Gate A5 acceptance (panel only)": a confirmed payment makes the subscription live, a declined checkout fails the payment and the panel returns the gateway's reason, a failed renewal moves the subscription to `past_due`, the admin voids the failed invoice with a reason, and the money that arrived is refunded once under its idempotency key with a repeat that changes nothing. The gate itself stays open until the staging leg runs against real gateways, which waits on the owner's provider accounts (AC12/AC13).
 
 #### Phase A6: Jobs and reminders (dispatcher can start after A1)
-- [ ] **A6-01** Tick dispatcher, `scheduled_jobs`, runs, locks, parameter validation (PAC9).
-- [ ] **A6-02** Built-in jobs from PLATFORM-ADMIN-SPEC 7.2 (those whose dependencies exist), each idempotent.
-- [ ] **A6-03** Templates with variables, preview, test send, locale choice, notification log (PAC10).
-- [ ] **A6-04** Jobs screens: list, enable, schedule, parameters, run now, history, failures on the dashboard.
+- [x] **A6-01** Tick dispatcher, `scheduled_jobs`, runs, locks, parameter validation (PAC9).
+- [~] **A6-02** Built-in jobs from PLATFORM-ADMIN-SPEC 7.2 (those whose dependencies exist), each idempotent. Done: lifecycle sweep, override.expiry, trial.ending_reminder, subscription.renewal_reminder, payment.failed_dunning (2026-11-30: `payment.failed` template at configured day offsets after the failure, until grace ends; steps and link are job parameters in the admin app), `usage.limit_warning` (2026-12-07, Bot-002: a daily job that reads the organization's real usage counters, warns the owner once per period per limit at or over the job's percentage through the `usage.limit_warning` template, and skips limits it has no counter for), and `entitlement.drift_check` plus `invite.cleanup` (both on `dev` in `platform-job.maintenance.ts`, registered in the registry and covered by `platform-job.maintenance.int.test.ts`: the drift check recomputes each organization at its stored snapshot's `computedAt` and reports mismatches without repairing them, so a missing recompute stays visible; invite cleanup expires lapsed tenant invitations and deletes lapsed admin ones). Left: provider.reconcile, which waits on the owner's provider accounts (same prerequisite as AC12/AC13); and subscription.period_end_changes, which waits on the Q20 plan-versioning migration. Corrected 2026-12-09: this line still listed drift_check and invite.cleanup as outstanding, and both were already merged and tested.
+- [x] **A6-03** Templates with variables, preview, test send, locale choice, notification log (PAC10).
+- [x] **A6-04** Jobs screens: list, enable, schedule, parameters, run now, history, failures on the dashboard.
 - **Gate A6**: a trial-ending reminder reaches a staging owner exactly once, in the right language.
 
 #### Phase A7: Hardening and migration
-- [ ] **A7-01** Dashboard metrics, CSV exports, audit viewer.
-- [ ] **A7-02** Separate Postgres role for the platform Worker and read-only grants for the tenant Worker on plan and catalog tables (PAC13), if Q15 is option (a).
+- [x] **A7-01** Dashboard metrics, CSV exports, audit viewer. All three are on `dev`: the dashboard screen (`apps/platform-web/src/features/platform-dashboard-module/dashboard.tsx`) shows MRR, active subscriptions, trials running/ended/converted, churn ended/base/rate, failed payments, renewals and job state from `GET /platform-dashboard`; the audit viewer (`platform-audit-module/audit-log.tsx`) filters by whole local days and exports CSV through `/platform-audit-export` (#903); the CSV exports are the subscriptions export (#904) and the payments report (`platform-payment.report.ts`). Marked done 2026-12-09 by Bot-002 after reading the code, not the issue states: the box was unticked while all of it had merged.
+- [~] **A7-02** Separate Postgres role for the platform Worker and read-only grants for the tenant Worker on plan and catalog tables (PAC13), if Q15 is option (a). Written, nothing applied (2026-12-07, Bot-002): `platform_app` in `docs/ops/platform-runbook.md`, `books_app` in `packages/db/ops/books-app-role.sql`, and the read-only check that covers both in `packages/db/ops/role-verify.sql`. Left: the owner runs both role files and points the Workers at the new URLs.
 - [ ] **A7-03** Remove the old `/admin` routes and `platform_role` usage after a parallel-run period (Q19).
-- [ ] **A7-04** Optional network guard (Q17), runbook, secret rotation procedure, backup admin recovery procedure.
+- [~] **A7-04** Optional network guard (Q17), runbook, secret rotation procedure, backup admin recovery procedure. Written (2026-12-07, Bot-002): runbook with DB roles, rotation table and backup admin recovery in `docs/ops/platform-runbook.md`; the guard design in `docs/ops/platform-network-guard.md`, which changes nothing and shows Access does not need a custom domain while an IP allowlist does. Left: Q17's mechanism decision, and the guard itself once the owner picks one.
 - **Gate A7**: old admin removed, security checklist signed by the owner.
 
 #### Phase A8: Landing content editor (needs A2; spec `LANDING-SPEC.md`)
 - [ ] **A8-01** Schema and routes: site_pages, site_blocks, site_media, site_settings, site_content_versions, plan_marketing, site_matrix_rows; media upload to R2 with required alt text.
-- [ ] **A8-02** Content editor UI for typed blocks, settings, media library, matrix row picker, plan marketing fields, localized fields with missing-locale warnings.
-- [ ] **A8-03** Publish validation (LR1 to LR7), immutable snapshots, rollback, public read API with caching (LAC3, LAC7, LAC9).
+  - [x] **A8-01a** Schema and migration (`0100_site_content`): the seven tables plus the shared `LocalizedText` / `SiteSeo` shapes in `@avuny/contracts/platform-admin`.
+  - [ ] **A8-01b** Media upload route and R2 binding. Parked on the image-variant decision (Cloudflare Images or WASM variants in the Worker); the public media hostname goes with Q17.
+  - [x] **A8-01c** Block schemas and page/block/settings/matrix routes on the existing `platform-site` resource. Done: the typed, versioned settings document (key `site`, version 1, in `@avuny/contracts/platform-admin`) and its read and write routes (#947); the typed block schemas (#907); the page, block, settings and matrix-row routes (#909). All on `dev`; the route list is in `apps/platform-server/src/api/modules/platform-site/hono-routes/index.ts`.
+- [~] **A8-02** Content editor UI for typed blocks, settings, media library, matrix row picker, plan marketing fields, localized fields with missing-locale warnings. On `dev` (2026-12-09): the settings screen at `/site/settings` covering brand, contact, navigation, social links and footer columns with their links, every list adding, removing and reordering with up and down buttons and stopping at the contract's own limit (#977, plus the ordered lists stacked on it); the publish panel with the version list, publish and rollback at `/site/versions` (#960); the block editor screens, editor, block forms and rich text (#932, #934, #936); the plan marketing fields with the LR8 bullet rule in publish validation (#993); the comparison matrix screen (#940); the missing-locale warnings, which name the locales a field still has no text in and count them the way LR1 does (#1149); and the settings forms bounded at a readable column, with the block rows in the same column as their fields (#1150, #1156). Left: the media library, which waits on A8-01b.
+- [~] **A8-03** Publish validation (LR1 to LR6 and LR8; LR7 is the recompute), immutable snapshots, rollback, public read API with caching (LAC3, LAC7, LAC9). Done (2026-12-07, Bot-002): the version list, publish and rollback on dev (#923). Also on `dev`: the public read API with ETag and the snapshot recompute (#926), and the plan marketing fields with the LR8 bullet rule (#993).
 - **Gate A8**: owner edits a headline, an image and the matrix in the admin, publishes, and the public API returns it.
 
 ### Landing track (`apps/landing`, Next.js)
 #### Phase L1: Scaffold
-- [ ] **L1-01** `apps/landing` with AGENTS.md, Next.js static export, Tailwind 4, locale routes, fixture snapshot, build and typecheck in CI (no deploy).
+- [ ] **L1-01** `apps/landing` with AGENTS.md, Next.js static export, Tailwind 4, locale routes, fixture snapshot, build and typecheck in CI (no deploy). **Blocked on an owner decision (2026-12-07, Bot-002):** `apps/landing` on dev is already a Payload CMS site with its own PostgreSQL and server mode (#331), while this spec has no CMS and renders a published snapshot from the admin. Which content source wins decides whether L1 is a scaffold, a hybrid or a removal. Options and recommendation on #158 (comment 7492550583), short entry on #479 (comment 7492552917).
 - [ ] **L1-02** Content loader with schema validation and a clear failure when the snapshot is invalid (LAC8).
 - **Gate L1**: `pnpm turbo run typecheck build` passes with the fixture; nothing deployed.
 
@@ -300,3 +312,5 @@ Spec: `PLATFORM-ADMIN-SPEC.md`. A1 needs Q15, Q16, Q18, Q23. Docs only so far.
 | 2026-11-28 | S1-02 | server `vitest run --project unit src/api/modules/module-deps.test.ts`; contracts `build`+`test`; server `tsc --noEmit` | 4/4 pass: every module dir classified; all 136 scanned import edges between product modules declared as dependsOn or softDependsOn; soft edges carry reasons; hard graph acyclic (also enforced at catalog load) |
 | 2026-11-28 | S1-03 | broke `organization.product` to an unknown key, ran contracts `vitest` + `tsc`, reverted | catalog load-time guard throws "names unknown product module"; tsc errors on the unknown key; unmapped server dirs fail the scan test; CI unit job runs both on every PR |
 | 2026-11-28 | S2-01 | contracts `build` + `vitest run`; entitlements `build` + `test`; server and platform-server `tsc --noEmit` | contracts build and export (`@avuny/contracts/entitlement`); 307 contract tests pass incl. key format, value-shape-by-kind, exhaustive snapshot modules and the 8 error codes; both servers typecheck |
+
+- Feature entitlements (features vs permissions, three states, candidate registry, rules, starter matrix, open decisions): `FEATURES-SPEC.md`. Draft, no code.

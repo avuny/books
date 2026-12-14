@@ -79,7 +79,7 @@ export function createVendorPaymentService(deps: VendorPaymentServiceDeps) {
       if (r.bill.partyId !== partyId) return failWith(Err.VENDOR_PAYMENT_BILL_SUPPLIER_MISMATCH)
       const amount = BigInt(input.amountMinor)
       if (amount <= 0n) return failWith(Err.VENDOR_PAYMENT_AMOUNT_NOT_POSITIVE)
-      if (amount > BigInt(r.bill.totalAmount) - BigInt(r.paidAmount)) return failWith(Err.VENDOR_PAYMENT_EXCEEDS_OUTSTANDING)
+      if (amount > BigInt(r.bill.totalAmount) - BigInt(r.bill.withheldAmount ?? 0) - BigInt(r.paidAmount) - BigInt(r.creditedAmount ?? 0)) return failWith(Err.VENDOR_PAYMENT_EXCEEDS_OUTSTANDING)
       currency ||= r.bill.currency
       built.push({ vendorBillId: r.bill.id, allocatedAmount: Number(amount) })
     }
@@ -93,26 +93,52 @@ export function createVendorPaymentService(deps: VendorPaymentServiceDeps) {
       if (!supplier.ok) return failWith(supplierErrors[supplier.reason])
       const built = await buildAllocations(orgId, input.partyId, input.allocations, {})
       if (!built.success) return built
+      if (input.paymentAccountId && deps.paymentAccounts) {
+        const valid = await deps.paymentAccounts.validate(orgId, {
+          accountId: input.paymentAccountId,
+          method: input.method,
+        })
+        if (!valid.ok) return failWith(Err.VENDOR_PAYMENT_PAYMENT_ACCOUNT_INVALID)
+      }
 
-      let createdId: string | null = null
-      for (let attempt = 0; attempt < 5 && !createdId; attempt++) {
-        const inserted = await repo.insertAggregate(
-          orgId,
-          {
-            number: formatVendorPaymentNumber((await repo.maxNumberSuffix(orgId)) + 1),
-            partyId: input.partyId,
-            paymentDate: input.paymentDate,
-            method: input.method,
-            referenceNumber: input.referenceNumber?.trim() || null,
-            currency: built.data.currency,
-            amount: built.data.amount,
-            notes: input.notes ?? null,
-            status: "DRAFT",
-            createdBy: actorId,
-          },
-          built.data.allocations
-        )
-        if (inserted.ok) createdId = inserted.row.id
+      // The payment and its quota unit are written in one transaction, so a refused or failed
+      // create never consumes quota (DOCUMENT-QUOTAS.md, rule 8).
+      class QuotaRefused extends Error {}
+      const insertWithQuota = async (t: Tx | undefined): Promise<string | null> => {
+        let id: string | null = null
+        for (let attempt = 0; attempt < 5 && !id; attempt++) {
+          const inserted = await repo.insertAggregate(
+            orgId,
+            {
+              number: formatVendorPaymentNumber((await repo.maxNumberSuffix(orgId, t)) + 1),
+              partyId: input.partyId,
+              paymentDate: input.paymentDate,
+              method: input.method,
+              referenceNumber: input.referenceNumber?.trim() || null,
+              paymentAccountId: input.paymentAccountId ?? null,
+              currency: built.data.currency,
+              amount: built.data.amount,
+              notes: input.notes ?? null,
+              status: "DRAFT",
+              createdBy: actorId,
+            },
+            built.data.allocations,
+            t
+          )
+          if (inserted.ok) id = inserted.row.id
+        }
+        if (id && deps.quota && t) {
+          const q = await deps.quota.consume(t, { orgId, documentId: id })
+          if (!q.ok) throw new QuotaRefused()
+        }
+        return id
+      }
+      let createdId: string | null
+      try {
+        createdId = deps.quota ? await repo.transaction((t) => insertWithQuota(t)) : await insertWithQuota(undefined)
+      } catch (err) {
+        if (err instanceof QuotaRefused) return failWith(Err.VENDOR_PAYMENT_LIMIT_REACHED)
+        throw err
       }
       if (!createdId) return failWith(Err.VENDOR_PAYMENT_NUMBER_TAKEN)
       await audit(orgId, actorId, VENDOR_PAYMENT_AUDIT_EVENTS.CREATED, createdId)
@@ -141,6 +167,18 @@ export function createVendorPaymentService(deps: VendorPaymentServiceDeps) {
       if (input.method) patch.method = input.method
       if (input.referenceNumber !== undefined) patch.referenceNumber = input.referenceNumber?.trim() || null
       if (input.notes !== undefined) patch.notes = input.notes
+      if (input.paymentAccountId !== undefined) patch.paymentAccountId = input.paymentAccountId
+      const effectiveAccountId =
+        input.paymentAccountId !== undefined
+          ? input.paymentAccountId
+          : current.row.paymentAccountId
+      if (effectiveAccountId && deps.paymentAccounts) {
+        const valid = await deps.paymentAccounts.validate(orgId, {
+          accountId: effectiveAccountId,
+          method: input.method ?? current.row.method,
+        })
+        if (!valid.ok) return failWith(Err.VENDOR_PAYMENT_PAYMENT_ACCOUNT_INVALID)
+      }
       let newAllocations: NewAllocation[] | null = null
       if (input.allocations) {
         const built = await buildAllocations(orgId, current.row.partyId, input.allocations, { excludePaymentId: id })
@@ -196,6 +234,7 @@ export function createVendorPaymentService(deps: VendorPaymentServiceDeps) {
               event: "supplier_payment",
               amountMinor: String(built.data.amount),
               method: current.row.method,
+              ...(current.row.paymentAccountId ? { paymentAccountId: current.row.paymentAccountId } : {}),
               sourceId: current.row.id,
               sourceRef: current.row.number,
               date: current.row.paymentDate,

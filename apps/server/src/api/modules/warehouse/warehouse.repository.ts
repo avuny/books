@@ -100,6 +100,16 @@ export function createWarehouseRepository({ db }: { db: DB }) {
       return row ?? null
     },
 
+    /** Natural key lookup for the importer: a warehouse by code, case-insensitive like ux_warehouse_org_code. */
+    async findByCode(orgId: string, code: string, tx?: Tx): Promise<Warehouse | null> {
+      const [row] = await exec(tx)
+        .select()
+        .from(warehouses)
+        .where(and(eq(warehouses.orgId, orgId), sql`lower(${warehouses.code}) = lower(${code.trim()})`))
+        .limit(1)
+      return row ?? null
+    },
+
     async findDefault(orgId: string, tx?: Tx): Promise<Warehouse | null> {
       const [row] = await exec(tx)
         .select()

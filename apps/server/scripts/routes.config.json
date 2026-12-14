@@ -2,11 +2,13 @@
   "admin": "/admin",
   "auth": "/auth",
   "geo": "/geo",
+  "navigation": "/organizations",
   "organization": "/organizations",
   "organization-invitation": "/organization-invitations",
   "organization-user": "/organization-users",
   "otp": "/otp",
   "role": "/roles",
+  "self-service": "/self-service",
   "sidebar": "/sidebar",
   "users": "/users"
 }

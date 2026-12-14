@@ -1,0 +1,17 @@
+{
+  "errors": {
+    "HR_REPORT_FORBIDDEN": "You do not have access to this report.",
+    "HR_REPORT_INVALID_PERIOD": "The period is not valid.",
+    "HR_REPORT_INVALID_STATE": "This report cannot be opened in its current state.",
+    "HR_REPORT_MODULE_DISABLED": "HR reports is not enabled for your organization.",
+    "HR_REPORT_NOT_FOUND": "Report not found.",
+    "HR_REPORT_PERIOD_TOO_LONG": "The period is too long for this report.",
+    "HR_REPORT_SNAPSHOT_FORBIDDEN": "You do not have access to snapshots.",
+    "HR_REPORT_SNAPSHOT_INVALID_MONTH": "Choose a valid month to capture.",
+    "HR_REPORT_SNAPSHOT_INVALID_STATE": "This snapshot cannot be captured in its current state.",
+    "HR_REPORT_SNAPSHOT_MODULE_DISABLED": "HR reports is not enabled for your organization.",
+    "HR_REPORT_SNAPSHOT_NOT_FOUND": "Snapshot not found.",
+    "HR_REPORT_SOURCE_MODULE_DISABLED": "The module this report reads from is not enabled.",
+    "HR_REPORT_SOURCE_UNAVAILABLE": "This report is not available yet."
+  }
+}

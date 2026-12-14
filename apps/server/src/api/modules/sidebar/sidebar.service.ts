@@ -1,6 +1,13 @@
 import { ok, type Result } from "@avuny/utils"
+import { getEntitlementSnapshot } from "@avuny/entitlements"
 import {
+  applySidebarOverrides,
   getSidebarLabels,
+  type ModuleState,
+  type ProductModuleKey,
+  PRODUCT_MODULES,
+  SYSTEM_PLANS,
+  type SidebarOverride,
   SIDEBAR_TREE,
   type SidebarDto,
   type SidebarItemDto,
@@ -51,10 +58,37 @@ const OPTIONS = SIDEBAR_TREE.flatMap((heading) =>
     .map((option) => ({ heading: heading.name, option }))
 )
 
+/** The cheapest public system plan that includes a module, for the upgrade prompt. */
+const planIncluding = (module: ProductModuleKey): string | undefined =>
+  [...SYSTEM_PLANS]
+    .filter(
+      (plan) =>
+        plan.isPublic &&
+        (plan.modules as readonly ProductModuleKey[]).includes(module)
+    )
+    .sort((a, b) => a.tier - b.tier)[0]?.name
+
 export interface SidebarServiceDeps {
-  repository: Pick<SidebarRepository, "listActiveCatalog">
+  repository: Pick<SidebarRepository, "listActiveCatalog"> &
+    Partial<Pick<SidebarRepository, "listOverrides">>
   gate: SidebarPermissionGate
   cache?: SidebarCache
+  /**
+   * Optional module gate (lead deps.ts pattern: entitlement snapshot module
+   * states). When absent, no option is hidden on module state — the pre-CRM
+   * permission-only behaviour. The default service wires the real gate.
+   */
+  modules?: SidebarModuleGate
+}
+
+/**
+ * Service-level module gate (lead ModuleGate shape): the entitlement
+ * snapshot's module states for one organization.
+ */
+export interface SidebarModuleGate {
+  getModuleStates(
+    orgId: string
+  ): Promise<Partial<Record<ProductModuleKey, ModuleState>>>
 }
 
 export interface GetSidebarInput {
@@ -68,6 +102,7 @@ export function createSidebarService({
   repository,
   gate,
   cache = new DummyCache(),
+  modules,
 }: SidebarServiceDeps) {
   /** Headings/options rarely change, so the catalog (not the per-user result) is cached. */
   async function loadCatalog(): Promise<SidebarCatalogRow[]> {
@@ -92,6 +127,12 @@ export function createSidebarService({
    *    them; the database only supplies ids and the active flag (a row the registry no
    *    longer knows is ignored until the next seed removes it);
    *  - an option is kept if the user holds at least one of its module's grantable actions;
+   *  - an option whose registry entry sets `requiresModuleEnabled` is also kept only
+   *    when its product module is "enabled" for the organization (lead SPEC §B:
+   *    "Lead entries MUST NOT render when the module is disabled"). Every non-core
+   *    option sets the flag (#986): the server enforces the module gate on those
+   *    routes, so the entry must not offer a screen whose writes are refused.
+   *    Core options omit it and keep the permission-only behaviour;
    *  - a heading is kept only if at least one of its options is kept.
    */
   async function getForUser({
@@ -107,16 +148,46 @@ export function createSidebarService({
       return row ? [{ heading, option, row }] : []
     })
 
+    // One permission resolution for the whole request (#1442): the gate reads the caller's
+    // effective permissions once and answers every candidate option from that, instead of
+    // asking the database once per option.
     const subject = { userId, orgId }
-    const allowed = await Promise.all(
-      candidates.map(({ option }) => gate.hasAny(subject, option.permissionKeys))
+    const allowed = await gate.filterAllowed(
+      subject,
+      candidates.map(({ option }) => option.permissionKeys)
     )
+
+    // Module states are read once, and only when a candidate option requires them.
+    let moduleStates: Partial<Record<ProductModuleKey, ModuleState>> | null =
+      null
+    if (
+      modules &&
+      candidates.some(({ option }) => option.requiresModuleEnabled)
+    ) {
+      moduleStates = await modules.getModuleStates(orgId)
+    }
 
     const labels = getSidebarLabels(lang)
     const items = new Map<string, SidebarItemDto>()
 
     candidates.forEach(({ heading, option, row }, i) => {
       if (!allowed[i]) return
+      // No gate wired (unit tests, non-default services): permission-only
+      // behaviour, nothing is hidden on module state.
+      let locked: { module: string; plan?: string } | undefined
+      if (
+        option.requiresModuleEnabled &&
+        moduleStates !== null &&
+        moduleStates[option.product] !== "enabled"
+      ) {
+        const state = moduleStates[option.product]
+        // A module the plan does not include is shown locked when the catalog asks for it (Q9), so
+        // an owner can see the suite exists and what would unlock it. An entitled module the owner
+        // switched off is a choice, not an advert, so it stays hidden.
+        if (state !== "locked" || !PRODUCT_MODULES[option.product].showLocked)
+          return
+        locked = { module: option.product, plan: planIncluding(option.product) }
+      }
 
       let item = items.get(row.headingId)
       if (!item) {
@@ -136,11 +207,20 @@ export function createSidebarService({
         label: labels.options[option.name],
         icon: row.optionIcon,
         path: row.optionPath,
+        ...(locked ? { locked } : {}),
       })
     })
 
+    // Override then registry (A3-02). Presentation only, applied after the permission gate.
+    let overrides: SidebarOverride[] = []
+    try {
+      overrides = (await repository.listOverrides?.()) ?? []
+    } catch {
+      // a broken override read must never hide the sidebar; fall back to the registry
+    }
+
     return ok({
-      data: [...items.values()],
+      data: applySidebarOverrides([...items.values()], overrides, lang),
       msg: "Sidebar retrieved successfully",
     })
   }
@@ -155,11 +235,22 @@ export function createSidebarService({
 
 export type SidebarService = ReturnType<typeof createSidebarService>
 
+/** Dashboard-pattern module gate: entitlement snapshot module states. */
+const moduleGate: SidebarModuleGate = {
+  async getModuleStates(orgId) {
+    const snapshot = await getEntitlementSnapshot(db, orgId)
+    return Object.fromEntries(
+      Object.entries(snapshot.modules).map(([key, value]) => [key, value.state])
+    ) as Partial<Record<ProductModuleKey, ModuleState>>
+  },
+}
+
 export function createDefaultSidebarService(): SidebarService {
   return createSidebarService({
     repository: createSidebarRepository({ db }),
     gate: createPermissionCheckerGate(),
     cache: new DummyCache(),
+    modules: moduleGate,
   })
 }
 

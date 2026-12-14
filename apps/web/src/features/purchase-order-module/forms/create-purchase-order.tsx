@@ -21,7 +21,8 @@ import {
   type PurchaseOrderFormLine,
   type PurchaseOrderFormValues,
 } from "../build-payload"
-import { bpsToPercent, currencyDigits, fromMinorUnits } from "../lib"
+import { bpsToPercent, currencyDigits, fromMinorUnits, isAutoPrice, pickUnitPrice, type ItemUnitPrices } from "../lib"
+import { useTaxCodes } from "@/features/tax-module/tax-api"
 import type { PurchaseOrderDto } from "../types"
 import {
   fetchItemUnits,
@@ -46,6 +47,7 @@ const blankLine = (locationId = ""): PurchaseOrderFormLine => ({
   discountAmount: "0",
   discountRate: "0",
   taxRate: "0",
+  taxCodeId: "",
   expectedDeliveryDate: "",
   notes: "",
 })
@@ -78,10 +80,15 @@ function orderToFormValues(order: PurchaseOrderDto): PurchaseOrderFormValues {
       discountAmount: fromMinorUnits(l.discountAmount, digits),
       discountRate: bpsToPercent(l.discountRateBps),
       taxRate: bpsToPercent(l.taxRateBps),
+      taxCodeId: l.taxCodeId ?? "",
       expectedDeliveryDate: l.expectedDeliveryDate ?? "",
       notes: l.notes ?? "",
     })),
   }
+}
+
+function toPrices(d: { baseUnitId: string; costPrice: string | null; unitCostPrices: Record<string, string> }): ItemUnitPrices {
+  return { baseUnitId: d.baseUnitId, costPrice: d.costPrice, byUnit: d.unitCostPrices }
 }
 
 export function CreatePurchaseOrder({ orgId, order, onCreated, onCancel }: Props) {
@@ -92,6 +99,11 @@ export function CreatePurchaseOrder({ orgId, order, onCreated, onCancel }: Props
   const paymentTerms = usePaymentTermOptions(orgId)
   const { options: warehouseOptions } = useWarehouseOptions(orgId)
   const defaults = usePurchaseOrderDefaults(orgId)
+  const { codes: taxCodes } = useTaxCodes(orgId)
+  const purchaseCodes = useMemo(
+    () => taxCodes.filter((c) => c.status === "ACTIVE" && (c.direction === "PURCHASES" || c.direction === "BOTH")),
+    [taxCodes]
+  )
   const createMutation = useCreatePurchaseOrderMutation(orgId)
   const confirmMutation = useConfirmPurchaseOrderMutation(orgId)
   const updateMutation = useUpdatePurchaseOrderMutation(orgId)
@@ -99,6 +111,7 @@ export function CreatePurchaseOrder({ orgId, order, onCreated, onCancel }: Props
 
   const [serverError, setServerError] = useState<string | null>(null)
   const [unitMap, setUnitMap] = useState<Record<string, { value: string; label: string }[]>>({})
+  const [priceMap, setPriceMap] = useState<Record<string, ItemUnitPrices>>({})
 
   const form = useForm<PurchaseOrderFormValues>({
     defaultValues: order ? orderToFormValues(order) : {
@@ -126,10 +139,28 @@ export function CreatePurchaseOrder({ orgId, order, onCreated, onCancel }: Props
   useEffect(() => {
     if (!order) return
     const ids = [...new Set(order.lines.map((l) => l.itemId))]
-    void Promise.all(ids.map((id) => fetchItemUnits(orgId, id).then((d) => [id, d.units] as const))).then(
-      (pairs) => setUnitMap(Object.fromEntries(pairs))
-    )
+    void Promise.all(ids.map((id) => fetchItemUnits(orgId, id).then((d) => [id, d] as const))).then((pairs) => {
+      setUnitMap(Object.fromEntries(pairs.map(([id, d]) => [id, d.units])))
+      setPriceMap(Object.fromEntries(pairs.map(([id, d]) => [id, toPrices(d)])))
+    })
   }, [order, orgId])
+
+  // When the unit of a line changes, follow the item's price for that unit
+  // (unless the user typed their own price).
+  useEffect(() => {
+    const sub = form.watch((values, { name }) => {
+      const m = /^lines\.(\d+)\.unitId$/.exec(name ?? "")
+      if (!m) return
+      const line = values.lines?.[Number(m[1])]
+      if (!line?.itemId || !line.unitId) return
+      const prices = priceMap[line.itemId]
+      const next = pickUnitPrice(prices, line.unitId)
+      if (next && isAutoPrice(prices, line.unitPrice)) {
+        form.setValue(`lines.${Number(m[1])}.unitPrice`, next)
+      }
+    })
+    return () => sub.unsubscribe()
+  }, [form, priceMap])
 
   // Fields that default from the server/org (today, first warehouse) are applied at submit if left blank.
   const submit = (confirm: boolean) =>
@@ -178,6 +209,7 @@ export function CreatePurchaseOrder({ orgId, order, onCreated, onCancel }: Props
     if (!itemId) return
     const details = await fetchItemUnits(orgId, itemId)
     setUnitMap((m) => ({ ...m, [itemId]: details.units }))
+    setPriceMap((m) => ({ ...m, [itemId]: toPrices(details) }))
     // Default the unit price from the item's cost price, unless the user already typed one.
     const typed = form.getValues(`lines.${index}.unitPrice`)
     if (details.costPrice && (!typed || Number(typed) === 0)) {
@@ -358,15 +390,42 @@ export function CreatePurchaseOrder({ orgId, order, onCreated, onCancel }: Props
                     )}
                   </fieldset>
                 </div>
-                <div className="sm:col-span-3">
-                  <InputField
-                    control={form.control}
-                    name={`lines.${index}.taxRate` as const}
-                    copy={{ label: t("form.taxRate") }}
-                    type="text"
-                    disabled={disabled}
-                  />
-                </div>
+                {purchaseCodes.length > 0 || (line as PurchaseOrderFormLine | undefined)?.taxCodeId ? (
+                  <div className="sm:col-span-3">
+                    <label className="flex flex-col gap-1 text-sm">
+                      <span className="text-muted-foreground">{t("form.taxCode")}</span>
+                      <select
+                        className="h-9 rounded-md border bg-background px-2 text-sm"
+                        key={purchaseCodes.length}
+                        data-testid={`line-tax-code-${index}`}
+                        disabled={disabled}
+                        {...form.register(`lines.${index}.taxCodeId` as const, {
+                          onChange: (e) => {
+                            if (e.target.value) form.setValue(`lines.${index}.taxRate` as const, "0")
+                          },
+                        })}
+                      >
+                        <option value="">{t("form.taxCodeNone")}</option>
+                        {purchaseCodes.map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.code}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  </div>
+                ) : null}
+                {(line as PurchaseOrderFormLine | undefined)?.taxCodeId ? null : (
+                  <div className="sm:col-span-3">
+                    <InputField
+                      control={form.control}
+                      name={`lines.${index}.taxRate` as const}
+                      copy={{ label: t("form.taxRate") }}
+                      type="text"
+                      disabled={disabled}
+                    />
+                  </div>
+                )}
               </>
             )
           }}
@@ -384,7 +443,7 @@ export function CreatePurchaseOrder({ orgId, order, onCreated, onCancel }: Props
             loadingLabel={isEdit ? t("form.updating") : t("form.saving")}
           />
           {isEdit ? null : (
-            <Button type="button" className="flex-1" disabled={pending} onClick={submit(true)}>
+            <Button loading={pending} type="button" className="flex-1" disabled={pending} onClick={submit(true)}>
               {t("form.saveConfirm")}
             </Button>
           )}

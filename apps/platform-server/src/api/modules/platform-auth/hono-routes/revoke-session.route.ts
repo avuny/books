@@ -6,7 +6,12 @@ import { PlatformAuthErrorCode as Code } from "@avuny/contracts/platform-admin"
 import { platformAuthErrorsHttpMap as errors } from "../platform-auth.errors.js"
 import { revokeSession } from "../platform-auth.service.js"
 import { getRequestContext } from "../platform-auth.middleware.js"
-import { honoPath, jsonError, jsonOk, type PlatformAuthRouteDeps } from "./_shared.js"
+import {
+  honoPath,
+  jsonError,
+  jsonOk,
+  type PlatformAuthRouteDeps,
+} from "./_shared.js"
 
 const errorMap = {
   [Code.UNAUTHENTICATED]: errors.UNAUTHENTICATED,
@@ -14,7 +19,10 @@ const errorMap = {
 }
 
 /** Revokes one of the caller's own sessions by id (A1-04). */
-export const revokeSessionRoute = ({ db, requireAuth }: PlatformAuthRouteDeps) => {
+export const revokeSessionRoute = ({
+  db,
+  requireAuth,
+}: PlatformAuthRouteDeps) => {
   const router = createOpenAPIRouter()
 
   const route = createRoute({
@@ -40,7 +48,12 @@ export const revokeSessionRoute = ({ db, requireAuth }: PlatformAuthRouteDeps) =
   router.openapi(route, async (c) => {
     const admin = c.get("platformAdmin")
     const { sessionId } = c.req.valid("param")
-    const result = await revokeSession(db, admin.id, sessionId, getRequestContext(c))
+    const result = await revokeSession(
+      db,
+      admin.id,
+      sessionId,
+      getRequestContext(c)
+    )
     return handleResult({
       c,
       result,

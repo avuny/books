@@ -114,7 +114,9 @@ describe("platform identity schema (A1-02)", () => {
       .returning()
 
     await expect(
-      db.delete(platformAuditEvents).where(eq(platformAuditEvents.id, event!.id))
+      db
+        .delete(platformAuditEvents)
+        .where(eq(platformAuditEvents.id, event!.id))
     ).rejects.toThrow(/append-only/i)
   })
 

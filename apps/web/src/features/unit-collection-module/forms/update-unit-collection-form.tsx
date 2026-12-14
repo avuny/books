@@ -96,6 +96,15 @@ export function UpdateUnitCollectionForm({
           <p className="text-xs text-muted-foreground">{copy.baseUnitLocked}</p>
         </div>
 
+        {collection.isLocked && copy.lockedHint ? (
+          <p
+            role="status"
+            className="rounded-lg border border-border bg-muted/50 px-3 py-2 text-sm text-muted-foreground"
+          >
+            {copy.lockedHint}
+          </p>
+        ) : null}
+
         <UnitCollectionExtraUnitsField
           control={form.control}
           setValue={form.setValue}
@@ -104,6 +113,7 @@ export function UpdateUnitCollectionForm({
           initialOptions={initialOptions}
           canAdd
           disabled={isPending}
+          locked={collection.isLocked}
         />
 
         <SubmitButton

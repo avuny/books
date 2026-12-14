@@ -3,10 +3,13 @@
     "ITEM_NOT_FOUND": "Item not found.",
     "ITEM_FORBIDDEN": "You do not have access to this item.",
     "ITEM_NAME_TAKEN": "An item with this name already exists.",
+    "ITEM_SKU_EXISTS": "An item with this SKU already exists.",
+    "ITEM_BARCODE_EXISTS": "An item with this barcode already exists.",
     "ITEM_CATEGORY_INVALID": "Choose an active category from this organization.",
     "ITEM_UNIT_INVALID": "Choose an active base unit.",
     "ITEM_UNIT_COLLECTION_INVALID": "The selected unit collection does not exist.",
     "ITEM_BATCH_REQUIRES_TRACKING": "Batch tracking requires inventory tracking.",
+    "ITEM_BATCH_TRACKING_FOLLOWS_INVENTORY": "Batch tracking always follows inventory tracking for stocked items. To create a non-batch item, send isInventoryTracked: false.",
     "ITEM_EXPIRY_REQUIRES_BATCH_AND_TRACKING": "Expiry tracking requires both inventory tracking and batch tracking.",
     "ITEM_OPENING_STOCK_NOT_TRACKED": "Opening stock needs an inventory-tracked item.",
     "ITEM_OPENING_STOCK_BATCH_REQUIRED": "Opening stock requires a batch for batch-tracked items.",
@@ -14,9 +17,18 @@
     "ITEM_UNIT_PRICE_UNIT_INVALID": "Unit prices can only be set for other units of the item’s unit collection.",
     "ITEM_OPENING_STOCK_UNIT_INVALID": "The opening stock unit must belong to the item’s unit collection.",
     "ITEM_OPENING_STOCK_FAILED": "Failed to record opening stock.",
+    "ITEM_OPENING_STOCK_LOCATION_HAS_MOVEMENTS": "The item already has stock movements at this location, so opening stock cannot be added there.",
     "ITEM_EXPIRY_DATE_REQUIRED": "Expiry date is required for expiry-tracked items.",
     "ITEM_LOCKED_FIELD": "These settings cannot change after the item has stock movements.",
-    "ITEM_HAS_HISTORY": "This item has stock history. Deactivate it instead of deleting it."
+    "ITEM_UNIT_MODE_LOCKED": "This item's unit mode and unit cannot change. Use a unit migration instead.",
+    "ITEM_BASE_UNIT_LOCKED": "The base unit cannot change because the item has transactions.",
+    "ITEM_VALUATION_METHOD_NOT_READY": "Weighted average costing is not available yet. Use FIFO.",
+    "ITEM_HAS_HISTORY": "This item has stock history. Deactivate it instead of deleting it.",
+    "ITEM_HAS_ACTIVE_BOM": "This item is used by an active bill of materials. Deactivate that BOM first.",
+    "ITEM_UNIT_MIGRATION_BLOCKED": "This item cannot be migrated yet. The blockers are listed on the preview.",
+    "ITEM_UNIT_MIGRATION_PREVIEW_STALE": "The item changed after the preview. Run the preview again and confirm the new numbers.",
+    "ITEM_UNIT_MIGRATION_PREVIEW_INVALID": "This preview is no longer valid. Run the preview again.",
+    "ITEM_UNIT_MIGRATION_FACTOR_LOCKED": "That unit already has a conversion factor in the target collection. Remove it from the request and preview again."
   },
   "labels": {
     "valuation": {
@@ -84,6 +96,14 @@
     "name": {
       "label": "Name",
       "placeholder": "e.g. Royal Cement"
+    },
+    "sku": {
+      "label": "SKU",
+      "placeholder": "Optional, e.g. CEM-50"
+    },
+    "barcode": {
+      "label": "Barcode",
+      "placeholder": "Optional, scanned code"
     },
     "description": {
       "label": "Description",
@@ -234,6 +254,7 @@
   },
   "table": {
     "name": "Item",
+    "sku": "SKU",
     "category": "Category",
     "baseUnit": "Base unit",
     "tracking": "Tracking",
@@ -244,7 +265,11 @@
   },
   "empty": {
     "title": "No items found",
-    "description": "Try a different search or status."
+    "description": "Try a different search or status.",
+    "firstRun": {
+      "title": "No items yet",
+      "description": "Create your first item to start tracking stock, purchases and sales."
+    }
   },
   "delete": {
     "title": "Delete item?",
@@ -319,5 +344,26 @@
     "summary": "{from}–{to} of {total}",
     "pageOf": "Page {page} of {pageCount}",
     "goTo": "Go to page {page}"
+  },
+  "validation": {
+    "invalidNumber": "Invalid number",
+    "chooseCategory": "Choose a category",
+    "batchRequiresInventory": "Batch tracking requires inventory tracking",
+    "expiryRequiresInventory": "Expiry tracking requires inventory tracking",
+    "shelfLifePair": "Shelf life value and unit must either both be provided or both be empty",
+    "chooseUnitCollection": "Choose a unit collection to continue",
+    "openingStockLocationAndQuantity": "Both location and quantity are required for each line",
+    "openingStockManufactureDate": "Manufacture date is required for each line when expiry tracking is enabled",
+    "nameTooShort": "Too small: expected string to have >=1 characters",
+    "nameTooLong": "Too big: expected string to have <=200 characters",
+    "descriptionTooLong": "Too big: expected string to have <=2000 characters",
+    "skuTooLong": "Too big: expected string to have <=100 characters",
+    "barcodeTooLong": "Too big: expected string to have <=64 characters",
+    "invalidUuid": "Invalid UUID",
+    "shelfLifeValueNotNumber": "Invalid input: expected number, received NaN",
+    "shelfLifeValueNotPositive": "Too small: expected number to be >0",
+    "shelfLifeValueNotInteger": "Invalid input: expected int, received number",
+    "shelfLifeUnitInvalid": "Invalid option: expected one of \"DAY\"|\"MONTH\"|\"YEAR\"",
+    "valuationMethodInvalid": "Invalid option: expected one of \"fifo\"|\"weighted_average\""
   }
 }

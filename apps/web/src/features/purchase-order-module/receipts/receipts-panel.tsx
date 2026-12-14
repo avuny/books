@@ -17,6 +17,7 @@ import { useNavigate } from "@tanstack/react-router"
 import { useQueryClient } from "@tanstack/react-query"
 import { QuickReceiveError, quickReceive } from "./quick-receive"
 import { CreateBillFromReceiptDialog, useVendorBillAbilities } from "../../vendor-bill-module"
+import { ReceiptReturnsDialog, usePurchaseReturnAbilities } from "../../purchase-return-module"
 import type { PurchaseOrderDto } from "../types"
 import {
   useCreateReceiptMutation,
@@ -28,6 +29,7 @@ import {
 } from "../purchase-order-api"
 import { formatMinorAmount } from "../lib"
 import { buildReceiptPayload, openReceiptLines, type ReceiptLineInput } from "./build-receipt"
+import { formatQuantity } from "@/lib/format-quantity"
 
 type Props = { orgId: string; order: PurchaseOrderDto }
 
@@ -39,6 +41,8 @@ export function ReceiptsPanel({ orgId, order }: Props) {
   const billAbilities = useVendorBillAbilities(orgId)
   const navigate = useNavigate()
   const [billing, setBilling] = useState<ReceiptDto | null>(null)
+  const returnAbilities = usePurchaseReturnAbilities(orgId)
+  const [returning, setReturning] = useState<ReceiptDto | null>(null)
   const { receipts } = usePurchaseReceipts(orgId, order.id)
   const createMutation = useCreateReceiptMutation(orgId, order.id)
   const [quickBusy, setQuickBusy] = useState(false)
@@ -165,13 +169,18 @@ export function ReceiptsPanel({ orgId, order }: Props) {
                   <td className="px-3 py-2">{t(`labels.billStatus.${r.billStatus}`)}</td>
                   <td className="flex gap-2 px-3 py-2">
                     {r.status === "DRAFT" && abilities.canPostReceipt ? (
-                      <Button size="sm" variant="outline" disabled={postMutation.isPending} onClick={() => post(r)}>
+                      <Button loading={postMutation.isPending} size="sm" variant="outline" disabled={postMutation.isPending} onClick={() => post(r)}>
                         {t("ui.post")}
                       </Button>
                     ) : null}
                     {r.status === "POSTED" && r.billStatus !== "BILLED" && billAbilities.canCreateBill ? (
                       <Button size="sm" variant="outline" onClick={() => setBilling(r)}>
                         {t("ui.createBill")}
+                      </Button>
+                    ) : null}
+                    {r.status === "POSTED" && (returnAbilities.canCreate || returnAbilities.canPost || returnAbilities.canReverse) ? (
+                      <Button size="sm" variant="outline" onClick={() => setReturning(r)}>
+                        {t("ui.returns")}
                       </Button>
                     ) : null}
                     {r.status === "POSTED" && abilities.canReverseReceipt ? (
@@ -186,6 +195,8 @@ export function ReceiptsPanel({ orgId, order }: Props) {
           </table>
         </div>
       )}
+
+      {returning ? <ReceiptReturnsDialog orgId={orgId} receipt={returning} onClose={() => setReturning(null)} /> : null}
 
       <CreateBillFromReceiptDialog
         orgId={orgId}
@@ -216,7 +227,7 @@ export function ReceiptsPanel({ orgId, order }: Props) {
                   <div className="flex items-center justify-between gap-3">
                     <span className="font-medium">{l.itemName ?? l.itemId}</span>
                     <span className="text-muted-foreground">
-                      {t("ui.inTransit")}: {l.inTransitBaseQty} · {t("ui.unshipped")}: {l.unshippedBaseQty}
+                      {t("ui.inTransit")}: {formatQuantity(l.inTransitBaseQty)} · {t("ui.unshipped")}: {formatQuantity(l.unshippedBaseQty)}
                     </span>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
@@ -248,12 +259,12 @@ export function ReceiptsPanel({ orgId, order }: Props) {
                   <option value="bank">{t("ui.quick.bank")}</option>
                   <option value="cash">{t("ui.quick.cash")}</option>
                 </select>
-                <Button variant="outline" onClick={submitQuick} disabled={quickBusy || createMutation.isPending || !quickInvoiceNo.trim()}>
+                <Button loading={quickBusy} variant="outline" onClick={submitQuick} disabled={quickBusy || createMutation.isPending || !quickInvoiceNo.trim()}>
                   {quickBusy ? t("ui.quick.creating") : t("ui.quick.confirm")}
                 </Button>
               </>
             ) : null}
-            <Button onClick={submitCreate} disabled={createMutation.isPending}>
+            <Button loading={createMutation.isPending} onClick={submitCreate} disabled={createMutation.isPending}>
               {createMutation.isPending ? t("ui.creating") : t("ui.create")}
             </Button>
           </DialogFooter>
@@ -271,7 +282,7 @@ export function ReceiptsPanel({ orgId, order }: Props) {
             <Button variant="outline" onClick={() => setReversing(null)}>
               {t("ui.cancel")}
             </Button>
-            <Button onClick={reverse} disabled={reverseMutation.isPending || !reason.trim()}>
+            <Button loading={reverseMutation.isPending} onClick={reverse} disabled={reverseMutation.isPending || !reason.trim()}>
               {t("ui.reverse")}
             </Button>
           </DialogFooter>

@@ -28,11 +28,17 @@ export function OrgSettingsLayout({ orgId, children }: OrgSettingsLayoutProps) {
   return (
     <SidebarProvider>
       <OrgSettingsSidebar orgId={orgId} />
-      <SidebarInset>
+      {/* Capture/readiness marker (#1157) in the layout, outside the
+          Sidebar: on mobile the sidebar is an unopened Sheet, so a
+          marker inside it never mounts. Settings nav is static (no
+          queries), so this shell is settled as soon as it renders. */}
+      <span hidden data-testid="org-sidebar-settled" />
+      <SidebarInset className="min-w-0">
         <Navbar
+          className="h-auto min-h-17.5 flex-wrap"
           start={
-            <div className="flex items-center gap-2">
-              <SidebarTrigger className="-ml-1" />
+            <div className="flex max-w-full min-w-0 flex-wrap items-center gap-2">
+              <SidebarTrigger className="-ms-1" />
               <HomeButton />
               <DashboardButton />
               <Link
@@ -49,8 +55,11 @@ export function OrgSettingsLayout({ orgId, children }: OrgSettingsLayoutProps) {
             </div>
           }
           end={
-            <div className="flex items-center gap-2">
-              <OrganizationSwitcher currentOrgId={orgId} />
+            <div className="flex max-w-full min-w-0 flex-wrap items-center gap-2">
+              <OrganizationSwitcher
+                currentOrgId={orgId}
+                className="max-w-full min-w-0 flex-1"
+              />
               <UserButton />
               <ModeSwitcherBtn />
               <LanguageSwitcherButton />

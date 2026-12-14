@@ -64,7 +64,7 @@ export function CreateInvoiceFromDeliveryDialog({ orgId, deliveryId, deliveryNum
           <Button variant="outline" onClick={onClose}>
             {t("ui.cancel")}
           </Button>
-          <Button onClick={submit} disabled={mutation.isPending || !invoiceDate}>
+          <Button loading={mutation.isPending} onClick={submit} disabled={mutation.isPending || !invoiceDate}>
             {mutation.isPending ? t("ui.fromDelivery.creating") : t("ui.fromDelivery.create")}
           </Button>
         </DialogFooter>

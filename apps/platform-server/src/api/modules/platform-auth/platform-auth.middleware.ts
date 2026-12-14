@@ -41,13 +41,22 @@ export const getRequestContext = (c: Context) => ({
   userAgent: c.req.header("user-agent") ?? null,
 })
 
-export function setSessionCookie(c: Context, token: string, expiresAt: Date): void {
+export function setSessionCookie(
+  c: Context,
+  token: string,
+  expiresAt: Date
+): void {
   setCookie(c, PLATFORM_AUTH_COOKIE_NAME, token, {
     path: PLATFORM_AUTH_COOKIE_PATH,
     httpOnly: true,
     // __Host- requires Secure; localhost counts as a secure context in dev.
     secure: true,
-    sameSite: config.COOKIE_SAMESITE === "none" ? "None" : config.COOKIE_SAMESITE === "lax" ? "Lax" : "Strict",
+    sameSite:
+      config.COOKIE_SAMESITE === "none"
+        ? "None"
+        : config.COOKIE_SAMESITE === "lax"
+          ? "Lax"
+          : "Strict",
     expires: expiresAt,
   })
 }
@@ -134,12 +143,14 @@ const permissionDenied = (c: Context) =>
  * requirePlatformAuth; every platform route declares its permission in the
  * module's access map, and the inventory test enforces the declarations.
  */
-export const createRequirePlatformPermission =
-  (db: DB, permission: PlatformPermissionKey) =>
-    createMiddleware<PlatformAuthEnv>(async (c, next) => {
-      const admin = c.get("platformAdmin")
-      if (!admin) return unauthenticated(c)
-      const permissions = await loadEffectivePermissions(db, admin.id)
-      if (!permissions.has(permission)) return permissionDenied(c)
-      await next()
-    })
+export const createRequirePlatformPermission = (
+  db: DB,
+  permission: PlatformPermissionKey
+) =>
+  createMiddleware<PlatformAuthEnv>(async (c, next) => {
+    const admin = c.get("platformAdmin")
+    if (!admin) return unauthenticated(c)
+    const permissions = await loadEffectivePermissions(db, admin.id)
+    if (!permissions.has(permission)) return permissionDenied(c)
+    await next()
+  })

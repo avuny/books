@@ -63,6 +63,7 @@ export interface PurchaseReceiptRepository {
   ): Promise<PurchaseReceipt | null>
   replaceLines(orgId: string, id: string, lines: readonly NewReceiptLine[], tx?: Tx): Promise<void>
   /** True when a posted vendor bill bills any line of this receipt. */
+  hasPostedReturns(orgId: string, id: string, tx?: Tx): Promise<boolean>
   hasPostedBills(orgId: string, id: string, tx?: Tx): Promise<boolean>
   /** Records the batch a posted line went into (created automatically when the item is batch tracked). */
   setLineBatch(orgId: string, lineId: string, batchId: string, tx?: Tx): Promise<void>

@@ -34,7 +34,7 @@ export const generalLedgerRoute = ({
     operationId: "getGeneralLedger",
     tags: ["accounting"],
     summary: "General ledger of one account with opening, running and closing balance",
-    middleware: [requireAuth, requirePermission("read:accounting")] as const,
+    middleware: [requireAuth, requirePermission("read:accounting"), requirePermission("read_financial:accounting")] as const,
     request: {
       params: z.object({ orgId: z.string().uuid() }),
       query: GeneralLedgerQuerySchema,

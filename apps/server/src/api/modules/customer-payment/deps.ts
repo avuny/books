@@ -1,5 +1,10 @@
+import { consumeDocumentQuota } from "@avuny/entitlements"
 import { db } from "../../db.js"
 import { accountingService } from "../accounting/index.js"
+import {
+  validateExplicitPaymentAccount,
+  withPaymentAccountDefaults,
+} from "../payment-account/index.js"
 import { activityLogService } from "../activity-log/index.js"
 import { customerAdapter } from "../sales-order/deps.js"
 import { permissionChecker } from "../role/index.js"
@@ -18,7 +23,14 @@ export function getCustomerPaymentService(): CustomerPaymentService {
   return (_service ??= createCustomerPaymentService({
     repository: getCustomerPaymentRepository(),
     customers: customerAdapter,
-    accounting: accountingService as any,
+    quota: {
+      consume: (tx, input) =>
+        consumeDocumentQuota(tx, { ...input, quotaKey: "limit.customer_payments_per_month", source: "user" }),
+    },
+    accounting: withPaymentAccountDefaults(accountingService) as any,
+    paymentAccounts: {
+      validate: (orgId, input) => validateExplicitPaymentAccount(db, orgId, input),
+    },
     permissions: permissionChecker,
     activityLog: { record: (entry) => activityLogService.log(entry as any) },
   }))

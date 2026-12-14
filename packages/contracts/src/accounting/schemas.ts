@@ -45,6 +45,14 @@ const isoDate = z
 /** Integer minor units, 1 to 15 digits: "500000" is 5,000.00 in a two-decimal currency. */
 const amount = z.string().trim().regex(ACCOUNTING_AMOUNT_REGEX, "Expected a whole number of minor units")
 const positiveAmount = amount.refine((v) => BigInt(v) > 0n, { message: "Amount must be greater than zero" })
+
+/**
+ * Tax module (docs/modules/tax/ACCOUNTING.md): one component per tax code, each naming its own
+ * mapping key (from the tax code's account keys, never a raw account id). The template emits one
+ * journal line per component. The legacy single `taxMinor` stays accepted for documents created
+ * before adoption and posts exactly as before.
+ */
+const taxLines = z.array(z.object({ mappingKey: z.enum(ACCOUNT_MAPPING_KEYS), minor: amount })).optional()
 /** A report figure: minor units, negative when it reduces the section it sits in. */
 const signedAmount = z.string().regex(/^-?\d{1,18}$/)
 const currencyCode = z.string().trim().toUpperCase().regex(/^[A-Z]{3}$/)
@@ -325,6 +333,13 @@ export const ACCOUNTING_INVENTORY_ADJUSTMENT_KINDS = [
 ] as const
 export type AccountingInventoryAdjustmentKind = (typeof ACCOUNTING_INVENTORY_ADJUSTMENT_KINDS)[number]
 
+/**
+ * With feature.payment_accounts on, the ledger account the money moved through. It must be marked
+ * as a cash or bank payment account. It replaces the mapped Cash or Bank account for this entry;
+ * without it the mapped account is used, exactly as before.
+ */
+const paymentAccountLedgerId = id.optional()
+
 const eventBase = {
   /** The business document. With the event it forms the idempotency key: a retry cannot post twice. */
   sourceId: id,
@@ -341,6 +356,8 @@ const eventBase = {
 export const PostBusinessEventSchema = z.discriminatedUnion("event", [
   /** Receipt before the supplier invoice: Dr Inventory, Cr Goods Received Not Invoiced. */
   z.object({ event: z.literal("goods_receipt"), ...eventBase, goodsMinor: positiveAmount }),
+  /** Assembly additional cost: Dr Inventory, Cr Manufacturing Cost Absorbed (SPEC assembly-order 9.5). */
+  z.object({ event: z.literal("assembly_cost"), ...eventBase, amountMinor: positiveAmount }),
   /**
    * Invoice for goods already received: Dr GRNI (what the receipt booked), Dr Input Tax,
    * Dr/Cr Purchase Price Variance for the difference, Cr Accounts Payable.
@@ -351,6 +368,11 @@ export const PostBusinessEventSchema = z.discriminatedUnion("event", [
     receivedGoodsMinor: positiveAmount,
     invoicedGoodsMinor: positiveAmount,
     taxMinor: amount.default("0"),
+    taxLines,
+    /** Tax module (ACCOUNTING 3.3): non-recoverable input tax, expensed instead of recovered (T10). Payable includes it. */
+    nonRecoverableTaxMinor: amount.optional(),
+    /** Tax module (ACCOUNTING 3.3): withheld from the supplier. Cr Withholding Tax Payable instead of part of Accounts Payable. */
+    withheldMinor: amount.optional(),
   }),
   /** Receipt and invoice together: Dr Inventory, Dr Input Tax, Cr Accounts Payable. */
   z.object({
@@ -358,13 +380,45 @@ export const PostBusinessEventSchema = z.discriminatedUnion("event", [
     ...eventBase,
     goodsMinor: positiveAmount,
     taxMinor: amount.default("0"),
+    taxLines,
   }),
-  /** Dr Accounts Payable, Cr Inventory, Cr Input Tax. */
+  /**
+   * Dr Accounts Payable, Cr Inventory, Cr Input Tax. `inventoryCostMinor` is what the stock engine
+   * took out of inventory. When it differs from the credit note goods value, the difference goes to
+   * Purchase Price Variance. Left out, inventory is credited at the goods value (the old behavior).
+   */
   z.object({
     event: z.literal("supplier_return"),
     ...eventBase,
     goodsMinor: positiveAmount,
+    inventoryCostMinor: amount.optional(),
     taxMinor: amount.default("0"),
+    taxLines,
+  }),
+  /**
+   * Goods sent back against a purchase receipt: Dr Goods Received Not Invoiced, Cr Inventory, both at the cost the
+   * stock engine took out. No payable, tax or price variance here: those belong to the supplier credit note.
+   */
+  z.object({
+    event: z.literal("supplier_return_goods"),
+    ...eventBase,
+    inventoryCostMinor: positiveAmount,
+  }),
+  /**
+   * Supplier credit note for returned billed goods: Dr Accounts Payable (credit value plus tax), Cr Goods Received Not
+   * Invoiced (the engine cost the return took out), Purchase Price Variance for the difference, Cr Input Tax.
+   */
+  z.object({
+    event: z.literal("supplier_credit_note"),
+    ...eventBase,
+    goodsMinor: positiveAmount,
+    inventoryCostMinor: amount,
+    taxMinor: amount.default("0"),
+    taxLines,
+    /** Tax module (T9, T10): the non-recoverable input tax of the credited bill lines. It was expensed, so the credit reverses that expense and reduces the payable. */
+    nonRecoverableTaxMinor: amount.optional(),
+    /** Withholding reversed by the credit (#972): Dr Withholding Tax Payable instead of part of the payable debit. */
+    withheldMinor: amount.optional(),
   }),
   /** Freight and similar: capitalized into inventory only when directly attributable, else expensed. */
   z.object({
@@ -380,16 +434,22 @@ export const PostBusinessEventSchema = z.discriminatedUnion("event", [
     grossRevenueMinor: positiveAmount,
     discountMinor: amount.default("0"),
     taxMinor: amount.default("0"),
+    taxLines,
+    /** Tax module (ACCOUNTING 3.1): withheld by the customer. Dr Withholding Tax Receivable instead of part of the receivable. */
+    withheldMinor: amount.optional(),
     settlement: z.enum(ACCOUNTING_SALE_SETTLEMENTS),
   }),
   /** Dr Cost of Goods Sold, Cr Inventory, at the cost the stock ledger reports. */
   z.object({ event: z.literal("sale_cost"), ...eventBase, costMinor: positiveAmount }),
-  /** Dr Sales Returns, Dr Output Tax, Cr Receivable/Cash/Bank. */
+  /** Dr Sales Returns, Dr Output Tax, Cr Receivable/Cash/Bank, Cr Withholding Tax Receivable for the withheld share. */
   z.object({
     event: z.literal("sale_return_revenue"),
     ...eventBase,
     netMinor: positiveAmount,
     taxMinor: amount.default("0"),
+    taxLines,
+    /** Withholding reversed by the credit (#972): the original invoice booked it as a receivable, the credit clears it. */
+    withheldMinor: amount.optional(),
     settlement: z.enum(ACCOUNTING_SALE_SETTLEMENTS),
   }),
   /** Restocked: Dr Inventory, Cr COGS. Unusable: Dr Inventory Write-Off, Cr COGS. */
@@ -412,6 +472,7 @@ export const PostBusinessEventSchema = z.discriminatedUnion("event", [
     ...eventBase,
     amountMinor: positiveAmount,
     method: z.enum(ACCOUNTING_PAYMENT_METHODS),
+    paymentAccountId: paymentAccountLedgerId,
   }),
   /** Dr Accounts Payable, Cr Cash/Bank. */
   z.object({
@@ -419,6 +480,7 @@ export const PostBusinessEventSchema = z.discriminatedUnion("event", [
     ...eventBase,
     amountMinor: positiveAmount,
     method: z.enum(ACCOUNTING_PAYMENT_METHODS),
+    paymentAccountId: paymentAccountLedgerId,
   }),
   /** Dr Cash/Bank, Cr Customer Advances. */
   z.object({
@@ -426,6 +488,7 @@ export const PostBusinessEventSchema = z.discriminatedUnion("event", [
     ...eventBase,
     amountMinor: positiveAmount,
     method: z.enum(ACCOUNTING_PAYMENT_METHODS),
+    paymentAccountId: paymentAccountLedgerId,
   }),
   /** Dr Supplier Advances, Cr Cash/Bank. */
   z.object({
@@ -433,6 +496,65 @@ export const PostBusinessEventSchema = z.discriminatedUnion("event", [
     ...eventBase,
     amountMinor: positiveAmount,
     method: z.enum(ACCOUNTING_PAYMENT_METHODS),
+    paymentAccountId: paymentAccountLedgerId,
+  }),
+  /**
+   * HR expenses (issue #470, docs/modules/hr/ACCOUNTING.md §3.4).
+   * The expense account is the category's mapping key, passed by the
+   * caller (null on the category means GENERAL_EXPENSES — the service
+   * resolves the default before posting, never the template).
+   * Dr expense account of the category, Cr EXPENSE_CLAIMS_PAYABLE.
+   */
+  z.object({
+    event: z.literal("expense_claim_approved"),
+    ...eventBase,
+    amountMinor: positiveAmount,
+    expenseMappingKey: z.enum(ACCOUNT_MAPPING_KEYS),
+  }),
+  /** Standalone reimbursement: Dr EXPENSE_CLAIMS_PAYABLE, Cr Cash/Bank. Reimbursement through payroll is inside the payroll journal, not this event. */
+  z.object({
+    event: z.literal("expense_reimbursement"),
+    ...eventBase,
+    amountMinor: positiveAmount,
+    method: z.enum(ACCOUNTING_PAYMENT_METHODS),
+    paymentAccountId: paymentAccountLedgerId,
+  }),
+  /** Advance handed over: Dr EMPLOYEE_ADVANCES, Cr Cash/Bank. */
+  z.object({
+    event: z.literal("employee_advance_given"),
+    ...eventBase,
+    amountMinor: positiveAmount,
+    method: z.enum(ACCOUNTING_PAYMENT_METHODS),
+    paymentAccountId: paymentAccountLedgerId,
+  }),
+  /** Advance settled against receipts: Dr expense account of the category, Cr EMPLOYEE_ADVANCES. */
+  z.object({
+    event: z.literal("employee_advance_settled"),
+    ...eventBase,
+    amountMinor: positiveAmount,
+    expenseMappingKey: z.enum(ACCOUNT_MAPPING_KEYS),
+  }),
+  /**
+   * Advance recovered in cash: Dr Cash/Bank, Cr EMPLOYEE_ADVANCES.
+   * Recovery through payroll is inside the payroll journal
+   * (ACCOUNTING.md §3.4) and does not post this event; whether a
+   * standalone recovery event is wanted at all is an open question
+   * for the accounting owner (D-EXP-3).
+   */
+  z.object({
+    event: z.literal("employee_advance_recovered"),
+    ...eventBase,
+    amountMinor: positiveAmount,
+    method: z.enum(ACCOUNTING_PAYMENT_METHODS),
+    paymentAccountId: paymentAccountLedgerId,
+  }),
+  /** Loan disbursed: Dr EMPLOYEE_LOANS, Cr Cash/Bank. */
+  z.object({
+    event: z.literal("employee_loan_disbursed"),
+    ...eventBase,
+    amountMinor: positiveAmount,
+    method: z.enum(ACCOUNTING_PAYMENT_METHODS),
+    paymentAccountId: paymentAccountLedgerId,
   }),
 ])
 export type PostBusinessEventInput = z.infer<typeof PostBusinessEventSchema>

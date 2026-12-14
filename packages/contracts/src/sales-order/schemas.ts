@@ -45,6 +45,11 @@ export const SalesOrderLineInputSchema = z.object({
   discountRateBps: rateBps.default(0),
   /** Tax in basis points, applied to the discounted line amount. */
   taxRateBps: rateBps.default(0),
+  /**
+   * Tax module: the tax code for this line. Use it or the legacy `taxRateBps`, never both (T1). With a code the server
+   * resolves the rate on the tax date, so a typed rate is refused. An INCLUDED code treats the line amount as gross.
+   */
+  taxCodeId: id.nullish(),
   requestedDeliveryDate: date.nullish(),
   notes: text(SALES_ORDER_LINE_NOTES_MAX_LENGTH).nullish(),
 })
@@ -81,6 +86,10 @@ export const SalesOrderLineDtoSchema = z.object({
   discountAmount: z.string(),
   discountRateBps: z.number().int(),
   taxRateBps: z.number().int(),
+  /** Tax module: null on a legacy line. */
+  taxCodeId: id.nullable(),
+  /** Tax module: the rate row snapshotted at confirmation, null before confirmation and on legacy lines. */
+  taxRateVersionId: id.nullable(),
   lineNetAmount: z.string(),
   taxAmount: z.string(),
   lineTotalAmount: z.string(),
@@ -147,6 +156,10 @@ export const SalesOrderDtoSchema = z.object({
   discountAmount: z.string(),
   taxAmount: z.string(),
   totalAmount: z.string(),
+  /** Tax module: withheld by the customer. Not part of the total (T11). "0" on legacy orders. */
+  withheldAmount: z.string(),
+  /** Tax module: the tax date of the snapshot. Null on legacy orders and before confirmation. */
+  taxDate: z.string().nullable(),
   closeReason: z.string().nullable(),
   createdBy: id.nullable(),
   createdByName: z.string().nullable().optional(),

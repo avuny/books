@@ -7,7 +7,8 @@ import type { PlatformPermissionKey } from "@avuny/contracts/platform-admin"
  * `"authenticated"` (any active admin, self-service); module routes from A1-05
  * on declare a PlatformPermissionKey and the permission middleware enforces it.
  */
-export type PlatformRouteAccess = "public" | "authenticated" | PlatformPermissionKey
+export type PlatformRouteAccess =
+  "public" | "authenticated" | PlatformPermissionKey
 
 export const PLATFORM_AUTH_ROUTE_ACCESS: Record<string, PlatformRouteAccess> = {
   "POST /platform-auth/login": "public",

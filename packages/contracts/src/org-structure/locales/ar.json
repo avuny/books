@@ -1,0 +1,389 @@
+{
+  "actions": {
+    "cancel": "إلغاء",
+    "create": "جديد",
+    "delete": "حذف",
+    "edit": "تعديل",
+    "view": "عرض",
+    "activate": "تفعيل",
+    "deactivate": "إلغاء التفعيل"
+  },
+  "department": {
+    "create": {
+      "title": "قسم جديد",
+      "description": "أضف قسمًا إلى مؤسستك.",
+      "submitLabel": "إنشاء القسم",
+      "submittingLabel": "جارٍ الإنشاء..."
+    },
+    "update": {
+      "title": "تعديل القسم",
+      "description": "حدّث بيانات هذا القسم.",
+      "submitLabel": "حفظ التغييرات",
+      "submittingLabel": "جارٍ الحفظ..."
+    },
+    "delete": {
+      "title": "حذف القسم؟",
+      "description": "سيتم حذف «{name}» حذفًا مؤقتًا. لا يمكن حذف قسم مرتبط بموظف به؛ ألغِ تفعيله بدلا من ذلك."
+    },
+    "details": {
+      "back": "العودة إلى الأقسام",
+      "createdAt": "أُنشئ في",
+      "updatedAt": "آخر تحديث",
+      "noParent": "لا يوجد قسم أب",
+      "noHead": "لم يُعيّن رئيس بعد"
+    },
+    "empty": {
+      "title": "لا توجد أقسام بعد — أضف أول قسم.",
+      "description": "ستظهر هنا الأقسام التي تضيفها."
+    },
+    "list": {
+      "title": "الأقسام",
+      "description": "سجل واحد لكل قسم في مؤسستك.",
+      "resourceTabs": {
+        "aria": "الأقسام أو الفروع",
+        "departments": "الأقسام",
+        "branches": "الفروع"
+      },
+      "tabs": {
+        "aria": "تصفية حسب الحالة",
+        "all": "الكل",
+        "ACTIVE": "نشط",
+        "INACTIVE": "غير نشط"
+      },
+      "search": {
+        "placeholder": "ابحث بالاسم أو الرمز...",
+        "clear": "مسح البحث"
+      },
+      "viewToggle": {
+        "aria": "عرض الأقسام",
+        "table": "جدول",
+        "tree": "شجرة"
+      },
+      "tree": {
+        "label": "شجرة الأقسام",
+        "loading": "جارٍ تحميل الأقسام...",
+        "truncated": "يتم عرض أول {shown} من {total} قسمًا. ضيّق البحث لرؤية البقي."
+      }
+    },
+    "table": {
+      "name": "الاسم",
+      "code": "الرمز",
+      "parent": "القسم الأب",
+      "head": "الرئيس",
+      "status": "الحالة",
+      "created": "أُنشئ في",
+      "actions": "الإجراءات",
+      "actionsFor": "إجراءات {name}",
+      "unknownParent": "قسم غير معروف",
+      "unknownHead": "موظف غير معروف"
+    }
+  },
+  "position": {
+    "create": {
+      "title": "منصب جديدًا",
+      "description": "أضف منصبًا إلى مؤسستك.",
+      "submitLabel": "إنشاء المنصب",
+      "submittingLabel": "جارٍ الإنشاء..."
+    },
+    "update": {
+      "title": "تعديل المنصب",
+      "description": "حدّث بيانات هذا المنصب.",
+      "submitLabel": "حفظ التغييرات",
+      "submittingLabel": "جارٍ الحفظ..."
+    },
+    "delete": {
+      "title": "حذف المنصب؟",
+      "description": "سيتم حذف «{name}» حذفًا مؤقتًا. لا يمكن حذف منصب مرتبط بموظف به؛ ألغِ تفعيله بدلا من ذلك."
+    },
+    "details": {
+      "back": "العودة إلى المناصب",
+      "createdAt": "أُنشئ في",
+      "updatedAt": "آخر تحديث",
+      "noGrade": "لا توجد درجة معينة"
+    },
+    "empty": {
+      "title": "لا توجد مناصب بعد — أضف أول منصب.",
+      "description": "ستظهر هنا المناصب التي تضيفها."
+    },
+    "list": {
+      "title": "المناصب",
+      "description": "سجل واحد لكل منصب في مؤسستك.",
+      "resourceTabs": {
+        "aria": "المناصب أو الدرجات",
+        "positions": "المناصب",
+        "grades": "الدرجات"
+      },
+      "tabs": {
+        "aria": "تصفية حسب الحالة",
+        "all": "الكل",
+        "ACTIVE": "نشط",
+        "INACTIVE": "غير نشط"
+      },
+      "search": {
+        "placeholder": "ابحث بالمسمى أو الرمز...",
+        "clear": "مسح البحث"
+      },
+      "filters": {
+        "department": "القسم",
+        "departmentPlaceholder": "كل الأقسام",
+        "grade": "الدرجة",
+        "gradePlaceholder": "كل الدرجات",
+        "clear": "مسح عوامل التصفية"
+      }
+    },
+    "table": {
+      "title": "المسمى",
+      "code": "الرمز",
+      "department": "القسم",
+      "grade": "الدرجة",
+      "headcount": "العدد المخطط له",
+      "vacancy": "الشواغر",
+      "status": "الحالة",
+      "created": "أُنشئ في",
+      "actions": "الإجراءات",
+      "actionsFor": "إجراءات {name}",
+      "unknownDepartment": "قسم غير معروف",
+      "unknownGrade": "درجة غير معروفة",
+      "vacancyLabel": "{vacancy} من {planned}",
+      "vacancyExceeded": "تم تجاوز العدد المخطط له"
+    }
+  },
+  "branch": {
+    "create": {
+      "title": "فرع جديد",
+      "description": "أضف فرعًا أو وحدة عمل إلى مؤسستك.",
+      "submitLabel": "إنشاء الفرع",
+      "submittingLabel": "جارٍ الإنشاء..."
+    },
+    "update": {
+      "title": "تعديل الفرع",
+      "description": "حدّث بيانات هذا الفرع.",
+      "submitLabel": "حفظ التغييرات",
+      "submittingLabel": "جارٍ الحفظ..."
+    },
+    "delete": {
+      "title": "حذف الفرع؟",
+      "description": "سيتم حذف «{name}» حذفًا مؤقتًا. لا يمكن حذف فرع مرتبط بموظف به؛ ألغِ تفعيله بدلا من ذلك."
+    },
+    "empty": {
+      "title": "لا توجد فروع بعد — أضف أول فرع.",
+      "description": "ستظهر هنا الفروع التي تضيفها."
+    },
+    "list": {
+      "title": "الفروع",
+      "description": "سجل واحد لكل فرع أو وحدة عمل في مؤسستك.",
+      "tabs": {
+        "aria": "تصفية حسب الحالة",
+        "all": "الكل",
+        "ACTIVE": "نشط",
+        "INACTIVE": "غير نشط"
+      },
+      "search": {
+        "placeholder": "ابحث بالاسم أو الرمز...",
+        "clear": "مسح البحث"
+      }
+    },
+    "table": {
+      "name": "الاسم",
+      "code": "الرمز",
+      "address": "العنوان",
+      "status": "الحالة",
+      "created": "أُنشئ في",
+      "actions": "الإجراءات",
+      "actionsFor": "إجراءات {name}"
+    }
+  },
+  "grade": {
+    "create": {
+      "title": "درجة جديدة",
+      "description": "أضف درجة إلى مؤسستك.",
+      "submitLabel": "إنشاء الدرجة",
+      "submittingLabel": "جارٍ الإنشاء..."
+    },
+    "update": {
+      "title": "تعديل الدرجة",
+      "description": "حدّث بيانات هذه الدرجة.",
+      "submitLabel": "حفظ التغييرات",
+      "submittingLabel": "جارٍ الحفظ..."
+    },
+    "delete": {
+      "title": "حذف الدرجة؟",
+      "description": "سيتم حذف «{name}» حذفًا مؤقتًا. لا يمكن حذف درجة مرتبطة بمنصب؛ ألغِ تفعيلها بدلا من ذلك."
+    },
+    "empty": {
+      "title": "لا توجد درجات بعد — أضف أول درجة.",
+      "description": "ستظهر هنا الدرجات التي تضيفها."
+    },
+    "list": {
+      "title": "الدرجات",
+      "description": "سجل واحد لكل درجة في مؤسستك.",
+      "tabs": {
+        "aria": "تصفية حسب الحالة",
+        "all": "الكل",
+        "ACTIVE": "نشط",
+        "INACTIVE": "غير نشط"
+      },
+      "search": {
+        "placeholder": "ابحث بالاسم أو الرمز...",
+        "clear": "مسح البحث"
+      }
+    },
+    "table": {
+      "name": "الاسم",
+      "code": "الرمز",
+      "rank": "الرتبة",
+      "status": "الحالة",
+      "created": "أُنشئ في",
+      "actions": "الإجراءات",
+      "actionsFor": "إجراءات {name}"
+    }
+  },
+  "orgChart": {
+    "title": "الهيكل التنظيمي",
+    "description": "الأقسام وخطوط التبعية في مؤسستك.",
+    "empty": {
+      "title": "لا يوجد هيكل تنظيمي بعد.",
+      "description": "أضف أقسامًا وموظفين لرؤية الهيكل التنظيمي هنا."
+    },
+    "truncated": "الهيكل مقتطع عند العمق {depth}.",
+    "node": {
+      "department": "قسم",
+      "employee": "موظف"
+    },
+    "tree": {
+      "label": "الهيكل التنظيمي",
+      "expand": "توسيع {name}",
+      "collapse": "طي {name}",
+      "expandAll": "توسيع الكل",
+      "collapseAll": "طي الكل",
+      "leaf": "{name}"
+    }
+  },
+  "details": {
+    "maskedLabel": "مخفي",
+    "maskedReason": "تحتاج إلى صلاحية عرض البيانات الحساسة لرؤية هذا.",
+    "sensitiveHidden": "النطاق السعري مخفي. تحتاج إلى صلاحية عرض البيانات الحساسة لرؤيته."
+  },
+  "errors": {
+    "HR_BRANCH_CODE_CONFLICT": "يوجد فرع بهذا الرمز بالفعل في هذه المؤسسة.",
+    "HR_BRANCH_MODULE_DISABLED": "الموارد البشرية معطلة لهذه المؤسسة.",
+    "HR_BRANCH_NOT_FOUND": "الفرع غير موجود.",
+    "HR_DEPARTMENT_CODE_CONFLICT": "يوجد قسم بهذا الرمز بالفعل في هذه المؤسسة.",
+    "HR_DEPARTMENT_CYCLE": "لا يمكن أن يكون القسم الأب هو القسم نفسه أو أحد أقسامه الفرعية.",
+    "HR_DEPARTMENT_HEAD_NOT_FOUND": "تعذّر العثور على رئيس القسم في هذه المؤسسة.",
+    "HR_DEPARTMENT_MODULE_DISABLED": "الموارد البشرية معطلة لهذه المؤسسة.",
+    "HR_DEPARTMENT_NOT_FOUND": "القسم غير موجود.",
+    "HR_DEPARTMENT_PARENT_NOT_FOUND": "تعذّر العثور على القسم الأب في هذه المؤسسة.",
+    "HR_DEPARTMENT_REFERENCED": "هذا القسم ما زال مُشارًا إليه ولا يمكن حذفه. اجعله غير نشط بدلًا من ذلك.",
+    "HR_GRADE_CODE_CONFLICT": "توجد درجة بهذا الرمز بالفعل في هذه المؤسسة.",
+    "HR_GRADE_INVALID_BAND": "يجب ألا يكون الحد الأدنى لنطاق الراتب أعلى من الحد الأقصى.",
+    "HR_GRADE_MODULE_DISABLED": "الموارد البشرية معطلة لهذه المؤسسة.",
+    "HR_GRADE_NOT_FOUND": "الدرجة غير موجودة.",
+    "HR_GRADE_REFERENCED": "هذه الدرجة ما زالت مستخدمة في وظائف ولا يمكن حذفها. اجعلها غير نشطة بدلًا من ذلك.",
+    "HR_POSITION_CODE_CONFLICT": "توجد وظيفة بهذا الرمز بالفعل في هذه المؤسسة.",
+    "HR_POSITION_DEPARTMENT_NOT_FOUND": "تعذّر العثور على القسم في هذه المؤسسة.",
+    "HR_POSITION_GRADE_NOT_FOUND": "تعذّر العثور على الدرجة في هذه المؤسسة.",
+    "HR_POSITION_MODULE_DISABLED": "الموارد البشرية معطلة لهذه المؤسسة.",
+    "HR_POSITION_NOT_FOUND": "الوظيفة غير موجودة.",
+    "HR_POSITION_REFERENCED": "هذه الوظيفة ما زال يشغلها موظفون ولا يمكن حذفها. اجعلها غير نشطة بدلًا من ذلك."
+  },
+  "fields": {
+    "code": {
+      "label": "الرمز"
+    },
+    "name": "الاسم",
+    "nameEn": {
+      "label": "الاسم (بالإنجليزية)",
+      "placeholder": "مثال: Finance"
+    },
+    "nameAr": {
+      "label": "الاسم (بالعربية)",
+      "placeholder": "مثال: المالية"
+    },
+    "titleEn": {
+      "label": "المسمى (بالإنجليزية)",
+      "placeholder": "مثال: Accountant"
+    },
+    "titleAr": {
+      "label": "المسمى (بالعربية)",
+      "placeholder": "مثال: محاسب"
+    },
+    "parentId": {
+      "label": "القسم الأب",
+      "placeholder": "اختر القسم الأب"
+    },
+    "headEmployeeId": {
+      "label": "رئيس القسم",
+      "placeholder": "اختر موظف الرئاسة"
+    },
+    "departmentId": {
+      "label": "القسم",
+      "placeholder": "اختر قسمًا"
+    },
+    "gradeId": {
+      "label": "الدرجة",
+      "placeholder": "اختر درجة"
+    },
+    "address": {
+      "label": "العنوان",
+      "placeholder": "مثال: 12 شارع النيل، القاهرة"
+    },
+    "rank": {
+      "label": "الرتبة",
+      "placeholder": "مثال: 1"
+    },
+    "salaryBand": {
+      "note": "النطاق السعري بالوحدات الصغرى. يظهر فقط لمن لديهم صلاحية عرض البيانات الحساسة."
+    },
+    "headcountPlanned": {
+      "label": "العدد المخطط له",
+      "placeholder": "مثال: 3"
+    },
+    "status": {
+      "label": "الحالة",
+      "placeholder": "اختر حالة"
+    },
+    "salaryBandMin": {
+      "label": "الحد الأدنى للنطاق السعري",
+      "placeholder": "بالوحدات الصغرى، مثال: 100000"
+    },
+    "salaryBandMax": {
+      "label": "الحد الأقصى للنطاق السعري",
+      "placeholder": "بالوحدات الصغرى، مثال: 200000"
+    }
+  },
+  "labels": {
+    "statuses": {
+      "ACTIVE": "نشط",
+      "INACTIVE": "غير نشط"
+    }
+  },
+  "msgs": {
+    "DEPARTMENTS_LISTED": "تم استرجاع الأقسام بنجاح.",
+    "DEPARTMENT_CREATED": "تم إنشاء القسم بنجاح.",
+    "DEPARTMENT_UPDATED": "تم تحديث القسم بنجاح.",
+    "DEPARTMENT_DELETED": "تم حذف القسم.",
+    "POSITIONS_LISTED": "تم استرجاع المناصب بنجاح.",
+    "POSITION_CREATED": "تم إنشاء المنصب بنجاح.",
+    "POSITION_UPDATED": "تم تحديث المنصب بنجاح.",
+    "POSITION_DELETED": "تم حذف المنصب.",
+    "BRANCHES_LISTED": "تم استرجاع الفروع بنجاح.",
+    "BRANCH_CREATED": "تم إنشاء الفرع بنجاح.",
+    "BRANCH_UPDATED": "تم تحديث الفرع بنجاح.",
+    "BRANCH_DELETED": "تم حذف الفرع.",
+    "GRADES_LISTED": "تم استرجاع الدرجات بنجاح.",
+    "GRADE_CREATED": "تم إنشاء الدرجة بنجاح.",
+    "GRADE_UPDATED": "تم تحديث الدرجة بنجاح.",
+    "GRADE_DELETED": "تم حذف الدرجة.",
+    "ORG_CHART_RETRIEVED": "تم استرجاع الهيكل التنظيمي بنجاح."
+  },
+  "pagination": {
+    "goTo": "الانتقال إلى الصفحة {page}",
+    "nav": "التنقل بين الصفحات",
+    "next": "التالي",
+    "pageOf": "الصفحة {page} من {pageCount}",
+    "previous": "السابق",
+    "rowsPerPage": "عدد الصفوف في الصفحة",
+    "summary": "{from}–{to} من {total}"
+  }
+}

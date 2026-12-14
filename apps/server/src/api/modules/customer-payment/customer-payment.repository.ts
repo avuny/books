@@ -154,9 +154,9 @@ export function createCustomerPaymentRepository({ db }: { db: DB }): CustomerPay
           )
         )
         .groupBy(customerPaymentAllocations.salesInvoiceId)
-      // Posted credit notes settle an invoice the same way payments do
+      // Posted credit notes settle the receivable by total minus the withheld share they reversed (#972)
       const credits = await exec
-        .select({ invoiceId: salesCreditNotes.salesInvoiceId, amount: sql<string>`coalesce(sum(${salesCreditNotes.totalAmount}), 0)::text` })
+        .select({ invoiceId: salesCreditNotes.salesInvoiceId, amount: sql<string>`coalesce(sum(${salesCreditNotes.totalAmount} - ${salesCreditNotes.withheldAmount}), 0)::text` })
         .from(salesCreditNotes)
         .where(and(eq(salesCreditNotes.orgId, orgId), inArray(salesCreditNotes.salesInvoiceId, [...invoiceIds]), eq(salesCreditNotes.status, "POSTED")))
         .groupBy(salesCreditNotes.salesInvoiceId)

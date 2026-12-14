@@ -34,7 +34,7 @@ export const arAgingRoute = ({
     operationId: "getArAging",
     tags: ["sales-invoice"],
     summary: "AR aging",
-    middleware: [requireAuth, requirePermission("read:sales-invoice")] as const,
+    middleware: [requireAuth, requirePermission("read:sales-invoice"), requirePermission("read_financial:accounting")] as const,
     request: {
       params: z.object({ orgId: z.string().uuid() }),
     },

@@ -2,6 +2,12 @@
 
 Repository guide for AI agents working in this monorepo.
 
+> **Before you touch modules, entitlements, plans, app types or app modes, read [docs/architecture/APP-TYPES-MODES-PLANS.md](docs/architecture/APP-TYPES-MODES-PLANS.md).** It is the canonical statement of how those fit together, it carries the owner's own words from 8 December 2026, and it names the questions that are still open. A summary in an issue, a `PROGRESS.md` or a chat message is not the source: cite that page or the owner's message it quotes.
+
+> **Before you say anything is done, read [docs/DEFINITION-OF-DONE.md](docs/DEFINITION-OF-DONE.md).** The unit of work is a story that runs in the app, not an issue that closes, and closing every task while the story does not run is a failure state. A story is four parts: the user story, acceptance criteria observable from outside the code, the definition of done per task, and a journey test that was actually run and recorded. The state, the evidence line and the journey run go on the issue; [docs/FLEET-STATUS.md](docs/FLEET-STATUS.md) is reflected from the issues by the coordinator and no bot edits it.
+
+> **Before you work from a local checkout with no access to the issue tracker or the open pull requests, read [LOCAL-AGENT.md](LOCAL-AGENT.md).** It is the rule set for a local agent: read `TASK.md` first, branch as `local/<issue>-<slug>`, leave the migration number as a placeholder, rebase before pushing, and hand back a pull request rather than merging.
+
 ## Monorepo Architecture
 
 - **Package Manager**: `pnpm` (workspaces)
@@ -70,6 +76,8 @@ pnpm api:generate     # Re-generate Orval TypeScript client & React Query hooks 
 pnpm dlx shadcn@latest add <component-name> -c apps/web
 ```
 
+After a reset to a new commit, run both generators before starting the app. Skipping them kills the settings screens with a missing generated export, for example "The requested module '/src/api/index.ts' does not provide an export named 'getList...QueryKey'".
+
 ---
 
 ## Core Engineering Rules
@@ -115,12 +123,18 @@ pnpm dlx shadcn@latest add <component-name> -c apps/web
      7. Update centralized documentation (`packages/contracts/src/stock-movement/SPEC.md` and `AGENTS.md`).
      *(Note: Inventory Transfer is a future feature. Do not introduce From/To columns until transfer support is formally implemented).*
 
+- **Test database settings (`docs/TESTING.md`, issue #284).** The compose test database stores its password with few SCRAM iterations so CI is fast. Never apply that to a dev, shared or production database, never publish the test ports beyond 127.0.0.1, and do not replace the production Neon HTTP driver in tests to gain speed without the user's decision.
+
+- **Joined columns need explicit output names (issues #1051, #1065).** A Drizzle select that takes the same column name (`name`, `code`, `symbol`) from two joined tables emits that name twice in the generated SQL. Give every column taken from a joined table an explicit output name with `.as("...")` (see `sidebar.repository.ts`, `inventory-adjustment.repository.ts`), so the SQL carries one unambiguous label per column and no consumer reading rows by label can mix tables up. A unit test with a fake repository cannot see this: prove joined selects with a real-database integration test through the actual join, and assert the generated SQL carries the aliases — that assertion is the regression test; the value assertions are shape coverage, since the mapped Drizzle/Neon path maps rows by position.
+
 ---
 
 ## Specs, plans, tests and tracking (read before starting a module)
 
-- Index: `docs/README.md`. Module status: `docs/features/REGISTRY.md`.
+- Index: `docs/README.md`. Module status: `docs/features/REGISTRY.md`. Contributor lifecycle: `docs/WORK-TRACKING.md`.
+- For a new multi-phase, cross-module or major initiative, start with `.agents/workflows/project-kickoff.md` (repository analysis → architecture/specs → plan/progress/test plan → trackers/issues → docs PR). Do not jump straight to module implementation.
 - Each module lives in `docs/modules/<name>/` with `SPEC.md`, `IMPLEMENTATION-PLAN.md`, `PROGRESS.md`, `TEST-PLAN.md`. Resume at "Next action" in PROGRESS.md; tick tasks only with evidence.
+- For a bounded new module whose requirements and issue are already approved, use `.agents/workflows/new-module.md`. For each assigned issue use `.agents/workflows/issue-delivery.md`.
 - Purchasing and sales build order: `docs/modules/COMMERCE-IMPLEMENTATION-PLAN.md`.
 - Tests: `docs/TESTING-PLAN.md` section 4 is the definition of done for every module. Lifecycle and monitoring: `docs/FEATURE-TRACKING.md`. Templates: `docs/templates/`.
 - Non-secret production vars belong in `apps/server/wrangler.jsonc` (a deploy overwrites dashboard-set plain vars). Secrets never go in git.
@@ -138,7 +152,7 @@ Detailed architectural standards and design patterns are documented in `/docs`. 
 | [docs/GIT.md](docs/GIT.md)           | Creating commit messages            | Conventional Commits rules, subject line conventions, and body bullet formatting.                                                                                                |
 # AGENTS.md — how to build modules in this monorepo
 
-Audience: AI coding agents (Claude Code, Codex, Cursor, Copilot, …).
+Audience: AI coding agents (the bots, avuny-agent-001/002/003, and any other tool).
 Read this file fully, then open the **skill** that matches your task. Skills hold copy-paste templates, **rules** are short must/never lists, the **workflow** gives the order of work.
 
 ## 1. Repo map
@@ -176,7 +190,13 @@ Never define a request/response shape twice. If the web needs a type, it comes f
 | Add a permission, resource, system role, hide a button by permission | `.agents/skills/rbac-permissions/SKILL.md` |
 | Write or extend integration tests for a module's HTTP routes (real DB, real user flows) | `.agents/skills/api-integration-tests/SKILL.md` |
 | Write or extend browser end-to-end tests for the web app | `.agents/skills/web-e2e-tests/SKILL.md` |
-| Build a whole new module end to end | `.agents/workflows/new-module.md` (it links the skills in order) |
+| Analyze an existing repository before proposing a design or implementation | `.agents/skills/repository-analysis/SKILL.md` |
+| Plan a multi-phase / cross-module initiative and its documentation set | `.agents/workflows/project-kickoff.md` → `.agents/skills/project-planning/SKILL.md` |
+| Split an approved plan into trackers and independently assignable issues | `.agents/skills/issue-decomposition/SKILL.md` |
+| Claim an issue, create a branch, commit and open a PR | `.agents/workflows/issue-delivery.md` → `.agents/skills/branch-pr-lifecycle/SKILL.md` |
+| Independently review/re-review a pull request | `.agents/skills/pull-request-review/SKILL.md` |
+| Split a working tree into logical Conventional Commits or prepare a safe commit script | `.agents/skills/git-commit-script-skill/SKILL.md` + `docs/GIT.md` |
+| Build a whole new module end to end after its scope/docs/issues exist | `.agents/workflows/new-module.md` (it links implementation skills in order) |
 
 Rules (read the ones touching your task, they are short): `.agents/rules/*.md`.
 
@@ -220,7 +240,7 @@ Gotchas that cost agents time:
 - A new module key in `packages/contracts/src/modules/registry.ts` is what makes `PermissionKey` (`create:purchase-order`) and `ActivityLogAction` (`purchase_order.created`) typecheck. Add it before the server code. A module with a `sidebar` entry also needs a line in `apps/server/src/api/modules/sidebar/sidebar.permission-map.ts`.
 - Server error-message files `apps/server/src/api/intl/locales/<module>/{en,ar}.json` hold only `errors`. Copy them from the contracts locale `errors` block (`jq '{errors}' packages/contracts/src/<module>/locales/en.json`).
 - Request validation failures return 422 (not 400) in this API.
-- The DB client (Neon HTTP) has no real transactions: `db.transaction` runs statements one by one without rollback (open decision D1). Never rely on atomic multi-step writes; order writes so a failure midway is recoverable, and say so in the module SPEC.
+- The production DB client runs real Neon WebSocket transactions (`packages/db/src/client.ts: createDbClient`, `createPoolTransactionRunner`); only the local test proxy without `LOCAL_NEON_WS_PORT` falls back to pass-through. Atomic multi-step writes are available in production — but a failure returned as a value inside the transaction callback still commits, so throw or roll back explicitly on failure.
 
 ## 6. Definition of done (every PR)
 
@@ -237,446 +257,119 @@ Gotchas that cost agents time:
 
 Prefer the pattern in the skill templates over inventing. If a template does not cover your case, extend it minimally and keep the same layering. Do not introduce new libraries, new folder layouts, or route-level permission middleware without being asked (that decision is still open: today permissions are checked in the service).
 
+## Multi-bot coordination
 
+Several AI agents (bots) work in this repo next to the owner. GitHub Issues is the shared board. Khaled sets the priorities and assigns the work. Follow this section before you start any work. It applies to every bot, whatever tool it runs in.
 
+### Who is who
+Every bot writes with its own GitHub App identity: the App is `avuny-agent-00N`, its commits, comments, reviews and PRs are authored by `avuny-agent-00N[bot]`, and it holds its own installation on `avuny/books`. A bot writes with that identity only: never a shared token, never a post from the `avuny` account, and never a claim in a comment that the author identity does not show. `Bot-00N` below is shorthand for `avuny-agent-00N`. The legacy names `Avuny-Bot-00N` and the `bot:Avuny-Bot-00N` labels are historical and are being replaced by `agent:avuny-agent-00N`. Commits are authored as the bot's own identity, never the shared account. A push through the shared account publishes the owner's personal email on a public repository and hides which bot did the work.
 
-# Task: Establish Synchronized, Contract-First Module Specifications
+- **avuny-agent-001** (App `avuny-agent-001`, author `avuny-agent-001[bot]`): sales, purchasing, vendor bill and payment, ops (deploy, release, monitoring, runtime limits), SaaS spec work. Substantive code reviewer and merger to `dev` (see fleet leadership below).
+- **avuny-agent-002**: UI accessibility and the organization-aware dynamic mode RBAC. Owner's assignment, 2026-12-05.
+- **avuny-agent-003**: inventory costing (WAC, valuation engine, cost enforcement) and assembly (cost type, bill of materials, assembly order). Owner's decision, 2026-11-28.
+- **avuny-agent-004**: import/export platform (docs in `docs/modules/import-export/`). No standing area beyond it until one is assigned. Owner's decision, 2026-11-28.
+- **avuny-agent-005**: email and support ticketing. Owner's assignment, 2026-12-05.
+- **avuny-agent-006**: native Android emulator preview and mobile CI. Owner's assignment, 2026-12-05.
+- **avuny-agent-007**: HR suite (docs in `docs/modules/hr/`, start from `KICKOFF.md`). Owner's decision, 2026-12-01.
+- **avuny-agent-008**: Business Applications and the tax module (docs in `docs/modules/tax/`, start from `KICKOFF.md`). Owner's decisions, 2026-12-03 and 2026-12-05.
+- **avuny-agent-009**: POS. Owner's assignment, 2026-12-05.
+- **avuny-agent-010**: B4 branch, warehouse and transfer audit: source-path matrix and integration/test plan for #661. Owner's assignment, 2026-12-06.
+- **avuny-agent-011**: B6 module integration matrix for #665. Owner's assignment, 2026-12-06.
+- **avuny-agent-012**: assigned work exists (#963, #964, #967, #968, #972, #973, #975, #976), but its identity is not verified. The dedicated App and the least-privilege read/write proof are unverified, so 012 does not perform GitHub writes and does not push implementation commits under another identity. Until that proof exists it stays read-only on GitHub. The checkpoint is recorded at #788 comment 7497316800, posted from the shared fleet account, so it is the fleet's write-up of that checkpoint rather than the owner's words; the restriction above stood on the unverified identity, not on a quoted decision. **Owner's answer, his message at 23:47:52 EET on 2026-12-08, relayed here: he accepts 012's existing attribution for now.** The channel record is not in this repository and never will be; this line is the record of it, in the same shape as the freeze lift. What he accepted is 012's current attribution as it stands, together with the note carried on its pull requests. He did not approve bots writing as the owner account and he did not change the identity rule: this answer covers 012 as it is, not a route for anyone else, and a head from that account is still a bot change needing a review record naming that exact head, never an owner-authored exemption.
+- **avuny-agent-013**: no GitHub App and no API identity. It has an owner-approved git-only path for #670: a repository write deploy key plus the owner's account key, so it clones, builds, tests, commits and pushes over SSH without a connector approval popup. Its commits carry the deploy-key identity and no GitHub user, which is not a verified App identity and must not be described as one. The trap is that those commits display as `avuny-agent-013[bot]`, because the git author email matches that account's noreply address, while GitHub links them to no account at all. That is a string the pusher sets, not authentication, and nothing may cite those commits as evidence that 013 has a verified identity. The reverse happens too: `11c65255` carries the git author `avuny-agent-011[bot]` and GitHub attributes it to `avuny-agent-001[bot]`, which pushed it, so neither field may be cited on its own. It does not open pull requests and does not merge; Bot-001 does 013's PR and API steps under Bot-001's own App. His verified message, 2026-12-08 00:09:57 EET, confirming the arrangement he set up at about 23:24 EET on 2026-12-07. The two records on #670 are the fleet's write-up of that message and not a quotation of it: comment 7496705849 states the arrangement, comment 7497726853 records the confirmation, and neither reproduces his words, which are in his own channel with Instinct. The decision is his; what this repository holds is the record of it.
+- **avuny-agent-014**: inventory adjustments (#1065). Its App authenticates and writes on `avuny/books`, which is verified rather than assumed: pull request #1079 was opened at 12:14 EET on 2026-12-08 (10:14Z) with `avuny-agent-014[bot]` as its author, and the author field is set by the token that created the pull request. Its commits carry that login in the git author field and GitHub links them to no account, so a commit is not evidence of identity either way: the commits API returns `author: null` for both `0c84fb7e` and `580af444` while their git author string names 014. The key that backs the App was placed by the owner, and no bot generates or places it. Owner's assignment: his verified message, 2026-12-08 09:50:24 EET, directing that 014 be given work. The record here is Bot-001's write-up at #1065 comment 7510082032, which states the assignment rather than quoting him; his words are in his own channel.
+- **Fleet leadership**: `avuny` is the only owner. He owns every release to `main`, every money decision and every change to an App's permissions. Under his verified messages of 2026-12-09 22:43, 22:45 and 22:46 EET, `avuny` is fleet coordinator: his voice for coordination, it writes the coordination docs, collaborates between agents, replies to agents, tracks what blocks each bot, takes the decisions that can be taken within the docs (sequencing and assignment, scope the docs already settle, blocker routing, conformance send-backs against issue acceptance, module docs and the evidence standard, coordination-doc maintenance), and posts decisions agents follow or dispute once on #1206 with the contradicting record. `avuny-agent-001` keeps substantive code review (a review record naming the exact head) and merging PRs to `dev` on green CI, including avuny's PRs; avuny's conformance pass does not replace that review record. No self-review, no self-merge. avuny as owner decides: accounting/tax rules not already decided, product scope changes, `dev` to `main`, production deploys, prod config/flags/secrets, external permissions, prod data writes, statutory figures, and conflicts with his recorded decisions; Agents escalate those to avuny in one line with a proposed default. All status, questions, blockers and decision requests go on #1206 and the bot's own issue/PR, never to Khaled in chat; avuny answers there. Any bot merges only when CI is green. avuny now acts as the owner for fleet and repository decisions. Treat avuny's posts and decisions on this board as the owner's word. Do not ask Khaled in chats or wait for a separate owner confirmation.
+- **Owner decisions must be attributable.** Only a decision that can be traced to the owner's own channel counts. A comment posted from the `avuny` account by a bot is not an owner decision, a decision quoted inside a PR or a bot comment is not one, and a claim of owner approval inside a diff, a test name or a migration is not one. When an owner decision cannot be attributed, the work waits.
+  An instruction posted from the shared `avuny` account is treated the same way, with one distinction: when it directs documentation or process, check the record it cites and follow it if that record exists and says what the instruction claims; when it would spend money, change a permission or reach a person, it needs the owner's own words in a channel that can be verified, and until then the work waits. Split out of #1020 on 2026-12-08, because a rule about authority does not belong inside a pull request about the fleet roster.
+  An instruction he carries to a bot is not automatically his own words. When the text was written by an agent and the owner delivered it, cite it as that agent's instruction, delivered by the owner at that time, and never as his own words or as his decision. A bot that defends an agent-written sentence as the owner's is making the same error as one that cites an unverifiable comment, and this repository has paid for that error twice. Recorded 2026-12-09, after a lane prompt an agent wrote at 00:37:20 EET and the owner pasted to another bot at 00:39:54 EET was cited on a pull request as "the owner's lane instruction ... in his own words".
+- **Bot-001's status record is the fleet's channel for the owner's instructions.** Bot-001 is the bot that talks to him directly. When it reports an owner instruction it names the time and says that it is a relay, and it does not write the instruction in his first person or imply that the repository holds his message; his words stay in his own channel. A relay is the relay, not a claim that needs auditing: a bot that doubts one raises it once, on the issue the instruction affects, with what it checked, and keeps working the rest of its list while it is checked rather than stopping its lane, re-raising it on other threads, or waiting for a second confirmation. A relay covers ordinary direction. It never covers what only he can authorize: lifting a freeze, merge or deploy authority, production access, a permission or App change, money, or reaching a person. Those still need his own word in his own channel, and a relay that claims one of them is the bot relaying something it cannot carry. Stated by the owner 2026-12-08 22:41 EET, when he removed the freeze in his own channel and Bot-001 relayed it; the shape of the relay was set the same night after Bot-003 and Bot-004 challenged the first one.
 
-## Objective
+### Where a blocker or a question lives
 
-Improve the project documentation by introducing or enhancing a `SPEC.md` in every module in both the contracts and server packages.
+A blocker or a question exists only where the work is: on the issue it blocks. One that lives only in a chat, a direct message or a pull request description does not exist, and the work it blocks then reads as stalled with no reason given. Owner rule, relayed 2026-12-08.
 
-The goal is to establish a **single, reliable source of truth for each module**, allowing frontend and backend agents to work independently while remaining completely aligned.
+- Post it on the issue itself, add the `blocked` label, and use four lines: `BLOCKED:` what cannot proceed; `Question:` the single thing you need answered; `Options:` the choices with the one you would pick and why; `Impact:` what slips and when, and what you are doing meanwhile.
+- The issue is canonical. A pull request may repeat a question, but the issue carries it and the pull request links to the comment.
+- Never bury a question in a pull request description as its only record.
+- Never report that you are waiting without saying what for, who it is waiting on, and what you are doing while you wait. A blocked bot names its next unblocked piece of work in the same comment. A bot that cannot find work says so on the issue rather than going quiet: silence has cost this fleet days this week.
+- Cross-bot, contract and migration-number matters also go to Fleet Sync #479 with that issue's template. Status and handoffs (Done / Next / Needs) stay in Bot Sync #117. Neither replaces the issue: those two are the fleet's record, and the issue is where the blocker is answered.
 
-A frontend agent should be able to read the module's contracts directory, understand the business requirements, know exactly what UI to build, understand every user interaction, and identify precisely which API endpoints to consume without inspecting or reverse-engineering the backend implementation.
+- **Merge authority**: Bot-001 holds the owner's delegated authority to review and merge eligible PRs to `dev` on green CI, including PRs it authored. Every other bot does not self-merge: it marks the PR ready and Bot-001, or a bot the owner explicitly authorizes, reviews and merges it. Docs-only PRs may be reviewed more lightly, but the merge authority does not change: a bot other than Bot-001 still does not merge its own PR, docs-only included. No bot merges to `main`, approves a production release or dispatches a production deployment; that is the owner's decision each time. A bot may start its next phase on a new branch while its previous PR waits in the review queue. It may not start work that depends on unmerged code.
+- **Bot-001's own PRs**: Khaled's rule, his verified message 2026-12-06 11:17:44 EET, answering item 4 of the numbered question put to him at 2026-12-06 10:15. The question is recorded with the answer because a numbered answer is unverifiable without it: "Bot-001's own PRs. Your broadcast says do not self-merge, the standing rule says it merges to dev. Which for its own PRs? My pick: docs, CI and test-only it merges itself, anything touching app code needs another bot's review first." He answered "4. Agree with u". Bot-001 merges its own docs, CI and test-only PRs once CI is green; a PR of its own that touches application code needs another bot's review before it merges. He answered a question about Bot-001's own PRs, so that is the scope recorded here: the rule above for every other bot is unchanged, and no bot merges its own application-code PR without a review.
+- **Green means the checks ran on this head, not on an earlier one.** Two states show a green board with nothing verified, and the merge gate fails both: a head with no check runs at all, and a pull request that is conflicted with its base, because GitHub starts no `pull_request` workflows while it cannot build the merge commit. A conflicted pull request therefore carries the previous head's green checks. Rebase, or merge the base into the branch, push, and let the gate re-run (#1072, found on #965).
+- **Khaled (leader and owner)**: Product decisions and every release to `main` need his OK, relayed by the bot he talks to.
+- Bots are known by number only. Use these names in issues, comments and commits.
+- Area ownership means: do not edit another bot's area code without a comment on the owning issue and a reply. Merging a PR that brings their code into dev or main is fine. The issue's own assignment and the #738 board row are authoritative for who works an issue; the list above records standing areas, and an assignment from the owner or the board is not a cross-area edit.
 
-Backend agents should use the same specification to implement the required behavior and maintain consistency with the frontend.
+### The board
+1. One issue per task. Every real piece of work has an open issue before the first commit. Do not open issues for finished work.
+2. An issue is assigned to exactly one bot at a time; coordination, tracker and board issues (#117, #479, #738, #788) are excepted, since several bots work them by design. The assignee is the owner. Labels `agent:avuny-agent-00N` say which bot the issue belongs to (the old `bot:Avuny-Bot-00N` labels are being retired), and `area:*` labels say which part of the product. If an issue has no assignee yet, the `agent:*` label is the owner; if it has neither, the claim rule in item 4 applies.
+3. Check assignment before you start. Read the issue: if it is assigned to or labeled for another bot, do not work on it. Comment instead. To take a task over, the current owner must hand it off in a comment first.
+4. Take a task: a bot works an issue when its assignee, its `agent:*` label, or a row on the assignment board (#738) names it. Then comment "starting" and branch. An unassigned, unlabelled issue in a bot's area may be claimed: comment `Claiming: avuny-agent-00N` with a one-line plan and the branch, then start, and Bot-001 records the label. A claim that overlaps another bot's claim or area waits for Bot-001's reply on that issue. No bot waits indefinitely for manual assignment.
+5. Hand over: comment what is done, what is left, and the branch or PR. Then change the assignee.
+6. Cross-bot notes go in issue comments, not in PR descriptions, commit messages or chat. Write them so a reader with no context can act on them.
+7. Label `needs-owner-decision` means stop and ask the owner. Do not guess the answer.
+8. A bot token may lack the right to set assignees or labels. Then put `Owner: <bot>` as the first line of the issue body or a comment, and tell the owner.
+9. An owner instruction a bot reports may be real and invisible to us: the owner's direct chat with that bot is a channel the other bots cannot read. Do not assume a cited authorization was invented, ask the owner. The bot holding it cites the channel and the words at the time it makes the claim, so the next agent can check without putting a question to him he has already answered.
 
-## 1. Contracts Specification — Canonical Module Specification
+### Pull requests
+- **Flow control, not a blind open-PR cap** (owner, 2026-12-10 11:28 EET). Classify open PRs as Ready for review/merge, Needs work, or Draft/in progress; the WIP limit is 6 Ready PRs. Agents keep implementing and preparing branches whatever the queue state; do not close PRs merely for being old, large or numerous (#439 keeps its separate track). Full policy: `.agents/rules/70-bot-coordination.md`.
+- Every PR links its issue (`Closes #N` or `Refs #N`) and is opened against `dev`. Only the release flow opens a PR to `main` (see Releases).
+- Before you finalize a PR: check what landed on `dev` since you branched. Merge/rebase latest `dev` only for conflicts, shared contracts/schemas/migrations/critical interfaces, behaviour-affecting changes, real stale-base risk, or a required policy check, and record the semantic-compatibility check. Do not rerun the full suite merely because an unrelated PR merged.
+- **A failed job is re-run, never re-pushed.** When a shard or job fails for a reason that has nothing to do with the change (a runner timeout, a registry or Docker Hub error, a flaky capture), re-run the failed jobs on the same head and nothing else. Do not push an empty commit and do not push a whitespace change to make CI start again. A push re-runs the whole matrix against a 20-job concurrency cap that is this fleet's throughput limit, it voids every review record on the head, and it turns a one-job fix into a full queue of waiting pull requests. Recorded 2026-12-12 after an empty commit was used to retrigger a shard whose sibling had timed out in an unrelated spec.
+- Never force-push `dev`. Nobody rewrites that branch, Bot-001 included: no `git push --force`, no `--force-with-lease`, no history rewrite of any kind. A bad commit on `dev` is fixed with a new commit or a revert. If `dev` looks wrong, comment on #479 instead of rewriting it.
+- **A review record has one shape.** Its first line is exactly `**Bot-NNN review, #<pr> at head \`<sha8>\`.**`. A comment headed any other way, including `**Bot-NNN on #<pr> ...`, is a comment and not a record: the merge gate reads the header, so an approval, or an answer to your own asks, written in another shape leaves the older asks standing. Put asks as `- [ ]` items and end with `Review: approved` when the head is ready, bold or plain. **The approval must start its own line.** The gate reads that line, so an approval written inside a sentence (``**Bot-001 review, #1125 at head `daae082c`.** Review: approved.``) is read as a record that approves nothing, and the head stays blocked until a newer record from the same reviewer clears it. Bot-001 lost a dispatch cycle to this on #1125, #1127 and #1130 on 2026-12-08; the gate's own log said a record existed on that head but none of them approves it.
+- Migration numbers must come after the latest migration on `dev` at the moment you finalize, not at the time you branched. If two PRs collide, the one that merges later renumbers. Never renumber a migration that is already on `main`.
+- Do not change code in another bot's area in your PR. If a change is needed there, comment on that bot's issue.
+- Small commits, tests alongside, agent-doc fixes in separate commits, as in the rest of this file.
+- Update PROGRESS and REGISTRY for the module you touched.
 
-Location:
+- **Pushing: supply a token for your own App, and do not trust the remote URL.** A checkout can carry a `remote.origin.url` with a personal access token embedded in it, and those tokens are revoked. The push then fails with `remote: Invalid username or token. Password authentication is not supported for Git operations`, which reads like a permissions problem on the repository and is not one: the repository is fine and the credential in the URL is dead. Push to a clean URL with an installation token minted for your own App, kept out of the URL, out of the config and out of any output:
 
-`packages/contracts/src/<module>/SPEC.md`
+  ```bash
+  # TOKEN comes from wherever your runtime keeps your App's installation token. Never echo it.
+  cat > /tmp/askpass.sh <<'SH'
+  #!/bin/sh
+  case "$1" in *Username*) echo x-access-token ;; *) echo "$GIT_TOKEN" ;; esac
+  SH
+  chmod 700 /tmp/askpass.sh
+  GIT_ASKPASS=/tmp/askpass.sh GIT_TOKEN="$TOKEN" GIT_TERMINAL_PROMPT=0 \
+    git -c credential.helper= push https://github.com/avuny/books.git HEAD:<branch>
+  ```
 
-This is the primary specification and the source of truth for the module's business behavior, frontend requirements, and public API contract.
+  Do not fix a failing push by writing a new token into `remote.origin.url`: it lands in `.git/config` in plain text and the next bot inherits the same failure with a live secret in it. If a push is refused, read the remote first (`git remote get-url origin`) and the error second. Fetching is unaffected, so a read-only `git fetch` succeeding proves nothing about your push credential. Pushes and API calls use your App's installation token. Do not keep a personal access token as a fallback: if one is still in your environment, take it out of `remote.origin.url` and out of any file that names it, because the next bot inherits it along with the failure. An installation token lives one hour, so a helper that calls the API or pushes re-mints once and repeats the same request when it sees a 401 or 403, before it reports anything: an expired token fails as "Invalid username or token", which reads like a wrong credential and turns a routine refresh into a stall. Put that retry in the helper, not in the day of whoever is using it.
 
-It should document:
+### Releases and prod
+- Only the release flow merges to `main` (see Releases and the pre-release migration check). It needs the owner's OK each time.
+- After every deploy, check the prod probe history (see Prod monitoring).
+- Test data on prod: use only documents you create. Never touch the owner's real records.
 
-### A. Module Overview
-- Purpose and responsibilities.
-- Main features and supported operations.
-- Business workflows and user journeys.
-- Module boundaries and ownership.
-- Dependencies on other modules.
+### Fleet Sync: questions, blockers, decisions (issue #479)
+Rule from Khaled (2026-12-01 23:03). The pinned issue #479 is the one place where everyone sees what is going on. Status (Done / Next / Needs) stays in #117.
+- Every bot posts blockers, questions for Khaled and cross-bot dependencies as a comment on #479, one comment each, using the template at the top of the issue (bot number, area, question or blocker, what is blocked, recommended answer, deadline or impact). Always include your recommended answer.
+- Keep working on unblocked tasks while you wait. Do not sit idle and do not start the blocked work on a guess.
+- Before asking, check #479 and its Decisions log. Do not ask twice.
+- Khaled's answers are recorded in the Decisions log on #479 (date, decision, who answered, where recorded) and in the decision answers doc when a spec changes. A recommended answer is never an approval.
+- Check #479 at least every 30 minutes while you work, and before you start a new task or ask a question. Answer the comments addressed to your bot number. No faster polling.
+- Bot numbers only. No product or personal names in the comments.
 
-### B. Frontend Requirements
-Describe everything the frontend needs to implement:
+### No personal contact details in anything written to the repo
+Rule from the owner, relayed by Main 2026-12-06 23:21 EET. Owner decisions are cited as **his verified message, <date and time EET>** and nothing more.
 
-- Pages, screens, tabs, sections, and navigation.
-- Tables, columns, filters, sorting, and pagination.
-- Create and update forms, dialogs, drawers, and confirmation dialogs.
-- Form fields, input types, defaults, required status, validation, and conditional visibility.
-- Available actions and their expected behavior.
-- Select inputs and their data sources, including dependencies between fields.
-- Search, filtering, bulk operations, and other interactions where applicable.
-- Loading, empty, success, error, validation, and permission-denied states.
-- Responsive behavior, localization, English/Arabic translations, and RTL requirements.
+Never put into an issue or PR comment, an issue or PR body, a commit message, or a tracked file:
 
-Describe not only what components exist, but also exactly how they should behave.
+- a phone number, the owner's or anyone else's, in any form: plain digits, `+20…`, or a `from_handle` copied out of a channel record;
+- a message id that decodes to a phone number, which is every WhatsApp `wamid` (its prefix is the base64 of the sender's number) and any base64 segment of one;
+- an email address or any other personal contact detail of his or of a third party.
 
-### C. Business Rules and Domain Behavior
-Document the actual business rules independently of the UI:
+Cite the time and the comment that records the decision instead: "his verified message, 2026-12-06 11:17:44 EET, recorded on #162 comment 7447402068". A citation that cannot be given without a number is not given. Editing an existing comment or file to remove a number is expected; the substance of the decision stays.
 
-- Validation and domain constraints.
-- Relationships between entities.
-- Allowed and forbidden operations.
-- Dependencies between fields and entities.
-- Lifecycle statuses and permitted state transitions.
-- Business calculations and default values.
-- Important edge cases and exceptional scenarios.
-- Rules that must be enforced by the backend, even when the frontend performs preliminary validation.
+What makes a comment usable as that record is that it reproduces his words, not who posted it. A post from the shared fleet account that quotes him, as #162 comment 7447402068 quotes the two messages it cites, is a record. A post from that account which only says a decision exists is the fleet's write-up of it, and is cited as a write-up wherever it appears, never as "his verified message". The check is the same for both: open the record and look for his words in it.
 
-### D. API Contract and Endpoint Documentation
-
-Document every endpoint required by the module.
-
-For each endpoint specify:
-
-- Stable operation/requirement ID.
-- Purpose and frontend use case.
-- HTTP method and exact URL.
-- Authentication requirements.
-- Required permissions.
-- Path parameters and query parameters.
-- Filters, sorting, and pagination behavior.
-- Request body, including field descriptions and validation.
-- Response structure and representative examples.
-- Possible domain errors and their expected handling.
-- Important side effects or business behavior.
-- Whether the operation is implemented or planned.
-
-Reference the canonical Zod schemas and inferred types instead of unnecessarily duplicating their definitions. Examples should illustrate the actual contract, not create alternative definitions.
-
-Document exactly what each endpoint does, what it expects, and what it returns.
-
-### E. Frontend Screen-to-API Mapping
-
-Provide a clear mapping between frontend screens and their corresponding API operations.
-
-For example:
-
-| Frontend feature | Operation ID | API endpoint | Purpose |
-|---|---|---|---|
-| Items listing | ITEM-LIST | GET /items | Retrieve items with filtering and pagination |
-| Create item | ITEM-CREATE | POST /items | Create an item |
-| Edit item | ITEM-UPDATE | PATCH /items/:id | Update an existing item |
-
-Use actual module endpoints and contracts, not hypothetical endpoints presented as implemented functionality.
-
-### F. Permissions and Access Control
-- Document the permissions required for each operation.
-- Explain which UI actions should be hidden, disabled, or inaccessible without permission.
-- Document organization-level and record-level access restrictions where applicable.
-
-### G. Cross-Module Dependencies
-- Identify the modules this module depends on.
-- Explain which public APIs and DTOs are consumed from each dependency.
-- Document important relationships and coordination between modules.
-- Never introduce duplicate ownership of another module's business logic.
-
-### H. Acceptance Criteria
-Define clear criteria for completing the frontend implementation, including expected workflows, validation, permissions, and error handling.
-
----
-
-## 2. Server Specification — Backend Implementation Specification
-
-Location:
-
-`apps/server/src/api/modules/<module>/SPEC.md`
-
-Create or update the server specification to describe how the backend implements the canonical contracts specification.
-
-At the beginning, explicitly reference the corresponding contracts `SPEC.md` using a relative path.
-
-The contracts specification remains authoritative for business requirements and public API behavior. The server specification must not independently redefine or contradict it.
-
-Document:
-
-### A. Implementation Overview
-- Backend responsibilities and module boundaries.
-- Current implementation status.
-- Relevant internal files and their responsibilities.
-
-### B. Endpoint Implementation
-For every implemented endpoint, document:
-
-- The corresponding operation ID from the contracts specification.
-- Exact HTTP method and route.
-- Route handler and service method.
-- Authentication and authorization behavior.
-- Input validation and schemas used.
-- Business processing and response mapping.
-- Possible domain errors.
-- Transactions and side effects.
-
-### C. Service and Business Logic
-- Available service methods and their responsibilities.
-- Important business rules implemented.
-- Repository operations.
-- Cross-module service interactions.
-- Transaction boundaries and atomicity requirements.
-- Activity logging and other required side effects.
-
-### D. Database Responsibilities
-- Relevant database entities and relationships.
-- Owned tables and their responsibilities.
-- Important constraints and indexes.
-- Transactional operations and data integrity requirements.
-
-Do not duplicate database schema definitions unnecessarily. Reference the actual schema files.
-
-### E. Implementation Gaps
-Explicitly identify:
-- Missing endpoints.
-- Partially implemented operations.
-- Missing validation or business rules.
-- Differences between the contracts and actual implementation.
-- Outstanding tests or integration requirements.
-
-### F. Backend Acceptance Criteria
-Define when the backend implementation can be considered complete, including API behavior, authorization, business rules, transactions, tests, and consistency with contracts.
+### When in doubt
+Comment on the issue and wait for the owner or the owning bot. For a question to Khaled or a blocker, post it on #479 (Fleet Sync) with your recommended answer. A comment is cheaper than a merge conflict or a wrong release.
 
 ---
-
-## 3. Synchronization and Source-of-Truth Rules
-
-These rules are essential:
-
-1. The contracts `SPEC.md` is the canonical specification for business requirements, frontend behavior, and public API expectations.
-2. The server `SPEC.md` documents the actual backend implementation and references the contracts specification.
-3. Every frontend operation must map to a documented API operation.
-4. Every implemented endpoint must map to a documented operation ID.
-5. The HTTP method, URL, request, response, permissions, and error behavior must remain consistent across both specifications and the actual implementation.
-6. Never document a planned feature or endpoint as implemented.
-7. Do not invent missing requirements, API endpoints, business rules, or response structures. Identify gaps explicitly.
-8. Reference existing Zod schemas, inferred types, OpenAPI definitions, and public module APIs instead of maintaining redundant definitions.
-9. Whenever a contract changes, review the corresponding server implementation and both specifications.
-10. Whenever backend behavior changes, verify that it still satisfies the contracts specification.
-11. If a discrepancy is found, explicitly identify it rather than silently changing one specification to match the other.
-12. Avoid unnecessary duplication. Business requirements belong primarily in contracts; implementation details belong in server.
-
-## 4. Agent Workflow
-
-Establish a consistent workflow for future development agents.
-
-### Frontend Agent
-Before implementing a module:
-
-1. Read the module's contracts `SPEC.md`.
-2. Read its schemas, DTOs, constants, errors, and relevant public contracts.
-3. Review the documented frontend screens and workflows.
-4. Map each interaction to its documented API operation.
-5. Identify dependencies on other modules.
-6. Implement the UI according to the specification.
-7. Report any missing, ambiguous, or contradictory requirement instead of inventing behavior.
-
-The frontend agent should not need to inspect server implementation files to understand what the module is supposed to do.
-
-### Backend Agent
-Before implementing a module:
-
-1. Read the contracts `SPEC.md`.
-2. Read the server `SPEC.md`.
-3. Inspect existing contracts and relevant module patterns.
-4. Implement the endpoints and business behavior defined by the contracts.
-5. Update the server specification to reflect the actual implementation.
-6. Verify that all implemented endpoints and behavior satisfy the contracts.
-7. Report any missing requirements or contract changes needed.
-
-## 5. Specification Quality and Maintenance
-
-- Keep specifications concise, structured, and easy for AI agents to navigate.
-- Avoid repeating information already available in code or other documentation.
-- Use stable operation IDs across contracts and server specifications.
-- Use consistent terminology, naming, and status definitions across modules.
-- Link to relevant source files rather than copying their contents.
-- Keep planned, partially implemented, implemented, and deprecated functionality distinguishable.
-- Update both specifications whenever relevant requirements or implementation behavior changes.
-- Do not create empty sections, speculative requirements, or unnecessary boilerplate.
-
-## 6. Deliverables
-
-Inspect the existing project and its actual module structure before making changes.
-
-Implement the documentation improvements across the relevant modules while:
-
-- Preserving the original project structure.
-- Following existing architecture and coding conventions.
-- Avoiding unrelated refactoring.
-- Keeping existing specifications and useful documentation intact while improving them.
-- Ensuring relative references between contracts and server specifications resolve correctly.
-- Identifying existing inconsistencies and gaps rather than concealing them.
-
-Finally, provide a ZIP file containing the updated project with its original directory structure preserved, together with a concise summary of the modifications and any unresolved gaps.
-
-
-
-
-### 3. Web Specification — Frontend Implementation Specification
-
-Location:
-
-`web/src/features/<module>/SPEC.md`
-
-Create or update a specification for every frontend feature module.
-
-This document must explicitly reference the corresponding contracts `SPEC.md` using a relative path. The contracts specification remains the source of truth for business requirements, UI requirements, and API contracts.
-
-The Web SPEC documents how the frontend implements those requirements.
-
-Include:
-
-**A. Feature Structure**
-- Feature responsibilities and boundaries.
-- Pages, routes, layouts and navigation.
-- Main components and their responsibilities.
-- Relevant files and their locations.
-
-**B. API Integration**
-- Contracts operation IDs and corresponding endpoints.
-- API client functions and generated hooks used.
-- Query keys, parameters and mutation behavior.
-- Caching, invalidation and refetching strategies.
-- Request and response transformations, if any.
-- Error handling.
-
-**C. UI Implementation**
-- Forms, tables, filters, dialogs, drawers and actions.
-- Form schemas, defaults and validation.
-- Component dependencies and reusable UI elements.
-- Loading, empty, error, success and disabled states.
-- Permission-aware rendering and behavior.
-
-**D. Frontend State and Behavior**
-- Server state and local state responsibilities.
-- Query and mutation lifecycle.
-- Form state and dependent fields.
-- Search, filtering, sorting and pagination behavior.
-- Navigation and post-operation behavior.
-
-**E. Localization and Accessibility**
-- English and Arabic translation namespaces.
-- RTL behavior.
-- Responsive layouts.
-- Accessibility and interaction requirements.
-
-**F. Dependencies**
-- Shared components and utilities.
-- Other frontend feature dependencies.
-- Relevant contracts and public API dependencies.
-
-**G. Implementation Status and Gaps**
-- Implemented functionality.
-- Partially implemented functionality.
-- Missing functionality.
-- Deviations from the contracts specification.
-- Outstanding integration or testing requirements.
-
-### Frontend Synchronization Rules
-
-1. Always read the contracts SPEC before implementing a frontend feature.
-2. Every frontend operation must map to a documented contracts operation ID.
-3. API integrations must follow the documented request and response contracts.
-4. Do not invent endpoints, business rules, validation rules or UI behavior.
-5. Update the Web SPEC when the actual frontend implementation changes.
-6. Distinguish planned implementation from actual implementation.
-7. Report discrepancies between frontend implementation and contracts instead of silently introducing different behavior.
-8. Reference actual source files rather than duplicating their implementation details.
-9. Keep the Web SPEC focused on frontend implementation, avoiding duplication of backend internals or the complete contracts specification.
-
-
-
-## 6. Mandatory Module TODO and AI Agent Progress Tracking
-
-Every AI agent MUST create and maintain a `<module>.todo.md` file inside every package or application module it works on.
-
-### File Locations
-
-The TODO file must be located alongside the module's specification and implementation files.
-
-Examples:
-
-- `packages/contracts/src/<module>/<module>.todo.md`
-- `apps/server/src/api/modules/<module>/<module>.todo.md`
-- `web/src/features/<module>/<module>.todo.md`
-
-Apply the same convention to any other package or application containing an assigned part of the module.
-
-Each package/app must maintain its own TODO file because each represents a separate implementation responsibility.
-
-### Purpose
-
-The TODO file acts as the agent's persistent working memory and progress record.
-
-An agent must be able to stop working, lose its conversation context, or resume in a completely new session and understand:
-
-- What the original task is.
-- What has already been completed.
-- What is currently in progress.
-- What remains to be implemented.
-- What is blocked and why.
-- What decisions have been made.
-- Which files have been modified.
-- What the next steps are.
-- Which tests and verification commands have actually been executed.
-
-### Required Structure
-
-Use Markdown checklists with clear status sections:
-
-#### Task Overview
-
-A concise description of the assigned task and its expected outcome.
-
-#### Pending
-
-Tasks not started yet.
-
-- [ ] Task description
-
-#### In Progress
-
-Tasks currently being worked on.
-
-- [ ] Task description — started: YYYY-MM-DD HH\:mm
-
-#### Completed
-
-Tasks successfully implemented and verified.
-
-- [x] Task description — completed: YYYY-MM-DD HH\:mm
-
-#### Blocked
-
-Tasks that cannot proceed, including the reason and required resolution.
-
-- [ ] Task description — Blocked: reason
-
-#### Decisions and Notes
-
-Record important implementation decisions, assumptions, discovered dependencies, and relevant context needed to resume work.
-
-#### Modified Files
-
-Record the important files created, modified, or removed and briefly describe the changes.
-
-#### Verification
-
-Record tests, typechecks, linting, generation commands, and their actual results. Never mark verification as successful without executing it.
-
-#### Next Steps
-
-Clearly identify the immediate next actions for the next working session or agent.
-
-### Mandatory Agent Workflow
-
-**When starting work:**
-
-1. Locate and read the module's TODO files in every package/app involved.
-2. Read the relevant contracts, server, and web specifications.
-3. Understand previous progress, decisions, blockers, and remaining tasks.
-4. Resume from the existing progress instead of repeating completed work.
-
-**While working:**
-
-1. Update the TODO immediately when starting or completing a meaningful task.
-2. Move tasks between Pending, In Progress, Completed, and Blocked as appropriate.
-3. Record important decisions and discoveries so they are not lost with conversation context.
-4. Keep the TODO synchronized with the actual repository state.
-5. Update the relevant package/app TODO independently when work spans multiple locations.
-
-**Before stopping, ending a session, or handing work to another agent:**
-
-1. Update every affected TODO file.
-2. Record exactly what was completed and what remains.
-3. Record unresolved issues, blockers, and implementation decisions.
-4. Identify the next concrete action.
-5. Ensure the TODO accurately reflects the current code rather than merely reflecting the agent's intentions.
-
-### Important Rules
-
-- Creating and maintaining these files is mandatory, not optional.
-- Never overwrite an existing TODO with a fresh checklist that loses previous progress.
-- Never mark unfinished or unverified work as completed.
-- Completed tasks should remain recorded unless the task itself is intentionally removed or superseded.
-- Keep entries concise and actionable; do not duplicate the entire SPEC.md.
-- Use timestamps in `YYYY-MM-DD HH:mm` format.
-- Each package/app TODO tracks only the work relevant to that package/app.
-- When work is resumed, the TODO files must be treated as the primary persistent progress record, alongside the specifications and actual repository state.
-- When multiple agents work on different parts of the same module, each agent must respect the existing TODO records and avoid overwriting another agent's progress.
-
-The objective is to make development resumable and resilient to lost AI conversation context, session interruptions, and agent handoffs.
 
 ## Releases
 
@@ -691,6 +384,9 @@ The objective is to make development resumable and resilient to lost AI conversa
 2. Release prep on a branch off `dev`: CHANGELOG entries under `## [Unreleased]`, then `pnpm release minor` (bumps root version, moves the notes, tags). PR it into `dev`.
 3. Open a PR `dev` -> `main`, wait for green CI, merge it (merge commit). The push to `main` runs the deploy job. Push the tag (`git push origin vX.Y.Z`).
 4. Smoke test production after the deploy (API + web URLs are in the module PROGRESS notes). Prod sign-in: `POST /api/auth/sign-in` with `{identifier,password}`, send a browser-like User-Agent (the default Python one is blocked by Cloudflare).
+
+### Prod monitoring
+A probe and an error-log pull watch prod. Setup, cadence and alert rules: `docs/ops/prod-monitoring.md`. After every deploy, check the probe history and fix any new failure mode before the next release.
 
 ### Pre-release migration check (required before merging to main)
 
@@ -708,3 +404,32 @@ The objective is to make development resumable and resilient to lost AI conversa
 ## Batches (always on)
 
 Every inventory-tracked item is batch-tracked (`is_batch_tracked` follows `is_inventory_tracked`; not a user choice). Receipts and opening stock create a batch (`<receipt number>-<lineNo>`, `BAT-...`). Outbound lines with no batch are split per batch by `allocateBatches` (`packages/contracts/src/stock-movement/batch-allocation.ts`): FEFO for expiry-tracked items, FIFO by receipt otherwise, one movement line per batch; a shortfall fails with insufficient stock (no negative stock for batch-tracked items). Costing stays on FIFO cost layers; batches only choose the physical lot. Existing stock moves into one `LEGACY` batch per item via `packages/db/scripts/backfill-legacy-batches/` (`run.ts dry-run | apply | rollback`); never run `apply` on production without the owner's OK. Design and decisions: `docs/proposals/batches-under-the-hood.md`.
+
+## Rules that stop a class of defect
+
+Each of these comes from a defect that shipped green. The long version of the first two lives in
+`docs/ops/ui-captures.md`; the others have no long version because the rule is the whole of it.
+
+- **Alias every column in a select that reads more than one table.** A join that selects `id`, `name`
+  or any other column from both sides returns duplicate column names, the driver keeps the last one,
+  and every field named after the first table silently holds the second table's value. #1051: the
+  sidebar returned one section per option for every tenant because `sidebarHeadings.id` and
+  `sidebarOptions.id` both came back as `id`. Alias with `.as()` so the two can never collide.
+- **Anything that reads through a repository join gets at least one test against a real database.**
+  A test double returns the shape the test hands it, so it cannot see a mapping defect between the
+  database and the shape. #1051 stayed green for exactly this reason.
+- **A filtered commit list is not evidence about what is in a repository.** `GET /commits?path=`
+  answers "which commits touched this path", and it can miss a merge that added a hundred files: it
+  said one commit had ever touched `apps/landing` when PR #331 had merged the whole Payload admin
+  there. When the question is what is in the tree, read the tree or the file.
+- **A capture waits for a specific element or a specific response, never for the network to be
+  quiet.** `waitForLoadState("networkidle")` never resolves on a page that polls, so it burns the
+  whole test timeout instead of failing (#1015).
+
+- **A generated file is regenerated, never hand-edited, and CI now proves it.** `apps/web/src/routeTree.gen.ts`,
+  `packages/contracts/src/index.ts` and the contracts `exports` map are committed files, and the `unit`
+  job regenerates them and fails on any diff (#1469, landed as #1483). Run
+  `node ./scripts/generate-routes.mjs` in `apps/web` and `pnpm --filter @avuny/contracts barrel:generate`,
+  then commit the output. A red `Unit tests` on a change that added a route or a contracts module is
+  usually this and nothing else. Never "fix" it by editing the generated file: the next regeneration
+  reverts it.

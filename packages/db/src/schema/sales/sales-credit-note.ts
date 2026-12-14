@@ -12,6 +12,7 @@ import { users } from "../user/users.js"
 import { parties } from "../party/parties.js"
 import { journalEntries } from "../accounting/journal-entries.js"
 import { salesInvoices } from "./sales-invoice.js"
+import { salesReturns } from "./sales-return.js"
 
 const sqlNum = (n: number) => sql.raw(String(n))
 
@@ -33,6 +34,7 @@ export const salesCreditNotes = pgTable(
         orgId: orgRef(),
         number: text("number").notNull(),
         salesInvoiceId: uuid("sales_invoice_id").notNull(),
+        salesReturnId: uuid("sales_return_id"),
         partyId: uuid("party_id").notNull(),
         customerNameSnapshot: text("customer_name_snapshot"),
         creditDate: date("credit_date", { mode: "string" }).notNull(),
@@ -41,6 +43,8 @@ export const salesCreditNotes = pgTable(
         currency: currency("currency"),
         netAmount: money("net_amount").default(0),
         taxAmount: money("tax_amount").default(0),
+        /** Withholding reversed by this credit (#972). The receivable settles total minus withheld. */
+        withheldAmount: money("withheld_amount").default(0),
         totalAmount: money("total_amount").default(0),
         status: salesCreditNoteStatusEnum("status").notNull().default("DRAFT"),
         journalEntryId: uuid("journal_entry_id"),
@@ -61,6 +65,11 @@ export const salesCreditNotes = pgTable(
             foreignColumns: [salesInvoices.orgId, salesInvoices.id],
         }).onDelete("restrict"),
         foreignKey({
+            name: "fk_sales_credit_note_return",
+            columns: [t.orgId, t.salesReturnId],
+            foreignColumns: [salesReturns.orgId, salesReturns.id],
+        }).onDelete("restrict"),
+        foreignKey({
             name: "fk_sales_credit_note_party",
             columns: [t.orgId, t.partyId],
             foreignColumns: [parties.orgId, parties.id],
@@ -77,7 +86,9 @@ export const salesCreditNotes = pgTable(
         ),
         check("ck_sales_credit_note_amount_max", sql`${t.totalAmount} between 1 and ${sqlNum(SALES_CREDIT_NOTE_MAX_MINOR_AMOUNT)}`),
         check("ck_sales_credit_note_total", sql`${t.totalAmount} = ${t.netAmount} + ${t.taxAmount} and ${t.netAmount} >= 0 and ${t.taxAmount} >= 0`),
+        check("ck_sales_credit_note_withheld", sql`${t.withheldAmount} between 0 and ${t.totalAmount}`),
         index("ix_sales_credit_note_invoice").on(t.orgId, t.salesInvoiceId),
+        index("ix_sales_credit_note_return").on(t.orgId, t.salesReturnId),
         index("ix_sales_credit_note_party").on(t.orgId, t.partyId),
         index("ix_sales_credit_note_status").on(t.orgId, t.status),
     ]

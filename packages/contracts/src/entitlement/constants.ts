@@ -17,8 +17,20 @@ export const MODULE_STATES = [
 ] as const
 export type ModuleState = (typeof MODULE_STATES)[number]
 
+/**
+ * Feature state per organization (FEATURES-SPEC 1 and 7, owner decision D5). `frozen` = was
+ * enabled, the plan no longer includes it: read-only, no new usage, nothing deleted.
+ */
+export const FEATURE_STATES = ["enabled", "off", "locked", "frozen"] as const
+export type FeatureState = (typeof FEATURE_STATES)[number]
+
 /** Organization access state, SPEC 3.2. Money problems never reach `suspended`. */
-export const ACCESS_STATES = ["full", "grace", "restricted", "suspended"] as const
+export const ACCESS_STATES = [
+  "full",
+  "grace",
+  "restricted",
+  "suspended",
+] as const
 export type AccessState = (typeof ACCESS_STATES)[number]
 
 /**

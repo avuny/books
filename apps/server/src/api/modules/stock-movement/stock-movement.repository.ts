@@ -28,6 +28,33 @@ import { isUniqueViolation } from "../shared/pg-errors.js"
 const SOURCE_INDEX = ["ux_stock_movement_org_source"] as const
 const REVERSAL_INDEX = ["ux_stock_movement_org_reversal"] as const
 
+/**
+ * #1063: the balance select joins both `warehouses` and `warehouse_locations`, and both tables
+ * carry a `name` and a `type` column. Read without an explicit output name, the two columns of
+ * each name arrive labelled `name` and `type`, and any consumer that reads the result set by
+ * label keeps the last one - so a balance row reports the location's name and type in its
+ * warehouse fields. Every column taken from a joined table carries its own output name here.
+ */
+export const stockMovementBatchBalanceSelect = {
+  id: inventoryItemBatches.id,
+  warehouseId: inventoryItems.warehouseId,
+  warehouseName: sql<string>`${warehouses.name}`.as("warehouseName"),
+  warehouseCode: warehouses.code,
+  warehouseType: sql<"physical" | "virtual">`${warehouses.type}`.as("warehouseType"),
+  locationId: inventoryItems.locationId,
+  locationName: sql<string>`${warehouseLocations.name}`.as("locationName"),
+  locationCode: warehouseLocations.fullCode,
+  locationType: sql<string>`${warehouseLocations.type}`.as("locationType"),
+  itemId: inventoryItemBatches.itemId,
+  batchId: sql<string | null>`${inventoryItemBatches.batchId}`.as("batchId"),
+  quantity: sql<string>`${inventoryItemBatches.onHandQty}::text`.as("quantity"),
+  onHandQty: sql<string>`${inventoryItemBatches.onHandQty}::text`.as("onHandQty"),
+  reservedQty: sql<string>`${inventoryItemBatches.reservedQty}::text`.as("reservedQty"),
+  onOrderQty: sql<string>`${inventoryItemBatches.onOrderQty}::text`.as("onOrderQty"),
+  availableQty: sql<string>`(${inventoryItemBatches.onHandQty} - ${inventoryItemBatches.reservedQty})::text`.as("availableQty"),
+  updatedAt: inventoryItemBatches.updatedAt,
+}
+
 /** One inventory balance key: batchId is null for items that are not batch tracked. */
 export type BalanceKey = {
   locationId: string
@@ -561,25 +588,7 @@ export function createStockMovementRepository({ db }: { db: DB }) {
 
         const [rows, [totalRow]] = await Promise.all([
           db
-            .select({
-              id: inventoryItemBatches.id,
-              warehouseId: inventoryItems.warehouseId,
-              warehouseName: warehouses.name,
-              warehouseCode: warehouses.code,
-              warehouseType: warehouses.type,
-              locationId: inventoryItems.locationId,
-              locationName: warehouseLocations.name,
-              locationCode: warehouseLocations.fullCode,
-              locationType: warehouseLocations.type,
-              itemId: inventoryItemBatches.itemId,
-              batchId: sql<string | null>`${inventoryItemBatches.batchId}`,
-              quantity: sql<string>`${inventoryItemBatches.onHandQty}::text`,
-              onHandQty: sql<string>`${inventoryItemBatches.onHandQty}::text`,
-              reservedQty: sql<string>`${inventoryItemBatches.reservedQty}::text`,
-              onOrderQty: sql<string>`${inventoryItemBatches.onOrderQty}::text`,
-              availableQty: sql<string>`(${inventoryItemBatches.onHandQty} - ${inventoryItemBatches.reservedQty})::text`,
-              updatedAt: inventoryItemBatches.updatedAt,
-            })
+            .select(stockMovementBatchBalanceSelect)
             .from(inventoryItemBatches)
             .innerJoin(
               inventoryItems,
@@ -789,9 +798,9 @@ export function createStockMovementRepository({ db }: { db: DB }) {
       return db
         .select({
           warehouseId: inventoryItems.warehouseId,
-          warehouseName: warehouses.name,
+          warehouseName: sql<string>`${warehouses.name}`.as("warehouseName"),
           warehouseCode: warehouses.code,
-          warehouseType: warehouses.type,
+          warehouseType: sql<"physical" | "virtual">`${warehouses.type}`.as("warehouseType"),
           isSystem: warehouses.isSystem,
           quantity: sql<string>`sum(${inventoryItems.onHandQty})::text`,
           reserved: sql<string>`sum(${inventoryItems.reservedQty})::text`,

@@ -15,6 +15,7 @@ import {
 } from "../../warehouse-module"
 import { useItemOptions } from "../../item-module"
 import { useAsyncComboboxCopy } from "../../lib/options/use-async-combobox-copy"
+import { ApiErrorState } from "@/components/query-error-state"
 
 import type {
   DisplayUnitOption,
@@ -88,7 +89,10 @@ export function StockMovementList({
     }
   }, [page, pageSize, effectiveItemId, warehouseFilter, movementType, fromDate, toDate])
 
-  const { items, total, isLoading } = useStockMovements(orgId, queryParams)
+  const { items, total, isLoading, isError, error, refetch } = useStockMovements(
+    orgId,
+    queryParams
+  )
 
   // Reset pagination when any filter changes
   const handleItemFilterChange = (id: string | null) => {
@@ -168,28 +172,15 @@ export function StockMovementList({
         ? t("table.emptyFiltered", "No stock movements match the selected filters.")
         : t("table.empty", "No stock movements recorded."),
       pagination: {
-        navLabel: t("pagination.navLabel", "Pagination"),
-        previous: t("pagination.previous", "Previous"),
-        next: t("pagination.next", "Next"),
-        rowsPerPage: t("pagination.rowsPerPage", "Rows per page"),
+        navLabel: t("pagination.nav"),
+        previous: t("pagination.previous"),
+        next: t("pagination.next"),
+        rowsPerPage: t("pagination.rowsPerPage"),
         summary: ({ from, to, total }: { from: number; to: number; total: number }) =>
-          t("pagination.summary", {
-            from,
-            to,
-            total,
-            defaultValue: `${from}–${to} of ${total}`,
-          }),
-        pageOf: (p: number, totalP: number) =>
-          t("pagination.pageOf", {
-            page: p,
-            pageCount: totalP,
-            defaultValue: `Page ${p} of ${totalP}`,
-          }),
-        pageLabel: (p: number) =>
-          t("pagination.pageLabel", {
-            page: p,
-            defaultValue: `Go to page ${p}`,
-          }),
+          t("pagination.summary", { from, to, total }),
+        pageOf: (page: number, pageCount: number) =>
+          t("pagination.pageOf", { page, pageCount }),
+        pageLabel: (page: number) => t("pagination.goTo", { page }),
       } as DataTablePaginationCopy,
     }),
     [t, hasActiveFilters]
@@ -227,6 +218,7 @@ export function StockMovementList({
             value={warehouseFilter}
             onChange={handleWarehouseFilterChange}
             physicalOnly
+            single
           />
 
           {/* Movement Type Filter */}
@@ -298,6 +290,26 @@ export function StockMovementList({
           setPageSize(ps)
         }}
         isLoading={isLoading}
+        error={isError}
+        errorState={
+          // A failed fetch is not an empty ledger (#1049): say the request failed and offer a
+          // retry rather than "No stock movements recorded".
+          <ApiErrorState
+            error={error}
+            onRetry={() => refetch()}
+            testId="stock-movement-table-error"
+          />
+        }
+        staleErrorState={
+          // The same failure after a successful load: the rows stay, and this strip says
+          // they may be stale with the retry that clears it (#1282).
+          <ApiErrorState
+            error={error}
+            onRetry={() => refetch()}
+            testId="stock-movement-table-stale-error"
+            variant="banner"
+          />
+        }
         hideItemColumn={isItemScoped}
         displayUnit={isSingleItemScope ? selectedUnit : null}
         copy={copy}

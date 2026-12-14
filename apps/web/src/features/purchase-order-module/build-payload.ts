@@ -15,6 +15,8 @@ export type PurchaseOrderFormLine = {
   discountRate: string
   /** Percent as typed, e.g. "14". */
   taxRate: string
+  /** Tax module code. Empty keeps the legacy rate above. */
+  taxCodeId?: string
   expectedDeliveryDate: string
   notes: string
 }
@@ -32,7 +34,7 @@ export type PurchaseOrderFormValues = {
 
 export type BuildResult =
   | { ok: true; data: CreatePurchaseOrderInput }
-  | { ok: false; message: "invalid-money" | "invalid-rate" | "rate-conflict" | string }
+  | { ok: false; message: "invalid-money" | "invalid-rate" | "rate-conflict" | "tax-conflict" | string }
 
 /** Turn form values into the API payload: drop blank lines, convert money, validate with the contract schema. */
 export function buildPurchaseOrderPayload(
@@ -55,6 +57,8 @@ export function buildPurchaseOrderPayload(
     if (discountRateBps > 0 && BigInt(discountAmount) > 0n) {
       return { ok: false, message: "rate-conflict" }
     }
+    // A line carries a tax code or a legacy rate, never both.
+    if (l.taxCodeId && taxRateBps > 0) return { ok: false, message: "tax-conflict" }
     converted.push({
       itemId: l.itemId,
       locationId: l.locationId,
@@ -64,6 +68,7 @@ export function buildPurchaseOrderPayload(
       discountAmount,
       discountRateBps,
       taxRateBps,
+      ...(l.taxCodeId ? { taxCodeId: l.taxCodeId } : {}),
       expectedDeliveryDate: l.expectedDeliveryDate || null,
       notes: l.notes.trim() || null,
     })

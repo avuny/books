@@ -1,0 +1,40 @@
+{
+  "errors": {
+    "ATTACHMENT_NOT_FOUND": "File not found",
+    "ATTACHMENT_TARGET_INVALID": "Files cannot be attached to this record",
+    "ATTACHMENT_TYPE_NOT_ALLOWED": "This type of file is not allowed",
+    "ATTACHMENT_TOO_LARGE": "The file is larger than your plan allows",
+    "ATTACHMENT_EMPTY": "The file is empty",
+    "ATTACHMENT_UPLOADS_UNAVAILABLE": "Uploading files is not available for this organization right now",
+    "LIMIT_REACHED": "Your plan's file storage is full. Delete files or upgrade your plan",
+    "ATTACHMENT_ARCHIVE_FORBIDDEN": "Only an organization administrator can download all files"
+  },
+  "ui": {
+    "title": "Attachments",
+    "upload": "Add file",
+    "uploading": "Uploading…",
+    "empty": "No files attached yet",
+    "loading": "Loading files…",
+    "loadFailed": "Files could not be loaded",
+    "uploadFailed": "The file could not be uploaded",
+    "download": "Download",
+    "delete": "Delete",
+    "restore": "Undo",
+    "removed": "{name} was deleted. You can undo this for {days} days.",
+    "removedShort": "{name} was deleted",
+    "restored": "{name} was restored",
+    "allowedHint": "PDF, images, Word, Excel, PowerPoint, CSV and text files",
+    "uploadedOn": "Added {date}"
+  },
+  "archive": {
+    "title": "Download all attachments",
+    "intro": "Download every file attached to sales invoices, vendor bills and items as ZIP files, organized by document. The records export (CSV or spreadsheet) does not include files. Deleted files are not included.",
+    "run": "Download attachments",
+    "checking": "Checking files…",
+    "running": "Downloading part {part} of {count}…",
+    "summary": "{files} files, {size}. They come in {count} ZIP files.",
+    "done": "Done. {count} ZIP files were downloaded.",
+    "none": "There are no attachments to download.",
+    "failed": "The attachments could not be downloaded"
+  }
+}

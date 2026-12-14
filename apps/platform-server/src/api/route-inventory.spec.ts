@@ -1,6 +1,23 @@
 import { beforeAll, describe, expect, it } from "vitest"
 import { PLATFORM_AUTH_ROUTE_ACCESS } from "./modules/platform-auth/platform-auth.permissions.js"
 import { PLATFORM_ADMIN_ROUTE_ACCESS } from "./modules/platform-admin/platform-admin.permissions.js"
+import { PLATFORM_REGISTRY_ROUTE_ACCESS } from "./modules/platform-registry/platform-registry.permissions.js"
+import { PLATFORM_ORGANIZATION_ROUTE_ACCESS } from "./modules/platform-organization/platform-organization.permissions.js"
+import { PAYMENT_PROVIDER_ROUTE_ACCESS } from "./modules/payment-provider/payment-provider.permissions.js"
+import { PLATFORM_JOB_ROUTE_ACCESS } from "./modules/platform-job/platform-job.permissions.js"
+import { PLATFORM_NOTIFICATION_ROUTE_ACCESS } from "./modules/platform-notification/platform-notification.permissions.js"
+import { PLATFORM_SUBSCRIPTION_ROUTE_ACCESS } from "./modules/platform-subscription/platform-subscription.permissions.js"
+import { PLATFORM_PAYMENT_ROUTE_ACCESS } from "./modules/platform-payment/platform-payment.permissions.js"
+import { PLATFORM_AUDIT_ROUTE_ACCESS } from "./modules/platform-audit/platform-audit.permissions.js"
+import { PLATFORM_DASHBOARD_ROUTE_ACCESS } from "./modules/platform-dashboard/platform-dashboard.permissions.js"
+import { PLATFORM_USER_ROUTE_ACCESS } from "./modules/platform-user/platform-user.permissions.js"
+import { PLATFORM_SETTINGS_ROUTE_ACCESS } from "./modules/platform-settings/index.js"
+import { PLATFORM_SEED_CHANGE_ROUTE_ACCESS } from "./modules/platform-seed-change/platform-seed-change.permissions.js"
+import { PLATFORM_PLAN_ROUTE_ACCESS } from "./modules/platform-plan/platform-plan.permissions.js"
+import { PLATFORM_SITE_ROUTE_ACCESS } from "./modules/platform-site/platform-site.permissions.js"
+import { PLATFORM_PLAN_MARKETING_ROUTE_ACCESS } from "./modules/platform-plan-marketing/platform-plan-marketing.permissions.js"
+import { PLATFORM_SITE_PUBLIC_ROUTE_ACCESS } from "./modules/platform-site/platform-site.public.permissions.js"
+import { PLATFORM_BUSINESS_APPLICATION_ROUTE_ACCESS } from "./modules/platform-business-application/platform-business-application.permissions.js"
 import { PLATFORM_ROLE_ROUTE_ACCESS } from "./modules/platform-role/platform-role.permissions.js"
 
 /**
@@ -19,6 +36,23 @@ const ROUTE_ACCESS: Record<string, string> = {
   ...PLATFORM_AUTH_ROUTE_ACCESS,
   ...PLATFORM_ADMIN_ROUTE_ACCESS,
   ...PLATFORM_ROLE_ROUTE_ACCESS,
+  ...PLATFORM_PLAN_ROUTE_ACCESS,
+  ...PLATFORM_SITE_ROUTE_ACCESS,
+  ...PLATFORM_SETTINGS_ROUTE_ACCESS,
+  ...PLATFORM_PLAN_MARKETING_ROUTE_ACCESS,
+  ...PLATFORM_SITE_PUBLIC_ROUTE_ACCESS,
+  ...PLATFORM_BUSINESS_APPLICATION_ROUTE_ACCESS,
+  ...PLATFORM_REGISTRY_ROUTE_ACCESS,
+  ...PLATFORM_SEED_CHANGE_ROUTE_ACCESS,
+  ...PLATFORM_ORGANIZATION_ROUTE_ACCESS,
+  ...PLATFORM_USER_ROUTE_ACCESS,
+  ...PAYMENT_PROVIDER_ROUTE_ACCESS,
+  ...PLATFORM_JOB_ROUTE_ACCESS,
+  ...PLATFORM_NOTIFICATION_ROUTE_ACCESS,
+  ...PLATFORM_SUBSCRIPTION_ROUTE_ACCESS,
+  ...PLATFORM_PAYMENT_ROUTE_ACCESS,
+  ...PLATFORM_AUDIT_ROUTE_ACCESS,
+  ...PLATFORM_DASHBOARD_ROUTE_ACCESS,
 }
 
 type OpenApiDoc = { paths: Record<string, Record<string, unknown>> }

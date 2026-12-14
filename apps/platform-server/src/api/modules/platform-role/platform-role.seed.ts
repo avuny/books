@@ -1,9 +1,5 @@
 import { eq, inArray } from "@avuny/db"
-import {
-  platformRolePermissions,
-  platformRoles,
-  type DB,
-} from "@avuny/db"
+import { platformRolePermissions, platformRoles, type DB } from "@avuny/db"
 import {
   findInvalidPlatformPermission,
   isPlatformPermissionKey,
@@ -109,9 +105,11 @@ export async function syncPlatformRoles(
       const toRemove = [...existingKeys].filter((k) => !wantedKeys.has(k))
 
       if (toAdd.length > 0) {
-        await tx.insert(platformRolePermissions).values(
-          toAdd.map((permissionKey) => ({ roleId: role!.id, permissionKey }))
-        )
+        await tx
+          .insert(platformRolePermissions)
+          .values(
+            toAdd.map((permissionKey) => ({ roleId: role!.id, permissionKey }))
+          )
         summary.permissionsAdded += toAdd.length
       }
       if (toRemove.length > 0) {

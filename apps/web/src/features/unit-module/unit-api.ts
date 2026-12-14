@@ -83,8 +83,12 @@ export function useUnitList(orgId: string, params: UnitOffsetListQuery) {
     page: raw?.page ?? params.page,
     pageSize: raw?.pageSize ?? params.pageSize,
     isLoading: query.isLoading,
-    isPlaceholderData: query.isPlaceholderData,
+    // The list must tell a failed fetch apart from an empty one (#1049): swallowing
+    // the error here is exactly how a broken wire used to render as a first run.
+    isError: query.isError,
     error: query.error,
+    refetch: query.refetch,
+    isPlaceholderData: query.isPlaceholderData,
   }
 }
 

@@ -4,8 +4,12 @@ import {
   itemOptionCursorSchema,
   type CreateItemInput,
   type ItemDto,
+  type ItemLookupQuery,
   type ItemOffsetListQuery,
   type ItemOffsetListResponse,
+  type ItemSaleOption,
+  type ItemSaleOptionsQuery,
+  type ItemUnitsResponse,
   type OptionListQuery,
   type OptionListResponse,
   type PermissionKey,
@@ -14,14 +18,17 @@ import {
 import type { Tx } from "@avuny/db"
 import { decodeCursor, fail, ok, toCursorPage, type Result } from "@avuny/utils"
 import { createFailureKit, type Failure } from "../shared/service-helpers.js"
+import type { RuleViolation } from "../shared/rules.js"
 import { ItemErrorCode, type ItemErrorCode as Code } from "./item.errors.js"
-import { toItemDto, toItemListItemDto } from "./item.mapper.js"
+import { toItemDto, toItemListItemDto, toItemSaleOption } from "./item.mapper.js"
 import {
   checkOpeningStock,
   normalizeOpeningStock,
   type NormalizedOpeningLine,
 } from "./item-opening-stock.rules.js"
 import { postOpeningStock } from "./item-opening-stock.js"
+import { checkExistingOpeningRow, existingOpeningSourceId, type ExistingOpeningRow } from "./existing-opening-stock.rules.js"
+import { buildItemUnits } from "./item-units.rules.js"
 import { itemRules, type UnitSource } from "./item.rules.js"
 import { DummyItemActivityLog, DummyPermissionChecker, DummyStockHistory } from "./testing.js"
 import type { ItemServiceDeps } from "./item.types.js"
@@ -36,6 +43,8 @@ const MSG = {
   notFound: "Item not found",
   forbidden: "You do not have access to this item",
   nameTaken: "An item with this name already exists",
+  skuExists: "An item with this SKU already exists",
+  barcodeExists: "An item with this barcode already exists",
   unitRequired: "Provide a base unit or a unit collection",
   collectionInvalid: "The selected unit collection does not exist",
   unitPriceInvalid: "Unit prices can only be set for other units of the item's unit collection",
@@ -58,6 +67,9 @@ export function createItemService(deps: ItemServiceDeps) {
   const unitRepo = deps.unitRepository
   const categoryRepo = deps.categoryRepository
   const stock = deps.stockHistory ?? new DummyStockHistory()
+  const bomUsage = deps.bomUsage
+  const hasAnyTransaction = (orgId: string, itemId: string, tx?: Tx) =>
+    stock.hasAnyTransaction ? stock.hasAnyTransaction(orgId, itemId, tx) : stock.hasMovements(orgId, itemId)
   const activityLog = deps.activityLog ?? new DummyItemActivityLog()
   const rules = deps.rules ?? itemRules
 
@@ -98,6 +110,20 @@ export function createItemService(deps: ItemServiceDeps) {
     return { baseUnitId: checked.value.id, unitCollectionId: collection.id }
   }
 
+  /** Maps a repository write refusal to its public error. */
+  function writeFailure(reason: "name_taken" | "sku_taken" | "barcode_taken" | "not_found") {
+    switch (reason) {
+      case "name_taken":
+        return failure(Err.ITEM_NAME_TAKEN, MSG.nameTaken)
+      case "sku_taken":
+        return failure(Err.ITEM_SKU_EXISTS, MSG.skuExists)
+      case "barcode_taken":
+        return failure(Err.ITEM_BARCODE_EXISTS, MSG.barcodeExists)
+      default:
+        return failure(Err.ITEM_NOT_FOUND, MSG.notFound)
+    }
+  }
+
   /** Conversion factors (unit id -> factor to the base unit) of a unit collection. */
   async function loadFactors(collectionId: string, tx: Tx): Promise<Map<string, string>> {
     const rows = await unitRepo.listCollectionUnits(collectionId, tx)
@@ -130,6 +156,31 @@ export function createItemService(deps: ItemServiceDeps) {
   }
 
   return {
+    /**
+     * The units a document line may name for this item, with the provenance of each factor (#568).
+     * Read-only: nothing here decides what a line stores, the document services do.
+     */
+    async units(
+      orgId: string,
+      itemId: string,
+      actorId?: string
+    ): Promise<Result<ItemUnitsResponse, Code>> {
+      if (actorId && !(await can(actorId, "read:item", orgId))) return forbidden()
+      const facts = await repo.findUnitFacts(orgId, itemId)
+      if (!facts) return fail({ error: Err.ITEM_NOT_FOUND, msg: MSG.notFound })
+      return ok({
+        data: {
+          itemId,
+          units: buildItemUnits({
+            baseUnit: facts.baseUnit,
+            unitMode: facts.item.unitMode as "single" | "collection",
+            collectionUnits: facts.collectionUnits,
+            globalConversions: facts.globalConversions,
+          }),
+        },
+      })
+    },
+
     async list(
       orgId: string,
       query: ItemOffsetListQuery,
@@ -178,6 +229,38 @@ export function createItemService(deps: ItemServiceDeps) {
       })
     },
 
+    /** Exact lookup of one item by barcode (first) or SKU: one call per scan. Null when nothing matches. */
+    async lookupByCode(
+      orgId: string,
+      query: ItemLookupQuery,
+      actorId?: string
+    ): Promise<Result<ItemSaleOption | null, Code>> {
+      if (actorId && !(await can(actorId, "read:item", orgId))) return forbidden()
+      const [row] = await repo.findSaleOptions(orgId, {
+        code: query.code,
+        warehouseId: query.warehouseId,
+        locationId: query.locationId,
+        limit: 1,
+      })
+      return ok({ data: row ? toItemSaleOption(row) : null, msg: "Item lookup done" })
+    },
+
+    /** Picker rows for a sale screen: name, SKU, price, stock on hand and the item's units. */
+    async searchSaleOptions(
+      orgId: string,
+      query: ItemSaleOptionsQuery,
+      actorId?: string
+    ): Promise<Result<{ items: ItemSaleOption[] }, Code>> {
+      if (actorId && !(await can(actorId, "read:item", orgId))) return forbidden()
+      const rows = await repo.findSaleOptions(orgId, {
+        search: query.search || undefined,
+        warehouseId: query.warehouseId,
+        locationId: query.locationId,
+        limit: query.limit,
+      })
+      return ok({ data: { items: rows.map(toItemSaleOption) }, msg: "Item options retrieved" })
+    },
+
     async getById(orgId: string, id: string, actorId?: string): Promise<Result<ItemDto, Code>> {
       if (actorId && !(await can(actorId, "read:item", orgId))) return forbidden()
       const dto = await loadDetail(orgId, id)
@@ -192,13 +275,22 @@ export function createItemService(deps: ItemServiceDeps) {
       outerTx?: Tx
     ): Promise<Result<ItemDto, Code>> {
       if (!(await can(actorId, "create:item", orgId))) return forbidden()
-      const trackingViolation = rules.checkTracking(input)
+      // The batch flag is optional on create (the stored value follows inventory tracking), so the
+      // tracking rule is asked about the flags the item will actually have, not the raw request.
+      const trackingViolation = rules.checkTracking({
+        isInventoryTracked: input.isInventoryTracked ?? false,
+        isBatchTracked: input.isBatchTracked ?? false,
+        isExpiryTracked: input.isExpiryTracked ?? false,
+      })
       if (trackingViolation) return failWith(trackingViolation)
       const openingStockViolation = checkOpeningStock(input)
       if (openingStockViolation)
         return fail({ error: openingStockViolation.error, msg: openingStockViolation.msg })
       const source = rules.selectUnitSource(input)
       if (!source) return fail({ error: Err.ITEM_UNIT_INVALID, msg: MSG.unitRequired })
+      const unitMode = rules.modeOfSource(source)
+      if (input.unitMode !== undefined && input.unitMode !== unitMode)
+        return fail({ error: Err.ITEM_UNIT_INVALID, msg: MSG.unitRequired })
 
       const executeTx = <T>(fn: (tx: Tx) => Promise<T>): Promise<T> =>
         outerTx ? fn(outerTx) : repo.transaction(fn)
@@ -212,6 +304,10 @@ export function createItemService(deps: ItemServiceDeps) {
           if (!category.ok) return fromViolation(category.violation)
           if (await repo.nameTaken(orgId, input.name, undefined, tx))
             return failure(Err.ITEM_NAME_TAKEN, MSG.nameTaken)
+          if (input.sku && (await repo.skuTaken(orgId, input.sku, undefined, tx)))
+            return failure(Err.ITEM_SKU_EXISTS, MSG.skuExists)
+          if (input.barcode && (await repo.barcodeTaken(orgId, input.barcode, undefined, tx)))
+            return failure(Err.ITEM_BARCODE_EXISTS, MSG.barcodeExists)
 
           // Units other than the base unit exist only in an existing collection (a new single-unit
           // collection holds just its base unit). Read them before anything is written.
@@ -221,6 +317,9 @@ export function createItemService(deps: ItemServiceDeps) {
             (input.unitPrices?.length ?? 0) > 0 ||
             (input.openingStock?.lines.some((l) => l.unitId) ?? false)
           if (source.kind === "collection") {
+            // The hidden one-unit collection of a single-unit item is never a user choice.
+            if (await repo.collectionBacksSingleItem(orgId, source.collectionId, tx))
+              return failure(Err.ITEM_UNIT_COLLECTION_INVALID, MSG.collectionInvalid)
             const collection = await unitRepo.findCollection(orgId, source.collectionId, tx)
             if (collection) {
               baseUnitId = collection.baseUnitId
@@ -242,6 +341,17 @@ export function createItemService(deps: ItemServiceDeps) {
             openingLines = normalized.lines
           }
 
+          // A request may not ask for a batch flag the tracking rule overrides (#824).
+          const requestedBatch = rules.checkRequestedBatchFlag(
+            { isBatchTracked: input.isBatchTracked },
+            {
+              isInventoryTracked: input.isInventoryTracked ?? false,
+              isBatchTracked: input.isInventoryTracked ?? false,
+              isExpiryTracked: input.isExpiryTracked ?? false,
+            }
+          )
+          if (requestedBatch) return fromViolation(requestedBatch)
+
           const unit = await resolveUnit(orgId, source, tx)
           if (isFailure(unit)) return unit
 
@@ -251,9 +361,12 @@ export function createItemService(deps: ItemServiceDeps) {
               orgId,
               name: input.name,
               description: input.description ?? null,
+              sku: input.sku ?? null,
+              barcode: input.barcode ?? null,
               categoryId: input.categoryId,
               baseUnitId: unit.baseUnitId,
               unitCollectionId: unit.unitCollectionId,
+              unitMode,
               canAssembled: input.canAssembled,
               isReturnable: input.isReturnable,
               isInventoryTracked: input.isInventoryTracked,
@@ -265,7 +378,7 @@ export function createItemService(deps: ItemServiceDeps) {
             },
             tx
           )
-          if (!res.ok) return abort(failure(Err.ITEM_NAME_TAKEN, MSG.nameTaken))
+          if (!res.ok) return abort(writeFailure(res.reason))
           await repo.upsertSettings(
             orgId,
             res.row.id,
@@ -342,6 +455,85 @@ export function createItemService(deps: ItemServiceDeps) {
       return ok({ data: dto, msg: "Item created" })
     },
 
+    /**
+     * Opening stock for an item that already exists (import). Same engine and journal as item creation
+     * (type "opening", Dr Inventory / Cr Opening Balance Equity). Safe to retry: the posting's source id comes from the
+     * import job and the row, so a row that already posted is reported as done and posts nothing. A new row is refused
+     * when the item already has stock movements at that location.
+     */
+    async postExistingOpeningStock(
+      actorId: string,
+      orgId: string,
+      input: ExistingOpeningRow
+    ): Promise<Result<{ itemId: string; sourceId: string; alreadyPosted: boolean }, Code>> {
+      if (!(await can(actorId, "update:item", orgId))) return forbidden()
+      if (!deps.openingStock || !deps.existingStock) return fail({ error: Err.ITEM_OPENING_STOCK_FAILED, msg: "Opening stock is not available" })
+      const existing = deps.existingStock
+      const outcome = await abortable(() =>
+        repo.transaction(async (tx) => {
+          await repo.lockOrgItems(orgId, tx)
+          const current = await repo.findById(orgId, input.itemId, tx)
+          if (!current) return failure(Err.ITEM_NOT_FOUND, MSG.notFound)
+          const bad = checkExistingOpeningRow(input, current)
+          if (bad) return failure(bad.error, bad.msg)
+          const sourceId = existingOpeningSourceId(input)
+          // A retry comes first: its movement is there, so the "already has movements" check below must not see it.
+          if (await existing.openingPosted(orgId, sourceId, tx)) return { itemId: current.id, sourceId, alreadyPosted: true }
+          if (await existing.hasMovementsAt(orgId, input.itemId, input.locationId, tx)) {
+            return failure(
+              Err.ITEM_OPENING_STOCK_LOCATION_HAS_MOVEMENTS,
+              "This item already has stock movements at this location. Opening stock is only for a location with no history."
+            )
+          }
+          const factors = await loadFactors(current.unitCollectionId, tx)
+          const normalized = normalizeOpeningStock(
+            {
+              lines: [
+                {
+                  locationId: input.locationId,
+                  quantity: input.quantity,
+                  unitId: input.unitId ?? null,
+                  cost: input.cost ?? null,
+                  postedAt: input.asOf!,
+                  manufacturedOn: input.manufacturedOn ?? null,
+                  batch: { number: input.batchNumber!.trim(), manufacturedOn: input.manufacturedOn ?? null, expiresOn: input.expiresOn ?? null },
+                },
+              ],
+            },
+            { baseUnitId: current.baseUnitId, factors },
+            new Date().toISOString()
+          )
+          if (!normalized.ok) return failure(normalized.violation.error, normalized.violation.msg)
+          const posted = await postOpeningStock(deps.openingStock!, {
+            tx,
+            actorId,
+            orgId,
+            itemId: current.id,
+            itemName: current.name,
+            isBatchTracked: current.isBatchTracked,
+            opening: { lines: normalized.lines },
+            source: { id: sourceId, ref: `import ${input.importJobId}` },
+          })
+          if (!posted.ok) {
+            const known = posted.error && posted.error in Err ? (posted.error as Code) : Err.ITEM_OPENING_STOCK_FAILED
+            return abort(failure(known, posted.msg))
+          }
+          return { itemId: current.id, sourceId, alreadyPosted: false }
+        })
+      )
+      if (isFailure(outcome)) return toFail(outcome)
+      if (!outcome.alreadyPosted) {
+        await activityLog.log({
+          action: ITEM_AUDIT_EVENTS.UPDATED,
+          actorId,
+          orgId,
+          resourceId: outcome.itemId,
+          metadata: { openingStockImportJob: input.importJobId },
+        })
+      }
+      return ok({ data: outcome, msg: outcome.alreadyPosted ? "Opening stock was already posted" : "Opening stock posted" })
+    },
+
     async update(
       actorId: string,
       orgId: string,
@@ -354,6 +546,9 @@ export function createItemService(deps: ItemServiceDeps) {
           await repo.lockOrgItems(orgId, tx)
           const current = await repo.findById(orgId, itemId, tx)
           if (!current) return failure(Err.ITEM_NOT_FOUND, MSG.notFound)
+          // Weighted average can be chosen on a new item, or on an item with no stock movements yet (the lock
+          // check below refuses any method change after movements). An item with stock goes through the
+          // conversion endpoint, which checks the stock against the cost records first.
 
           // checks first (reads only) ...
           if (input.categoryId !== undefined && input.categoryId !== current.categoryId) {
@@ -366,41 +561,55 @@ export function createItemService(deps: ItemServiceDeps) {
             (await repo.nameTaken(orgId, input.name, itemId, tx))
           )
             return failure(Err.ITEM_NAME_TAKEN, MSG.nameTaken)
+          if (
+            input.sku &&
+            input.sku.toLowerCase() !== current.sku?.toLowerCase() &&
+            (await repo.skuTaken(orgId, input.sku, itemId, tx))
+          )
+            return failure(Err.ITEM_SKU_EXISTS, MSG.skuExists)
+          if (
+            input.barcode &&
+            input.barcode !== current.barcode &&
+            (await repo.barcodeTaken(orgId, input.barcode, itemId, tx))
+          )
+            return failure(Err.ITEM_BARCODE_EXISTS, MSG.barcodeExists)
+
+          // SPEC bill-of-materials R12: deactivating the item or turning off can_assembled is blocked
+          // while an active BOM uses it as the output.
+          const blocksBom =
+            (input.isActive === false && current.isActive) ||
+            (input.canAssembled === false && current.canAssembled)
+          if (blocksBom && bomUsage) {
+            const bomViolation = rules.checkNoActiveBom(await bomUsage.hasActiveBomWithOutput(orgId, itemId, tx))
+            // The ITEM_HAS_ACTIVE_BOM code lives in the BOM contracts; the item route error maps cover it.
+            if (bomViolation) return fromViolation(bomViolation as unknown as RuleViolation<Code>)
+          }
 
           const trackingViolation = rules.checkTracking(rules.effectiveTracking(current, input))
           if (trackingViolation) return fromViolation(trackingViolation)
+          const requestedBatch = rules.checkRequestedBatchFlag(
+            input,
+            rules.effectiveTracking(current, input)
+          )
+          if (requestedBatch) return fromViolation(requestedBatch)
 
+          // The unit mode, base unit and collection never change on update (U0). Only a migration does.
           const unitChange = rules.pickUnitChange(current, input)
-          const changed = rules.changedLockedFields(current, input, unitChange !== null)
+          const anyTransaction = () => hasAnyTransaction(orgId, itemId, tx)
+          const unitViolation = rules.checkUnitUpdate(unitChange, unitChange ? await anyTransaction() : false)
+          if (unitViolation) return fromViolation(unitViolation)
+
+          const changed = rules.changedLockedFields(current, input, false)
           if (changed.length > 0) {
-            const lock = rules.checkLock(changed, await stock.hasMovements(orgId, itemId))
+            const lock = rules.checkLock(changed, await anyTransaction())
             if (lock) return fromViolation(lock)
           }
 
           if (input.unitPrices !== undefined && input.unitPrices.length > 0) {
-            // Prices are checked against the collection the item will have after this update.
-            let baseUnitId = current.baseUnitId
-            let factors = new Map<string, string>()
-            if (!unitChange) {
-              factors = await loadFactors(current.unitCollectionId, tx)
-            } else if (unitChange.kind === "collection") {
-              const collection = await unitRepo.findCollection(orgId, unitChange.collectionId, tx)
-              if (collection) {
-                baseUnitId = collection.baseUnitId
-                factors = await loadFactors(collection.id, tx)
-              }
-            } else {
-              baseUnitId = unitChange.baseUnitId
-            }
-            const bad = checkUnitPrices(input.unitPrices, baseUnitId, factors)
+            // Prices are checked against the item's own collection (it never changes on update).
+            const factors = await loadFactors(current.unitCollectionId, tx)
+            const bad = checkUnitPrices(input.unitPrices, current.baseUnitId, factors)
             if (bad) return bad
-          }
-
-          let unit: ResolvedUnit | null = null
-          if (unitChange) {
-            const resolved = await resolveUnit(orgId, unitChange, tx)
-            if (isFailure(resolved)) return resolved
-            unit = resolved
           }
 
           // ... then writes
@@ -410,8 +619,9 @@ export function createItemService(deps: ItemServiceDeps) {
             {
               ...(input.name !== undefined && { name: input.name }),
               ...(input.description !== undefined && { description: input.description }),
+              ...(input.sku !== undefined && { sku: input.sku }),
+              ...(input.barcode !== undefined && { barcode: input.barcode }),
               ...(input.categoryId !== undefined && { categoryId: input.categoryId }),
-              ...(unit && { baseUnitId: unit.baseUnitId, unitCollectionId: unit.unitCollectionId }),
               ...(input.canAssembled !== undefined && { canAssembled: input.canAssembled }),
               ...(input.isReturnable !== undefined && { isReturnable: input.isReturnable }),
               ...(input.costPrice !== undefined && { costPrice: input.costPrice }),
@@ -428,18 +638,11 @@ export function createItemService(deps: ItemServiceDeps) {
             },
             tx
           )
-          if (!res.ok)
-            return abort(
-              res.reason === "name_taken"
-                ? failure(Err.ITEM_NAME_TAKEN, MSG.nameTaken)
-                : failure(Err.ITEM_NOT_FOUND, MSG.notFound)
-            )
+          if (!res.ok) return abort(writeFailure(res.reason))
 
           if (input.unitPrices !== undefined)
             await repo.replaceUnitPrices(orgId, itemId, toUnitPriceRows(input.unitPrices), tx)
-          else if (unit)
-            // A different unit collection invalidates the old per-unit prices.
-            await repo.replaceUnitPrices(orgId, itemId, [], tx)
+
 
           if (input.allowNegativeStock !== undefined || input.reorderPoint !== undefined)
             await repo.upsertSettings(

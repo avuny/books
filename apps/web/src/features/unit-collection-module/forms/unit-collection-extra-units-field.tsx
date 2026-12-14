@@ -50,6 +50,12 @@ export interface UnitCollectionExtraUnitsFieldProps {
   /** False until the base unit is chosen. */
   canAdd: boolean
   disabled?: boolean
+  /**
+   * The collection's factors are frozen (an item on it has a transaction):
+   * pre-existing rows show their Amount disabled, while rows added now stay
+   * editable and Add unit stays live (#1296).
+   */
+  locked?: boolean
 }
 
 /** Editable list of "unit + conversion" rows. UI only. */
@@ -61,6 +67,7 @@ export function UnitCollectionExtraUnitsField({
   initialOptions,
   canAdd,
   disabled = false,
+  locked = false,
 }: UnitCollectionExtraUnitsFieldProps) {
   const { fields, append, remove } = useFieldArray({ control, name: "units" })
 
@@ -96,6 +103,7 @@ export function UnitCollectionExtraUnitsField({
               initialFactor={field.conversionFactor}
               baseLabel={baseLabel}
               disabled={disabled}
+              locked={locked}
               onRemove={() => remove(index)}
             />
           ))}
@@ -173,6 +181,7 @@ type UnitRowProps = {
   /** Resolved base unit label (symbol); undefined until it loads. */
   baseLabel?: string
   disabled: boolean
+  locked: boolean
   onRemove: () => void
 }
 
@@ -193,6 +202,7 @@ function UnitRow({
   initialFactor,
   baseLabel,
   disabled,
+  locked,
   onRemove,
 }: UnitRowProps) {
   const source = useUnitOptions(pickerConfig.orgId)
@@ -209,6 +219,10 @@ function UnitRow({
   const [entry, setEntry] = useState<ConversionEntry>(() =>
     entryFromFactor(initialFactor)
   )
+
+  // A row opened with a factor keeps it while locked; a row added now has no
+  // stored factor yet, so its Amount stays editable.
+  const factorLocked = locked && initialFactor !== ""
 
   // The form value stays the stored factor; the row edits amount + direction.
   useEffect(() => {
@@ -266,7 +280,7 @@ function UnitRow({
             placeholder={conversion.amount.placeholder}
             autoComplete="off"
             inputMode="decimal"
-            disabled={disabled}
+            disabled={disabled || factorLocked}
             aria-invalid={Boolean(factorError)}
             className="w-24 shrink-0"
           />
@@ -279,7 +293,7 @@ function UnitRow({
                 direction: event.target.value as ConversionDirection,
               }))
             }
-            disabled={disabled}
+            disabled={disabled || factorLocked}
             className="min-w-0 flex-1"
           >
             <NativeSelectOption value="perUnit">

@@ -1,0 +1,135 @@
+
+# Test Plan — Business Applications and Edition-Driven Workspaces
+
+Standard: docs/TESTING-PLAN.md section 4 and docs/TESTING.md. Acceptance criteria map to SPEC sections 15–17. Plan only; no implementation tests have run.
+
+## 1. Acceptance criteria to test coverage
+
+| Requirement | Layer | Required proof | Phase |
+|---|---|---|---|
+| Resource/product/application modules are distinct | Contracts unit | Catalog entries reference valid resource keys; product requirements derive from MODULES/PRODUCT_MODULES | P1 |
+| Catalog seed is a code-owned snapshot | DB integration | New/changed/retired entries, hash idempotency, historical snapshots | P1 |
+| Seed does not overwrite admin config | DB integration | Seed after draft/publish leaves Business Application records unchanged | P1 |
+| Published versions are immutable | Platform service/integration | Draft mutable; published immutable; clone creates new draft | P2 |
+| Only seeded modules/widgets can be assigned | Contract/service/UI | Unknown, retired and unready keys rejected; arbitrary routes/handlers/permissions impossible | P2 |
+| Product suites and sidebar sections stay independent | Contract/resolver/API | Mixed-suite section works; suite ownership is derived from resource modules and does not change when a module or section is moved/renamed | P2/P5 |
+| Platform mutations authorized/audited | Platform integration | 401/403, anti-escalation, before/after audit, transaction rollback | P2 |
+| Multiple org apps and one primary | DB/service integration | Constraints, assignment lifecycle and cross-org isolation | P3 |
+| Existing orgs mapped safely | Backfill tests | Dry-run counts, idempotent apply, rollback, data/role preservation | P3 |
+| Inclusion does not grant entitlement | Resolver/integration | Included but not entitled is unavailable; entitled but not included is not navigable | P3/P5 |
+| Mode IDs are org-aware | Server integration | Assigned ID accepted; unassigned/other-org/retired rejected for new grant | P4 |
+| Global system roles stay global | DB/service integration | No tenant-specific mode rows added to roles where org_id is null | P4 |
+| Mode access never grants business permission | RBAC/API | Mode-only grant cannot read/create resource or call business API | P4/P5 |
+| Multiple apps produce deterministic union | Resolver unit/integration | Shared modules deduplicated; stable mode ordering | P5 |
+| Fallback cannot escalate | Resolver/e2e | Stale/unauthorized preference resolves only to mode with authorized destinations | P5–P7 |
+| Per-mode widget layout is secure | Dashboard integration | Assigned widget appears only when authorized; guessed endpoint still denies | P5 |
+| Tenant data isolated | API integration | Org A assignments/modes/widgets never appear in org B | P3–P5 |
+| Web consumes effective server response | Web unit/e2e | Mode switch, sections, dashboards, canonical links, history/refresh | P6 |
+| Mobile preserves offline state | Mobile/dev build | Switching preserves SQLite, PowerSync and outbox; reconnect revalidates | P7 |
+| POS remains independently authorized | POS integration/e2e | Cart safety and register/branch/shift/tender gates independent of mode | P8 |
+| Rollback restores legacy navigation | Regression/e2e | Legacy adapter restores UI without losing app versions, roles or outbox | P9 |
+
+## 2. Catalog and seed tests (P1)
+
+- Stable namespaced IDs, en/ar parity, unique keys/destination IDs.
+- Valid resource/product ownership, page permission keys, feature requirements and locale labels.
+- Platform readiness cannot be true without a real route/screen/handler and tests.
+- Every widget maps to a real handler and explicit permissions.
+- First seed creates snapshot; same hash is idempotent; changed code creates new snapshot; retired keys remain historical.
+- Seed never updates/deletes Business Application drafts, versions or assignments.
+
+## 3. Platform configuration tests (P2)
+
+- Create, clone, edit draft, validate, publish, archive/retire and rollback.
+- Published version update/delete fails.
+- Version cannot publish without valid fallback.
+- Sections/modules/widgets reference the version's catalog snapshot and allow-list.
+- One module may be assigned to several modes; invalid duplicates/order fail.
+- A section may contain seeded application modules owned by different product suites (for example Sales Invoices and Vendor Bills).
+- One suite may be distributed across several sections (for example Inventory under Catalog, Warehousing and Stock Control).
+- Moving/renaming a section or reassigning a module does not change the application-module key, resource references, derived products, permission keys or canonical route.
+- Retired, unready or unsupported entries fail publishing.
+- Platform permissions, anti-escalation and audit cover each mutation.
+- Invalid child rows roll back the publish transaction.
+
+**P2 evidence (#733, merged):** published immutability, publish numbering, failed-publish report, conditional publish/retire, snapshot pin and `CATALOG_SNAPSHOT_MISSING` are covered by `platform-business-application.service.int.test.ts`; validator and retired-row cases by `packages/contracts/src/platform-admin/business-applications.test.ts`; 401/403 for all 21 routes by the route-access suite. **Rollback (#733 slice 1, PR #1245, `69b48590`):** `version-revert.int.test.ts` covers the SPEC 6.3 transition end to end: the revert of a published version produces a **draft** carrying that version's composition with no version number, the published history is asserted unchanged (still v1 and v2, same row ids), one `ba_version_reverted` audit row names the source version id and number, and the ordinary publish path then yields max+1 with the restored composition. Two refusal cases: a source that is not published (`REVERT_SOURCE_NOT_PUBLISHED`) and an open draft (`DRAFT_EXISTS`). The editor half (#733 slice 2, PR #1253, `9ba9a568`) puts the action on a published version with the reason the route requires; `revert.test.ts` pins the helper that decides when it is offered, and the Business Application editor screen is captured at desktop, desktop-narrow and mobile in `ui-captures-back-office`. **General Business definition:** delivered as product data by #1184 / PR #1229 (`a6fda0a`), derived from the code catalog and seeded idempotently; Gym and Dental remain deferred by BA-D8.
+
+## 4. Organization assignment and migration tests (P3)
+
+- An org can have General Business + Gym; exactly one primary.
+- Assignment requires a published version; drafts never appear to tenants.
+- All queries org-scoped; tenant sessions cannot call platform routes.
+- Dry-run backfill stable and read-only.
+- Apply idempotent and preserves subscriptions, entitlements, users, custom roles, statements and business records.
+- Rollback re-pins previous versions and does not delete business/module data.
+- Rollout preview identifies affected orgs and stale references.
+
+**P3 evidence (#734):** one-primary index, same-application pin FK and removed-not-primary check: `organization-assignment.schema.int.test.ts`. Published-pin rule, first-primary, primary move under concurrent writers, remove rules, audit, organization isolation: `organization-assignment.service.int.test.ts`. Preview, dry-run, partial migrate, rollback, soft-deleted organizations: `organization-rollout.service.int.test.ts`. Dry-run, idempotent apply, never overwrite, rollback keeps modified rows: `organization-backfill.service.int.test.ts`. Fallback order: `business-application-fallback.test.ts`. **Backfill against a real General Business version composed in the editor:** `organization-backfill.general-business.int.test.ts` composes `deriveGeneralBusinessComposition()` (shared from `@avuny/contracts/platform-admin`, so the test cannot pass against a composition the seed would never write) through the platform service, publishes version 1 through the ordinary publish path, and then asserts the published modules key for key, the dry run writing nothing, the apply pinning that version as each organization's primary with `source` `backfill` and one `ba_assignment_backfilled` audit row per organization, a second run changing nothing, the fallback resolving the primary's default mode for a stored preference that no longer exists, and rollback removing only untouched backfill rows. **Not covered yet:** any production run (BA-OPEN-4) and the tenant API (#736). Assignment changes leaving the organization, entitlements, modules, features and usage counters unchanged, and 401 for tenant-style credentials on all five assignment routes: `organization-assignment.isolation.int.test.ts` (PR #852).
+
+## 5. Dynamic RBAC tests (P4)
+
+- Concrete access:mode accepted only if active in an assigned published app for target org.
+- Mode assigned to another org rejected.
+- Unassigned/retired IDs cannot be newly granted; historic statements remain recognizable.
+- Owner, Administrator, Viewer, Team manager and custom roles covered.
+- Viewer navigation policy never adds write or sensitive reads.
+- Deny wins across roles; wildcard/scoped semantics remain unchanged.
+- Mode permission alone does not grant resource permission.
+- Role assignment escalation remains blocked.
+- Cache invalidation after role, app assignment and retirement verified.
+- Migration dry-run/apply idempotent and statement-cap safe.
+
+## 6. Navigation and dashboard API tests (P5)
+
+- One app, multiple apps, missing assignment and retired version.
+- Duplicate app-module assignments resolve deterministically.
+- Mode requires app inclusion, readiness, entitlement, access:mode and a resource-authorized destination.
+- Client-supplied app/version/mode cannot expand server-resolved set.
+- Disabled/locked product state filters only dependent destinations, even when another module in the same section belongs to an enabled suite.
+- A mixed-suite section returns only the entries whose own derived suite requirements, readiness and member permissions pass; section membership never grants access.
+- Reassigning an item entry from Inventory to a section named Products or Finance still requires Inventory.
+- Global Settings/Overview remain separately permission-gated.
+- Stale/denied selected-mode fallback cannot broaden access.
+- Dashboard layout only includes assigned/authorized widgets; direct widget calls re-check.
+- Personalized responses private/no-store; invalidation covers catalog, app version, org assignment, mode, role and entitlement.
+
+## 7. Web and mobile tests (P6/P7)
+
+Web:
+- Multiple applications/modes in switcher.
+- Section/module ordering matches published version.
+- Dashboard changes with mode.
+- One-mode users are not forced through redundant selector.
+- Deep links, history, refresh and org switch restore valid context.
+- Assignment/role/entitlement changes refresh navigation.
+- English/Arabic, RTL, light/dark, keyboard, screen reader and responsive screenshots.
+
+Mobile:
+- Up to five real primary destinations; More and tablet rail.
+- Only mobile-ready entries appear.
+- Mode changes preserve SQLite, PowerSync, route state and outbox.
+- Offline cached navigation is presentation-only; reconnect revalidates membership/mode/permission/entitlement.
+- Rejected outbox operations remain visible, never silently discarded.
+- Arabic RTL/accessibility/supported device sizes pass.
+
+## 8. POS tests (P8)
+
+- POS assignable only when catalog entry active and platform-ready.
+- Sale requires Sales entitlement, resource permission and register/branch/shift scope.
+- Mode access does not grant create/order/payment/register access.
+- Non-empty cart requires explicit preserve/park/cancel.
+- Existing payment, retry, receipt, sync and compensation paths are reused.
+- No offline capability advertised before transaction path passes offline tests.
+
+## 9. Migration and release tests (P9)
+
+- Current and prior catalog snapshot resolution.
+- Old static mode grants/preferences map or fall back safely.
+- Legacy sidebar adapter matches canonical routes until consumers migrate.
+- Reverting shell restores legacy navigation without losing app config, roles or outbox.
+- Migration/seed commands have dry-run output and never target production from CI.
+- Full repo typecheck, lint, contracts, server unit/integration, web unit/e2e, mobile/dev build and locale parity pass.
+
+## 10. Completion
+
+Every applicable SPEC acceptance criterion has a named automated test. Exact commands/results are recorded in PROGRESS. Manual visual checks have screenshots and reviewer sign-off. Deferred tests have a reason, owner and linked issue.

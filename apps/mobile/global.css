@@ -1,0 +1,43 @@
+@import 'tailwindcss';
+@import 'uniwind';
+
+/*
+ * Uniwind (Tailwind v4, CSS-first) — chosen over NativeWind.
+ * Why: web already uses Tailwind 4, NativeWind v4 stable is Tailwind 3
+ * and v5 is still a release candidate, Uniwind needs no Babel preset
+ * and no ThemeProvider, and its benchmarks are faster in 2026.
+ * This file is the app root for Tailwind scanning — keep it at the
+ * mobile package root, import it once in src/app/_layout.tsx.
+ * Semantic tokens only, mirroring apps/web and docs/FRONTEND.md.
+ * No hard-coded colours in components — use bg-background,
+ * text-foreground, bg-card, border-border.
+ */
+@theme {
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --radius-xl: 14px;
+}
+
+@layer theme {
+  :root {
+    @variant light {
+      --color-background: #ffffff;
+      --color-foreground: #09090b;
+      --color-card: #ffffff;
+      --color-card-foreground: #09090b;
+      --color-border: #e4e4e7;
+      --color-muted: #f4f4f5;
+      --color-primary: #18181b;
+    }
+    @variant dark {
+      --color-background: #09090b;
+      --color-foreground: #fafafa;
+      --color-card: #18181b;
+      --color-card-foreground: #fafafa;
+      --color-border: #27272a;
+      --color-muted: #27272a;
+      --color-primary: #fafafa;
+    }
+  }
+}

@@ -105,13 +105,14 @@ Media rules: only uploaded through the admin (stored in R2, served from a public
 ### 4.1 Publish
 1. Admin edits the draft version (blocks, settings, media, plan marketing, matrix rows).
 2. Preview: a draft preview build on a preview hostname (or an embedded preview in the admin using the same React components from a shared package, decision Q27).
-3. Validation before publish (LR1 to LR6):
+3. Validation before publish (LR1 to LR6 and LR8; LR7 is the recompute rule in step 5 and keeps its number because LAC2 cites it):
    - **LR1** every required text exists in every enabled locale;
    - **LR2** every media has alt text in every locale and exists;
    - **LR3** every link target is valid (internal page exists, external has https);
    - **LR4** the matrix rows reference existing public catalog keys and every plan shown has a published version and at least one active price;
    - **LR5** the pricing block cannot contain a hand-typed price; prices come from plan prices only;
-   - **LR6** snapshot size under a limit and the JSON schema validates.
+   - **LR6** snapshot size under a limit and the JSON schema validates;
+   - **LR8** every plan marketing bullet is a catalog key that the plan itself includes: a bullet that names a key that does not exist, or one the plan does not include, is refused at its exact path (`plans.<code>.bullets[i]`), so a Free plan cannot advertise a feature it does not have.
 4. Publish writes an immutable snapshot (`content_hash`), archives the previous one, audits who and why, and triggers the rebuild. Rollback publishes an earlier snapshot as a new one.
 5. If the plan catalog changes (a plan version is published, PLATFORM-ADMIN-SPEC 4.2), the site snapshot is **recomputed** and a rebuild is triggered, so the pricing section never lags the real catalog (LR7).
 
@@ -159,7 +160,7 @@ Platform registry additions (PLATFORM-ADMIN-SPEC section 8): `platform-site` (re
 ## 7. Acceptance criteria
 - **LAC1** The home page renders entirely from a snapshot; changing the snapshot changes the page; no marketing text, image URL or price is in the app source (grep test over `src` excluding the fixture).
 - **LAC2** The pricing section and comparison table equal the published plan data: a test publishes a plan change and the rebuilt snapshot differs accordingly (LR7).
-- **LAC3** Publish validation rejects each of LR1 to LR6 with a specific error.
+- **LAC3** Publish validation rejects each of LR1 to LR6 and LR8 with a specific error.
 - **LAC4** en and ar routes exist with correct `lang`, `dir`, hreflang, and mirrored layout; screenshots of hero, pricing and FAQ in both.
 - **LAC5** Reduced motion disables all non-essential animation (test with the media query emulated).
 - **LAC6** Lighthouse thresholds from 5.3 pass in CI on the fixture build.

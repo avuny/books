@@ -11,7 +11,7 @@ const BILL2 = "33333333-3333-4333-8333-333333333333"
 const bill = (id: string, over: Record<string, unknown> = {}, paidAmount = 0): PayableBill =>
   ({ bill: { id, status: "POSTED", partyId: SUPPLIER, totalAmount: 57000, currency: "EGP", ...over }, paidAmount }) as unknown as PayableBill
 
-function setup(opts: { allowed?: boolean; bills?: PayableBill[] } = {}) {
+function setup(opts: { quota?: any; allowed?: boolean; bills?: PayableBill[] } = {}) {
   const payments = new Map<string, any>()
   const bills = opts.bills ?? [bill(BILL1), bill(BILL2, {}, 7000)]
   const repository = {
@@ -36,6 +36,7 @@ function setup(opts: { allowed?: boolean; bills?: PayableBill[] } = {}) {
   const reverseJournalEntry = vi.fn(async () => ({ success: true, data: { id: "je-2" } }))
   const deps: VendorPaymentServiceDeps = {
     repository,
+    quota: opts.quota,
     suppliers: { assertActiveVendor: async () => ({ ok: true }) },
     accounting: { postBusinessEvent, reverseJournalEntry } as any,
     permissions: { check: async () => opts.allowed ?? true },
@@ -55,6 +56,20 @@ describe("vendor payment service", () => {
   it("refuses without permission", async () => {
     const { service } = setup({ allowed: false })
     expect((await service.create(ACTOR, ORG, input([{ vendorBillId: BILL1, amountMinor: "100" }]))).success).toBe(false)
+  })
+
+  it("consumes one payment quota unit on create", async () => {
+    const calls: any[] = []
+    const { service } = setup({ quota: { consume: async (_tx: any, i: any) => (calls.push(i), { ok: true as const }) } })
+    const res = await service.create(ACTOR, ORG, input([{ vendorBillId: BILL1, amountMinor: "20000" }]))
+    expect(res.success && calls).toEqual([{ orgId: ORG, documentId: res.success ? res.data.id : "" }])
+  })
+
+  it("refuses with VENDOR_PAYMENT_LIMIT_REACHED when the quota is used up", async () => {
+    const { service } = setup({ quota: { consume: async () => ({ ok: false as const, limit: 100, used: 100 }) } })
+    const res = await service.create(ACTOR, ORG, input([{ vendorBillId: BILL1, amountMinor: "20000" }]))
+    expect(res.success).toBe(false)
+    if (!res.success) expect(res.error).toBe("VENDOR_PAYMENT_LIMIT_REACHED")
   })
 
   it("creates a draft whose amount is the sum of its allocations", async () => {

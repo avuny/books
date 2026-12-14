@@ -83,6 +83,10 @@ export const warehouseLocationErrorsHttpMap = {
     statusCode: 409,
     responseMessage: "The location is used by other records",
   },
+  WAREHOUSE_LOCATION_USAGE_UNAVAILABLE: {
+    statusCode: 503,
+    responseMessage: "The location usage state could not be established",
+  },
   WAREHOUSE_LOCATION_HAS_CHILDREN: {
     statusCode: 409,
     responseMessage: "The location has child locations",

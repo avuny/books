@@ -18,7 +18,22 @@ export default defineConfig({
   globalTeardown: "./e2e/global-teardown.ts",
   fullyParallel: true, // every test registers its own user, so tests never share rows
   forbidOnly: !!process.env.CI,
+  // The heavy journeys (HR leave, data import) run the real API and database through the UI and
+  // pass 30s under load, which is Playwright's default. 90s keeps the assertion signal and stops
+  // them failing on the clock alone.
+  timeout: 90_000,
+  // Assertions wait 15s instead of Playwright's 5s default. The 5s was the real cause of the one
+  // spec that failed its first attempt in every run and passed on the retry: the HR expense
+  // advance journey waits for a page heading after a sign-in, and on a cold Vite server with two
+  // workers that navigation takes longer than 5s (#897). A retry hid it, so the suite was green
+  // while the journey never passed first time. The test timeout stays 90s; only the wait before
+  // an assertion is allowed to call a page slow.
+  expect: { timeout: 15_000 },
   retries: process.env.CI ? 1 : 0,
+  // Two workers per job. Four was tried with the two shards (#700) and the data-import specs fail:
+  // their staging step waits 5s for the server (e2e/support/data-import.ts), which is not enough
+  // when four browsers hammer the same API. Sharding is the lever; the workers wait for the import
+  // step to get cheaper (#644).
   workers: process.env.CI ? 2 : undefined,
   reporter: process.env.CI ? [["github"], ["html", { open: "never" }]] : "list",
   use: {
@@ -41,11 +56,19 @@ export default defineConfig({
       stderr: "pipe",
       env: {
         PORT: String(API_PORT),
+        // The browser specs arrange data through many modules on fresh organizations, so the plan
+        // gate is off here. The API integration tests cover the gate.
+        API_MODULE_GATE: "off",
         CORS_ORIGINS: WEB_URL,
         MESSAGE_OUTBOX_FILE: OUTBOX_FILE,
         // Every browser and API call comes from 127.0.0.1, so lift the per-IP throttles.
         OTP_MAX_SENDS_PER_IP_PER_HOUR: "10000",
         SIGNIN_MAX_FAILURES_PER_IP: "10000",
+        // The test env sets NODE_ENV=test, and @avuny/logger defaults to `silent` there, so the
+        // error behind a 500 never reached the job log. #931 is the case: three endpoints
+        // returned 500 in the same second and the server printed nothing, which left the cause
+        // unrecoverable from the artifact. Errors only, so a run stays quiet unless it fails.
+        LOG_LEVEL: "error",
       },
     },
     {

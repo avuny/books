@@ -25,15 +25,19 @@ import type { ItemDto, ItemListItemDto, ItemStatus } from "./types"
 const NO_ITEMS: ItemListItemDto[] = []
 
 export function normalizeItem(
-  data: Omit<ItemDto, "description" | "reorderPoint"> & {
+  data: Omit<ItemDto, "description" | "reorderPoint" | "sku" | "barcode"> & {
     description?: string | null
     reorderPoint?: string | null
+    sku?: string | null
+    barcode?: string | null
   }
 ): ItemDto {
   return {
     ...data,
     description: data.description ?? null,
     reorderPoint: data.reorderPoint ?? null,
+    sku: data.sku ?? null,
+    barcode: data.barcode ?? null,
   }
 }
 
@@ -77,6 +81,11 @@ export function useItemList(
     items: query.data?.data.items ?? NO_ITEMS,
     total: query.data?.data.total ?? 0,
     isLoading: query.isLoading,
+    // The list must tell a failed fetch apart from an empty one (#1049); swallowing
+    // the error here is exactly how a broken wire used to render as a first run.
+    isError: query.isError,
+    error: query.error,
+    refetch: query.refetch,
   }
 }
 

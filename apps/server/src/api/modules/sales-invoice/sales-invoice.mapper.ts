@@ -19,6 +19,8 @@ const toLineDto = (l: SalesInvoiceLineDetailRow): SalesInvoiceLineDto => ({
   discountAmount: String(l.discountAmount),
   netAmount: String(l.netAmount),
   taxRateBps: l.taxRateBps,
+  taxCodeId: l.taxCodeId ?? null,
+  taxRateVersionId: l.taxRateVersionId ?? null,
   taxAmount: String(l.taxAmount),
   lineTotal: String(l.lineTotalAmount),
 })
@@ -31,6 +33,9 @@ export const toSalesInvoiceDto = (
   const credited = String(r.creditedAmount ?? 0)
   const settled = String(BigInt(paid) + BigInt(credited))
   const total = String(r.totalAmount)
+  const withheld = String(r.withheldAmount ?? 0)
+  // What the customer still owes in cash: the total less what they withhold (tax module T11).
+  const netDue = String(BigInt(total) - BigInt(withheld))
   return {
     id: r.id,
     number: r.number,
@@ -49,10 +54,13 @@ export const toSalesInvoiceDto = (
     discountAmount: String(r.discountAmount),
     taxAmount: String(r.taxAmount),
     total,
+    withheldAmount: withheld,
+    netDue,
+    taxDate: r.taxDate ?? null,
     paidAmount: paid,
     creditedAmount: credited,
-    outstandingAmount: r.status === "POSTED" ? String(computeOutstanding(total, settled)) : "0",
-    paymentStatus: r.status === "POSTED" ? derivePaymentStatus(total, settled) : null,
+    outstandingAmount: r.status === "POSTED" ? String(computeOutstanding(netDue, settled)) : "0",
+    paymentStatus: r.status === "POSTED" ? derivePaymentStatus(netDue, settled) : null,
     journalEntryId: r.journalEntryId ?? null,
     postedAt: r.postedAt?.toISOString() ?? null,
     postedBy: r.postedBy ?? null,

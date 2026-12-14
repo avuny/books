@@ -1,0 +1,44 @@
+{
+  "errors": {
+    "ASSEMBLY_COST_TYPE_NOT_FOUND": "Assembly cost type not found.",
+    "ASSEMBLY_COST_TYPE_NAME_TAKEN": "A cost type with this name already exists.",
+    "ASSEMBLY_COST_TYPE_IN_USE": "This cost type is used by a bill of materials or an assembly order. Deactivate it instead.",
+    "ASSEMBLY_COST_TYPE_DEFAULT_PROTECTED": "The default cost types cannot be deleted. Rename or deactivate them instead."
+  },
+  "labels": {
+    "kind": {
+      "LABOR": "Labor",
+      "MACHINE": "Machine time",
+      "OVERHEAD": "Overhead",
+      "SERVICE": "Outside service",
+      "OTHER": "Other"
+    }
+  },
+  "page": {
+    "title": "Assembly cost types",
+    "description": "Non-stock cost kinds (labor, machine time, overhead, outside service) used by bills of materials and assembly orders.",
+    "new": "New cost type",
+    "search": "Search by name",
+    "showInactive": "Show inactive",
+    "name": "Name",
+    "kind": "Kind",
+    "rate": "Default rate",
+    "unitLabel": "Unit label",
+    "notes": "Notes",
+    "status": "Status",
+    "active": "Active",
+    "inactive": "Inactive",
+    "default": "Default",
+    "edit": "Edit",
+    "save": "Save",
+    "saving": "Saving…",
+    "cancel": "Cancel",
+    "delete": "Delete",
+    "deleteConfirm": "Delete this cost type? This cannot be undone.",
+    "activate": "Activate",
+    "deactivate": "Deactivate",
+    "empty": "No cost types yet.",
+    "invalid": "Check the fields: a name is required and the rate must be a non-negative amount.",
+    "unitLabelPlaceholder": "hour, cycle, batch…"
+  }
+}

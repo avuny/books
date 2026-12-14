@@ -3,6 +3,7 @@ import type { createRoleService } from "./role.service.js"
 import type { createPermissionResolver } from "./role.permissions.js"
 import type { ActivityLog, ActivityLogEntry } from "../activity-log/activity-log.port.js"
 import type { PermissionKey } from "@avuny/contracts"
+import type { OrganizationModeCatalogSource } from "../shared/organization-mode-catalog.source.js"
 
 export type { PermissionKey }
 
@@ -52,6 +53,12 @@ export interface RoleServiceDeps {
   features?: PlanFeatures
   activityLog?: ActivityLog
   now?: () => Date
+  /**
+   * The organization's mode catalog (#1192). Absent means no catalog is wired, which resolves as an
+   * organization with no application assigned: no mode id is nameable. A read that fails falls back
+   * to the code-owned registry inside the service.
+   */
+  catalog?: OrganizationModeCatalogSource
 }
 
 export interface PermissionResolverDeps {

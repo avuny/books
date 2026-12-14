@@ -1,8 +1,7 @@
+import { isFiniteOnlyLimit } from "./finite-limits.js"
 import { z } from "@avuny/zod"
 
-import {
-  PRODUCT_MODULE_KEYS,
-} from "../modules/product-modules.js"
+import { PRODUCT_MODULE_KEYS } from "../modules/product-modules.js"
 import {
   ACCESS_STATES,
   ADDON_BILLING_INTERVALS,
@@ -10,6 +9,7 @@ import {
   BILLING_INTERVALS,
   ENTITLEMENT_KINDS,
   LIMIT_UNLIMITED,
+  FEATURE_STATES,
   MODULE_STATES,
   OVERRIDE_REASON_MAX_LENGTH,
   PLAN_CODE_MAX_LENGTH,
@@ -24,7 +24,10 @@ const timestamp = z.string().datetime()
 /** ISO 4217 currency code. */
 const currency = z.string().trim().length(3).toUpperCase()
 /** Integer minor units as a string ("12500" = 125.00 in a two-decimal currency). */
-const minorAmount = z.string().trim().regex(/^\d{1,15}$/, "Invalid amount")
+const minorAmount = z
+  .string()
+  .trim()
+  .regex(/^\d{1,15}$/, "Invalid amount")
 
 /* ---------- entitlement keys (SPEC 2.1) ---------- */
 
@@ -34,20 +37,25 @@ export const EntitlementKindSchema = z.enum(ENTITLEMENT_KINDS)
 const keyName = z
   .string()
   .trim()
-  .regex(/^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*$/, "Invalid entitlement key name")
+  .regex(
+    /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*$/,
+    "Invalid entitlement key name"
+  )
 
 export const ModuleEntitlementKeySchema = z
   .string()
   .startsWith("module.")
   .refine(
-    (key) =>
-      (PRODUCT_MODULE_KEYS as readonly string[]).includes(key.slice(7)),
+    (key) => (PRODUCT_MODULE_KEYS as readonly string[]).includes(key.slice(7)),
     "Unknown product module"
   )
 export const FeatureEntitlementKeySchema = z
   .string()
   .startsWith("feature.")
-  .refine((key) => keyName.safeParse(key.slice(8)).success, "Invalid feature key")
+  .refine(
+    (key) => keyName.safeParse(key.slice(8)).success,
+    "Invalid feature key"
+  )
 export const LimitEntitlementKeySchema = z
   .string()
   .startsWith("limit.")
@@ -125,7 +133,11 @@ export const PlanPriceSchema = z.object({
   interval: BillingIntervalSchema,
   amountMinor: minorAmount,
   /** Adapter-specific price reference (R19: no runtime exchange rate). */
-  providerPriceRef: z.string().trim().max(PROVIDER_PRICE_REF_MAX_LENGTH).nullish(),
+  providerPriceRef: z
+    .string()
+    .trim()
+    .max(PROVIDER_PRICE_REF_MAX_LENGTH)
+    .nullish(),
   isActive: z.boolean(),
 })
 export type PlanPrice = z.infer<typeof PlanPriceSchema>
@@ -162,6 +174,16 @@ export const PlanEntitlementSchema = z
         message: "Limit entitlements are integers, -1 = unlimited",
       })
     }
+    if (
+      isFiniteOnlyLimit(row.key) &&
+      typeof row.value === "number" &&
+      row.value < 0
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Storage and document limits can never be unlimited",
+      })
+    }
   })
 export type PlanEntitlement = z.infer<typeof PlanEntitlementSchema>
 
@@ -192,7 +214,11 @@ export const AddonPriceSchema = z.object({
   currency,
   interval: AddonBillingIntervalSchema,
   amountMinor: minorAmount,
-  providerPriceRef: z.string().trim().max(PROVIDER_PRICE_REF_MAX_LENGTH).nullish(),
+  providerPriceRef: z
+    .string()
+    .trim()
+    .max(PROVIDER_PRICE_REF_MAX_LENGTH)
+    .nullish(),
   isActive: z.boolean(),
 })
 export type AddonPrice = z.infer<typeof AddonPriceSchema>
@@ -200,6 +226,7 @@ export type AddonPrice = z.infer<typeof AddonPriceSchema>
 /* ---------- switches, overrides, snapshot (SPEC 3.2, 3.3, 5) ---------- */
 
 export const ModuleStateSchema = z.enum(MODULE_STATES)
+export const FeatureStateSchema = z.enum(FEATURE_STATES)
 export const AccessStateSchema = z.enum(ACCESS_STATES)
 
 /**
@@ -228,7 +255,9 @@ export type EntitlementOverride = z.infer<typeof EntitlementOverrideSchema>
 export const EntitlementOverrideInputSchema = EntitlementOverrideSchema.omit({
   id: true,
 })
-export type EntitlementOverrideInput = z.infer<typeof EntitlementOverrideInputSchema>
+export type EntitlementOverrideInput = z.infer<
+  typeof EntitlementOverrideInputSchema
+>
 
 /** Per-module resolution inside the snapshot (SPEC 3.3). */
 export const ResolvedModuleSchema = z.object({
@@ -253,6 +282,8 @@ export const EntitlementSnapshotSchema = z.object({
   modules: z.record(z.enum(PRODUCT_MODULE_KEYS), ResolvedModuleSchema),
   /** Resolved `feature.*` values (boolean or enum string). */
   features: z.record(z.string(), z.union([z.boolean(), z.string()])),
+  /** State of each `feature.*` key the plan or an override mentions. Absent in older snapshots. */
+  featureStates: z.record(z.string(), FeatureStateSchema).optional(),
   /** Resolved `limit.*` values (-1 = unlimited). */
   limits: z.record(z.string(), LimitValueSchema),
   computedAt: timestamp,

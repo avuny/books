@@ -15,10 +15,12 @@ export interface SalesCreditNoteDetailRow extends SalesCreditNote {
   salesInvoiceNumber?: string | null
 }
 
-/** An invoice with what is already settled on it: posted payments and posted credit notes (other than the excluded one). */
+/** An invoice with what is already settled on it: posted payments (receivable cash) and posted credit notes at gross
+ * total (other than the excluded one). They settle different shares, so they are kept apart (#972). */
 export interface CreditableInvoice {
   invoice: SalesInvoice
-  settledAmount: number
+  paidAmount: number
+  creditedAmount: number
 }
 
 export interface SalesCreditNoteListFilter {
@@ -51,9 +53,19 @@ export interface AccountingPort {
   ): Promise<Result<JournalEntryDto, any>>
 }
 
+/** Tax module port: writes the credited share of the invoice's tax snapshot (T9). Optional so orgs and tests without it keep the legacy path. */
+export interface TaxReversalPort {
+  reverse(
+    orgId: string,
+    input: { originalId: string; creditId: string; taxDate: string; originalNetMinor: bigint; creditNetMinor: bigint; creditTaxMinor: bigint },
+    tx: Tx
+  ): Promise<{ ok: true; written: number; withheldMinor: bigint } | { ok: false; error: string }>
+}
+
 export interface SalesCreditNoteServiceDeps {
   repository: SalesCreditNoteRepository
   accounting: AccountingPort
+  taxReversal?: TaxReversalPort
   permissions: {
     check(actor: { userId: string }, action: PermissionKey, scope: { resourceId: string; orgId: string }): Promise<boolean>
   }

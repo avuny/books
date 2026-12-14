@@ -8,10 +8,10 @@ const CUSTOMER = "11111111-1111-4111-8111-111111111111"
 const INV = "22222222-2222-4222-8222-222222222222"
 
 /** Invoice of 114000 minor: net 100000 + 14% VAT 14000. */
-const invoice = (over: Record<string, unknown> = {}, settledAmount = 0): CreditableInvoice =>
-  ({ invoice: { id: INV, status: "POSTED", partyId: CUSTOMER, customerNameSnapshot: "Acme", totalAmount: 114000, taxAmount: 14000, currency: "EGP", ...over }, settledAmount }) as unknown as CreditableInvoice
+const invoice = (over: Record<string, unknown> = {}, paidAmount = 0, creditedAmount = 0): CreditableInvoice =>
+  ({ invoice: { id: INV, status: "POSTED", partyId: CUSTOMER, customerNameSnapshot: "Acme", totalAmount: 114000, withheldAmount: 0, taxAmount: 14000, currency: "EGP", ...over }, paidAmount, creditedAmount }) as unknown as CreditableInvoice
 
-function setup(opts: { allowed?: boolean; invoice?: CreditableInvoice | null } = {}) {
+function setup(opts: { allowed?: boolean; invoice?: CreditableInvoice | null; taxReversal?: SalesCreditNoteServiceDeps["taxReversal"] } = {}) {
   const notes = new Map<string, any>()
   const found = opts.invoice === undefined ? invoice() : opts.invoice
   const repository = {
@@ -34,6 +34,7 @@ function setup(opts: { allowed?: boolean; invoice?: CreditableInvoice | null } =
   const deps: SalesCreditNoteServiceDeps = {
     repository,
     accounting: { postBusinessEvent, reverseJournalEntry } as any,
+    taxReversal: opts.taxReversal,
     permissions: { check: async () => opts.allowed ?? true },
     activityLog: { record: async () => undefined },
   }
@@ -126,5 +127,57 @@ describe("sales credit note service", () => {
     const res = await service.post(ACTOR, ORG, created.data.id)
     expect(res.success).toBe(false)
     expect(postBusinessEvent).not.toHaveBeenCalled()
+  })
+
+  it("T9: credits its share of the invoice snapshot in the same transaction as the journal", async () => {
+    const reverse = vi.fn(async () => ({ ok: true as const, written: 2, withheldMinor: 0n }))
+    const { service } = setup({ taxReversal: { reverse } })
+    const created = await service.create(ACTOR, ORG, input)
+    if (!created.success) throw new Error("setup")
+    const res = await service.post(ACTOR, ORG, created.data.id)
+    expect(res.success).toBe(true)
+    expect(reverse).toHaveBeenCalledTimes(1)
+    const [org, call] = reverse.mock.calls[0] as unknown as [string, Record<string, unknown>]
+    expect(org).toBe(ORG)
+    expect(call).toMatchObject({
+      originalId: INV,
+      creditId: created.data.id,
+      taxDate: "2026-11-26",
+      originalNetMinor: 100000n,
+      creditNetMinor: 50000n,
+      creditTaxMinor: 7000n,
+    })
+  })
+
+  it("rolls the posting back with its own code when the tax snapshot is refused", async () => {
+    const { service } = setup({ taxReversal: { reverse: async () => ({ ok: false as const, error: "TAX_LINE_SNAPSHOT_EXISTS" }) } })
+    const created = await service.create(ACTOR, ORG, input)
+    if (!created.success) throw new Error("setup")
+    const res = await service.post(ACTOR, ORG, created.data.id)
+    expect(res.success).toBe(false)
+    if (!res.success) expect(res.error).toBe("SALES_CREDIT_NOTE_TAX_REJECTED")
+  })
+
+  it("#972: a full credit of a withheld invoice reverses receivable and withholding receivable", async () => {
+    const reverse = vi.fn(async () => ({ ok: true as const, written: 2, withheldMinor: 5000n }))
+    const { service, postBusinessEvent, notes } = setup({ invoice: invoice({ withheldAmount: 5000 }), taxReversal: { reverse } })
+    const created = await service.create(ACTOR, ORG, { ...input, amountMinor: "114000" })
+    expect(created.success).toBe(true)
+    if (!created.success) return
+    expect(created.data).toMatchObject({ netAmount: "100000", taxAmount: "14000", withheldAmount: "5000", total: "114000" })
+    const res = await service.post(ACTOR, ORG, created.data.id)
+    expect(res.success).toBe(true)
+    const event = (postBusinessEvent.mock.calls[0] as any[])[2]
+    expect(event).toMatchObject({ event: "sale_return_revenue", netMinor: "100000", taxMinor: "14000", withheldMinor: "5000" })
+    expect(notes.get(created.data.id).withheldAmount).toBe(5000)
+  })
+
+  it("#972: payments settle the receivable share, so a half-paid withheld invoice credits at most half gross", async () => {
+    const { service } = setup({ invoice: invoice({ withheldAmount: 5000 }, 54500) })
+    const half = await service.create(ACTOR, ORG, { ...input, amountMinor: "57000" })
+    expect(half.success).toBe(true)
+    const over = await service.create(ACTOR, ORG, { ...input, amountMinor: "57001" })
+    expect(over.success).toBe(false)
+    if (!over.success) expect(over.error).toBe("SALES_CREDIT_NOTE_EXCEEDS_OUTSTANDING")
   })
 })

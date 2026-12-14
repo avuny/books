@@ -53,4 +53,19 @@ describe("reconcileAmounts", () => {
     expect(reconcileAmounts("1000", "1000").balanced).toBe(true)
     expect(reconcileAmounts("1200", "1000")).toMatchObject({ difference: "200", balanced: false })
   })
+
+  it("a supplier credit note reduces the balance and has its own column", () => {
+    const r = buildStatement(
+      [
+        { kind: "CREDIT_NOTE", date: "2026-11-12", number: "SCN-000001", reference: "CN-7", amount: "400" },
+        { kind: "BILL", date: "2026-11-10", number: "VB-000001", reference: "INV-9", amount: "1000" },
+      ],
+      "0"
+    )
+    expect(r.lines.map((l) => [l.kind, l.credit, l.balance])).toEqual([
+      ["BILL", "0", "1000"],
+      ["CREDIT_NOTE", "400", "600"],
+    ])
+    expect(r.closingBalance).toBe("600")
+  })
 })

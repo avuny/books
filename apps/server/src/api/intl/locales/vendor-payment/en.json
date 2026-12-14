@@ -16,7 +16,8 @@
     "VENDOR_PAYMENT_AMOUNT_NOT_POSITIVE": "Amounts must be greater than zero",
     "VENDOR_PAYMENT_EXCEEDS_OUTSTANDING": "A payment is more than what is still owed on the bill",
     "VENDOR_PAYMENT_POSTING_FAILED": "Posting the payment failed. Nothing was changed. Please try again",
-    "VENDOR_PAYMENT_NUMBER_TAKEN": "Could not allocate a payment number. Please try again"
+    "VENDOR_PAYMENT_NUMBER_TAKEN": "Could not allocate a payment number. Please try again",
+    "VENDOR_PAYMENT_PAYMENT_ACCOUNT_INVALID": "The selected payment account is not an eligible cash or bank account for this payment method"
   },
   "labels": {
     "status": {

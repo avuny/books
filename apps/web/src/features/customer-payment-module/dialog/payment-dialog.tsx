@@ -88,7 +88,7 @@ export function InvoicePaymentDialog({ orgId, invoice, onClose }: Props) {
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>{t("ui.cancel")}</Button>
-          <Button onClick={submit} disabled={busy}>{busy ? t("ui.posting") : t("ui.dialog.confirm")}</Button>
+          <Button loading={busy} onClick={submit} disabled={busy}>{busy ? t("ui.posting") : t("ui.dialog.confirm")}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

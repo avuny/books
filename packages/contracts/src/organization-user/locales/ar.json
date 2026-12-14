@@ -7,7 +7,16 @@
     "ORGANIZATION_USER_SELF_ACTION_NOT_ALLOWED": "لا يمكنك تنفيذ هذا الإجراء على عضويتك.",
     "ORGANIZATION_USER_LIMIT_REACHED": "تم الوصول إلى حد المستخدمين في باقتك لهذا النوع.",
     "ORGANIZATION_USER_INVALID_OWNER_TARGET": "يجب أن يكون المالك الجديد عضوًا مُدارًا نشطًا.",
-    "ORGANIZATION_USER_CONFIRMATION_MISMATCH": "رمز التأكيد لا يطابق رمز المؤسسة."
+    "ORGANIZATION_USER_CONFIRMATION_MISMATCH": "رمز التأكيد لا يطابق رمز المؤسسة.",
+    "ORGANIZATION_USER_POS_PIN_NOT_ELIGIBLE": "هذه العضوية غير مؤهلة لتسجيل رمز PIN لنقطة البيع.",
+    "ORGANIZATION_USER_POS_PIN_ALREADY_ENROLLED": "تم تسجيل رمز PIN لنقطة البيع بالفعل. قم بتغيير الرمز الحالي أو اطلب من المسؤول إعادة تعيينه.",
+    "ORGANIZATION_USER_POS_PIN_NOT_ENROLLED": "لا يوجد رمز PIN نشط مسجل لنقطة البيع لهذه العضوية.",
+    "ORGANIZATION_USER_POS_PIN_INVALID": "رمز PIN لنقطة البيع غير صحيح.",
+    "ORGANIZATION_USER_POS_PIN_LOCKED": "محاولات فاشلة كثيرة لرمز PIN لنقطة البيع. يُرجى المحاولة لاحقًا.",
+    "ORGANIZATION_USER_POS_PIN_ORG_THROTTLED": "محاولات فاشلة كثيرة لرمز PIN لنقطة البيع في هذه المؤسسة. يُرجى المحاولة لاحقًا.",
+    "ORGANIZATION_USER_POS_PIN_INACTIVE_MEMBER": "لا يمكن للعضويات غير النشطة أو الحسابات الموقوفة استخدام رمز PIN لنقطة البيع.",
+    "ORGANIZATION_USER_POS_PIN_PORTAL_NOT_ALLOWED": "لا يمكن لعضويات البوابة تسجيل رمز PIN لنقطة البيع.",
+    "ORGANIZATION_USER_POS_PIN_PEPPER_ROTATED": "تم تعيين رمز PIN لنقطة البيع بمفتاح أمان مختلف، ويجب أن يعيد المسؤول تعيينه."
   },
   "labels": {
     "owner": "المالك",
@@ -25,7 +34,13 @@
     "MEMBER_DEACTIVATED": "تم تعطيل العضو.",
     "OWNERSHIP_TRANSFERRED": "تم نقل الملكية.",
     "MY_ORGANIZATIONS_LISTED": "تم جلب المؤسسات بنجاح.",
-    "MEMBERSHIP_TOUCHED": "تم تحديث العضوية."
+    "MEMBERSHIP_TOUCHED": "تم تحديث العضوية.",
+    "POS_PIN_STATUS_RETRIEVED": "تم جلب حالة رمز PIN لنقطة البيع.",
+    "POS_PIN_ELIGIBILITY_UPDATED": "تم تحديث أهلية رمز PIN لنقطة البيع.",
+    "POS_PIN_ENROLLED": "تم تسجيل رمز PIN لنقطة البيع.",
+    "POS_PIN_CHANGED": "تم تغيير رمز PIN لنقطة البيع.",
+    "POS_PIN_RESET": "تمت إعادة تعيين رمز PIN لنقطة البيع. يجب على العضو تسجيل رمز جديد.",
+    "POS_PIN_REVOKED": "تم إبطال رمز PIN لنقطة البيع."
   },
   "actions": {
     "edit": "تعديل اسم المستخدم",

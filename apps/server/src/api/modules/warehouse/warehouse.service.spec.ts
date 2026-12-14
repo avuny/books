@@ -156,9 +156,41 @@ describe("deactivate", () => {
     const t = setup()
     t.repository.find.mockResolvedValue(warehouseRow())
     t.repository.update.mockResolvedValue({ ok: true, row: warehouseRow({ isActive: false }) })
+    // The guard consults a provider that has checked and found nothing. An empty
+    // registry is "unknown", not "unused", and refuses (see the no-provider test).
+    t.usage.register({
+      name: "inventory",
+      locationUsage: async () => ({ withStock: [], withOpenDocuments: [], withHistory: [] }),
+      warehouseUsage: async () => ({ hasStock: false, hasOpenDocuments: false, isReferenced: false }),
+    })
     const result = await t.service.deactivate(ACTOR, ORG, WH_ID)
     expect(result).toMatchObject({ success: true, data: { isActive: false } })
     expect(t.activityLog.record).toHaveBeenCalledWith(expect.objectContaining({ action: "warehouse.deactivated" }))
+  })
+
+  it("refuses to deactivate when no usage provider is registered", async () => {
+    const t = setup()
+    t.repository.find.mockResolvedValue(warehouseRow())
+    // No provider registered: the usage state is unknown, never "unused" (#944).
+    const result = await t.service.deactivate(ACTOR, ORG, WH_ID)
+    expect(result).toMatchObject({ success: false, error: "WAREHOUSE_USAGE_UNAVAILABLE" })
+    expect(t.repository.update).not.toHaveBeenCalled()
+    expect(t.activityLog.record).not.toHaveBeenCalled()
+  })
+
+  it("refuses to deactivate when a usage provider fails", async () => {
+    const t = setup()
+    t.repository.find.mockResolvedValue(warehouseRow())
+    t.usage.register({
+      name: "inventory",
+      locationUsage: async () => ({ withStock: [], withOpenDocuments: [], withHistory: [] }),
+      warehouseUsage: async () => {
+        throw new Error("usage store unreadable")
+      },
+    })
+    const result = await t.service.deactivate(ACTOR, ORG, WH_ID)
+    expect(result).toMatchObject({ success: false, error: "WAREHOUSE_USAGE_UNAVAILABLE" })
+    expect(t.repository.update).not.toHaveBeenCalled()
   })
 })
 
@@ -217,8 +249,26 @@ describe("delete", () => {
     t.repository.find.mockResolvedValue(warehouseRow())
     t.repository.hasLocations.mockResolvedValue(false)
     t.repository.delete.mockResolvedValue({ ok: true })
+    // The guard consults a provider that has checked and found nothing; an empty
+    // registry is "unknown", not "unused", and refuses (see the no-provider test).
+    t.usage.register({
+      name: "items",
+      locationUsage: async () => ({ withStock: [], withOpenDocuments: [], withHistory: [] }),
+      warehouseUsage: async () => ({ hasStock: false, hasOpenDocuments: false, isReferenced: false }),
+    })
     const result = await t.service.delete(ACTOR, ORG, WH_ID)
     expect(result).toMatchObject({ success: true, data: { id: WH_ID } })
     expect(t.activityLog.record).toHaveBeenCalledWith(expect.objectContaining({ action: "warehouse.deleted" }))
+  })
+
+  it("refuses to delete when no usage provider is registered", async () => {
+    const t = setup()
+    t.repository.find.mockResolvedValue(warehouseRow())
+    t.repository.hasLocations.mockResolvedValue(false)
+    // No provider registered: the usage state is unknown, never "unused" (#944).
+    const result = await t.service.delete(ACTOR, ORG, WH_ID)
+    expect(result).toMatchObject({ success: false, error: "WAREHOUSE_USAGE_UNAVAILABLE" })
+    expect(t.repository.delete).not.toHaveBeenCalled()
+    expect(t.activityLog.record).not.toHaveBeenCalled()
   })
 })

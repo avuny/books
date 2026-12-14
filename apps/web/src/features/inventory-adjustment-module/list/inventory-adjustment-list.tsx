@@ -3,6 +3,7 @@ import type { PaginationState } from "@tanstack/react-table"
 import { CheckCircle2, Eye, Pencil, Trash2, XCircle } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { parseApiError } from "@workspace/ui/lib/api-error"
+import { ApiErrorState } from "@/components/query-error-state"
 
 import {
   ConfirmDialog,
@@ -76,12 +77,13 @@ export function InventoryAdjustmentList({
   )
 
   /* data */
-  const { adjustments, total, isLoading } = useInventoryAdjustmentList(orgId, {
-    page: pagination.pageIndex + 1,
-    pageSize: pagination.pageSize,
-    scope,
-    search,
-  })
+  const { adjustments, total, isLoading, isError, error, refetch } =
+    useInventoryAdjustmentList(orgId, {
+      page: pagination.pageIndex + 1,
+      pageSize: pagination.pageSize,
+      scope,
+      search,
+    })
 
   const abilities = useInventoryAdjustmentAbilities(orgId)
   const { getStatusLabel } = useInventoryAdjustmentLabels()
@@ -272,6 +274,26 @@ export function InventoryAdjustmentList({
       <DataTable
         table={table}
         isLoading={isLoading}
+        error={isError}
+        errorState={
+          // A failed fetch is not "no adjustments yet" (#1049): say the request failed and
+          // offer a retry instead of the empty copy.
+          <ApiErrorState
+            error={error}
+            onRetry={() => refetch()}
+            testId="inventory-adjustment-list-error"
+          />
+        }
+        staleErrorState={
+          // The same failure after a successful load: the rows stay, and this strip says
+          // they may be stale with the retry that clears it (#1282).
+          <ApiErrorState
+            error={error}
+            onRetry={() => refetch()}
+            testId="inventory-adjustment-list-stale-error"
+            variant="banner"
+          />
+        }
         onRowClick={(row) => onViewAdjustment(row.id)}
         emptyState={
           <div className="flex flex-col items-center gap-1 px-6 py-16 text-center">
@@ -300,14 +322,15 @@ export function InventoryAdjustmentList({
           <DataTablePagination
             {...paginationProps}
             copy={{
-              navLabel: "Pagination",
-              previous: "Previous",
-              next: "Next",
-              rowsPerPage: "Rows per page",
+              navLabel: t("pagination.nav"),
+              previous: t("pagination.previous"),
+              next: t("pagination.next"),
+              rowsPerPage: t("pagination.rowsPerPage"),
               summary: ({ from, to, total: count }) =>
                 t("pagination.showing", { from, to, total: count }),
-              pageOf: (page, count) => `${page} / ${count}`,
-              pageLabel: (page) => `Page ${page}`,
+              pageOf: (page, pageCount) =>
+                t("pagination.pageOf", { page, pageCount }),
+              pageLabel: (page) => t("pagination.goTo", { page }),
             }}
           />
         }

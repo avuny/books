@@ -4,11 +4,19 @@
  */
 import { useMemo } from "react"
 import { useQueryClient } from "@tanstack/react-query"
-import { hasPermission, type PermissionSnapshot, type PermissionStatement } from "@avuny/contracts"
+import {
+  hasPermission,
+  type InvoiceableDeliveryLineDto,
+  type PermissionSnapshot,
+  type PermissionStatement,
+} from "@avuny/contracts"
 
 import {
   getGetSalesInvoiceQueryKey,
+  getListInvoiceableLinesQueryKey,
   getListSalesInvoicesQueryKey,
+  useCreateSalesInvoice,
+  useListInvoiceableLines,
   useCreateSalesInvoiceFromDelivery,
   useCreateSalesReceiptFromDelivery,
   useGetArAging,
@@ -20,11 +28,13 @@ import {
   useListSalesInvoices,
   usePostSalesInvoice,
   useReverseSalesInvoice,
+  useUpdateSalesInvoice,
 } from "@/api"
 
 import type { ArAgingResponse, ArReconciliationResponse, CustomerStatementResponse, SalesInvoiceDto } from "./types"
 
 const NO_INVOICES: SalesInvoiceDto[] = []
+const NO_LINES: InvoiceableDeliveryLineDto[] = []
 
 function normalizeStatement(s: {
   effect?: string
@@ -63,7 +73,7 @@ export function useSalesInvoiceAbilities(orgId: string) {
   const snapshot = query.data?.data
   return useMemo(() => {
     if (!snapshot) {
-      return { canCreateInvoice: false, canPostInvoice: false, canReverseInvoice: false, canDeleteInvoice: false }
+      return { canCreateInvoice: false, canUpdateInvoice: false, canPostInvoice: false, canReverseInvoice: false, canDeleteInvoice: false }
     }
     const s: PermissionSnapshot = {
       isOwner: snapshot.isOwner,
@@ -71,6 +81,7 @@ export function useSalesInvoiceAbilities(orgId: string) {
     }
     return {
       canCreateInvoice: hasPermission(s, "create:sales-invoice"),
+      canUpdateInvoice: hasPermission(s, "update:sales-invoice"),
       canPostInvoice: hasPermission(s, "post:sales-invoice"),
       canReverseInvoice: hasPermission(s, "reverse:sales-invoice"),
       canDeleteInvoice: hasPermission(s, "delete:sales-invoice"),
@@ -90,6 +101,27 @@ function useInvalidate(orgId: string) {
   }
 }
 
+/** Delivered lines of one order that no posted invoice has billed yet, across all its posted deliveries. */
+export function useInvoiceableLines(orgId: string, orderId: string, enabled: boolean) {
+  const query = useListInvoiceableLines(orgId, orderId, { query: { enabled } })
+  const lines = useMemo(() => query.data?.data?.lines ?? NO_LINES, [query.data])
+  return { lines, isLoading: query.isLoading, error: query.error }
+}
+
+/** Create a draft invoice from chosen delivery lines; refreshes the invoice list and the billable lines. */
+export function useCreateInvoiceMutation(orgId: string) {
+  const qc = useQueryClient()
+  const invalidate = useInvalidate(orgId)
+  return useCreateSalesInvoice({
+    mutation: {
+      onSuccess: async (_r, v) => {
+        await invalidate()
+        await qc.invalidateQueries({ queryKey: getListInvoiceableLinesQueryKey(orgId, v.data.salesOrderId) })
+      },
+    },
+  })
+}
+
 export function useCreateInvoiceFromDeliveryMutation(orgId: string) {
   const invalidate = useInvalidate(orgId)
   return useCreateSalesInvoiceFromDelivery({ mutation: { onSuccess: () => invalidate() } })
@@ -105,6 +137,10 @@ export function usePostInvoiceMutation(orgId: string) {
 export function useReverseInvoiceMutation(orgId: string) {
   const invalidate = useInvalidate(orgId)
   return useReverseSalesInvoice({ mutation: { onSuccess: (_r, v) => invalidate(v.id) } })
+}
+export function useUpdateInvoiceMutation(orgId: string) {
+  const invalidate = useInvalidate(orgId)
+  return useUpdateSalesInvoice({ mutation: { onSuccess: (_r, v) => invalidate(v.id) } })
 }
 export function useDeleteInvoiceMutation(orgId: string) {
   const invalidate = useInvalidate(orgId)

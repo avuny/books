@@ -4,10 +4,38 @@
 |---|---|
 | Spec | [`SPEC.md`](./SPEC.md) · imported 2026-11-26 |
 | Plan | [`IMPLEMENTATION-PLAN.md`](./IMPLEMENTATION-PLAN.md) |
-| Last updated | 2026-11-26 |
-| Current phase | Phase 0 — Discovery and decisions |
-| Tasks done | 0 / 17 |
-| Gates passed | 0 / 4 |
+| Last updated | 2026-12-05 |
+| Current phase | **Shipped to `dev`** — M4 to M7 plus D-3 multi-delivery. Remaining: customer advances, the acceptance-criteria mapping, the AR invariant job and a smoke write path |
+| Tasks done | see the status section below (the plan's 17 tasks are not the unit of truth for a shipped module) |
+| Gates passed | G0 only. G1, G2 and G3 are open for the reasons in the status section |
+
+## Status as of 2026-12-05 (read this first)
+
+The module is on `dev`. The counts in the header used to say "0 / 17, Phase 0" because they were written when only M4 was under way, and they were never updated. Evidence below is the commit subject on `dev` plus the migration files, which are the two things a reader can check.
+
+| Milestone | What shipped | Evidence on `dev` |
+|---|---|---|
+| M4 invoice backend | create, create-from-delivery, post, reverse, update, delete, list, get | `f8b7fd93`; `apps/server/src/api/modules/sales-invoice/`; migration `0032_sales_invoice.sql` |
+| M4 invoice web | list, details, create from a delivery, edit draft, attachments panel | `f520284b`, `1149c325` (#348), `5aa3d047` (#368), `c4025441` (#514); `apps/web/src/features/sales-invoice-module/` |
+| M5 customer payment | contracts, schema, server module, allocations to POSTED invoices, invoices read paid amounts back | `b954ce99`; migration `0033_customer_payment.sql` |
+| M5 customer payment web | payment dialog on an invoice, payment list page, en/ar copy | `7d89a4e3` |
+| M6a AR reports | AR aging, customer statement, AR reconciliation (server, contracts, web page) | `b3673d30`, `74ebab21` |
+| M6b credit notes | contracts, schema, server module, web dialog and list; credits settle invoices and block invoice reversal | `5ee5fe57`; migration `0034_sales_credit_note.sql`; `082a077e` |
+| M7 sales receipt (D15) | invoice, post and collect from a posted delivery in one step, reversing the invoice if the payment fails | `861f7a27`, `20e1fdbd` |
+| D-3 multi-delivery (2026-12-05) | bill several posted deliveries of one order on one draft invoice; `GET /organizations/{orgId}/sales-orders/{id}/invoiceable-lines`; picker on the order's deliveries panel | `fe467c6a` (#721) |
+| Tax work that landed in this module | tax codes on order and invoice, customer withholding, net due; a credit note reverses the invoice tax snapshot | `4d03287a` (#597), `a3e0ff62` (#604) |
+| Plan quotas | creating an invoice or a customer payment consumes the monthly document quota | `22eb6794` (#531), `ec0c162b` (#540) |
+
+Migration numbers in the M5 and M6b commits above are the pre-release ones; D16 renumbered them to 0033 and 0034 before the release, and the files on `dev` carry the new numbers.
+
+What is still open:
+
+1. **Customer advances (D11).** Deferred by decision. No stored advance and no applying one to an invoice.
+2. **`TEST-PLAN.md` is still the empty template.** The acceptance-criteria table and the checklist were never filled, so "every SPEC criterion has a named test" (gate G1) cannot be checked from the docs. Tests do exist and run in CI: `sales-invoice.service.spec.ts`, the route integration suites, `apps/web/e2e/specs/sales-invoice.e2e.ts` and `sales-invoice-multi-delivery.e2e.ts`. What is missing is the written mapping from criterion to test.
+3. **A permission-denied e2e journey** for the invoice screens (gate G2). `sales-invoice.e2e.ts` covers the draft edit and the over-quantity refusal only.
+4. **P3-01 nightly invariant job** for AR (projections against movements, journals balanced). Not built for this module.
+5. **P3-03 post-deploy smoke write path.** The `smoke` job in `.github/workflows/deploy.yml` checks API health, the web shell and CORS preflight, not a write path of this module.
+6. **The registry row** in `docs/features/REGISTRY.md` said "in progress (M7 sales receipt)" and now records the shipped state with the remaining items.
 
 ## How to use this file
 
@@ -17,16 +45,16 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked · `[-]` 
 
 ## Next action
 
-> **M4 web** (sales-invoice pages, "create invoice after delivery" on delivery post), then **M5** customer payment (allocations, advances, reversal), then **M6** credit notes, AR aging, customer statement.
+> **Remaining work in this module, in order:** fill `TEST-PLAN.md` from the SPEC acceptance criteria and map each row to its test, then the AR invariant job (P3-01) and a post-deploy smoke write path (P3-03), then confirm the registry row. Customer advances (D11) stay deferred until the owner asks for them. D-3 multi-delivery invoicing shipped on 2026-12-05 (#721) and nothing else is queued in the invoice screens.
 
 ## Status board
 
 | Phase | Title | Gate | Status |
 |---|---|---|---|
-| 0 | Discovery and decisions | G0 | done (specs read; milestone plan M4 to M6) |
-| 1 | Build | G1 | in progress: M4 invoice backend + web done (0031); M5 customer payment built (migration 0032); M6 todo |
-| 2 | Web and copy | G2 | not started |
-| 3 | Hardening and acceptance | G3 | not started |
+| 0 | Discovery and decisions | G0 | done (specs read; milestone plan M4 to M7) |
+| 1 | Build | G1 | built: M4 to M7 plus D-3 are on `dev`. Not signed off, because the gate needs the SPEC criterion to test mapping and `TEST-PLAN.md` has none |
+| 2 | Web and copy | G2 | screens and copy done: en/ar strings, RTL, mobile and dark checked, and the D-3 picker screenshots (en/ar, light/dark, desktop/mobile) were inspected in #721. The gate also asks for a permission-denied e2e journey, and `sales-invoice.e2e.ts` has none, so G2 is not signed off |
+| 3 | Hardening and acceptance | G3 | open: AR invariant job, post-deploy smoke write path, registry row |
 
 ## Decision log
 
@@ -57,3 +85,5 @@ None.
 
 | Date | Task | Command | Result |
 |---|---|---|---|
+| 2026-12-05 | D-3 multi-delivery invoicing (#721) | CI on the PR: typecheck, unit, API integration, platform API integration, both Web e2e shards | pass. Picker and invoice screenshots inspected for en/ar, light/dark, desktop/mobile; quantities render trimmed |
+| 2026-12-05 | Tracker refresh | read `dev` history for this module and the migrations `0032` to `0034` | the module is shipped; the open items are listed above |

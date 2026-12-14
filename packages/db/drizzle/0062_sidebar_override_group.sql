@@ -1,0 +1,1 @@
+ALTER TABLE "sidebar_overrides" ADD COLUMN "groupName" text;

@@ -25,7 +25,7 @@ export const balanceSheetRoute = ({
     operationId: "getBalanceSheet",
     tags: ["accounting"],
     summary: "Balance sheet as of a date from posted journal entries",
-    middleware: [requireAuth, requirePermission("read:accounting")] as const,
+    middleware: [requireAuth, requirePermission("read:accounting"), requirePermission("read_financial:accounting")] as const,
     request: {
       params: z.object({ orgId: z.string().uuid() }),
       query: BalanceSheetQuerySchema,

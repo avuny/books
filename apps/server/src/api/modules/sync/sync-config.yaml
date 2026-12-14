@@ -1,0 +1,38 @@
+# PowerSync Sync Streams config (Edition 3) — canonical copy.
+# Generated from SYNC_POWERSYNC_STREAM_DEFINITIONS in
+# sync.powersync.ts via renderSyncConfigYaml(); do not hand-edit.
+# The unit test sync.powersync.spec.ts fails if this file drifts
+# from the rendered output.
+#
+# Deploy: paste into the PowerSync Cloud dashboard sync config,
+# or copy to the sync-config.yaml path referenced by the
+# self-hosted service.yaml. The same file serves both
+# deployments; only the place the public key / audience is
+# configured differs (see docs/ops/powersync-key-rotation.md).
+#
+# NOT compile-checked against a live PowerSync instance or the
+# real Sync Streams compiler — no such instance exists yet.
+# That check is a Phase 5 production prerequisite.
+config:
+  edition: 3
+streams:
+  sync_reference:
+    auto_subscribe: true
+    query: |
+      SELECT id, org_id, name, sku, is_active, updated_at FROM items WHERE org_id = auth.parameter('org_id') AND is_active = true;
+      SELECT id, org_id, display_name, party_type, updated_at FROM parties WHERE org_id = auth.parameter('org_id')
+  sync_sales_orders:
+    auto_subscribe: true
+    query: |
+      SELECT id, org_id, number, party_id, status, total_amount, updated_at FROM sales_orders WHERE org_id = auth.parameter('org_id')
+  sync_documents:
+    auto_subscribe: true
+    query: |
+      SELECT id, org_id, number, party_id, status, total_amount, updated_at FROM sales_invoices WHERE org_id = auth.parameter('org_id');
+      SELECT id, org_id, number, party_id, status, amount, updated_at FROM customer_payments WHERE org_id = auth.parameter('org_id');
+      SELECT id, org_id, number, sales_order_id, status, total_cost, updated_at FROM sales_deliveries WHERE org_id = auth.parameter('org_id')
+  sync_stock:
+    auto_subscribe: true
+    query: |
+      SELECT id, org_id, type, posted_at, source_type, source_id FROM stock_movements WHERE org_id = auth.parameter('org_id');
+      SELECT id, org_id, movement_id, item_id, from_location_id, to_location_id, quantity FROM stock_movement_lines WHERE org_id = auth.parameter('org_id')

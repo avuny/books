@@ -1,8 +1,12 @@
-import { ClientErrorStatusCode, ContentfulStatusCode } from "./http-status.js";
+import {
+  ClientErrorStatusCode,
+  ContentfulStatusCode,
+  ServerErrorStatusCode,
+} from "./http-status.js";
 import { Result } from "./result.js";
 
 export type ErrorMeta = {
-  statusCode: ClientErrorStatusCode;
+  statusCode: ClientErrorStatusCode | ServerErrorStatusCode;
   responseMessage: string;
 };
 

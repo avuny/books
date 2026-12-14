@@ -13,6 +13,7 @@ import {
   journalEntries,
   journalEntryLines,
   organizations,
+  paymentAccounts,
   type Account,
   type AccountMapping,
   type AccountingPeriod,
@@ -82,11 +83,31 @@ export type LedgerLineRow = {
   lineDescription: string | null
   sourceType: string | null
   sourceRef: string | null
-  debit: number
-  credit: number
+  /** Minor units as text: the raw select bypasses the bigint column mapping, so the driver hands back a string. */
+  debit: string
+  credit: string
 }
 
 export type PeriodWriteResult = { ok: true; row: AccountingPeriod } | { ok: false; reason: "not_found" }
+
+/**
+ * #1336 (batch of #1060): every column taken from a joined table carries an explicit
+ * output name. Without the aliases the ledger select returns two columns called
+ * `description` (the entry's and the line's), so a consumer reading rows by label
+ * cannot tell one table's value from another's. Exported so the integration test can
+ * assert the aliases in the generated SQL.
+ */
+export const ledgerLineSelect = {
+  entryId: sql<string>`${journalEntries.id}`.as("entry_id"),
+  entryNumber: sql<string>`${journalEntries.entryNumber}`.as("entry_number"),
+  date: sql<string>`${journalEntries.date}`.as("entry_date"),
+  entryDescription: sql<string | null>`${journalEntries.description}`.as("entry_description"),
+  lineDescription: sql<string | null>`${journalEntryLines.description}`.as("line_description"),
+  sourceType: sql<string | null>`${journalEntries.sourceType}`.as("source_type"),
+  sourceRef: sql<string | null>`${journalEntries.sourceRef}`.as("source_ref"),
+  debit: sql<string>`${journalEntryLines.debit}::text`.as("debit"),
+  credit: sql<string>`${journalEntryLines.credit}::text`.as("credit"),
+}
 
 export function createAccountingRepository({ db }: { db: DB }) {
   const exec = (tx?: Tx): DB | Tx => tx ?? db
@@ -163,6 +184,16 @@ export function createAccountingRepository({ db }: { db: DB }) {
         .select()
         .from(accounts)
         .where(and(eq(accounts.orgId, orgId), eq(accounts.id, id)))
+        .limit(1)
+      return row ?? null
+    },
+
+    /** Natural key lookup for the importer: an account by code, case-insensitive like ux_account_org_code. */
+    async findAccountByCode(orgId: string, code: string, tx?: Tx): Promise<Account | null> {
+      const [row] = await exec(tx)
+        .select()
+        .from(accounts)
+        .where(and(eq(accounts.orgId, orgId), sql`lower(${accounts.code}) = lower(${code.trim()})`))
         .limit(1)
       return row ?? null
     },
@@ -278,7 +309,17 @@ export function createAccountingRepository({ db }: { db: DB }) {
         .from(accountMappings)
         .where(and(eq(accountMappings.orgId, orgId), eq(accountMappings.accountId, id)))
         .limit(1)
-      return { hasChildren: child.length > 0, hasLines: line.length > 0, isMapped: mapping.length > 0 }
+      const marked = await e
+        .select({ id: paymentAccounts.id })
+        .from(paymentAccounts)
+        .where(and(eq(paymentAccounts.orgId, orgId), eq(paymentAccounts.accountId, id)))
+        .limit(1)
+      return {
+        hasChildren: child.length > 0,
+        hasLines: line.length > 0,
+        isMapped: mapping.length > 0,
+        isPaymentAccount: marked.length > 0,
+      }
     },
 
     /* ---------- account mappings ---------- */
@@ -304,6 +345,15 @@ export function createAccountingRepository({ db }: { db: DB }) {
         .select()
         .from(accountMappings)
         .where(and(eq(accountMappings.orgId, orgId), inArray(accountMappings.mappingKey, [...keys])))
+    },
+
+    /** The payment-account kind the ledger account is marked with, or null when unmarked. */
+    async findPaymentAccountKind(orgId: string, accountId: string, tx?: Tx): Promise<string | null> {
+      const rows = await exec(tx)
+        .select({ kind: paymentAccounts.kind })
+        .from(paymentAccounts)
+        .where(and(eq(paymentAccounts.orgId, orgId), eq(paymentAccounts.accountId, accountId)))
+      return rows[0]?.kind ?? null
     },
 
     /** One row per (organization, role): changing a mapping replaces its account. */
@@ -501,17 +551,7 @@ export function createAccountingRepository({ db }: { db: DB }) {
       tx?: Tx
     ): Promise<LedgerLineRow[]> {
       return exec(tx)
-        .select({
-          entryId: journalEntries.id,
-          entryNumber: journalEntries.entryNumber,
-          date: journalEntries.date,
-          entryDescription: journalEntries.description,
-          lineDescription: journalEntryLines.description,
-          sourceType: journalEntries.sourceType,
-          sourceRef: journalEntries.sourceRef,
-          debit: journalEntryLines.debit,
-          credit: journalEntryLines.credit,
-        })
+        .select(ledgerLineSelect)
         .from(journalEntryLines)
         .innerJoin(journalEntries, linesToEntries)
         .where(ledgerWhere(orgId, f))

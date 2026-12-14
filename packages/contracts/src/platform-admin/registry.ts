@@ -32,6 +32,7 @@ export const PLATFORM_MODULES = {
   "platform-user": ["read", "disable", "revoke_sessions"],
   "platform-subscription": ["read", "cancel", "resume", "change"],
   "platform-payment": ["read", "refund", "confirm_manual", "void_invoice"],
+  "platform-payment-provider": ["read", "update"],
   "platform-provider-event": ["read", "replay"],
   "platform-job": ["read", "update", "run"],
   "platform-template": ["read", "update"],
@@ -41,7 +42,17 @@ export const PLATFORM_MODULES = {
   "platform-site": ["read", "update", "publish", "rollback"],
   "platform-media": ["read", "create", "delete"],
   "platform-plan-marketing": ["read", "update"],
+  "platform-settings": ["read", "update"],
   "platform-dashboard": ["read"],
+  "platform-business-application": [
+    "read",
+    "create",
+    "update",
+    "clone",
+    "publish",
+    "archive",
+    "retire",
+  ],
 } as const
 
 export type PlatformResource = keyof typeof PLATFORM_MODULES
@@ -56,10 +67,7 @@ export type PlatformPermissionKey = {
 
 /** Every grantable key, derived from the registry. */
 export const PLATFORM_PERMISSION_KEYS: readonly PlatformPermissionKey[] = (
-  Object.entries(PLATFORM_MODULES) as [
-    PlatformResource,
-    readonly string[],
-  ][]
+  Object.entries(PLATFORM_MODULES) as [PlatformResource, readonly string[]][]
 ).flatMap(([resource, actions]) =>
   actions.map((action) => `${action}:${resource}` as PlatformPermissionKey)
 )

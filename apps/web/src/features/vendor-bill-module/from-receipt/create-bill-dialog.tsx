@@ -70,7 +70,7 @@ export function CreateBillFromReceiptDialog({ orgId, receiptId, receiptNumber, o
           <Button variant="outline" onClick={onClose}>
             {t("ui.cancel")}
           </Button>
-          <Button onClick={submit} disabled={mutation.isPending || !invoiceDate}>
+          <Button loading={mutation.isPending} onClick={submit} disabled={mutation.isPending || !invoiceDate}>
             {mutation.isPending ? t("ui.fromReceipt.creating") : t("ui.fromReceipt.create")}
           </Button>
         </DialogFooter>

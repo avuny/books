@@ -68,6 +68,10 @@ class InMemoryDeliveryRepository implements SalesDeliveryRepository {
     if (l) (l as any).costAmount = cost
   }
   invoiced = false
+  async hasPostedReturns(_o: string, _id: string) {
+    return false
+  }
+
   async hasPostedInvoices(_o: string, _id: string) {
     return this.invoiced
   }
@@ -106,11 +110,13 @@ describe("SalesDeliveryService", () => {
       items: okItems,
       locations: okLocations,
       stockMovement: {
-        async post(_a: any, _o: any, input: any) {
-          movements.push(input)
+        async post(_a: any, _o: any, input: any, _tx: any, opts: any) {
+          movements.push({ ...input, opts })
+          if (!costAvailable) return { success: false, error: "COST_UNDETERMINED", msg: "no layers" } as any
           return {
             success: true,
             data: {
+              costedOutByLineId: Object.fromEntries(input.lines.map((l: any, i: number) => [`mvl-${i}`, String(Number(l.quantity) * 100)])),
               id: `mv-${movements.length}`,
               lines: input.lines.map((l: any, i: number) => ({
                 id: `mvl-${i}`, lineNo: i + 1, itemId: l.itemId, batchId: l.batchId ?? null, fromLocationId: l.fromLocationId, quantity: l.quantity,
@@ -124,9 +130,6 @@ describe("SalesDeliveryService", () => {
         },
       },
       costing: {
-        async consume(_o: any, input: any) {
-          return costAvailable ? { totalValue: Number(input.qty) * 100, slices: [] } : null
-        },
         async restore(_o: any, input: any) {
           restores.push(input)
         },
@@ -220,7 +223,7 @@ describe("SalesDeliveryService", () => {
     const d = await draft("4")
     const res = await service().post(actorId, orgId, d.id)
     expect(res).toMatchObject({ success: true, data: { status: "POSTED", totalCost: "400" } })
-    expect(movements[0]).toMatchObject({ type: "sale", sourceType: "sales_delivery" })
+    expect(movements[0]).toMatchObject({ type: "sale", sourceType: "sales_delivery", opts: { engineCosted: true } })
     expect(journals[0]).toMatchObject({ event: "sale_cost", costMinor: "400" })
     const line = orders.lines.find((l) => l.id === soLineId)!
     expect(line.deliveredBaseQty).toBe("4")
@@ -237,6 +240,25 @@ describe("SalesDeliveryService", () => {
     const ok = await service().post(actorId, orgId, short.id)
     expect(ok.success).toBe(true)
     expect(movements[0].lines).toHaveLength(2)
+    // Every slice line names the delivery line that caused it, so a return can find the allocation (Q8).
+    expect(movements[0].lines.map((l: any) => l.sourceLineId)).toEqual([short.lines[0]!.id, short.lines[0]!.id])
+  })
+
+  it("names the delivery line on each batch slice, one movement line per allocation (Q8)", async () => {
+    picks = [
+      { sourceLineId: soLineId, batchId: "11111111-1111-4111-8111-111111111111", baseQty: "3" },
+      { sourceLineId: soLineId, batchId: "22222222-2222-4222-8222-222222222222", baseQty: "1" },
+    ]
+    const d = await draft("4")
+    const res = await service().post(actorId, orgId, d.id)
+    expect(res.success).toBe(true)
+    expect(movements[0].lines).toHaveLength(2)
+    expect(
+      movements[0].lines.map((l: any) => ({ batchId: l.batchId, sourceLineId: l.sourceLineId }))
+    ).toEqual([
+      { batchId: "11111111-1111-4111-8111-111111111111", sourceLineId: d.lines[0]!.id },
+      { batchId: "22222222-2222-4222-8222-222222222222", sourceLineId: d.lines[0]!.id },
+    ])
   })
 
   it("aborts with COST_UNAVAILABLE when layers cannot cover the quantity", async () => {

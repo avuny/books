@@ -60,8 +60,12 @@
     "reset": "Reset filters"
   },
   "pagination": {
+    "nav": "Stock movements pagination",
     "previous": "Previous",
     "next": "Next",
-    "summary": "{from}–{to} of {total}"
+    "rowsPerPage": "Rows per page",
+    "summary": "{from}–{to} of {total}",
+    "pageOf": "Page {page} of {pageCount}",
+    "goTo": "Go to page {page}"
   }
 }

@@ -3,6 +3,7 @@ import { ArrowLeft } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { parseApiError } from "@workspace/ui/lib/api-error"
 import { Button } from "@workspace/ui/components/button"
+import { StatusProgress } from "@workspace/ui/blocks/ui/status-progress"
 import { Textarea } from "@workspace/ui/components/textarea"
 import {
   Dialog,
@@ -14,9 +15,16 @@ import {
 } from "@workspace/ui/components/dialog"
 
 import { SALES_ORDER_DEFAULT_RESERVATION_POLICY, SALES_ORDER_RESERVATION_POLICIES, type SalesOrderReservationPolicy } from "@avuny/contracts"
+import { useTaxCodes } from "@/features/tax-module/tax-api"
 import { SalesOrderStatusBadge } from "../components"
 import { DeliveriesPanel } from "../deliveries"
-import { bpsToPercent, formatMinorAmount, useSalesOrderLabels } from "../lib"
+import {
+  bpsToPercent,
+  formatMinorAmount,
+  SALES_ORDER_PROGRESS_STEPS,
+  salesOrderProgress,
+  useSalesOrderLabels,
+} from "../lib"
 import {
   useCancelSalesOrderMutation,
   useCloseSalesOrderMutation,
@@ -24,6 +32,7 @@ import {
   useSalesOrder,
   useSalesOrderAbilities,
 } from "../sales-order-api"
+import { formatQuantity } from "@/lib/format-quantity"
 
 type Props = { orgId: string; orderId: string; onBack: () => void; onEdit?: () => void }
 type Action = "confirm" | "close" | "cancel" | null
@@ -41,6 +50,7 @@ export function SalesOrderDetails({ orgId, orderId, onBack, onEdit }: Props) {
   const { t, i18n } = useTranslation("sales-order")
   const { order, isLoading } = useSalesOrder(orgId, orderId)
   const abilities = useSalesOrderAbilities(orgId)
+  const { codes: taxCodes } = useTaxCodes(orgId)
   const { getStatusLabel } = useSalesOrderLabels()
   const [action, setAction] = useState<Action>(null)
   const [reason, setReason] = useState("")
@@ -111,6 +121,11 @@ export function SalesOrderDetails({ orgId, orderId, onBack, onEdit }: Props) {
         </div>
       </div>
 
+      <StatusProgress
+        steps={SALES_ORDER_PROGRESS_STEPS.map((key) => ({ key, label: getStatusLabel(key) }))}
+        {...salesOrderProgress(order.status)}
+      />
+
       <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <Field label={t("details.customer")} value={order.partyName ?? "—"} />
         <Field label={t("details.orderDate")} value={order.orderDate} />
@@ -124,7 +139,7 @@ export function SalesOrderDetails({ orgId, orderId, onBack, onEdit }: Props) {
 
       <section className="flex flex-col gap-2">
         <h2 className="text-sm font-semibold text-foreground">{t("details.lines")}</h2>
-        <div className="overflow-x-auto rounded-md border">
+        <div className="overflow-x-auto rounded-md border" tabIndex={0} role="region" aria-label={t("lineFields.item")}>
           <table className="w-full text-sm">
             <thead className="bg-muted/50 text-start text-xs text-muted-foreground">
               <tr>
@@ -152,14 +167,16 @@ export function SalesOrderDetails({ orgId, orderId, onBack, onEdit }: Props) {
                 <tr key={l.id} className="border-t">
                   <td className="px-3 py-2">{l.itemName ?? l.itemId}</td>
                   <td className="px-3 py-2">{l.locationName ?? l.locationCode ?? "—"}</td>
-                  <td className="px-3 py-2 tabular-nums">{l.orderedQty} {l.unitSymbol ?? ""}</td>
-                  <td className="px-3 py-2 tabular-nums">{l.reservedBaseQty}</td>
-                  <td className="px-3 py-2 tabular-nums">{l.deliveredBaseQty}</td>
-                  <td className="px-3 py-2 tabular-nums">{l.unreservedOpenBaseQty}</td>
+                  <td className="px-3 py-2 tabular-nums">{formatQuantity(l.orderedQty)} {l.unitSymbol ?? ""}</td>
+                  <td className="px-3 py-2 tabular-nums">{formatQuantity(l.reservedBaseQty)}</td>
+                  <td className="px-3 py-2 tabular-nums">{formatQuantity(l.deliveredBaseQty)}</td>
+                  <td className="px-3 py-2 tabular-nums">{formatQuantity(l.unreservedOpenBaseQty)}</td>
                   <td className="px-3 py-2 tabular-nums">{money(l.unitPrice)}</td>
                   <td className="px-3 py-2 tabular-nums">{bpsToPercent(l.discountRateBps)}%</td>
                   <td className="px-3 py-2 tabular-nums">{money(l.lineNetAmount)}</td>
-                  <td className="px-3 py-2 tabular-nums">{bpsToPercent(l.taxRateBps)}%</td>
+                  <td className="px-3 py-2 tabular-nums" data-testid="line-tax">
+                    {l.taxCodeId ? (taxCodes.find((c) => c.id === l.taxCodeId)?.code ?? "—") : `${bpsToPercent(l.taxRateBps)}%`}
+                  </td>
                   <td className="px-3 py-2 tabular-nums">{money(l.lineTotalAmount)}</td>
                 </tr>
               ))}
@@ -175,6 +192,16 @@ export function SalesOrderDetails({ orgId, orderId, onBack, onEdit }: Props) {
           <dd className="text-end tabular-nums">{money(order.taxAmount)}</dd>
           <dt className="font-medium">{t("details.total")}</dt>
           <dd className="text-end font-medium tabular-nums">{money(order.totalAmount)}</dd>
+          {BigInt(order.withheldAmount) > 0n ? (
+            <>
+              <dt className="text-muted-foreground">{t("details.withheld")}</dt>
+              <dd className="text-end tabular-nums" data-testid="order-withheld">{money(order.withheldAmount)}</dd>
+              <dt className="font-medium">{t("details.netDue")}</dt>
+              <dd className="text-end font-medium tabular-nums" data-testid="order-net-due">
+                {money(String(BigInt(order.totalAmount) - BigInt(order.withheldAmount)))}
+              </dd>
+            </>
+          ) : null}
         </dl>
       </section>
 
@@ -202,7 +229,7 @@ export function SalesOrderDetails({ orgId, orderId, onBack, onEdit }: Props) {
           </label>
           <DialogFooter>
             <Button variant="outline" onClick={reset} disabled={busy}>{t("actions.dismiss")}</Button>
-            <Button onClick={submit} disabled={busy}>{t("actions.confirm")}</Button>
+            <Button loading={busy} onClick={submit} disabled={busy}>{t("actions.confirm")}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -223,7 +250,7 @@ export function SalesOrderDetails({ orgId, orderId, onBack, onEdit }: Props) {
           />
           <DialogFooter>
             <Button variant="outline" onClick={reset} disabled={busy}>{t("actions.dismiss")}</Button>
-            <Button onClick={submit} disabled={busy || (action === "close" && !reason.trim())}>
+            <Button loading={busy} onClick={submit} disabled={busy || (action === "close" && !reason.trim())}>
               {action === "close" ? t("actions.close") : t("actions.cancel")}
             </Button>
           </DialogFooter>

@@ -14,7 +14,7 @@ export const onError: ErrorHandler = (err, c) => {
       success: false,
       type: "server",
       code: "SERVER_ERROR",
-      message: err.message || "Internal server error",
+      message: "Internal server error",
     },
     500
   )

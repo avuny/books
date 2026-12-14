@@ -10,6 +10,7 @@
     "SALES_CREDIT_NOTE_AMOUNT_NOT_POSITIVE": "يجب أن يكون مبلغ الإشعار أكبر من صفر",
     "SALES_CREDIT_NOTE_EXCEEDS_OUTSTANDING": "مبلغ الإشعار أكبر من المتبقي على الفاتورة",
     "SALES_CREDIT_NOTE_POSTING_FAILED": "فشل ترحيل إشعار الدائن. لم يتم تغيير أي شيء. حاول مرة أخرى",
+    "SALES_CREDIT_NOTE_TAX_REJECTED": "تعذر عكس ضريبة الفاتورة. لم يتم تغيير أي شيء. حاول مرة أخرى",
     "SALES_CREDIT_NOTE_NUMBER_TAKEN": "تعذر تخصيص رقم لإشعار الدائن. حاول مرة أخرى"
   },
   "labels": {

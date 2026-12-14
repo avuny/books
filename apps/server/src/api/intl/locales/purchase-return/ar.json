@@ -1,0 +1,37 @@
+{
+  "errors": {
+    "PURCHASE_RETURN_NOT_FOUND": "مرتجع المشتريات غير موجود",
+    "PURCHASE_RETURN_NOT_EDITABLE": "يمكن تعديل المرتجعات المسودة فقط",
+    "PURCHASE_RETURN_NOT_DELETABLE": "يمكن حذف المرتجعات المسودة فقط. اعكس المرتجع المرحّل بدلاً من ذلك",
+    "PURCHASE_RETURN_ALREADY_POSTED": "المرتجع مرحّل بالفعل",
+    "PURCHASE_RETURN_NOT_POSTED": "يمكن عكس المرتجعات المرحّلة فقط",
+    "PURCHASE_RETURN_RECEIPT_NOT_FOUND": "إيصال الاستلام غير موجود",
+    "PURCHASE_RETURN_RECEIPT_NOT_POSTED": "لا يمكن إرجاع البضاعة إلا مقابل إيصال مرحّل",
+    "PURCHASE_RETURN_NO_LINES": "مطلوب بند إرجاع واحد على الأقل",
+    "PURCHASE_RETURN_LINE_NOT_ON_RECEIPT": "أحد بنود الإرجاع لا يتبع هذا الإيصال",
+    "PURCHASE_RETURN_DUPLICATE_LINES": "بند الإيصال نفسه وحالة الفوترة نفسها مكرران",
+    "PURCHASE_RETURN_QUANTITY_NOT_POSITIVE": "يجب أن تكون الكميات المرتجعة أكبر من صفر",
+    "PURCHASE_RETURN_EXCEEDS_RETURNABLE": "الكمية المرتجعة أكبر من الكمية التي يمكن إرجاعها لهذا البند",
+    "PURCHASE_RETURN_BILLED_NOT_AVAILABLE": "إرجاع البضاعة المفوترة غير متاح بعد. يحتاج إلى مسار إشعار الدائن من المورد الذي لم يُطلق بعد",
+    "PURCHASE_RETURN_LINE_PARTLY_BILLED": "هذه الكمية مفوترة جزئياً. أضف بندين، أحدهما للجزء المفوتر والآخر للجزء غير المفوتر",
+    "PURCHASE_RETURN_DATE_BEFORE_RECEIPT": "لا يمكن أن يسبق تاريخ الإرجاع تاريخ الاستلام",
+    "PURCHASE_RETURN_LOCATION_INVALID": "اختر موقعاً قابلاً للتخزين لسحب البضاعة منه",
+    "PURCHASE_RETURN_STOCK_NOT_AVAILABLE": "لا يوجد مخزون كافٍ في الموقع المختار للإرجاع",
+    "PURCHASE_RETURN_LAYER_UNAVAILABLE": "بضاعة هذا الإيصال لم تعد كلها في المخزون، لذلك لا يمكن إرجاعها منه. لا يُستخدم مخزون من إيصالات أخرى أبداً",
+    "PURCHASE_RETURN_POSTING_FAILED": "فشل ترحيل المرتجع. لم يتغير شيء. حاول مرة أخرى",
+    "PURCHASE_RETURN_HAS_DOWNSTREAM": "إشعار دائن أو فاتورة مورد تعتمد على هذا المرتجع. اعكسها أولاً",
+    "PURCHASE_RETURN_STOCK_ALREADY_USED": "استُخدم المخزون المرتجع بعد الإرجاع، لذلك لا يمكن عكسه",
+    "PURCHASE_RETURN_NUMBER_TAKEN": "تعذر تخصيص رقم للمرتجع. حاول مرة أخرى"
+  },
+  "labels": {
+    "status": {
+      "DRAFT": "مسودة",
+      "POSTED": "مرحّل",
+      "REVERSED": "معكوس"
+    },
+    "against": {
+      "UNBILLED": "غير مفوتر بعد",
+      "BILLED": "مفوتر بالفعل"
+    }
+  }
+}

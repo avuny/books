@@ -14,6 +14,7 @@ import {
   DialogTitle,
 } from "@workspace/ui/components/dialog"
 
+import { EditInvoiceDialog } from "../edit"
 import { InvoiceCreditNoteDialog } from "../../sales-credit-note-module/dialog"
 import { useSalesCreditNoteAbilities } from "../../sales-credit-note-module/sales-credit-note-api"
 import { InvoicePaymentDialog } from "../../customer-payment-module/dialog"
@@ -26,6 +27,9 @@ import {
   useSalesInvoice,
   useSalesInvoiceAbilities,
 } from "../sales-invoice-api"
+import { formatQuantity } from "@/lib/format-quantity"
+
+import { AttachmentsPanel } from "../../attachment-module"
 
 type Props = { orgId: string; invoiceId: string; onBack: () => void }
 
@@ -49,7 +53,7 @@ export function SalesInvoiceDetails({ orgId, invoiceId, onBack }: Props) {
   const deleteMutation = useDeleteInvoiceMutation(orgId)
   const paymentAbilities = useCustomerPaymentAbilities(orgId)
   const noteAbilities = useSalesCreditNoteAbilities(orgId)
-  const [dialog, setDialog] = useState<"post" | "reverse" | "delete" | "pay" | "credit" | null>(null)
+  const [dialog, setDialog] = useState<"edit" | "post" | "reverse" | "delete" | "pay" | "credit" | null>(null)
   const [reason, setReason] = useState("")
   const [error, setError] = useState<string | null>(null)
 
@@ -102,6 +106,9 @@ export function SalesInvoiceDetails({ orgId, invoiceId, onBack }: Props) {
           ) : null}
         </div>
         <div className="flex gap-2">
+          {invoice.status === "DRAFT" && abilities.canUpdateInvoice ? (
+            <Button variant="outline" onClick={() => setDialog("edit")}>{t("ui.edit.open")}</Button>
+          ) : null}
           {invoice.status === "DRAFT" && abilities.canPostInvoice ? <Button onClick={() => setDialog("post")}>{t("ui.post")}</Button> : null}
           {invoice.status === "DRAFT" && abilities.canDeleteInvoice ? (
             <Button variant="outline" onClick={() => setDialog("delete")}>{t("ui.delete")}</Button>
@@ -129,6 +136,13 @@ export function SalesInvoiceDetails({ orgId, invoiceId, onBack }: Props) {
         <Field label={t("ui.discount")} value={money(invoice.discountAmount)} />
         <Field label={t("ui.tax")} value={money(invoice.taxAmount)} />
         <Field label={t("ui.total")} value={money(invoice.total)} />
+        {BigInt(invoice.withheldAmount) > 0n ? (
+          <>
+            <Field label={t("ui.withheld")} value={money(invoice.withheldAmount)} />
+            <Field label={t("ui.netDue")} value={money(invoice.netDue)} />
+          </>
+        ) : null}
+        {invoice.taxDate && invoice.taxDate !== invoice.invoiceDate ? <Field label={t("ui.taxDate")} value={invoice.taxDate} /> : null}
         <Field label={t("ui.paid")} value={money(invoice.paidAmount)} />
         <Field label={t("ui.outstanding")} value={money(invoice.outstandingAmount)} />
         <Field label={t("ui.notes")} value={invoice.notes} />
@@ -151,7 +165,7 @@ export function SalesInvoiceDetails({ orgId, invoiceId, onBack }: Props) {
                 <tr key={l.id} className="border-t">
                   <td className="px-3 py-2">{l.itemName ?? l.itemId}</td>
                   <td className="px-3 py-2">{l.salesDeliveryNumber ?? ""}</td>
-                  <td className="px-3 py-2">{l.quantity} {l.unitSymbol ?? ""}</td>
+                  <td className="px-3 py-2">{formatQuantity(l.quantity)} {l.unitSymbol ?? ""}</td>
                   <td className="px-3 py-2">{money(l.unitPrice)}</td>
                   <td className="px-3 py-2">{money(l.netAmount)}</td>
                   <td className="px-3 py-2">{money(l.taxAmount)}</td>
@@ -163,6 +177,9 @@ export function SalesInvoiceDetails({ orgId, invoiceId, onBack }: Props) {
         </div>
       </section>
 
+      <AttachmentsPanel orgId={orgId} targetType="sales_invoice" targetId={invoice.id} />
+
+      {dialog === "edit" ? <EditInvoiceDialog orgId={orgId} invoice={invoice} onClose={() => setDialog(null)} /> : null}
       {dialog === "credit" ? <InvoiceCreditNoteDialog orgId={orgId} invoice={invoice} onClose={() => setDialog(null)} /> : null}
       {dialog === "pay" ? <InvoicePaymentDialog orgId={orgId} invoice={invoice} onClose={() => setDialog(null)} /> : null}
 
@@ -185,7 +202,7 @@ export function SalesInvoiceDetails({ orgId, invoiceId, onBack }: Props) {
           <Textarea value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t("ui.reason")} aria-label={t("ui.reason")} />
           <DialogFooter>
             <Button variant="outline" onClick={() => setDialog(null)}>{t("ui.cancel")}</Button>
-            <Button onClick={reverse} disabled={reverseMutation.isPending || !reason.trim()}>{t("ui.reverse")}</Button>
+            <Button loading={reverseMutation.isPending} onClick={reverse} disabled={reverseMutation.isPending || !reason.trim()}>{t("ui.reverse")}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

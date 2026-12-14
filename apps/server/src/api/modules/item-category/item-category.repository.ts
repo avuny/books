@@ -42,6 +42,30 @@ export function createItemCategoryRepository({ db }: { db: DB }) {
       return row ?? null
     },
 
+    /**
+     * Natural key lookup for the importer: a category by name under one parent (null = root),
+     * case-insensitive like ux_item_category_root_name and ux_item_category_sibling_name.
+     */
+    async findByNameUnderParent(
+      orgId: string,
+      name: string,
+      parentId: string | null,
+      tx?: Tx
+    ): Promise<ItemCategory | null> {
+      const [row] = await exec(tx)
+        .select()
+        .from(itemCategories)
+        .where(
+          and(
+            eq(itemCategories.orgId, orgId),
+            sql`lower(${itemCategories.name}) = lower(${name.trim()})`,
+            parentId === null ? isNull(itemCategories.parentId) : eq(itemCategories.parentId, parentId)
+          )
+        )
+        .limit(1)
+      return row ?? null
+    },
+
     /** The whole tree, flat. Used by the tree endpoint and by the cycle/depth rules. */
     async listNodes(orgId: string, tx?: Tx): Promise<CategoryNodeRow[]> {
       return exec(tx)

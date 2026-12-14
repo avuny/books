@@ -1,0 +1,8 @@
+{
+  "errors": {
+    "ROLE_PERMISSION_DENIED": "You do not have permission to perform this action.",
+    "DASHBOARD_WIDGET_NOT_FOUND": "Dashboard widget not found.",
+    "DASHBOARD_MODULE_NOT_ENABLED": "This dashboard widget needs a module that is not enabled for your organization.",
+    "DASHBOARD_INVALID_RANGE": "The date range is not valid."
+  }
+}

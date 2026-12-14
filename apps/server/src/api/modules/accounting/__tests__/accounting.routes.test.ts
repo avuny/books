@@ -389,7 +389,8 @@ describe("accounting routes", () => {
       const app = mount(trialBalanceRoute({ service, requireAuth, requirePermission: recordPermission(asked) as any }))
       expect((await app.request(`${base}/trial-balance?asOf=2026-11-30&includeZero=true`)).status).toBe(200)
       expect(service.getTrialBalance).toHaveBeenCalledWith(orgId, { asOf: "2026-11-30", includeZero: true })
-      expect(asked).toEqual(["read:accounting"])
+      // A report of money figures asks for both keys, in this order (#1182).
+      expect(asked).toEqual(["read:accounting", "read_financial:accounting"])
       expect((await app.request(`${base}/trial-balance?asOf=yesterday`)).status).toBe(422)
 
       const bs = mount(balanceSheetRoute({ service, requireAuth, requirePermission: allow }))

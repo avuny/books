@@ -90,7 +90,11 @@ export const totpCode = (
 /** Constant-time check of a code against the current step ± the configured window. */
 export const verifyTotp = (secretBase32: string, code: string): boolean => {
   if (!new RegExp(`^\\d{${PLATFORM_TOTP_DIGITS}}$`).test(code)) return false
-  for (let step = -PLATFORM_TOTP_WINDOW_STEPS; step <= PLATFORM_TOTP_WINDOW_STEPS; step++) {
+  for (
+    let step = -PLATFORM_TOTP_WINDOW_STEPS;
+    step <= PLATFORM_TOTP_WINDOW_STEPS;
+    step++
+  ) {
     const expected = totpCode(secretBase32, step)
     if (
       timingSafeEqual(Buffer.from(code, "utf8"), Buffer.from(expected, "utf8"))
@@ -102,7 +106,10 @@ export const verifyTotp = (secretBase32: string, code: string): boolean => {
 }
 
 /** otpauth:// URL authenticator apps can scan/click. */
-export const buildOtpauthUrl = (secretBase32: string, email: string): string => {
+export const buildOtpauthUrl = (
+  secretBase32: string,
+  email: string
+): string => {
   const issuer = "Avuny Platform"
   const label = encodeURIComponent(`${issuer}:${email}`)
   const params = new URLSearchParams({
@@ -124,7 +131,10 @@ const totpEncryptionKey = (): Buffer =>
 export const encryptTotpSecret = (plain: string): string => {
   const iv = randomBytes(12)
   const cipher = createCipheriv("aes-256-gcm", totpEncryptionKey(), iv)
-  const ciphertext = Buffer.concat([cipher.update(plain, "utf8"), cipher.final()])
+  const ciphertext = Buffer.concat([
+    cipher.update(plain, "utf8"),
+    cipher.final(),
+  ])
   const tag = cipher.getAuthTag()
   return `${iv.toString("base64url")}.${Buffer.concat([ciphertext, tag]).toString("base64url")}`
 }
@@ -141,7 +151,10 @@ export const decryptTotpSecret = (encoded: string): string => {
     Buffer.from(ivPart, "base64url")
   )
   decipher.setAuthTag(tag)
-  return Buffer.concat([decipher.update(ciphertext), decipher.final()]).toString("utf8")
+  return Buffer.concat([
+    decipher.update(ciphertext),
+    decipher.final(),
+  ]).toString("utf8")
 }
 
 /* ----------------------------------------------------------- Signed auth tickets */
@@ -162,7 +175,9 @@ export interface PlatformTicketPayload {
 }
 
 const ticketKey = (): Buffer =>
-  createHash("sha256").update(config.PLATFORM_AUTH_TICKET_SECRET, "utf8").digest()
+  createHash("sha256")
+    .update(config.PLATFORM_AUTH_TICKET_SECRET, "utf8")
+    .digest()
 
 const sign = (data: string): string =>
   createHmac("sha256", ticketKey()).update(data, "utf8").digest("base64url")

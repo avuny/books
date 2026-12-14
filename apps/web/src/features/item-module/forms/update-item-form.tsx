@@ -1,3 +1,4 @@
+import { useMemo } from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useForm, type Control } from "react-hook-form"
 
@@ -7,8 +8,8 @@ import { UnitPricesFields } from "./unit-prices-fields"
 import type { ItemDto } from "../types"
 import { ItemFields } from "./item-fields"
 import {
-  UpdateItemFormSchema,
   getUpdateItemDefaults,
+  updateItemFormSchema,
   type CreateItemFormInput,
   type UpdateItemFormInput,
   type UpdateItemFormValues,
@@ -50,8 +51,14 @@ export function UpdateItemForm({
   isPending,
   errorMessage,
 }: UpdateItemFormProps) {
+  // Derived schema (FORMS.md): built from the already-translated copy, so
+  // the messages follow the user's language with no t() in this form.
+  const schema = useMemo(
+    () => updateItemFormSchema(copy.validation),
+    [copy.validation]
+  )
   const form = useForm<UpdateItemFormInput, unknown, UpdateItemFormValues>({
-    resolver: zodResolver(UpdateItemFormSchema),
+    resolver: zodResolver(schema),
     defaultValues: getUpdateItemDefaults(item),
   })
 

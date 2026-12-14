@@ -5,6 +5,7 @@ import {
 } from "@workspace/ui/blocks/data-table"
 
 import { InventoryAdjustmentStatusBadge } from "../components"
+import { formatDateOnly } from "../lib/format-date"
 import type {
   InventoryAdjustmentListItemDto,
   InventoryAdjustmentStatus,
@@ -39,7 +40,7 @@ export function InventoryAdjustmentMobileCard({
         />
       }
       fields={[
-        { label: copy.dateLabel, value: adjustment.date },
+        { label: copy.dateLabel, value: formatDateOnly(adjustment.date) },
         { label: copy.itemsLabel, value: adjustment.lineCount },
       ]}
       actions={

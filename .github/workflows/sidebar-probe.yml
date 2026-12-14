@@ -1,0 +1,68 @@
+name: Sidebar probe
+
+# #1051 shipped green: the unit tests injected a fake repository, so the duplicate column names in
+# the catalog join were invisible and the endpoint returned one section per option for every tenant.
+# This job builds the real server, starts the real database and asserts the grouping through HTTP.
+# It exists because a defect between the database and the DTO cannot be seen by a test double.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [dev]
+    paths:
+      - "apps/server/src/api/modules/sidebar/**"
+      - "packages/contracts/src/sidebar/**"
+      - "packages/db/src/schema/sidebar/**"
+      - ".github/workflows/sidebar-probe.yml"
+      - ".github/scripts/sidebar-probe.mjs"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    name: Sidebar groups options under their headings
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      - name: Start the test database
+        run: docker compose -f apps/server/docker-compose.test.yml up -d --wait
+
+      - run: pnpm --filter "@avuny/books-server^..." build
+      - run: pnpm --filter @avuny/books-server build
+
+      - name: Start the API on the throw-away database
+        env:
+          PORT: "4000"
+          API_MODULE_GATE: "off"
+          MESSAGE_OUTBOX_FILE: ${{ github.workspace }}/outbox.jsonl
+        run: |
+          pnpm --filter @avuny/books-server test:db:reset
+          pnpm --filter @avuny/books-server test:e2e-server > api.log 2>&1 &
+          for i in $(seq 1 60); do
+            if curl -sf http://localhost:4000/api/health > /dev/null; then exit 0; fi
+            sleep 2
+          done
+          echo "the API did not come up"; tail -50 api.log; exit 1
+
+      - name: Probe the sidebar endpoint
+        env:
+          API_URL: http://localhost:4000
+          MESSAGE_OUTBOX_FILE: ${{ github.workspace }}/outbox.jsonl
+        run: node .github/scripts/sidebar-probe.mjs
+
+      - name: API log on failure
+        if: failure()
+        run: tail -100 api.log

@@ -28,6 +28,11 @@ export const organizationErrorsHttpMap = {
     statusCode: 422,
     responseMessage: "Organization code is reserved",
   },
+  ORGANIZATION_REFERENCE_MISSING: {
+    statusCode: 422,
+    responseMessage:
+      "A referenced value (currency, country or timezone) does not exist; the reference data may not be seeded in this environment",
+  },
 } as const satisfies Record<OrganizationErrorCode, ErrorMeta>
 
 export const organizationsErrorsHttpMap = organizationErrorsHttpMap

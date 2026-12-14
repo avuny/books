@@ -1,10 +1,9 @@
-import { and, eq } from "drizzle-orm"
+import { and, eq, or } from "drizzle-orm"
 import { WAREHOUSE_TYPE_PHYSICAL } from "@avuny/contracts/warehouse"
 import {
-  inventoryItemBatches,
-  inventoryItems,
   items,
   unitCollectionUnits,
+  unitConversions,
   warehouses,
   warehouseLocations,
   type Tx,
@@ -12,6 +11,7 @@ import {
 import { db } from "../../db.js"
 import { activityLogService } from "../activity-log/index.js"
 import { batchService } from "../batch/index.js"
+import { lookupFactor } from "../unit-conversion/unit-conversion.rules.js"
 import { inventoryCostingService } from "../inventory-costing/index.js"
 import { permissionChecker } from "../role/index.js"
 import { getStockMovementRepository, stockMovementService } from "../stock-movement/index.js"
@@ -20,8 +20,8 @@ import { createInventoryTransferRepository } from "./inventory-transfer.reposito
 import { createInventoryTransferService, type InventoryTransferService } from "./inventory-transfer.service.js"
 import type {
   InventoryTransferRepository,
-  TransferCostingPort,
   TransferItemPort,
+  TransferLossCostPort,
   TransferLocationPort,
   TransferStockPort,
 } from "./inventory-transfer.types.js"
@@ -33,96 +33,8 @@ export function getInventoryTransferRepository(): InventoryTransferRepository {
   return (_repo ??= createInventoryTransferRepository({ db }))
 }
 
-/** The balance row (and batch row) the cost layers hang on. The stock engine creates them when it posts. */
-async function inventoryRow(orgId: string, itemId: string, locationId: string, batchId: string | null, tx: Tx) {
-  const [inv] = await tx
-    .select({ id: inventoryItems.id })
-    .from(inventoryItems)
-    .where(and(eq(inventoryItems.orgId, orgId), eq(inventoryItems.itemId, itemId), eq(inventoryItems.locationId, locationId)))
-    .limit(1)
-  if (!inv) throw new Error("Inventory item row missing after stock movement")
-  let batchRowId: string | null = null
-  if (batchId) {
-    const [b] = await tx
-      .select({ id: inventoryItemBatches.id })
-      .from(inventoryItemBatches)
-      .where(
-        and(
-          eq(inventoryItemBatches.orgId, orgId),
-          eq(inventoryItemBatches.inventoryItemId, inv.id),
-          eq(inventoryItemBatches.batchId, batchId)
-        )
-      )
-      .limit(1)
-    batchRowId = b?.id ?? null
-  }
-  return { inventoryItemId: inv.id, inventoryItemBatchId: batchRowId }
-}
-
-const costingAdapter: TransferCostingPort = {
-  async dispatch(orgId, p, tx) {
-    const src = await inventoryRow(orgId, p.itemId, p.fromLocationId, p.batchId, tx)
-    const dst = await inventoryRow(orgId, p.itemId, p.toLocationId, p.batchId, tx)
-    const { taken } = await inventoryCostingService.consumeFifo(
-      { orgId, ...src, qty: p.qty, outgoingMovementLineId: p.movementLineId },
-      tx
-    )
-    for (const t of taken) {
-      await inventoryCostingService.deriveLayer(
-        {
-          orgId,
-          fromLayer: t.layer,
-          toInventoryItemId: dst.inventoryItemId,
-          toInventoryItemBatchId: dst.inventoryItemBatchId,
-          qty: t.qty,
-          value: t.value,
-          sourceMovementLineId: p.movementLineId,
-        },
-        tx
-      )
-    }
-  },
-  async settle(orgId, p, tx) {
-    const { taken } = await inventoryCostingService.consumeLayersOfSourceLine(
-      { orgId, sourceMovementLineId: p.dispatchMovementLineId, qty: p.qty, outgoingMovementLineId: p.movementLineId },
-      tx
-    )
-    if (!p.toLocationId) return
-    const dst = await inventoryRow(orgId, p.itemId, p.toLocationId, p.batchId, tx)
-    for (const t of taken) {
-      await inventoryCostingService.deriveLayer(
-        {
-          orgId,
-          fromLayer: t.layer,
-          toInventoryItemId: dst.inventoryItemId,
-          toInventoryItemBatchId: dst.inventoryItemBatchId,
-          qty: t.qty,
-          value: t.value,
-          sourceMovementLineId: p.movementLineId,
-        },
-        tx
-      )
-    }
-  },
-  async undoDispatch(orgId, p, tx) {
-    // source layers get back what the dispatch took, the transit layers are used up
-    await inventoryCostingService.restoreAllocationsOfLine(orgId, p.dispatchMovementLineId, tx)
-    await inventoryCostingService.consumeLayersOfSourceLine(
-      { orgId, sourceMovementLineId: p.dispatchMovementLineId, qty: p.qty, outgoingMovementLineId: p.dispatchMovementLineId },
-      tx
-    )
-  },
-  async undoSettle(orgId, p, tx) {
-    // transit layers get back what the receipt took, the destination layers it made are used up
-    await inventoryCostingService.restoreAllocationsOfLine(orgId, p.movementLineId, tx)
-    await inventoryCostingService.consumeLayersOfSourceLine(
-      { orgId, sourceMovementLineId: p.movementLineId, qty: p.qty, outgoingMovementLineId: p.movementLineId },
-      tx
-    )
-  },
-}
-
-const itemAdapter: TransferItemPort = {
+/** Exported so the unit-resolution integration test drives the same port the service does (#568). */
+export const itemAdapter: TransferItemPort = {
   async findPolicy(orgId: string, itemId: string, tx?: Tx) {
     const [item] = await (tx ?? db)
       .select({ isBatchTracked: items.isBatchTracked, isExpiryTracked: items.isExpiryTracked })
@@ -139,6 +51,7 @@ const itemAdapter: TransferItemPort = {
         isInventoryTracked: items.isInventoryTracked,
         baseUnitId: items.baseUnitId,
         unitCollectionId: items.unitCollectionId,
+        unitMode: items.unitMode,
       })
       .from(items)
       .where(and(eq(items.orgId, orgId), eq(items.id, itemId)))
@@ -146,16 +59,55 @@ const itemAdapter: TransferItemPort = {
     if (!item) return { ok: false, reason: "item_not_found" }
     if (!item.isActive) return { ok: false, reason: "item_inactive" }
     if (!item.isInventoryTracked) return { ok: false, reason: "item_not_stocked" }
-    if (unitId === item.baseUnitId) return { ok: true, baseUnitId: item.baseUnitId, factor: "1" }
-    const [row] = await exec
-      .select({ conversionFactor: unitCollectionUnits.conversionFactor })
-      .from(unitCollectionUnits)
+    if (unitId === item.baseUnitId)
+      return { ok: true, baseUnitId: item.baseUnitId, factor: "1", factorSource: "base", derivedFrom: null }
+    // A collection item answers from its own collection and never from a global rule (#568). A
+    // single-unit item still carries a hidden one-unit collection, so the mode decides, not the id.
+    if (item.unitMode === "collection" && item.unitCollectionId) {
+      const [row] = await exec
+        .select({ conversionFactor: unitCollectionUnits.conversionFactor })
+        .from(unitCollectionUnits)
+        .where(
+          and(eq(unitCollectionUnits.unitCollectionId, item.unitCollectionId), eq(unitCollectionUnits.unitId, unitId))
+        )
+        .limit(1)
+      if (!row) return { ok: false, reason: "unit_not_in_collection" }
+      return {
+        ok: true,
+        baseUnitId: item.baseUnitId,
+        factor: row.conversionFactor,
+        factorSource: "collection",
+        derivedFrom: null,
+      }
+    }
+    // A single-unit item accepts any unit an active global conversion connects to its base unit.
+    const [rule] = await exec
+      .select({ fromUnitId: unitConversions.fromUnitId, toUnitId: unitConversions.toUnitId, factor: unitConversions.factor })
+      .from(unitConversions)
       .where(
-        and(eq(unitCollectionUnits.unitCollectionId, item.unitCollectionId), eq(unitCollectionUnits.unitId, unitId))
+        and(
+          eq(unitConversions.orgId, orgId),
+          eq(unitConversions.isActive, true),
+          or(
+            and(eq(unitConversions.fromUnitId, item.baseUnitId), eq(unitConversions.toUnitId, unitId)),
+            and(eq(unitConversions.fromUnitId, unitId), eq(unitConversions.toUnitId, item.baseUnitId))
+          )
+        )
       )
       .limit(1)
-    if (!row) return { ok: false, reason: "unit_not_in_collection" }
-    return { ok: true, baseUnitId: item.baseUnitId, factor: row.conversionFactor }
+    if (!rule) return { ok: false, reason: "unit_not_in_collection" }
+    // One rule, one answer: lookupFactor answers "how many base units is one of this unit" and
+    // inverts with the conversion module's own rounding when the stored rule runs the other way.
+    const resolved = lookupFactor([{ ...rule, isActive: true }], unitId, item.baseUnitId)
+    if (!resolved) return { ok: false, reason: "unit_not_in_collection" }
+    const factor = resolved.factor
+    return {
+      ok: true,
+      baseUnitId: item.baseUnitId,
+      factor,
+      factorSource: "global",
+      derivedFrom: { fromUnitId: rule.fromUnitId, toUnitId: rule.toUnitId },
+    }
   },
 }
 
@@ -205,13 +157,38 @@ const locationAdapter: TransferLocationPort = {
   },
 }
 
+const lossCostAdapter: TransferLossCostPort = {
+  async writeOff(orgId, p, tx) {
+    // Consuming the transit layers is the write-off: the value leaves them and lands on the loss line.
+    // No layer is derived, because a loss has no destination to carry the value to.
+    const { uncoveredQty } = await inventoryCostingService.consumeLayersOfSourceLine(
+      {
+        orgId,
+        sourceMovementLineId: p.dispatchMovementLineId,
+        qty: p.qty,
+        outgoingMovementLineId: p.movementLineId,
+      },
+      tx
+    )
+    return { uncoveredQty }
+  },
+  async isWeightedAverage(orgId, itemId, tx) {
+    const [row] = await (tx ?? db)
+      .select({ method: items.inventoryValuationMethod })
+      .from(items)
+      .where(and(eq(items.orgId, orgId), eq(items.id, itemId)))
+      .limit(1)
+    return row?.method === "weighted_average"
+  },
+}
+
 export function getInventoryTransferService(): InventoryTransferService {
   return (_service ??= createInventoryTransferService({
     repository: getInventoryTransferRepository(),
     items: itemAdapter,
     locations: locationAdapter,
     stock: stockAdapter,
-    costing: costingAdapter,
+    lossCost: lossCostAdapter,
     permissions: permissionChecker,
     activityLog: { record: (entry) => activityLogService.log(entry as any) },
   }))

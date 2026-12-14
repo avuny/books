@@ -1,0 +1,8 @@
+{
+  "errors": {
+    "ROLE_PERMISSION_DENIED": "ليست لديك صلاحية لتنفيذ هذا الإجراء.",
+    "DASHBOARD_WIDGET_NOT_FOUND": "عنصر لوحة المعلومات غير موجود.",
+    "DASHBOARD_MODULE_NOT_ENABLED": "يحتاج هذا العنصر إلى وحدة غير مفعّلة في مؤسستك.",
+    "DASHBOARD_INVALID_RANGE": "نطاق التاريخ غير صالح."
+  }
+}

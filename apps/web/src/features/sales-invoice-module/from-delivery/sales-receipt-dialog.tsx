@@ -54,7 +54,7 @@ export function SalesReceiptDialog({ orgId, deliveryId, deliveryNumber, onClose,
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>{t("ui.cancel")}</Button>
-          <Button onClick={submit} disabled={mutation.isPending || !date}>
+          <Button loading={mutation.isPending} onClick={submit} disabled={mutation.isPending || !date}>
             {mutation.isPending ? t("ui.receipt.creating") : t("ui.receipt.confirm")}
           </Button>
         </DialogFooter>

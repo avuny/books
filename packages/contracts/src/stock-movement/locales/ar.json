@@ -60,8 +60,12 @@
     "reset": "إعادة تعيين الفلاتر"
   },
   "pagination": {
+    "nav": "ترقيم صفحات حركات المخزون",
     "previous": "السابق",
     "next": "التالي",
-    "summary": "{from}–{to} من {total}"
+    "rowsPerPage": "عدد الصفوف في الصفحة",
+    "summary": "{from}–{to} من {total}",
+    "pageOf": "الصفحة {page} من {pageCount}",
+    "goTo": "الانتقال إلى الصفحة {page}"
   }
 }

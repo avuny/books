@@ -1,7 +1,10 @@
 import {
+  APP_MODES,
+  catalogModeIds,
   findInvalidStatement,
   grantsAll,
   PERMISSION_CATALOG,
+  REGISTERED_MODE_IDS,
   ActivityLogAction,
   ROLE_AUDIT_EVENTS,
   type MemberRolesDto,
@@ -9,6 +12,7 @@ import {
   type PermissionCatalogResponse,
   type PermissionStatement,
   type RoleDto,
+  type RoleModeCatalogResponse,
   type RoleOffsetListQuery,
   type RoleOffsetListResponse,
   type SetMemberRolesInput,
@@ -19,6 +23,7 @@ import {
   roleOptionCursorSchema,
 } from "@avuny/contracts"
 import { decodeCursor, fail, ok, toCursorPage, type Result } from "@avuny/utils"
+import { logger } from "@avuny/logger"
 import { RoleErrorCode, type RoleErrorCode as Code } from "./role.errors.js"
 import { toMemberRolesDto, toRoleDto, toRoleListItemDto } from "./role.mapper.js"
 import type {
@@ -30,6 +35,17 @@ import type {
   RoleServiceDeps,
 } from "./role.types.js"
 import { DummyActivityLog, DummyPlanFeatures } from "./testing.js"
+import {
+  emptyOrganizationModeCatalogSource,
+  type OrganizationModeCatalog,
+  type OrganizationModeCatalogSource,
+} from "../shared/organization-mode-catalog.source.js"
+
+/*
+ * The mode ids a statement may name come from the organization's catalog (#1192). `REGISTERED_MODE_IDS`
+ * is only the fallback for when that catalog could not be read; it is imported rather than rebuilt so
+ * there is one definition of the ids this build knows.
+ */
 
 export { DummyPlanFeatures, DummyActivityLog }
 export type { PlanFeatures, ActivityLog, ActivityLogEntry, RoleService, RoleServiceDeps }
@@ -57,8 +73,11 @@ const dedupe = <T extends { effect: string; resource: string; action: string; re
   list: readonly T[]
 ): T[] => [...new Map(list.map((s) => [keyOf(s), s])).values()]
 
-function invalidPermission(list: readonly { resource: string; action: string; resourceId: string }[]) {
-  const bad = findInvalidStatement(list)
+function invalidPermission(
+  list: readonly { resource: string; action: string; resourceId: string }[],
+  knownModeIds?: Iterable<string>
+) {
+  const bad = findInvalidStatement(list, knownModeIds ? { knownModeIds } : {})
   if (!bad) return null
   const s = list[bad.index]!
   return fail({
@@ -77,6 +96,38 @@ export function createRoleService(deps: RoleServiceDeps) {
   const resolver = deps.resolver
   const features = deps.features ?? new DummyPlanFeatures()
   const activityLog = deps.activityLog ?? new DummyActivityLog()
+  const catalogSource: OrganizationModeCatalogSource =
+    deps.catalog ?? emptyOrganizationModeCatalogSource
+
+  /**
+   * The mode ids a statement may name for this organization: the modes its catalog offers, plus the
+   * retired ids its assignments still carry. A retired mode is never offered, but a stored grant
+   * naming one stays valid, so the next save of that role does not fail on a statement nobody
+   * touched (SPEC 4.2 rule 4).
+   *
+   * An empty catalog is a real answer, not a failure: the organization has no application assigned,
+   * so it has no mode a statement may name and the set is empty. That is deliberate. A grant that
+   * named a mode this build knows but the organization does not own would pass here and go live
+   * silently the day the application is assigned, which is exactly what unassigning is meant to
+   * prevent.
+   *
+   * A failed read is the other case, and it is handled separately: when `catalog()` rejects, the
+   * known set falls back to this build's registry with a warning rather than refusing every save
+   * that carries a mode statement while the catalog is unreadable.
+   */
+  async function knownModeIdsFor(orgId: string): Promise<readonly string[]> {
+    let catalog: OrganizationModeCatalog
+    try {
+      catalog = await catalogSource.catalog(orgId)
+    } catch (err) {
+      logger.warn(
+        { err, orgId },
+        "organization mode catalog read failed, falling back to this build's registry"
+      )
+      return REGISTERED_MODE_IDS
+    }
+    return [...new Set([...catalogModeIds(catalog.entries), ...catalog.retiredModeIds])]
+  }
 
   return {
     /** What the "create role" screen offers. */
@@ -90,6 +141,69 @@ export function createRoleService(deps: RoleServiceDeps) {
           })),
         },
         msg: "Permission catalog retrieved successfully",
+      })
+    },
+
+    /**
+     * What the role editor's Mode Access rows read (#735): the organization's own modes, each with
+     * the application and published version that carry it, plus the retired ids its assignments
+     * still name. The ids come from the same resolver that validates a statement, so the editor
+     * cannot offer a mode the save path would reject, or hide one it would accept.
+     *
+     * A failed catalog read is served as this build's registry with `modeSource: "fallback"`, never
+     * as an empty list: an editor that read a failure as "no modes" would strip grants on the next
+     * save. An organization with no application assigned is the other case, and it is a real
+     * answer: an empty catalog with `modeSource: "catalog"`, so the screen can say so.
+     */
+    async getModeCatalog(orgId: string): Promise<Result<RoleModeCatalogResponse, Code>> {
+      const resources = PERMISSION_CATALOG.map((e) => ({
+        resource: e.resource,
+        actions: [...e.actions],
+        scopable: "scopable" in e ? Boolean(e.scopable) : false,
+      }))
+
+      let catalog: OrganizationModeCatalog
+      try {
+        catalog = await catalogSource.catalog(orgId)
+      } catch (err) {
+        logger.warn(
+          { err, orgId },
+          "organization mode catalog read failed, serving this build's registry to the role editor"
+        )
+        const known = new Set<string>(APP_MODES.map((m) => m.id))
+        return ok({
+          data: {
+            resources,
+            modes: APP_MODES.map((m) => ({
+              id: m.id,
+              label: { en: m.label.en, ar: m.label.ar },
+              isDefault: false,
+              applicationKey: "registry",
+              versionNumber: null,
+              order: m.order,
+            })),
+            retiredModeIds: REGISTERED_MODE_IDS.filter((id) => !known.has(id)),
+            modeSource: "fallback",
+          },
+          msg: "Permission and mode catalog retrieved from this build's registry",
+        })
+      }
+
+      return ok({
+        data: {
+          resources,
+          modes: catalog.entries.map((entry) => ({
+            id: entry.modeId,
+            label: { en: entry.labelEn, ar: entry.labelAr },
+            isDefault: entry.isDefault,
+            applicationKey: entry.applicationKey,
+            versionNumber: entry.versionNumber,
+            order: entry.order,
+          })),
+          retiredModeIds: [...catalog.retiredModeIds],
+          modeSource: "catalog",
+        },
+        msg: "Permission and mode catalog retrieved successfully",
       })
     },
 
@@ -155,7 +269,7 @@ export function createRoleService(deps: RoleServiceDeps) {
           msg: "Custom roles are not available on your plan",
         })
       const rawStatements = dedupe(input.permissions)
-      const invalid = invalidPermission(rawStatements)
+      const invalid = invalidPermission(rawStatements, await knownModeIdsFor(orgId))
       if (invalid) return invalid
       const statements = rawStatements as PermissionStatement[]
 
@@ -196,7 +310,7 @@ export function createRoleService(deps: RoleServiceDeps) {
         })
       const rawStatements = input.permissions ? dedupe(input.permissions) : undefined
       if (rawStatements) {
-        const invalid = invalidPermission(rawStatements)
+        const invalid = invalidPermission(rawStatements, await knownModeIdsFor(orgId))
         if (invalid) return invalid
       }
       const statements = rawStatements as PermissionStatement[] | undefined

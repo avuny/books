@@ -7,6 +7,10 @@ import { z } from "@avuny/zod"
 export const LOCALES = ["en", "ar"] as const
 export type Locale = (typeof LOCALES)[number]
 
+export function isLocale(value: string): value is Locale {
+  return (LOCALES as readonly string[]).includes(value)
+}
+
 const text = z.string().min(1)
 const cta = z.object({ label: text, href: text })
 const media = z.object({ url: text, alt: text, width: z.number().int().positive(), height: z.number().int().positive() })

@@ -1,0 +1,154 @@
+import { EntitlementErrorCode } from "@avuny/contracts/entitlement"
+import type { ProductModuleKey } from "@avuny/contracts/modules"
+import {
+  createEntitlementPort,
+  type EntitlementPort,
+} from "@avuny/entitlements"
+import type { MiddlewareHandler } from "hono"
+
+import { db } from "./db.js"
+import { entitlementRefusalMessage } from "./entitlement-refusal.js"
+
+/**
+ * API module gate (FEATURES-SPEC section 9, R9, R10). One line per route group: the route prefix and
+ * the product module(s) that serve it. A request to an organization route whose module is not
+ * effective for that organization is refused with 403 `MODULE_NOT_ENABLED`, so the server stays the
+ * authority and a hidden sidebar entry is never the guard. When a group lists several modules, any
+ * one effective module lets the request through (customers and vendors share `party`).
+ *
+ * `core` and infrastructure groups (auth, billing, organization, role, sidebar and so on) are not
+ * listed: they are always on. CRM groups (lead, opportunity, activity) keep their own service-level
+ * gate and its error code.
+ */
+export const MODULE_ROUTE_GROUPS: Readonly<
+  Record<string, readonly ProductModuleKey[]>
+> = {
+  accounting: ["accounting"],
+  assemblyCostType: ["inventory"],
+  attendance: ["hr_attendance"],
+  assemblyOrder: ["inventory"],
+  attachment: ["sales", "purchasing", "inventory", "hr_training"],
+  batch: ["inventory_advanced"],
+  campaign: ["crm"],
+  billOfMaterials: ["inventory"],
+  customerPayment: ["sales"],
+  dataExchange: ["inventory", "sales", "purchasing", "accounting"],
+  employee: ["hr_core"],
+  expenses: ["hr_expenses"],
+  inventoryAdjustment: ["inventory"],
+  leave: ["hr_leave"],
+  onboarding: ["hr_onboarding"],
+  performance: ["hr_performance"],
+  inventoryCosting: ["inventory_costing"],
+  inventoryTransfer: ["inventory_advanced"],
+  item: ["inventory"],
+  itemCategory: ["inventory"],
+  orgStructure: ["hr_core"],
+  party: ["sales", "purchasing"],
+  paymentAccount: ["accounting", "sales", "purchasing"],
+  paymentTerm: ["purchasing", "sales"],
+  tax: ["tax"],
+  posSale: ["sales"],
+  purchaseOrder: ["purchasing"],
+  purchaseReceipt: ["purchasing"],
+  purchaseReturn: ["purchasing"],
+  purchaseShipment: ["purchasing"],
+  recruitment: ["hr_recruitment"],
+  reports: ["hr_reports"],
+  training: ["hr_training"],
+  salesCreditNote: ["sales"],
+  salesDelivery: ["sales"],
+  salesInvoice: ["sales"],
+  salesOrder: ["sales"],
+  salesReturn: ["sales"],
+  stockMovement: ["inventory"],
+  supplierCreditNote: ["purchasing"],
+  unit: ["inventory"],
+  unitCollection: ["inventory"],
+  unitConversion: ["inventory"],
+  vendorBill: ["purchasing"],
+  vendorPayment: ["purchasing"],
+  warehouse: ["inventory"],
+  warehouseLocation: ["inventory"],
+}
+
+/**
+ * Route groups that list more than one suite. Each one needs a reason here, and the reason has to
+ * say why the group is genuinely shared rather than a proxy for one entity's suite (issue #689,
+ * P0 finding F-D1). A new multi-suite group fails the unit test until it is listed.
+ *
+ * The rule: the gate can only see the request path. When a group serves several entities and the
+ * entity is not in the path, the gate cannot pick the right suite, so the owning service must check
+ * the entity's suite itself with `isModuleEnabled` below. This list is the audit of where that is
+ * still owed.
+ */
+export const SHARED_ROUTE_GROUPS: Readonly<Record<string, string>> = {
+  attachment:
+    "Attachments hang off any parent document, so the file routes are shared by sales, purchasing, inventory and hr_training (certification documents, #475 D-TRN-7). The parent route already enforced its own suite; the attachment service checks the target permission before existence. HR expense-claim and applicant targets predate this entry and still rely on a sales/purchasing/inventory module being effective — adding hr_expenses/hr_recruitment here is flagged for the coordinator, not silently widened.",
+  dataExchange:
+    "The import/export job routes serve every entity and the entity is in the request body, not the path, so any of inventory, sales, purchasing or accounting may use the surface. The data-exchange service checks the entity's own suite with `isModuleEnabled` before it creates an import job, an export or a sync export, and leaves out package entities of a suite that is off (issue #725).",
+  party:
+    "Customers (sales) and vendors (purchasing) share one table and one route prefix; the role is in the body, not the path, so the gate cannot tell which of the two suites applies. The party service is the only place that can.",
+  paymentAccount:
+    "A payment account can be used by sales, purchasing and accounting, so the account routes are shared on purpose.",
+  paymentTerm:
+    "Payment terms live in the purchasing product but sales documents carry one too: a sales order and an invoice both reference a term (SPEC 2.4, the sales soft dependency on purchasing). The gate sees only the path, so it cannot tell whether the caller is a purchasing or a sales organization, and a sales-only organization must still be able to read the terms its own orders reference.",
+}
+
+const ORG_PATH = /\/organizations\/([0-9a-f-]{36})(?:\/|$)/i
+
+/**
+ * Is one product module effective for an organization? Exported so a service can enforce the suite
+ * of the entity it is acting on when the route group is shared and the path cannot say which entity
+ * it is (`SHARED_ROUTE_GROUPS`). Same entitlement port, same 403 shape as the gate.
+ */
+export async function isModuleEnabled(
+  orgId: string,
+  moduleKey: ProductModuleKey,
+  port: EntitlementPort = createEntitlementPort(db)
+): Promise<boolean> {
+  try {
+    return (await port.isModuleEffective(orgId, moduleKey)).effective
+  } catch {
+    // A failed entitlement read must not become a different error than the route's own checks.
+    return true
+  }
+}
+
+/** The one 403 body for a disabled module, so the gate and the services cannot drift. */
+export function moduleNotEnabled(c: {
+  json: (body: unknown, status: 403) => Response
+}): Response {
+  return c.json(
+    {
+      success: false as const,
+      type: "domain",
+      code: EntitlementErrorCode.MODULE_NOT_ENABLED,
+      message: entitlementRefusalMessage(
+        EntitlementErrorCode.MODULE_NOT_ENABLED,
+        "This module is not enabled for this organization."
+      ),
+    },
+    403
+  )
+}
+
+/**
+ * Builds the middleware for one route group. Routes with no organization id in the path are left to
+ * their own checks. If the entitlement read itself fails (for example an organization id that does
+ * not exist), the request continues, because the route's own authentication and organization checks
+ * answer it, and the gate must not turn them into a different error.
+ */
+export function createModuleGate(
+  modules: readonly ProductModuleKey[],
+  port: EntitlementPort = createEntitlementPort(db)
+): MiddlewareHandler {
+  return async (c, next) => {
+    const orgId = ORG_PATH.exec(c.req.path)?.[1]
+    if (!orgId) return next()
+    for (const key of modules) {
+      if (await isModuleEnabled(orgId, key, port)) return next()
+    }
+    return moduleNotEnabled(c)
+  }
+}

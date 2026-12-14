@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest"
-import { eq } from "@avuny/db"
+import { and, eq } from "@avuny/db"
 import {
   platformAdminRoles,
   platformAdminSessions,
@@ -24,6 +24,7 @@ import { resetPlatformTables } from "../../test-support/database.js"
 import { syncPlatformRoles } from "../platform-role/platform-role.seed.js"
 import { bootstrapPlatformAdmin } from "../platform-admin/platform-admin.bootstrap.js"
 import { totpCode } from "./platform-auth.crypto.js"
+import { withFreshTotp } from "../../test-support/totp.js"
 
 /**
  * A1-04 route integration tests: the full admin identity lifecycle over HTTP
@@ -88,7 +89,9 @@ const sessionCookieFrom = (setCookie: string | null): string => {
 const PASSWORD = "correct horse battery staple"
 
 /** Seeds roles, bootstraps a super_admin invite and returns its raw token. */
-const createInviteToken = async (email = "owner@avuny.dev"): Promise<string> => {
+const createInviteToken = async (
+  email = "owner@avuny.dev"
+): Promise<string> => {
   await syncPlatformRoles(db)
   const result = await bootstrapPlatformAdmin(db, {
     email,
@@ -112,9 +115,13 @@ const acceptEnrollAndSignIn = async (
   expect(totpSecret).toMatch(/^[A-Z2-7]+$/)
   expect(accept.body.data!.otpauthUrl).toContain("otpauth://totp/")
 
-  const enroll = await post<PlatformAuthSuccess>(
-    "/platform-auth/invites/enroll-totp",
-    { enrollmentTicket, code: totpCode(totpSecret) }
+  const enroll = await withFreshTotp(
+    (code) =>
+      post<PlatformAuthSuccess>("/platform-auth/invites/enroll-totp", {
+        enrollmentTicket,
+        code,
+      }),
+    totpSecret
   )
   expect(enroll.status, JSON.stringify(enroll.body)).toBe(200)
   return {
@@ -244,9 +251,13 @@ describe("invite acceptance and enrollment (A1-04)", () => {
     expect(tampered.body.code).toBe(Code.INVALID_TICKET)
 
     // The right code still completes enrollment after the failed attempts.
-    const good = await post<PlatformAuthSuccess>(
-      "/platform-auth/invites/enroll-totp",
-      { enrollmentTicket, code: totpCode(totpSecret) }
+    const good = await withFreshTotp(
+      (code) =>
+        post<PlatformAuthSuccess>("/platform-auth/invites/enroll-totp", {
+          enrollmentTicket,
+          code,
+        }),
+      totpSecret
     )
     expect(good.status).toBe(200)
   })
@@ -259,9 +270,8 @@ const createSecondInviteToken = async () => {
     .from(platformRoles)
     .where(eq(platformRoles.key, "viewer"))
   const token = "f".repeat(64)
-  const { hashPlatformToken } = await import(
-    "../platform-admin/platform-admin.bootstrap.js"
-  )
+  const { hashPlatformToken } =
+    await import("../platform-admin/platform-admin.bootstrap.js")
   await db.insert(platformInvites).values({
     email: "two@avuny.dev",
     roleIds: [role!.id],
@@ -295,10 +305,14 @@ describe("login (A1-04, PAC2)", () => {
     expect(wrongTotp.body.code).toBe(Code.INVALID_CREDENTIALS)
 
     // Step 2 with the right code: session cookie issued.
-    const step2 = await post<PlatformAuthSuccess>("/platform-auth/login/totp", {
-      pendingToken,
-      code: totpCode(secret),
-    })
+    const step2 = await withFreshTotp(
+      (code) =>
+        post<PlatformAuthSuccess>("/platform-auth/login/totp", {
+          pendingToken,
+          code,
+        }),
+      secret
+    )
     expect(step2.status).toBe(200)
     const cookie = sessionCookieFrom(step2.setCookie)
     const me = await get<PlatformAdminDto>("/platform-auth/me", cookie)
@@ -338,8 +352,15 @@ describe("login (A1-04, PAC2)", () => {
     const failures = await db
       .select()
       .from(platformAuditEvents)
-      .where(eq(platformAuditEvents.action, PLATFORM_AUDIT_ACTIONS.ADMIN_LOGIN_FAILED))
-    const reasons = failures.map((row) => (row.after as { reason: string }).reason)
+      .where(
+        eq(
+          platformAuditEvents.action,
+          PLATFORM_AUDIT_ACTIONS.ADMIN_LOGIN_FAILED
+        )
+      )
+    const reasons = failures.map(
+      (row) => (row.after as { reason: string }).reason
+    )
     expect(reasons).toEqual(
       expect.arrayContaining(["unknown_email", "bad_password", "disabled"])
     )
@@ -360,8 +381,7 @@ describe("login (A1-04, PAC2)", () => {
     const [admin] = await db.select().from(platformAdmins)
     expect(admin!.failedAttempts).toBe(5)
     expect(admin!.lockedUntil).not.toBeNull()
-    const lockMinutes =
-      (admin!.lockedUntil!.getTime() - Date.now()) / 60_000
+    const lockMinutes = (admin!.lockedUntil!.getTime() - Date.now()) / 60_000
     expect(lockMinutes).toBeGreaterThan(14)
     expect(lockMinutes).toBeLessThanOrEqual(15)
 
@@ -383,10 +403,14 @@ describe("login (A1-04, PAC2)", () => {
       password: PASSWORD,
     })
     expect(step1.status).toBe(200)
-    const step2 = await post("/platform-auth/login/totp", {
-      pendingToken: step1.body.data!.pendingToken,
-      code: totpCode(secret),
-    })
+    const step2 = await withFreshTotp(
+      (code) =>
+        post<PlatformAuthSuccess>("/platform-auth/login/totp", {
+          pendingToken: step1.body.data!.pendingToken,
+          code,
+        }),
+      secret
+    )
     expect(step2.status).toBe(200)
     const [after] = await db.select().from(platformAdmins)
     expect(after!.failedAttempts).toBe(0)
@@ -419,13 +443,20 @@ describe("sessions (A1-04, PAC2)", () => {
       email: "owner@avuny.dev",
       password: PASSWORD,
     })
-    const step2 = await post("/platform-auth/login/totp", {
-      pendingToken: step1.body.data!.pendingToken,
-      code: totpCode(secret),
-    })
+    const step2 = await withFreshTotp(
+      (code) =>
+        post<PlatformAuthSuccess>("/platform-auth/login/totp", {
+          pendingToken: step1.body.data!.pendingToken,
+          code,
+        }),
+      secret
+    )
     const cookie2 = sessionCookieFrom(step2.setCookie)
 
-    const sessions = await get<PlatformSessionDto[]>("/platform-auth/sessions", cookie)
+    const sessions = await get<PlatformSessionDto[]>(
+      "/platform-auth/sessions",
+      cookie
+    )
     expect(sessions.status).toBe(200)
     expect(sessions.body.data!).toHaveLength(2)
     expect(sessions.body.data!.some((s) => s.current)).toBe(true)
@@ -489,7 +520,13 @@ describe("sessions (A1-04, PAC2)", () => {
     const audits = await db
       .select()
       .from(platformAuditEvents)
-      .where(eq(platformAuditEvents.action, PLATFORM_AUDIT_ACTIONS.ADMIN_LOGOUT))
+      .where(
+        and(
+          eq(platformAuditEvents.action, PLATFORM_AUDIT_ACTIONS.ADMIN_LOGOUT),
+          // Audit rows are append-only, so earlier test files may have left their own.
+          eq(platformAuditEvents.resourceId, session!.id)
+        )
+      )
     expect(audits).toHaveLength(1)
   })
 })

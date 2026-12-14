@@ -21,11 +21,11 @@ export function SettingsLayout({ children }: SettingsLayoutProps) {
   return (
     <SidebarProvider>
       <SettingsSidebar />
-      <SidebarInset>
+      <SidebarInset className="min-w-0">
         <Navbar
           start={
             <>
-              <SidebarTrigger className="-ml-1" />
+              <SidebarTrigger className="-ms-1" />
               <HomeButton />
               <DashboardButton />
             </>

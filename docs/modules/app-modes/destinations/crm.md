@@ -1,0 +1,16 @@
+# P0 destinations — CRM (Bot-004)
+
+Scope from #628: CRM. Verified from code on `origin/dev`; nothing inferred from labels.
+All four destinations belong to product suite `crm` and carry `requiresModuleEnabled: true` in their registry sidebar entries (`packages/contracts/src/modules/registry.ts`).
+
+| Destination ID | Mode | Business resource (ModuleKey) | Product suite | Current route | Navigation permission | Entitlement | Web status | Mobile status | API enforcement | Offline behavior | Owner |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| crm.leads | crm | `lead` | crm | `/organization/$orgId/crm/leads` (+`/$leadId`) | `list:lead` (page-opening key, verified: distinct grantable action and list service check, `lead.service.ts` — "a user who cannot list leads must not see the…"). Sidebar path `/crm/leads`, hidden unless `crm` module enabled; today any grantable `lead` action shows the entry (F-G4 in global.md) | `crm` module enabled (sidebar gate + service gate) | shipped | absent (no route under `apps/mobile/src/app`) | Permission checked BEFORE a service-level module gate (`lead.service.ts`: `assertModuleEnabled`, `states["crm"] !== "enabled"` → moduleDisabled). **Gate applies to writes only; reads are permission-only.** `lead`/`opportunity`/`activity` are deliberately absent from `MODULE_ROUTE_GROUPS` (module-gate.ts comment: CRM groups keep their own service-level gate); `campaign` is in the map as `["crm"]` | online-only | docs/modules/crm |
+| crm.deals | crm | `opportunity` | crm | `/organization/$orgId/crm/opportunities` (+`/$opportunityId`, `/crm/pipeline`) | `list:opportunity` (page-opening key, distinct grantable action, service-checked). Sidebar path `/crm/opportunities`, `requiresModuleEnabled`; `win`/`lose` grantable lifecycle, `advance`/`reopen` event-only (endpoints check `update:opportunity`) | `crm` module enabled | shipped | absent | same lead pattern (permission first, module gate on writes) | online-only | docs/modules/crm |
+| crm.campaigns | crm | `campaign` | crm | `/organization/$orgId/crm/campaigns` (+`/$campaignId`) | `list:campaign` (page-opening key, distinct grantable action, service-checked). Sidebar path `/crm/campaigns`, `requiresModuleEnabled`; lifecycle `activate`/`complete`/`cancel` and recipient add/remove are event-only, endpoints check `update:campaign` | `crm` module enabled | shipped | absent | same lead pattern | online-only | docs/modules/crm |
+| crm.follow-ups | crm | `crm_activity` | crm | `/organization/$orgId/crm/follow-ups` | `list:crm_activity` (page-opening key, distinct grantable action, service-checked). Sidebar path `/crm/follow-ups`, `requiresModuleEnabled`; `complete` grantable, `cancel` event-only (checks `complete:crm_activity`) | `crm` module enabled | shipped | absent | same lead pattern | online-only | docs/modules/crm |
+
+## Findings
+
+- **F-C1:** CRM reads are not entitlement-gated at the service level (only writes are). Under App Modes, mode access would hide the destinations from navigation, but the list APIs stay permission-only. Documented here so P1/P3 do not assume read gating exists.
+- **F-C2:** The lead/deal/campaign/activity timelines live on detail pages; the sidebar entries above are the complete CRM navigation surface. No other CRM route exists (verified by listing `apps/web/src/routes/organization/$orgId/crm/`).

@@ -39,6 +39,7 @@ export class InMemorySalesOrderRepository implements SalesOrderRepository {
     }
     const now = new Date()
     const row = {
+      withheldAmount: 0, taxDate: null,
       closeReason: null, confirmedBy: null, confirmedAt: null, closedBy: null, closedAt: null,
       cancelledBy: null, cancelledAt: null, createdAt: now, updatedAt: now,
       ...values, id: fakeId(), orgId,
@@ -53,6 +54,7 @@ export class InMemorySalesOrderRepository implements SalesOrderRepository {
     const made = lines.map(
       (l) =>
         ({
+          taxCodeId: null, taxRateVersionId: null,
           reservedBaseQty: "0", deliveredBaseQty: "0",
           invoicedBaseQty: "0", cancelledBaseQty: "0", createdAt: now, updatedAt: now,
           ...l, id: fakeId(), orgId, salesOrderId,
@@ -95,6 +97,11 @@ export class InMemorySalesOrderRepository implements SalesOrderRepository {
   async replaceLines(orgId: string, id: string, lines: readonly NewLine[]) {
     this.lines = this.lines.filter((l) => l.salesOrderId !== id)
     return this.makeLines(orgId, id, lines)
+  }
+
+  async setLineTax(_orgId: string, lineId: string, patch: any) {
+    const l = this.lines.find((x) => x.id === lineId)
+    if (l) Object.assign(l, patch)
   }
 
   async setLineCounters(_orgId: string, lineId: string, counters: { reservedBaseQty?: string; cancelledBaseQty?: string; deliveredBaseQty?: string; invoicedBaseQty?: string }) {
@@ -164,7 +171,9 @@ export class FakeReservations {
 
 export const okItems: ItemUnitPort = {
   async resolve(_o, _i, unitId) {
-    return unitId === "box" ? { ok: true, baseUnitId: "pc", factor: "12" } : { ok: true, baseUnitId: "pc", factor: "1" }
+    return unitId === "box"
+      ? { ok: true, baseUnitId: "pc", factor: "12", factorSource: "collection", derivedFrom: null }
+      : { ok: true, baseUnitId: "pc", factor: "1", factorSource: "base", derivedFrom: null }
   },
 }
 export const okLocations: LocationPort = { validate: async () => ({ ok: true }) }
@@ -174,3 +183,5 @@ export const okOrgSettings: OrgSettingsPort = { get: async () => ({ currency: "E
 export const allowAll = { check: async () => true }
 export const denyAll = { check: async () => false }
 export const noopActivityLog = { record: async () => undefined }
+
+export { FakeTax } from "../tax/tax-port.testing.js"

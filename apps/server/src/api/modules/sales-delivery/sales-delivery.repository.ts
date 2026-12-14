@@ -7,6 +7,7 @@ import {
   salesInvoiceLines,
   salesInvoices,
   salesOrders,
+  salesReturns,
   units,
   warehouseLocations,
   type DB,
@@ -164,6 +165,15 @@ export function createSalesDeliveryRepository({ db }: { db: DB }): SalesDelivery
         .where(
           and(eq(salesInvoiceLines.orgId, orgId), eq(salesInvoiceLines.salesDeliveryId, id), eq(salesInvoices.status, "POSTED"))
         )
+      return (r?.n ?? 0) > 0
+    },
+
+    /** R30: a posted return gives goods back from this delivery, so the delivery cannot be reversed yet. */
+    async hasPostedReturns(orgId, id, tx) {
+      const [r] = await ex(tx)
+        .select({ n: sql<number>`count(*)::int` })
+        .from(salesReturns)
+        .where(and(eq(salesReturns.orgId, orgId), eq(salesReturns.salesDeliveryId, id), eq(salesReturns.status, "POSTED")))
       return (r?.n ?? 0) > 0
     },
 

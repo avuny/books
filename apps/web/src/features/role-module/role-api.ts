@@ -4,7 +4,7 @@
  * so if a hook name or response shape differs, this is the one place to fix.
  */
 import { useMemo } from "react"
-import { keepPreviousData, useQueryClient } from "@tanstack/react-query"
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query"
 import {
   hasPermission,
   type PermissionSnapshot,
@@ -29,12 +29,17 @@ import type {
   PermissionGroup,
   RoleDto,
   RoleListItemDto,
+  RoleModeOption,
   RoleScope,
 } from "./types"
 import { useCursorOptions } from "../lib/options/use-cursor-options"
+import { customInstance } from "@/mutator/custom-instance"
+import { normalizeModeCatalog } from "./lib/mode-catalog"
+import type { RoleModeCatalogResponse } from "@avuny/contracts"
 
 const NO_ROLES: RoleListItemDto[] = []
 const NO_GROUPS: PermissionGroup[] = []
+const NO_MODES: RoleModeOption[] = []
 
 export function normalizeStatement(s: {
   effect?: "allow" | "deny" | string
@@ -103,6 +108,8 @@ export function useRoleList(
     roles: query.data?.data.items ?? NO_ROLES,
     total: query.data?.data.total ?? 0,
     isLoading: query.isLoading,
+    error: query.error,
+    refetch: query.refetch,
   }
 }
 
@@ -203,4 +210,38 @@ export function useRoleOptions(orgId: string) {
         .data,
     enabled: Boolean(orgId),
   })
+}
+
+/**
+ * The organization's mode catalog for the role editor (#735 step b).
+ *
+ * Read through the mutator directly rather than a generated hook: the generated client is built from
+ * `apps/server/openapi/openapi.json`, which predates the route, and refreshing it is a separate
+ * chore. The response is typed from the contract schema, so the shape cannot drift; when the client
+ * is regenerated this function is replaced by the generated hook and the normalizer stays.
+ */
+export function useRoleModeCatalog(orgId: string) {
+  const query = useQuery({
+    queryKey: ["role", "mode-catalog", orgId],
+    queryFn: () =>
+      customInstance<RoleModeCatalogResponse>({
+        url: `/organizations/${orgId}/roles/permissions/mode-catalog`,
+        method: "GET",
+      }),
+    enabled: Boolean(orgId),
+    staleTime: 60_000,
+  })
+
+  const catalog = useMemo(
+    () => (query.data ? normalizeModeCatalog(query.data) : null),
+    [query.data]
+  )
+
+  return {
+    catalog,
+    modes: catalog?.modes ?? NO_MODES,
+    modeSource: catalog?.modeSource ?? null,
+    isLoading: query.isLoading,
+    isError: query.isError,
+  }
 }

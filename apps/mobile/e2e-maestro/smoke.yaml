@@ -1,0 +1,43 @@
+# Smoke flow — the foundation gate of the emulator preview (#790).
+#
+# Runs on every workflow run, with no session: the app today always
+# lands on the sign-in scaffold (useSession() returns null, #788
+# comment 7438318221), so this flow proves the native build boots and
+# renders, and nothing more. The full capture set lives in
+# preview-captures.yaml and stays disabled until the preview-only
+# session hook is approved.
+#
+# There is deliberately NO assertVisible here. The bare sign-in
+# scaffold renders its only Text at the very top of the window
+# (bounds [0,0][1080,51] on the Pixel 7 emulator), underneath the
+# status bar, so Android reports it as not visible to the user and
+# Maestro's visibility assertion can never pass on the dev tree —
+# even though the app launched and rendered (runs 47569115142 and
+# 47572369580: the node was present, enabled, non-zero bounds, and
+# the assert on the matching regex still failed). The gate is
+# instead the runner script's hierarchy check
+# (ci-emulator-run.sh): it polls the uiautomator dump for the title
+# node — `signIn.title` on dev (i18next strips the `auth:`
+# namespace prefix from the returned missing-key value) or
+# "Welcome back" on the #439 tree — with non-zero bounds, and fails
+# the step if it never appears. That is the honest statement of
+# what this flow proves: the app launches, renders its first
+# screen, and stays in the foreground.
+#
+# Launcher ANR: on the google_apis image the Pixel Launcher ANR'd
+# under first-boot load and its "isn't responding" dialog covered
+# the screen (runs 47559721457, 47563052250: visible-texts.txt
+# showed the dialog, package android, not the app). The job now
+# uses the leaner AOSP default image, and the flow taps "Wait"
+# conditionally if the dialog is showing. runFlow/when:visible
+# skips the tap when no dialog is showing.
+appId: com.avuny.books
+---
+- launchApp:
+    clearState: true
+- runFlow:
+    when:
+      visible: ".*isn't responding.*"
+    commands:
+      - tapOn: "Wait"
+- takeScreenshot: 01-sign-in-scaffold

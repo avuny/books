@@ -81,7 +81,14 @@ export function loadTestEnv(): void {
     DATABASE_URL: url, // the app only ever sees the test database, whatever .env says
     MESSAGE_SENDER_MODE: "capture", // OTPs/invitations are captured, never sent
     BACKGROUND_RUNNER: "inline",
+    // Route tests arrange data through many modules on fresh organizations. The gate itself is
+    // covered by module-gate.int.test.ts, which mounts it directly.
+    API_MODULE_GATE: "off",
   })
+  // `packages/logger` picks "silent" whenever NODE_ENV is "test", so the app's own error handler
+  // logs a 500 into nothing: the run shows the response body and no stack (#1389). Errors only, so
+  // an ordinary green suite stays quiet and a crash is on the record.
+  process.env.LOG_LEVEL ??= "error"
   // Keep the suite fast without turning any protection off (override in .env.test if needed).
   process.env.BCRYPT_ROUNDS ??= "4"
   process.env.OTP_RESEND_COOLDOWN ??= "1s"

@@ -295,17 +295,25 @@ export const createAccountingService = ({
       const codes = new Set(existing.map((a) => a.code.toLowerCase()))
 
       const missing = DEFAULT_ACCOUNTS.filter((d) => !byKey.has(d.systemKey))
+      // P1-02: a custom account already using a skippable code leaves that account (and its mapping)
+      // out instead of failing the whole organization; the posting then fails with a mapping error.
+      const skippedKeys = new Set<string>()
       for (const def of missing) {
         if (codes.has(def.code.toLowerCase())) {
+          if (def.skipWhenCodeTaken) {
+            skippedKeys.add(def.systemKey)
+            continue
+          }
           return fail({
             error: Err.ACCOUNT_CODE_TAKEN,
             msg: `The code ${def.code} of the default account "${def.name}" is already used by another account`,
           })
         }
       }
+      const creatable = missing.filter((d) => !skippedKeys.has(d.systemKey))
 
       let accountsCreated = 0
-      for (const def of missing) {
+      for (const def of creatable) {
         // DEFAULT_ACCOUNTS lists parents first, so the parent is in `byKey` by now.
         const parentId = def.parentSystemKey ? (byKey.get(def.parentSystemKey)?.id ?? null) : null
         if (def.parentSystemKey && !parentId) {
@@ -340,6 +348,7 @@ export const createAccountingService = ({
       const toInsert: { orgId: string; mappingKey: AccountMappingKey; accountId: string }[] = []
       for (const def of DEFAULT_ACCOUNT_MAPPINGS) {
         if (mapped.has(def.key)) continue
+        if (skippedKeys.has(def.accountSystemKey)) continue
         const account = byKey.get(def.accountSystemKey)
         if (!account) {
           return fail({
@@ -856,8 +865,47 @@ export const createAccountingService = ({
           return failure(Err.ACCOUNTING_INVALID_AMOUNT, "The event has no amount to post")
         }
 
-        const mapped = await resolveMapped(orgId, template.lines.map((l) => l.mappingKey), t)
+        // The chosen cash/bank account replaces the mapped one, so the legacy mapping it
+        // replaces is not resolved at all: a missing CASH/BANK mapping cannot fail a posting
+        // that names an eligible account. Kind must agree with method; the system Card
+        // Clearing account (kind clearing) settles card receipts posted as method bank by POS,
+        // and draft validation keeps it out of ordinary payment selection.
+        let chosenAccountId: string | null = null
+        let cashKey: AccountMappingKey | null = null
+        if ("paymentAccountId" in event && event.paymentAccountId) {
+          cashKey = event.method === "cash" ? "CASH" : "BANK"
+          const [chosen] = await repo.findAccountsByIds(orgId, [event.paymentAccountId], t)
+          const kind = chosen
+            ? await repo.findPaymentAccountKind(orgId, chosen.id, t)
+            : null
+          if (!chosen || kind === null) {
+            return failure(Err.ACCOUNT_MAPPING_MISSING, "The chosen account is not a cash or bank payment account")
+          }
+          const kindMatches =
+            kind === event.method ||
+            (kind === "clearing" &&
+              chosen.systemKey === "CARD_CLEARING" &&
+              event.method === "bank")
+          if (!kindMatches) {
+            return failure(
+              Err.ACCOUNT_MAPPING_MISSING,
+              `The chosen account is a ${kind} account and cannot settle a ${event.method} payment`
+            )
+          }
+          const violation = checkMappingTarget(cashKey, chosen)
+          if (violation) return failure(violation.error, `${cashKey}: ${violation.msg}`)
+          chosenAccountId = chosen.id
+        }
+
+        const mapped = await resolveMapped(
+          orgId,
+          template.lines
+            .map((l) => l.mappingKey)
+            .filter((key) => key !== cashKey),
+          t
+        )
         if (isFailure(mapped)) return mapped
+        if (cashKey && chosenAccountId) mapped.set(cashKey, chosenAccountId)
 
         const checked = checkJournalLines(
           template.lines.map((l) => ({

@@ -23,7 +23,7 @@ import { db } from "../../db.js"
 import { resetPlatformTables } from "../../test-support/database.js"
 import { syncPlatformRoles } from "../platform-role/platform-role.seed.js"
 import { bootstrapPlatformAdmin } from "./platform-admin.bootstrap.js"
-import { totpCode } from "../platform-auth/platform-auth.crypto.js"
+import { withFreshTotp } from "../../test-support/totp.js"
 
 /**
  * A1-05 management route integration tests: admins and roles over HTTP against
@@ -60,11 +60,16 @@ const request = async <T>(
   }
 }
 
-const get = <T>(path: string, cookie?: string) => request<T>("GET", path, undefined, cookie)
-const post = <T>(path: string, json?: unknown, cookie?: string) => request<T>("POST", path, json, cookie)
-const patch = <T>(path: string, json: unknown, cookie?: string) => request<T>("PATCH", path, json, cookie)
-const put = <T>(path: string, json: unknown, cookie?: string) => request<T>("PUT", path, json, cookie)
-const del = <T>(path: string, cookie?: string) => request<T>("DELETE", path, undefined, cookie)
+const get = <T>(path: string, cookie?: string) =>
+  request<T>("GET", path, undefined, cookie)
+const post = <T>(path: string, json?: unknown, cookie?: string) =>
+  request<T>("POST", path, json, cookie)
+const patch = <T>(path: string, json: unknown, cookie?: string) =>
+  request<T>("PATCH", path, json, cookie)
+const put = <T>(path: string, json: unknown, cookie?: string) =>
+  request<T>("PUT", path, json, cookie)
+const del = <T>(path: string, cookie?: string) =>
+  request<T>("DELETE", path, undefined, cookie)
 
 const sessionCookieFrom = (setCookie: string | null): string => {
   expect(setCookie).toBeTruthy()
@@ -111,9 +116,13 @@ const acceptInviteAndSignIn = async (
   expect(accept.status, JSON.stringify(accept.body)).toBe(200)
   const { enrollmentTicket, totpSecret } = accept.body.data!
 
-  const enroll = await post<PlatformAuthSuccess>(
-    "/platform-auth/invites/enroll-totp",
-    { enrollmentTicket, code: totpCode(totpSecret) }
+  const enroll = await withFreshTotp(
+    (code) =>
+      post<PlatformAuthSuccess>("/platform-auth/invites/enroll-totp", {
+        enrollmentTicket,
+        code,
+      }),
+    totpSecret
   )
   expect(enroll.status, JSON.stringify(enroll.body)).toBe(200)
   return {
@@ -136,7 +145,10 @@ const inviteAndJoin = async (
     superCookie
   )
   expect(invite.status, JSON.stringify(invite.body)).toBe(201)
-  return acceptInviteAndSignIn(invite.body.data!.inviteUrl.split("token=")[1]!, name)
+  return acceptInviteAndSignIn(
+    invite.body.data!.inviteUrl.split("token=")[1]!,
+    name
+  )
 }
 
 beforeEach(async () => {
@@ -146,7 +158,9 @@ beforeEach(async () => {
 describe("admin management (A1-05)", () => {
   it("lists admins with keyset pagination and enforces the read permission", async () => {
     const { cookie } = await signInSuperAdmin()
-    const second = await inviteAndJoin(cookie, "viewer@avuny.dev", "View Er", ["viewer"])
+    const second = await inviteAndJoin(cookie, "viewer@avuny.dev", "View Er", [
+      "viewer",
+    ])
 
     const firstPage = await get<PlatformAdminListResponse>(
       "/platform-admins?limit=1",
@@ -175,27 +189,41 @@ describe("admin management (A1-05)", () => {
     expect(activeOnly.body.data!.admins).toHaveLength(2)
 
     // A role holding read:platform-admin may list...
-    const readerRole = await post<PlatformRoleDto>("/platform-roles", {
-      key: "admin_reader",
-      name: "Admin reader",
-      permissions: ["read:platform-admin"],
-    }, cookie)
+    const readerRole = await post<PlatformRoleDto>(
+      "/platform-roles",
+      {
+        key: "admin_reader",
+        name: "Admin reader",
+        permissions: ["read:platform-admin"],
+      },
+      cookie
+    )
     expect(readerRole.status, JSON.stringify(readerRole.body)).toBe(201)
     const reader = await inviteAndJoin(cookie, "reader@avuny.dev", "Read Er", [
       "admin_reader",
     ])
-    const asReader = await get<PlatformAdminListResponse>("/platform-admins", reader.cookie)
+    const asReader = await get<PlatformAdminListResponse>(
+      "/platform-admins",
+      reader.cookie
+    )
     expect(asReader.status).toBe(200)
 
     // ...but the built-in viewer deliberately excludes admin management (PA-R7).
-    const denied = await get<PlatformAdminListResponse>("/platform-admins", second.cookie)
+    const denied = await get<PlatformAdminListResponse>(
+      "/platform-admins",
+      second.cookie
+    )
     expect(denied.status).toBe(403)
     expect(denied.body.code).toBe(Code.PERMISSION_DENIED)
 
-    const inviteDenied = await post("/platform-admins/invite", {
-      email: "nope@avuny.dev",
-      roleIds: [await roleIdByKey("viewer")],
-    }, reader.cookie)
+    const inviteDenied = await post(
+      "/platform-admins/invite",
+      {
+        email: "nope@avuny.dev",
+        roleIds: [await roleIdByKey("viewer")],
+      },
+      reader.cookie
+    )
     expect(inviteDenied.status).toBe(403)
     expect(inviteDenied.body.code).toBe(Code.PERMISSION_DENIED)
 
@@ -249,10 +277,14 @@ describe("admin management (A1-05)", () => {
 
     // While the invite is pending a second one is refused; after acceptance an
     // admin exists, so a third is refused differently.
-    const pending = await post("/platform-admins/invite", {
-      email: "new@avuny.dev",
-      roleIds: [viewerRoleId],
-    }, cookie)
+    const pending = await post(
+      "/platform-admins/invite",
+      {
+        email: "new@avuny.dev",
+        roleIds: [viewerRoleId],
+      },
+      cookie
+    )
     expect(pending.status).toBe(409)
     expect(pending.body.code).toBe(Code.INVITE_PENDING)
 
@@ -260,47 +292,68 @@ describe("admin management (A1-05)", () => {
       invite.body.data!.inviteUrl.split("token=")[1]!,
       "New Admin"
     )
-    const existing = await post("/platform-admins/invite", {
-      email: "new@avuny.dev",
-      roleIds: [viewerRoleId],
-    }, cookie)
+    const existing = await post(
+      "/platform-admins/invite",
+      {
+        email: "new@avuny.dev",
+        roleIds: [viewerRoleId],
+      },
+      cookie
+    )
     expect(existing.status).toBe(409)
     expect(existing.body.code).toBe(Code.ADMIN_EXISTS)
 
-    const unknownRole = await post("/platform-admins/invite", {
-      email: "other@avuny.dev",
-      roleIds: ["00000000-0000-0000-0000-000000000000"],
-    }, cookie)
+    const unknownRole = await post(
+      "/platform-admins/invite",
+      {
+        email: "other@avuny.dev",
+        roleIds: ["00000000-0000-0000-0000-000000000000"],
+      },
+      cookie
+    )
     expect(unknownRole.status).toBe(422)
     expect(unknownRole.body.code).toBe(Code.INVALID_ROLE_IDS)
   })
 
   it("replaces roles within the caller's own permissions (PA-R2) and never on self (PA-R4)", async () => {
     const { cookie, admin: superAdmin } = await signInSuperAdmin()
-    const viewer = await inviteAndJoin(cookie, "viewer@avuny.dev", "View Er", ["viewer"])
+    const viewer = await inviteAndJoin(cookie, "viewer@avuny.dev", "View Er", [
+      "viewer",
+    ])
 
     // PA-R4: not your own roles.
-    const selfEdit = await put(`/platform-admins/${superAdmin.id}/roles`, {
-      roleIds: [],
-    }, cookie)
+    const selfEdit = await put(
+      `/platform-admins/${superAdmin.id}/roles`,
+      {
+        roleIds: [],
+      },
+      cookie
+    )
     expect(selfEdit.status).toBe(409)
     expect(selfEdit.body.code).toBe(Code.SELF_EDIT_DENIED)
 
     // A super admin grants a custom role with admin-management permissions.
-    const managerRole = await post<PlatformRoleDto>("/platform-roles", {
-      key: "admin_manager",
-      name: "Admin manager",
-      permissions: [
-        "read:platform-admin",
-        "update:platform-admin",
-        "read:platform-role",
-      ],
-    }, cookie)
+    const managerRole = await post<PlatformRoleDto>(
+      "/platform-roles",
+      {
+        key: "admin_manager",
+        name: "Admin manager",
+        permissions: [
+          "read:platform-admin",
+          "update:platform-admin",
+          "read:platform-role",
+        ],
+      },
+      cookie
+    )
     expect(managerRole.status, JSON.stringify(managerRole.body)).toBe(201)
 
-    const manager = await inviteAndJoin(cookie, "manager@avuny.dev", "Man Ager", [
-      "admin_manager",
-    ])
+    const manager = await inviteAndJoin(
+      cookie,
+      "manager@avuny.dev",
+      "Man Ager",
+      ["admin_manager"]
+    )
 
     // The manager assigns the role whose permissions they hold: fine.
     const reassigned = await put<PlatformAdminDto>(
@@ -342,9 +395,65 @@ describe("admin management (A1-05)", () => {
     expect(grantSuper.body.code).toBe(Code.ESCALATION_DENIED)
   })
 
+  it("resets an authenticator: sessions end, link re-enrolls, roles are kept", async () => {
+    const { cookie, admin: superAdmin } = await signInSuperAdmin()
+    const viewer = await inviteAndJoin(cookie, "viewer@avuny.dev", "View Er", [
+      "viewer",
+    ])
+
+    const self = await post(
+      `/platform-admins/${superAdmin.id}/reset-authenticator`,
+      undefined,
+      cookie
+    )
+    expect(self.status).toBe(409)
+    expect(self.body.code).toBe(Code.SELF_EDIT_DENIED)
+
+    const reset = await post<PlatformInviteAdminResponse>(
+      `/platform-admins/${viewer.admin.id}/reset-authenticator`,
+      undefined,
+      cookie
+    )
+    expect(reset.status, JSON.stringify(reset.body)).toBe(200)
+    expect((await get("/platform-auth/me", viewer.cookie)).status).toBe(401)
+
+    // Not active any more.
+    const again = await post(
+      `/platform-admins/${viewer.admin.id}/reset-authenticator`,
+      undefined,
+      cookie
+    )
+    expect(again.status).toBe(409)
+    expect(again.body.code).toBe(Code.ADMIN_NOT_ACTIVE)
+
+    // Wrong current password does not start enrollment.
+    const token = reset.body.data!.inviteUrl.split("token=")[1]!
+    const wrong = await post("/platform-auth/invites/accept", {
+      token,
+      name: "View Er",
+      password: "Wrong-password-123!",
+    })
+    expect(wrong.status).toBe(410)
+
+    const rejoined = await acceptInviteAndSignIn(token, "View Er")
+    expect(rejoined.admin.id).toBe(viewer.admin.id)
+    expect(rejoined.admin.roles).toEqual(["viewer"])
+    expect((await get("/platform-auth/me", rejoined.cookie)).status).toBe(200)
+
+    // The link is single use.
+    const reuse = await post("/platform-auth/invites/accept", {
+      token,
+      name: "View Er",
+      password: PASSWORD,
+    })
+    expect(reuse.status).toBe(410)
+  })
+
   it("disables admins, revokes their sessions and protects the last super admin (PA-R3, PAC3)", async () => {
     const { cookie, admin: superAdmin } = await signInSuperAdmin()
-    const viewer = await inviteAndJoin(cookie, "viewer@avuny.dev", "View Er", ["viewer"])
+    const viewer = await inviteAndJoin(cookie, "viewer@avuny.dev", "View Er", [
+      "viewer",
+    ])
 
     const disabled = await post<PlatformAdminDto>(
       `/platform-admins/${viewer.admin.id}/disable`,
@@ -359,7 +468,11 @@ describe("admin management (A1-05)", () => {
     expect(me.status).toBe(401)
 
     // PA-R4: not yourself.
-    const selfDisable = await post(`/platform-admins/${superAdmin.id}/disable`, undefined, cookie)
+    const selfDisable = await post(
+      `/platform-admins/${superAdmin.id}/disable`,
+      undefined,
+      cookie
+    )
     expect(selfDisable.status).toBe(409)
     expect(selfDisable.body.code).toBe(Code.SELF_EDIT_DENIED)
 
@@ -367,12 +480,23 @@ describe("admin management (A1-05)", () => {
     // guarded statements lock every active super's rows in id order, so the
     // second statement re-evaluates after the first commits: exactly one
     // succeeds, the other gets LAST_SUPER_ADMIN.
-    const secondSuper = await inviteAndJoin(cookie, "second@avuny.dev", "Sec Ond", [
-      "super_admin",
-    ])
+    const secondSuper = await inviteAndJoin(
+      cookie,
+      "second@avuny.dev",
+      "Sec Ond",
+      ["super_admin"]
+    )
     const [first, second] = await Promise.all([
-      post(`/platform-admins/${secondSuper.admin.id}/disable`, undefined, cookie),
-      post(`/platform-admins/${superAdmin.id}/disable`, undefined, secondSuper.cookie),
+      post(
+        `/platform-admins/${secondSuper.admin.id}/disable`,
+        undefined,
+        cookie
+      ),
+      post(
+        `/platform-admins/${superAdmin.id}/disable`,
+        undefined,
+        secondSuper.cookie
+      ),
     ])
     const outcomes = [
       { status: first.status, code: first.body.code },
@@ -387,7 +511,10 @@ describe("admin management (A1-05)", () => {
     const activeSupers = await db
       .select({ id: platformAdmins.id })
       .from(platformAdminRoles)
-      .innerJoin(platformAdmins, eq(platformAdminRoles.adminId, platformAdmins.id))
+      .innerJoin(
+        platformAdmins,
+        eq(platformAdminRoles.adminId, platformAdmins.id)
+      )
       .where(
         and(
           eq(platformAdminRoles.roleId, await roleIdByKey("super_admin")),
@@ -402,12 +529,16 @@ describe("role management (A1-05)", () => {
   it("creates, reads, updates and deletes custom roles (PA-R1)", async () => {
     const { cookie } = await signInSuperAdmin()
 
-    const created = await post<PlatformRoleDto>("/platform-roles", {
-      key: "finance_reader",
-      name: "Finance reader",
-      description: "Reads billing data",
-      permissions: ["read:platform-payment", "read:platform-subscription"],
-    }, cookie)
+    const created = await post<PlatformRoleDto>(
+      "/platform-roles",
+      {
+        key: "finance_reader",
+        name: "Finance reader",
+        description: "Reads billing data",
+        permissions: ["read:platform-payment", "read:platform-subscription"],
+      },
+      cookie
+    )
     expect(created.status, JSON.stringify(created.body)).toBe(201)
     expect(created.body.data!.permissions).toEqual([
       "read:platform-payment",
@@ -415,19 +546,27 @@ describe("role management (A1-05)", () => {
     ])
     expect(created.body.data!.isBuiltin).toBe(false)
 
-    const duplicate = await post("/platform-roles", {
-      key: "finance_reader",
-      name: "Again",
-      permissions: [],
-    }, cookie)
+    const duplicate = await post(
+      "/platform-roles",
+      {
+        key: "finance_reader",
+        name: "Again",
+        permissions: [],
+      },
+      cookie
+    )
     expect(duplicate.status).toBe(409)
     expect(duplicate.body.code).toBe(Code.ROLE_KEY_TAKEN)
 
-    const invalid = await post("/platform-roles", {
-      key: "bogus_role",
-      name: "Bogus",
-      permissions: ["delete:platform-plan"],
-    }, cookie)
+    const invalid = await post(
+      "/platform-roles",
+      {
+        key: "bogus_role",
+        name: "Bogus",
+        permissions: ["delete:platform-plan"],
+      },
+      cookie
+    )
     expect(invalid.status).toBe(422)
 
     const updated = await patch<PlatformRoleDto>(
@@ -439,7 +578,10 @@ describe("role management (A1-05)", () => {
     expect(updated.body.data!.name).toBe("Finance read-only")
     expect(updated.body.data!.permissions).toEqual(["read:platform-payment"])
 
-    const removed = await del<null>(`/platform-roles/${created.body.data!.id}`, cookie)
+    const removed = await del<null>(
+      `/platform-roles/${created.body.data!.id}`,
+      cookie
+    )
     expect(removed.status).toBe(200)
 
     const gone = await get(`/platform-roles/${created.body.data!.id}`, cookie)
@@ -451,9 +593,13 @@ describe("role management (A1-05)", () => {
     const { cookie } = await signInSuperAdmin()
     const viewerRoleId = await roleIdByKey("viewer")
 
-    const edited = await patch(`/platform-roles/${viewerRoleId}`, {
-      name: "Hacked",
-    }, cookie)
+    const edited = await patch(
+      `/platform-roles/${viewerRoleId}`,
+      {
+        name: "Hacked",
+      },
+      cookie
+    )
     expect(edited.status).toBe(409)
     expect(edited.body.code).toBe(Code.BUILTIN_ROLE_LOCKED)
 
@@ -461,27 +607,40 @@ describe("role management (A1-05)", () => {
     expect(deleted.status).toBe(409)
     expect(deleted.body.code).toBe(Code.BUILTIN_ROLE_LOCKED)
 
-    const cloned = await post<PlatformRoleDto>(`/platform-roles/${viewerRoleId}/clone`, {
-      key: "viewer_plus",
-      name: "Viewer plus",
-    }, cookie)
+    const cloned = await post<PlatformRoleDto>(
+      `/platform-roles/${viewerRoleId}/clone`,
+      {
+        key: "viewer_plus",
+        name: "Viewer plus",
+      },
+      cookie
+    )
     expect(cloned.status, JSON.stringify(cloned.body)).toBe(201)
     expect(cloned.body.data!.key).toBe("viewer_plus")
     expect(cloned.body.data!.permissions.length).toBeGreaterThan(0)
-    const source = await get<PlatformRoleDto>(`/platform-roles/${viewerRoleId}`, cookie)
+    const source = await get<PlatformRoleDto>(
+      `/platform-roles/${viewerRoleId}`,
+      cookie
+    )
     expect(cloned.body.data!.permissions).toEqual(source.body.data!.permissions)
   })
 
   it("refuses to delete a role that is still assigned (ROLE_IN_USE)", async () => {
     const { cookie } = await signInSuperAdmin()
-    const viewer = await inviteAndJoin(cookie, "viewer@avuny.dev", "View Er", ["viewer"])
+    const viewer = await inviteAndJoin(cookie, "viewer@avuny.dev", "View Er", [
+      "viewer",
+    ])
 
     // Built-in lock would win while viewer is held; use a custom role instead.
-    const custom = await post<PlatformRoleDto>("/platform-roles", {
-      key: "temp_role",
-      name: "Temp",
-      permissions: ["read:platform-dashboard"],
-    }, cookie)
+    const custom = await post<PlatformRoleDto>(
+      "/platform-roles",
+      {
+        key: "temp_role",
+        name: "Temp",
+        permissions: ["read:platform-dashboard"],
+      },
+      cookie
+    )
     expect(custom.status, JSON.stringify(custom.body)).toBe(201)
     const assigned = await put(
       `/platform-admins/${viewer.admin.id}/roles`,
@@ -497,38 +656,64 @@ describe("role management (A1-05)", () => {
 
   it("applies PA-R2 to role authoring: no permissions beyond your own", async () => {
     const { cookie } = await signInSuperAdmin()
-    const roleDesigner = await post<PlatformRoleDto>("/platform-roles", {
-      key: "role_designer",
-      name: "Role designer",
-      permissions: ["read:platform-role", "create:platform-role", "update:platform-role"],
-    }, cookie)
+    const roleDesigner = await post<PlatformRoleDto>(
+      "/platform-roles",
+      {
+        key: "role_designer",
+        name: "Role designer",
+        permissions: [
+          "read:platform-role",
+          "create:platform-role",
+          "update:platform-role",
+        ],
+      },
+      cookie
+    )
     expect(roleDesigner.status).toBe(201)
-    const designer = await inviteAndJoin(cookie, "designer@avuny.dev", "Des Igner", [
-      "role_designer",
-    ])
+    const designer = await inviteAndJoin(
+      cookie,
+      "designer@avuny.dev",
+      "Des Igner",
+      ["role_designer"]
+    )
 
     // Cloning super_admin would copy every permission: denied (PA-R2).
     const superRoleId = await roleIdByKey("super_admin")
-    const clonedSuper = await post(`/platform-roles/${superRoleId}/clone`, {
-      key: "super_clone",
-      name: "Super clone",
-    }, designer.cookie)
+    const clonedSuper = await post(
+      `/platform-roles/${superRoleId}/clone`,
+      {
+        key: "super_clone",
+        name: "Super clone",
+      },
+      designer.cookie
+    )
     expect(clonedSuper.status).toBe(403)
     expect(clonedSuper.body.code).toBe(Code.ESCALATION_DENIED)
 
     // Creating a role with a permission the designer does not hold: denied.
-    const overreach = await post("/platform-roles", {
-      key: "overreach",
-      name: "Overreach",
-      permissions: ["read:platform-role", "refund:platform-payment"],
-    }, designer.cookie)
+    const overreach = await post(
+      "/platform-roles",
+      {
+        key: "overreach",
+        name: "Overreach",
+        permissions: ["read:platform-role", "refund:platform-payment"],
+      },
+      designer.cookie
+    )
     expect(overreach.status).toBe(403)
     expect(overreach.body.code).toBe(Code.ESCALATION_DENIED)
 
     // Updating their own role within their permissions: fine.
     const okUpdate = await patch<PlatformRoleDto>(
       `/platform-roles/${roleDesigner.body.data!.id}`,
-      { permissions: ["read:platform-role", "create:platform-role", "update:platform-role", "read:platform-dashboard"] },
+      {
+        permissions: [
+          "read:platform-role",
+          "create:platform-role",
+          "update:platform-role",
+          "read:platform-dashboard",
+        ],
+      },
       designer.cookie
     )
     // read:platform-dashboard is beyond the designer: also denied.
@@ -538,38 +723,54 @@ describe("role management (A1-05)", () => {
 
   it("gates role routes by permission (PA-R7)", async () => {
     const { cookie } = await signInSuperAdmin()
-    const billing = await inviteAndJoin(cookie, "billing@avuny.dev", "Bill Ing", [
-      "billing_admin",
-    ])
+    const billing = await inviteAndJoin(
+      cookie,
+      "billing@avuny.dev",
+      "Bill Ing",
+      ["billing_admin"]
+    )
 
     const denied = await get("/platform-roles", billing.cookie)
     expect(denied.status).toBe(403)
     expect(denied.body.code).toBe(Code.PERMISSION_DENIED)
 
-    const readerRole = await post<PlatformRoleDto>("/platform-roles", {
-      key: "role_reader",
-      name: "Role reader",
-      permissions: ["read:platform-role"],
-    }, cookie)
+    const readerRole = await post<PlatformRoleDto>(
+      "/platform-roles",
+      {
+        key: "role_reader",
+        name: "Role reader",
+        permissions: ["read:platform-role"],
+      },
+      cookie
+    )
     expect(readerRole.status, JSON.stringify(readerRole.body)).toBe(201)
     const reader = await inviteAndJoin(cookie, "reader@avuny.dev", "Read Er", [
       "role_reader",
     ])
-    const listed = await get<PlatformRoleDto[]>("/platform-roles", reader.cookie)
+    const listed = await get<PlatformRoleDto[]>(
+      "/platform-roles",
+      reader.cookie
+    )
     expect(listed.status, JSON.stringify(listed.body)).toBe(200)
     expect(listed.body.data!.map((role) => role.key)).toContain("super_admin")
 
     // Reading without create still cannot create (PA-R7).
-    const createDenied = await post("/platform-roles", {
-      key: "nope",
-      name: "Nope",
-      permissions: [],
-    }, reader.cookie)
+    const createDenied = await post(
+      "/platform-roles",
+      {
+        key: "nope",
+        name: "Nope",
+        permissions: [],
+      },
+      reader.cookie
+    )
     expect(createDenied.status).toBe(403)
     expect(createDenied.body.code).toBe(Code.PERMISSION_DENIED)
 
     // The built-in viewer excludes role management entirely.
-    const viewer = await inviteAndJoin(cookie, "viewer@avuny.dev", "View Er", ["viewer"])
+    const viewer = await inviteAndJoin(cookie, "viewer@avuny.dev", "View Er", [
+      "viewer",
+    ])
     const viewerDenied = await get("/platform-roles", viewer.cookie)
     expect(viewerDenied.status).toBe(403)
     expect(viewerDenied.body.code).toBe(Code.PERMISSION_DENIED)

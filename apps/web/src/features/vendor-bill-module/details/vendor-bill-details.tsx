@@ -14,6 +14,7 @@ import {
   DialogTitle,
 } from "@workspace/ui/components/dialog"
 
+import { useTaxCodes } from "@/features/tax-module/tax-api"
 import { formatMinorAmount } from "../../purchase-order-module/lib/format-money"
 import {
   useDeleteBillMutation,
@@ -21,7 +22,11 @@ import {
   useVendorBill,
   useVendorBillAbilities,
 } from "../vendor-bill-api"
+import { EditBillDialog } from "../edit"
 import { BillPaymentDialog } from "./payment-dialog"
+import { formatQuantity } from "@/lib/format-quantity"
+
+import { AttachmentsPanel } from "../../attachment-module"
 
 type Props = { orgId: string; billId: string; onBack: () => void }
 
@@ -38,10 +43,11 @@ export function VendorBillDetails({ orgId, billId, onBack }: Props) {
   const { t, i18n } = useTranslation("vendor-bill")
   const { t: tp } = useTranslation("vendor-payment")
   const { bill, isLoading } = useVendorBill(orgId, billId)
+  const { codes: taxCodes } = useTaxCodes(orgId)
   const abilities = useVendorBillAbilities(orgId)
   const reverseMutation = useReverseBillMutation(orgId)
   const deleteMutation = useDeleteBillMutation(orgId)
-  const [dialog, setDialog] = useState<"post" | "pay" | "reverse" | "delete" | null>(null)
+  const [dialog, setDialog] = useState<"edit" | "post" | "pay" | "reverse" | "delete" | null>(null)
   const [reason, setReason] = useState("")
   const [error, setError] = useState<string | null>(null)
 
@@ -86,6 +92,9 @@ export function VendorBillDetails({ orgId, billId, onBack }: Props) {
           ) : null}
         </div>
         <div className="flex gap-2">
+          {bill.status === "DRAFT" && abilities.canUpdateBill ? (
+            <Button variant="outline" onClick={() => setDialog("edit")}>{t("ui.edit.open")}</Button>
+          ) : null}
           {bill.status === "DRAFT" && abilities.canPostBill ? <Button onClick={() => setDialog("post")}>{t("ui.post")}</Button> : null}
           {bill.status === "DRAFT" && abilities.canDeleteBill ? (
             <Button variant="outline" onClick={() => setDialog("delete")}>{t("ui.delete")}</Button>
@@ -107,6 +116,13 @@ export function VendorBillDetails({ orgId, billId, onBack }: Props) {
         <Field label={t("ui.dueDate")} value={bill.dueDate} />
         <Field label={t("ui.paymentTerm")} value={bill.paymentTermName} />
         <Field label={t("ui.total")} value={money(bill.total)} />
+        {BigInt(bill.withheldAmount) > 0n ? (
+          <>
+            <Field label={t("ui.withheld")} value={money(bill.withheldAmount)} />
+            <Field label={t("ui.netDue")} value={money(bill.netDue)} />
+          </>
+        ) : null}
+        {bill.taxDate && bill.taxDate !== bill.invoiceDate ? <Field label={t("ui.taxDate")} value={bill.taxDate} /> : null}
         <Field label={t("ui.paid")} value={money(bill.paidAmount)} />
         <Field label={t("ui.outstanding")} value={money(bill.outstandingAmount)} />
         <Field label={t("ui.receivedValue")} value={money(bill.receivedValue)} />
@@ -117,7 +133,7 @@ export function VendorBillDetails({ orgId, billId, onBack }: Props) {
 
       <section className="flex flex-col gap-2">
         <h2 className="text-sm font-semibold">{t("ui.lines")}</h2>
-        <div className="overflow-x-auto rounded-md border">
+        <div className="overflow-x-auto rounded-md border" tabIndex={0} role="region" aria-label={t("ui.lines")}>
           <table className="w-full text-sm">
             <thead className="bg-muted/50 text-xs text-muted-foreground">
               <tr>
@@ -131,9 +147,12 @@ export function VendorBillDetails({ orgId, billId, onBack }: Props) {
                 <tr key={l.id} className="border-t">
                   <td className="px-3 py-2">{l.itemName ?? l.itemId}</td>
                   <td className="px-3 py-2">{l.purchaseReceiptNumber ?? ""}</td>
-                  <td className="px-3 py-2">{l.billedQty} {l.unitSymbol ?? ""}</td>
+                  <td className="px-3 py-2">{formatQuantity(l.billedQty)} {l.unitSymbol ?? ""}</td>
                   <td className="px-3 py-2">{money(l.netAmount)}</td>
-                  <td className="px-3 py-2">{money(l.taxAmount)}</td>
+                  <td className="px-3 py-2" data-testid="line-tax">
+                    {money(l.taxAmount)}
+                    {l.taxCodeId ? ` (${taxCodes.find((c) => c.id === l.taxCodeId)?.code ?? "-"})` : ""}
+                  </td>
                   <td className="px-3 py-2">{money(l.lineTotal)}</td>
                 </tr>
               ))}
@@ -142,6 +161,9 @@ export function VendorBillDetails({ orgId, billId, onBack }: Props) {
         </div>
       </section>
 
+      <AttachmentsPanel orgId={orgId} targetType="vendor_bill" targetId={bill.id} />
+
+      {dialog === "edit" ? <EditBillDialog orgId={orgId} bill={bill} onClose={() => setDialog(null)} /> : null}
       {dialog === "post" || dialog === "pay" ? (
         <BillPaymentDialog
           orgId={orgId}
@@ -161,7 +183,7 @@ export function VendorBillDetails({ orgId, billId, onBack }: Props) {
           <Textarea value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t("ui.reason")} aria-label={t("ui.reason")} />
           <DialogFooter>
             <Button variant="outline" onClick={() => setDialog(null)}>{t("ui.cancel")}</Button>
-            <Button onClick={reverse} disabled={reverseMutation.isPending || !reason.trim()}>{t("ui.reverse")}</Button>
+            <Button loading={reverseMutation.isPending} onClick={reverse} disabled={reverseMutation.isPending || !reason.trim()}>{t("ui.reverse")}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

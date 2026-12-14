@@ -1,6 +1,6 @@
 import type { ColumnDef } from "@tanstack/react-table"
 
-import { formatQuantity } from "../lib/format-quantity"
+import { formatQuantity } from "@/lib/format-quantity"
 import {
   createActionsColumn,
   type RowAction,
@@ -11,6 +11,7 @@ import type { ItemListItemDto } from "../types"
 
 export type ItemColumnsCopy = {
   name: string
+  sku: string
   category: string
   baseUnit: string
   tracking: string
@@ -44,6 +45,16 @@ export function createItemColumns({
       enableSorting: false,
       cell: ({ row }) => (
         <div className="font-medium text-foreground">{row.original.name}</div>
+      ),
+    },
+    {
+      accessorKey: "sku",
+      header: copy.sku,
+      enableSorting: false,
+      cell: ({ row }) => (
+        <span className="font-mono text-xs text-muted-foreground">
+          {row.original.sku ?? "—"}
+        </span>
       ),
     },
     {

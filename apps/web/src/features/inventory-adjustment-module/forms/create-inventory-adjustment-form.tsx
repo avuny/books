@@ -48,7 +48,15 @@ type CreateInventoryAdjustmentFormProps = {
   unitOptionsMap?: Record<string, OptionItem[]> // itemId -> unit options
   batchOptionsMap?: Record<string, OptionItem[]> // itemId -> batch options
   itemBatchTrackedMap?: Record<string, boolean> // itemId -> isBatchTracked
-  stockSnapshots?: Record<string, { systemQuantity: string; snapshotToken: string }>
+  stockSnapshots?: Record<
+    string,
+    {
+      systemQuantity: string
+      snapshotToken: string
+      proposedUnitCost?: string | null
+      batchRequired?: boolean
+    }
+  >
   direction?: "DECREASE" | "INCREASE"
   onDirectionChange?: (dir: "DECREASE" | "INCREASE") => void
   onLineDimensionChange?: (params: {
@@ -186,6 +194,21 @@ export function CreateInventoryAdjustmentForm({
     })
   }, [unitOptionsMap, form])
 
+  // Pre-fill the cost of a gain line with the suggestion, once. The user sees it and confirms it by
+  // saving; the server records it as a confirmed proposal only if it is kept as is (never silent).
+  useEffect(() => {
+    if (currentDirection !== "INCREASE" || !watchedLines) return
+    watchedLines.forEach((line, index) => {
+      if (!line?.itemId || !line.locationId || !line.unitId) return
+      if (line.unitCost || line.proposedUnitCost) return
+      const key = `${line.itemId}:${line.locationId}:${line.unitId}:${line.batchId || ""}`
+      const proposal = stockSnapshots[key]?.proposedUnitCost
+      if (!proposal) return
+      form.setValue(`lines.${index}.unitCost` as const, proposal)
+      form.setValue(`lines.${index}.proposedUnitCost` as const, proposal)
+    })
+  }, [watchedLines, stockSnapshots, currentDirection, form])
+
   // Notify parent of dimension changes to load stock snapshots
   useEffect(() => {
     if (!watchedLines || !watchedWarehouseId) return
@@ -290,7 +313,7 @@ export function CreateInventoryAdjustmentForm({
           />
         </div>
 
-        {/* Reusable Zoho-style Line Items Component */}
+        {/* Reusable Line Items Component */}
         <LineItems
           control={form.control}
           name="lines"
@@ -376,7 +399,7 @@ export function CreateInventoryAdjustmentForm({
                     <SelectField
                       control={form.control}
                       name={`lines.${index}.batchId` as const}
-                      copy={copy.fields.batch}
+                      copy={{ ...copy.fields.batch, required: true }}
                       options={batchOptions}
                       disabled={disabled}
                     />
@@ -387,17 +410,37 @@ export function CreateInventoryAdjustmentForm({
                   <InputField
                     control={form.control}
                     name={`lines.${index}.countedQuantity` as const}
-                    copy={{
-                      label:
-                        currentDirection === "DECREASE"
-                          ? copy.direction.decrease
-                          : copy.direction.increase,
-                      placeholder: "0.0000",
-                    }}
+                    copy={copy.fields.countedQuantity}
                     type="number"
                     disabled={disabled}
                   />
                 </div>
+
+                {currentDirection === "INCREASE" && (
+                  <>
+                    <div className="sm:col-span-3">
+                      <InputField
+                        control={form.control}
+                        name={`lines.${index}.unitCost` as const}
+                        copy={copy.fields.unitCost}
+                        type="text"
+                        disabled={disabled}
+                      />
+                    </div>
+                    {String(lineData?.unitCost ?? "").trim() !== "" &&
+                      Number(lineData?.unitCost) === 0 && (
+                        <div className="sm:col-span-3">
+                          <SelectField
+                            control={form.control}
+                            name={`lines.${index}.zeroCostReason` as const}
+                            copy={copy.fields.zeroCostReason}
+                            options={copy.fields.zeroCostReasons}
+                            disabled={disabled}
+                          />
+                        </div>
+                      )}
+                  </>
+                )}
 
                 <div className="sm:col-span-6">
                   <InputField
@@ -419,11 +462,18 @@ export function CreateInventoryAdjustmentForm({
             const batchId = lineData?.batchId ?? ""
             const key = `${itemId}:${locationId}:${unitId}:${batchId}`
             const snap = stockSnapshots[key]
-            const systemQty = snap?.systemQuantity ?? "0.0000"
-            const enteredQty = Number(lineData?.countedQuantity || 0)
+            const systemQty = Number(snap?.systemQuantity ?? 0)
+            // With a batchRequired snapshot the figure is the location total, not a batch
+            // quantity, so the row labels it as such (#994).
+            const systemQtyLabel = snap?.batchRequired
+              ? copy.fields.systemQuantityLocationTotal
+              : copy.fields.systemQuantity
+            const countedQty = Number(lineData?.countedQuantity || 0)
 
-            const diffNum =
-              currentDirection === "DECREASE" ? -enteredQty : enteredQty
+            // The field holds the counted stock (#1190), so the difference is the count minus the
+            // system quantity, and the row below shows the count that was typed rather than the
+            // balance it produces under the count's own label.
+            const diffNum = countedQty - systemQty
             const formattedDiff =
               diffNum > 0
                 ? `+${diffNum.toFixed(4)}`
@@ -431,20 +481,20 @@ export function CreateInventoryAdjustmentForm({
                   ? diffNum.toFixed(4)
                   : "0.0000"
 
-            const resultingStockNum =
-              currentDirection === "DECREASE"
-                ? Math.max(0, Number(systemQty) - enteredQty)
-                : Number(systemQty) + enteredQty
-
             return (
               <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-muted-foreground">
                 <div className="flex items-center gap-4">
                   <span>
-                    {copy.fields.systemQuantity}:{" "}
+                    {systemQtyLabel}:{" "}
                     <strong className="text-foreground tabular-nums">
-                      {Number(systemQty).toFixed(4)}
+                      {systemQty.toFixed(4)}
                     </strong>
                   </span>
+                  {snap?.batchRequired && (
+                    <span className="text-destructive">
+                      {copy.fields.batchRequired}
+                    </span>
+                  )}
                   <span>
                     {copy.fields.difference}:{" "}
                     <strong
@@ -463,7 +513,7 @@ export function CreateInventoryAdjustmentForm({
                   <span>
                     {copy.fields.countedQuantity.label}:{" "}
                     <strong className="text-foreground tabular-nums">
-                      {resultingStockNum.toFixed(4)}
+                      {countedQty.toFixed(4)}
                     </strong>
                   </span>
                 </div>

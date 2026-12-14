@@ -13,6 +13,7 @@ import { users } from "../user/users.js"
 import { parties } from "../party/parties.js"
 import { items } from "../item/item.js"
 import { units } from "../item/unit.js"
+import { taxCodes, taxRates } from "../tax/tax-codes.js"
 import { journalEntries } from "../accounting/journal-entries.js"
 import { paymentTermMethodEnum, paymentTerms } from "../purchasing/payment-term.js"
 import { salesOrderLines, salesOrders } from "./sales-order.js"
@@ -52,6 +53,10 @@ export const salesInvoices = pgTable(
         discountAmount: money("discount_amount").default(0),
         taxAmount: money("tax_amount").default(0),
         totalAmount: money("total_amount").default(0),
+        /** Tax module: withheld by the customer. Net due is total minus withheld (T11). 0 on legacy invoices. */
+        withheldAmount: money("withheld_amount").default(0),
+        /** Tax module: the tax date of the snapshot (the invoice date). Null on legacy invoices. */
+        taxDate: date("tax_date", { mode: "string" }),
         notes: text("notes"),
         status: salesInvoiceStatusEnum("status").notNull().default("DRAFT"),
         journalEntryId: uuid("journal_entry_id"),
@@ -96,6 +101,7 @@ export const salesInvoices = pgTable(
             sql`${t.subtotalAmount} between 0 and ${sqlNum(SALES_INVOICE_MAX_MINOR_AMOUNT)} and ${t.discountAmount} between 0 and ${sqlNum(SALES_INVOICE_MAX_MINOR_AMOUNT)} and ${t.taxAmount} between 0 and ${sqlNum(SALES_INVOICE_MAX_MINOR_AMOUNT)} and ${t.totalAmount} between 0 and ${sqlNum(SALES_INVOICE_MAX_MINOR_AMOUNT)}`
         ),
         check("ck_sales_invoice_total", sql`${t.totalAmount} = ${t.subtotalAmount} + ${t.taxAmount}`),
+        check("ck_sales_invoice_withheld", sql`${t.withheldAmount} between 0 and ${t.totalAmount}`),
         check("ck_sales_invoice_due_date", sql`${t.dueDate} >= ${t.invoiceDate}`),
         index("ix_sales_invoice_party").on(t.orgId, t.partyId, t.invoiceDate),
         index("ix_sales_invoice_order").on(t.orgId, t.salesOrderId),
@@ -133,6 +139,9 @@ export const salesInvoiceLines = pgTable(
         discountAmount: money("discount_amount").default(0),
         netAmount: money("net_amount").default(0),
         taxRateBps: integer("tax_rate_bps").notNull().default(0),
+        /** Tax module: inherited from the order line. Null means the legacy rate path (T1). */
+        taxCodeId: uuid("tax_code_id"),
+        taxRateVersionId: uuid("tax_rate_version_id"),
         taxAmount: money("tax_amount").default(0),
         lineTotalAmount: money("line_total_amount").default(0),
         ...timestamps(),
@@ -143,6 +152,16 @@ export const salesInvoiceLines = pgTable(
             columns: [t.orgId, t.salesInvoiceId],
             foreignColumns: [salesInvoices.orgId, salesInvoices.id],
         }).onDelete("cascade"),
+        foreignKey({
+            name: "fk_sales_invoice_line_tax_code",
+            columns: [t.orgId, t.taxCodeId],
+            foreignColumns: [taxCodes.orgId, taxCodes.id],
+        }).onDelete("restrict"),
+        foreignKey({
+            name: "fk_sales_invoice_line_tax_rate",
+            columns: [t.orgId, t.taxRateVersionId],
+            foreignColumns: [taxRates.orgId, taxRates.id],
+        }).onDelete("restrict"),
         foreignKey({
             name: "fk_sales_invoice_line_order_line",
             columns: [t.orgId, t.salesOrderLineId],

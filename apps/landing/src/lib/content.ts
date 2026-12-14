@@ -32,7 +32,11 @@ function isKnownType(type: string) {
 /** Build-time load: PLATFORM_API_URL when set, otherwise the sample fixture. */
 export async function loadSnapshot(locale: Locale): Promise<Snapshot> {
   const base = process.env.PLATFORM_API_URL
-  if (!base) return parseSnapshot(fixtures[locale])
+  if (!base) {
+    const raw = fixtures[locale]
+    if (!raw) throw new Error(`[landing] unsupported locale "${locale}"`)
+    return parseSnapshot(raw)
+  }
   const res = await fetch(`${base.replace(/\/$/, "")}/public/site/${locale}`)
   if (!res.ok) throw new Error(`[landing] snapshot fetch failed: ${res.status}`)
   return parseSnapshot(await res.json())

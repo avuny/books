@@ -39,13 +39,34 @@ const MODULES_DIR = path.dirname(fileURLToPath(import.meta.url))
  */
 const INFRA_DIRS = new Set([
   "admin",
+  // Code-owned app catalog snapshots (Business Applications SPEC 5.3): seed-owned
+  // reference data, not a switchable product module.
+  "business-applications",
+  // Shared file attachments (docs/modules/attachments/SPEC.md): a cross-cutting service, gated by its own feature switch.
+  "attachment",
+  "data-exchange",
   "audit",
   "auth",
+  // Platform billing for the organization itself (plans, invoices, transfers), not a switchable product module.
+  "billing",
+  // Read only home page: gates every widget by permission and entitlement itself.
+  "dashboard",
   "geo",
   "messaging",
+  // Owner feature switches (Settings): cross-cutting, gated by entitlements itself.
+  "organization-feature",
+  // Organization module switches (#958): a cross-cutting entitlement switch, like the features above.
+  "organization-module",
   "otp",
   "shared",
   "sidebar",
+  // Mode-aware navigation shell (App Modes SPEC 7): cross-cutting read of
+  // registry + entitlements + permissions, like the sidebar it replaces.
+  "navigation",
+  // Per-mode workspace composition (Business Applications P5, #736): derives one
+  // response from the organization's application assignments, the code-owned
+  // catalog, entitlements and permissions. Owns no data and switches nothing.
+  "workspace",
   "users",
 ])
 
@@ -63,6 +84,83 @@ const DIR_PRODUCT_OVERRIDES: Record<string, readonly ProductModuleKey[]> = {
   // Customers and vendors share tables (SPEC 2.4): the dir serves both the
   // sales and the purchasing product modules.
   party: ["sales", "purchasing"],
+  // Cash and bank accounts are ledger accounts marked for payments (FEATURES-SPEC 5.2).
+  "payment-account": ["accounting"],
+  // CRM activities (issue #238): the dir is named after the domain (lead /
+  // opportunity precedent) while the registry resource is `crm_activity`
+  // (SPEC §8), so the kebab-dir = snake-key mapping cannot find it.
+  activity: ["crm"],
+  // Quick sale (point of sale) is part of the sales product; no registry module of its own yet.
+  "pos-sale": ["sales"],
+  // Org structure (HR 02, issue #465): the dir is named after the
+  // domain while the registry resources are `hr_department`,
+  // `hr_position`, `hr_branch` and `hr_grade`, so the kebab-dir =
+  // snake-key mapping cannot find it. All four resources are hr_core.
+  "org-structure": ["hr_core"],
+  // Attendance (HR 03, issue #466): the dir is named after the domain
+  // while the registry resources are `hr_attendance`, `hr_shift` and
+  // `hr_holiday` (plus the no-sidebar `hr_holiday_calendar`,
+  // `hr_overtime_rule` and `hr_attendance_correction`), so the
+  // kebab-dir = snake-key mapping cannot find it. All of them are
+  // hr_attendance.
+  attendance: ["hr_attendance"],
+  // Leave (HR 04, issue #467): the dir is named after the domain
+  // while the registry resources are `hr_leave_request`, `hr_leave_type`,
+  // `hr_leave_policy` and `hr_leave_ledger`, so the kebab-dir =
+  // snake-key mapping cannot find it. All of them are hr_leave.
+  leave: ["hr_leave"],
+  // Expenses (HR 07, issue #470): the server dir will be named after
+  // the domain while the registry resources are `hr_expense_claim`,
+  // `hr_advance`, `hr_loan` and `hr_expense_category`, so the
+  // kebab-dir = snake-key mapping cannot find it. All of them are
+  // hr_expenses. Added ahead of the server dir so the server phase
+  // lands classified; the test only consults this map for dirs that
+  // exist.
+  expenses: ["hr_expenses"],
+  // Self-service (HR 12, issue #471): the dir is named after the
+  // domain while the registry resource is `hr_self`, so the kebab-dir =
+  // snake-key mapping cannot find it. Its product is hr_self_service.
+  "self-service": ["hr_self_service"],
+  // Recruitment (HR 08, issue #472): the dir is named after the
+  // domain while the registry resources are `hr_job_opening`,
+  // `hr_applicant`, `hr_application`, `hr_interview`,
+  // `hr_interview_feedback` and `hr_offer`, so the kebab-dir =
+  // snake-key mapping cannot find it. All of them are hr_recruitment.
+  recruitment: ["hr_recruitment"],
+  // Onboarding (HR 09, issue #473): the dir is named after the
+  // domain while the registry resources are `hr_checklist_template`,
+  // `hr_checklist_instance` and `hr_final_settlement`, so the
+  // kebab-dir = snake-key mapping cannot find it. All of them are
+  // hr_onboarding.
+  onboarding: ["hr_onboarding"],
+  // Performance (HR 10, issue #474): the dir is named after the
+  // domain while the registry resources are `hr_goal`, `hr_review`
+  // and `hr_review_cycle`, so the kebab-dir = snake-key mapping
+  // cannot find it. All of them are hr_performance.
+  performance: ["hr_performance"],
+  // Training (HR 11, issue #475): the dir is named after the domain
+  // while the registry resources are `hr_course`,
+  // `hr_training_session`, `hr_enrollment` and `hr_certification`,
+  // so the kebab-dir = snake-key mapping cannot find it. All four
+  // resources are hr_training.
+  training: ["hr_training"],
+  // Reports (HR 14, issue #476): the dir is named after the domain
+  // while the registry resource is `hr_report`, so the kebab-dir =
+  // snake-key mapping cannot find it. Its product is hr_reports;
+  // the owning-module edges it imports (hr_core hard, hr_attendance
+  // / hr_leave / hr_training soft) are declared in product-modules.
+  reports: ["hr_reports"],
+  // HR security (issue #464): the shared HR security seam (scope
+  // resolver + sensitive-read audit) used by every HR module; the
+  // registry resource is `hr_scope`, whose product is hr_core, so
+  // the kebab-dir = snake-key mapping cannot find it. Its imports
+  // stay in-product or core: employee is hr_core, role and
+  // activity-log are core.
+  "hr-security": ["hr_core"],
+  // Tax (issue #479): server code exists ahead of its registry module
+  // (plannedModules in PRODUCT_MODULES, SPEC 2.4; the registry entry
+  // lands with the routes PR, docs/modules/tax/REGISTRY.md).
+  tax: ["tax"],
 }
 
 const dirProducts = (dir: string): readonly ProductModuleKey[] => {

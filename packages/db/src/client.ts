@@ -3,6 +3,7 @@ import { drizzle as drizzlePool } from "drizzle-orm/neon-serverless"
 import { neon, neonConfig, Pool } from "@neondatabase/serverless"
 import type { PgDatabase, PgTransaction } from "drizzle-orm/pg-core"
 import * as schema from "./schema/index.js"
+import { dbTimingEnabled, timed } from "./timing.js"
 
 /**
  * Database type backed by Neon's HTTP driver.
@@ -28,6 +29,18 @@ export type Tx = PgTransaction<any, typeof schema, any>
 export const LOCAL_NEON_PROXY_HOST = "db.localtest.me"
 const LOCAL_NEON_PROXY_PORT = 4444
 
+/**
+ * Optional: port of a local WebSocket proxy (wsproxy, see apps/server/docker-compose.test.yml). When
+ * `LOCAL_NEON_WS_PORT` is set, `db.transaction` runs on a real connection (BEGIN, COMMIT, ROLLBACK, row
+ * locks) against the local test database, the same runner production uses. Unset keeps the old
+ * pass-through behaviour.
+ */
+const localWsPort = (): number | undefined => {
+  const raw = typeof process !== "undefined" ? process.env?.LOCAL_NEON_WS_PORT : undefined
+  const port = raw ? Number(raw) : NaN
+  return Number.isInteger(port) && port > 0 ? port : undefined
+}
+
 const isLocalNeonProxy = (connectionString: string): boolean => {
   try {
     return new URL(connectionString).hostname === LOCAL_NEON_PROXY_HOST
@@ -44,6 +57,8 @@ const configureLocalNeonProxy = () => {
   neonConfig.useSecureWebSocket = false
   neonConfig.pipelineTLS = false
   neonConfig.pipelineConnect = false
+  const wsPort = localWsPort()
+  if (wsPort) neonConfig.wsProxy = (host) => `${host}:${wsPort}/v1`
 }
 
 /** Minimal shape of the pool used for transactions, so tests can inject a fake. */
@@ -67,23 +82,31 @@ export const createPoolTransactionRunner =
       drizzlePool(pool as unknown as Pool, { schema }) as unknown as Database
   ): TxRunner =>
   async (run, config) => {
-    const pool = makePool()
-    try {
-      const pooled = wrap(pool)
-      return await (
-        pooled.transaction as unknown as (
-          cb: (tx: Database) => Promise<unknown>,
-          c?: unknown
-        ) => Promise<unknown>
-      ).call(pooled, run as (tx: Database) => Promise<unknown>, config) as never
-    } finally {
-      await pool.end().catch(() => undefined)
-    }
+    // Timing is a no-op unless a request scope is open (see timing.ts, DB_TIMING_LOG=1).
+    return timed("tx", async () => {
+      const pool = makePool()
+      try {
+        const pooled = wrap(pool)
+        return await (
+          pooled.transaction as unknown as (
+            cb: (tx: Database) => Promise<unknown>,
+            c?: unknown
+          ) => Promise<unknown>
+        ).call(pooled, run as (tx: Database) => Promise<unknown>, config) as never
+      } finally {
+        await pool.end().catch(() => undefined)
+      }
+    })
   }
 
 export const createDbClient = (connectionString: string): Database => {
   const local = isLocalNeonProxy(connectionString)
   if (local) configureLocalNeonProxy()
+  // Opt-in per-request timing of each Neon HTTP round trip (DB_TIMING_LOG=1, see timing.ts).
+  if (dbTimingEnabled()) {
+    neonConfig.fetchFunction = (...args: Parameters<typeof fetch>) =>
+      timed("http", () => fetch(...args))
+  }
   const sql = neon(connectionString)
   const db = drizzle(sql, { schema }) as unknown as Database
 
@@ -91,8 +114,9 @@ export const createDbClient = (connectionString: string): Database => {
   // Production: run db.transaction on a real WebSocket connection so a failure
   // rolls everything back. The local test proxy speaks HTTP only, so there the
   // callback runs on the same client with no BEGIN/COMMIT (see docs/TESTING.md).
+  const realLocalTx = local && localWsPort() !== undefined
   db.transaction = (
-    local
+    local && !realLocalTx
       ? async <T>(run: (tx: Database) => Promise<T>): Promise<T> => run(db)
       : createPoolTransactionRunner(
           () => new Pool({ connectionString }) as unknown as TransactionPool

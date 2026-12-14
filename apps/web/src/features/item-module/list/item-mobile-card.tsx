@@ -10,6 +10,7 @@ import type { ItemListItemDto } from "../types"
 export type ItemMobileCardCopy = {
   activeLabel: string
   inactiveLabel: string
+  skuLabel: string
   categoryLabel: string
   baseUnitLabel: string
   /** "Kilogram (kg)" */
@@ -44,6 +45,7 @@ export function ItemMobileCard({
         />
       }
       fields={[
+        ...(item.sku ? [{ label: copy.skuLabel, value: item.sku }] : []),
         { label: copy.categoryLabel, value: item.categoryName },
         { label: copy.baseUnitLabel, value: copy.unitLabel(item.baseUnit) },
       ]}

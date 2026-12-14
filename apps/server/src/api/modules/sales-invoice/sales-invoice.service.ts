@@ -13,6 +13,7 @@ import {
   computeDueDate,
   computeInvoiceLineTax,
   computeInvoiceTotals,
+  computeLineAmounts,
   isPositiveQty,
   mulQty,
   prorateAmount,
@@ -25,6 +26,8 @@ import {
   type CreateSalesInvoiceFromDeliveryInput,
   type CreateSalesInvoiceInput,
   type CreateSalesReceiptInput,
+  type InvoiceableDeliveryLineDto,
+  type InvoiceableOrderLinesDto,
   type SalesReceiptDto,
   type ReverseSalesInvoiceInput,
   type SalesInvoiceDto,
@@ -49,6 +52,8 @@ const message = (code: Err) => salesInvoiceTranslationsEn.errors[code]
 const failWith = (code: Err) => fail({ error: code, msg: message(code) })
 
 /** Thrown inside a posting transaction to roll everything back and report one code. */
+type BuiltLines = { lines: NewInvoiceLine[]; withheld: bigint; snapshot: readonly Record<string, unknown>[] }
+
 class PostingAbort extends Error {
   constructor(readonly code: Err) {
     super(code)
@@ -120,15 +125,16 @@ export function createSalesInvoiceService(deps: SalesInvoiceServiceDeps) {
     orgId: string,
     salesOrderId: string,
     inputs: readonly SalesInvoiceLineInput[],
-    opts: { excludeInvoiceId?: string; lock?: boolean },
+    opts: { excludeInvoiceId?: string; lock?: boolean; taxDate: string },
     tx?: Tx
-  ): Promise<Result<NewInvoiceLine[], Code>> => {
+  ): Promise<Result<BuiltLines, Code>> => {
     if (inputs.length === 0) return failWith(Err.SALES_INVOICE_NO_LINES)
     const ids = inputs.map((i) => i.salesDeliveryLineId)
     if (new Set(ids).size !== ids.length) return failWith(Err.SALES_INVOICE_DUPLICATE_LINES)
     const rows = await repo.loadDeliveryLines(orgId, ids, opts, tx)
     const byId = new Map(rows.map((r) => [r.line.id, r]))
     const built: NewInvoiceLine[] = []
+    const coded: { index: number; lineId: string; amountMinor: bigint; taxCodeId: string }[] = []
     for (const [i, input] of inputs.entries()) {
       const r = byId.get(input.salesDeliveryLineId)
       if (!r) return failWith(Err.SALES_INVOICE_LINE_NOT_FOUND)
@@ -141,7 +147,17 @@ export function createSalesInvoiceService(deps: SalesInvoiceServiceDeps) {
       const net = prorateAmount(String(o.lineNetAmount), baseQty, o.orderedBaseQty)
       const discount = prorateAmount(String(o.discountAmount), baseQty, o.orderedBaseQty)
       const tax = computeInvoiceLineTax(String(net), o.taxRateBps)
+      if (o.taxCodeId) {
+        // The tax module prices the code line. The base is the order line's price basis (gross of any
+        // included tax), pro-rated by the quantity this invoice bills.
+        if (!deps.tax) return failWith(Err.SALES_INVOICE_TAX_REJECTED)
+        const basis = computeLineAmounts(o.orderedQty, String(o.unitPrice), String(o.discountAmount))
+        const amountMinor = prorateAmount(String(basis.gross - basis.discount), baseQty, o.orderedBaseQty)
+        coded.push({ index: i, lineId: String(i + 1), amountMinor, taxCodeId: o.taxCodeId })
+      }
       built.push({
+        taxCodeId: o.taxCodeId ?? null,
+        taxRateVersionId: null,
         lineNo: i + 1,
         salesOrderLineId: o.id,
         salesDeliveryId: r.delivery.id,
@@ -160,35 +176,90 @@ export function createSalesInvoiceService(deps: SalesInvoiceServiceDeps) {
         lineTotalAmount: Number(net + tax),
       })
     }
-    return ok({ data: built })
+    let withheld = 0n
+    let snapshot: readonly Record<string, unknown>[] = []
+    if (coded.length > 0 && deps.tax) {
+      const calc = await deps.tax.calculate(
+        orgId,
+        { taxDate: opts.taxDate, direction: "SALES", lines: coded.map(({ lineId, amountMinor, taxCodeId }) => ({ lineId, amountMinor, taxCodeId })) },
+        tx
+      )
+      if (!calc.ok) return failWith(Err.SALES_INVOICE_TAX_REJECTED)
+      snapshot = calc.snapshot
+      for (const r of calc.lines) {
+        const c = coded.find((x) => x.lineId === r.lineId)!
+        const l = built[c.index]!
+        l.netAmount = Number(r.netMinor)
+        l.taxAmount = Number(r.taxMinor)
+        l.lineTotalAmount = Number(r.grossMinor)
+        l.taxRateVersionId = r.rateVersionId
+        withheld += r.withheldMinor
+      }
+    }
+    return ok({ data: { lines: built, withheld, snapshot } })
   }
 
-  const totalsOf = (lines: readonly NewInvoiceLine[]) => {
+  /** Header amounts. Code lines carry their own tax; legacy lines keep the rate-in-basis-points rounding. */
+  const totalsOf = (lines: readonly NewInvoiceLine[], withheld = 0n) => {
+    const legacy = lines.filter((l) => !l.taxCodeId)
     const t = computeInvoiceTotals(
-      lines.map((l) => ({ netMinor: String(l.netAmount), discountMinor: String(l.discountAmount), taxRateBps: l.taxRateBps ?? 0 }))
+      legacy.map((l) => ({ netMinor: String(l.netAmount), discountMinor: String(l.discountAmount), taxRateBps: l.taxRateBps ?? 0 }))
     )
+    let subtotal = t.subtotal
+    let discount = t.discount
+    let tax = t.tax
+    for (const l of lines.filter((x) => x.taxCodeId)) {
+      subtotal += BigInt(l.netAmount ?? 0)
+      discount += BigInt(l.discountAmount ?? 0)
+      tax += BigInt(l.taxAmount ?? 0)
+    }
     return {
-      subtotalAmount: Number(t.subtotal),
-      discountAmount: Number(t.discount),
-      taxAmount: Number(t.tax),
-      totalAmount: Number(t.total),
+      subtotalAmount: Number(subtotal),
+      discountAmount: Number(discount),
+      taxAmount: Number(tax),
+      totalAmount: Number(subtotal + tax),
+      withheldAmount: Number(withheld),
     }
   }
 
+  class QuotaRefused extends Error {}
+  type Opts = { skipQuota?: boolean }
+
+  /**
+   * Inserts the invoice and, unless it is an internal one (POS sale), its quota unit in one transaction,
+   * so a refused or failed create never consumes quota (DOCUMENT-QUOTAS.md, rule 8).
+   */
   const insertWithNumber = async (
     orgId: string,
     values: Omit<Parameters<typeof repo.insertAggregate>[1], "number">,
-    lines: readonly NewInvoiceLine[]
+    lines: readonly NewInvoiceLine[],
+    opts: Opts = {}
   ): Promise<Result<string, Code>> => {
-    for (let attempt = 0; attempt < 5; attempt++) {
-      const inserted = await repo.insertAggregate(
-        orgId,
-        { ...values, number: formatSalesInvoiceNumber((await repo.maxNumberSuffix(orgId)) + 1) },
-        lines
-      )
-      if (inserted.ok) return ok({ data: inserted.row.id })
+    const attempt = async (t: Tx | undefined): Promise<string | null> => {
+      for (let i = 0; i < 5; i++) {
+        const inserted = await repo.insertAggregate(
+          orgId,
+          { ...values, number: formatSalesInvoiceNumber((await repo.maxNumberSuffix(orgId, t)) + 1) },
+          lines,
+          t
+        )
+        if (inserted.ok) {
+          if (deps.quota && t && !opts.skipQuota) {
+            const q = await deps.quota.consume(t, { orgId, documentId: inserted.row.id })
+            if (!q.ok) throw new QuotaRefused()
+          }
+          return inserted.row.id
+        }
+      }
+      return null
     }
-    return failWith(Err.SALES_INVOICE_NUMBER_TAKEN)
+    try {
+      const id = deps.quota && !opts.skipQuota ? await repo.transaction((t) => attempt(t)) : await attempt(undefined)
+      return id ? ok({ data: id }) : failWith(Err.SALES_INVOICE_NUMBER_TAKEN)
+    } catch (err) {
+      if (err instanceof QuotaRefused) return failWith(Err.SALES_INVOICE_LIMIT_REACHED)
+      throw err
+    }
   }
 
   const createFor = async (
@@ -196,7 +267,8 @@ export function createSalesInvoiceService(deps: SalesInvoiceServiceDeps) {
     orgId: string,
     salesOrderId: string,
     input: { invoiceDate: string; dueDate?: string | null; paymentTermId?: string | null; notes?: string | null },
-    lineInputs: readonly SalesInvoiceLineInput[]
+    lineInputs: readonly SalesInvoiceLineInput[],
+    opts: Opts = {}
   ): Promise<Result<SalesInvoiceDto, Code>> => {
     const order = await repo.findOrder(orgId, salesOrderId)
     if (!order) return failWith(Err.SALES_INVOICE_SALES_ORDER_NOT_FOUND)
@@ -205,7 +277,7 @@ export function createSalesInvoiceService(deps: SalesInvoiceServiceDeps) {
     if (!customer.ok) return failWith(customerErrors[customer.reason])
     const terms = await resolveTerms(orgId, input.invoiceDate, input)
     if (!terms.success) return terms
-    const built = await buildLines(orgId, salesOrderId, lineInputs, {})
+    const built = await buildLines(orgId, salesOrderId, lineInputs, { taxDate: input.invoiceDate })
     if (!built.success) return built
     const { term, dueDate } = terms.data
     const created = await insertWithNumber(
@@ -221,12 +293,14 @@ export function createSalesInvoiceService(deps: SalesInvoiceServiceDeps) {
         paymentTermMethodSnapshot: term?.method ?? null,
         paymentTermDaysSnapshot: term?.days ?? null,
         currency: order.currency,
-        ...totalsOf(built.data),
+        ...totalsOf(built.data.lines, built.data.withheld),
+        taxDate: input.invoiceDate,
         notes: input.notes ?? null,
         status: "DRAFT",
         createdBy: actorId,
       },
-      built.data
+      built.data.lines,
+      opts
     )
     if (!created.success) return created
     await audit(orgId, actorId, SALES_INVOICE_AUDIT_EVENTS.CREATED, created.data)
@@ -239,12 +313,47 @@ export function createSalesInvoiceService(deps: SalesInvoiceServiceDeps) {
       return createFor(actorId, orgId, input.salesOrderId, input, input.lines)
     },
 
+    /**
+     * What is still uninvoiced across all posted deliveries of one order, in each delivery line's own unit.
+     * Reads only; the picker turns a selection into a normal create-invoice request, which re-checks everything.
+     */
+    async listInvoiceableLines(
+      actorId: string,
+      orgId: string,
+      salesOrderId: string
+    ): Promise<Result<InvoiceableOrderLinesDto, Code>> {
+      if (!(await can(actorId, P.CREATE, orgId))) return forbidden()
+      const order = await repo.findOrder(orgId, salesOrderId)
+      if (!order) return failWith(Err.SALES_INVOICE_SALES_ORDER_NOT_FOUND)
+      const rows = await repo.loadOrderForInvoicing(orgId, salesOrderId)
+      const lines: InvoiceableDeliveryLineDto[] = []
+      for (const r of rows) {
+        const left = uninvoicedBaseQty(r)
+        if (!isPositiveQty(left)) continue
+        lines.push({
+          salesDeliveryId: r.delivery.id,
+          salesDeliveryNumber: r.delivery.number,
+          salesDeliveryLineId: r.line.id,
+          lineNo: r.line.lineNo,
+          itemId: r.line.itemId,
+          itemName: r.itemName,
+          unitId: r.line.unitId,
+          unitSymbol: r.unitSymbol,
+          deliveredQuantity: r.line.quantity,
+          uninvoicedQuantity:
+            cmpQty(left, r.line.baseQuantity) === 0 ? r.line.quantity : mulQty(left, divFactor(r.line.baseUnitFactorSnapshot)),
+        })
+      }
+      return ok({ data: { salesOrderId: order.id, salesOrderNumber: order.number, currency: order.currency, lines } })
+    },
+
     /** Invoices what is still uninvoiced on one posted delivery, at the order's agreed prices. */
     async createFromDelivery(
       actorId: string,
       orgId: string,
       deliveryId: string,
-      input: CreateSalesInvoiceFromDeliveryInput
+      input: CreateSalesInvoiceFromDeliveryInput,
+      opts: Opts = {}
     ): Promise<Result<SalesInvoiceDto, Code>> {
       if (!(await can(actorId, P.CREATE, orgId))) return forbidden()
       const rows = await repo.loadDeliveryForInvoicing(orgId, deliveryId)
@@ -261,7 +370,7 @@ export function createSalesInvoiceService(deps: SalesInvoiceServiceDeps) {
         lines.push({ salesDeliveryLineId: r.line.id, quantity })
       }
       if (lines.length === 0) return failWith(Err.SALES_INVOICE_NOTHING_TO_INVOICE)
-      return createFor(actorId, orgId, first.delivery.salesOrderId, input, lines)
+      return createFor(actorId, orgId, first.delivery.salesOrderId, input, lines, opts)
     },
 
     /**
@@ -289,7 +398,10 @@ export function createSalesInvoiceService(deps: SalesInvoiceServiceDeps) {
       }
       const invoice = posted.data
       const rollback = async () => {
-        await this.reverse(actorId, orgId, invoice.id, { reason: "Sales receipt payment failed" })
+        const reversed = await this.reverse(actorId, orgId, invoice.id, { reason: "Sales receipt payment failed" })
+        // A failed reversal leaves a POSTED unpaid invoice behind, so surface that failure
+        // instead of the receipt-payment code, whose message says the invoice was reversed.
+        if (!reversed.success) return reversed
         return failWith(Err.SALES_INVOICE_RECEIPT_PAYMENT_FAILED)
       }
       const draft = await payments.create(actorId, orgId, {
@@ -298,8 +410,8 @@ export function createSalesInvoiceService(deps: SalesInvoiceServiceDeps) {
         method: input.method,
         referenceNumber: input.referenceNumber ?? null,
         notes: `Sales receipt ${invoice.number}`,
-        allocations: [{ salesInvoiceId: invoice.id, amountMinor: invoice.total }],
-      })
+        allocations: [{ salesInvoiceId: invoice.id, amountMinor: invoice.netDue }],
+      }, { skipQuota: true })
       if (!draft.success) return rollback()
       const paid = await payments.post(actorId, orgId, draft.data.id)
       if (!paid.success) {
@@ -381,10 +493,10 @@ export function createSalesInvoiceService(deps: SalesInvoiceServiceDeps) {
       }
       let newLines: NewInvoiceLine[] | null = null
       if (input.lines) {
-        const built = await buildLines(orgId, current.row.salesOrderId, input.lines, { excludeInvoiceId: id })
+        const built = await buildLines(orgId, current.row.salesOrderId, input.lines, { excludeInvoiceId: id, taxDate: invoiceDate })
         if (!built.success) return built
-        newLines = built.data
-        Object.assign(patch, totalsOf(newLines))
+        newLines = built.data.lines
+        Object.assign(patch, totalsOf(newLines, built.data.withheld), { taxDate: invoiceDate })
       }
 
       await repo.transaction(async (tx) => {
@@ -430,11 +542,11 @@ export function createSalesInvoiceService(deps: SalesInvoiceServiceDeps) {
             orgId,
             current.row.salesOrderId,
             current.lines.map((l) => ({ salesDeliveryLineId: l.salesDeliveryLineId, quantity: l.quantity, description: l.description })),
-            { excludeInvoiceId: id, lock: true },
+            { excludeInvoiceId: id, lock: true, taxDate: current.row.invoiceDate },
             tx
           )
           if (!built.success) throw new PostingAbort(built.error as Err)
-          const totals = totalsOf(built.data)
+          const totals = totalsOf(built.data.lines, built.data.withheld)
           if (totals.subtotalAmount + totals.discountAmount <= 0) throw new PostingAbort(Err.SALES_INVOICE_POSTING_FAILED)
 
           const journal = await deps.accounting.postBusinessEvent(
@@ -445,6 +557,7 @@ export function createSalesInvoiceService(deps: SalesInvoiceServiceDeps) {
               grossRevenueMinor: String(totals.subtotalAmount + totals.discountAmount),
               discountMinor: String(totals.discountAmount),
               taxMinor: String(totals.taxAmount),
+              withheldMinor: String(totals.withheldAmount),
               settlement: "receivable",
               sourceId: current.row.id,
               sourceRef: current.row.number,
@@ -457,17 +570,24 @@ export function createSalesInvoiceService(deps: SalesInvoiceServiceDeps) {
           // Order line counters: invoiced base quantity grows by what this invoice bills.
           const orderLines = await deps.orders.lockLines(orgId, current.row.salesOrderId, tx)
           for (const ol of orderLines) {
-            const billed = built.data.filter((l) => l.salesOrderLineId === ol.id)
+            const billed = built.data.lines.filter((l) => l.salesOrderLineId === ol.id)
             if (billed.length === 0) continue
             const add = billed.reduce((s, l) => addQty(s, l.baseQuantity as string), "0")
             await deps.orders.setLineCounters(orgId, ol.id, { invoicedBaseQty: addQty(ol.invoicedBaseQty, add) }, tx)
           }
 
-          await repo.replaceLines(orgId, id, built.data, tx)
+          const inserted = await repo.replaceLines(orgId, id, built.data.lines, tx)
+          if (built.data.snapshot.length > 0 && deps.tax) {
+            // Tax module T5/T12: the immutable snapshot is written with the posting, keyed by the real line ids.
+            const idByNo = new Map(inserted.map((r) => [String(r.lineNo), r.id]))
+            const rows = built.data.snapshot.map((row) => ({ ...row, lineId: idByNo.get(String(row.lineId)) }))
+            const written = await deps.tax.writeSnapshot(orgId, id, rows, tx)
+            if (!written.ok) throw new PostingAbort(Err.SALES_INVOICE_TAX_REJECTED)
+          }
           await repo.updateHeader(
             orgId,
             id,
-            { ...totals, status: "POSTED", postedAt: new Date(), postedBy: actorId, journalEntryId: journal.data.id },
+            { ...totals, taxDate: current.row.invoiceDate, status: "POSTED", postedAt: new Date(), postedBy: actorId, journalEntryId: journal.data.id },
             tx
           )
         })

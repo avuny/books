@@ -66,13 +66,21 @@ export const envSchema = z
     VERIFICATION_TOKEN_TTL: duration("15m"),
 
     // Passwords and OTP
-    BCRYPT_ROUNDS: z.coerce.number().int().min(4).max(31).default(12),
+    BCRYPT_ROUNDS: z.coerce.number().int().min(4).max(31).default(10),
     OTP_SECRET: z.string().min(32),
     OTP_TTL: duration("10m"),
     OTP_MAX_ATTEMPTS: z.coerce.number().int().min(1).default(5),
     OTP_RESEND_COOLDOWN: duration("60s"),
     OTP_MAX_SENDS_PER_HOUR: z.coerce.number().int().min(1).default(5),
     OTP_MAX_SENDS_PER_IP_PER_HOUR: z.coerce.number().int().min(1).default(20),
+    // Optional in the shape and required in production by assertProductionSecrets below: a POS PIN
+    // hashed without the server pepper would be weaker than the design says it is, so a deployed
+    // server must refuse to boot without it (#708 review ask). Development and test environments do
+    // not carry the secret, and the POS PIN path refuses loudly on its own when it is missing.
+    POS_PIN_PEPPER: z.string().min(32).optional(),
+    // Bumped by an operator when the pepper secret is rotated; stored with every hash so a rotated
+    // pepper reports itself instead of reading as a wrong PIN.
+    POS_PIN_PEPPER_VERSION: z.coerce.number().int().min(1).default(1),
 
     // Sign-in throttling
     SIGNIN_MAX_FAILURES_PER_IDENTIFIER: z.coerce
@@ -99,6 +107,19 @@ export const envSchema = z
     TRUSTED_PROXY_IP_HEADER: z.string().default("x-forwarded-for"),
 
     // Background work
+    // Rollout switch for the API module gate (module-gate.ts). "off" lets every module route through.
+    API_MODULE_GATE: z.enum(["on", "off"]).default("on"),
+    // Export file storage (docs/modules/import-export/storage.md). All four of the first group together turn on S3
+    // storage; none set means files stay in the database. Secrets belong in `wrangler secret put`, not in git.
+    S3_ENDPOINT: z.string().optional(),
+    S3_BUCKET: z.string().optional(),
+    S3_REGION: z.string().optional(),
+    S3_ACCESS_KEY_ID: z.string().optional(),
+    S3_SECRET_ACCESS_KEY: z.string().optional(),
+    S3_PATH_STYLE: z.string().optional(),
+    S3_SIGN_PAYLOAD: z.string().optional(),
+    S3_MAX_CHUNKS_PER_FILE: z.string().optional(),
+
     BACKGROUND_RUNNER: z.enum(["waituntil", "node", "inline"]).default("node"),
 
     // Avatar / storage
@@ -108,6 +129,37 @@ export const envSchema = z
     STORAGE_ACCESS_KEY: z.string().optional(),
     STORAGE_SECRET_KEY: z.string().optional(),
     STORAGE_PUBLIC_BASE_URL: z.string().optional(),
+
+    // Offline sync — PowerSync live sync (Phase 3). RS256 by
+    // default: the private JWK signs tokens, the public JWK is
+    // published to PowerSync as JWKS (Cloud dashboard or
+    // self-hosted service.yaml). Without a key the token endpoint
+    // reports SYNC_POWERSYNC_NOT_CONFIGURED and the phone uses
+    // checkpoint pull. The signing key must never leave the
+    // server; the endpoint is the PowerSync URL the phone
+    // connects to (null when the app's own config applies).
+    // POWERSYNC_PRIVATE_KEY (HS256 shared secret) is the dev-only
+    // fallback: it signs only when POWERSYNC_SIGNING_MODE=hs256
+    // AND ALLOW_DEV_POWERSYNC_AUTH=true; production refuses HS256
+    // at startup (see the superRefine below). The audience is one
+    // shared value for Cloud and self-hosted — never the endpoint
+    // URL, which changes per deployment.
+    POWERSYNC_PRIVATE_KEY: z.string().optional(),
+    POWERSYNC_PRIVATE_KEY_JWK: z.string().optional(),
+    POWERSYNC_KID: z.string().optional(),
+    POWERSYNC_AUDIENCE: z.string().min(1).default("avuny-powersync"),
+    POWERSYNC_SIGNING_MODE: z.enum(["rs256", "hs256"]).default("rs256"),
+    POWERSYNC_TOKEN_TTL_SECONDS: z.coerce
+      .number()
+      .int()
+      .min(60)
+      .max(3600)
+      .default(900),
+    ALLOW_DEV_POWERSYNC_AUTH: z
+      .enum(["true", "false"])
+      .default("false")
+      .transform((value) => value === "true"),
+    POWERSYNC_ENDPOINT: z.string().optional(),
 
     // Delivery — email
     RESEND_API_KEY: z.string(),
@@ -157,6 +209,56 @@ export const envSchema = z
         message: "CORS_ORIGINS must be set when COOKIE_SAMESITE=none",
       })
     }
+
+    // PowerSync signing: HS256 is dev-only. Production refuses it
+    // unless the explicit dev opt-in is set (fail closed — a
+    // production server must never mint HS256 tokens by accident).
+    if (
+      data.NODE_ENV === "production" &&
+      data.POWERSYNC_SIGNING_MODE === "hs256" &&
+      !data.ALLOW_DEV_POWERSYNC_AUTH
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["POWERSYNC_SIGNING_MODE"],
+        message:
+          "POWERSYNC_SIGNING_MODE=hs256 is not allowed in production (dev-only). Use rs256, or set ALLOW_DEV_POWERSYNC_AUTH=true explicitly for local development only",
+      })
+    }
+
+    // A configured RS256 private key must be a usable RSA private
+    // JWK, and it must have a kid — otherwise the server would
+    // start but mint tokens PowerSync cannot verify.
+    if (data.POWERSYNC_PRIVATE_KEY_JWK !== undefined) {
+      let jwk: unknown
+      try {
+        jwk = JSON.parse(data.POWERSYNC_PRIVATE_KEY_JWK)
+      } catch {
+        jwk = null
+      }
+      const usable =
+        typeof jwk === "object" &&
+        jwk !== null &&
+        (jwk as { kty?: unknown }).kty === "RSA" &&
+        typeof (jwk as { n?: unknown }).n === "string" &&
+        typeof (jwk as { e?: unknown }).e === "string" &&
+        typeof (jwk as { d?: unknown }).d === "string"
+      if (!usable) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["POWERSYNC_PRIVATE_KEY_JWK"],
+          message:
+            "POWERSYNC_PRIVATE_KEY_JWK must be an RSA private JWK (JSON with kty RSA and n, e, d)",
+        })
+      } else if (!data.POWERSYNC_KID) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["POWERSYNC_KID"],
+          message:
+            "POWERSYNC_KID is required when POWERSYNC_PRIVATE_KEY_JWK is set (kid scheme powersync-<yyyy>-<nn>)",
+        })
+      }
+    }
   })
 
 /**
@@ -192,6 +294,25 @@ export function loadConfig(env: unknown) {
 }
 
 export type AppConfig = ReturnType<typeof loadConfig>
+
+/**
+ * A production deployment must not hash POS PINs without the server pepper (#708 review ask): the
+ * hash would be weaker than the design says it is, and every verification would fail later instead
+ * of at boot. Called from both entry points; test and development environments do not carry the
+ * secret, and the POS PIN path throws a named error if it is reached without one.
+ */
+export function assertProductionSecrets(
+  env: Record<string, string | undefined> = process.env
+): void {
+  // Read the raw environment on purpose: this runs at module load in both entry points, and going
+  // through the parsed config would validate the whole schema during the build-time OpenAPI
+  // generator, which has no runtime secrets (#708).
+  if (env.NODE_ENV === "production" && env.POS_PIN_PEPPER === undefined) {
+    throw new Error(
+      "POS_PIN_PEPPER must be set in production (at least 32 bytes): POS PIN credentials cannot be created or verified without it"
+    )
+  }
+}
 
 /**
  * Default configuration singleton.

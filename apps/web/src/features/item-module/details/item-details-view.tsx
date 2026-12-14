@@ -13,6 +13,7 @@ import {
 
 import { ItemStatusBadge, ItemTrackingBadges } from "../components"
 import { trimDecimal } from "../../unit-collection-module/lib"
+import { reorderPointText } from "./reorder-point"
 import type { ItemDto } from "../types"
 import { ItemInventoryTab } from "./item-inventory-tab"
 import { ItemStockMovementsTab } from "./item-stock-movements-tab"
@@ -29,6 +30,8 @@ export type ItemDetailsViewCopy = {
   batchLabel: string
   expiryLabel: string
   categoryLabel: string
+  skuLabel: string
+  barcodeLabel: string
   baseUnitLabel: string
   valuationLabel: string
   reorderPointLabel: string
@@ -52,6 +55,8 @@ export type ItemDetailsViewCopy = {
 }
 
 export interface ItemDetailsViewProps {
+  /** Extra sections appended to the overview tab (e.g. bill-of-materials panels). */
+  overviewExtra?: React.ReactNode
   orgId: string
   item: ItemDto | null
   isLoading: boolean
@@ -82,6 +87,7 @@ export function ItemDetailsView({
   updatedAt,
   onBack,
   editAction,
+  overviewExtra,
 }: ItemDetailsViewProps) {
   const unitText = (u: { name: string; symbol: string | null }) =>
     u.symbol ? `${u.name} (${u.symbol})` : u.name
@@ -156,6 +162,22 @@ export function ItemDetailsView({
 
             <TabsContent value="overview" className="space-y-6">
               <dl className="grid grid-cols-1 gap-4 text-sm sm:grid-cols-3">
+                {item.sku ? (
+                  <div>
+                    <dt className="text-xs text-muted-foreground">
+                      {copy.skuLabel}
+                    </dt>
+                    <dd className="font-mono text-foreground">{item.sku}</dd>
+                  </div>
+                ) : null}
+                {item.barcode ? (
+                  <div>
+                    <dt className="text-xs text-muted-foreground">
+                      {copy.barcodeLabel}
+                    </dt>
+                    <dd className="font-mono text-foreground">{item.barcode}</dd>
+                  </div>
+                ) : null}
                 <div>
                   <dt className="text-xs text-muted-foreground">
                     {copy.categoryLabel}
@@ -198,7 +220,7 @@ export function ItemDetailsView({
                       {copy.reorderPointLabel}
                     </dt>
                     <dd className="text-foreground tabular-nums">
-                      {item.reorderPoint ?? copy.noneLabel}
+                      {reorderPointText(item.reorderPoint, copy.noneLabel)}
                     </dd>
                   </div>
                   <div>
@@ -280,6 +302,7 @@ export function ItemDetailsView({
                   ) : null}
                 </div>
               </section>
+              {overviewExtra}
             </TabsContent>
 
             <TabsContent value="inventory" className="pt-2">

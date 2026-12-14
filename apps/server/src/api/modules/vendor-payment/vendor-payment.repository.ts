@@ -1,5 +1,5 @@
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm"
-import { parties, vendorBills, vendorPaymentAllocations, vendorPayments, type DB, type Tx } from "@avuny/db"
+import { parties, supplierCreditNoteAllocations, supplierCreditNotes, vendorBills, vendorPaymentAllocations, vendorPayments, type DB, type Tx } from "@avuny/db"
 import { isUniqueViolation } from "../shared/pg-errors.js"
 import type { PayableBill, VendorPaymentRepository } from "./vendor-payment.types.js"
 
@@ -156,7 +156,23 @@ export function createVendorPaymentRepository({ db }: { db: DB }): VendorPayment
         )
         .groupBy(vendorPaymentAllocations.vendorBillId)
       const byBill = new Map(paid.map((p) => [p.billId, Number(p.amount)]))
-      return bills.map((bill): PayableBill => ({ bill, paidAmount: byBill.get(bill.id) ?? 0 }))
+      const credited = await exec
+        .select({ billId: supplierCreditNoteAllocations.vendorBillId, amount: sql<string>`coalesce(sum(${supplierCreditNoteAllocations.allocatedAmount}), 0)::text` })
+        .from(supplierCreditNoteAllocations)
+        .innerJoin(
+          supplierCreditNotes,
+          and(eq(supplierCreditNotes.orgId, supplierCreditNoteAllocations.orgId), eq(supplierCreditNotes.id, supplierCreditNoteAllocations.supplierCreditNoteId))
+        )
+        .where(
+          and(
+            eq(supplierCreditNoteAllocations.orgId, orgId),
+            inArray(supplierCreditNoteAllocations.vendorBillId, [...billIds]),
+            eq(supplierCreditNotes.status, "POSTED")
+          )
+        )
+        .groupBy(supplierCreditNoteAllocations.vendorBillId)
+      const creditedByBill = new Map(credited.map((p) => [p.billId, Number(p.amount)]))
+      return bills.map((bill): PayableBill => ({ bill, paidAmount: byBill.get(bill.id) ?? 0, creditedAmount: creditedByBill.get(bill.id) ?? 0 }))
     },
   }
 }

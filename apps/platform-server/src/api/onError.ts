@@ -15,7 +15,9 @@ export const onError: ErrorHandler = (err, c) => {
       success: false,
       type: "server",
       code: "SERVER_ERROR",
-      message: err.message || "Internal server error",
+      // The body never carries the error text: a database message can quote a row value or a
+      // constraint name. The detail stays in the log above (AC26, and the same rule as the API app).
+      message: "Internal server error",
     },
     500
   )

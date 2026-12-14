@@ -5,8 +5,16 @@ import { globalErrorResponses, ok } from "@avuny/utils"
 import { PlatformAuthErrorCode as Code } from "@avuny/contracts/platform-admin"
 import { platformAuthErrorsHttpMap as errors } from "../platform-auth.errors.js"
 import { logout } from "../platform-auth.service.js"
-import { clearSessionCookie, getRequestContext } from "../platform-auth.middleware.js"
-import { honoPath, jsonError, jsonOk, type PlatformAuthRouteDeps } from "./_shared.js"
+import {
+  clearSessionCookie,
+  getRequestContext,
+} from "../platform-auth.middleware.js"
+import {
+  honoPath,
+  jsonError,
+  jsonOk,
+  type PlatformAuthRouteDeps,
+} from "./_shared.js"
 
 const errorMap = { [Code.UNAUTHENTICATED]: errors.UNAUTHENTICATED }
 

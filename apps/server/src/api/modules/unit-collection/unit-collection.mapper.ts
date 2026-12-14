@@ -37,7 +37,8 @@ export function toCollectionListItemDto(row: CollectionListRow): UnitCollectionL
 export function toCollectionDto(
   collection: UnitCollection,
   records: readonly CollectionUnitRecord[],
-  itemCount: number
+  itemCount: number,
+  isLocked: boolean
 ): UnitCollectionDto {
   const isBase = (r: CollectionUnitRecord) => r.unit.id === collection.baseUnitId
   const sorted = [...records].sort(
@@ -54,6 +55,7 @@ export function toCollectionDto(
       isBase: isBase(r),
     })),
     itemCount,
+    isLocked,
     createdAt: collection.createdAt.toISOString(),
     updatedAt: collection.updatedAt.toISOString(),
   }

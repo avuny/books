@@ -29,6 +29,8 @@ const rawErrorMap = {
   CUSTOMER_PAYMENT_AMOUNT_NOT_POSITIVE: errors.CUSTOMER_PAYMENT_AMOUNT_NOT_POSITIVE,
   CUSTOMER_PAYMENT_EXCEEDS_OUTSTANDING: errors.CUSTOMER_PAYMENT_EXCEEDS_OUTSTANDING,
   CUSTOMER_PAYMENT_NUMBER_TAKEN: errors.CUSTOMER_PAYMENT_NUMBER_TAKEN,
+  CUSTOMER_PAYMENT_LIMIT_REACHED: errors.CUSTOMER_PAYMENT_LIMIT_REACHED,
+  CUSTOMER_PAYMENT_PAYMENT_ACCOUNT_INVALID: errors.CUSTOMER_PAYMENT_PAYMENT_ACCOUNT_INVALID,
 } as const
 
 const errorMap = rawErrorMap as unknown as Record<Code | RoleErrorCode, (typeof rawErrorMap)[keyof typeof rawErrorMap]>
@@ -53,7 +55,7 @@ export const createCustomerPaymentRoute = ({
     },
     responses: {
       201: jsonOk("Create a draft customer payment", CustomerPaymentDtoSchema),
-      403: jsonError("Forbidden", [RoleErrorCode.ROLE_PERMISSION_DENIED]),
+      403: jsonError("Forbidden", [RoleErrorCode.ROLE_PERMISSION_DENIED, Code.CUSTOMER_PAYMENT_LIMIT_REACHED]),
       404: jsonError("Not found", [
         Code.CUSTOMER_PAYMENT_CUSTOMER_NOT_FOUND,
         Code.CUSTOMER_PAYMENT_INVOICE_NOT_FOUND,
@@ -70,6 +72,7 @@ export const createCustomerPaymentRoute = ({
         Code.CUSTOMER_PAYMENT_DUPLICATE_INVOICES,
         Code.CUSTOMER_PAYMENT_INVOICE_CUSTOMER_MISMATCH,
         Code.CUSTOMER_PAYMENT_AMOUNT_NOT_POSITIVE,
+        Code.CUSTOMER_PAYMENT_PAYMENT_ACCOUNT_INVALID,
       ]),
       ...globalErrorResponses,
     },

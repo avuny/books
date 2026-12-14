@@ -6,6 +6,7 @@ import { cn } from "cn"
 
 import { Button } from "@workspace/ui/components/button"
 import { XIcon } from "lucide-react"
+import { useUiLabels } from "@workspace/ui/providers/ui-labels-provider"
 
 function Dialog({ ...props }: DialogPrimitive.Root.Props) {
   return <DialogPrimitive.Root data-slot="dialog" {...props} />
@@ -47,6 +48,7 @@ function DialogContent({
 }: DialogPrimitive.Popup.Props & {
   showCloseButton?: boolean
 }) {
+  const { closeLabel } = useUiLabels()
   return (
     <DialogPortal>
       <DialogOverlay />
@@ -65,13 +67,13 @@ function DialogContent({
             render={
               <Button
                 variant="ghost"
-                className="absolute top-2 right-2"
+                className="absolute top-2 end-2"
                 size="icon-sm"
               />
             }
           >
             <XIcon />
-            <span className="sr-only">Close</span>
+            <span className="sr-only">{closeLabel}</span>
           </DialogPrimitive.Close>
         )}
       </DialogPrimitive.Popup>

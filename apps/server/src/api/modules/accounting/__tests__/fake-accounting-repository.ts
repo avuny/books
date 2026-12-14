@@ -112,6 +112,13 @@ export function createFakeAccountingRepository(): FakeAccountingRepository {
     async findAccountById(orgId, id) {
       return state.accounts.find((a) => a.orgId === orgId && a.id === id) ?? null
     },
+    async findAccountByCode(orgId, code) {
+      return state.accounts.find((a) => a.orgId === orgId && a.code.toLowerCase() === code.trim().toLowerCase()) ?? null
+    },
+    async findPaymentAccountKind() {
+      return null
+    },
+
     async findAccountsByIds(orgId, ids) {
       return state.accounts.filter((a) => a.orgId === orgId && ids.includes(a.id))
     },
@@ -190,6 +197,7 @@ export function createFakeAccountingRepository(): FakeAccountingRepository {
         hasChildren: state.accounts.some((a) => a.orgId === orgId && a.parentId === id),
         hasLines: state.lines.some((l) => l.orgId === orgId && l.accountId === id),
         isMapped: state.mappings.some((m) => m.orgId === orgId && m.accountId === id),
+        isPaymentAccount: false,
       }
     },
 
@@ -351,8 +359,8 @@ export function createFakeAccountingRepository(): FakeAccountingRepository {
           lineDescription: line.description,
           sourceType: entry.sourceType,
           sourceRef: entry.sourceRef,
-          debit: line.debit,
-          credit: line.credit,
+          debit: String(line.debit),
+          credit: String(line.credit),
         }))
     },
     async sumLedgerPrefix(orgId, f, rowCount) {

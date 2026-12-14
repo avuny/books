@@ -1,4 +1,6 @@
 import { ok, fail } from "@avuny/utils"
+import { recomputeEntitlements } from "@avuny/entitlements"
+import type { Tx } from "@avuny/db"
 import {
   ActivityLogAction,
   OrganizationErrorCode as Err,
@@ -9,9 +11,13 @@ import {
   type UpdateOrganizationInput,
   type PermissionKey,
 } from "@avuny/contracts"
-import { isUniqueViolation } from "./organization.repository.js"
+import {
+  isUniqueViolation,
+  referenceMissingField,
+} from "./organization.repository.js"
 import { toOrganizationDto } from "./organization.mapper.js"
 import { seedInventoryDefaults } from "../warehouse/warehouse.defaults.js"
+import { seedUnitConversionDefaults } from "../unit-conversion/unit-conversion.seed.js"
 import type { OrganizationServiceDeps } from "./organization.types.js"
 
 export type {
@@ -34,6 +40,16 @@ const cacheKey = (id: string) => `organization:${id}`
 const clamp = (n: number, min: number, max: number) =>
   Math.min(Math.max(n, min), max)
 
+/**
+ * Defaults every new organization gets: inventory defaults, then its first entitlement snapshot
+ * (R8: an organization always has one; with no subscription it resolves to Free).
+ */
+const seedOrganizationDefaults = async (tx: Tx, orgId: string) => {
+  await seedInventoryDefaults(tx, orgId)
+  await seedUnitConversionDefaults(tx, orgId)
+  await recomputeEntitlements(tx, orgId, { cause: "organization_created" })
+}
+
 /* ---------- service ---------- */
 
 export const createOrganizationService = ({
@@ -42,7 +58,7 @@ export const createOrganizationService = ({
   cache,
   activityLog,
   limits,
-  seedDefaults = seedInventoryDefaults,
+  seedDefaults = seedOrganizationDefaults,
 }: OrganizationServiceDeps) => {
   const can = (
     userId: string,
@@ -90,7 +106,11 @@ export const createOrganizationService = ({
             })
           }
           if (
-            await repo.existsOwnedByName({ ownerId: actorId, name: data.name, tx })
+            await repo.existsOwnedByName({
+              ownerId: actorId,
+              name: data.name,
+              tx,
+            })
           ) {
             return nameTaken()
           }
@@ -127,6 +147,15 @@ export const createOrganizationService = ({
             msg: "This organization code is already taken",
           })
         }
+        // A missing geo reference row (unseeded currencies/countries/timezones) is a
+        // 422 naming the field, not a bare 500 (#1455).
+        const referenceField = referenceMissingField(err)
+        if (referenceField) {
+          return fail({
+            error: Err.ORGANIZATION_REFERENCE_MISSING,
+            msg: `The ${referenceField} reference does not exist; the reference data may not be seeded in this environment`,
+          })
+        }
         throw err
       }
     },
@@ -136,12 +165,17 @@ export const createOrganizationService = ({
 
       const name = input.name?.trim()
 
-      const result = await repo.transaction(async (tx) => {
+      let result
+      try {
+        result = await repo.transaction(async (tx) => {
         const current = await repo.findById({ id, tx })
         if (!current) return notFound()
 
         // Only a real rename needs the lock + uniqueness check (case-only changes are fine).
-        if (name !== undefined && name.toLowerCase() !== current.name.toLowerCase()) {
+        if (
+          name !== undefined &&
+          name.toLowerCase() !== current.name.toLowerCase()
+        ) {
           await repo.lockOwner({ ownerId: current.ownerId, tx })
           if (
             await repo.existsOwnedByName({
@@ -172,11 +206,23 @@ export const createOrganizationService = ({
           },
           { tx }
         )
-        return ok({
-          data: toOrganizationDto(updated),
-          msg: "Organization updated successfully",
+          return ok({
+            data: toOrganizationDto(updated),
+            msg: "Organization updated successfully",
+          })
         })
-      })
+      } catch (err) {
+        // Same reference-table guard as create (#1455): a currency/country/timezone
+        // value with no seeded reference row is a 422 naming the field, not a 500.
+        const referenceField = referenceMissingField(err)
+        if (referenceField) {
+          return fail({
+            error: Err.ORGANIZATION_REFERENCE_MISSING,
+            msg: `The ${referenceField} reference does not exist; the reference data may not be seeded in this environment`,
+          })
+        }
+        throw err
+      }
 
       await cache.del(cacheKey(id)) // after commit; harmless when the update failed
       return result
@@ -234,7 +280,11 @@ export const createOrganizationService = ({
       userId: string,
       query: OrganizationListQuery & { page?: number; pageSize?: number } = {}
     ) {
-      const pageSize = clamp(query.pageSize ?? DEFAULT_PAGE_SIZE, 1, MAX_PAGE_SIZE)
+      const pageSize = clamp(
+        query.pageSize ?? DEFAULT_PAGE_SIZE,
+        1,
+        MAX_PAGE_SIZE
+      )
       const page = Math.max(query.page ?? 1, 1)
 
       const { items, total } = await repo.listPage({

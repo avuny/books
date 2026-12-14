@@ -48,6 +48,12 @@ export type NavItem = {
   /** Checked against `canAccess`. Items without one are always visible. */
   permission?: string
   disabled?: boolean
+  /**
+   * Renders dimmed, for an entry that leads to an explanation rather than to the
+   * feature itself: a suite the plan excludes, say, which still has to look unlike
+   * a usable page.
+   */
+  muted?: boolean
   /** Runs on click. Use alone for actions, or next to `href` for side effects. */
   onSelect?: () => void
   /** One level of nested items. A parent ignores its own `href`. */

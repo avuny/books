@@ -1,3 +1,4 @@
+import { EntityDataLinks } from "@/features/data-exchange-module"
 import { createFileRoute, useNavigate } from "@tanstack/react-router"
 import { WarehouseList } from "@/features/warehouse-module"
 
@@ -10,6 +11,8 @@ function WarehousesPage() {
   const navigate = useNavigate()
 
   return (
+    <>
+      <EntityDataLinks orgId={orgId} entity="warehouse" />
     <WarehouseList
       orgId={orgId}
       onViewWarehouse={(warehouseId) =>
@@ -19,5 +22,6 @@ function WarehousesPage() {
         })
       }
     />
+    </>
   )
 }

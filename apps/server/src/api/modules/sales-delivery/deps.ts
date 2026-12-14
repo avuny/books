@@ -17,7 +17,7 @@ import { getSalesOrderRepository, itemUnitAdapter, locationAdapter } from "../sa
 import { stockMovementService } from "../stock-movement/index.js"
 import { createSalesDeliveryRepository } from "./sales-delivery.repository.js"
 import { createSalesDeliveryService, type SalesDeliveryService } from "./sales-delivery.service.js"
-import type { CostingPort, CostSlice, SalesDeliveryRepository } from "./sales-delivery.types.js"
+import type { CostingPort, SalesDeliveryRepository } from "./sales-delivery.types.js"
 
 let _repo: SalesDeliveryRepository | undefined
 let _service: SalesDeliveryService | undefined
@@ -61,42 +61,8 @@ const batchRow = async (orgId: string, inventoryItemId: string, batchId: string 
   return row?.id ?? null
 }
 
-/** FIFO costing for goods leaving stock, on top of the inventory costing service. */
+/** Puts cost layers back for a reversed delivery. Costing on the way out is done by the stock movement through the engine. */
 export const salesCostingAdapter: CostingPort = {
-  async consume(orgId, input, tx) {
-    const invId = await inventoryRow(orgId, input.itemId, input.locationId, tx)
-    if (!invId) return null
-    const ibId = await batchRow(orgId, invId, input.batchId, tx)
-    if (input.batchId && !ibId) return null
-    const layers = await inventoryCostingService.getFifoLayers(orgId, invId, ibId, { forUpdate: true }, tx)
-
-    let left = toMicro(input.qty)
-    let total = 0n
-    const slices: CostSlice[] = []
-    for (const layer of layers) {
-      if (left <= 0n) break
-      const remaining = toMicro(layer.remainingQty)
-      const take = remaining < left ? remaining : left
-      // Taking the whole layer takes its whole value, so no rounding dust is left behind.
-      const value = take === remaining ? BigInt(layer.remainingValue) : (BigInt(layer.remainingValue) * take) / remaining
-      await inventoryCostingService.recordAllocation(
-        {
-          orgId,
-          outgoingMovementLineId: input.movementLineId,
-          costLayerId: layer.id,
-          allocatedQty: fromMicro(take),
-          allocatedValue: Number(value),
-        },
-        tx
-      )
-      slices.push({ layerId: layer.id, qty: fromMicro(take), valueMinor: value.toString() })
-      total += value
-      left -= take
-    }
-    if (left > 0n) return null
-    return { totalValue: Number(total), slices }
-  },
-
   async restore(orgId, input, tx) {
     const outgoing = await tx
       .select({ lineNo: stockMovementLines.lineNo, alloc: inventoryCostAllocations, layer: inventoryCostLayers })

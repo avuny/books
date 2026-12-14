@@ -41,8 +41,8 @@ describe("party constants (CT-ENUM)", () => {
     const vendorEntry = PERMISSION_CATALOG.find((e) => e.resource === "vendor")
     expect(customerEntry).toBeDefined()
     expect(vendorEntry).toBeDefined()
-    expect(customerEntry?.actions).toEqual(["create", "read", "update", "delete"])
-    expect(vendorEntry?.actions).toEqual(["create", "read", "update", "delete"])
+    expect(customerEntry?.actions).toEqual(["create", "read", "update", "delete", "import", "export"])
+    expect(vendorEntry?.actions).toEqual(["create", "read", "update", "delete", "import", "export"])
 
     // Test that the 8 permission keys typecheck
     const keys: PermissionKey[] = [

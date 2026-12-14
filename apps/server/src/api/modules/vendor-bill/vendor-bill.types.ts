@@ -9,6 +9,7 @@ import type {
 } from "@avuny/contracts"
 import type { NewVendorBill, NewVendorBillLine, PurchaseReceiptLine, Tx, VendorBill, VendorBillLine } from "@avuny/db"
 import type { Result } from "@avuny/utils"
+import type { TaxPort } from "../tax/tax-port.js"
 
 export type Code = VendorBillErrorCode | RoleErrorCode
 
@@ -16,6 +17,8 @@ export interface VendorBillDetailRow extends VendorBill {
   partyName?: string | null
   /** Applied by posted vendor payments, minor units. */
   paidAmount?: number
+  /** Applied by posted supplier credit notes, minor units. */
+  creditedAmount?: number
 }
 export interface VendorBillLineDetailRow extends VendorBillLine {
   purchaseReceiptNumber?: string | null
@@ -31,8 +34,14 @@ export interface BillableReceiptLine {
   receipt: { id: string; number: string; status: "DRAFT" | "POSTED" | "REVERSED"; partyId: string; currency: string; purchaseOrderId: string }
   /** Tax rate of the purchase order line the goods were ordered on. */
   taxRateBps: number
+  /** Tax code of the purchase order line, null on a legacy line. */
+  taxCodeId: string | null
   /** Base quantity already billed on POSTED bills (other than the excluded one). */
   billedBaseQty: string
+  /** Base quantity on POSTED returns against the unbilled part. It is no longer billable (spec PR22). */
+  returnedUnbilledBaseQty: string
+  /** Base quantity on POSTED returns against the billed part. Reversing a bill cannot drop billed below it (PR19a). */
+  returnedBilledBaseQty: string
 }
 
 export interface VendorBillListFilter {
@@ -51,12 +60,14 @@ export interface ApReportBillRow {
   dueDate: string
   total: string
   paid: string
+  /** Applied by posted supplier credit notes. */
+  credited: string
 }
 
 export interface StatementSource {
   partyName: string | null
   currency: string | null
-  rows: { kind: "BILL" | "PAYMENT"; date: string; number: string; reference: string | null; amount: string }[]
+  rows: { kind: "BILL" | "PAYMENT" | "CREDIT_NOTE"; date: string; number: string; reference: string | null; amount: string }[]
 }
 
 export interface VendorBillRepository {
@@ -77,10 +88,12 @@ export interface VendorBillRepository {
     patch: Partial<Omit<NewVendorBill, "orgId" | "id">>,
     tx?: Tx
   ): Promise<{ ok: true } | { ok: false; reason: "duplicate_invoice" }>
-  replaceLines(orgId: string, id: string, lines: readonly NewBillLine[], tx?: Tx): Promise<void>
+  replaceLines(orgId: string, id: string, lines: readonly NewBillLine[], tx?: Tx): Promise<{ id: string; lineNo: number }[]>
   deleteById(orgId: string, id: string, tx?: Tx): Promise<void>
   /** True when a posted vendor payment is applied to this bill. */
   hasPostedPayments(orgId: string, id: string, tx?: Tx): Promise<boolean>
+  /** True when a POSTED supplier credit note has an allocation on the bill. */
+  hasCreditNoteAllocations(orgId: string, id: string, tx?: Tx): Promise<boolean>
   /**
    * Receipt lines with their receipt, ordered tax rate and the quantity already billed on posted bills.
    * `lock` takes a row lock on the receipt lines so two bills cannot over-bill the same goods concurrently.
@@ -99,6 +112,8 @@ export interface VendorBillRepository {
   ledgerCreditBalance(orgId: string, systemKey: string): Promise<string>
   /** Posted receipt value less the received value cleared by posted bills. */
   openReceiptValue(orgId: string): Promise<string>
+  /** Total of POSTED credit notes not applied to any bill: supplier credit that the bill subledger does not show. */
+  unappliedCreditTotal(orgId: string): Promise<string>
   /** Unbilled accepted lines of one receipt, for create-from-receipt. */
   loadReceiptForBilling(orgId: string, receiptId: string, tx?: Tx): Promise<BillableReceiptLine[]>
 }
@@ -134,11 +149,23 @@ export interface AccountingPort {
   ): Promise<Result<JournalEntryDto, any>>
 }
 
+/** Document quota port (DOCUMENT-QUOTAS.md). Runs inside the creating transaction. */
+export interface DocumentQuotaPort {
+  consume(
+    tx: Tx,
+    input: { orgId: string; documentId: string; createdAt?: Date }
+  ): Promise<{ ok: true } | { ok: false; limit: number; used: number }>
+}
+
 export interface VendorBillServiceDeps {
+  /** Optional so unit tests without a database can omit it. Production wiring always sets it. */
+  quota?: DocumentQuotaPort
   repository: VendorBillRepository
   suppliers: SupplierPort
   paymentTerms: PaymentTermPort
   accounting: AccountingPort
+  /** Optional so tests and orgs without the tax module keep the legacy rate-in-basis-points path. */
+  tax?: TaxPort
   permissions: {
     check(actor: { userId: string }, action: PermissionKey, scope: { resourceId: string; orgId: string }): Promise<boolean>
   }

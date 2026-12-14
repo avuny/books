@@ -76,6 +76,7 @@ export function OrganizationCombobox({
           onChange={(e) => setInputValue(e.target.value)}
           placeholder={copy.searchPlaceholder || copy.placeholder}
           showTrigger
+          triggerLabel={copy.placeholder}
           disabled={disabled}
           className="w-full sm:w-64"
         />

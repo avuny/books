@@ -1,8 +1,5 @@
 import { z } from "@avuny/zod"
-import {
-  ClientErrorStatusCode,
-  ContentfulStatusCode,
-} from "hono/utils/http-status"
+import { ContentfulStatusCode } from "hono/utils/http-status"
 import { Context } from "hono"
 import {
   Result,
@@ -17,7 +14,7 @@ export function handleResult<
   T,
   E extends string,
   S extends ContentfulStatusCode,
-  SE extends ClientErrorStatusCode,
+  SE extends ContentfulStatusCode,
   ModuleName extends string,
 >({
   c,

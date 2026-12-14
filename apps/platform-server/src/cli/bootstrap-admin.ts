@@ -27,6 +27,8 @@ const result = await bootstrapPlatformAdmin(db, { email, webAppUrl })
 if (!result.created) {
   console.log("A platform admin already exists: nothing to do.")
 } else {
-  console.log(`Invite for ${email.trim().toLowerCase()} (valid 24 hours, single use):`)
+  console.log(
+    `Invite for ${email.trim().toLowerCase()} (valid 24 hours, single use):`
+  )
   console.log(result.inviteUrl)
 }

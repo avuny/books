@@ -9,6 +9,8 @@ import { isInteractiveTarget } from "./data-table-utils"
 export interface MobileCardField {
   label: string
   value: ReactNode
+  /** Let a long value wrap instead of clipping it. Off by default so short values stay on one line. */
+  wrap?: boolean
 }
 
 export interface DataTableMobileCardProps {
@@ -77,7 +79,14 @@ export function DataTableMobileCard({
             {fields.map((field) => (
               <div key={field.label} className="min-w-0">
                 <dt className="text-xs text-muted-foreground">{field.label}</dt>
-                <dd className="truncate text-foreground">{field.value}</dd>
+                <dd
+                  className={cn(
+                    "text-foreground",
+                    field.wrap ? "break-words" : "truncate"
+                  )}
+                >
+                  {field.value}
+                </dd>
               </div>
             ))}
           </dl>

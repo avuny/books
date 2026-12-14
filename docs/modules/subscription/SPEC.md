@@ -111,7 +111,7 @@ Each organization has **at most one active subscription** at any time. The subsc
 
 1. **One active subscription per org**: An organization can have only one subscription with status in (`created`, `trialing`, `active`, `past_due`, `canceling`). Historical records with `canceled` / `expired` are kept.
 
-2. **Free plan**: Organizations on the Free plan have **no subscription record** — the absence of an active subscription means Free tier. This simplifies queries and avoids creating subscriptions for orgs that never upgrade.
+2. **No free tier**: there is no Free plan and no organization without a subscription (owner decision, 2026-12-08; see [section 6 of the app types, modes and plans page](../../architecture/APP-TYPES-MODES-PLANS.md)). A new organization starts on a `trialing` subscription of the plan the platform admin configures, for the configured length. Organizations that still point at the retired legacy `free` plan row keep resolving it and keep working; they are not moved or deleted ([#1096](https://github.com/avuny/books/issues/1096)). What an organization gets when a trial or subscription ends is the read-only state in [#1094](https://github.com/avuny/books/issues/1094), not a fall back to Free; the remaining "Downgrade to Free" and "falls back to Free" lines below are superseded by it.
 
 3. **Trial**:
    - Available on first subscription only (never re-trialed).

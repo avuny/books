@@ -66,6 +66,34 @@ export function createUnitRepository({ db }: { db: DB }) {
         .where(or(isNull(units.orgId), eq(units.orgId, orgId)))
     },
 
+    /**
+     * Natural key lookups for the importer. Both search the organization's units and the system
+     * units (an org unit cannot collide with a system one). Symbols are case-sensitive ("mL" vs
+     * "ML"), names are not, like the unique indexes.
+     */
+    async findUnitBySymbol(orgId: string, symbol: string, tx?: Tx): Promise<Unit | null> {
+      const [row] = await exec(tx)
+        .select()
+        .from(units)
+        .where(and(eq(units.symbol, symbol.trim()), or(isNull(units.orgId), eq(units.orgId, orgId))))
+        .limit(1)
+      return row ?? null
+    },
+
+    async findUnitByName(orgId: string, name: string, tx?: Tx): Promise<Unit | null> {
+      const [row] = await exec(tx)
+        .select()
+        .from(units)
+        .where(
+          and(
+            sql`lower(${units.name}) = lower(${name.trim()})`,
+            or(isNull(units.orgId), eq(units.orgId, orgId))
+          )
+        )
+        .limit(1)
+      return row ?? null
+    },
+
     async findUnitsByIds(ids: string[], tx?: Tx): Promise<Unit[]> {
       if (!ids.length) return []
       return exec(tx).select().from(units).where(inArray(units.id, ids))

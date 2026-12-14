@@ -51,6 +51,9 @@ export const SalesInvoiceLineDtoSchema = z.object({
   discountAmount: z.string(),
   netAmount: z.string(),
   taxRateBps: z.number().int(),
+  /** Tax module: inherited from the order line, null on a legacy line. */
+  taxCodeId: id.nullable(),
+  taxRateVersionId: id.nullable(),
   taxAmount: z.string(),
   lineTotal: z.string(),
 })
@@ -72,6 +75,32 @@ const headerFields = {
 /** The sales order comes from the path or the body; the customer is the order's customer. */
 export const CreateSalesInvoiceSchema = z.object({ salesOrderId: id, ...headerFields, lines })
 export type CreateSalesInvoiceInput = z.infer<typeof CreateSalesInvoiceSchema>
+
+/**
+ * One delivered line of a sales order that still has quantity no posted invoice has billed. Quantities are in the
+ * delivery line's own unit. The picker uses these ids and quantities to build a normal create-invoice request.
+ */
+export const InvoiceableDeliveryLineDtoSchema = z.object({
+  salesDeliveryId: id,
+  salesDeliveryNumber: z.string(),
+  salesDeliveryLineId: id,
+  lineNo: z.number().int(),
+  itemId: id,
+  itemName: z.string().nullable(),
+  unitId: id,
+  unitSymbol: z.string().nullable(),
+  deliveredQuantity: z.string(),
+  uninvoicedQuantity: z.string(),
+})
+export type InvoiceableDeliveryLineDto = z.infer<typeof InvoiceableDeliveryLineDtoSchema>
+
+export const InvoiceableOrderLinesDtoSchema = z.object({
+  salesOrderId: id,
+  salesOrderNumber: z.string(),
+  currency: z.string(),
+  lines: z.array(InvoiceableDeliveryLineDtoSchema),
+})
+export type InvoiceableOrderLinesDto = z.infer<typeof InvoiceableOrderLinesDtoSchema>
 
 /** Prefills the invoice with the uninvoiced quantity of one posted delivery. */
 export const CreateSalesInvoiceFromDeliverySchema = z.object({ ...headerFields })
@@ -125,6 +154,12 @@ export const SalesInvoiceDtoSchema = z.object({
   discountAmount: z.string(),
   taxAmount: z.string(),
   total: z.string(),
+  /** Tax module: withheld by the customer, part of the total, settled by a certificate and not by cash (T11). "0" on legacy invoices. */
+  withheldAmount: z.string(),
+  /** Total minus withheld: what payments settle. Equals the total on legacy invoices. */
+  netDue: z.string(),
+  /** Tax module: the tax date of the snapshot, the invoice date. Null on legacy invoices. */
+  taxDate: z.string().nullable(),
   /** Applied by posted customer payments. */
   paidAmount: z.string(),
   /** Posted credit notes against this invoice. They reduce the outstanding amount like a payment does. */

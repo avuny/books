@@ -126,6 +126,30 @@ export function createWarehouseLocationRepository({ db }: { db: DB }) {
       return row ?? null
     },
 
+    /**
+     * Natural key lookup for the importer: a location by its full code path inside one warehouse,
+     * case-insensitive like ux_warehouse_location_full_code.
+     */
+    async findLocationByFullCode(
+      orgId: string,
+      warehouseId: string,
+      fullCode: string,
+      tx?: Tx
+    ): Promise<WarehouseLocation | null> {
+      const [row] = await exec(tx)
+        .select()
+        .from(loc)
+        .where(
+          and(
+            eq(loc.orgId, orgId),
+            eq(loc.warehouseId, warehouseId),
+            sql`lower(${loc.fullCode}) = lower(${fullCode.trim()})`
+          )
+        )
+        .limit(1)
+      return row ?? null
+    },
+
     /** One location; `lock` takes a row lock so structural changes and postings serialize. */
     async findLocation(
       orgId: string,

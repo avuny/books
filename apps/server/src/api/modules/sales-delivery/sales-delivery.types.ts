@@ -63,6 +63,8 @@ export interface SalesDeliveryRepository {
   setLineCost(orgId: string, lineId: string, costAmount: number, tx?: Tx): Promise<void>
   /** True when a posted sales invoice bills any line of this delivery. */
   hasPostedInvoices(orgId: string, id: string, tx?: Tx): Promise<boolean>
+  /** R30: a posted return gives goods back from this delivery. */
+  hasPostedReturns(orgId: string, id: string, tx?: Tx): Promise<boolean>
   deleteById(orgId: string, id: string, tx?: Tx): Promise<void>
 }
 
@@ -72,7 +74,14 @@ export type OrderRepositoryPort = Pick<
 >
 
 export interface StockMovementPort {
-  post(actorId: string | null, orgId: string, input: PostStockMovementInput, tx?: Tx): Promise<Result<StockMovementDto, any>>
+  /** `engineCosted` makes the movement cost every value-out line through the valuation engine and report it. */
+  post(
+    actorId: string | null,
+    orgId: string,
+    input: PostStockMovementInput,
+    tx?: Tx,
+    opts?: { engineCosted?: boolean }
+  ): Promise<Result<StockMovementDto & { costedValueOutMinor?: string; costedOutByLineId?: Record<string, string> }, any>>
   reverse(
     actorId: string | null,
     orgId: string,
@@ -90,15 +99,6 @@ export interface CostSlice {
 }
 
 export interface CostingPort {
-  /**
-   * Takes `qty` of the item (and batch, when given) out of its FIFO layers at the location, oldest first, and
-   * records the allocations against the outgoing movement line. Returns null when the layers cannot cover `qty`.
-   */
-  consume(
-    orgId: string,
-    input: { itemId: string; locationId: string; batchId: string | null; movementLineId: string; qty: string },
-    tx: Tx
-  ): Promise<{ totalValue: number; slices: CostSlice[] } | null>
   /**
    * Recreates cost layers for goods that came back through a reversal: the original allocations of a movement,
    * regrouped per reversal movement line, at the same cost (no new cost is invented).

@@ -1,5 +1,8 @@
 import { z } from "@avuny/zod"
-import { isPlatformPermissionKey, PLATFORM_PERMISSION_KEYS } from "./registry.js"
+import {
+  isPlatformPermissionKey,
+  PLATFORM_PERMISSION_KEYS,
+} from "./registry.js"
 import { PlatformAdminDtoSchema } from "./auth.js"
 
 /**
@@ -21,6 +24,8 @@ export const PlatformManagementErrorCode = {
   /** PA-R5: built-in roles can be viewed and cloned, not edited or deleted. */
   BUILTIN_ROLE_LOCKED: "BUILTIN_ROLE_LOCKED",
   ADMIN_NOT_FOUND: "ADMIN_NOT_FOUND",
+  /** Authenticator reset only applies to an active admin. */
+  ADMIN_NOT_ACTIVE: "ADMIN_NOT_ACTIVE",
   ROLE_NOT_FOUND: "ROLE_NOT_FOUND",
   /** Delete refused while at least one admin holds the role. */
   ROLE_IN_USE: "ROLE_IN_USE",
@@ -56,12 +61,19 @@ export type PlatformInviteAdminResponse = z.infer<
   typeof PlatformInviteAdminResponseSchema
 >
 
+/** Reset link for an admin who lost their authenticator. Same shape as an invite. */
+export const PlatformResetAuthenticatorResponseSchema =
+  PlatformInviteAdminResponseSchema
+export type PlatformResetAuthenticatorResponse = PlatformInviteAdminResponse
+
 export const PlatformAdminListQuerySchema = z.object({
   cursor: z.string().uuid().optional(),
   limit: z.coerce.number().int().min(1).max(100).default(50),
   status: z.enum(["invited", "active", "disabled"]).optional(),
 })
-export type PlatformAdminListQuery = z.infer<typeof PlatformAdminListQuerySchema>
+export type PlatformAdminListQuery = z.infer<
+  typeof PlatformAdminListQuerySchema
+>
 
 export const PlatformAdminListResponseSchema = z.object({
   admins: z.array(PlatformAdminDtoSchema),
@@ -101,7 +113,10 @@ const permissionKeysSchema = z
       }
     }
     if (new Set(keys).size !== keys.length) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Duplicate permissions" })
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Duplicate permissions",
+      })
     }
   })
 
@@ -119,9 +134,12 @@ export const PlatformUpdateRoleSchema = z
     description: z.string().trim().max(500).nullable().optional(),
     permissions: permissionKeysSchema.optional(),
   })
-  .refine((value) => Object.values(value).some((field) => field !== undefined), {
-    message: "At least one field is required",
-  })
+  .refine(
+    (value) => Object.values(value).some((field) => field !== undefined),
+    {
+      message: "At least one field is required",
+    }
+  )
 export type PlatformUpdateRoleInput = z.infer<typeof PlatformUpdateRoleSchema>
 
 export const PlatformCloneRoleSchema = z.object({

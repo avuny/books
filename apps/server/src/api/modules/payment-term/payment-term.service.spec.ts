@@ -13,6 +13,9 @@ class InMemoryPaymentTermRepository implements PaymentTermRepository {
   async findById(_o: string, id: string) {
     return this.rows.find((r) => r.id === id) ?? null
   }
+  async findByCode(_o: string, code: string) {
+    return this.rows.find((r) => r.code.toLowerCase() === code.trim().toLowerCase()) ?? null
+  }
   async findActiveByName(_o: string, name: string, exceptId?: string) {
     return this.rows.find((r) => r.isActive && r.id !== exceptId && r.name.toLowerCase() === name.toLowerCase()) ?? null
   }

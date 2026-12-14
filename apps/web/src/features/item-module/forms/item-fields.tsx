@@ -67,6 +67,26 @@ export function ItemFields({
         disabled={disabled}
       />
 
+      <div className="grid gap-3 sm:grid-cols-2">
+        <InputField
+          control={control}
+          name="sku"
+          copy={copy.sku}
+          type="text"
+          autoComplete="off"
+          disabled={disabled}
+        />
+        <InputField
+          control={control}
+          name="barcode"
+          copy={copy.barcode}
+          type="text"
+          inputMode="text"
+          autoComplete="off"
+          disabled={disabled}
+        />
+      </div>
+
       <AsyncComboboxField
         control={control}
         name="categoryId"

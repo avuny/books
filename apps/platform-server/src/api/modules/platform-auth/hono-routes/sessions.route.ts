@@ -8,7 +8,12 @@ import {
 } from "@avuny/contracts/platform-admin"
 import { platformAuthErrorsHttpMap as errors } from "../platform-auth.errors.js"
 import { listSessions } from "../platform-auth.service.js"
-import { honoPath, jsonError, jsonOk, type PlatformAuthRouteDeps } from "./_shared.js"
+import {
+  honoPath,
+  jsonError,
+  jsonOk,
+  type PlatformAuthRouteDeps,
+} from "./_shared.js"
 
 const errorMap = { [Code.UNAUTHENTICATED]: errors.UNAUTHENTICATED }
 

@@ -5,6 +5,7 @@ import {
     foreignKey,
     index,
     integer,
+    jsonb,
     pgEnum,
     pgTable,
     text,
@@ -15,11 +16,17 @@ import {
 import {
     DEFAULT_INVENTORY_VALUATION_METHOD,
     INVENTORY_VALUATION_METHODS,
+    ITEM_BARCODE_MAX_LENGTH,
+    ITEM_BARCODE_MIN_LENGTH,
     ITEM_NAME_MAX_LENGTH,
+    ITEM_UNIT_MODES,
     ITEM_NAME_MIN_LENGTH,
+    ITEM_SKU_MAX_LENGTH,
+    ITEM_SKU_MIN_LENGTH,
 } from "@avuny/contracts/item"
 import { SHELF_LIFE_UNITS } from "@avuny/contracts/batch"
-import { lengthBetween, pk, quantity, timestamps } from "../_helpers.js"
+import { lengthBetween, pk, quantity, timestamptz, timestamps } from "../_helpers.js"
+import { users } from "../user/users.js"
 import { orgRef } from "../organization/organizations.js"
 import { itemCategories } from "./item-category.js"
 import { unitCollections, units } from "./unit.js"
@@ -31,6 +38,9 @@ export const inventoryValuationMethodEnum = pgEnum(
 )
 export type InventoryValuationMethod =
     (typeof inventoryValuationMethodEnum.enumValues)[number]
+
+/** How the item holds its units: one unit or a collection. Chosen at create, never changes (U0). */
+export type ItemUnitMode = (typeof ITEM_UNIT_MODES)[number]
 
 export const shelfLifeUnitEnum = pgEnum("shelf_life_unit", SHELF_LIFE_UNITS)
 export type ShelfLifeUnit = (typeof shelfLifeUnitEnum.enumValues)[number]
@@ -49,6 +59,9 @@ export type ShelfLifeUnit = (typeof shelfLifeUnitEnum.enumValues)[number]
  *  - fk_item_category: the category belongs to the same organization. An item always has
  *    exactly one explicit category (NOT NULL). RESTRICT: a used category cannot be deleted.
  *  - Item names are unique per organization, case-insensitively.
+ *  - sku (optional) is unique per organization, case-insensitively; barcode (optional) is
+ *    unique per organization, exact match. Both are text (leading zeros are kept), stored
+ *    trimmed (service rule). Null values never collide. One barcode per item.
  *  - Batch tracking requires inventory tracking.
  *  - Items are deactivated (is_active), never deleted once they have history.
  *
@@ -66,10 +79,13 @@ export const items = pgTable(
         orgId: orgRef(),
         name: text("name").notNull(),
         description: text("description"),
+        sku: text("sku"),
+        barcode: text("barcode"),
 
         baseUnitId: uuid("base_unit_id").notNull(),
         unitCollectionId: uuid("unit_collection_id").notNull(),
         categoryId: uuid("category_id").notNull(),
+        unitMode: text("unit_mode").$type<ItemUnitMode>().notNull(),
 
         canAssembled: boolean("can_assembled").notNull().default(false),
         isReturnable: boolean("is_returnable").notNull().default(true),
@@ -107,12 +123,30 @@ export const items = pgTable(
             foreignColumns: [itemCategories.orgId, itemCategories.id],
         }).onDelete("restrict"),
         uniqueIndex("ux_item_org_name").on(t.orgId, sql`lower(${t.name})`),
+        uniqueIndex("ux_item_org_sku")
+            .on(t.orgId, sql`lower(${t.sku})`)
+            .where(sql`${t.sku} is not null`),
+        uniqueIndex("ux_item_org_barcode")
+            .on(t.orgId, t.barcode)
+            .where(sql`${t.barcode} is not null`),
         index("ix_item_org_category").on(t.orgId, t.categoryId),
         index("ix_item_unit_collection").on(t.unitCollectionId),
+        check(
+            "ck_item_unit_mode",
+            sql`${t.unitMode} in (${sql.raw(ITEM_UNIT_MODES.map((m) => `'${m}'`).join(", "))})`
+        ),
         check("ck_item_prices_non_negative", sql`(${t.costPrice} is null or ${t.costPrice} >= 0) and (${t.sellingPrice} is null or ${t.sellingPrice} >= 0)`),
         check(
             "ck_item_name_len",
             lengthBetween(t.name, ITEM_NAME_MIN_LENGTH, ITEM_NAME_MAX_LENGTH)
+        ),
+        check(
+            "ck_item_sku_len",
+            sql`${t.sku} is null or ${lengthBetween(t.sku, ITEM_SKU_MIN_LENGTH, ITEM_SKU_MAX_LENGTH)}`
+        ),
+        check(
+            "ck_item_barcode_len",
+            sql`${t.barcode} is null or ${lengthBetween(t.barcode, ITEM_BARCODE_MIN_LENGTH, ITEM_BARCODE_MAX_LENGTH)}`
         ),
         check(
             "ck_item_batch_requires_tracking",
@@ -274,6 +308,49 @@ export const itemUnitPrices = pgTable(
         ),
     ]
 )
+
+/**
+ * The record of one applied unit migration (U1b, rule R-B). Append-only: it is what the item's
+ * quantities meant before the migration and what they mean after, kept because document lines keep
+ * their own unit and factor snapshot and the two have to be reconcilable later.
+ */
+export const itemUnitMigrations = pgTable(
+    "item_unit_migrations",
+    {
+        id: pk(),
+        orgId: orgRef(),
+        itemId: uuid("item_id").notNull(),
+        fromMode: text("from_mode").$type<ItemUnitMode>().notNull(),
+        toMode: text("to_mode").$type<ItemUnitMode>().notNull(),
+        fromBaseUnitId: uuid("from_base_unit_id").notNull(),
+        toBaseUnitId: uuid("to_base_unit_id").notNull(),
+        fromCollectionId: uuid("from_collection_id").notNull(),
+        toCollectionId: uuid("to_collection_id").notNull(),
+        /**
+         * The preview the user confirmed, stored as it was shown: the counts, the factor and the
+         * blockers that were clear. A migration that is later questioned is answered from this, not
+         * from a recomputation that the current data would give a different answer for.
+         */
+        previewSummary: jsonb("preview_summary").$type<Record<string, unknown>>().notNull(),
+        appliedBy: uuid("applied_by").references(() => users.id, { onDelete: "set null" }),
+        appliedAt: timestamptz("applied_at").notNull().defaultNow(),
+    },
+    (t) => [
+        foreignKey({
+            name: "fk_item_unit_migration_item",
+            columns: [t.orgId, t.itemId],
+            foreignColumns: [items.orgId, items.id],
+        }).onDelete("cascade"),
+        index("ix_item_unit_migration_item").on(t.itemId, t.appliedAt),
+        index("ix_item_unit_migration_org").on(t.orgId, t.appliedAt),
+        check(
+            "ck_item_unit_migration_modes",
+            sql`${t.fromMode} in (${sql.raw(ITEM_UNIT_MODES.map((m) => `'${m}'`).join(", "))}) and ${t.toMode} in (${sql.raw(ITEM_UNIT_MODES.map((m) => `'${m}'`).join(", "))})`
+        ),
+    ]
+)
+
+export type ItemUnitMigration = typeof itemUnitMigrations.$inferSelect
 
 export type Item = typeof items.$inferSelect
 export type ItemInventorySettings = typeof itemInventorySettings.$inferSelect

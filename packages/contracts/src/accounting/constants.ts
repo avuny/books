@@ -78,6 +78,26 @@ export const ACCOUNT_MAPPING_KEYS = [
   "LONG_TERM_LOANS",
   "INVENTORY_VALUATION_ADJUSTMENT",
   "PURCHASE_PRICE_VARIANCE",
+  "ASSEMBLY_COST_ABSORBED",
+  // Tax module (docs/modules/tax/ACCOUNTING.md): unmapped until an admin maps them,
+  // posting a component naming an unmapped key refuses with ACCOUNT_MAPPING_MISSING.
+  "WITHHOLDING_TAX_RECEIVABLE",
+  "WITHHOLDING_TAX_PAYABLE",
+  "TAX_PAYABLE_OTHER",
+  "TAX_EXPENSE_NONRECOVERABLE",
+  "INCOME_TAX_PAYABLE_EMPLOYEES",
+  // HR expenses (issue #470, docs/modules/hr/ACCOUNTING.md §2, D-HR-11):
+  // new mapping keys for the expenses posting templates. The keys are
+  // append-only here, the default accounts and mappings land with
+  // them in chart-of-accounts.ts, and migration 0089 adds the values
+  // to the `account_mapping_key` enum (ALTER TYPE ... ADD VALUE
+  // precedent, 0005). For an existing organization the keys stay
+  // unmapped until an admin maps them — no silent account creation —
+  // and any HR posting needing an unmapped key is refused with
+  // HR_ACCOUNT_MAPPING_MISSING.
+  "EMPLOYEE_ADVANCES",
+  "EMPLOYEE_LOANS",
+  "EXPENSE_CLAIMS_PAYABLE",
 ] as const
 export type AccountMappingKey = (typeof ACCOUNT_MAPPING_KEYS)[number]
 
@@ -114,6 +134,8 @@ export const ACCOUNTING_SOURCE_TYPES = {
   SUPPLIER_INVOICE: "supplier_invoice",
   PURCHASE_INVOICE: "purchase_invoice",
   SUPPLIER_RETURN: "supplier_return",
+  SUPPLIER_RETURN_GOODS: "supplier_return_goods",
+  SUPPLIER_CREDIT_NOTE: "supplier_credit_note",
   LANDED_COST: "landed_cost",
   SALE_REVENUE: "sale_revenue",
   SALE_COST: "sale_cost",
@@ -124,6 +146,14 @@ export const ACCOUNTING_SOURCE_TYPES = {
   SUPPLIER_PAYMENT: "supplier_payment",
   CUSTOMER_ADVANCE: "customer_advance",
   SUPPLIER_ADVANCE: "supplier_advance",
+  ASSEMBLY_COST: "assembly_cost",
+  // HR expenses (issue #470, docs/modules/hr/ACCOUNTING.md §3.4).
+  EXPENSE_CLAIM_APPROVED: "expense_claim_approved",
+  EXPENSE_REIMBURSEMENT: "expense_reimbursement",
+  EMPLOYEE_ADVANCE_GIVEN: "employee_advance_given",
+  EMPLOYEE_ADVANCE_SETTLED: "employee_advance_settled",
+  EMPLOYEE_ADVANCE_RECOVERED: "employee_advance_recovered",
+  EMPLOYEE_LOAN_DISBURSED: "employee_loan_disbursed",
 } as const
 export type AccountingSourceType =
   (typeof ACCOUNTING_SOURCE_TYPES)[keyof typeof ACCOUNTING_SOURCE_TYPES]

@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { RouterProvider, createRouter } from "@tanstack/react-router"
 
 import { routeTree } from "@/routeTree.gen"
+import { RetryingBanner } from "@/components/query-status"
 
 import { ThemeProvider } from "@workspace/ui/providers/theme-provider"
 
@@ -31,6 +32,7 @@ export function AppProviders() {
   return (
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
+        <RetryingBanner />
         <RouterProvider router={router} />
       </ThemeProvider>
     </QueryClientProvider>

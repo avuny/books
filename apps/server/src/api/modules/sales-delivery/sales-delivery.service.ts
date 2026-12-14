@@ -216,7 +216,7 @@ export function createSalesDeliveryService(deps: SalesDeliveryServiceDeps) {
 
     /**
      * DRAFT -> POSTED, atomically (SPEC 8.4): the order's reservation is consumed, stock goes out to the customer
-     * (sale movement), FIFO cost layers are consumed, Dr cost of goods sold / Cr inventory is journaled at the cost
+     * (sale movement, costed by the valuation engine), Dr cost of goods sold / Cr inventory is journaled at the cost
      * actually taken from the layers, and the order line counters move. Quantity above the active reservation
      * is delivered only from free stock, so another order's reservation is never taken.
      */
@@ -283,6 +283,8 @@ export function createSalesDeliveryService(deps: SalesDeliveryServiceDeps) {
             }
           }
 
+          // The stock movement costs every line through the valuation engine (FIFO layers or the WAC pool) in the
+          // same transaction, and returns the value it took out per movement line (R38).
           const moved = await deps.stockMovement.post(
             actorId,
             orgId,
@@ -296,18 +298,26 @@ export function createSalesDeliveryService(deps: SalesDeliveryServiceDeps) {
                 batchId: m.batchId ?? undefined,
                 fromLocationId: m.locationId,
                 quantity: m.qty,
+                // The delivery line that caused this slice. One delivery line split across batches becomes
+                // several movement lines, each naming it (Q8: the allocation must stay identifiable).
+                sourceLineId: m.lineId,
               })),
             },
-            tx
+            tx,
+            { engineCosted: true }
           )
           if (!moved.success) {
             throw new PostingAbort(
               moved.error === "STOCK_MOVEMENT_INSUFFICIENT_STOCK"
                 ? Err.SALES_DELIVERY_INSUFFICIENT_STOCK
-                : Err.SALES_DELIVERY_POSTING_FAILED
+                : String(moved.error).startsWith("COST_")
+                  ? Err.SALES_DELIVERY_COST_UNAVAILABLE
+                  : Err.SALES_DELIVERY_POSTING_FAILED
             )
           }
           const postedLines = [...moved.data.lines].sort((a, b) => a.lineNo - b.lineNo)
+          const costedByMovementLine = moved.data.costedOutByLineId
+          if (!costedByMovementLine) throw new PostingAbort(Err.SALES_DELIVERY_COST_UNAVAILABLE)
 
           // Walk the posted lines in order. A line that was split by FEFO still sums to what was asked.
           const costByDeliveryLine = new Map<string, number>()
@@ -317,13 +327,9 @@ export function createSalesDeliveryService(deps: SalesDeliveryServiceDeps) {
             while (cmpQty(covered, m.qty) < 0) {
               const line = postedLines[cursor++]
               if (!line) throw new PostingAbort(Err.SALES_DELIVERY_POSTING_FAILED)
-              const cost = await deps.costing.consume(
-                orgId,
-                { itemId: line.itemId, locationId: line.fromLocationId, batchId: line.batchId, movementLineId: line.id, qty: line.quantity },
-                tx
-              )
-              if (!cost) throw new PostingAbort(Err.SALES_DELIVERY_COST_UNAVAILABLE)
-              costByDeliveryLine.set(m.lineId, (costByDeliveryLine.get(m.lineId) ?? 0) + cost.totalValue)
+              const value = costedByMovementLine[line.id]
+              if (value === undefined) throw new PostingAbort(Err.SALES_DELIVERY_COST_UNAVAILABLE)
+              costByDeliveryLine.set(m.lineId, (costByDeliveryLine.get(m.lineId) ?? 0) + Number(value))
               covered = addQty(covered, line.quantity)
             }
           }
@@ -403,6 +409,9 @@ export function createSalesDeliveryService(deps: SalesDeliveryServiceDeps) {
           if (!current) throw new PostingAbort(Err.SALES_DELIVERY_NOT_FOUND)
           if (current.row.status !== "POSTED") throw new PostingAbort(Err.SALES_DELIVERY_NOT_POSTED)
           if (await repo.hasPostedInvoices(orgId, id, tx)) throw new PostingAbort(Err.SALES_DELIVERY_ALREADY_INVOICED)
+          // R30: a posted return gives goods back from this delivery, so reversing it now would take stock the
+          // return already put back. The return is reversed first.
+          if (await repo.hasPostedReturns(orgId, id, tx)) throw new PostingAbort(Err.SALES_DELIVERY_HAS_RETURNS)
 
           const order = await deps.orders.findAggregate(orgId, current.row.salesOrderId, tx)
           if (!order) throw new PostingAbort(Err.SALES_DELIVERY_SALES_ORDER_NOT_FOUND)

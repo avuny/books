@@ -33,7 +33,10 @@ const errorMap = {
  * Replaces a platform admin's role set (A1-05). PA-R2 (no escalation), PA-R3
  * (last super admin) and PA-R4 (no self-edit) are enforced in the service.
  */
-export const setAdminRolesRoute = ({ db, requireAuth }: PlatformAuthRouteDeps) => {
+export const setAdminRolesRoute = ({
+  db,
+  requireAuth,
+}: PlatformAuthRouteDeps) => {
   const router = createOpenAPIRouter()
   const requirePermission = createRequirePlatformPermission(
     db,
@@ -50,7 +53,9 @@ export const setAdminRolesRoute = ({ db, requireAuth }: PlatformAuthRouteDeps) =
     request: {
       params: z.object({ adminId: z.string().uuid() }),
       body: {
-        content: { "application/json": { schema: PlatformSetAdminRolesSchema } },
+        content: {
+          "application/json": { schema: PlatformSetAdminRolesSchema },
+        },
       },
     },
     responses: {

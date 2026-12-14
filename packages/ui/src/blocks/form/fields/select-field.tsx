@@ -11,6 +11,7 @@ import {
   FieldError,
   FieldLabel,
 } from "@workspace/ui/components/field"
+import { RequiredMark } from "../required-mark"
 import {
   Select,
   SelectContent,
@@ -63,11 +64,17 @@ export function SelectField<
           <Field data-invalid={fieldState.invalid} className={className}>
             {action ? (
               <div className="flex items-center justify-between">
-                <FieldLabel htmlFor={field.name}>{copy.label}</FieldLabel>
+                <FieldLabel htmlFor={field.name}>
+                  {copy.label}
+                  <RequiredMark required={copy.required} />
+                </FieldLabel>
                 {action}
               </div>
             ) : (
-              <FieldLabel htmlFor={field.name}>{copy.label}</FieldLabel>
+              <FieldLabel htmlFor={field.name}>
+                {copy.label}
+                <RequiredMark required={copy.required} />
+              </FieldLabel>
             )}
 
             <Select

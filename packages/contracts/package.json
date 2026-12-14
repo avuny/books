@@ -20,15 +20,60 @@
       "import": "./dist/accounting/index.js",
       "default": "./dist/accounting/index.js"
     },
+    "./activity": {
+      "types": "./dist/activity/index.d.ts",
+      "import": "./dist/activity/index.js",
+      "default": "./dist/activity/index.js"
+    },
     "./activity-log": {
       "types": "./dist/activity-log/index.d.ts",
       "import": "./dist/activity-log/index.js",
       "default": "./dist/activity-log/index.js"
     },
+    "./app-catalog": {
+      "types": "./dist/app-catalog/index.d.ts",
+      "import": "./dist/app-catalog/index.js",
+      "default": "./dist/app-catalog/index.js"
+    },
+    "./assembly-cost-type": {
+      "types": "./dist/assembly-cost-type/index.d.ts",
+      "import": "./dist/assembly-cost-type/index.js",
+      "default": "./dist/assembly-cost-type/index.js"
+    },
+    "./assembly-order": {
+      "types": "./dist/assembly-order/index.d.ts",
+      "import": "./dist/assembly-order/index.js",
+      "default": "./dist/assembly-order/index.js"
+    },
+    "./attachment": {
+      "types": "./dist/attachment/index.d.ts",
+      "import": "./dist/attachment/index.js",
+      "default": "./dist/attachment/index.js"
+    },
+    "./attendance": {
+      "types": "./dist/attendance/index.d.ts",
+      "import": "./dist/attendance/index.js",
+      "default": "./dist/attendance/index.js"
+    },
     "./batch": {
       "types": "./dist/batch/index.d.ts",
       "import": "./dist/batch/index.js",
       "default": "./dist/batch/index.js"
+    },
+    "./bill-of-materials": {
+      "types": "./dist/bill-of-materials/index.d.ts",
+      "import": "./dist/bill-of-materials/index.js",
+      "default": "./dist/bill-of-materials/index.js"
+    },
+    "./business-application": {
+      "types": "./dist/business-application/index.d.ts",
+      "import": "./dist/business-application/index.js",
+      "default": "./dist/business-application/index.js"
+    },
+    "./campaign": {
+      "types": "./dist/campaign/index.d.ts",
+      "import": "./dist/campaign/index.js",
+      "default": "./dist/campaign/index.js"
     },
     "./common": {
       "types": "./dist/common/index.d.ts",
@@ -40,6 +85,26 @@
       "import": "./dist/customer-payment/index.js",
       "default": "./dist/customer-payment/index.js"
     },
+    "./dashboard": {
+      "types": "./dist/dashboard/index.d.ts",
+      "import": "./dist/dashboard/index.js",
+      "default": "./dist/dashboard/index.js"
+    },
+    "./data-exchange": {
+      "types": "./dist/data-exchange/index.d.ts",
+      "import": "./dist/data-exchange/index.js",
+      "default": "./dist/data-exchange/index.js"
+    },
+    "./email": {
+      "types": "./dist/email/index.d.ts",
+      "import": "./dist/email/index.js",
+      "default": "./dist/email/index.js"
+    },
+    "./employee": {
+      "types": "./dist/employee/index.d.ts",
+      "import": "./dist/employee/index.js",
+      "default": "./dist/employee/index.js"
+    },
     "./entitlement": {
       "types": "./dist/entitlement/index.d.ts",
       "import": "./dist/entitlement/index.js",
@@ -50,6 +115,11 @@
       "import": "./dist/errors/index.js",
       "default": "./dist/errors/index.js"
     },
+    "./expenses": {
+      "types": "./dist/expenses/index.d.ts",
+      "import": "./dist/expenses/index.js",
+      "default": "./dist/expenses/index.js"
+    },
     "./geo": {
       "types": "./dist/geo/index.d.ts",
       "import": "./dist/geo/index.js",
@@ -59,6 +129,11 @@
       "types": "./dist/inventory-adjustment/index.d.ts",
       "import": "./dist/inventory-adjustment/index.js",
       "default": "./dist/inventory-adjustment/index.js"
+    },
+    "./inventory-costing": {
+      "types": "./dist/inventory-costing/index.d.ts",
+      "import": "./dist/inventory-costing/index.js",
+      "default": "./dist/inventory-costing/index.js"
     },
     "./inventory-reservation": {
       "types": "./dist/inventory-reservation/index.d.ts",
@@ -80,20 +155,65 @@
       "import": "./dist/item-category/index.js",
       "default": "./dist/item-category/index.js"
     },
+    "./lead": {
+      "types": "./dist/lead/index.d.ts",
+      "import": "./dist/lead/index.js",
+      "default": "./dist/lead/index.js"
+    },
+    "./leave": {
+      "types": "./dist/leave/index.d.ts",
+      "import": "./dist/leave/index.js",
+      "default": "./dist/leave/index.js"
+    },
+    "./modes": {
+      "types": "./dist/modes/index.d.ts",
+      "import": "./dist/modes/index.js",
+      "default": "./dist/modes/index.js"
+    },
     "./modules": {
       "types": "./dist/modules/index.d.ts",
       "import": "./dist/modules/index.js",
       "default": "./dist/modules/index.js"
+    },
+    "./navigation": {
+      "types": "./dist/navigation/index.d.ts",
+      "import": "./dist/navigation/index.js",
+      "default": "./dist/navigation/index.js"
+    },
+    "./onboarding": {
+      "types": "./dist/onboarding/index.d.ts",
+      "import": "./dist/onboarding/index.js",
+      "default": "./dist/onboarding/index.js"
+    },
+    "./opportunity": {
+      "types": "./dist/opportunity/index.d.ts",
+      "import": "./dist/opportunity/index.js",
+      "default": "./dist/opportunity/index.js"
+    },
+    "./org-structure": {
+      "types": "./dist/org-structure/index.d.ts",
+      "import": "./dist/org-structure/index.js",
+      "default": "./dist/org-structure/index.js"
     },
     "./organization": {
       "types": "./dist/organization/index.d.ts",
       "import": "./dist/organization/index.js",
       "default": "./dist/organization/index.js"
     },
+    "./organization-feature": {
+      "types": "./dist/organization-feature/index.d.ts",
+      "import": "./dist/organization-feature/index.js",
+      "default": "./dist/organization-feature/index.js"
+    },
     "./organization-invitation": {
       "types": "./dist/organization-invitation/index.d.ts",
       "import": "./dist/organization-invitation/index.js",
       "default": "./dist/organization-invitation/index.js"
+    },
+    "./organization-module": {
+      "types": "./dist/organization-module/index.d.ts",
+      "import": "./dist/organization-module/index.js",
+      "default": "./dist/organization-module/index.js"
     },
     "./organization-user": {
       "types": "./dist/organization-user/index.d.ts",
@@ -105,15 +225,30 @@
       "import": "./dist/party/index.js",
       "default": "./dist/party/index.js"
     },
+    "./payment-account": {
+      "types": "./dist/payment-account/index.d.ts",
+      "import": "./dist/payment-account/index.js",
+      "default": "./dist/payment-account/index.js"
+    },
     "./payment-term": {
       "types": "./dist/payment-term/index.d.ts",
       "import": "./dist/payment-term/index.js",
       "default": "./dist/payment-term/index.js"
     },
+    "./performance": {
+      "types": "./dist/performance/index.d.ts",
+      "import": "./dist/performance/index.js",
+      "default": "./dist/performance/index.js"
+    },
     "./platform-admin": {
       "types": "./dist/platform-admin/index.d.ts",
       "import": "./dist/platform-admin/index.js",
       "default": "./dist/platform-admin/index.js"
+    },
+    "./pos-sale": {
+      "types": "./dist/pos-sale/index.d.ts",
+      "import": "./dist/pos-sale/index.js",
+      "default": "./dist/pos-sale/index.js"
     },
     "./purchase-order": {
       "types": "./dist/purchase-order/index.d.ts",
@@ -125,10 +260,25 @@
       "import": "./dist/purchase-receipt/index.js",
       "default": "./dist/purchase-receipt/index.js"
     },
+    "./purchase-return": {
+      "types": "./dist/purchase-return/index.d.ts",
+      "import": "./dist/purchase-return/index.js",
+      "default": "./dist/purchase-return/index.js"
+    },
     "./purchase-shipment": {
       "types": "./dist/purchase-shipment/index.d.ts",
       "import": "./dist/purchase-shipment/index.js",
       "default": "./dist/purchase-shipment/index.js"
+    },
+    "./recruitment": {
+      "types": "./dist/recruitment/index.d.ts",
+      "import": "./dist/recruitment/index.js",
+      "default": "./dist/recruitment/index.js"
+    },
+    "./reports": {
+      "types": "./dist/reports/index.d.ts",
+      "import": "./dist/reports/index.js",
+      "default": "./dist/reports/index.js"
     },
     "./role": {
       "types": "./dist/role/index.d.ts",
@@ -155,6 +305,16 @@
       "import": "./dist/sales-order/index.js",
       "default": "./dist/sales-order/index.js"
     },
+    "./sales-return": {
+      "types": "./dist/sales-return/index.d.ts",
+      "import": "./dist/sales-return/index.js",
+      "default": "./dist/sales-return/index.js"
+    },
+    "./self-service": {
+      "types": "./dist/self-service/index.d.ts",
+      "import": "./dist/self-service/index.js",
+      "default": "./dist/self-service/index.js"
+    },
     "./sidebar": {
       "types": "./dist/sidebar/index.d.ts",
       "import": "./dist/sidebar/index.js",
@@ -165,6 +325,26 @@
       "import": "./dist/stock-movement/index.js",
       "default": "./dist/stock-movement/index.js"
     },
+    "./supplier-credit-note": {
+      "types": "./dist/supplier-credit-note/index.d.ts",
+      "import": "./dist/supplier-credit-note/index.js",
+      "default": "./dist/supplier-credit-note/index.js"
+    },
+    "./sync": {
+      "types": "./dist/sync/index.d.ts",
+      "import": "./dist/sync/index.js",
+      "default": "./dist/sync/index.js"
+    },
+    "./tax": {
+      "types": "./dist/tax/index.d.ts",
+      "import": "./dist/tax/index.js",
+      "default": "./dist/tax/index.js"
+    },
+    "./training": {
+      "types": "./dist/training/index.d.ts",
+      "import": "./dist/training/index.js",
+      "default": "./dist/training/index.js"
+    },
     "./unit": {
       "types": "./dist/unit/index.d.ts",
       "import": "./dist/unit/index.js",
@@ -174,6 +354,11 @@
       "types": "./dist/unit-collection/index.d.ts",
       "import": "./dist/unit-collection/index.js",
       "default": "./dist/unit-collection/index.js"
+    },
+    "./unit-conversion": {
+      "types": "./dist/unit-conversion/index.d.ts",
+      "import": "./dist/unit-conversion/index.js",
+      "default": "./dist/unit-conversion/index.js"
     },
     "./user": {
       "types": "./dist/user/index.d.ts",

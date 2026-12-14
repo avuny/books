@@ -1,6 +1,7 @@
-import type { ItemDto, ItemListItemDto, UnitDto } from "@avuny/contracts"
+import { baseUnitSellingPrice } from "@avuny/contracts"
+import type { ItemDto, ItemListItemDto, ItemSaleOption, UnitDto } from "@avuny/contracts"
 import type { Unit } from "@avuny/db"
-import type { ItemRow } from "./item.repository.js"
+import type { ItemRow, SaleOptionRow } from "./item.repository.js"
 
 const toUnit = (unit: Unit): UnitDto => ({
   id: unit.id,
@@ -21,10 +22,13 @@ export function toItemDto(row: ItemRow): ItemDto {
     orgId: item.orgId,
     name: item.name,
     description: item.description,
+    sku: item.sku,
+    barcode: item.barcode,
     categoryId: item.categoryId,
     categoryName: row.categoryName,
     baseUnit: toUnit(row.unit),
     unitCollectionId: item.unitCollectionId,
+    unitMode: item.unitMode,
     canAssembled: item.canAssembled,
     isReturnable: item.isReturnable,
     isInventoryTracked: item.isInventoryTracked,
@@ -57,6 +61,8 @@ export function toItemListItemDto(row: ItemRow): ItemListItemDto {
   return {
     id: item.id,
     name: item.name,
+    sku: item.sku,
+    barcode: item.barcode,
     categoryId: item.categoryId,
     categoryName: row.categoryName,
     baseUnit: toUnit(row.unit),
@@ -67,5 +73,42 @@ export function toItemListItemDto(row: ItemRow): ItemListItemDto {
     availableQuantity: row.availableQuantity ?? (item.isInventoryTracked ? "0" : null),
     createdAt: item.createdAt.toISOString(),
     updatedAt: item.updatedAt.toISOString(),
+  }
+}
+
+/** "1000.000000000000" -> "1000", "0.500000" -> "0.5". */
+const trimDecimal = (v: string): string =>
+  v.includes(".") ? v.replace(/0+$/, "").replace(/\.$/, "") : v
+
+export function toItemSaleOption(row: SaleOptionRow): ItemSaleOption {
+  const { item, unit } = row
+  // Base-unit prices normally live on items.selling_price. A base row can still exist in
+  // item_unit_prices (bug #995); it is only the fallback: when both carry a price the item
+  // column wins, and that is the price the till charges (baseUnitSellingPrice).
+  const storedBasePrice = row.units.find((u) => u.unit.id === unit.id)?.sellingPrice ?? null
+  const basePrice = baseUnitSellingPrice(item.sellingPrice, storedBasePrice === null ? null : trimDecimal(storedBasePrice))
+  const others = row.units
+    .filter((u) => u.unit.id !== unit.id)
+    .map((u) => ({
+      unitId: u.unit.id,
+      name: u.unit.name,
+      symbol: u.unit.symbol,
+      factor: trimDecimal(u.factor),
+      isBase: false,
+      sellingPrice: u.sellingPrice === null ? null : trimDecimal(u.sellingPrice),
+    }))
+  return {
+    id: item.id,
+    name: item.name,
+    sku: item.sku,
+    barcode: item.barcode,
+    sellingPrice: basePrice,
+    baseUnit: toUnit(unit),
+    stockOnHand: row.stockOnHand,
+    isInventoryTracked: item.isInventoryTracked,
+    units: [
+      { unitId: unit.id, name: unit.name, symbol: unit.symbol, factor: "1", isBase: true, sellingPrice: item.sellingPrice === null ? basePrice : null },
+      ...others,
+    ],
   }
 }

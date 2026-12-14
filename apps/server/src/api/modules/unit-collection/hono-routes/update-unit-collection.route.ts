@@ -21,6 +21,7 @@ const rawErrorMap = {
   UNIT_DUPLICATE_IN_COLLECTION: errors.UNIT_DUPLICATE_IN_COLLECTION,
   UNIT_COLLECTION_TOO_MANY_UNITS: errors.UNIT_COLLECTION_TOO_MANY_UNITS,
   UNIT_INVALID_CONVERSION_FACTOR: errors.UNIT_INVALID_CONVERSION_FACTOR,
+  UNIT_COLLECTION_LOCKED: errors.UNIT_COLLECTION_LOCKED,
 } as const
 
 const errorMap = rawErrorMap as Record<
@@ -58,6 +59,9 @@ export const updateUnitCollectionRoute = ({
       404: jsonError("Collection or unit not found", [
         UnitCollectionErrorCode.UNIT_COLLECTION_NOT_FOUND,
         UnitCollectionErrorCode.UNIT_NOT_FOUND,
+      ]),
+      409: jsonError("Collection is locked by an item with transactions", [
+        UnitCollectionErrorCode.UNIT_COLLECTION_LOCKED,
       ]),
       422: jsonError("Invalid collection definition", [
         UnitCollectionErrorCode.UNIT_DUPLICATE_IN_COLLECTION,

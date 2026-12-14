@@ -9,7 +9,8 @@
     "deploy": "wrangler deploy",
     "lint": "eslint",
     "format": "prettier --write \"**/*.{ts,tsx}\"",
-    "typecheck": "tsc -b --noEmit",
+    "routes:generate": "node ./scripts/generate-routes.mjs",
+    "typecheck": "pnpm routes:generate && tsc -b --noEmit",
     "preview": "vite preview",
     "test": "vitest run",
     "e2e": "playwright test",
@@ -17,7 +18,8 @@
     "e2e:report": "playwright show-report",
     "api:generate": "orval --config orval.config.ts",
     "sync:i18n": "node --experimental-strip-types scripts/sync-i18n.ts",
-    "sync:i18n:check": "node --experimental-strip-types scripts/sync-i18n.ts --check"
+    "sync:i18n:check": "node --experimental-strip-types scripts/sync-i18n.ts --check",
+    "e2e:captures": "playwright test -c playwright.captures.config.ts"
   },
   "dependencies": {
     "@avuny/contracts": "workspace:*",
@@ -41,14 +43,17 @@
     "react-dom": "^19.3.0",
     "react-hook-form": "^7.90.0",
     "react-i18next": "^17.0.12",
+    "read-excel-file": "^9.3.20",
     "shiki": "^4.5.0",
     "sonner": "^2.0.8",
     "zod": "link:@hookform/resolvers/zod"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.10.2",
     "@eslint/js": "^10",
     "@playwright/test": "^1.65.1",
     "@tailwindcss/vite": "^4",
+    "@tanstack/router-generator": "1.167.45",
     "@tanstack/router-plugin": "^1.168.47",
     "@types/js-cookie": "^3.0.6",
     "@types/node": "^24.19.1",

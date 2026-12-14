@@ -251,7 +251,12 @@ export function createWarehouseService(deps: WarehouseServiceDeps) {
         if (current.isDefault) {
           return stop(E.WAREHOUSE_DEFAULT_PROTECTED, "Choose another default warehouse first")
         }
-        const u = await usage.warehouseUsage(orgId, id, tx)
+        // Unknown usage is never \"unused\": when the usage state cannot be
+        // established the write is refused with the usage-unavailable code,
+        // never IN_USE — a 409 would claim the warehouse holds stock when the
+        // database may be down (#944).
+        const u = await usage.warehouseUsage(orgId, id, tx).catch(() => null)
+        if (!u) return stop(E.WAREHOUSE_USAGE_UNAVAILABLE, "Could not establish whether the warehouse is in use")
         if (u.hasStock) return stop(E.WAREHOUSE_NOT_EMPTY, "The warehouse still holds stock")
         if (u.hasOpenDocuments) return stop(E.WAREHOUSE_IN_USE, "Open documents reference this warehouse")
 
@@ -353,7 +358,12 @@ export function createWarehouseService(deps: WarehouseServiceDeps) {
         if (await repo.hasLocations(orgId, id, tx)) {
           return stop(E.WAREHOUSE_IN_USE, "The warehouse has locations; deactivate it instead")
         }
-        const u = await usage.warehouseUsage(orgId, id, tx)
+        // Unknown usage is never \"unused\": when the usage state cannot be
+        // established the write is refused with the usage-unavailable code,
+        // never IN_USE — a 409 would claim the warehouse holds stock when the
+        // database may be down (#944).
+        const u = await usage.warehouseUsage(orgId, id, tx).catch(() => null)
+        if (!u) return stop(E.WAREHOUSE_USAGE_UNAVAILABLE, "Could not establish whether the warehouse is in use")
         if (u.isReferenced || u.hasStock || u.hasOpenDocuments) {
           return stop(E.WAREHOUSE_IN_USE, "The warehouse is used by other records; deactivate it instead")
         }

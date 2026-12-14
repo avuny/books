@@ -1,0 +1,1 @@
+ALTER TABLE "purchase_receipt_runs" ADD COLUMN "request" jsonb NOT NULL;

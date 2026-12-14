@@ -5,6 +5,7 @@ import { parseApiError } from "@workspace/ui/lib/api-error"
 import { Button } from "@workspace/ui/components/button"
 import { Textarea } from "@workspace/ui/components/textarea"
 import { ConfirmDialog } from "@workspace/ui/blocks/data-table"
+import { StatusProgress } from "@workspace/ui/blocks/ui/status-progress"
 import {
   Dialog,
   DialogContent,
@@ -17,7 +18,13 @@ import {
 import { ReceiptsPanel } from "../receipts"
 import { ShipmentsPanel } from "../shipments"
 import { PurchaseOrderStatusBadge } from "../components"
-import { bpsToPercent, formatMinorAmount, usePurchaseOrderLabels } from "../lib"
+import {
+  bpsToPercent,
+  formatMinorAmount,
+  PURCHASE_ORDER_PROGRESS_STEPS,
+  purchaseOrderProgress,
+  usePurchaseOrderLabels,
+} from "../lib"
 import {
   useCancelPurchaseOrderMutation,
   useClosePurchaseOrderMutation,
@@ -25,6 +32,8 @@ import {
   usePurchaseOrder,
   usePurchaseOrderAbilities,
 } from "../purchase-order-api"
+import { useTaxCodes } from "@/features/tax-module/tax-api"
+import { formatQuantity } from "@/lib/format-quantity"
 
 type Props = { orgId: string; orderId: string; onBack: () => void; onEdit?: () => void }
 type Action = "confirm" | "close" | "cancel" | null
@@ -40,6 +49,7 @@ function Field({ label, value }: { label: string; value: React.ReactNode }) {
 
 export function PurchaseOrderDetails({ orgId, orderId, onBack, onEdit }: Props) {
   const { t, i18n } = useTranslation("purchase-order")
+  const { codes: taxCodes } = useTaxCodes(orgId)
   const { order, isLoading } = usePurchaseOrder(orgId, orderId)
   const abilities = usePurchaseOrderAbilities(orgId)
   const { getStatusLabel } = usePurchaseOrderLabels()
@@ -110,6 +120,11 @@ export function PurchaseOrderDetails({ orgId, orderId, onBack, onEdit }: Props) 
         </div>
       </div>
 
+      <StatusProgress
+        steps={PURCHASE_ORDER_PROGRESS_STEPS.map((key) => ({ key, label: getStatusLabel(key) }))}
+        {...purchaseOrderProgress(order.status)}
+      />
+
       <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <Field label={t("details.supplier")} value={order.partyName ?? "—"} />
         <Field label={t("details.orderDate")} value={order.orderDate} />
@@ -123,7 +138,7 @@ export function PurchaseOrderDetails({ orgId, orderId, onBack, onEdit }: Props) 
 
       <section className="flex flex-col gap-2">
         <h2 className="text-sm font-semibold text-foreground">{t("details.lines")}</h2>
-        <div className="overflow-x-auto rounded-md border">
+        <div className="overflow-x-auto rounded-md border" tabIndex={0} role="region" aria-label={t("lineFields.item")}>
           <table className="w-full text-sm">
             <thead className="bg-muted/50 text-start text-xs text-muted-foreground">
               <tr>
@@ -151,14 +166,16 @@ export function PurchaseOrderDetails({ orgId, orderId, onBack, onEdit }: Props) 
                 <tr key={l.id} className="border-t">
                   <td className="px-3 py-2">{l.itemName ?? l.itemId}</td>
                   <td className="px-3 py-2">{l.locationName ?? l.locationCode ?? "—"}</td>
-                  <td className="px-3 py-2 tabular-nums">{l.orderedQty} {l.unitSymbol ?? ""}</td>
-                  <td className="px-3 py-2 tabular-nums">{l.shippedBaseQty}</td>
-                  <td className="px-3 py-2 tabular-nums">{l.receivedBaseQty}</td>
-                  <td className="px-3 py-2 tabular-nums">{l.unshippedBaseQty}</td>
+                  <td className="px-3 py-2 tabular-nums">{formatQuantity(l.orderedQty)} {l.unitSymbol ?? ""}</td>
+                  <td className="px-3 py-2 tabular-nums">{formatQuantity(l.shippedBaseQty)}</td>
+                  <td className="px-3 py-2 tabular-nums">{formatQuantity(l.receivedBaseQty)}</td>
+                  <td className="px-3 py-2 tabular-nums">{formatQuantity(l.unshippedBaseQty)}</td>
                   <td className="px-3 py-2 tabular-nums">{money(l.unitPrice)}</td>
                   <td className="px-3 py-2 tabular-nums">{bpsToPercent(l.discountRateBps)}%</td>
                   <td className="px-3 py-2 tabular-nums">{money(l.lineNetAmount)}</td>
-                  <td className="px-3 py-2 tabular-nums">{bpsToPercent(l.taxRateBps)}%</td>
+                  <td className="px-3 py-2 tabular-nums" data-testid="line-tax">
+                    {l.taxCodeId ? (taxCodes.find((c) => c.id === l.taxCodeId)?.code ?? "—") : `${bpsToPercent(l.taxRateBps)}%`}
+                  </td>
                   <td className="px-3 py-2 tabular-nums">{money(l.lineTotalAmount)}</td>
                 </tr>
               ))}
@@ -174,6 +191,16 @@ export function PurchaseOrderDetails({ orgId, orderId, onBack, onEdit }: Props) 
           <dd className="text-end tabular-nums">{money(order.taxAmount)}</dd>
           <dt className="font-medium">{t("details.total")}</dt>
           <dd className="text-end font-medium tabular-nums">{money(order.totalAmount)}</dd>
+          {BigInt(order.withheldAmount) > 0n ? (
+            <>
+              <dt className="text-muted-foreground">{t("details.withheld")}</dt>
+              <dd className="text-end tabular-nums" data-testid="order-withheld">{money(order.withheldAmount)}</dd>
+              <dt className="font-medium">{t("details.netDue")}</dt>
+              <dd className="text-end font-medium tabular-nums" data-testid="order-net-due">
+                {money(String(BigInt(order.totalAmount) - BigInt(order.withheldAmount)))}
+              </dd>
+            </>
+          ) : null}
         </dl>
       </section>
 
@@ -209,7 +236,7 @@ export function PurchaseOrderDetails({ orgId, orderId, onBack, onEdit }: Props) 
           />
           <DialogFooter>
             <Button variant="outline" onClick={reset} disabled={busy}>{t("actions.dismiss")}</Button>
-            <Button onClick={submit} disabled={busy || (action === "close" && !reason.trim())}>
+            <Button loading={busy} onClick={submit} disabled={busy || (action === "close" && !reason.trim())}>
               {action === "close" ? t("actions.close") : t("actions.cancel")}
             </Button>
           </DialogFooter>

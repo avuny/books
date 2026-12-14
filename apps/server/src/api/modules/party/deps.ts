@@ -1,4 +1,6 @@
 import { db } from "../../db.js"
+import { config } from "../../config.js"
+import { isModuleEnabled } from "../../module-gate.js"
 import { activityLogService } from "../activity-log/index.js"
 import { getPermissionChecker } from "../role/deps.js"
 import { createPartyRepository } from "./party.repository.js"
@@ -23,6 +25,12 @@ export function getPartyService(): PartyService {
       permissions: getPermissionChecker(),
       activityLog: activityLogService,
       rules: partyRules,
+      // Same switch as the route-group gate: off in tests and local, so existing suites keep their
+      // behaviour. On in production (config.ts default).
+      isModuleEnabled: async (orgId, moduleKey) =>
+        config.API_MODULE_GATE === "off"
+          ? true
+          : isModuleEnabled(orgId, moduleKey),
     })
   }
   return _serviceInstance

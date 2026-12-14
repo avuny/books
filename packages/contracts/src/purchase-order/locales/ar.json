@@ -32,7 +32,10 @@
     "PURCHASE_ORDER_DISCOUNT_EXCEEDS_LINE": "لا يمكن أن يزيد خصم السطر عن مبلغ السطر",
     "PURCHASE_ORDER_DISCOUNT_CONFLICT": "استخدم نسبة خصم أو مبلغ خصم في السطر، وليس الاثنين معًا",
     "PURCHASE_ORDER_CURRENCY_MISMATCH": "عملة الأمر لا تطابق عملة المؤسسة",
-    "PURCHASE_ORDER_NUMBER_TAKEN": "تعذر تخصيص رقم لأمر الشراء. حاول مرة أخرى"
+    "PURCHASE_ORDER_LIMIT_REACHED": "لقد وصلت إلى الحد الشهري لأوامر الشراء في خطتك",
+    "PURCHASE_ORDER_NUMBER_TAKEN": "تعذر تخصيص رقم لأمر الشراء. حاول مرة أخرى",
+    "PURCHASE_ORDER_TAX_CONFLICT": "استخدم رمز ضريبة أو نسبة ضريبة في البند، وليس الاثنين معاً",
+    "PURCHASE_ORDER_TAX_REJECTED": "تعذر احتساب ضريبة هذا الأمر. تأكد أن كل رمز ضريبة نشط وله نسبة سارية في تاريخ الأمر"
   },
   "labels": {
     "status": {
@@ -83,7 +86,13 @@
     "description": "أنشئ أمر شراء لطلب مخزون من مورد."
   },
   "pagination": {
-    "showing": "عرض {from} إلى {to} من {total} أمر شراء"
+    "nav": "ترقيم صفحات أوامر الشراء",
+    "previous": "السابق",
+    "next": "التالي",
+    "rowsPerPage": "عدد الصفوف في الصفحة",
+    "showing": "عرض {from} إلى {to} من {total} أمر شراء",
+    "pageOf": "الصفحة {page} من {pageCount}",
+    "goTo": "الانتقال إلى الصفحة {page}"
   },
   "actions": {
     "view": "عرض التفاصيل",
@@ -123,7 +132,9 @@
     "tax": "الضريبة",
     "taxRate": "نسبة الضريبة",
     "discountRate": "نسبة الخصم",
-    "lineTotal": "الإجمالي"
+    "lineTotal": "الإجمالي",
+    "withheld": "المحجوز من المورد",
+    "netDue": "صافي المستحق"
   },
   "lineFields": {
     "item": "الصنف",
@@ -173,7 +184,9 @@
     "rateConflict": "استخدم نسبة خصم أو مبلغ خصم في السطر، وليس الاثنين",
     "editTitle": "تعديل أمر الشراء",
     "update": "حفظ التعديلات",
-    "updating": "جارٍ الحفظ…"
+    "updating": "جارٍ الحفظ…",
+    "taxCode": "رمز الضريبة",
+    "taxCodeNone": "نسبة قديمة (بدون رمز)"
   },
   "shipments": {
     "title": "الشحنات",

@@ -24,10 +24,15 @@ export const loginRoute = ({ db }: PlatformAuthRouteDeps) => {
     tags: ["platform-auth"],
     summary: "Sign in with email and password (step 1: returns a TOTP ticket)",
     request: {
-      body: { content: { "application/json": { schema: PlatformLoginSchema } } },
+      body: {
+        content: { "application/json": { schema: PlatformLoginSchema } },
+      },
     },
     responses: {
-      200: jsonOk("Password accepted; TOTP ticket issued", PlatformLoginResponseSchema),
+      200: jsonOk(
+        "Password accepted; TOTP ticket issued",
+        PlatformLoginResponseSchema
+      ),
       401: jsonError("Invalid credentials", [Code.INVALID_CREDENTIALS]),
       ...globalErrorResponses,
     },

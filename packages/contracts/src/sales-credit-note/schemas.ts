@@ -57,6 +57,8 @@ export const SalesCreditNoteDtoSchema = z.object({
   currency: z.string(),
   netAmount: z.string(),
   taxAmount: z.string(),
+  /** Withholding reversed by this credit (#972). Total is net + tax; the receivable settles total minus withheld. */
+  withheldAmount: z.string(),
   total: z.string(),
   journalEntryId: id.nullable(),
   postedAt: timestamp.nullable(),

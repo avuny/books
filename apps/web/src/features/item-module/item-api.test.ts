@@ -20,6 +20,7 @@ const raw = {
     updatedAt: "2026-01-01T00:00:00Z",
   },
   unitCollectionId: "uc1",
+  unitMode: "single" as const,
   canAssembled: false,
   isReturnable: true,
   isInventoryTracked: true,
@@ -41,6 +42,8 @@ describe("item-api normalization", () => {
     const item = normalizeItem(raw)
     expect(item.description).toBeNull()
     expect(item.reorderPoint).toBeNull()
+    expect(item.sku).toBeNull()
+    expect(item.barcode).toBeNull()
     expect(item.baseUnit.symbol).toBe("kg")
   })
 

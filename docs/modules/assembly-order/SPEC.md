@@ -100,6 +100,11 @@ Tests reference these ids.
 - R8. Creating from a BOM copies its lines into the order as a snapshot and keeps `bom_id` for reporting. Later BOM edits never change the order.
 - R9. Scale factor = output base qty of the order / output base qty of the BOM. Component base qty = BOM line base qty x factor x (1 + scrap % / 100), rounded half up to 6 decimals per line (bigint math, no floating point). `planned_base_qty` keeps this value. The user may edit `base_qty` in a draft. `planned_base_qty` is never edited.
 - R10. Cost lines with `scales_with_qty = true` are multiplied by the same factor and rounded half up to whole minor units. Others are copied as is.
+- R10a. Rounding rule (one rule everywhere). Every rounded value in this module is rounded half up: a value exactly halfway goes up, anything below goes down. All values are non-negative. Math is exact bigint, never floats, and rounding happens once per value, after the multiply and divide:
+  - component base quantity (R9): half up to 6 decimals, per line, with the scale factor and scrap % applied before the single rounding step;
+  - scaled cost line amount (R10): half up to whole minor units;
+  - cost line amount from quantity x rate (R21): half up to whole minor units.
+  Proof: `packages/contracts/src/assembly-order/rules.test.ts`, block "half-up rounding rule (SPEC R9, R10, R21)".
 
 **Availability and batches**
 
@@ -334,8 +339,9 @@ All inside one transaction, section 4 R27 to R29. Steps: lock order, check POSTE
 
 - **No double counting.** Assembly cost lines are allocations, not bills or payments. They never credit cash, accounts payable or a salary payable, and never create a vendor bill or a payment. Actual wages, supplier invoices for services and overhead stay in their normal workflows and hit their own expense accounts. The absorption credit moves part of that expense into inventory (Dr Inventory, Cr 5600), so profit is not changed at assembly time. The cost type form and the order form say this in plain words.
 - **Tracking.** Cost types can name the expense accounts that hold the actual cost (reporting only, no posting). The absorption report per period shows: absorbed (credits to 5600 from posted orders), actual (debits on the named expense accounts), and the difference. Actual above absorbed is under absorbed, actual below absorbed is over absorbed.
-- **Period end treatment (default, accountant to confirm):** under absorption needs no entry, the unabsorbed part simply stays as period expense. Over absorption leaves a credit in 5600 that exceeds the actual cost, so it is closed with a journal Dr 5600, Cr Cost of Goods Sold, dated the last day of the period. An optional close action in phase 8 builds this journal from the report and needs the post permission and an open period. Material variances (prorating over inventory and cost of goods sold) are out of v1.
+- **Period end treatment (default, accountant to confirm):** under absorption needs no entry, the unabsorbed part simply stays as period expense. Over absorption leaves a credit on the absorbed account that exceeds the actual cost, so it is closed with a journal dated the last day of the period, Dr the `ASSEMBLY_COST_ABSORBED` mapping and Cr the `COST_OF_GOODS_SOLD` mapping. Codes are never hard-coded: 5600 and 5100 are the chart defaults, and an organization may have moved them. An optional close action in phase 8 builds this journal from the report and needs the post permission and an open period. Material variances (prorating over inventory and cost of goods sold) are out of v1.
 - **Audit.** Every absorption line keeps its order, cost type and amount, so any period balance of 5600 can be traced to documents.
+- **Policy is organization configuration (owner direction, 2026-12-07).** Overhead basis and rate, the close workflow and the supported variance treatment are module-owned typed settings, not global constants. The contract, storage shape and enforcement rules are in [COSTING-SETTINGS.md](COSTING-SETTINGS.md). An assembly order snapshots the policy it was posted under, so a mid-period change cannot restate a posted order. The settings can represent the variance treatment; they cannot supply it. The close entry stays blocked until the accountant records D1 and D2 on #479.
 
 ## 10. Reporting and reconciliation
 
@@ -408,6 +414,15 @@ Phases and task ids live in [`PROGRESS.md`](./PROGRESS.md). Order: 0 decisions, 
 6. The warehouse "stockable, receivable, pickable" rules for the PRODUCTION location (it is a counterparty, so no check) and for output locations of purpose `production`.
 7. Max request time of a post with 100 components on the Worker (measure on a copy before raising limits).
 
+Results (Bot-003, 2026-12-02, PR #535):
+1. Every organization has the PRODUCTION system location from `warehouse.defaults.ts`; the assembly movement sides map both assembly types to it. No backfill needed.
+2. `post:assembly-order` is a registry permission with en and ar labels; role defaults grant it to the inventory roles (Q14).
+3. Account 5600 is an EXPENSE with CREDIT normal balance and sits in the contra list of the chart test, so the profit and loss nets it against operating expenses.
+4. `postBusinessEvent` accepts the new `assembly_cost` event through the contracts schema with no migration; only the mapping key needed the enum migration (0078).
+5. `allocateBatches` is reused as-is, including its tie-break for equal expiry dates.
+6. The PRODUCTION location is the counterparty side of both assembly movements, so stockable/receivable/pickable do not apply to it; output locations are checked stockable and active.
+7. Not measured yet; the post runs in one transaction over the component count.
+
 ## 14. Decisions to preserve
 
 - Single-step post with two movements and one transaction in v1. WIP is a later phase with its own location role.
@@ -417,6 +432,7 @@ Phases and task ids live in [`PROGRESS.md`](./PROGRESS.md). Order: 0 decisions, 
 - Additional cost credits Manufacturing Cost Absorbed (5600, contra expense), never cash or payables (Q4).
 - Batches are picked by the assembly service so the genealogy is exact.
 - Only additional cost posts a journal, through a new absorbed mapping key (Q4).
+- Costing policy is organization configuration, not a global constant: basis, rate, mappings, close workflow and the supported variance treatment come from module-owned typed settings (COSTING-SETTINGS.md). The variance journal treatment itself is the accountant's, and no entry posts without it.
 - The order snapshots BOM data. BOM edits never rewrite history.
 - The output table allows several rows, the service allows one.
 - Reversal only while the output is untouched.

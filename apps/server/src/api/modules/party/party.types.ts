@@ -1,8 +1,12 @@
 import type { createPartyRepository } from "./party.repository.js"
 import type { createPartyService } from "./party.service.js"
 import type { partyRules } from "./party.rules.js"
-import type { ActivityLog, ActivityLogEntry } from "../activity-log/activity-log.port.js"
+import type {
+  ActivityLog,
+  ActivityLogEntry,
+} from "../activity-log/activity-log.port.js"
 import type { PermissionKey } from "@avuny/contracts"
+import type { ModuleEnabledCheck } from "./party.suites.js"
 
 export type { ActivityLog, ActivityLogEntry }
 
@@ -23,4 +27,9 @@ export interface PartyServiceDeps {
   permissions: PermissionChecker
   activityLog?: ActivityLog
   rules?: PartyRules
+  /**
+   * Product suite check per party role (#689). Absent means every suite is treated as enabled, so
+   * the pure unit tests keep working without an entitlement source.
+   */
+  isModuleEnabled?: ModuleEnabledCheck
 }

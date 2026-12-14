@@ -48,10 +48,7 @@ export const deleteRoleRoute = ({ db, requireAuth }: PlatformAuthRouteDeps) => {
       401: jsonError("Unauthenticated", [AuthCode.UNAUTHENTICATED]),
       403: jsonError("Permission denied", [Code.PERMISSION_DENIED]),
       404: jsonError("Role not found", [Code.ROLE_NOT_FOUND]),
-      409: jsonError("Conflict", [
-        Code.BUILTIN_ROLE_LOCKED,
-        Code.ROLE_IN_USE,
-      ]),
+      409: jsonError("Conflict", [Code.BUILTIN_ROLE_LOCKED, Code.ROLE_IN_USE]),
       ...globalErrorResponses,
     },
   })

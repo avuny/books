@@ -50,6 +50,26 @@ export function buildInventoryOpeningTemplate(amount: bigint): PostingTemplateLi
   return [dr("INVENTORY_ASSET", amount), cr("OPENING_BALANCE_EQUITY", amount)]
 }
 
+/**
+ * Tax components of an event. With `taxLines` each component posts to its own mapping key; without
+ * them the legacy single `taxMinor` posts to `fallbackKey` exactly as before (golden-tested).
+ */
+function taxComponents(
+  event: { taxMinor: string; taxLines?: { mappingKey: AccountMappingKey; minor: string }[] },
+  fallbackKey: AccountMappingKey,
+  amt: (value: string) => bigint | null
+): { key: AccountMappingKey; amount: bigint }[] | null {
+  const raw = event.taxLines ?? [{ mappingKey: fallbackKey, minor: event.taxMinor }]
+  const out: { key: AccountMappingKey; amount: bigint }[] = []
+  for (const l of raw) {
+    const a = amt(l.minor)
+    if (a === null) return null
+    out.push({ key: l.mappingKey, amount: a })
+  }
+  return out
+}
+const sum = (c: { amount: bigint }[]) => c.reduce((t, x) => t + x.amount, 0n)
+
 export function buildPostingTemplate(event: PostBusinessEventInput): PostingTemplateResult {
   const invalid = (msg: string): PostingTemplateResult => ({
     ok: false,
@@ -79,37 +99,93 @@ export function buildPostingTemplate(event: PostBusinessEventInput): PostingTemp
     case "supplier_invoice": {
       const received = amt(event.receivedGoodsMinor)
       const invoiced = amt(event.invoicedGoodsMinor)
-      const tax = amt(event.taxMinor)
-      if (received === null || invoiced === null || tax === null) return invalid("Invalid invoice amount")
+      const comps = taxComponents(event, "INPUT_TAX", amt)
+      if (received === null || invoiced === null || comps === null) return invalid("Invalid invoice amount")
+      const tax = sum(comps)
+      const nonRecoverable = amt(event.nonRecoverableTaxMinor ?? "0")
+      const withheld = amt(event.withheldMinor ?? "0")
+      if (nonRecoverable === null || withheld === null) return invalid("Invalid tax amount")
+      const total = invoiced + tax + nonRecoverable
+      if (withheld > total) return invalid("The withheld amount cannot exceed the invoice total")
       const variance = invoiced - received
       return done(ACCOUNTING_SOURCE_TYPES.SUPPLIER_INVOICE, "Supplier invoice", [
         dr("GOODS_RECEIVED_NOT_INVOICED", received),
         dr("PURCHASE_PRICE_VARIANCE", variance > 0n ? variance : 0n),
         cr("PURCHASE_PRICE_VARIANCE", variance < 0n ? -variance : 0n),
-        dr("INPUT_TAX", tax),
-        cr("ACCOUNTS_PAYABLE", invoiced + tax),
+        ...comps.map((c) => dr(c.key, c.amount)),
+        dr("TAX_EXPENSE_NONRECOVERABLE", nonRecoverable),
+        cr("ACCOUNTS_PAYABLE", total - withheld),
+        cr("WITHHOLDING_TAX_PAYABLE", withheld),
       ])
     }
 
     case "purchase_invoice": {
       const goods = amt(event.goodsMinor)
-      const tax = amt(event.taxMinor)
-      if (goods === null || tax === null) return invalid("Invalid purchase amount")
+      const comps = taxComponents(event, "INPUT_TAX", amt)
+      if (goods === null || comps === null) return invalid("Invalid purchase amount")
+      const tax = sum(comps)
       return done(ACCOUNTING_SOURCE_TYPES.PURCHASE_INVOICE, "Purchase invoice", [
         dr("INVENTORY_ASSET", goods),
-        dr("INPUT_TAX", tax),
+        ...comps.map((c) => dr(c.key, c.amount)),
         cr("ACCOUNTS_PAYABLE", goods + tax),
       ])
     }
 
     case "supplier_return": {
       const goods = amt(event.goodsMinor)
-      const tax = amt(event.taxMinor)
-      if (goods === null || tax === null) return invalid("Invalid return amount")
+      const comps = taxComponents(event, "INPUT_TAX", amt)
+      const stock = event.inventoryCostMinor === undefined ? goods : amt(event.inventoryCostMinor)
+      if (goods === null || comps === null || stock === null) return invalid("Invalid return amount")
+      const tax = sum(comps)
+      // Credit note above the stock cost: the extra is a gain (Cr PPV). Below: a loss (Dr PPV).
+      const variance = goods - stock
       return done(ACCOUNTING_SOURCE_TYPES.SUPPLIER_RETURN, "Supplier return", [
         dr("ACCOUNTS_PAYABLE", goods + tax),
-        cr("INVENTORY_ASSET", goods),
-        cr("INPUT_TAX", tax),
+        dr("PURCHASE_PRICE_VARIANCE", variance < 0n ? -variance : 0n),
+        cr("INVENTORY_ASSET", stock),
+        cr("PURCHASE_PRICE_VARIANCE", variance > 0n ? variance : 0n),
+        ...comps.map((c) => cr(c.key, c.amount)),
+      ])
+    }
+
+    case "supplier_return_goods": {
+      const cost = amt(event.inventoryCostMinor)
+      if (cost === null) return invalid("Invalid return amount")
+      return done(ACCOUNTING_SOURCE_TYPES.SUPPLIER_RETURN_GOODS, "Supplier return (goods)", [
+        dr("GOODS_RECEIVED_NOT_INVOICED", cost),
+        cr("INVENTORY_ASSET", cost),
+      ])
+    }
+
+    case "supplier_credit_note": {
+      const goods = amt(event.goodsMinor)
+      const comps = taxComponents(event, "INPUT_TAX", amt)
+      const cost = amt(event.inventoryCostMinor)
+      if (goods === null || comps === null || cost === null) return invalid("Invalid credit note amount")
+      const nonRecoverable = amt(event.nonRecoverableTaxMinor ?? "0")
+      const withheld = amt(event.withheldMinor ?? "0")
+      if (nonRecoverable === null || withheld === null) return invalid("Invalid tax amount")
+      const tax = sum(comps)
+      if (withheld > goods + tax + nonRecoverable) return invalid("The withheld amount cannot exceed the credit total")
+      // Credit above the cost taken out of stock: the extra is a gain (Cr PPV). Below: a loss (Dr PPV).
+      const variance = goods - cost
+      return done(ACCOUNTING_SOURCE_TYPES.SUPPLIER_CREDIT_NOTE, "Supplier credit note", [
+        dr("ACCOUNTS_PAYABLE", goods + tax + nonRecoverable - withheld),
+        dr("WITHHOLDING_TAX_PAYABLE", withheld),
+        dr("PURCHASE_PRICE_VARIANCE", variance < 0n ? -variance : 0n),
+        cr("GOODS_RECEIVED_NOT_INVOICED", cost),
+        cr("PURCHASE_PRICE_VARIANCE", variance > 0n ? variance : 0n),
+        ...comps.map((c) => cr(c.key, c.amount)),
+        cr("TAX_EXPENSE_NONRECOVERABLE", nonRecoverable),
+      ])
+    }
+
+    case "assembly_cost": {
+      const amount = amt(event.amountMinor)
+      if (amount === null) return invalid("Invalid assembly cost amount")
+      return done(ACCOUNTING_SOURCE_TYPES.ASSEMBLY_COST, "Assembly additional cost", [
+        dr("INVENTORY_ASSET", amount),
+        cr("ASSEMBLY_COST_ABSORBED", amount),
       ])
     }
 
@@ -125,14 +201,19 @@ export function buildPostingTemplate(event: PostBusinessEventInput): PostingTemp
     case "sale_revenue": {
       const gross = amt(event.grossRevenueMinor)
       const discount = amt(event.discountMinor)
-      const tax = amt(event.taxMinor)
-      if (gross === null || discount === null || tax === null) return invalid("Invalid sale amount")
+      const comps = taxComponents(event, "OUTPUT_TAX", amt)
+      if (gross === null || discount === null || comps === null) return invalid("Invalid sale amount")
+      const tax = sum(comps)
+      const withheld = amt(event.withheldMinor ?? "0")
+      if (withheld === null) return invalid("Invalid withheld amount")
       if (discount > gross) return invalid("The discount cannot exceed the gross revenue")
+      if (withheld > gross - discount + tax) return invalid("The withheld amount cannot exceed the invoice total")
       return done(ACCOUNTING_SOURCE_TYPES.SALE_REVENUE, "Sale", [
-        dr(settlementKey(event.settlement), gross - discount + tax),
+        dr(settlementKey(event.settlement), gross - discount + tax - withheld),
+        dr("WITHHOLDING_TAX_RECEIVABLE", withheld),
         dr("SALES_DISCOUNTS", discount),
         cr("SALES_REVENUE", gross),
-        cr("OUTPUT_TAX", tax),
+        ...comps.map((c) => cr(c.key, c.amount)),
       ])
     }
 
@@ -147,12 +228,16 @@ export function buildPostingTemplate(event: PostBusinessEventInput): PostingTemp
 
     case "sale_return_revenue": {
       const net = amt(event.netMinor)
-      const tax = amt(event.taxMinor)
-      if (net === null || tax === null) return invalid("Invalid return amount")
+      const comps = taxComponents(event, "OUTPUT_TAX", amt)
+      const withheld = amt(event.withheldMinor ?? "0")
+      if (net === null || comps === null || withheld === null) return invalid("Invalid return amount")
+      const tax = sum(comps)
+      if (withheld > net + tax) return invalid("The withheld amount cannot exceed the credit total")
       return done(ACCOUNTING_SOURCE_TYPES.SALE_RETURN_REVENUE, "Sales return", [
         dr("SALES_RETURNS", net),
-        dr("OUTPUT_TAX", tax),
-        cr(settlementKey(event.settlement), net + tax),
+        ...comps.map((c) => dr(c.key, c.amount)),
+        cr(settlementKey(event.settlement), net + tax - withheld),
+        cr("WITHHOLDING_TAX_RECEIVABLE", withheld),
       ])
     }
 
@@ -209,6 +294,60 @@ export function buildPostingTemplate(event: PostBusinessEventInput): PostingTemp
       if (paid === null) return invalid("Invalid advance amount")
       return done(ACCOUNTING_SOURCE_TYPES.SUPPLIER_ADVANCE, "Supplier advance", [
         dr("SUPPLIER_ADVANCES", paid),
+        cr(cashOrBank(event.method), paid),
+      ])
+    }
+
+    case "expense_claim_approved": {
+      const amount = amt(event.amountMinor)
+      if (amount === null) return invalid("Invalid claim amount")
+      return done(ACCOUNTING_SOURCE_TYPES.EXPENSE_CLAIM_APPROVED, "Expense claim approved", [
+        dr(event.expenseMappingKey, amount),
+        cr("EXPENSE_CLAIMS_PAYABLE", amount),
+      ])
+    }
+
+    case "expense_reimbursement": {
+      const paid = amt(event.amountMinor)
+      if (paid === null) return invalid("Invalid reimbursement amount")
+      return done(ACCOUNTING_SOURCE_TYPES.EXPENSE_REIMBURSEMENT, "Expense reimbursement", [
+        dr("EXPENSE_CLAIMS_PAYABLE", paid),
+        cr(cashOrBank(event.method), paid),
+      ])
+    }
+
+    case "employee_advance_given": {
+      const paid = amt(event.amountMinor)
+      if (paid === null) return invalid("Invalid advance amount")
+      return done(ACCOUNTING_SOURCE_TYPES.EMPLOYEE_ADVANCE_GIVEN, "Employee advance given", [
+        dr("EMPLOYEE_ADVANCES", paid),
+        cr(cashOrBank(event.method), paid),
+      ])
+    }
+
+    case "employee_advance_settled": {
+      const amount = amt(event.amountMinor)
+      if (amount === null) return invalid("Invalid settlement amount")
+      return done(ACCOUNTING_SOURCE_TYPES.EMPLOYEE_ADVANCE_SETTLED, "Employee advance settled", [
+        dr(event.expenseMappingKey, amount),
+        cr("EMPLOYEE_ADVANCES", amount),
+      ])
+    }
+
+    case "employee_advance_recovered": {
+      const recovered = amt(event.amountMinor)
+      if (recovered === null) return invalid("Invalid recovery amount")
+      return done(ACCOUNTING_SOURCE_TYPES.EMPLOYEE_ADVANCE_RECOVERED, "Employee advance recovered", [
+        dr(cashOrBank(event.method), recovered),
+        cr("EMPLOYEE_ADVANCES", recovered),
+      ])
+    }
+
+    case "employee_loan_disbursed": {
+      const paid = amt(event.amountMinor)
+      if (paid === null) return invalid("Invalid loan amount")
+      return done(ACCOUNTING_SOURCE_TYPES.EMPLOYEE_LOAN_DISBURSED, "Employee loan disbursed", [
+        dr("EMPLOYEE_LOANS", paid),
         cr(cashOrBank(event.method), paid),
       ])
     }

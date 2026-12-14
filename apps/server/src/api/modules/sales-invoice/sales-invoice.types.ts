@@ -17,7 +17,7 @@ import type {
   Tx,
 } from "@avuny/db"
 import type { Result } from "@avuny/utils"
-import type { CustomerPort } from "../sales-order/sales-order.types.js"
+import type { CustomerPort, TaxPort } from "../sales-order/sales-order.types.js"
 
 export type Code = SalesInvoiceErrorCode | RoleErrorCode
 
@@ -42,6 +42,12 @@ export interface InvoiceableDeliveryLine {
   orderLine: SalesOrderLine
   /** Base quantity already invoiced on POSTED invoices (other than the excluded one). */
   invoicedBaseQty: string
+}
+
+/** An invoiceable delivery line with display names, for the order-level picker. */
+export interface InvoiceableOrderLine extends InvoiceableDeliveryLine {
+  itemName: string | null
+  unitSymbol: string | null
 }
 
 export interface SalesInvoiceListFilter {
@@ -85,7 +91,7 @@ export interface SalesInvoiceRepository {
   ): Promise<{ row: SalesInvoiceDetailRow; lines: SalesInvoiceLineDetailRow[] } | null>
   list(orgId: string, filter: SalesInvoiceListFilter): Promise<{ row: SalesInvoiceDetailRow; lines: SalesInvoiceLineDetailRow[] }[]>
   updateHeader(orgId: string, id: string, patch: Partial<Omit<NewSalesInvoice, "orgId" | "id">>, tx?: Tx): Promise<void>
-  replaceLines(orgId: string, id: string, lines: readonly NewInvoiceLine[], tx?: Tx): Promise<void>
+  replaceLines(orgId: string, id: string, lines: readonly NewInvoiceLine[], tx?: Tx): Promise<{ id: string; lineNo: number }[]>
   deleteById(orgId: string, id: string, tx?: Tx): Promise<void>
   /** Every posted invoice with what posted payments have applied to it (AR aging, reconciliation). */
   postedInvoicesWithPaid(orgId: string): Promise<PostedInvoiceWithPaid[]>
@@ -109,6 +115,8 @@ export interface SalesInvoiceRepository {
   ): Promise<InvoiceableDeliveryLine[]>
   /** Every line of one delivery, for create-from-delivery. */
   loadDeliveryForInvoicing(orgId: string, deliveryId: string, tx?: Tx): Promise<InvoiceableDeliveryLine[]>
+  /** Every line of every POSTED delivery of one order, with names and the quantity already invoiced. */
+  loadOrderForInvoicing(orgId: string, salesOrderId: string, tx?: Tx): Promise<InvoiceableOrderLine[]>
   /** Current display name of a customer, for the invoice snapshot. */
   customerName(orgId: string, partyId: string, tx?: Tx): Promise<string | null>
   /** Sales order header facts the invoice needs. */
@@ -149,12 +157,22 @@ export interface AccountingPort {
 
 /** What the sales receipt flow needs from the customer payment service. */
 export interface ReceiptPaymentPort {
-  create(actorId: string, orgId: string, input: any): Promise<Result<any, any>>
+  create(actorId: string, orgId: string, input: any, opts?: { skipQuota?: boolean }): Promise<Result<any, any>>
   post(actorId: string, orgId: string, id: string): Promise<Result<any, any>>
   delete(actorId: string, orgId: string, id: string): Promise<Result<any, any>>
 }
 
+/** Document quota port (DOCUMENT-QUOTAS.md). Runs inside the creating transaction. */
+export interface DocumentQuotaPort {
+  consume(
+    tx: Tx,
+    input: { orgId: string; documentId: string; createdAt?: Date }
+  ): Promise<{ ok: true } | { ok: false; limit: number; used: number }>
+}
+
 export interface SalesInvoiceServiceDeps {
+  /** Optional so unit tests without a database can omit it. Production wiring always sets it. */
+  quota?: DocumentQuotaPort
   /** Optional: only the sales receipt flow uses it. */
   payments?: ReceiptPaymentPort
   repository: SalesInvoiceRepository
@@ -162,6 +180,8 @@ export interface SalesInvoiceServiceDeps {
   customers: CustomerPort
   paymentTerms: PaymentTermPort
   accounting: AccountingPort
+  /** Optional so tests and orgs without the tax module keep the legacy rate path. */
+  tax?: TaxPort
   permissions: {
     check(actor: { userId: string }, action: PermissionKey, scope: { resourceId: string; orgId: string }): Promise<boolean>
   }

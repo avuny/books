@@ -4,7 +4,11 @@ import {
   changedLockedFields,
   checkDeletable,
   checkLock,
+  checkNoActiveBom,
+  checkRequestedBatchFlag,
   checkTracking,
+  checkUnitUpdate,
+  modeOfSource,
   effectiveTracking,
   pickUnitChange,
   requireBaseUnit,
@@ -103,5 +107,49 @@ describe("locking after stock movements", () => {
   it("items with history are not deletable", () => {
     expect(checkDeletable(false)).toBeNull()
     expect(checkDeletable(true)).toMatchObject({ error: "ITEM_HAS_HISTORY" })
+  })
+  it("blocks deactivating an item used as the output of an active BOM (R12)", () => {
+    expect(checkNoActiveBom(false)).toBeNull()
+    expect(checkNoActiveBom(true)).toMatchObject({ error: "ITEM_HAS_ACTIVE_BOM" })
+  })
+})
+
+describe("unit lock on update (U0)", () => {
+  it("no unit change is no violation", () => {
+    expect(checkUnitUpdate(null, true)).toBeNull()
+  })
+  it("a collection change is always ITEM_UNIT_MODE_LOCKED", () => {
+    expect(checkUnitUpdate({ kind: "collection", collectionId: "c" }, false)).toMatchObject({ error: "ITEM_UNIT_MODE_LOCKED" })
+    expect(checkUnitUpdate({ kind: "collection", collectionId: "c" }, true)).toMatchObject({ error: "ITEM_UNIT_MODE_LOCKED" })
+  })
+  it("a base unit change is ITEM_BASE_UNIT_LOCKED with any transaction, ITEM_UNIT_MODE_LOCKED without", () => {
+    expect(checkUnitUpdate({ kind: "base", baseUnitId: "u" }, true)).toMatchObject({ error: "ITEM_BASE_UNIT_LOCKED" })
+    expect(checkUnitUpdate({ kind: "base", baseUnitId: "u" }, false)).toMatchObject({ error: "ITEM_UNIT_MODE_LOCKED" })
+  })
+  it("the mode follows the unit field that was sent", () => {
+    expect(modeOfSource({ kind: "base", baseUnitId: "u" })).toBe("single")
+    expect(modeOfSource({ kind: "collection", collectionId: "c" })).toBe("collection")
+  })
+})
+
+describe("requested batch flag (#824)", () => {
+  const stocked = { isInventoryTracked: true, isBatchTracked: true, isExpiryTracked: false }
+  const loose = { isInventoryTracked: false, isBatchTracked: false, isExpiryTracked: false }
+
+  it("refuses isBatchTracked: false on a stocked item instead of overriding it", () => {
+    const violation = checkRequestedBatchFlag({ isBatchTracked: false }, stocked)
+    expect(violation?.error).toBe("ITEM_BATCH_TRACKING_FOLLOWS_INVENTORY")
+  })
+
+  it("accepts the flag the rule would store", () => {
+    expect(checkRequestedBatchFlag({ isBatchTracked: true }, stocked)).toBeNull()
+  })
+
+  it("leaves a non-stocked item alone", () => {
+    expect(checkRequestedBatchFlag({ isBatchTracked: false }, loose)).toBeNull()
+  })
+
+  it("says nothing when the request does not mention the flag", () => {
+    expect(checkRequestedBatchFlag({}, stocked)).toBeNull()
   })
 })

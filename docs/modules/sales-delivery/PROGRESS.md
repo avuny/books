@@ -4,7 +4,7 @@
 |---|---|
 | Spec | [`SPEC.md`](./SPEC.md) · imported 2026-11-26 |
 | Plan | [`IMPLEMENTATION-PLAN.md`](./IMPLEMENTATION-PLAN.md) |
-| Last updated | 2026-11-27 |
+| Last updated | 2026-12-05 |
 | Current phase | Phase 2 — Web built, e2e pending |
 | Tasks done | 0 / 17 |
 | Gates passed | 0 / 4 |
@@ -39,6 +39,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked · `[-]` 
 | D6 | Reversal restores cost layers at the original cost and reverses the journal. The reservation is not restored (returned goods become free stock) | decided | agent, 2026-11-27 |
 | D7 | Invoice-linked reversal guard and the draft-invoice handoff are deferred to the sales-invoice-payment milestone | deferred | agent, 2026-11-27 |
 | D8 | No global deliveries list or details page yet. Deliveries are managed from a panel on the order details page (create prefilled with open quantities, post, reverse with reason) | decided | agent, 2026-11-27 |
+| D9 | A partial cost-layer take rounds half up (engine rule). The legacy `salesCostingAdapter.consume` truncated, which differs by +1 minor unit on 27 of 117 replay probes; the algorithm is not changed to match the old truncation | decided | owner, 2026-12-05 (owner execution order #788, relayed by Main; follow-up recorded on #99) |
 | D1 | Transaction-capable DB driver is available before posting use cases are built | open | see `../SAAS-SPEC-FIXES-PLAN.md` D1 |
 
 ## Deviations
@@ -51,3 +52,4 @@ None.
 |---|---|---|---|
 | 2026-11-27 | Backend | `pnpm test src/api/modules/sales-delivery src/api/modules/sales-order` (apps/server), `tsc --noEmit` | 52 unit tests pass, typecheck clean. Integration runs in CI only (no local Postgres) |
 | 2026-11-27 | Web | `pnpm typecheck`, vitest sales-order-module (apps/web) | typecheck clean, build-delivery tests pass |
+| 2026-12-05 | SPEC 10.6.1 rounding documented and pinned | `node node_modules/vitest/vitest.mjs run src/inventory-costing/rules.test.ts` (packages/contracts) | 22 tests pass, including the new one: five assertions covering half up at exactly .5, the +1 against truncation, a whole layer taking its exact value, and no dust across two halves |

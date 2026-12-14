@@ -1,0 +1,389 @@
+{
+  "actions": {
+    "cancel": "Cancel",
+    "create": "New",
+    "delete": "Delete",
+    "edit": "Edit",
+    "view": "View",
+    "activate": "Activate",
+    "deactivate": "Deactivate"
+  },
+  "department": {
+    "create": {
+      "title": "New department",
+      "description": "Add a department to your organization.",
+      "submitLabel": "Create department",
+      "submittingLabel": "Creating..."
+    },
+    "update": {
+      "title": "Edit department",
+      "description": "Update this department's details.",
+      "submitLabel": "Save changes",
+      "submittingLabel": "Saving..."
+    },
+    "delete": {
+      "title": "Delete department?",
+      "description": "“{name}” will be soft-deleted. A department referenced by an employee cannot be deleted; mark it inactive instead."
+    },
+    "details": {
+      "back": "Back to departments",
+      "createdAt": "Created",
+      "updatedAt": "Updated",
+      "noParent": "No parent department",
+      "noHead": "No head assigned"
+    },
+    "empty": {
+      "title": "No departments yet — add your first department.",
+      "description": "Departments you add will show up here."
+    },
+    "list": {
+      "title": "Departments",
+      "description": "One record per department in your organization.",
+      "resourceTabs": {
+        "aria": "Departments or branches",
+        "departments": "Departments",
+        "branches": "Branches"
+      },
+      "tabs": {
+        "aria": "Filter by status",
+        "all": "All",
+        "ACTIVE": "Active",
+        "INACTIVE": "Inactive"
+      },
+      "search": {
+        "placeholder": "Search by name or code...",
+        "clear": "Clear search"
+      },
+      "viewToggle": {
+        "aria": "Department view",
+        "table": "Table",
+        "tree": "Tree"
+      },
+      "tree": {
+        "label": "Department tree",
+        "loading": "Loading departments...",
+        "truncated": "Showing the first {shown} of {total} departments. Narrow the search to see the rest."
+      }
+    },
+    "table": {
+      "name": "Name",
+      "code": "Code",
+      "parent": "Parent",
+      "head": "Head",
+      "status": "Status",
+      "created": "Created",
+      "actions": "Actions",
+      "actionsFor": "Actions for {name}",
+      "unknownParent": "Unknown department",
+      "unknownHead": "Unknown employee"
+    }
+  },
+  "position": {
+    "create": {
+      "title": "New position",
+      "description": "Add a position to your organization.",
+      "submitLabel": "Create position",
+      "submittingLabel": "Creating..."
+    },
+    "update": {
+      "title": "Edit position",
+      "description": "Update this position's details.",
+      "submitLabel": "Save changes",
+      "submittingLabel": "Saving..."
+    },
+    "delete": {
+      "title": "Delete position?",
+      "description": "“{name}” will be soft-deleted. A position referenced by an employee cannot be deleted; mark it inactive instead."
+    },
+    "details": {
+      "back": "Back to positions",
+      "createdAt": "Created",
+      "updatedAt": "Updated",
+      "noGrade": "No grade assigned"
+    },
+    "empty": {
+      "title": "No positions yet — add your first position.",
+      "description": "Positions you add will show up here."
+    },
+    "list": {
+      "title": "Positions",
+      "description": "One record per position in your organization.",
+      "resourceTabs": {
+        "aria": "Positions or grades",
+        "positions": "Positions",
+        "grades": "Grades"
+      },
+      "tabs": {
+        "aria": "Filter by status",
+        "all": "All",
+        "ACTIVE": "Active",
+        "INACTIVE": "Inactive"
+      },
+      "search": {
+        "placeholder": "Search by title or code...",
+        "clear": "Clear search"
+      },
+      "filters": {
+        "department": "Department",
+        "departmentPlaceholder": "All departments",
+        "grade": "Grade",
+        "gradePlaceholder": "All grades",
+        "clear": "Clear filters"
+      }
+    },
+    "table": {
+      "title": "Title",
+      "code": "Code",
+      "department": "Department",
+      "grade": "Grade",
+      "headcount": "Planned headcount",
+      "vacancy": "Vacancies",
+      "status": "Status",
+      "created": "Created",
+      "actions": "Actions",
+      "actionsFor": "Actions for {name}",
+      "unknownDepartment": "Unknown department",
+      "unknownGrade": "Unknown grade",
+      "vacancyLabel": "{vacancy} of {planned}",
+      "vacancyExceeded": "Headcount exceeded"
+    }
+  },
+  "branch": {
+    "create": {
+      "title": "New branch",
+      "description": "Add a branch or work unit to your organization.",
+      "submitLabel": "Create branch",
+      "submittingLabel": "Creating..."
+    },
+    "update": {
+      "title": "Edit branch",
+      "description": "Update this branch's details.",
+      "submitLabel": "Save changes",
+      "submittingLabel": "Saving..."
+    },
+    "delete": {
+      "title": "Delete branch?",
+      "description": "“{name}” will be soft-deleted. A branch referenced by an employee cannot be deleted; mark it inactive instead."
+    },
+    "empty": {
+      "title": "No branches yet — add your first branch.",
+      "description": "Branches you add will show up here."
+    },
+    "list": {
+      "title": "Branches",
+      "description": "One record per branch or work unit in your organization.",
+      "tabs": {
+        "aria": "Filter by status",
+        "all": "All",
+        "ACTIVE": "Active",
+        "INACTIVE": "Inactive"
+      },
+      "search": {
+        "placeholder": "Search by name or code...",
+        "clear": "Clear search"
+      }
+    },
+    "table": {
+      "name": "Name",
+      "code": "Code",
+      "address": "Address",
+      "status": "Status",
+      "created": "Created",
+      "actions": "Actions",
+      "actionsFor": "Actions for {name}"
+    }
+  },
+  "grade": {
+    "create": {
+      "title": "New grade",
+      "description": "Add a grade to your organization.",
+      "submitLabel": "Create grade",
+      "submittingLabel": "Creating..."
+    },
+    "update": {
+      "title": "Edit grade",
+      "description": "Update this grade's details.",
+      "submitLabel": "Save changes",
+      "submittingLabel": "Saving..."
+    },
+    "delete": {
+      "title": "Delete grade?",
+      "description": "“{name}” will be soft-deleted. A grade referenced by a position cannot be deleted; mark it inactive instead."
+    },
+    "empty": {
+      "title": "No grades yet — add your first grade.",
+      "description": "Grades you add will show up here."
+    },
+    "list": {
+      "title": "Grades",
+      "description": "One record per grade in your organization.",
+      "tabs": {
+        "aria": "Filter by status",
+        "all": "All",
+        "ACTIVE": "Active",
+        "INACTIVE": "Inactive"
+      },
+      "search": {
+        "placeholder": "Search by name or code...",
+        "clear": "Clear search"
+      }
+    },
+    "table": {
+      "name": "Name",
+      "code": "Code",
+      "rank": "Rank",
+      "status": "Status",
+      "created": "Created",
+      "actions": "Actions",
+      "actionsFor": "Actions for {name}"
+    }
+  },
+  "orgChart": {
+    "title": "Org chart",
+    "description": "Departments and reporting lines in your organization.",
+    "empty": {
+      "title": "No org chart yet.",
+      "description": "Add departments and employees to see the org chart here."
+    },
+    "truncated": "The chart is truncated at depth {depth}.",
+    "node": {
+      "department": "Department",
+      "employee": "Employee"
+    },
+    "tree": {
+      "label": "Organization chart",
+      "expand": "Expand {name}",
+      "collapse": "Collapse {name}",
+      "expandAll": "Expand all",
+      "collapseAll": "Collapse all",
+      "leaf": "{name}"
+    }
+  },
+  "details": {
+    "maskedLabel": "Hidden",
+    "maskedReason": "You need the view sensitive data permission to see this.",
+    "sensitiveHidden": "The salary band is hidden. You need the view sensitive data permission to see it."
+  },
+  "errors": {
+    "HR_BRANCH_CODE_CONFLICT": "A branch with this code already exists in this organization.",
+    "HR_BRANCH_MODULE_DISABLED": "HR is disabled for this organization.",
+    "HR_BRANCH_NOT_FOUND": "Branch not found.",
+    "HR_DEPARTMENT_CODE_CONFLICT": "A department with this code already exists in this organization.",
+    "HR_DEPARTMENT_CYCLE": "The parent department cannot be the department itself or one of its sub-departments.",
+    "HR_DEPARTMENT_HEAD_NOT_FOUND": "The department head could not be found in this organization.",
+    "HR_DEPARTMENT_MODULE_DISABLED": "HR is disabled for this organization.",
+    "HR_DEPARTMENT_NOT_FOUND": "Department not found.",
+    "HR_DEPARTMENT_PARENT_NOT_FOUND": "The parent department could not be found in this organization.",
+    "HR_DEPARTMENT_REFERENCED": "This department is still referenced and cannot be deleted. Mark it inactive instead.",
+    "HR_GRADE_CODE_CONFLICT": "A grade with this code already exists in this organization.",
+    "HR_GRADE_INVALID_BAND": "The salary band minimum must not be above the maximum.",
+    "HR_GRADE_MODULE_DISABLED": "HR is disabled for this organization.",
+    "HR_GRADE_NOT_FOUND": "Grade not found.",
+    "HR_GRADE_REFERENCED": "This grade is still used by positions and cannot be deleted. Mark it inactive instead.",
+    "HR_POSITION_CODE_CONFLICT": "A position with this code already exists in this organization.",
+    "HR_POSITION_DEPARTMENT_NOT_FOUND": "The department could not be found in this organization.",
+    "HR_POSITION_GRADE_NOT_FOUND": "The grade could not be found in this organization.",
+    "HR_POSITION_MODULE_DISABLED": "HR is disabled for this organization.",
+    "HR_POSITION_NOT_FOUND": "Position not found.",
+    "HR_POSITION_REFERENCED": "This position is still held by employees and cannot be deleted. Mark it inactive instead."
+  },
+  "fields": {
+    "code": {
+      "label": "Code"
+    },
+    "name": "Name",
+    "nameEn": {
+      "label": "Name (English)",
+      "placeholder": "e.g. Finance"
+    },
+    "nameAr": {
+      "label": "Name (Arabic)",
+      "placeholder": "e.g. المالية"
+    },
+    "titleEn": {
+      "label": "Title (English)",
+      "placeholder": "e.g. Accountant"
+    },
+    "titleAr": {
+      "label": "Title (Arabic)",
+      "placeholder": "e.g. محاسب"
+    },
+    "parentId": {
+      "label": "Parent department",
+      "placeholder": "Select a parent department"
+    },
+    "headEmployeeId": {
+      "label": "Department head",
+      "placeholder": "Select a head employee"
+    },
+    "departmentId": {
+      "label": "Department",
+      "placeholder": "Select a department"
+    },
+    "gradeId": {
+      "label": "Grade",
+      "placeholder": "Select a grade"
+    },
+    "address": {
+      "label": "Address",
+      "placeholder": "e.g. 12 Nile St, Cairo"
+    },
+    "rank": {
+      "label": "Rank",
+      "placeholder": "e.g. 1"
+    },
+    "salaryBand": {
+      "note": "Salary band in minor units. Only shown to people with the view sensitive data permission."
+    },
+    "headcountPlanned": {
+      "label": "Planned headcount",
+      "placeholder": "e.g. 3"
+    },
+    "status": {
+      "label": "Status",
+      "placeholder": "Select a status"
+    },
+    "salaryBandMin": {
+      "label": "Salary band minimum",
+      "placeholder": "Minor units, e.g. 100000"
+    },
+    "salaryBandMax": {
+      "label": "Salary band maximum",
+      "placeholder": "Minor units, e.g. 200000"
+    }
+  },
+  "labels": {
+    "statuses": {
+      "ACTIVE": "Active",
+      "INACTIVE": "Inactive"
+    }
+  },
+  "msgs": {
+    "DEPARTMENTS_LISTED": "Departments retrieved successfully.",
+    "DEPARTMENT_CREATED": "Department created successfully.",
+    "DEPARTMENT_UPDATED": "Department updated successfully.",
+    "DEPARTMENT_DELETED": "Department deleted.",
+    "POSITIONS_LISTED": "Positions retrieved successfully.",
+    "POSITION_CREATED": "Position created successfully.",
+    "POSITION_UPDATED": "Position updated successfully.",
+    "POSITION_DELETED": "Position deleted.",
+    "BRANCHES_LISTED": "Branches retrieved successfully.",
+    "BRANCH_CREATED": "Branch created successfully.",
+    "BRANCH_UPDATED": "Branch updated successfully.",
+    "BRANCH_DELETED": "Branch deleted.",
+    "GRADES_LISTED": "Grades retrieved successfully.",
+    "GRADE_CREATED": "Grade created successfully.",
+    "GRADE_UPDATED": "Grade updated successfully.",
+    "GRADE_DELETED": "Grade deleted.",
+    "ORG_CHART_RETRIEVED": "Org chart retrieved successfully."
+  },
+  "pagination": {
+    "goTo": "Go to page {page}",
+    "nav": "Pagination Navigation",
+    "next": "Next",
+    "pageOf": "Page {page} of {pageCount}",
+    "previous": "Previous",
+    "rowsPerPage": "Rows per page",
+    "summary": "{from}–{to} of {total}"
+  }
+}

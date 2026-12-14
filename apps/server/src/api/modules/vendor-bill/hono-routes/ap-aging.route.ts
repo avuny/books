@@ -34,7 +34,7 @@ export const apAgingRoute = ({
     operationId: "getApAging",
     tags: ["vendor-bill"],
     summary: "AP aging",
-    middleware: [requireAuth, requirePermission("read:vendor-bill")] as const,
+    middleware: [requireAuth, requirePermission("read:vendor-bill"), requirePermission("read_financial:accounting")] as const,
     request: {
       params: z.object({ orgId: z.string().uuid() }),
     },

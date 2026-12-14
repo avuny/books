@@ -2,10 +2,10 @@
 
 | | |
 |---|---|
-| Version | 1.0 · 2026-11-27 |
+| Version | 1.1 · 2026-11-30 (refreshed against `dev`, see section 10) |
 | Status | proposed (docs only, nothing implemented) |
 | Owner | Product owner (requested 2026-11-27) |
-| Base | `main` at `51bf727` (migrations up to `0029_item_unit_prices`) |
+| Base | Written on `main` at `51bf727` (migrations up to `0029_item_unit_prices`). Refreshed on `dev`, see section 10. |
 | Specs | [`bill-of-materials`](../bill-of-materials/SPEC.md), [`assembly-order`](../assembly-order/SPEC.md), [`assembly-cost-type`](../assembly-cost-type/SPEC.md) |
 
 Legend: **[CURRENT]** exists in code today, **[PROPOSED]** recommended, **[OPEN]** needs the owner's answer (section 5).
@@ -56,16 +56,16 @@ Let a user create an item from existing items. The range is wide: put item A in 
 | Q2 | Component stock that has no cost record | **DECIDED.** Block assembly, and enforce cost integrity for the whole inventory system. Every stock-in needs a valid cost (inherited from its source, or typed or confirmed by the user for opening stock and positive adjustments). Never fall back to the item's default cost. A real zero cost must be stated with a reason, a missing cost is an error. Enforced in the stock engine, not only in forms. Detail: inventory-costing SPEC R1 to R9. |
 | Q3 | Weighted average items | **DECIDED.** Implement weighted average costing first, centrally, for all inventory workflows. No FIFO fallback for weighted average items. Write the analysis and spec, then implement. Manufacturing waits and reuses the central engine. Detail: inventory-costing SPEC. |
 | Q4 | Labor, machine and overhead accounting | **DECIDED.** Credit a Manufacturing Cost Absorbed account (5600), never cash or payables. Components are credited from their inventory accounts, the output is debited with the full cost, allocated labor, machine and overhead are credited to 5600. Actual wages and expenses stay in their normal workflows, so nothing is counted twice. Under and over absorption is tracked and has a period end treatment. The account is a contra expense, not revenue. Detail: assembly-order SPEC section 9.5 and 9.6. |
-| Q5 | One warehouse per assembly order, or components from several warehouses? | One warehouse per order. Move stock with a transfer first. |
-| Q6 | Output expiry for expiry-tracked products: shelf life from the item, capped by the earliest component expiry? | Yes. The user may shorten it, not lengthen it. |
-| Q7 | Service items (not stock tracked) as BOM lines? | No. Use cost types for non-stock cost. |
-| Q8 | Can the produced batch start as `quarantined` (pending QC)? The engine allows receive into quarantine. | Default `available`; the order has a "produce as quarantined" switch (phase 2 UI). |
+| Q5 | One warehouse per assembly order, or components from several warehouses? | **DECIDED** (owner, 2026-12-01): one warehouse per order. Move stock with a transfer first. |
+| Q6 | Output expiry for expiry-tracked products: shelf life from the item, capped by the earliest component expiry? | **DECIDED** (owner, 2026-12-01): yes. The user may shorten it, not lengthen it. |
+| Q7 | Service items (not stock tracked) as BOM lines? | **DECIDED** (owner, 2026-12-02): no. BOM lines are physical stock components only; physical packaging materials stay stock items, and labor, packing services and overhead belong in cost types. |
+| Q8 | Can the produced batch start as `quarantined` (pending QC)? The engine allows receive into quarantine. | **DECIDED** (owner, 2026-12-01): default `available`; the order has a "produce as quarantined" switch (phase 2 UI). |
 | Q9 | Undo after output was used | **DECIDED.** Block the undo if any output was sold, consumed in another process, transferred or otherwise used. Undo only when the whole output is untouched and available and the components and their valuation can be restored consistently. Disassembly is a separate future document with its own rules, never an unrestricted reversal. Detail: assembly-order SPEC R28 to R30 and R36. |
-| Q10 | Business date: may a user backdate an assembly? | Date must be today or earlier and inside an open period. Stock movement time is the posting time. |
-| Q11 | BOM versioning? | No versions. An order snapshots the BOM lines at draft time, so editing a BOM never changes history. Several BOMs per output item are allowed, one default. |
-| Q12 | Default cost types seeded per organization (Labor, Overhead)? | Yes, plus the user can add more. |
-| Q13 | Should posting update the item's default `cost_price`? | No. The BOM shows an estimate and the last actual cost. |
-| Q14 | Which built-in roles get assembly permissions? | Owner and admin full access. Inventory roles: read, create, update, post. Verify the role defaults file in phase 0. |
+| Q10 | Business date: may a user backdate an assembly? | **DECIDED** (owner, 2026-12-01): date must be today or earlier and inside an open period. Stock movement time is the posting time. Owner's build note: "today" is judged in the organization's time zone, never UTC (R24; `businessToday(org.timezone)`). |
+| Q11 | BOM versioning? | **DECIDED** (owner, 2026-12-02): no versions. An order keeps an immutable snapshot of all BOM lines, quantities, units and relevant cost information at draft time; BOM edits never affect existing orders and are recorded in the audit log. Several BOMs per output item are allowed, one default. |
+| Q12 | Default cost types seeded per organization (Labor, Overhead)? | **DECIDED** (owner, 2026-12-01): yes, plus the user can add more. The seed is lazy and idempotent on the first list or create per organization, so organizations that already exist get the defaults too, not only new ones. |
+| Q13 | Should posting update the item's default `cost_price`? | **DECIDED** (owner, 2026-12-02): never automatically. Posting records the actual assembly cost and the costing engine handles inventory valuation; estimated versus last actual cost stays available for reporting. |
+| Q14 | Which built-in roles get assembly permissions? | **DECIDED** (owner, 2026-12-02): owner and admin full access, inventory roles read, create, update, post, others none. Permissions are enforced on the server, and a posted assembly is never directly editable or deletable; corrections go through reversal or adjustment. |
 
 ## 6. Worked example
 
@@ -130,3 +130,21 @@ The design for staged production with WIP (statuses, movements, WIP account, cos
 4. Worker limits: a post touches many rows. The specs cap components at 100 per order and the output at one line in v1.
 5. `main` moves fast (other agents edit it). Re-run the repository checks before each phase.
 6. Merging to `main` deploys to production. Docs-only changes are safe. Each code phase needs its migration checked in the deploy log.
+
+## 10. Refresh, 2026-11-30: what changed in code since version 1.0
+
+Docs only. No decision in section 5 changes. Sections 2 and 3 above describe the repository on 2026-11-27 and are kept as written for history; read them with the corrections below.
+
+| Section 2 or 3 statement | Now on `dev` |
+|---|---|
+| Finding 1: weighted average is not implemented | A central costing engine with FIFO and weighted average strategies is on `dev` (inventory-costing phases 1 to 3, PRs #57 to #92). `inventoryValuationMethod` accepts `fifo` and `weighted_average`; the guard that refused weighted average is gone (#191). |
+| Finding 2: stock without a cost record exists | Opening stock and positive adjustment lines require a cost. A missing cost is an error, an explicit zero needs a reason. Purchase receipt writes its layers through the stock movement (inventory-costing PROGRESS P2-03). |
+| Finding 3: the adjustment journal never posts | Adjustments are costed by the engine and the journal amount is the engine's costed value (#128, merged). Assembly must still treat a failed journal as a rollback. |
+| Costing API | The stock movement returns costed value in and out when the caller asks for it. Assembly consume lines must use the engine cost they get back; produce passes the inherited cost. Assembly never computes cost itself. |
+| Layers of a source line | `consumeLayersOfSourceLine` is used by supplier returns to take stock out of the receipt's own layers. Assembly reversal (Q9) needs the same kind of exact layer restore, not a fresh average. |
+| Purchase return and supplier credit note | Purchase return (#206) and supplier credit note (#277, #279) are open PRs on `dev`, not merged. They touch GRNI and AP, not assembly. One interaction to test when both exist: a return of a receipt line whose layers an assembly already consumed can only take back what is still on those layers. Add this case to the assembly-order TEST-PLAN as a check, not a decision. |
+| Migrations | Numbers move as other work merges (`dev` took 0054 on Nov 30). Do not hard-code a migration number in a spec or PR; recheck the journal before each push. |
+
+What is not verified in this refresh, and stays open:
+- The inventory-costing PROGRESS file still shows gates as not passed, although phases 1 to 4 are merged. Gate 6 (reports and reconciliation) status must be confirmed by whoever owns that file before assembly phase 4 or later merges. Phases 2 and 3 (cost type, BOM) do not depend on it and can start.
+- Q5, Q6, Q7, Q8, Q10 to Q14 are still at their defaults. Phases 2 and 3 use the defaults for Q7, Q11 to Q14; ask the owner before phase 4 for Q5, Q6, Q8 and Q10.

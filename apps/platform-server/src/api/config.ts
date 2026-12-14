@@ -8,7 +8,9 @@ import { z } from "@avuny/zod"
  * docs/modules/saas-architecture/PROGRESS.md. Never put secrets in wrangler.jsonc vars.
  */
 export const envSchema = z.object({
-  NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+  NODE_ENV: z
+    .enum(["development", "test", "production"])
+    .default("development"),
 
   // Postgres connection string (same Neon HTTP driver as apps/server). Optional only
   // because the health scaffold does not use it; every module route requires it.
@@ -23,10 +25,20 @@ export const envSchema = z.object({
   // AES-256-GCM key material for TOTP secrets at rest (SHA-256 derived to 32 bytes).
   PLATFORM_TOTP_ENC_KEY: z.string().min(32),
 
+  // Which payment_providers environment is live on this deployment. Gateway secrets are Worker
+  // secrets named by each provider row's secretRef (one JSON object per gateway).
+  BILLING_MODE: z.enum(["test", "live"]).default("test"),
+
   // Admin web app origin. The admin cookie is SameSite=Strict by default and
   // CORS never allows the tenant web app origin (PLATFORM-ADMIN-SPEC 2.4).
   WEB_APP_URL: z.string().default("http://localhost:5174"),
   COOKIE_SAMESITE: z.enum(["strict", "lax", "none"]).default("strict"),
+  // The landing site's origin. Only the public read routes admit it; it is never added to
+  // CORS_ORIGINS, so it cannot call the admin API from a browser.
+  LANDING_ORIGIN: z.string().default(""),
+  // Absolute base for public media URLs in the published site document. Empty until the public
+  // media hostname is decided (Q17); the document then carries the storage path and a null url.
+  SITE_MEDIA_BASE_URL: z.string().default(""),
   CORS_ORIGINS: z
     .string()
     .default("")
@@ -67,7 +79,8 @@ export function loadConfig(env: unknown) {
 export type AppConfig = ReturnType<typeof loadConfig>
 
 let cached: AppConfig | undefined
-export const getConfig = (env: unknown = process.env) => (cached ??= loadConfig(env))
+export const getConfig = (env: unknown = process.env) =>
+  (cached ??= loadConfig(env))
 
 export const config = new Proxy({} as AppConfig, {
   get: (_, key) => getConfig()[key as keyof AppConfig],

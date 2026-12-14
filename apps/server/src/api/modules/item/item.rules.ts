@@ -1,4 +1,5 @@
 import {
+  BillOfMaterialsErrorCode,
   ItemErrorCode,
   type InventoryValuationMethod,
   type ItemErrorCode as Code,
@@ -61,6 +62,26 @@ export function effectiveTracking(
   }
 }
 
+/**
+ * A request may not ask for a batch flag the tracking rule will override (#824).
+ *
+ * `effectiveTracking` decides the stored flag from inventory tracking, which is right: batches are
+ * always on for stocked items. What is not right is accepting `isBatchTracked: false` for a stocked
+ * item and storing `true`, because the caller only finds out through a downstream refusal.
+ */
+export function checkRequestedBatchFlag(
+  requested: { isBatchTracked?: boolean | null },
+  effective: TrackingFlags
+): RuleViolation<Code> | null {
+  if (requested.isBatchTracked === false && effective.isInventoryTracked) {
+    return violation(
+      Err.ITEM_BATCH_TRACKING_FOLLOWS_INVENTORY,
+      "Batch tracking always follows inventory tracking for stocked items"
+    )
+  }
+  return null
+}
+
 /** Create: exactly one of base unit / collection. (The schema enforces it; this is the safety net.) */
 export function selectUnitSource(input: {
   baseUnitId?: string
@@ -87,6 +108,32 @@ export function pickUnitChange(
       ? null
       : { kind: "base", baseUnitId: input.baseUnitId }
   return null
+}
+
+/**
+ * Update never changes the unit mode, base unit or collection (rule R-A/R-B: only an explicit
+ * migration does). A base unit change on an item with any transaction is the more specific
+ * ITEM_BASE_UNIT_LOCKED (rule R-C); every other unit change is ITEM_UNIT_MODE_LOCKED.
+ */
+export function checkUnitUpdate(
+  change: UnitSource | null,
+  hasAnyTransaction: boolean
+): RuleViolation<Code> | null {
+  if (!change) return null
+  if (change.kind === "base" && hasAnyTransaction)
+    return violation(
+      Err.ITEM_BASE_UNIT_LOCKED,
+      "The base unit cannot change because the item has transactions"
+    )
+  return violation(
+    Err.ITEM_UNIT_MODE_LOCKED,
+    "The unit mode and unit of an item cannot change. Use a unit migration instead"
+  )
+}
+
+/** The mode a create request asks for: derived from the unit field sent. */
+export function modeOfSource(source: UnitSource): "single" | "collection" {
+  return source.kind === "base" ? "single" : "collection"
 }
 
 /** An item needs an existing, active category of its own organization. */
@@ -146,6 +193,19 @@ export function checkLock(
     : null
 }
 
+/**
+ * SPEC bill-of-materials R12: deactivating an item or turning off can_assembled is blocked while an
+ * ACTIVE bill of materials uses the item as its output. Deactivating a component item stays allowed.
+ */
+export function checkNoActiveBom(hasActiveBom: boolean): RuleViolation<BillOfMaterialsErrorCode> | null {
+  return hasActiveBom
+    ? violation(
+        BillOfMaterialsErrorCode.ITEM_HAS_ACTIVE_BOM,
+        "This item is the output of an active bill of materials. Deactivate that BOM first"
+      )
+    : null
+}
+
 /** Items with history are deactivated, never deleted. */
 export function checkDeletable(hasMovements: boolean): RuleViolation<Code> | null {
   return hasMovements
@@ -159,14 +219,18 @@ export function checkDeletable(hasMovements: boolean): RuleViolation<Code> | nul
 export const itemRules = {
   checkTracking,
   effectiveTracking,
+  checkRequestedBatchFlag,
   selectUnitSource,
   pickUnitChange,
+  checkUnitUpdate,
+  modeOfSource,
   requireCategory,
   requireBaseUnit,
   autoCollectionName,
   changedLockedFields,
   checkLock,
   checkDeletable,
+  checkNoActiveBom,
 } as const
 
 export type ItemRules = typeof itemRules

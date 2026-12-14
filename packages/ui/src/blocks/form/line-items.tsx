@@ -61,7 +61,7 @@ export type LineItemsProps<
 }
 
 /**
- * Reusable Zoho-style document line items component.
+ * Reusable document line items component.
  *
  * Behaviors:
  * 1. Default line: Always ensures at least one default line is present.
@@ -114,7 +114,7 @@ export function LineItems<
   // Track the highest row index that triggered an auto-append to ensure exactly ONE row is added per filled line
   const lastAppendedIndexRef = useRef<number>(-1)
 
-  // 2. Zoho-style auto-append: when user selects an item in the last row, auto-append a new blank row exactly once
+  // 2. auto-append: when user selects an item in the last row, auto-append a new blank row exactly once
   useEffect(() => {
     const currentLines = linesWatch as any[] | undefined
     if (!currentLines || currentLines.length === 0) return
@@ -168,6 +168,12 @@ export function LineItems<
     }
   }
 
+  // Header counts rows with an item selected, not rows: the auto-appended
+  // blank row is not an item yet (#1268).
+  const selectedCount = ((linesWatch as any[] | undefined) ?? []).filter(
+    (line) => Boolean(line?.[itemFieldName])
+  ).length
+
   const handleManualAdd = () => {
     if (disabled) return
     lastAppendedIndexRef.current = fields.length
@@ -189,7 +195,7 @@ export function LineItems<
             </h3>
           ) : null}
           <span className="inline-flex items-center rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
-            {fields.length}
+            {selectedCount}
           </span>
         </div>
 
@@ -279,15 +285,17 @@ export function LineItems<
                         disabled || (fields.length === 1 && !isItemSelected)
                       }
                       onClick={() => handleRemove(index)}
-                      className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                      className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive-text"
                     >
                       <Trash2 className="size-4" />
                     </Button>
                   </div>
                 </div>
 
-                {/* Optional Row Footer (e.g. difference, totals, alerts) */}
-                {renderRowFooter ? (
+                {/* Optional Row Footer (e.g. difference, totals, alerts).
+                    Selected rows only: a blank row has no quantities to
+                    summarise, and zeros there read as a stocked item (#1268). */}
+                {renderRowFooter && isItemSelected ? (
                   <div className="mt-2 border-t border-border/40 ps-9 pt-2">
                     {renderRowFooter({
                       index,

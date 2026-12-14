@@ -1,0 +1,25 @@
+import type { PermissionKey } from "@avuny/contracts"
+
+export const ORG_STRUCTURE_PERMISSIONS = {
+  DEPARTMENT_LIST: "list:hr-department",
+  DEPARTMENT_CREATE: "create:hr-department",
+  DEPARTMENT_READ: "read:hr-department",
+  DEPARTMENT_UPDATE: "update:hr-department",
+  DEPARTMENT_DELETE: "delete:hr-department",
+  POSITION_LIST: "list:hr-position",
+  POSITION_CREATE: "create:hr-position",
+  POSITION_READ: "read:hr-position",
+  POSITION_UPDATE: "update:hr-position",
+  POSITION_DELETE: "delete:hr-position",
+  BRANCH_LIST: "list:hr-branch",
+  BRANCH_CREATE: "create:hr-branch",
+  BRANCH_READ: "read:hr-branch",
+  BRANCH_UPDATE: "update:hr-branch",
+  BRANCH_DELETE: "delete:hr-branch",
+  GRADE_LIST: "list:hr-grade",
+  GRADE_CREATE: "create:hr-grade",
+  GRADE_READ: "read:hr-grade",
+  GRADE_UPDATE: "update:hr-grade",
+  GRADE_DELETE: "delete:hr-grade",
+  GRADE_READ_SENSITIVE: "read_sensitive:hr-grade",
+} as const satisfies Record<string, PermissionKey>

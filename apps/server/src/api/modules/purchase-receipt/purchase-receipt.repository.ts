@@ -3,6 +3,7 @@ import {
   items,
   purchaseOrders,
   purchaseReceiptLines,
+  purchaseReturns,
   purchaseReceipts,
   units,
   vendorBillLines,
@@ -153,6 +154,20 @@ export function createPurchaseReceiptRepository({ db }: { db: DB }): PurchaseRec
         .from(vendorBillLines)
         .innerJoin(vendorBills, and(eq(vendorBills.orgId, vendorBillLines.orgId), eq(vendorBills.id, vendorBillLines.vendorBillId)))
         .where(and(eq(vendorBillLines.orgId, orgId), eq(vendorBillLines.purchaseReceiptId, id), eq(vendorBills.status, "POSTED")))
+      return (r?.n ?? 0) > 0
+    },
+
+    /** Locks the receipt lines, then reports whether a POSTED return exists. Same lock order as return posting. */
+    async hasPostedReturns(orgId, id, tx) {
+      await ex(tx)
+        .select({ id: purchaseReceiptLines.id })
+        .from(purchaseReceiptLines)
+        .where(and(eq(purchaseReceiptLines.orgId, orgId), eq(purchaseReceiptLines.purchaseReceiptId, id)))
+        .for("update")
+      const [r] = await ex(tx)
+        .select({ n: sql<number>`count(*)::int` })
+        .from(purchaseReturns)
+        .where(and(eq(purchaseReturns.orgId, orgId), eq(purchaseReturns.purchaseReceiptId, id), eq(purchaseReturns.status, "POSTED")))
       return (r?.n ?? 0) > 0
     },
 

@@ -14,7 +14,7 @@ import {
   DialogTitle,
 } from "@workspace/ui/components/dialog"
 
-import { CreateInvoiceFromDeliveryDialog, SalesReceiptDialog, useSalesInvoiceAbilities } from "../../sales-invoice-module"
+import { CreateInvoiceFromDeliveryDialog, CreateInvoiceFromOrderDialog, SalesReceiptDialog, useSalesInvoiceAbilities } from "../../sales-invoice-module"
 import type { SalesOrderDto } from "../types"
 import {
   useCreateDeliveryMutation,
@@ -37,6 +37,7 @@ export function DeliveriesPanel({ orgId, order }: Props) {
   const { t: ti } = useTranslation("sales-invoice")
   const [invoicing, setInvoicing] = useState<DeliveryDto | null>(null)
   const [receipting, setReceipting] = useState<DeliveryDto | null>(null)
+  const [invoicingOrder, setInvoicingOrder] = useState(false)
   const { deliveries } = useSalesDeliveries(orgId, order.id)
   const createMutation = useCreateDeliveryMutation(orgId, order.id)
   const postMutation = usePostDeliveryMutation(orgId, order.id)
@@ -52,6 +53,7 @@ export function DeliveriesPanel({ orgId, order }: Props) {
   const [rows, setRows] = useState<Record<string, string>>({})
 
   const open = openDeliveryLines(order)
+  const postedCount = deliveries.filter((d) => d.status === "POSTED").length
   const canDeliver = order.status === "CONFIRMED" && abilities.canCreateDelivery && open.length > 0
 
   const fail = (e: unknown) => setError(parseApiError(e).message || null)
@@ -101,11 +103,18 @@ export function DeliveriesPanel({ orgId, order }: Props) {
     <section className="flex flex-col gap-2">
       <div className="flex items-center justify-between">
         <h2 className="text-sm font-semibold text-foreground">{t("ui.title")}</h2>
-        {canDeliver ? (
-          <Button size="sm" onClick={startCreate}>
-            {t("ui.new")}
-          </Button>
-        ) : null}
+        <div className="flex gap-2">
+          {postedCount >= 2 && invoiceAbilities.canCreateInvoice ? (
+            <Button size="sm" variant="outline" onClick={() => setInvoicingOrder(true)}>
+              {ti("ui.fromOrder.open")}
+            </Button>
+          ) : null}
+          {canDeliver ? (
+            <Button size="sm" onClick={startCreate}>
+              {t("ui.new")}
+            </Button>
+          ) : null}
+        </div>
       </div>
       {error && !creating && !reversing ? <p className="text-sm text-destructive">{error}</p> : null}
       {deliveries.length === 0 ? (
@@ -131,7 +140,7 @@ export function DeliveriesPanel({ orgId, order }: Props) {
                   <td className="px-3 py-2">{t(`labels.status.${d.status}`)}</td>
                   <td className="flex gap-2 px-3 py-2">
                     {d.status === "DRAFT" && abilities.canPostDelivery ? (
-                      <Button size="sm" variant="outline" disabled={postMutation.isPending} onClick={() => post(d)}>
+                      <Button loading={postMutation.isPending} size="sm" variant="outline" disabled={postMutation.isPending} onClick={() => post(d)}>
                         {t("ui.post")}
                       </Button>
                     ) : null}
@@ -168,6 +177,17 @@ export function DeliveriesPanel({ orgId, order }: Props) {
         }
       />
 
+      <CreateInvoiceFromOrderDialog
+        orgId={orgId}
+        orderId={order.id}
+        orderNumber={order.number}
+        open={invoicingOrder}
+        onClose={() => setInvoicingOrder(false)}
+        onCreated={(invoiceId) =>
+          navigate({ to: "/organization/$orgId/sales-invoices/$invoiceId", params: { orgId, invoiceId } })
+        }
+      />
+
       <CreateInvoiceFromDeliveryDialog
         orgId={orgId}
         deliveryId={invoicing?.id ?? null}
@@ -185,9 +205,9 @@ export function DeliveriesPanel({ orgId, order }: Props) {
             <DialogDescription>{error ?? t("ui.noOpenLines")}</DialogDescription>
           </DialogHeader>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} aria-label={t("ui.date")} />
-            <Input value={carrier} onChange={(e) => setCarrier(e.target.value)} placeholder={t("ui.carrier")} aria-label={t("ui.carrier")} />
-            <Input value={tracking} onChange={(e) => setTracking(e.target.value)} placeholder={t("ui.tracking")} aria-label={t("ui.tracking")} />
+            <label className="flex flex-col gap-1"><span className="text-xs text-muted-foreground">{t("ui.date")}</span><Input type="date" value={date} onChange={(e) => setDate(e.target.value)} aria-label={t("ui.date")} /></label>
+            <label className="flex flex-col gap-1"><span className="text-xs text-muted-foreground">{t("ui.carrier")}</span><Input value={carrier} onChange={(e) => setCarrier(e.target.value)} placeholder={t("ui.carrier")} aria-label={t("ui.carrier")} /></label>
+            <label className="flex flex-col gap-1"><span className="text-xs text-muted-foreground">{t("ui.tracking")}</span><Input value={tracking} onChange={(e) => setTracking(e.target.value)} placeholder={t("ui.tracking")} aria-label={t("ui.tracking")} /></label>
           </div>
           <div className="flex flex-col gap-3">
             {open.map((l) => (
@@ -212,7 +232,7 @@ export function DeliveriesPanel({ orgId, order }: Props) {
             <Button variant="outline" onClick={() => setCreating(false)}>
               {t("ui.cancel")}
             </Button>
-            <Button onClick={submitCreate} disabled={createMutation.isPending}>
+            <Button loading={createMutation.isPending} onClick={submitCreate} disabled={createMutation.isPending}>
               {createMutation.isPending ? t("ui.creating") : t("ui.create")}
             </Button>
           </DialogFooter>
@@ -230,7 +250,7 @@ export function DeliveriesPanel({ orgId, order }: Props) {
             <Button variant="outline" onClick={() => setReversing(null)}>
               {t("ui.cancel")}
             </Button>
-            <Button onClick={reverse} disabled={reverseMutation.isPending || !reason.trim()}>
+            <Button loading={reverseMutation.isPending} onClick={reverse} disabled={reverseMutation.isPending || !reason.trim()}>
               {t("ui.reverse")}
             </Button>
           </DialogFooter>

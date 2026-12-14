@@ -8,6 +8,26 @@ import healthRoute from "./health.route.js"
 import { platformAuthRoutes } from "./modules/platform-auth/index.js"
 import { platformAdminRoutes } from "./modules/platform-admin/index.js"
 import { platformRoleRoutes } from "./modules/platform-role/index.js"
+import { platformRegistryRoutes } from "./modules/platform-registry/index.js"
+import { platformOrganizationRoutes } from "./modules/platform-organization/index.js"
+import { paymentProviderRoutes } from "./modules/payment-provider/index.js"
+import { platformJobRoutes } from "./modules/platform-job/index.js"
+import { platformNotificationRoutes } from "./modules/platform-notification/index.js"
+import { platformSubscriptionRoutes } from "./modules/platform-subscription/index.js"
+import { platformPaymentRoutes } from "./modules/platform-payment/index.js"
+import { platformAuditRoutes } from "./modules/platform-audit/index.js"
+import { platformDashboardRoutes } from "./modules/platform-dashboard/index.js"
+import { platformUserRoutes } from "./modules/platform-user/index.js"
+import { platformSeedChangeRoutes } from "./modules/platform-seed-change/index.js"
+import { platformSettingsRoutes } from "./modules/platform-settings/index.js"
+import { platformPlanRoutes } from "./modules/platform-plan/index.js"
+import {
+  platformSiteRoutes,
+  publicSiteRoutes,
+} from "./modules/platform-site/index.js"
+import { platformPlanMarketingRoutes } from "./modules/platform-plan-marketing/index.js"
+import { platformBusinessApplicationRoutes } from "./modules/platform-business-application/index.js"
+import { paymentWebhookRoutes } from "./modules/payment-webhook/index.js"
 import { onError } from "./onError.js"
 
 const APP_NAME = "avuny-platform-api"
@@ -54,6 +74,26 @@ app.route("/", healthRoute)
 app.route("/", platformAuthRoutes)
 app.route("/", platformAdminRoutes)
 app.route("/", platformRoleRoutes)
+app.route("/", platformPlanRoutes)
+app.route("/", platformSiteRoutes)
+// Public landing read API (A8-03): unauthenticated by design, published snapshot only. Its origin
+// and media base are read per request, so importing this module never needs the environment.
+app.route("/", publicSiteRoutes)
+app.route("/", platformPlanMarketingRoutes)
+app.route("/", platformBusinessApplicationRoutes)
+app.route("/", platformRegistryRoutes)
+app.route("/", platformSeedChangeRoutes)
+app.route("/", platformSettingsRoutes)
+app.route("/", platformOrganizationRoutes)
+app.route("/", platformUserRoutes)
+app.route("/", paymentProviderRoutes)
+app.route("/", platformJobRoutes)
+app.route("/", platformNotificationRoutes)
+app.route("/", platformSubscriptionRoutes)
+app.route("/", platformPaymentRoutes)
+app.route("/", platformAuditRoutes)
+app.route("/", platformDashboardRoutes)
+app.route("/", paymentWebhookRoutes)
 
 app.notFound((c) =>
   c.json(

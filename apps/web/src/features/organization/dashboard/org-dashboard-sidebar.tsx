@@ -12,31 +12,46 @@ import {
   ClipboardListIcon,
   ContactIcon,
   FileTextIcon,
+  HammerIcon,
   LayersIcon,
+  ListChecksIcon,
+  ListTreeIcon,
+  LogOutIcon,
   MailIcon,
+  MegaphoneIcon,
   PackageIcon,
+  PercentIcon,
   ReceiptIcon,
   RulerIcon,
+  Settings2Icon,
   ShieldCheckIcon,
   ShieldIcon,
   ShoppingBagIcon,
   ShoppingCartIcon,
+  StarIcon,
   TagsIcon,
+  TargetIcon,
   TruckIcon,
   UserIcon,
   UsersIcon,
   UsersRoundIcon,
   WarehouseIcon,
 } from "lucide-react"
-
 import { AppSidebar } from "@workspace/ui/blocks/app-sidebar"
+import {
+  SidebarUserMenu,
+  type SidebarUser,
+  type UserMenuAction,
+} from "@workspace/ui/blocks/app-sidebar"
 import type {
   Direction,
   NavLinkComponent,
   NavSection,
 } from "@workspace/ui/blocks/app-sidebar/types"
 import { Skeleton } from "@workspace/ui/components/skeleton"
-import { getGetMySidebarQueryKey, useGetMySidebar } from "@/api"
+import { getGetMySidebarQueryKey, useGetMySidebar, useGetMe } from "@/api"
+import { useSignOutHandler } from "@/features/auth/sign-out/use-sign-out-handler"
+import { ROUTES } from "@/features/routes"
 
 const RouterNavLink: NavLinkComponent = ({ href, children, ...rest }) => (
   <Link to={href} {...rest}>
@@ -78,7 +93,14 @@ const ICON_MAP: Record<string, ComponentType<{ className?: string }>> = {
   boxes: BoxesIcon,
   tags: TagsIcon,
   "arrow-left-right": ArrowLeftRightIcon,
+  "list-checks": ListChecksIcon,
+  "list-tree": ListTreeIcon,
+  star: StarIcon,
+  target: TargetIcon,
+  hammer: HammerIcon,
+  percent: PercentIcon,
   mail: MailIcon,
+  megaphone: MegaphoneIcon,
   organizationInvitation: MailIcon,
 }
 
@@ -108,35 +130,67 @@ export function OrgDashboardSidebar({ orgId }: { orgId: string }) {
     },
   })
 
+  // Current user data
+  const { data: meResponse, isLoading: isMeLoading } = useGetMe()
+  const me = meResponse?.data
+  const sidebarUser: SidebarUser = useMemo(
+    () => ({
+      name: me?.name ?? "",
+      email: me?.identifier,
+      avatarUrl: me?.avatarUrl ?? undefined,
+    }),
+    [me]
+  )
+
+  const { submit: handleSignOut } = useSignOutHandler()
+
+  const userActions: UserMenuAction[] = [
+    {
+      id: "profile",
+      label: t("dashboard.userMenu.profile"),
+      icon: <UserIcon className="size-4" />,
+      href: ROUTES.user.settings,
+    },
+    {
+      id: "org-settings",
+      label: t("dashboard.userMenu.orgSettings"),
+      icon: <Settings2Icon className="size-4" />,
+      href: ROUTES.app.settings(orgId),
+    },
+    {
+      id: "sign-out",
+      label: t("dashboard.userMenu.signOut"),
+      icon: <LogOutIcon className="size-4" />,
+      onSelect: handleSignOut,
+      destructive: true,
+      separatorBefore: true,
+    },
+  ]
+
   const sections: readonly NavSection[] = useMemo(() => {
-    if (isLoading) {
-      return [
-        {
-          id: "org-dashboard-loading-section",
-          label: t("dashboard.sections.main"),
-          items: [
-            {
-              id: "loading-item-1",
-              label: "...",
-              icon: <Skeleton className="size-4 rounded" />,
-              disabled: true,
-            },
-            {
-              id: "loading-item-2",
-              label: "...",
-              icon: <Skeleton className="size-4 rounded" />,
-              disabled: true,
-            },
-          ],
-        },
-      ]
-    }
+    if (isLoading) return []
 
     const headings = sidebarResponse?.data ?? []
     return headings.map((heading) => ({
       id: `sidebar-heading-${heading.id}`,
       label: heading.label,
       items: heading.options.map((option) => {
+        // A suite the plan excludes is a signpost, not a page: shown dimmed with the plan that
+        // includes it, and it leads to the modules screen, which says why it is off and how to get
+        // it. An entry that looks clickable and does nothing reads as broken (#957).
+        if (option.locked) {
+          return {
+            id: `sidebar-option-${option.id}`,
+            label: option.label,
+            icon: renderSidebarIcon(option.icon),
+            href: `${ROUTES.app.settings(orgId)}/modules`,
+            muted: true,
+            badge: {
+              text: option.locked.plan ?? t("sidebar.locked"),
+              variant: "secondary" as const,
+            },
+          }
+        }
         const href = resolveOptionHref(orgId, option.path)
         return {
           id: `sidebar-option-${option.id}`,
@@ -149,22 +203,27 @@ export function OrgDashboardSidebar({ orgId }: { orgId: string }) {
     }))
   }, [isLoading, sidebarResponse?.data, orgId, t])
 
-  const header = (
-    <div className="flex items-center gap-2 overflow-hidden px-3 py-2 text-sm font-semibold text-foreground group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
-      <Building2Icon
-        className="size-4 shrink-0 text-muted-foreground"
-        aria-hidden="true"
-      />
-      <span className="truncate group-data-[collapsible=icon]:hidden">
-        {t("dashboard.header")}
-      </span>
-    </div>
-  )
-
   return (
     <AppSidebar
       sections={sections}
-      header={header}
+      loading={isLoading}
+      footer={
+        isMeLoading ? (
+          <div className="flex items-center gap-2 p-2">
+            <Skeleton className="size-8 shrink-0 rounded-lg" />
+            <div className="flex flex-1 flex-col gap-1.5 group-data-[collapsible=icon]:hidden">
+              <Skeleton className="h-3.5 w-24 rounded" />
+              <Skeleton className="h-2.5 w-32 rounded" />
+            </div>
+          </div>
+        ) : (
+          <SidebarUserMenu
+            user={sidebarUser}
+            actions={userActions}
+            linkComponent={RouterNavLink}
+          />
+        )
+      }
       currentPath={location.pathname}
       linkComponent={RouterNavLink}
       dir={dir}

@@ -1,0 +1,79 @@
+name: Nightly full suite on dev
+
+# The full matrix on a pull request proves one branch, and the smoke run on a dev push proves that
+# branch again after the merge. Neither proves two merges are correct together: each can pass on
+# its own and the pair can still be wrong, and the next release is the worst moment to find that.
+#
+# A scheduled workflow runs from the default branch's copy of the file, and its `github.ref` is
+# main, so this cannot check dev out and call it the suite under test. It dispatches `tests.yml`
+# with `ref: dev` instead. `workflow_dispatch` is the one event `GITHUB_TOKEN` can raise that still
+# starts a workflow.
+
+on:
+  schedule:
+    - cron: "0 2 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  actions: write
+  issues: write
+
+jobs:
+  dispatch:
+    name: Dispatch the full suite on dev
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Dispatch tests.yml on dev and wait for it
+        id: suite
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          before=$(gh run list --workflow tests.yml --branch dev --limit 1 \
+            --json databaseId --jq '.[0].databaseId // 0')
+          gh workflow run tests.yml --ref dev --repo "${{ github.repository }}"
+          run_id=""
+          for _ in $(seq 1 30); do
+            sleep 10
+            run_id=$(gh run list --workflow tests.yml --branch dev --limit 1 \
+              --json databaseId --jq '.[0].databaseId // empty')
+            if [ -n "$run_id" ] && [ "$run_id" != "$before" ]; then break; fi
+          done
+          if [ -z "$run_id" ]; then
+            echo "the dispatched run never appeared in the API" >&2
+            exit 1
+          fi
+          echo "run_id=$run_id" >> "$GITHUB_OUTPUT"
+          gh run watch "$run_id" --exit-status --repo "${{ github.repository }}"
+
+      # A nightly nobody reads is not a check. The suite runs at 02:00 UTC, so the result has to be
+      # waiting somewhere a person or a bot looks at first thing, not only on the Actions tab.
+      - name: Open an issue and post it on Fleet Sync when the nightly fails
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ steps.suite.outputs.run_id }}
+        run: |
+          set -euo pipefail
+          repo="${{ github.repository }}"
+          run_id="${RUN_ID:-}"
+          if [ -z "$run_id" ]; then
+            url="$repo/actions/workflows/nightly-dev.yml"
+            failing="the dispatch step failed before a run was recorded"
+          else
+            url="https://github.com/$repo/actions/runs/$run_id"
+            failing=$(gh run view "$run_id" --repo "$repo" --json jobs \
+              --jq '[.jobs[] | select(.conclusion == "failure") | .name] | join(", ")')
+          fi
+          body=$(printf 'The nightly full suite failed on `dev`.\n\nRun: %s\n\nFailing jobs: %s\n\nThe nightly opens this issue so a red run is read the next morning instead of going red quietly. Close it once the cause is fixed; the next nightly opens a new one.\n' "$url" "${failing:-not reported}")
+          issue=$(gh issue create --repo "$repo" \
+            --title "Nightly dev suite failed: $(date -u +%Y-%m-%d)" \
+            --label bug --body "$body")
+          gh issue comment 479 --repo "$repo" \
+            --body "Nightly dev full suite failed: $issue"

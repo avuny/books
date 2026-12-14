@@ -1,4 +1,5 @@
 import { PERMISSION_WILDCARD } from "./constants.js"
+import { MODE_ID_PATTERN } from "../modes/constants.js"
 import {
   MODULE_LIST,
   type Hyphenate,
@@ -30,23 +31,45 @@ export interface PermissionCatalogEntry {
 // Route keys use "action:resource-with-hyphens", e.g. "update:organization-user".
 // ---------------------------------------------------------------------------
 
-export type PermissionResource = {
+type ModulePermissionResource = {
   [K in ModuleKey]: [PermissionActionOf<K>] extends [never] ? never : K
 }[ModuleKey]
-export type PermissionAction = { [K in ModuleKey]: PermissionActionOf<K> }[ModuleKey]
-/** "create:role" | "update:organization-user" | ... only valid pairs compile. */
-export type PermissionKey = {
-  [K in ModuleKey]: `${PermissionActionOf<K>}:${Hyphenate<K>}`
+/** Module resources plus the virtual `mode` resource (SPEC 4.2). */
+export type PermissionResource = ModulePermissionResource | typeof MODE_RESOURCE
+type ModulePermissionAction = {
+  [K in ModuleKey]: PermissionActionOf<K>
 }[ModuleKey]
+/** Module actions plus the virtual `access` action on `mode`. */
+export type PermissionAction = ModulePermissionAction | typeof MODE_ACTION
+/** "create:role" | "update:organization-user" | "access:mode" | ... only valid pairs compile. */
+export type PermissionKey =
+  | {
+      [K in ModuleKey]: `${PermissionActionOf<K>}:${Hyphenate<K>}`
+    }[ModuleKey]
+  | "access:mode"
+
+/**
+ * Resources that are not business modules (SPEC 4.2). `mode` is navigation only: it is not a
+ * product suite, audit aggregate or database module, so it stays out of `MODULES`. It is listed
+ * here so the API validator, the role editor and the system-role seed agree on it.
+ * `scopable` because the mode ID lives in `resourceId`; `*` covers every registered mode.
+ */
+export const MODE_RESOURCE = "mode"
+export const MODE_ACTION = "access"
+
+export const VIRTUAL_PERMISSION_ENTRIES: readonly PermissionCatalogEntry[] = [
+  { resource: MODE_RESOURCE, actions: [MODE_ACTION], scopable: true },
+]
 
 /** What the "create role" screen lets people pick, and what the server accepts. */
-export const PERMISSION_CATALOG: readonly PermissionCatalogEntry[] = MODULE_LIST.filter(
-  (m) => m.permissions.length > 0
-).map((m) => ({
-  resource: m.key,
-  actions: m.permissions,
-  scopable: m.spec.scopable ?? false,
-}))
+export const PERMISSION_CATALOG: readonly PermissionCatalogEntry[] = [
+  ...MODULE_LIST.filter((m) => m.permissions.length > 0).map((m) => ({
+    resource: m.key,
+    actions: m.permissions,
+    scopable: m.spec.scopable ?? false,
+  })),
+  ...VIRTUAL_PERMISSION_ENTRIES,
+]
 
 /** Distinct resources, as a non-empty tuple (what z.enum needs). */
 export const PERMISSION_RESOURCES = [
@@ -69,7 +92,23 @@ const allActions = new Set<string>(PERMISSION_CATALOG.flatMap((e) => e.actions))
 
 export type StatementProblem = {
   index: number
-  reason: "unknown_resource" | "unknown_action" | "resource_id_not_allowed"
+  reason:
+    | "unknown_resource"
+    | "unknown_action"
+    | "resource_id_not_allowed"
+    | "unknown_mode"
+}
+
+/**
+ * Which mode IDs a statement may name is organization data (#1192): the modes its assigned Business
+ * Applications carry. A caller that has loaded the catalog passes them in, so an id this build has
+ * never heard of is accepted for the organization that really has it. A caller that has not loaded
+ * one still gets the shape check below, which is what stops a malformed id from reaching the
+ * database. No list of mode ids is compiled here.
+ */
+export interface StatementValidationOptions {
+  /** Mode ids valid for this organization, normally `catalogModeIds(resolveOrganizationModeCatalog(...))`. */
+  knownModeIds?: Iterable<string>
 }
 
 /**
@@ -78,8 +117,15 @@ export type StatementProblem = {
  * action as plain text, so this is what checks them, and their pairing.
  */
 export function findInvalidStatement(
-  statements: readonly { resource: string; action: string; resourceId: string }[]
+  statements: readonly {
+    resource: string
+    action: string
+    resourceId: string
+  }[],
+  options: StatementValidationOptions = {}
 ): StatementProblem | null {
+  const knownModeIds =
+    options.knownModeIds === undefined ? null : new Set(options.knownModeIds)
   for (const [index, s] of statements.entries()) {
     const entry = byResource.get(s.resource)
     if (s.resource !== PERMISSION_WILDCARD && !entry)
@@ -90,6 +136,13 @@ export function findInvalidStatement(
     if (!actionOk) return { index, reason: "unknown_action" }
     if (s.resourceId !== PERMISSION_WILDCARD && !entry?.scopable)
       return { index, reason: "resource_id_not_allowed" }
+    if (s.resource === MODE_RESOURCE && s.resourceId !== PERMISSION_WILDCARD) {
+      const valid =
+        knownModeIds === null
+          ? MODE_ID_PATTERN.test(s.resourceId)
+          : knownModeIds.has(s.resourceId)
+      if (!valid) return { index, reason: "unknown_mode" }
+    }
   }
   return null
 }

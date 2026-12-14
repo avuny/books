@@ -9,6 +9,7 @@
     "WAREHOUSE_ALREADY_INACTIVE": "المستودع غير نشط بالفعل",
     "WAREHOUSE_NOT_EMPTY": "لا يزال المستودع يحتوي على مخزون",
     "WAREHOUSE_IN_USE": "المستودع مستخدم في سجلات أخرى",
+    "WAREHOUSE_USAGE_UNAVAILABLE": "تعذّر تحديد حالة استخدام المستودع",
     "WAREHOUSE_DEFAULT_NOT_ELIGIBLE": "يجب أن يكون المستودع الافتراضي مادياً ونشطاً",
     "WAREHOUSE_DEFAULT_PROTECTED": "لا يمكن تعطيل المستودع الافتراضي أو حذفه؛ اختر مستودعاً افتراضياً آخر أولاً"
   }

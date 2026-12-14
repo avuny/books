@@ -34,13 +34,16 @@ at stockable leaf locations.
 - virtual_bin only in virtual warehouses, which hold only virtual_bin and area.
 - Purpose defaults the parent's purpose, then storage; purpose sets default pickable/receivable.
 - Move: subtree must be empty, same warehouse, no cycle. Deactivate: subtree empty and not in use; `cascade` needed for
-  active descendants. Reactivate needs an active parent and warehouse. Delete: no children, never used.
+  active descendants. Reactivate needs an active parent and warehouse. Delete: no children, never used. When the
+  usage state cannot be established (no provider registered, or a provider fails) the write is refused with
+  `WAREHOUSE_LOCATION_USAGE_UNAVAILABLE` (503): an unknown usage state is never "unused" (#944).
 - Blocked: stock stays on hand but is unavailable; receipts in and picks out are refused; moves out and adjustments work.
 - System (transit) warehouse locations are read-only for users.
 
 ## For other modules
 `assertPostable(orgId, locationId, intent, tx?)` with intent receive | issue | move_in | move_out | adjust; pass your
-transaction so the row is read under a shared lock. Register a `WarehouseUsageProvider` with the warehouse module.
+transaction so the row is read under a shared lock. Register a `WarehouseUsageProvider` with the warehouse module;
+the API bootstrap (`routes.ts`) registers `stock-movement` (#944).
 
 ## Audit events
 `warehouse_location.created|bulk_created|updated|deleted|deactivated|reactivated|moved|blocked|unblocked|barcode_changed`.

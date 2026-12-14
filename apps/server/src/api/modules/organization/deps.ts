@@ -1,10 +1,8 @@
 import { db } from "../../db.js"
 import { permissionChecker } from "../role/index.js"
 import { activityLogService } from "../activity-log/index.js"
-import {
-  DummyCache,
-  DummyOrganizationLimits,
-} from "./testing.js"
+import { DummyCache } from "./testing.js"
+import { createEntitlementOrganizationLimits } from "./limits.js"
 import { createOrganizationRepository } from "./organization.repository.js"
 import { createOrganizationService } from "./organization.service.js"
 import type { OrganizationService } from "./organization.types.js"
@@ -19,7 +17,7 @@ export function getOrganizationService(): OrganizationService {
       permissions: permissionChecker,
       cache: new DummyCache(),
       activityLog: activityLogService,
-      limits: new DummyOrganizationLimits(),
+      limits: createEntitlementOrganizationLimits(),
     })
   }
 

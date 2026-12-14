@@ -13,6 +13,7 @@ import { orgRef } from "../organization/organizations.js"
 import { users } from "../user/users.js"
 import { parties } from "../party/parties.js"
 import { journalEntries } from "../accounting/journal-entries.js"
+import { accounts } from "../accounting/accounts.js"
 import { vendorBills } from "./vendor-bill.js"
 
 const sqlNum = (n: number) => sql.raw(String(n))
@@ -38,6 +39,8 @@ export const vendorPayments = pgTable(
         paymentDate: date("payment_date", { mode: "string" }).notNull(),
         method: vendorPaymentMethodEnum("method").notNull(),
         referenceNumber: text("reference_number"),
+        /** Ledger account of the cash or bank account the money moves through. Null: the default or the method account at post time. */
+        paymentAccountId: uuid("payment_account_id"),
         currency: currency("currency"),
         amount: money("amount").default(0),
         notes: text("notes"),
@@ -64,6 +67,11 @@ export const vendorPayments = pgTable(
             columns: [t.orgId, t.journalEntryId],
             foreignColumns: [journalEntries.orgId, journalEntries.id],
         }).onDelete("set null"),
+        foreignKey({
+            name: "fk_vendor_payment_payment_account",
+            columns: [t.orgId, t.paymentAccountId],
+            foreignColumns: [accounts.orgId, accounts.id],
+        }).onDelete("restrict"),
         check("ck_vendor_payment_number_fmt", matchesRegex(t.number, "^VP-[0-9]{6,}$")),
         check(
             "ck_vendor_payment_text_len",

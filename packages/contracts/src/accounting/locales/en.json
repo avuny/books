@@ -133,7 +133,16 @@
       "PREPAID_EXPENSES": "Prepaid expenses",
       "LONG_TERM_LOANS": "Long-term loans",
       "INVENTORY_VALUATION_ADJUSTMENT": "Inventory valuation adjustment",
-      "PURCHASE_PRICE_VARIANCE": "Purchase price variance"
+      "PURCHASE_PRICE_VARIANCE": "Purchase price variance",
+      "ASSEMBLY_COST_ABSORBED": "Manufacturing Cost Absorbed",
+      "WITHHOLDING_TAX_RECEIVABLE": "Withholding tax receivable",
+      "WITHHOLDING_TAX_PAYABLE": "Withholding tax payable",
+      "TAX_PAYABLE_OTHER": "Other taxes payable",
+      "TAX_EXPENSE_NONRECOVERABLE": "Non-recoverable tax expense",
+      "INCOME_TAX_PAYABLE_EMPLOYEES": "Payroll income tax payable",
+      "EMPLOYEE_ADVANCES": "Employee advances",
+      "EMPLOYEE_LOANS": "Employee loans",
+      "EXPENSE_CLAIMS_PAYABLE": "Expense claims payable"
     },
     "sourceTypes": {
       "manual": "Manual entry",
@@ -143,6 +152,8 @@
       "supplier_invoice": "Supplier invoice",
       "purchase_invoice": "Purchase invoice",
       "supplier_return": "Supplier return",
+      "supplier_credit_note": "Supplier credit note",
+      "supplier_return_goods": "Supplier return (goods)",
       "landed_cost": "Landed cost",
       "sale_revenue": "Sale",
       "sale_cost": "Cost of sale",

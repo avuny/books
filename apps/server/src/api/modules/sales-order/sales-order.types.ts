@@ -65,6 +65,13 @@ export interface SalesOrderRepository {
     tx?: Tx
   ): Promise<SalesOrder | null>
   replaceLines(orgId: string, id: string, lines: readonly NewLine[], tx?: Tx): Promise<SalesOrderLine[]>
+  /** Re-stamps the tax fields of one line at confirmation (amounts, rate version). */
+  setLineTax(
+    orgId: string,
+    lineId: string,
+    patch: { lineNetAmount: number; taxAmount: number; lineTotalAmount: number; taxRateVersionId: string | null },
+    tx: Tx
+  ): Promise<void>
   /** Writes the reserved and cancelled counters of one line in a single update. */
   setLineCounters(
     orgId: string,
@@ -80,7 +87,15 @@ export interface SalesOrderRepository {
 }
 
 export type ItemUnitResolution =
-  | { ok: true; baseUnitId: string; factor: string }
+  | {
+      ok: true
+      baseUnitId: string
+      factor: string
+      /** Where the factor came from (#568): the base unit, the item's collection, or a global rule. */
+      factorSource: "base" | "collection" | "global"
+      /** The conversion the factor was read from, or null for the base unit and collection factors. */
+      derivedFrom: { fromUnitId: string; toUnitId: string } | null
+    }
   | {
       ok: false
       reason: "item_not_found" | "item_inactive" | "item_not_stocked" | "unit_not_in_collection"
@@ -142,14 +157,30 @@ export interface ReservationPort {
   release(orgId: string, sourceType: string, sourceId: string, tx: Tx): Promise<ReleaseLineResult[]>
 }
 
+/** Document quota port (DOCUMENT-QUOTAS.md). Runs inside the creating transaction. */
+export interface DocumentQuotaPort {
+  consume(
+    tx: Tx,
+    input: { orgId: string; documentId: string; createdAt?: Date }
+  ): Promise<{ ok: true } | { ok: false; limit: number; used: number }>
+}
+
+/** What the order needs from the tax module (one call per document, writes in the caller's transaction). */
+export type { TaxPort } from "../tax/tax-port.js"
+import type { TaxPort } from "../tax/tax-port.js"
+
 export interface SalesOrderServiceDeps {
   repository: SalesOrderRepository
+  /** Optional so unit tests without a database can omit it. Production wiring always sets it. */
+  quota?: DocumentQuotaPort
   items: ItemUnitPort
   locations: LocationPort
   customers: CustomerPort
   paymentTerms: PaymentTermPort
   orgSettings: OrgSettingsPort
   reservations: ReservationPort
+  /** Optional so tests and orgs without the tax module keep the legacy rate-in-basis-points path. */
+  tax?: TaxPort
   permissions: {
     check(
       actor: { userId: string },

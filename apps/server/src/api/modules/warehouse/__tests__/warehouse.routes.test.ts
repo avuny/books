@@ -73,6 +73,19 @@ describe("warehouse routes", () => {
     expect(res.status).toBe(404)
   })
 
+  it("maps an unreadable usage state to 503 WAREHOUSE_USAGE_UNAVAILABLE, not 409 IN_USE", async () => {
+    const unavailable = vi
+      .fn()
+      .mockResolvedValue(fail({ error: WarehouseErrorCode.WAREHOUSE_USAGE_UNAVAILABLE, msg: "no provider" }))
+    const app = build({ deactivate: unavailable, delete: unavailable })
+    const deact = await post(app, `/organizations/${ORG}/warehouses/${WH_ID}/deactivate`)
+    expect(deact.status).toBe(503)
+    expect(await deact.json()).toMatchObject({ success: false, code: "WAREHOUSE_USAGE_UNAVAILABLE" })
+    const del = await app.request(`/organizations/${ORG}/warehouses/${WH_ID}`, { method: "DELETE" })
+    expect(del.status).toBe(503)
+    expect(await del.json()).toMatchObject({ success: false, code: "WAREHOUSE_USAGE_UNAVAILABLE" })
+  })
+
   it("serves the list (data table) and the options (combobox) endpoints", async () => {
     const list = vi.fn().mockResolvedValue(ok({ data: { items: [], page: 1, pageSize: 20, total: 0 }, msg: "ok" }))
     const listOptions = vi.fn().mockResolvedValue(ok({ data: { items: [], nextCursor: null }, msg: "ok" }))

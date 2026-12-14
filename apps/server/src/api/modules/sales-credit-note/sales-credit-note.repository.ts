@@ -113,7 +113,7 @@ export function createSalesCreditNoteRepository({ db }: { db: DB }): SalesCredit
             opts.excludeCreditNoteId ? sql`${salesCreditNotes.id} <> ${opts.excludeCreditNoteId}` : undefined
           )
         )
-      return { invoice, settledAmount: Number(pay?.amount ?? 0) + Number(cn?.amount ?? 0) }
+      return { invoice, paidAmount: Number(pay?.amount ?? 0), creditedAmount: Number(cn?.amount ?? 0) }
     },
   }
 }

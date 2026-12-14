@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react"
 import { useQueryClient } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
-import { ArrowLeft } from "lucide-react"
+import { ArrowLeft, Check, Copy } from "lucide-react"
 import { parseApiError } from "@workspace/ui/lib/api-error"
 
 import {
@@ -34,6 +34,7 @@ import {
   usePlatformDisableAdmin,
   usePlatformGetAdmin,
   usePlatformListRoles,
+  usePlatformResetAuthenticator,
   usePlatformSetAdminRoles,
   usePlatformUpdateAdmin,
 } from "@/api"
@@ -67,10 +68,14 @@ export function AdminDetail({ adminId, onBack, onDisabled }: AdminDetailProps) {
   const updateMutation = usePlatformUpdateAdmin()
   const rolesMutation = usePlatformSetAdminRoles()
   const disableMutation = usePlatformDisableAdmin()
+  const resetMutation = usePlatformResetAuthenticator()
 
   const [editOpen, setEditOpen] = useState(false)
   const [rolesOpen, setRolesOpen] = useState(false)
   const [disableOpen, setDisableOpen] = useState(false)
+  const [resetOpen, setResetOpen] = useState(false)
+  const [resetUrl, setResetUrl] = useState<string | null>(null)
+  const [copied, setCopied] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
 
   const admin = adminQuery.data?.data
@@ -108,7 +113,9 @@ export function AdminDetail({ adminId, onBack, onDisabled }: AdminDetailProps) {
   }
   if (!admin) {
     return (
-      <p className="text-sm text-muted-foreground">{t("admins.detail.notFound")}</p>
+      <p className="text-sm text-muted-foreground">
+        {t("admins.detail.notFound")}
+      </p>
     )
   }
 
@@ -121,7 +128,9 @@ export function AdminDetail({ adminId, onBack, onDisabled }: AdminDetailProps) {
 
       <div className="space-y-1">
         <div className="flex items-center gap-3">
-          <h1 className="text-lg font-semibold text-foreground">{admin.name}</h1>
+          <h1 className="text-lg font-semibold text-foreground">
+            {admin.name}
+          </h1>
           <Badge
             variant={
               admin.status === "active"
@@ -150,7 +159,9 @@ export function AdminDetail({ adminId, onBack, onDisabled }: AdminDetailProps) {
               </Badge>
             ))}
           </dd>
-          <dt className="text-muted-foreground">{t("admins.columns.createdAt")}</dt>
+          <dt className="text-muted-foreground">
+            {t("admins.columns.createdAt")}
+          </dt>
           <dd>{DATE_FORMAT.format(new Date(admin.createdAt))}</dd>
           <dt className="text-muted-foreground">TOTP</dt>
           <dd>
@@ -164,7 +175,11 @@ export function AdminDetail({ adminId, onBack, onDisabled }: AdminDetailProps) {
       <div className="flex flex-wrap gap-2">
         {hasPermission("update:platform-admin") && (
           <>
-            <Button variant="outline" size="sm" onClick={() => setEditOpen(true)}>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setEditOpen(true)}
+            >
               {t("admins.editLabel")}
             </Button>
             {!isSelf && (
@@ -178,6 +193,20 @@ export function AdminDetail({ adminId, onBack, onDisabled }: AdminDetailProps) {
             )}
           </>
         )}
+        {hasPermission("reset:platform-admin") &&
+          !isSelf &&
+          admin.status === "active" && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setActionError(null)
+                setResetOpen(true)
+              }}
+            >
+              {t("admins.resetAuthenticator.label")}
+            </Button>
+          )}
         {hasPermission("disable:platform-admin") &&
           !isSelf &&
           admin.status !== "disabled" && (
@@ -227,6 +256,101 @@ export function AdminDetail({ adminId, onBack, onDisabled }: AdminDetailProps) {
             }}
           />
         )}
+      </Dialog>
+
+      {/* Reset authenticator */}
+      <AlertDialog open={resetOpen} onOpenChange={setResetOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {t("admins.resetAuthenticator.title")}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {t("admins.resetAuthenticator.description")}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          {actionError && (
+            <p className="text-sm text-destructive">{actionError}</p>
+          )}
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={resetMutation.isPending}>
+              {t("admins.resetAuthenticator.cancelLabel")}
+            </AlertDialogCancel>
+            <AlertDialogAction
+              disabled={resetMutation.isPending}
+              onClick={async (event) => {
+                event.preventDefault()
+                setActionError(null)
+                try {
+                  const res = await resetMutation.mutateAsync({ adminId })
+                  setResetUrl(res.data.inviteUrl)
+                  setResetOpen(false)
+                  await invalidate()
+                } catch (e) {
+                  setActionError(
+                    parseApiError(e).message || t("auth.signIn.genericError")
+                  )
+                }
+              }}
+            >
+              {resetMutation.isPending
+                ? t("admins.resetAuthenticator.confirmingLabel")
+                : t("admins.resetAuthenticator.confirmLabel")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <Dialog
+        open={resetUrl !== null}
+        onOpenChange={(open) => {
+          if (!open) {
+            setResetUrl(null)
+            setCopied(false)
+          }
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>
+              {t("admins.resetAuthenticator.createdTitle")}
+            </DialogTitle>
+            <DialogDescription>
+              {t("admins.resetAuthenticator.createdDescription")}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex items-center gap-2">
+            <code className="flex-1 rounded-md border border-border bg-muted/40 px-3 py-2 font-mono text-xs break-all text-foreground">
+              {resetUrl}
+            </code>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={async () => {
+                if (!resetUrl) return
+                await navigator.clipboard.writeText(resetUrl)
+                setCopied(true)
+              }}
+            >
+              {copied ? (
+                <>
+                  <Check className="size-3.5" />{" "}
+                  {t("admins.resetAuthenticator.copiedLabel")}
+                </>
+              ) : (
+                <>
+                  <Copy className="size-3.5" />{" "}
+                  {t("admins.resetAuthenticator.copyLabel")}
+                </>
+              )}
+            </Button>
+          </div>
+          <DialogFooter>
+            <Button onClick={() => setResetUrl(null)}>
+              {t("admins.resetAuthenticator.doneLabel")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
       </Dialog>
 
       {/* Disable */}
@@ -302,7 +426,9 @@ function EditNameDialog({
           placeholder={t("admins.edit.name.placeholder")}
           disabled={isPending}
         />
-        {errorMessage && <p className="text-sm text-destructive">{errorMessage}</p>}
+        {errorMessage && (
+          <p className="text-sm text-destructive">{errorMessage}</p>
+        )}
       </div>
       <DialogFooter>
         <Button variant="outline" onClick={onCancel} disabled={isPending}>
@@ -312,7 +438,9 @@ function EditNameDialog({
           disabled={name.trim().length === 0 || isPending}
           onClick={() => onSubmit(name.trim())}
         >
-          {isPending ? t("admins.edit.submittingLabel") : t("admins.edit.submitLabel")}
+          {isPending
+            ? t("admins.edit.submittingLabel")
+            : t("admins.edit.submitLabel")}
         </Button>
       </DialogFooter>
     </DialogContent>
@@ -359,13 +487,17 @@ function EditRolesDialog({
         help={t("admins.roles.description")}
         emptyLabel={t("admins.roles.emptyLabel")}
       />
-      {errorMessage && <p className="text-sm text-destructive">{errorMessage}</p>}
+      {errorMessage && (
+        <p className="text-sm text-destructive">{errorMessage}</p>
+      )}
       <DialogFooter>
         <Button variant="outline" onClick={onCancel} disabled={isPending}>
           {t("admins.disable.cancelLabel")}
         </Button>
         <Button disabled={isPending} onClick={() => onSubmit(selectedRoleIds)}>
-          {isPending ? t("admins.roles.submittingLabel") : t("admins.roles.submitLabel")}
+          {isPending
+            ? t("admins.roles.submittingLabel")
+            : t("admins.roles.submitLabel")}
         </Button>
       </DialogFooter>
     </DialogContent>

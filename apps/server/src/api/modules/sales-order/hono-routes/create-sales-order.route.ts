@@ -19,6 +19,7 @@ import type { RouteDeps } from "./module-routes.types.js"
 const rawErrorMap = {
   ROLE_PERMISSION_DENIED: roleErrorsHttpMap.ROLE_PERMISSION_DENIED,
   SALES_ORDER_NUMBER_TAKEN: errors.SALES_ORDER_NUMBER_TAKEN,
+  SALES_ORDER_LIMIT_REACHED: errors.SALES_ORDER_LIMIT_REACHED,
   SALES_ORDER_PARTY_NOT_FOUND: errors.SALES_ORDER_PARTY_NOT_FOUND,
   SALES_ORDER_PARTY_NOT_CUSTOMER: errors.SALES_ORDER_PARTY_NOT_CUSTOMER,
   SALES_ORDER_PARTY_INACTIVE: errors.SALES_ORDER_PARTY_INACTIVE,
@@ -63,7 +64,7 @@ export const createSalesOrderRoute = ({
     },
     responses: {
       201: jsonOk("Sales order created", SalesOrderDtoSchema),
-      403: jsonError("Forbidden", [RoleErrorCode.ROLE_PERMISSION_DENIED]),
+      403: jsonError("Forbidden", [RoleErrorCode.ROLE_PERMISSION_DENIED, Code.SALES_ORDER_LIMIT_REACHED]),
       409: jsonError("Conflict", [
         Code.SALES_ORDER_NUMBER_TAKEN,
       ]),

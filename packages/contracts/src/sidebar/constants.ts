@@ -5,6 +5,7 @@ import {
   SIDEBAR_GROUPS,
   type Camel,
   type Localized,
+  type ProductModuleKey,
   type SidebarGroup,
   type SidebarModuleKey,
 } from "../modules/index.js"
@@ -26,11 +27,18 @@ export interface SidebarTreeOption {
   icon: string
   /** Org-relative path; the web app prefixes it with the active organization. */
   path: string
+  /** The product module this option belongs to (registry `ModuleSpec.product`). */
+  product: ProductModuleKey
   /**
    * The option is visible to anyone holding AT LEAST ONE of these (every grantable action
    * of its module).
    */
   permissionKeys: readonly PermissionKey[]
+  /**
+   * When true, the option is also hidden unless its product module is "enabled"
+   * for the organization (registry `SidebarSpec.requiresModuleEnabled`).
+   */
+  requiresModuleEnabled?: boolean
 }
 
 export interface SidebarTreeHeading {
@@ -55,7 +63,9 @@ export const SIDEBAR_TREE: readonly SidebarTreeHeading[] = Object.entries(
             label: spec.sidebar.label,
             icon: spec.sidebar.icon,
             path: spec.sidebar.path,
+            product: spec.product,
             permissionKeys: permissionKeys as readonly PermissionKey[],
+            requiresModuleEnabled: spec.sidebar.requiresModuleEnabled,
           },
         ]
       : []

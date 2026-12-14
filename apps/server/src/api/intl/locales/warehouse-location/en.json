@@ -20,6 +20,7 @@
     "WAREHOUSE_LOCATION_STOCKABLE_REQUIRES_LEAF": "Only a location without children can be stockable",
     "WAREHOUSE_LOCATION_NOT_EMPTY": "The location still holds stock",
     "WAREHOUSE_LOCATION_IN_USE": "The location is used by other records",
+    "WAREHOUSE_LOCATION_USAGE_UNAVAILABLE": "The location usage state could not be established",
     "WAREHOUSE_LOCATION_HAS_CHILDREN": "The location has child locations",
     "WAREHOUSE_LOCATION_HAS_ACTIVE_CHILDREN": "The location has active child locations; deactivate them first or cascade",
     "WAREHOUSE_LOCATION_ALREADY_ACTIVE": "The location is already active",

@@ -5,6 +5,7 @@
     "ORGANIZATION_LIMIT_REACHED": "تم الوصول للحد الأقصى لعدد المؤسسات.",
     "ORGANIZATION_NAME_TAKEN": "لديك بالفعل مؤسسة بهذا الاسم.",
     "ORGANIZATION_CODE_TAKEN": "رمز المؤسسة مستخدم بالفعل.",
-    "ORGANIZATION_CODE_RESERVED": "رمز المؤسسة هذا محجوز."
+    "ORGANIZATION_CODE_RESERVED": "رمز المؤسسة هذا محجوز.",
+    "ORGANIZATION_REFERENCE_MISSING": "قيمة مرجعية (العملة أو الدولة أو المنطقة الزمنية) غير موجودة. قد لا تكون البيانات المرجعية مُهيأة في هذه البيئة."
   }
 }

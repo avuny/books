@@ -1,4 +1,4 @@
-import { readdirSync, statSync, writeFileSync, watch } from "node:fs"
+import { readdirSync, renameSync, statSync, writeFileSync, watch } from "node:fs"
 import { resolve, dirname } from "node:path"
 import { fileURLToPath } from "node:url"
 
@@ -19,6 +19,18 @@ function toPascalCase(str: string): string {
 function toCamelCase(str: string): string {
   const pascal = toPascalCase(str)
   return pascal.charAt(0).toLowerCase() + pascal.slice(1)
+}
+
+/**
+ * Write a generated file through a temporary sibling and a rename (#163).
+ * `tsc` compiles these files, and a second turbo task in this package runs this
+ * same generator, so a plain write lets a reader catch the file half-written.
+ * A rename is atomic: a reader sees the old file or the new one, never a partial.
+ */
+function writeFileAtomic(path: string, content: string): void {
+  const temporary = `${path}.${process.pid}.tmp`
+  writeFileSync(temporary, content, "utf-8")
+  renameSync(temporary, path)
 }
 
 export function generateIntlFiles(): void {
@@ -111,7 +123,34 @@ export function installRequestLanguage(): void {
  *   // then pass errorTrans to handleResult
  */
 export function trans({ lang }: { lang: Locale }) {
-  return (key: string): string => i18next.t(key as any, { lng: lang })
+  return (key: string): string => {
+    // i18next answers a missing key with the key itself, either whole or without
+    // its namespace prefix ("labels.X" for "onboarding:labels.X"), so both shapes
+    // count as missing. Before installRequestLanguage() runs it returns undefined,
+    // which is a missing translation too, not a crash (#1342).
+    const resolved = i18next.t(key as any, { lng: lang })
+    const missing =
+      typeof resolved !== "string" || resolved === key || key.endsWith(":" + resolved)
+    if (!missing) return resolved
+    const code = key.split(":").pop() ?? ""
+    if (code.startsWith("errors.")) {
+      // Module routes ask their own namespace for shared codes, and
+      // ROLE_PERMISSION_DENIED lives in "role". Retry there before giving up.
+      const sharedKey = "role:" + code
+      const shared = i18next.t(sharedKey as any, { lng: lang })
+      const sharedMissing =
+        typeof shared !== "string" || shared === sharedKey || sharedKey.endsWith(":" + shared)
+      if (!sharedMissing) return shared
+      // An error code with no translation anywhere: empty is the signal handleResult
+      // relies on to fall back to the error map's responseMessage, because it joins
+      // the two with ||. Returning the key here would print it to the user (#1342).
+      return ""
+    }
+    // Anything else missing is a label, a heading or a button. Return the key so the
+    // gap is visible and traceable, rather than an empty string that reads as a
+    // layout problem nobody can find (owner, 2026-12-11).
+    return key
+  }
 }
 `
 
@@ -148,8 +187,8 @@ ${dtsResourceEntries}
 }
 `
 
-  writeFileSync(i18nextTsPath, i18nextTsContent, "utf-8")
-  writeFileSync(i18nextDtsPath, i18nextDtsContent, "utf-8")
+  writeFileAtomic(i18nextTsPath, i18nextTsContent)
+  writeFileAtomic(i18nextDtsPath, i18nextDtsContent)
 
   console.log(`[i18n] Successfully updated:`)
   console.log(`  - ${i18nextTsPath}`)
