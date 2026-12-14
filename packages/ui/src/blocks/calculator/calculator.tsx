@@ -80,7 +80,7 @@ function KeypadButton({
       variant={variant ?? "outline"}
       aria-label={label}
       onClick={onPress}
-      className={cn("h-9 min-w-9 px-0 text-base", className)}
+      className={cn("h-8 min-w-8 px-0 text-base", className)}
     >
       {children}
     </Button>
@@ -128,7 +128,13 @@ export function Calculator({
 
   const insert = (key: CalculatorKey) => {
     if (disabled) return
-    setExpression((current) => current + key)
+    setExpression((current) => {
+      // A lone zero is a placeholder, not a digit the user typed: a field that seeded "0" and a
+      // first key of 5 must read 5, not 05 (#1529). Operators still append to it.
+      if (current === "0" && /^[0-9]$/.test(key)) return key
+      if (current === "0" && key === ".") return "0."
+      return current + key
+    })
   }
 
   const clear = () => {
@@ -189,7 +195,7 @@ export function Calculator({
       role="group"
       aria-label={copy.title}
       data-slot="calculator"
-      className={cn("flex w-64 flex-col gap-2", className)}
+      className={cn("flex w-60 flex-col gap-1.5", className)}
       onKeyDown={handleKeyDown}
     >
       <div
@@ -200,7 +206,7 @@ export function Calculator({
         tabIndex={disabled ? -1 : 0}
         dir="ltr"
         className={cn(
-          "min-h-9 rounded-md border border-input bg-transparent px-2 py-1.5 text-end font-mono text-base outline-none",
+          "min-h-8 rounded-md border border-input bg-transparent px-2 py-1 text-end font-mono text-base outline-none",
           "focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50",
           "rtl:text-end",
           disabled && "opacity-50"
@@ -223,7 +229,7 @@ export function Calculator({
         )}
       </div>
 
-      <div className="grid grid-cols-4 gap-1.5">
+      <div className="grid grid-cols-4 gap-1">
         <KeypadButton label={keyLabel("(")} onPress={() => insert("(")}>
           (
         </KeypadButton>

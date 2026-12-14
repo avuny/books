@@ -52,6 +52,30 @@ describe("Calculator", () => {
     expect(result()).toHaveTextContent("56")
   })
 
+  it("replaces a seeded leading zero instead of extending it", async () => {
+    const user = userEvent.setup()
+    renderCalculator({ initialExpression: "0" })
+    await user.click(screen.getByRole("button", { name: "5" }))
+    expect(expression()).toHaveTextContent("5")
+    expect(expression()).not.toHaveTextContent("05")
+  })
+
+  it("keeps a decimal point on a seeded zero and appends after it", async () => {
+    const user = userEvent.setup()
+    renderCalculator({ initialExpression: "0" })
+    await user.click(screen.getByRole("button", { name: "." }))
+    expect(expression()).toHaveTextContent("0.")
+    await user.click(screen.getByRole("button", { name: "5" }))
+    expect(expression()).toHaveTextContent("0.5")
+  })
+
+  it("still appends an operator to a seeded zero", async () => {
+    const user = userEvent.setup()
+    renderCalculator({ initialExpression: "0" })
+    await user.click(screen.getByRole("button", { name: "plus" }))
+    expect(expression()).toHaveTextContent("0+")
+  })
+
   it("clears and backspaces the expression", async () => {
     const user = userEvent.setup()
     renderCalculator({ initialExpression: "12" })

@@ -108,10 +108,17 @@ export function CalculatorField<
             <Popover
               open={open}
               onOpenChange={(nextOpen) => {
-                setOpen(nextOpen)
-                if (!nextOpen) {
+                if (nextOpen) {
+                  // Centre the field first: the panel opens below it, and in a tall dialog the field
+                  // sits low enough that the popover had to flip up over unrelated fields (#1529).
+                  inputRef.current?.scrollIntoView?.({
+                    block: "center",
+                    behavior: "smooth",
+                  })
+                } else {
                   focusInput()
                 }
+                setOpen(nextOpen)
               }}
             >
               <InputGroup>
@@ -151,7 +158,12 @@ export function CalculatorField<
                 </InputGroupAddon>
               </InputGroup>
 
-              <PopoverContent align="end" className="w-auto p-2">
+              <PopoverContent
+                align="end"
+                side="bottom"
+                sideOffset={8}
+                className="w-auto p-2"
+              >
                 <Calculator
                   initialExpression={seed}
                   copy={calculatorCopy}
