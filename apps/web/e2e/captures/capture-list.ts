@@ -134,6 +134,13 @@ export const SCREENS: CaptureScreen[] = [
     ready: "h1",
   },
   {
+    // The create form, not just the list: #1541 is a change to the component line controls, and the list screen
+    // would photograph none of it.
+    slug: "boms-new",
+    path: ({ orgId }) => `/organization/${orgId}/boms/new`,
+    ready: "h1",
+  },
+  {
     slug: "assembly-orders",
     path: ({ orgId }) => `/organization/${orgId}/assembly-orders`,
     ready: "h1",
@@ -227,6 +234,7 @@ export const GROUP_SCREENS = {
     "purchase-orders",
     "sales-orders",
     "boms",
+    "boms-new",
     "assembly-orders",
     "assembly-cost-types",
   ],
