@@ -56,6 +56,7 @@ import { PGlite } from "@electric-sql/pglite"
 import { readFileSync, readdirSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
+import { SEED_FIXTURES, FIXTURE_TABLES } from "./seed-fixtures.mjs"
 
 const here = dirname(fileURLToPath(import.meta.url))
 // Overridable for the mutation tests (audit-schema-drift.test.mjs), which point
@@ -797,18 +798,18 @@ await applyEntries(phases[0], () => {
  * row-count-dependent migration behaviour, not foreign-key correctness.
  *
  * A table whose required columns include a type with no literal below is
- * skipped and named in the output rather than silently left empty.
+ * skipped and named in the output rather than silently left empty. Tables in
+ * FIXTURE_TABLES are left to seed-fixtures.mjs instead: a value built from a
+ * column's type cannot satisfy a format, an amount ceiling or a two-column
+ * identity, and those tables need hand-shaped rows (#1505).
  */
-async function seedTouchedTables(pendingSql) {
+async function seedTouchedTables(pendingSql, present) {
   const touched = new Set()
   const re =
     /(?:ALTER TABLE|UPDATE|INSERT INTO)\s+(?:IF NOT EXISTS\s+)?(?:"?public"?\.)?"?([a-z0-9_]+)"?|CREATE\s+(?:UNIQUE\s+)?INDEX[^;]*?\sON\s+(?:"?public"?\.)?"?([a-z0-9_]+)"?/gi
   for (const sql of pendingSql) {
     for (const m of sql.matchAll(re)) touched.add(m[1] || m[2])
   }
-  const present = new Set(
-    (await db.query("select tablename from pg_tables where schemaname = 'public'")).rows.map((r) => r.tablename)
-  )
   const targets = [...touched].filter((t) => present.has(t)).sort()
   if (targets.length === 0) {
     fail(
@@ -859,6 +860,7 @@ async function seedTouchedTables(pendingSql) {
   const seeded = []
   const skipped = []
   for (const table of targets) {
+    if (FIXTURE_TABLES.has(table)) continue
     const cols = required.get(table) || []
     const values = []
     let unsupported = null
@@ -901,20 +903,85 @@ async function seedTouchedTables(pendingSql) {
   return { targets, seeded, skipped }
 }
 
+/**
+ * The hand-shaped half of the populated rehearsal (#1505). seed-fixtures.mjs
+ * carries the rows; this applies them in the order it declares, which is the
+ * dependency order, and narrows each row to the columns the baseline table
+ * actually has so the same fixtures can run against a minimal test tree.
+ *
+ * A fixture that cannot be inserted is a bug in the fixture, not a limit of a
+ * type-derived literal, so it fails the run instead of being reported as a skip.
+ */
+async function seedFixtures(present) {
+  const applied = new Map()
+  for (const fixture of SEED_FIXTURES) {
+    if (!present.has(fixture.table)) continue
+    const cols = await db.query(
+      "select column_name, is_nullable, column_default from information_schema.columns where table_schema = 'public' and table_name = $1",
+      [fixture.table]
+    )
+    const known = new Set(cols.rows.map((r) => r.column_name))
+    const unfilled = cols.rows
+      .filter((r) => r.is_nullable === "NO" && r.column_default === null)
+      .map((r) => r.column_name)
+      .filter((c) => !fixture.rows.every((row) => Object.prototype.hasOwnProperty.call(row, c)))
+    if (unfilled.length > 0) {
+      fail(
+        "fixture for " + fixture.table + " does not fill " + unfilled.join(", ") + ": the baseline has no default for it"
+      )
+    }
+    for (const row of fixture.rows) {
+      const keys = Object.keys(row).filter((k) => known.has(k))
+      const insert =
+        'INSERT INTO "' +
+        fixture.table +
+        '" (' +
+        keys.map((k) => '"' + k + '"').join(", ") +
+        ") VALUES (" +
+        keys.map((k) => row[k]).join(", ") +
+        ");"
+      try {
+        await db.exec(insert)
+      } catch (error) {
+        fail("fixture row for " + fixture.table + " did not insert: " + String(error.message || error).split("\n")[0])
+      }
+    }
+    applied.set(fixture.table, fixture.rows.length)
+  }
+  return applied
+}
+
 if (seedTouched) {
+  const present = new Set(
+    (await db.query("select tablename from pg_tables where schemaname = 'public'")).rows.map((r) => r.tablename)
+  )
   const pendingSql = phases[1].map(sqlFor)
-  const { targets, seeded, skipped } = await seedTouchedTables(pendingSql)
+  const { targets, seeded, skipped } = await seedTouchedTables(pendingSql, present)
+  const fixtures = await seedFixtures(present)
+  const fixtureTargets = targets.filter((t) => fixtures.has(t))
+  const withRows = new Set([...seeded, ...fixtureTargets])
+  const stillSkipped = skipped.filter((line) => !withRows.has(line.split(":")[0]))
   console.log(
-    "populated rehearsal: seeded " +
-      seeded.length +
+    "populated rehearsal: " +
+      withRows.size +
       " of " +
       targets.length +
-      " touched tables" +
-      (skipped.length === 0 ? "" : ", skipped " + skipped.length)
+      " touched tables hold rows (" +
+      seeded.length +
+      " type-derived, " +
+      fixtureTargets.length +
+      " hand-shaped)" +
+      (stillSkipped.length === 0 ? ", none skipped" : ", skipped " + stillSkipped.length)
   )
-  for (const table of seeded) console.log("  seeded " + table)
-  for (const line of skipped) console.log("  skipped " + line)
-  if (seeded.length === 0) {
+  for (const table of targets) {
+    if (fixtures.has(table)) {
+      const n = fixtures.get(table)
+      console.log("  seeded " + table + " (fixture: " + n + (n === 1 ? " row)" : " rows)"))
+    }
+    else if (seeded.includes(table)) console.log("  seeded " + table)
+  }
+  for (const line of stillSkipped) console.log("  skipped " + line)
+  if (withRows.size === 0) {
     fail("--seed-touched seeded nothing: every touched table was skipped, so the rehearsal proves nothing")
   }
 }

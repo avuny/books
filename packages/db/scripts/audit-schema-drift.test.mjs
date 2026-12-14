@@ -626,7 +626,7 @@ test("--seed-touched: a NOT NULL column with no default passes on an empty table
       populated.stderr
   )
   assert.ok(
-    populated.stdout.includes("populated rehearsal: seeded 1 of 1"),
+    populated.stdout.includes("populated rehearsal: 1 of 1 touched tables hold rows"),
     "expected the seed to reach the one touched table:\n" + populated.stdout
   )
 })
@@ -640,4 +640,99 @@ test("--seed-touched: refused without a baseline, because there is nothing to po
   const result = runAuditTree({ ...DIVERGENCE_TREE, args: ["--seed-touched"] })
   assert.equal(result.status, 1, "--seed-touched without --from should fail:\n" + result.stdout + result.stderr)
   assert.ok(result.stderr.includes("needs --from"), "expected the usage message in:\n" + result.stderr)
+})
+
+/**
+ * #1505: ten money-document tables are seeded from hand-shaped rows in
+ * seed-fixtures.mjs rather than from column types, because a type-derived
+ * literal cannot satisfy a format, an amount ceiling or a two-column identity.
+ * The fixtures must still be able to fail in the direction they cover, and this
+ * pair is that proof on one of them.
+ *
+ * The baseline holds a customer payment of 500. The pending migration caps the
+ * amount at 100 and adds the constraint to a table that already holds rows, so
+ * it fails on the populated baseline and succeeds on the empty one - the same
+ * tree, the same head, a different answer because one run has rows.
+ */
+const MONEY_JOURNAL = {
+  version: "7",
+  dialect: "postgresql",
+  entries: [
+    { idx: 0, version: "7", when: 1700000000000, tag: "0000_test", breakpoints: true },
+    { idx: 1, version: "7", when: 1700000001000, tag: "0001_cap_payment_amount", breakpoints: true },
+  ],
+}
+const MONEY_0000 = `CREATE TABLE "customer_payments" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"amount" bigint NOT NULL
+);
+`
+const MONEY_0001 = `ALTER TABLE "customer_payments" ADD CONSTRAINT "ck_customer_payment_amount_max" CHECK ("amount" <= 100);
+`
+const MONEY_SNAPSHOT = {
+  id: "00000000-0000-0000-0000-000000000002",
+  prevId: null,
+  version: "7",
+  dialect: "postgresql",
+  tables: {
+    "public.customer_payments": {
+      checkConstraints: {
+        ck_customer_payment_amount_max: {
+          name: "ck_customer_payment_amount_max",
+          value: '"customer_payments"."amount" <= 100',
+        },
+      },
+      columns: {
+        id: { name: "id", type: "uuid", primaryKey: true, notNull: true, default: "gen_random_uuid()" },
+        amount: { name: "amount", type: "bigint", primaryKey: false, notNull: true },
+      },
+      compositePrimaryKeys: {},
+      foreignKeys: {},
+      indexes: {},
+      isRLSEnabled: false,
+      name: "customer_payments",
+      policies: {},
+      schema: "public",
+      uniqueConstraints: {},
+    },
+  },
+  enums: {},
+  schemas: {},
+  sequences: {},
+  roles: {},
+  policies: {},
+  views: {},
+  _meta: { columns: {}, schemas: {}, tables: {} },
+}
+const MONEY_TREE = {
+  sql: { "0000_test.sql": MONEY_0000, "0001_cap_payment_amount.sql": MONEY_0001 },
+  meta: { "0000_snapshot.json": MONEY_SNAPSHOT, "0001_snapshot.json": MONEY_SNAPSHOT },
+  journal: MONEY_JOURNAL,
+}
+
+test("--seed-touched: a money-document fixture row fails a migration the empty baseline passes (#1505)", () => {
+  const empty = runAuditTree({ ...MONEY_TREE, args: ["--from", "0000"] })
+  assert.equal(empty.status, 0, "the empty baseline path should pass:\n" + empty.stdout + empty.stderr)
+
+  const populated = runAuditTree({ ...MONEY_TREE, args: ["--from", "0000", "--seed-touched"] })
+  assert.notEqual(
+    populated.status,
+    0,
+    "a constraint the fixture rows violate must fail the populated path, or the fixtures cover nothing:\n" +
+      populated.stdout +
+      populated.stderr
+  )
+  assert.ok(
+    populated.stdout.includes("seeded customer_payments (fixture: 2 rows)"),
+    "expected the hand-shaped rows to be the ones seeded:\n" + populated.stdout
+  )
+  assert.ok(
+    populated.stdout.includes("1 of 1 touched tables hold rows (0 type-derived, 1 hand-shaped)"),
+    "expected the summary to credit the fixture, not the type-derived pass:\n" + populated.stdout
+  )
+})
+
+test("--seed-touched: the same money-document tree passes from scratch, so the rows are the difference", () => {
+  const result = runAuditTree(MONEY_TREE)
+  assert.equal(result.status, 0, "from scratch on the money fixture should pass:\n" + result.stdout + result.stderr)
 })
