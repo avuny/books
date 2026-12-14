@@ -912,6 +912,7 @@ if (seedTouched) {
       " touched tables" +
       (skipped.length === 0 ? "" : ", skipped " + skipped.length)
   )
+  for (const table of seeded) console.log("  seeded " + table)
   for (const line of skipped) console.log("  skipped " + line)
   if (seeded.length === 0) {
     fail("--seed-touched seeded nothing: every touched table was skipped, so the rehearsal proves nothing")
