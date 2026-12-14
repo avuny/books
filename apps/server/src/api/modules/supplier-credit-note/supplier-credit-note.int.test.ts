@@ -8,6 +8,7 @@ import {
   purchaseReceipts,
   purchaseReturnLines,
   purchaseReturns,
+  supplierCreditNoteAllocations,
   supplierCreditNoteLines,
   supplierCreditNotes,
   taxCodes,
@@ -413,7 +414,7 @@ describe("supplier credit note (integration)", { timeout: 120_000 }, () => {
         aliases: ["item_name", "purchase_return_number", "vendor_bill_number"],
       },
       {
-        sql: db.select(supplierCreditNoteAllocationSelect).from(supplierCreditNoteLines).toSQL().sql,
+        sql: db.select(supplierCreditNoteAllocationSelect).from(supplierCreditNoteAllocations).toSQL().sql,
         aliases: ["vendor_bill_number"],
       },
       {
