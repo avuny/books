@@ -194,7 +194,7 @@
     "errors": {
       "fallback": "لا يمكن حساب هذا التعبير",
       "emptyExpression": "أدخل كمية لحسابها",
-      "invalidCharacter": "يُسمح بالأرقام و + - x / والأقواس فقط",
+      "invalidCharacter": "يُسمح بالأرقام و + - * / والأقواس فقط",
       "malformedNumber": "هذا الرقم غير مكتوب بشكل صحيح",
       "unexpectedToken": "هذا التعبير غير مكتمل",
       "missingOperand": "رقم مفقود هنا",
