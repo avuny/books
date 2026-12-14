@@ -26,7 +26,7 @@ export function UpdateRole({ orgId, roleId, onSuccess }: UpdateRoleProps) {
   const { role, isLoading, error } = useRole(orgId, roleId)
   const updateMutation = useUpdateRoleMutation(orgId)
   const copy = useRoleFormCopy("update")
-  const permissions = useRolePermissionsOptions()
+  const permissions = useRolePermissionsOptions(orgId)
 
   // Called only when Zod validation passes (react-hook-form guards the fields).
   const handleSubmit = async (values: UpdateRoleFormValues) => {

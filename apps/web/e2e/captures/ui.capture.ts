@@ -24,6 +24,7 @@ import {
 } from "../support/inventory-adjustment.ts"
 import { seedDraftLeaveAndExpense } from "../support/hr-submit.ts"
 import { seedPerformanceDialogs } from "../support/performance.ts"
+import { seedRoleForDialog } from "../support/role.ts"
 import { seedCompletedPosSale } from "../support/pos.ts"
 import { seedDraftInvoice } from "../support/sales.ts"
 import { seedWorkspaceApplication } from "../support/workspace.ts"
@@ -1081,6 +1082,196 @@ async function capturePerformanceEditDialogs(
     }
   }
 }
+
+/**
+ * What the page's own API calls did, written beside the images.
+ *
+ * A screenshot shows the consequence of a request and never the request: five capture rounds went
+ * into guessing why the Mode Access list was empty, and each guess cost a 20-minute run. This
+ * records every failed response, every failed request and the mode catalog's own answer, so the
+ * artifact carries the status and the final URL the browser actually used.
+ */
+type TrafficEntry = { where: string; line: string }
+
+const apiTraffic: TrafficEntry[] = []
+
+function recordApiTraffic(
+  page: import("@playwright/test").Page,
+  where: string,
+  onCatalogBody: (body: string) => void
+) {
+  page.on("response", (response) => {
+    const url = response.url()
+    // The API origin only: `/mode-catalog` alone also matches the dev server's own module paths,
+    // which filled the log with source files and their bodies (agent-002's first observation on
+    // #1490). The request under review is the one that carries `/api/`.
+    const isCatalog = url.includes("/api/") && url.includes("/mode-catalog")
+    if (!isCatalog && response.status() < 400) return
+    const line = `${response.request().method()} ${response.status()} ${url}`
+    apiTraffic.push({ where, line })
+    if (isCatalog && response.ok()) {
+      response
+        .text()
+        .then((body) => onCatalogBody(body))
+        .catch(() => onCatalogBody("<body could not be read>"))
+    }
+  })
+  page.on("requestfailed", (request) => {
+    apiTraffic.push({
+      where,
+      line: `${request.method()} FAILED ${request.url()} ${request.failure()?.errorText ?? ""}`,
+    })
+  })
+}
+
+async function writeApiTraffic() {
+  const header = [
+    "# API traffic during the role editor captures",
+    "# One line per failed response, failed request and mode-catalog answer.",
+  ]
+  const lines = apiTraffic.map((entry) => `${entry.where} | ${entry.line}`)
+  await writeFile(
+    resolve(OUT, "role-api-traffic.log"),
+    [...header, ...lines, ""].join("\n"),
+    "utf8"
+  )
+  console.log(`wrote role-api-traffic.log (${lines.length} entries)`)
+}
+
+async function captureRoleDialogs(
+  browser: import("@playwright/test").Browser,
+  base: Base
+) {
+  // The populated organization, not the fresh one: the Mode Access rows come from the
+  // organization's assigned Business Application, and a fresh organization has none — the first
+  // run of this group photographed the empty state, which is a real state but not the change.
+  const { api, account, populated } = base
+  const seed = await seedRoleForDialog(api, account, populated.id)
+  const step = STEP_TIMEOUT_MS
+  const dialogs = [
+    {
+      extra: EXTRA_CAPTURES.roleCreateDialog,
+      titleKey: "create.title",
+      submitKey: "create.submitLabel",
+      open: async (page: import("@playwright/test").Page, create: string) => {
+        await page.goto(`${WEB_URL}/organization/${populated.id}/roles`, {
+          waitUntil: "load",
+        })
+        await page
+          .getByRole("button", { name: create, exact: true })
+          .first()
+          .click({ timeout: step })
+      },
+    },
+    {
+      extra: EXTRA_CAPTURES.roleUpdateDialog,
+      titleKey: "update.title",
+      submitKey: "update.submitLabel",
+      open: async (page: import("@playwright/test").Page, _create: string, edit: string) => {
+        await page.goto(
+          `${WEB_URL}/organization/${populated.id}/roles/${seed.roleId}`,
+          { waitUntil: "load" }
+        )
+        await page
+          .getByRole("button", { name: edit, exact: true })
+          .first()
+          .click({ timeout: step })
+      },
+    },
+  ] as const
+
+  for (const locale of LOCALES) {
+    const copyFor = copyLocale("role", locale)
+    for (const scheme of SCHEMES) {
+      for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
+        const where = `${locale} ${scheme} ${viewportName}`
+        const context = await browser.newContext({
+          viewport,
+          colorScheme: scheme,
+          reducedMotion: "reduce",
+          locale: locale === "ar" ? "ar" : "en-US",
+        })
+        await context.addInitScript(
+          ({ token, lng }) => {
+            localStorage.setItem("accessToken", token)
+            localStorage.setItem("i18nextLng", lng)
+          },
+          { token: account.accessToken, lng: locale }
+        )
+        const page = await context.newPage()
+        recordApiTraffic(page, where, (body) =>
+          apiTraffic.push({
+            where,
+            line: `mode-catalog body ${body.length} bytes: ${body.slice(0, 300)}`,
+          })
+        )
+        for (const { extra, titleKey, submitKey, open } of dialogs) {
+          console.log(`role dialogs ${where}: ${extra.screen}`)
+          await open(page, copyFor("actions.create"), copyFor("actions.edit"))
+          const dialog = page.getByRole("dialog")
+          await expect(dialog).toBeVisible({ timeout: step })
+          await expect(
+            dialog.getByText(copyFor(titleKey), { exact: true }).first()
+          ).toBeVisible({ timeout: step })
+          // The claim under review: the Mode Access section itself is on screen. Its heading reads
+          // "Workspaces", which is also the label of the `mode` permission card beside it, so the
+          // first run of this group scrolled to the card and photographed a dialog without the
+          // section in frame. The test id is the unambiguous handle.
+          const section = dialog.getByTestId("role-mode-access")
+          await expect(section).toBeVisible({ timeout: step })
+          await expect(
+            section.getByText(copyFor("modeAccess.description"), { exact: true })
+          ).toBeVisible({ timeout: step })
+          await section.scrollIntoViewIfNeeded({ timeout: step })
+          await page.waitForTimeout(400)
+          // The dialog scrolls, so on a 390px screen the submit button starts below the fold. The
+          // picture cannot show that it is reachable, so this asserts it: scroll it into view and
+          // require it to be visible. A modal form whose action cannot be reached is not a
+          // limitation to document, it is a bug.
+          await dialog
+            .getByRole("button", { name: copyFor(submitKey), exact: false })
+            .first()
+            .scrollIntoViewIfNeeded({ timeout: step })
+          await expect(
+            dialog.getByRole("button", { name: copyFor(submitKey), exact: false }).first()
+          ).toBeVisible({ timeout: step })
+          await section.scrollIntoViewIfNeeded({ timeout: step })
+          await page.waitForTimeout(200)
+          const file = `${locale}-${scheme}-${viewportName}-${extra.screen}.png`
+          await page.screenshot({ path: resolve(OUT, file) })
+          const { size } = await stat(resolve(OUT, file))
+          shots.push({
+            file,
+            screen: extra.screen,
+            locale,
+            scheme,
+            viewport: viewportName,
+            bytes: size,
+          })
+          console.log(
+            `captured ${locale} ${scheme} ${viewportName} ${extra.screen} (${size} bytes)`
+          )
+          await dialog
+            .locator('[data-slot="dialog-close"]')
+            .click({ timeout: step })
+          await expect(dialog).toBeHidden({ timeout: step })
+        }
+        await context.close()
+      }
+    }
+  }
+  await writeApiTraffic()
+}
+
+test("capture the tenant app: role editor dialogs", async () => {
+  test.setTimeout(GROUP_TIMEOUT_MS)
+  await mkdir(OUT, { recursive: true })
+  const base = await arrangeBase()
+  const browser = await chromium.launch()
+  await captureRoleDialogs(browser, base)
+  await browser.close()
+  await base.api.dispose()
+})
 
 test("capture the tenant app: POS receipt", async () => {
   test.setTimeout(GROUP_TIMEOUT_MS)
