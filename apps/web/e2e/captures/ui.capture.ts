@@ -73,7 +73,6 @@ const STEP_TIMEOUT_MS = 30_000
  * the location list lives under one.
  */
 
-
 /**
  * Routes this app owns that the artifact deliberately does not photograph, as path prefixes, each
  * with the reason there is no picture. A route that is neither captured above nor listed here is a
@@ -442,6 +441,116 @@ async function captureAdjustmentDialog(
 }
 
 /**
+ * #1519 (P4): the shared calculator on the counted-quantity field of the real adjustment form.
+ *
+ * Two pictures per combo: the calculator open with an expression in it, and the field after Apply.
+ * The second one is asserted, not assumed - the run fails unless the input holds the result the
+ * calculator previewed - so the artifact cannot show a control that renders but writes nothing.
+ * The calculator is a popover in a portal, so it is addressed from the page rather than from the
+ * dialog element.
+ */
+async function captureAdjustmentCalculator(
+  browser: import("@playwright/test").Browser,
+  base: Base
+) {
+  const { account, organization } = base
+  for (const locale of LOCALES) {
+    const copyFor = copyLocale("inventory-adjustment", locale)
+    for (const scheme of SCHEMES) {
+      for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
+        const context = await browser.newContext({
+          viewport,
+          colorScheme: scheme,
+          reducedMotion: "reduce",
+          locale: locale === "ar" ? "ar" : "en-US",
+        })
+        await context.addInitScript(
+          ({ token, lng }) => {
+            localStorage.setItem("accessToken", token)
+            localStorage.setItem("i18nextLng", lng)
+          },
+          { token: account.accessToken, lng: locale }
+        )
+        const page = await context.newPage()
+        await page.goto(
+          `${WEB_URL}/organization/${organization.id}/inventory-adjustments`,
+          { waitUntil: "load" }
+        )
+        await page
+          .getByRole("button", { name: copyFor("list.newButton") })
+          .click()
+        const dialog = page.getByRole("dialog")
+        await expect(dialog).toBeVisible({ timeout: READY_TIMEOUT_MS })
+        await expect(
+          dialog
+            .getByText(copyFor("fields.countedQuantity"), { exact: false })
+            .first()
+        ).toBeVisible({ timeout: READY_TIMEOUT_MS })
+
+        await page
+          .getByRole("button", { name: copyFor("calculator.title") })
+          .click()
+        const expression = page.getByRole("textbox", {
+          name: copyFor("calculator.expressionLabel"),
+        })
+        await expect(expression).toBeVisible({ timeout: READY_TIMEOUT_MS })
+
+        for (const name of ["1", "2"]) {
+          await page.getByRole("button", { name, exact: true }).click()
+        }
+        await page
+          .getByRole("button", { name: copyFor("calculator.keys.multiply") })
+          .click()
+        await page.getByRole("button", { name: "3", exact: true }).click()
+
+        await expect(expression).toHaveText("12*3")
+        await expect(
+          page.getByRole("status", { name: copyFor("calculator.resultLabel") })
+        ).toHaveText("36")
+        await page.waitForTimeout(400)
+
+        const openFile = `${locale}-${scheme}-${viewportName}-${EXTRA_CAPTURES.inventoryAdjustmentCalculator.screen}.png`
+        await page.screenshot({ path: resolve(OUT, openFile) })
+        const openSize = (await stat(resolve(OUT, openFile))).size
+        shots.push({
+          file: openFile,
+          screen: EXTRA_CAPTURES.inventoryAdjustmentCalculator.screen,
+          locale,
+          scheme,
+          viewport: viewportName,
+          bytes: openSize,
+        })
+
+        await page
+          .getByRole("button", { name: copyFor("calculator.apply") })
+          .click()
+        const countedInput = page.locator('input[id="lines.0.countedQuantity"]')
+        await expect(countedInput).toHaveValue("36", {
+          timeout: READY_TIMEOUT_MS,
+        })
+        await page.waitForTimeout(200)
+
+        const appliedFile = `${locale}-${scheme}-${viewportName}-${EXTRA_CAPTURES.inventoryAdjustmentCalculatorApplied.screen}.png`
+        await page.screenshot({ path: resolve(OUT, appliedFile) })
+        const appliedSize = (await stat(resolve(OUT, appliedFile))).size
+        shots.push({
+          file: appliedFile,
+          screen: EXTRA_CAPTURES.inventoryAdjustmentCalculatorApplied.screen,
+          locale,
+          scheme,
+          viewport: viewportName,
+          bytes: appliedSize,
+        })
+        console.log(
+          `captured ${locale} ${scheme} ${viewportName} inventory-adjustment-calculator (${openSize} / ${appliedSize} bytes)`
+        )
+        await context.close()
+      }
+    }
+  }
+}
+
+/**
  * #1261: the row footer with a batch-tracked item chosen and no batch picked.
  *
  * The dialog capture above photographs the empty form, where `stockSnapshots` is empty and the
@@ -595,9 +704,12 @@ async function capturePosReceipt(
           { token: account.accessToken, lng: locale }
         )
         const page = await context.newPage()
-        await page.goto(`${WEB_URL}/organization/${organization.id}/pos-sales`, {
-          waitUntil: "load",
-        })
+        await page.goto(
+          `${WEB_URL}/organization/${organization.id}/pos-sales`,
+          {
+            waitUntil: "load",
+          }
+        )
         // Reprint is the same dialog the cashier sees when a sale completes, reached from the
         // history so the capture does not depend on the cashier flow staying unchanged.
         await page
@@ -896,6 +1008,19 @@ test("capture the tenant app: adjustment batch footer", async () => {
   const inventory = await arrangeInventory(base)
   const browser = await chromium.launch()
   await captureAdjustmentBatchFooter(browser, base, inventory)
+  await browser.close()
+  await base.api.dispose()
+})
+
+// #1519 (P4): its own group, like the batch footer above, because it opens a dialog, opens a
+// popover inside it and clicks a keypad per combo - a walk that does not belong in the operations
+// group's budget.
+test("capture the tenant app: adjustment calculator", async () => {
+  test.setTimeout(GROUP_TIMEOUT_MS)
+  await mkdir(OUT, { recursive: true })
+  const base = await arrangeBase()
+  const browser = await chromium.launch()
+  await captureAdjustmentCalculator(browser, base)
   await browser.close()
   await base.api.dispose()
 })
@@ -1409,7 +1534,6 @@ test("capture the tenant app: performance transition actions", async () => {
   await browser.close()
   await base.api.dispose()
 })
-
 
 /**
  * #1425 (#1477): the draft leave-request and expense-claim details. The
