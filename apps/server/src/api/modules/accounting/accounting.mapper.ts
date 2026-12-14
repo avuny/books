@@ -6,8 +6,12 @@ import type {
   JournalEntryLineDto,
   JournalEntryListItemDto,
 } from "@avuny/contracts"
-import type { Account, AccountingPeriod, JournalEntryLine } from "@avuny/db"
-import type { AccountMappingRow, JournalEntryView } from "./accounting.repository.js"
+import type { Account, AccountingPeriod } from "@avuny/db"
+import type {
+  AccountMappingRow,
+  JournalEntryLineView,
+  JournalEntryView,
+} from "./accounting.repository.js"
 
 export function toAccountDto(row: Account): AccountDto {
   return {
@@ -38,11 +42,13 @@ export function toAccountMappingDto(row: AccountMappingRow): AccountMappingDto {
   }
 }
 
-export function toJournalEntryLineDto(row: JournalEntryLine): JournalEntryLineDto {
+export function toJournalEntryLineDto(row: JournalEntryLineView): JournalEntryLineDto {
   return {
     id: row.id,
     lineNo: row.lineNo,
     accountId: row.accountId,
+    accountCode: row.accountCode,
+    accountName: row.accountName,
     description: row.description,
     debit: String(row.debit),
     credit: String(row.credit),
@@ -77,7 +83,7 @@ export function toJournalEntryListItemDto(view: JournalEntryView): JournalEntryL
 
 export function toJournalEntryDto(
   view: JournalEntryView,
-  lines: readonly JournalEntryLine[]
+  lines: readonly JournalEntryLineView[]
 ): JournalEntryDto {
   return {
     ...toJournalEntryListItemDto(view),
