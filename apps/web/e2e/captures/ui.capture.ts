@@ -1150,8 +1150,8 @@ async function captureRoleDialogs(
   // run of this group photographed the empty state, which is a real state but not the change.
   const { api, account, populated } = base
   const seed = await seedRoleForDialog(api, account, populated.id)
-  // #735 item 9: a second assigned application, so the rows are grouped and named; and a system
-  // role, so the "global system role" note is in the picture rather than only in a unit test.
+  // #735 item 9: a second assigned application, so the rows are grouped under their application
+  // rather than listed flat.
   seedSecondWorkspaceApplication(populated.id)
   const step = STEP_TIMEOUT_MS
   const dialogs = [

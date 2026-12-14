@@ -49,29 +49,3 @@ export async function seedRoleForDialog(
   return { roleId: body.data.id, roleName }
 }
 
-/**
- * The id of a global system role in this organization (#735 item 9).
- *
- * The system roles exist in every organization by seed, and the role editor shows them like any
- * other, so the only thing a capture needs is one id to open the dialog with. Returns the first
- * system role the list offers, and fails loudly rather than photographing a custom role by mistake.
- */
-export async function findSystemRole(
-  request: APIRequestContext,
-  account: Account,
-  orgId: string
-): Promise<string> {
-  const res = await request.fetch(
-    `${API_URL}/api/roles/organizations/${orgId}/roles?scope=system&pageSize=50`,
-    { headers: { authorization: `Bearer ${account.accessToken}` } }
-  )
-  const body = (await res.json()) as Envelope<{
-    items: { id: string; isSystem: boolean; name: string }[]
-  }>
-  if (!res.ok() || !body.success) {
-    throw new Error(`GET roles failed: ${res.status()} ${JSON.stringify(body)}`)
-  }
-  const system = body.data.items.find((role) => role.isSystem)
-  if (!system) throw new Error("this organization offers no system role to photograph")
-  return system.id
-}
