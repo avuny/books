@@ -7,8 +7,8 @@
 | Test plan | [TEST-PLAN.md](./TEST-PLAN.md) |
 | Tracking issue | [#1519](https://github.com/avuny/books/issues/1519) |
 | Last updated | 2026-12-14 |
-| Overall status | Proposed / planning review |
-| Current phase | P0 — Repository audit and documentation |
+| Overall status | P1–P3 implemented, awaiting review; P4–P6 not started |
+| Current phase | P3 — React Hook Form adapter submitted for review |
 
 ## How to use this file
 
@@ -16,7 +16,7 @@ The current state below is based on source and documentation inspected on the `d
 
 ## Next action
 
-> Obtain independent review of the documentation PR for #1519. After the owner accepts the proposed calculator grammar, division precision and adoption scope, create separate unassigned implementation task issues for P1–P6 and allocate ownership. Do not start implementation from this plan alone.
+> Review the P1–P3 implementation PR for #1519 and record it on the exact head. The owner still owes a ruling on SPEC §8 (rounding rule, ASCII/LTR expression syntax, percentage exclusion); the implementation carries the proposed values as named constants, so a different ruling changes a constant and its test expectations rather than the design. P4 (inventory-adjustment pilot) follows as a separate PR after this one is recorded.
 
 ## Verified repository baseline
 
@@ -41,10 +41,10 @@ This audit is not a complete inventory of every numeric-semantic field in the re
 
 | Phase | Outcome | Status |
 |---|---|---|
-| P0 | Repository audit and docs baseline | Documentation submitted for review — #1519 |
-| P1 | Decimal expression evaluator | Not started |
-| P2 | Reusable Calculator panel | Not started |
-| P3 | React Hook Form CalculatorField | Not started |
+| P0 | Repository audit and docs baseline | Documentation merged — #1520 |
+| P1 | Decimal expression evaluator | Implemented — 25 unit tests green |
+| P2 | Reusable Calculator panel | Implemented — 14 component tests green |
+| P3 | React Hook Form CalculatorField | Implemented — 11 integration tests green |
 | P4 | Representative form migration | Not started |
 | P5 | Numeric-field audit and wider adoption | Not started |
 | P6 | Full visual/accessibility verification | Not started |
@@ -118,3 +118,17 @@ None. Any change to the V1 grammar, decimal result contract, form ownership or f
 | 2026-12-14 | Existing calculator work | Searched issues, PRs and branches; inspected tax calculator reference PR #556 | No matching open UI calculator issue/branch identified; tax calculator is separate |
 | 2026-12-14 | Numeric form examples | Inspected item and inventory adjustment forms and schemas; inspected sales order numeric-string usage | Initial examples recorded; full field audit remains P5-01 |
 | 2026-12-14 | Documentation review | Reviewed Markdown structure, cross-links and issue references in the documentation bundle | Docs-only change; application tests were not run or claimed |
+
+## Implementation evidence
+
+Commands run from the repository root on this branch:
+
+```sh
+pnpm --filter @workspace/ui test        # 19 files, 148 tests passed
+pnpm --filter @workspace/ui typecheck   # passed
+npx eslint src/blocks/calculator src/blocks/form/fields/calculator-field.tsx   # 0 errors
+```
+
+The evaluator suite is `packages/ui/src/blocks/calculator/lib/evaluate-expression.test.ts` (25 tests), the panel suite `packages/ui/src/blocks/calculator/calculator.test.tsx` (14), and the form adapter suite `packages/ui/src/blocks/form/fields/calculator-field.test.tsx` (11). `packages/ui` lint is red on `dev` before this change (34 errors in unrelated files, e.g. the same `no-explicit-any` pattern in `input-field.tsx`); this change adds none.
+
+Not yet done: P4 pilot migration, P5 field audit, P6 visual capture in EN/AR and light/dark. No API, contract, database, migration or tax-calculator file is touched.
