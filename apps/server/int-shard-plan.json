@@ -22,6 +22,7 @@
     "src/api/module-gate.int.test.ts": 0.3,
     "src/api/modules/accounting/accounting.payment-accounts.int.test.ts": 0.8,
     "src/api/modules/accounting/accounting.repository.int.test.ts": 0.9,
+    "src/api/modules/accounting/journal-entries.module-off.int.test.ts": 1.0,
     "src/api/modules/accounting/reconciliation.repository.int.test.ts": 2.5,
     "src/api/modules/activity/activity.routes.int.test.ts": 40.8,
     "src/api/modules/assembly-cost-type/assembly-cost-type.routes.int.test.ts": 9.1,
