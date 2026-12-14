@@ -156,6 +156,12 @@ export const SEED_FIXTURES = [
         base_unit_id: unit,
         unit_collection_id: unitCollection,
         category_id: category,
+        // 0085 added unit_mode NOT NULL with no default, and its own backfill says an
+        // item is 'single' only when its collection is the auto-created one-unit
+        // collection named "<unit name> (<symbol>)". This item's collection is a plain
+        // 'Each' with no member units, so by that rule it is 'collection'. The column
+        // takes ITEM_UNIT_MODES = ["single", "collection"] (packages/contracts/src/item/constants.ts).
+        unit_mode: "'collection'",
         cost_price: "100",
         selling_price: "150",
       },
