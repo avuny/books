@@ -1,4 +1,4 @@
-import { computeOutstanding, derivePaymentStatus, type SalesInvoiceDto, type SalesInvoiceLineDto } from "@avuny/contracts"
+import { computeOutstanding, derivePaymentStatus, toTaxLineStatus, type SalesInvoiceDto, type SalesInvoiceLineDto } from "@avuny/contracts"
 import type { SalesInvoiceDetailRow, SalesInvoiceLineDetailRow } from "./sales-invoice.types.js"
 
 const toLineDto = (l: SalesInvoiceLineDetailRow): SalesInvoiceLineDto => ({
@@ -19,6 +19,7 @@ const toLineDto = (l: SalesInvoiceLineDetailRow): SalesInvoiceLineDto => ({
   discountAmount: String(l.discountAmount),
   netAmount: String(l.netAmount),
   taxRateBps: l.taxRateBps,
+  documentTaxStatus: toTaxLineStatus(l.documentTaxStatus),
   taxCodeId: l.taxCodeId ?? null,
   taxRateVersionId: l.taxRateVersionId ?? null,
   taxAmount: String(l.taxAmount),

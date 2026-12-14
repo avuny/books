@@ -114,6 +114,12 @@ export function createSalesOrderService(deps: SalesOrderServiceDeps) {
     tx?: Tx
   ): Promise<Result<{ lines: NewLine[]; subtotal: bigint; discount: bigint; tax: bigint; total: bigint; withheld: bigint }, Code>> => {
     const lines: NewLine[] = []
+    // The classifier answers per document (#1390), so it is asked once and the answer is carried on every line.
+    // A line's own taxability is taxCodeId plus taxRateBps; this column is not a statement about it.
+    const documentTax = await deps.taxClassification.resolve(orgId, taxDate)
+    if (documentTax.kind === "INVALID") return failWith(documentTax.code)
+    const documentTaxStatus =
+      documentTax.kind === "TAXED" ? "TAX_RESOLVED" : "TAX_NOT_CONFIGURED"
     const amounts: LineAmounts[] = []
     const coded: { index: number; lineId: string; amountMinor: bigint; taxCodeId: string }[] = []
     for (const [i, input] of inputs.entries()) {
@@ -147,6 +153,7 @@ export function createSalesOrderService(deps: SalesOrderServiceDeps) {
       }
 
       lines.push({
+        documentTaxStatus,
         taxCodeId: input.taxCodeId ?? null,
         taxRateVersionId: null,
         lineNo: i + 1,

@@ -1,5 +1,6 @@
 import type { ErrorMeta } from "@avuny/utils"
 import type { SalesOrderErrorCode } from "@avuny/contracts"
+import type { TaxClassificationCode } from "./sales-order.types.js"
 
 export const salesOrderErrorsHttpMap = {
   SALES_ORDER_NOT_FOUND: { statusCode: 404, responseMessage: "Sales order not found" },
@@ -38,4 +39,9 @@ export const salesOrderErrorsHttpMap = {
   SALES_ORDER_TAX_REJECTED: { statusCode: 422, responseMessage: "The tax for this order could not be calculated. Check that each tax code is active and has a rate for the order date" },
   SALES_ORDER_LIMIT_REACHED: { statusCode: 403, responseMessage: "Monthly sales order limit reached for your plan" },
   SALES_ORDER_NUMBER_TAKEN: { statusCode: 409, responseMessage: "Could not allocate a sales order number. Please try again" },
-} as const satisfies Record<SalesOrderErrorCode, ErrorMeta>
+  // The resolver's own codes (#1390): the order stops with the reason the classification failed, so the caller
+  // can tell "nothing is configured for this class" from "the rules disagree", the way the POS route does.
+  TAX_CLASS_UNRESOLVED: { statusCode: 422, responseMessage: "No tax class is mapped for this line, and the organization has tax configuration" },
+  TAX_RULE_UNRESOLVED: { statusCode: 422, responseMessage: "No tax rule matches this document for the order date" },
+  TAX_RULE_INVALID: { statusCode: 422, responseMessage: "The tax rules for this document are not consistent" },
+} as const satisfies Record<SalesOrderErrorCode | TaxClassificationCode, ErrorMeta>

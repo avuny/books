@@ -1,4 +1,5 @@
 import { z } from "@avuny/zod"
+import { TAX_LINE_STATUSES } from "../tax/constants.js"
 import { UNIT_QUANTITY_PATTERN } from "../unit/constants.js"
 import {
   SALES_ORDER_LINE_DESCRIPTION_MAX_LENGTH,
@@ -90,6 +91,8 @@ export const SalesOrderLineDtoSchema = z.object({
   taxCodeId: id.nullable(),
   /** Tax module: the rate row snapshotted at confirmation, null before confirmation and on legacy lines. */
   taxRateVersionId: id.nullable(),
+  /** Whether this line's tax came from the organization's classification (#1390). TAX_UNKNOWN is history only. */
+  documentTaxStatus: z.enum(TAX_LINE_STATUSES),
   lineNetAmount: z.string(),
   taxAmount: z.string(),
   lineTotalAmount: z.string(),

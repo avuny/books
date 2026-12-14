@@ -501,6 +501,16 @@ export async function seedTaxedOrder(
   const { org, tag } = c
   const vat = await createActiveTestTaxCode(request, account, orgId, `TEST-VAT-${tag}`, 1000)
   const wht = await createActiveTestTaxCode(request, account, orgId, `TEST-WHT-${tag}`, 500, "WITHHELD")
+  // #1390: the order path now asks the classifier instead of trusting the code on the line, and an organization
+  // with tax codes but no rule has nothing to classify with, so the order is refused with TAX_CLASS_UNRESOLVED.
+  // A real organization gets its rules with the tax profile, so the arrange creates the one a profile would: no
+  // conditions, so it answers every sales document, pointing at the VAT code the lines already carry.
+  await call<IdOnly>(request, account, "POST", `/tax${org}/tax/rules`, {
+    priority: 10,
+    effectiveFrom: "2026-01-01",
+    direction: "SALES",
+    resultTaxCodeId: vat.id,
+  })
   const customer = await call<IdOnly>(request, account, "POST", `/party${org}/parties`, {
     roles: ["CUSTOMER"],
     partyType: "ORGANIZATION",
