@@ -109,14 +109,7 @@ describe("organization creation consumes the new-organization defaults (integrat
       .returning({ id: businessApplications.id })
     const [mode] = await db
       .insert(businessApplicationModes)
-      .values({
-        applicationId: app!.id,
-        key: MODE_IDS[0],
-        labelEn: "Mode",
-        labelAr: "Mode",
-        icon: "box",
-        sortOrder: 1,
-      })
+      .values({ applicationId: app!.id, key: MODE_IDS[0] })
       .returning({ id: businessApplicationModes.id })
     const [version] = await db
       .insert(businessApplicationVersions)
