@@ -56,3 +56,11 @@ Tracking in production, in order of effort:
 - A project/initiative PR updates the architecture, specs, plans, tests, tracker issues, docs index and feature registry where applicable.
 - Every implementation PR updates issue, PROGRESS, TEST-PLAN and package TODOs where required; use `.github/PULL_REQUEST_TEMPLATE.md`.
 - Changelog: Conventional Commits drive `scripts/release.sh`.
+
+
+## Shared UI-kit capabilities
+
+Shared UI capabilities owned by `packages/ui` are documented under `docs/ui/<capability>/`, not in the product module registry. Each capability folder contains a short README, SPEC, implementation plan, progress tracker and test plan. The SPEC covers user-visible behavior and the developer-facing component API/boundaries. Link new capability docs from [docs/README.md](README.md). Keep consumer copy in the appropriate feature locale files; do not move domain validation, business rules or money conversion into the shared UI package.
+
+Current capability plans:
+- [Numeric calculator field](ui/numeric-calculator/README.md) — reusable calculator panel plus React Hook Form numeric-field wrapper; specification and delivery plan are documented, implementation has not started.
