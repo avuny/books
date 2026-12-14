@@ -24,3 +24,25 @@ export const seedWorkspaceApplication = (organizationId: string) => {
     { cwd: REPO_ROOT, stdio: "pipe" }
   )
 }
+
+/**
+ * A second assigned application for the same organization (#735 item 9).
+ *
+ * The role editor groups mode rows under their application only when the organization owns more
+ * than one, so that state needs a second application to exist before it can be photographed.
+ */
+export const seedSecondWorkspaceApplication = (organizationId: string) => {
+  execFileSync(
+    "pnpm",
+    [
+      "--filter",
+      "@avuny/books-server",
+      "exec",
+      "tsx",
+      "src/api/test-support/workspace-e2e-fixture.ts",
+      organizationId,
+      "--second-application",
+    ],
+    { cwd: REPO_ROOT, stdio: "pipe" }
+  )
+}

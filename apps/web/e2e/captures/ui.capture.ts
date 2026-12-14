@@ -24,10 +24,13 @@ import {
 } from "../support/inventory-adjustment.ts"
 import { seedDraftLeaveAndExpense } from "../support/hr-submit.ts"
 import { seedPerformanceDialogs } from "../support/performance.ts"
-import { seedRoleForDialog } from "../support/role.ts"
+import { findSystemRole, seedRoleForDialog } from "../support/role.ts"
 import { seedCompletedPosSale } from "../support/pos.ts"
 import { seedDraftInvoice } from "../support/sales.ts"
-import { seedWorkspaceApplication } from "../support/workspace.ts"
+import {
+  seedSecondWorkspaceApplication,
+  seedWorkspaceApplication,
+} from "../support/workspace.ts"
 import {
   expectCaptureSettled,
   expectScreenRendered,
@@ -1147,6 +1150,10 @@ async function captureRoleDialogs(
   // run of this group photographed the empty state, which is a real state but not the change.
   const { api, account, populated } = base
   const seed = await seedRoleForDialog(api, account, populated.id)
+  // #735 item 9: a second assigned application, so the rows are grouped and named; and a system
+  // role, so the "global system role" note is in the picture rather than only in a unit test.
+  seedSecondWorkspaceApplication(populated.id)
+  const systemRoleId = await findSystemRole(api, account, populated.id)
   const step = STEP_TIMEOUT_MS
   const dialogs = [
     {
@@ -1170,6 +1177,23 @@ async function captureRoleDialogs(
       open: async (page: import("@playwright/test").Page, _create: string, edit: string) => {
         await page.goto(
           `${WEB_URL}/organization/${populated.id}/roles/${seed.roleId}`,
+          { waitUntil: "load" }
+        )
+        await page
+          .getByRole("button", { name: edit, exact: true })
+          .first()
+          .click({ timeout: step })
+      },
+    },
+    {
+      // The same editor on a global system role: the Mode Access section has to say the grants are
+      // shared, which is the other half of #735 item 9.
+      extra: EXTRA_CAPTURES.roleUpdateSystemDialog,
+      titleKey: "update.title",
+      submitKey: "update.submitLabel",
+      open: async (page: import("@playwright/test").Page, _create: string, edit: string) => {
+        await page.goto(
+          `${WEB_URL}/organization/${populated.id}/roles/${systemRoleId}`,
           { waitUntil: "load" }
         )
         await page

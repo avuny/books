@@ -286,6 +286,9 @@ export const EXTRA_CAPTURES = {
   // part a picture has to carry, not the permission cards beside it.
   roleCreateDialog: { screen: "role-create-dialog", combos: ALL_COMBOS },
   roleUpdateDialog: { screen: "role-update-dialog", combos: ALL_COMBOS },
+  // #735 item 9: the same editor on a global system role, where the section says the grants are
+  // shared rather than this organization's.
+  roleUpdateSystemDialog: { screen: "role-update-system-dialog", combos: ALL_COMBOS },
   // #1381: the receipt, which no routed screen reaches - it is a dialog behind a sale that exists,
   // and `SCREENS` is a list of paths. Seeded sale, then the sale history's Reprint, in every locale,
   // scheme and viewport: the receipt follows the page direction, so Arabic is a different picture

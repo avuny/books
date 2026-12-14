@@ -8,6 +8,10 @@ import { loadTestEnv, assertSafeTestDatabase } from "./env.js"
 loadTestEnv()
 assertSafeTestDatabase(process.env.DATABASE_URL ?? "")
 const orgId = process.argv[2]
+// #735 item 9: a second assigned application, so the role editor can be photographed with rows
+// from two applications and the application heading visible. Off by default so every existing
+// capture keeps exactly the single-application organization it was taken against.
+const withSecondApplication = process.argv.includes("--second-application")
 if (!orgId || !/^[0-9a-f-]{36}$/i.test(orgId))
   throw new Error("Expected organization UUID")
 
@@ -124,3 +128,58 @@ await db.insert(organizationBusinessApplications).values({
   isPrimary: true,
   status: "active",
 })
+
+if (withSecondApplication) {
+  // A second, non-primary application with one mode of its own. Its labels are real Arabic, and its
+  // mode name differs from the first application's so a reviewer reads two groups rather than two
+  // identical rows.
+  const secondLabelEn = "Operations"
+  const secondLabelAr = "العمليات"
+  const [second] = await db
+    .insert(businessApplications)
+    .values({
+      key: `capture-ops-${stamp}`,
+      labelEn: secondLabelEn,
+      labelAr: secondLabelAr,
+      descriptionEn: "Capture fixture: the second assigned application (#735 item 9).",
+      descriptionAr: "بيانات الالتقاط: التطبيق الثاني المسند (#735 البند 9).",
+      icon: "box",
+    })
+    .returning()
+  if (!second) throw new Error("Could not create the second capture application")
+
+  const [secondVersion] = await db
+    .insert(businessApplicationVersions)
+    .values({
+      applicationId: second.id,
+      status: "published",
+      versionNumber: 1,
+      publishedAt: new Date(),
+    })
+    .returning()
+  if (!secondVersion) throw new Error("Could not create the second capture version")
+
+  const [secondMode] = await db
+    .insert(businessApplicationModes)
+    .values({ applicationId: second.id, key: `mode-ops-${stamp}` })
+    .returning()
+  if (!secondMode) throw new Error("Could not create the second capture mode")
+
+  await db.insert(businessApplicationVersionModes).values({
+    versionId: secondVersion.id,
+    modeId: secondMode.id,
+    labelEn: "Operations workspace",
+    labelAr: "مساحة العمليات",
+    icon: "box",
+    sortOrder: 0,
+    isDefault: false,
+  })
+
+  await db.insert(organizationBusinessApplications).values({
+    organizationId: orgId,
+    applicationId: second.id,
+    pinnedVersionId: secondVersion.id,
+    isPrimary: false,
+    status: "active",
+  })
+}
