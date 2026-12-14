@@ -33,6 +33,8 @@ export type RoleModeAccessCopy = {
   retired: string
   /** Shown on a row whose mode is closed by a role-wide rule, beside the disabled Allow. */
   wildcardDeny: string
+  /** Shown when the role is a global system role: its grants are shared, not this org's. */
+  systemRole: string
   state: {
     inherit: string
     allow: string

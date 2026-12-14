@@ -197,6 +197,13 @@ export function createRoleService(deps: RoleServiceDeps) {
             label: { en: entry.labelEn, ar: entry.labelAr },
             isDefault: entry.isDefault,
             applicationKey: entry.applicationKey,
+            // The application's own name, so the editor can say which application a row belongs to
+            // when an organization owns more than one (#735 item 9). Null when the catalog row did
+            // not carry a name, which the client renders as "no grouping" rather than a blank head.
+            applicationLabel:
+              entry.applicationLabelEn && entry.applicationLabelAr
+                ? { en: entry.applicationLabelEn, ar: entry.applicationLabelAr }
+                : null,
             versionNumber: entry.versionNumber,
             order: entry.order,
           })),

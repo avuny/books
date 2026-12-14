@@ -29,6 +29,7 @@ export function normalizeModeCatalog(
         label: m.label,
         isDefault: m.isDefault,
         applicationKey: m.applicationKey,
+        applicationLabel: m.applicationLabel ?? null,
         versionNumber: m.versionNumber,
         order: m.order,
         retired: retired.has(m.id),

@@ -28,6 +28,8 @@ export type RoleModeOption = {
   label: { en: string; ar: string }
   isDefault: boolean
   applicationKey: string
+  /** The application's own name, both locales; null when the catalog row did not carry one. */
+  applicationLabel: { en: string; ar: string } | null
   versionNumber: number | null
   order: number
   /** Stored grants on a retired id stay valid but cannot be newly granted. */

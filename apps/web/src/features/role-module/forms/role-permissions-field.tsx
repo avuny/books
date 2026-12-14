@@ -1,9 +1,12 @@
+import { useTranslation } from "react-i18next"
+
 import { Checkbox } from "@workspace/ui/components/checkbox"
 import { modeAccessState, setModeAccess } from "@avuny/contracts"
 import type { PermissionStatement } from "@avuny/contracts"
 import { Skeleton } from "@workspace/ui/components/skeleton"
 import { cn } from "@workspace/ui/lib/utils"
 
+import { groupRowsByApplication } from "../lib/group-mode-rows"
 import {
   countHiddenStatements,
   getGroupSelectionState,
@@ -28,6 +31,12 @@ export interface RolePermissionsFieldProps {
   /** Already localized. */
   errorMessage?: string
   className?: string
+  /**
+   * True when the role being edited is a global system role (#735 item 9). Its mode statements are
+   * shared, not this organization's, and the section says so rather than letting an editor assume
+   * the rows only affect one organization.
+   */
+  isSystemRole?: boolean
 }
 
 /** Pick catalog permissions: one card per resource with a select-all header. */
@@ -39,7 +48,10 @@ export function RolePermissionsField({
   disabled = false,
   errorMessage,
   className,
+  isSystemRole = false,
 }: RolePermissionsFieldProps) {
+  const { i18n } = useTranslation()
+  const locale = i18n.language.startsWith("ar") ? "ar" : "en"
   const { groups, isLoading, getResourceLabel, getActionLabel } = options
   const hiddenCount = isLoading ? 0 : countHiddenStatements(value, groups)
 
@@ -90,6 +102,8 @@ export function RolePermissionsField({
 
       <ModeAccessRows
         copy={copy}
+        locale={locale}
+        isSystemRole={isSystemRole}
         rows={options.modes}
         modeSource={options.modeSource}
         isLoading={options.modesLoading}
@@ -181,9 +195,13 @@ export function displayState(state: string): "inherit" | "allow" | "deny" {
   return "inherit"
 }
 
+
 interface ModeAccessRowsProps {
   copy: RolePermissionsFieldCopy
   rows: RoleModeRowOption[]
+  /** The interface language, for the application names stored in both locales. */
+  locale: "en" | "ar"
+  isSystemRole: boolean
   modeSource: "catalog" | "fallback" | null
   isLoading: boolean
   value: PermissionStatementDto[]
@@ -205,6 +223,8 @@ interface ModeAccessRowsProps {
  */
 function ModeAccessRows({
   copy,
+  locale,
+  isSystemRole,
   rows,
   modeSource,
   isLoading,
@@ -242,6 +262,12 @@ function ModeAccessRows({
         <p className="text-xs text-muted-foreground">{copy.modes.description}</p>
       </div>
 
+      {isSystemRole ? (
+        <p role="note" className="rounded-md bg-muted p-2 text-xs text-muted-foreground">
+          {copy.modes.systemRole}
+        </p>
+      ) : null}
+
       {modeSource === "fallback" ? (
         <p role="status" className="rounded-md bg-muted p-2 text-xs text-muted-foreground">
           {copy.modes.fallback}
@@ -254,7 +280,18 @@ function ModeAccessRows({
         </p>
       ) : (
         <ul className="grid gap-2">
-          {rows.map((row) => (
+          {groupRowsByApplication(rows, locale).map((group) => (
+            <li key={group.applicationKey} className="grid gap-2">
+              {group.label ? (
+                <p
+                  className="text-xs font-medium text-muted-foreground"
+                  data-testid="role-mode-application"
+                >
+                  {group.label}
+                </p>
+              ) : null}
+              <ul className="grid gap-2">
+                {group.rows.map((row) => (
             <li
               key={row.id}
               className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-card p-2"
@@ -288,6 +325,9 @@ function ModeAccessRows({
                 </option>
                 <option value="deny">{copy.modes.state.deny}</option>
               </select>
+            </li>
+                ))}
+              </ul>
             </li>
           ))}
         </ul>
