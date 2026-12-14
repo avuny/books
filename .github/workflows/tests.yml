@@ -321,6 +321,17 @@ jobs:
           echo "main journal tail: $tag"
       - run: pnpm --filter @avuny/db run db:audit-schema -- --from "${{ steps.baseline.outputs.tag }}"
 
+      # The populated rehearsal (#1497). Both runs above start from an empty
+      # database, which is what a new database needs and not what production is.
+      # This puts a row into every table the pending migrations touch, then
+      # applies them on top, so a NOT NULL column added with no default, a
+      # backfill that assumes no nulls or an UPDATE whose join misses its rows
+      # has rows to fail on - the three that pass on empty tables and fail on
+      # production. Tables whose required columns hit a format or amount check a
+      # generic row cannot satisfy are skipped and named in the job log: the seed
+      # is a starting point, not full coverage, and the log says which is which.
+      - run: pnpm --filter @avuny/db run db:audit-schema -- --from "${{ steps.baseline.outputs.tag }}" --seed-touched
+
       # Mutation tests for the audit itself (#945): each test changes the SQL
       # of a minimal fixture tree and expects the audit to fail with the
       # right divergence kind, so a comparison that stops working is caught
