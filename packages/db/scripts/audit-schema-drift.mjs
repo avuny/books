@@ -56,6 +56,7 @@ import { PGlite } from "@electric-sql/pglite"
 import { readFileSync, readdirSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
+import { SEED_FIXTURES, FIXTURE_TABLES } from "./seed-fixtures.mjs"
 
 const here = dirname(fileURLToPath(import.meta.url))
 // Overridable for the mutation tests (audit-schema-drift.test.mjs), which point
@@ -66,6 +67,62 @@ const META = process.env.AUDIT_SCHEMA_DRIFT_META || join(DRIZZLE, "meta")
 const journal = JSON.parse(readFileSync(join(META, "_journal.json"), "utf8"))
 const snapshots = readdirSync(META).filter((f) => f.endsWith("_snapshot.json")).sort()
 const snapshot = JSON.parse(readFileSync(join(META, snapshots[snapshots.length - 1]), "utf8"))
+
+/**
+ * `--from <idx|tag>`: splits the apply at a journal entry and reports how many
+ * statements fall on each side of the split.
+ *
+ * What this does NOT do, written here so the next reader does not inherit the
+ * wrong idea: both phases run into the same empty PGlite, in journal order, so
+ * the two slices concatenate to the whole journal and the run is identical to
+ * the from-scratch run by construction. It cannot reach a different schema, so
+ * it cannot catch a migration that is correct from empty and wrong from a
+ * populated older state - the tables the pending migrations alter hold no rows
+ * in either run.
+ *
+ * What it does prove: that the named entry resolves to exactly one journal
+ * entry inside this branch's journal, and where the split falls. The
+ * schema-drift job uses that as a branch-behind-main check - it reads main's
+ * journal tail and fails loudly when this branch does not contain it.
+ *
+ * The rehearsal that would prove the upgrade is #1497: the pending migrations
+ * applied on top of a copy with rows in the tables they touch.
+ */
+function fail(message) {
+  console.error(message)
+  process.exit(1)
+}
+
+const fromArg = (() => {
+  const at = process.argv.indexOf("--from")
+  if (at === -1) return null
+  const value = process.argv[at + 1]
+  if (!value || value.startsWith("--")) fail("--from needs a value: a journal index (e.g. 0120) or a full tag")
+  return value
+})()
+
+// --seed-touched: after the baseline phase, put one row into every table the
+// pending migrations touch, then apply the rest on top. This is the populated
+// rehearsal (#1497): a NOT NULL column added with no default, a backfill that
+// assumes no nulls, or an UPDATE whose join misses its rows all pass on empty
+// tables and fail on a table with rows in it. Requires --from.
+const seedTouched = process.argv.includes("--seed-touched")
+
+const baseline = (() => {
+  if (seedTouched && fromArg === null) fail("--seed-touched needs --from: there is no baseline to populate")
+  if (fromArg === null) return null
+  const matches = journal.entries.filter((e) => e.tag === fromArg || String(e.idx).padStart(4, "0") === fromArg)
+  if (matches.length !== 1) {
+    const tail = journal.entries
+      .slice(-5)
+      .map((e) => String(e.idx).padStart(4, "0") + " " + e.tag)
+      .join("\n  ")
+    fail(
+      "--from " + JSON.stringify(fromArg) + " matched " + matches.length + " journal entries; it must match exactly one. Recent entries:\n  " + tail
+    )
+  }
+  return matches[0]
+})()
 
 /** Postgres and Drizzle spell the same type differently; compare one spelling. */
 function normalizeType(type) {
@@ -704,14 +761,235 @@ function splitTopLevel(value) {
 
 const db = new PGlite()
 let applied = 0
-for (const entry of journal.entries) {
-  const sql = readFileSync(join(DRIZZLE, entry.tag + ".sql"), "utf8")
-  for (const chunk of sql.split("--> statement-breakpoint")) {
-    const statement = chunk.trim()
-    if (!statement) continue
-    await db.exec(statement + ";")
-    applied++
+let appliedBaseline = 0
+const baselineEnd = baseline === null ? 0 : journal.entries.findIndex((e) => e.idx === baseline.idx) + 1
+const phases =
+  baseline === null
+    ? [journal.entries, []]
+    : [journal.entries.slice(0, baselineEnd), journal.entries.slice(baselineEnd)]
+
+const sqlFor = (entry) => readFileSync(join(DRIZZLE, entry.tag + ".sql"), "utf8")
+async function applyEntries(entries, counter) {
+  for (const entry of entries) {
+    for (const chunk of sqlFor(entry).split("--> statement-breakpoint")) {
+      const statement = chunk.trim()
+      if (!statement) continue
+      await db.exec(statement + ";")
+      applied++
+      counter()
+    }
   }
+}
+
+await applyEntries(phases[0], () => {
+  appliedBaseline++
+})
+
+/**
+ * The populated rehearsal (#1497). One row per table that a pending migration
+ * mentions, inserted after the baseline and before the rest is applied, so a
+ * NOT NULL column added with no default, a backfill that assumes no nulls or an
+ * UPDATE whose join misses its rows has rows to fail on. On an empty table all
+ * three pass, which is why the from-scratch run cannot see them.
+ *
+ * FK triggers are relaxed while seeding, because a generic one-row-per-table
+ * insert has no dependency order and would otherwise be blocked by a parent row
+ * it has not inserted yet. That means this rehearses column-level and
+ * row-count-dependent migration behaviour, not foreign-key correctness.
+ *
+ * A table whose required columns include a type with no literal below is
+ * skipped and named in the output rather than silently left empty. Tables in
+ * FIXTURE_TABLES are left to seed-fixtures.mjs instead: a value built from a
+ * column's type cannot satisfy a format, an amount ceiling or a two-column
+ * identity, and those tables need hand-shaped rows (#1505).
+ */
+async function seedTouchedTables(pendingSql, present) {
+  const touched = new Set()
+  const re =
+    /(?:ALTER TABLE|UPDATE|INSERT INTO)\s+(?:IF NOT EXISTS\s+)?(?:"?public"?\.)?"?([a-z0-9_]+)"?|CREATE\s+(?:UNIQUE\s+)?INDEX[^;]*?\sON\s+(?:"?public"?\.)?"?([a-z0-9_]+)"?/gi
+  for (const sql of pendingSql) {
+    for (const m of sql.matchAll(re)) touched.add(m[1] || m[2])
+  }
+  const targets = [...touched].filter((t) => present.has(t)).sort()
+  if (targets.length === 0) {
+    fail(
+      "--seed-touched found no table that both exists at the baseline and is mentioned by a pending migration; the rehearsal would be vacuous"
+    )
+  }
+
+  const enums = new Map()
+  const enumRows = await db.query(
+    "select t.typname as typ, e.enumlabel as label from pg_type t join pg_enum e on e.enumtypid = t.oid order by t.typname, e.enumsortorder"
+  )
+  for (const r of enumRows.rows) {
+    if (!enums.has(r.typ)) enums.set(r.typ, r.label)
+  }
+
+  const required = new Map()
+  const requiredRows = await db.query(
+    "select c.table_name as tbl, c.column_name as col, c.udt_name as udt, t.typtype as typtype " +
+      "from information_schema.columns c join pg_type t on t.typname = c.udt_name " +
+      "where c.table_schema = 'public' and c.is_nullable = 'NO' and c.column_default is null"
+  )
+  for (const r of requiredRows.rows) {
+    if (!required.has(r.tbl)) required.set(r.tbl, [])
+    required.get(r.tbl).push(r)
+  }
+
+  const literal = (col) => {
+    if (col.typtype === "e") return enums.has(col.udt) ? "'" + enums.get(col.udt) + "'" : null
+    if (col.udt === "uuid") return "gen_random_uuid()"
+    if (["text", "varchar", "bpchar", "citext", "name"].includes(col.udt)) return "'x'"
+    if (["int2", "int4", "int8", "numeric", "float4", "float8", "money"].includes(col.udt)) return "1"
+    if (col.udt === "bool") return "false"
+    if (["timestamptz", "timestamp", "date", "time"].includes(col.udt)) return "now()"
+    if (["jsonb", "json"].includes(col.udt)) return "'{}'"
+    if (col.udt === "interval") return "'0 seconds'"
+    if (col.udt.startsWith("_")) return "'{}'"
+    return null
+  }
+
+  let relaxed = false
+  try {
+    await db.exec("SET session_replication_role = replica;")
+    relaxed = true
+  } catch {
+    // Not fatal: tables blocked by a missing parent row are reported below.
+  }
+
+  const seeded = []
+  const skipped = []
+  for (const table of targets) {
+    if (FIXTURE_TABLES.has(table)) continue
+    const cols = required.get(table) || []
+    const values = []
+    let unsupported = null
+    for (const col of cols) {
+      const lit = literal(col)
+      if (lit === null) {
+        unsupported = col.col + " (" + col.udt + ")"
+        break
+      }
+      values.push({ col: col.col, lit })
+    }
+    if (unsupported !== null) {
+      skipped.push(table + ": no literal for " + unsupported)
+      continue
+    }
+    const insert =
+      values.length === 0
+        ? 'INSERT INTO "' + table + '" DEFAULT VALUES;'
+        : 'INSERT INTO "' +
+          table +
+          '" (' +
+          values.map((v) => '"' + v.col + '"').join(", ") +
+          ") VALUES (" +
+          values.map((v) => v.lit).join(", ") +
+          ");"
+    try {
+      await db.exec(insert)
+      seeded.push(table)
+    } catch (error) {
+      skipped.push(table + ": " + String(error.message || error).split("\n")[0])
+    }
+  }
+  if (relaxed) {
+    try {
+      await db.exec("SET session_replication_role = origin;")
+    } catch {
+      // The session ends with the process; nothing to restore before the comparison.
+    }
+  }
+  return { targets, seeded, skipped }
+}
+
+/**
+ * The hand-shaped half of the populated rehearsal (#1505). seed-fixtures.mjs
+ * carries the rows; this applies them in the order it declares, which is the
+ * dependency order, and narrows each row to the columns the baseline table
+ * actually has so the same fixtures can run against a minimal test tree.
+ *
+ * A fixture that cannot be inserted is a bug in the fixture, not a limit of a
+ * type-derived literal, so it fails the run instead of being reported as a skip.
+ */
+async function seedFixtures(present) {
+  const applied = new Map()
+  for (const fixture of SEED_FIXTURES) {
+    if (!present.has(fixture.table)) continue
+    const cols = await db.query(
+      "select column_name, is_nullable, column_default from information_schema.columns where table_schema = 'public' and table_name = $1",
+      [fixture.table]
+    )
+    const known = new Set(cols.rows.map((r) => r.column_name))
+    const unfilled = cols.rows
+      .filter((r) => r.is_nullable === "NO" && r.column_default === null)
+      .map((r) => r.column_name)
+      .filter((c) => !fixture.rows.every((row) => Object.prototype.hasOwnProperty.call(row, c)))
+    if (unfilled.length > 0) {
+      fail(
+        "fixture for " + fixture.table + " does not fill " + unfilled.join(", ") + ": the baseline has no default for it"
+      )
+    }
+    for (const row of fixture.rows) {
+      const keys = Object.keys(row).filter((k) => known.has(k))
+      const insert =
+        'INSERT INTO "' +
+        fixture.table +
+        '" (' +
+        keys.map((k) => '"' + k + '"').join(", ") +
+        ") VALUES (" +
+        keys.map((k) => row[k]).join(", ") +
+        ");"
+      try {
+        await db.exec(insert)
+      } catch (error) {
+        fail("fixture row for " + fixture.table + " did not insert: " + String(error.message || error).split("\n")[0])
+      }
+    }
+    applied.set(fixture.table, fixture.rows.length)
+  }
+  return applied
+}
+
+if (seedTouched) {
+  const present = new Set(
+    (await db.query("select tablename from pg_tables where schemaname = 'public'")).rows.map((r) => r.tablename)
+  )
+  const pendingSql = phases[1].map(sqlFor)
+  const { targets, seeded, skipped } = await seedTouchedTables(pendingSql, present)
+  const fixtures = await seedFixtures(present)
+  const fixtureTargets = targets.filter((t) => fixtures.has(t))
+  const withRows = new Set([...seeded, ...fixtureTargets])
+  const stillSkipped = skipped.filter((line) => !withRows.has(line.split(":")[0]))
+  console.log(
+    "populated rehearsal: " +
+      withRows.size +
+      " of " +
+      targets.length +
+      " touched tables hold rows (" +
+      seeded.length +
+      " type-derived, " +
+      fixtureTargets.length +
+      " hand-shaped)" +
+      (stillSkipped.length === 0 ? ", none skipped" : ", skipped " + stillSkipped.length)
+  )
+  for (const table of targets) {
+    if (fixtures.has(table)) {
+      const n = fixtures.get(table)
+      console.log("  seeded " + table + " (fixture: " + n + (n === 1 ? " row)" : " rows)"))
+    }
+    else if (seeded.includes(table)) console.log("  seeded " + table)
+  }
+  for (const line of stillSkipped) console.log("  skipped " + line)
+  if (withRows.size === 0) {
+    fail("--seed-touched seeded nothing: every touched table was skipped, so the rehearsal proves nothing")
+  }
+}
+
+await applyEntries(phases[1], () => {})
+
+if (baseline !== null && phases[1].length === 0) {
+  console.log("no pending migrations after " + baseline.tag + ": this run is the from-scratch run")
 }
 
 const columns = (await db.query(`
@@ -1018,7 +1296,11 @@ for (const name of Object.keys(dbEnums)) {
 
 console.log(
   "applied " + applied + " statements from " + journal.entries.length + " migrations, compared " +
-    Object.keys(snapshotTables).length + " tables against " + snapshots[snapshots.length - 1]
+    Object.keys(snapshotTables).length + " tables against " + snapshots[snapshots.length - 1] +
+    (baseline === null
+      ? ""
+      : " (journal split at " + baseline.tag + ": " + appliedBaseline + " statements before it, " +
+        (applied - appliedBaseline) + " on top of it)")
 )
 if (divergences.length === 0) {
   console.log("no divergences between the migrations and the schema")

@@ -458,3 +458,281 @@ test("check exclusion: a migration-only check on another table still fails", () 
     "ck_widget_extra",
   )
 })
+
+/** Write an arbitrary fixture tree and run the audit with extra arguments. */
+function runAuditTree({ sql = {}, meta = {}, journal = JOURNAL, args = [] }) {
+  const dir = mkdtempSync(join(tmpdir(), "audit-schema-drift-"))
+  try {
+    const drizzle = join(dir, "drizzle")
+    const metaDir = join(drizzle, "meta")
+    mkdirSync(metaDir, { recursive: true })
+    writeFileSync(join(metaDir, "_journal.json"), JSON.stringify(journal))
+    for (const [name, value] of Object.entries(meta)) writeFileSync(join(metaDir, name), JSON.stringify(value))
+    for (const [name, value] of Object.entries(sql)) writeFileSync(join(drizzle, name), value)
+    const result = spawnSync(process.execPath, [AUDIT, ...args], {
+      env: { ...process.env, AUDIT_SCHEMA_DRIFT_DRIZZLE: drizzle },
+      encoding: "utf8",
+      timeout: 120_000,
+    })
+    return { status: result.status, stdout: result.stdout || "", stderr: result.stderr || "" }
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+}
+
+/**
+ * The same fixture split across two migrations: 0000 builds the table without
+ * `score`, 0001 adds the column, the check and the indexes. Both phases land in
+ * the same empty PGlite in journal order, so applying them split and applying
+ * them whole reach the same schema by construction - the split cannot diverge
+ * from from-scratch, and these tests do not claim it can. What they cover is the
+ * split itself: tag resolution, the no-op notice, and the loud failure on an
+ * unknown tag.
+ */
+const SPLIT_JOURNAL = {
+  version: "7",
+  dialect: "postgresql",
+  entries: [
+    { idx: 0, version: "7", when: 1700000000000, tag: "0000_test", breakpoints: true },
+    { idx: 1, version: "7", when: 1700000001000, tag: "0001_add_score", breakpoints: true },
+  ],
+}
+const SPLIT_0000 = `CREATE TYPE "public"."thing_status" AS ENUM('DRAFT', 'ACTIVE', 'RETIRED');
+--> statement-breakpoint
+CREATE TABLE "widgets" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"name" text NOT NULL,
+	"code" text NOT NULL,
+	"status" "public"."thing_status" DEFAULT 'DRAFT' NOT NULL,
+	"tags" text[] DEFAULT '{}'::text[] NOT NULL,
+	"created_at" timestamp DEFAULT now() NOT NULL,
+	CONSTRAINT "ux_widget_code" UNIQUE ("code")
+);
+`
+const SPLIT_0001 = `ALTER TABLE "widgets" ADD COLUMN "score" integer DEFAULT 0 NOT NULL;
+--> statement-breakpoint
+ALTER TABLE "widgets" ADD CONSTRAINT "ck_widget_score" CHECK ("score" >= 0);
+--> statement-breakpoint
+CREATE UNIQUE INDEX "ux_widget_org_code" ON "widgets" USING btree ("name", lower("code"));
+--> statement-breakpoint
+CREATE INDEX "ix_widget_active_name" ON "widgets" USING btree ("name") WHERE "status" = 'ACTIVE';
+--> statement-breakpoint
+CREATE INDEX "ix_widget_tags" ON "widgets" USING gin ("tags");
+`
+const SPLIT_TREE = {
+  sql: { "0000_test.sql": SPLIT_0000, "0001_add_score.sql": SPLIT_0001 },
+  meta: { "0000_snapshot.json": SNAPSHOT, "0001_snapshot.json": SNAPSHOT },
+  journal: SPLIT_JOURNAL,
+}
+
+test("--from: the pending migrations apply on top of the baseline and compare clean", () => {
+  const result = runAuditTree({ ...SPLIT_TREE, args: ["--from", "0000"] })
+  assert.equal(result.status, 0, "the split run should compare clean:\n" + result.stdout + result.stderr)
+  assert.ok(result.stdout.includes("journal split at"), "expected the split line in:\n" + result.stdout)
+  assert.ok(result.stdout.includes("0000_test"), "expected the baseline tag in:\n" + result.stdout)
+})
+
+test("--from: the same tree still passes from scratch, so the test above measures the baseline path", () => {
+  const result = runAuditTree(SPLIT_TREE)
+  assert.equal(result.status, 0, "from-scratch on the split fixture should pass:\n" + result.stdout + result.stderr)
+  assert.ok(!result.stdout.includes("journal split at"), "no split line without --from:\n" + result.stdout)
+})
+
+test("--from: the baseline tag can be given as a full tag instead of an index", () => {
+  const result = runAuditTree({ ...SPLIT_TREE, args: ["--from", "0000_test"] })
+  assert.equal(result.status, 0, "a full tag should resolve the same baseline:\n" + result.stdout + result.stderr)
+})
+
+test("--from: an unknown baseline fails and says what it matched", () => {
+  const result = runAuditTree({ ...SPLIT_TREE, args: ["--from", "9999"] })
+  assert.equal(result.status, 1, "an unknown --from should fail:\n" + result.stdout + result.stderr)
+  assert.ok(result.stderr.includes("matched 0 journal entries"), "expected the match count in:\n" + result.stderr)
+})
+
+test("--from: a baseline that is the last entry says so instead of implying an upgrade ran", () => {
+  const result = runAuditTree({ ...SPLIT_TREE, args: ["--from", "0001"] })
+  assert.equal(result.status, 0, "a no-op split should still compare:\n" + result.stdout + result.stderr)
+  assert.ok(result.stdout.includes("no pending migrations after 0001_add_score"), "expected the no-op notice in:\n" + result.stdout)
+})
+
+test("--from: a missing value fails rather than falling back to from-scratch", () => {
+  const result = runAuditTree({ ...SPLIT_TREE, args: ["--from"] })
+  assert.equal(result.status, 1, "--from with no value should fail:\n" + result.stdout + result.stderr)
+  assert.ok(result.stderr.includes("--from needs a value"), "expected the usage message in:\n" + result.stderr)
+})
+
+/**
+ * The case the populated rehearsal exists for, and the one the from-scratch run
+ * cannot see: a migration that adds a NOT NULL column with no default. On an
+ * empty table it succeeds; on a table with rows it fails. The pair below is the
+ * proof that --seed-touched can fail in the direction it is meant to cover -
+ * same tree, same head, different answer because one run has rows.
+ */
+const DIVERGENCE_JOURNAL = {
+  version: "7",
+  dialect: "postgresql",
+  entries: [
+    { idx: 0, version: "7", when: 1700000000000, tag: "0000_test", breakpoints: true },
+    { idx: 1, version: "7", when: 1700000001000, tag: "0001_require_score", breakpoints: true },
+  ],
+}
+const DIVERGENCE_0000 = `CREATE TABLE "widgets" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"name" text NOT NULL
+);
+`
+const DIVERGENCE_0001 = `ALTER TABLE "widgets" ADD COLUMN "score" integer NOT NULL;
+`
+const DIVERGENCE_SNAPSHOT = {
+  id: "00000000-0000-0000-0000-000000000001",
+  prevId: null,
+  version: "7",
+  dialect: "postgresql",
+  tables: {
+    "public.widgets": {
+      name: "widgets",
+      schema: "",
+      columns: {
+        id: { name: "id", type: "uuid", primaryKey: true, notNull: true, default: "gen_random_uuid()" },
+        name: { name: "name", type: "text", primaryKey: false, notNull: true },
+        score: { name: "score", type: "integer", primaryKey: false, notNull: true },
+      },
+      indexes: {},
+      foreignKeys: {},
+      compositePrimaryKeys: {},
+      uniqueConstraints: {},
+      checkConstraints: {},
+    },
+  },
+  enums: {},
+}
+const DIVERGENCE_TREE = {
+  sql: { "0000_test.sql": DIVERGENCE_0000, "0001_require_score.sql": DIVERGENCE_0001 },
+  meta: { "0000_snapshot.json": DIVERGENCE_SNAPSHOT, "0001_snapshot.json": DIVERGENCE_SNAPSHOT },
+  journal: DIVERGENCE_JOURNAL,
+}
+
+test("--seed-touched: a NOT NULL column with no default passes on an empty table and fails on a populated one", () => {
+  const empty = runAuditTree({ ...DIVERGENCE_TREE, args: ["--from", "0000"] })
+  assert.equal(empty.status, 0, "the empty baseline path should still pass:\n" + empty.stdout + empty.stderr)
+  assert.ok(!empty.stdout.includes("populated rehearsal"), "no seeding without the flag:\n" + empty.stdout)
+
+  const populated = runAuditTree({ ...DIVERGENCE_TREE, args: ["--from", "0000", "--seed-touched"] })
+  assert.notEqual(
+    populated.status,
+    0,
+    "the populated path must fail where the empty path passes, or the rehearsal proves nothing:\n" +
+      populated.stdout +
+      populated.stderr
+  )
+  assert.ok(
+    populated.stdout.includes("populated rehearsal: 1 of 1 touched tables hold rows"),
+    "expected the seed to reach the one touched table:\n" + populated.stdout
+  )
+})
+
+test("--seed-touched: from scratch the same tree still passes, so the failure above is the rows", () => {
+  const result = runAuditTree(DIVERGENCE_TREE)
+  assert.equal(result.status, 0, "from-scratch on the divergence fixture should pass:\n" + result.stdout + result.stderr)
+})
+
+test("--seed-touched: refused without a baseline, because there is nothing to populate", () => {
+  const result = runAuditTree({ ...DIVERGENCE_TREE, args: ["--seed-touched"] })
+  assert.equal(result.status, 1, "--seed-touched without --from should fail:\n" + result.stdout + result.stderr)
+  assert.ok(result.stderr.includes("needs --from"), "expected the usage message in:\n" + result.stderr)
+})
+
+/**
+ * #1505: ten money-document tables are seeded from hand-shaped rows in
+ * seed-fixtures.mjs rather than from column types, because a type-derived
+ * literal cannot satisfy a format, an amount ceiling or a two-column identity.
+ * The fixtures must still be able to fail in the direction they cover, and this
+ * pair is that proof on one of them.
+ *
+ * The baseline holds a customer payment of 500. The pending migration caps the
+ * amount at 100 and adds the constraint to a table that already holds rows, so
+ * it fails on the populated baseline and succeeds on the empty one - the same
+ * tree, the same head, a different answer because one run has rows.
+ */
+const MONEY_JOURNAL = {
+  version: "7",
+  dialect: "postgresql",
+  entries: [
+    { idx: 0, version: "7", when: 1700000000000, tag: "0000_test", breakpoints: true },
+    { idx: 1, version: "7", when: 1700000001000, tag: "0001_cap_payment_amount", breakpoints: true },
+  ],
+}
+const MONEY_0000 = `CREATE TABLE "customer_payments" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"amount" bigint NOT NULL
+);
+`
+const MONEY_0001 = `ALTER TABLE "customer_payments" ADD CONSTRAINT "ck_customer_payment_amount_max" CHECK ("amount" <= 100);
+`
+const MONEY_SNAPSHOT = {
+  id: "00000000-0000-0000-0000-000000000002",
+  prevId: null,
+  version: "7",
+  dialect: "postgresql",
+  tables: {
+    "public.customer_payments": {
+      checkConstraints: {
+        ck_customer_payment_amount_max: {
+          name: "ck_customer_payment_amount_max",
+          value: '"customer_payments"."amount" <= 100',
+        },
+      },
+      columns: {
+        id: { name: "id", type: "uuid", primaryKey: true, notNull: true, default: "gen_random_uuid()" },
+        amount: { name: "amount", type: "bigint", primaryKey: false, notNull: true },
+      },
+      compositePrimaryKeys: {},
+      foreignKeys: {},
+      indexes: {},
+      isRLSEnabled: false,
+      name: "customer_payments",
+      policies: {},
+      schema: "public",
+      uniqueConstraints: {},
+    },
+  },
+  enums: {},
+  schemas: {},
+  sequences: {},
+  roles: {},
+  policies: {},
+  views: {},
+  _meta: { columns: {}, schemas: {}, tables: {} },
+}
+const MONEY_TREE = {
+  sql: { "0000_test.sql": MONEY_0000, "0001_cap_payment_amount.sql": MONEY_0001 },
+  meta: { "0000_snapshot.json": MONEY_SNAPSHOT, "0001_snapshot.json": MONEY_SNAPSHOT },
+  journal: MONEY_JOURNAL,
+}
+
+test("--seed-touched: a money-document fixture row fails a migration the empty baseline passes (#1505)", () => {
+  const empty = runAuditTree({ ...MONEY_TREE, args: ["--from", "0000"] })
+  assert.equal(empty.status, 0, "the empty baseline path should pass:\n" + empty.stdout + empty.stderr)
+
+  const populated = runAuditTree({ ...MONEY_TREE, args: ["--from", "0000", "--seed-touched"] })
+  assert.notEqual(
+    populated.status,
+    0,
+    "a constraint the fixture rows violate must fail the populated path, or the fixtures cover nothing:\n" +
+      populated.stdout +
+      populated.stderr
+  )
+  assert.ok(
+    populated.stdout.includes("seeded customer_payments (fixture: 2 rows)"),
+    "expected the hand-shaped rows to be the ones seeded:\n" + populated.stdout
+  )
+  assert.ok(
+    populated.stdout.includes("1 of 1 touched tables hold rows (0 type-derived, 1 hand-shaped)"),
+    "expected the summary to credit the fixture, not the type-derived pass:\n" + populated.stdout
+  )
+})
+
+test("--seed-touched: the same money-document tree passes from scratch, so the rows are the difference", () => {
+  const result = runAuditTree(MONEY_TREE)
+  assert.equal(result.status, 0, "from scratch on the money fixture should pass:\n" + result.stdout + result.stderr)
+})

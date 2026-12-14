@@ -179,7 +179,7 @@ export function ExpenseClaimList({
         },
       ]
       const allowed = allowedExpenseClaimActions(claim.status)
-      if (abilities.canUpdateClaim && allowed.canSubmit) {
+      if ((abilities.canCreateClaim || abilities.canUpdateClaim) && allowed.canSubmit) {
         actions.push({
           id: "submit",
           label: t("actions.submit"),
@@ -219,7 +219,7 @@ export function ExpenseClaimList({
           onSelect: () => setClaimToReimburse(claim),
         })
       }
-      if (abilities.canUpdateClaim && allowed.canCancel) {
+      if ((abilities.canCreateClaim || abilities.canUpdateClaim) && allowed.canCancel) {
         actions.push({
           id: "cancel",
           label: t("actions.cancel"),
@@ -232,6 +232,7 @@ export function ExpenseClaimList({
     [
       t,
       onViewClaim,
+      abilities.canCreateClaim,
       abilities.canUpdateClaim,
       abilities.canApproveClaim,
       abilities.canReimburseClaim,

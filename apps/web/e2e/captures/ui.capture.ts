@@ -22,7 +22,9 @@ import {
   seedAdjustmentWithDifference,
   seedConfirmedAdjustmentWithDifference,
 } from "../support/inventory-adjustment.ts"
+import { seedDraftLeaveAndExpense } from "../support/hr-submit.ts"
 import { seedPerformanceDialogs } from "../support/performance.ts"
+import { seedCompletedPosSale } from "../support/pos.ts"
 import { seedDraftInvoice } from "../support/sales.ts"
 import { seedWorkspaceApplication } from "../support/workspace.ts"
 import {
@@ -562,6 +564,74 @@ async function captureAdjustmentBatchFooter(
   }
 }
 
+/**
+ * The receipt (#1381). It is a dialog behind a sale that exists, so no routed screen can reach it:
+ * the capture opens the seeded sale's receipt from the sale history, which renders the same
+ * `ReceiptDialog` a cashier sees after a sale. `#pos-receipt` is the element the receipt prints
+ * itself from, so waiting for it is waiting for the paper, not for the dialog frame.
+ */
+async function capturePosReceipt(
+  browser: import("@playwright/test").Browser,
+  base: Base,
+  sale: { itemName: string }
+) {
+  const { account, organization } = base
+  for (const locale of LOCALES) {
+    const copyFor = copyLocale("pos-sale", locale)
+    for (const scheme of SCHEMES) {
+      for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
+        const context = await browser.newContext({
+          viewport,
+          colorScheme: scheme,
+          reducedMotion: "reduce",
+          locale: locale === "ar" ? "ar" : "en-US",
+        })
+        await context.addInitScript(
+          ({ token, lng }) => {
+            localStorage.setItem("accessToken", token)
+            localStorage.setItem("i18nextLng", lng)
+          },
+          { token: account.accessToken, lng: locale }
+        )
+        const page = await context.newPage()
+        await page.goto(`${WEB_URL}/organization/${organization.id}/pos-sales`, {
+          waitUntil: "load",
+        })
+        // Reprint is the same dialog the cashier sees when a sale completes, reached from the
+        // history so the capture does not depend on the cashier flow staying unchanged.
+        await page
+          .getByRole("button", { name: copyFor("ui.history.reprint") })
+          .first()
+          .click()
+        const receipt = page.locator("#pos-receipt")
+        await expect(receipt).toBeVisible({ timeout: READY_TIMEOUT_MS })
+        // The line the sale was rung up with: a receipt that rendered empty would otherwise be a
+        // picture of a heading, and the artifact would look complete.
+        await expect(
+          receipt.getByText(sale.itemName, { exact: false }).first()
+        ).toBeVisible({ timeout: READY_TIMEOUT_MS })
+        await receipt.scrollIntoViewIfNeeded()
+        await page.waitForTimeout(400)
+        const file = `${locale}-${scheme}-${viewportName}-${EXTRA_CAPTURES.posReceipt.screen}.png`
+        await page.screenshot({ path: resolve(OUT, file) })
+        const { size } = await stat(resolve(OUT, file))
+        shots.push({
+          file,
+          screen: EXTRA_CAPTURES.posReceipt.screen,
+          locale,
+          scheme,
+          viewport: viewportName,
+          bytes: size,
+        })
+        console.log(
+          `captured ${locale} ${scheme} ${viewportName} pos-receipt (${size} bytes)`
+        )
+        await context.close()
+      }
+    }
+  }
+}
+
 async function captureModulesBlocked(
   browser: import("@playwright/test").Browser,
   base: Base
@@ -1012,6 +1082,23 @@ async function capturePerformanceEditDialogs(
   }
 }
 
+test("capture the tenant app: POS receipt", async () => {
+  test.setTimeout(GROUP_TIMEOUT_MS)
+  await mkdir(OUT, { recursive: true })
+  const base = await arrangeBase()
+  // The sale is seeded through the API on the fresh organization: the receipt needs a sale, not a
+  // cashier, and the POS screen's own flow is covered by the e2e specs.
+  const sale = await seedCompletedPosSale(
+    base.api,
+    base.account,
+    base.organization.id
+  )
+  const browser = await chromium.launch()
+  await capturePosReceipt(browser, base, sale)
+  await browser.close()
+  await base.api.dispose()
+})
+
 test("capture the tenant app: performance edit dialogs", async () => {
   test.setTimeout(GROUP_TIMEOUT_MS)
   await mkdir(OUT, { recursive: true })
@@ -1132,6 +1219,105 @@ test("capture the tenant app: performance transition actions", async () => {
   await base.api.dispose()
 })
 
+
+/**
+ * #1425 (#1477): the draft leave-request and expense-claim details. The
+ * fix is the header Submit action on a draft (new on leave detail,
+ * create-or-update on expense detail), so each detail is opened on a
+ * seeded DRAFT record and the shot is only taken once the Draft status
+ * and both Submit and Cancel buttons are visible — a header without the
+ * action fails here instead of photographing the bug. Its own group,
+ * like the performance captures.
+ */
+async function captureDraftSubmitDetails(
+  browser: import("@playwright/test").Browser,
+  base: Base
+) {
+  const { api, account, organization } = base
+  const seed = await seedDraftLeaveAndExpense(api, account, organization.id)
+  const step = STEP_TIMEOUT_MS
+  const screens = [
+    {
+      extra: EXTRA_CAPTURES.leaveRequestDetailDraft,
+      namespace: "leave",
+      draftKey: "labels.requestStatuses.DRAFT",
+      path: `/organization/${organization.id}/hr/leave/${seed.leaveRequestId}`,
+    },
+    {
+      extra: EXTRA_CAPTURES.expenseClaimDetailDraft,
+      namespace: "expenses",
+      draftKey: "labels.claimStatuses.DRAFT",
+      path: `/organization/${organization.id}/hr/expenses/${seed.expenseClaimId}`,
+    },
+  ] as const
+  for (const locale of LOCALES) {
+    for (const scheme of SCHEMES) {
+      for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
+        const where = `${locale} ${scheme} ${viewportName}`
+        const context = await browser.newContext({
+          viewport,
+          colorScheme: scheme,
+          reducedMotion: "reduce",
+          locale: locale === "ar" ? "ar" : "en-US",
+        })
+        await context.addInitScript(
+          ({ token, lng }) => {
+            localStorage.setItem("accessToken", token)
+            localStorage.setItem("i18nextLng", lng)
+          },
+          { token: account.accessToken, lng: locale }
+        )
+        const page = await context.newPage()
+        for (const { extra, namespace, draftKey, path } of screens) {
+          const copyFor = copyLocale(namespace, locale)
+          console.log(`draft submit details ${where}: ${extra.screen}`)
+          await page.goto(`${WEB_URL}${path}`, { waitUntil: "load" })
+          await expect(
+            page.getByText(copyFor(draftKey), { exact: true }).first()
+          ).toBeVisible({ timeout: step })
+          const submit = page.getByRole("button", {
+            name: copyFor("actions.submit"),
+            exact: true,
+          })
+          await expect(submit).toBeVisible({ timeout: step })
+          await expect(
+            page.getByRole("button", {
+              name: copyFor("actions.cancel"),
+              exact: true,
+            })
+          ).toBeVisible({ timeout: step })
+          await submit.scrollIntoViewIfNeeded({ timeout: step })
+          await page.waitForTimeout(400)
+          const file = `${locale}-${scheme}-${viewportName}-${extra.screen}.png`
+          await page.screenshot({ path: resolve(OUT, file) })
+          const { size } = await stat(resolve(OUT, file))
+          shots.push({
+            file,
+            screen: extra.screen,
+            locale,
+            scheme,
+            viewport: viewportName,
+            bytes: size,
+          })
+          console.log(
+            `captured ${locale} ${scheme} ${viewportName} ${extra.screen} (${size} bytes)`
+          )
+        }
+        await context.close()
+      }
+    }
+  }
+}
+
+test("capture the tenant app: draft leave and expense submit actions", async () => {
+  test.setTimeout(GROUP_TIMEOUT_MS)
+  await mkdir(OUT, { recursive: true })
+  const base = await arrangeBase()
+  const browser = await chromium.launch()
+  await captureDraftSubmitDetails(browser, base)
+  await browser.close()
+  await base.api.dispose()
+})
 
 /**
  * Last, so it lists whatever the groups above actually produced. A group that failed names itself
