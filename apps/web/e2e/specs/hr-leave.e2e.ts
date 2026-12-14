@@ -496,7 +496,15 @@ test.describe("hr leave (real browser, real API, real database)", () => {
       .getByRole("option", { name: leaveType.nameEn })
       .first()
       .click()
-    await dialog.getByLabel(t("fields.employeeId.label")).fill(employee.id)
+    // Employee is a picker (#1478), not a raw UUID input: open it and
+    // choose the employee by name (option portaled to document.body).
+    await dialog.getByLabel(t("fields.employeeId.label")).click()
+    await memberPage
+      .getByRole("option", {
+        name: `${employee.firstNameEn} ${employee.lastNameEn}`,
+      })
+      .first()
+      .click()
     await dialog.getByLabel(t("fields.startDate.label")).fill("2026-12-07")
     await dialog.getByLabel(t("fields.endDate.label")).fill("2026-12-08")
     await dialog.getByLabel(t("fields.reason.label")).fill("Family trip")
@@ -605,7 +613,13 @@ test.describe("hr leave (real browser, real API, real database)", () => {
       .getByRole("option", { name: leaveType.nameEn })
       .first()
       .click()
-    await dialog.getByLabel(t("fields.employeeId.label")).fill(employee.id)
+    await dialog.getByLabel(t("fields.employeeId.label")).click()
+    await page
+      .getByRole("option", {
+        name: `${employee.firstNameEn} ${employee.lastNameEn}`,
+      })
+      .first()
+      .click()
     await dialog.getByLabel(t("fields.startDate.label")).fill("2026-12-08")
     await dialog.getByLabel(t("fields.endDate.label")).fill("2026-12-09")
     await dialog.getByLabel(t("fields.reason.label")).fill("Overlap")

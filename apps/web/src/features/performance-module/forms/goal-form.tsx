@@ -38,6 +38,8 @@ export type GoalFormProps = {
   cycleCombobox: AsyncComboboxCopy
   /** Edit forms: the already-selected cycle, so its name shows before the list loads. */
   cycleInitialOption?: ComboboxOption | null
+  employeeSource: AsyncOptionsSource
+  employeeCombobox: AsyncComboboxCopy
   onSubmit: (values: GoalFormValues) => void
   isPending: boolean
   /** Already localized. Shown in the form-level alert. */
@@ -51,6 +53,8 @@ export function GoalForm({
   cycleSource,
   cycleCombobox,
   cycleInitialOption,
+  employeeSource,
+  employeeCombobox,
   onSubmit,
   isPending,
   errorMessage,
@@ -81,11 +85,14 @@ export function GoalForm({
           disabled={isPending}
           placeholder={copy.cycle.placeholder}
         />
-        <InputField
+        <AsyncComboboxField
           control={form.control}
           name="employeeId"
           copy={copy.employee}
+          comboboxCopy={employeeCombobox}
+          source={employeeSource}
           disabled={isPending}
+          placeholder={copy.employee.placeholder}
         />
         <InputField
           control={form.control}

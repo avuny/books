@@ -73,7 +73,6 @@ const STEP_TIMEOUT_MS = 30_000
  * the location list lives under one.
  */
 
-
 /**
  * Routes this app owns that the artifact deliberately does not photograph, as path prefixes, each
  * with the reason there is no picture. A route that is neither captured above nor listed here is a
@@ -442,6 +441,177 @@ async function captureAdjustmentDialog(
 }
 
 /**
+ * #1519 (P4): the shared calculator on the counted-quantity field of the real adjustment form.
+ *
+ * Two pictures per combo: the calculator open with an expression in it, and the field after Apply.
+ * The second one is asserted, not assumed - the run fails unless the input holds the result the
+ * calculator previewed - so the artifact cannot show a control that renders but writes nothing.
+ *
+ * The row has to have an item before its fields accept input: `LineItems` disables every custom
+ * field until an item is chosen (#1523 first run: the trigger resolved, with the right accessible
+ * name, and never became enabled). So this walks the same warehouse and item pickers the batch
+ * footer does, then clears the seeded "0" before keying, so the expression in the picture is the
+ * one the assertions name.
+ *
+ * One locale and one viewport per call, so a stuck combo costs two schemes rather than every image
+ * in the set. Every action carries its own timeout and every step logs before it runs.
+ */
+async function captureAdjustmentCalculator(
+  browser: import("@playwright/test").Browser,
+  base: Base,
+  inventory: Inventory,
+  target: { locale: (typeof LOCALES)[number]; viewportName: string }
+) {
+  const { account, organization } = base
+  const { itemName, warehouseName } = inventory.adjustment
+  const { locale, viewportName } = target
+  const viewport = VIEWPORTS[viewportName as keyof typeof VIEWPORTS]
+  const copyFor = copyLocale("inventory-adjustment", locale)
+  const step = STEP_TIMEOUT_MS
+
+  for (const scheme of SCHEMES) {
+    const log = (message: string) =>
+      console.log(`[calculator ${locale} ${scheme} ${viewportName}] ${message}`)
+
+    const context = await browser.newContext({
+      viewport,
+      colorScheme: scheme,
+      reducedMotion: "reduce",
+      locale: locale === "ar" ? "ar" : "en-US",
+    })
+    await context.addInitScript(
+      ({ token, lng }) => {
+        localStorage.setItem("accessToken", token)
+        localStorage.setItem("i18nextLng", lng)
+      },
+      { token: account.accessToken, lng: locale }
+    )
+    const page = await context.newPage()
+    log("open the adjustments list")
+    await page.goto(
+      `${WEB_URL}/organization/${organization.id}/inventory-adjustments`,
+      { waitUntil: "load", timeout: step }
+    )
+    await page
+      .getByRole("button", { name: copyFor("list.newButton") })
+      .click({ timeout: step })
+    const dialog = page.getByRole("dialog")
+    await expect(dialog).toBeVisible({ timeout: step })
+
+    log("pick the warehouse")
+    const warehouseSelect = dialog.locator('[id="warehouseId"]')
+    await warehouseSelect.click({ timeout: step })
+    await page
+      .getByRole("option", { name: warehouseName })
+      .first()
+      .click({ timeout: step })
+    await expect(warehouseSelect).toContainText(warehouseName, {
+      timeout: step,
+    })
+
+    log("pick the item, which enables the row")
+    const itemSearch = dialog.getByRole("combobox", {
+      name: copyFor("fields.item"),
+    })
+    await itemSearch.click({ timeout: step })
+    await itemSearch.fill(itemName, { timeout: step })
+    await page
+      .getByRole("option", { name: itemName })
+      .first()
+      .click({ timeout: step })
+
+    log("open the calculator from the field trigger")
+    // The line renders twice, once for the desktop row and once for the phone card, so the same
+    // field and its trigger exist in the DOM twice and only one of them is on screen (#1523:
+    // "getByRole('button', { name: 'Calculator' }) resolved to 2 elements").
+    const trigger = page
+      .getByRole("button", { name: copyFor("calculator.title") })
+      .filter({ visible: true })
+      .first()
+    await expect(trigger).toBeEnabled({ timeout: step })
+    await trigger.click({ timeout: step })
+    const panel = page
+      .getByRole("group", { name: copyFor("calculator.title") })
+      .filter({ visible: true })
+      .first()
+    await expect(panel).toBeVisible({ timeout: step })
+    const expression = panel.getByRole("textbox", {
+      name: copyFor("calculator.expressionLabel"),
+    })
+    await expect(expression).toBeVisible({ timeout: step })
+
+    // No Clear: the field seeds 0 and the first digit must replace it, so keying 12*3 straight
+    // into the seeded zero is also the assertion that 05 cannot happen (#1529).
+    log("key 12*3 into the seeded zero")
+    for (const digit of ["1", "2"]) {
+      await panel
+        .getByRole("button", { name: digit, exact: true })
+        .click({ timeout: step })
+    }
+    await panel
+      .getByRole("button", { name: copyFor("calculator.keys.multiply") })
+      .click({ timeout: step })
+    await panel
+      .getByRole("button", { name: "3", exact: true })
+      .click({ timeout: step })
+
+    await expect(expression).toHaveText("12*3", { timeout: step })
+    // No raw translation key may reach a user, whatever the build did (#1529).
+    await expect(panel).not.toContainText("calculator.", { timeout: step })
+    await expect(
+      panel.getByRole("status", { name: copyFor("calculator.resultLabel") })
+    ).toHaveText("36", { timeout: step })
+    await page.waitForTimeout(400)
+
+    log("shoot the open calculator")
+    const openFile = `${locale}-${scheme}-${viewportName}-${EXTRA_CAPTURES.inventoryAdjustmentCalculator.screen}.png`
+    await page.screenshot({
+      path: resolve(OUT, openFile),
+      timeout: step,
+      animations: "disabled",
+    })
+    const openSize = (await stat(resolve(OUT, openFile))).size
+    shots.push({
+      file: openFile,
+      screen: EXTRA_CAPTURES.inventoryAdjustmentCalculator.screen,
+      locale,
+      scheme,
+      viewport: viewportName,
+      bytes: openSize,
+    })
+
+    log("apply and shoot the field")
+    await panel
+      .getByRole("button", { name: copyFor("calculator.apply") })
+      .click({ timeout: step })
+    const countedInput = page
+      .locator('input[id="lines.0.countedQuantity"]')
+      .filter({ visible: true })
+      .first()
+    await expect(countedInput).toHaveValue("36", { timeout: step })
+    await page.waitForTimeout(200)
+
+    const appliedFile = `${locale}-${scheme}-${viewportName}-${EXTRA_CAPTURES.inventoryAdjustmentCalculatorApplied.screen}.png`
+    await page.screenshot({
+      path: resolve(OUT, appliedFile),
+      timeout: step,
+      animations: "disabled",
+    })
+    const appliedSize = (await stat(resolve(OUT, appliedFile))).size
+    shots.push({
+      file: appliedFile,
+      screen: EXTRA_CAPTURES.inventoryAdjustmentCalculatorApplied.screen,
+      locale,
+      scheme,
+      viewport: viewportName,
+      bytes: appliedSize,
+    })
+    log(`captured (${openSize} / ${appliedSize} bytes)`)
+    await context.close()
+  }
+}
+
+/**
  * #1261: the row footer with a batch-tracked item chosen and no batch picked.
  *
  * The dialog capture above photographs the empty form, where `stockSnapshots` is empty and the
@@ -595,9 +765,12 @@ async function capturePosReceipt(
           { token: account.accessToken, lng: locale }
         )
         const page = await context.newPage()
-        await page.goto(`${WEB_URL}/organization/${organization.id}/pos-sales`, {
-          waitUntil: "load",
-        })
+        await page.goto(
+          `${WEB_URL}/organization/${organization.id}/pos-sales`,
+          {
+            waitUntil: "load",
+          }
+        )
         // Reprint is the same dialog the cashier sees when a sale completes, reached from the
         // history so the capture does not depend on the cashier flow staying unchanged.
         await page
@@ -899,6 +1072,28 @@ test("capture the tenant app: adjustment batch footer", async () => {
   await browser.close()
   await base.api.dispose()
 })
+
+// #1519 (P4): its own group, like the batch footer above, because it opens a dialog, opens a
+// popover inside it and clicks a keypad per combo - a walk that does not belong in the operations
+// group's budget. Split one test per locale and viewport: two schemes each, so a combo that hangs
+// costs two images and names its step, instead of taking the whole set down as a bare timeout.
+for (const locale of LOCALES) {
+  for (const viewportName of Object.keys(VIEWPORTS)) {
+    test(`capture the tenant app: adjustment calculator (${locale} ${viewportName})`, async () => {
+      test.setTimeout(GROUP_TIMEOUT_MS)
+      await mkdir(OUT, { recursive: true })
+      const base = await arrangeBase()
+      const inventory = await arrangeInventory(base)
+      const browser = await chromium.launch()
+      await captureAdjustmentCalculator(browser, base, inventory, {
+        locale,
+        viewportName,
+      })
+      await browser.close()
+      await base.api.dispose()
+    })
+  }
+}
 
 test("capture the tenant app: documents", async () => {
   test.setTimeout(GROUP_TIMEOUT_MS)
@@ -1410,7 +1605,6 @@ test("capture the tenant app: performance transition actions", async () => {
   await base.api.dispose()
 })
 
-
 /**
  * #1425 (#1477): the draft leave-request and expense-claim details. The
  * fix is the header Submit action on a draft (new on leave detail,
@@ -1506,6 +1700,90 @@ test("capture the tenant app: draft leave and expense submit actions", async () 
   const base = await arrangeBase()
   const browser = await chromium.launch()
   await captureDraftSubmitDetails(browser, base)
+  await browser.close()
+  await base.api.dispose()
+})
+
+/**
+ * #1478: the New review dialog with the Employee picker open. The field
+ * used to be a plain text input bound to a UUID schema, so a real name
+ * came back "Invalid UUID" and no employee-options request was ever made.
+ * The shot is taken only once the seeded active employee is a visible
+ * option in the open list, so a dialog without a working picker fails
+ * here instead of photographing the bug.
+ */
+async function capturePerformanceReviewCreateDialog(
+  browser: import("@playwright/test").Browser,
+  base: Base
+) {
+  const { api, account, organization } = base
+  const seed = await seedPerformanceDialogs(api, account, organization.id)
+  const step = STEP_TIMEOUT_MS
+  const extra = EXTRA_CAPTURES.performanceReviewCreateDialog
+  for (const locale of LOCALES) {
+    const copyFor = copyLocale("performance", locale)
+    for (const scheme of SCHEMES) {
+      for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
+        const where = `${locale} ${scheme} ${viewportName}`
+        const context = await browser.newContext({
+          viewport,
+          colorScheme: scheme,
+          reducedMotion: "reduce",
+          locale: locale === "ar" ? "ar" : "en-US",
+        })
+        await context.addInitScript(
+          ({ token, lng }) => {
+            localStorage.setItem("accessToken", token)
+            localStorage.setItem("i18nextLng", lng)
+          },
+          { token: account.accessToken, lng: locale }
+        )
+        const page = await context.newPage()
+        console.log(`performance create dialog ${where}: ${extra.screen}`)
+        await page.goto(
+          `${WEB_URL}/organization/${organization.id}/hr/reviews`,
+          { waitUntil: "load" }
+        )
+        await page
+          .getByRole("button", { name: copyFor("actions.create"), exact: true })
+          .first()
+          .click({ timeout: step })
+        const dialog = page.getByRole("dialog")
+        await expect(dialog).toBeVisible({ timeout: step })
+        await expect(
+          dialog.getByText(copyFor("review.create.title"), { exact: true }).first()
+        ).toBeVisible({ timeout: step })
+        await dialog.locator('[id="employeeId"]').click({ timeout: step })
+        await expect(
+          page.getByRole("option", { name: seed.employeeName })
+        ).toBeVisible({ timeout: step })
+        await page.waitForTimeout(400)
+        const file = `${locale}-${scheme}-${viewportName}-${extra.screen}.png`
+        await page.screenshot({ path: resolve(OUT, file) })
+        const { size } = await stat(resolve(OUT, file))
+        shots.push({
+          file,
+          screen: extra.screen,
+          locale,
+          scheme,
+          viewport: viewportName,
+          bytes: size,
+        })
+        console.log(
+          `captured ${locale} ${scheme} ${viewportName} ${extra.screen} (${size} bytes)`
+        )
+        await context.close()
+      }
+    }
+  }
+}
+
+test("capture the tenant app: performance review create dialog", async () => {
+  test.setTimeout(GROUP_TIMEOUT_MS)
+  await mkdir(OUT, { recursive: true })
+  const base = await arrangeBase()
+  const browser = await chromium.launch()
+  await capturePerformanceReviewCreateDialog(browser, base)
   await browser.close()
   await base.api.dispose()
 })

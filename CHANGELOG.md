@@ -4,6 +4,7 @@
 
 ### Fixed
 
+- Assembly: the New bill of materials form labels every component and cost line control, and its unit and cost-type selects read "Select unit" / "Select cost type" instead of showing the field label where a value belongs, so a line no longer reads as three unlabelled boxes and a dropdown that was already answered (#1541).
 - Business Applications P5 (#736) workspace resolution: modes resolve by their stable key, so an `access:mode` grant made in the role editor opens the workspace mode (it previously checked the mode row id and only wildcard/owner grants worked); retired modes are never offered; the multi-application union is deterministic (primary first, shared modes and destinations deduplicated); a fallback is reported when the primary default is unavailable even if no mode was requested; destinations and widgets honour catalog status, per-platform readiness (`platform=web|mobile` on `GET /organizations/{orgId}/workspace`) and required features; a plan-locked destination is shown locked with its module and cheapest including plan, mirroring navigation; a pinned version is verified published on read.
 
 ## [0.7.0] - 2026-12-14

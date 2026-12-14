@@ -10,26 +10,15 @@ import {
 import { trans } from "../../../intl/i18next.js"
 import { requirePermission as defaultRequirePermission } from "../../role/role.middleware.js"
 import { honoPath, jsonError, jsonOk } from "../../shared/route-helpers.js"
-import { inventoryAdjustmentErrorsHttpMap as errors } from "../inventory-adjustment.errors.js"
-import { roleErrorsHttpMap } from "../../role/index.js"
+import { inventoryAdjustmentErrorMap as errorMap } from "../inventory-adjustment.error-map.js"
 import type { RouteDeps } from "./module-routes.types.js"
 
-const rawErrorMap = {
-  ROLE_PERMISSION_DENIED: roleErrorsHttpMap.ROLE_PERMISSION_DENIED,
-  INVENTORY_ADJUSTMENT_NOT_FOUND: errors.INVENTORY_ADJUSTMENT_NOT_FOUND,
-  INVENTORY_ADJUSTMENT_ALREADY_CONFIRMED: errors.INVENTORY_ADJUSTMENT_ALREADY_CONFIRMED,
-  INVENTORY_ADJUSTMENT_ALREADY_CANCELLED: errors.INVENTORY_ADJUSTMENT_ALREADY_CANCELLED,
-  INVENTORY_ADJUSTMENT_STALE_COUNT: errors.INVENTORY_ADJUSTMENT_STALE_COUNT,
-  INVENTORY_ADJUSTMENT_REASON_INACTIVE: errors.INVENTORY_ADJUSTMENT_REASON_INACTIVE,
-  INVENTORY_ADJUSTMENT_NO_LINES: errors.INVENTORY_ADJUSTMENT_NO_LINES,
-  INVENTORY_ADJUSTMENT_NO_DIFFERENCE: errors.INVENTORY_ADJUSTMENT_NO_DIFFERENCE,
-  INVENTORY_ADJUSTMENT_DIRECTION_MISMATCH: errors.INVENTORY_ADJUSTMENT_DIRECTION_MISMATCH,
-  INVENTORY_ADJUSTMENT_INSUFFICIENT_STOCK: errors.INVENTORY_ADJUSTMENT_INSUFFICIENT_STOCK,
-  INVENTORY_ADJUSTMENT_RESERVATION_VIOLATION: errors.INVENTORY_ADJUSTMENT_RESERVATION_VIOLATION,
-  INVENTORY_ADJUSTMENT_COST_NOT_DETERMINABLE: errors.INVENTORY_ADJUSTMENT_COST_NOT_DETERMINABLE,
-} as const
-
-const errorMap = rawErrorMap as unknown as Record<Code | RoleErrorCode, (typeof rawErrorMap)[keyof typeof rawErrorMap]>
+// The complete module error map, not a route-local subset: confirm can return codes the
+// old local map omitted (INVENTORY_ADJUSTMENT_COST_REQUIRED, INVENTORY_ADJUSTMENT_JOURNAL_FAILED),
+// and the `as unknown as Record<...>` cast asserted completeness, so the omission surfaced
+// only as a generic 500 at runtime (#1473). The module map is built from a
+// `satisfies Record<InventoryAdjustmentErrorCode, ErrorMeta>` table, so a missing code is
+// a compile error there instead.
 
 export const confirmInventoryAdjustmentRoute = ({
   service,
@@ -68,6 +57,8 @@ export const confirmInventoryAdjustmentRoute = ({
         Code.INVENTORY_ADJUSTMENT_INSUFFICIENT_STOCK,
         Code.INVENTORY_ADJUSTMENT_RESERVATION_VIOLATION,
         Code.INVENTORY_ADJUSTMENT_COST_NOT_DETERMINABLE,
+        Code.INVENTORY_ADJUSTMENT_COST_REQUIRED,
+        Code.INVENTORY_ADJUSTMENT_JOURNAL_FAILED,
       ]),
       ...globalErrorResponses,
     },

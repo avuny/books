@@ -134,6 +134,13 @@ export const SCREENS: CaptureScreen[] = [
     ready: "h1",
   },
   {
+    // The create form, not just the list: #1541 is a change to the component line controls, and the list screen
+    // would photograph none of it.
+    slug: "boms-new",
+    path: ({ orgId }) => `/organization/${orgId}/boms/new`,
+    ready: "h1",
+  },
+  {
     slug: "assembly-orders",
     path: ({ orgId }) => `/organization/${orgId}/assembly-orders`,
     ready: "h1",
@@ -227,6 +234,7 @@ export const GROUP_SCREENS = {
     "purchase-orders",
     "sales-orders",
     "boms",
+    "boms-new",
     "assembly-orders",
     "assembly-cost-types",
   ],
@@ -252,6 +260,18 @@ export const EXTRA_CAPTURES = {
   // "System quantity" label, the pair is the comparison #994 is about.
   inventoryAdjustmentDialogBatchRequired: {
     screen: "inventory-adjustment-dialog-batch-required",
+    combos: ALL_COMBOS,
+  },
+  // #1519 (P4): the shared calculator opened on the adjustment's counted-quantity field, and the
+  // same field after Apply. The first picture is the affordance and the expression, the second is
+  // the value the calculator actually wrote into the form, so a reviewer sees both the control and
+  // its result rather than a component in isolation.
+  inventoryAdjustmentCalculator: {
+    screen: "inventory-adjustment-calculator",
+    combos: ALL_COMBOS,
+  },
+  inventoryAdjustmentCalculatorApplied: {
+    screen: "inventory-adjustment-calculator-applied",
     combos: ALL_COMBOS,
   },
   // #1352: the three performance edit dialogs, opened on seeded records
@@ -299,6 +319,13 @@ export const EXTRA_CAPTURES = {
   },
   expenseClaimDetailDraft: {
     screen: "expense-claim-detail-draft",
+    combos: ALL_COMBOS,
+  },
+  // #1478: the New review dialog with the Employee picker open on the
+  // seeded active employee — before the fix this field was a plain text
+  // input that rejected a real name as Invalid UUID.
+  performanceReviewCreateDialog: {
+    screen: "performance-review-create-dialog",
     combos: ALL_COMBOS,
   },
   dashboardOwner: { screen: "dashboard-owner", combos: DESKTOP_COMBOS },
