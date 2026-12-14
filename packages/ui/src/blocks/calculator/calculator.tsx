@@ -158,9 +158,11 @@ export function Calculator({
   const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
     if (disabled) return
 
-    // A keydown that starts on a button belongs to that button: Enter must activate it (Apply
+    // Enter belongs to the focused button when there is one: it must activate that button (Apply
     // applies once through its own click, Cancel cancels, a digit inserts), rather than being
-    // swallowed by the panel and turned into Apply (agent-007's ask 7696914828 on #1522).
+    // swallowed by the panel and turned into Apply (agent-007's ask 7696914828 on #1522). Every
+    // other key stays with the panel, because a focused keypad button claims only Enter and Space,
+    // so guarding Backspace, Delete or the characters would drop them (#1522 review, 7714196458).
     const target = event.target as HTMLElement | null
     const onButton = Boolean(target?.closest("button"))
 
@@ -180,20 +182,16 @@ export function Calculator({
     }
 
     if (event.key === "Backspace") {
-      if (onButton) return
       event.preventDefault()
       backspace()
       return
     }
 
     if (event.key === "Delete") {
-      if (onButton) return
       event.preventDefault()
       clear()
       return
     }
-
-    if (onButton) return
 
     const isKey = /^[0-9.+\-*/()]$/.test(event.key) && event.key.length === 1
     if (isKey) {

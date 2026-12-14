@@ -168,6 +168,23 @@ describe("Calculator", () => {
     expect(onApply).toHaveBeenCalledWith("16")
   })
 
+  it("keeps Backspace, Delete and typed characters working while a keypad button has focus", async () => {
+    const user = userEvent.setup()
+    renderCalculator({ initialExpression: "12" })
+
+    screen.getByRole("button", { name: "5" }).focus()
+    await user.keyboard("{Backspace}")
+    expect(expression()).toHaveTextContent("1")
+
+    screen.getByRole("button", { name: "5" }).focus()
+    await user.keyboard("5")
+    expect(expression()).toHaveTextContent("15")
+
+    screen.getByRole("button", { name: "5" }).focus()
+    await user.keyboard("{Delete}")
+    expect(expression()).not.toHaveTextContent("1")
+  })
+
   it("disables every keypad button when the panel is disabled", () => {
     renderCalculator({ initialExpression: "1+1", disabled: true })
     for (const button of screen.getAllByRole("button")) {
