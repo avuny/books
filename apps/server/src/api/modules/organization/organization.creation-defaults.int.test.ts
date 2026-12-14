@@ -126,4 +126,17 @@ describe("organization creation consumes the new-organization defaults (integrat
     ).toHaveLength(0)
     expect(await snapshotOf(org.id), "the fallback path still owes the organization a snapshot").toBeDefined()
   })
+
+  it("starts nothing when no admin has saved the setting, so #1039 keeps holding", async () => {
+    // No row at all: this is the state of every environment until an admin saves one, and it has to
+    // stay byte-identical to the behaviour before #1089. `loadNewOrgDefaults` answers with the
+    // starter plan in that case, and consuming that answer would subscribe organizations to a plan
+    // even where no plan carries the default flag.
+    await db.delete(platformSettings).where(eq(platformSettings.key, NEW_ORG_DEFAULTS_SETTING_KEY))
+    const owner = await createUser(t.app)
+    const org = await createOrganization(owner)
+
+    expect(await subscriptionsOf(org.id), "an unsaved setting changes nothing").toHaveLength(0)
+    expect(await snapshotOf(org.id)).toBeDefined()
+  })
 })

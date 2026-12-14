@@ -1,10 +1,11 @@
 import { ok, fail } from "@avuny/utils"
 import {
   loadNewOrgDefaults,
+  NEW_ORG_DEFAULTS_SETTING_KEY,
   recomputeEntitlements,
   startSubscription,
 } from "@avuny/entitlements"
-import { eq, plans, type Tx } from "@avuny/db"
+import { eq, plans, platformSettings, type Tx } from "@avuny/db"
 import {
   ActivityLogAction,
   OrganizationErrorCode as Err,
@@ -46,15 +47,27 @@ const clamp = (n: number, min: number, max: number) =>
 
 /**
  * Subscribe a new organization on the platform's configured default plan, with the configured trial
- * length (#1089). Returns false when nothing was started - no plan configured, a plan code that no
- * plan carries, or a plan that cannot be subscribed to - so the caller can fall back to the
- * behaviour creation had before this: resolve whatever plan is flagged `metadata.defaultForNewOrgs`.
+ * length (#1089). Returns false when nothing was started, and the caller then falls back to exactly
+ * what creation did before this change: resolve whatever plan is flagged
+ * `metadata.defaultForNewOrgs`.
+ *
+ * **The fallback is also the answer when no admin has saved the setting.** `loadNewOrgDefaults`
+ * answers with `DEFAULT_NEW_ORG_DEFAULTS` - the starter plan, mirroring today's behaviour - when no
+ * row exists, so consuming it unconditionally would subscribe every organization to the starter
+ * plan even in an environment where no plan carries the flag, and #1039's invariant (no flagged
+ * plan means a new organization is locked out of every switchable module) would silently stop
+ * holding. So the row's existence is the switch: no row, no change from today.
  *
  * The snapshot is written by the subscription path itself (`trial_started` or
  * `subscription_created`), which is why this runs before the recompute below rather than after it:
  * a snapshot written first would describe the fallback plan, not the subscription.
  */
 const startDefaultSubscription = async (tx: Tx, orgId: string) => {
+  const [configured] = await tx
+    .select({ key: platformSettings.key })
+    .from(platformSettings)
+    .where(eq(platformSettings.key, NEW_ORG_DEFAULTS_SETTING_KEY))
+  if (!configured) return false
   const defaults = await loadNewOrgDefaults(tx)
   if (!defaults.defaultPlanCode) return false
   const [plan] = await tx
