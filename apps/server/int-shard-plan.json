@@ -70,6 +70,7 @@
     "src/api/modules/expenses/expenses.routes.int.test.ts": 101.3,
     "src/api/modules/geo/__tests__/geo.repository.int.test.ts": 0.8,
     "src/api/modules/import-natural-keys.int.test.ts": 8.1,
+    "src/api/modules/inventory-adjustment/inventory-adjustment.confirm-cost-required.int.test.ts": 10.2,
     "src/api/modules/inventory-adjustment/inventory-adjustment.costing.int.test.ts": 7.2,
     "src/api/modules/inventory-adjustment/inventory-adjustment.repository.int.test.ts": 5.5,
     "src/api/modules/inventory-adjustment/inventory-adjustment.unit-resolution.int.test.ts": 5.7,
