@@ -1,6 +1,11 @@
 import { ok, fail } from "@avuny/utils"
-import { recomputeEntitlements } from "@avuny/entitlements"
-import type { Tx } from "@avuny/db"
+import {
+  NEW_ORG_DEFAULTS_SETTING_KEY,
+  recomputeEntitlements,
+  startSubscription,
+} from "@avuny/entitlements"
+import { NewOrgDefaultsSchema } from "@avuny/contracts/entitlement"
+import { eq, plans, platformSettings, type Tx } from "@avuny/db"
 import {
   ActivityLogAction,
   OrganizationErrorCode as Err,
@@ -41,13 +46,65 @@ const clamp = (n: number, min: number, max: number) =>
   Math.min(Math.max(n, min), max)
 
 /**
- * Defaults every new organization gets: inventory defaults, then its first entitlement snapshot
- * (R8: an organization always has one; with no subscription it resolves to Free).
+ * Subscribe a new organization on the platform's configured default plan, with the configured trial
+ * length (#1089). Returns false when nothing was started, and the caller then falls back to exactly
+ * what creation did before this change: resolve whatever plan is flagged
+ * `metadata.defaultForNewOrgs`.
+ *
+ * **The fallback is also the answer when no admin has saved the setting, or saved one that no longer
+ * parses.** `loadNewOrgDefaults` answers with `DEFAULT_NEW_ORG_DEFAULTS` - the starter plan,
+ * mirroring today's behaviour - in both cases, so consuming it unconditionally would subscribe
+ * every organization to the starter plan even in an environment where no plan carries the flag, and
+ * #1039's invariant (no flagged plan means a new organization is locked out of every switchable
+ * module) would silently stop holding. The stored value is parsed here for that reason: a document
+ * that fails the schema is not an admin's decision, it is a corrupt row, and it falls back.
+ *
+ * **A configured trial that cannot be granted starts nothing.** `requireTrial` refuses a subscription
+ * with no trial, so an owner who already used theirs (Q11) falls back to the pre-#1089 behaviour
+ * instead of receiving the configured plan for free and indefinitely - a `created` subscription has
+ * no period end and nothing for the lifecycle sweep (#188) to act on. An admin who saved
+ * `trialDays: 0` still gets a subscription, because that is the intent they stated.
+ *
+ * The snapshot is written by the subscription path itself (`trial_started` or
+ * `subscription_created`), which is why this runs before the recompute below rather than after it:
+ * a snapshot written first would describe the fallback plan, not the subscription.
+ */
+const startDefaultSubscription = async (tx: Tx, orgId: string) => {
+  const [configured] = await tx
+    .select({ value: platformSettings.value })
+    .from(platformSettings)
+    .where(eq(platformSettings.key, NEW_ORG_DEFAULTS_SETTING_KEY))
+  if (!configured) return false
+  const parsed = NewOrgDefaultsSchema.safeParse(configured.value)
+  if (!parsed.success) return false
+  const defaults = parsed.data
+  if (!defaults.defaultPlanCode) return false
+  const [plan] = await tx
+    .select({ id: plans.id })
+    .from(plans)
+    .where(eq(plans.code, defaults.defaultPlanCode))
+  if (!plan) return false
+  const started = await startSubscription(tx, {
+    orgId,
+    planId: plan.id,
+    trialDays: defaults.trialDays,
+    requireTrial: defaults.trialDays > 0,
+    reason: "organization_created",
+  })
+  return started.ok
+}
+
+/**
+ * Defaults every new organization gets: inventory defaults, its subscription on the configured
+ * plan, then its first entitlement snapshot (R8: an organization always has one).
  */
 const seedOrganizationDefaults = async (tx: Tx, orgId: string) => {
   await seedInventoryDefaults(tx, orgId)
   await seedUnitConversionDefaults(tx, orgId)
-  await recomputeEntitlements(tx, orgId, { cause: "organization_created" })
+  const subscribed = await startDefaultSubscription(tx, orgId)
+  if (!subscribed) {
+    await recomputeEntitlements(tx, orgId, { cause: "organization_created" })
+  }
 }
 
 /* ---------- service ---------- */

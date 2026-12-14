@@ -32,6 +32,7 @@ export type StartResult =
         | "ORG_NOT_FOUND"
         | "ALREADY_SUBSCRIBED"
         | "TRANSITION_FAILED"
+        | "TRIAL_NOT_ELIGIBLE"
     }
 
 /**
@@ -70,6 +71,24 @@ export interface StartOptions {
   now?: Date
   /** Set false to start without a trial even when the organization is eligible. */
   allowTrial?: boolean
+  /**
+   * Trial length in days, overriding the plan's own `trialDays`.
+   *
+   * The creation path passes the platform's configured new-organization length (#1089), because
+   * `NewOrgDefaults.trialDays` is documented as "days of trial a new organization gets" and the
+   * admin screen that sets it has to mean something. An explicit purchase passes nothing, so the
+   * plan's own number governs there. 0 means no trial, the same as the setting does.
+   */
+  trialDays?: number
+  /**
+   * Refuse to start at all when a trial was asked for and the organization cannot get one - the
+   * owner already used their trial on another organization (Q11), or this organization did. Used by
+   * the creation path (#1089): a subscription with no trial has no period end and nothing for the
+   * lifecycle sweep (#188) to act on, so starting one on a paid plan would hand out the plan for
+   * free and indefinitely. Callers that are selling a subscription leave this false and get a
+   * non-trial subscription as before.
+   */
+  requireTrial?: boolean
   /** Admin back office writes the reason into the snapshot audit (R22). */
   reason?: string
 }
@@ -113,11 +132,14 @@ export async function startSubscription(
     )
   if (live) return { ok: false, code: "ALREADY_SUBSCRIBED" }
 
-  const trial =
-    (o.allowTrial ?? true) &&
-    plan.trialDays > 0 &&
-    !org.trialUsedAt &&
-    !(await ownerHadTrial(tx, o.orgId))
+  const trialDays = o.trialDays ?? plan.trialDays
+  const eligibleForTrial = trialDays > 0 && !org.trialUsedAt && !(await ownerHadTrial(tx, o.orgId))
+  // Asked for a trial, cannot have one: start nothing rather than start a subscription that never
+  // ends. Checked before the writes below so no row, snapshot or audit entry is left behind.
+  if (o.requireTrial === true && trialDays > 0 && !eligibleForTrial) {
+    return { ok: false, code: "TRIAL_NOT_ELIGIBLE" }
+  }
+  const trial = (o.allowTrial ?? true) && eligibleForTrial
   // Everything below writes. Run it in its own unit so a failure leaves nothing behind (#860):
   // on a caller's transaction this is a savepoint, so the caller's own writes (and the organization
   // lock taken above) stay in place; on a bare connection it is a real transaction. A failed trial
@@ -137,7 +159,7 @@ export async function startSubscription(
         .returning({ id: subscriptions.id })
       let trialEndsAt: Date | null = null
       if (trial) {
-        trialEndsAt = new Date(now.getTime() + plan.trialDays * DAY_MS)
+        trialEndsAt = new Date(now.getTime() + trialDays * DAY_MS)
         const started = await transitionSubscription(
           sp,
           sub!.id,
