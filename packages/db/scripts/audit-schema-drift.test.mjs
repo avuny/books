@@ -642,6 +642,22 @@ test("--seed-touched: refused without a baseline, because there is nothing to po
   assert.ok(result.stderr.includes("needs --from"), "expected the usage message in:\n" + result.stderr)
 })
 
+test("--seed-touched: a branch with no pending migration passes and says why", () => {
+  // Once main carries the newest journal entry, a code-only PR has nothing
+  // pending, so the populated run would repeat the from-scratch run. Failing on
+  // an empty set made every such PR red, which is what this covers.
+  const result = runAuditTree({ ...DIVERGENCE_TREE, args: ["--from", "0001", "--seed-touched"] })
+  assert.equal(result.status, 0, "no pending migrations should pass:\n" + result.stdout + result.stderr)
+  assert.ok(
+    result.stdout.includes("nothing to rehearse"),
+    "the log should say why the populated run was skipped:\n" + result.stdout
+  )
+  assert.ok(
+    !result.stdout.includes("populated rehearsal"),
+    "no seeding when there is nothing pending:\n" + result.stdout
+  )
+})
+
 /**
  * #1505: ten money-document tables are seeded from hand-shaped rows in
  * seed-fixtures.mjs rather than from column types, because a type-derived
