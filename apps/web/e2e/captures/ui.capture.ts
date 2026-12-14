@@ -1559,6 +1559,24 @@ test("capture the tenant app: role editor dialogs", async () => {
   await base.api.dispose()
 })
 
+// #1549: the cashier's screen drives one document per request, so its states get their own test with their own
+// budget. Inside the receipt test the extra work pushed it past its eight minutes and the artifact came back
+// short, which fails the index check.
+test("capture the tenant app: POS sale steps", async () => {
+  test.setTimeout(GROUP_TIMEOUT_MS)
+  await mkdir(OUT, { recursive: true })
+  const base = await arrangeBase()
+  const sale = await seedCompletedPosSale(
+    base.api,
+    base.account,
+    base.organization.id
+  )
+  const browser = await chromium.launch()
+  await capturePosSaleSteps(browser, base, sale)
+  await browser.close()
+  await base.api.dispose()
+})
+
 test("capture the tenant app: POS receipt", async () => {
   test.setTimeout(GROUP_TIMEOUT_MS)
   await mkdir(OUT, { recursive: true })
@@ -1572,7 +1590,6 @@ test("capture the tenant app: POS receipt", async () => {
   )
   const browser = await chromium.launch()
   await capturePosReceipt(browser, base, sale)
-  await capturePosSaleSteps(browser, base, sale)
   await browser.close()
   await base.api.dispose()
 })
