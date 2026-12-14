@@ -115,7 +115,9 @@ describe("workspace routes (integration)", { timeout: 120_000 }, () => {
         sortOrder: index,
       }))
     )
-    return { applicationId: application!.id, versionId: version!.id, modeId: mode!.id }
+    // The mode identity grants name is the stable key, not the row id (#736): the workspace
+    // resolves access:mode against the key, as the role editor and navigation do.
+    return { applicationId: application!.id, versionId: version!.id, modeId: mode!.key }
   }
 
   const assign = async (orgId: string, seeded: SeededApplication, isPrimary: boolean) => {
@@ -266,6 +268,25 @@ describe("workspace routes (integration)", { timeout: 120_000 }, () => {
       200
     )
     expect(strangerBody.availableModes).toEqual([])
+  })
+
+  it("never offers a retired mode, even to a member granted its key", async () => {
+    const org = await entitledOrg()
+    const seeded = await seedApplication("General Business")
+    await assign(org.id, seeded, true)
+    const { eq } = await import("drizzle-orm")
+    await db
+      .update(businessApplicationModes)
+      .set({ status: "retired" })
+      .where(eq(businessApplicationModes.key, seeded.modeId))
+
+    const member = await memberWithRole(org.id, [
+      { key: "access:mode", resourceId: seeded.modeId },
+      { key: "read:item" },
+    ])
+    const body = expectOk(await member.api.get<ModeWorkspaceResponse>(base(org.id)), 200)
+    expect(body.availableModes).toEqual([])
+    expect(body.selectedModeId).toBe("")
   })
 
   it("drops a destination the organization is not entitled to, keeping the rest", async () => {

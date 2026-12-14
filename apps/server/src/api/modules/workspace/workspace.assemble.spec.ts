@@ -191,6 +191,60 @@ describe("assemble the per-mode workspace input (P5, #736)", () => {
     ])
   })
 
+  it("does not resolve a retired catalog entry, or one not ready on the platform", () => {
+    const [retired] = assembleAssignedApplications(
+      input({
+        modules: [{ versionSectionId: "s-row-1", moduleKey: "inventory.items", sortOrder: 0 }],
+        moduleCatalog: [moduleEntry("inventory.items", { status: "retired" })],
+      })
+    )
+    expect(retired!.modes[0]!.sections[0]!.destinations[0]!.catalogReady).toBe(false)
+
+    // The fixture entries are web-ready only, so the same composition resolves nothing on mobile.
+    const [mobile] = assembleAssignedApplications(input({ platform: "mobile" }))
+    expect(
+      mobile!.modes[0]!.sections[0]!.destinations.every((d) => !d.catalogReady)
+    ).toBe(true)
+  })
+
+  it("marks a destination unentitled when a required feature is off", () => {
+    const [application] = assembleAssignedApplications(
+      input({
+        modules: [{ versionSectionId: "s-row-1", moduleKey: "inventory.items", sortOrder: 0 }],
+        moduleCatalog: [
+          moduleEntry("inventory.items", { requiredFeatures: ["feature.stock"] }),
+        ],
+        featureStates: { "feature.stock": "off" },
+      })
+    )
+    const destination = application!.modes[0]!.sections[0]!.destinations[0]!
+    expect(destination.catalogReady).toBe(true)
+    expect(destination.entitled).toBe(false)
+    expect(destination.locked).toBeUndefined()
+  })
+
+  it("marks a locked product module as a signpost when the catalog shows it locked", () => {
+    // sales shows locked in the product catalog.
+    const [locked] = assembleAssignedApplications(
+      input({
+        modules: [{ versionSectionId: "s-row-1", moduleKey: "sales.orders", sortOrder: 0 }],
+        moduleStates: { sales: "locked" },
+      })
+    )
+    const destination = locked!.modes[0]!.sections[0]!.destinations[0]!
+    expect(destination.entitled).toBe(false)
+    expect(destination.locked?.module).toBe("sales")
+
+    // Off is not locked: no signpost, the destination simply does not resolve as entitled.
+    const [hidden] = assembleAssignedApplications(
+      input({
+        modules: [{ versionSectionId: "s-row-1", moduleKey: "sales.orders", sortOrder: 0 }],
+        moduleStates: { sales: "off" },
+      })
+    )
+    expect(hidden!.modes[0]!.sections[0]!.destinations[0]!.locked).toBeUndefined()
+  })
+
   it("marks a widget unentitled when a required feature is off, and keeps its handler", () => {
     const [application] = assembleAssignedApplications(
       input({ featureStates: { "feature.stock": "off" } })

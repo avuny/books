@@ -27,6 +27,7 @@ const input = (overrides: Partial<ModeWorkspaceInput> = {}): ModeWorkspaceInput 
           modeId: "accounting",
           label: "Accounting",
           isDefault: true,
+          sortOrder: 0,
           sections: [
             {
               key: "money",
@@ -43,6 +44,7 @@ const input = (overrides: Partial<ModeWorkspaceInput> = {}): ModeWorkspaceInput 
           modeId: "inventory",
           label: "Inventory",
           isDefault: false,
+          sortOrder: 1,
           sections: [{ key: "stock", label: "Stock", destinations: [destination("items")] }],
           widgets: [],
         },
@@ -57,6 +59,7 @@ const input = (overrides: Partial<ModeWorkspaceInput> = {}): ModeWorkspaceInput 
           modeId: "memberships",
           label: "Memberships",
           isDefault: true,
+          sortOrder: 0,
           sections: [{ key: "members", label: "Members", destinations: [destination("members")] }],
           widgets: [],
         },
@@ -171,6 +174,58 @@ describe("per-mode workspace resolution (P5, #736)", () => {
     expect(result.widgets.map((w) => w.key)).toEqual(["any-widget"])
   })
 
+  it("unions two applications deterministically, whatever order the rows arrived in", () => {
+    const base = input()
+    // Gym also carries an accounting mode (same key, different composition) and arrives first.
+    base.applications[1]!.modes.push({
+      modeId: "accounting",
+      label: "Gym Accounting",
+      isDefault: false,
+      sortOrder: 0,
+      sections: [{ key: "money", label: "Money", destinations: [destination("invoices")] }],
+      widgets: [],
+    })
+    const forward = resolveModeWorkspace(base)
+    const reversed = resolveModeWorkspace({ ...base, applications: [...base.applications].reverse() })
+    expect(reversed).toEqual(forward)
+    // The shared mode is offered once, from the primary application.
+    expect(forward.availableModes.map((mode) => mode.modeId)).toEqual([
+      "accounting",
+      "inventory",
+      "memberships",
+    ])
+    expect(forward.availableModes[0]!.applicationKey).toBe("general-business")
+    expect(forward.availableModes[0]!.label).toBe("Accounting")
+  })
+
+  it("shows a locked destination as a signpost, still permission-gated", () => {
+    const base = input()
+    base.applications[0]!.modes[0]!.sections[0]!.destinations = [
+      destination("invoices"),
+      destination("payroll", { entitled: false, locked: { module: "payroll", plan: "Growth" } }),
+    ]
+    const result = resolveModeWorkspace(base)
+    const destinations = result.availableModes[0]!.sections[0]!.destinations
+    expect(destinations.map((d) => d.key)).toEqual(["invoices", "payroll"])
+    expect(destinations[1]!.locked).toEqual({ module: "payroll", plan: "Growth" })
+
+    const denied = resolveModeWorkspace({
+      ...base,
+      hasPermission: (key) => key !== "read:payroll",
+    })
+    expect(
+      denied.availableModes[0]!.sections[0]!.destinations.map((d) => d.key)
+    ).toEqual(["invoices"])
+  })
+
+  it("marks a fallback when no mode was requested but the primary default is unavailable", () => {
+    const result = resolveModeWorkspace(
+      input({ hasPermission: (key) => key !== "access:mode#accounting" })
+    )
+    expect(result.selectedModeId).toBe("inventory")
+    expect(result.fallbackApplied).toBe(true)
+  })
+
   it("returns no widgets and an empty selection when nothing is available", () => {
     const result = resolveModeWorkspace(input({ hasPermission: () => false }))
     expect(result.availableModes).toEqual([])
@@ -192,6 +247,7 @@ describe("a destination that declares no permission key", () => {
               modeId: "accounting",
               label: "Accounting",
               isDefault: true,
+              sortOrder: 0,
               sections: [
                 {
                   key: "money",
