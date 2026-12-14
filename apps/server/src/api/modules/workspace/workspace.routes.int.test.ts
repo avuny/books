@@ -305,6 +305,13 @@ describe("workspace routes (integration)", { timeout: 120_000 }, () => {
 
     const body = expectOk(await member.api.get<ModeWorkspaceResponse>(base(org.id)), 200)
     const destinations = body.availableModes[0]!.sections.flatMap((section) => section.destinations)
-    expect(destinations.map((destination) => destination.key)).toEqual(["general.items"])
+    // Items resolves entitled; sales-orders stays only as a locked signpost (the sales module
+    // shows locked in the product catalog), mirroring the navigation resolver.
+    expect(destinations.map((destination) => destination.key)).toEqual([
+      "general.items",
+      "general.sales-orders",
+    ])
+    expect(destinations[0]!.locked).toBeUndefined()
+    expect(destinations[1]!.locked?.module).toBe("sales")
   })
 })
