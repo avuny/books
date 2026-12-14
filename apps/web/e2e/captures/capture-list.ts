@@ -311,6 +311,13 @@ export const EXTRA_CAPTURES = {
   // scheme and viewport: the receipt follows the page direction, so Arabic is a different picture
   // rather than a translated one.
   posReceipt: { screen: "pos-receipt", combos: ALL_COMBOS },
+  // #1549: the quick sale is now driven one document per request, so the cashier sees the document being
+  // posted and can leave a sale unfinished. These are what a green e2e run cannot show: the charge button
+  // naming the step mid-loop, the finished sale, and an abandoned sale still listed as PROCESSING with the
+  // screen offering to resume it. One deliberate picture each, not a matrix.
+  posSaleStep: { screen: "pos-sale-step", combos: ONE_COMBO },
+  posSaleFinished: { screen: "pos-sale-finished", combos: ONE_COMBO },
+  posSaleAbandoned: { screen: "pos-sale-abandoned", combos: ONE_COMBO },
   // #1425 (#1477): the draft leave-request and expense-claim details,
   // seeded DRAFT so the header Submit/Cancel actions are in the picture.
   leaveRequestDetailDraft: {

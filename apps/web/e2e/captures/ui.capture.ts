@@ -809,6 +809,91 @@ async function capturePosReceipt(
   }
 }
 
+/**
+ * The quick sale as the cashier sees it since #1549. A sale is four posting lifecycles driven one per request,
+ * so the screen has states a green run cannot show a reviewer:
+ *  - mid-loop: the advance request is held open, so the charge button is photographed naming the document it is
+ *    posting ("Posting the delivery...") instead of one anonymous spinner;
+ *  - finished: the receipt of the completed sale;
+ *  - abandoned: a second sale with its remaining steps refused, left unfinished. The screen offers to resume it
+ *    and the history lists it as PROCESSING rather than as a sale that happened.
+ */
+async function capturePosSaleSteps(
+  browser: import("@playwright/test").Browser,
+  base: Base,
+  sale: { itemName: string }
+) {
+  const { account, organization } = base
+  const copyFor = copyLocale("pos-sale", "en")
+  const context = await browser.newContext({
+    viewport: VIEWPORTS.desktop,
+    colorScheme: "light",
+    reducedMotion: "reduce",
+    locale: "en-US",
+  })
+  await context.addInitScript(
+    ({ token }: { token: string }) => {
+      localStorage.setItem("accessToken", token)
+      localStorage.setItem("i18nextLng", "en")
+    },
+    { token: account.accessToken }
+  )
+  const page = await context.newPage()
+  const chargeName = new RegExp(copyFor("ui.charge").split("{")[0]!.trim(), "i")
+
+  await page.goto(`${WEB_URL}/organization/${organization.id}/pos-sales/new`, { waitUntil: "load" })
+  const omni = page.getByRole("combobox", { name: copyFor("ui.omniLabel") })
+  await omni.fill(sale.itemName)
+  await omni.press("ArrowDown")
+  await omni.press("Enter")
+  await expect(page.getByTestId("pos-cart")).toContainText(sale.itemName, { timeout: READY_TIMEOUT_MS })
+
+  // Hold the first advance open so the button's own words are the evidence.
+  let held = false
+  await page.route("**/pos-sales/*/advance", async (route) => {
+    if (!held) {
+      held = true
+      await new Promise((r) => setTimeout(r, 6000))
+    }
+    await route.continue()
+  })
+  await page.getByRole("button", { name: chargeName }).click()
+  await expect(page.getByRole("button", { name: copyFor("ui.step.delivery") })).toBeVisible({ timeout: READY_TIMEOUT_MS })
+  const stepFile = "en-light-desktop-pos-sale-step.png"
+  await page.screenshot({ path: resolve(OUT, stepFile) })
+  shots.push({ file: stepFile, screen: "pos-sale-step", locale: "en", scheme: "light", viewport: "desktop", bytes: (await stat(resolve(OUT, stepFile))).size })
+
+  const receipt = page.locator("#pos-receipt")
+  await expect(receipt).toBeVisible({ timeout: READY_TIMEOUT_MS })
+  const finishedFile = "en-light-desktop-pos-sale-finished.png"
+  await page.screenshot({ path: resolve(OUT, finishedFile) })
+  shots.push({ file: finishedFile, screen: "pos-sale-finished", locale: "en", scheme: "light", viewport: "desktop", bytes: (await stat(resolve(OUT, finishedFile))).size })
+
+  // A second sale left unfinished: every advance is refused, which is what a dropped connection or a closed tab
+  // leaves behind. The screen says the sale was not finished and that pressing again resumes it.
+  await page.unroute("**/pos-sales/*/advance")
+  await page.goto(`${WEB_URL}/organization/${organization.id}/pos-sales/new`, { waitUntil: "load" })
+  await omni.fill(sale.itemName)
+  await omni.press("ArrowDown")
+  await omni.press("Enter")
+  await expect(page.getByTestId("pos-cart")).toContainText(sale.itemName, { timeout: READY_TIMEOUT_MS })
+  await page.route("**/pos-sales/*/advance", (route) => route.abort())
+  await page.getByRole("button", { name: chargeName }).click()
+  await expect(page.getByText(copyFor("ui.retryHint"), { exact: false }).first()).toBeVisible({ timeout: READY_TIMEOUT_MS })
+  const abandonedFile = "en-light-desktop-pos-sale-abandoned.png"
+  await page.screenshot({ path: resolve(OUT, abandonedFile) })
+  shots.push({ file: abandonedFile, screen: "pos-sale-abandoned", locale: "en", scheme: "light", viewport: "desktop", bytes: (await stat(resolve(OUT, abandonedFile))).size })
+
+  // And the history, where an unfinished sale must never look like a completed one.
+  await page.goto(`${WEB_URL}/organization/${organization.id}/pos-sales`, { waitUntil: "load" })
+  await expect(page.getByText(copyFor("ui.status.PROCESSING")).first()).toBeVisible({ timeout: READY_TIMEOUT_MS })
+  const historyFile = "en-light-desktop-pos-sale-abandoned-history.png"
+  await page.screenshot({ path: resolve(OUT, historyFile) })
+  shots.push({ file: historyFile, screen: "pos-sale-abandoned", locale: "en", scheme: "light", viewport: "desktop", bytes: (await stat(resolve(OUT, historyFile))).size })
+
+  await context.close()
+}
+
 async function captureModulesBlocked(
   browser: import("@playwright/test").Browser,
   base: Base
@@ -1487,6 +1572,7 @@ test("capture the tenant app: POS receipt", async () => {
   )
   const browser = await chromium.launch()
   await capturePosReceipt(browser, base, sale)
+  await capturePosSaleSteps(browser, base, sale)
   await browser.close()
   await base.api.dispose()
 })
