@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-14
+
 - Fleet: PR throughput policy — Ready/Needs work/Draft flow control, review rotation, no-automatic-rebase, risk-based CI tiers and sequential merge train codified in `.agents/rules/70-bot-coordination.md` (owner, 2026-12-10).
 
 ### Changed
