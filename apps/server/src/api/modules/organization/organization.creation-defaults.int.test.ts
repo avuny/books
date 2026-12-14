@@ -1,10 +1,15 @@
 import { afterEach, beforeAll, describe, expect, it } from "vitest"
 import { eq } from "drizzle-orm"
 import {
+  businessApplicationVersionModes,
+  businessApplicationVersions,
+  organizationBusinessApplications,
   organizationEntitlements,
   plans,
   platformSettings,
+  publishedApplicationForMode,
   subscriptions,
+  type AssignmentTx,
 } from "@avuny/db"
 import { NEW_ORG_DEFAULTS_SETTING_KEY } from "@avuny/entitlements"
 import {
@@ -52,6 +57,31 @@ describe("organization creation consumes the new-organization defaults (integrat
       .insert(platformSettings)
       .values({ key: NEW_ORG_DEFAULTS_SETTING_KEY, value })
       .onConflictDoUpdate({ target: platformSettings.key, set: { value } })
+  }
+
+  const assignmentsOf = (orgId: string) =>
+    db
+      .select()
+      .from(organizationBusinessApplications)
+      .where(eq(organizationBusinessApplications.organizationId, orgId))
+
+  /**
+   * A mode some published version actually carries, read from the database rather than hardcoded:
+   * the seeded catalog is the only thing that knows which modes exist, and a hardcoded id would make
+   * this suite fail for the wrong reason the day the catalog changes.
+   */
+  const anyPublishedMode = async () => {
+    const [row] = await db
+      .select({ modeId: businessApplicationVersionModes.modeId })
+      .from(businessApplicationVersionModes)
+      .innerJoin(
+        businessApplicationVersions,
+        eq(businessApplicationVersions.id, businessApplicationVersionModes.versionId)
+      )
+      .where(eq(businessApplicationVersions.status, "published"))
+      .limit(1)
+    if (!row) throw new Error("no published mode is seeded, so this test cannot run")
+    return row.modeId
   }
 
   const planId = async (code: string) => {
@@ -173,5 +203,55 @@ describe("organization creation consumes the new-organization defaults (integrat
       "an owner who used their trial does not get the configured plan for free"
     ).toHaveLength(0)
     expect(await snapshotOf(second.id), "the fallback path still owes the second organization a snapshot").toBeDefined()
+  })
+
+  it("assigns the configured default mode as the organization's first assignment (#1526)", async () => {
+    const mode = await anyPublishedMode()
+    await setDefaults({ defaultPlanCode: "pro", trialDays: 14, defaultAppMode: mode })
+    const owner = await createUser(t.app)
+    const org = await createOrganization(owner)
+
+    const rows = await assignmentsOf(org.id)
+    expect(rows, "exactly one assignment, the configured default").toHaveLength(1)
+    const row = rows[0]!
+    expect(row.source, "the configured default wrote it, not an admin and not the backfill").toBe("creation")
+    expect(row.isPrimary, "a first assignment is the primary one").toBe(true)
+    expect(row.status).toBe("active")
+    expect(row.assignedBy, "no platform admin made this decision").toBeNull()
+  })
+
+  it("starts with no assignment when the default mode is null, which is the shipped default", async () => {
+    await setDefaults({ defaultPlanCode: "pro", trialDays: 14, defaultAppMode: null })
+    const owner = await createUser(t.app)
+    const org = await createOrganization(owner)
+
+    expect(
+      await assignmentsOf(org.id),
+      "a null mode means the organization starts with none, and that must stay a no-op"
+    ).toHaveLength(0)
+  })
+
+  it("keeps each organization's assignment to itself", async () => {
+    const mode = await anyPublishedMode()
+    await setDefaults({ defaultPlanCode: "pro", trialDays: 14, defaultAppMode: mode })
+    const first = await createOrganization(await createUser(t.app))
+    const second = await createOrganization(await createUser(t.app))
+
+    const firstRows = await assignmentsOf(first.id)
+    const secondRows = await assignmentsOf(second.id)
+    expect(firstRows).toHaveLength(1)
+    expect(secondRows).toHaveLength(1)
+    expect(firstRows[0]!.organizationId).toBe(first.id)
+    expect(secondRows[0]!.organizationId).toBe(second.id)
+  })
+
+  it("refuses a mode no published version carries, rather than guessing one", async () => {
+    // Creation skips this case rather than failing a signup, so the refusal itself is proved here,
+    // on the shared helper, where the reason is visible.
+    const result = await publishedApplicationForMode(
+      db as unknown as AssignmentTx,
+      "00000000-0000-4000-8000-000000000000"
+    )
+    expect(result).toEqual({ ok: false, reason: "MODE_NOT_PUBLISHED" })
   })
 })
