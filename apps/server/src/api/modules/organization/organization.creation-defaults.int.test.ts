@@ -1,0 +1,129 @@
+import { afterEach, beforeAll, describe, expect, it } from "vitest"
+import { eq } from "drizzle-orm"
+import {
+  organizationEntitlements,
+  plans,
+  platformSettings,
+  subscriptions,
+} from "@avuny/db"
+import { NEW_ORG_DEFAULTS_SETTING_KEY } from "@avuny/entitlements"
+import {
+  createOrganization,
+  createTestApp,
+  createUser,
+  type TestApp,
+} from "../../test-support/index.js"
+
+/**
+ * #1089: a new organization comes out of creation configured, not empty.
+ *
+ * Before this, creation never started a subscription: the organization landed on the plan flagged
+ * `metadata.defaultForNewOrgs` through the entitlement recompute, so it was not trialing, nothing
+ * for the lifecycle sweep (#188) had a trial to end, and the admin screen that sets the
+ * new-organization defaults had no effect on anything.
+ *
+ * These tests drive the real HTTP route. `pro` is configured as the default plan rather than `free`
+ * on purpose: `free` is the plan the fallback path resolves, so configuring it would let a broken
+ * implementation pass by accident.
+ *
+ * The platform settings row is global, so it is removed after every test. A test that leaves it
+ * behind would hand every organization created by a concurrently running suite a subscription it
+ * did not expect.
+ */
+describe("organization creation consumes the new-organization defaults (integration, #1089)", { timeout: 120_000 }, () => {
+  let t: TestApp
+  let db: typeof import("../../db.js").db
+
+  beforeAll(async () => {
+    t = await createTestApp()
+    db = (await import("../../db.js")).db
+  })
+
+  afterEach(async () => {
+    await db.delete(platformSettings).where(eq(platformSettings.key, NEW_ORG_DEFAULTS_SETTING_KEY))
+  })
+
+  const setDefaults = async (value: {
+    defaultPlanCode: string | null
+    trialDays: number
+    defaultAppMode: string | null
+  }) => {
+    await db
+      .insert(platformSettings)
+      .values({ key: NEW_ORG_DEFAULTS_SETTING_KEY, value })
+      .onConflictDoUpdate({ target: platformSettings.key, set: { value } })
+  }
+
+  const planId = async (code: string) => {
+    const [plan] = await db.select({ id: plans.id }).from(plans).where(eq(plans.code, code))
+    if (!plan) throw new Error(`plan "${code}" is not seeded, so this test cannot run`)
+    return plan.id
+  }
+
+  const subscriptionsOf = (orgId: string) =>
+    db.select().from(subscriptions).where(eq(subscriptions.orgId, orgId))
+
+  const snapshotOf = async (orgId: string) => {
+    const [row] = await db
+      .select()
+      .from(organizationEntitlements)
+      .where(eq(organizationEntitlements.orgId, orgId))
+    return row
+  }
+
+  it("arrives trialing on the configured plan with the configured length", async () => {
+    await setDefaults({ defaultPlanCode: "pro", trialDays: 14, defaultAppMode: null })
+    const owner = await createUser(t.app)
+    const org = await createOrganization(owner)
+
+    const subs = await subscriptionsOf(org.id)
+    expect(subs, "creation must start exactly one subscription").toHaveLength(1)
+    expect(subs[0]!.planId).toBe(await planId("pro"))
+    expect(subs[0]!.status, "the organization is trialing, not silently on the default plan").toBe("trialing")
+    expect(subs[0]!.trialEndsAt).not.toBeNull()
+
+    // The configured length, not the plan's own: 14 days from the subscription's creation.
+    const days =
+      (subs[0]!.trialEndsAt!.getTime() - subs[0]!.createdAt.getTime()) / 86_400_000
+    expect(days).toBeGreaterThan(13.9)
+    expect(days).toBeLessThan(14.1)
+  })
+
+  it("writes the snapshot after the subscription exists, not before it", async () => {
+    await setDefaults({ defaultPlanCode: "pro", trialDays: 14, defaultAppMode: null })
+    const owner = await createUser(t.app)
+    const org = await createOrganization(owner)
+
+    const [sub] = await subscriptionsOf(org.id)
+    const snapshot = await snapshotOf(org.id)
+    expect(snapshot, "R8: an organization always has a snapshot").toBeDefined()
+    expect(
+      snapshot!.computedAt.getTime(),
+      "a snapshot written before the subscription would describe the fallback plan"
+    ).toBeGreaterThanOrEqual(sub!.createdAt.getTime())
+  })
+
+  it("creates the subscription without a trial when the configured length is 0", async () => {
+    await setDefaults({ defaultPlanCode: "pro", trialDays: 0, defaultAppMode: null })
+    const owner = await createUser(t.app)
+    const org = await createOrganization(owner)
+
+    const subs = await subscriptionsOf(org.id)
+    expect(subs).toHaveLength(1)
+    expect(subs[0]!.status).toBe("created")
+    expect(subs[0]!.trialEndsAt).toBeNull()
+    expect(await snapshotOf(org.id)).toBeDefined()
+  })
+
+  it("falls back to the default-flagged plan when no plan is configured", async () => {
+    await setDefaults({ defaultPlanCode: null, trialDays: 14, defaultAppMode: null })
+    const owner = await createUser(t.app)
+    const org = await createOrganization(owner)
+
+    expect(
+      await subscriptionsOf(org.id),
+      "clearing the plan is a state the admin screen allows, and it must not start anything"
+    ).toHaveLength(0)
+    expect(await snapshotOf(org.id), "the fallback path still owes the organization a snapshot").toBeDefined()
+  })
+})

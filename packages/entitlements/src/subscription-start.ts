@@ -70,6 +70,15 @@ export interface StartOptions {
   now?: Date
   /** Set false to start without a trial even when the organization is eligible. */
   allowTrial?: boolean
+  /**
+   * Trial length in days, overriding the plan's own `trialDays`.
+   *
+   * The creation path passes the platform's configured new-organization length (#1089), because
+   * `NewOrgDefaults.trialDays` is documented as "days of trial a new organization gets" and the
+   * admin screen that sets it has to mean something. An explicit purchase passes nothing, so the
+   * plan's own number governs there. 0 means no trial, the same as the setting does.
+   */
+  trialDays?: number
   /** Admin back office writes the reason into the snapshot audit (R22). */
   reason?: string
 }
@@ -113,9 +122,10 @@ export async function startSubscription(
     )
   if (live) return { ok: false, code: "ALREADY_SUBSCRIBED" }
 
+  const trialDays = o.trialDays ?? plan.trialDays
   const trial =
     (o.allowTrial ?? true) &&
-    plan.trialDays > 0 &&
+    trialDays > 0 &&
     !org.trialUsedAt &&
     !(await ownerHadTrial(tx, o.orgId))
   // Everything below writes. Run it in its own unit so a failure leaves nothing behind (#860):
@@ -137,7 +147,7 @@ export async function startSubscription(
         .returning({ id: subscriptions.id })
       let trialEndsAt: Date | null = null
       if (trial) {
-        trialEndsAt = new Date(now.getTime() + plan.trialDays * DAY_MS)
+        trialEndsAt = new Date(now.getTime() + trialDays * DAY_MS)
         const started = await transitionSubscription(
           sp,
           sub!.id,

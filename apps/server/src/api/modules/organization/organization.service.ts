@@ -1,6 +1,10 @@
 import { ok, fail } from "@avuny/utils"
-import { recomputeEntitlements } from "@avuny/entitlements"
-import type { Tx } from "@avuny/db"
+import {
+  loadNewOrgDefaults,
+  recomputeEntitlements,
+  startSubscription,
+} from "@avuny/entitlements"
+import { eq, plans, type Tx } from "@avuny/db"
 import {
   ActivityLogAction,
   OrganizationErrorCode as Err,
@@ -41,13 +45,43 @@ const clamp = (n: number, min: number, max: number) =>
   Math.min(Math.max(n, min), max)
 
 /**
- * Defaults every new organization gets: inventory defaults, then its first entitlement snapshot
- * (R8: an organization always has one; with no subscription it resolves to Free).
+ * Subscribe a new organization on the platform's configured default plan, with the configured trial
+ * length (#1089). Returns false when nothing was started - no plan configured, a plan code that no
+ * plan carries, or a plan that cannot be subscribed to - so the caller can fall back to the
+ * behaviour creation had before this: resolve whatever plan is flagged `metadata.defaultForNewOrgs`.
+ *
+ * The snapshot is written by the subscription path itself (`trial_started` or
+ * `subscription_created`), which is why this runs before the recompute below rather than after it:
+ * a snapshot written first would describe the fallback plan, not the subscription.
+ */
+const startDefaultSubscription = async (tx: Tx, orgId: string) => {
+  const defaults = await loadNewOrgDefaults(tx)
+  if (!defaults.defaultPlanCode) return false
+  const [plan] = await tx
+    .select({ id: plans.id })
+    .from(plans)
+    .where(eq(plans.code, defaults.defaultPlanCode))
+  if (!plan) return false
+  const started = await startSubscription(tx, {
+    orgId,
+    planId: plan.id,
+    trialDays: defaults.trialDays,
+    reason: "organization_created",
+  })
+  return started.ok
+}
+
+/**
+ * Defaults every new organization gets: inventory defaults, its subscription on the configured
+ * plan, then its first entitlement snapshot (R8: an organization always has one).
  */
 const seedOrganizationDefaults = async (tx: Tx, orgId: string) => {
   await seedInventoryDefaults(tx, orgId)
   await seedUnitConversionDefaults(tx, orgId)
-  await recomputeEntitlements(tx, orgId, { cause: "organization_created" })
+  const subscribed = await startDefaultSubscription(tx, orgId)
+  if (!subscribed) {
+    await recomputeEntitlements(tx, orgId, { cause: "organization_created" })
+  }
 }
 
 /* ---------- service ---------- */
