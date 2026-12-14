@@ -2,6 +2,7 @@ import { and, desc, eq, isNull } from "drizzle-orm"
 
 import type { Tx } from "./client.js"
 import {
+  businessApplicationModes,
   businessApplicationVersionModes,
   businessApplicationVersions,
   businessApplications,
@@ -102,14 +103,20 @@ export async function publishedVersion(
  */
 export async function publishedApplicationForMode(
   tx: AssignmentTx,
-  modeId: string
+  modeKey: string
 ): Promise<AssignmentStep<{ applicationId: string; versionId: string }>> {
+  // The configured default is a mode *key* (the contract's ModeId), while a version carries the
+  // mode's row id, so the join goes through `business_application_modes` and matches on `key`.
   const [row] = await tx
     .select({
       applicationId: businessApplications.id,
       versionId: businessApplicationVersions.id,
     })
     .from(businessApplicationVersionModes)
+    .innerJoin(
+      businessApplicationModes,
+      eq(businessApplicationModes.id, businessApplicationVersionModes.modeId)
+    )
     .innerJoin(
       businessApplicationVersions,
       eq(
@@ -123,7 +130,7 @@ export async function publishedApplicationForMode(
     )
     .where(
       and(
-        eq(businessApplicationVersionModes.modeId, modeId),
+        eq(businessApplicationModes.key, modeKey),
         eq(businessApplicationVersions.status, "published"),
         eq(businessApplications.status, "active")
       )
