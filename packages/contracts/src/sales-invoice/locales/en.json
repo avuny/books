@@ -69,6 +69,8 @@
     "subtotal": "Subtotal",
     "discount": "Discount",
     "tax": "Tax",
+    "taxNotConfigured": "Tax not configured",
+    "taxStatusUnknown": "Tax status not recorded",
     "paid": "Paid",
     "outstanding": "Outstanding",
     "status": "Status",

@@ -35,6 +35,11 @@ export const SalesOrderErrorCode = {
   SALES_ORDER_TAX_REJECTED: "SALES_ORDER_TAX_REJECTED",
   SALES_ORDER_NUMBER_TAKEN: "SALES_ORDER_NUMBER_TAKEN",
   SALES_ORDER_LIMIT_REACHED: "SALES_ORDER_LIMIT_REACHED",
+  // The classifier's own reasons (#1390): the order stops with the reason the classification failed, so a
+  // caller can tell "nothing is configured for this class" from "the rules disagree".
+  TAX_CLASS_UNRESOLVED: "TAX_CLASS_UNRESOLVED",
+  TAX_RULE_UNRESOLVED: "TAX_RULE_UNRESOLVED",
+  TAX_RULE_INVALID: "TAX_RULE_INVALID",
 } as const
 
 export type SalesOrderErrorCode =

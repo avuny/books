@@ -267,18 +267,24 @@ export const envSchema = z
  * Accepts Node.js process.env or a Cloudflare Worker env binding object.
  * Invalid configuration throws an error with details.
  */
+/** One line per issue, `field: message`, the shape loadConfig and assertProductionConfig both report. */
+const describeIssues = (
+  issues: readonly { path: readonly PropertyKey[]; message: string }[]
+) =>
+  issues
+    .map((issue) => {
+      const path = issue.path.length > 0 ? issue.path.join(".") : "<root>"
+      return `  ${path}: ${issue.message}`
+    })
+    .join("\n")
+
 export function loadConfig(env: unknown) {
   const parsed = envSchema.safeParse(env)
 
   if (!parsed.success) {
-    const details = parsed.error.issues
-      .map((issue) => {
-        const path = issue.path.length > 0 ? issue.path.join(".") : "<root>"
-        return `  ${path}: ${issue.message}`
-      })
-      .join("\n")
-
-    throw new Error(`Invalid environment variables:\n${details}`)
+    throw new Error(
+      `Invalid environment variables:\n${describeIssues(parsed.error.issues)}`
+    )
   }
 
   const config = {
@@ -310,6 +316,32 @@ export function assertProductionSecrets(
   if (env.NODE_ENV === "production" && env.POS_PIN_PEPPER === undefined) {
     throw new Error(
       "POS_PIN_PEPPER must be set in production (at least 32 bytes): POS PIN credentials cannot be created or verified without it"
+    )
+  }
+}
+
+/**
+ * Validates the whole environment at boot in production (#1535).
+ *
+ * `config` is a lazy proxy, so without this the first property read happens inside the CORS
+ * middleware on the first request: a short or missing value answered 500 on every path instead of
+ * failing the deploy, which is what happened on 2026-12-14. Reading the raw environment on purpose,
+ * for the reason `assertProductionSecrets` gives above - the build-time OpenAPI generator has no
+ * runtime secrets and must not validate the schema.
+ *
+ * The pepper keeps its own message in `assertProductionSecrets`: it is optional in the schema, so a
+ * missing one is not reported here, and a short one is reported here by field name.
+ */
+export function assertProductionConfig(
+  env: Record<string, string | undefined> = process.env
+): void {
+  if (env.NODE_ENV !== "production") return
+
+  const parsed = envSchema.safeParse(env)
+
+  if (!parsed.success) {
+    throw new Error(
+      `Invalid environment variables:\n${describeIssues(parsed.error.issues)}`
     )
   }
 }

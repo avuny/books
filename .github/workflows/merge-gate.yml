@@ -401,7 +401,9 @@ jobs:
               fails.push(
                 `No review record on head ${short} from a bot App that reviews. A pull request merges ` +
                   `only after someone other than ${author} has reviewed this exact head: a formal ` +
-                  `review, or a comment in the house review style naming head ${short}. If the head ` +
+                  `review, or a comment whose first line is exactly **Bot-NNN review, #${number} at head \`${short}\`.** ` +
+                  `with \`Review: approved\` on its own line. The legacy **avuny-agent-NNN ... review** ` +
+                  `header is still accepted for records already posted; write new ones in the shape above. If the head ` +
                   `moved after a review, the review is void and has to be redone on the new head.` +
                   (ignored.length
                     ? ` ${ignored.length} record(s) were ignored because their author is not a ` +

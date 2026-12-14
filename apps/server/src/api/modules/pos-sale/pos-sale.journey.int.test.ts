@@ -3,6 +3,11 @@ import { randomUUID } from "node:crypto"
 import { itemUnitPrices, unitConversions } from "@avuny/db"
 import { createTestApp, createUserWithOrganization, expectFailure, expectOk, uniqueId, type TestApp } from "../../test-support/index.js"
 
+// #1549: DB_TIMING_LOG makes the request middleware (db-timing.ts) print httpCalls and txCalls for the
+// POST below. That count is the "before" number for the subrequest-budget fix; this file sets it so the
+// measurement runs in the ordinary integration job, with no workflow change.
+process.env.DB_TIMING_LOG = "1"
+
 interface Sale {
   id: string
   status: string

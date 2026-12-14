@@ -14,6 +14,7 @@ import {
   DialogTitle,
 } from "@workspace/ui/components/dialog"
 
+import { documentTaxStatus } from "@avuny/contracts"
 import { EditInvoiceDialog } from "../edit"
 import { InvoiceCreditNoteDialog } from "../../sales-credit-note-module/dialog"
 import { useSalesCreditNoteAbilities } from "../../sales-credit-note-module/sales-credit-note-api"
@@ -30,6 +31,7 @@ import {
 import { formatQuantity } from "@/lib/format-quantity"
 
 import { AttachmentsPanel } from "../../attachment-module"
+import { InvoiceTaxStatusNote, taxFigure } from "./tax-status"
 
 type Props = { orgId: string; invoiceId: string; onBack: () => void }
 
@@ -61,6 +63,8 @@ export function SalesInvoiceDetails({ orgId, invoiceId, onBack }: Props) {
   if (!invoice) return <div className="p-6 text-sm text-muted-foreground">{t("ui.notFound")}</div>
 
   const money = (v: string) => formatMinorAmount(v, invoice.currency, i18n.language)
+  // #1041: the document says the same thing its lines do, so an invoice never shows a silent tax zero.
+  const taxStatus = documentTaxStatus(invoice.lines)
   const fail = (e: unknown) => setError(parseApiError(e).message || null)
 
   const post = async () => {
@@ -134,7 +138,15 @@ export function SalesInvoiceDetails({ orgId, invoiceId, onBack }: Props) {
         <Field label={t("ui.paymentTerm")} value={invoice.paymentTermName} />
         <Field label={t("ui.subtotal")} value={money(invoice.subtotal)} />
         <Field label={t("ui.discount")} value={money(invoice.discountAmount)} />
-        <Field label={t("ui.tax")} value={money(invoice.taxAmount)} />
+        <Field
+          label={t("ui.tax")}
+          value={
+            <span className="flex flex-col gap-0.5">
+              <span>{taxFigure(taxStatus, invoice.taxAmount, money)}</span>
+              <InvoiceTaxStatusNote status={taxStatus} />
+            </span>
+          }
+        />
         <Field label={t("ui.total")} value={money(invoice.total)} />
         {BigInt(invoice.withheldAmount) > 0n ? (
           <>
@@ -168,7 +180,7 @@ export function SalesInvoiceDetails({ orgId, invoiceId, onBack }: Props) {
                   <td className="px-3 py-2">{formatQuantity(l.quantity)} {l.unitSymbol ?? ""}</td>
                   <td className="px-3 py-2">{money(l.unitPrice)}</td>
                   <td className="px-3 py-2">{money(l.netAmount)}</td>
-                  <td className="px-3 py-2">{money(l.taxAmount)}</td>
+                  <td className="px-3 py-2">{taxFigure(l.documentTaxStatus, l.taxAmount, money)}</td>
                   <td className="px-3 py-2">{money(l.lineTotal)}</td>
                 </tr>
               ))}

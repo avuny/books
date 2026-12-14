@@ -277,5 +277,43 @@
     "summary": "{from}–{to} of {total}",
     "pageOf": "Page {page} of {pageCount}",
     "goTo": "Go to page {page}"
+  },
+  "journals": {
+    "title": "Journal entries",
+    "description": "Every journal in your books, including journals posted while the accounting module is off.",
+    "readOnlyNote": "Read-only. Journals cannot be changed from this screen.",
+    "search": {
+      "placeholder": "Search journal entries",
+      "clear": "Clear search"
+    },
+    "tabs": {
+      "aria": "Filter by status",
+      "all": "All"
+    },
+    "table": {
+      "entryNumber": "Entry",
+      "amount": "Amount",
+      "status": "Status",
+      "actions": "Actions",
+      "actionsFor": "Actions for {name}"
+    },
+    "empty": {
+      "title": "No journal entries yet",
+      "description": "Posted journals will appear here, even while the accounting module is off."
+    },
+    "actions": {
+      "view": "View"
+    },
+    "details": {
+      "back": "Back to journal entries",
+      "lines": "Lines",
+      "total": "Total",
+      "source": "Source",
+      "sourceRef": "Source reference",
+      "postedAt": "Posted",
+      "reversalOf": "Reversal of",
+      "reversedBy": "Reversed by",
+      "notFound": "Journal entry not found."
+    }
   }
 }

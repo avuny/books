@@ -152,6 +152,9 @@ describe("sales order repository against the database", () => {
       baseUnitFactorSnapshot: "1",
       unitPrice: 1000,
       lineNetAmount: 2000,
+      // The column is NOT NULL with no default: a row written outside the service must still say what its
+      // document recorded, and history that proves nothing is TAX_UNKNOWN (#1390).
+      documentTaxStatus: "TAX_UNKNOWN",
     })
 
     const detail = await createSalesOrderRepository({ db }).findDetail(

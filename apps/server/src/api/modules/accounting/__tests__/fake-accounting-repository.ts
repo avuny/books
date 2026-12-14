@@ -288,7 +288,14 @@ export function createFakeAccountingRepository(): FakeAccountingRepository {
       return state.lines
         .filter((l) => l.orgId === orgId && l.journalEntryId === entryId)
         .sort((a, b) => a.lineNo - b.lineNo)
-        .map((l) => ({ ...l }))
+        .map((l) => {
+          const account = state.accounts.find((a) => a.orgId === orgId && a.id === l.accountId)
+          return {
+            ...l,
+            accountCode: account?.code ?? "",
+            accountName: account?.name ?? "",
+          }
+        })
     },
     async findEntryBySource(orgId, sourceType, sourceId) {
       const e = state.entries.find(
