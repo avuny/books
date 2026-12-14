@@ -1,6 +1,6 @@
 import { and, desc, eq, isNull } from "drizzle-orm"
 
-import type { DB } from "./client.js"
+import type { Tx } from "./client.js"
 import {
   businessApplicationVersionModes,
   businessApplicationVersions,
@@ -21,7 +21,7 @@ import {
  */
 
 /** The transaction type both callers already pass around. */
-export type AssignmentTx = Parameters<Parameters<DB["transaction"]>[0]>[0]
+export type AssignmentTx = Tx
 
 /**
  * Why a write was refused, in terms the schema can state. Each caller maps these to its own error
