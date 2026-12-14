@@ -5,7 +5,7 @@
 | Specification | [SPEC.md](./SPEC.md) v1.0 |
 | Implementation plan | [IMPLEMENTATION-PLAN.md](./IMPLEMENTATION-PLAN.md) |
 | Progress | [PROGRESS.md](./PROGRESS.md) |
-| Status | Planned; test names are targets, not evidence |
+| Status | P1–P3 implemented and green; P4–P6 planned |
 
 Test implementation belongs primarily in `packages/ui`. Feature-specific end-to-end coverage belongs in the consuming feature/app. Existing form schemas and payload builders remain the source of truth for domain validation.
 
@@ -175,3 +175,7 @@ Use focused test-name filters while developing, then run the full required suite
 - [ ] UI package tests, typecheck and lint recorded.
 - [ ] Consuming app e2e and full repository checks recorded where required.
 - [ ] PROGRESS and linked issues updated with exact evidence.
+
+## Implementation status
+
+Implemented in this change: the evaluator matrix (§2) as `evaluate-expression.test.ts`, the panel behavior (§3) as `calculator.test.tsx`, and the form integration (§4) as `calculator-field.test.tsx` with a real `useForm` harness, including a `useFieldArray` case. §5 adoption and §6 visual evidence are not implemented yet; §6 requires captures from the reviewed head and is scheduled with P6.

@@ -11,6 +11,11 @@ export {
   DatePickerField,
   type DatePickerFieldProps,
 } from "./fields/date-picker-field"
+export {
+  CalculatorField,
+  isPlainDecimal,
+  type CalculatorFieldProps,
+} from "./fields/calculator-field"
 export * from "./async-combobox"
 export * from "./async-combobox-field"
 export * from "./use-create-option"
