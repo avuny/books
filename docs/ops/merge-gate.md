@@ -106,7 +106,8 @@ Two consequences worth knowing:
 - The job's own check is named `Gate evaluation`, so it is not confused with the published one. The
   published `Merge gate` check is the only one branch protection should require. Neither of the two
   counts as evidence that CI ran: on a `pull_request` run `Gate evaluation` is on the head before any
-  CI workflow has started.
+  CI workflow has started. The filter is on the name's prefix, because a dispatched run names itself
+  `Gate evaluation (dispatch for #N)` (#1506) and a longer name must not pass itself off as CI.
 - A check published through the API needs `checks: write`, which is in the workflow's permissions.
 
 Reviews and comments are read with `github.paginate`. A single page of a hundred would drop the
@@ -135,6 +136,13 @@ Two consequences, and the second is the one that matters in practice:
   evaluates that head and republishes the check, so a comment record takes effect with no formal
   review and no body edit. The merge tool does this itself before merging: it reads the newest record,
   dispatches the gate, waits for the fresh check on the head, and refuses if the fresh verdict is red.
+- **Dispatch from the pull request's own branch**, `gh workflow run merge-gate.yml --ref <branch>
+  -f pr=<number>`. The published `Merge gate` lands on the head sha either way, but the run's own
+  check attaches to the dispatch ref, so a dispatch with `--ref dev` leaves a `Gate evaluation
+  (dispatch for #N)` row on `dev`'s head: true about the pull request, false about `dev`, and on one
+  sha beside a green row of the same name. The name carries the dispatch so that row cannot be read
+  as a verdict on `dev`, and the job warns when the ref is not the branch - but a row that is not
+  there at all beats a row that is labelled (#1506).
 
 Making the comment trigger work needs this file on `main`. That is a release, which is the owner's
 decision, not a fix an agent ships on its own. Until then the dispatch is the mechanism, and this
