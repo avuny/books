@@ -62,6 +62,10 @@ export function useRolePermissionsOptions(orgId: string): RolePermissionsOptions
       id: m.id,
       label: m.label[language] ?? m.label.en,
       isDefault: m.isDefault,
+      applicationKey: m.applicationKey,
+      applicationLabel: m.applicationLabel,
+      versionNumber: m.versionNumber,
+      order: m.order,
       retired: m.retired,
     })),
     // A failed read is not an empty catalog: the screen has to say the list could not be read
