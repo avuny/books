@@ -30,7 +30,7 @@ import {
   usePosLocations,
 } from "./pos-sale-api"
 import { OmniField } from "./omni-field"
-import { STEP_LABEL_KEY, nextStep, type SaleProgress, type SaleStep } from "./pos-sale-steps"
+import { nextStep, type SaleProgress, type SaleStep } from "./pos-sale-steps"
 import { ReceiptDialog } from "./receipt-dialog"
 
 type Props = { orgId: string; onOpenHistory?: () => void }
@@ -260,9 +260,13 @@ export function NewSale({ orgId, onOpenHistory }: Props) {
 
           <Button size="lg" onClick={submit} disabled={!canCharge} loading={pending}>
             {pending
-              ? step
-                ? t(STEP_LABEL_KEY[step])
-                : t("ui.charging")
+              ? step === "DELIVERY"
+                ? t("ui.step.delivery")
+                : step === "INVOICE"
+                  ? t("ui.step.invoice")
+                  : step === "PAYMENT"
+                    ? t("ui.step.payment")
+                    : t("ui.charging")
               : t("ui.charge", { amount: `${money(totals.total)} ${currency ?? ""}`.trim() })}
           </Button>
         </div>

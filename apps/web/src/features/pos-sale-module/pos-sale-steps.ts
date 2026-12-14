@@ -18,9 +18,3 @@ export function nextStep(sale: SaleProgress): SaleStep {
   if (!sale.salesInvoiceId) return "INVOICE"
   return "PAYMENT"
 }
-
-export const STEP_LABEL_KEY: Record<SaleStep, string> = {
-  DELIVERY: "ui.step.delivery",
-  INVOICE: "ui.step.invoice",
-  PAYMENT: "ui.step.payment",
-}
