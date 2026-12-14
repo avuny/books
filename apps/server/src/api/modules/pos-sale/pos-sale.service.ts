@@ -17,6 +17,8 @@ import type {
   PosSale,
   PosSaleList,
   PosSaleReceipt,
+  PosSaleResolvedRequest,
+  PosSaleTaxStatus,
 } from "@avuny/contracts"
 import {
   createPosSaleEngine,
@@ -185,6 +187,8 @@ async function loadPricingContext(
 
 export type PosSaleOutcome =
   | { kind: "COMPLETED"; sale: PosSale }
+  /** Steps remain. The cashier's client sends the next request; the sale is resumable until it completes. */
+  | { kind: "PROGRESS"; sale: PosSale }
   | { kind: "RETRYABLE"; sale: PosSale; code: string }
   | { kind: "COMPENSATED"; sale: PosSale; code: string }
   | { kind: "IN_PROGRESS"; sale: PosSale }
@@ -225,6 +229,59 @@ export function createPosSaleService({
       createdBy: r!.createdBy,
       createdAt: r!.createdAt.toISOString(),
       updatedAt: r!.updatedAt.toISOString(),
+    }
+  }
+
+  /** One posting lifecycle per request: the engine skips finished steps and stops after one new one. */
+  const runOneStep = async (
+    actorId: string,
+    orgId: string,
+    key: string,
+    requestHash: string,
+    resolved: PosSaleResolvedRequest,
+    taxStatus: PosSaleTaxStatus,
+    createdBy: string | null
+  ): Promise<PosSaleRunResult> => {
+    const ports = createPosSalePorts(services, {
+      actorId,
+      orgId,
+      partyId: resolved.partyId,
+      today: resolved.today,
+      request: {
+        lines: resolved.lines,
+        paymentMethod: resolved.paymentMethod,
+        taxCodeId: resolved.taxCodeId,
+      },
+      paymentAccountId: resolved.paymentAccountId,
+      warehouseByLocation: resolved.warehouseByLocation,
+    })
+    const engine = createPosSaleEngine(
+      createPosSaleStore({
+        db,
+        partyId: resolved.partyId,
+        createdBy,
+        taxStatus,
+        resolvedRequest: resolved,
+      }),
+      ports
+    )
+    return engine.run(orgId, key, requestHash, 1)
+  }
+
+  const outcomeOf = (run: PosSaleRunResult, sale: PosSale): PosSaleOutcome => {
+    switch (run.kind) {
+      case "COMPLETED":
+        return { kind: "COMPLETED", sale }
+      case "PROGRESS":
+        return { kind: "PROGRESS", sale }
+      case "IN_PROGRESS":
+        return { kind: "IN_PROGRESS", sale }
+      case "RETRYABLE":
+        return { kind: "RETRYABLE", sale, code: run.code }
+      case "CONFLICT":
+        return { kind: "CONFLICT" }
+      default:
+        return { kind: "COMPENSATED", sale, code: run.code }
     }
   }
 
@@ -404,41 +461,60 @@ export function createPosSaleService({
           ? (await ensureCardClearingAccount(db, orgId)).accountId
           : (body.paymentAccountId ?? null)
 
-      const ports = createPosSalePorts(services, {
+      const resolved: PosSaleResolvedRequest = {
+        lines: resolvedBody.lines,
+        paymentMethod: body.paymentMethod,
+        taxCodeId: tax.kind === "TAXED" ? tax.taxCodeId : null,
+        paymentAccountId,
+        partyId,
+        isWalkIn: !body.customerId,
+        today: todayIn(settings?.timezone ?? "UTC"),
+        warehouseByLocation,
+      }
+      const run = await runOneStep(
         actorId,
         orgId,
-        partyId,
-        today: todayIn(settings?.timezone ?? "UTC"),
-        request: {
-          lines: resolvedBody.lines,
-          paymentMethod: body.paymentMethod,
-          taxCodeId: tax.kind === "TAXED" ? tax.taxCodeId : null,
-        },
-        paymentAccountId,
-        warehouseByLocation,
-      })
-      const engine = createPosSaleEngine(
-        createPosSaleStore({
-          db,
-          partyId,
-          createdBy: actorId,
-          taxStatus: posSaleTaxStatus(tax),
-        }),
-        ports
-      )
-      const run: PosSaleRunResult = await engine.run(
-        orgId,
         body.idempotencyKey,
-        posSaleRequestHash(resolvedBody)
+        posSaleRequestHash(resolvedBody),
+        resolved,
+        posSaleTaxStatus(tax),
+        actorId
       )
       if (run.kind === "CONFLICT") return { kind: "CONFLICT" }
       const sale = await loadDto(orgId, body.idempotencyKey)
-      sale.isWalkIn = !body.customerId
-      if (run.kind === "COMPLETED") return { kind: "COMPLETED", sale }
-      if (run.kind === "IN_PROGRESS") return { kind: "IN_PROGRESS", sale }
-      if (run.kind === "RETRYABLE")
-        return { kind: "RETRYABLE", sale, code: run.code }
-      return { kind: "COMPENSATED", sale, code: run.code }
+      sale.isWalkIn = resolved.isWalkIn
+      return outcomeOf(run, sale)
+    },
+
+    /**
+     * Run the next step of a sale the cashier's client is driving (#1549). Every step resumes from the request
+     * the sale was priced from, so nothing is re-priced, and a step already done is skipped rather than redone.
+     * An abandoned sale is picked up exactly where it stopped, including one that failed at a step.
+     */
+    async advance(
+      actorId: string,
+      orgId: string,
+      saleId: string
+    ): Promise<PosSaleOutcome> {
+      const [row] = await db
+        .select()
+        .from(posSales)
+        .where(and(eq(posSales.orgId, orgId), eq(posSales.id, saleId)))
+      if (!row) return { kind: "INVALID", code: "POS_SALE_NOT_FOUND" }
+      const resolved = row.resolvedRequest
+      if (!resolved) return { kind: "INVALID", code: "POS_SALE_NOT_FOUND" }
+      const run = await runOneStep(
+        actorId,
+        orgId,
+        row.idempotencyKey,
+        row.requestHash,
+        resolved,
+        row.taxStatus as PosSaleTaxStatus,
+        row.createdBy
+      )
+      const sale = await loadDto(orgId, row.idempotencyKey)
+      sale.isWalkIn = resolved.isWalkIn
+      return outcomeOf(run, sale)
     },
   }
 }

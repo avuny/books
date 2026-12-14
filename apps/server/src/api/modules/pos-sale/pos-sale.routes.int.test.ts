@@ -51,6 +51,12 @@ describe("pos-sale routes (integration)", () => {
     expect((res.body as { data?: { items?: unknown[] } } | undefined)?.data?.items).toEqual([])
   })
 
+  it("rejects an advance without authentication and 404s for an unknown sale (#1549)", async () => {
+    const { owner, org } = await createUserWithOrganization(t.app)
+    expectFailure(await t.anonymous.post(`/posSale/organizations/${org.id}/pos-sales/${nil}/advance`, {}), 401)
+    expectFailure(await owner.api.post(`/posSale/organizations/${org.id}/pos-sales/${nil}/advance`, {}), 404, "POS_SALE_NOT_FOUND")
+  })
+
   it("returns 404 for a receipt of an unknown sale", async () => {
     const { owner, org } = await createUserWithOrganization(t.app)
     expectFailure(await owner.api.get(`/posSale/organizations/${org.id}/pos-sales/${nil}/receipt`), 404, "POS_SALE_NOT_FOUND")

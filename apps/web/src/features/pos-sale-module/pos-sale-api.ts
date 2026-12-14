@@ -10,6 +10,7 @@ import {
   listItemSaleOptions,
   lookupItemByCode,
   getListPosSalesQueryKey,
+  useAdvancePosSale,
   useCreatePosSale,
   useGetPosSaleReceipt,
   useListPosSales,
@@ -40,6 +41,18 @@ export function usePosSaleReceipt(orgId: string, saleId: string | null) {
 export function useCreatePosSaleMutation(orgId: string) {
   const queryClient = useQueryClient()
   return useCreatePosSale({
+    mutation: { onSuccess: () => queryClient.invalidateQueries({ queryKey: getListPosSalesQueryKey(orgId) }) },
+  })
+}
+
+/**
+ * Run the next step of a sale the cashier is driving (#1549). A whole sale is four posting lifecycles, which is
+ * more database round trips than one request may make, so the client sends one step per request until the sale
+ * is no longer PROCESSING.
+ */
+export function useAdvancePosSaleMutation(orgId: string) {
+  const queryClient = useQueryClient()
+  return useAdvancePosSale({
     mutation: { onSuccess: () => queryClient.invalidateQueries({ queryKey: getListPosSalesQueryKey(orgId) }) },
   })
 }

@@ -1,6 +1,15 @@
 import { beforeAll, describe, expect, it } from "vitest"
 import { randomUUID } from "node:crypto"
-import { itemUnitPrices, unitConversions } from "@avuny/db"
+import { and, eq } from "drizzle-orm"
+import {
+  customerPayments,
+  itemUnitPrices,
+  posSales,
+  salesDeliveries,
+  salesInvoices,
+  salesOrders,
+  unitConversions,
+} from "@avuny/db"
 import { createTestApp, createUserWithOrganization, expectFailure, expectOk, uniqueId, type TestApp } from "../../test-support/index.js"
 
 // #1549: DB_TIMING_LOG makes the request middleware (db-timing.ts) print httpCalls and txCalls for the
@@ -16,6 +25,18 @@ interface Sale {
   salesDeliveryId: string | null
   salesInvoiceId: string | null
   customerPaymentId: string | null
+}
+
+/**
+ * Drive a sale the way the cashier's client does since #1549: the create request runs the order, and each
+ * advance request runs the next document, until the sale is no longer PROCESSING.
+ */
+async function runSale(f: { owner: { api: any }; url: string }, body: Record<string, unknown>): Promise<Sale> {
+  let sale = expectOk(await f.owner.api.post<Sale>(f.url, { json: body }), 201)
+  while (sale.status === "PROCESSING") {
+    sale = expectOk(await f.owner.api.post<Sale>(`${f.url}/${sale.id}/advance`, {}), 200)
+  }
+  return sale
 }
 
 /** Quick sale on real rows: a catalog item with opening stock, then cash and card sales through the whole chain. */
@@ -75,7 +96,7 @@ describe("pos-sale journey (integration)", { timeout: 120_000 }, () => {
   it("completes a cash sale: order, delivery, invoice and payment, walk-in customer", async () => {
     const f = await fixture()
     const body = f.sale()
-    const made = expectOk(await f.owner.api.post<Sale>(f.url, { json: body }), 201)
+    const made = await runSale(f, body)
     expect(made.status).toBe("COMPLETED")
     expect(made.isWalkIn).toBe(true)
     for (const id of [made.salesOrderId, made.salesDeliveryId, made.salesInvoiceId, made.customerPaymentId]) expect(id).toBeTruthy()
@@ -84,8 +105,8 @@ describe("pos-sale journey (integration)", { timeout: 120_000 }, () => {
   it("returns the same sale for a retry with the same key and a conflict when the sale changed", async () => {
     const f = await fixture()
     const body = f.sale()
-    const first = expectOk(await f.owner.api.post<Sale>(f.url, { json: body }), 201)
-    const again = expectOk(await f.owner.api.post<Sale>(f.url, { json: body }), 201)
+    const first = await runSale(f, body)
+    const again = await runSale(f, body)
     expect(again.id).toBe(first.id)
     expect(again.salesInvoiceId).toBe(first.salesInvoiceId)
     const other = { ...body, lines: [{ ...body.lines[0]!, quantity: "3" }] }
@@ -94,7 +115,7 @@ describe("pos-sale journey (integration)", { timeout: 120_000 }, () => {
 
   it("completes a card sale on the Card Clearing account", async () => {
     const f = await fixture()
-    const made = expectOk(await f.owner.api.post<Sale>(f.url, { json: f.sale({ paymentMethod: "CARD" }) }), 201)
+    const made = await runSale(f, f.sale({ paymentMethod: "CARD" }))
     expect(made.status).toBe("COMPLETED")
     expect(made.customerPaymentId).toBeTruthy()
   })
@@ -133,7 +154,7 @@ describe("pos-sale journey (integration)", { timeout: 120_000 }, () => {
     const lines = (unitPrice: string) => [
       { itemId: f.item.id, quantity: "2", unitId: f.unit.id, locationId: f.location.id, unitPrice, taxRateBps: 0 },
     ]
-    const made = expectOk(await f.owner.api.post<Sale>(f.url, { json: f.sale({ lines: lines("12") }) }), 201)
+    const made = await runSale(f, f.sale({ lines: lines("12") }))
     expect(made.status).toBe("COMPLETED")
     expect(made.salesInvoiceId).toBeTruthy()
     // A wrong client price is still rejected against the per-unit row.
@@ -156,7 +177,7 @@ describe("pos-sale journey (integration)", { timeout: 120_000 }, () => {
     const lines = (unitPrice: string) => [
       { itemId: f.item.id, quantity: "1", unitId: box.id, locationId: f.location.id, unitPrice, taxRateBps: 0 },
     ]
-    const made = expectOk(await f.owner.api.post<Sale>(f.url, { json: f.sale({ lines: lines("20000") }) }), 201)
+    const made = await runSale(f, f.sale({ lines: lines("20000") }))
     expect(made.status).toBe("COMPLETED")
     for (const id of [made.salesOrderId, made.salesDeliveryId, made.salesInvoiceId, made.customerPaymentId]) expect(id).toBeTruthy()
     // The price is the server's, resolved from the base price and the factor: a client price one
@@ -195,8 +216,79 @@ describe("pos-sale journey (integration)", { timeout: 120_000 }, () => {
     const lines = (unitPrice: string) => [
       { itemId: item.id, quantity: "1", unitId: bag.id, locationId: f.location.id, unitPrice, taxRateBps: 0 },
     ]
-    const made = expectOk(await f.owner.api.post<Sale>(f.url, { json: f.sale({ lines: lines("288") }) }), 201)
+    const made = await runSale(f, f.sale({ lines: lines("288") }))
     expect(made.status).toBe("COMPLETED")
     expectFailure(await f.owner.api.post(f.url, { json: f.sale({ lines: lines("287") }) }), 422, "POS_SALE_PRICE_MISMATCH")
+  })
+  it("keeps an abandoned sale resumable at the step it stopped on and never posts a document twice (#1549)", async () => {
+    const f = await fixture()
+    const db = (await import("../../db.js")).db
+    const body = f.sale()
+
+    // Stop after the order. The sale exists, is visibly unfinished, and says so in the history list.
+    let sale = expectOk(await f.owner.api.post<Sale>(f.url, { json: body }), 201)
+    expect(sale.status).toBe("PROCESSING")
+    expect(sale.salesOrderId).toBeTruthy()
+    expect(sale.salesDeliveryId).toBeNull()
+    expect(sale.salesInvoiceId).toBeNull()
+    expect(sale.customerPaymentId).toBeNull()
+    const listed = expectOk(
+      await f.owner.api.get<{ items: { id: string; status: string }[] }>(`/posSale/organizations/${f.org.id}/pos-sales`),
+      200
+    )
+    expect(listed.items.find((i) => i.id === sale.id)?.status).toBe("PROCESSING")
+
+    // Resume: every request continues at the first step with no document, and what is already posted stays.
+    const orderId = sale.salesOrderId
+    sale = expectOk(await f.owner.api.post<Sale>(`${f.url}/${sale.id}/advance`, {}), 200)
+    expect(sale.salesOrderId).toBe(orderId)
+    expect(sale.salesDeliveryId).toBeTruthy()
+    const deliveryId = sale.salesDeliveryId
+    sale = expectOk(await f.owner.api.post<Sale>(`${f.url}/${sale.id}/advance`, {}), 200)
+    expect(sale.salesDeliveryId).toBe(deliveryId)
+    expect(sale.salesInvoiceId).toBeTruthy()
+    sale = expectOk(await f.owner.api.post<Sale>(`${f.url}/${sale.id}/advance`, {}), 200)
+    expect(sale.status).toBe("COMPLETED")
+    for (const id of [sale.salesOrderId, sale.salesDeliveryId, sale.salesInvoiceId, sale.customerPaymentId]) expect(id).toBeTruthy()
+
+    // Exactly one document of each kind for this organization: nothing was posted twice on the way.
+    const count = async (table: typeof salesOrders | typeof salesDeliveries | typeof salesInvoices | typeof customerPayments) =>
+      (await db.select().from(table).where(eq(table.orgId, f.org.id))).length
+    expect(await count(salesOrders)).toBe(1)
+    expect(await count(salesDeliveries)).toBe(1)
+    expect(await count(salesInvoices)).toBe(1)
+    expect(await count(customerPayments)).toBe(1)
+
+    // One more advance on a finished sale changes nothing and posts nothing.
+    const after = expectOk(await f.owner.api.post<Sale>(`${f.url}/${sale.id}/advance`, {}), 200)
+    expect(after.status).toBe("COMPLETED")
+    expect(after.salesInvoiceId).toBe(sale.salesInvoiceId)
+    expect(await count(salesInvoices)).toBe(1)
+  })
+
+  it("resumes a sale that failed at a step at that step, not from the beginning (#1549)", async () => {
+    const f = await fixture()
+    const db = (await import("../../db.js")).db
+    const body = f.sale()
+    let sale = expectOk(await f.owner.api.post<Sale>(f.url, { json: body }), 201)
+    sale = expectOk(await f.owner.api.post<Sale>(`${f.url}/${sale.id}/advance`, {}), 200)
+    expect(sale.salesDeliveryId).toBeTruthy()
+    const orderId = sale.salesOrderId
+    const deliveryId = sale.salesDeliveryId
+
+    // What an interrupted or failed step leaves behind: FAILED at the invoice, the two earlier documents intact.
+    await db
+      .update(posSales)
+      .set({ status: "FAILED", failedStep: "INVOICE", errorCode: "TRANSIENT", claimedUntil: null })
+      .where(and(eq(posSales.orgId, f.org.id), eq(posSales.id, sale.id)))
+
+    const resumed = expectOk(await f.owner.api.post<Sale>(`${f.url}/${sale.id}/advance`, {}), 200)
+    expect(resumed.salesOrderId).toBe(orderId)
+    expect(resumed.salesDeliveryId).toBe(deliveryId)
+    expect(resumed.salesInvoiceId).toBeTruthy()
+    const done = expectOk(await f.owner.api.post<Sale>(`${f.url}/${sale.id}/advance`, {}), 200)
+    expect(done.status).toBe("COMPLETED")
+    expect((await db.select().from(salesOrders).where(eq(salesOrders.orgId, f.org.id))).length).toBe(1)
+    expect((await db.select().from(salesDeliveries).where(eq(salesDeliveries.orgId, f.org.id))).length).toBe(1)
   })
 })

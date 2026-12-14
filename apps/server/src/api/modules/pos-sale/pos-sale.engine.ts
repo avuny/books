@@ -1,8 +1,12 @@
-import type { PosSaleStatus, PosSaleStep, PosSaleTaxStatus } from "@avuny/contracts"
+import type { PosSaleResolvedRequest, PosSaleStatus, PosSaleStep, PosSaleTaxStatus } from "@avuny/contracts"
 
 /**
  * Quick sale step engine. Pure orchestration: the order, delivery, invoice and payment steps are ports, so the
  * resume and compensation rules can be tested without a database.
+ *
+ * One request runs at most `maxSteps` steps (#1549): a whole sale composes four posting lifecycles, which is
+ * more database round trips than one Worker invocation is allowed, so the client drives the steps and each
+ * request carries one. The rules below are what makes that safe.
  *
  * Rules (Khaled, 2026-12-01 20:52):
  *  - Idempotent: the same key always resolves to the same sale. A COMPLETED sale is returned as is.
@@ -30,10 +34,17 @@ export interface PosSaleRecord {
 
 export interface PosSaleStore {
   findByKey(orgId: string, key: string): Promise<PosSaleRecord | undefined>
+  /** One sale by id, with the request it was priced from, so a later step request can resume it. */
+  findById(
+    orgId: string,
+    id: string
+  ): Promise<{ sale: PosSaleRecord; resolvedRequest: PosSaleResolvedRequest | null } | undefined>
   /** Insert a PROCESSING sale. Returns the existing row when another request inserted the same key first. */
   insert(orgId: string, key: string, requestHash: string): Promise<{ sale: PosSaleRecord; created: boolean }>
   /** Take over an existing sale: FAILED, or PROCESSING with an expired lease. False when another runner holds it. */
   claim(orgId: string, id: string): Promise<boolean>
+  /** Drop the step lease so the next request of the same client-driven sale can run the next step at once. */
+  release(orgId: string, id: string): Promise<void>
   recordStep(orgId: string, id: string, step: PosSaleStep, documentId: string): Promise<void>
   markFailed(orgId: string, id: string, step: PosSaleStep, errorCode: string): Promise<void>
   markCompleted(orgId: string, id: string): Promise<void>
@@ -64,6 +75,8 @@ export const TRANSIENT_CODES: ReadonlySet<string> = new Set([
 
 export type PosSaleRunResult =
   | { kind: "COMPLETED"; sale: PosSaleRecord }
+  /** Steps remain: the client sends the next request and the sale continues at the first step with no document. */
+  | { kind: "PROGRESS"; sale: PosSaleRecord }
   | { kind: "RETRYABLE"; sale: PosSaleRecord; step: PosSaleStep; code: string }
   | { kind: "COMPENSATED"; sale: PosSaleRecord; code: string }
   | { kind: "IN_PROGRESS"; sale: PosSaleRecord }
@@ -88,7 +101,12 @@ const STEPS: readonly PosSaleStep[] = ["ORDER", "DELIVERY", "INVOICE", "PAYMENT"
 
 export function createPosSaleEngine(store: PosSaleStore, ports: PosSalePorts) {
   return {
-    async run(orgId: string, key: string, requestHash: string): Promise<PosSaleRunResult> {
+    async run(
+      orgId: string,
+      key: string,
+      requestHash: string,
+      maxSteps: number = STEPS.length
+    ): Promise<PosSaleRunResult> {
       const { sale: found, created } = await store.insert(orgId, key, requestHash)
       if (found.requestHash !== requestHash) return { kind: "CONFLICT", sale: found }
       if (found.status === "COMPLETED") return { kind: "COMPLETED", sale: found }
@@ -98,8 +116,16 @@ export function createPosSaleEngine(store: PosSaleStore, ports: PosSalePorts) {
       if (!created && !(await store.claim(orgId, found.id))) return { kind: "IN_PROGRESS", sale: found }
 
       let sale: PosSaleRecord = { ...found, status: "PROCESSING", failedStep: null }
+      let ran = 0
       for (const step of STEPS) {
         if (sale[STEP_FIELD[step]]) continue
+        // One request carries one posting lifecycle (#1549). Everything already done is skipped, so a
+        // resumed sale continues at the first step with no document instead of starting over.
+        if (ran >= maxSteps) {
+          await store.release(orgId, sale.id)
+          return { kind: "PROGRESS", sale: { ...sale, status: "PROCESSING" } }
+        }
+        ran += 1
         let outcome: StepOutcome
         try {
           outcome = await ports[STEP_PORT[step]](sale)
