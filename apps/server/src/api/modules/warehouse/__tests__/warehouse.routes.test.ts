@@ -53,6 +53,21 @@ describe("warehouse routes", () => {
     )
   })
 
+  it("does not answer a 500 whose body names an unmapped domain code (#1473, #1474)", async () => {
+    // The route declares its error map complete with a cast, so a code it cannot answer reaches
+    // handleResult with no meta. Before the guard the response was a 500 whose body echoed that
+    // domain code: the status said the server broke and the body named exactly what was wrong.
+    // In a test build handleResult throws instead, so the app answers its generic 500 and the code
+    // never reaches the body. This case is also the liveness probe for the guard in this process:
+    // if NODE_ENV is not "test" here, the code comes back in the body and this fails.
+    const create = vi
+      .fn()
+      .mockResolvedValue(fail({ error: "NOT_IN_THIS_ROUTE_MAP" as never, msg: "unmapped" }))
+    const res = await post(build({ create }), `/organizations/${ORG}/warehouses`, { code: "wh-02", name: "Second" })
+    expect(res.status).toBe(500)
+    expect(await res.text()).not.toContain("NOT_IN_THIS_ROUTE_MAP")
+  })
+
   it("rejects an invalid body before reaching the service", async () => {
     const create = vi.fn()
     const res = await post(build({ create }), `/organizations/${ORG}/warehouses`, { code: "", name: "" })
