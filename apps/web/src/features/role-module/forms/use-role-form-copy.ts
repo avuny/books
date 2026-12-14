@@ -31,7 +31,6 @@ export function useRoleFormCopy(mode: "create" | "update"): RoleFormCopy {
         fallback: t("modeAccess.fallback"),
         retired: t("modeAccess.retired"),
         wildcardDeny: t("modeAccess.wildcardDeny"),
-        systemRole: t("modeAccess.systemRole"),
         state: {
           inherit: t("modeAccess.states.inherit"),
           allow: t("modeAccess.states.allow"),

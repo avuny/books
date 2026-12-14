@@ -31,12 +31,6 @@ export interface RolePermissionsFieldProps {
   /** Already localized. */
   errorMessage?: string
   className?: string
-  /**
-   * True when the role being edited is a global system role (#735 item 9). Its mode statements are
-   * shared, not this organization's, and the section says so rather than letting an editor assume
-   * the rows only affect one organization.
-   */
-  isSystemRole?: boolean
 }
 
 /** Pick catalog permissions: one card per resource with a select-all header. */
@@ -48,7 +42,6 @@ export function RolePermissionsField({
   disabled = false,
   errorMessage,
   className,
-  isSystemRole = false,
 }: RolePermissionsFieldProps) {
   const { i18n } = useTranslation()
   const locale = i18n.language.startsWith("ar") ? "ar" : "en"
@@ -103,7 +96,6 @@ export function RolePermissionsField({
       <ModeAccessRows
         copy={copy}
         locale={locale}
-        isSystemRole={isSystemRole}
         rows={options.modes}
         modeSource={options.modeSource}
         isLoading={options.modesLoading}
@@ -201,7 +193,6 @@ interface ModeAccessRowsProps {
   rows: RoleModeRowOption[]
   /** The interface language, for the application names stored in both locales. */
   locale: "en" | "ar"
-  isSystemRole: boolean
   modeSource: "catalog" | "fallback" | null
   isLoading: boolean
   value: PermissionStatementDto[]
@@ -224,7 +215,6 @@ interface ModeAccessRowsProps {
 function ModeAccessRows({
   copy,
   locale,
-  isSystemRole,
   rows,
   modeSource,
   isLoading,
@@ -261,12 +251,6 @@ function ModeAccessRows({
         <p className="text-sm font-medium text-foreground">{copy.modes.label}</p>
         <p className="text-xs text-muted-foreground">{copy.modes.description}</p>
       </div>
-
-      {isSystemRole ? (
-        <p role="note" className="rounded-md bg-muted p-2 text-xs text-muted-foreground">
-          {copy.modes.systemRole}
-        </p>
-      ) : null}
 
       {modeSource === "fallback" ? (
         <p role="status" className="rounded-md bg-muted p-2 text-xs text-muted-foreground">

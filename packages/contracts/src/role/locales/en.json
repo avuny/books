@@ -239,8 +239,7 @@
     "empty": "This organization has no workspaces yet. Assign a Business Application to add them.",
     "fallback": "The organization's workspaces could not be read just now. This list is the built-in default, shown for reference only.",
     "retired": "no longer available",
-    "wildcardDeny": "A rule on this role closes every workspace, so allowing one here would have no effect. Remove the role-wide rule first.",
-    "systemRole": "This is a global system role. Its workspace access applies wherever the role is assigned, not only in this organization."
+    "wildcardDeny": "A rule on this role closes every workspace, so allowing one here would have no effect. Remove the role-wide rule first."
   },
   "actions": {
     "create": "Create role",

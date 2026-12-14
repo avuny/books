@@ -78,7 +78,6 @@ export function UpdateRoleForm({
           render={({ field, fieldState }) => (
             <RolePermissionsField
               copy={copy.permissions}
-              isSystemRole={role.isSystem}
               options={permissions}
               value={(field.value ?? []) as PermissionStatementDto[]}
               onChange={field.onChange}
