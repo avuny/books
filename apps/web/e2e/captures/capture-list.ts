@@ -262,6 +262,18 @@ export const EXTRA_CAPTURES = {
     screen: "inventory-adjustment-dialog-batch-required",
     combos: ALL_COMBOS,
   },
+  // #1519 (P4): the shared calculator opened on the adjustment's counted-quantity field, and the
+  // same field after Apply. The first picture is the affordance and the expression, the second is
+  // the value the calculator actually wrote into the form, so a reviewer sees both the control and
+  // its result rather than a component in isolation.
+  inventoryAdjustmentCalculator: {
+    screen: "inventory-adjustment-calculator",
+    combos: ALL_COMBOS,
+  },
+  inventoryAdjustmentCalculatorApplied: {
+    screen: "inventory-adjustment-calculator-applied",
+    combos: ALL_COMBOS,
+  },
   // #1352: the three performance edit dialogs, opened on seeded records
   // (ACTIVE goal, OPEN cycle, SUBMITTED review) so the Status select's
   // current value is in the picture, not its placeholder.
