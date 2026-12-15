@@ -459,6 +459,7 @@ describe("pos-sale journey (integration)", { timeout: 120_000 }, () => {
       )
       const lines = Array.from({ length: lineCount }, () => ({
         itemId: f.item.id,
+        warehouseId: f.location.warehouseId,
         locationId: f.location.id,
         unitId: f.unit.id,
         orderedQty: "1",
@@ -467,7 +468,7 @@ describe("pos-sale journey (integration)", { timeout: 120_000 }, () => {
       }))
       expectOk(
         await f.owner.api.post(`/salesOrder/organizations/${f.org.id}/sales-orders`, {
-          json: { partyId: customer.id, orderDate: "2026-12-15", lines },
+          json: { partyId: customer.id, orderDate: "2026-12-15", warehouseId: f.location.warehouseId, lines },
         }),
         201
       )
