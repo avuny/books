@@ -483,9 +483,11 @@ export async function disableAccounting(orgId: string): Promise<void> {
 
 /**
  * Enables accounting for one organization AND seeds its chart of
- * accounts, so expense postings can land journals. Fresh orgs get no
- * chart at creation; `initializeChartOfAccounts` is idempotent and
- * skips accounts that already exist.
+ * accounts, so expense postings can land journals. Since #1552 an
+ * organization is created with its chart, so the seed is normally a
+ * no-op here; it stays because `initializeChartOfAccounts` is idempotent
+ * and skips accounts that already exist, and because the orgs this is
+ * called on in older suites predate that.
  */
 export async function enableAccountingForPosting(
   orgId: string,
