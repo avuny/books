@@ -4,6 +4,10 @@
 
 ### Fixed
 
+- Sales orders: picking an item on a line now defaults the unit price from the item's **selling** price, not its cost, and leaves the field blank when the item has none, so a line no longer opens at cost and undercharges silently until someone retypes it (#1547).
+
+### Fixed
+
 - Assembly: the New bill of materials form labels every component and cost line control, and its unit and cost-type selects read "Select unit" / "Select cost type" instead of showing the field label where a value belongs, so a line no longer reads as three unlabelled boxes and a dropdown that was already answered (#1541).
 
 ## [0.7.0] - 2026-12-14
