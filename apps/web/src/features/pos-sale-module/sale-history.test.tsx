@@ -1,0 +1,62 @@
+import { beforeEach, describe, expect, it, vi } from "vitest"
+import { renderToString } from "react-dom/server"
+
+import { resources } from "../../i18n/resources"
+
+// A cashier without create:sales-order would get a 403 from the advance route, so the row must not offer the
+// action at all. This renders the history and looks for the button, which is the only way to tell "hidden"
+// from "shown and failing" (#1589 review).
+const state = vi.hoisted(() => ({ canCreate: false }))
+
+function translate(key: string): string {
+  let node: unknown = resources.en["pos-sale"]
+  for (const part of key.split(".")) {
+    if (typeof node !== "object" || node === null) return key
+    node = (node as Record<string, unknown>)[part]
+  }
+  return typeof node === "string" ? node : key
+}
+
+vi.mock("react-i18next", () => ({
+  useTranslation: () => ({ t: (key: string) => translate(key), i18n: { language: "en", dir: () => "ltr" } }),
+}))
+
+const sales = [
+  { id: "sale-processing", invoiceNumber: null, customerName: null, isWalkIn: true, total: "10000", currency: "EGP", status: "PROCESSING", createdAt: "2026-12-12T10:00:00.000Z" },
+  { id: "sale-done", invoiceNumber: "INV-1", customerName: null, isWalkIn: true, total: "10000", currency: "EGP", status: "COMPLETED", createdAt: "2026-12-12T09:00:00.000Z" },
+]
+
+vi.mock("./pos-sale-api", () => ({
+  usePosSales: () => ({ items: sales, isLoading: false, error: null }),
+  useAdvancePosSaleMutation: () => ({ mutateAsync: vi.fn() }),
+}))
+
+vi.mock("../sales-order-module/sales-order-api", () => ({
+  useSalesOrderAbilities: () => ({ canCreate: state.canCreate }),
+}))
+
+vi.mock("./receipt-dialog", () => ({ ReceiptDialog: () => null }))
+
+import { SaleHistory } from "./sale-history"
+
+const render = () => renderToString(<SaleHistory orgId="org-1" onNewSale={() => {}} />)
+const finishLabel = translate("ui.history.finish")
+
+describe("SaleHistory finish action", () => {
+  beforeEach(() => {
+    state.canCreate = false
+  })
+
+  it("does not offer Finish to a cashier who cannot create sales orders", () => {
+    const html = render()
+    expect(html).toContain(translate("ui.status.PROCESSING"))
+    expect(html).not.toContain(finishLabel)
+  })
+
+  it("offers Finish on the abandoned row when the cashier can create sales orders", () => {
+    state.canCreate = true
+    const html = render()
+    expect(html.split(finishLabel).length - 1).toBe(1)
+    expect(html).toContain(translate("ui.history.reprint"))
+  })
+})

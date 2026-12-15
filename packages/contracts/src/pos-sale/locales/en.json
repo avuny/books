@@ -80,7 +80,10 @@
       "reprint": "Reprint",
       "empty": "No quick sales yet.",
       "loading": "Loading sales...",
-      "error": "Sales could not be loaded."
+      "error": "Sales could not be loaded.",
+      "finish": "Finish",
+      "finishing": "Finishing...",
+      "finishFailed": "The sale could not be finished. Press Finish again."
     },
     "status": {
       "PROCESSING": "Processing",

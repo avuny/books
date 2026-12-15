@@ -78,6 +78,50 @@ export async function seedCompletedPosSale(
   return { saleId, itemName: catalog.itemName, catalog }
 }
 
+/**
+ * One quick sale abandoned after its order (#1589): the create prices and records it, one advance posts the
+ * order, and the sale is left PROCESSING with three documents missing. That is exactly what a closed tab
+ * leaves behind, and it is the state the history screen's Finish action exists for.
+ */
+export async function seedAbandonedPosSale(
+  request: APIRequestContext,
+  account: Account,
+  orgId: string
+): Promise<{ saleId: string; itemName: string; catalog: Catalog }> {
+  const catalog = await seedCatalog(request, account, orgId)
+  const sale = await call<{ id: string; status: string }>(
+    request,
+    account,
+    "POST",
+    `/posSale/organizations/${orgId}/pos-sales`,
+    {
+      idempotencyKey: `resume-pos-${uniqueId()}`,
+      lines: [
+        {
+          itemId: catalog.itemId,
+          quantity: "1",
+          unitId: catalog.unitId,
+          locationId: catalog.locationId,
+          unitPrice: toMinorUnits(catalog.sellingPrice),
+          discountAmount: "0",
+          taxRateBps: 0,
+        },
+      ],
+      paymentMethod: "CASH",
+    }
+  )
+  const advanced = await call<{ id: string; status: string }>(
+    request,
+    account,
+    "POST",
+    `/posSale/organizations/${orgId}/pos-sales/${sale.id}/advance`,
+    {}
+  )
+  if (advanced.status !== "PROCESSING")
+    throw new Error(`resume pos sale: the abandoned sale ended ${advanced.status}, not PROCESSING`)
+  return { saleId: sale.id, itemName: catalog.itemName, catalog }
+}
+
 /** Major units to the integer minor units a POS line carries ("100" -> "10000"). */
 function toMinorUnits(major: string): string {
   const [whole, fraction = ""] = major.split(".")

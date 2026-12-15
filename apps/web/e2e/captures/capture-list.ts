@@ -341,6 +341,10 @@ export const EXTRA_CAPTURES = {
   posSaleStep: { screen: "pos-sale-step", combos: ONE_COMBO },
   posSaleAbandoned: { screen: "pos-sale-abandoned", combos: ONE_COMBO },
   posSaleHistory: { screen: "pos-sale-history", combos: ONE_COMBO },
+  // #1589: a sale abandoned by a closed tab can be finished from the history. The row has to show the
+  // action while the sale is PROCESSING and be the finished sale afterwards, so both states are photographed.
+  posSaleResumeProcessing: { screen: "pos-sale-resume-processing", combos: ONE_COMBO },
+  posSaleResumeFinished: { screen: "pos-sale-resume-finished", combos: ONE_COMBO },
   // #1425 (#1477): the draft leave-request and expense-claim details,
   // seeded DRAFT so the header Submit/Cancel actions are in the picture.
   leaveRequestDetailDraft: {
