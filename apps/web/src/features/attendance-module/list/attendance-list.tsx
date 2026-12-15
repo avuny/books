@@ -19,6 +19,7 @@ import { Button } from "@workspace/ui/components/button"
 import { Field, FieldLabel } from "@workspace/ui/components/field"
 import { Input } from "@workspace/ui/components/input"
 import { parseApiError } from "@workspace/ui/lib/api-error"
+import { ApiErrorState } from "@/components/query-error-state"
 
 import {
   allowedAttendanceCorrectionActions,
@@ -134,7 +135,7 @@ export function AttendanceList({ orgId, onViewRecord }: AttendanceListProps) {
   )
 
   /* data */
-  const { records, total, isLoading, isError, error } =
+  const { records, total, isLoading, isError, error, refetch } =
     useAttendanceRecordListQuery(orgId, {
       page: pagination.pageIndex + 1,
       pageSize: pagination.pageSize,
@@ -167,11 +168,6 @@ export function AttendanceList({ orgId, onViewRecord }: AttendanceListProps) {
   const { getEmployeeName } = useAttendanceEmployeeNames(orgId)
   const employeeSource = useAttendanceEmployeeOptionsSource(orgId)
   const comboboxCopy = useAsyncComboboxCopy()
-
-  const listError = isError ? (parseApiError(error).message ?? null) : null
-  const correctionsError = correctionsQuery.isError
-    ? (parseApiError(correctionsQuery.error).message ?? null)
-    : null
 
   // Deleting is impossible for records, but a filter can still leave an
   // empty page: step back.
@@ -586,15 +582,29 @@ export function AttendanceList({ orgId, onViewRecord }: AttendanceListProps) {
             }
           />
 
-          {correctionsError ? (
-            <p role="alert" className="text-sm text-destructive">
-              {correctionsError}
-            </p>
-          ) : null}
-
           <DataTable
             table={correctionTable}
             isLoading={correctionsQuery.isLoading}
+            error={correctionsQuery.isError}
+            errorState={
+              // A failed fetch is not "nothing here yet" (#1049): say the request
+              // failed and offer a retry instead of the empty copy.
+              <ApiErrorState
+                error={correctionsQuery.error}
+                onRetry={() => correctionsQuery.refetch()}
+                testId="attendance-correction-list-error"
+              />
+            }
+            staleErrorState={
+              // The same failure after a successful load: the rows stay, and this strip says
+              // they may be stale with the retry that clears it (#1282, #1295).
+              <ApiErrorState
+                error={correctionsQuery.error}
+                onRetry={() => correctionsQuery.refetch()}
+                testId="attendance-correction-list-stale-error"
+                variant="banner"
+              />
+            }
             emptyState={
               <div className="flex flex-col items-center gap-1 px-6 py-16 text-center">
                 <p className="text-sm font-medium text-foreground">
@@ -683,15 +693,29 @@ export function AttendanceList({ orgId, onViewRecord }: AttendanceListProps) {
             </p>
           ) : null}
 
-          {listError ? (
-            <p role="alert" className="text-sm text-destructive">
-              {listError}
-            </p>
-          ) : null}
-
           <DataTable
             table={recordTable}
             isLoading={isLoading}
+            error={isError}
+            errorState={
+              // A failed fetch is not "nothing here yet" (#1049): say the request
+              // failed and offer a retry instead of the empty copy.
+              <ApiErrorState
+                error={error}
+                onRetry={() => refetch()}
+                testId="attendance-record-list-error"
+              />
+            }
+            staleErrorState={
+              // The same failure after a successful load: the rows stay, and this strip says
+              // they may be stale with the retry that clears it (#1282, #1295).
+              <ApiErrorState
+                error={error}
+                onRetry={() => refetch()}
+                testId="attendance-record-list-stale-error"
+                variant="banner"
+              />
+            }
             onRowClick={(record) => onViewRecord(record.id)}
             emptyState={
               <div className="flex flex-col items-center gap-1 px-6 py-16 text-center">

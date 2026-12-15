@@ -4,7 +4,7 @@
  * so if a hook name or response shape differs, this is the one place to fix.
  */
 import { useMemo } from "react"
-import { keepPreviousData, useQueryClient } from "@tanstack/react-query"
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query"
 import {
   hasPermission,
   type PermissionSnapshot,
@@ -29,12 +29,21 @@ import type {
   PermissionGroup,
   RoleDto,
   RoleListItemDto,
+  RoleModeOption,
   RoleScope,
 } from "./types"
 import { useCursorOptions } from "../lib/options/use-cursor-options"
+import { customInstance } from "@/mutator/custom-instance"
+import { normalizeModeCatalog } from "./lib/mode-catalog"
+import { roleModeCatalogUrl } from "./lib/mode-catalog-url"
+import type { RoleModeCatalogResponse } from "@avuny/contracts"
 
 const NO_ROLES: RoleListItemDto[] = []
 const NO_GROUPS: PermissionGroup[] = []
+const NO_MODES: RoleModeOption[] = []
+
+/** The envelope the role routes answer with (`{ success, data }`). */
+type ModeCatalogEnvelope = { success: boolean; data: RoleModeCatalogResponse }
 
 export function normalizeStatement(s: {
   effect?: "allow" | "deny" | string
@@ -103,6 +112,8 @@ export function useRoleList(
     roles: query.data?.data.items ?? NO_ROLES,
     total: query.data?.data.total ?? 0,
     isLoading: query.isLoading,
+    error: query.error,
+    refetch: query.refetch,
   }
 }
 
@@ -203,4 +214,47 @@ export function useRoleOptions(orgId: string) {
         .data,
     enabled: Boolean(orgId),
   })
+}
+
+/**
+ * The organization's mode catalog for the role editor (#735 step b).
+ *
+ * Read through the mutator directly rather than a generated hook: the generated client is built from
+ * `apps/server/openapi/openapi.json`, which predates the route, and refreshing it is a separate
+ * chore. The response is typed from the contract schema, so the shape cannot drift; when the client
+ * is regenerated this function is replaced by the generated hook and the normalizer stays.
+ */
+export function useRoleModeCatalog(orgId: string) {
+  const query = useQuery({
+    queryKey: ["role", "mode-catalog", orgId],
+    // The server answers `{ success, data }` (`role-mode-catalog.route.ts` returns
+    // `c.json({ success: true, data: result.data })`), the same envelope every generated function in
+    // `apps/web/src/api/index.ts` hands back to its callers. Reading the envelope as if it were the
+    // payload made `normalizeModeCatalog` iterate `undefined`, which took the dialog down once the
+    // request started succeeding.
+    queryFn: async () => {
+      const envelope = await customInstance<ModeCatalogEnvelope>({
+        url: roleModeCatalogUrl(orgId),
+        method: "GET",
+      })
+      return envelope?.data ?? null
+    },
+    enabled: Boolean(orgId),
+    staleTime: 60_000,
+  })
+
+  const catalog = useMemo(
+    () => (query.data ? normalizeModeCatalog(query.data) : null),
+    [query.data]
+  )
+
+  return {
+    catalog,
+    modes: catalog?.modes ?? NO_MODES,
+    // A payload this build cannot read is the same situation as a read that failed: say so rather
+    // than let a missing list look like an organization with no modes.
+    modeSource: catalog?.modeSource ?? (query.isError ? "fallback" : null),
+    isLoading: query.isLoading,
+    isError: query.isError,
+  }
 }

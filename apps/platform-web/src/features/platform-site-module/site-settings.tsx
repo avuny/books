@@ -123,7 +123,7 @@ export function SiteSettings() {
 
       <section className="space-y-3">
         <h2 className="text-sm font-semibold">{t("site.settings.contact")}</h2>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
           <div className="space-y-1">
             <Label className="text-xs">{t("site.settings.email")}</Label>
             <Input

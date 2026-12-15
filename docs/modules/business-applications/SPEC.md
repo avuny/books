@@ -199,7 +199,7 @@ Application-module and widget definitions are code-owned and synchronized from v
 2. Unchanged hash is idempotent.
 3. Changed catalog creates a new immutable snapshot generation and updates the current pointer.
 4. Each Business Application version references the catalog snapshot used to validate it.
-5. Seed never edits/deletes Business Applications, drafts, published versions, modes, sections, assignments or org assignments.
+5. Seed never edits or deletes an existing Business Application, its drafts, published versions, modes, sections, assignments or org assignments. One exception, and it is a create only: the seeded default composition (General Business, BA-D3) is written once, when the application is absent, as version 1 pinned to the current catalog snapshot. After that the seed leaves it alone, and a later catalog change becomes a new version rather than a silent edit (BA-D11).
 6. A key removed from code remains in historical snapshots, is flagged unavailable/retired for new drafts and flags published references. Never silently delete it or pretend the route still works.
 7. Publishing against a newer catalog generation requires validation and, if needed, a new app version.
 

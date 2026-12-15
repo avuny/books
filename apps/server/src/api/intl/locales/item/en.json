@@ -12,6 +12,9 @@
     "ITEM_BASE_UNIT_LOCKED": "The base unit cannot change because the item has transactions.",
     "ITEM_VALUATION_METHOD_NOT_READY": "Weighted average costing is not available yet. Use FIFO.",
     "ITEM_HAS_HISTORY": "This item has stock history. Deactivate it instead of deleting it.",
-    "ITEM_HAS_ACTIVE_BOM": "This item is used by an active bill of materials. Deactivate that BOM first."
+    "ITEM_HAS_ACTIVE_BOM": "This item is used by an active bill of materials. Deactivate that BOM first.",
+    "ITEM_UNIT_MIGRATION_BLOCKED": "This item cannot be migrated yet. The blockers are listed on the preview.",
+    "ITEM_UNIT_MIGRATION_PREVIEW_STALE": "The item changed after the preview. Run the preview again and confirm the new numbers.",
+    "ITEM_UNIT_MIGRATION_PREVIEW_INVALID": "This preview is no longer valid. Run the preview again."
   }
 }

@@ -12,11 +12,20 @@
  */
 import assert from "node:assert/strict"
 import fs from "node:fs"
+import { createRequire } from "node:module"
 import { dirname, resolve } from "node:path"
 import { test } from "node:test"
 import { fileURLToPath } from "node:url"
 
-const WORKFLOW = resolve(dirname(fileURLToPath(import.meta.url)), "../workflows/merge-gate.yml")
+import { requiredChecks } from "../../scripts/gate-required-checks.mjs"
+
+const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
+const WORKFLOW = resolve(SCRIPT_DIR, "../workflows/merge-gate.yml")
+const REPO_ROOT = resolve(SCRIPT_DIR, "../..")
+// The gate loads the commit-identity rule with `require` of an absolute path under the workspace,
+// which is what `actions/github-script` gives it. The harness supplies the same thing.
+process.env.GITHUB_WORKSPACE = REPO_ROOT
+const requireFromHere = createRequire(import.meta.url)
 const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor
 
 /**
@@ -83,18 +92,72 @@ const formalReview = (over = {}) => ({
   ...over,
 })
 
-const greenChecks = [{ name: "Typecheck & build" }, { name: "Unit tests" }]
+/**
+ * The checks the gate requires, derived from the workflows by the same script the gate runs
+ * (#1340). Holding a list here would be a second copy of the rule, and a green head in these tests
+ * would then mean green against a suite that no longer exists.
+ */
+const REQUIRED = requiredChecks().required
+const ACTIONS_APP = { id: 15368, slug: "github-actions" }
+const greenChecks = REQUIRED.map((check) => ({
+  name: check.name,
+  status: "completed",
+  conclusion: "success",
+  app: ACTIONS_APP,
+}))
+
+// The gate reads its required list from the environment, because the harness runs the script through
+// `new AsyncFunction`, where `require` does not exist.
+process.env.REQUIRED_CHECKS = JSON.stringify({ required: REQUIRED })
+
+/** A green head with one check replaced or removed, for the completeness cases. */
+const withCheck = (name, replacement) => {
+  const out = greenChecks.filter((check) => check.name !== name)
+  if (replacement) out.push({ name, status: "completed", app: ACTIONS_APP, ...replacement })
+  return out
+}
+
+/**
+ * The commits on a head, authored as the App the pull request claims (#1203). `AUTHOR` is
+ * `avuny-agent-001[bot]`, and a bot's commits carry its App's numeric id in front of the login, so
+ * the default here is the shape a correct head has.
+ */
+const BOT = {
+  name: AUTHOR,
+  email: "6086094+avuny-agent-001[bot]@users.noreply.github.com",
+}
+const botCommit = (over = {}) => ({
+  sha: HEAD,
+  commit: { author: { ...BOT }, committer: { ...BOT } },
+  ...over,
+})
+const botCommits = [botCommit()]
 
 /**
  * The stubbed `github-script` client. `paginate` throws on a target it does not know rather than
  * returning `[]`: an empty list makes the cases that expect a failure pass while exercising
  * nothing, which is the same silent-empty the extractor guard above prevents, one level down.
  */
-const client = ({ pr, reviews = [], comments = [], checkRuns = greenChecks, published = [] } = {}) => {
+const client = ({
+  pr,
+  reviews = [],
+  comments = [],
+  checkRuns = greenChecks,
+  files,
+  commits = botCommits,
+  events = [],
+  published = [],
+} = {}) => {
+  const changedFiles = files ?? [{ filename: "apps/server/src/api/modules/item/item.service.ts" }]
   const github = {
     rest: {
-      pulls: { get: async () => ({ data: pr }), listReviews: () => {} },
-      issues: { listComments: () => {} },
+      pulls: {
+        get: async () => ({ data: pr }),
+        listReviews: () => {},
+        listFiles: () => {},
+        listCommits: () => {},
+      },
+      issues: { listComments: () => {}, listEvents: () => {} },
       checks: {
         listForRef: () => {},
         create: async (args) => {
@@ -107,6 +170,9 @@ const client = ({ pr, reviews = [], comments = [], checkRuns = greenChecks, publ
       if (fn === github.rest.pulls.listReviews) return reviews
       if (fn === github.rest.issues.listComments) return comments
       if (fn === github.rest.checks.listForRef) return checkRuns
+      if (fn === github.rest.pulls.listFiles) return changedFiles
+      if (fn === github.rest.pulls.listCommits) return commits
+      if (fn === github.rest.issues.listEvents) return events
       throw new Error(
         "the gate paginated a target this stub does not recognise. Returning [] here would hand every " +
           "list back empty, and the cases that expect a failure would pass while exercising nothing."
@@ -117,13 +183,24 @@ const client = ({ pr, reviews = [], comments = [], checkRuns = greenChecks, publ
 }
 
 /** Run the gate's own script against a stubbed client and return what it published. */
-const run = async (pr, { reviews = [], comments = [], checkRuns = greenChecks } = {}) => {
+const run = async (
+  pr,
+  { reviews = [], comments = [], checkRuns = greenChecks, files, commits, events, context: contextOver = null } = {}
+) => {
   const published = []
   const failed = []
-  const github = client({ pr, reviews, comments, checkRuns, published })
-  const core = { info: () => {}, warning: () => {}, setFailed: (m) => failed.push(m) }
-  const context = { repo: { owner: "avuny", repo: "books" }, payload: { pull_request: { number: 999 } } }
-  await new AsyncFunction("context", "github", "core", SCRIPT)(context, github, core)
+  const warnings = []
+  const github = client({ pr, reviews, comments, checkRuns, files, commits, events, published })
+  const core = {
+    info: () => {},
+    warning: (m) => warnings.push(m),
+    setFailed: (m) => failed.push(m),
+  }
+  const context = contextOver ?? {
+    repo: { owner: "avuny", repo: "books" },
+    payload: { pull_request: { number: 999 } },
+  }
+  await new AsyncFunction("context", "github", "core", "require", SCRIPT)(context, github, core, requireFromHere)
   const check = published.at(-1)
   assert.ok(check, "the gate published no check at all, which is a failure to evaluate rather than a pass")
   return {
@@ -131,6 +208,8 @@ const run = async (pr, { reviews = [], comments = [], checkRuns = greenChecks } 
     title: check.output.title,
     text: check.output.summary || "",
     failed: failed.length > 0,
+    warnings,
+    published,
   }
 }
 
@@ -159,6 +238,14 @@ test("a head with no review record fails even when everything else is green", as
   const out = await run(pull())
   assert.equal(out.conclusion, "failure")
   assert.match(out.text, /No review record on head/)
+})
+
+test("the no-record failure prints the documented review-record shape (#1174)", async () => {
+  const out = await run(pull())
+  assert.equal(out.conclusion, "failure")
+  assert.match(out.text, /No review record on head/)
+  assert.match(out.text, /Bot-NNN review, #999 at head/)
+  assert.match(out.text, /legacy \*\*avuny-agent-NNN \.\.\. review\*\*/)
 })
 
 test("changes requested on the head fails", async () => {
@@ -219,16 +306,189 @@ test("zero check runs is a trigger problem, not a pass", async () => {
   assert.match(out.text, /No check runs on head/)
 })
 
-test("a draft is left alone", async () => {
+test("a draft is left alone, and not evaluated reads neutral, never success (#1288)", async () => {
   const out = await run(pull({ draft: true }))
-  assert.equal(out.conclusion, "success")
+  assert.equal(out.conclusion, "neutral")
   assert.match(out.text, /draft/)
+})
+
+test("a follow-up re-review in the agent name counts as a record (#1288)", async () => {
+  const reReview = record({
+    user: { login: "avuny-agent-008[bot]" },
+    body: `**avuny-agent-008 — re-review of the new head \`${SHORT}\`, replacing my earlier record.**\n\nReview: approved`,
+  })
+  const out = await run(pull(), { comments: [reReview] })
+  assert.equal(out.conclusion, "success")
+  assert.match(out.text, /reviewed by avuny-agent-008\[bot\]/)
+})
+
+test("a legacy header below an opening line still counts (#1288)", async () => {
+  const buried = record({
+    body: `Re-checking after the push.\n\n**Bot-003 review, #999 at head \`${SHORT}\`.**\n\nReview: approved`,
+  })
+  const out = await run(pull(), { comments: [buried] })
+  assert.equal(out.conclusion, "success")
+})
+
+test("an agent-name comment that is not a review does not count (#1288)", async () => {
+  const status = record({
+    user: { login: "avuny-agent-008[bot]" },
+    body: `**avuny-agent-008 — status.** Head \`${SHORT}\` is green.\n\nReview: approved`,
+  })
+  const out = await run(pull(), { comments: [status] })
+  assert.equal(out.conclusion, "failure")
+  assert.match(out.text, /No review record on head/)
 })
 
 test("a pull request based on a feature branch that closes an issue fails", async () => {
   const out = await run(pull({ base: { ref: "feature/x" }, body: "Closes #123" }), { comments: [record()] })
   assert.equal(out.conclusion, "failure")
   assert.match(out.text, /not `dev`/)
+})
+
+test("a head missing a required check fails, and the message names it", async () => {
+  const out = await run(pull(), {
+    comments: [record()],
+    checkRuns: withCheck("Web e2e tests (3/6)", null),
+  })
+  assert.equal(out.conclusion, "failure")
+  assert.match(out.text, /The suite is not complete on head/)
+  assert.match(out.text, /Web e2e tests \(3\/6\) - no run on this head/)
+})
+
+test("a job whose only run was cancelled fails, and says so rather than calling it absent", async () => {
+  const out = await run(pull(), {
+    comments: [record()],
+    checkRuns: withCheck("API integration tests (2/4)", { conclusion: "cancelled" }),
+  })
+  assert.equal(out.conclusion, "failure")
+  assert.match(out.text, /API integration tests \(2\/4\) - cancelled, no successful run on this head/)
+})
+
+test("a success followed by a cancelled re-run keeps its success", async () => {
+  const out = await run(pull(), {
+    comments: [record()],
+    checkRuns: [
+      ...greenChecks,
+      { name: "Web e2e tests (1/6)", status: "completed", conclusion: "cancelled", app: ACTIONS_APP, started_at: "2026-12-11T10:00:00Z" },
+    ],
+  })
+  assert.equal(out.conclusion, "success", "a cancellation must not void an earlier success on the same sha")
+})
+
+test("a success followed by a failed re-run fails on the newer run", async () => {
+  const out = await run(pull(), {
+    comments: [record()],
+    checkRuns: [
+      ...greenChecks,
+      { name: "Unit tests", status: "completed", conclusion: "failure", app: ACTIONS_APP, started_at: "2026-12-11T10:00:00Z" },
+    ],
+  })
+  assert.equal(out.conclusion, "failure")
+  assert.match(out.text, /Unit tests - failure/)
+})
+
+test("a docs tier may skip the tier-gated jobs, and the gate reads the tier from the Change tier job", async () => {
+  const docsTier = greenChecks.map((check) =>
+    check.name === "Change tier" ? { ...check, output: { summary: "tier: docs" } } : check
+  )
+  const skipped = REQUIRED.filter((check) => check.tierGated).map((check) => ({
+    name: check.name,
+    status: "completed",
+    conclusion: "skipped",
+    app: ACTIONS_APP,
+  }))
+  const kept = docsTier.filter((check) => !REQUIRED.some((r) => r.tierGated && r.name === check.name))
+  const out = await run(pull(), { comments: [record()], checkRuns: [...kept, ...skipped] })
+  assert.equal(out.conclusion, "success")
+  assert.match(out.text, /docs tier: yes \(from the Change tier job\)/)
+})
+
+test("a code head may not skip the tier-gated jobs", async () => {
+  const skipped = REQUIRED.filter((check) => check.tierGated).map((check) => ({
+    name: check.name,
+    status: "completed",
+    conclusion: "skipped",
+    app: ACTIONS_APP,
+  }))
+  const kept = greenChecks.filter((check) => !REQUIRED.some((r) => r.tierGated && r.name === check.name))
+  const out = await run(pull(), { comments: [record()], checkRuns: [...kept, ...skipped] })
+  assert.equal(out.conclusion, "failure")
+  assert.match(out.text, /Web e2e tests \(1\/6\) - skipped/)
+})
+
+test("queued jobs are told to wait, and missing or cancelled ones are told to dispatch", async () => {
+  const waiting = await run(pull(), {
+    comments: [record()],
+    checkRuns: withCheck("Web e2e tests (2/6)", { status: "in_progress", conclusion: null }),
+  })
+  assert.equal(waiting.conclusion, "failure")
+  assert.match(waiting.text, /wait for the run to finish and re-run the gate/)
+  assert.doesNotMatch(waiting.text, /Dispatch the workflow again/)
+
+  const broken = await run(pull(), {
+    comments: [record()],
+    checkRuns: withCheck("Web e2e tests (2/6)", null),
+  })
+  assert.equal(broken.conclusion, "failure")
+  assert.match(broken.text, /Dispatch the workflow again/)
+})
+
+test("a docs-tier head satisfies the matrix names with the skipped template runs GitHub publishes", async () => {
+  // A skipped job never expands its matrix, so GitHub publishes ONE check under the raw template
+  // name instead of one per shard. That is the shape of every docs-only head, and looking the
+  // expanded names up exactly would deadlock them.
+  const docsChecks = [
+    { name: "Change tier", status: "completed", conclusion: "success", app: ACTIONS_APP, output: { summary: "tier: docs" } },
+    { name: "Unit tests", status: "completed", conclusion: "success", app: ACTIONS_APP },
+    { name: "Typecheck & build", status: "completed", conclusion: "success", app: ACTIONS_APP },
+    ...REQUIRED.filter((check) => check.tierGated).map((check) => ({
+      name: check.template,
+      status: "completed",
+      conclusion: "skipped",
+      app: ACTIONS_APP,
+    })),
+  ]
+  const out = await run(pull(), { comments: [record()], checkRuns: docsChecks })
+  assert.equal(out.conclusion, "success", "a docs-only head must be able to pass the gate")
+  assert.match(out.text, /docs tier: yes/)
+})
+
+test("the template runs do not excuse a full tier", async () => {
+  const fullTier = [
+    { name: "Change tier", status: "completed", conclusion: "success", app: ACTIONS_APP, output: { summary: "tier: full" } },
+    { name: "Unit tests", status: "completed", conclusion: "success", app: ACTIONS_APP },
+    { name: "Typecheck & build", status: "completed", conclusion: "success", app: ACTIONS_APP },
+    ...REQUIRED.filter((check) => check.tierGated).map((check) => ({
+      name: check.template,
+      status: "completed",
+      conclusion: "skipped",
+      app: ACTIONS_APP,
+    })),
+  ]
+  const out = await run(pull(), { comments: [record()], checkRuns: fullTier })
+  assert.equal(out.conclusion, "failure", "skipped matrix jobs are only acceptable on a docs tier")
+})
+
+test("a check published by another app does not satisfy the gate, even with the right name", async () => {
+  const impostor = greenChecks.map((check) =>
+    check.name === "Unit tests" ? { ...check, app: { id: 99999, slug: "someone-else" } } : check
+  )
+  const out = await run(pull(), { comments: [record()], checkRuns: impostor })
+  assert.equal(out.conclusion, "failure", "a check name is not evidence without the producer")
+  assert.match(out.text, /Unit tests - no run on this head/)
+})
+
+test("no required-check list in the environment fails rather than passing everything", async () => {
+  const saved = process.env.REQUIRED_CHECKS
+  delete process.env.REQUIRED_CHECKS
+  try {
+    const out = await run(pull(), { comments: [record()] })
+    assert.equal(out.conclusion, "failure")
+    assert.match(out.text, /No required-check list was provided/)
+  } finally {
+    process.env.REQUIRED_CHECKS = saved
+  }
 })
 
 test("the stub throws on a paginate target it does not recognise, rather than returning empty", async () => {
@@ -239,4 +499,216 @@ test("the stub throws on a paginate target it does not recognise, rather than re
 test("the extractor refuses a workflow whose shape changed, rather than testing nothing", () => {
   assert.throws(() => scriptFrom("jobs:\n  gate:\n    steps:\n      - uses: actions/github-script@v7\n"), /no `script: \|` block/)
   assert.throws(() => scriptFrom("steps:\n  - with:\n      script: |\n        core.info('hi')\n"), /cannot be the gate/)
+})
+
+// ---------------------------------------------------------------------------------------------
+// Commit authorship (#1203). The rule is the gate half of the owner's policy on #884: a bot's
+// commits carry its own App identity, and a commit authored as the shared account publishes the
+// owner's personal email on a public repository and names no bot.
+
+test("a head whose commits carry the bot identity passes (#1203)", async () => {
+  const out = await run(pull(), { comments: [record()] })
+  assert.equal(out.conclusion, "success")
+  assert.match(out.text, /commit identity: 1 commit\(s\) authored and committed as the bot App/)
+})
+
+test("a commit authored as the shared account fails, names the sha, and prints no address (#1203)", async () => {
+  const shared = botCommit({
+    sha: "badc0ffee0ddf00d11223344",
+    commit: { author: { name: "avuny", email: "khaled.personal@example.com" } },
+  })
+  const out = await run(pull(), { comments: [record()], commits: [shared] })
+  assert.equal(out.conclusion, "failure")
+  assert.match(out.text, /field\(s\) across 1 commit\(s\) on this head are not `avuny-agent-001\[bot\]`/)
+  assert.match(out.text, /badc0ffe/)
+  assert.match(out.text, /author avuny/)
+  assert.doesNotMatch(out.text, /khaled\.personal@example\.com/)
+})
+
+test("an author name that is itself an address is withheld, not printed (#1203)", async () => {
+  const shared = botCommit({ commit: { author: { name: "khaled.personal@example.com", email: "khaled.personal@example.com" } } })
+  const out = await run(pull(), { comments: [record()], commits: [shared] })
+  assert.equal(out.conclusion, "failure")
+  assert.doesNotMatch(out.text, /khaled\.personal@example\.com/)
+  assert.match(out.text, /withheld/)
+})
+
+test("a commit authored as a different bot number fails (#1203)", async () => {
+  const other = botCommit({
+    commit: { author: { name: "avuny-agent-004[bot]", email: "6086095+avuny-agent-004[bot]@users.noreply.github.com" } },
+  })
+  const out = await run(pull(), { comments: [record()], commits: [other] })
+  assert.equal(out.conclusion, "failure")
+  assert.match(out.text, /author avuny-agent-004\[bot\]/)
+})
+
+test("the right name with a wrong address still fails (#1203)", async () => {
+  const wrongEmail = botCommit({ commit: { author: { name: AUTHOR, email: "khaled.personal@example.com" } } })
+  const out = await run(pull(), { comments: [record()], commits: [wrongEmail] })
+  assert.equal(out.conclusion, "failure")
+  assert.doesNotMatch(out.text, /khaled\.personal@example\.com/)
+})
+
+/** The coordinator applying an exception label, as the timeline records it. */
+const labelled = (name, actor = "avuny-agent-001[bot]") => ({
+  event: "labeled",
+  label: { name },
+  actor: { login: actor },
+  created_at: "2026-12-11T20:00:00Z",
+})
+const sharedCommit = (sha) =>
+  botCommit({ sha, commit: { author: { name: "avuny", email: "khaled.personal@example.com" } } })
+
+test("a `local` label applied by the coordinator passes the head and still reports the sha (#1203)", async () => {
+  const out = await run(pull({ labels: [{ name: "local" }] }), {
+    comments: [record()],
+    commits: [sharedCommit("0123456789abcdef")],
+    events: [labelled("local")],
+  })
+  assert.equal(out.conclusion, "success")
+  assert.match(out.text, /passed by the `local` label, applied by `avuny-agent-001\[bot\]`/)
+  assert.match(out.text, /01234567/)
+})
+
+test("an `identity-exception` label applied by the coordinator passes and reports the sha (#1203)", async () => {
+  const out = await run(pull({ labels: [{ name: "identity-exception" }] }), {
+    comments: [record()],
+    commits: [sharedCommit("fedcba9876543210")],
+    events: [labelled("identity-exception")],
+  })
+  assert.equal(out.conclusion, "success")
+  assert.match(out.text, /passed by the `identity-exception` label/)
+  assert.match(out.text, /fedcba98/)
+})
+
+test("an exception label applied by anyone else does not excuse the head (#1203)", async () => {
+  const out = await run(pull({ labels: [{ name: "identity-exception" }] }), {
+    comments: [record()],
+    commits: [sharedCommit("0123456789abcdef")],
+    events: [labelled("identity-exception", "avuny-agent-003[bot]")],
+  })
+  assert.equal(out.conclusion, "failure", "a bot must not be able to label its own exception")
+  assert.match(out.text, /it was applied by `avuny-agent-003\[bot\]`/)
+})
+
+test("an exception label with no attribution in the timeline fails closed (#1203)", async () => {
+  const out = await run(pull({ labels: [{ name: "local" }] }), {
+    comments: [record()],
+    commits: [sharedCommit("0123456789abcdef")],
+    events: [],
+  })
+  assert.equal(out.conclusion, "failure")
+  assert.match(out.text, /an actor the timeline does not name/)
+})
+
+test("a clean head with an exception label is not held up by the label (#1203)", async () => {
+  const out = await run(pull({ labels: [{ name: "local" }] }), { comments: [record()] })
+  assert.equal(out.conclusion, "success")
+  assert.match(out.text, /authored and committed as the bot App/)
+})
+
+test("a commit whose author is right and whose committer is not fails (#1203)", async () => {
+  const commit = botCommit({
+    sha: "3dd76237aabbccdd",
+    commit: { author: { ...BOT }, committer: { name: "avuny", email: "khaled.personal@example.com" } },
+  })
+  const out = await run(pull(), { comments: [record()], commits: [commit] })
+  assert.equal(out.conclusion, "failure")
+  assert.match(out.text, /`3dd76237` - committer avuny/)
+  assert.doesNotMatch(out.text, /khaled\.personal@example\.com/)
+})
+
+test("a pull request opened by the shared account fails without a label (#1203)", async () => {
+  const out = await run(pull({ user: { login: "avuny" } }), { comments: [record()] })
+  assert.equal(out.conclusion, "failure")
+  assert.match(out.text, /not a fleet bot App/)
+  assert.match(out.text, /`local` label/)
+})
+
+test("an agent label that disagrees with the App that opened the pull request fails (#1203)", async () => {
+  const out = await run(pull({ labels: [{ name: "agent:avuny-agent-004" }] }), { comments: [record()] })
+  assert.equal(out.conclusion, "failure")
+  assert.match(out.text, /have to agree/)
+})
+
+test("two agent labels fail as ambiguous rather than picking one (#1203)", async () => {
+  const out = await run(pull({ labels: [{ name: "agent:avuny-agent-001" }, { name: "agent:avuny-agent-002" }] }), {
+    comments: [record()],
+  })
+  assert.equal(out.conclusion, "failure")
+  assert.match(out.text, /agent labels/)
+})
+
+test("an unreadable commit list is a failure to evaluate, not a pass (#1203)", async () => {
+  const out = await run(pull(), { comments: [record()], commits: [] })
+  assert.equal(out.conclusion, "failure")
+  assert.match(out.text, /No commits could be read/)
+})
+
+/**
+ * #1413: a run's own check attaches to the ref the run belongs to, and that ref is not always the
+ * pull request - a dispatch lands on the dispatch ref, and an evaluation of a head that is still
+ * mid-flight lands on whatever `dev` is at that moment. Either way a red `Gate evaluation` appeared on
+ * `dev` for a verdict about a pull request (#1506 was tonight's example of the dispatch shape). The
+ * job's name carries the pull request on every event now, and the script warns when a dispatch ref is
+ * not the pull request's branch. What the check that counts does is unchanged: it is published on the
+ * head sha.
+ */
+const dispatchContext = (ref) => ({
+  repo: { owner: "avuny", repo: "books" },
+  eventName: "workflow_dispatch",
+  ref,
+  payload: { inputs: { pr: "999" } },
+})
+const BRANCH = "bot-004/some-branch"
+
+test("a dispatch from dev publishes the check on the head, and warns that its own row lands on dev (#1506)", async () => {
+  const out = await run(pull({ head: { sha: HEAD, ref: BRANCH } }), {
+    comments: [record()],
+    context: dispatchContext("refs/heads/dev"),
+  })
+  const check = out.published.at(-1)
+  assert.equal(check.head_sha, HEAD, "the check that counts is published on the head, never on the dispatch ref")
+  assert.equal(check.name, "Merge gate")
+  assert.equal(out.warnings.length, 1, "the dispatch-ref warning should fire once:\n" + out.warnings.join("\n"))
+  assert.match(out.warnings[0], /refs\/heads\/dev/)
+  assert.match(out.warnings[0], /--ref bot-004\/some-branch/)
+})
+
+test("a dispatch from the pull request's own branch needs no warning, because the row lands there (#1506)", async () => {
+  const out = await run(pull({ head: { sha: HEAD, ref: BRANCH } }), {
+    comments: [record()],
+    context: dispatchContext(`refs/heads/${BRANCH}`),
+  })
+  assert.equal(out.conclusion, "success")
+  assert.deepEqual(out.warnings, [], "no warning when the dispatch ref is the branch being judged")
+})
+
+test("a dispatched gate row on the head is not evidence that CI ran there (#1413)", async () => {
+  const out = await run(pull(), {
+    comments: [record()],
+    checkRuns: [
+      { name: "Gate evaluation (PR #999)", status: "completed", conclusion: "failure", app: ACTIONS_APP },
+    ],
+  })
+  assert.equal(out.conclusion, "failure")
+  assert.match(out.text, /No check runs on head/, "this workflow's own row is not CI evidence")
+})
+
+test("the gate job's name names the pull request, so a row cannot read as a verdict on dev (#1413)", () => {
+  const yaml = fs.readFileSync(WORKFLOW, "utf8")
+  // The scalar is quoted, because a bare space-then-hash inside it starts a YAML comment and the
+  // expression never closes. The quote is optional here so that quoting it again is not a failure.
+  const jobName = yaml.split("\n").find((line) => /^\s*name:\s*"?Gate evaluation/.test(line))
+  assert.ok(
+    jobName,
+    "no job named Gate evaluation in merge-gate.yml: the shape changed and this test can no longer check it"
+  )
+  assert.match(jobName, /PR #\$\{\{/, "a row has to name the pull request it evaluates")
+  assert.doesNotMatch(
+    jobName,
+    /workflow_dispatch/,
+    "the name must not be conditional on the event: a pull_request evaluation of a mid-flight head " +
+      "lands on dev just the same, and a dispatch-only fix misses it (#1413)"
+  )
 })

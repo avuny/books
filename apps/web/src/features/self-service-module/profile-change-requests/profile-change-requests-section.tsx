@@ -74,6 +74,7 @@ export function ProfileChangeRequestsSection({
               APPROVED: t("changeRequests.statuses.APPROVED"),
               REJECTED: t("changeRequests.statuses.REJECTED"),
             },
+            maskedValue: t("changeRequests.maskedValue"),
             viewLabel: t("actions.view"),
           }}
           requests={query.requests}

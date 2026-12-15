@@ -121,6 +121,42 @@ const DIR_PRODUCT_OVERRIDES: Record<string, readonly ProductModuleKey[]> = {
   // domain while the registry resource is `hr_self`, so the kebab-dir =
   // snake-key mapping cannot find it. Its product is hr_self_service.
   "self-service": ["hr_self_service"],
+  // Recruitment (HR 08, issue #472): the dir is named after the
+  // domain while the registry resources are `hr_job_opening`,
+  // `hr_applicant`, `hr_application`, `hr_interview`,
+  // `hr_interview_feedback` and `hr_offer`, so the kebab-dir =
+  // snake-key mapping cannot find it. All of them are hr_recruitment.
+  recruitment: ["hr_recruitment"],
+  // Onboarding (HR 09, issue #473): the dir is named after the
+  // domain while the registry resources are `hr_checklist_template`,
+  // `hr_checklist_instance` and `hr_final_settlement`, so the
+  // kebab-dir = snake-key mapping cannot find it. All of them are
+  // hr_onboarding.
+  onboarding: ["hr_onboarding"],
+  // Performance (HR 10, issue #474): the dir is named after the
+  // domain while the registry resources are `hr_goal`, `hr_review`
+  // and `hr_review_cycle`, so the kebab-dir = snake-key mapping
+  // cannot find it. All of them are hr_performance.
+  performance: ["hr_performance"],
+  // Training (HR 11, issue #475): the dir is named after the domain
+  // while the registry resources are `hr_course`,
+  // `hr_training_session`, `hr_enrollment` and `hr_certification`,
+  // so the kebab-dir = snake-key mapping cannot find it. All four
+  // resources are hr_training.
+  training: ["hr_training"],
+  // Reports (HR 14, issue #476): the dir is named after the domain
+  // while the registry resource is `hr_report`, so the kebab-dir =
+  // snake-key mapping cannot find it. Its product is hr_reports;
+  // the owning-module edges it imports (hr_core hard, hr_attendance
+  // / hr_leave / hr_training soft) are declared in product-modules.
+  reports: ["hr_reports"],
+  // HR security (issue #464): the shared HR security seam (scope
+  // resolver + sensitive-read audit) used by every HR module; the
+  // registry resource is `hr_scope`, whose product is hr_core, so
+  // the kebab-dir = snake-key mapping cannot find it. Its imports
+  // stay in-product or core: employee is hr_core, role and
+  // activity-log are core.
+  "hr-security": ["hr_core"],
   // Tax (issue #479): server code exists ahead of its registry module
   // (plannedModules in PRODUCT_MODULES, SPEC 2.4; the registry entry
   // lands with the routes PR, docs/modules/tax/REGISTRY.md).

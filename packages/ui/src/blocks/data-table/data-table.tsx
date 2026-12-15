@@ -35,6 +35,14 @@ export interface DataTableProps<TData> {
   error?: boolean
   /** Rendered instead of `emptyState` when `error` is set. Inject already-translated content. */
   errorState?: React.ReactNode
+  /**
+   * Rendered above rows that are still on screen when `error` is set, because a refetch
+   * failed after a successful load (#1282). The rows stay: throwing away data a person can
+   * still work from is worse than showing it with a warning. Without it a stale list looks
+   * current. Inject already-translated content, usually the banner variant of the same
+   * error state that fills the empty slot.
+   */
+  staleErrorState?: React.ReactNode
   onRowClick?: (row: TData) => void
   /**
    * Below `md` the table is replaced by this card list.
@@ -53,6 +61,7 @@ export function DataTable<TData>({
   emptyState,
   error = false,
   errorState,
+  staleErrorState,
   onRowClick,
   renderMobileCard,
   footer,
@@ -61,6 +70,10 @@ export function DataTable<TData>({
   const rows = table.getRowModel().rows
   // A failed request must never read as "there is nothing here" (#1049).
   const noRowsState = error && errorState ? errorState : emptyState
+  // Rows on screen plus an error is the stale case, not the empty one: the strip says the
+  // latest request failed and the rows below it are what the last successful one returned.
+  const staleState =
+    error && staleErrorState && rows.length > 0 ? staleErrorState : null
   const columnCount = table.getVisibleLeafColumns().length
   const skeletonRows = Array.from({ length: loadingRowCount }, (_, i) => i)
 
@@ -72,6 +85,7 @@ export function DataTable<TData>({
       )}
       aria-busy={isLoading}
     >
+      {staleState}
       <div className={cn(renderMobileCard ? "hidden md:block" : "block")}>
         <Table>
           <TableHeader className="bg-muted/40">

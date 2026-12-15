@@ -59,6 +59,7 @@ describe("employee constants (CT-ENUM)", () => {
       UPDATED: "employee.updated",
       DELETED: "employee.deleted",
       TERMINATED: "employee.terminated",
+      SENSITIVE_READ: "employee.sensitive_read",
     })
   })
 })

@@ -54,7 +54,9 @@ export function ReceiptView({ receipt }: { receipt: PosSaleReceipt }) {
               <tr key={i} className="align-top">
                 <td className="break-words py-0.5 pe-1">
                   {l.itemName ?? ""}
-                  <div className="text-[10px] opacity-80">{money(l.unitPrice)}{l.unitSymbol ? ` / ${l.unitSymbol}` : ""}</div>
+                  {/* #1502: price then unit. Without an explicit direction this line inherits the paragraph's, and an
+                      Arabic receipt prints the unit first, so the number under the item name reads as another price. */}
+                  <div className="text-[10px] opacity-80" dir="ltr">{money(l.unitPrice)}{l.unitSymbol ? ` / ${l.unitSymbol}` : ""}</div>
                 </td>
                 <td className="py-0.5 text-center" dir="ltr">{l.quantity.replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, "")}</td>
                 <td className="py-0.5 text-end" dir="ltr">{money(l.lineTotal)}</td>
@@ -68,6 +70,16 @@ export function ReceiptView({ receipt }: { receipt: PosSaleReceipt }) {
           ) : null}
           {BigInt(receipt.taxAmount) > 0n ? (
             <div className="flex justify-between"><span>{t("ui.receipt.tax")}</span><span dir="ltr">{money(receipt.taxAmount)}</span></div>
+          ) : null}
+          {receipt.taxStatus === "TAX_UNKNOWN" ? (
+            // #1041: a sale written before the status existed, whose stored evidence cannot say whether a
+            // classification happened. It says so rather than printing a zero that reads as a rated sale.
+            <div className="flex justify-between"><span>{t("ui.receipt.taxStatusUnknown")}</span></div>
+          ) : null}
+          {receipt.taxStatus === "TAX_NOT_CONFIGURED" ? (
+            // #1041: a sale with no tax configuration says so, so the receipt never reads as a sale where tax
+            // was calculated and came to nothing.
+            <div className="flex justify-between"><span>{t("ui.receipt.taxNotConfigured")}</span></div>
           ) : null}
           <div className="flex justify-between text-sm font-bold"><span>{t("ui.receipt.total")}</span><span dir="ltr">{money(receipt.total)} {receipt.currency}</span></div>
           <div className="flex justify-between"><span>{t("ui.receipt.paidBy")}</span><span>{receipt.paymentMethod === "CASH" ? t("ui.cash") : t("ui.card")}</span></div>

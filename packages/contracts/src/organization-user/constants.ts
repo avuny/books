@@ -9,6 +9,32 @@ export const ORG_USER_SEARCH_MAX_LENGTH = 64
 export const ORG_USER_DEFAULT_PAGE_SIZE = 20
 export const ORG_USER_MAX_PAGE_SIZE = 100
 
+/* ---------- POS PIN credential policy ---------- */
+
+export const POS_PIN_MIN_LENGTH = 4
+export const POS_PIN_MAX_LENGTH = 8
+export const POS_PIN_PATTERN = /^\d{4,8}$/
+
+/** PBKDF2-SHA256 parameters (docs/memory/decisions.md). */
+export const POS_PIN_PBKDF2_ITERATIONS = 600_000
+export const POS_PIN_SALT_BYTES = 16
+export const POS_PIN_HASH_BYTES = 32
+export const POS_PIN_PEPPER_MIN_BYTES = 32
+
+/** Durable lockout & org-level throttling (docs/memory/decisions.md). */
+export const POS_PIN_MAX_FAILED_ATTEMPTS = 5
+export const POS_PIN_LOCKOUT_MINUTES = 15
+export const POS_PIN_ORG_THROTTLE_MAX_FAILURES = 50
+export const POS_PIN_ORG_THROTTLE_WINDOW_MINUTES = 15
+
+export const POS_PIN_STATUSES = [
+  "not_enrolled",
+  "active",
+  "reset_required",
+  "revoked",
+] as const
+export type PosPinStatus = (typeof POS_PIN_STATUSES)[number]
+
 /**
  * Audit event names for this module.
  * TODO: merge into AUDIT_EVENT_TYPES if you keep one central registry.
@@ -19,4 +45,11 @@ export const ORG_USER_AUDIT_EVENTS = {
   DEACTIVATED: "organization_user.deactivated",
   REACTIVATED: "organization_user.reactivated",
   OWNERSHIP_TRANSFERRED: "organization.ownership_transferred",
+  POS_PIN_ELIGIBILITY_CHANGED: "organization_user.pos_pin_eligibility_changed",
+  POS_PIN_ENROLLED: "organization_user.pos_pin_enrolled",
+  POS_PIN_CHANGED: "organization_user.pos_pin_changed",
+  POS_PIN_RESET: "organization_user.pos_pin_reset",
+  POS_PIN_REVOKED: "organization_user.pos_pin_revoked",
+  POS_PIN_VERIFICATION_FAILED: "organization_user.pos_pin_verification_failed",
+  POS_PIN_LOCKED: "organization_user.pos_pin_locked",
 } as const

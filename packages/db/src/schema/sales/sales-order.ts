@@ -23,6 +23,7 @@ import {
     SALES_ORDER_CUSTOMER_REFERENCE_MAX_LENGTH,
 } from "@avuny/contracts/sales-order"
 import { PAYMENT_TERM_METHODS } from "@avuny/contracts/payment-term"
+import { TAX_LINE_STATUSES } from "@avuny/contracts/tax"
 import {
     conversionFactor,
     currency,
@@ -160,6 +161,16 @@ export const salesOrderLines = pgTable(
             .notNull()
             .references(() => units.id, { onDelete: "restrict" }),
         baseUnitFactorSnapshot: conversionFactor("base_unit_factor_snapshot"),
+        /**
+         * Provenance of the factor (#568): where it came from and the pair it was derived from.
+         * Nullable and additive - null means the conversion provenance was not recorded for this
+         * line, which is every line written before these columns existed. It does not say how the
+         * quantity was derived; that cannot be verified, and inventing a cause would be worse than
+         * admitting the gap.
+         */
+        factorSource: text("factor_source"),
+        factorFromUnitId: uuid("factor_from_unit_id"),
+        factorToUnitId: uuid("factor_to_unit_id"),
         orderedQty: quantity("ordered_qty").notNull(),
         orderedBaseQty: quantity("ordered_base_qty").notNull(),
         reservedBaseQty: quantity("reserved_base_qty").notNull().default("0"),
@@ -174,6 +185,15 @@ export const salesOrderLines = pgTable(
         taxCodeId: uuid("tax_code_id"),
         /** Tax module: the rate row the snapshot used, set at confirmation. */
         taxRateVersionId: uuid("tax_rate_version_id"),
+        /**
+         * The document's tax classification outcome, carried on the line (#1390). It is NOT a statement about
+         * this line's own taxability: the classifier answers per document, so in a configured organization every
+         * line says TAX_RESOLVED, including a line that carries no code and no tax. What this line was actually
+         * taxed on is `taxCodeId` and `taxRateBps`. No default: a path that writes a line without stating the
+         * outcome fails rather than being labelled not-configured. TAX_UNKNOWN appears only on rows that predate
+         * the column; no code writes it.
+         */
+        documentTaxStatus: text("document_tax_status").notNull(),
         lineNetAmount: money("line_net_amount"),
         taxAmount: money("tax_amount").default(0),
         lineTotalAmount: money("line_total_amount").default(0),
@@ -238,6 +258,10 @@ export const salesOrderLines = pgTable(
         check(
             "ck_sales_order_line_tax_amount",
             sql`${t.taxAmount} between 0 and ${sqlNum(SALES_ORDER_MAX_MINOR_AMOUNT)} and ${t.lineTotalAmount} between 0 and ${sqlNum(SALES_ORDER_MAX_MINOR_AMOUNT)}`
+        ),
+        check(
+            "ck_sales_order_line_document_tax_status",
+            sql`${t.documentTaxStatus} in (${sql.raw(TAX_LINE_STATUSES.map((v) => `'${v}'`).join(", "))})`
         ),
         check(
             "ck_sales_order_line_text_len",

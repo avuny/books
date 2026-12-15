@@ -25,6 +25,8 @@ import dashboardEn from "./locales/dashboard/en.json" with { type: "json" }
 import dashboardAr from "./locales/dashboard/ar.json" with { type: "json" }
 import employeeEn from "./locales/employee/en.json" with { type: "json" }
 import employeeAr from "./locales/employee/ar.json" with { type: "json" }
+import entitlementEn from "./locales/entitlement/en.json" with { type: "json" }
+import entitlementAr from "./locales/entitlement/ar.json" with { type: "json" }
 import expensesEn from "./locales/expenses/en.json" with { type: "json" }
 import expensesAr from "./locales/expenses/ar.json" with { type: "json" }
 import geoEn from "./locales/geo/en.json" with { type: "json" }
@@ -43,6 +45,8 @@ import leadEn from "./locales/lead/en.json" with { type: "json" }
 import leadAr from "./locales/lead/ar.json" with { type: "json" }
 import leaveEn from "./locales/leave/en.json" with { type: "json" }
 import leaveAr from "./locales/leave/ar.json" with { type: "json" }
+import onboardingEn from "./locales/onboarding/en.json" with { type: "json" }
+import onboardingAr from "./locales/onboarding/ar.json" with { type: "json" }
 import opportunityEn from "./locales/opportunity/en.json" with { type: "json" }
 import opportunityAr from "./locales/opportunity/ar.json" with { type: "json" }
 import orgStructureEn from "./locales/org-structure/en.json" with { type: "json" }
@@ -59,6 +63,10 @@ import partyEn from "./locales/party/en.json" with { type: "json" }
 import partyAr from "./locales/party/ar.json" with { type: "json" }
 import paymentTermEn from "./locales/payment-term/en.json" with { type: "json" }
 import paymentTermAr from "./locales/payment-term/ar.json" with { type: "json" }
+import reportsEn from "./locales/reports/en.json" with { type: "json" }
+import reportsAr from "./locales/reports/ar.json" with { type: "json" }
+import performanceEn from "./locales/performance/en.json" with { type: "json" }
+import performanceAr from "./locales/performance/ar.json" with { type: "json" }
 import purchaseOrderEn from "./locales/purchase-order/en.json" with { type: "json" }
 import purchaseOrderAr from "./locales/purchase-order/ar.json" with { type: "json" }
 import purchaseReceiptEn from "./locales/purchase-receipt/en.json" with { type: "json" }
@@ -67,6 +75,8 @@ import purchaseReturnEn from "./locales/purchase-return/en.json" with { type: "j
 import purchaseReturnAr from "./locales/purchase-return/ar.json" with { type: "json" }
 import purchaseShipmentEn from "./locales/purchase-shipment/en.json" with { type: "json" }
 import purchaseShipmentAr from "./locales/purchase-shipment/ar.json" with { type: "json" }
+import recruitmentEn from "./locales/recruitment/en.json" with { type: "json" }
+import recruitmentAr from "./locales/recruitment/ar.json" with { type: "json" }
 import roleEn from "./locales/role/en.json" with { type: "json" }
 import roleAr from "./locales/role/ar.json" with { type: "json" }
 import salesCreditNoteEn from "./locales/sales-credit-note/en.json" with { type: "json" }
@@ -85,6 +95,8 @@ import syncEn from "./locales/sync/en.json" with { type: "json" }
 import syncAr from "./locales/sync/ar.json" with { type: "json" }
 import taxEn from "./locales/tax/en.json" with { type: "json" }
 import taxAr from "./locales/tax/ar.json" with { type: "json" }
+import trainingEn from "./locales/training/en.json" with { type: "json" }
+import trainingAr from "./locales/training/ar.json" with { type: "json" }
 import unitEn from "./locales/unit/en.json" with { type: "json" }
 import unitAr from "./locales/unit/ar.json" with { type: "json" }
 import unitCollectionEn from "./locales/unit-collection/en.json" with { type: "json" }
@@ -122,6 +134,7 @@ export const resources = {
         customerPayment: customerPaymentEn,
         dashboard: dashboardEn,
         employee: employeeEn,
+        entitlement: entitlementEn,
         expenses: expensesEn,
         geo: geoEn,
         "inventory-adjustment": inventoryAdjustmentEn,
@@ -135,6 +148,7 @@ export const resources = {
         itemCategory: itemCategoryEn,
         lead: leadEn,
         leave: leaveEn,
+        onboarding: onboardingEn,
         opportunity: opportunityEn,
         "org-structure": orgStructureEn,
         orgStructure: orgStructureEn,
@@ -147,6 +161,8 @@ export const resources = {
         party: partyEn,
         "payment-term": paymentTermEn,
         paymentTerm: paymentTermEn,
+        reports: reportsEn,
+        performance: performanceEn,
         "purchase-order": purchaseOrderEn,
         purchaseOrder: purchaseOrderEn,
         "purchase-receipt": purchaseReceiptEn,
@@ -155,6 +171,7 @@ export const resources = {
         purchaseReturn: purchaseReturnEn,
         "purchase-shipment": purchaseShipmentEn,
         purchaseShipment: purchaseShipmentEn,
+        recruitment: recruitmentEn,
         role: roleEn,
         "sales-credit-note": salesCreditNoteEn,
         salesCreditNote: salesCreditNoteEn,
@@ -169,6 +186,7 @@ export const resources = {
         supplierCreditNote: supplierCreditNoteEn,
         sync: syncEn,
         tax: taxEn,
+        training: trainingEn,
         unit: unitEn,
         "unit-collection": unitCollectionEn,
         unitCollection: unitCollectionEn,
@@ -201,6 +219,7 @@ export const resources = {
         customerPayment: customerPaymentAr,
         dashboard: dashboardAr,
         employee: employeeAr,
+        entitlement: entitlementAr,
         expenses: expensesAr,
         geo: geoAr,
         "inventory-adjustment": inventoryAdjustmentAr,
@@ -214,6 +233,7 @@ export const resources = {
         itemCategory: itemCategoryAr,
         lead: leadAr,
         leave: leaveAr,
+        onboarding: onboardingAr,
         opportunity: opportunityAr,
         "org-structure": orgStructureAr,
         orgStructure: orgStructureAr,
@@ -226,6 +246,8 @@ export const resources = {
         party: partyAr,
         "payment-term": paymentTermAr,
         paymentTerm: paymentTermAr,
+        reports: reportsAr,
+        performance: performanceAr,
         "purchase-order": purchaseOrderAr,
         purchaseOrder: purchaseOrderAr,
         "purchase-receipt": purchaseReceiptAr,
@@ -234,6 +256,7 @@ export const resources = {
         purchaseReturn: purchaseReturnAr,
         "purchase-shipment": purchaseShipmentAr,
         purchaseShipment: purchaseShipmentAr,
+        recruitment: recruitmentAr,
         role: roleAr,
         "sales-credit-note": salesCreditNoteAr,
         salesCreditNote: salesCreditNoteAr,
@@ -248,6 +271,7 @@ export const resources = {
         supplierCreditNote: supplierCreditNoteAr,
         sync: syncAr,
         tax: taxAr,
+        training: trainingAr,
         unit: unitAr,
         "unit-collection": unitCollectionAr,
         unitCollection: unitCollectionAr,
@@ -274,7 +298,7 @@ export function installRequestLanguage(): void {
   i18next.init({
     lng: "en",
     fallbackLng: "en",
-    ns: ["accounting", "activity", "admin", "assembly-cost-type", "assemblyCostType", "assembly-order", "assemblyOrder", "attendance", "auth", "batch", "bill-of-materials", "billOfMaterials", "campaign", "customer-payment", "customerPayment", "dashboard", "employee", "expenses", "geo", "inventory-adjustment", "inventoryAdjustment", "inventory-costing", "inventoryCosting", "inventory-transfer", "inventoryTransfer", "item", "item-category", "itemCategory", "lead", "leave", "opportunity", "org-structure", "orgStructure", "organization", "organization-invitation", "organizationInvitation", "organization-user", "organizationUser", "otp", "party", "payment-term", "paymentTerm", "purchase-order", "purchaseOrder", "purchase-receipt", "purchaseReceipt", "purchase-return", "purchaseReturn", "purchase-shipment", "purchaseShipment", "role", "sales-credit-note", "salesCreditNote", "sales-delivery", "salesDelivery", "sales-invoice", "salesInvoice", "sales-order", "salesOrder", "sidebar", "supplier-credit-note", "supplierCreditNote", "sync", "tax", "unit", "unit-collection", "unitCollection", "unit-conversion", "unitConversion", "users", "vendor-bill", "vendorBill", "vendor-payment", "vendorPayment", "warehouse", "warehouse-location", "warehouseLocation"],
+    ns: ["accounting", "activity", "admin", "assembly-cost-type", "assemblyCostType", "assembly-order", "assemblyOrder", "attendance", "auth", "batch", "bill-of-materials", "billOfMaterials", "campaign", "customer-payment", "customerPayment", "dashboard", "employee", "entitlement", "expenses", "geo", "inventory-adjustment", "inventoryAdjustment", "inventory-costing", "inventoryCosting", "inventory-transfer", "inventoryTransfer", "item", "item-category", "itemCategory", "lead", "leave", "onboarding", "opportunity", "org-structure", "orgStructure", "organization", "organization-invitation", "organizationInvitation", "organization-user", "organizationUser", "otp", "party", "payment-term", "paymentTerm", "performance", "purchase-order", "purchaseOrder", "purchase-receipt", "purchaseReceipt", "purchase-return", "purchaseReturn", "purchase-shipment", "purchaseShipment", "recruitment", "reports", "role", "sales-credit-note", "salesCreditNote", "sales-delivery", "salesDelivery", "sales-invoice", "salesInvoice", "sales-order", "salesOrder", "sidebar", "supplier-credit-note", "supplierCreditNote", "sync", "tax", "training", "unit", "unit-collection", "unitCollection", "unit-conversion", "unitConversion", "users", "vendor-bill", "vendorBill", "vendor-payment", "vendorPayment", "warehouse", "warehouse-location", "warehouseLocation"],
     defaultNS: "otp",
     resources,
     interpolation: { escapeValue: false },
@@ -290,5 +314,32 @@ export function installRequestLanguage(): void {
  *   // then pass errorTrans to handleResult
  */
 export function trans({ lang }: { lang: Locale }) {
-  return (key: string): string => i18next.t(key as any, { lng: lang })
+  return (key: string): string => {
+    // i18next answers a missing key with the key itself, either whole or without
+    // its namespace prefix ("labels.X" for "onboarding:labels.X"), so both shapes
+    // count as missing. Before installRequestLanguage() runs it returns undefined,
+    // which is a missing translation too, not a crash (#1342).
+    const resolved = i18next.t(key as any, { lng: lang })
+    const missing =
+      typeof resolved !== "string" || resolved === key || key.endsWith(":" + resolved)
+    if (!missing) return resolved
+    const code = key.split(":").pop() ?? ""
+    if (code.startsWith("errors.")) {
+      // Module routes ask their own namespace for shared codes, and
+      // ROLE_PERMISSION_DENIED lives in "role". Retry there before giving up.
+      const sharedKey = "role:" + code
+      const shared = i18next.t(sharedKey as any, { lng: lang })
+      const sharedMissing =
+        typeof shared !== "string" || shared === sharedKey || sharedKey.endsWith(":" + shared)
+      if (!sharedMissing) return shared
+      // An error code with no translation anywhere: empty is the signal handleResult
+      // relies on to fall back to the error map's responseMessage, because it joins
+      // the two with ||. Returning the key here would print it to the user (#1342).
+      return ""
+    }
+    // Anything else missing is a label, a heading or a button. Return the key so the
+    // gap is visible and traceable, rather than an empty string that reads as a
+    // layout problem nobody can find (owner, 2026-12-11).
+    return key
+  }
 }

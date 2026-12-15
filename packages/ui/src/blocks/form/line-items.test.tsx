@@ -160,4 +160,44 @@ describe("LineItems", () => {
       expect(screen.queryByTestId("qty-2")).not.toBeInTheDocument()
     })
   })
+
+  it("counts only rows with an item and shows no row footer on the blank row (#1268)", () => {
+    function BlankRowForm() {
+      const form = useForm<FormValues>({
+        defaultValues: {
+          lines: [
+            { itemId: "item-1", quantity: "1" },
+            { itemId: "", quantity: "1" },
+          ],
+        },
+      })
+      return (
+        <form>
+          <LineItems
+            control={form.control}
+            name="lines"
+            blankLine={{ itemId: "", quantity: "1" }}
+            copy={{ title: "Items", addLine: "Add row", removeLine: "Remove row" }}
+            itemSource={mockSource}
+            itemComboboxCopy={mockComboboxCopy}
+            renderFields={({ index, disabled }) => (
+              <input
+                data-testid={`qty-${index}`}
+                disabled={disabled}
+                {...form.register(`lines.${index}.quantity` as const)}
+              />
+            )}
+            renderRowFooter={() => <span>System quantity: 0.0000</span>}
+          />
+        </form>
+      )
+    }
+
+    render(<BlankRowForm />)
+
+    // One selected row + one auto-appended blank row: header counts the item, not the rows
+    expect(screen.getByText("Items").parentElement?.textContent).toBe("Items1")
+    // The quantity summary belongs to the selected row only
+    expect(screen.getAllByText("System quantity: 0.0000")).toHaveLength(1)
+  })
 })

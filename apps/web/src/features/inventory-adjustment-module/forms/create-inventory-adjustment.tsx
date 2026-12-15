@@ -24,6 +24,7 @@ import {
 } from "./create-inventory-adjustment-form"
 import type { OptionItem } from "./inventory-adjustment-form-types"
 import { useInventoryAdjustmentFormCopy } from "./use-inventory-adjustment-form-copy"
+import { useInventoryAdjustmentLabels } from "../lib/use-inventory-adjustment-labels"
 
 type CreateInventoryAdjustmentProps = {
   orgId: string
@@ -39,7 +40,15 @@ export function CreateInventoryAdjustment({
   const [selectedWarehouseId, setSelectedWarehouseId] = useState<string>("")
   const [direction, setDirection] = useState<"DECREASE" | "INCREASE">("DECREASE")
   const [stockSnapshots, setStockSnapshots] = useState<
-    Record<string, { systemQuantity: string; snapshotToken: string; proposedUnitCost?: string | null }>
+    Record<
+      string,
+      {
+        systemQuantity: string
+        snapshotToken: string
+        proposedUnitCost?: string | null
+        batchRequired: boolean
+      }
+    >
   >({})
   const [unitOptionsMap, setUnitOptionsMap] = useState<
     Record<string, OptionItem[]>
@@ -59,6 +68,7 @@ export function CreateInventoryAdjustment({
   const createMutation = useCreateInventoryAdjustmentMutation(orgId)
   const confirmMutation = useConfirmInventoryAdjustmentMutation(orgId)
   const copy = useInventoryAdjustmentFormCopy("create")
+  const { getReasonLabel } = useInventoryAdjustmentLabels()
   const itemComboboxCopy = useAsyncComboboxCopy()
 
   const { options: warehouseOptions } = useWarehouseOptions(orgId)
@@ -77,11 +87,14 @@ export function CreateInventoryAdjustment({
     () =>
       reasons.map((r) => ({
         value: r.id,
-        label: r.name,
+        // System reasons resolve per locale from labels.reasons.<code> (the
+        // contracts constants carry both names); custom org reasons keep the
+        // name they were created with (#1197).
+        label: r.isSystem ? getReasonLabel(r.code, r.name) : r.name,
         code: r.code,
         direction: r.direction,
       })),
-    [reasons]
+    [reasons, getReasonLabel]
   )
 
   const handleLineDimensionChange = async (params: {
@@ -108,6 +121,7 @@ export function CreateInventoryAdjustment({
           systemQuantity: snap.systemQuantitySelectedUnit,
           snapshotToken: snap.snapshotToken,
           proposedUnitCost: snap.proposedUnitCost ?? null,
+          batchRequired: snap.batchRequired,
         },
       }))
     }
@@ -181,6 +195,7 @@ export function CreateInventoryAdjustment({
             snap = {
               systemQuantity: fetched.systemQuantitySelectedUnit,
               snapshotToken: fetched.snapshotToken,
+              batchRequired: fetched.batchRequired,
             }
           }
         }

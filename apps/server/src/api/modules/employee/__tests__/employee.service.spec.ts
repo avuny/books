@@ -166,6 +166,11 @@ describe("employee service", () => {
         resourceId: result.data.id,
         metadata: { code: "HR-EMP-000001" },
       }),
+      expect.objectContaining({
+        action: "employee.sensitive_read",
+        resourceId: result.data.id,
+        metadata: { grant: "read_sensitive:employee", surface: "create" },
+      }),
     ])
   })
 
@@ -304,6 +309,163 @@ describe("employee service", () => {
     expect(serialized).not.toContain("TEST-NATIONAL-ID-0002")
     expect(serialized).not.toContain("TEST-NATIONAL-ID-9999")
     expect(serialized).not.toContain("1906-12-09")
+  })
+
+  /* ------------------------------------------------- sensitive-read audit */
+
+  it("audits an unmasked detail read exactly once, with allowlisted metadata (D-SEC-2/4)", async () => {
+    const t = setup()
+
+    const result = await t.service.get(ACTOR, ORG, "employee-1")
+
+    expect(result.success).toBe(true)
+    if (!result.success) return
+    expect(result.data.nationalId).toBe("TEST-NATIONAL-ID-0001")
+    expect(t.activityLog.entries).toEqual([
+      {
+        orgId: ORG,
+        actorId: ACTOR,
+        action: "employee.sensitive_read",
+        resourceId: "employee-1",
+        metadata: { grant: "read_sensitive:employee", surface: "detail" },
+      },
+    ])
+    expect(t.activityLog.calls).toEqual([
+      expect.objectContaining({ opts: { required: true } }),
+    ])
+    const serialized = JSON.stringify(t.activityLog.entries)
+    expect(serialized).not.toContain("TEST-NATIONAL-ID-0001")
+    expect(serialized).not.toContain("1998-01-01")
+  })
+
+  it("writes no sensitive-read entry for a masked detail read", async () => {
+    const t = setup()
+    t.permissions.deny("read_sensitive:employee")
+
+    const result = await t.service.get(ACTOR, ORG, "employee-1")
+
+    expect(result.success).toBe(true)
+    expect(t.activityLog.entries).toHaveLength(0)
+  })
+
+  it("writes no sensitive-read entry for an out-of-scope 404 read", async () => {
+    const t = setup([
+      makeEmployeeRow({ id: "employee-1", userId: "actor-1" }),
+      makeEmployeeRow({
+        id: "employee-2",
+        code: "HR-EMP-000002",
+        firstNameEn: "Other",
+        lastNameEn: "Person",
+      }),
+    ])
+    t.scope.setScope("own", "employee-1")
+
+    const result = await t.service.get(ACTOR, ORG, "employee-2")
+
+    expect(result).toMatchObject({
+      success: false,
+      error: EmployeeErrorCode.HR_EMPLOYEE_NOT_FOUND,
+    })
+    expect(t.activityLog.entries).toHaveLength(0)
+  })
+
+  it("writes no sensitive-read entry for a list read", async () => {
+    const t = setup()
+
+    const result = await t.service.list(ACTOR, ORG, { page: 1, pageSize: 20 })
+
+    expect(result.success).toBe(true)
+    expect(t.activityLog.entries).toHaveLength(0)
+  })
+
+  it("audits create, update and terminate disclosures, state entry first (D-SEC-2)", async () => {
+    const t = setup([])
+
+    const created = await t.service.create(ACTOR, ORG, createInput)
+    expect(created.success).toBe(true)
+    if (!created.success) return
+    const updated = await t.service.update(ACTOR, ORG, created.data.id, {
+      status: "ACTIVE",
+    })
+    expect(updated.success).toBe(true)
+    const terminated = await t.service.terminate(ACTOR, ORG, created.data.id, {
+      reason: "Role eliminated",
+    })
+    expect(terminated.success).toBe(true)
+
+    expect(t.activityLog.entries.map((e) => e.action)).toEqual([
+      "employee.created",
+      "employee.sensitive_read",
+      "employee.updated",
+      "employee.sensitive_read",
+      "employee.terminated",
+      "employee.sensitive_read",
+    ])
+    expect(
+      t.activityLog.entries
+        .filter((e) => e.action === "employee.sensitive_read")
+        .map((e) => e.metadata)
+    ).toEqual([
+      { grant: "read_sensitive:employee", surface: "create" },
+      { grant: "read_sensitive:employee", surface: "update" },
+      { grant: "read_sensitive:employee", surface: "terminate" },
+    ])
+    const serialized = JSON.stringify(t.activityLog.entries)
+    expect(serialized).not.toContain("TEST-NATIONAL-ID-0002")
+    expect(serialized).not.toContain("1906-12-09")
+  })
+
+  it("masks a detail read when the required audit write fails (D-SEC-3)", async () => {
+    const t = setup()
+    t.activityLog.failNext = true
+
+    const result = await t.service.get(ACTOR, ORG, "employee-1")
+
+    expect(result.success).toBe(true)
+    if (!result.success) return
+    expect(result.data.nationalId).not.toBe("TEST-NATIONAL-ID-0001")
+    expect(result.data.nationalId?.endsWith("0001")).toBe(true)
+    expect(result.data.birthDate).toBeNull()
+    expect(t.activityLog.entries).toHaveLength(0)
+  })
+
+  it("masks write responses when the audit write fails, but the writes stand (D-SEC-3)", async () => {
+    const t = setup([])
+
+    t.activityLog.failNext = true
+    const created = await t.service.create(ACTOR, ORG, createInput)
+    expect(created.success).toBe(true)
+    if (!created.success) return
+    expect(created.data.nationalId).not.toBe("TEST-NATIONAL-ID-0002")
+    expect(created.data.birthDate).toBeNull()
+    expect(t.repository.rows.has(created.data.id)).toBe(true)
+
+    t.activityLog.failNext = true
+    const updated = await t.service.update(ACTOR, ORG, created.data.id, {
+      status: "ACTIVE",
+    })
+    expect(updated.success).toBe(true)
+    if (!updated.success) return
+    expect(updated.data.status).toBe("ACTIVE")
+    expect(updated.data.nationalId).not.toBe("TEST-NATIONAL-ID-0002")
+    expect(updated.data.birthDate).toBeNull()
+
+    t.activityLog.failNext = true
+    const terminated = await t.service.terminate(ACTOR, ORG, created.data.id, {
+      reason: "Role eliminated",
+    })
+    expect(terminated.success).toBe(true)
+    if (!terminated.success) return
+    expect(terminated.data.status).toBe("TERMINATED")
+    expect(terminated.data.nationalId).not.toBe("TEST-NATIONAL-ID-0002")
+    expect(terminated.data.birthDate).toBeNull()
+
+    // The state-change entries landed; no sensitive_read entry did.
+    expect(t.activityLog.entries.map((e) => e.action)).toEqual([
+      "employee.created",
+      "employee.updated",
+      "employee.terminated",
+    ])
   })
 
   /* ------------------------------------------------------------------ list */
@@ -492,6 +654,11 @@ describe("employee service", () => {
             "firstNameEn",
           ]),
         }),
+      }),
+      expect.objectContaining({
+        action: "employee.sensitive_read",
+        resourceId: "employee-1",
+        metadata: { grant: "read_sensitive:employee", surface: "update" },
       }),
     ])
   })
@@ -682,6 +849,11 @@ describe("employee service", () => {
         action: "employee.terminated",
         resourceId: "employee-1",
         metadata: { from: "ACTIVE", to: "TERMINATED" },
+      }),
+      expect.objectContaining({
+        action: "employee.sensitive_read",
+        resourceId: "employee-1",
+        metadata: { grant: "read_sensitive:employee", surface: "terminate" },
       }),
     ])
     // Terminated rows stay readable and listed.

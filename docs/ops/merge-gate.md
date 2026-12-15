@@ -53,6 +53,43 @@ So the gate fails a pull request whose base is not `dev` and whose description c
 fix is either to retarget it at `dev` or to write `Refs` instead of `Closes` until the branch that
 carries it merges.
 
+## The commits have to be authored as the bot (#1203)
+
+A bot's commits carry its own App identity: name `avuny-agent-NNN[bot]` and the App's noreply address,
+`<app id>+avuny-agent-NNN[bot]@users.noreply.github.com`. The gate reads every commit in `base..head`
+and fails the head when a commit carries something else in **either the author or the committer
+field**, which is the gate half of the owner's policy on #884: a commit authored as the shared account
+publishes the owner's personal email on a public repository and names no bot. Both fields are read
+because both publish an address, and because `git commit --amend --reset-author` clears only the
+author half. What the pull request claims decides what is expected, so the App that opened it has to
+agree with its single `agent:avuny-agent-NNN` label.
+
+The rule lives in `.github/scripts/commit-identity.cjs`, which the gate script loads with `require`:
+the gate script itself is close to GitHub's 21,000-character limit for a workflow's expressions, and a
+rule in its own file can be exercised without running the whole gate.
+
+The failure names each offending sha, the identity it expected, and the author name it found. It never
+prints an author email address: the repository is public and check output is kept, so an address in
+the log is the same exposure the check exists to stop. An author name that is itself an address is
+withheld for the same reason.
+
+Two exceptions, and only two:
+
+- `local` - the owner's local agent runs on his machine as his own account by design.
+- `identity-exception` - history that predates the rule (#439, #1115). An excepted head passes and still
+  reports the offending shas, so they stay visible rather than being forgotten.
+
+Neither label is taken at face value. The gate reads the `labeled` event for it from the issue timeline
+and requires the actor to be `avuny-agent-001[bot]`, the coordinator: every bot can label its own pull
+request, and a self-applied exception would hand the rule to exactly the bot it is checking. A label
+applied by anyone else fails the head and names the actor, and a label the timeline cannot attribute
+fails closed. The label also does not clear what it covers - an address in a commit that lands on `dev`
+is published whether or not the gate let the head through, which is the owner's call to rewrite and
+nobody else's.
+
+History on `dev` is never rewritten for this. A branch is re-authored and force-pushed; a merge that
+already happened is covered by the label, not by a rebase.
+
 ## How the check is published
 
 The `Merge gate` check is created by the job against `pr.head.sha` through the Checks API, not left to
@@ -66,10 +103,14 @@ job.
 
 Two consequences worth knowing:
 
-- The job's own check is named `Gate evaluation`, so it is not confused with the published one. The
-  published `Merge gate` check is the only one branch protection should require. Neither of the two
-  counts as evidence that CI ran: on a `pull_request` run `Gate evaluation` is on the head before any
-  CI workflow has started.
+- The job's own check names the pull request it evaluates - `Gate evaluation (PR #1413)` - on every
+  event, because GitHub attaches it to the ref the run belongs to and that ref is not always the pull
+  request: a dispatch lands on the dispatch ref, and an evaluation of a head that is still mid-flight
+  lands on whatever `dev` is at that moment. The name is what stops such a row reading as a verdict
+  on `dev` (#1413). The published `Merge gate` check is the only one branch protection should
+  require. Neither of the two counts as evidence that CI ran: on a `pull_request` run the job's own
+  row is on the head before any CI workflow has started, so the filter is on the name's prefix and no
+  version of it can pass itself off as CI.
 - A check published through the API needs `checks: write`, which is in the workflow's permissions.
 
 Reviews and comments are read with `github.paginate`. A single page of a hundred would drop the
@@ -98,6 +139,12 @@ Two consequences, and the second is the one that matters in practice:
   evaluates that head and republishes the check, so a comment record takes effect with no formal
   review and no body edit. The merge tool does this itself before merging: it reads the newest record,
   dispatches the gate, waits for the fresh check on the head, and refuses if the fresh verdict is red.
+- **Dispatch from the pull request's own branch**, `gh workflow run merge-gate.yml --ref <branch>
+  -f pr=<number>`. The published `Merge gate` lands on the head sha either way, but the run's own
+  check attaches to the dispatch ref, so a dispatch with `--ref dev` leaves a `Gate evaluation (PR
+  #N)` row on `dev`'s head. The name says which pull request it is about, so that row cannot be read
+  as a verdict on `dev`, and the job warns when the ref is not the branch - but a row that is not
+  there at all beats a row that is labelled (#1413).
 
 Making the comment trigger work needs this file on `main`. That is a release, which is the owner's
 decision, not a fix an agent ships on its own. Until then the dispatch is the mechanism, and this

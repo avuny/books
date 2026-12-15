@@ -92,22 +92,34 @@
   "fields": {
     "number": "Adjustment number",
     "referenceNumber": "Reference number",
+    "referenceNumberPlaceholder": "REF-...",
     "date": "Adjustment date",
+    "datePlaceholder": "YYYY-MM-DD",
     "warehouse": "Warehouse",
+    "warehousePlaceholder": "Select warehouse...",
     "direction": "Adjustment type",
     "reason": "Adjustment reason",
+    "reasonPlaceholder": "Select reason...",
     "description": "Description",
+    "descriptionPlaceholder": "Optional notes...",
     "status": "Status",
     "item": "Item",
+    "itemPlaceholder": "Select item...",
     "location": "Location",
+    "locationPlaceholder": "Select location...",
     "unit": "Unit",
+    "unitPlaceholder": "Select unit...",
     "batch": "Batch",
+    "batchPlaceholder": "Select batch...",
     "systemQuantity": "System quantity",
+    "systemQuantityLocationTotal": "System quantity (location total)",
+    "batchRequired": "Batch required — select a batch before posting",
     "countedQuantity": "Counted quantity",
     "difference": "Difference",
     "baseQuantity": "Base quantity",
     "notes": "Notes",
-    "unitCost": "Unit cost"
+    "unitCost": "Unit cost",
+    "notesPlaceholder": "Line notes..."
   },
   "actions": {
     "view": "View details",
@@ -163,10 +175,46 @@
     "noChange": "No change",
     "netDifference": "Net difference",
     "pendingPosting": "Pending confirmation",
+    "posted": "Posted",
+    "notFound": "Adjustment not found.",
     "noItems": "No items recorded in this adjustment."
   },
   "pagination": {
     "showing": "Showing {from} to {to} of {total} adjustments",
-    "next": "Next"
+    "next": "Next",
+    "nav": "Inventory adjustments pagination",
+    "previous": "Previous",
+    "rowsPerPage": "Rows per page",
+    "pageOf": "Page {page} of {pageCount}",
+    "goTo": "Go to page {page}"
+  },
+  "calculator": {
+    "title": "Calculator",
+    "expressionLabel": "Expression",
+    "resultLabel": "Result",
+    "apply": "Apply",
+    "cancel": "Cancel",
+    "clear": "Clear",
+    "backspace": "Backspace",
+    "keys": {
+      "add": "Plus",
+      "subtract": "Minus",
+      "multiply": "Multiply",
+      "divide": "Divide",
+      "openParenthesis": "Open parenthesis",
+      "closeParenthesis": "Close parenthesis"
+    },
+    "errors": {
+      "fallback": "This expression cannot be calculated",
+      "emptyExpression": "Enter a quantity to calculate",
+      "invalidCharacter": "Only numbers, + - * / and parentheses are allowed",
+      "malformedNumber": "That number is not written correctly",
+      "unexpectedToken": "This expression is not complete",
+      "missingOperand": "A number is missing here",
+      "unbalancedParenthesis": "A parenthesis is not closed",
+      "divideByZero": "Cannot divide by zero",
+      "expressionTooLong": "This expression is too long",
+      "numberTooLong": "This number is too long"
+    }
   }
 }

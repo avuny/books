@@ -100,6 +100,8 @@ export function InventoryAdjustmentDetails({
     noChange: t("details.noChange", { defaultValue: "No change" }),
     netDifference: t("details.netDifference", { defaultValue: "Net difference" }),
     pendingPosting: t("details.pendingPosting", { defaultValue: "Pending confirmation" }),
+    posted: t("details.posted", { defaultValue: "Posted" }),
+    notFound: t("details.notFound", { defaultValue: "Adjustment not found." }),
     noItems: t("details.noItems", { defaultValue: "No items recorded in this adjustment." }),
     fields: {
       item: t("fields.item", { defaultValue: "Item" }),

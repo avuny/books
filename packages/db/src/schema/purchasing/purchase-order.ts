@@ -163,6 +163,16 @@ export const purchaseOrderLines = pgTable(
             .notNull()
             .references(() => units.id, { onDelete: "restrict" }),
         baseUnitFactorSnapshot: conversionFactor("base_unit_factor_snapshot"),
+        /**
+         * Provenance of the factor (#568): where it came from and the pair it was derived from.
+         * Nullable and additive - null means the conversion provenance was not recorded for this
+         * line, which is every line written before these columns existed. It does not say how the
+         * quantity was derived; that cannot be verified, and inventing a cause would be worse than
+         * admitting the gap.
+         */
+        factorSource: text("factor_source"),
+        factorFromUnitId: uuid("factor_from_unit_id"),
+        factorToUnitId: uuid("factor_to_unit_id"),
         orderedQty: quantity("ordered_qty").notNull(),
         orderedBaseQty: quantity("ordered_base_qty").notNull(),
         shippedBaseQty: quantity("shipped_base_qty").notNull().default("0"),

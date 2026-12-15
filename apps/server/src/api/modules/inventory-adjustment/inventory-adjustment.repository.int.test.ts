@@ -6,6 +6,7 @@ import {
   inventoryAdjustmentReasons,
   inventoryAdjustments,
   journalEntries,
+  stockMovements,
   units,
   warehouseLocations,
   warehouses,
@@ -140,6 +141,19 @@ describe("inventory adjustment repository against the database", () => {
       .returning()
     expect(journalEntry).toBeDefined()
 
+    // #1198: the posting carries the three facts the detail names it by. The type is a value no
+    // other column in the row holds, so a collapsed join cannot pass for it.
+    const [movement] = await db
+      .insert(stockMovements)
+      .values({
+        orgId: org.id,
+        type: "purchase",
+        postedAt: new Date("2026-11-21T09:30:00.000Z"),
+        sourceRef: "GRN-000042",
+      })
+      .returning()
+    expect(movement).toBeDefined()
+
     // A DRAFT adjustment with a confirmer and a journal entry is not a state the public
     // API can produce in one step (confirm sets both through the posting flow), so the
     // header and its line are inserted directly.
@@ -155,6 +169,7 @@ describe("inventory adjustment repository against the database", () => {
         createdBy: creator.id,
         confirmedBy: confirmer.id,
         journalEntryId: journalEntry!.id,
+        stockMovementId: movement!.id,
       })
       .returning()
     expect(adjustment).toBeDefined()
@@ -180,7 +195,14 @@ describe("inventory adjustment repository against the database", () => {
       quantityDeltaBase: "0",
     })
 
-    return { org, adjustmentId: adjustment!.id, bin: bin!, unitA: unitA!, unitB: unitB! }
+    return {
+      org,
+      adjustmentId: adjustment!.id,
+      movementId: movement!.id,
+      bin: bin!,
+      unitA: unitA!,
+      unitB: unitB!,
+    }
   }
 
   it("findDetail gives every joined name, code and symbol its own table's value", async () => {
@@ -207,7 +229,12 @@ describe("inventory adjustment repository against the database", () => {
       journalEntryNumber: "JE-000001",
       createdByName: "Creator Carol",
       confirmedByName: "Confirmer Dan",
+      stockMovementType: "purchase",
+      stockMovementSourceRef: "GRN-000042",
     })
+    // The posted date comes from the movement's own row, not the adjustment's or the journal's,
+    // and it arrives as the ISO instant the DTO contract accepts, not as the driver's text form.
+    expect(detail!.row.stockMovementPostedAt).toBe("2026-11-21T09:30:00Z")
 
     expect(detail!.lines).toHaveLength(1)
     const [line] = detail!.lines
@@ -224,6 +251,22 @@ describe("inventory adjustment repository against the database", () => {
       batchNumber: "BATCH-001",
     })
     expect(line!.unitSymbol).not.toBe(line!.baseUnitSymbol)
+  })
+
+  it("a movement with no source document still reports its type and posted date", async () => {
+    // The fallback the decision asks for: an adjustment posts a movement with no source document,
+    // and the detail still names it by type and date rather than printing nothing.
+    const a = await arrange()
+    const repo = createInventoryAdjustmentRepository({ db })
+    await db
+      .update(stockMovements)
+      .set({ sourceRef: null })
+      .where(eq(stockMovements.id, a.movementId))
+
+    const detail = await repo.findDetail(a.org.id, a.adjustmentId)
+    expect(detail!.row.stockMovementSourceRef).toBeNull()
+    expect(detail!.row.stockMovementType).toBe("purchase")
+    expect(detail!.row.stockMovementPostedAt).toBe("2026-11-21T09:30:00Z")
   })
 
   it("list gives the warehouse and reason their own names and codes", async () => {
@@ -249,7 +292,7 @@ describe("inventory adjustment repository against the database", () => {
     // select objects (not a copy), so removing an alias from the repository fails this.
     // toSQL() renders the query without executing it, so no database is needed here.
     const headerSql = db.select(inventoryAdjustmentDetailHeaderSelect).from(inventoryAdjustments).toSQL().sql
-    for (const alias of ["warehouse_name", "warehouse_code", "reason_name", "reason_code", "journal_entry_number", "created_by_name", "confirmed_by_name"]) {
+    for (const alias of ["warehouse_name", "warehouse_code", "reason_name", "reason_code", "journal_entry_number", "stock_movement_type", "stock_movement_posted_at", "stock_movement_source_ref", "created_by_name", "confirmed_by_name"]) {
       expect(headerSql).toContain(`as "${alias}"`)
     }
 

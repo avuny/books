@@ -262,6 +262,10 @@ export function createInventoryAdjustmentService(deps: InventoryAdjustmentServic
             quantityDeltaBase,
             snapshotToken: line.snapshotToken || makeSnapshotToken(systemQuantityBase),
             notes: line.notes ?? null,
+            baseUnitFactorSnapshot: itemCheck.factor,
+            factorSource: itemCheck.factorSource,
+            factorFromUnitId: itemCheck.derivedFrom?.fromUnitId ?? null,
+            factorToUnitId: itemCheck.derivedFrom?.toUnitId ?? null,
             ...(await costFields(orgId, line, tx)),
           })
         }
@@ -410,6 +414,10 @@ export function createInventoryAdjustmentService(deps: InventoryAdjustmentServic
               quantityDeltaBase,
               snapshotToken: line.snapshotToken || makeSnapshotToken(systemQuantityBase),
               notes: line.notes ?? null,
+              baseUnitFactorSnapshot: itemCheck.factor,
+              factorSource: itemCheck.factorSource,
+              factorFromUnitId: itemCheck.derivedFrom?.fromUnitId ?? null,
+              factorToUnitId: itemCheck.derivedFrom?.toUnitId ?? null,
               ...(await costFields(orgId, line, tx)),
             })
           }
@@ -792,9 +800,12 @@ export function createInventoryAdjustmentService(deps: InventoryAdjustmentServic
         return fail({ error: errMap[itemCheck.reason], msg: message(errMap[itemCheck.reason]) })
       }
 
-      if (itemCheck.isBatchTracked && !query.batchId) {
-        return fail({ error: Err.INVENTORY_ADJUSTMENT_BATCH_REQUIRED, msg: message(Err.INVENTORY_ADJUSTMENT_BATCH_REQUIRED) })
-      }
+      // Batch-tracked item with no batch: return the location total
+      // with batchRequired set, instead of refusing before reading
+      // any stock. Posting still refuses without a batch (create /
+      // update keep their BATCH_REQUIRED gate), so nothing can post
+      // against the location total. (#994)
+      const batchRequired = itemCheck.isBatchTracked && !query.batchId
       if (!itemCheck.isBatchTracked && query.batchId) {
         return fail({ error: Err.INVENTORY_ADJUSTMENT_BATCH_NOT_TRACKED, msg: message(Err.INVENTORY_ADJUSTMENT_BATCH_NOT_TRACKED) })
       }
@@ -821,6 +832,7 @@ export function createInventoryAdjustmentService(deps: InventoryAdjustmentServic
           itemId: query.itemId,
           locationId: query.locationId,
           batchId: query.batchId ?? null,
+          batchRequired,
           baseUnitId: itemCheck.baseUnitId,
           selectedUnitId: query.unitId,
           conversionFactor: itemCheck.factor,

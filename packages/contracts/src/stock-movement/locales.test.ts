@@ -3,57 +3,55 @@ import en from "./locales/en.json" with { type: "json" }
 import ar from "./locales/ar.json" with { type: "json" }
 import { StockMovementErrorCode } from "./errors.js"
 
-function getLeafPaths(obj: Record<string, unknown>, prefix = ""): string[] {
-  const paths: string[] = []
-  for (const [key, value] of Object.entries(obj)) {
-    const fullPath = prefix ? `${prefix}.${key}` : key
-    if (value !== null && typeof value === "object" && !Array.isArray(value)) {
-      paths.push(...getLeafPaths(value as Record<string, unknown>, fullPath))
-    } else {
-      paths.push(fullPath)
-    }
-  }
-  return paths
+function leafEntries(
+  obj: Record<string, unknown>,
+  prefix = ""
+): Array<[string, string]> {
+  return Object.entries(obj).flatMap(([key, value]) => {
+    const path = prefix ? `${prefix}.${key}` : key
+    return value !== null && typeof value === "object"
+      ? leafEntries(value as Record<string, unknown>, path)
+      : [[path, String(value)] as [string, string]]
+  })
 }
 
-function getValue(obj: Record<string, unknown>, path: string): unknown {
-  return path.split(".").reduce<unknown>((acc, part) => {
-    if (acc !== null && typeof acc === "object") {
-      return (acc as Record<string, unknown>)[part]
-    }
-    return undefined
-  }, obj)
+function placeholders(text: string): string[] {
+  return (text.match(/\{([a-zA-Z0-9_-]+)\}/g) ?? []).sort()
 }
 
-function extractPlaceholders(text: string): string[] {
-  const matches = text.match(/\{([a-zA-Z0-9_-]+)\}/g) ?? []
-  return matches.sort()
-}
-
-describe("stock-movement locales (CT-LOCALE)", () => {
+describe("stock-movement locales", () => {
   it("en.json and ar.json have identical keys", () => {
-    const enKeys = getLeafPaths(en).sort()
-    const arKeys = getLeafPaths(ar).sort()
-    expect(enKeys).toEqual(arKeys)
+    expect(leafEntries(ar).map(([key]) => key).sort()).toEqual(
+      leafEntries(en).map(([key]) => key).sort()
+    )
   })
 
+  it("placeholders match between en.json and ar.json", () => {
+    const arByKey = new Map(leafEntries(ar))
+    for (const [key, value] of leafEntries(en)) {
+      expect(placeholders(arByKey.get(key) ?? "")).toEqual(placeholders(value))
+    }
+  })
+
+  it("carries the full pagination copy set in both locales (#1214)", () => {
+    // The list passed literal English into DataTablePagination (or keys the
+    // Arabic bundle did not have), so the controls stayed English in Arabic.
+    for (const locale of [en, ar]) {
+      expect(Object.keys(locale.pagination).sort()).toEqual(
+        ["goTo", "nav", "next", "pageOf", "previous", "rowsPerPage", "summary"]
+      )
+      for (const value of Object.values(locale.pagination)) {
+        expect(value.trim()).not.toBe("")
+      }
+    }
+    expect(ar.pagination.previous).not.toBe(en.pagination.previous)
+    expect(ar.pagination.next).not.toBe(en.pagination.next)
+    expect(ar.pagination.rowsPerPage).not.toBe(en.pagination.rowsPerPage)
+  })
   it("every StockMovementErrorCode has a translation in errors.<CODE> in both en and ar", () => {
     for (const code of Object.values(StockMovementErrorCode)) {
       expect((en.errors as Record<string, string>)[code]).toBeDefined()
       expect((ar.errors as Record<string, string>)[code]).toBeDefined()
-    }
-  })
-
-  it("placeholders match between en.json and ar.json", () => {
-    const keys = getLeafPaths(en)
-    for (const key of keys) {
-      const enVal = getValue(en, key)
-      const arVal = getValue(ar, key)
-      if (typeof enVal === "string" && typeof arVal === "string") {
-        const enPlaceholders = extractPlaceholders(enVal)
-        const arPlaceholders = extractPlaceholders(arVal)
-        expect(arPlaceholders).toEqual(enPlaceholders)
-      }
     }
   })
 })

@@ -23,7 +23,7 @@ import type { NewTaxLine, TaxCode, TaxGroup, TaxGroupMember, TaxRate, TaxRule, T
 import { fail, ok, type Result } from "@avuny/utils"
 import { taxErrorsHttpMap } from "./tax.errors.js"
 import { pickEffectiveRate, planRateInsert } from "./tax.rates.js"
-import { resolveRule, type RuleContext } from "./tax.resolve.js"
+import { resolveRule, type RuleContext } from "@avuny/contracts/tax"
 import type { Code, TaxAction, TaxCodeKind, TaxCodeStatus, TaxDirection, TaxDocumentType, TaxServiceDeps } from "./tax.types.js"
 
 const failWith = (code: Err) => fail({ error: code, msg: taxErrorsHttpMap[code].responseMessage })

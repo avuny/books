@@ -113,7 +113,7 @@ Separate confirmed findings from questions and optional suggestions. Re-review t
 ## 5. Authority
 
 - Reviewer does not change the author's scope without recording it on the issue.
-- Bot authors do not self-merge, except Bot-001, which holds the owner's delegated authority to review and merge eligible PRs to `dev` on green CI, its own included. No bot merges anything to `main`, and no bot approves or executes a production release.
+- Bot authors do not self-merge, except Bot-001, which holds the owner's delegated authority to review and merge eligible PRs to `dev` on green CI, its own included - and its own PRs still owe an independent record on the exact head, since the gate does not count the author's own review. No bot merges anything to `main`, and no bot approves or executes a production release.
 - A PR review is not production-release approval.
 - Do not merge unless the repository's owner/fleet authority and CI policy authorize it.
 - Docs-only PRs may be reviewed more lightly, but the merge authority does not change: a bot other than Bot-001 still does not merge its own PR, docs-only included.

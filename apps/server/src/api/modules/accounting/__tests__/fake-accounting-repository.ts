@@ -288,7 +288,14 @@ export function createFakeAccountingRepository(): FakeAccountingRepository {
       return state.lines
         .filter((l) => l.orgId === orgId && l.journalEntryId === entryId)
         .sort((a, b) => a.lineNo - b.lineNo)
-        .map((l) => ({ ...l }))
+        .map((l) => {
+          const account = state.accounts.find((a) => a.orgId === orgId && a.id === l.accountId)
+          return {
+            ...l,
+            accountCode: account?.code ?? "",
+            accountName: account?.name ?? "",
+          }
+        })
     },
     async findEntryBySource(orgId, sourceType, sourceId) {
       const e = state.entries.find(
@@ -359,8 +366,8 @@ export function createFakeAccountingRepository(): FakeAccountingRepository {
           lineDescription: line.description,
           sourceType: entry.sourceType,
           sourceRef: entry.sourceRef,
-          debit: line.debit,
-          credit: line.credit,
+          debit: String(line.debit),
+          credit: String(line.credit),
         }))
     },
     async sumLedgerPrefix(orgId, f, rowCount) {

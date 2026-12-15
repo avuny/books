@@ -165,5 +165,8 @@
   "unsavedChanges": {
     "title": "Unsaved changes",
     "message": "You have unsaved changes. Leaving now will discard them."
+  },
+  "session": {
+    "expired": "Your session has expired. Sign in again and your work will still be here."
   }
 }

@@ -4,6 +4,7 @@ import { count } from "drizzle-orm"
 import type { MiddlewareHandler } from "hono"
 
 import { db as defaultDb } from "./db.js"
+import { entitlementRefusalMessage } from "./entitlement-refusal.js"
 
 /**
  * Multi-warehouse (FEATURES-SPEC 5.1). Without `feature.multi_warehouse` an organization has its one
@@ -70,10 +71,12 @@ export function createMultiWarehouseGate(
           success: false as const,
           type: "domain",
           code: refuse,
-          message:
+          message: entitlementRefusalMessage(
+            refuse,
             refuse === "FEATURE_OFF"
               ? "Multiple warehouses are switched off. Switch the feature on in Settings."
-              : "Multiple warehouses are not part of your plan.",
+              : "Multiple warehouses are not part of your plan."
+          ),
         },
         403
       )

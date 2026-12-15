@@ -17,6 +17,8 @@ export type ProfileChangeRequestDetailViewCopy = {
     decisionNote: string
     createdAt: string
   }
+  /** Shown when a sensitive proposed value is masked (null). */
+  maskedValue: string
   fieldLabels: Record<string, string>
   statuses: Record<string, string>
   decideTitle: string
@@ -60,7 +62,10 @@ export function ProfileChangeRequestDetailView({
       label: copy.fields.field,
       value: copy.fieldLabels[request.field] ?? request.field,
     },
-    { label: copy.fields.proposedValue, value: request.proposedValue },
+    {
+      label: copy.fields.proposedValue,
+      value: request.proposedValue ?? copy.maskedValue,
+    },
     {
       label: copy.fields.status,
       value: copy.statuses[request.status] ?? request.status,

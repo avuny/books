@@ -757,6 +757,111 @@
       "when": 1796767524587,
       "tag": "0107_trial_lapsed_at",
       "breakpoints": true
+    },
+    {
+      "idx": 108,
+      "version": "7",
+      "when": 1796847426580,
+      "tag": "0108_hr_recruitment",
+      "breakpoints": true
+    },
+    {
+      "idx": 109,
+      "version": "7",
+      "when": 1796907494036,
+      "tag": "0109_pos_pin_credentials",
+      "breakpoints": true
+    },
+    {
+      "idx": 110,
+      "version": "7",
+      "when": 1796915777822,
+      "tag": "0110_flat_clea",
+      "breakpoints": true
+    },
+    {
+      "idx": 111,
+      "version": "7",
+      "when": 1796937258912,
+      "tag": "0111_hr_onboarding",
+      "breakpoints": true
+    },
+    {
+      "idx": 112,
+      "version": "7",
+      "when": 1796968067750,
+      "tag": "0112_hr_performance",
+      "breakpoints": true
+    },
+    {
+      "idx": 113,
+      "version": "7",
+      "when": 1796978067750,
+      "tag": "0113_hr_training",
+      "breakpoints": true
+    },
+    {
+      "idx": 114,
+      "version": "7",
+      "when": 1796995098903,
+      "tag": "0114_checklist_template_name_limit",
+      "breakpoints": true
+    },
+    {
+      "idx": 115,
+      "version": "7",
+      "when": 1796998527370,
+      "tag": "0115_email_delivery_event_recipient_fk",
+      "breakpoints": true
+    },
+    {
+      "idx": 116,
+      "version": "7",
+      "when": 1797005098903,
+      "tag": "0116_hr_reports",
+      "breakpoints": true
+    },
+    {
+      "idx": 117,
+      "version": "7",
+      "when": 1797010023945,
+      "tag": "0117_inventory_line_factor_provenance",
+      "breakpoints": true
+    },
+    {
+      "idx": 118,
+      "version": "7",
+      "when": 1797018892525,
+      "tag": "0118_sales_order_factor_provenance",
+      "breakpoints": true
+    },
+    {
+      "idx": 119,
+      "version": "7",
+      "when": 1797018962525,
+      "tag": "0119_purchase_order_factor_provenance",
+      "breakpoints": true
+    },
+    {
+      "idx": 120,
+      "version": "7",
+      "when": 1797018962526,
+      "tag": "0120_pos_sale_tax_status",
+      "breakpoints": true
+    },
+    {
+      "idx": 121,
+      "version": "7",
+      "when": 1797018962527,
+      "tag": "0121_order_invoice_line_document_tax_status",
+      "breakpoints": true
+    },
+    {
+      "idx": 122,
+      "version": "7",
+      "when": 1797018962528,
+      "tag": "0122_org_assignment_creation_source",
+      "breakpoints": true
     }
   ]
 }

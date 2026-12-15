@@ -1,0 +1,103 @@
+# P1-04: the costing migration applied to a database that already holds rows (#1406).
+#
+# Why this is its own workflow and not a job in tests.yml: `Migrations match the schema` answers
+# drift on every code change, against an empty schema. This answers a different question - what
+# `0037_inventory_costing_foundation` does to tables that are already populated - and a volume run
+# does not belong in a ten-minute job that every pull request waits on. Nightly, plus on demand.
+#
+# Two profiles, because they answer different questions:
+#   correctness  small and deterministic: did the migration do the right thing to the rows it met.
+#   volume       a few thousand items and ~200k movements per organization: how long it takes when
+#                the tables are not small. This is the one that fails loudly if the migration stops
+#                being fast, because a 65ms figure on 810 layers says nothing about a deploy window.
+#
+# Both scales are assumed, not measured from production, and both say so in their own output. A
+# green run here is not a gate sign-off: gate 6 closes on the owner's post-deploy smoke and his
+# sign-off, and nothing in this file changes that.
+name: Costing migration rehearsal
+
+on:
+  # GitHub fires `schedule` and accepts `workflow_dispatch` only for a workflow that exists on the
+  # default branch, and this repo's default is `main`. Until an authorised release puts this file
+  # there, both triggers are inert: the workflow is not even registered, and a dispatch against any
+  # other ref returns 404. That is stated in the PR body rather than worked around with a trigger
+  # that fires from a branch.
+  schedule:
+    # 03:20 UTC, an hour after the dev nightly, so the two do not compete for runners.
+    - cron: "20 3 * * *"
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: Which profile to run
+        type: choice
+        options: [correctness, volume, both]
+        default: both
+
+# One run at a time per ref: two overlapping dispatches would stack two 40-minute matrices against
+# the job cap for a job that gates nothing.
+concurrency:
+  group: costing-rehearsal-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  TURBO_TELEMETRY_DISABLED: "1"
+  # Postgres + Neon HTTP proxy from apps/server/docker-compose.test.yml (same driver as production).
+  TEST_DATABASE_URL: postgres://postgres:postgres@db.localtest.me:5432/avuny_test
+
+jobs:
+  rehearsal:
+    name: Rehearsal (${{ matrix.profile }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        # A manual dispatch may ask for one profile; the schedule runs both.
+        profile: ${{ fromJSON(github.event_name == 'workflow_dispatch' && inputs.profile != 'both' && format('["{0}"]', inputs.profile) || '["correctness","volume"]') }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      - name: Start the test database
+        run: docker compose -f apps/server/docker-compose.test.yml up -d --wait
+
+      # Same check as tests.yml: a database that did not start must fail here, not inside a test
+      # that then reports something else.
+      - name: Check the test database ports are up and loopback only
+        run: |
+          listening=$(ss -ltnH | grep -E ':(5432|4444|5433)\s' || true)
+          echo "$listening"
+          for port in 5432 4444 5433; do
+            if ! printf '%s\n' "$listening" | grep -q ":$port\s"; then
+              echo "The test database port $port is not listening; docker compose did not come up" >&2
+              exit 1
+            fi
+          done
+          if printf '%s\n' "$listening" | grep -vE '127\.0\.0\.1:'; then
+            echo "A test database port listens on a non-loopback address" >&2
+            exit 1
+          fi
+
+      - name: Rehearsal (${{ matrix.profile }})
+        env:
+          LOCAL_NEON_WS_PORT: "5433"
+          REHEARSAL_PROFILE: ${{ matrix.profile }}
+        run: |
+          pnpm --filter @avuny/books-server exec vitest run --project integration \
+            src/api/test-support/costing-rehearsal.int.test.ts
+
+      # Below the rehearsal, not above it: GitHub evaluates a step's `if:` when it reaches that step,
+      # so a `failure()` step placed earlier is skipped before the rehearsal runs and is not
+      # re-evaluated when it fails. Here it covers both - the rehearsal skipped because the database
+      # never came up, and the rehearsal failing with a log that explains it.
+      - name: Database logs
+        if: failure()
+        run: docker compose -f apps/server/docker-compose.test.yml logs --no-color

@@ -11,7 +11,7 @@ class MemStore implements PosSaleStore {
   async insert(_o: string, k: string, h: string) {
     const ex = this.rows.get(k)
     if (ex) return { sale: ex, created: false }
-    const sale: PosSaleRecord = { id: "s-" + k, status: "PROCESSING", requestHash: h, salesOrderId: null, salesDeliveryId: null, salesInvoiceId: null, customerPaymentId: null, failedStep: null, errorCode: null }
+    const sale: PosSaleRecord = { id: "s-" + k, status: "PROCESSING", requestHash: h, salesOrderId: null, salesDeliveryId: null, salesInvoiceId: null, customerPaymentId: null, failedStep: null, errorCode: null, taxStatus: "TAX_NOT_CONFIGURED" }
     this.rows.set(k, sale)
     return { sale, created: true }
   }

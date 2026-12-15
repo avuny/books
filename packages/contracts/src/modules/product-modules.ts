@@ -351,13 +351,6 @@ export const PRODUCT_MODULES = {
     switchable: true,
     defaultOn: true,
     showLocked: true,
-    plannedModules: [
-      "hr_job_opening",
-      "hr_applicant",
-      "hr_application",
-      "hr_interview",
-      "hr_offer",
-    ],
   },
   hr_onboarding: {
     label: { en: "Onboarding and exit", ar: "التعيين والإنهاء" },
@@ -384,11 +377,6 @@ export const PRODUCT_MODULES = {
     switchable: true,
     defaultOn: true,
     showLocked: true,
-    plannedModules: [
-      "hr_checklist_template",
-      "hr_checklist_instance",
-      "hr_final_settlement",
-    ],
   },
   hr_performance: {
     label: { en: "Performance", ar: "الأداء" },
@@ -396,7 +384,6 @@ export const PRODUCT_MODULES = {
     switchable: true,
     defaultOn: true,
     showLocked: true,
-    plannedModules: ["hr_goal", "hr_review_cycle", "hr_review"],
   },
   hr_training: {
     label: { en: "Training", ar: "التدريب" },
@@ -404,12 +391,6 @@ export const PRODUCT_MODULES = {
     switchable: true,
     defaultOn: true,
     showLocked: true,
-    plannedModules: [
-      "hr_course",
-      "hr_training_session",
-      "hr_enrollment",
-      "hr_certification",
-    ],
   },
   hr_self_service: {
     label: { en: "My HR", ar: "موارد بشرية الخاصة بي" },
@@ -443,14 +424,36 @@ export const PRODUCT_MODULES = {
   hr_reports: {
     label: { en: "HR reports", ar: "تقارير الموارد البشرية" },
     dependsOn: ["hr_core"],
+    // Soft edges are the owning modules the reports read through
+    // narrow ports (#476, D-REP-6/7): a report whose source module is
+    // off is marked unavailable in the catalog and its endpoint
+    // refuses HR_REPORT_SOURCE_MODULE_DISABLED; the hub and the
+    // hr_core reports (headcount, turnover) keep working. Payroll
+    // cost has no edge yet: hr_payroll is not merged (#469), so the
+    // report is a gated shell refusing HR_REPORT_SOURCE_UNAVAILABLE
+    // after its permission checks. Declared because the server
+    // import scan (S1-02) counts the port imports as cross-product
+    // edges.
+    softDependsOn: [
+      {
+        module: "hr_attendance",
+        reason:
+          "The absence report reads attendance, shift and holiday aggregates; it is unavailable when attendance is off.",
+      },
+      {
+        module: "hr_leave",
+        reason:
+          "The leave-liability report reads leave-ledger balances and approved leave; it is unavailable when leave is off.",
+      },
+      {
+        module: "hr_training",
+        reason:
+          "The certificates report reads certifications and mandatory-course gaps; it is unavailable when training is off.",
+      },
+    ],
     switchable: true,
     defaultOn: true,
     showLocked: true,
-    // REGISTRY.md section 2 lists the soft edge as "every module a
-    // report reads", which is descriptive, not a single module key,
-    // so no soft edge is encoded here. A report gates on the modules
-    // it reads when it lands.
-    plannedModules: ["hr_report"],
   },
   hr_extras: {
     label: { en: "HR extras", ar: "إضافات الموارد البشرية" },

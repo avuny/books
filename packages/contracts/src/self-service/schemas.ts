@@ -280,10 +280,11 @@ export type ProfileChangeRequestOffsetListQuery = z.infer<
  * ProfileChangeRequestDtoSchema — the stored request (self-service
  * SPEC §3). `requestedBy` is the filing member, set by the service,
  * never by the client. `decidedBy` / `decidedAt` / `decisionNote`
- * are null until the request is decided. `proposedValue` carries the
- * raw proposal: the service masks it for callers without
- * `read_sensitive` when `field` is `nationalId` or `birthDate`
- * (H7); it never appears in activity-log metadata.
+ * are null until the request is decided. `proposedValue` carries
+ * the proposal, masked to null when `field` is `nationalId` or
+ * `birthDate` and the caller is neither the requester nor a
+ * `read_sensitive:employee` holder (H7, D-SEC-5/G2); it never
+ * appears in activity-log metadata.
  *
  * `requestedByName` / `decidedByName` are the display names the UI
  * shows instead of the member UUIDs (#835, Bot-001 inspection): the
@@ -298,7 +299,7 @@ export const ProfileChangeRequestDtoSchema = z.object({
   orgId: z.string().uuid(),
   employeeId: z.string().uuid(),
   field: ProfileChangeFieldSchema,
-  proposedValue: z.string(),
+  proposedValue: z.string().nullable(),
   status: ProfileChangeRequestStatusSchema,
   requestedBy: z.string().uuid(),
   requestedByName: z.string().nullable(),

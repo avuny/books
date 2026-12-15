@@ -20,6 +20,21 @@ export interface DashboardWidgetSpec {
    * (W7, W11, W14) use `core` here and their handler checks each part's own module.
    */
   product: ProductModuleKey
+  /**
+   * Source product modules the widget reads from, beyond `product`
+   * itself (HR reports widgets, #476 D-REP-13: the absence widget
+   * reads hr_attendance AND hr_leave — approved-leave days are an
+   * absence input, so leave off omits it too — and the
+   * leave-liability widget hr_leave). A
+   * widget whose source module is not `enabled` is omitted from the
+   * layout exactly like a widget whose own product is off — it must
+   * not sit on a default dashboard as a perpetual error card for a
+   * module the organization never switched on. The reports hub
+   * still names the unavailable source distinctly (catalog
+   * SOURCE_MODULE_DISABLED); the dashboard simply does not list
+   * the widget until its source is on.
+   */
+  requires?: readonly ProductModuleKey[]
   size: DashboardWidgetSize
 }
 
@@ -40,10 +55,6 @@ const anyWith = (
   keys: PermissionKey[],
   extra: PermissionKey[]
 ): DashboardWidgetAccess => ({ mode: "any", keys, extra })
-const any = (...keys: PermissionKey[]): DashboardWidgetAccess => ({
-  mode: "any",
-  keys,
-})
 
 /**
  * Single source for the server filter, the OpenAPI enum and the web renderer (SPEC 5.2).
@@ -55,6 +66,9 @@ export const DASHBOARD_WIDGETS: readonly DashboardWidgetSpec[] = [
     id: "attention",
     // read:stock-movement alone never shows the widget; it only lets the below reorder row (which
     // composes item and stock) appear for a caller who also holds read:item.
+    // read_financial:accounting is an extra, never an access key: the widget stays visible to
+    // document readers, but the overdue rows' amounts are money (#1224) and the handler omits
+    // them for a caller without the grant.
     access: anyWith(
       [
         "read:sales-invoice",
@@ -65,7 +79,7 @@ export const DASHBOARD_WIDGETS: readonly DashboardWidgetSpec[] = [
         "read:item",
         "read:accounting",
       ],
-      ["read:stock-movement"]
+      ["read:stock-movement", "read_financial:accounting"]
     ),
     product: "core",
     size: "third",
@@ -151,14 +165,43 @@ export const DASHBOARD_WIDGETS: readonly DashboardWidgetSpec[] = [
     size: "kpi",
   },
   {
+    id: "hr_headcount",
+    // HR reports widgets (#476, D-REP-13): plain hub read plus the
+    // matching per-report key, both required; no money widget.
+    access: all("read:hr-report", "read_headcount:hr-report"),
+    product: "hr_reports",
+    requires: ["hr_core"],
+    size: "kpi",
+  },
+  {
+    id: "hr_absence",
+    access: all("read:hr-report", "read_absence:hr-report"),
+    product: "hr_reports",
+    requires: ["hr_attendance", "hr_leave"],
+    size: "kpi",
+  },
+  {
+    id: "hr_leave_liability",
+    access: all("read:hr-report", "read_leave_liability:hr-report"),
+    product: "hr_reports",
+    requires: ["hr_leave"],
+    size: "kpi",
+  },
+  {
     id: "recent_activity",
-    access: any(
-      "read:sales-invoice",
-      "read:vendor-bill",
-      "read:customer-payment",
-      "read:vendor-payment",
-      "read:purchase-receipt",
-      "read:sales-delivery"
+    // The rows stay visible to document readers, but the Amount column is money (#1224):
+    // read_financial:accounting is an extra, never an access key, so the handler can null the
+    // amounts for a caller without the grant while the documents themselves stay listed.
+    access: anyWith(
+      [
+        "read:sales-invoice",
+        "read:vendor-bill",
+        "read:customer-payment",
+        "read:vendor-payment",
+        "read:purchase-receipt",
+        "read:sales-delivery",
+      ],
+      ["read_financial:accounting"]
     ),
     product: "core",
     size: "third",

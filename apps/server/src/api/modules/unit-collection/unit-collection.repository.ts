@@ -120,6 +120,18 @@ export function createUnitCollectionRepository({ db }: { db: DB }) {
       return row?.total ?? 0
     },
 
+    async listItemIdsUsingCollection(
+      orgId: string,
+      collectionId: string,
+      tx?: Tx
+    ): Promise<string[]> {
+      const rows = await exec(tx)
+        .select({ id: items.id })
+        .from(items)
+        .where(and(eq(items.orgId, orgId), eq(items.unitCollectionId, collectionId)))
+      return rows.map((r) => r.id)
+    },
+
     async insertCollection(
       values: { orgId: string; baseUnitId: string; name: string },
       tx?: Tx

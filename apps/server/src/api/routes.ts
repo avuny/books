@@ -25,6 +25,7 @@ import { authRoutes } from "./modules/auth/index.js"
 import { batchRoutes } from "./modules/batch/index.js"
 import { billOfMaterialsRoutes } from "./modules/bill-of-materials/index.js"
 import { billingRoutes } from "./modules/billing/index.js"
+import { businessApplicationRoutes } from "./modules/business-applications/index.js"
 import { campaignRoutes } from "./modules/campaign/index.js"
 import { customerPaymentRoutes } from "./modules/customer-payment/index.js"
 import { posSaleRoutes } from "./modules/pos-sale/index.js"
@@ -42,6 +43,8 @@ import { leadRoutes } from "./modules/lead/index.js"
 import { navigationRoutes } from "./modules/navigation/index.js"
 import { workspaceRoutes } from "./modules/workspace/index.js"
 import { leaveRoutes } from "./modules/leave/index.js"
+import { onboardingRoutes } from "./modules/onboarding/index.js"
+import { performanceRoutes } from "./modules/performance/index.js"
 import { opportunityRoutes } from "./modules/opportunity/index.js"
 import { orgStructureRoutes } from "./modules/org-structure/index.js"
 import { organizationRoutes } from "./modules/organization/index.js"
@@ -58,6 +61,8 @@ import { purchaseOrderRoutes } from "./modules/purchase-order/index.js"
 import { purchaseReceiptRoutes } from "./modules/purchase-receipt/index.js"
 import { purchaseReturnRoutes } from "./modules/purchase-return/index.js"
 import { purchaseShipmentRoutes } from "./modules/purchase-shipment/index.js"
+import { recruitmentRoutes } from "./modules/recruitment/index.js"
+import { reportsRoutes } from "./modules/reports/index.js"
 import { roleRoutes } from "./modules/role/index.js"
 import { salesCreditNoteRoutes } from "./modules/sales-credit-note/index.js"
 import { salesDeliveryRoutes } from "./modules/sales-delivery/index.js"
@@ -70,6 +75,7 @@ import { inventoryCostingReportRoutes } from "./modules/inventory-costing/index.
 import { stockMovementRoutes } from "./modules/stock-movement/index.js"
 import { supplierCreditNoteRoutes } from "./modules/supplier-credit-note/index.js"
 import { syncRoutes } from "./modules/sync/index.js"
+import { trainingRoutes } from "./modules/training/index.js"
 import { unitRoutes } from "./modules/unit/index.js"
 import { unitCollectionRoutes } from "./modules/unit-collection/index.js"
 import { unitConversionRoutes } from "./modules/unit-conversion/index.js"
@@ -80,7 +86,11 @@ import { warehouseRoutes } from "./modules/warehouse/index.js"
 import { warehouseLocationRoutes } from "./modules/warehouse-location/index.js"
 // [codegen:imports:end]
 import { config } from "./index.js"
-import { MODULE_ROUTE_GROUPS, createModuleGate } from "./module-gate.js"
+import {
+  MODULE_GATE_EXEMPTIONS,
+  MODULE_ROUTE_GROUPS,
+  createModuleGate,
+} from "./module-gate.js"
 import { createAccessGate } from "./access-gate.js"
 import { registerStockMovementUsageProvider } from "./modules/stock-movement/deps.js"
 
@@ -147,7 +157,11 @@ app.use(dbTimingLog()) // opt-in (DB_TIMING_LOG=1), off by default
 
 // Module gate: one entry per route group in MODULE_ROUTE_GROUPS (module-gate.ts).
 for (const [prefix, modules] of Object.entries(MODULE_ROUTE_GROUPS)) {
-  const gate = createModuleGate(modules)
+  const gate = createModuleGate(
+    modules,
+    undefined,
+    MODULE_GATE_EXEMPTIONS[prefix]
+  )
   // The switch is read per request, so this file stays free of config reads at load time.
   app.use(`/${prefix}/*`, (c, next) =>
     config.API_MODULE_GATE === "on" ? gate(c, next) : next()
@@ -179,6 +193,7 @@ app.route("/auth", authRoutes)
 app.route("/batch", batchRoutes)
 app.route("/billOfMaterials", billOfMaterialsRoutes)
 app.route("/billing", billingRoutes)
+app.route("/businessApplications", businessApplicationRoutes)
 app.route("/customerPayment", customerPaymentRoutes)
 app.route("/dashboard", dashboardRoutes)
 app.route("/dataExchange", dataExchangeRoutes)
@@ -198,6 +213,8 @@ app.route("/organizations", navigationRoutes)
 // "/workspace", so /api/workspace/{orgId}/workspace answers 404 (#1142).
 app.route("/organizations", workspaceRoutes)
 app.route("/leave", leaveRoutes)
+app.route("/onboarding", onboardingRoutes)
+app.route("/performance", performanceRoutes)
 app.route("/opportunity", opportunityRoutes)
 app.route("/campaign", campaignRoutes)
 app.route("/orgStructure", orgStructureRoutes)
@@ -215,6 +232,8 @@ app.route("/purchaseOrder", purchaseOrderRoutes)
 app.route("/purchaseReceipt", purchaseReceiptRoutes)
 app.route("/purchaseReturn", purchaseReturnRoutes)
 app.route("/purchaseShipment", purchaseShipmentRoutes)
+app.route("/recruitment", recruitmentRoutes)
+app.route("/reports", reportsRoutes)
 app.route("/roles", roleRoutes)
 app.route("/salesCreditNote", salesCreditNoteRoutes)
 app.route("/salesDelivery", salesDeliveryRoutes)
@@ -227,6 +246,7 @@ app.route("/inventoryCosting", inventoryCostingReportRoutes)
 app.route("/stockMovement", stockMovementRoutes)
 app.route("/supplierCreditNote", supplierCreditNoteRoutes)
 app.route("/sync", syncRoutes)
+app.route("/training", trainingRoutes)
 app.route("/unit", unitRoutes)
 app.route("/unitCollection", unitCollectionRoutes)
 app.route("/unitConversion", unitConversionRoutes)

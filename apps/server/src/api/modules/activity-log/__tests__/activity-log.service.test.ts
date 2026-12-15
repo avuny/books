@@ -78,6 +78,57 @@ describe("log", () => {
     await expect(service.log(entry, { tx })).rejects.toThrow("db down")
   })
 
+  it("inserts once and resolves in required mode", async () => {
+    const { service, repository } = setup()
+    await expect(
+      service.log(entry, { required: true })
+    ).resolves.toBeUndefined()
+    expect(repository.insert).toHaveBeenCalledOnce()
+    expect(repository.insert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        orgId: entry.orgId,
+        action: entry.action,
+        resource: "organization_user",
+        resourceId: entry.resourceId,
+        metadata: entry.metadata,
+      })
+    )
+    expect(logger.error).not.toHaveBeenCalled()
+  })
+
+  it("rejects in required mode and logs without metadata", async () => {
+    const { service, repository } = setup()
+    repository.insert.mockRejectedValue(new Error("db down"))
+    await expect(service.log(entry, { required: true })).rejects.toThrow(
+      "db down"
+    )
+    expect(logger.error).toHaveBeenCalledOnce()
+    const [payload, message] = (logger.error as any).mock.calls[0]
+    expect(message).toBe("Activity log write failed")
+    expect(payload).not.toHaveProperty("metadata")
+    expect(Object.keys(payload).sort()).toEqual([
+      "action",
+      "err",
+      "orgId",
+      "resource",
+      "resourceId",
+    ])
+    expect(JSON.stringify(payload)).not.toContain("from")
+  })
+
+  it("lets tx win over required: the insert joins the transaction", async () => {
+    const { service, repository } = setup()
+    const tx = {} as Tx
+    await service.log(entry, { tx, required: true })
+    expect(repository.insert).toHaveBeenCalledWith(expect.anything(), tx)
+
+    repository.insert.mockRejectedValue(new Error("db down"))
+    await expect(service.log(entry, { tx, required: true })).rejects.toThrow(
+      "db down"
+    )
+    expect(logger.error).not.toHaveBeenCalled()
+  })
+
   it("never writes an entry with a blank action", async () => {
     const { service, repository } = setup()
     await service.log({ ...entry, action: "  " as any })

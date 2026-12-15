@@ -22,8 +22,10 @@ import type {
   AttendanceCorrectionPatch,
   AttendanceOptionsFilters,
   AttendanceOptionRow,
+  AttendanceAbsenceInputs,
   AttendanceRecordListFilters,
   AttendanceRecordPatch,
+  AttendanceReportFilter,
   AttendanceRepository,
   HolidayCalendarListFilters,
   HolidayCalendarPatch,
@@ -1159,6 +1161,82 @@ export function createFakeAttendanceRepository(
       }
       rules.set(id, updated)
       return { ...updated }
+    },
+
+    /* ------------------------------------------------- HR reports (#476) */
+
+    /** Mirrors listAbsenceInputsForReport over the in-memory stores. */
+    async listAbsenceInputsForReport(
+      orgId: string,
+      filter: AttendanceReportFilter,
+      _tx?: Tx
+    ): Promise<AttendanceAbsenceInputs> {
+      if (filter.employeeIds !== null && filter.employeeIds.length === 0) {
+        return { assignments: [], records: [], holidayDates: [] }
+      }
+      const employeeInScope = (employeeId: string): HrEmployee | null => {
+        const employee = employees.get(employeeId)
+        if (!employee || employee.orgId !== orgId || employee.deletedAt !== null)
+          return null
+        if (
+          filter.employeeIds !== null &&
+          !filter.employeeIds.includes(employee.id)
+        )
+          return null
+        if (filter.departmentId && employee.departmentId !== filter.departmentId)
+          return null
+        if (filter.branchId && employee.branchId !== filter.branchId) return null
+        return employee
+      }
+      const assignmentsOut: AttendanceAbsenceInputs["assignments"] = []
+      for (const assignment of aliveAssignments(orgId)) {
+        if (
+          assignment.effectiveFrom > filter.to ||
+          (assignment.effectiveTo !== null &&
+            assignment.effectiveTo < filter.from)
+        )
+          continue
+        const shift = shifts.get(assignment.shiftId)
+        if (!shift || shift.orgId !== orgId || shift.deletedAt !== null) continue
+        const employee = employeeInScope(assignment.employeeId)
+        if (!employee) continue
+        assignmentsOut.push({
+          employeeId: assignment.employeeId,
+          departmentId: employee.departmentId,
+          branchId: employee.branchId,
+          status: employee.status,
+          hireDate: employee.hireDate,
+          terminationDate: employee.terminationDate,
+          weeklyOffDays: shift.weeklyOffDays ?? [],
+          effectiveFrom: assignment.effectiveFrom,
+          effectiveTo: assignment.effectiveTo,
+        })
+      }
+      const recordsOut = aliveRecords(orgId)
+        .filter((r) => r.workDate >= filter.from && r.workDate <= filter.to)
+        .filter((r) => employeeInScope(r.employeeId) !== null)
+        .map((r) => ({
+          employeeId: r.employeeId,
+          workDate: r.workDate,
+          lateMinutes: r.lateMinutes ?? 0,
+        }))
+      const holidayDates = [
+        ...new Set(
+          aliveHolidays(orgId)
+            .filter((h) => h.date >= filter.from && h.date <= filter.to)
+            .filter((h) => {
+              const calendar = calendars.get(h.calendarId)
+              return (
+                calendar !== undefined &&
+                calendar.orgId === orgId &&
+                calendar.status === "ACTIVE" &&
+                calendar.deletedAt === null
+              )
+            })
+            .map((h) => h.date)
+        ),
+      ]
+      return { assignments: assignmentsOut, records: recordsOut, holidayDates }
     },
   }
 

@@ -8,6 +8,7 @@ import type {
   InventoryAdjustmentLineDto,
   InventoryAdjustmentListItemDto,
   InventoryAdjustmentReasonDto,
+  InventoryAdjustmentStockMovement,
 } from "@avuny/contracts"
 
 const formatDate = (d: string | Date): string =>
@@ -83,6 +84,9 @@ export function toInventoryAdjustmentDto(
     createdByName?: string | null
     confirmedByName?: string | null
     journalEntryNumber?: string | null
+    stockMovementType?: string | null
+    stockMovementPostedAt?: string | Date | null
+    stockMovementSourceRef?: string | null
   },
   lines: readonly (InventoryAdjustmentLine & {
     itemName?: string | null
@@ -115,6 +119,19 @@ export function toInventoryAdjustmentDto(
     confirmedByName: row.confirmedByName ?? null,
     confirmedAt: row.confirmedAt ? formatTimestamp(row.confirmedAt) : null,
     stockMovementId: row.stockMovementId ?? null,
+    // #1198: no SM- number, so the posting is named by what an operator can recognise: its source
+    // document, its type and the date it posted. Null until the adjustment is confirmed.
+    stockMovement:
+      row.stockMovementType && row.stockMovementPostedAt
+        ? {
+            type: row.stockMovementType as InventoryAdjustmentStockMovement["type"],
+            postedAt:
+              typeof row.stockMovementPostedAt === "string"
+                ? row.stockMovementPostedAt
+                : row.stockMovementPostedAt.toISOString(),
+            sourceRef: row.stockMovementSourceRef ?? null,
+          }
+        : null,
     journalEntryId: row.journalEntryId ?? null,
     journalEntryNumber: row.journalEntryNumber ?? null,
     lines: lines.map(toInventoryAdjustmentLineDto),

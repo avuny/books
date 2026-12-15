@@ -26,6 +26,13 @@ export type QueryErrorStateProps = {
   /** The server's own message, when it carried one (e.g. which permission or plan is missing). */
   detail?: string
   testId?: string
+  /**
+   * `panel` fills the table's empty slot, which is where a first load that failed belongs.
+   * `banner` is the strip above rows that are still on screen, for a refetch that failed
+   * after a successful load (#1282): the rows stay, and the strip says they may be stale
+   * and offers the retry that clears it.
+   */
+  variant?: "panel" | "banner"
 }
 
 export function QueryErrorState({
@@ -34,9 +41,46 @@ export function QueryErrorState({
   onRetry,
   detail,
   testId = "query-error-state",
+  variant = "panel",
 }: QueryErrorStateProps) {
   const forbidden = status === 403
   const Icon = forbidden ? Lock : AlertTriangle
+  const title = forbidden ? copy.forbiddenTitle : copy.failedTitle
+  const description = forbidden
+    ? copy.forbiddenDescription
+    : copy.failedDescription
+
+  if (variant === "banner") {
+    return (
+      <div
+        data-testid={testId}
+        data-state={forbidden ? "forbidden" : "failed"}
+        data-variant="banner"
+        role="alert"
+        className="flex flex-col gap-2 border-b border-destructive/30 bg-destructive/5 px-4 py-3 text-left sm:flex-row sm:items-center sm:gap-3"
+      >
+        <Icon className="size-4 shrink-0 text-destructive" aria-hidden />
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <p className="text-sm font-medium text-foreground">{title}</p>
+          <p className="text-xs text-muted-foreground">{description}</p>
+          {detail ? (
+            <p className="text-xs text-muted-foreground">{detail}</p>
+          ) : null}
+        </div>
+        {!forbidden && onRetry ? (
+          <Button
+            variant="outline"
+            size="sm"
+            className="sm:ml-auto"
+            onClick={onRetry}
+          >
+            <RefreshCw className="size-4" aria-hidden />
+            {copy.retry}
+          </Button>
+        ) : null}
+      </div>
+    )
+  }
 
   return (
     <div
@@ -46,12 +90,8 @@ export function QueryErrorState({
       className="flex flex-col items-center gap-1 px-6 py-16 text-center"
     >
       <Icon className="mb-2 size-6 text-muted-foreground" aria-hidden />
-      <p className="text-sm font-medium text-foreground">
-        {forbidden ? copy.forbiddenTitle : copy.failedTitle}
-      </p>
-      <p className="text-sm text-muted-foreground">
-        {forbidden ? copy.forbiddenDescription : copy.failedDescription}
-      </p>
+      <p className="text-sm font-medium text-foreground">{title}</p>
+      <p className="text-sm text-muted-foreground">{description}</p>
       {detail ? (
         <p className="text-xs text-muted-foreground">{detail}</p>
       ) : null}

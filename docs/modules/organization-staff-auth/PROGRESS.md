@@ -6,9 +6,9 @@
 | Plan | [IMPLEMENTATION-PLAN.md](./IMPLEMENTATION-PLAN.md) |
 | Tests | [TEST-PLAN.md](./TEST-PLAN.md) |
 | Architecture | [ORGANIZATION-STAFF-AUTH](../../architecture/ORGANIZATION-STAFF-AUTH.md) |
-| Last updated | 2026-12-04 |
-| Status | Proposed — documentation baseline; implementation not started |
-| Current phase | P0 — staff-auth architecture and security decisions |
+| Last updated | 2026-12-08 |
+| Status | P3 (#708) implemented on branch `feat/pos-pin-credentials`; PR pending review/CI |
+| Current phase | P3 — Membership POS PIN credential lifecycle (#708) |
 | Implementation tasks done | 0 / 10 |
 | Gates passed | 0 / 11 |
 
@@ -22,7 +22,7 @@
 | P0 — architecture/security decisions | [#705](https://github.com/avuny/books/issues/705) | Not started | Staff-auth scope; coordinate with POS #681 |
 | P1 — shared role-grant policy | [#706](https://github.com/avuny/books/issues/706) | Not started | P0; POS permission contract #682 |
 | P2 — invitation username | [#707](https://github.com/avuny/books/issues/707) | Not started | P1; P0 username policy |
-| P3 — PIN credential lifecycle | [#708](https://github.com/avuny/books/issues/708) | Not started | P0 KDF/lockout decision |
+| P3 — PIN credential lifecycle | [#708](https://github.com/avuny/books/issues/708) | In review (feat/pos-pin-credentials) | P0 KDF/lockout decision (docs/memory/decisions.md) |
 | P4 — session scope enforcement | [#709](https://github.com/avuny/books/issues/709) | Not started | P0 session decision; POS #682/#683 |
 | P5 — trusted terminal binding | [#710](https://github.com/avuny/books/issues/710) | Not started | POS register #683; coordinate #684 |
 | P6 — POS PIN authentication | [#711](https://github.com/avuny/books/issues/711) | Not started | P3/P4/P5; POS #682/#683 |
@@ -46,7 +46,7 @@ Legend: [ ] todo · [~] in progress · [x] done · [!] blocked · [-] not applic
 
 ## Next action
 
-> **P0 — [#705](https://github.com/avuny/books/issues/705)**. Confirm the session-context and POS terminal boundaries, Worker-compatible PIN KDF/rate-limit strategy, invitation username collision policy, role-grant acceptance timing and the online-only POS/Sync boundary. The issue is intentionally unassigned for Khaled to allocate.
+> **P3 — [#708](https://github.com/avuny/books/issues/708)**. Review and merge PR on `feat/pos-pin-credentials` into `dev` (migration `0107_pos_pin_credentials.sql` allocated; verify CI `integration` job passes against the test database).
 
 ## Verified current state
 
@@ -75,7 +75,7 @@ This matrix describes the inspected baseline, not completion state for the new i
 | P0 | Architecture/security decisions | Owner decisions recorded | [ ] #705 |
 | P1 | Shared role-grant policy | Unit + route integration regression | [ ] #706 |
 | P2 | Invitation username | New/existing/reactivated member acceptance tests | [ ] #707 |
-| P3 | PIN credentials | KDF, lockout, tenant and DB tests | [ ] #708 |
+| P3 | PIN credentials | KDF, lockout, tenant and DB tests | [~] #708 (`feat/pos-pin-credentials`) |
 | P4 | Scoped sessions | Global/org/POS route isolation | [ ] #709 |
 | P5 | Trusted terminal | Register binding and revoke tests | [ ] #710 |
 | P6 | POS PIN auth | PIN→POS-only session and attribution tests | [ ] #711 |
@@ -111,3 +111,4 @@ None. Any change to source ownership, auth context, offline scope or role policy
 | 2026-12-04 | POS/Sync | Read POS SPEC/PROGRESS/PLAN, pos-sale service/engine and Sync promotion/SPEC | Existing quick-sale is canonical; POS release currently online-only |
 | 2026-12-04 | GitHub backlog | Searched related staff/PIN issues, open PRs and POS tracker/issues | No separate staff PIN issue found; POS issues #656 and #681–#688 retained as dependencies |
 | 2026-12-04 | Documentation | Authored architecture, ADR, SPEC, plan, progress and test plan | Documentation baseline only; no code/schema/migration/CI change |
+| 2026-12-08 | P3 (#708) implementation | Contracts (`packages/contracts/src/organization-user/`), DB schema + migration `0107_pos_pin_credentials.sql` (with per-credential `pin_iterations`), WebCrypto PBKDF2-SHA256 hasher (600k iter on enroll/change, stored `pin_iterations` on verify, 16B salt, >=32B pepper), durable lockout/org-throttle, service + 7 Hono routes, unit & integration tests | `pnpm --filter @avuny/db db:audit-schema` (0 drift), contracts tests (7/7 organization-user), organization-user/role/invitation unit tests (144 tests) passed; `test:int` deferred to CI (no local Docker daemon) |

@@ -477,6 +477,7 @@ export function useShiftListQuery(
     isLoading: query.isLoading,
     isError: query.isError,
     error: query.error,
+    refetch: query.refetch,
   }
 }
 
@@ -532,6 +533,7 @@ export function useShiftAssignmentListQuery(
     isLoading: query.isLoading,
     isError: query.isError,
     error: query.error,
+    refetch: query.refetch,
   }
 }
 
@@ -602,6 +604,7 @@ export function useAttendanceRecordListQuery(
     isLoading: query.isLoading,
     isError: query.isError,
     error: query.error,
+    refetch: query.refetch,
   }
 }
 
@@ -705,6 +708,7 @@ export function useAttendanceCorrectionListQuery(
     isLoading: query.isLoading,
     isError: query.isError,
     error: query.error,
+    refetch: query.refetch,
   }
 }
 
@@ -760,6 +764,7 @@ export function useHolidayCalendarListQuery(
     isLoading: query.isLoading,
     isError: query.isError,
     error: query.error,
+    refetch: query.refetch,
   }
 }
 
@@ -822,6 +827,7 @@ export function useHolidayListQuery(
     isLoading: query.isLoading,
     isError: query.isError,
     error: query.error,
+    refetch: query.refetch,
   }
 }
 
@@ -872,6 +878,7 @@ export function useOvertimeRuleListQuery(
     isLoading: query.isLoading,
     isError: query.isError,
     error: query.error,
+    refetch: query.refetch,
   }
 }
 

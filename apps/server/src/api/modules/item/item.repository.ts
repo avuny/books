@@ -1,12 +1,16 @@
 import { and, asc, eq, ilike, inArray, ne, or, sql, type SQL } from "drizzle-orm"
+import { alias } from "drizzle-orm/pg-core"
 import {
   batches,
+  inventoryCostLayers,
   inventoryItems,
   itemCategories,
   itemExpirySettings,
   itemInventorySettings,
+  itemUnitMigrations,
   itemUnitPrices,
   items,
+  unitConversions,
   unitCollectionUnits,
   units,
   warehouses,
@@ -14,11 +18,12 @@ import {
   type Item,
   type ItemExpirySettings,
   type ItemInventorySettings,
+  type ItemUnitMigration,
   type ItemUnitPrice,
   type Tx,
   type Unit,
 } from "@avuny/db"
-import type { InventoryValuationMethod, ShelfLifeUnit } from "@avuny/contracts"
+import type { InventoryValuationMethod, ItemUnitMode, ShelfLifeUnit } from "@avuny/contracts"
 import { isForeignKeyViolation, isUniqueViolation } from "../shared/pg-errors.js"
 
 // Index name from the items schema
@@ -59,6 +64,14 @@ export type SaleOptionRow = {
   stockOnHand: string | null
   units: { unit: Unit; factor: string; sellingPrice: string | null }[]
 }
+/** What the units lookup needs: the item's mode, its base unit, its collection and its global rules. */
+export type ItemUnitFacts = {
+  item: { id: string; baseUnitId: string; unitCollectionId: string | null; unitMode: string }
+  baseUnit: Unit
+  collectionUnits: { unit: Unit; factor: string }[] | null
+  globalConversions: { fromUnitId: string; toUnitId: string; factor: string; fromUnit: Unit; toUnit: Unit }[]
+}
+
 export type ItemWriteResult =
   | { ok: true; row: Item }
   | { ok: false; reason: "name_taken" | "sku_taken" | "barcode_taken" | "not_found" }
@@ -84,6 +97,8 @@ export type ItemPatch = {
   categoryId?: string
   baseUnitId?: string
   unitCollectionId?: string
+  /** Only the unit migration writes this: update never changes the mode. */
+  unitMode?: ItemUnitMode
   canAssembled?: boolean
   isReturnable?: boolean
   costPrice?: string | null
@@ -149,6 +164,78 @@ export function createItemRepository({ db }: { db: DB }) {
       )
     },
 
+    /**
+     * What a unit migration would touch, counted: the item's stock balance rows and its cost layers.
+     * The transaction rows and batches are counted by the transaction port, which already owns the
+     * list of tables that make something a transaction.
+     */
+    async countUnitMigrationFootprint(
+      orgId: string,
+      itemId: string,
+      tx?: Tx
+    ): Promise<{ stockBalances: number; costLayers: number }> {
+      const [balances] = await exec(tx)
+        .select({ count: sql<number>`count(*)::int` })
+        .from(inventoryItems)
+        .where(and(eq(inventoryItems.orgId, orgId), eq(inventoryItems.itemId, itemId)))
+      const [layers] = await exec(tx)
+        .select({ count: sql<number>`count(*)::int` })
+        .from(inventoryCostLayers)
+        .where(and(eq(inventoryCostLayers.orgId, orgId), eq(inventoryCostLayers.itemId, itemId)))
+      return { stockBalances: balances?.count ?? 0, costLayers: layers?.count ?? 0 }
+    },
+
+    /**
+     * The quantities a base-unit change rescales: every stock balance of the item, multiplied by the
+     * migration factor (new base units per 1 old base unit). Rule R-C means this can only ever touch an
+     * item with no transactions, so in practice it is a no-op; it runs anyway so the apply never depends
+     * on that being true.
+     */
+    async convertInventoryQuantities(
+      orgId: string,
+      itemId: string,
+      factor: string,
+      tx?: Tx
+    ): Promise<void> {
+      await exec(tx)
+        .update(inventoryItems)
+        .set({
+          onHandQty: sql`${inventoryItems.onHandQty} * ${factor}::numeric`,
+          reservedQty: sql`${inventoryItems.reservedQty} * ${factor}::numeric`,
+          onOrderQty: sql`${inventoryItems.onOrderQty} * ${factor}::numeric`,
+          inTransitQty: sql`${inventoryItems.inTransitQty} * ${factor}::numeric`,
+          updatedAt: new Date(),
+        })
+        .where(and(eq(inventoryItems.orgId, orgId), eq(inventoryItems.itemId, itemId)))
+    },
+
+    /** The same rescale for cost layers. Values are money and stay: the quantity moves, the layer's value does not. */
+    async convertCostLayerQuantities(
+      orgId: string,
+      itemId: string,
+      factor: string,
+      tx?: Tx
+    ): Promise<void> {
+      await exec(tx)
+        .update(inventoryCostLayers)
+        .set({
+          receivedQty: sql`${inventoryCostLayers.receivedQty} * ${factor}::numeric`,
+          remainingQty: sql`${inventoryCostLayers.remainingQty} * ${factor}::numeric`,
+          updatedAt: new Date(),
+        })
+        .where(and(eq(inventoryCostLayers.orgId, orgId), eq(inventoryCostLayers.itemId, itemId)))
+    },
+
+    /** One append-only row per applied migration. */
+    async insertUnitMigration(
+      values: typeof itemUnitMigrations.$inferInsert,
+      tx?: Tx
+    ): Promise<ItemUnitMigration> {
+      const [row] = await exec(tx).insert(itemUnitMigrations).values(values).returning()
+      if (!row) throw new Error("Could not insert the unit migration")
+      return row
+    },
+
     async findById(orgId: string, id: string, tx?: Tx): Promise<Item | null> {
       const [row] = await exec(tx)
         .select()
@@ -156,6 +243,61 @@ export function createItemRepository({ db }: { db: DB }) {
         .where(and(eq(items.orgId, orgId), eq(items.id, id)))
         .limit(1)
       return row ?? null
+    },
+
+    /** The units an item may be named in, with the facts the lookup rule needs (#568). */
+    async findUnitFacts(orgId: string, itemId: string, tx?: Tx): Promise<ItemUnitFacts | null> {
+      const [row] = await exec(tx)
+        .select({ item: items, unit: units })
+        .from(items)
+        .innerJoin(units, eq(units.id, items.baseUnitId))
+        .where(and(eq(items.orgId, orgId), eq(items.id, itemId)))
+        .limit(1)
+      if (!row) return null
+      const collectionUnits = row.item.unitCollectionId
+        ? await exec(tx)
+            .select({ unit: units, factor: unitCollectionUnits.conversionFactor })
+            .from(unitCollectionUnits)
+            .innerJoin(units, eq(units.id, unitCollectionUnits.unitId))
+            .where(eq(unitCollectionUnits.unitCollectionId, row.item.unitCollectionId))
+        : null
+      // A collection item never consults global rules, so the read is skipped for it.
+      const fromUnits = alias(units, "from_unit")
+      const toUnits = alias(units, "to_unit")
+      const globalConversions = row.item.unitCollectionId
+        ? []
+        : await exec(tx)
+            .select({
+              fromUnitId: unitConversions.fromUnitId,
+              toUnitId: unitConversions.toUnitId,
+              factor: unitConversions.factor,
+              fromUnit: fromUnits,
+              toUnit: toUnits,
+            })
+            .from(unitConversions)
+            .innerJoin(fromUnits, eq(fromUnits.id, unitConversions.fromUnitId))
+            .innerJoin(toUnits, eq(toUnits.id, unitConversions.toUnitId))
+            .where(
+              and(
+                eq(unitConversions.orgId, orgId),
+                eq(unitConversions.isActive, true),
+                or(
+                  eq(unitConversions.fromUnitId, row.item.baseUnitId),
+                  eq(unitConversions.toUnitId, row.item.baseUnitId)
+                )
+              )
+            )
+      return {
+        item: {
+          id: row.item.id,
+          baseUnitId: row.item.baseUnitId,
+          unitCollectionId: row.item.unitCollectionId ?? null,
+          unitMode: row.item.unitMode,
+        },
+        baseUnit: row.unit,
+        collectionUnits,
+        globalConversions,
+      }
     },
 
     async findDetail(orgId: string, id: string, tx?: Tx): Promise<ItemRow | null> {

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest"
-import { SalesOrderErrorCode as Err, RoleErrorCode, type CreateSalesOrderInput } from "@avuny/contracts"
+import { SalesOrderErrorCode as Err, RoleErrorCode, TAX_WRITABLE_LINE_STATUSES, type CreateSalesOrderInput } from "@avuny/contracts"
 import { createSalesOrderService } from "./sales-order.service.js"
 import {
   FakeReservations,
@@ -59,6 +59,9 @@ describe("SalesOrderService", () => {
       reservations,
       permissions: allowAll,
       activityLog: noopActivityLog,
+      // A configured organization by default: the document-level answer is TAXED, so every line records
+      // TAX_RESOLVED. The tests that care about the unconfigured or invalid answer override this.
+      taxClassification: { resolve: async () => ({ kind: "TAXED", taxCodeId: null }) },
       ...overrides,
     })
 
@@ -408,6 +411,66 @@ describe("SalesOrderService", () => {
       const po = await createDraft({ lines: [line({ taxRateBps: 1400 })] })
       await make().confirm(actorId, orgId, po.id)
       expect(tax.written).toHaveLength(0)
+    })
+  })
+
+  describe("document tax status (#1390)", () => {
+    it("records TAX_NOT_CONFIGURED on every line when the organization has no tax configuration", async () => {
+      overrides = { taxClassification: { resolve: async () => ({ kind: "NOT_CONFIGURED" }) } }
+      const po = await createDraft({ lines: [line(), line({ itemId: itemB })] })
+      expect(po.lines.map((l) => l.documentTaxStatus)).toEqual(["TAX_NOT_CONFIGURED", "TAX_NOT_CONFIGURED"])
+      // The order still proceeds: an unconfigured organization is a stated state, not a refusal.
+      expect(po.status).toBe("DRAFT")
+    })
+
+    it("records TAX_RESOLVED on a line that carries a code in a configured organization", async () => {
+      const tax = new FakeTax()
+      // Test fixture only, not a statutory figure.
+      tax.codes.set("aaaaaaaa-0000-4000-a000-000000000001", { behavior: "ADDED", bps: 1000 })
+      overrides = {
+        tax: tax as any,
+        taxClassification: { resolve: async () => ({ kind: "TAXED", taxCodeId: null }) },
+      }
+      const po = await createDraft({ lines: [line({ taxCodeId: "aaaaaaaa-0000-4000-a000-000000000001" })] })
+      expect(po.lines[0]).toMatchObject({ documentTaxStatus: "TAX_RESOLVED" })
+    })
+
+    it("never labels a no-code line TAX_NOT_CONFIGURED when the organization is configured", async () => {
+      // The classifier answers per document, so a configured organization resolves the document even when this
+      // particular line carries no code and no tax. What the line itself was taxed on is taxCodeId and
+      // taxRateBps; the status must not pretend to answer that (#1396 is the per-line refusal, blocked on #801).
+      overrides = { taxClassification: { resolve: async () => ({ kind: "TAXED", taxCodeId: null }) } }
+      const po = await createDraft({ lines: [line({ taxCodeId: null, taxRateBps: 0 })] })
+      expect(po.lines[0]).toMatchObject({ taxCodeId: null, taxAmount: "0", documentTaxStatus: "TAX_RESOLVED" })
+      expect(po.lines[0]!.documentTaxStatus).not.toBe("TAX_NOT_CONFIGURED")
+    })
+
+    it("fails the order with the resolver's own code when the configuration is invalid", async () => {
+      overrides = { taxClassification: { resolve: async () => ({ kind: "INVALID", code: "TAX_RULE_INVALID" }) } }
+      const res = await make().create(actorId, orgId, input())
+      expect(!res.success && res.error).toBe("TAX_RULE_INVALID")
+    })
+
+    it("fails with the class code when no tax class is mapped and the organization is configured", async () => {
+      overrides = { taxClassification: { resolve: async () => ({ kind: "INVALID", code: "TAX_CLASS_UNRESOLVED" }) } }
+      const res = await make().create(actorId, orgId, input())
+      expect(!res.success && res.error).toBe("TAX_CLASS_UNRESOLVED")
+    })
+
+    it("a classification write never produces TAX_UNKNOWN", async () => {
+      // TAX_UNKNOWN is history only: it marks rows that predate the column, where the stored evidence cannot say
+      // which of the other two applied. The invariant is about the classification write, not about the column:
+      // the classifier always answers TAXED or NOT_CONFIGURED, so an order line can never be stamped UNKNOWN. An
+      // inheriting write is different - an invoice from a pre-migration order line carries UNKNOWN through, and
+      // that is covered in the sales-invoice spec.
+      for (const answer of [{ kind: "TAXED" as const, taxCodeId: null }, { kind: "NOT_CONFIGURED" as const }]) {
+        overrides = { taxClassification: { resolve: async () => answer } }
+        const po = await createDraft()
+        for (const l of po.lines) {
+          expect(TAX_WRITABLE_LINE_STATUSES).toContain(l.documentTaxStatus)
+          expect(l.documentTaxStatus).not.toBe("TAX_UNKNOWN")
+        }
+      }
     })
   })
 })

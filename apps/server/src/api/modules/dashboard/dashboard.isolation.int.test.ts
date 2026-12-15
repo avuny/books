@@ -3,10 +3,13 @@ import type { DashboardWidgetResponse } from "@avuny/contracts"
 import { recomputeEntitlements } from "@avuny/entitlements"
 import {
   organizationEntitlementOverrides,
+  organizationEntitlements,
   organizationModules,
   salesInvoices,
   salesOrders,
 } from "@avuny/db"
+import { eq } from "drizzle-orm"
+import { backfillDefaultPlan } from "../../plan.seed.js"
 import {
   createTestApp,
   createUserWithOrganization,
@@ -28,6 +31,29 @@ describe("dashboard organization isolation (integration)", { timeout: 120_000 },
     db = (await import("../../db.js")).db
   })
 
+  /**
+   * An organization created while the global default-plan flag is cleared comes out with no plan and
+   * no modules, and nothing repairs it afterwards. `entitlements.default-plan.int.test.ts` clears
+   * that flag for exactly one organization (#1039) and restores it in a `finally`, so the window is
+   * small but real, and it is what made this file fail once the shard plan put the two tests in the
+   * same shard (#708). Restore the flag and retry rather than assert on an organization the other
+   * test happened to catch.
+   */
+  async function orgWithDefaultPlan() {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const created = await createUserWithOrganization(t.app)
+      const [snapshot] = await db
+        .select({ orgId: organizationEntitlements.orgId })
+        .from(organizationEntitlements)
+        .where(eq(organizationEntitlements.orgId, created.org.id))
+      if (snapshot) return created
+      await backfillDefaultPlan(db)
+    }
+    throw new Error(
+      "could not create an organization with a default plan; the default-plan flag stayed cleared"
+    )
+  }
+
   async function enableSales(orgId: string) {
     await db
       .insert(organizationEntitlementOverrides)
@@ -37,8 +63,8 @@ describe("dashboard organization isolation (integration)", { timeout: 120_000 },
   }
 
   it("keeps each organization's numbers apart and blocks cross-organization reads", async () => {
-    const a = await createUserWithOrganization(t.app)
-    const b = await createUserWithOrganization(t.app)
+    const a = await orgWithDefaultPlan()
+    const b = await orgWithDefaultPlan()
     await enableSales(a.org.id)
     await enableSales(b.org.id)
 

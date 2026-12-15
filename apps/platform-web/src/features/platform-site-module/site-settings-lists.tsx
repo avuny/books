@@ -148,7 +148,7 @@ export function SocialSection({
             onMove={(to) => onChange(moveItem(items, index, to))}
             onRemove={() => onChange(items.filter((_, i) => i !== index))}
           />
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
             <div className="space-y-1">
               <Label className="text-xs">{t("site.settings.platform")}</Label>
               <Input

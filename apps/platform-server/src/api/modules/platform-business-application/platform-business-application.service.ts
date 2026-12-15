@@ -1513,6 +1513,156 @@ export async function retireVersion(
   return ok({ data: { version: toVersionSummary(out) } })
 }
 
+/**
+ * Copies one version's composition into another version of the same application
+ * (SPEC 6.2: changes clone to a new draft; SPEC 6.3: a revert clones the chosen
+ * published version). Mode identities are shared per application, so the copy
+ * points at the existing identity rows and never creates new mode keys.
+ */
+async function copyComposition(
+  client: DB,
+  applicationId: string,
+  targetVersionId: string,
+  sourceVersionId: string
+) {
+  const composition = await loadComposition(client, sourceVersionId)
+  if (composition.moduleKeys.length)
+    await client.insert(businessApplicationVersionModules).values(
+      composition.moduleKeys.map((moduleKey) => ({
+        versionId: targetVersionId,
+        moduleKey,
+      }))
+    )
+  for (const mode of composition.modes) {
+    const identity = (
+      await client
+        .select()
+        .from(businessApplicationModes)
+        .where(
+          and(
+            eq(businessApplicationModes.applicationId, applicationId),
+            eq(businessApplicationModes.key, mode.key)
+          )
+        )
+        .limit(1)
+    )[0]
+    if (!identity) continue
+    const [versionMode] = await client
+      .insert(businessApplicationVersionModes)
+      .values({
+        versionId: targetVersionId,
+        modeId: identity.id,
+        labelEn: mode.label.en,
+        labelAr: mode.label.ar,
+        icon: mode.icon,
+        sortOrder: mode.order,
+        layout: mode.layout,
+        isDefault: mode.isDefault,
+      })
+      .returning()
+    if (!versionMode) throw new Error("insert returned no row")
+    for (const section of composition.sections.filter(
+      (s) => s.modeKey === mode.key
+    )) {
+      const [row] = await client
+        .insert(businessApplicationVersionSections)
+        .values({
+          versionModeId: versionMode.id,
+          key: section.key,
+          labelEn: section.label.en,
+          labelAr: section.label.ar,
+          icon: section.icon,
+          sortOrder: section.order,
+        })
+        .returning()
+      if (!row) throw new Error("insert returned no row")
+      const rows = composition.moduleAssignments.filter(
+        (a) => a.modeKey === mode.key && a.sectionKey === section.key
+      )
+      if (rows.length)
+        await client.insert(businessApplicationVersionModuleAssignments).values(
+          rows.map((a) => ({
+            versionSectionId: row.id,
+            moduleKey: a.moduleKey,
+            sortOrder: a.order,
+          }))
+        )
+    }
+    const widgets = composition.widgetAssignments.filter(
+      (w) => w.modeKey === mode.key
+    )
+    if (widgets.length)
+      await client.insert(businessApplicationVersionWidgetAssignments).values(
+        widgets.map((w) => ({
+          versionModeId: versionMode.id,
+          widgetKey: w.widgetKey,
+          size: w.size,
+          sortOrder: w.order,
+        }))
+      )
+  }
+}
+
+/**
+ * Revert to an earlier published version (SPEC 6.3, word for word): the chosen published
+ * version is cloned into a new draft, and that draft is published as the next version
+ * number through the ordinary publish path. Published history is never mutated or
+ * renumbered, and the admin sees the restored composition as a draft before it becomes
+ * a version, so a revert cannot publish something nobody looked at.
+ */
+export async function revertVersion(
+  db: DB,
+  admin: PlatformAdmin,
+  applicationId: string,
+  versionId: string,
+  input: { reason: string },
+  ctx: RequestContext
+): Promise<R<{ version: BaVersionSummary }>> {
+  const version = await loadVersion(db, versionId)
+  if (!version || version.applicationId !== applicationId)
+    return fail({ error: Code.VERSION_NOT_FOUND, msg: "Version not found" })
+  if (version.status !== "published")
+    return fail({
+      error: Code.REVERT_SOURCE_NOT_PUBLISHED,
+      msg: "Only a published version can be reverted to",
+    })
+  // The editor works on the single draft and clones from the newest published version,
+  // so a revert with a draft already open would leave two compositions competing for
+  // the next version number.
+  if (await loadDraft(db, applicationId))
+    return fail({
+      error: Code.DRAFT_EXISTS,
+      msg: "A draft already exists; publish or edit it before reverting",
+    })
+  const out = await db.transaction(async (tx) => {
+    const [draft] = await tx
+      .insert(businessApplicationVersions)
+      .values({ applicationId, status: "draft" })
+      .returning()
+    if (!draft) throw new Error("insert returned no row")
+    await copyComposition(
+      tx as unknown as DB,
+      applicationId,
+      draft.id,
+      version.id
+    )
+    await writePlatformAudit(tx, {
+      adminId: admin.id,
+      action: PLATFORM_AUDIT_ACTIONS.BA_VERSION_REVERTED,
+      resource: Ctx.resource,
+      resourceId: draft.id,
+      before: {
+        sourceVersionId: version.id,
+        sourceVersionNumber: version.versionNumber,
+      },
+      after: { status: "draft", reason: input.reason },
+      ipAddress: ctx.ipAddress,
+    })
+    return draft
+  })
+  return ok({ data: { version: toVersionSummary(out) } })
+}
+
 /** The code-owned catalog the editor composes (SPEC 4.1: only these keys select). */
 export async function getEditorCatalog() {
   return ok({

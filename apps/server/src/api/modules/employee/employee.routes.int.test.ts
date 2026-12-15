@@ -848,15 +848,89 @@ describe("employee routes (integration)", { timeout: 120_000 }, () => {
             eq(organizationActivityLogs.resourceId, created.id)
           )
         )
-      expect(rows.length).toBeGreaterThanOrEqual(3)
+      expect(rows).toHaveLength(6)
       expect(rows.map((r) => r.action).sort()).toEqual([
         "employee.created",
+        "employee.sensitive_read",
+        "employee.sensitive_read",
+        "employee.sensitive_read",
         "employee.terminated",
         "employee.updated",
       ])
+      expect(
+        rows
+          .filter((r) => r.action === "employee.sensitive_read")
+          .map((r) => r.metadata.surface)
+          .sort()
+      ).toEqual(["create", "terminate", "update"])
+      for (const row of rows.filter(
+        (r) => r.action === "employee.sensitive_read"
+      )) {
+        expect(row.metadata).toEqual({
+          grant: "read_sensitive:employee",
+          surface: row.metadata.surface,
+        })
+      }
       const serialized = JSON.stringify(rows)
       expect(serialized).not.toContain(`TEST-${id}`)
       expect(serialized).not.toContain("1990-05-01")
+    })
+
+    it("audits the owner's unmasked detail read, and not a cross-org 404 (D-SEC-2)", async () => {
+      const { owner, org } = await createHrTenant()
+      const { owner: ownerB, org: orgB } = await createHrTenant()
+      const id = uniqueId()
+      const created = await createEmployee(owner, org, {
+        nationalId: `TEST-${id}`,
+      })
+
+      const fetched = expectOk(
+        await owner.api.get<EmployeeDto>(
+          `${employeeBase(org.id)}/${created.id}`
+        ),
+        200
+      )
+      expect(fetched.nationalId).toBe(`TEST-${id}`)
+
+      // The create response and this detail read each disclosed
+      // unmasked values: one sensitive_read row per disclosure.
+      const sensitiveRows = async (orgId: string) =>
+        db
+          .select()
+          .from(organizationActivityLogs)
+          .where(
+            and(
+              eq(organizationActivityLogs.orgId, orgId),
+              eq(organizationActivityLogs.resourceId, created.id),
+              eq(organizationActivityLogs.action, "employee.sensitive_read")
+            )
+          )
+      const rows = await sensitiveRows(org.id)
+      expect(rows).toHaveLength(2)
+      expect(rows.map((r) => r.metadata.surface).sort()).toEqual([
+        "create",
+        "detail",
+      ])
+      const detail = rows.find((r) => r.metadata.surface === "detail")
+      expect(detail).toMatchObject({
+        orgId: org.id,
+        resource: "employee",
+        resourceId: created.id,
+        metadata: { grant: "read_sensitive:employee", surface: "detail" },
+      })
+      expect(detail?.actorId).not.toBeNull()
+      const serialized = JSON.stringify(rows)
+      expect(serialized).not.toContain(`TEST-${id}`)
+      expect(serialized).not.toContain("1990-05-01")
+
+      // Cross-org: the employee does not exist in Org B, so the read
+      // 404s and writes no sensitive_read row in either organization.
+      expectFailure(
+        await ownerB.api.get(`${employeeBase(orgB.id)}/${created.id}`),
+        404
+      )
+      expect(await sensitiveRows(orgB.id)).toHaveLength(0)
+      expect(await sensitiveRows(org.id)).toHaveLength(2)
     })
 
     // NOTE — masked get over HTTP is not exercised here: it needs an org

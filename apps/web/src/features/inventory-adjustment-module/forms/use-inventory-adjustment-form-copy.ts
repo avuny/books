@@ -11,15 +11,15 @@ export function useInventoryAdjustmentFormCopy(
     description: t(`${mode}.description`),
     referenceNumber: {
       label: t("fields.referenceNumber"),
-      placeholder: "REF-...",
+      placeholder: t("fields.referenceNumberPlaceholder"),
     },
     date: {
       label: t("fields.date"),
-      placeholder: "YYYY-MM-DD",
+      placeholder: t("fields.datePlaceholder"),
     },
     warehouse: {
       label: t("fields.warehouse"),
-      placeholder: "Select warehouse...",
+      placeholder: t("fields.warehousePlaceholder"),
     },
     direction: {
       label: t("fields.direction"),
@@ -29,11 +29,11 @@ export function useInventoryAdjustmentFormCopy(
     },
     reason: {
       label: t("fields.reason"),
-      placeholder: "Select reason...",
+      placeholder: t("fields.reasonPlaceholder"),
     },
     formDescription: {
       label: t("fields.description"),
-      placeholder: "Optional notes...",
+      placeholder: t("fields.descriptionPlaceholder"),
     },
     linesTitle: t("details.linesSummary"),
     addLine: t("actions.addLine"),
@@ -42,19 +42,19 @@ export function useInventoryAdjustmentFormCopy(
     fields: {
       item: {
         label: t("fields.item"),
-        placeholder: "Select item...",
+        placeholder: t("fields.itemPlaceholder"),
       },
       location: {
         label: t("fields.location"),
-        placeholder: "Select location...",
+        placeholder: t("fields.locationPlaceholder"),
       },
       unit: {
         label: t("fields.unit"),
-        placeholder: "Select unit...",
+        placeholder: t("fields.unitPlaceholder"),
       },
       batch: {
         label: t("fields.batch"),
-        placeholder: "Select batch...",
+        placeholder: t("fields.batchPlaceholder"),
       },
       newBatch: t("actions.addBatch", { defaultValue: "+ New Batch" }),
       countedQuantity: {
@@ -62,24 +62,73 @@ export function useInventoryAdjustmentFormCopy(
         placeholder: "0.0000",
       },
       unitCost: {
-        label: t("fields.unitCost", { defaultValue: "Unit cost per base unit (minor units)" }),
-        placeholder: t("fields.unitCostPlaceholder", { defaultValue: "Suggested from the last receipt" }),
+        label: t("fields.unitCost", {
+          defaultValue: "Unit cost per base unit (minor units)",
+        }),
+        placeholder: t("fields.unitCostPlaceholder", {
+          defaultValue: "Suggested from the last receipt",
+        }),
       },
       zeroCostReason: {
         label: t("fields.zeroCostReason", { defaultValue: "Why is it free?" }),
-        placeholder: t("fields.zeroCostReasonPlaceholder", { defaultValue: "Select reason..." }),
+        placeholder: t("fields.zeroCostReasonPlaceholder", {
+          defaultValue: "Select reason...",
+        }),
       },
       zeroCostReasons: [
-        { value: "SAMPLE", label: t("zeroCost.sample", { defaultValue: "Sample" }) },
-        { value: "PROMOTION", label: t("zeroCost.promotion", { defaultValue: "Promotion" }) },
-        { value: "FREE_ISSUE", label: t("zeroCost.freeIssue", { defaultValue: "Free issue" }) },
-        { value: "OTHER", label: t("zeroCost.other", { defaultValue: "Other" }) },
+        {
+          value: "SAMPLE",
+          label: t("zeroCost.sample", { defaultValue: "Sample" }),
+        },
+        {
+          value: "PROMOTION",
+          label: t("zeroCost.promotion", { defaultValue: "Promotion" }),
+        },
+        {
+          value: "FREE_ISSUE",
+          label: t("zeroCost.freeIssue", { defaultValue: "Free issue" }),
+        },
+        {
+          value: "OTHER",
+          label: t("zeroCost.other", { defaultValue: "Other" }),
+        },
       ],
       systemQuantity: t("fields.systemQuantity"),
+      systemQuantityLocationTotal: t("fields.systemQuantityLocationTotal"),
+      batchRequired: t("fields.batchRequired"),
       difference: t("fields.difference"),
       notes: {
         label: t("fields.notes"),
-        placeholder: "Line notes...",
+        placeholder: t("fields.notesPlaceholder"),
+      },
+    },
+    calculator: {
+      title: t("calculator.title"),
+      expressionLabel: t("calculator.expressionLabel"),
+      resultLabel: t("calculator.resultLabel"),
+      apply: t("calculator.apply"),
+      cancel: t("calculator.cancel"),
+      clear: t("calculator.clear"),
+      backspace: t("calculator.backspace"),
+      keyLabels: {
+        "+": t("calculator.keys.add"),
+        "-": t("calculator.keys.subtract"),
+        "*": t("calculator.keys.multiply"),
+        "/": t("calculator.keys.divide"),
+        "(": t("calculator.keys.openParenthesis"),
+        ")": t("calculator.keys.closeParenthesis"),
+      },
+      errors: {
+        fallback: t("calculator.errors.fallback"),
+        "empty-expression": t("calculator.errors.emptyExpression"),
+        "invalid-character": t("calculator.errors.invalidCharacter"),
+        "malformed-number": t("calculator.errors.malformedNumber"),
+        "unexpected-token": t("calculator.errors.unexpectedToken"),
+        "missing-operand": t("calculator.errors.missingOperand"),
+        "unbalanced-parenthesis": t("calculator.errors.unbalancedParenthesis"),
+        "divide-by-zero": t("calculator.errors.divideByZero"),
+        "expression-too-long": t("calculator.errors.expressionTooLong"),
+        "number-too-long": t("calculator.errors.numberTooLong"),
       },
     },
     submitDraftLabel: t("create.saveDraft"),

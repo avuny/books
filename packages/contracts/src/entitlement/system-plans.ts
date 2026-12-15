@@ -49,11 +49,18 @@ export const CRM_HR_MODULES = SWITCHABLE_MODULES.filter(
 
 export const SYSTEM_PLANS: readonly SystemPlanDefinition[] = [
   {
-    // Q1 (a), Q4 (b): free forever after the trial, small footprint.
+    // Retired in place (#1096, owner decision 2026-12-08, plan SPEC 5.4): there is no free tier, so the
+    // row ships hidden and unpurchasable. It is not removed: existing subscriptions and invoices point at
+    // it, so it stays resolvable and keeps its entitlements, and an organization already on it keeps
+    // working. `isDefaultForNewOrgs` stays until the creation path consumes the configured defaults
+    // (#1088, #1089); retiring it here is about the plan catalog, not about what a new organization gets.
+    //
+    // The seed is insert-only, so this reaches new databases only. Retiring the row on a database that
+    // already has it public is a data migration, held with #1096 for Bot-001's number.
     code: "free",
     name: "Free",
     tier: 0,
-    isPublic: true,
+    isPublic: false,
     isPurchasable: false,
     trialDays: 0,
     sort: 10,

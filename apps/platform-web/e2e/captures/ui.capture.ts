@@ -7,7 +7,11 @@ import { SITE_BLOCK_DEFAULTS, SITE_BLOCK_TYPES } from "@avuny/contracts/platform
 import { expectScreenRendered } from "./assert-rendered.ts"
 import { CAPTURE_ADMIN } from "./credentials.ts"
 import { totpCode } from "./totp.ts"
-import { CAPTURE_API_URL, seedDocument } from "./seeds.ts"
+import {
+  CAPTURE_API_URL,
+  seedDocument,
+  seedPublishedBusinessApplication,
+} from "./seeds.ts"
 
 /**
  * Screenshots of the back office for the UI review rule (2026-12-03, #479).
@@ -41,6 +45,17 @@ const waitForTableRow = async (page: Page) => {
     .locator("table tbody tr")
     .first()
     .waitFor({ state: "attached", timeout: READY_TIMEOUT_MS })
+}
+
+/**
+ * The Business Application editor is anchored on the versions list, which only renders once the
+ * application has loaded: the revert control sits under it, and a capture that waits for the
+ * heading would photograph the editor's loading state.
+ */
+const waitForVersionsList = async (page: Page) => {
+  await page
+    .locator("#ba-versions-title")
+    .waitFor({ state: "visible", timeout: READY_TIMEOUT_MS })
 }
 
 /** The settings screen is a form, so its seeded content is a field holding a value. */
@@ -106,6 +121,8 @@ const VIEWPORTS = {
 /** The back-office screens a UI PR can change. */
 const SCREENS = [
   { slug: "dashboard", path: "/dashboard" },
+  // The new-organization defaults (#1088): a form, so it is anchored on a field holding a value.
+  { slug: "settings", path: "/settings", ready: waitForFilledField },
   // The three screens below exist to show seeded data, so they wait for the data. The run seeds two
   // comparison rows, a page with a block of every type and the settings document before any of them
   // is photographed; a heading anchor would pass with every one of those still loading.
@@ -235,6 +252,7 @@ test("capture the back office", async () => {
     const planId = planEditorHref.split("/").filter(Boolean).pop()
     if (!planId) throw new Error(`no plan id in the plan link: ${planEditorHref}`)
     await seedDocument(page.request, "planMarketing", { planId })
+    await seedDocument(page.request, "newOrgDefaults")
 
     // A screen that never finishes loading would otherwise be captured as a spinner and read as
     // "this is what the page looks like". Collect the API failures so a red run names the endpoint.
@@ -247,8 +265,19 @@ test("capture the back office", async () => {
       }
     })
 
+    // The editor's revert control only exists on a published version with no open draft, and the
+    // editor is only reachable through an application id, so the run seeds that state and follows
+    // the id it seeded rather than guessing one.
+    const { applicationId: seededApplicationId } =
+      await seedPublishedBusinessApplication(page.request)
+
     const screens = [
       ...SCREENS,
+      {
+        slug: "business-application-editor",
+        path: `/business-applications/${seededApplicationId}`,
+        ready: waitForVersionsList,
+      },
       { slug: "plan-editor", path: planEditorHref },
       { slug: "site-editor", path: `/site/${seededPageId}` },
       // A block form only exists once its row is open, so the run opens the row it needs to show.
@@ -397,7 +426,7 @@ test("capture the back office", async () => {
 
       if ("ready" in screen) {
         try {
-          await screen.ready(page)
+          await (screen.ready as (target: Page) => Promise<void>)(page)
         } catch {
           throw new Error(
             `${viewportName} ${screen.slug}: the seeded content never arrived within ${READY_TIMEOUT_MS}ms, so the screen would have been photographed empty; failed API calls: ${

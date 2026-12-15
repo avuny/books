@@ -12,7 +12,14 @@ const attention: DashboardAttention = {
   counts: async (_o, keys, _t, caller) => {
     asked.push(keys)
     expect(caller).toEqual({ userId: "u", currency: "EGP" })
-    return keys.map((key, i) => ({ key, count: i === 0 ? 0 : i }))
+    return keys.map((key, i) => ({
+      key,
+      count: i === 0 ? 0 : i,
+      // The real overdue counters return the outstanding total; the other rows carry no amount.
+      ...(key === "overdue_receivables" || key === "overdue_payables"
+        ? { amount: "40000", currency: "EGP" }
+        : {}),
+    }))
   },
 }
 
@@ -89,5 +96,22 @@ describe("attention list (W11)", () => {
     asked.length = 0
     await rows(ctx(["read:vendor-bill", "read:purchase-receipt"], on))
     expect(asked[0]).toContain("receipts_not_billed")
+  })
+  it("omits the overdue amount for a caller without the financial grant (#1224)", async () => {
+    const r = await rows(ctx(["read:sales-invoice", "read:vendor-bill"], on))
+    const overdue = r.find((x) => x.key === "overdue_receivables")
+    expect(overdue).toBeDefined()
+    expect(overdue!.count).toBeGreaterThan(0)
+    expect(overdue!.amount).toBeUndefined()
+    expect(overdue!.currency).toBeUndefined()
+  })
+  it("keeps the overdue amount for a caller with the financial grant (#1224)", async () => {
+    const r = await rows(
+      ctx(["read:sales-invoice", "read:vendor-bill", "read_financial:accounting"], on)
+    )
+    const overdue = r.find((x) => x.key === "overdue_receivables")
+    expect(overdue).toBeDefined()
+    expect(overdue!.amount).toBe("40000")
+    expect(overdue!.currency).toBe("EGP")
   })
 })

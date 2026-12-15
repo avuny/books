@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next"
 import { parseApiError, resolveErrorMessage } from "@workspace/ui/lib/api-error"
 
 import { useUpdateExpenseClaimMutation } from "../expenses-api.js"
+import { useEmployeeNames } from "../../employee-module/employee-api.js"
 import type { ExpenseClaimDto } from "../types.js"
 import {
   buildExpenseClaimPayload,
@@ -34,6 +35,7 @@ export function UpdateExpenseClaim({
     "",
   )
   const [serverError, setServerError] = useState<string | null>(null)
+  const { getEmployeeName } = useEmployeeNames(orgId)
   const update = useUpdateExpenseClaimMutation(orgId)
 
   async function handleSubmit(values: ExpenseClaimFormValues) {
@@ -62,6 +64,10 @@ export function UpdateExpenseClaim({
   return (
     <ExpenseClaimForm
       orgId={orgId}
+      employeeInitialOption={{
+        id: claim.employeeId,
+        name: getEmployeeName(claim.employeeId) ?? claim.employeeId,
+      }}
       copy={copy}
       defaultValues={getUpdateExpenseClaimDefaults(claim)}
       serverError={serverError}

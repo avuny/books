@@ -17,6 +17,7 @@ import {
   createChartHandlers,
   type DashboardChartDocuments,
 } from "./dashboard.chart.js"
+import { createHrHandlers, type DashboardReports } from "./dashboard.hr.js"
 import type { WidgetHandler } from "./dashboard.service.js"
 
 /**
@@ -31,6 +32,7 @@ export function createDashboardHandlers(deps: {
   stock: DashboardStock
   aging: DashboardAging
   chartDocuments: DashboardChartDocuments
+  hrReports: DashboardReports
 }): Partial<Record<string, WidgetHandler>> {
   return {
     ...createMoneyHandlers(deps.accounting),
@@ -43,5 +45,6 @@ export function createDashboardHandlers(deps: {
     ...createActivityHandlers(deps.activity),
     ...createStockHandlers(deps.stock),
     ...createAgingHandlers(deps.aging),
+    ...createHrHandlers(deps.hrReports),
   }
 }

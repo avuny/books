@@ -38,7 +38,8 @@ export type ProfileChangeRequestDecision =
  * APPROVED request maps onto the employee row directly. Pay and
  * position are never here (SPEC §1: changing own pay or position is
  * out of scope). `nationalId` / `birthDate` are sensitive (H7): a
- * proposed value for them is masked without `read_sensitive` and
+ * proposed value for them is masked for a non-requester without
+ * `read_sensitive:employee` (the requester sees their own), and
  * never appears in activity-log metadata or logs. The field list has
  * no source that enumerates it — it is a recommended answer for
  * Bot-001 / Khaled (open question D-SS-6 in the module PROGRESS).

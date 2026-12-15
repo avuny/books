@@ -6,17 +6,29 @@
 #                  dev once a day, which is the only thing that catches two merges that are each
 #                  fine and wrong together.
 #   push to main   the full matrix, because that is the release proof.
+#
+# The six browser shards are the expensive half, so a pull request runs them once it is ready for
+# review rather than on every push to a draft. Undrafting re-runs the head, so the head that merges
+# still carries them; `scripts/ci-tier.mjs` holds the rule and the unit job tests it.
 name: Tests
 
 on:
+  # ready_for_review is not one of GitHub's default pull_request actions, and it is the event that
+  # re-runs a head when its author asks for review. Without it the browser shards the draft tier
+  # skipped would never land on the head that merges, and no ready head could pass the gate.
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  merge_group:
   push:
     branches: [main, dev]
   workflow_dispatch:
 
-# PRs cancel superseded runs. Pushes to dev and main are never cancelled, so every merge gets a finished result.
+# PRs cancel superseded runs. A push to dev or main gets its own group, keyed by its commit, so a
+# merge that lands while the previous push run is still queued does not replace it: sharing one group
+# per branch drops the queued run, and that merge then has no Tests result at all rather than a red
+# one (#1360).
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}${{ github.event_name == 'push' && format('-{0}', github.sha) || '' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
@@ -28,6 +40,95 @@ env:
   TEST_DATABASE_URL: postgres://postgres:postgres@db.localtest.me:5432/avuny_test
 
 jobs:
+  # Risk tiering (2026-12-10): a documentation-only pull request does not need the database,
+  # integration or browser suites. Unit tests and Typecheck & build (deploy.yml) still run, so
+  # the head always has real evidence; push and merge_group events always run the full matrix.
+  # Anything that is not docs/** or a Markdown file counts as code, including workflow and
+  # configuration changes, so executable changes can never take the docs tier.
+  changes:
+    name: Change tier
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # The tier is published on this job's own check run below, so the merge gate reads the decision
+    # CI actually made instead of recomputing it. One source of truth: if this rule widens, the gate
+    # follows it rather than disagreeing with it.
+    permissions:
+      contents: read
+      checks: write
+    outputs:
+      expensive: ${{ steps.tier.outputs.expensive }}
+      e2e: ${{ steps.tier.outputs.e2e }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: tier
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          IS_DRAFT: ${{ github.event.pull_request.draft }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            files=$(git diff --name-only "$BASE_SHA"...HEAD)
+            echo "$files"
+          else
+            files=""
+          fi
+          # Both decisions live in scripts/ci-tier.mjs so they can be tested by running them;
+          # `--check` in the unit job holds the scenarios and this file's own wiring.
+          printf '%s\n' "$files" | node scripts/ci-tier.mjs | tee -a "$GITHUB_OUTPUT"
+      # Publish the tier for the merge gate. The gate used to recompute docs-only from the pull
+      # request's file list, which is the same rule written twice and only equal by coincidence: a
+      # widened docs rule here would leave the gate calling a legitimate head incomplete. The gate
+      # reads `tier: docs` or `tier: full` from this check run's output and falls back to its own
+      # computation only if this step did not run.
+      - if: always()
+        uses: actions/github-script@v7
+        env:
+          EXPENSIVE: ${{ steps.tier.outputs.expensive }}
+          E2E: ${{ steps.tier.outputs.e2e }}
+        with:
+          script: |
+            const { owner, repo } = context.repo
+            // Only the two real values are accepted. A blank output - the tier step failed, or the
+            // step was skipped - must not be published as "docs": that would tell the gate a
+            // documentation diff skipped the suite when in fact nothing decided anything.
+            const raw = process.env.EXPENSIVE
+            if (raw !== 'true' && raw !== 'false') {
+              throw new Error(`the Change tier step produced no tier (got "${raw ?? ''}"), nothing to publish`)
+            }
+            const expensive = raw === 'true'
+            const rawE2e = process.env.E2E
+            if (rawE2e !== 'true' && rawE2e !== 'false') {
+              throw new Error(`the Change tier step produced no e2e decision (got "${rawE2e ?? ''}")`)
+            }
+            const e2e = rawE2e === 'true'
+            // The job context carries no check run id, so the run is found on the head by name.
+            // It exists: GitHub creates this job's check run before its first step runs.
+            const ref = context.payload.pull_request?.head?.sha || context.sha
+            const runs = await github.paginate(github.rest.checks.listForRef, {
+              owner, repo, ref, check_name: 'Change tier', per_page: 100,
+            })
+            const own = runs
+              .filter((run) => run.name === 'Change tier')
+              .sort((a, b) => new Date(b.started_at || b.created_at) - new Date(a.started_at || a.created_at))[0]
+            // Loud on purpose. A warning here is how this shipped broken the first time: the update
+            // 404'd, the job stayed green, and the gate silently recomputed the tier from the file
+            // list - the second copy of the rule this step exists to remove. Failing the job is the
+            // only outcome that cannot be mistaken for success.
+            if (!own) throw new Error(`no Change tier check run on ${ref} to publish the tier on`)
+            await github.rest.checks.update({
+              owner,
+              repo,
+              check_run_id: own.id,
+              output: {
+                title: expensive ? 'full suite' : 'docs tier',
+                summary: `tier: ${expensive ? 'full' : 'docs'}\nbrowser suite: ${e2e ? 'on' : 'off'}`,
+              },
+            })
+
   unit:
     name: Unit tests
     runs-on: ubuntu-latest
@@ -37,12 +138,43 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+
+      # The merge gate's required-check list. The gate reads its required checks out of this file
+      # and `deploy.yml`, so a job added, renamed or removed here has to be matched by
+      # `scripts/gate-required-checks.expected.json`; this fails until it is, which is what keeps
+      # the gate's idea of "the suite ran" from drifting away from the suite that actually runs.
+      # Pure node, no install, so it costs about a second at the front of the job.
+      - run: node ./scripts/gate-required-checks.mjs --check
+
+      # The browser suite runs on a ready head, not on every push, and that only holds together if
+      # undrafting re-runs the head and this workflow reads the decision instead of keeping a
+      # second copy of it. This fails if a ready head would fall to the light tier, or if the
+      # ready_for_review event is removed from the pull_request types. Pure node, about a second.
+      - run: node ./scripts/ci-tier.mjs --check
+
+      # No `.fails(` in a suite (#1510). `it.fails` inverts what green means: the case is green while
+      # the behaviour it describes is still wrong, and it turns red when somebody fixes the bug - so
+      # the fix reads as a regression, and a case written that way can assert the opposite of the
+      # spec and stay green indefinitely. The F7 case in the transfer costing suite did exactly that
+      # for weeks (#1471, fixed in #1509), with a comment above it naming the finding. So this is a
+      # guard rather than a convention. Pure node, reads source only, about 300 ms.
+      - run: node ./scripts/check-test-assertions.mjs
+
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+
+      # Error-map parity (#1285). Every `<module>.error-map.ts` declares
+      # `satisfies Record<XErrorCode | "EXTRA", ...>`, which the compiler only checks once a full
+      # `tsc` reaches that file, minutes into the matrix. This compares the same two sets from
+      # source in about 40 ms, so a contract that gains a code without its map fails here instead
+      # of surfacing as a type error deep in a job. It reads source only: no build, no database.
+      # It is a step in this job on purpose, not a gate on the e2e and API shards, which would
+      # serialise ten of them behind a check that finishes before the build starts.
+      - run: pnpm check:error-maps
 
       # The contracts build feeds the server imports below.
       - run: pnpm --filter "@avuny/books-server^..." build
@@ -87,14 +219,74 @@ jobs:
         env:
           VITE_API_URL: http://localhost:3000
 
+      # The mobile app's own unit suite (#1418). `apps/mobile` declares `test: vitest run` and no
+      # job invoked it, so its tests ran only on whoever's laptop: the numbers in a PR body, never
+      # a check. The dependencies build first for the same reason the server's do above - the app
+      # imports the built `@avuny/sync`, and without it nothing resolves.
+      #
+      # Nothing is excluded: the two native modules the suite needs cannot be loaded headless, so
+      # `vitest.config.ts` aliases them to test-only stubs (#1457), and every test that exercises
+      # either behaviour mocks the app's own module above them. The 100 tests that run here are the
+      # 100 a laptop runs.
+      - run: pnpm --filter "@avuny/books-mobile^..." build
+      - run: pnpm --filter @avuny/books-mobile test
+        env:
+          EXPO_PUBLIC_API_URL: http://localhost:3000
+
+      # Six packages had tests that no job invoked (#1465): there is no root `test` script and no
+      # `test` task in turbo.json, so only the suites named in this file ever ran. `@avuny/i18n` and
+      # `@avuny/zod` also declare a `test` script and are left out on purpose - neither has a test
+      # file, so `vitest run` exits non-zero on them and there is nothing to run.
+      #
+      # `@avuny/platform-server` is here for the same reason and was the easiest to miss: its `test`
+      # script runs the unit project, and the only reference to that package anywhere else in this
+      # file is `test:int:raw`, which is the integration project. 17 files and 74 tests were
+      # uninvoked behind a name that looked covered.
+      #
+      # Listed by name rather than reached recursively: a package added here cannot silently stop
+      # running, and a new package has to be added on purpose rather than turning this job red the
+      # moment it declares a script.
+      - run: >-
+          pnpm --filter @avuny/utils --filter @avuny/hono --filter @avuny/logger
+          --filter @avuny/entitlements --filter @workspace/ui --filter @avuny/landing
+          --filter @avuny/platform-server test
+
+      # Generated files are committed, and nothing checked that the committed copy is what the
+      # generator produces (#1469). A route added without regenerating the tree type-checks against
+      # a stale tree, and `routeTree.gen.ts` has been rotated by hand twice in a day (#1324, #1374),
+      # each rotation moving a branch head and voiding a record. Both generators are seconds, need no
+      # database, and produce no diff on a clean tree today, so the first run of this step cannot
+      # fail.
+      #
+      # This compares `git status` before and after the generators rather than running
+      # `git diff --exit-code` on their output, because diff sees tracked changes only: a generator
+      # that started emitting a *new* file would make the check go quiet instead of red (#1483
+      # review). Taking the status either side of the generators also means a tree an earlier step
+      # already dirtied is not a failure, since only what these two generators change is compared.
+      - name: Generated files are current
+        run: |
+          before=$(git status --porcelain=v1 --untracked-files=all)
+          ( cd apps/web && node ./scripts/generate-routes.mjs )
+          pnpm --filter @avuny/contracts barrel:generate
+          after=$(git status --porcelain=v1 --untracked-files=all)
+          if [ "$before" != "$after" ]; then
+            echo "::error::A generated file is not what its generator produces. Regenerate and commit."
+            echo "--- git status before ---"; echo "${before:-(clean)}"
+            echo "--- git status after ---";  echo "${after:-(clean)}"
+            git --no-pager diff
+            exit 1
+          fi
+
       # The merge gate decides whether a pull request may merge, so its rules are
       # tested rather than trusted. This reads the workflow file and runs its
       # script against a stubbed client: no network, no token, and no copy of the
       # rules to drift from the real ones (#1076).
-      - run: node --test .github/scripts/merge-gate.test.mjs .github/scripts/web-unit-ci.test.mjs .github/scripts/ci-watchdog.test.mjs
+      - run: node --test .github/scripts/merge-gate.test.mjs .github/scripts/web-unit-ci.test.mjs .github/scripts/ci-watchdog.test.mjs .github/scripts/playwright-runner.test.mjs
 
   schema-drift:
     name: Migrations match the schema
+    needs: changes
+    if: needs.changes.outputs.expensive == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -111,6 +303,42 @@ jobs:
       # never reads the SQL files, so this is the only check that sees a
       # hand-written migration drifting from the schema (#937).
       - run: pnpm --filter @avuny/db db:audit-schema
+
+      # A branch-behind-main check, not an upgrade check (#1496, and the real
+      # rehearsal is #1497). This reads `main`'s journal tail and splits the
+      # apply at it. Both phases land in the same empty PGlite in journal order,
+      # so the run is identical to the from-scratch run above by construction -
+      # what it proves is that main's tail resolves to exactly one entry inside
+      # this branch's journal, and where the split falls. A branch that does not
+      # contain main's tail fails here with "matched 0 journal entries" instead
+      # of passing as if the upgrade had been rehearsed.
+      - name: Read main's journal tail
+        id: baseline
+        run: |
+          if ! git fetch --depth=1 origin main; then
+            echo "::error::could not fetch origin/main, so the baseline check cannot run - that is the fetch failing, not a journal mismatch"
+            exit 1
+          fi
+          tag=$(git show origin/main:packages/db/drizzle/meta/_journal.json \
+            | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const e=JSON.parse(s).entries;console.log(e[e.length-1].tag)})')
+          if [ -z "$tag" ]; then
+            echo "::error::read main's journal but found no entries, so there is no baseline to split at"
+            exit 1
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "main journal tail: $tag"
+      - run: pnpm --filter @avuny/db run db:audit-schema -- --from "${{ steps.baseline.outputs.tag }}"
+
+      # The populated rehearsal (#1497). Both runs above start from an empty
+      # database, which is what a new database needs and not what production is.
+      # This puts a row into every table the pending migrations touch, then
+      # applies them on top, so a NOT NULL column added with no default, a
+      # backfill that assumes no nulls or an UPDATE whose join misses its rows
+      # has rows to fail on - the three that pass on empty tables and fail on
+      # production. Tables whose required columns hit a format or amount check a
+      # generic row cannot satisfy are skipped and named in the job log: the seed
+      # is a starting point, not full coverage, and the log says which is which.
+      - run: pnpm --filter @avuny/db run db:audit-schema -- --from "${{ steps.baseline.outputs.tag }}" --seed-touched
 
       # Mutation tests for the audit itself (#945): each test changes the SQL
       # of a minimal fixture tree and expects the audit to fail with the
@@ -129,8 +357,17 @@ jobs:
   # scripts/int-shard-plan.mjs hands each shard its own file list, longest-first into the emptiest
   # shard. A new integration file fails the "Check the int shard plan" step until its duration is
   # recorded, so a file cannot silently stop running.
+  #
+  # One file runs alone: apps/server/int-shard-plan.json lists it under "exclusive", and the step
+  # before a shard's own files runs it in its own vitest process on shard 1. It clears a committed
+  # global (the default-plan flag) that the product reads while it creates an organization, so any
+  # file creating one inside that window comes out with no plan and fails for an unrelated reason
+  # (#1249). Each shard has its own database, so a separate process on one shard is enough; the
+  # exclusive file is in no shard's list.
   integration:
     name: API integration tests (${{ matrix.shard }}/4)
+    needs: changes
+    if: needs.changes.outputs.expensive == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
@@ -149,11 +386,22 @@ jobs:
       - name: Start the test database
         run: docker compose -f apps/server/docker-compose.test.yml up -d --wait
 
-      # The test database has fixed credentials, so it must listen on loopback only.
-      - name: Check the test database ports are loopback only
+      # The test database has fixed credentials, so it must listen on loopback only - and it must
+      # actually be listening. The check used to end its first line with `|| true`, which meant a
+      # port that never opened passed silently: the second line then had nothing to reject. A
+      # database that did not start is exactly the state this step exists to catch, so it fails on
+      # a missing port and says which ones it saw.
+      - name: Check the test database ports are up and loopback only
         run: |
-          ss -ltnH | grep -E ':(5432|4444|5433)\s' || true
-          if ss -ltnH | grep -E ':(5432|4444|5433)\s' | grep -vE '127\.0\.0\.1:'; then
+          listening=$(ss -ltnH | grep -E ':(5432|4444|5433)\s' || true)
+          echo "$listening"
+          for port in 5432 4444 5433; do
+            if ! printf '%s\n' "$listening" | grep -q ":$port\s"; then
+              echo "The test database port $port is not listening; docker compose did not come up" >&2
+              exit 1
+            fi
+          done
+          if printf '%s\n' "$listening" | grep -vE '127\.0\.0\.1:'; then
             echo "A test database port listens on a non-loopback address" >&2
             exit 1
           fi
@@ -163,14 +411,58 @@ jobs:
       - name: Check the int shard plan
         run: node scripts/int-shard-plan.mjs --check
 
+      # The files that hold a committed global the product reads while it creates an organization
+      # run here, alone, before the shard's own files: nothing else is running in this job while the
+      # window is open (#1249). --check already failed if one of them is missing or unmeasured, so
+      # this step cannot quietly run nothing.
+      - name: API integration tests (run alone)
+        if: matrix.shard == 1
+        run: |
+          files=$(node scripts/int-shard-plan.mjs --exclusive)
+          if [ -z "$(echo "$files" | tr -d ' ')" ]; then
+            echo "No files are listed as exclusive; nothing to run here."
+            exit 0
+          fi
+          echo "Alone: $(echo "$files" | wc -w) test file(s), one process each"
+          # One process per file, not one process for all of them. Two exclusive files in a single
+          # run are not alone: the entitlements default-plan file mutates a global the product reads
+          # while it creates an organization, and the P1-04 rehearsal resets the schema mid-run
+          # (#1406), so whichever ran second took the other's data away and it failed with
+          # "relation plans does not exist" for a reason that had nothing to do with it.
+          status=0
+          index=0
+          while IFS= read -r file; do
+            [ -z "$file" ] && continue
+            index=$((index + 1))
+            echo "--- $file"
+            pnpm --filter @avuny/books-server exec vitest run --project integration "$file" \
+              --reporter=default --reporter=json --outputFile.json="int-report-exclusive-${index}.json" || status=1
+          done <<< "$files"
+          exit $status
+        env:
+          LOCAL_NEON_WS_PORT: "5433"
+
       - name: API integration tests
         run: |
           files=$(node scripts/int-shard-plan.mjs --files ${{ matrix.shard }} | tr '\n' ' ')
           echo "Shard ${{ matrix.shard }}: $(echo "$files" | wc -w) test files"
-          pnpm --filter @avuny/books-server exec vitest run --project integration $files
+          pnpm --filter @avuny/books-server exec vitest run --project integration $files \
+            --reporter=default --reporter=json --outputFile.json=int-report-${{ matrix.shard }}.json
         env:
           # Real BEGIN/COMMIT/ROLLBACK and row locks through the wsproxy service (see docs/TESTING.md).
           LOCAL_NEON_WS_PORT: "5433"
+
+      # #1440: the shard plan is only as good as the numbers in it, and there was no way to
+      # re-measure them - `scripts/int-shard-plan.mjs --write` reads vitest JSON reports and this
+      # job produced none, so 19 of its 128 files still carry the median as a placeholder. The e2e
+      # half already does this with Playwright's `--reporter=html,json` (#644).
+      - name: Upload the vitest report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: int-report-${{ matrix.shard }}
+          path: apps/server/int-report-*.json
+          retention-days: 7
 
       - name: Database logs
         if: failure()
@@ -178,6 +470,8 @@ jobs:
 
   platform-integration:
     name: Platform API integration tests
+    needs: changes
+    if: needs.changes.outputs.expensive == 'true'
     runs-on: ubuntu-latest
     # 30, not 20: the job hit 20 min four times on Nov 30 (issue #284). Mitigation only; the cause is not confirmed.
     timeout-minutes: 30
@@ -228,8 +522,14 @@ jobs:
     # same tree, and the shards are what make a dev push expensive. What a dev push keeps is every
     # job that reads a real database, because that is where a mapping bug lives (#1051). The
     # nightly full run on dev is `nightly-dev.yml`.
-    if: github.event_name != 'push' || github.ref != 'refs/heads/dev'
-    runs-on: ubuntu-latest
+    needs: changes
+    # The browser suite runs when the Change tier job says so: a pull request that is ready for
+    # review and based on dev or main, a push to main, a merge group, a dispatch. A draft and a
+    # push to dev keep the light tier, and the decision is published on the Change tier check so
+    # the gate reads the same rule this job obeys.
+    if: needs.changes.outputs.e2e == 'true'
+    # Pinned (#1260): ubuntu-26.04 archives lack the font packages playwright install-deps needs.
+    runs-on: ubuntu-24.04
     # Back to 30: with the two shards the slowest e2e job measured 15.1 minutes (12.5 of tests), so
     # the 45-minute stopgap from #641 is no longer needed. Six shards take the worst job to about
     # 10.4 minutes. #644 tracks the remaining stopgap, the 90-second test timeout from #643.
@@ -265,6 +565,14 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+
+      # #1387: a 403 from packages.microsoft.com makes apt refuse the whole update ("The repository
+      # ... is no longer signed"), which fails the dependency install below before any spec runs.
+      # Nothing in this job installs a Microsoft package, so the source is removed rather than a
+      # retry being stacked on top of it.
+      - name: Drop the Microsoft apt source nothing here uses
+        run: |
+          sudo grep -rl "packages.microsoft.com" /etc/apt/sources.list.d/ 2>/dev/null | xargs -r sudo rm -f
       - name: Install Playwright browsers
         if: steps.pw-cache.outputs.cache-hit != 'true'
         run: pnpm --filter @avuny/books-web exec playwright install --with-deps chromium

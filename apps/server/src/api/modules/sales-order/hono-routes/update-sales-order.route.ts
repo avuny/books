@@ -38,6 +38,10 @@ const rawErrorMap = {
   SALES_ORDER_UNIT_NOT_IN_COLLECTION: errors.SALES_ORDER_UNIT_NOT_IN_COLLECTION,
   SALES_ORDER_DISCOUNT_EXCEEDS_LINE: errors.SALES_ORDER_DISCOUNT_EXCEEDS_LINE,
   SALES_ORDER_AMOUNT_OUT_OF_RANGE: errors.SALES_ORDER_AMOUNT_OUT_OF_RANGE,
+  // The resolver's own codes (#1390): the order stops with the reason the classification failed.
+  TAX_CLASS_UNRESOLVED: errors.TAX_CLASS_UNRESOLVED,
+  TAX_RULE_UNRESOLVED: errors.TAX_RULE_UNRESOLVED,
+  TAX_RULE_INVALID: errors.TAX_RULE_INVALID,
 } as const
 
 const errorMap = rawErrorMap as unknown as Record<Code | RoleErrorCode, (typeof rawErrorMap)[keyof typeof rawErrorMap]>
@@ -88,6 +92,9 @@ export const updateSalesOrderRoute = ({
         Code.SALES_ORDER_UNIT_NOT_IN_COLLECTION,
         Code.SALES_ORDER_DISCOUNT_EXCEEDS_LINE,
         Code.SALES_ORDER_AMOUNT_OUT_OF_RANGE,
+        Code.TAX_CLASS_UNRESOLVED,
+        Code.TAX_RULE_UNRESOLVED,
+        Code.TAX_RULE_INVALID,
       ]),
       ...globalErrorResponses,
     },

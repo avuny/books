@@ -52,6 +52,34 @@ export type AccountMappingRow = {
 
 export type OrganizationSettings = { id: string; defaultCurrency: string; timezone: string }
 
+/** A journal line with its account's code and name (#1151): the read-only journals screen names
+ * accounts while the accounting module is off, when the accounts endpoints are gated. */
+export type JournalEntryLineView = JournalEntryLine & {
+  accountCode: string
+  accountName: string
+}
+
+/**
+ * The line view's select: the line's own columns plus the joined account's code and name, each
+ * joined column carrying an explicit output name (`account_code`, `account_name`) so the SQL
+ * never emits a bare `code`/`name` a label-reading consumer could mix up (#1051, #1065).
+ * Exported so the integration test can assert the aliases in the generated SQL.
+ */
+export const journalLineViewSelect = {
+  id: journalEntryLines.id,
+  orgId: journalEntryLines.orgId,
+  journalEntryId: journalEntryLines.journalEntryId,
+  lineNo: journalEntryLines.lineNo,
+  accountId: journalEntryLines.accountId,
+  description: journalEntryLines.description,
+  debit: journalEntryLines.debit,
+  credit: journalEntryLines.credit,
+  createdAt: journalEntryLines.createdAt,
+  updatedAt: journalEntryLines.updatedAt,
+  accountCode: sql<string>`${accounts.code}`.as("account_code"),
+  accountName: sql<string>`${accounts.name}`.as("account_name"),
+}
+
 /** A journal entry header with what the lists need: the totals of its lines and who reversed it. */
 export type JournalEntryView = {
   entry: JournalEntry
@@ -83,11 +111,31 @@ export type LedgerLineRow = {
   lineDescription: string | null
   sourceType: string | null
   sourceRef: string | null
-  debit: number
-  credit: number
+  /** Minor units as text: the raw select bypasses the bigint column mapping, so the driver hands back a string. */
+  debit: string
+  credit: string
 }
 
 export type PeriodWriteResult = { ok: true; row: AccountingPeriod } | { ok: false; reason: "not_found" }
+
+/**
+ * #1336 (batch of #1060): every column taken from a joined table carries an explicit
+ * output name. Without the aliases the ledger select returns two columns called
+ * `description` (the entry's and the line's), so a consumer reading rows by label
+ * cannot tell one table's value from another's. Exported so the integration test can
+ * assert the aliases in the generated SQL.
+ */
+export const ledgerLineSelect = {
+  entryId: sql<string>`${journalEntries.id}`.as("entry_id"),
+  entryNumber: sql<string>`${journalEntries.entryNumber}`.as("entry_number"),
+  date: sql<string>`${journalEntries.date}`.as("entry_date"),
+  entryDescription: sql<string | null>`${journalEntries.description}`.as("entry_description"),
+  lineDescription: sql<string | null>`${journalEntryLines.description}`.as("line_description"),
+  sourceType: sql<string | null>`${journalEntries.sourceType}`.as("source_type"),
+  sourceRef: sql<string | null>`${journalEntries.sourceRef}`.as("source_ref"),
+  debit: sql<string>`${journalEntryLines.debit}::text`.as("debit"),
+  credit: sql<string>`${journalEntryLines.credit}::text`.as("credit"),
+}
 
 export function createAccountingRepository({ db }: { db: DB }) {
   const exec = (tx?: Tx): DB | Tx => tx ?? db
@@ -119,11 +167,14 @@ export function createAccountingRepository({ db }: { db: DB }) {
     asc(journalEntryLines.lineNo),
   ] as const
 
+  // Correlated subqueries name both tables in full: Drizzle renders a bare column reference
+  // unqualified, and inside the subquery an unqualified "org_id"/"id" binds to the inner
+  // table, which silently turned every total into 0 and every reversedById into null (#1151).
   const entryViewColumns = {
     entry: journalEntries,
-    totalDebit: sql<string>`(select coalesce(sum(${journalEntryLines.debit}), 0)::text from ${journalEntryLines} where ${journalEntryLines.orgId} = ${journalEntries.orgId} and ${journalEntryLines.journalEntryId} = ${journalEntries.id})`,
-    totalCredit: sql<string>`(select coalesce(sum(${journalEntryLines.credit}), 0)::text from ${journalEntryLines} where ${journalEntryLines.orgId} = ${journalEntries.orgId} and ${journalEntryLines.journalEntryId} = ${journalEntries.id})`,
-    reversedById: sql<string | null>`(select r.id from journal_entries r where r.org_id = ${journalEntries.orgId} and r.reversal_of_id = ${journalEntries.id} limit 1)`,
+    totalDebit: sql<string>`(select coalesce(sum("journal_entry_lines"."debit"), 0)::text from "journal_entry_lines" where "journal_entry_lines"."org_id" = "journal_entries"."org_id" and "journal_entry_lines"."journal_entry_id" = "journal_entries"."id")`,
+    totalCredit: sql<string>`(select coalesce(sum("journal_entry_lines"."credit"), 0)::text from "journal_entry_lines" where "journal_entry_lines"."org_id" = "journal_entries"."org_id" and "journal_entry_lines"."journal_entry_id" = "journal_entries"."id")`,
+    reversedById: sql<string | null>`(select r.id from journal_entries r where r.org_id = "journal_entries"."org_id" and r.reversal_of_id = "journal_entries"."id" limit 1)`,
   }
 
   const toTotals = (row: { debit: string; credit: string } | undefined): AccountTotals => ({
@@ -392,10 +443,14 @@ export function createAccountingRepository({ db }: { db: DB }) {
       return row ?? null
     },
 
-    findLines(orgId: string, entryId: string, tx?: Tx): Promise<JournalEntryLine[]> {
+    findLines(orgId: string, entryId: string, tx?: Tx): Promise<JournalEntryLineView[]> {
       return exec(tx)
-        .select()
+        .select(journalLineViewSelect)
         .from(journalEntryLines)
+        .innerJoin(
+          accounts,
+          and(eq(accounts.orgId, journalEntryLines.orgId), eq(accounts.id, journalEntryLines.accountId))
+        )
         .where(and(eq(journalEntryLines.orgId, orgId), eq(journalEntryLines.journalEntryId, entryId)))
         .orderBy(asc(journalEntryLines.lineNo))
     },
@@ -444,7 +499,7 @@ export function createAccountingRepository({ db }: { db: DB }) {
         q.to ? lte(journalEntries.date, q.to) : undefined,
         q.sourceType ? eq(journalEntries.sourceType, q.sourceType) : undefined,
         q.accountId
-          ? sql`exists (select 1 from ${journalEntryLines} where ${journalEntryLines.orgId} = ${journalEntries.orgId} and ${journalEntryLines.journalEntryId} = ${journalEntries.id} and ${journalEntryLines.accountId} = ${q.accountId})`
+          ? sql`exists (select 1 from "journal_entry_lines" where "journal_entry_lines"."org_id" = "journal_entries"."org_id" and "journal_entry_lines"."journal_entry_id" = "journal_entries"."id" and "journal_entry_lines"."account_id" = ${q.accountId})`
           : undefined,
         needle
           ? or(
@@ -531,17 +586,7 @@ export function createAccountingRepository({ db }: { db: DB }) {
       tx?: Tx
     ): Promise<LedgerLineRow[]> {
       return exec(tx)
-        .select({
-          entryId: journalEntries.id,
-          entryNumber: journalEntries.entryNumber,
-          date: journalEntries.date,
-          entryDescription: journalEntries.description,
-          lineDescription: journalEntryLines.description,
-          sourceType: journalEntries.sourceType,
-          sourceRef: journalEntries.sourceRef,
-          debit: journalEntryLines.debit,
-          credit: journalEntryLines.credit,
-        })
+        .select(ledgerLineSelect)
         .from(journalEntryLines)
         .innerJoin(journalEntries, linesToEntries)
         .where(ledgerWhere(orgId, f))

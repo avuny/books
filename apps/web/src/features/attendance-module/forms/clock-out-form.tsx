@@ -1,10 +1,11 @@
+import { useMemo } from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useForm } from "react-hook-form"
 
 import { FormShell, InputField, SubmitButton } from "@workspace/ui/blocks/form"
 
 import {
-  ClockOutFormSchema,
+  clockOutFormSchema,
   type ClockOutFormInput,
   type ClockOutFormValues,
 } from "./attendance-form-schema.js"
@@ -27,8 +28,12 @@ export function ClockOutForm({
   isPending,
   errorMessage,
 }: ClockOutFormProps) {
+  const schema = useMemo(
+    () => clockOutFormSchema(copy.validation),
+    [copy.validation]
+  )
   const form = useForm<ClockOutFormInput, unknown, ClockOutFormValues>({
-    resolver: zodResolver(ClockOutFormSchema),
+    resolver: zodResolver(schema),
     defaultValues,
   })
 

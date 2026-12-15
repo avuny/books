@@ -22,6 +22,7 @@ import {
   type SalesOrderFormValues,
 } from "../build-payload"
 import { bpsToPercent, currencyDigits, fromMinorUnits } from "../lib"
+import { defaultUnitPrice } from "../line-defaults"
 import { useTaxCodes } from "@/features/tax-module/tax-api"
 import type { SalesOrderDto } from "../types"
 import {
@@ -186,11 +187,11 @@ export function CreateSalesOrder({ orgId, order, onCreated, onCancel }: Props) {
     if (!itemId) return
     const details = await fetchItemUnits(orgId, itemId)
     setUnitMap((m) => ({ ...m, [itemId]: details.units }))
-    // Default the unit price from the item's cost price, unless the user already typed one.
+    // Default the unit price from the item's selling price, never its cost (#1547). A sale priced
+    // at cost undercharges on every line, silently, until someone notices and retypes it.
     const typed = form.getValues(`lines.${index}.unitPrice`)
-    if (details.costPrice && (!typed || Number(typed) === 0)) {
-      form.setValue(`lines.${index}.unitPrice`, details.costPrice)
-    }
+    const nextPrice = defaultUnitPrice(details.sellingPrice, typed)
+    if (nextPrice !== null) form.setValue(`lines.${index}.unitPrice`, nextPrice)
     if (!form.getValues(`lines.${index}.unitId`)) {
       form.setValue(`lines.${index}.unitId`, details.baseUnitId || details.units[0]?.value || "")
     }

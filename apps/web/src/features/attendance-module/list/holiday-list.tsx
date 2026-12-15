@@ -17,6 +17,7 @@ import {
   type RowAction,
 } from "@workspace/ui/blocks/data-table"
 import { parseApiError } from "@workspace/ui/lib/api-error"
+import { ApiErrorState } from "@/components/query-error-state"
 
 import { allowedAttendanceResourceActions } from "../lib/attendance-transitions.js"
 import {
@@ -155,7 +156,7 @@ export function HolidayList({ orgId, onViewHoliday }: HolidayListProps) {
   )
 
   /* data */
-  const { holidays, total, isLoading, isError, error } = useHolidayListQuery(
+  const { holidays, total, isLoading, isError, error, refetch } = useHolidayListQuery(
     orgId,
     {
       page: pagination.pageIndex + 1,
@@ -192,14 +193,6 @@ export function HolidayList({ orgId, onViewHoliday }: HolidayListProps) {
   const deleteMutation = useDeleteHolidayMutation(orgId)
   const deleteCalendarMutation = useDeleteHolidayCalendarMutation(orgId)
   const deleteRuleMutation = useDeleteOvertimeRuleMutation(orgId)
-
-  const listError = isError ? (parseApiError(error).message ?? null) : null
-  const calendarsError = calendarsQuery.isError
-    ? (parseApiError(calendarsQuery.error).message ?? null)
-    : null
-  const rulesError = rulesQuery.isError
-    ? (parseApiError(rulesQuery.error).message ?? null)
-    : null
 
   // Deleting the last row of the last page leaves an empty page: step back.
   useEffect(() => {
@@ -596,15 +589,29 @@ export function HolidayList({ orgId, onViewHoliday }: HolidayListProps) {
             }
           />
 
-          {calendarsError ? (
-            <p role="alert" className="text-sm text-destructive">
-              {calendarsError}
-            </p>
-          ) : null}
-
           <DataTable
             table={calendarTable}
             isLoading={calendarsQuery.isLoading}
+            error={calendarsQuery.isError}
+            errorState={
+              // A failed fetch is not "nothing here yet" (#1049): say the request
+              // failed and offer a retry instead of the empty copy.
+              <ApiErrorState
+                error={calendarsQuery.error}
+                onRetry={() => calendarsQuery.refetch()}
+                testId="holiday-calendar-list-error"
+              />
+            }
+            staleErrorState={
+              // The same failure after a successful load: the rows stay, and this strip says
+              // they may be stale with the retry that clears it (#1282, #1295).
+              <ApiErrorState
+                error={calendarsQuery.error}
+                onRetry={() => calendarsQuery.refetch()}
+                testId="holiday-calendar-list-stale-error"
+                variant="banner"
+              />
+            }
             emptyState={
               <div className="flex flex-col items-center gap-1 px-6 py-16 text-center">
                 <p className="text-sm font-medium text-foreground">
@@ -714,15 +721,29 @@ export function HolidayList({ orgId, onViewHoliday }: HolidayListProps) {
             }
           />
 
-          {rulesError ? (
-            <p role="alert" className="text-sm text-destructive">
-              {rulesError}
-            </p>
-          ) : null}
-
           <DataTable
             table={ruleTable}
             isLoading={rulesQuery.isLoading}
+            error={rulesQuery.isError}
+            errorState={
+              // A failed fetch is not "nothing here yet" (#1049): say the request
+              // failed and offer a retry instead of the empty copy.
+              <ApiErrorState
+                error={rulesQuery.error}
+                onRetry={() => rulesQuery.refetch()}
+                testId="overtime-rule-list-error"
+              />
+            }
+            staleErrorState={
+              // The same failure after a successful load: the rows stay, and this strip says
+              // they may be stale with the retry that clears it (#1282, #1295).
+              <ApiErrorState
+                error={rulesQuery.error}
+                onRetry={() => rulesQuery.refetch()}
+                testId="overtime-rule-list-stale-error"
+                variant="banner"
+              />
+            }
             emptyState={
               <div className="flex flex-col items-center gap-1 px-6 py-16 text-center">
                 <p className="text-sm font-medium text-foreground">
@@ -826,15 +847,29 @@ export function HolidayList({ orgId, onViewHoliday }: HolidayListProps) {
             }
           />
 
-          {listError ? (
-            <p role="alert" className="text-sm text-destructive">
-              {listError}
-            </p>
-          ) : null}
-
           <DataTable
             table={holidayTable}
             isLoading={isLoading}
+            error={isError}
+            errorState={
+              // A failed fetch is not "nothing here yet" (#1049): say the request
+              // failed and offer a retry instead of the empty copy.
+              <ApiErrorState
+                error={error}
+                onRetry={() => refetch()}
+                testId="holiday-list-error"
+              />
+            }
+            staleErrorState={
+              // The same failure after a successful load: the rows stay, and this strip says
+              // they may be stale with the retry that clears it (#1282, #1295).
+              <ApiErrorState
+                error={error}
+                onRetry={() => refetch()}
+                testId="holiday-list-stale-error"
+                variant="banner"
+              />
+            }
             onRowClick={(holiday) => onViewHoliday(holiday.id)}
             emptyState={
               <div className="flex flex-col items-center gap-1 px-6 py-16 text-center">

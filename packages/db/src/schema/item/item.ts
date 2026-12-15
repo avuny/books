@@ -5,6 +5,7 @@ import {
     foreignKey,
     index,
     integer,
+    jsonb,
     pgEnum,
     pgTable,
     text,
@@ -24,7 +25,8 @@ import {
     ITEM_SKU_MIN_LENGTH,
 } from "@avuny/contracts/item"
 import { SHELF_LIFE_UNITS } from "@avuny/contracts/batch"
-import { lengthBetween, pk, quantity, timestamps } from "../_helpers.js"
+import { lengthBetween, pk, quantity, timestamptz, timestamps } from "../_helpers.js"
+import { users } from "../user/users.js"
 import { orgRef } from "../organization/organizations.js"
 import { itemCategories } from "./item-category.js"
 import { unitCollections, units } from "./unit.js"
@@ -306,6 +308,49 @@ export const itemUnitPrices = pgTable(
         ),
     ]
 )
+
+/**
+ * The record of one applied unit migration (U1b, rule R-B). Append-only: it is what the item's
+ * quantities meant before the migration and what they mean after, kept because document lines keep
+ * their own unit and factor snapshot and the two have to be reconcilable later.
+ */
+export const itemUnitMigrations = pgTable(
+    "item_unit_migrations",
+    {
+        id: pk(),
+        orgId: orgRef(),
+        itemId: uuid("item_id").notNull(),
+        fromMode: text("from_mode").$type<ItemUnitMode>().notNull(),
+        toMode: text("to_mode").$type<ItemUnitMode>().notNull(),
+        fromBaseUnitId: uuid("from_base_unit_id").notNull(),
+        toBaseUnitId: uuid("to_base_unit_id").notNull(),
+        fromCollectionId: uuid("from_collection_id").notNull(),
+        toCollectionId: uuid("to_collection_id").notNull(),
+        /**
+         * The preview the user confirmed, stored as it was shown: the counts, the factor and the
+         * blockers that were clear. A migration that is later questioned is answered from this, not
+         * from a recomputation that the current data would give a different answer for.
+         */
+        previewSummary: jsonb("preview_summary").$type<Record<string, unknown>>().notNull(),
+        appliedBy: uuid("applied_by").references(() => users.id, { onDelete: "set null" }),
+        appliedAt: timestamptz("applied_at").notNull().defaultNow(),
+    },
+    (t) => [
+        foreignKey({
+            name: "fk_item_unit_migration_item",
+            columns: [t.orgId, t.itemId],
+            foreignColumns: [items.orgId, items.id],
+        }).onDelete("cascade"),
+        index("ix_item_unit_migration_item").on(t.itemId, t.appliedAt),
+        index("ix_item_unit_migration_org").on(t.orgId, t.appliedAt),
+        check(
+            "ck_item_unit_migration_modes",
+            sql`${t.fromMode} in (${sql.raw(ITEM_UNIT_MODES.map((m) => `'${m}'`).join(", "))}) and ${t.toMode} in (${sql.raw(ITEM_UNIT_MODES.map((m) => `'${m}'`).join(", "))})`
+        ),
+    ]
+)
+
+export type ItemUnitMigration = typeof itemUnitMigrations.$inferSelect
 
 export type Item = typeof items.$inferSelect
 export type ItemInventorySettings = typeof itemInventorySettings.$inferSelect

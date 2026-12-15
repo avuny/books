@@ -235,8 +235,18 @@ export function createActivityHandlers(activity: DashboardActivity) {
       )
     })
     if (types.length === 0) return ok({ data: { rows: [] } })
+    const rows = await activity.recent(ctx.orgId, types, ACTIVITY_LIMIT)
+    // #1224: the Amount column is money. The rows stay visible to document readers, but the
+    // amounts are nulled for a caller without the financial grant — the grant arrives in
+    // `granted` as an extra key of this widget's access list, never as access. Receipts and
+    // deliveries already carry null amounts; the money rows join them.
+    const canSeeMoney = ctx.granted.includes("read_financial:accounting")
     return ok({
-      data: { rows: await activity.recent(ctx.orgId, types, ACTIVITY_LIMIT) },
+      data: {
+        rows: canSeeMoney
+          ? rows
+          : rows.map((r): ActivityRow => ({ ...r, amount: null, currency: null })),
+      },
     })
   }
   return { recent_activity } satisfies Record<string, WidgetHandler>

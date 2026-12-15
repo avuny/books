@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Spec | [`SPEC.md`](./SPEC.md) v0.1 draft, 2026-11-29 |
-| Last updated | 2026-11-30 08:43 Cairo (06:43 UTC) |
+| Last updated | 2026-12-10 08:15 Cairo (06:15 UTC) |
 | Current phase | 2 and 3 coverage; phase 4 web next |
 | Tasks done | Backend handlers present; coverage partial; web and hardening pending |
 
@@ -95,3 +95,8 @@ These are known, not hidden by a green CI. Remove a line only when its work is m
 - Inspected by hand from the CI artifact: en light 1280, en dark 768, ar dark 360, ar light 1280, and the touch table shots en light and ar dark. Not all 16 were opened. Findings: the period strip scrolls sideways at 768 and 360 (by design, inside its own container); in the Arabic table view the month label "2026-01" wrapped onto two lines (fixed here with no-wrap).
 - Layout permission checks already run in parallel with a memoized checker; the existing integration test stays as the measurement.
 - Still open: production-scale load (large ledger, concurrent Workers), which needs a real dataset and is not claimed.
+
+### 2026-12-10 money-figure redaction inside document widgets (#1224)
+- After #1182 the money tiles hid from a role without `read_financial:accounting`, but the To do widget printed the overdue total and Recent activity printed an Amount column for the same role. The fix gates both figures at the field level: `read_financial:accounting` is an `extra` key on the `attention` and `recent_activity` widgets (extras never decide access), the attention handler omits `amount`/`currency` on overdue rows and the activity handler nulls them on money rows for a caller without the grant, and the web Amount column hides when no row carries an amount. The widgets stay visible to document readers.
+- Sweep: the 11 money widgets are all behind `all(read_financial:accounting)`; `stock_snapshot` is quantities only; mobile renderers hide a missing amount. The now-unused local `any` helper in `widgets.ts` was removed.
+- Evidence (branch `fix/1224-dashboard-money-leak-006`, head to be recorded on the issue): contracts full vitest 1135/1135, dashboard unit specs 76/76 including 4 new redaction tests, server + web typecheck clean. A roles integration test asserting the Viewer/grant split is added and runs in CI (needs the test database). Changelog line added under Unreleased.

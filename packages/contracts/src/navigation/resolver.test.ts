@@ -176,9 +176,11 @@ describe("resolveNavigation", () => {
       "global.settings",
       "global.tax",
     ])
+    // The upgrade prompt names the cheapest *public* plan that includes the module. Free is retired
+    // in place (#1096), so it no longer points a user at a plan nobody can buy; Pro is the first one.
     expect(r2.globals.find((g) => g.id === "global.tax")?.locked).toEqual({
       module: "tax",
-      plan: "Free",
+      plan: "Pro",
     })
     expect(r2.modes.map((m) => m.id)).toEqual(["inventory", "accounting"])
   })

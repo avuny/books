@@ -33,18 +33,29 @@ export interface ActivityLogOptions {
   /**
    * Write inside the caller's transaction: the row commits or rolls back together with the
    * business change, and any error propagates to the caller.
-   * Without it the write is best-effort (see ActivityLog.log).
+   * Without `tx` or `required` the write is best-effort (see ActivityLog.log).
    */
   tx?: Tx
+  /**
+   * Awaited insert; errors propagate (and are logged without metadata).
+   * For sensitive-read audit: the caller masks the response on failure, so no
+   * sensitive value is ever disclosed unaudited (D-SEC-3, #464).
+   * When `tx` is also given, `tx` wins (it already propagates).
+   */
+  required?: boolean
 }
 
 export interface ActivityLog {
   /**
    * Record one event.
    *
-   * - without `opts.tx`: call it AFTER the business change committed. A failure is logged and
-   *   swallowed, so a committed change never fails because of its audit row.
+   * - without `opts.tx` or `opts.required`: call it AFTER the business change committed. A
+   *   failure is logged and swallowed, so a committed change never fails because of its
+   *   audit row.
    * - with `opts.tx`: atomic; use it when the trail must never miss an event.
+   * - with `opts.required` (and no `opts.tx`): the insert is awaited and a failure is logged
+   *   (without metadata) and rethrown; the caller must not disclose what the entry was
+   *   auditing. `opts.tx` takes precedence over `opts.required`.
    */
   log(entry: ActivityLogEntry, opts?: ActivityLogOptions): Promise<void>
 }

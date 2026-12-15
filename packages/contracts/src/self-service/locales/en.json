@@ -95,6 +95,7 @@
       "submittingLabel": "Submitting…"
     },
     "listTitle": "My change requests",
+    "maskedValue": "Hidden",
     "newRequest": "New change request",
     "statuses": {
       "APPROVED": "Approved",

@@ -13,8 +13,10 @@ const holder = vi.hoisted(() => ({
 
 vi.mock('../../db/client', () => ({
   getDb: () => holder.db,
+  // #1457: `../host` imports these from the same module, so the mock has to answer for them or the
+  // module graph cannot load. Nothing here flips an engine or runs a migration.
   setActiveDbEngine: () => {},
-  ensurePowerSyncMigration: async () => {},
+  ensurePowerSyncMigration: async () => ({ verified: { ok: true } }),
 }));
 vi.mock('../../db/outbox', () => ({
   getOutboxCounts: async () => holder.outbox,
@@ -383,7 +385,9 @@ describe('pullSince', () => {
   });
 
   it('refuses to pull while the outbox is non-empty', async () => {
-    const { tx } = createFakeTx();
+    // #1457: the count comes from the package's own `getOutboxCounts`, which reads the injected
+    // database, so the fixture has to answer there rather than through the app's outbox module.
+    const { tx } = createFakeTx(() => [{ status: 'pending', total: 2 }]);
     const { db } = createFakeDb(tx);
     holder.db = db;
     holder.outbox = { pending: 2, failed: 0, total: 2 };

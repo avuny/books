@@ -179,7 +179,15 @@ export interface TransferItemPort {
     unitId: string,
     tx?: Tx
   ): Promise<
-    | { ok: true; baseUnitId: string; factor: string }
+    | {
+        ok: true
+        baseUnitId: string
+        factor: string
+        /** Where the factor came from (#568): the base unit, the item's collection, or a global rule. */
+        factorSource: "base" | "collection" | "global"
+        /** The conversion the factor was read from, or null when it is the base unit or a collection factor. */
+        derivedFrom: { fromUnitId: string; toUnitId: string } | null
+      }
     | { ok: false; reason: "item_not_found" | "item_inactive" | "item_not_stocked" | "unit_not_in_collection" }
   >
 }
@@ -208,21 +216,31 @@ export interface TransferLocationPort {
   ): Promise<{ ok: true } | { ok: false; reason: "not_pickable" | "not_receivable" | "blocked" }>
 }
 
-/** Valuation follows the stock: FIFO layers move with each stock movement line. */
-export interface TransferCostingPort {
-  dispatch(
+/**
+ * The one transfer line the stock engine cannot cost: a loss posts from the transit location with no
+ * destination, and step 6b only costs a from-only line for a weighted-average item. The transfer owns
+ * that write-off, so every other line stays with the engine and this one line has a single writer.
+ */
+export interface TransferLossCostPort {
+  /**
+   * Consumes the transit layers the dispatch created, so the lost quantity's value leaves them and is
+   * recorded against the loss movement line. No layer is derived: a loss has no destination.
+   *
+   * `uncoveredQty` is the part of `qty` the source line's layers could not cover. It is returned rather
+   * than swallowed: a caller that ignores it lets stock leave the books with its value still attached
+   * nowhere, so the loss posting aborts when it is not zero.
+   */
+  writeOff(
     orgId: string,
-    p: { itemId: string; batchId: string | null; fromLocationId: string; toLocationId: string; qty: string; movementLineId: string },
+    p: { dispatchMovementLineId: string; qty: string; movementLineId: string },
     tx: Tx
-  ): Promise<void>
-  /** Receive (toLocationId set), return (toLocationId set) or loss (null) of what one dispatch line sent. */
-  settle(
-    orgId: string,
-    p: { dispatchMovementLineId: string; itemId: string; batchId: string | null; toLocationId: string | null; qty: string; movementLineId: string },
-    tx: Tx
-  ): Promise<void>
-  undoDispatch(orgId: string, p: { dispatchMovementLineId: string; qty: string }, tx: Tx): Promise<void>
-  undoSettle(orgId: string, p: { movementLineId: string; qty: string }, tx: Tx): Promise<void>
+  ): Promise<{ uncoveredQty: string }>
+
+  /**
+   * Whether the item is valued at the weighted-average pool. Step 6b already costs a from-only line for
+   * such an item, so the pool carries the loss and there is nothing in transit to write off.
+   */
+  isWeightedAverage(orgId: string, itemId: string, tx: Tx): Promise<boolean>
 }
 
 export interface TransferStockPort {
@@ -253,7 +271,7 @@ export interface InventoryTransferServiceDeps {
   items: TransferItemPort
   locations: TransferLocationPort
   stock: TransferStockPort
-  costing: TransferCostingPort
+  lossCost: TransferLossCostPort
   permissions: {
     check(
       actor: { userId: string },

@@ -39,6 +39,7 @@ export function useBomList(
     boms: query.data?.data?.items ?? NO_BOMS,
     isLoading: query.isLoading,
     error: query.error,
+    refetch: query.refetch,
   }
 }
 
@@ -52,12 +53,26 @@ export function useBom(orgId: string, bomId: string) {
   }
 }
 
-export function useBomEstimate(orgId: string, bomId: string, qty: string, enabled: boolean) {
-  const query = useEstimateBomQuery(orgId, bomId, { qty: qty || undefined }, { query: { enabled } })
+export function useBomEstimate(
+  orgId: string,
+  bomId: string,
+  qty: string,
+  enabled: boolean
+) {
+  const query = useEstimateBomQuery(
+    orgId,
+    bomId,
+    { qty: qty || undefined },
+    { query: { enabled } }
+  )
   return { estimate: query.data?.data ?? null, isLoading: query.isLoading }
 }
 
-export function useBomAvailability(orgId: string, bomId: string, warehouseId: string) {
+export function useBomAvailability(
+  orgId: string,
+  bomId: string,
+  warehouseId: string
+) {
   const query = useBomAvailabilityQuery(
     orgId,
     bomId,
@@ -72,7 +87,9 @@ function useInvalidateBoms(orgId: string) {
   return (bomId?: string) => {
     void queryClient.invalidateQueries({ queryKey: getListBomsQueryKey(orgId) })
     if (bomId) {
-      void queryClient.invalidateQueries({ queryKey: getGetBomQueryKey(orgId, bomId) })
+      void queryClient.invalidateQueries({
+        queryKey: getGetBomQueryKey(orgId, bomId),
+      })
     }
   }
 }
@@ -89,17 +106,23 @@ export function useUpdateBomMutation(orgId: string) {
 
 export function useActivateBomMutation(orgId: string) {
   const invalidate = useInvalidateBoms(orgId)
-  return useActivateBom({ mutation: { onSuccess: (_d, v) => invalidate(v.id) } })
+  return useActivateBom({
+    mutation: { onSuccess: (_d, v) => invalidate(v.id) },
+  })
 }
 
 export function useDeactivateBomMutation(orgId: string) {
   const invalidate = useInvalidateBoms(orgId)
-  return useDeactivateBom({ mutation: { onSuccess: (_d, v) => invalidate(v.id) } })
+  return useDeactivateBom({
+    mutation: { onSuccess: (_d, v) => invalidate(v.id) },
+  })
 }
 
 export function useSetBomDefaultMutation(orgId: string) {
   const invalidate = useInvalidateBoms(orgId)
-  return useSetBomDefault({ mutation: { onSuccess: (_d, v) => invalidate(v.id) } })
+  return useSetBomDefault({
+    mutation: { onSuccess: (_d, v) => invalidate(v.id) },
+  })
 }
 
 export function useDeleteBomMutation(orgId: string) {

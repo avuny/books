@@ -2,6 +2,10 @@ import { getEntitlementSnapshot } from "@avuny/entitlements"
 import type { ModuleState, ProductModuleKey } from "@avuny/contracts"
 import { db } from "../../db.js"
 import { activityLogService } from "../activity-log/index.js"
+import {
+  asEmployeeScopeResolver,
+  hrScopeResolver,
+} from "../hr-security/index.js"
 import { getPermissionChecker } from "../role/deps.js"
 import { createAttendanceRepository } from "./attendance.repository.js"
 import { createAttendanceService } from "./attendance.service.js"
@@ -9,7 +13,6 @@ import type {
   AttendanceRepository,
   AttendanceService,
   ModuleGate,
-  ScopeResolver,
 } from "./attendance.types.js"
 
 let _repoInstance: AttendanceRepository | undefined
@@ -32,22 +35,6 @@ const moduleGate: ModuleGate = {
   },
 }
 
-/**
- * Scope resolution (D-EMP-8). Default: every actor holding the
- * permission resolves to "all". No scoped grants exist yet — #464
- * (D-HR-22) owns the role grants that will make "direct-reports" and
- * "own" live, at which point this resolver is replaced with one that
- * reads the actor's grants and linked employee row. The service only
- * depends on the `ScopeResolver` port, so the swap touches this file
- * alone. `read_all:hr-attendance` bypasses the resolver in the
- * service, whatever it returns.
- */
-const defaultScopeResolver: ScopeResolver = {
-  async resolve() {
-    return { scope: "all", employeeId: null }
-  },
-}
-
 export function getAttendanceService(): AttendanceService {
   if (!_serviceInstance) {
     _serviceInstance = createAttendanceService({
@@ -55,7 +42,7 @@ export function getAttendanceService(): AttendanceService {
       permissions: getPermissionChecker(),
       activityLog: activityLogService,
       modules: moduleGate,
-      scope: defaultScopeResolver,
+      scope: asEmployeeScopeResolver(hrScopeResolver),
     })
   }
   return _serviceInstance

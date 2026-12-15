@@ -134,8 +134,10 @@ describe("InventoryTransferService drafts", () => {
   let pool: any[] = []
   let postFails = false
   let posts: any[] = []
+  let writeOffs: any[] = []
+  let uncoveredQty = "0"
+  let weightedAverage = false
   let reversed = 0
-  let costCalls: string[] = []
   let service: ReturnType<typeof createInventoryTransferService>
 
   const line = { itemId, sourceLocationId: srcLoc, destinationLocationId: dstLoc, unitId, quantity: "5" }
@@ -151,24 +153,12 @@ describe("InventoryTransferService drafts", () => {
     pool = []
     postFails = false
     posts = []
+    writeOffs = []
+    uncoveredQty = "0"
+    weightedAverage = false
     reversed = 0
-    costCalls = []
     service = createInventoryTransferService({
       repository: repo,
-      costing: {
-        async dispatch(_o: string, p: any) {
-          costCalls.push(`dispatch:${p.qty}`)
-        },
-        async settle(_o: string, p: any) {
-          costCalls.push(`settle:${p.toLocationId ? "to" : "loss"}:${p.qty}`)
-        },
-        async undoDispatch(_o: string, p: any) {
-          costCalls.push(`undoDispatch:${p.qty}`)
-        },
-        async undoSettle(_o: string, p: any) {
-          costCalls.push(`undoSettle:${p.qty}`)
-        },
-      },
       stock: {
         async post(_a: string, _o: string, input: any) {
           if (postFails) return { success: false, error: "STOCK_MOVEMENT_INSUFFICIENT_STOCK" } as any
@@ -194,7 +184,9 @@ describe("InventoryTransferService drafts", () => {
           return { isBatchTracked: pool.length > 0, isExpiryTracked: true }
         },
         async resolveUnitConversion() {
-          return itemFailure ? { ok: false, reason: itemFailure } : { ok: true, baseUnitId: unitId, factor }
+          return itemFailure
+            ? { ok: false, reason: itemFailure }
+            : { ok: true, baseUnitId: unitId, factor, factorSource: "collection" as const, derivedFrom: null }
         },
       },
       locations: {
@@ -207,6 +199,15 @@ describe("InventoryTransferService drafts", () => {
       },
       permissions: { check: async () => allowed },
       activityLog: { record: async (e) => void audits.push(e.action) },
+      lossCost: {
+        async writeOff(_orgId: string, p: { dispatchMovementLineId: string; qty: string; movementLineId: string }) {
+          writeOffs.push(p)
+          return { uncoveredQty }
+        },
+        async isWeightedAverage() {
+          return weightedAverage
+        },
+      },
     })
   })
 
@@ -456,25 +457,80 @@ describe("InventoryTransferService drafts", () => {
     })
   })
 
-  describe("costing follows the stock", () => {
-    it("moves cost layers on dispatch, receive, loss and the reversals", async () => {
+  // The transfer names both sides of every move it posts, and the stock movement engine costs those
+  // lines itself: step 6b takes any line with a from and a to intent and runs costing.moveLine.
+  // Costing them again here is what produced F8 (#657): a second allocation for the same (movement
+  // line, cost layer), rejected by ux_inventory_cost_allocation_org_line_layer. The one line with no
+  // destination is the loss, and the engine only costs a from-only line for a weighted-average item,
+  // so the transfer writes that one off itself.
+  describe("leaves costing to the stock movement engine, except the loss", () => {
+    it("posts dispatch, receive and loss as moves that name the transit side, so the engine costs them", async () => {
       const c = await service.create(actorId, orgId, input)
       if (!c.success) throw new Error("create failed")
       await service.dispatch(actorId, orgId, c.data.id)
       const allocationId = repo.allocs[0].id
       await service.receive(actorId, orgId, c.data.id, { lines: [{ allocationId, baseQuantity: "3" }] })
       await service.closeShort(actorId, orgId, c.data.id)
-      expect(costCalls).toEqual(["dispatch:5", "settle:to:3", "settle:loss:2"])
-      await service.reverseReceipt(actorId, orgId, c.data.id, repo.events[0].id)
-      expect(costCalls.at(-1)).toBe("undoSettle:3")
+
+      const transit = "99999999-9999-4999-a999-999999999999"
+      const [dispatched, received, lost] = posts.map((p: any) => p.lines[0])
+      expect(dispatched).toMatchObject({ fromLocationId: srcLoc, toLocationId: transit })
+      expect(received).toMatchObject({ fromLocationId: transit, toLocationId: dstLoc })
+      expect(lost).toMatchObject({ fromLocationId: transit })
     })
 
-    it("undoes the cost of an untouched dispatch when it is reversed", async () => {
+    it("writes off the loss line itself, once, against the dispatch line it came from", async () => {
       const c = await service.create(actorId, orgId, input)
       if (!c.success) throw new Error("create failed")
       await service.dispatch(actorId, orgId, c.data.id)
-      await service.reverseDispatch(actorId, orgId, c.data.id, {})
-      expect(costCalls).toEqual(["dispatch:5", "undoDispatch:5"])
+      const allocationId = repo.allocs[0].id
+      await service.receive(actorId, orgId, c.data.id, { lines: [{ allocationId, baseQuantity: "3" }] })
+      writeOffs = []
+      await service.closeShort(actorId, orgId, c.data.id)
+
+      // One write-off, on the loss movement line, consuming the transit layers the dispatch created.
+      expect(writeOffs).toHaveLength(1)
+      expect(writeOffs[0].dispatchMovementLineId).toBe(repo.allocs[0].dispatchMovementLineId)
+      expect(writeOffs[0].movementLineId).toBe("ml-3-0")
+      expect(writeOffs[0].qty).toBe("2")
+    })
+
+    it("leaves a pool-valued loss to the engine and writes nothing off itself", async () => {
+      const c = await service.create(actorId, orgId, input)
+      if (!c.success) throw new Error("create failed")
+      await service.dispatch(actorId, orgId, c.data.id)
+      const allocationId = repo.allocs[0].id
+      await service.receive(actorId, orgId, c.data.id, { lines: [{ allocationId, baseQuantity: "3" }] })
+      // Step 6b already costed this loss against the pool, and the dispatch wrote no transit layer for it,
+      // so a write-off here would have nothing to consume and an uncovered quantity of the whole loss.
+      weightedAverage = true
+      writeOffs = []
+
+      const res = await service.closeShort(actorId, orgId, c.data.id)
+
+      expect(res.success).toBe(true)
+      expect(writeOffs).toHaveLength(0)
+    })
+
+    it("aborts the loss when the transit layers could not cover the whole quantity", async () => {
+      const c = await service.create(actorId, orgId, input)
+      if (!c.success) throw new Error("create failed")
+      await service.dispatch(actorId, orgId, c.data.id)
+      const allocationId = repo.allocs[0].id
+      await service.receive(actorId, orgId, c.data.id, { lines: [{ allocationId, baseQuantity: "3" }] })
+      // The layers hold less than the lost quantity: a unit of value has nowhere to go.
+      uncoveredQty = "1"
+      const eventsBefore = repo.events.length
+
+      const res = await service.closeShort(actorId, orgId, c.data.id)
+
+      // The stock has already left inside the transaction, so the posting fails and rolls back rather
+      // than closing the transfer with a unit of value unaccounted for.
+      expect(res.success).toBe(false)
+      if (res.success) return
+      expect(res.error).toBe("INVENTORY_TRANSFER_POSTING_FAILED")
+      expect(repo.events.length).toBe(eventsBefore)
+      expect(repo.allocs[0].lostBaseQty).toBe("0")
     })
   })
 })

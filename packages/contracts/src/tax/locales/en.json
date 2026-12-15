@@ -29,7 +29,9 @@
     "TAX_CALC_INVALID_BASE": "The withholding base is not valid for this calculation",
     "TAX_CALC_AMOUNT_OUT_OF_BOUNDS": "An amount is outside the supported range",
     "TAX_CALC_INVALID_BRACKETS": "The bracket set is not valid",
-    "TAX_CALC_INVALID_PERIOD_SCALE": "The period scale is not valid for this bracket set"
+    "TAX_CALC_INVALID_PERIOD_SCALE": "The period scale is not valid for this bracket set",
+    "TAX_CLASS_UNRESOLVED": "No tax classification applies to this line, and the organization has tax configured",
+    "TAX_RULE_UNRESOLVED": "No tax rule matches this line's tax classification"
   },
   "page": {
     "title": "Tax",

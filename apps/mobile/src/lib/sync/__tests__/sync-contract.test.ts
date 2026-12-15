@@ -12,8 +12,10 @@ import type { SyncChange } from '../types';
 // fake tx and never touch a database.
 vi.mock('../../db/client', () => ({
   getDb: () => undefined,
+  // #1457: `../host` imports these from the same module, so the mock has to answer for them or the
+  // module graph cannot load. Nothing here flips an engine or runs a migration.
   setActiveDbEngine: () => {},
-  ensurePowerSyncMigration: async () => {},
+  ensurePowerSyncMigration: async () => ({ verified: { ok: true } }),
 }));
 vi.mock('../../db/outbox', () => ({
   getOutboxCounts: async () => ({ pending: 0, failed: 0, total: 0 }),

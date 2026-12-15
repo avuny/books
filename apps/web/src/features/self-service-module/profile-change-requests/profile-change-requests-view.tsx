@@ -8,6 +8,8 @@ export type ProfileChangeRequestsViewCopy = {
   }
   fieldLabels: Record<string, string>
   statuses: Record<string, string>
+  /** Shown when a sensitive proposed value is masked (null). */
+  maskedValue: string
   viewLabel: string
 }
 
@@ -40,7 +42,8 @@ export function ProfileChangeRequestsView({
             </span>
           </div>
           <p className="text-muted-foreground">
-            {copy.fields.proposedValue}: {request.proposedValue}
+            {copy.fields.proposedValue}:{" "}
+            {request.proposedValue ?? copy.maskedValue}
           </p>
           <button
             type="button"

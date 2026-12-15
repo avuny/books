@@ -3,6 +3,8 @@
 
 import type { FieldCopy } from "@workspace/ui/blocks/types"
 
+import type { AttendanceFormValidationStrings } from "./attendance-form-schema.js"
+
 /** A select field: the label plus the value/label pairs it offers. */
 export type AttendanceSelectFieldCopy = FieldCopy & {
   options: { value: string; label: string }[]
@@ -12,6 +14,8 @@ export type AttendanceSelectFieldCopy = FieldCopy & {
 export type AttendanceResourceFormCopy = {
   title: string
   description: string
+  /** Already-translated validation messages; the form builds its schema from these. */
+  validation: AttendanceFormValidationStrings
   /** Client-supplied code (backend `Create*Schema` requires it). */
   code: FieldCopy
   /** Omitted on create; on update offers ACTIVE / INACTIVE. */
@@ -38,6 +42,8 @@ export type ShiftFormCopy = BilingualNameFormCopy & {
 export type ShiftAssignmentFormCopy = {
   title: string
   description: string
+  /** Already-translated validation messages; the form builds its schema from these. */
+  validation: AttendanceFormValidationStrings
   employee: FieldCopy
   shift: FieldCopy
   effectiveFrom: FieldCopy
@@ -49,6 +55,8 @@ export type ShiftAssignmentFormCopy = {
 export type ClockInFormCopy = {
   title: string
   description: string
+  /** Already-translated validation messages; the form builds its schema from these. */
+  validation: AttendanceFormValidationStrings
   employee: FieldCopy
   workDate: FieldCopy
   checkInAt: FieldCopy
@@ -59,6 +67,8 @@ export type ClockInFormCopy = {
 export type ClockOutFormCopy = {
   title: string
   description: string
+  /** Already-translated validation messages; the form builds its schema from these. */
+  validation: AttendanceFormValidationStrings
   checkOutAt: FieldCopy
   submitLabel: string
   submittingLabel: string
@@ -67,6 +77,8 @@ export type ClockOutFormCopy = {
 export type CorrectionFormCopy = {
   title: string
   description: string
+  /** Already-translated validation messages; the form builds its schema from these. */
+  validation: AttendanceFormValidationStrings
   reason: FieldCopy
   proposedCheckInAt: FieldCopy
   proposedCheckOutAt: FieldCopy
@@ -78,6 +90,8 @@ export type CorrectionFormCopy = {
 export type DecideCorrectionFormCopy = {
   title: string
   description: string
+  /** Already-translated validation messages; the form builds its schema from these. */
+  validation: AttendanceFormValidationStrings
   decision: AttendanceSelectFieldCopy
   note: FieldCopy
   submitLabel: string
@@ -91,6 +105,8 @@ export type HolidayCalendarFormCopy = BilingualNameFormCopy & {
 export type HolidayFormCopy = {
   title: string
   description: string
+  /** Already-translated validation messages; the form builds its schema from these. */
+  validation: AttendanceFormValidationStrings
   calendar: FieldCopy
   date: FieldCopy
   nameEn: FieldCopy
@@ -103,6 +119,8 @@ export type HolidayFormCopy = {
 export type OvertimeRuleFormCopy = {
   title: string
   description: string
+  /** Already-translated validation messages; the form builds its schema from these. */
+  validation: AttendanceFormValidationStrings
   dayType: AttendanceSelectFieldCopy
   multiplier: FieldCopy
   dailyCapMinutes: FieldCopy

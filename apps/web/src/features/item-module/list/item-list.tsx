@@ -249,6 +249,16 @@ export function ItemList({ orgId, onViewItem }: ItemListProps) {
             testId="item-list-error"
           />
         }
+        staleErrorState={
+          // The same failure after a successful load: the rows stay, and this strip says
+          // they may be stale with the retry that clears it (#1282).
+          <ApiErrorState
+            error={error}
+            onRetry={() => refetch()}
+            testId="item-list-stale-error"
+            variant="banner"
+          />
+        }
         onRowClick={(item) => onViewItem(item.id)}
         emptyState={
           isFirstRun ? (

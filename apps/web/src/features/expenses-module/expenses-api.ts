@@ -25,10 +25,11 @@ import {
   keepPreviousData,
   useQueryClient,
 } from "@tanstack/react-query"
-import type {
-  OptionListResponse,
-  PermissionSnapshot,
-  PermissionStatement,
+import {
+  EMPLOYEE_OPTION_MAX_LIMIT,
+  type OptionListResponse,
+  type PermissionSnapshot,
+  type PermissionStatement,
 } from "@avuny/contracts"
 import type {
   AsyncOptionsSource,
@@ -330,6 +331,7 @@ export function useExpenseClaimListQuery(
     isLoading: query.isLoading,
     isError: query.isError,
     error: query.error,
+    refetch: query.refetch,
   }
 }
 
@@ -385,6 +387,7 @@ export function useExpenseAdvanceListQuery(
     isLoading: query.isLoading,
     isError: query.isError,
     error: query.error,
+    refetch: query.refetch,
   }
 }
 
@@ -440,6 +443,7 @@ export function useExpenseLoanListQuery(
     isLoading: query.isLoading,
     isError: query.isError,
     error: query.error,
+    refetch: query.refetch,
   }
 }
 
@@ -523,6 +527,7 @@ export function useExpenseCategoryListQuery(
     isLoading: query.isLoading,
     isError: query.isError,
     error: query.error,
+    refetch: query.refetch,
   }
 }
 
@@ -680,7 +685,7 @@ export function useEmployeeNames(orgId: string): {
 } {
   const query = useEmployeeOptions(
     orgId,
-    { limit: 100 },
+    { limit: EMPLOYEE_OPTION_MAX_LIMIT },
     { query: { placeholderData: keepPreviousData } },
   )
   const byId = useMemo(() => {

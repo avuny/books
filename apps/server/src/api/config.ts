@@ -73,6 +73,14 @@ export const envSchema = z
     OTP_RESEND_COOLDOWN: duration("60s"),
     OTP_MAX_SENDS_PER_HOUR: z.coerce.number().int().min(1).default(5),
     OTP_MAX_SENDS_PER_IP_PER_HOUR: z.coerce.number().int().min(1).default(20),
+    // Optional in the shape and required in production by assertProductionSecrets below: a POS PIN
+    // hashed without the server pepper would be weaker than the design says it is, so a deployed
+    // server must refuse to boot without it (#708 review ask). Development and test environments do
+    // not carry the secret, and the POS PIN path refuses loudly on its own when it is missing.
+    POS_PIN_PEPPER: z.string().min(32).optional(),
+    // Bumped by an operator when the pepper secret is rotated; stored with every hash so a rotated
+    // pepper reports itself instead of reading as a wrong PIN.
+    POS_PIN_PEPPER_VERSION: z.coerce.number().int().min(1).default(1),
 
     // Sign-in throttling
     SIGNIN_MAX_FAILURES_PER_IDENTIFIER: z.coerce
@@ -259,18 +267,24 @@ export const envSchema = z
  * Accepts Node.js process.env or a Cloudflare Worker env binding object.
  * Invalid configuration throws an error with details.
  */
+/** One line per issue, `field: message`, the shape loadConfig and assertProductionConfig both report. */
+const describeIssues = (
+  issues: readonly { path: readonly PropertyKey[]; message: string }[]
+) =>
+  issues
+    .map((issue) => {
+      const path = issue.path.length > 0 ? issue.path.join(".") : "<root>"
+      return `  ${path}: ${issue.message}`
+    })
+    .join("\n")
+
 export function loadConfig(env: unknown) {
   const parsed = envSchema.safeParse(env)
 
   if (!parsed.success) {
-    const details = parsed.error.issues
-      .map((issue) => {
-        const path = issue.path.length > 0 ? issue.path.join(".") : "<root>"
-        return `  ${path}: ${issue.message}`
-      })
-      .join("\n")
-
-    throw new Error(`Invalid environment variables:\n${details}`)
+    throw new Error(
+      `Invalid environment variables:\n${describeIssues(parsed.error.issues)}`
+    )
   }
 
   const config = {
@@ -286,6 +300,51 @@ export function loadConfig(env: unknown) {
 }
 
 export type AppConfig = ReturnType<typeof loadConfig>
+
+/**
+ * A production deployment must not hash POS PINs without the server pepper (#708 review ask): the
+ * hash would be weaker than the design says it is, and every verification would fail later instead
+ * of at boot. Called from both entry points; test and development environments do not carry the
+ * secret, and the POS PIN path throws a named error if it is reached without one.
+ */
+export function assertProductionSecrets(
+  env: Record<string, string | undefined> = process.env
+): void {
+  // Read the raw environment on purpose: this runs at module load in both entry points, and going
+  // through the parsed config would validate the whole schema during the build-time OpenAPI
+  // generator, which has no runtime secrets (#708).
+  if (env.NODE_ENV === "production" && env.POS_PIN_PEPPER === undefined) {
+    throw new Error(
+      "POS_PIN_PEPPER must be set in production (at least 32 bytes): POS PIN credentials cannot be created or verified without it"
+    )
+  }
+}
+
+/**
+ * Validates the whole environment at boot in production (#1535).
+ *
+ * `config` is a lazy proxy, so without this the first property read happens inside the CORS
+ * middleware on the first request: a short or missing value answered 500 on every path instead of
+ * failing the deploy, which is what happened on 2026-12-14. Reading the raw environment on purpose,
+ * for the reason `assertProductionSecrets` gives above - the build-time OpenAPI generator has no
+ * runtime secrets and must not validate the schema.
+ *
+ * The pepper keeps its own message in `assertProductionSecrets`: it is optional in the schema, so a
+ * missing one is not reported here, and a short one is reported here by field name.
+ */
+export function assertProductionConfig(
+  env: Record<string, string | undefined> = process.env
+): void {
+  if (env.NODE_ENV !== "production") return
+
+  const parsed = envSchema.safeParse(env)
+
+  if (!parsed.success) {
+    throw new Error(
+      `Invalid environment variables:\n${describeIssues(parsed.error.issues)}`
+    )
+  }
+}
 
 /**
  * Default configuration singleton.

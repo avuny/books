@@ -23,6 +23,7 @@ export default defineConfig({
             VERIFICATION_TOKEN_SECRET:
               "test-verification-token-secret-0123456789",
             OTP_SECRET: "test-otp-secret-0123456789abcdef-0123456789",
+            POS_PIN_PEPPER: "test-pos-pin-pepper-secret-0123456789abcdef",
             AUDIT_HMAC_SECRET: "test-audit-hmac-secret-0123456789abcdef",
             RESEND_API_KEY: "re_test_unused",
             EMAIL_FROM: "test@example.com",

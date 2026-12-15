@@ -388,6 +388,11 @@ async function inviteRequester(
         { resource: "hr_leave_ledger", action: "list" },
         { resource: "employee", action: "list" },
         { resource: "employee", action: "read" },
+        // #464: the member is not linked to an employee row, so
+        // without scope_all they resolve own-unlinked and cannot
+        // create/read rows for the journey employee; this member
+        // acts org-wide in these journeys.
+        { resource: "hr_scope", action: "scope_all" },
       ],
     },
     account.accessToken,
@@ -491,7 +496,15 @@ test.describe("hr leave (real browser, real API, real database)", () => {
       .getByRole("option", { name: leaveType.nameEn })
       .first()
       .click()
-    await dialog.getByLabel(t("fields.employeeId.label")).fill(employee.id)
+    // Employee is a picker (#1478), not a raw UUID input: open it and
+    // choose the employee by name (option portaled to document.body).
+    await dialog.getByLabel(t("fields.employeeId.label")).click()
+    await memberPage
+      .getByRole("option", {
+        name: `${employee.firstNameEn} ${employee.lastNameEn}`,
+      })
+      .first()
+      .click()
     await dialog.getByLabel(t("fields.startDate.label")).fill("2026-12-07")
     await dialog.getByLabel(t("fields.endDate.label")).fill("2026-12-08")
     await dialog.getByLabel(t("fields.reason.label")).fill("Family trip")
@@ -600,7 +613,13 @@ test.describe("hr leave (real browser, real API, real database)", () => {
       .getByRole("option", { name: leaveType.nameEn })
       .first()
       .click()
-    await dialog.getByLabel(t("fields.employeeId.label")).fill(employee.id)
+    await dialog.getByLabel(t("fields.employeeId.label")).click()
+    await page
+      .getByRole("option", {
+        name: `${employee.firstNameEn} ${employee.lastNameEn}`,
+      })
+      .first()
+      .click()
     await dialog.getByLabel(t("fields.startDate.label")).fill("2026-12-08")
     await dialog.getByLabel(t("fields.endDate.label")).fill("2026-12-09")
     await dialog.getByLabel(t("fields.reason.label")).fill("Overlap")

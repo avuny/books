@@ -87,9 +87,12 @@
   },
   "pagination": {
     "showing": "Showing {from} to {to} of {total} purchase orders",
-    "pageOf": "Page {page} of {pages}",
+    "pageOf": "Page {page} of {pageCount}",
     "previous": "Previous",
-    "next": "Next"
+    "next": "Next",
+    "nav": "Purchase orders pagination",
+    "rowsPerPage": "Rows per page",
+    "goTo": "Go to page {page}"
   },
   "actions": {
     "view": "View details",

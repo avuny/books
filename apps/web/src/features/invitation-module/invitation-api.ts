@@ -68,6 +68,7 @@ export function useInvitationList(
     total: query.data?.data.total ?? 0,
     isLoading: query.isLoading,
     error: query.error,
+    refetch: query.refetch,
   }
 }
 

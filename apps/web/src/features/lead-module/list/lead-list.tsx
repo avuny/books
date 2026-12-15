@@ -23,6 +23,7 @@ import {
   SelectValue,
 } from "@workspace/ui/components/select"
 import { parseApiError } from "@workspace/ui/lib/api-error"
+import { ApiErrorState } from "@/components/query-error-state"
 
 import { LeadButton, LeadDialog } from "../forms/index.js"
 import {
@@ -74,7 +75,7 @@ export function LeadList({ orgId, onViewLead }: LeadListProps) {
   )
 
   /* data */
-  const { leads, total, isLoading, isError, error } = useLeadListQuery(
+  const { leads, total, isLoading, isError, error, refetch } = useLeadListQuery(
     orgId,
     {
       page: pagination.pageIndex + 1,
@@ -90,10 +91,6 @@ export function LeadList({ orgId, onViewLead }: LeadListProps) {
   const { getOwnerName } = useMemberNames(orgId)
   const { members } = useMemberFilterOptions(orgId)
   const deleteMutation = useDeleteLeadMutation(orgId)
-
-  const listError = isError
-    ? (parseApiError(error).message ?? null)
-    : null
 
   // Deleting the last row of the last page leaves an empty page: step back.
   useEffect(() => {
@@ -308,15 +305,29 @@ export function LeadList({ orgId, onViewLead }: LeadListProps) {
         ) : null}
       </div>
 
-      {listError ? (
-        <p role="alert" className="text-sm text-destructive">
-          {listError}
-        </p>
-      ) : null}
-
       <DataTable
         table={table}
         isLoading={isLoading}
+        error={isError}
+        errorState={
+          // A failed fetch is not "nothing here yet" (#1049): say the request
+          // failed and offer a retry instead of the empty copy.
+          <ApiErrorState
+            error={error}
+            onRetry={() => refetch()}
+            testId="lead-list-error"
+          />
+        }
+        staleErrorState={
+          // The same failure after a successful load: the rows stay, and this strip says
+          // they may be stale with the retry that clears it (#1282, #1295).
+          <ApiErrorState
+            error={error}
+            onRetry={() => refetch()}
+            testId="lead-list-stale-error"
+            variant="banner"
+          />
+        }
         onRowClick={(lead) => onViewLead(lead.id)}
         emptyState={
           <div className="flex flex-col items-center gap-1 px-6 py-16 text-center">

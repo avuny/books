@@ -10,6 +10,7 @@ import type {
   NewHrPosition,
   Tx,
 } from "@avuny/db"
+import type { ActivityLogOptions } from "../activity-log/index.js"
 import type {
   BranchListFilters,
   BranchPatch,
@@ -828,6 +829,34 @@ export function createFakeOrgStructureRepository(
         .filter((r) => positionIds.includes(r.id))
         .map((r) => ({ ...r }))
     },
+
+    /* ------------------------------------------------- HR reports (#476) */
+
+    async findDepartmentNames(
+      orgId: string,
+      departmentIds: readonly string[],
+      _tx?: Tx
+    ): Promise<Map<string, string>> {
+      if (departmentIds.length === 0) return new Map()
+      return new Map(
+        aliveDept(orgId)
+          .filter((r) => departmentIds.includes(r.id))
+          .map((r) => [r.id, r.nameEn] as const)
+      )
+    },
+
+    async findBranchNames(
+      orgId: string,
+      branchIds: readonly string[],
+      _tx?: Tx
+    ): Promise<Map<string, string>> {
+      if (branchIds.length === 0) return new Map()
+      return new Map(
+        aliveBranch(orgId)
+          .filter((r) => branchIds.includes(r.id))
+          .map((r) => [r.id, r.name] as const)
+      )
+    },
   }
 
   return { ...repo, departments, positions, branches, grades, employees }
@@ -835,8 +864,22 @@ export function createFakeOrgStructureRepository(
 
 export class FakeActivityLog implements ActivityLog {
   entries: ActivityLogEntry[] = []
-  async log(entry: ActivityLogEntry): Promise<void> {
+  /** Every successful call with its options, for `required`-mode assertions. */
+  readonly calls: { entry: ActivityLogEntry; opts?: ActivityLogOptions }[] = []
+  /**
+   * Set to make the next `required` call throw once, recording nothing
+   * (sensitive-read audit failure, D-SEC-3). Best-effort state-change
+   * entries never throw, mirroring the production port, whose
+   * best-effort mode swallows write failures.
+   */
+  failNext = false
+  async log(entry: ActivityLogEntry, opts?: ActivityLogOptions): Promise<void> {
+    if (this.failNext && opts?.required) {
+      this.failNext = false
+      throw new Error("FakeActivityLog: failNext")
+    }
     this.entries.push(entry)
+    this.calls.push({ entry, opts })
   }
 }
 

@@ -116,7 +116,8 @@
       "label": "صنف الإخراج"
     },
     "unit": {
-      "label": "الوحدة"
+      "label": "الوحدة",
+      "placeholder": "اختر الوحدة"
     },
     "outputQty": {
       "label": "كمية الإخراج",
@@ -136,7 +137,8 @@
       "label": "الهالك %"
     },
     "costType": {
-      "label": "نوع التكلفة"
+      "label": "نوع التكلفة",
+      "placeholder": "اختر نوع التكلفة"
     },
     "costDescription": {
       "label": "الوصف"

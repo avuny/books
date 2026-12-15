@@ -24,5 +24,5 @@
       "@workspace/ui/*": ["../../packages/ui/src/*"]
     }
   },
-  "include": ["e2e", "playwright.captures.config.ts"]
+  "include": ["e2e", "playwright.captures.config.ts", "playwright.journey.config.ts"]
 }

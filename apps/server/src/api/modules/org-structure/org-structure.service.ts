@@ -57,6 +57,10 @@ import type {
   HrPosition,
 } from "@avuny/db"
 import {
+  auditSensitiveRead,
+  type SensitiveReadSurface,
+} from "../hr-security/index.js"
+import {
   toBranchDto,
   toBranchListItemDto,
   toDepartmentDto,
@@ -122,11 +126,11 @@ const toFailure = (outcome: Failure) =>
  * and grades are structural, not personal: scope narrows NOTHING on
  * their CRUD — anyone holding the permission sees the whole structure.
  * Scope applies only to the employee nodes of the org chart (AC4),
- * through the same resolver the employee service uses. No scoped
- * grants exist yet, so the default resolver returns "all"; #464
- * (D-HR-22) owns the grants that will make "direct-reports" and "own"
- * live. The own/direct-reports paths are covered by unit tests with a
- * fake resolver.
+ * through the same resolver the employee service uses. The live
+ * resolver (#464, D-HR-22) reads the actor's `hr_scope` grants, so
+ * "direct-reports" and "own" are live and no scope grant resolves
+ * to "own". The own/direct-reports paths are also covered by unit
+ * tests with a fake resolver.
  *
  * Permission vs gate (D-EMP-5) — lead precedent: the permission check
  * runs FIRST, then the module gate, and only on writes. Reads are not
@@ -135,8 +139,12 @@ const toFailure = (outcome: Failure) =>
  * Sensitive fields (D-ORG-10, SPEC R3/H7) — the service asks the
  * permission checker for `read_sensitive:hr-grade` and passes the
  * boolean to the mapper; `get` nulls the band without it, and `list`
- * never carries it at all. No sensitive value ever goes into an
- * audit-log entry or a log line.
+ * never carries it at all. Every unmasked band disclosure (grade
+ * detail, and create/update responses) first writes a required
+ * `hr_grade.sensitive_read` audit entry (D-HR-21, D-SEC-2/3); if that
+ * write fails the response band is nulled instead. Masked, denied, 404
+ * and list responses write no such entry. No sensitive value ever goes
+ * into an audit-log entry or a log line.
  *
  * Codes (D-ORG-1) — client-supplied, unique per organization; a
  * duplicate is refused with HR_<RESOURCE>_CODE_CONFLICT, 409.
@@ -180,12 +188,32 @@ export function createOrgStructureService(deps: OrgStructureServiceDeps) {
     metadata?: Record<string, unknown>
   ) => deps.activityLog.log({ orgId, actorId, action, resourceId, metadata })
 
-  /** D-EMP-8 — resolve the actor's scope; absent resolver means "all". */
+  /**
+   * D-SEC-2/3 — audit an unmasked band disclosure before returning it.
+   * False means the required entry failed: rebuild the DTO masked.
+   * Callers emit only when `includeSensitive` is true, after any
+   * state-change audit entry.
+   */
+  const auditSensitive = (
+    orgId: string,
+    actorId: string,
+    resourceId: string,
+    surface: SensitiveReadSurface
+  ) =>
+    auditSensitiveRead(deps.activityLog, {
+      orgId,
+      actorId,
+      action: GRADE_AUDIT_EVENTS.SENSITIVE_READ,
+      resourceId,
+      grant: P.GRADE_READ_SENSITIVE,
+      surface,
+    })
+
+  /** D-EMP-8 — resolve the actor's scope via the required resolver (#464). */
   const resolveScope = async (
     actorId: string,
     orgId: string
   ): Promise<{ scope: OrgStructureScope; employeeId: string | null }> => {
-    if (!deps.scope) return { scope: "all", employeeId: null }
     return deps.scope.resolve(actorId, orgId)
   }
 
@@ -1127,11 +1155,17 @@ export function createOrgStructureService(deps: OrgStructureServiceDeps) {
     })
 
     const includeSensitive = await canReadGradeSensitive(actorId, orgId)
-    const dto = toGradeDto(row, includeSensitive)
+    let dto = toGradeDto(row, includeSensitive)
     // Audit metadata carries the code only — never a sensitive value.
     await audit(orgId, actorId, GRADE_AUDIT_EVENTS.CREATED, dto.id, {
       code: dto.code,
     })
+    if (
+      includeSensitive &&
+      !(await auditSensitive(orgId, actorId, dto.id, "create"))
+    ) {
+      dto = toGradeDto(row, false)
+    }
     return ok({ data: dto, msg: "Grade created" })
   }
 
@@ -1150,8 +1184,15 @@ export function createOrgStructureService(deps: OrgStructureServiceDeps) {
       )
     }
     const includeSensitive = await canReadGradeSensitive(actorId, orgId)
+    let dto = toGradeDto(row, includeSensitive)
+    if (
+      includeSensitive &&
+      !(await auditSensitive(orgId, actorId, row.id, "detail"))
+    ) {
+      dto = toGradeDto(row, false)
+    }
     return ok({
-      data: toGradeDto(row, includeSensitive),
+      data: dto,
       msg: "Grade retrieved",
     })
   }
@@ -1283,13 +1324,19 @@ export function createOrgStructureService(deps: OrgStructureServiceDeps) {
 
     if (!outcome.ok) return toFailure(outcome)
     const includeSensitive = await canReadGradeSensitive(actorId, orgId)
-    const dto = toGradeDto(outcome.value, includeSensitive)
+    let dto = toGradeDto(outcome.value, includeSensitive)
     // Audit metadata carries field names only — never values.
     await audit(orgId, actorId, GRADE_AUDIT_EVENTS.UPDATED, id, {
       changedFields: Object.keys(input).filter(
         (k) => input[k as keyof UpdateGradeInput] !== undefined
       ),
     })
+    if (
+      includeSensitive &&
+      !(await auditSensitive(orgId, actorId, id, "update"))
+    ) {
+      dto = toGradeDto(outcome.value, false)
+    }
     return ok({ data: dto, msg: "Grade updated" })
   }
 

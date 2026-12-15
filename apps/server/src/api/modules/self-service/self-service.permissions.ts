@@ -20,9 +20,15 @@ import type { PermissionKey } from "@avuny/contracts"
  *   (H12, D-SS-1).
  * There is no `read_all:hr-self` bypass and no direct-reports path:
  * /me is always own-scope (BUILD-BRIEF D-SS-3).
+ * - EMPLOYEE_READ_SENSITIVE is the employee module's grant, checked
+ *   here only for a non-requester viewing a nationalId/birthDate
+ *   proposal unmasked (D-SEC-5/G2); that disclosure is logged as
+ *   `employee.sensitive_read` (#464). The requester always sees
+ *   their own proposal, with no entry.
  */
 export const SELF_SERVICE_PERMISSIONS = {
   READ: "read:hr-self",
   REQUEST_CHANGE: "request_change:hr-self",
   DECIDE: "decide:hr-self",
+  EMPLOYEE_READ_SENSITIVE: "read_sensitive:employee",
 } as const satisfies Record<string, PermissionKey>

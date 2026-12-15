@@ -1,3 +1,4 @@
+import { useMemo } from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useForm, useWatch } from "react-hook-form"
 
@@ -15,7 +16,7 @@ import { Label } from "@workspace/ui/components/label"
 import { Textarea } from "@workspace/ui/components/textarea"
 
 import {
-  CreateActivityFormSchema,
+  createActivityFormSchema,
   type CreateActivityFormInput,
   type CreateActivityFormValues,
 } from "./activity-form-schema.js"
@@ -53,8 +54,16 @@ export function CreateActivityForm({
   isPending,
   errorMessage,
 }: CreateActivityFormProps) {
-  const form = useForm<CreateActivityFormInput, unknown, CreateActivityFormValues>({
-    resolver: zodResolver(CreateActivityFormSchema),
+  const schema = useMemo(
+    () => createActivityFormSchema(copy.validation),
+    [copy.validation]
+  )
+  const form = useForm<
+    CreateActivityFormInput,
+    unknown,
+    CreateActivityFormValues
+  >({
+    resolver: zodResolver(schema),
     defaultValues,
   })
 
@@ -133,7 +142,7 @@ export function CreateActivityForm({
             {...form.register("body")}
           />
           {form.formState.errors.body ? (
-            <p className="text-destructive text-sm">
+            <p className="text-sm text-destructive">
               {form.formState.errors.body.message}
             </p>
           ) : null}

@@ -146,6 +146,13 @@ export const MODULES = {
       join: { event: "joined" },
       change_username: { event: "username_changed" },
       change_roles: { event: "roles_changed" },
+      pos_pin_eligibility_changed: { event: "pos_pin_eligibility_changed" },
+      pos_pin_enrolled: { event: "pos_pin_enrolled" },
+      pos_pin_changed: { event: "pos_pin_changed" },
+      pos_pin_reset: { event: "pos_pin_reset" },
+      pos_pin_revoked: { event: "pos_pin_revoked" },
+      pos_pin_verification_failed: { event: "pos_pin_verification_failed" },
+      pos_pin_locked: { event: "pos_pin_locked" },
     },
   },
   organization_invitation: {
@@ -301,10 +308,25 @@ export const MODULES = {
   },
 
   // -- hr --------------------------------------------------------------------
+  // HR scope (issue #464, D-SEC-6): grantable scope actions only, no
+  // sidebar. Role-level HR scope (D-HR-22); keys are
+  // `scope_own:hr-scope`, `scope_direct_reports:hr-scope` and
+  // `scope_all:hr-scope`. First in the HR block so the role editor
+  // shows it at the top of the HR resources.
+  hr_scope: {
+    product: "hr_core",
+    actions: {
+      scope_own: { permission: true },
+      scope_direct_reports: { permission: true },
+      scope_all: { permission: true },
+    },
+  },
+
   // Employee self-service (HR-12, issue #471): the /me home. My HR is
-  // item #1 in the hr section (NAV.md §2 row 1), so this entry comes
-  // first, before employee. `read` has no event (read-only actions
-  // are never logged, REGISTRY.md §4). `request_change` logs
+  // item #1 in the hr section (NAV.md §2 row 1), so this is the first
+  // sidebar entry, before employee (hr_scope above has no sidebar).
+  // `read` has no event (read-only actions are never logged,
+  // REGISTRY.md §4). `request_change` logs
   // `hr_self.change_requested` and `decide` logs
   // `hr_self.change_decided` (H13, D-SS-1). The decider is never the
   // requester (H12, HR_SELF_SELF_DECISION, 403); `decide` is
@@ -332,8 +354,8 @@ export const MODULES = {
   // Employee (HR-01, issue #463): the first HR resource. `list` is a
   // distinct action (lead precedent). `terminate` is a grantable lifecycle
   // permission (D-EMP-4) with event `terminated`; TERMINATED is terminal.
-  // `read_sensitive` is grantable but never logged: the D-HR-21 sensitive
-  // access log is not built (D-EMP-3). Activation / suspension go through
+  // `read_sensitive` logs `employee.sensitive_read` once per unmasked
+  // disclosure (D-SEC-1/2, #464). Activation / suspension go through
   // `update` with a status limited to ACTIVE / SUSPENDED (D-EMP-6).
   employee: {
     product: "hr_core",
@@ -347,7 +369,7 @@ export const MODULES = {
     actions: {
       list: { permission: true },
       ...CRUD,
-      read_sensitive: { permission: true },
+      read_sensitive: { permission: true, event: "sensitive_read" },
       terminate: { permission: true, event: "terminated" },
     },
   },
@@ -359,9 +381,8 @@ export const MODULES = {
   // branches and grades are tabs inside those screens, so they have no
   // sidebar entry. Statuses are ACTIVE / INACTIVE only (no DRAFT).
   // Grade salary bands are sensitive (H7 / D-ORG-10): `read_sensitive`
-  // is grantable but never logged — the D-HR-21 sensitive access log is
-  // not built (D-EMP-3). Bot-001 was asked about this key in #479
-  // (comment 7342632855); if he answers no it is a one-line removal.
+  // logs `hr_grade.sensitive_read` once per unmasked disclosure
+  // (D-SEC-1/2, #464).
   hr_department: {
     product: "hr_core",
     sidebar: {
@@ -402,7 +423,7 @@ export const MODULES = {
     actions: {
       list: { permission: true },
       ...CRUD,
-      read_sensitive: { permission: true },
+      read_sensitive: { permission: true, event: "sensitive_read" },
     },
   },
 
@@ -632,6 +653,319 @@ export const MODULES = {
     actions: {
       list: { permission: true },
       ...CRUD,
+    },
+  },
+
+  // -- hr: recruitment -------------------------------------------------------
+  // Recruitment (HR-08, issue #472): job openings, applicants,
+  // applications, interviews (with feedback) and offers. `list` is a
+  // distinct action (lead precedent). Job openings and applicants get
+  // sidebar entries (NAV.md rows 16-17); applications, interviews and
+  // offers are tabs inside the applicant screen, so none of the three
+  // has a sidebar entry — but each has a MODULES entry of its own
+  // (hr_branch / hr_grade precedent), so their activity-log events can
+  // be typed and their permissions granted per resource. Sidebar icons
+  // are the builder's pick (REGISTRY.md / NAV.md name no icon for these
+  // two items, only the `users-round` group icon); `briefcase-business`
+  // and `user-search` are standard lucide names, not yet used in the
+  // repo — the web phase confirms the icons resolve. Openings and
+  // applicants are never deleted while they have dependent rows
+  // (TEST-PLAN.md delete rule): an opening with applications and an
+  // applicant with applications are refused (409), not cancelled.
+  // Offers: proposed terms are sensitive (H7 / D-REC-4):
+  // `read_sensitive` logs `hr_offer.sensitive_read` once per unmasked
+  // disclosure (D-SEC-1/2, #464). Offer approval follows
+  // H12 (D-REC-4): the actor who created the offer cannot approve it
+  // (HR_OFFER_SELF_APPROVAL, 403). Applications move only through
+  // `move` (D-REC-7): there is no generic status update, so the
+  // `update` action exists for the move/hire endpoints' events and the
+  // service logs `hr_application.updated` on a move. Feedback is
+  // visible only to listed interviewers or HR grants (D-REC-5) and
+  // never appears in list DTOs; it has no update or delete action
+  // (one row per interviewer per interview, history). `read_all`
+  // mirrors hr_leave_request (scope bypass, module 13). `export` on
+  // hr_applicant is the explicit export action (D-REC-11).
+  hr_job_opening: {
+    product: "hr_recruitment",
+    sidebar: {
+      group: "hr",
+      icon: "briefcase-business",
+      path: "/hr/recruitment",
+      label: { en: "Job openings", ar: "الوظائف الشاغرة" },
+      requiresModuleEnabled: true,
+    },
+    actions: {
+      list: { permission: true },
+      ...CRUD,
+      open: { event: "opened" },
+      hold: { event: "held" },
+      fill: { event: "filled" },
+      close: { event: "closed" },
+      read_all: { permission: true },
+    },
+  },
+  hr_applicant: {
+    product: "hr_recruitment",
+    sidebar: {
+      group: "hr",
+      icon: "user-search",
+      path: "/hr/applicants",
+      label: { en: "Applicants", ar: "المتقدمون" },
+      requiresModuleEnabled: true,
+    },
+    actions: {
+      list: { permission: true },
+      ...CRUD,
+      withdraw_consent: { permission: true, event: "consent_withdrawn" },
+      export: { permission: true, event: "exported" },
+      read_all: { permission: true },
+    },
+  },
+  hr_application: {
+    product: "hr_recruitment",
+    actions: {
+      list: { permission: true },
+      create: { permission: true, event: "created" },
+      read: { permission: true },
+      update: { permission: true, event: "updated" },
+      delete: { permission: true, event: "deleted" },
+      hire: { permission: true, event: "hired" },
+      read_all: { permission: true },
+    },
+  },
+  hr_interview: {
+    product: "hr_recruitment",
+    actions: {
+      list: { permission: true },
+      ...CRUD,
+      read_all: { permission: true },
+    },
+  },
+  hr_interview_feedback: {
+    product: "hr_recruitment",
+    actions: {
+      list: { permission: true },
+      create: { permission: true, event: "created" },
+      read: { permission: true },
+      read_all: { permission: true },
+    },
+  },
+  hr_offer: {
+    product: "hr_recruitment",
+    actions: {
+      list: { permission: true },
+      create: { permission: true, event: "created" },
+      read: { permission: true },
+      update: { permission: true, event: "updated" },
+      delete: { permission: true, event: "deleted" },
+      approve: { permission: true, event: "approved" },
+      record_outcome: { permission: true, event: "outcome_recorded" },
+      read_sensitive: { permission: true, event: "sensitive_read" },
+      read_all: { permission: true },
+    },
+  },
+
+  // Onboarding and offboarding (HR 09, #473). The three registry
+  // resources are the complete surface (D-ONB-8): template items,
+  // instance items and asset handovers are nested rows managed through
+  // their parents, with no registry resource of their own. The
+  // template has no sidebar entry: it is edited as a tab on the
+  // checklists page. `complete_item`, `skip_item`, `reopen_item`,
+  // `cancel`, `complete`, `create_handover` and `complete_handover`
+  // are logged but not grantable (lifecycle via endpoints,
+  // never PATCH status). `review`, `approve` and `post` on the
+  // settlement are grantable; `read_sensitive` masks amounts in the
+  // list DTO (H7, D-ONB-1) and logs `hr_final_settlement.sensitive_read`
+  // once per unmasked disclosure (D-SEC-1/2, #464). Posting refuses until the accounting owner
+  // lands SALARIES_PAYABLE + the final_settlement event (D-ONB-2).
+  hr_checklist_template: {
+    product: "hr_onboarding",
+    actions: {
+      list: { permission: true },
+      ...CRUD,
+    },
+  },
+  hr_checklist_instance: {
+    product: "hr_onboarding",
+    sidebar: {
+      group: "hr",
+      icon: "list-checks",
+      path: "/hr/checklists",
+      label: { en: "Checklists", ar: "قوائم المهام" },
+      requiresModuleEnabled: true,
+    },
+    actions: {
+      list: { permission: true },
+      ...CRUD,
+      complete_item: { event: "item_completed" },
+      skip_item: { event: "item_skipped" },
+      reopen_item: { event: "item_reopened" },
+      cancel: { event: "cancelled" },
+      complete: { event: "completed" },
+      create_handover: { event: "handover_created" },
+      complete_handover: { event: "handover_completed" },
+    },
+  },
+  hr_final_settlement: {
+    product: "hr_onboarding",
+    sidebar: {
+      group: "hr",
+      icon: "receipt",
+      path: "/hr/settlements",
+      label: { en: "Final settlements", ar: "المستحقات النهائية" },
+      requiresModuleEnabled: true,
+    },
+    actions: {
+      list: { permission: true },
+      ...CRUD,
+      review: { permission: true, event: "reviewed" },
+      approve: { permission: true, event: "approved" },
+      post: { permission: true, event: "posted" },
+      read_sensitive: { permission: true, event: "sensitive_read" },
+      read_all: { permission: true },
+    },
+  },
+
+  // Performance management (HR 10, #474). The three registry resources
+  // are the complete surface (D-PERF-1): review templates and feedback
+  // requests are nested rows managed through their parents, with no
+  // registry resource of their own. The cycle has no sidebar entry: it
+  // is edited as a tab on the reviews page. `close` is grantable on
+  // both hr_review and hr_review_cycle (REGISTRY.md §4); hr_review
+  // keeps `delete` (D-PERF-2: SPEC §5 wins), allowed only while the
+  // review is not CLOSED and its cycle is not CLOSED. Goal weights
+  // must total 10000 bps before a review can close (SPEC §4 R1,
+  // D-PERF-13). Icons are the D-PERF-16 placeholders (star / target).
+  hr_review: {
+    product: "hr_performance",
+    sidebar: {
+      group: "hr",
+      icon: "star",
+      path: "/hr/reviews",
+      label: { en: "Reviews", ar: "التقييمات" },
+      requiresModuleEnabled: true,
+    },
+    actions: {
+      list: { permission: true },
+      ...CRUD,
+      read_all: { permission: true },
+      close: { permission: true, event: "closed" },
+    },
+  },
+  hr_goal: {
+    product: "hr_performance",
+    sidebar: {
+      group: "hr",
+      icon: "target",
+      path: "/hr/goals",
+      label: { en: "Goals", ar: "الأهداف" },
+      requiresModuleEnabled: true,
+    },
+    actions: {
+      list: { permission: true },
+      ...CRUD,
+    },
+  },
+  hr_review_cycle: {
+    product: "hr_performance",
+    actions: {
+      list: { permission: true },
+      ...CRUD,
+      close: { permission: true, event: "closed" },
+    },
+  },
+
+  // Training and certifications (HR 11, #475). The four registry
+  // resources are the complete surface (D-TRN-1): hr_course and
+  // hr_certification carry the sidebar entries, hr_training_session
+  // and hr_enrollment are tabs on the training screen. Permission
+  // keys are hyphenated (list:hr-course etc., D-REC-3 precedent);
+  // NAV.md / REGISTRY.md underscore rows are corrected in this PR.
+  // `cancel` / `revoke` / `reminder_created` are logged but not
+  // grantable (lifecycle via PATCH status / revoke fields, D-TRN-13);
+  // reminders are nested rows with no registry resource (D-TRN-11).
+  // Icons clipboard-list / shield-check already exist in the web
+  // ICON_MAP, so no web icon addition is needed.
+  hr_course: {
+    product: "hr_training",
+    sidebar: {
+      group: "hr",
+      icon: "clipboard-list",
+      path: "/hr/training",
+      label: { en: "Training", ar: "التدريب" },
+      requiresModuleEnabled: true,
+    },
+    actions: {
+      list: { permission: true },
+      ...CRUD,
+    },
+  },
+  hr_training_session: {
+    product: "hr_training",
+    actions: {
+      list: { permission: true },
+      ...CRUD,
+      cancel: { event: "cancelled" },
+    },
+  },
+  hr_enrollment: {
+    product: "hr_training",
+    actions: {
+      list: { permission: true },
+      ...CRUD,
+      cancel: { event: "cancelled" },
+    },
+  },
+  hr_certification: {
+    product: "hr_training",
+    sidebar: {
+      group: "hr",
+      icon: "shield-check",
+      path: "/hr/certifications",
+      label: { en: "Certifications", ar: "الشهادات" },
+      requiresModuleEnabled: true,
+    },
+    actions: {
+      list: { permission: true },
+      ...CRUD,
+      revoke: { event: "revoked" },
+      reminder_created: { event: "reminder_created" },
+    },
+  },
+
+  // HR reports (HR 14, #476, D-REP-3/4/15). One registry resource,
+  // hr_report, is the complete surface: plain `read` opens the hub and
+  // sidebar only and grants no report data (Viewer keeps plain read);
+  // each report key has its own read_* action enforced per endpoint.
+  // Payroll cost additionally requires read_sensitive (interim leg
+  // until payroll #469 lands its own sensitive key, D-REP-4);
+  // `read_sensitive` carries `hr_report.sensitive_read`, emitted only
+  // once payroll figures exist (#469) (D-SEC-1/2, #464). `create`
+  // is snapshot capture (event snapshot_captured, not "created") and
+  // `export` is CSV export (event exported); both are grantable.
+  // Permission keys are hyphenated (read:hr-report etc., D-REC-3
+  // precedent); NAV.md / REGISTRY.md underscore rows are corrected in
+  // this PR. Icon chart-column already exists in the web ICON_MAP.
+  hr_report: {
+    product: "hr_reports",
+    sidebar: {
+      group: "hr",
+      icon: "chart-column",
+      path: "/hr/reports",
+      label: { en: "HR reports", ar: "تقارير الموارد البشرية" },
+      requiresModuleEnabled: true,
+    },
+    actions: {
+      read: { permission: true },
+      read_headcount: { permission: true },
+      read_turnover: { permission: true },
+      read_absence: { permission: true },
+      read_leave_liability: { permission: true },
+      read_payroll_cost: { permission: true },
+      read_certificates: { permission: true },
+      create: { permission: true, event: "snapshot_captured" },
+      export: { permission: true, event: "exported" },
+      read_sensitive: { permission: true, event: "sensitive_read" },
     },
   },
 
@@ -868,7 +1202,16 @@ export const MODULES = {
       label: { en: "Items", ar: "الأصناف" },
       requiresModuleEnabled: true,
     },
-    actions: { ...CRUD, ...IMPORT_EXPORT },
+    actions: {
+      ...CRUD,
+      ...IMPORT_EXPORT,
+      /**
+       * Switching an item's unit mode or base unit. Not part of CRUD because it is not an edit:
+       * it rewrites what every stored quantity means, so it is granted on its own and every
+       * migration is logged (rule R-B of the item units series).
+       */
+      migrate_units: { permission: true, event: "unit_migrated" },
+    },
   },
   item_category: {
     product: "inventory",

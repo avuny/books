@@ -19,7 +19,10 @@
     "attention": "المهام",
     "stock_snapshot": "المخزون",
     "stock_value": "قيمة المخزون",
-    "recent_activity": "النشاط الأخير"
+    "recent_activity": "النشاط الأخير",
+    "hr_headcount": "عدد الموظفين",
+    "hr_absence": "الغياب",
+    "hr_leave_liability": "التزام الإجازات"
   },
   "ui": {
     "title": "لوحة المعلومات",

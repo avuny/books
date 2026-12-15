@@ -13,7 +13,8 @@
     "preview": "vite preview",
     "test": "vitest run --passWithNoTests",
     "api:generate": "orval --config orval.config.ts",
-    "e2e:captures": "playwright test -c playwright.captures.config.ts"
+    "e2e:captures": "playwright test -c playwright.captures.config.ts",
+    "e2e:journeys": "playwright test -c playwright.journey.config.ts"
   },
   "dependencies": {
     "@avuny/contracts": "workspace:*",

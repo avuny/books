@@ -58,6 +58,15 @@ export const sidebarOptionResources = {
   hrExpenseClaim: "hr-expense-claim",
   hrLoan: "hr-loan",
   hrSelf: "hr-self",
+  hrJobOpening: "hr-job-opening",
+  hrApplicant: "hr-applicant",
+  hrChecklistInstance: "hr-checklist-instance",
+  hrFinalSettlement: "hr-final-settlement",
+  hrReview: "hr-review",
+  hrGoal: "hr-goal",
+  hrCourse: "hr-course",
+  hrCertification: "hr-certification",
+  hrReport: "hr-report",
 } as const satisfies Record<SidebarOptionName, string>
 
 export interface SidebarPermissionMapper {

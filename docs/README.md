@@ -23,6 +23,8 @@
 | [modules/operational-branches/](./modules/operational-branches/) | organization-wide operating units, warehouse ownership, cross-module branch scope and accounting attribution |
 | [modules/treasury/](./modules/treasury/) | shared financial operations: payment accounts/methods, settlement, transfers, cash controls, reconciliation and cash flow |
 | [templates/](./templates) | starting a repository audit, SPEC, implementation plan, delivery tracker, task issue, PROGRESS or TEST-PLAN |
+| [ui/README.md](./ui/README.md) | documenting shared UI-kit capabilities and their user-visible interaction/evidence |
+| [ui/numeric-calculator/](./ui/numeric-calculator/README.md) | planned calculator panel and reusable React Hook Form numeric field wrapper |
 | [audits/](./audits) | findings from product audits |
 | [modules/COMMERCE-IMPLEMENTATION-PLAN.md](./modules/COMMERCE-IMPLEMENTATION-PLAN.md) | building purchasing and sales |
 | [modules/IMPLEMENTATION-PLAN.md](./modules/IMPLEMENTATION-PLAN.md) | building the SaaS layer |

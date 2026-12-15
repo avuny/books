@@ -46,10 +46,16 @@ export interface Catalog {
   org: string
   unitId: string
   warehouseId: string
+  /** The warehouse's own name, so a caller can pick it in a picker instead of trusting the default. */
+  warehouseName: string
   locationId: string
+  /** The stockable bin's own name, as the locations endpoint returns it. */
+  locationName: string
   categoryId: string
   itemId: string
   itemName: string
+  /** The item's selling price in major units, as it was created: what a sale line must send. */
+  sellingPrice: string
 }
 
 /** Unit, category, warehouse with a stockable bin, and an item with 50 on hand, all through the real API. */
@@ -80,6 +86,7 @@ export async function seedCatalog(
       name: `Category ${tag}`,
     }
   )
+  const warehouseName = `Warehouse ${tag}`
   const warehouse = await call<IdOnly>(
     request,
     account,
@@ -87,18 +94,23 @@ export async function seedCatalog(
     `/warehouse${org}/warehouses`,
     {
       code: `W${tag}`.slice(0, 12).toUpperCase(),
-      name: `Warehouse ${tag}`,
+      name: warehouseName,
       createDefaultLocation: true,
     }
   )
   // The org may already hold other warehouses, so take the stockable bin of the one just created.
   const locations = await call<
-    Page<IdOnly & { warehouseId?: string; isStockable?: boolean }>
+    Page<
+      IdOnly & { name?: string; warehouseId?: string; isStockable?: boolean }
+    >
   >(request, account, "GET", `/warehouseLocation${org}/locations`)
   const all = Array.isArray(locations) ? locations : (locations.items ?? [])
   const mine = all.filter((l) => l.warehouseId === warehouse.id)
   const location = mine.find((l) => l.isStockable) ?? mine[0]
   if (!location) throw new Error("the warehouse has no default location")
+  if (!location.name) {
+    throw new Error(`the location ${location.id} came back with no name`)
+  }
   const itemName = `Widget ${tag}`
   const item = await call<IdOnly>(
     request,
@@ -121,10 +133,13 @@ export async function seedCatalog(
     org,
     unitId: unit.id,
     warehouseId: warehouse.id,
+    warehouseName,
     locationId: location.id,
+    locationName: location.name,
     categoryId: category.id,
     itemId: item.id,
     itemName,
+    sellingPrice: "100",
   }
 }
 
@@ -196,11 +211,18 @@ export async function seedConfirmedOrder(
 
 /**
  * Arrange helper: confirmed sales order (5), posted delivery (4), then a draft invoice for that delivery.
+ *
+ * `header.dueDate` exists for the dashboard captures: the To do widget counts only invoices past
+ * their due date (dashboard.attention.ts reads the aging report's non-CURRENT buckets), so a fixture
+ * that leaves the due date to the payment term cannot fill it. Delivery and invoice dates stay today
+ * unless `header.invoiceDate` says otherwise, so a caller that only wants an overdue row does not
+ * move anything into an earlier accounting period.
  */
 export async function seedDraftInvoice(
   request: APIRequestContext,
   account: Account,
-  orgId: string
+  orgId: string,
+  header: { invoiceDate?: string; dueDate?: string } = {}
 ): Promise<DraftInvoiceSeed> {
   const o = await seedConfirmedOrder(request, account, orgId)
   const { org, itemName } = o
@@ -227,7 +249,10 @@ export async function seedDraftInvoice(
     account,
     "POST",
     `/salesInvoice${org}/sales-deliveries/${delivery.id}/invoice-draft`,
-    { invoiceDate: today }
+    {
+      invoiceDate: header.invoiceDate ?? today,
+      ...(header.dueDate ? { dueDate: header.dueDate } : {}),
+    }
   )
   return {
     invoiceId: invoice.id,
@@ -476,6 +501,16 @@ export async function seedTaxedOrder(
   const { org, tag } = c
   const vat = await createActiveTestTaxCode(request, account, orgId, `TEST-VAT-${tag}`, 1000)
   const wht = await createActiveTestTaxCode(request, account, orgId, `TEST-WHT-${tag}`, 500, "WITHHELD")
+  // #1390: the order path now asks the classifier instead of trusting the code on the line, and an organization
+  // with tax codes but no rule has nothing to classify with, so the order is refused with TAX_CLASS_UNRESOLVED.
+  // A real organization gets its rules with the tax profile, so the arrange creates the one a profile would: no
+  // conditions, so it answers every sales document, pointing at the VAT code the lines already carry.
+  await call<IdOnly>(request, account, "POST", `/tax${org}/tax/rules`, {
+    priority: 10,
+    effectiveFrom: "2026-01-01",
+    direction: "SALES",
+    resultTaxCodeId: vat.id,
+  })
   const customer = await call<IdOnly>(request, account, "POST", `/party${org}/parties`, {
     roles: ["CUSTOMER"],
     partyType: "ORGANIZATION",

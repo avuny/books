@@ -1,6 +1,19 @@
 import type { ErrorMeta } from "@avuny/utils"
 import type { TaxErrorCode } from "@avuny/contracts"
 
+/**
+ * A new or renamed tax error code has five places to reach, and only CI sees all five. Each was a red run on
+ * 2026-12-11 (#1041):
+ *  1. `TaxErrorCode` in `packages/contracts/src/tax/errors.ts` - the union every other place is checked against.
+ *  2. This map. It is `satisfies Record<TaxErrorCode, ErrorMeta>`, so the server typecheck fails with "missing the
+ *     following properties: <code>" when a code is in the union but not here.
+ *  3. `packages/contracts/src/tax/locales/{en,ar}.json` - the contracts locale test fails on a code with no
+ *     translation in both locales.
+ *  4. `apps/server/src/api/intl/locales/tax/{en,ar}.json` - the server's copy of the same keys, which a route
+ *     renders.
+ *  5. The openapi generator. A route that documents a code it has not imported fails at `openapi:generate` with
+ *     "<Code> is not defined", and that takes the typecheck, the unit tests and every e2e shard with it.
+ */
 export const taxErrorsHttpMap = {
   TAX_CODE_NOT_FOUND: { statusCode: 404, responseMessage: "Tax code not found" },
   TAX_CODE_INACTIVE: { statusCode: 422, responseMessage: "This tax code is not active" },
@@ -20,6 +33,8 @@ export const taxErrorsHttpMap = {
   TAX_CLASS_IN_USE: { statusCode: 422, responseMessage: "This tax class is used by a rule or a party profile" },
   TAX_RULE_INVALID: { statusCode: 422, responseMessage: "The tax rule is not valid" },
   TAX_RULE_NOT_FOUND: { statusCode: 404, responseMessage: "Tax rule not found" },
+  TAX_CLASS_UNRESOLVED: { statusCode: 422, responseMessage: "No tax classification applies to this line" },
+  TAX_RULE_UNRESOLVED: { statusCode: 422, responseMessage: "No tax rule matches this line's classification" },
   TAX_PARTY_PROFILE_NOT_FOUND: { statusCode: 404, responseMessage: "Tax party profile not found" },
   TAX_LINE_SNAPSHOT_EXISTS: { statusCode: 409, responseMessage: "A tax snapshot already exists for this document line" },
   TAX_CALC_NO_LINES: { statusCode: 422, responseMessage: "There are no lines to calculate" },

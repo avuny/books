@@ -168,7 +168,7 @@ export function ExpenseClaimDetails({
           {t("actions.edit")}
         </Button>
       ) : null}
-      {abilities.canUpdateClaim && allowed?.canSubmit ? (
+      {(abilities.canCreateClaim || abilities.canUpdateClaim) && allowed?.canSubmit ? (
         <Button
           type="button"
           variant="outline"
@@ -207,7 +207,7 @@ export function ExpenseClaimDetails({
           {t("actions.reimburse")}
         </Button>
       ) : null}
-      {abilities.canUpdateClaim && allowed?.canCancel ? (
+      {(abilities.canCreateClaim || abilities.canUpdateClaim) && allowed?.canCancel ? (
         <Button
           type="button"
           variant="outline"

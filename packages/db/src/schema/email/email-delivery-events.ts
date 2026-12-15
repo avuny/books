@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm"
 import {
     check,
+    foreignKey,
     index,
     jsonb,
     pgTable,
@@ -54,10 +55,7 @@ export const emailDeliveryEvents = pgTable(
         orgId: uuid("org_id").references(() => organizations.id, {
             onDelete: "restrict",
         }),
-        sendRecipientId: uuid("send_recipient_id").references(
-            () => emailSendRecipients.id,
-            { onDelete: "restrict" }
-        ),
+        sendRecipientId: uuid("send_recipient_id"),
         provider: text("provider").notNull(),
         providerEventId: text("provider_event_id").notNull(),
         type: text("type").notNull(),
@@ -83,6 +81,14 @@ export const emailDeliveryEvents = pgTable(
             "ck_email_delivery_event_mapping_pair",
             sql`(${t.sendRecipientId} IS NULL) = (${t.orgId} IS NULL)`
         ),
+        // #997 follow-up: the recipient must belong to the row's own organization. The single-column
+        // reference allowed one org's org_id next to another org's recipient; this composite key
+        // points at the unique (org_id, id) that already exists on email_send_recipients.
+        foreignKey({
+            name: "email_delivery_events_org_recipient_fk",
+            columns: [t.orgId, t.sendRecipientId],
+            foreignColumns: [emailSendRecipients.orgId, emailSendRecipients.id],
+        }).onDelete("restrict"),
     ]
 )
 export type EmailDeliveryEvent = typeof emailDeliveryEvents.$inferSelect

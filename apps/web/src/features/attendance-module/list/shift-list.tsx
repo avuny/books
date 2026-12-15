@@ -16,6 +16,7 @@ import {
   type RowAction,
 } from "@workspace/ui/blocks/data-table"
 import { parseApiError } from "@workspace/ui/lib/api-error"
+import { ApiErrorState } from "@/components/query-error-state"
 
 import { allowedAttendanceResourceActions } from "../lib/attendance-transitions.js"
 import { getShiftDisplayName } from "../lib/attendance-preview.js"
@@ -98,7 +99,7 @@ export function ShiftList({ orgId, onViewShift }: ShiftListProps) {
   )
 
   /* data */
-  const { shifts, total, isLoading, isError, error } = useShiftListQuery(
+  const { shifts, total, isLoading, isError, error, refetch } = useShiftListQuery(
     orgId,
     {
       page: pagination.pageIndex + 1,
@@ -119,11 +120,6 @@ export function ShiftList({ orgId, onViewShift }: ShiftListProps) {
   const { getShiftName } = useShiftNames(orgId)
   const deleteMutation = useDeleteShiftMutation(orgId)
   const deleteAssignmentMutation = useDeleteShiftAssignmentMutation(orgId)
-
-  const listError = isError ? (parseApiError(error).message ?? null) : null
-  const assignmentsError = assignmentsQuery.isError
-    ? (parseApiError(assignmentsQuery.error).message ?? null)
-    : null
 
   // Deleting the last row of the last page leaves an empty page: step back.
   useEffect(() => {
@@ -396,15 +392,29 @@ export function ShiftList({ orgId, onViewShift }: ShiftListProps) {
             }
           />
 
-          {assignmentsError ? (
-            <p role="alert" className="text-sm text-destructive">
-              {assignmentsError}
-            </p>
-          ) : null}
-
           <DataTable
             table={assignmentTable}
             isLoading={assignmentsQuery.isLoading}
+            error={assignmentsQuery.isError}
+            errorState={
+              // A failed fetch is not "nothing here yet" (#1049): say the request
+              // failed and offer a retry instead of the empty copy.
+              <ApiErrorState
+                error={assignmentsQuery.error}
+                onRetry={() => assignmentsQuery.refetch()}
+                testId="shift-assignment-list-error"
+              />
+            }
+            staleErrorState={
+              // The same failure after a successful load: the rows stay, and this strip says
+              // they may be stale with the retry that clears it (#1282, #1295).
+              <ApiErrorState
+                error={assignmentsQuery.error}
+                onRetry={() => assignmentsQuery.refetch()}
+                testId="shift-assignment-list-stale-error"
+                variant="banner"
+              />
+            }
             emptyState={
               <div className="flex flex-col items-center gap-1 px-6 py-16 text-center">
                 <p className="text-sm font-medium text-foreground">
@@ -509,15 +519,29 @@ export function ShiftList({ orgId, onViewShift }: ShiftListProps) {
             }
           />
 
-          {listError ? (
-            <p role="alert" className="text-sm text-destructive">
-              {listError}
-            </p>
-          ) : null}
-
           <DataTable
             table={shiftTable}
             isLoading={isLoading}
+            error={isError}
+            errorState={
+              // A failed fetch is not "nothing here yet" (#1049): say the request
+              // failed and offer a retry instead of the empty copy.
+              <ApiErrorState
+                error={error}
+                onRetry={() => refetch()}
+                testId="shift-list-error"
+              />
+            }
+            staleErrorState={
+              // The same failure after a successful load: the rows stay, and this strip says
+              // they may be stale with the retry that clears it (#1282, #1295).
+              <ApiErrorState
+                error={error}
+                onRetry={() => refetch()}
+                testId="shift-list-stale-error"
+                variant="banner"
+              />
+            }
             onRowClick={(shift) => onViewShift(shift.id)}
             emptyState={
               <div className="flex flex-col items-center gap-1 px-6 py-16 text-center">

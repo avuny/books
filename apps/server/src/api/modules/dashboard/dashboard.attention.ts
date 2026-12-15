@@ -263,7 +263,17 @@ export function createAttentionHandlers(attention: DashboardAttention) {
       userId: ctx.userId,
       currency: ctx.currency,
     })
-    return ok({ data: { rows: rows.filter((r) => r.count > 0) } })
+    // #1224: the overdue rows' amounts are money. The widget stays visible to document readers,
+    // but the amount (and its currency) is omitted for a caller without the financial grant — the
+    // grant arrives in `granted` as an extra key of this widget's access list, never as access.
+    // The count is not money and stays.
+    const canSeeMoney = ctx.granted.includes("read_financial:accounting")
+    const visible = rows
+      .filter((r) => r.count > 0)
+      .map((r): AttentionRow =>
+        canSeeMoney ? r : { key: r.key, count: r.count }
+      )
+    return ok({ data: { rows: visible } })
   }
   return { attention: attentionHandler } satisfies Record<string, WidgetHandler>
 }

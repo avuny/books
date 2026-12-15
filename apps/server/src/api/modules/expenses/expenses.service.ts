@@ -312,6 +312,17 @@ export function createExpensesService(deps: ExpensesServiceDeps) {
     })
 
   /**
+   * Claim submit / cancel run under create OR update (#1425, leave
+   * precedent): a self-service member holding only
+   * `create:hr-expense-claim` creates a DRAFT and must be able to
+   * send it for a decision (or withdraw it). Visibility scope is
+   * still enforced on the row. Editing stays update-only.
+   */
+  const canSubmitOrCancelClaim = async (actorId: string, orgId: string) =>
+    (await can(actorId, P.CLAIM_UPDATE, orgId)) ||
+    (await can(actorId, P.CLAIM_CREATE, orgId))
+
+  /**
    * Service-level module gate (attendance precedent). Permission is
    * checked BEFORE the gate. Reads are not gated — only writes.
    */
@@ -332,12 +343,11 @@ export function createExpensesService(deps: ExpensesServiceDeps) {
     metadata?: Record<string, unknown>
   ) => deps.activityLog.log({ orgId, actorId, action, resourceId, metadata })
 
-  /** D-EMP-8 — resolve the actor's scope; absent resolver means "all". */
+  /** D-EMP-8 — resolve the actor's scope via the required resolver (#464). */
   const resolveScope = async (
     actorId: string,
     orgId: string
   ): Promise<{ scope: ExpensesScope; employeeId: string | null }> => {
-    if (!deps.scope) return { scope: "all", employeeId: null }
     return deps.scope.resolve(actorId, orgId)
   }
 
@@ -1008,7 +1018,7 @@ export function createExpensesService(deps: ExpensesServiceDeps) {
     orgId: string,
     id: string
   ): Promise<Result<ExpenseClaimDto, Code>> {
-    if (!(await can(actorId, P.CLAIM_UPDATE, orgId)))
+    if (!(await canSubmitOrCancelClaim(actorId, orgId)))
       return toFailure(forbidden())
     const gate = await assertModuleEnabled(
       orgId,
@@ -1256,7 +1266,7 @@ export function createExpensesService(deps: ExpensesServiceDeps) {
     id: string,
     input: CancelExpenseClaimInput
   ): Promise<Result<DecideExpenseClaimResponse, Code>> {
-    if (!(await can(actorId, P.CLAIM_UPDATE, orgId)))
+    if (!(await canSubmitOrCancelClaim(actorId, orgId)))
       return toFailure(forbidden())
     const gate = await assertModuleEnabled(
       orgId,

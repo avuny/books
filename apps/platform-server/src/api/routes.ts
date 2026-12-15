@@ -19,6 +19,7 @@ import { platformAuditRoutes } from "./modules/platform-audit/index.js"
 import { platformDashboardRoutes } from "./modules/platform-dashboard/index.js"
 import { platformUserRoutes } from "./modules/platform-user/index.js"
 import { platformSeedChangeRoutes } from "./modules/platform-seed-change/index.js"
+import { platformSettingsRoutes } from "./modules/platform-settings/index.js"
 import { platformPlanRoutes } from "./modules/platform-plan/index.js"
 import {
   platformSiteRoutes,
@@ -82,6 +83,7 @@ app.route("/", platformPlanMarketingRoutes)
 app.route("/", platformBusinessApplicationRoutes)
 app.route("/", platformRegistryRoutes)
 app.route("/", platformSeedChangeRoutes)
+app.route("/", platformSettingsRoutes)
 app.route("/", platformOrganizationRoutes)
 app.route("/", platformUserRoutes)
 app.route("/", paymentProviderRoutes)

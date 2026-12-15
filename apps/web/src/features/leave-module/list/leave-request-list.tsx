@@ -17,6 +17,7 @@ import {
 import { Button } from "@workspace/ui/components/button"
 import { Input } from "@workspace/ui/components/input"
 import { parseApiError } from "@workspace/ui/lib/api-error"
+import { ApiErrorState } from "@/components/query-error-state"
 
 import { allowedLeaveRequestActions } from "../lib/leave-transitions.js"
 import { formatLeaveDays } from "../lib/leave-days.js"
@@ -102,7 +103,7 @@ export function LeaveRequestList({
   )
 
   /* data */
-  const { requests, total, isLoading, isError, error } =
+  const { requests, total, isLoading, isError, error, refetch } =
     useLeaveRequestListQuery(orgId, {
       page: pagination.pageIndex + 1,
       pageSize: pagination.pageSize,
@@ -118,8 +119,6 @@ export function LeaveRequestList({
   const cancelMutation = useCancelLeaveRequestMutation(orgId)
   const decideMutation = useDecideLeaveRequestMutation(orgId)
   const submitMutation = useSubmitLeaveRequestMutation(orgId)
-
-  const listError = isError ? (parseApiError(error).message ?? null) : null
 
   // Deleting the last row of the last page leaves an empty page: step back.
   useEffect(() => {
@@ -172,7 +171,7 @@ export function LeaveRequestList({
         },
       ]
       const allowed = allowedLeaveRequestActions(request.status)
-      if (abilities.canUpdateRequest && allowed.canSubmit) {
+      if ((abilities.canCreateRequest || abilities.canUpdateRequest) && allowed.canSubmit) {
         actions.push({
           id: "submit",
           label: t("actions.submit"),
@@ -202,7 +201,7 @@ export function LeaveRequestList({
           onSelect: () => setRequestToReject(request),
         })
       }
-      if (allowed.canCancel) {
+      if ((abilities.canCreateRequest || abilities.canUpdateRequest) && allowed.canCancel) {
         actions.push({
           id: "cancel",
           label: t("actions.cancel"),
@@ -215,6 +214,7 @@ export function LeaveRequestList({
     [
       t,
       onViewRequest,
+      abilities.canCreateRequest,
       abilities.canUpdateRequest,
       abilities.canApproveRequest,
     ],
@@ -402,15 +402,29 @@ export function LeaveRequestList({
         ) : null}
       </div>
 
-      {listError ? (
-        <p role="alert" className="text-sm text-destructive">
-          {listError}
-        </p>
-      ) : null}
-
       <DataTable
         table={table}
         isLoading={isLoading}
+        error={isError}
+        errorState={
+          // A failed fetch is not "nothing here yet" (#1049): say the request
+          // failed and offer a retry instead of the empty copy.
+          <ApiErrorState
+            error={error}
+            onRetry={() => refetch()}
+            testId="leave-request-list-error"
+          />
+        }
+        staleErrorState={
+          // The same failure after a successful load: the rows stay, and this strip says
+          // they may be stale with the retry that clears it (#1282, #1295).
+          <ApiErrorState
+            error={error}
+            onRetry={() => refetch()}
+            testId="leave-request-list-stale-error"
+            variant="banner"
+          />
+        }
         onRowClick={(request) => onViewRequest(request.id)}
         emptyState={
           <div className="flex flex-col items-center gap-1 px-6 py-16 text-center">

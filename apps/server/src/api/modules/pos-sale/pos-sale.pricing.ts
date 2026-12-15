@@ -1,3 +1,4 @@
+import { invertFactor } from "../unit-conversion/unit-conversion.rules.js"
 /**
  * Server-side price authority for the quick sale (owner decision on #801, 2026-12-07):
  * the cashier never enters, edits or overrides a selling price. The server resolves each
@@ -35,11 +36,28 @@ export function majorToMinor(major: string, digits: number): string | null {
   return trimLeadingZeros(((raw + scale / 2n) / scale).toString())
 }
 
+/**
+ * Base units per one of `unitId`, read from the active global rules of an organization (#568), or
+ * null when no rule connects the two. Rules are stored as "1 from = factor to", so a rule running
+ * from the base unit is inverted; a rule running towards it already means base units per one.
+ */
+export function globalUnitFactor(
+  rules: ReadonlyMap<string, string>,
+  baseUnitId: string,
+  unitId: string
+): string | null {
+  const fromBase = rules.get(`${baseUnitId}:${unitId}`)
+  if (fromBase) return invertFactor(fromBase)
+  return rules.get(`${unitId}:${baseUnitId}`) ?? null
+}
+
 export interface PosPricingItem {
   id: string
   sellingPrice: string | null
   baseUnitId: string
   unitCollectionId: string
+  /** Single-unit items carry a hidden one-unit collection, so the mode decides where a factor may come from. */
+  unitMode: string
 }
 
 export interface PosPricingContext {

@@ -153,6 +153,7 @@ export const organizationUsers = pgTable(
     type: orgMemberTypeEnum("type").notNull(), // immutable (trigger); use ownership transfer flow
     username: text("username").notNull(), // lowercase sign-in handle, unique inside the org
     isActive: boolean("is_active").notNull().default(true),
+    isPosPinEligible: boolean("is_pos_pin_eligible").notNull().default(false),
     lastAccessedAt: timestamptz("last_accessed_at"), // switcher ordering / default org
     ...timestamps(),
   },
@@ -166,6 +167,10 @@ export const organizationUsers = pgTable(
     // "which organizations am I in?" most recent first (switcher)
     index("ix_org_user_user_recent").on(t.userId, t.lastAccessedAt.desc()),
     check("ck_org_user_username_format", isUsername(t.username)),
+    check(
+      "ck_org_user_portal_not_pin_eligible",
+      sql`not (${t.type} = 'portal' and ${t.isPosPinEligible})`
+    ),
   ]
 )
 

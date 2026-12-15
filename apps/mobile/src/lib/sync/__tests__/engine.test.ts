@@ -75,24 +75,37 @@ vi.mock('../powersync', () => ({
   getPowerSyncToken: mockGetToken,
   getPowerSyncDb: () => holder.powerSyncDb,
   isPowerSyncDbInitialized: () => true,
-  // host.ts imports powerSyncPort from this module; the real port is
-  // a thin mapping onto the PowerSync database, so mirror it onto
-  // the holder's fake db (same shape as @avuny/sync's engine tests).
+  // #1457: the port is the module's own facade over the same fakes this test already drives, so the
+  // mock delegates to them rather than to a second set of stand-ins.
   powerSyncPort: {
-    getToken: mockGetToken,
-    connect: mockConnectPs,
+    getToken: (orgId: string) => mockGetToken(orgId),
+    connect: (orgId: string) => mockConnectPs(orgId),
     disconnect: async () => {
       await holder.powerSyncDb.disconnect();
     },
     isInitialized: () => true,
-    subscribeStatus: (listener: (status: { downloading: boolean }) => void) =>
-      holder.powerSyncDb.registerListener({
-        statusChanged: (status: { downloading: boolean }) =>
-          listener({ downloading: status.downloading }),
-      }),
-    status: () => {
-      const current = holder.powerSyncDb.currentStatus;
-      return { connected: current.connected, connecting: current.connecting };
+    subscribeStatus: (listener: (s: { downloading: boolean }) => void) => {
+      holder.psListeners.push(listener);
+      return () => {
+        const at = holder.psListeners.indexOf(listener);
+        if (at >= 0) holder.psListeners.splice(at, 1);
+      };
+    },
+    status: () => ({
+      connected: holder.powerSyncDb.currentStatus?.connected ?? false,
+      connecting: holder.powerSyncDb.currentStatus?.connecting ?? false,
+    }),
+  },
+}));
+vi.mock('../../../api/sync', () => ({
+  // #1457: the engine takes its API through `configureSync`, so the app's `src/api/sync` is the
+  // seam that reaches it. Recording the calls here is the same signal the `../checkpoint` mock
+  // used to give, without a second copy of the engine.
+  syncApi: {
+    pull: async (...args: unknown[]) => {
+      holder.pullCalls.push(args);
+      if (holder.pullError) throw holder.pullError;
+      return { changes: [], checkpoint: null };
     },
   },
 }));
@@ -114,8 +127,15 @@ function firePowerSyncStatus(downloading: boolean) {
 function installDb(selectQueue: Record<string, unknown>[][]) {
   const queue = [...selectQueue];
   const target = createFakeQueryTarget(() => queue.shift() ?? []);
-  holder.db = target;
-  return target;
+  // #1457: the package applies a pulled page inside `db.transaction(...)`, and the fake target is a
+  // query surface without one. The callback gets the same target, so every write it makes is still
+  // recorded on the calls the tests assert against.
+  const withTransaction = {
+    ...target,
+    transaction: async (cb: (tx: unknown) => unknown) => cb(target),
+  };
+  holder.db = withTransaction;
+  return withTransaction;
 }
 
 beforeEach(() => {
@@ -386,8 +406,10 @@ describe('switchEngine handoff', () => {
           c.values?.syncSwitching === 0,
       ).length,
     ).toBeGreaterThan(0);
-    // No step in either direction touched the outbox.
-    expect(target.calls.some((c) => c.table === 'outbox')).toBe(false);
+    // No step in either direction touched the outbox. It is read, by the guard in `pullSince` that
+    // refuses to pull while the queue is non-empty, and that read is the point of the guard; what
+    // must not happen is a write, so that is what this asserts (#1457).
+    expect(target.calls.some((c) => c.table === 'outbox' && c.kind !== 'select')).toBe(false);
     expect(getActiveEngine()).toBe(getEngine('checkpoint'));
     await getEngine('checkpoint')?.disconnect();
   });

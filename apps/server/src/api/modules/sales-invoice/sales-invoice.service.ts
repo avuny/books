@@ -156,6 +156,8 @@ export function createSalesInvoiceService(deps: SalesInvoiceServiceDeps) {
         coded.push({ index: i, lineId: String(i + 1), amountMinor, taxCodeId: o.taxCodeId })
       }
       built.push({
+        // Carried from the order line, never recomputed: the invoice says what the order said (#1390).
+        documentTaxStatus: o.documentTaxStatus,
         taxCodeId: o.taxCodeId ?? null,
         taxRateVersionId: null,
         lineNo: i + 1,

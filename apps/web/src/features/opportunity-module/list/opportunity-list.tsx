@@ -22,7 +22,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@workspace/ui/components/select"
-import { parseApiError } from "@workspace/ui/lib/api-error"
+import { ApiErrorState } from "@/components/query-error-state"
 
 import { OpportunityDialog } from "../forms/index.js"
 import { formatDateOnly } from "../lib/format-date.js"
@@ -88,7 +88,7 @@ export function OpportunityList({
   )
 
   /* data */
-  const { opportunities, total, isLoading, isError, error } =
+  const { opportunities, total, isLoading, isError, error, refetch } =
     useOpportunityListQuery(orgId, {
       page: pagination.pageIndex + 1,
       pageSize: pagination.pageSize,
@@ -102,8 +102,6 @@ export function OpportunityList({
   const { getLeadName, leads } = useLeadNames(orgId)
   const { getOwnerName } = useMemberNames(orgId)
   const { members } = useMemberFilterOptions(orgId)
-
-  const listError = isError ? (parseApiError(error).message ?? null) : null
 
   const formatDate = useCallback(
     (iso: string) => {
@@ -315,15 +313,29 @@ export function OpportunityList({
         </Select>
       </div>
 
-      {listError ? (
-        <p role="alert" className="text-sm text-destructive">
-          {listError}
-        </p>
-      ) : null}
-
       <DataTable
         table={table}
         isLoading={isLoading}
+        error={isError}
+        errorState={
+          // A failed fetch is not "nothing here yet" (#1049): say the request
+          // failed and offer a retry instead of the empty copy.
+          <ApiErrorState
+            error={error}
+            onRetry={() => refetch()}
+            testId="opportunity-list-error"
+          />
+        }
+        staleErrorState={
+          // The same failure after a successful load: the rows stay, and this strip says
+          // they may be stale with the retry that clears it (#1282, #1295).
+          <ApiErrorState
+            error={error}
+            onRetry={() => refetch()}
+            testId="opportunity-list-stale-error"
+            variant="banner"
+          />
+        }
         onRowClick={(row) => onViewOpportunity(row.id)}
         emptyState={
           <div className="flex flex-col items-center gap-1 px-6 py-16 text-center">

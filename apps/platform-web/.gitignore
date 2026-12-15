@@ -45,3 +45,4 @@ typings/
 
 .tanstack
 captures
+/journeys

@@ -71,6 +71,24 @@
       "hr_loan": "القروض",
       "hr_expense_category": "فئات المصروفات",
       "hr_self": "موارد بشرية الخاصة بي",
+      "hr_scope": "نطاق الموارد البشرية",
+      "hr_job_opening": "الوظائف الشاغرة",
+      "hr_applicant": "المتقدمون",
+      "hr_application": "طلبات التوظيف",
+      "hr_interview": "المقابلات",
+      "hr_interview_feedback": "تقييمات المقابلات",
+      "hr_offer": "عروض العمل",
+      "hr_checklist_template": "قوالب القوائم",
+      "hr_checklist_instance": "قوائم المهام",
+      "hr_final_settlement": "المستحقات النهائية",
+      "hr_goal": "الأهداف",
+      "hr_review": "التقييمات",
+      "hr_review_cycle": "دورات التقييم",
+      "hr_course": "الدورات",
+      "hr_training_session": "جلسات التدريب",
+      "hr_enrollment": "التسجيلات",
+      "hr_certification": "الشهادات",
+      "hr_report": "تقارير الموارد البشرية",
       "*": "كل شيء",
       "assembly_cost_type": "أنواع تكلفة التجميع",
       "bill_of_materials": "قوائم المواد",
@@ -114,13 +132,37 @@
       "decide": "اتخاذ قرار",
       "read_all": "عرض الكل",
       "read_sensitive": "عرض البيانات الحساسة",
+      "scope_own": "النطاق: سجلاتي الخاصة",
+      "scope_direct_reports": "النطاق: المرؤوسون المباشرون",
+      "scope_all": "النطاق: جميع الموظفين",
       "post": "ترحيل",
       "reverse": "عكس",
       "push": "إرسال",
       "pull": "استرجاع",
       "*": "كل الإجراءات",
       "signoff": "اعتماد",
-      "access": "فتح مساحة العمل"
+      "access": "فتح مساحة العمل",
+      "read_headcount": "عرض تقرير عدد الموظفين",
+      "read_turnover": "عرض تقرير الدوران",
+      "read_absence": "عرض تقرير الغياب",
+      "read_leave_liability": "عرض تقرير التزام الإجازات",
+      "read_payroll_cost": "عرض تقرير تكلفة الرواتب",
+      "read_certificates": "عرض تقرير الشهادات",
+      "list": "عرض القائمة",
+      "block": "حظر",
+      "change_barcode": "تغيير الباركود",
+      "change_status": "تغيير الحالة",
+      "close_short": "إغلاق بعجز",
+      "dispatch": "إرسال",
+      "hire": "توظيف",
+      "migrate_units": "ترحيل الوحدات",
+      "move": "نقل",
+      "read_financial": "عرض البيانات المالية",
+      "receive": "استلام",
+      "record_outcome": "تسجيل النتيجة",
+      "return": "إرجاع",
+      "review": "مراجعة",
+      "withdraw_consent": "سحب الموافقة"
     },
     "effects": {
       "allow": "السماح",
@@ -129,7 +171,12 @@
     "systemRoles": {
       "Administrator": "مدير النظام",
       "Team manager": "مدير الفريق",
-      "Viewer": "مشاهد"
+      "Viewer": "مشاهد",
+      "HR Admin": "مسؤول الموارد البشرية",
+      "HR Officer": "أخصائي الموارد البشرية",
+      "Payroll Officer": "موظف الرواتب",
+      "Manager": "مدير",
+      "Employee": "موظف"
     }
   },
   "msgs": {
@@ -184,7 +231,7 @@
     }
   },
   "modeAccess": {
-    "title": "مساحات العمل",
+    "title": "الوصول إلى مساحات العمل",
     "description": "حدد مساحات العمل التي يستطيع هذا الدور فتحها. «وراثة» تترك الاختيار لأدوار العضو الأخرى.",
     "states": {
       "inherit": "وراثة",
@@ -203,7 +250,11 @@
     "warnings": {
       "mode_without_destination": "هذا الدور يفتح {mode}، لكن صلاحياته لا تسمح بأي من صفحاتها.",
       "permission_without_mode": "هذا الدور يسمح بـ {permission}، لكن {mode} تبقى مغلقة فلا يستطيع الأعضاء الوصول إليها."
-    }
+    },
+    "empty": "لا توجد مساحات عمل لهذه المؤسسة بعد. عيّن تطبيق أعمال لإضافتها.",
+    "fallback": "تعذّرت قراءة مساحات عمل المؤسسة الآن. هذه القائمة هي الافتراضية المدمجة وتُعرض للاطّلاع فقط.",
+    "retired": "لم تعد متاحة",
+    "wildcardDeny": "هناك قاعدة على هذا الدور تُغلق كل مساحات العمل، لذا لن يكون للسماح هنا أي أثر. أزل القاعدة العامة أولًا."
   },
   "actions": {
     "create": "إنشاء دور",

@@ -67,10 +67,20 @@ export interface WidgetContext {
   modules?: Partial<Record<ProductModuleKey, ModuleState>>
 }
 
-/** A widget handler returns only its own `data`. The service adds id and scope, so no response lacks them. */
+/**
+ * A widget handler returns only its own `data`. The service adds id
+ * and scope, so no response lacks them. A handler whose answer is
+ * scope-narrowed (HR reports, #476 D-REP-13) may carry the reserved
+ * `scope: "partial"` key in its record: the service strips it from
+ * `data` and puts it on the envelope, so partial data never reads
+ * as a whole-organization total and the widget `data` shape stays
+ * exactly what the card schema fixes.
+ */
 export type WidgetHandler = (
   ctx: WidgetContext
-) => Promise<Result<Record<string, unknown>, string>>
+) => Promise<
+  Result<Record<string, unknown> & { scope?: "organization" | "partial" }, string>
+>
 
 export type DashboardError =
   | typeof RoleErrorCode.ROLE_PERMISSION_DENIED
@@ -152,7 +162,16 @@ export function createDashboardService({
     if (!(await repository.isOrgMember(orgId, userId))) return denied()
     const states = await repository.getModuleStates(orgId)
     const check = memoCheck(userId, orgId)
-    const candidates = registry.filter((w) => handlers[w.id] && states[w.product] === "enabled")
+    // A widget is listed only when its own product AND every source
+    // module it reads from (`requires`, HR reports D-REP-13) are
+    // enabled: a source-off widget is omitted, never a perpetual
+    // error card on a default dashboard.
+    const candidates = registry.filter(
+      (w) =>
+        handlers[w.id] &&
+        states[w.product] === "enabled" &&
+        (w.requires ?? []).every((m) => states[m] === "enabled")
+    )
     const allowed = await Promise.all(candidates.map((w) => grantedKeys(userId, orgId, w, check)))
     const widgets: DashboardLayout["widgets"] = candidates
       .filter((_, i) => allowed[i])
@@ -184,7 +203,10 @@ export function createDashboardService({
 
     // 3. Entitlement. The module's own API may still answer (route gating is not built yet).
     const states = await repository.getModuleStates(orgId)
-    if (states[widget.product] !== "enabled") {
+    if (
+      states[widget.product] !== "enabled" ||
+      (widget.requires ?? []).some((m) => states[m] !== "enabled")
+    ) {
       return fail({
         error: DashboardErrorCode.DASHBOARD_MODULE_NOT_ENABLED,
         msg: "This dashboard widget needs a module that is not enabled",
@@ -216,11 +238,12 @@ export function createDashboardService({
       modules: states,
     })
     if (!result.success) return result as never
+    const { scope, ...data } = result.data
     return ok({
       data: {
         id: widget.id,
-        scope: "organization" as const,
-        data: result.data,
+        scope: scope ?? ("organization" as const),
+        data,
       },
     })
   }

@@ -20,6 +20,7 @@ type PlatformShellProps = {
  */
 const NAV_ITEMS = [
   { to: "/dashboard", permission: "read:platform-dashboard", labelKey: "shell.nav.dashboard" },
+  { to: "/settings", permission: "read:platform-settings", labelKey: "shell.nav.settings" },
   { to: "/admins", permission: "read:platform-admin", labelKey: "shell.nav.admins" },
   { to: "/roles", permission: "read:platform-role", labelKey: "shell.nav.roles" },
   { to: "/plans", permission: "read:platform-plan", labelKey: "shell.nav.plans" },

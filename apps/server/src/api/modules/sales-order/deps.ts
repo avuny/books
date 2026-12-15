@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm"
+import { and, eq, or } from "drizzle-orm"
 import { DEFAULT_PAYMENT_TERM_CODE } from "@avuny/contracts"
 import { WAREHOUSE_TYPE_PHYSICAL } from "@avuny/contracts/warehouse"
 import {
@@ -6,6 +6,7 @@ import {
   organizations,
   paymentTerms,
   unitCollectionUnits,
+  unitConversions,
   warehouseLocations,
   warehouses,
   type Tx,
@@ -13,10 +14,12 @@ import {
 import { consumeDocumentQuota } from "@avuny/entitlements"
 import { db } from "../../db.js"
 import { activityLogService } from "../activity-log/index.js"
+import { lookupFactor } from "../unit-conversion/unit-conversion.rules.js"
 import { createInventoryReservation } from "../inventory-reservation/index.js"
 import { assertActiveRole } from "../party/index.js"
 import { getPaymentTermService } from "../payment-term/index.js"
 import { taxPortAdapter } from "../tax/tax-port.adapter.js"
+import { resolveDocumentTax } from "../tax/document-tax.js"
 import { permissionChecker } from "../role/index.js"
 import { createSalesOrderRepository } from "./sales-order.repository.js"
 import { createSalesOrderService, type SalesOrderService } from "./sales-order.service.js"
@@ -46,6 +49,7 @@ export const itemUnitAdapter: ItemUnitPort = {
         isInventoryTracked: items.isInventoryTracked,
         baseUnitId: items.baseUnitId,
         unitCollectionId: items.unitCollectionId,
+        unitMode: items.unitMode,
       })
       .from(items)
       .where(and(eq(items.orgId, orgId), eq(items.id, itemId)))
@@ -53,15 +57,58 @@ export const itemUnitAdapter: ItemUnitPort = {
     if (!item) return { ok: false, reason: "item_not_found" }
     if (!item.isActive) return { ok: false, reason: "item_inactive" }
     if (!item.isInventoryTracked) return { ok: false, reason: "item_not_stocked" }
-    if (unitId === item.baseUnitId) return { ok: true, baseUnitId: item.baseUnitId, factor: "1" }
+    if (unitId === item.baseUnitId)
+      return { ok: true, baseUnitId: item.baseUnitId, factor: "1", factorSource: "base", derivedFrom: null }
 
-    const [row] = await exec
-      .select({ conversionFactor: unitCollectionUnits.conversionFactor })
-      .from(unitCollectionUnits)
-      .where(and(eq(unitCollectionUnits.unitCollectionId, item.unitCollectionId), eq(unitCollectionUnits.unitId, unitId)))
+    // A collection item answers from its own collection and never from a global rule (#568). A
+    // single-unit item still carries a hidden one-unit collection, so the mode decides, not the id.
+    if (item.unitMode === "collection" && item.unitCollectionId) {
+      const [row] = await exec
+        .select({ conversionFactor: unitCollectionUnits.conversionFactor })
+        .from(unitCollectionUnits)
+        .where(
+          and(eq(unitCollectionUnits.unitCollectionId, item.unitCollectionId), eq(unitCollectionUnits.unitId, unitId))
+        )
+        .limit(1)
+      if (!row) return { ok: false, reason: "unit_not_in_collection" }
+      return {
+        ok: true,
+        baseUnitId: item.baseUnitId,
+        factor: row.conversionFactor,
+        factorSource: "collection",
+        derivedFrom: null,
+      }
+    }
+
+    // A single-unit item accepts any unit an active global conversion connects to its base unit.
+    const [rule] = await exec
+      .select({ fromUnitId: unitConversions.fromUnitId, toUnitId: unitConversions.toUnitId, factor: unitConversions.factor })
+      .from(unitConversions)
+      .where(
+        and(
+          eq(unitConversions.orgId, orgId),
+          eq(unitConversions.isActive, true),
+          or(
+            and(eq(unitConversions.fromUnitId, item.baseUnitId), eq(unitConversions.toUnitId, unitId)),
+            and(eq(unitConversions.fromUnitId, unitId), eq(unitConversions.toUnitId, item.baseUnitId))
+          )
+        )
+      )
       .limit(1)
-    if (!row) return { ok: false, reason: "unit_not_in_collection" }
-    return { ok: true, baseUnitId: item.baseUnitId, factor: row.conversionFactor }
+    if (!rule) return { ok: false, reason: "unit_not_in_collection" }
+
+    // One rule, one answer: lookupFactor answers "how many base units is one of this unit" and
+    // inverts with the conversion module's own rounding when the stored rule runs the other way.
+    const resolved = lookupFactor([{ ...rule, isActive: true }], unitId, item.baseUnitId)
+    if (!resolved) return { ok: false, reason: "unit_not_in_collection" }
+    const factor = resolved.factor
+    return {
+      ok: true,
+      baseUnitId: item.baseUnitId,
+      factor,
+      factorSource: "global",
+      derivedFrom: { fromUnitId: rule.fromUnitId, toUnitId: rule.toUnitId },
+    }
   },
 }
 
@@ -147,6 +194,9 @@ export function getSalesOrderService(): SalesOrderService {
     orgSettings: orgSettingsAdapter,
     reservations: createInventoryReservation({ db }),
     tax: taxPortAdapter("SALES_ORDER"),
+    taxClassification: {
+      resolve: (orgId, taxDate) => resolveDocumentTax(db, orgId, taxDate, "SALES_ORDER"),
+    },
     quota: {
       consume: (tx, input) =>
         consumeDocumentQuota(tx, { ...input, quotaKey: "limit.sales_orders_per_month", source: "user" }),

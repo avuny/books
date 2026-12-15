@@ -70,6 +70,11 @@
       "import": "./dist/bill-of-materials/index.js",
       "default": "./dist/bill-of-materials/index.js"
     },
+    "./business-application": {
+      "types": "./dist/business-application/index.d.ts",
+      "import": "./dist/business-application/index.js",
+      "default": "./dist/business-application/index.js"
+    },
     "./campaign": {
       "types": "./dist/campaign/index.d.ts",
       "import": "./dist/campaign/index.js",
@@ -180,6 +185,11 @@
       "import": "./dist/navigation/index.js",
       "default": "./dist/navigation/index.js"
     },
+    "./onboarding": {
+      "types": "./dist/onboarding/index.d.ts",
+      "import": "./dist/onboarding/index.js",
+      "default": "./dist/onboarding/index.js"
+    },
     "./opportunity": {
       "types": "./dist/opportunity/index.d.ts",
       "import": "./dist/opportunity/index.js",
@@ -230,6 +240,11 @@
       "import": "./dist/payment-term/index.js",
       "default": "./dist/payment-term/index.js"
     },
+    "./performance": {
+      "types": "./dist/performance/index.d.ts",
+      "import": "./dist/performance/index.js",
+      "default": "./dist/performance/index.js"
+    },
     "./platform-admin": {
       "types": "./dist/platform-admin/index.d.ts",
       "import": "./dist/platform-admin/index.js",
@@ -259,6 +274,16 @@
       "types": "./dist/purchase-shipment/index.d.ts",
       "import": "./dist/purchase-shipment/index.js",
       "default": "./dist/purchase-shipment/index.js"
+    },
+    "./recruitment": {
+      "types": "./dist/recruitment/index.d.ts",
+      "import": "./dist/recruitment/index.js",
+      "default": "./dist/recruitment/index.js"
+    },
+    "./reports": {
+      "types": "./dist/reports/index.d.ts",
+      "import": "./dist/reports/index.js",
+      "default": "./dist/reports/index.js"
     },
     "./role": {
       "types": "./dist/role/index.d.ts",
@@ -319,6 +344,11 @@
       "types": "./dist/tax/index.d.ts",
       "import": "./dist/tax/index.js",
       "default": "./dist/tax/index.js"
+    },
+    "./training": {
+      "types": "./dist/training/index.d.ts",
+      "import": "./dist/training/index.js",
+      "default": "./dist/training/index.js"
     },
     "./unit": {
       "types": "./dist/unit/index.d.ts",

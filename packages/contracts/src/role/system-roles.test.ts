@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest"
+import { MODULE_LIST } from "../modules/derive.js"
 import { PERMISSION_CATALOG } from "./permission-catalog.js"
 import { SYSTEM_ROLES } from "./system-roles.js"
 
@@ -35,4 +36,124 @@ describe("Viewer system role", () => {
     expect(grants.length).toBeGreaterThan(0)
     for (const g of grants) expect(g.resourceId).not.toBe("pos")
   })
+})
+
+/**
+ * HR system roles (D-HR-22, issue #464): derived from the registry HR
+ * resources (product `hr_*`), seeded but never auto-assigned. Each
+ * role carries exactly one `hr_scope` action. No `hr_payroll`
+ * resources exist yet (#469), so the payroll-approve exclusion and
+ * the Payroll Officer derivation are vacuous today and pick payroll
+ * up automatically when it lands.
+ */
+const HR_RESOURCES = MODULE_LIST.filter((m) =>
+  m.spec.product.startsWith("hr_")
+)
+const hrKeys = (
+  keep: (resource: string, action: string, product: string) => boolean
+) =>
+  new Set(
+    HR_RESOURCES.flatMap((m) =>
+      m.permissions
+        .filter((action) => keep(m.key, action, m.spec.product))
+        .map((action) => `${action}:${m.key}`)
+    )
+  )
+const role = (name: string) => SYSTEM_ROLES.find((r) => r.name === name)!
+const keysOf = (name: string) =>
+  new Set(
+    role(name).statements
+      .filter((s) => s.effect === "allow")
+      .map((s) => `${s.action}:${s.resource}`)
+  )
+const HR_ROLE_NAMES = [
+  "HR Admin",
+  "HR Officer",
+  "Payroll Officer",
+  "Manager",
+  "Employee",
+]
+
+describe("HR system roles (D-HR-22)", () => {
+  it("adds the five HR roles with unique names, colliding with none", () => {
+    const names = SYSTEM_ROLES.map((r) => r.name)
+    expect(new Set(names).size).toBe(names.length)
+    for (const name of HR_ROLE_NAMES) expect(names).toContain(name)
+    for (const existing of ["Administrator", "Team manager", "Viewer"]) {
+      expect(HR_ROLE_NAMES).not.toContain(existing)
+    }
+    // No duplicate statements: the explicit allows sit on actions
+    // each role's derivation does not emit.
+    for (const name of HR_ROLE_NAMES) {
+      expect(role(name).statements.length, name).toBe(keysOf(name).size)
+    }
+  })
+
+  it("HR Admin has every HR action and no non-HR resource", () => {
+    const keys = keysOf("HR Admin")
+    expect(keys).toEqual(
+      hrKeys(
+        (resource, action) =>
+          resource !== "hr_scope" || action === "scope_all"
+      )
+    )
+    expect(keys.has("read_sensitive:employee")).toBe(true)
+    expect(keys.has("scope_all:hr_scope")).toBe(true)
+    expect(keys.has("scope_own:hr_scope")).toBe(false)
+    expect(keys.has("scope_direct_reports:hr_scope")).toBe(false)
+  })
+
+  it("HR Officer has no sensitive read, keeps scope_all", () => {
+    const keys = keysOf("HR Officer")
+    expect(keys).toEqual(
+      hrKeys(
+        (resource, action, product) =>
+          action !== "read_sensitive" &&
+          !(product === "hr_payroll" && action === "approve") &&
+          (resource !== "hr_scope" || action === "scope_all")
+      )
+    )
+    for (const key of keys) expect(key.startsWith("read_sensitive:")).toBe(false)
+    expect(keys.has("scope_all:hr_scope")).toBe(true)
+    expect(keys.has("scope_own:hr_scope")).toBe(false)
+    expect(keys.has("scope_direct_reports:hr_scope")).toBe(false)
+    // The payroll-approve leg is vacuous until #469 registers an
+    // `hr_payroll` resource with an `approve` action; the exact-set
+    // assertion above is what will catch it then.
+  })
+
+  it("Payroll Officer is employee read/list plus scope_all today", () => {
+    // Exactly this set until #469: the `hr_payroll` derivation is
+    // empty, so a payroll resource landing must extend this leg.
+    expect(keysOf("Payroll Officer")).toEqual(
+      new Set(["read:employee", "list:employee", "scope_all:hr_scope"])
+    )
+  })
+
+  it.each([
+    ["Manager", "scope_direct_reports:hr_scope"],
+    ["Employee", "scope_own:hr_scope"],
+  ])(
+    "%s is read/list plus self-service request_change and its scope",
+    (name, scopeKey) => {
+      const keys = keysOf(name)
+      expect(keys).toEqual(
+        new Set([
+          ...hrKeys(
+            (_resource, action) => action === "read" || action === "list"
+          ),
+          "request_change:hr_self",
+          scopeKey,
+        ])
+      )
+      expect(keys.has("read:hr_self")).toBe(true)
+      expect(keys.has("decide:hr_self")).toBe(false)
+      for (const key of keys) {
+        expect(key.startsWith("read_sensitive:")).toBe(false)
+        expect(key.startsWith("read_all:")).toBe(false)
+      }
+      const scopeKeys = [...keys].filter((k) => k.endsWith(":hr_scope"))
+      expect(scopeKeys).toEqual([scopeKey])
+    }
+  )
 })

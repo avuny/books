@@ -12,6 +12,7 @@ Follows `docs/TESTING-PLAN.md` section 4 and `docs/templates/TEST-PLAN.md`. Each
 | Test | Proves |
 |---|---|
 | sensitive-fields.matrix | AC-H2: no sensitive field without `read_sensitive` in any list, detail, export or log |
+| sensitive-read audit (#464) | One required `<resource>.sensitive_read` activity-log entry per unmasked disclosure (detail, list per row, write responses), metadata exactly `{ grant, surface }`; none when masked, denied or 404; a failed entry masks the response. Proof is integration DB-row assertions — screen-less, see `security/TEST-PLAN.md` |
 | isolation.matrix | AC-H3: id guessing across organizations fails for read, list, update, delete |
 | scope.matrix | own, direct reports, all |
 | feature-switch.matrix | AC-H1: off refuses writes, on restores, grants survive |

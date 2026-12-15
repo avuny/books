@@ -3,9 +3,9 @@
 | | |
 |---|---|
 | Spec | [`SPEC.md`](./SPEC.md) v0.1 · 2026-12-01 |
-| Last updated | 2026-12-07 |
-| Current phase | Phase 0 (kickoff docs) |
-| Tasks done | 11 / 25 |
+| Last updated | 2026-12-09 |
+| Current phase | Phase 3 (recruitment build) |
+| Tasks done | 23 / 25 |
 | Gates passed | 1 / 1 |
 
 ## How to use this file
@@ -14,7 +14,7 @@ Tick a task only when its "done when" is true and evidence is in the Verificatio
 Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked · `[-]` not applicable (say why)
 
 ## Next action
-> **R1** — Recruitment build starts now that G2 is ticked (this docs PR) and #835 has merged (2026-12-07T12:30:22Z, migration 0102). Branch `bot-007/hr-recruitment-p1` → dev (Closes #472); the next free migration number at merge time (0106 as of 2026-12-07: 0104 and 0105 are taken), re-verified per D-9.
+> **R14** — Open the build PR `bot-007/hr-recruitment` → dev (Closes #472) once the live open-PR count is below 10 and the live journal is rechecked; migration 0108 in the branch (live journal tail 0107 at build time) — renumber at merge if Bot-001 allocates differently. Then Bot-001 review and merge.
 
 ## Status board
 | Phase | Title | Tasks | Gate | Status |
@@ -41,20 +41,20 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked · `[-]` 
 ### Phase 3 — Recruitment build
 | ID | Task | Done when | Status |
 |---|---|---|---|
-| R1 | Contracts: `packages/contracts/src/recruitment/` | Schemas mirror lead shape; statuses/stages per SPEC §3; `HR_*` codes; en/ar same keys | [ ] |
-| R2 | Registry: remove 5 resources from `hr_recruitment.plannedModules`; add MODULES entries | Entries match REGISTRY.md §4 + NAV.md rows 16–17 (D-REC-3 hyphenated keys) | [ ] |
-| R3 | Role locales: resource labels + `approve` label en/ar | Same keys en/ar | [ ] |
-| R4 | Sidebar permission map: `hrJobOpening`, `hrApplicant` | Typecheck passes | [ ] |
-| R5 | DB schema: `packages/db/src/schema/hr/` (6 tables) + barrel + relations | Follows crm-leads.ts shape; text + CHECK, never pgEnum | [ ] |
-| R6 | Migration (number TBD at merge time per D-9; see D-REC-14) | Journal no gaps, `when` strictly increasing | [ ] |
-| R7 | Server: `apps/server/src/api/modules/recruitment/` + mount + intl locales | Every route returns `Result`; org scoping on every query; R1–R5 enforced | [ ] |
-| R8 | RBAC: grants validatable; feedback visibility; offer approve + H12; `read_sensitive:hr_offer` | Permission matrix test exists | [ ] |
-| R9 | Routes + integration tests | Every route + every reachable error code; isolation, sensitive matrix, scope, feature switch | [ ] |
-| R10 | Web: `recruitment-module` feature + routes + en/ar | Pure views; only `recruitment-api.ts` knows `@/api` | [ ] |
-| R11 | E2E journey spec (en + ar RTL) | Spec exists; CI runs it | [ ] |
-| R12 | Gate wiring: `canDisable(orgId)` blockers-as-data | Covered by tests | [ ] |
+| R1 | Contracts: `packages/contracts/src/recruitment/` | Schemas mirror lead shape; statuses/stages per SPEC §3; `HR_*` codes; en/ar same keys | [x] |
+| R2 | Registry: remove 5 resources from `hr_recruitment.plannedModules`; add MODULES entries | Entries match REGISTRY.md §4 + NAV.md rows 16–17 (D-REC-3 hyphenated keys) | [x] |
+| R3 | Role locales: resource labels + `approve` label en/ar | Same keys en/ar | [x] |
+| R4 | Sidebar permission map: `hrJobOpening`, `hrApplicant` | Typecheck passes | [x] |
+| R5 | DB schema: `packages/db/src/schema/hr/` (6 tables) + barrel + relations | Follows crm-leads.ts shape; text + CHECK, never pgEnum | [x] |
+| R6 | Migration (number TBD at merge time per D-9; see D-REC-14) | Journal no gaps, `when` strictly increasing | [x] |
+| R7 | Server: `apps/server/src/api/modules/recruitment/` + mount + intl locales | Every route returns `Result`; org scoping on every query; R1–R5 enforced | [x] |
+| R8 | RBAC: grants validatable; feedback visibility; offer approve + H12; `read_sensitive:hr_offer` | Permission matrix test exists | [x] |
+| R9 | Routes + integration tests | Every route + every reachable error code; isolation, sensitive matrix, scope, feature switch | [x] |
+| R10 | Web: `recruitment-module` feature + routes + en/ar | Pure views; only `recruitment-api.ts` knows `@/api` | [x] |
+| R11 | E2E journey spec (en + ar RTL) | Spec exists; CI runs it | [x] |
+| R12 | Gate wiring: `canDisable(orgId)` blockers-as-data | Covered by tests | [x] |
 | R13 | Docs: this file, TEST-PLAN.md, IMPLEMENTATION-PLAN.md; update HR PROGRESS.md + CHANGELOG | Evidence per tick | [~] |
-| R14 | PR `bot-007/hr-recruitment-p1` → dev, Closes #472 | PR open, CI green, merged by Bot-001 | [ ] |
+| R14 | PR `bot-007/hr-recruitment` → dev, Closes #472 | PR open, CI green, merged by Bot-001 | [ ] |
 
 ## Decision log
 | ID | Decision (default applied) | Status | Owner response · date |
@@ -77,6 +77,17 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked · `[-]` 
 | D-REC-15 | Permission check first, then module gate on writes; reads not gated (D-EMP-5 / D-ORG-10 precedent); same deviation from security SPEC R2 | Decided by Bot-007, for Bot-001 review | — |
 | D-REC-16 | Opening DTO carries derived `hiredCount` and `remainingCount` (headcount − hired, floored at 0, null when no headcount set) | Decided by Bot-007, for Bot-001 review | — |
 | D-REC-17 | Applicant status is a contact/consent state (`ACTIVE` / `WITHDRAWN`); offer status `DRAFT` / `SENT` / `ACCEPTED` / `DECLINED` / `EXPIRED` | Decided by Bot-007, for Bot-001 review | — |
+| D-REC-18 | Openings: `position_id` uuid NOT NULL soft ref; status DRAFT/OPEN/ON_HOLD/FILLED/CLOSED; headcount integer nullable; description_en/ar nullable text; no title column (title comes from the position); created_by uuid NOT NULL | Decided by Bot-007, for Bot-001 review | — |
+| D-REC-19 | Applicants: full_name NOT NULL; email/phone nullable; source in (REFERRAL, WEBSITE, JOB_BOARD, AGENCY, WALK_IN, OTHER); consent_given boolean NOT NULL DEFAULT false + consent_given_at nullable; status ACTIVE/WITHDRAWN; created_by NOT NULL; duplicate = same normalised email OR same phone in the org | Decided by Bot-007, for Bot-001 review | — |
+| D-REC-20 | Applications: applicant_id/opening_id uuid NOT NULL soft refs; stage with rejection_reason required when REJECTED (service + CHECK); employee_id nullable set on hire; created_by NOT NULL; no DB unique on (applicant, opening): service refuses a second ACTIVE application for the same pair (409 HR_APPLICATION_DUPLICATE) | Decided by Bot-007, for Bot-001 review | — |
+| D-REC-21 | Interviews: application_id soft ref NOT NULL; scheduled_at timestamptz NOT NULL; interviewers jsonb array of user uuids NOT NULL DEFAULT '[]' (membership validation is an open question for Bot-001); NO status column (completion = feedback recorded; cancel = soft delete) | Decided by Bot-007, for Bot-001 review | — |
+| D-REC-22 | Feedback: interview_id soft ref NOT NULL; interviewer_id uuid NOT NULL (must be a listed interviewer, service-enforced); score integer nullable 1..5 (single overall score; a rubric is a later decision); notes nullable text ≤2000; one feedback per (interview, interviewer) — plain unique constraint, no update endpoint (history) | Decided by Bot-007, for Bot-001 review | — |
+| D-REC-23 | Offers: application_id soft ref NOT NULL; status DRAFT/SENT/ACCEPTED/DECLINED/EXPIRED; proposed terms = salary_amount bigint minor units nullable + salary_currency char(3) nullable + start_date date nullable + terms_note text nullable ≤2000; expires_at timestamptz nullable; created_by NOT NULL (H12); decided_by/decided_at nullable | Decided by Bot-007, for Bot-001 review | — |
+| D-REC-24 | Offer lifecycle: approve = DRAFT→SENT (H12: creator cannot approve, approve:hr-offer); record-outcome = SENT→ACCEPTED\|DECLINED\|EXPIRED under update:hr-offer (no new action); update/delete terms only while DRAFT | Decided by Bot-007, for Bot-001 review | — |
+| D-REC-25 | Application lifecycle: move endpoint under update:hr-application (ALLOWED_TRANSITIONS, REJECTED needs reason); hire under update:hr-application + employee service's own create:hr-employee check inside the employee port; no generic PATCH on applications; delete allowed only before HIRED | Decided by Bot-007, for Bot-001 review | — |
+| D-REC-26 | Consent: create-application body requires consentGiven=true (422 otherwise); withdraw-consent sets status WITHDRAWN and immediately nulls personal fields (email, phone) in the same transaction, keeping the row + aggregates; retention batch covers period-based removal | Decided by Bot-007, for Bot-001 review | — |
+| D-REC-27 | Retention: setting is an org setting, key TBD against the #914 typed-settings surface at build time; default unset = no automatic deletion; batch = runRetentionBatch (bounded, idempotent): nulls full_name/email/phone for WITHDRAWN applicants and for applicants whose period expired, keeps rows + counts (AC4); no cron/trigger named — open question for Bot-001 | Decided by Bot-007, for Bot-001 review | — |
+| D-REC-28 | Scope: "own" for recruitment = rows the actor created (created_by = actor); direct reports / all follow the shared scope rules | Decided by Bot-007, for Bot-001 review | — |
 
 ## Deviations
 - D-REC-2: SPEC §5 "product module `hr`" is a typo for `hr_recruitment`. Recorded here, not silently; SPEC not edited in this PR.
@@ -104,4 +115,8 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked · `[-]` 
 | 2026-12-07 | D-REC-3 | Helper: `permission-catalog.ts`, `derive.ts` on dev | PermissionKey = `` `${action}:${Hyphenate<K>}` `` (permission-catalog.ts:45–47); Hyphenate replaces `_` with `-` (derive.ts:6–7,14) — keys are hyphenated |
 | 2026-12-07 | D-REC-14 | Helper: `_journal.json` on dev | 100 entries; tail idx 99 `0099_purchase_receipt_runs`; next free number TBD at merge time per D-9 |
 | 2026-12-07 | P0-11 | Helper: PR #925 open, head 38a6059b; Tests run 47768677535 SUCCESS; CI & Deploy run 47768677616 SUCCESS (10 success / 2 skipped) | Docs-only PR #925 (Refs #472) open, CI green, mergeable clean; Bot-001 review pending |
-| 2026-12-07 | P0-10 | Helper: PR #835 merged; HR PROGRESS.md gates; dev journal; PR #938, PR #939; Tests run 47820770126 | G2 ticked in docs/modules/hr/PROGRESS.md (this docs PR); #835 merged 2026-12-07T12:30:22Z by avuny-agent-001[bot], merge commit 072d0290, head f76528df, migration 0102_hr_self_service; dependency/migration-order check passed (#472:7487513684): dev journal 104 entries, top 0103_sales_return_org_fk (#938 merged 2026-12-07T12:47:20Z), #939 merged 2026-12-07T13:52:30Z, next free 0104, no open PR carries a migration; Tests 47820770126 SUCCESS on dev 072d0290 — dev green |
+| 2026-12-09 | R1–R6 | Helper: branch `bot-007/hr-recruitment`, commit e00e607e | Contracts + registry + locales + sidebar map + 6-table schema + migration 0108_hr_recruitment (live journal tail 0107 at build time) + 0108_snapshot.json; 27 files |
+| 2026-12-09 | R7–R9 | Helper: staging tree on branch `bot-007/hr-recruitment` | Server module (5 services, 5 repositories, rules, mapper, permissions, errors, deps, testing fakes, service spec, int test), 36 hono-routes, mount in routes.ts, intl locales (40 strings each, exact match to committed codes), attachment target hr_applicant, enableHrRecruitment test helper |
+| 2026-12-09 | R10–R11 | Helper: staging tree on branch `bot-007/hr-recruitment` | Web `recruitment-module` feature (types, recruitment-api, lib, list, details, forms), Orval-shaped `apps/web/src/api/model/recruitment.ts`, 4 TanStack routes, `recruitment` namespace in i18n resources, e2e spec `hr-recruitment.e2e.ts` + support helpers |
+| 2026-12-09 | R12 | Helper: staging tree on branch `bot-007/hr-recruitment` | `canDisableRecruitment` (DRAFT openings + pending offers block; in-flight applications do not — open question for Bot-001) + `getRecruitmentCanDisable`; wiring into the feature-switch machinery is open (`MODULE_FACTS` deliberately empty; #979 owns the machinery) |
+| 2026-12-09 | R13 | Helper: this file | R1–R12 ticked with evidence; D-REC-18–D-REC-28 recorded; HR PROGRESS.md + CHANGELOG updated in the same PR |

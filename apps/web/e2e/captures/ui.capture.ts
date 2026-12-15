@@ -1,12 +1,51 @@
-import { mkdir, stat, writeFile } from "node:fs/promises"
+import { execFileSync } from "node:child_process"
+import { mkdir, readdir, stat, writeFile } from "node:fs/promises"
 import { resolve } from "node:path"
-import { chromium, expect, request as requestFactory, test } from "@playwright/test"
+import {
+  chromium,
+  expect,
+  request as requestFactory,
+  test,
+} from "@playwright/test"
 
-import { createOrganization, registerAccount } from "../support/api.ts"
+import {
+  acceptInvitation,
+  createOrganization,
+  getViewerRoleId,
+  inviteMember,
+  registerAccount,
+  setModule,
+  uniqueId,
+} from "../support/api.ts"
 import { copyLocale } from "../support/copy.ts"
-import { seedAdjustmentWithDifference } from "../support/inventory-adjustment.ts"
-import { expectCaptureSettled, expectScreenRendered } from "./assert-rendered.ts"
-import { API_URL, WEB_URL, WEB_ROOT } from "../support/env.ts"
+import {
+  seedAdjustmentWithDifference,
+  seedConfirmedAdjustmentWithDifference,
+} from "../support/inventory-adjustment.ts"
+import { seedDraftLeaveAndExpense } from "../support/hr-submit.ts"
+import { seedPerformanceDialogs } from "../support/performance.ts"
+import { seedRoleForDialog } from "../support/role.ts"
+import { seedCompletedPosSale } from "../support/pos.ts"
+import { seedDraftInvoice } from "../support/sales.ts"
+import {
+  seedSecondWorkspaceApplication,
+  seedWorkspaceApplication,
+} from "../support/workspace.ts"
+import {
+  expectCaptureSettled,
+  expectScreenRendered,
+} from "./assert-rendered.ts"
+import { API_URL, REPO_ROOT, WEB_URL, WEB_ROOT } from "../support/env.ts"
+import {
+  EXTRA_CAPTURES,
+  GROUP_SCREENS,
+  LOCALES,
+  SCHEMES,
+  SCREENS,
+  VIEWPORTS,
+  expectedFiles,
+  type CaptureScreen,
+} from "./capture-list.ts"
 
 /**
  * Screenshots for the UI review rule (2026-12-03, #479): a UI PR does not merge without
@@ -27,113 +66,15 @@ const OUT = resolve(WEB_ROOT, process.env.CAPTURE_OUT_DIR ?? "captures")
  * of failing (#1015, `docs/ops/ui-captures.md`).
  */
 const READY_TIMEOUT_MS = 60_000
-const LOCALES = ["en", "ar"] as const
-const SCHEMES = ["light", "dark"] as const
-const VIEWPORTS = {
-  desktop: { width: 1440, height: 900 },
-  mobile: { width: 390, height: 844 },
-} as const
+// One interaction in a capture. Playwright's action default is no timeout at all, so a picker that
+// never opens hangs the whole group and the log says only "Test timeout"; this names the step.
+const STEP_TIMEOUT_MS = 30_000
 
 /**
  * The screens this app owns that a UI PR can change. Add one entry per screen worth reviewing.
  * `path` takes the captured organization, plus a warehouse the harness creates first, because
  * the location list lives under one.
  */
-type CaptureScreen = {
-  slug: string
-  path: (ctx: { orgId: string; warehouseId: string }) => string
-  ready: string
-}
-
-const SCREENS: CaptureScreen[] = [
-  {
-    slug: "dashboard",
-    path: ({ orgId }) => `/organization/${orgId}`,
-    // The screen's own page heading, not the app shell: `#root > *` resolves as soon as React
-    // mounts and would photograph a skeleton (review on #1055).
-    ready: "h1",
-  },
-
-  // The mode workspace screen (P5 #736): the application an organization is assigned, rendered as
-  // a mode with its sections and destinations. A fresh organization has no application assigned
-  // yet, so this captures the empty state a new customer sees first; the populated layout is
-  // covered by the resolver's integration tests.
-  // The items list on the capture's fresh organization is always the first-run empty state
-  // (#955): the screen a new organization meets first, and the one #955 changed.
-  {
-    slug: "items",
-    path: ({ orgId }) => `/organization/${orgId}/items`,
-    ready: "h1",
-  },
-  {
-    slug: "workspace",
-    path: ({ orgId }) => `/organization/${orgId}/workspace`,
-    ready: "h1",
-  },
-  // The sales invoices list is where a user picks between creating an invoice and ringing up a
-  // quick sale, so a change to which header action does what has to be visible here (#952).
-  {
-    slug: "sales-invoices",
-    path: ({ orgId }) => `/organization/${orgId}/sales-invoices`,
-    ready: "h1",
-  },
-  // Both module screens. `modules` is where a module is switched off, and the refusal is the thing
-  // a reviewer has to see when an entitlement rule changes; `features` is the per-feature switches
-  // beside it. One did not replace the other: both routes exist.
-  {
-    slug: "modules",
-    path: ({ orgId }) => `/organization/${orgId}/settings/modules`,
-    ready: "h1",
-  },
-  {
-    slug: "features",
-    path: ({ orgId }) => `/organization/${orgId}/settings/features`,
-    ready: "h1",
-  },
-
-  // The five inventory master-data lists (#1177). Each one now says a request failed and offers a
-  // retry instead of rendering its first-run copy, so a change to that wiring has to be visible
-  // here. The normal-state picture is unchanged by that wiring: the failure itself is photographed
-  // by the e2e cases in `query-error-states.e2e.ts`, which attach one screenshot per screen.
-  {
-    slug: "units",
-    path: ({ orgId }) => `/organization/${orgId}/units`,
-    ready: "h1",
-  },
-  {
-    slug: "unit-collections",
-    path: ({ orgId }) => `/organization/${orgId}/unit-collections`,
-    ready: "h1",
-  },
-  {
-    slug: "item-categories",
-    path: ({ orgId }) => `/organization/${orgId}/item-categories`,
-    ready: "h1",
-  },
-  {
-    slug: "warehouses",
-    path: ({ orgId }) => `/organization/${orgId}/warehouses`,
-    ready: "h1",
-  },
-  {
-    slug: "locations",
-    path: ({ orgId, warehouseId }) =>
-      `/organization/${orgId}/warehouses/${warehouseId}/locations`,
-    ready: "h1",
-  },
-  // The two inventory operations lists (#1177 slice 2). Both now say a request failed and offer a
-  // retry instead of rendering their empty copy, so a change to that wiring has to be visible here.
-  {
-    slug: "stock-movements",
-    path: ({ orgId }) => `/organization/${orgId}/stock-movements`,
-    ready: "h1",
-  },
-  {
-    slug: "inventory-adjustments",
-    path: ({ orgId }) => `/organization/${orgId}/inventory-adjustments`,
-    ready: "h1",
-  },
-]
 
 /**
  * Routes this app owns that the artifact deliberately does not photograph, as path prefixes, each
@@ -141,9 +82,57 @@ const SCREENS: CaptureScreen[] = [
  * route nobody decided about: `scripts/capture-coverage.ts` fails the captures job when a pull
  * request adds one, so a new screen announces itself instead of hiding behind images of other pages.
  */
-export const NOT_CAPTURED: { prefix: string; reason: string }[] = []
+export const NOT_CAPTURED: { prefix: string; reason: string }[] = [
+  {
+    prefix: "/organization/$orgId/hr/training",
+    reason:
+      "HR training screens are photographed by the hr-training e2e journeys (en + ar screenshot pair per acceptance criterion in the Playwright artifact, performance precedent); the course detail route also needs a seeded course this harness does not create (#475).",
+  },
+  {
+    prefix: "/organization/$orgId/hr/certifications",
+    reason:
+      "HR certification screens are photographed by the hr-training e2e journeys (en + ar screenshot pair per acceptance criterion in the Playwright artifact, performance precedent); the certification detail route also needs a seeded certification this harness does not create (#475).",
+  },
+  {
+    prefix: "/organization/$orgId/hr/reports",
+    reason:
+      "HR reports screens are photographed by the hr-reports e2e journeys (en + ar screenshot pair per acceptance criterion in the Playwright artifact, training precedent); the hub also needs seeded employees, attendance, leave and training data this harness does not create (#476).",
+  },
+]
 
-test("capture the tenant app", async () => {
+/**
+ * One capture test per group of screens (#1291). The set used to be a single test, so a slow
+ * screen could eat the whole budget and leave an artifact with its last images missing and
+ * nothing saying so (run 48634090536: 13.6 MB against 15.2 MB, every screen through the
+ * adjustment dialogs captured, the rest lost to the timeout). Each group now arranges its own
+ * account and organization and carries its own budget, so one slow group costs that group and
+ * names itself in the run instead of taking the rest of the set with it.
+ *
+ * Image names and the `after/` layout are unchanged: the artifact index and the before/after
+ * comparison do not care how many tests produced the files.
+ */
+type Shot = {
+  file: string
+  screen: string
+  locale: string
+  scheme: string
+  viewport: string
+  bytes: number
+}
+
+/**
+ * Collected across the tests in this file. One worker by design (see playwright.captures.config.ts),
+ * so the tests run in order in one process and the last one writes the index for whatever landed.
+ */
+const shots: Shot[] = []
+
+/** One group's budget. Five groups stay inside the job's 45 minutes even if every one of them hangs. */
+const GROUP_TIMEOUT_MS = 8 * 60_000
+
+type Base = Awaited<ReturnType<typeof arrangeBase>>
+type Inventory = Awaited<ReturnType<typeof arrangeInventory>>
+
+async function arrangeBase() {
   await mkdir(OUT, { recursive: true })
 
   // Arrange through the real API: a fresh account, then an organization it owns.
@@ -154,12 +143,18 @@ test("capture the tenant app", async () => {
   const created = await api.post(
     `${API_URL}/api/warehouse/organizations/${organization.id}/warehouses`,
     {
-      data: { code: "CAP-WH", name: "Capture Warehouse", createDefaultLocation: true },
+      data: {
+        code: "CAP-WH",
+        name: "Capture Warehouse",
+        createDefaultLocation: true,
+      },
       headers: { authorization: `Bearer ${account.accessToken}` },
     }
   )
   if (!created.ok()) {
-    throw new Error(`capture warehouse: ${created.status()} ${await created.text()}`)
+    throw new Error(
+      `capture warehouse: ${created.status()} ${await created.text()}`
+    )
   }
   // The response envelope is { success, data }: the id lives under `data`, and reading it off the
   // root yields undefined, which builds a URL of `/warehouses/undefined/locations` and photographs
@@ -170,33 +165,166 @@ test("capture the tenant app", async () => {
     throw new Error(`capture warehouse id looks wrong: ${warehouseId}`)
   }
 
+  const populated = await createOrganization(api, account)
+  seedWorkspaceApplication(populated.id)
+
+  return { api, account, organization, populated, warehouseId }
+}
+
+async function arrangeInventory(base: Base) {
+  const { api, account, organization } = base
   // #1135 is a display bug on a screen this artifact never photographed: the adjustment details
   // page printed ids where the API already sends names, and the list row printed an ISO instant
   // where a date belongs. Seeded through the real API, in draft, the same way the module's own
   // specs arrange it, so the capture is of a record that exists rather than an empty state. The
   // record is a draft, so "Confirmed by" is legitimately empty in the picture.
-  const adjustment = await seedAdjustmentWithDifference(api, account, organization.id)
-  // Typed as CaptureScreen[] so the added entry shares the same path signature as SCREENS.
-  const screens: CaptureScreen[] = [
-    ...SCREENS,
+  const adjustment = await seedAdjustmentWithDifference(
+    api,
+    account,
+    organization.id
+  )
+  // #1198: the draft record above shows the "Pending confirmation" fallback, because an unposted
+  // adjustment has no movement to name. The label this change adds only exists after posting, so a
+  // second record is confirmed through the API and its details screen is captured beside the draft
+  // one, which stays as it is for #1135/#955.
+  const confirmed = await seedConfirmedAdjustmentWithDifference(
+    api,
+    account,
+    organization.id
+  )
+  return { adjustment, confirmed }
+}
+
+async function arrangeDashboard(base: Base) {
+  const { api, account, populated } = base
+  // The dashboard for the two roles a money figure decides (#1224). The harness registers a fresh
+  // owner and has never invited anybody, so no artifact could show the role the fix is for: the
+  // money tiles and the Recent activity Amount column hid from a Viewer while the same screen still
+  // printed $400.00 twice. This seeds a posted invoice on the populated organization so there is a
+  // figure to withhold, invites a real Viewer with the system role, and photographs the same
+  // dashboard as both roles - the owner's pictures are the control that the figure is there at all,
+  // and the viewer's are the evidence that it does not reach the role without read_financial.
+  //
+  // Two invoices, not one, because the screen has two widgets that carry a figure. Recent activity
+  // reads the posted invoice. To do reads only what is past its due date, so an invoice left on the
+  // payment term fills nothing and the To do widget photographs empty in both roles - which proves
+  // nothing about the widget either way. The second invoice is therefore due in the past.
+  execFileSync(
+    "pnpm",
+    [
+      "--filter",
+      "@avuny/books-server",
+      "exec",
+      "tsx",
+      "src/api/test-support/dashboard-e2e-fixture.ts",
+      populated.id,
+    ],
+    { cwd: REPO_ROOT, stdio: "pipe" }
+  )
+  const moneyInvoice = await seedDraftInvoice(api, account, populated.id)
+  const posted = await api.post(
+    `${API_URL}/api/salesInvoice/organizations/${populated.id}/sales-invoices/${moneyInvoice.invoiceId}/post`,
     {
-      slug: "inventory-adjustment-details",
-      path: ({ orgId }) =>
-        `/organization/${orgId}/inventory-adjustments/${adjustment.adjustmentId}`,
+      headers: { authorization: `Bearer ${account.accessToken}` },
+      data: {},
+    }
+  )
+  if (!posted.ok()) {
+    throw new Error(
+      `capture invoice post: ${posted.status()} ${await posted.text()}`
+    )
+  }
+  // Invoiced 40 days ago and due 20 days ago: a real overdue receivable, and the due date still
+  // falls after the invoice date so nothing about the row is nonsense to the person reading the shot.
+  const dayMs = 24 * 60 * 60 * 1000
+  const iso = (msAgo: number) =>
+    new Date(Date.now() - msAgo * dayMs).toISOString().slice(0, 10)
+  const overdueInvoiceDate = iso(40)
+  const overdueDueDate = iso(20)
+  const overdueInvoice = await seedDraftInvoice(api, account, populated.id, {
+    invoiceDate: overdueInvoiceDate,
+    dueDate: overdueDueDate,
+  })
+  const overduePosted = await api.post(
+    `${API_URL}/api/salesInvoice/organizations/${populated.id}/sales-invoices/${overdueInvoice.invoiceId}/post`,
+    {
+      headers: { authorization: `Bearer ${account.accessToken}` },
+      data: {},
+    }
+  )
+  if (!overduePosted.ok()) {
+    throw new Error(
+      `capture overdue invoice post: ${overduePosted.status()} ${await overduePosted.text()}`
+    )
+  }
+  console.log(
+    `seeded an overdue posted invoice (invoiced ${overdueInvoiceDate}, due ${overdueDueDate}) for the To do widget`
+  )
+  const viewerRoleId = await getViewerRoleId(api, account, populated.id)
+  const viewerIdentifier = `e2e-viewer-${uniqueId()}@example.com`
+  // The invitee has to exist before the invitation: an invitation is targeted at the invitee's
+  // user id, so inviting an address nobody has registered yet and then accepting it answers
+  // 404 ORGANIZATION_INVITATION_NOT_FOUND (run 48504917557 failed exactly there).
+  const viewer = await registerAccount(api, viewerIdentifier)
+  const invitation = await inviteMember(
+    api,
+    account,
+    populated.id,
+    viewerIdentifier,
+    viewerRoleId
+  )
+  await acceptInvitation(api, viewer, invitation.id)
+
+  return { viewer }
+}
+
+function buildScreens(
+  base: Base,
+  inventory: Inventory | null,
+  slugs: readonly string[]
+): CaptureScreen[] {
+  const selected = SCREENS.filter((screen) => slugs.includes(screen.slug)).map(
+    (screen): CaptureScreen =>
+      screen.slug === "workspace" || screen.slug === "application"
+        ? { ...screen, orgId: base.populated.id }
+        : screen
+  )
+  // #1435: the assigned state is shot on the populated organization above; this is the fresh one,
+  // where the same screen has nothing to show and says so.
+  const withApplicationStates = slugs.includes("application")
+    ? [
+        ...selected,
+        {
+          slug: EXTRA_CAPTURES.applicationNotAssigned.screen,
+          path: () => `/organization/${base.organization.id}/settings/application`,
+          ready: "h1",
+        },
+      ]
+    : selected
+  if (!inventory) return withApplicationStates
+  return [
+    ...withApplicationStates,
+    {
+      slug: EXTRA_CAPTURES.inventoryAdjustmentDetails.screen,
+      path: () =>
+        `/organization/${base.organization.id}/inventory-adjustments/${inventory.adjustment.adjustmentId}`,
+      ready: "h1",
+    },
+    {
+      slug: EXTRA_CAPTURES.inventoryAdjustmentDetailsConfirmed.screen,
+      path: () =>
+        `/organization/${base.organization.id}/inventory-adjustments/${inventory.confirmed.adjustmentId}`,
       ready: "h1",
     },
   ]
+}
 
-  const browser = await chromium.launch()
-  const shots: {
-    file: string
-    screen: string
-    locale: string
-    scheme: string
-    viewport: string
-    bytes: number
-  }[] = []
-
+async function captureScreens(
+  browser: import("@playwright/test").Browser,
+  base: Base,
+  screens: CaptureScreen[]
+) {
+  const { account, organization, warehouseId } = base
   for (const locale of LOCALES) {
     for (const scheme of SCHEMES) {
       for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
@@ -219,7 +347,10 @@ test("capture the tenant app", async () => {
 
         const page = await context.newPage()
         for (const screen of screens) {
-          const target = screen.path({ orgId: organization.id, warehouseId })
+          const target = screen.path({
+            orgId: screen.orgId ?? organization.id,
+            warehouseId,
+          })
           await page.goto(`${WEB_URL}${target}`, { waitUntil: "load" })
           // A specific element, never the network going quiet (see READY_TIMEOUT_MS above).
           await page
@@ -234,19 +365,36 @@ test("capture the tenant app", async () => {
           await page.waitForTimeout(400)
           // See the back-office capture: a sticky header would otherwise be stitched into the
           // middle of a full-page shot.
-          await page.addStyleTag({ content: ".sticky { position: static !important; }" })
+          await page.addStyleTag({
+            content: ".sticky { position: static !important; }",
+          })
           const file = `${locale}-${scheme}-${viewportName}-${screen.slug}.png`
           await page.screenshot({ path: resolve(OUT, file), fullPage: true })
           const { size } = await stat(resolve(OUT, file))
-          shots.push({ file, screen: screen.slug, locale, scheme, viewport: viewportName, bytes: size })
+          shots.push({
+            file,
+            screen: screen.slug,
+            locale,
+            scheme,
+            viewport: viewportName,
+            bytes: size,
+          })
           // The CI log is where a screen that silently rendered nothing shows up.
-          console.log(`captured ${locale} ${scheme} ${viewportName} ${screen.slug} (${size} bytes)`)
+          console.log(
+            `captured ${locale} ${scheme} ${viewportName} ${screen.slug} (${size} bytes)`
+          )
         }
         await context.close()
       }
     }
   }
+}
 
+async function captureAdjustmentDialog(
+  browser: import("@playwright/test").Browser,
+  base: Base
+) {
+  const { account, organization } = base
   // The adjustment dialog is where the counted quantity field lives, and #1190 changes what that
   // field does and what it is called, so the list and details captures above cannot show it. Opened
   // the way an operator opens it, from the list, in every locale, scheme and viewport the review
@@ -274,7 +422,9 @@ test("capture the tenant app", async () => {
           `${WEB_URL}/organization/${organization.id}/inventory-adjustments`,
           { waitUntil: "load" }
         )
-        await page.getByRole("button", { name: copyFor("list.newButton") }).click()
+        await page
+          .getByRole("button", { name: copyFor("list.newButton") })
+          .click()
         const dialog = page.getByRole("dialog")
         await expect(dialog).toBeVisible({ timeout: READY_TIMEOUT_MS })
         // Wait for the field this pull request relabels, by its own copy, so a run that renders the
@@ -285,12 +435,12 @@ test("capture the tenant app", async () => {
         await expect(countedLabel).toBeVisible({ timeout: READY_TIMEOUT_MS })
         await countedLabel.scrollIntoViewIfNeeded()
         await page.waitForTimeout(400)
-        const file = `${locale}-${scheme}-${viewportName}-inventory-adjustment-dialog.png`
+        const file = `${locale}-${scheme}-${viewportName}-${EXTRA_CAPTURES.inventoryAdjustmentDialog.screen}.png`
         await page.screenshot({ path: resolve(OUT, file) })
         const { size } = await stat(resolve(OUT, file))
         shots.push({
           file,
-          screen: "inventory-adjustment-dialog",
+          screen: EXTRA_CAPTURES.inventoryAdjustmentDialog.screen,
           locale,
           scheme,
           viewport: viewportName,
@@ -303,7 +453,379 @@ test("capture the tenant app", async () => {
       }
     }
   }
+}
 
+/**
+ * #1519 (P4): the shared calculator on the counted-quantity field of the real adjustment form.
+ *
+ * Two pictures per combo: the calculator open with an expression in it, and the field after Apply.
+ * The second one is asserted, not assumed - the run fails unless the input holds the result the
+ * calculator previewed - so the artifact cannot show a control that renders but writes nothing.
+ *
+ * The row has to have an item before its fields accept input: `LineItems` disables every custom
+ * field until an item is chosen (#1523 first run: the trigger resolved, with the right accessible
+ * name, and never became enabled). So this walks the same warehouse and item pickers the batch
+ * footer does, then clears the seeded "0" before keying, so the expression in the picture is the
+ * one the assertions name.
+ *
+ * One locale and one viewport per call, so a stuck combo costs two schemes rather than every image
+ * in the set. Every action carries its own timeout and every step logs before it runs.
+ */
+async function captureAdjustmentCalculator(
+  browser: import("@playwright/test").Browser,
+  base: Base,
+  inventory: Inventory,
+  target: { locale: (typeof LOCALES)[number]; viewportName: string }
+) {
+  const { account, organization } = base
+  const { itemName, warehouseName } = inventory.adjustment
+  const { locale, viewportName } = target
+  const viewport = VIEWPORTS[viewportName as keyof typeof VIEWPORTS]
+  const copyFor = copyLocale("inventory-adjustment", locale)
+  const step = STEP_TIMEOUT_MS
+
+  for (const scheme of SCHEMES) {
+    const log = (message: string) =>
+      console.log(`[calculator ${locale} ${scheme} ${viewportName}] ${message}`)
+
+    const context = await browser.newContext({
+      viewport,
+      colorScheme: scheme,
+      reducedMotion: "reduce",
+      locale: locale === "ar" ? "ar" : "en-US",
+    })
+    await context.addInitScript(
+      ({ token, lng }) => {
+        localStorage.setItem("accessToken", token)
+        localStorage.setItem("i18nextLng", lng)
+      },
+      { token: account.accessToken, lng: locale }
+    )
+    const page = await context.newPage()
+    log("open the adjustments list")
+    await page.goto(
+      `${WEB_URL}/organization/${organization.id}/inventory-adjustments`,
+      { waitUntil: "load", timeout: step }
+    )
+    await page
+      .getByRole("button", { name: copyFor("list.newButton") })
+      .click({ timeout: step })
+    const dialog = page.getByRole("dialog")
+    await expect(dialog).toBeVisible({ timeout: step })
+
+    log("pick the warehouse")
+    const warehouseSelect = dialog.locator('[id="warehouseId"]')
+    await warehouseSelect.click({ timeout: step })
+    await page
+      .getByRole("option", { name: warehouseName })
+      .first()
+      .click({ timeout: step })
+    await expect(warehouseSelect).toContainText(warehouseName, {
+      timeout: step,
+    })
+
+    log("pick the item, which enables the row")
+    const itemSearch = dialog.getByRole("combobox", {
+      name: copyFor("fields.item"),
+    })
+    await itemSearch.click({ timeout: step })
+    await itemSearch.fill(itemName, { timeout: step })
+    await page
+      .getByRole("option", { name: itemName })
+      .first()
+      .click({ timeout: step })
+
+    log("open the calculator from the field trigger")
+    // The line renders twice, once for the desktop row and once for the phone card, so the same
+    // field and its trigger exist in the DOM twice and only one of them is on screen (#1523:
+    // "getByRole('button', { name: 'Calculator' }) resolved to 2 elements").
+    const trigger = page
+      .getByRole("button", { name: copyFor("calculator.title") })
+      .filter({ visible: true })
+      .first()
+    await expect(trigger).toBeEnabled({ timeout: step })
+    await trigger.click({ timeout: step })
+    const panel = page
+      .getByRole("group", { name: copyFor("calculator.title") })
+      .filter({ visible: true })
+      .first()
+    await expect(panel).toBeVisible({ timeout: step })
+    const expression = panel.getByRole("textbox", {
+      name: copyFor("calculator.expressionLabel"),
+    })
+    await expect(expression).toBeVisible({ timeout: step })
+
+    // No Clear: the field seeds 0 and the first digit must replace it, so keying 12*3 straight
+    // into the seeded zero is also the assertion that 05 cannot happen (#1529).
+    log("key 12*3 into the seeded zero")
+    for (const digit of ["1", "2"]) {
+      await panel
+        .getByRole("button", { name: digit, exact: true })
+        .click({ timeout: step })
+    }
+    await panel
+      .getByRole("button", { name: copyFor("calculator.keys.multiply") })
+      .click({ timeout: step })
+    await panel
+      .getByRole("button", { name: "3", exact: true })
+      .click({ timeout: step })
+
+    await expect(expression).toHaveText("12*3", { timeout: step })
+    // No raw translation key may reach a user, whatever the build did (#1529).
+    await expect(panel).not.toContainText("calculator.", { timeout: step })
+    await expect(
+      panel.getByRole("status", { name: copyFor("calculator.resultLabel") })
+    ).toHaveText("36", { timeout: step })
+    await page.waitForTimeout(400)
+
+    log("shoot the open calculator")
+    const openFile = `${locale}-${scheme}-${viewportName}-${EXTRA_CAPTURES.inventoryAdjustmentCalculator.screen}.png`
+    await page.screenshot({
+      path: resolve(OUT, openFile),
+      timeout: step,
+      animations: "disabled",
+    })
+    const openSize = (await stat(resolve(OUT, openFile))).size
+    shots.push({
+      file: openFile,
+      screen: EXTRA_CAPTURES.inventoryAdjustmentCalculator.screen,
+      locale,
+      scheme,
+      viewport: viewportName,
+      bytes: openSize,
+    })
+
+    log("apply and shoot the field")
+    await panel
+      .getByRole("button", { name: copyFor("calculator.apply") })
+      .click({ timeout: step })
+    const countedInput = page
+      .locator('input[id="lines.0.countedQuantity"]')
+      .filter({ visible: true })
+      .first()
+    await expect(countedInput).toHaveValue("36", { timeout: step })
+    await page.waitForTimeout(200)
+
+    const appliedFile = `${locale}-${scheme}-${viewportName}-${EXTRA_CAPTURES.inventoryAdjustmentCalculatorApplied.screen}.png`
+    await page.screenshot({
+      path: resolve(OUT, appliedFile),
+      timeout: step,
+      animations: "disabled",
+    })
+    const appliedSize = (await stat(resolve(OUT, appliedFile))).size
+    shots.push({
+      file: appliedFile,
+      screen: EXTRA_CAPTURES.inventoryAdjustmentCalculatorApplied.screen,
+      locale,
+      scheme,
+      viewport: viewportName,
+      bytes: appliedSize,
+    })
+    log(`captured (${openSize} / ${appliedSize} bytes)`)
+    await context.close()
+  }
+}
+
+/**
+ * #1261: the row footer with a batch-tracked item chosen and no batch picked.
+ *
+ * The dialog capture above photographs the empty form, where `stockSnapshots` is empty and the
+ * footer can only render the plain "System quantity" label. #1258 (#994) added the relabelled
+ * figure for a `batchRequired` snapshot and the hint beside it, with unit coverage and no pixels
+ * anywhere in the artifact. This picks the seeded warehouse, item and bin and photographs the
+ * footer, so the artifact carries both states and a reviewer can see the difference the label is
+ * for.
+ *
+ * Its own group, not a second shot inside the operations group: #1291 split the set so one slow
+ * screen cannot cost the rest, and the first attempt at this ran the operations group into its
+ * eight-minute budget and took fifteen images down with it.
+ *
+ * Every action carries a timeout. Playwright's default is none, so a picker that never opens hangs
+ * until the group dies and says nothing; a step timeout names the step in the log instead.
+ */
+async function captureAdjustmentBatchFooter(
+  browser: import("@playwright/test").Browser,
+  base: Base,
+  inventory: Inventory
+) {
+  const { account, organization } = base
+  const { itemName, warehouseName, onHandQuantity } = inventory.adjustment
+  const step = STEP_TIMEOUT_MS
+  for (const locale of LOCALES) {
+    const copyFor = copyLocale("inventory-adjustment", locale)
+    for (const scheme of SCHEMES) {
+      for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
+        const where = `${locale} ${scheme} ${viewportName}`
+        const context = await browser.newContext({
+          viewport,
+          colorScheme: scheme,
+          reducedMotion: "reduce",
+          locale: locale === "ar" ? "ar" : "en-US",
+        })
+        await context.addInitScript(
+          ({ token, lng }) => {
+            localStorage.setItem("accessToken", token)
+            localStorage.setItem("i18nextLng", lng)
+          },
+          { token: account.accessToken, lng: locale }
+        )
+        const page = await context.newPage()
+        await page.goto(
+          `${WEB_URL}/organization/${organization.id}/inventory-adjustments`,
+          { waitUntil: "load" }
+        )
+        await page
+          .getByRole("button", { name: copyFor("list.newButton") })
+          .click({ timeout: step })
+        const dialog = page.getByRole("dialog")
+        await expect(dialog).toBeVisible({ timeout: step })
+
+        // The warehouse first: the location list and the stock snapshot both follow from it, and
+        // the form's default is the organization's first warehouse, which does not hold this
+        // item's stock.
+        console.log(`batch footer ${where}: warehouse`)
+        const warehouseSelect = dialog.locator('[id="warehouseId"]')
+        await warehouseSelect.click({ timeout: step })
+        await page
+          .getByRole("option", { name: warehouseName })
+          .first()
+          .click({ timeout: step })
+        // Prove the picker took it before anything else depends on the warehouse: the location list
+        // and the stock snapshot both follow from it, and a click that lands on the wrong option
+        // would otherwise only show up as a location total of zero.
+        await expect(warehouseSelect).toContainText(warehouseName, {
+          timeout: step,
+        })
+
+        // The item picker is an async combobox: typed into, then chosen from a list portaled to
+        // the document body, so the option is not inside the dialog element.
+        console.log(`batch footer ${where}: item`)
+        const itemSearch = dialog.getByRole("combobox", {
+          name: copyFor("fields.item"),
+        })
+        await itemSearch.click({ timeout: step })
+        await itemSearch.fill(itemName, { timeout: step })
+        await page
+          .getByRole("option", { name: itemName })
+          .first()
+          .click({ timeout: step })
+
+        // No location picker step: choosing the item makes the form select that warehouse's first
+        // stockable bin and ask the API for its snapshot, which is the bin the seed put the stock
+        // in. The first attempt clicked the location picker and waited 30s for an option named
+        // "Main" that never appeared; the footer's own figure is the better proof, so the assert
+        // below is what holds this claim rather than a picker walk.
+        console.log(`batch footer ${where}: footer`)
+        const footer = dialog
+          .getByText(copyFor("fields.systemQuantityLocationTotal"), {
+            exact: false,
+          })
+          .first()
+        await expect(footer).toBeVisible({ timeout: step })
+        await expect(footer).toContainText("50.0000", { timeout: step })
+        const batchHint = dialog
+          .getByText(copyFor("fields.batchRequired"), { exact: false })
+          .first()
+        await expect(batchHint).toBeVisible({ timeout: step })
+        await batchHint.scrollIntoViewIfNeeded({ timeout: step })
+        await page.waitForTimeout(400)
+
+        const file = `${locale}-${scheme}-${viewportName}-${EXTRA_CAPTURES.inventoryAdjustmentDialogBatchRequired.screen}.png`
+        await page.screenshot({ path: resolve(OUT, file) })
+        const { size } = await stat(resolve(OUT, file))
+        shots.push({
+          file,
+          screen: EXTRA_CAPTURES.inventoryAdjustmentDialogBatchRequired.screen,
+          locale,
+          scheme,
+          viewport: viewportName,
+          bytes: size,
+        })
+        console.log(
+          `captured ${locale} ${scheme} ${viewportName} inventory-adjustment-dialog-batch-required (${size} bytes, location total ${onHandQuantity})`
+        )
+        await context.close()
+      }
+    }
+  }
+}
+
+/**
+ * The receipt (#1381). It is a dialog behind a sale that exists, so no routed screen can reach it:
+ * the capture opens the seeded sale's receipt from the sale history, which renders the same
+ * `ReceiptDialog` a cashier sees after a sale. `#pos-receipt` is the element the receipt prints
+ * itself from, so waiting for it is waiting for the paper, not for the dialog frame.
+ */
+async function capturePosReceipt(
+  browser: import("@playwright/test").Browser,
+  base: Base,
+  sale: { itemName: string }
+) {
+  const { account, organization } = base
+  for (const locale of LOCALES) {
+    const copyFor = copyLocale("pos-sale", locale)
+    for (const scheme of SCHEMES) {
+      for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
+        const context = await browser.newContext({
+          viewport,
+          colorScheme: scheme,
+          reducedMotion: "reduce",
+          locale: locale === "ar" ? "ar" : "en-US",
+        })
+        await context.addInitScript(
+          ({ token, lng }) => {
+            localStorage.setItem("accessToken", token)
+            localStorage.setItem("i18nextLng", lng)
+          },
+          { token: account.accessToken, lng: locale }
+        )
+        const page = await context.newPage()
+        await page.goto(
+          `${WEB_URL}/organization/${organization.id}/pos-sales`,
+          {
+            waitUntil: "load",
+          }
+        )
+        // Reprint is the same dialog the cashier sees when a sale completes, reached from the
+        // history so the capture does not depend on the cashier flow staying unchanged.
+        await page
+          .getByRole("button", { name: copyFor("ui.history.reprint") })
+          .first()
+          .click()
+        const receipt = page.locator("#pos-receipt")
+        await expect(receipt).toBeVisible({ timeout: READY_TIMEOUT_MS })
+        // The line the sale was rung up with: a receipt that rendered empty would otherwise be a
+        // picture of a heading, and the artifact would look complete.
+        await expect(
+          receipt.getByText(sale.itemName, { exact: false }).first()
+        ).toBeVisible({ timeout: READY_TIMEOUT_MS })
+        await receipt.scrollIntoViewIfNeeded()
+        await page.waitForTimeout(400)
+        const file = `${locale}-${scheme}-${viewportName}-${EXTRA_CAPTURES.posReceipt.screen}.png`
+        await page.screenshot({ path: resolve(OUT, file) })
+        const { size } = await stat(resolve(OUT, file))
+        shots.push({
+          file,
+          screen: EXTRA_CAPTURES.posReceipt.screen,
+          locale,
+          scheme,
+          viewport: viewportName,
+          bytes: size,
+        })
+        console.log(
+          `captured ${locale} ${scheme} ${viewportName} pos-receipt (${size} bytes)`
+        )
+        await context.close()
+      }
+    }
+  }
+}
+
+async function captureModulesBlocked(
+  browser: import("@playwright/test").Browser,
+  base: Base
+) {
+  const { api, account, organization } = base
   // The module switch can refuse, and a refusal the screen swallows is a dead end (#979). The
   // capture harness registers a fixture fact (module-facts.capture.ts, behind MODULE_FACTS_FIXTURE),
   // so this artifact always shows the blocked state and a regression in that list shows up in the
@@ -328,7 +850,20 @@ test("capture the tenant app", async () => {
     )
     await page.waitForLoadState("networkidle")
     await expectCaptureSettled(page, "modules-blocked", READY_TIMEOUT_MS)
-    await page.getByRole("switch", { name: /inventory/i }).first().click()
+    // This organization has sales and purchasing switched on (createOrganization), and both
+    // depend on inventory, so the switch refuses an enabled dependent before it asks the module's
+    // own facts. Switch the dependents off first, so the refusal this artifact exists to prove is
+    // the inventory one, with the blocker the capture fixture supplies.
+    await setModule(api, account, organization.id, "sales", false)
+    await setModule(api, account, organization.id, "purchasing", false)
+    // The page was loaded before those two switches, so without this reload the picture shows
+    // them on beside a refusal that is only reachable with them off (#1247).
+    await page.reload()
+    await page.waitForLoadState("networkidle")
+    await page
+      .getByRole("switch", { name: /inventory/i })
+      .first()
+      .click()
     // Assert the blocker the fixture produces, not just any alert: a generic failure alert would
     // otherwise let this artifact look right while the list it exists to prove is empty.
     await expect(
@@ -337,13 +872,15 @@ test("capture the tenant app", async () => {
         .filter({ hasText: "This organization holds 128 inventory documents." })
     ).toBeVisible({ timeout: 10_000 })
     await page.waitForTimeout(400)
-    await page.addStyleTag({ content: ".sticky { position: static !important; }" })
-    const file = "en-light-desktop-modules-blocked.png"
+    await page.addStyleTag({
+      content: ".sticky { position: static !important; }",
+    })
+    const file = `en-light-desktop-${EXTRA_CAPTURES.modulesBlocked.screen}.png`
     await page.screenshot({ path: resolve(OUT, file), fullPage: true })
     const { size } = await stat(resolve(OUT, file))
     shots.push({
       file,
-      screen: "modules-blocked",
+      screen: EXTRA_CAPTURES.modulesBlocked.screen,
       locale: "en",
       scheme: "light",
       viewport: "desktop",
@@ -352,22 +889,1149 @@ test("capture the tenant app", async () => {
     console.log(`captured en light desktop modules-blocked (${size} bytes)`)
     await context.close()
   }
+}
 
+async function captureDashboardRoles(
+  browser: import("@playwright/test").Browser,
+  base: Base,
+  viewer: { accessToken: string }
+) {
+  const { populated } = base
+  const { account } = base
+  for (const locale of LOCALES) {
+    for (const scheme of SCHEMES) {
+      for (const [role, token] of [
+        ["owner", account.accessToken],
+        ["viewer", viewer.accessToken],
+      ] as const) {
+        const context = await browser.newContext({
+          viewport: VIEWPORTS.desktop,
+          colorScheme: scheme,
+          reducedMotion: "reduce",
+          locale: locale === "ar" ? "ar" : "en-US",
+        })
+        await context.addInitScript(
+          ({ accessToken, lng }) => {
+            localStorage.setItem("accessToken", accessToken)
+            localStorage.setItem("i18nextLng", lng)
+          },
+          { accessToken: token, lng: locale }
+        )
+        const page = await context.newPage()
+        const target = `/organization/${populated.id}`
+        await page.goto(`${WEB_URL}${target}`, { waitUntil: "load" })
+        await page
+          .locator("h1")
+          .first()
+          .waitFor({ state: "visible", timeout: READY_TIMEOUT_MS })
+        const screen =
+          role === "owner"
+            ? EXTRA_CAPTURES.dashboardOwner.screen
+            : EXTRA_CAPTURES.dashboardViewer.screen
+        await expectScreenRendered(page, screen, target)
+        await expectCaptureSettled(page, screen, READY_TIMEOUT_MS)
+        await page.waitForTimeout(400)
+        await page.addStyleTag({
+          content: ".sticky { position: static !important; }",
+        })
+        const file = `${locale}-${scheme}-desktop-${screen}.png`
+        await page.screenshot({ path: resolve(OUT, file), fullPage: true })
+        const { size } = await stat(resolve(OUT, file))
+        shots.push({
+          file,
+          screen,
+          locale,
+          scheme,
+          viewport: "desktop",
+          bytes: size,
+        })
+        console.log(
+          `captured ${locale} ${scheme} desktop ${screen} (${size} bytes)`
+        )
+        await context.close()
+      }
+    }
+  }
+}
+
+async function captureModuleLocked(
+  browser: import("@playwright/test").Browser,
+  base: Base
+) {
+  const { api, account } = base
+  // The locked-module guard (#1080): a bookmark, a pasted link or a deep link reaches a screen whose
+  // module this organization does not have, and before the guard it rendered in full and only the
+  // save came back refused. The shot is taken on its own organization with the module switched off
+  // before the organization was made, because every e2e organization carries every module and
+  // switching an enabled module off leaves it winding down, where the screen is meant to render.
+  {
+    const context = await browser.newContext({
+      viewport: VIEWPORTS.desktop,
+      colorScheme: "light",
+      reducedMotion: "reduce",
+    })
+    await context.addInitScript(
+      ({ token, lng }) => {
+        localStorage.setItem("accessToken", token)
+        localStorage.setItem("i18nextLng", lng)
+      },
+      { token: account.accessToken, lng: "en" }
+    )
+    const lockedOrg = await createOrganization(api, account, {
+      switchOnModules: false,
+    })
+    const page = await context.newPage()
+    await page.goto(`${WEB_URL}/organization/${lockedOrg.id}/sales-invoices`)
+    const panel = page.getByTestId("module-locked-state")
+    // Assert the panel rather than just photographing whatever is on screen: an artifact that
+    // showed the invoice list would still look like a screen, and the guard would be missing.
+    await expect(panel).toBeVisible({ timeout: 30_000 })
+    await expect(panel).toHaveAttribute("data-module", "sales")
+    await expect(panel).toHaveAttribute("data-state", "off")
+    await page.waitForLoadState("networkidle")
+    await page.waitForTimeout(400)
+    await page.addStyleTag({
+      content: ".sticky { position: static !important; }",
+    })
+    const file = `en-light-desktop-${EXTRA_CAPTURES.moduleLockedDeepLink.screen}.png`
+    await page.screenshot({ path: resolve(OUT, file), fullPage: true })
+    const { size } = await stat(resolve(OUT, file))
+    shots.push({
+      file,
+      screen: EXTRA_CAPTURES.moduleLockedDeepLink.screen,
+      locale: "en",
+      scheme: "light",
+      viewport: "desktop",
+      bytes: size,
+    })
+    console.log(
+      `captured en light desktop module-locked-deep-link (${size} bytes)`
+    )
+    await context.close()
+  }
+}
+
+test("capture the tenant app: shell, dashboard and module states", async () => {
+  test.setTimeout(GROUP_TIMEOUT_MS)
+  await mkdir(OUT, { recursive: true })
+  const base = await arrangeBase()
+  const { viewer } = await arrangeDashboard(base)
+  const browser = await chromium.launch()
+  await captureScreens(
+    browser,
+    base,
+    buildScreens(base, null, [...GROUP_SCREENS.shell])
+  )
+  await captureDashboardRoles(browser, base, viewer)
+  await captureModuleLocked(browser, base)
   await browser.close()
-  await api.dispose()
+  await base.api.dispose()
+})
 
+test("capture the tenant app: module and feature settings", async () => {
+  test.setTimeout(GROUP_TIMEOUT_MS)
+  await mkdir(OUT, { recursive: true })
+  const base = await arrangeBase()
+  const browser = await chromium.launch()
+  await captureScreens(
+    browser,
+    base,
+    buildScreens(base, null, [...GROUP_SCREENS.settings])
+  )
+  await captureModulesBlocked(browser, base)
+  await browser.close()
+  await base.api.dispose()
+})
+
+test("capture the tenant app: inventory master data", async () => {
+  test.setTimeout(GROUP_TIMEOUT_MS)
+  await mkdir(OUT, { recursive: true })
+  const base = await arrangeBase()
+  const browser = await chromium.launch()
+  await captureScreens(
+    browser,
+    base,
+    buildScreens(base, null, [...GROUP_SCREENS.masterData])
+  )
+  await browser.close()
+  await base.api.dispose()
+})
+
+test("capture the tenant app: inventory operations", async () => {
+  test.setTimeout(GROUP_TIMEOUT_MS)
+  await mkdir(OUT, { recursive: true })
+  const base = await arrangeBase()
+  const inventory = await arrangeInventory(base)
+  const browser = await chromium.launch()
+  await captureScreens(
+    browser,
+    base,
+    buildScreens(base, inventory, [...GROUP_SCREENS.operations])
+  )
+  await captureAdjustmentDialog(browser, base)
+  await browser.close()
+  await base.api.dispose()
+})
+
+// #1261, its own group so its own budget: the batch-required footer needs an item chosen in the
+// dialog, which is a picker walk per combo rather than a page load. In the operations group that
+// walk ran the group into its eight-minute budget and the index then reported fifteen images
+// missing, which is the failure #1291 split the set to prevent.
+test("capture the tenant app: adjustment batch footer", async () => {
+  test.setTimeout(GROUP_TIMEOUT_MS)
+  await mkdir(OUT, { recursive: true })
+  const base = await arrangeBase()
+  const inventory = await arrangeInventory(base)
+  const browser = await chromium.launch()
+  await captureAdjustmentBatchFooter(browser, base, inventory)
+  await browser.close()
+  await base.api.dispose()
+})
+
+// #1519 (P4): its own group, like the batch footer above, because it opens a dialog, opens a
+// popover inside it and clicks a keypad per combo - a walk that does not belong in the operations
+// group's budget. Split one test per locale and viewport: two schemes each, so a combo that hangs
+// costs two images and names its step, instead of taking the whole set down as a bare timeout.
+for (const locale of LOCALES) {
+  for (const viewportName of Object.keys(VIEWPORTS)) {
+    test(`capture the tenant app: adjustment calculator (${locale} ${viewportName})`, async () => {
+      test.setTimeout(GROUP_TIMEOUT_MS)
+      await mkdir(OUT, { recursive: true })
+      const base = await arrangeBase()
+      const inventory = await arrangeInventory(base)
+      const browser = await chromium.launch()
+      await captureAdjustmentCalculator(browser, base, inventory, {
+        locale,
+        viewportName,
+      })
+      await browser.close()
+      await base.api.dispose()
+    })
+  }
+}
+
+test("capture the tenant app: documents", async () => {
+  test.setTimeout(GROUP_TIMEOUT_MS)
+  await mkdir(OUT, { recursive: true })
+  const base = await arrangeBase()
+  const browser = await chromium.launch()
+  await captureScreens(
+    browser,
+    base,
+    buildScreens(base, null, [...GROUP_SCREENS.documents])
+  )
+  await browser.close()
+  await base.api.dispose()
+})
+
+test("capture the tenant app: organization and access", async () => {
+  test.setTimeout(GROUP_TIMEOUT_MS)
+  await mkdir(OUT, { recursive: true })
+  const base = await arrangeBase()
+  const browser = await chromium.launch()
+  await captureScreens(
+    browser,
+    base,
+    buildScreens(base, null, [...GROUP_SCREENS.access])
+  )
+  await browser.close()
+  await base.api.dispose()
+})
+
+/**
+ * #1352: the three performance edit dialogs. The fix is what the Status
+ * select opens on, so each dialog is opened the way an operator opens it
+ * (detail page or list row, then Edit) on a seeded record whose status is
+ * not the create default, and the shot is only taken once the select
+ * shows that current status and not the placeholder. Its own group, like
+ * the batch footer, so the picker walks cannot eat another group's budget.
+ */
+async function capturePerformanceEditDialogs(
+  browser: import("@playwright/test").Browser,
+  base: Base
+) {
+  const { api, account, organization } = base
+  const seed = await seedPerformanceDialogs(api, account, organization.id)
+  const step = STEP_TIMEOUT_MS
+  const dialogs = [
+    {
+      extra: EXTRA_CAPTURES.performanceGoalEditDialog,
+      titleKey: "goal.update.title",
+      statusKey: "labels.goalStatuses.ACTIVE",
+      open: async (
+        page: import("@playwright/test").Page,
+        edit: string,
+        _copyFor: (key: string) => string
+      ) => {
+        await page.goto(
+          `${WEB_URL}/organization/${organization.id}/hr/goals/${seed.goalId}`,
+          { waitUntil: "load" }
+        )
+        await page
+          .getByRole("button", { name: edit, exact: true })
+          .first()
+          .click({ timeout: step })
+      },
+    },
+    {
+      extra: EXTRA_CAPTURES.performanceReviewCycleEditDialog,
+      titleKey: "reviewCycle.update.title",
+      statusKey: "labels.reviewCycleStatuses.OPEN",
+      open: async (
+        page: import("@playwright/test").Page,
+        edit: string,
+        copyFor: (key: string) => string
+      ) => {
+        await page.goto(
+          `${WEB_URL}/organization/${organization.id}/hr/reviews`,
+          { waitUntil: "load" }
+        )
+        await page
+          .getByRole("tab", { name: copyFor("list.reviewCycles.title") })
+          .click({ timeout: step })
+        await page
+          .getByText(seed.cycleName, { exact: true })
+          .first()
+          .click({ timeout: step })
+        await page
+          .getByRole("button", { name: edit, exact: true })
+          .first()
+          .click({ timeout: step })
+      },
+    },
+    {
+      extra: EXTRA_CAPTURES.performanceReviewEditDialog,
+      titleKey: "review.update.title",
+      statusKey: "labels.reviewStatuses.SUBMITTED",
+      open: async (
+        page: import("@playwright/test").Page,
+        edit: string,
+        _copyFor: (key: string) => string
+      ) => {
+        await page.goto(
+          `${WEB_URL}/organization/${organization.id}/hr/reviews/${seed.reviewId}`,
+          { waitUntil: "load" }
+        )
+        await page
+          .getByRole("button", { name: edit, exact: true })
+          .first()
+          .click({ timeout: step })
+      },
+    },
+  ] as const
+  for (const locale of LOCALES) {
+    const copyFor = copyLocale("performance", locale)
+    for (const scheme of SCHEMES) {
+      for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
+        const where = `${locale} ${scheme} ${viewportName}`
+        const context = await browser.newContext({
+          viewport,
+          colorScheme: scheme,
+          reducedMotion: "reduce",
+          locale: locale === "ar" ? "ar" : "en-US",
+        })
+        await context.addInitScript(
+          ({ token, lng }) => {
+            localStorage.setItem("accessToken", token)
+            localStorage.setItem("i18nextLng", lng)
+          },
+          { token: account.accessToken, lng: locale }
+        )
+        const page = await context.newPage()
+        for (const { extra, titleKey, statusKey, open } of dialogs) {
+          console.log(`performance dialogs ${where}: ${extra.screen}`)
+          await open(page, copyFor("actions.edit"), copyFor)
+          const dialog = page.getByRole("dialog")
+          await expect(dialog).toBeVisible({ timeout: step })
+          await expect(
+            dialog.getByText(copyFor(titleKey), { exact: true }).first()
+          ).toBeVisible({ timeout: step })
+          // The claim under review: the Status select carries the seeded
+          // record's current status, and the placeholder is nowhere in
+          // the dialog. A dialog that renders without either fails here
+          // instead of saving a picture of the bug.
+          await expect(
+            dialog
+              .getByText(copyFor("fields.status.label"), { exact: true })
+              .first()
+          ).toBeVisible({ timeout: step })
+          const statusSelect = dialog.locator('[id="status"]')
+          await expect(statusSelect).toContainText(copyFor(statusKey), {
+            timeout: step,
+          })
+          await expect(
+            dialog.getByText(copyFor("fields.status.placeholder"), {
+              exact: true,
+            })
+          ).toHaveCount(0)
+          await statusSelect.scrollIntoViewIfNeeded({ timeout: step })
+          await page.waitForTimeout(400)
+          const file = `${locale}-${scheme}-${viewportName}-${extra.screen}.png`
+          await page.screenshot({ path: resolve(OUT, file) })
+          const { size } = await stat(resolve(OUT, file))
+          shots.push({
+            file,
+            screen: extra.screen,
+            locale,
+            scheme,
+            viewport: viewportName,
+            bytes: size,
+          })
+          console.log(
+            `captured ${locale} ${scheme} ${viewportName} ${extra.screen} (${size} bytes)`
+          )
+          // Escape does not close these dialogs (run 49056665827); the
+          // dialog's own close button does.
+          await dialog
+            .locator('[data-slot="dialog-close"]')
+            .click({ timeout: step })
+          await expect(dialog).toBeHidden({ timeout: step })
+        }
+        await context.close()
+      }
+    }
+  }
+}
+
+/**
+ * What the page's own API calls did, written beside the images.
+ *
+ * A screenshot shows the consequence of a request and never the request: five capture rounds went
+ * into guessing why the Mode Access list was empty, and each guess cost a 20-minute run. This
+ * records every failed response, every failed request and the mode catalog's own answer, so the
+ * artifact carries the status and the final URL the browser actually used.
+ */
+type TrafficEntry = { where: string; line: string }
+
+const apiTraffic: TrafficEntry[] = []
+
+function recordApiTraffic(
+  page: import("@playwright/test").Page,
+  where: string,
+  onCatalogBody: (body: string) => void
+) {
+  page.on("response", (response) => {
+    const url = response.url()
+    // The API origin only: `/mode-catalog` alone also matches the dev server's own module paths,
+    // which filled the log with source files and their bodies (agent-002's first observation on
+    // #1490). The request under review is the one that carries `/api/`.
+    const isCatalog = url.includes("/api/") && url.includes("/mode-catalog")
+    if (!isCatalog && response.status() < 400) return
+    const line = `${response.request().method()} ${response.status()} ${url}`
+    apiTraffic.push({ where, line })
+    if (isCatalog && response.ok()) {
+      response
+        .text()
+        .then((body) => onCatalogBody(body))
+        .catch(() => onCatalogBody("<body could not be read>"))
+    }
+  })
+  page.on("requestfailed", (request) => {
+    apiTraffic.push({
+      where,
+      line: `${request.method()} FAILED ${request.url()} ${request.failure()?.errorText ?? ""}`,
+    })
+  })
+}
+
+async function writeApiTraffic() {
+  const header = [
+    "# API traffic during the role editor captures",
+    "# One line per failed response, failed request and mode-catalog answer.",
+  ]
+  const lines = apiTraffic.map((entry) => `${entry.where} | ${entry.line}`)
+  await writeFile(
+    resolve(OUT, "role-api-traffic.log"),
+    [...header, ...lines, ""].join("\n"),
+    "utf8"
+  )
+  console.log(`wrote role-api-traffic.log (${lines.length} entries)`)
+}
+
+async function captureRoleDialogs(
+  browser: import("@playwright/test").Browser,
+  base: Base
+) {
+  // The populated organization, not the fresh one: the Mode Access rows come from the
+  // organization's assigned Business Application, and a fresh organization has none — the first
+  // run of this group photographed the empty state, which is a real state but not the change.
+  const { api, account, populated } = base
+  const seed = await seedRoleForDialog(api, account, populated.id)
+  // #735 item 9: a second assigned application, so the rows are grouped under their application
+  // rather than listed flat.
+  seedSecondWorkspaceApplication(populated.id)
+  const step = STEP_TIMEOUT_MS
+  const dialogs = [
+    {
+      extra: EXTRA_CAPTURES.roleCreateDialog,
+      titleKey: "create.title",
+      submitKey: "create.submitLabel",
+      open: async (page: import("@playwright/test").Page, create: string) => {
+        await page.goto(`${WEB_URL}/organization/${populated.id}/roles`, {
+          waitUntil: "load",
+        })
+        await page
+          .getByRole("button", { name: create, exact: true })
+          .first()
+          .click({ timeout: step })
+      },
+    },
+    {
+      extra: EXTRA_CAPTURES.roleUpdateDialog,
+      titleKey: "update.title",
+      submitKey: "update.submitLabel",
+      open: async (page: import("@playwright/test").Page, _create: string, edit: string) => {
+        await page.goto(
+          `${WEB_URL}/organization/${populated.id}/roles/${seed.roleId}`,
+          { waitUntil: "load" }
+        )
+        await page
+          .getByRole("button", { name: edit, exact: true })
+          .first()
+          .click({ timeout: step })
+      },
+    },
+  ] as const
+
+  for (const locale of LOCALES) {
+    const copyFor = copyLocale("role", locale)
+    for (const scheme of SCHEMES) {
+      for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
+        const where = `${locale} ${scheme} ${viewportName}`
+        const context = await browser.newContext({
+          viewport,
+          colorScheme: scheme,
+          reducedMotion: "reduce",
+          locale: locale === "ar" ? "ar" : "en-US",
+        })
+        await context.addInitScript(
+          ({ token, lng }) => {
+            localStorage.setItem("accessToken", token)
+            localStorage.setItem("i18nextLng", lng)
+          },
+          { token: account.accessToken, lng: locale }
+        )
+        const page = await context.newPage()
+        recordApiTraffic(page, where, (body) =>
+          apiTraffic.push({
+            where,
+            line: `mode-catalog body ${body.length} bytes: ${body.slice(0, 300)}`,
+          })
+        )
+        for (const { extra, titleKey, submitKey, open } of dialogs) {
+          console.log(`role dialogs ${where}: ${extra.screen}`)
+          await open(page, copyFor("actions.create"), copyFor("actions.edit"))
+          const dialog = page.getByRole("dialog")
+          await expect(dialog).toBeVisible({ timeout: step })
+          await expect(
+            dialog.getByText(copyFor(titleKey), { exact: true }).first()
+          ).toBeVisible({ timeout: step })
+          // The claim under review: the Mode Access section itself is on screen. Its heading reads
+          // "Workspaces", which is also the label of the `mode` permission card beside it, so the
+          // first run of this group scrolled to the card and photographed a dialog without the
+          // section in frame. The test id is the unambiguous handle.
+          const section = dialog.getByTestId("role-mode-access")
+          await expect(section).toBeVisible({ timeout: step })
+          await expect(
+            section.getByText(copyFor("modeAccess.description"), { exact: true })
+          ).toBeVisible({ timeout: step })
+          await section.scrollIntoViewIfNeeded({ timeout: step })
+          await page.waitForTimeout(400)
+          // The dialog scrolls, so on a 390px screen the submit button starts below the fold. The
+          // picture cannot show that it is reachable, so this asserts it: scroll it into view and
+          // require it to be visible. A modal form whose action cannot be reached is not a
+          // limitation to document, it is a bug.
+          await dialog
+            .getByRole("button", { name: copyFor(submitKey), exact: false })
+            .first()
+            .scrollIntoViewIfNeeded({ timeout: step })
+          await expect(
+            dialog.getByRole("button", { name: copyFor(submitKey), exact: false }).first()
+          ).toBeVisible({ timeout: step })
+          await section.scrollIntoViewIfNeeded({ timeout: step })
+          await page.waitForTimeout(200)
+          const file = `${locale}-${scheme}-${viewportName}-${extra.screen}.png`
+          await page.screenshot({ path: resolve(OUT, file) })
+          const { size } = await stat(resolve(OUT, file))
+          shots.push({
+            file,
+            screen: extra.screen,
+            locale,
+            scheme,
+            viewport: viewportName,
+            bytes: size,
+          })
+          console.log(
+            `captured ${locale} ${scheme} ${viewportName} ${extra.screen} (${size} bytes)`
+          )
+          await dialog
+            .locator('[data-slot="dialog-close"]')
+            .click({ timeout: step })
+          await expect(dialog).toBeHidden({ timeout: step })
+        }
+        await context.close()
+      }
+    }
+  }
+  await writeApiTraffic()
+}
+
+test("capture the tenant app: role editor dialogs", async () => {
+  test.setTimeout(GROUP_TIMEOUT_MS)
+  await mkdir(OUT, { recursive: true })
+  const base = await arrangeBase()
+  const browser = await chromium.launch()
+  await captureRoleDialogs(browser, base)
+  await browser.close()
+  await base.api.dispose()
+})
+
+test("capture the tenant app: POS receipt", async () => {
+  test.setTimeout(GROUP_TIMEOUT_MS)
+  await mkdir(OUT, { recursive: true })
+  const base = await arrangeBase()
+  // The sale is seeded through the API on the fresh organization: the receipt needs a sale, not a
+  // cashier, and the POS screen's own flow is covered by the e2e specs.
+  const sale = await seedCompletedPosSale(
+    base.api,
+    base.account,
+    base.organization.id
+  )
+  const browser = await chromium.launch()
+  await capturePosReceipt(browser, base, sale)
+  await browser.close()
+  await base.api.dispose()
+})
+
+test("capture the tenant app: performance edit dialogs", async () => {
+  test.setTimeout(GROUP_TIMEOUT_MS)
+  await mkdir(OUT, { recursive: true })
+  const base = await arrangeBase()
+  const browser = await chromium.launch()
+  await capturePerformanceEditDialogs(browser, base)
+  await browser.close()
+  await base.api.dispose()
+})
+
+/**
+ * #1353: the named transition actions. A SUBMITTED review's detail
+ * header must offer Mark as reviewed and a DRAFT cycle's detail header
+ * must offer Open cycle — before the fix both moves existed only as
+ * the single unnamed option in the Edit dialog's Status select. The
+ * shot is taken only once that button is visible, so a header without
+ * the action fails instead of photographing the bug.
+ */
+async function capturePerformanceTransitionActions(
+  browser: import("@playwright/test").Browser,
+  base: Base
+) {
+  const { api, account, organization } = base
+  const seed = await seedPerformanceDialogs(api, account, organization.id)
+  const step = STEP_TIMEOUT_MS
+  const screens = [
+    {
+      extra: EXTRA_CAPTURES.performanceReviewDetailTransition,
+      actionKey: "review.transition.markReviewed.submitLabel",
+      open: async (
+        page: import("@playwright/test").Page,
+        _copyFor: (key: string) => string
+      ) => {
+        await page.goto(
+          `${WEB_URL}/organization/${organization.id}/hr/reviews/${seed.reviewId}`,
+          { waitUntil: "load" }
+        )
+      },
+    },
+    {
+      extra: EXTRA_CAPTURES.performanceReviewCycleDetailOpen,
+      actionKey: "reviewCycle.open.submitLabel",
+      open: async (
+        page: import("@playwright/test").Page,
+        copyFor: (key: string) => string
+      ) => {
+        await page.goto(
+          `${WEB_URL}/organization/${organization.id}/hr/reviews`,
+          { waitUntil: "load" }
+        )
+        await page
+          .getByRole("tab", { name: copyFor("list.reviewCycles.title") })
+          .click({ timeout: step })
+        await page
+          .getByText(seed.draftCycleName, { exact: true })
+          .first()
+          .click({ timeout: step })
+      },
+    },
+  ] as const
+  for (const locale of LOCALES) {
+    const copyFor = copyLocale("performance", locale)
+    for (const scheme of SCHEMES) {
+      for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
+        const where = `${locale} ${scheme} ${viewportName}`
+        const context = await browser.newContext({
+          viewport,
+          colorScheme: scheme,
+          reducedMotion: "reduce",
+          locale: locale === "ar" ? "ar" : "en-US",
+        })
+        await context.addInitScript(
+          ({ token, lng }) => {
+            localStorage.setItem("accessToken", token)
+            localStorage.setItem("i18nextLng", lng)
+          },
+          { token: account.accessToken, lng: locale }
+        )
+        const page = await context.newPage()
+        for (const { extra, actionKey, open } of screens) {
+          console.log(`performance transitions ${where}: ${extra.screen}`)
+          await open(page, copyFor)
+          const action = page.getByRole("button", {
+            name: copyFor(actionKey),
+            exact: true,
+          })
+          await expect(action).toBeVisible({ timeout: step })
+          await action.scrollIntoViewIfNeeded({ timeout: step })
+          await page.waitForTimeout(400)
+          const file = `${locale}-${scheme}-${viewportName}-${extra.screen}.png`
+          await page.screenshot({ path: resolve(OUT, file) })
+          const { size } = await stat(resolve(OUT, file))
+          shots.push({
+            file,
+            screen: extra.screen,
+            locale,
+            scheme,
+            viewport: viewportName,
+            bytes: size,
+          })
+          console.log(
+            `captured ${locale} ${scheme} ${viewportName} ${extra.screen} (${size} bytes)`
+          )
+        }
+        await context.close()
+      }
+    }
+  }
+}
+
+test("capture the tenant app: performance transition actions", async () => {
+  test.setTimeout(GROUP_TIMEOUT_MS)
+  await mkdir(OUT, { recursive: true })
+  const base = await arrangeBase()
+  const browser = await chromium.launch()
+  await capturePerformanceTransitionActions(browser, base)
+  await browser.close()
+  await base.api.dispose()
+})
+
+/**
+ * #1425 (#1477): the draft leave-request and expense-claim details. The
+ * fix is the header Submit action on a draft (new on leave detail,
+ * create-or-update on expense detail), so each detail is opened on a
+ * seeded DRAFT record and the shot is only taken once the Draft status
+ * and both Submit and Cancel buttons are visible — a header without the
+ * action fails here instead of photographing the bug. Its own group,
+ * like the performance captures.
+ */
+async function captureDraftSubmitDetails(
+  browser: import("@playwright/test").Browser,
+  base: Base
+) {
+  const { api, account, organization } = base
+  const seed = await seedDraftLeaveAndExpense(api, account, organization.id)
+  const step = STEP_TIMEOUT_MS
+  const screens = [
+    {
+      extra: EXTRA_CAPTURES.leaveRequestDetailDraft,
+      namespace: "leave",
+      draftKey: "labels.requestStatuses.DRAFT",
+      path: `/organization/${organization.id}/hr/leave/${seed.leaveRequestId}`,
+    },
+    {
+      extra: EXTRA_CAPTURES.expenseClaimDetailDraft,
+      namespace: "expenses",
+      draftKey: "labels.claimStatuses.DRAFT",
+      path: `/organization/${organization.id}/hr/expenses/${seed.expenseClaimId}`,
+    },
+  ] as const
+  for (const locale of LOCALES) {
+    for (const scheme of SCHEMES) {
+      for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
+        const where = `${locale} ${scheme} ${viewportName}`
+        const context = await browser.newContext({
+          viewport,
+          colorScheme: scheme,
+          reducedMotion: "reduce",
+          locale: locale === "ar" ? "ar" : "en-US",
+        })
+        await context.addInitScript(
+          ({ token, lng }) => {
+            localStorage.setItem("accessToken", token)
+            localStorage.setItem("i18nextLng", lng)
+          },
+          { token: account.accessToken, lng: locale }
+        )
+        const page = await context.newPage()
+        for (const { extra, namespace, draftKey, path } of screens) {
+          const copyFor = copyLocale(namespace, locale)
+          console.log(`draft submit details ${where}: ${extra.screen}`)
+          await page.goto(`${WEB_URL}${path}`, { waitUntil: "load" })
+          await expect(
+            page.getByText(copyFor(draftKey), { exact: true }).first()
+          ).toBeVisible({ timeout: step })
+          const submit = page.getByRole("button", {
+            name: copyFor("actions.submit"),
+            exact: true,
+          })
+          await expect(submit).toBeVisible({ timeout: step })
+          await expect(
+            page.getByRole("button", {
+              name: copyFor("actions.cancel"),
+              exact: true,
+            })
+          ).toBeVisible({ timeout: step })
+          await submit.scrollIntoViewIfNeeded({ timeout: step })
+          await page.waitForTimeout(400)
+          const file = `${locale}-${scheme}-${viewportName}-${extra.screen}.png`
+          await page.screenshot({ path: resolve(OUT, file) })
+          const { size } = await stat(resolve(OUT, file))
+          shots.push({
+            file,
+            screen: extra.screen,
+            locale,
+            scheme,
+            viewport: viewportName,
+            bytes: size,
+          })
+          console.log(
+            `captured ${locale} ${scheme} ${viewportName} ${extra.screen} (${size} bytes)`
+          )
+        }
+        await context.close()
+      }
+    }
+  }
+}
+
+test("capture the tenant app: draft leave and expense submit actions", async () => {
+  test.setTimeout(GROUP_TIMEOUT_MS)
+  await mkdir(OUT, { recursive: true })
+  const base = await arrangeBase()
+  const browser = await chromium.launch()
+  await captureDraftSubmitDetails(browser, base)
+  await browser.close()
+  await base.api.dispose()
+})
+
+/**
+ * #1478: the New review dialog with the Employee picker open. The field
+ * used to be a plain text input bound to a UUID schema, so a real name
+ * came back "Invalid UUID" and no employee-options request was ever made.
+ * The shot is taken only once the seeded active employee is a visible
+ * option in the open list, so a dialog without a working picker fails
+ * here instead of photographing the bug.
+ */
+async function capturePerformanceReviewCreateDialog(
+  browser: import("@playwright/test").Browser,
+  base: Base
+) {
+  const { api, account, organization } = base
+  const seed = await seedPerformanceDialogs(api, account, organization.id)
+  const step = STEP_TIMEOUT_MS
+  const extra = EXTRA_CAPTURES.performanceReviewCreateDialog
+  for (const locale of LOCALES) {
+    const copyFor = copyLocale("performance", locale)
+    for (const scheme of SCHEMES) {
+      for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
+        const where = `${locale} ${scheme} ${viewportName}`
+        const context = await browser.newContext({
+          viewport,
+          colorScheme: scheme,
+          reducedMotion: "reduce",
+          locale: locale === "ar" ? "ar" : "en-US",
+        })
+        await context.addInitScript(
+          ({ token, lng }) => {
+            localStorage.setItem("accessToken", token)
+            localStorage.setItem("i18nextLng", lng)
+          },
+          { token: account.accessToken, lng: locale }
+        )
+        const page = await context.newPage()
+        console.log(`performance create dialog ${where}: ${extra.screen}`)
+        await page.goto(
+          `${WEB_URL}/organization/${organization.id}/hr/reviews`,
+          { waitUntil: "load" }
+        )
+        await page
+          .getByRole("button", { name: copyFor("actions.create"), exact: true })
+          .first()
+          .click({ timeout: step })
+        const dialog = page.getByRole("dialog")
+        await expect(dialog).toBeVisible({ timeout: step })
+        await expect(
+          dialog.getByText(copyFor("review.create.title"), { exact: true }).first()
+        ).toBeVisible({ timeout: step })
+        await dialog.locator('[id="employeeId"]').click({ timeout: step })
+        await expect(
+          page.getByRole("option", { name: seed.employeeName })
+        ).toBeVisible({ timeout: step })
+        await page.waitForTimeout(400)
+        const file = `${locale}-${scheme}-${viewportName}-${extra.screen}.png`
+        await page.screenshot({ path: resolve(OUT, file) })
+        const { size } = await stat(resolve(OUT, file))
+        shots.push({
+          file,
+          screen: extra.screen,
+          locale,
+          scheme,
+          viewport: viewportName,
+          bytes: size,
+        })
+        console.log(
+          `captured ${locale} ${scheme} ${viewportName} ${extra.screen} (${size} bytes)`
+        )
+        await context.close()
+      }
+    }
+  }
+}
+
+test("capture the tenant app: performance review create dialog", async () => {
+  test.setTimeout(GROUP_TIMEOUT_MS)
+  await mkdir(OUT, { recursive: true })
+  const base = await arrangeBase()
+  const browser = await chromium.launch()
+  await capturePerformanceReviewCreateDialog(browser, base)
+  await browser.close()
+  await base.api.dispose()
+})
+
+/**
+ * #1554: the create paths on the credit-note and customer-payment lists and the
+ * paid-invoice credit reason. Two posted invoices are seeded through the real
+ * API - one still owed, one paid in full through a posted customer payment -
+ * so each picker shot is only taken once the owed invoice is a visible option
+ * and the paid one is not offered, and the detail shot only once the disabled
+ * credit action and its stated reason are on the page. A picker that offered
+ * the paid invoice, or a detail that hid the action, fails here instead of
+ * photographing the bug.
+ */
+async function captureSalesCreditCreatePaths(
+  browser: import("@playwright/test").Browser,
+  base: Base
+) {
+  const { api, account, organization } = base
+  const orgId = organization.id
+  const headers = { authorization: `Bearer ${account.accessToken}` }
+  const post = async (path: string, data: unknown = {}) => {
+    const res = await api.post(`${API_URL}${path}`, { headers, data })
+    if (!res.ok())
+      throw new Error(
+        `capture seed ${path}: ${res.status()} ${await res.text()}`
+      )
+    return (await res.json()).data
+  }
+  const owed = await seedDraftInvoice(api, account, orgId)
+  await post(
+    `/api/salesInvoice/organizations/${orgId}/sales-invoices/${owed.invoiceId}/post`
+  )
+  const paid = await seedDraftInvoice(api, account, orgId)
+  await post(
+    `/api/salesInvoice/organizations/${orgId}/sales-invoices/${paid.invoiceId}/post`
+  )
+  const paidInvoice = await (
+    await api.get(
+      `${API_URL}/api/salesInvoice/organizations/${orgId}/sales-invoices/${paid.invoiceId}`,
+      { headers }
+    )
+  )
+    .json()
+    .then((body) => body.data)
+  const payment = await post(
+    `/api/customerPayment/organizations/${orgId}/customer-payments`,
+    {
+      partyId: paidInvoice.partyId,
+      paymentDate: new Date().toISOString().slice(0, 10),
+      method: "cash",
+      allocations: [
+        {
+          salesInvoiceId: paid.invoiceId,
+          amountMinor: paidInvoice.outstandingAmount,
+        },
+      ],
+    }
+  )
+  await post(
+    `/api/customerPayment/organizations/${orgId}/customer-payments/${payment.id}/post`
+  )
+  const step = STEP_TIMEOUT_MS
+  const pickers = [
+    {
+      extra: EXTRA_CAPTURES.salesCreditNoteInvoicePicker,
+      namespace: "sales-credit-note",
+      path: `/organization/${orgId}/sales-credit-notes`,
+    },
+    {
+      extra: EXTRA_CAPTURES.customerPaymentInvoicePicker,
+      namespace: "customer-payment",
+      path: `/organization/${orgId}/customer-payments`,
+    },
+  ] as const
+  for (const locale of LOCALES) {
+    for (const scheme of SCHEMES) {
+      for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
+        const where = `${locale} ${scheme} ${viewportName}`
+        const context = await browser.newContext({
+          viewport,
+          colorScheme: scheme,
+          reducedMotion: "reduce",
+          locale: locale === "ar" ? "ar" : "en-US",
+        })
+        await context.addInitScript(
+          ({ token, lng }) => {
+            localStorage.setItem("accessToken", token)
+            localStorage.setItem("i18nextLng", lng)
+          },
+          { token: account.accessToken, lng: locale }
+        )
+        const page = await context.newPage()
+        const shoot = async (screen: string) => {
+          await page.waitForTimeout(400)
+          const file = `${locale}-${scheme}-${viewportName}-${screen}.png`
+          await page.screenshot({ path: resolve(OUT, file) })
+          const { size } = await stat(resolve(OUT, file))
+          shots.push({
+            file,
+            screen,
+            locale,
+            scheme,
+            viewport: viewportName,
+            bytes: size,
+          })
+          console.log(`captured ${where} ${screen} (${size} bytes)`)
+        }
+        for (const { extra, namespace, path } of pickers) {
+          const copyFor = copyLocale(namespace, locale)
+          console.log(`sales credit create paths ${where}: ${extra.screen}`)
+          await page.goto(`${WEB_URL}${path}`, { waitUntil: "load" })
+          await page
+            .getByRole("button", {
+              name: copyFor("ui.dialog.open"),
+              exact: true,
+            })
+            .first()
+            .click({ timeout: step })
+          const dialog = page.getByRole("dialog")
+          await expect(dialog).toBeVisible({ timeout: step })
+          await expect(
+            dialog
+              .getByText(copyFor("ui.pick.description"), { exact: true })
+              .first()
+          ).toBeVisible({ timeout: step })
+          await expect(
+            dialog.getByText(owed.invoiceNumber).first()
+          ).toBeVisible({
+            timeout: step,
+          })
+          await expect(dialog.getByText(paid.invoiceNumber)).toHaveCount(0)
+          await shoot(extra.screen)
+        }
+        const creditCopy = copyLocale("sales-credit-note", locale)
+        console.log(
+          `sales credit create paths ${where}: ${EXTRA_CAPTURES.salesInvoiceDetailPaid.screen}`
+        )
+        await page.goto(
+          `${WEB_URL}/organization/${orgId}/sales-invoices/${paid.invoiceId}`,
+          { waitUntil: "load" }
+        )
+        await expect(
+          page
+            .getByText(creditCopy("ui.dialog.paidReason"), { exact: true })
+            .first()
+        ).toBeVisible({ timeout: step })
+        await expect(
+          page.getByRole("button", {
+            name: creditCopy("ui.dialog.open"),
+            exact: true,
+          })
+        ).toBeDisabled({ timeout: step })
+        await shoot(EXTRA_CAPTURES.salesInvoiceDetailPaid.screen)
+        await context.close()
+      }
+    }
+  }
+}
+
+test("capture the tenant app: sales credit create paths", async () => {
+  test.setTimeout(GROUP_TIMEOUT_MS)
+  await mkdir(OUT, { recursive: true })
+  const base = await arrangeBase()
+  const browser = await chromium.launch()
+  await captureSalesCreditCreatePaths(browser, base)
+  await browser.close()
+  await base.api.dispose()
+})
+
+/**
+ * Last, so it lists whatever the groups above actually produced. A group that failed names itself
+ * in the run; the index then shows which images are missing instead of implying a complete set.
+ */
+test("write the capture index", async () => {
+  await mkdir(OUT, { recursive: true })
+  // Both halves of the manifest are read off the disk, not off what the groups reported: a file is
+  // the only proof a shot happened, and a group that died mid-way can have reported less than it
+  // wrote or the other way round.
+  const present = (await readdir(OUT)).filter((file) => file.endsWith(".png"))
+  const missing = expectedFiles.filter((file) => !present.includes(file))
+  // A file on disk the expected set does not name is a capture somebody added without declaring
+  // it. Without this the index would quietly ignore it.
+  const unexpected = present.filter((file) => !expectedFiles.includes(file))
   const lines = [
     "# Tenant app captures",
     "",
     "Generated by `.github/workflows/captures.yml` (see `docs/ops/ui-captures.md`).",
     "Open the artifact, look at every image, then link it from the PR.",
     "",
+    `Expected ${expectedFiles.length} images, on disk ${present.length}, reported by the groups ${shots.length}.`,
+    "",
+    ...(missing.length
+      ? [
+          `## Missing (${missing.length})`,
+          "",
+          "A group failed or timed out before these were taken. The run names the group; this list",
+          "says what the artifact is short of, so a smaller set is never read as a complete one.",
+          "",
+          ...missing.map((file) => `- \`${file}\``),
+          "",
+        ]
+      : []),
+    ...(unexpected.length
+      ? [
+          `## Unexpected (${unexpected.length})`,
+          "",
+          "These files are in the artifact but no declared capture produces them. Declare the",
+          "picture in SCREENS or EXTRA_CAPTURES, or delete it.",
+          "",
+          ...unexpected.map((file) => `- \`${file}\``),
+          "",
+        ]
+      : []),
     "| screen | locale | scheme | viewport | file |",
     "| --- | --- | --- | --- | --- |",
     ...shots.map(
-      (s) => `| ${s.screen} | ${s.locale} | ${s.scheme} | ${s.viewport} | \`${s.file}\` |`
+      (s) =>
+        `| ${s.screen} | ${s.locale} | ${s.scheme} | ${s.viewport} | \`${s.file}\` |`
     ),
     "",
   ]
   await writeFile(resolve(OUT, "index.md"), lines.join("\n"), "utf8")
+  // Written before the assertions, so the artifact carries both lists even when this fails.
+  expect(
+    missing,
+    `the artifact is missing ${missing.length} of ${expectedFiles.length} images`
+  ).toEqual([])
+  expect(
+    unexpected,
+    `the artifact holds ${unexpected.length} images no declared capture produces`
+  ).toEqual([])
 })

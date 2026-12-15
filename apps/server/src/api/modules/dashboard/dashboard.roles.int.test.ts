@@ -18,6 +18,8 @@ import {
   organizationUsers,
   rolePermissions,
   roles,
+  salesInvoices,
+  salesOrders,
 } from "@avuny/db"
 import {
   createTestApp,
@@ -181,6 +183,110 @@ describe("dashboard role matrix (integration)", { timeout: 120_000 }, () => {
       403,
       RoleErrorCode.ROLE_PERMISSION_DENIED
     )
+  })
+
+  it("hides money figures inside document widgets from a Viewer, but shows them with the grant (#1224)", async () => {
+    const { owner, org } = await createUserWithOrganization(t.app)
+    await enable(org.id, "accounting")
+    await enable(org.id, "sales")
+    await enable(org.id, "purchasing")
+    await recomputeEntitlements(db, org.id, { cause: "dashboard_test" })
+    const base = `/dashboard/organizations/${org.id}`
+
+    const customer = expectOk(
+      await owner.api.post<{ id: string }>(
+        `/party/organizations/${org.id}/parties`,
+        {
+          json: {
+            partyType: "ORGANIZATION",
+            displayName: "Redaction Customer",
+            legalName: "Redaction Customer Ltd",
+            roles: ["CUSTOMER"],
+          },
+        }
+      ),
+      201
+    )
+    const [order] = await db
+      .insert(salesOrders)
+      .values({
+        orgId: org.id,
+        number: "SO-000001",
+        partyId: customer.id,
+        orderDate: "2020-01-01",
+        currency: org.defaultCurrency,
+      })
+      .returning()
+    // One posted invoice, long past due, so it is both the newest activity row and an
+    // overdue-receivables attention row. Direct insert, same shape as the W14 test.
+    await db.insert(salesInvoices).values({
+      orgId: org.id,
+      number: "INV-000001",
+      salesOrderId: order!.id,
+      partyId: customer.id,
+      customerNameSnapshot: "Redaction Customer Ltd",
+      invoiceDate: "2020-01-01",
+      dueDate: "2020-01-01",
+      currency: org.defaultCurrency,
+      subtotalAmount: 1000,
+      taxAmount: 100,
+      totalAmount: 1100,
+      status: "POSTED",
+      postedAt: new Date(Date.UTC(2020, 0, 1, 10, 1)),
+    })
+
+    type AttentionRows = { rows: { key: string; count: number; amount?: string; currency?: string }[] }
+    type ActivityRows = {
+      rows: { type: string; number: string; amount: string | null; currency: string | null }[]
+    }
+    const widgetRows = async <T>(u: { api: typeof owner.api }, id: string): Promise<T[]> => {
+      const widget = expectOk(
+        await u.api.get<{ id: string; scope: "organization"; data: { rows: T[] } }>(
+          `${base}/widgets/${id}`
+        ),
+        200
+      )
+      return widget.data.rows
+    }
+
+    // Viewer (#1182 shape): allow("*", "read") covers every document read, but read_financial
+    // is its own action, so the widgets stay in the layout while every money figure is gone.
+    const viewer = await member(org.id, [{ resource: "*", action: "read" }])
+    const viewerIds = expectOk(
+      await viewer.api.get<DashboardLayout>(`${base}/layout`),
+      200
+    ).widgets.map((w) => w.id)
+    expect(viewerIds).toContain("attention")
+    expect(viewerIds).toContain("recent_activity")
+
+    const viewerActivity = await widgetRows<ActivityRows["rows"][number]>(viewer, "recent_activity")
+    const viewerInvoice = viewerActivity.find((r) => r.number === "INV-000001")
+    expect(viewerInvoice).toBeDefined()
+    expect(viewerInvoice!.amount).toBeNull()
+    expect(viewerInvoice!.currency).toBeNull()
+    expect(viewerActivity.every((r) => r.amount === null)).toBe(true)
+
+    const viewerAttention = await widgetRows<AttentionRows["rows"][number]>(viewer, "attention")
+    expect(viewerAttention.every((r) => r.amount === undefined)).toBe(true)
+    expect(viewerAttention.every((r) => r.currency === undefined)).toBe(true)
+
+    // The same documents with the financial grant: the amounts are there, which also proves
+    // the arrange produced the overdue row instead of the assertions passing vacuously.
+    const granted = await member(org.id, [
+      { key: "read:sales-invoice" },
+      { key: "read_financial:accounting" },
+    ])
+    const grantedActivity = await widgetRows<ActivityRows["rows"][number]>(granted, "recent_activity")
+    expect(grantedActivity.find((r) => r.number === "INV-000001")).toMatchObject({
+      amount: "1100",
+      currency: org.defaultCurrency,
+    })
+    const grantedAttention = await widgetRows<AttentionRows["rows"][number]>(granted, "attention")
+    expect(grantedAttention.find((r) => r.key === "overdue_receivables")).toMatchObject({
+      count: 1,
+      amount: "1100",
+      currency: org.defaultCurrency,
+    })
   })
 
   it("keeps a member of one organization out of another, whatever their role there", async () => {

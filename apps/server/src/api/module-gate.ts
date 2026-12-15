@@ -7,6 +7,7 @@ import {
 import type { MiddlewareHandler } from "hono"
 
 import { db } from "./db.js"
+import { entitlementRefusalMessage } from "./entitlement-refusal.js"
 
 /**
  * API module gate (FEATURES-SPEC section 9, R9, R10). One line per route group: the route prefix and
@@ -26,7 +27,7 @@ export const MODULE_ROUTE_GROUPS: Readonly<
   assemblyCostType: ["inventory"],
   attendance: ["hr_attendance"],
   assemblyOrder: ["inventory"],
-  attachment: ["sales", "purchasing", "inventory"],
+  attachment: ["sales", "purchasing", "inventory", "hr_training"],
   batch: ["inventory_advanced"],
   campaign: ["crm"],
   billOfMaterials: ["inventory"],
@@ -36,6 +37,8 @@ export const MODULE_ROUTE_GROUPS: Readonly<
   expenses: ["hr_expenses"],
   inventoryAdjustment: ["inventory"],
   leave: ["hr_leave"],
+  onboarding: ["hr_onboarding"],
+  performance: ["hr_performance"],
   inventoryCosting: ["inventory_costing"],
   inventoryTransfer: ["inventory_advanced"],
   item: ["inventory"],
@@ -50,6 +53,9 @@ export const MODULE_ROUTE_GROUPS: Readonly<
   purchaseReceipt: ["purchasing"],
   purchaseReturn: ["purchasing"],
   purchaseShipment: ["purchasing"],
+  recruitment: ["hr_recruitment"],
+  reports: ["hr_reports"],
+  training: ["hr_training"],
   salesCreditNote: ["sales"],
   salesDelivery: ["sales"],
   salesInvoice: ["sales"],
@@ -78,7 +84,7 @@ export const MODULE_ROUTE_GROUPS: Readonly<
  */
 export const SHARED_ROUTE_GROUPS: Readonly<Record<string, string>> = {
   attachment:
-    "Attachments hang off any parent document, so the file routes are shared by sales, purchasing and inventory. The parent route already enforced its own suite.",
+    "Attachments hang off any parent document, so the file routes are shared by sales, purchasing, inventory and hr_training (certification documents, #475 D-TRN-7). The parent route already enforced its own suite; the attachment service checks the target permission before existence. HR expense-claim and applicant targets predate this entry and still rely on a sales/purchasing/inventory module being effective — adding hr_expenses/hr_recruitment here is flagged for the coordinator, not silently widened.",
   dataExchange:
     "The import/export job routes serve every entity and the entity is in the request body, not the path, so any of inventory, sales, purchasing or accounting may use the surface. The data-exchange service checks the entity's own suite with `isModuleEnabled` before it creates an import job, an export or a sync export, and leaves out package entities of a suite that is off (issue #725).",
   party:
@@ -90,6 +96,33 @@ export const SHARED_ROUTE_GROUPS: Readonly<Record<string, string>> = {
 }
 
 const ORG_PATH = /\/organizations\/([0-9a-f-]{36})(?:\/|$)/i
+
+// Unanchored at the start like ORG_PATH and the access-gate matchers: `c.req.path` carries the
+// `/api` base path, so the accounting segment is matched at a path-segment boundary, not at ^.
+const JOURNAL_READ_PATH =
+  /(?:^|\/)accounting\/organizations\/[0-9a-f-]{36}\/journal-entries(?:\/[0-9a-f-]{36})?$/i
+
+/**
+ * #1151: manual journals keep posting while the accounting module is off (the module switch gates
+ * screens only), so the two journal reads stay reachable with the module off or no screen can show
+ * what was posted. GET only, on the list and detail paths only: create (POST), update (PATCH),
+ * delete (DELETE) and post/reverse (POST) share these paths and stay gated. The routes' own
+ * `requirePermission("read:accounting")` still runs, so a non-holder is refused with
+ * ROLE_PERMISSION_DENIED, never an empty list. Posting is unchanged.
+ */
+export const isJournalReadExempt = (method: string, path: string): boolean =>
+  method === "GET" && JOURNAL_READ_PATH.test(path)
+
+/**
+ * Per-group gate exemptions (#1151). A group with no entry behaves exactly as before; an exemption
+ * lets one named read through the gate and nothing else — the route's own auth and permission
+ * checks still run.
+ */
+export const MODULE_GATE_EXEMPTIONS: Readonly<
+  Record<string, (method: string, path: string) => boolean>
+> = {
+  accounting: isJournalReadExempt,
+}
 
 /**
  * Is one product module effective for an organization? Exported so a service can enforce the suite
@@ -118,7 +151,10 @@ export function moduleNotEnabled(c: {
       success: false as const,
       type: "domain",
       code: EntitlementErrorCode.MODULE_NOT_ENABLED,
-      message: "This module is not enabled for this organization.",
+      message: entitlementRefusalMessage(
+        EntitlementErrorCode.MODULE_NOT_ENABLED,
+        "This module is not enabled for this organization."
+      ),
     },
     403
   )
@@ -132,11 +168,13 @@ export function moduleNotEnabled(c: {
  */
 export function createModuleGate(
   modules: readonly ProductModuleKey[],
-  port: EntitlementPort = createEntitlementPort(db)
+  port: EntitlementPort = createEntitlementPort(db),
+  isExempt?: (method: string, path: string) => boolean
 ): MiddlewareHandler {
   return async (c, next) => {
     const orgId = ORG_PATH.exec(c.req.path)?.[1]
     if (!orgId) return next()
+    if (isExempt?.(c.req.method, c.req.path)) return next()
     for (const key of modules) {
       if (await isModuleEnabled(orgId, key, port)) return next()
     }

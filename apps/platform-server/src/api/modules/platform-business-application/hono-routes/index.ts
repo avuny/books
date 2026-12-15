@@ -617,6 +617,34 @@ export const createPlatformBusinessApplicationRoutes = ({
     })
   })
 
+  const revert = createRoute({
+    method: "post",
+    path: "/platform-business-applications/{applicationId}/versions/{versionId}/revert",
+    operationId: "platformBaRevertVersion",
+    tags,
+    summary:
+      "Clone an earlier published version into a new draft to publish next (SPEC 6.3)",
+    middleware: need("publish:platform-business-application"),
+    request: { params: verP, body: body(PlatformBaPublishSchema) },
+    responses: { ...base, 200: jsonOk("Draft restored from the chosen version", VerSummary) },
+  })
+  router.use(honoPath(revert.path), requireAuth)
+  router.openapi(revert, async (c) => {
+    const p = c.req.valid("param")
+    return handleResult({
+      c,
+      result: await svc.revertVersion(
+        db,
+        c.get("platformAdmin"),
+        p.applicationId,
+        p.versionId,
+        c.req.valid("json"),
+        getRequestContext(c)
+      ),
+      ...opts,
+    })
+  })
+
   /* ---------- organization assignments (#734) ---------- */
   const orgP = z.object({ organizationId: z.string().uuid() })
   const orgAppP = orgP.extend({ applicationId: z.string().uuid() })

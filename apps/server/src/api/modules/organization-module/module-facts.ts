@@ -5,6 +5,10 @@ import type {
 import type { ProductModuleKey } from "@avuny/contracts/modules"
 import type { DB, Tx } from "@avuny/db"
 import { CAPTURE_MODULE_FACTS } from "./module-facts.capture.js"
+import { onboardingModuleFacts } from "../onboarding/onboarding.module-facts.js"
+import { performanceModuleFacts } from "../performance/performance.module-facts.js"
+import { trainingModuleFacts } from "../training/training.module-facts.js"
+import { reportsModuleFacts } from "../reports/reports.module-facts.js"
 
 /**
  * Facts a module reports before it may be switched off (#979), one entry per module key, supplied by
@@ -20,7 +24,37 @@ export type ModuleFactsFn = (
   orgId: string
 ) => Promise<ModuleInUseBlocker[]>
 
-export const MODULE_FACTS: Partial<Record<ProductModuleKey, ModuleFactsFn>> = {}
+export const MODULE_FACTS: Partial<Record<ProductModuleKey, ModuleFactsFn>> = {
+  // hr_onboarding (D-ONB-15, #473): open checklist instances and draft
+  // or reviewed final settlements block switching the module off. The
+  // first registered entry: recruitment's `canDisableRecruitment`
+  // exists but is not registered yet (its PROGRESS records the wiring
+  // as open, #979 owns the machinery); the pattern here is the one
+  // `module-switch.ts` documents — each module registers its own facts
+  // in the PR that adds them, because what counts as "in use" is a
+  // product rule per module.
+  hr_onboarding: onboardingModuleFacts,
+  // hr_performance (D-PERF-11, #474): draft goals, open review
+  // cycles, non-CLOSED reviews and invited feedback requests block
+  // switching the module off; closed cycles and closed reviews are
+  // read-only history and never block. Both halves land together —
+  // `canDisablePerformance` in the performance module AND this entry —
+  // because recruitment's unregistered `canDisableRecruitment` is the
+  // precedent for how easily the second half is dropped.
+  hr_performance: performanceModuleFacts,
+  // hr_training (D-TRN-12, #475): future DRAFT/SCHEDULED sessions,
+  // ENROLLED enrollments on future sessions and pending certification
+  // reminders block switching the module off; closed/history states
+  // never block. Both halves land together — `canDisableTraining` in
+  // the training module AND this entry.
+  hr_training: trainingModuleFacts,
+  // hr_reports (D-REP-14, #476): read-only over other modules' data,
+  // no drafts or pending approvals, and snapshot history never
+  // blocks — the facts are always empty, so switching off is the
+  // plain switch. Both halves land together —
+  // `canDisableReports` in the reports module AND this entry.
+  hr_reports: reportsModuleFacts,
+}
 
 /**
  * The capture harness's flag, default-deny: the fixture exists only in an environment that says by

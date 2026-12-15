@@ -2,6 +2,8 @@
 
 > **Version**: 1.0 · 2026-11-25
 > **Estimated effort**: 8–12 weeks (1 developer) or 4–6 weeks (2 developers in parallel after Phase 1)
+>
+> **Free tier, superseded 2026-12-08.** Rows below that describe a Free tier, free-plan limits or a free signup were written when Free was the entry tier. There is no free tier: a new organization starts on a trial of the plan the platform admin configures, and the seeded `free` row is retired in place ([APP-TYPES-MODES-PLANS section 6](../architecture/APP-TYPES-MODES-PLANS.md), [#1096](https://github.com/avuny/books/issues/1096)). Each affected row is marked in place. They are kept as the plan's history, not as instructions.
 
 ---
 
@@ -148,7 +150,7 @@ Phase 1: Contracts & DB        ─── foundation for everything
 | `feature-gate.service.spec.ts` | Tests for every feature key × plan combination |
 | Limit check tests | Tests with mocked counts at boundary (under/at/over limit) |
 | Addon effect tests | Adding an addon increases the effective limit |
-| Free plan tests | Org with no subscription gets Free plan limits |
+| Free plan tests | Org with no subscription gets Free plan limits — superseded 2026-12-08: no free tier (#1096) |
 | Cache tests | Invalidation works, TTL expires correctly |
 
 ### 2.5 Gate: Phase 2 Complete
@@ -267,9 +269,9 @@ For **each** module listed below, the work is:
 ### 4.2 Integration Tests
 | Task | Done when |
 |------|-----------|
-| Integration test: free plan limits | Create org → try to exceed free limits → get `*_LIMIT_REACHED` errors |
+| Integration test: free plan limits | Create org → try to exceed free limits → get `*_LIMIT_REACHED` errors — superseded 2026-12-08: no free tier (#1096) |
 | Integration test: upgrade unlocks limits | Subscribe to Starter → limits increase → can create more resources |
-| Integration test: feature gate | Free plan → `customRoles` blocked; Pro plan → `customRoles` allowed |
+| Integration test: feature gate | Free plan → `customRoles` blocked; Pro plan → `customRoles` allowed — superseded 2026-12-08: no free tier (#1096) |
 | Run all existing integration tests | No regressions |
 
 ### 4.3 Regenerate API Client
@@ -356,7 +358,7 @@ For **each** module listed below, the work is:
 ### 5.6 Feature Gate Integration in Existing Pages
 | Task | Done when |
 |------|-----------|
-| Wrap "Create custom role" button in `<PlanGate feature="customRoles">` | Shows upgrade prompt on Free/Starter |
+| Wrap "Create custom role" button in `<PlanGate feature="customRoles">` | Shows upgrade prompt on Free/Starter — superseded 2026-12-08: no free tier (#1096) |
 | Add `<LimitGuard limitKey="maxItems">` to item create button | Disabled at limit with tooltip |
 | Add `<LimitGuard>` to warehouse, party, unit-collection create buttons | Same pattern |
 | Add `<LimitWarningBanner>` to item list, warehouse list, member list | Warning at >80% |
@@ -378,7 +380,7 @@ For **each** module listed below, the work is:
 ### 5.9 Gate: Phase 5 Complete
 - [ ] All pages render correctly in English and Arabic
 - [ ] Upgrade flow works end-to-end (Stripe test mode)
-- [ ] Feature gates show upgrade prompts for Free plan users
+- [ ] Feature gates show upgrade prompts for users whose plan lacks the feature (was: "for Free plan users" — superseded 2026-12-08: no free tier (#1096))
 - [ ] Limit guards disable buttons at limits
 - [ ] `pnpm typecheck` passes
 - [ ] Web unit tests pass
@@ -403,7 +405,7 @@ For **each** module listed below, the work is:
 ### 6.2 End-to-End Tests (Browser)
 | Task | Done when |
 |------|-----------|
-| Sign up → create org → see free plan limits | Full onboarding flow |
+| Sign up → create org → see free plan limits | Full onboarding flow — superseded 2026-12-08: no free tier (#1096) |
 | Upgrade to Starter (Stripe test card) | Payment, subscription activation, limits increase |
 | Hit a limit → see upgrade prompt | Create items until limit → button disabled → upgrade → continue |
 | Downgrade flow | Downgrade → warning → confirm → limits reduce at period end |
@@ -424,14 +426,14 @@ For **each** module listed below, the work is:
 | Webhook out-of-order delivery | Events processed correctly regardless of order |
 | Stripe downtime handling | Graceful fallback when Stripe API is unavailable |
 | Concurrent subscription changes | Race condition protection (DB locks) |
-| Free plan → enterprise custom limits | Manual override applied correctly |
+| Free plan → enterprise custom limits | Manual override applied correctly (the override still applies; the Free starting point does not — superseded 2026-12-08: no free tier (#1096)) |
 | Org with data above new limit after downgrade | Grace period enforced, data preserved |
 
 ### 6.5 Production Prep
 | Task | Done when |
 |------|-----------|
 | Switch Stripe to live mode | Live keys configured, products/prices created |
-| Migrate existing orgs to Free plan | All existing orgs have Free plan features/limits |
+| Migrate existing orgs to Free plan | All existing orgs have Free plan features/limits — does not happen: organizations already on Free are not moved off it, and nothing is deleted (#1096) |
 | Pricing page SEO | Meta tags, structured data |
 | Monitoring alerts | Alert on payment failures, webhook errors |
 | Documentation | API docs for plan/subscription endpoints |

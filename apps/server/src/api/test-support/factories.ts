@@ -335,6 +335,127 @@ export async function disableHrSelfService(orgId: string): Promise<void> {
 }
 
 /**
+ * Enables the `hr_recruitment` product module for one organization in
+ * the test DB (HR 08, #472). Fresh orgs have it locked, so recruitment
+ * writes return 403 HR_RECRUITMENT_MODULE_DISABLED until it is enabled.
+ */
+export async function enableHrRecruitment(orgId: string): Promise<void> {
+  await setModuleOverride(
+    orgId,
+    "module.hr_recruitment",
+    true,
+    "integration test: enable hr_recruitment for recruitment tests"
+  )
+}
+
+/** Disables the `hr_recruitment` product module for one organization. */
+export async function disableHrRecruitment(orgId: string): Promise<void> {
+  await setModuleOverride(
+    orgId,
+    "module.hr_recruitment",
+    false,
+    "integration test: disable hr_recruitment for recruitment tests"
+  )
+}
+
+/**
+ * Enables the `hr_onboarding` product module for one organization in
+ * the test DB (HR 09, #473). Fresh orgs have it locked, so onboarding
+ * writes return 403 HR_ONBOARDING_MODULE_DISABLED until it is enabled.
+ */
+export async function enableHrOnboarding(orgId: string): Promise<void> {
+  await setModuleOverride(
+    orgId,
+    "module.hr_onboarding",
+    true,
+    "integration test: enable hr_onboarding for onboarding tests"
+  )
+}
+
+/** Disables the `hr_onboarding` product module for one organization. */
+export async function disableHrOnboarding(orgId: string): Promise<void> {
+  await setModuleOverride(
+    orgId,
+    "module.hr_onboarding",
+    false,
+    "integration test: disable hr_onboarding for onboarding tests"
+  )
+}
+
+/**
+ * Enables the `hr_performance` product module for one organization in
+ * the test DB (HR 10, #474). Fresh orgs have it locked, so performance
+ * writes return 403 HR_PERFORMANCE_MODULE_DISABLED until it is enabled.
+ */
+export async function enableHrPerformance(orgId: string): Promise<void> {
+  await setModuleOverride(
+    orgId,
+    "module.hr_performance",
+    true,
+    "integration test: enable hr_performance for performance tests"
+  )
+}
+
+/** Disables the `hr_performance` product module for one organization. */
+export async function disableHrPerformance(orgId: string): Promise<void> {
+  await setModuleOverride(
+    orgId,
+    "module.hr_performance",
+    false,
+    "integration test: disable hr_performance for performance tests"
+  )
+}
+
+/**
+ * Enables the `hr_training` product module for one organization in
+ * the test DB (HR 11, #475). Fresh orgs have it locked, so training
+ * writes return 403 HR_TRAINING_MODULE_DISABLED until it is enabled.
+ */
+export async function enableHrTraining(orgId: string): Promise<void> {
+  await setModuleOverride(
+    orgId,
+    "module.hr_training",
+    true,
+    "integration test: enable hr_training for training tests"
+  )
+}
+
+/** Disables the `hr_training` product module for one organization. */
+export async function disableHrTraining(orgId: string): Promise<void> {
+  await setModuleOverride(
+    orgId,
+    "module.hr_training",
+    false,
+    "integration test: disable hr_training for training tests"
+  )
+}
+
+/**
+ * Enables the `hr_reports` product module for one organization in
+ * the test DB (HR 14, #476). Fresh orgs have it locked, so report
+ * reads return 403 HR_REPORT_MODULE_DISABLED until it is enabled.
+ * Depends on hr_core; enable that first (enableHrCore).
+ */
+export async function enableHrReports(orgId: string): Promise<void> {
+  await setModuleOverride(
+    orgId,
+    "module.hr_reports",
+    true,
+    "integration test: enable hr_reports for reports tests"
+  )
+}
+
+/** Disables the `hr_reports` product module for one organization. */
+export async function disableHrReports(orgId: string): Promise<void> {
+  await setModuleOverride(
+    orgId,
+    "module.hr_reports",
+    false,
+    "integration test: disable hr_reports for reports tests"
+  )
+}
+
+/**
  * Enables the `accounting` product module for one organization in the
  * test DB. Fresh orgs have it locked; expense approvals, reimbursements,
  * advance gives/settles/recovers and loan disbursements check the

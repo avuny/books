@@ -9,6 +9,8 @@ type ApiErrorStateProps = {
   /** Refetch the failed query. Offered for failures, not for a 403. */
   onRetry: () => void
   testId?: string
+  /** `panel` for the empty slot, `banner` for the strip above rows that stayed (#1282). */
+  variant?: "panel" | "banner"
 }
 
 const statusOf = (error: unknown): number | undefined => {
@@ -24,7 +26,12 @@ const statusOf = (error: unknown): number | undefined => {
  * the request failed and offers a retry, a refusal says access is refused and names the
  * server's reason when it sent one. Neither may ever read as "there is nothing here".
  */
-export function ApiErrorState({ error, onRetry, testId }: ApiErrorStateProps) {
+export function ApiErrorState({
+  error,
+  onRetry,
+  testId,
+  variant,
+}: ApiErrorStateProps) {
   const { t } = useTranslation("common")
   const detail = parseApiError(error).message
 
@@ -34,6 +41,7 @@ export function ApiErrorState({ error, onRetry, testId }: ApiErrorStateProps) {
       onRetry={onRetry}
       detail={detail}
       testId={testId}
+      variant={variant}
       copy={{
         failedTitle: t("queryError.failed.title"),
         failedDescription: t("queryError.failed.description"),

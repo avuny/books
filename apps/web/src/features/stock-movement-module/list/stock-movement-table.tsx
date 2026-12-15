@@ -21,6 +21,8 @@ export interface StockMovementTableProps {
   error?: boolean
   /** Rendered instead of `emptyState` when `error` is set. */
   errorState?: React.ReactNode
+  /** Rendered above rows that stayed on screen when a refetch failed (#1282). */
+  staleErrorState?: React.ReactNode
   hideItemColumn?: boolean
   displayUnit?: DisplayUnitOption | null
   copy: {
@@ -48,6 +50,7 @@ export function StockMovementTable({
   isLoading = false,
   error = false,
   errorState,
+  staleErrorState,
   hideItemColumn = false,
   displayUnit,
   copy,
@@ -105,6 +108,7 @@ export function StockMovementTable({
         isLoading={isLoading}
         error={error}
         errorState={errorState}
+        staleErrorState={staleErrorState}
         emptyState={
           <div className="flex flex-col items-center justify-center p-12 text-center">
             <p className="text-sm font-medium text-foreground">{copy.empty}</p>

@@ -148,9 +148,13 @@ export function createSidebarService({
       return row ? [{ heading, option, row }] : []
     })
 
+    // One permission resolution for the whole request (#1442): the gate reads the caller's
+    // effective permissions once and answers every candidate option from that, instead of
+    // asking the database once per option.
     const subject = { userId, orgId }
-    const allowed = await Promise.all(
-      candidates.map(({ option }) => gate.hasAny(subject, option.permissionKeys))
+    const allowed = await gate.filterAllowed(
+      subject,
+      candidates.map(({ option }) => option.permissionKeys)
     )
 
     // Module states are read once, and only when a candidate option requires them.

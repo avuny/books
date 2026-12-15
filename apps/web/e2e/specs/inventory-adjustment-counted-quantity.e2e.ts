@@ -12,10 +12,13 @@ import { call, seedCatalog } from "../support/sales.ts"
  * form used to read the typed number as a quantity to remove instead, so an operator who counted 70
  * against a stock of 100 posted a count of 30 and removed 70.
  *
- * This drives the real form and then reads the record and the stock back through the API, because
- * the defect was in the payload the form builds: a unit test of the form would not run in CI (#1181).
+ * This drives the real form, saves the draft, then confirms it through the detail screen the way a
+ * person does and reads the record and the stock back through the API, because the defect was in
+ * the payload the form builds: a unit test of the form would not run in CI (#1181). Confirming
+ * through the browser is also the gap #855 records: the confirm button was only ever hovered.
  */
 const t = copy("inventory-adjustment")
+const itemT = copy("item")
 
 interface AdjustmentDetail {
   id: string
@@ -62,7 +65,8 @@ test("a typed count is stored as the counted quantity, not as a quantity to remo
     `/warehouse/organizations/${org.id}/warehouses`
   )
   const warehouse = warehouses.items.find((w) => w.id === catalog.warehouseId)
-  if (!warehouse) throw new Error("the seeded warehouse is not in the warehouse list")
+  if (!warehouse)
+    throw new Error("the seeded warehouse is not in the warehouse list")
 
   const itemName = `Adjusted widget ${uniqueId()}`
   const item = await call<{ id: string }>(
@@ -214,12 +218,44 @@ test("a typed count is stored as the counted quantity, not as a quantity to remo
   expect(Number(line.systemQuantityBase)).toBe(50)
   expect(Number(line.quantityDeltaBase)).toBe(-20)
 
-  await call(
-    page.request,
-    account,
-    "POST",
-    `${orgPath}/inventory-adjustments/${created.id}/confirm`
-  )
+  // #855: confirm through the browser, not through the API. Until this, the suite hovered the
+  // confirm button (#774) and never pressed it, and this spec posted the movement with a request.
+  // What a person does: open the draft, press Confirm, answer the dialog, and read the result.
+  await page.goto(`/organization/${org.id}/inventory-adjustments/${created.id}`)
+
+  // The action toolbar only renders on a draft, so its Confirm button is the proof that the record
+  // is still one. The status badge alone would not do: the progress stepper prints every status
+  // label on the same screen.
+  const confirmAction = page.getByRole("button", {
+    name: t("actions.confirm"),
+    exact: true,
+  })
+  await expect(confirmAction).toBeVisible()
+  await confirmAction.click()
+
+  const confirmDialog = page.getByRole("alertdialog")
+  await expect(confirmDialog).toBeVisible()
+  await confirmDialog
+    .getByRole("button", { name: t("actions.confirm"), exact: true })
+    .click()
+  await expect(confirmDialog).toBeHidden()
+
+  // No longer a draft: the toolbar is gone and the audit line the confirmed record carries is on
+  // the screen.
+  await expect(confirmAction).toHaveCount(0)
+  await expect(
+    page.getByText(t("details.confirmedAt"), { exact: true })
+  ).toBeVisible()
+
+  // What the shelf holds now, on the screen that shows it to a user: 30, not 50.
+  await page.goto(`/organization/${org.id}/items/${item.id}`)
+  await page.getByRole("tab", { name: itemT("details.tabs.inventory") }).click()
+  const onHand = page
+    .locator('[data-slot="card"]', {
+      hasText: itemT("details.inventory.onHand"),
+    })
+    .first()
+  await expect(onHand).toContainText("30")
 
   const snapshot = await call<StockSnapshot>(
     page.request,

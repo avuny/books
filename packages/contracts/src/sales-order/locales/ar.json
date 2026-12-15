@@ -82,7 +82,10 @@
     "SALES_ORDER_TAX_REJECTED": "تعذر احتساب الضريبة لهذا الأمر. تأكد من أن كل رمز ضريبة نشط وله نسبة سارية في تاريخ الأمر",
     "SALES_ORDER_LIMIT_REACHED": "لقد وصلت إلى الحد الشهري لأوامر البيع في خطتك",
     "SALES_ORDER_NUMBER_TAKEN": "تعذر تخصيص رقم لأمر الشراء. حاول مرة أخرى",
-    "SALES_ORDER_INSUFFICIENT_STOCK": "المخزون المتاح لا يكفي لحجز كامل الكمية"
+    "SALES_ORDER_INSUFFICIENT_STOCK": "المخزون المتاح لا يكفي لحجز كامل الكمية",
+    "TAX_CLASS_UNRESOLVED": "لا يوجد تصنيف ضريبي مطابق لهذا الصنف مع وجود إعدادات ضريبية للمؤسسة",
+    "TAX_RULE_UNRESOLVED": "لا توجد قاعدة ضريبية مطابقة لهذا المستند في تاريخ الأمر",
+    "TAX_RULE_INVALID": "قواعد الضريبة لهذا المستند غير متسقة"
   },
   "form": {
     "title": "أمر بيع جديد",
@@ -164,7 +167,13 @@
     "SALES_ORDER_CANCELLED": "تم إلغاء أمر البيع"
   },
   "pagination": {
-    "showing": "عرض {from} إلى {to} من {total} أمر بيع"
+    "nav": "ترقيم صفحات أوامر البيع",
+    "previous": "السابق",
+    "next": "التالي",
+    "rowsPerPage": "عدد الصفوف في الصفحة",
+    "showing": "عرض {from} إلى {to} من {total} أمر بيع",
+    "pageOf": "الصفحة {page} من {pageCount}",
+    "goTo": "الانتقال إلى الصفحة {page}"
   },
   "scopes": {
     "all": "الكل",

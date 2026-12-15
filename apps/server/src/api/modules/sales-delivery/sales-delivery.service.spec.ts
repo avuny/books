@@ -174,6 +174,9 @@ describe("SalesDeliveryService", () => {
     const so = createSalesOrderService({
       repository: orders, items: okItems, locations: okLocations, customers: okCustomers, paymentTerms: okTerms,
       orgSettings: okOrgSettings, reservations, permissions: allowAll, activityLog: noopActivityLog,
+      // The order asks the classifier once per document (#1390); these tests assert delivery behaviour, so the
+      // answer is the not-configured case and no tax code is written.
+      taxClassification: { resolve: async () => ({ kind: "NOT_CONFIGURED" }) },
     })
     const created = await so.create(actorId, orgId, {
       partyId, orderDate: "2026-11-26", warehouseId,

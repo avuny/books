@@ -142,6 +142,36 @@ describe("syncSystemPlans (real database)", () => {
     }
   })
 
+  // #1096: no free tier (owner decision 2026-12-08, plan SPEC 5.4). The row is retired in place, so a
+  // database the seed creates has it hidden from plan selection and unpurchasable, while the row, its
+  // published version and its entitlements stay for the subscriptions and invoices that point at it.
+  it("seeds the free plan retired in place: hidden, unpurchasable, still resolvable (#1096)", async () => {
+    const { plan, version, rows } = await modulesOf("free")
+    expect(plan?.isPublic).toBe(false)
+    expect(plan?.isPurchasable).toBe(false)
+    expect(version?.status).toBe("published")
+    expect(rows.length).toBeGreaterThan(0)
+  })
+
+  // The other half of that statement, and the reason the retirement on an existing database is a data
+  // migration rather than a seed change: the seed is insert-only by design, so a `free` row a database
+  // already has public stays exactly as it is. This case pins that so nobody assumes the seed retires it.
+  it("does not retire a free row an existing database already has public (#1096)", async () => {
+    const { plan } = await modulesOf("free")
+    await db
+      .update(plans)
+      .set({ isPublic: true, isPurchasable: false })
+      .where(eq(plans.id, plan!.id))
+    const summary = await syncSystemPlans(db)
+    expect(summary).toEqual({ plansCreated: 0, entitlementsInserted: 0 })
+    expect((await modulesOf("free")).plan?.isPublic).toBe(true)
+    // restore for the rest of this file's database
+    await db
+      .update(plans)
+      .set({ isPublic: false })
+      .where(eq(plans.id, plan!.id))
+  })
+
   it("is idempotent and does not overwrite admin edits on non-legacy plans", async () => {
     const { plan, rows } = await modulesOf("free")
     const sales = rows.find((r) => r.key === "module.sales")!

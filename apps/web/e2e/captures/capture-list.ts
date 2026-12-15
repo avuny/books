@@ -1,0 +1,396 @@
+/**
+ * The capture list (#1291): the one place a screen this app photographs is declared, and the one
+ * place the set the artifact must contain is derived from.
+ *
+ * Both sides read it here - the captures job takes its screens from `SCREENS` and
+ * `EXTRA_CAPTURES`, and `scripts/capture-coverage.real.test.ts` checks the file against the same
+ * declarations - so a screen is declared once and a second list of screens has nothing to live in.
+ * This module is plain data and functions: importing it must never register a test.
+ */
+
+export const LOCALES = ["en", "ar"] as const
+export const SCHEMES = ["light", "dark"] as const
+export const VIEWPORTS = {
+  desktop: { width: 1440, height: 900 },
+  mobile: { width: 390, height: 844 },
+} as const
+
+export type CaptureScreen = {
+  slug: string
+  path: (ctx: { orgId: string; warehouseId: string }) => string
+  ready: string
+  /** Shoots this screen on another organization; defaults to the captured one (#1075). */
+  orgId?: string
+}
+
+export const SCREENS: CaptureScreen[] = [
+  {
+    slug: "dashboard",
+    path: ({ orgId }) => `/organization/${orgId}`,
+    // The screen's own page heading, not the app shell: `#root > *` resolves as soon as React
+    // mounts and would photograph a skeleton (review on #1055).
+    ready: "h1",
+  },
+
+  // The mode workspace screen (P5 #736): the application an organization is assigned, rendered as
+  // a mode with its sections and destinations. #1075 asked for the populated layout rather than
+  // the empty state, so this screen is shot on its own organization, seeded with a published
+  // application, while every other screen keeps the fresh organization a new customer sees first.
+  // The items list on the capture's fresh organization is always the first-run empty state
+  // (#955): the screen a new organization meets first, and the one #955 changed.
+  {
+    slug: "items",
+    path: ({ orgId }) => `/organization/${orgId}/items`,
+    ready: "h1",
+  },
+  {
+    slug: "workspace",
+    path: ({ orgId }) => `/organization/${orgId}/workspace`,
+    ready: "h1",
+  },
+  // The sales invoices list is where a user picks between creating an invoice and ringing up a
+  // quick sale, so a change to which header action does what has to be visible here (#952).
+  {
+    slug: "sales-invoices",
+    path: ({ orgId }) => `/organization/${orgId}/sales-invoices`,
+    ready: "h1",
+  },
+  // #1554: both lists gained a create path (an invoice picker) and an empty-state
+  // table shell; neither screen was photographed before, so the change had no pixels.
+  {
+    slug: "sales-credit-notes",
+    path: ({ orgId }) => `/organization/${orgId}/sales-credit-notes`,
+    ready: "h1",
+  },
+  {
+    slug: "customer-payments",
+    path: ({ orgId }) => `/organization/${orgId}/customer-payments`,
+    ready: "h1",
+  },
+  // Both module screens. `modules` is where a module is switched off, and the refusal is the thing
+  // a reviewer has to see when an entitlement rule changes; `features` is the per-feature switches
+  // beside it. One did not replace the other: both routes exist.
+  {
+    slug: "modules",
+    path: ({ orgId }) => `/organization/${orgId}/settings/modules`,
+    ready: "h1",
+  },
+  {
+    slug: "features",
+    path: ({ orgId }) => `/organization/${orgId}/settings/features`,
+    ready: "h1",
+  },
+  // #1435: the tenant's read of the application it is assigned. Shot on the populated organization
+  // (see `buildScreens`), because the assigned state is what this screen exists to show; the fresh
+  // organization's "nothing assigned yet" message is the paired `application-not-assigned` capture,
+  // and both states are the point of the change rather than one of them being a corner case.
+  {
+    slug: "application",
+    path: ({ orgId }) => `/organization/${orgId}/settings/application`,
+    ready: "h1",
+  },
+
+  // The five inventory master-data lists (#1177). Each one now says a request failed and offers a
+  // retry instead of rendering its first-run copy, so a change to that wiring has to be visible
+  // here. The normal-state picture is unchanged by that wiring: the failure itself is photographed
+  // by the e2e cases in `query-error-states.e2e.ts`, which attach one screenshot per screen.
+  {
+    slug: "units",
+    path: ({ orgId }) => `/organization/${orgId}/units`,
+    ready: "h1",
+  },
+  {
+    slug: "unit-collections",
+    path: ({ orgId }) => `/organization/${orgId}/unit-collections`,
+    ready: "h1",
+  },
+  {
+    slug: "item-categories",
+    path: ({ orgId }) => `/organization/${orgId}/item-categories`,
+    ready: "h1",
+  },
+  {
+    slug: "warehouses",
+    path: ({ orgId }) => `/organization/${orgId}/warehouses`,
+    ready: "h1",
+  },
+  {
+    slug: "locations",
+    path: ({ orgId, warehouseId }) =>
+      `/organization/${orgId}/warehouses/${warehouseId}/locations`,
+    ready: "h1",
+  },
+  // The two inventory operations lists (#1177 slice 2). Both now say a request failed and offer a
+  // retry instead of rendering their empty copy, so a change to that wiring has to be visible here.
+  {
+    slug: "stock-movements",
+    path: ({ orgId }) => `/organization/${orgId}/stock-movements`,
+    ready: "h1",
+  },
+  {
+    slug: "inventory-adjustments",
+    path: ({ orgId }) => `/organization/${orgId}/inventory-adjustments`,
+    ready: "h1",
+  },
+  // The two order lists that share the pagination block (#1236). Both passed literal English copy
+  // into `DataTablePagination`, so a change to that copy has to be visible in both languages. The
+  // pagination block renders on an empty list too, which is what these two screens photograph.
+  //
+  // They are also the first two of the five document lists wired for #1177 slice 3: each says the
+  // request failed and offers a retry instead of rendering its empty copy, so a change to that
+  // wiring has to be visible here as well.
+  {
+    slug: "purchase-orders",
+    path: ({ orgId }) => `/organization/${orgId}/purchase-orders`,
+    ready: "h1",
+  },
+  {
+    slug: "sales-orders",
+    path: ({ orgId }) => `/organization/${orgId}/sales-orders`,
+    ready: "h1",
+  },
+  {
+    slug: "boms",
+    path: ({ orgId }) => `/organization/${orgId}/boms`,
+    ready: "h1",
+  },
+  {
+    // The create form, not just the list: #1541 is a change to the component line controls, and the list screen
+    // would photograph none of it.
+    slug: "boms-new",
+    path: ({ orgId }) => `/organization/${orgId}/boms/new`,
+    ready: "h1",
+  },
+  {
+    slug: "assembly-orders",
+    path: ({ orgId }) => `/organization/${orgId}/assembly-orders`,
+    ready: "h1",
+  },
+  {
+    slug: "assembly-cost-types",
+    path: ({ orgId }) => `/organization/${orgId}/assembly-cost-types`,
+    ready: "h1",
+  },
+  // The organization and access screens (#1177 slice 4). Each list now says a request failed and
+  // offers a retry instead of its empty copy, and each was added to the capture set here because
+  // the wiring is per screen. The party list is one component behind two routes.
+  {
+    slug: "customers",
+    path: ({ orgId }) => `/organization/${orgId}/customers`,
+    ready: "h1",
+  },
+  {
+    slug: "vendors",
+    path: ({ orgId }) => `/organization/${orgId}/vendors`,
+    ready: "h1",
+  },
+  {
+    slug: "roles",
+    path: ({ orgId }) => `/organization/${orgId}/roles`,
+    ready: "h1",
+  },
+  {
+    slug: "users",
+    path: ({ orgId }) => `/organization/${orgId}/users`,
+    ready: "h1",
+  },
+  {
+    slug: "invitations",
+    path: ({ orgId }) => `/organization/${orgId}/invitations`,
+    ready: "h1",
+  },
+]
+
+export type Combo = {
+  locale: (typeof LOCALES)[number]
+  scheme: (typeof SCHEMES)[number]
+  viewport: keyof typeof VIEWPORTS
+}
+
+export const ALL_COMBOS: Combo[] = LOCALES.flatMap((locale) =>
+  SCHEMES.flatMap((scheme) =>
+    (Object.keys(VIEWPORTS) as (keyof typeof VIEWPORTS)[]).map((viewport) => ({
+      locale,
+      scheme,
+      viewport,
+    }))
+  )
+)
+/** The role dashboards are shot at desktop width only. */
+export const DESKTOP_COMBOS = ALL_COMBOS.filter(
+  (combo) => combo.viewport === "desktop"
+)
+/** The two module states are one deliberate picture each, not a matrix. */
+export const ONE_COMBO: Combo[] = [
+  { locale: "en", scheme: "light", viewport: "desktop" },
+]
+
+/**
+ * The captures that are not a route of their own: a dialog opened from a list, the same screen on a
+ * second record, the dashboard for each role, the two module states. Declared here and only here -
+ * the helpers below take their slug and combinations from this constant - so a picture is added in
+ * one place and the expected set follows. `SCREENS` stays the only place a routed screen is
+ * declared, and both feed the expected set, so a screen added to one and not the other is
+ * impossible rather than a false Missing section.
+ */
+/**
+ * Which group test captures which routed screen (#1291). The split gave each group its own
+ * account and budget, so a screen that is in `SCREENS` but in no group is silently never
+ * photographed - which is what happened when #1284 added five screens to a list the groups had
+ * already been written against, and the index caught it as "missing 40 of 218". Every screen in
+ * `SCREENS` appears exactly once here, and the coverage test fails when that stops being true.
+ */
+export const GROUP_SCREENS = {
+  shell: ["dashboard", "items", "workspace", "sales-invoices"],
+  settings: ["modules", "features", "application"],
+  masterData: [
+    "units",
+    "unit-collections",
+    "item-categories",
+    "warehouses",
+    "locations",
+  ],
+  operations: ["stock-movements", "inventory-adjustments"],
+  documents: [
+    "purchase-orders",
+    "sales-orders",
+    "sales-credit-notes",
+    "customer-payments",
+    "boms",
+    "boms-new",
+    "assembly-orders",
+    "assembly-cost-types",
+  ],
+  access: ["customers", "vendors", "roles", "users", "invitations"],
+} as const satisfies Record<string, readonly string[]>
+
+export const EXTRA_CAPTURES = {
+  inventoryAdjustmentDetails: {
+    screen: "inventory-adjustment-details",
+    combos: ALL_COMBOS,
+  },
+  inventoryAdjustmentDetailsConfirmed: {
+    screen: "inventory-adjustment-details-confirmed",
+    combos: ALL_COMBOS,
+  },
+  inventoryAdjustmentDialog: {
+    screen: "inventory-adjustment-dialog",
+    combos: ALL_COMBOS,
+  },
+  // #1261: the same dialog with a batch-tracked item, a location and no batch chosen, so the row
+  // footer's "System quantity (location total)" label and its "Batch required" hint have pixels.
+  // Beside `inventory-adjustment-dialog` above, which photographs the empty form and the plain
+  // "System quantity" label, the pair is the comparison #994 is about.
+  inventoryAdjustmentDialogBatchRequired: {
+    screen: "inventory-adjustment-dialog-batch-required",
+    combos: ALL_COMBOS,
+  },
+  // #1519 (P4): the shared calculator opened on the adjustment's counted-quantity field, and the
+  // same field after Apply. The first picture is the affordance and the expression, the second is
+  // the value the calculator actually wrote into the form, so a reviewer sees both the control and
+  // its result rather than a component in isolation.
+  inventoryAdjustmentCalculator: {
+    screen: "inventory-adjustment-calculator",
+    combos: ALL_COMBOS,
+  },
+  inventoryAdjustmentCalculatorApplied: {
+    screen: "inventory-adjustment-calculator-applied",
+    combos: ALL_COMBOS,
+  },
+  // #1352: the three performance edit dialogs, opened on seeded records
+  // (ACTIVE goal, OPEN cycle, SUBMITTED review) so the Status select's
+  // current value is in the picture, not its placeholder.
+  performanceGoalEditDialog: {
+    screen: "performance-goal-edit-dialog",
+    combos: ALL_COMBOS,
+  },
+  performanceReviewCycleEditDialog: {
+    screen: "performance-review-cycle-edit-dialog",
+    combos: ALL_COMBOS,
+  },
+  performanceReviewEditDialog: {
+    screen: "performance-review-edit-dialog",
+    combos: ALL_COMBOS,
+  },
+  // #1353: the named transition actions on the detail headers — a
+  // SUBMITTED review offers Mark as reviewed, a DRAFT cycle offers
+  // Open cycle; neither needed the Edit dialog any more.
+  performanceReviewDetailTransition: {
+    screen: "performance-review-detail-transition",
+    combos: ALL_COMBOS,
+  },
+  performanceReviewCycleDetailOpen: {
+    screen: "performance-review-cycle-detail-open",
+    combos: ALL_COMBOS,
+  },
+  // #735 step b: the role editor's Mode Access rows, in both dialogs. The
+  // section only has rows when the organization owns modes, and it renders
+  // Inherit / Allow / Deny per mode with retired rows disabled — that is the
+  // part a picture has to carry, not the permission cards beside it.
+  roleCreateDialog: { screen: "role-create-dialog", combos: ALL_COMBOS },
+  roleUpdateDialog: { screen: "role-update-dialog", combos: ALL_COMBOS },
+  // #1381: the receipt, which no routed screen reaches - it is a dialog behind a sale that exists,
+  // and `SCREENS` is a list of paths. Seeded sale, then the sale history's Reprint, in every locale,
+  // scheme and viewport: the receipt follows the page direction, so Arabic is a different picture
+  // rather than a translated one.
+  posReceipt: { screen: "pos-receipt", combos: ALL_COMBOS },
+  // #1425 (#1477): the draft leave-request and expense-claim details,
+  // seeded DRAFT so the header Submit/Cancel actions are in the picture.
+  leaveRequestDetailDraft: {
+    screen: "leave-request-detail-draft",
+    combos: ALL_COMBOS,
+  },
+  expenseClaimDetailDraft: {
+    screen: "expense-claim-detail-draft",
+    combos: ALL_COMBOS,
+  },
+  // #1478: the New review dialog with the Employee picker open on the
+  // seeded active employee — before the fix this field was a plain text
+  // input that rejected a real name as Invalid UUID.
+  performanceReviewCreateDialog: {
+    screen: "performance-review-create-dialog",
+    combos: ALL_COMBOS,
+  },
+  // #1554: the invoice picker opened from each list (posted invoice with money
+  // owed visible, fully paid one not offered) and the paid invoice detail with
+  // its disabled credit action and stated reason.
+  salesCreditNoteInvoicePicker: {
+    screen: "sales-credit-note-invoice-picker",
+    combos: ALL_COMBOS,
+  },
+  customerPaymentInvoicePicker: {
+    screen: "customer-payment-invoice-picker",
+    combos: ALL_COMBOS,
+  },
+  salesInvoiceDetailPaid: {
+    screen: "sales-invoice-detail-paid",
+    combos: ALL_COMBOS,
+  },
+  dashboardOwner: { screen: "dashboard-owner", combos: DESKTOP_COMBOS },
+  dashboardViewer: { screen: "dashboard-viewer", combos: DESKTOP_COMBOS },
+  modulesBlocked: { screen: "modules-blocked", combos: ONE_COMBO },
+  // #1435: the same screen on an organization with nothing assigned, so the message a tenant reads
+  // when no application reaches it is a picture rather than a description.
+  applicationNotAssigned: {
+    screen: "application-not-assigned",
+    combos: ALL_COMBOS,
+  },
+  moduleLockedDeepLink: {
+    screen: "module-locked-deep-link",
+    combos: ONE_COMBO,
+  },
+} as const
+
+export const EXPECTED: { screen: string; combos: readonly Combo[] }[] = [
+  ...SCREENS.map((screen) => ({ screen: screen.slug, combos: ALL_COMBOS })),
+  ...Object.values(EXTRA_CAPTURES).map(({ screen, combos }) => ({
+    screen,
+    combos,
+  })),
+]
+
+export const expectedFiles = EXPECTED.flatMap(({ screen, combos }) =>
+  combos.map(
+    (combo) => `${combo.locale}-${combo.scheme}-${combo.viewport}-${screen}.png`
+  )
+)

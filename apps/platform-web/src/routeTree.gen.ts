@@ -14,6 +14,7 @@ import { Route as AuthedRouteImport } from './routes/_authed'
 import { Route as AcceptInviteRouteImport } from './routes/accept-invite'
 import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as AuthedDashboardRouteImport } from './routes/_authed/dashboard'
+import { Route as AuthedSettingsRouteImport } from './routes/_authed/settings'
 import { Route as AuthedAdminsIndexRouteImport } from './routes/_authed/admins/index'
 import { Route as AuthedAdminsAdminIdRouteImport } from './routes/_authed/admins/$adminId'
 import { Route as AuthedAuditIndexRouteImport } from './routes/_authed/audit/index'
@@ -63,6 +64,11 @@ const SignInRoute = SignInRouteImport.update({
 const AuthedDashboardRoute = AuthedDashboardRouteImport.update({
   id: '/dashboard',
   path: '/dashboard',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedSettingsRoute = AuthedSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
   getParentRoute: () => AuthedRoute,
 } as any)
 const AuthedAdminsIndexRoute = AuthedAdminsIndexRouteImport.update({
@@ -206,6 +212,7 @@ export interface FileRoutesByFullPath {
   '/accept-invite': typeof AcceptInviteRoute
   '/sign-in': typeof SignInRoute
   '/dashboard': typeof AuthedDashboardRoute
+  '/settings': typeof AuthedSettingsRoute
   '/admins/$adminId': typeof AuthedAdminsAdminIdRoute
   '/business-applications/$applicationId': typeof AuthedBusinessApplicationsApplicationIdRoute
   '/organizations/$orgId': typeof AuthedOrganizationsOrgIdRoute
@@ -238,6 +245,7 @@ export interface FileRoutesByTo {
   '/accept-invite': typeof AcceptInviteRoute
   '/sign-in': typeof SignInRoute
   '/dashboard': typeof AuthedDashboardRoute
+  '/settings': typeof AuthedSettingsRoute
   '/admins/$adminId': typeof AuthedAdminsAdminIdRoute
   '/business-applications/$applicationId': typeof AuthedBusinessApplicationsApplicationIdRoute
   '/organizations/$orgId': typeof AuthedOrganizationsOrgIdRoute
@@ -272,6 +280,7 @@ export interface FileRoutesById {
   '/accept-invite': typeof AcceptInviteRoute
   '/sign-in': typeof SignInRoute
   '/_authed/dashboard': typeof AuthedDashboardRoute
+  '/_authed/settings': typeof AuthedSettingsRoute
   '/_authed/admins/$adminId': typeof AuthedAdminsAdminIdRoute
   '/_authed/business-applications/$applicationId': typeof AuthedBusinessApplicationsApplicationIdRoute
   '/_authed/organizations/$orgId': typeof AuthedOrganizationsOrgIdRoute
@@ -306,6 +315,7 @@ export interface FileRouteTypes {
     | '/accept-invite'
     | '/sign-in'
     | '/dashboard'
+    | '/settings'
     | '/admins/$adminId'
     | '/business-applications/$applicationId'
     | '/organizations/$orgId'
@@ -338,6 +348,7 @@ export interface FileRouteTypes {
     | '/accept-invite'
     | '/sign-in'
     | '/dashboard'
+    | '/settings'
     | '/admins/$adminId'
     | '/business-applications/$applicationId'
     | '/organizations/$orgId'
@@ -371,6 +382,7 @@ export interface FileRouteTypes {
     | '/accept-invite'
     | '/sign-in'
     | '/_authed/dashboard'
+    | '/_authed/settings'
     | '/_authed/admins/$adminId'
     | '/_authed/business-applications/$applicationId'
     | '/_authed/organizations/$orgId'
@@ -441,6 +453,13 @@ declare module '@tanstack/react-router' {
       path: '/dashboard'
       fullPath: '/dashboard'
       preLoaderRoute: typeof AuthedDashboardRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/settings': {
+      id: '/_authed/settings'
+      path: '/settings'
+      fullPath: '/settings'
+      preLoaderRoute: typeof AuthedSettingsRouteImport
       parentRoute: typeof AuthedRoute
     }
     '/_authed/admins/': {
@@ -630,6 +649,7 @@ declare module '@tanstack/react-router' {
 
 interface AuthedRouteChildren {
   AuthedDashboardRoute: typeof AuthedDashboardRoute
+  AuthedSettingsRoute: typeof AuthedSettingsRoute
   AuthedAdminsAdminIdRoute: typeof AuthedAdminsAdminIdRoute
   AuthedBusinessApplicationsApplicationIdRoute: typeof AuthedBusinessApplicationsApplicationIdRoute
   AuthedOrganizationsOrgIdRoute: typeof AuthedOrganizationsOrgIdRoute
@@ -660,6 +680,7 @@ interface AuthedRouteChildren {
 
 const AuthedRouteChildren: AuthedRouteChildren = {
   AuthedDashboardRoute: AuthedDashboardRoute,
+  AuthedSettingsRoute: AuthedSettingsRoute,
   AuthedAdminsAdminIdRoute: AuthedAdminsAdminIdRoute,
   AuthedBusinessApplicationsApplicationIdRoute:
     AuthedBusinessApplicationsApplicationIdRoute,

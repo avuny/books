@@ -2,6 +2,10 @@ import { getEntitlementSnapshot } from "@avuny/entitlements"
 import type { ModuleState, ProductModuleKey } from "@avuny/contracts"
 import { db } from "../../db.js"
 import { activityLogService } from "../activity-log/index.js"
+import {
+  asEmployeeScopeResolver,
+  hrScopeResolver,
+} from "../hr-security/index.js"
 import { getAccountingService } from "../accounting/deps.js"
 import { withPaymentAccountDefaults } from "../payment-account/index.js"
 import { getPermissionChecker } from "../role/deps.js"
@@ -11,7 +15,6 @@ import type {
   ExpensesRepository,
   ExpensesService,
   ModuleGate,
-  ScopeResolver,
 } from "./expenses.types.js"
 
 let _repoInstance: ExpensesRepository | undefined
@@ -34,23 +37,6 @@ const moduleGate: ModuleGate = {
   },
 }
 
-/**
- * Scope resolution (D-EMP-8). Default: every actor holding the
- * permission resolves to "all". No scoped grants exist yet — #464
- * (D-HR-22) owns the role grants that will make "direct-reports" and
- * "own" live, at which point this resolver is replaced with one that
- * reads the actor's grants and linked employee row. The service only
- * depends on the `ScopeResolver` port, so the swap touches this file
- * alone. `read_all:hr-expense-claim` / `read_all:hr-advance` /
- * `read_all:hr-loan` bypass the resolver in the service, whatever it
- * returns.
- */
-const defaultScopeResolver: ScopeResolver = {
-  async resolve() {
-    return { scope: "all", employeeId: null }
-  },
-}
-
 export function getExpensesService(): ExpensesService {
   if (!_serviceInstance) {
     _serviceInstance = createExpensesService({
@@ -59,7 +45,7 @@ export function getExpensesService(): ExpensesService {
       activityLog: activityLogService,
       modules: moduleGate,
       accounting: withPaymentAccountDefaults(getAccountingService() as any) as any,
-      scope: defaultScopeResolver,
+      scope: asEmployeeScopeResolver(hrScopeResolver),
     })
   }
   return _serviceInstance
