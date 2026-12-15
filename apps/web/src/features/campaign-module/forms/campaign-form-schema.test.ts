@@ -204,6 +204,38 @@ describe("campaign validation messages (#1176)", () => {
       expect(AR[key]).not.toBe(EN[key])
     }
   })
+
+  // Cross-field refines must name a field: a root error renders nowhere
+  // in the form, so its message would never reach the user.
+  it.each([
+    [
+      "end before start",
+      { startDate: "2026-12-31", endDate: "2026-12-01" },
+      "endBeforeStart",
+      "endDate",
+    ],
+    [
+      "cost without currency",
+      { costMinor: "100" },
+      "costCurrencyTogether",
+      "currencyCode",
+    ],
+  ] as const)(
+    "%s attaches to a field, not the root",
+    (_label, patch, key, field) => {
+      const parsed = createCampaignFormSchema(SENTINEL).safeParse({
+        ...base,
+        ...patch,
+      })
+      expect(parsed.success).toBe(false)
+      if (!parsed.success) {
+        const issue = parsed.error.issues.find(
+          (i) => i.message === SENTINEL[key]
+        )
+        expect(issue?.path).toEqual([field])
+      }
+    }
+  )
 })
 
 describe("campaign form defaults", () => {

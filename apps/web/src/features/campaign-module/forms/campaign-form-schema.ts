@@ -98,12 +98,14 @@ export function createCampaignFormSchema(
     })
     .refine(
       (v) => !v.startDate || !v.endDate || v.endDate >= v.startDate,
-      validation.endBeforeStart
+      // A path is required: a root refine error renders nowhere in the
+      // form, so the message would never reach the user (#1176 e2e).
+      { message: validation.endBeforeStart, path: ["endDate"] }
     )
-    .refine(
-      (v) => (v.costMinor === null) === (v.currencyCode === null),
-      validation.costCurrencyTogether
-    )
+    .refine((v) => (v.costMinor === null) === (v.currencyCode === null), {
+      message: validation.costCurrencyTogether,
+      path: ["currencyCode"],
+    })
 }
 
 /** What the form holds: text inputs are always strings, "" means "not set". */
