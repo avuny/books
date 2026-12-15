@@ -70,6 +70,7 @@ import { Route as OrganizationOrgIdSalesInvoicesReportsRouteImport } from './rou
 import { Route as OrganizationOrgIdSalesOrdersIndexRouteImport } from './routes/organization/$orgId/sales-orders/index'
 import { Route as OrganizationOrgIdSalesOrdersOrderIdRouteImport } from './routes/organization/$orgId/sales-orders/$orderId'
 import { Route as OrganizationOrgIdSalesOrdersNewRouteImport } from './routes/organization/$orgId/sales-orders/new'
+import { Route as OrganizationOrgIdSalesReturnsIndexRouteImport } from './routes/organization/$orgId/sales-returns/index'
 import { Route as OrganizationOrgIdSettingsIndexRouteImport } from './routes/organization/$orgId/settings/index'
 import { Route as OrganizationOrgIdSettingsApplicationRouteImport } from './routes/organization/$orgId/settings/application'
 import { Route as OrganizationOrgIdSettingsBillingRouteImport } from './routes/organization/$orgId/settings/billing'
@@ -500,6 +501,12 @@ const OrganizationOrgIdSalesOrdersNewRoute =
   OrganizationOrgIdSalesOrdersNewRouteImport.update({
     id: '/sales-orders/new',
     path: '/sales-orders/new',
+    getParentRoute: () => OrganizationOrgIdRouteRoute,
+  } as any)
+const OrganizationOrgIdSalesReturnsIndexRoute =
+  OrganizationOrgIdSalesReturnsIndexRouteImport.update({
+    id: '/sales-returns/',
+    path: '/sales-returns/',
     getParentRoute: () => OrganizationOrgIdRouteRoute,
   } as any)
 const OrganizationOrgIdSettingsIndexRoute =
@@ -1074,6 +1081,7 @@ export interface FileRoutesByFullPath {
   '/organization/$orgId/sales-credit-notes/': typeof OrganizationOrgIdSalesCreditNotesIndexRoute
   '/organization/$orgId/sales-invoices/': typeof OrganizationOrgIdSalesInvoicesIndexRoute
   '/organization/$orgId/sales-orders/': typeof OrganizationOrgIdSalesOrdersIndexRoute
+  '/organization/$orgId/sales-returns/': typeof OrganizationOrgIdSalesReturnsIndexRoute
   '/organization/$orgId/settings/': typeof OrganizationOrgIdSettingsIndexRoute
   '/organization/$orgId/stock-movements/': typeof OrganizationOrgIdStockMovementsIndexRoute
   '/organization/$orgId/supplier-credit-notes/': typeof OrganizationOrgIdSupplierCreditNotesIndexRoute
@@ -1214,6 +1222,7 @@ export interface FileRoutesByTo {
   '/organization/$orgId/sales-credit-notes': typeof OrganizationOrgIdSalesCreditNotesIndexRoute
   '/organization/$orgId/sales-invoices': typeof OrganizationOrgIdSalesInvoicesIndexRoute
   '/organization/$orgId/sales-orders': typeof OrganizationOrgIdSalesOrdersIndexRoute
+  '/organization/$orgId/sales-returns': typeof OrganizationOrgIdSalesReturnsIndexRoute
   '/organization/$orgId/settings': typeof OrganizationOrgIdSettingsIndexRoute
   '/organization/$orgId/stock-movements': typeof OrganizationOrgIdStockMovementsIndexRoute
   '/organization/$orgId/supplier-credit-notes': typeof OrganizationOrgIdSupplierCreditNotesIndexRoute
@@ -1361,6 +1370,7 @@ export interface FileRoutesById {
   '/organization/$orgId/sales-credit-notes/': typeof OrganizationOrgIdSalesCreditNotesIndexRoute
   '/organization/$orgId/sales-invoices/': typeof OrganizationOrgIdSalesInvoicesIndexRoute
   '/organization/$orgId/sales-orders/': typeof OrganizationOrgIdSalesOrdersIndexRoute
+  '/organization/$orgId/sales-returns/': typeof OrganizationOrgIdSalesReturnsIndexRoute
   '/organization/$orgId/settings/': typeof OrganizationOrgIdSettingsIndexRoute
   '/organization/$orgId/stock-movements/': typeof OrganizationOrgIdStockMovementsIndexRoute
   '/organization/$orgId/supplier-credit-notes/': typeof OrganizationOrgIdSupplierCreditNotesIndexRoute
@@ -1509,6 +1519,7 @@ export interface FileRouteTypes {
     | '/organization/$orgId/sales-credit-notes/'
     | '/organization/$orgId/sales-invoices/'
     | '/organization/$orgId/sales-orders/'
+    | '/organization/$orgId/sales-returns/'
     | '/organization/$orgId/settings/'
     | '/organization/$orgId/stock-movements/'
     | '/organization/$orgId/supplier-credit-notes/'
@@ -1649,6 +1660,7 @@ export interface FileRouteTypes {
     | '/organization/$orgId/sales-credit-notes'
     | '/organization/$orgId/sales-invoices'
     | '/organization/$orgId/sales-orders'
+    | '/organization/$orgId/sales-returns'
     | '/organization/$orgId/settings'
     | '/organization/$orgId/stock-movements'
     | '/organization/$orgId/supplier-credit-notes'
@@ -1795,6 +1807,7 @@ export interface FileRouteTypes {
     | '/organization/$orgId/sales-credit-notes/'
     | '/organization/$orgId/sales-invoices/'
     | '/organization/$orgId/sales-orders/'
+    | '/organization/$orgId/sales-returns/'
     | '/organization/$orgId/settings/'
     | '/organization/$orgId/stock-movements/'
     | '/organization/$orgId/supplier-credit-notes/'
@@ -2306,6 +2319,13 @@ declare module '@tanstack/react-router' {
       path: '/sales-orders/new'
       fullPath: '/organization/$orgId/sales-orders/new'
       preLoaderRoute: typeof OrganizationOrgIdSalesOrdersNewRouteImport
+      parentRoute: typeof OrganizationOrgIdRouteRoute
+    }
+    '/organization/$orgId/sales-returns/': {
+      id: '/organization/$orgId/sales-returns/'
+      path: '/sales-returns'
+      fullPath: '/organization/$orgId/sales-returns/'
+      preLoaderRoute: typeof OrganizationOrgIdSalesReturnsIndexRouteImport
       parentRoute: typeof OrganizationOrgIdRouteRoute
     }
     '/organization/$orgId/settings/': {
@@ -3000,6 +3020,7 @@ interface OrganizationOrgIdRouteRouteChildren {
   OrganizationOrgIdSalesCreditNotesIndexRoute: typeof OrganizationOrgIdSalesCreditNotesIndexRoute
   OrganizationOrgIdSalesInvoicesIndexRoute: typeof OrganizationOrgIdSalesInvoicesIndexRoute
   OrganizationOrgIdSalesOrdersIndexRoute: typeof OrganizationOrgIdSalesOrdersIndexRoute
+  OrganizationOrgIdSalesReturnsIndexRoute: typeof OrganizationOrgIdSalesReturnsIndexRoute
   OrganizationOrgIdStockMovementsIndexRoute: typeof OrganizationOrgIdStockMovementsIndexRoute
   OrganizationOrgIdSupplierCreditNotesIndexRoute: typeof OrganizationOrgIdSupplierCreditNotesIndexRoute
   OrganizationOrgIdTaxIndexRoute: typeof OrganizationOrgIdTaxIndexRoute
@@ -3155,6 +3176,8 @@ const OrganizationOrgIdRouteRouteChildren: OrganizationOrgIdRouteRouteChildren =
       OrganizationOrgIdSalesInvoicesIndexRoute,
     OrganizationOrgIdSalesOrdersIndexRoute:
       OrganizationOrgIdSalesOrdersIndexRoute,
+    OrganizationOrgIdSalesReturnsIndexRoute:
+      OrganizationOrgIdSalesReturnsIndexRoute,
     OrganizationOrgIdStockMovementsIndexRoute:
       OrganizationOrgIdStockMovementsIndexRoute,
     OrganizationOrgIdSupplierCreditNotesIndexRoute:
