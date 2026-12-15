@@ -1,6 +1,7 @@
 import { expect, test } from "../fixtures.ts"
 import { createOrganization, setModule } from "../support/api.ts"
 import { copy, copyLocale } from "../support/copy.ts"
+import { API_URL } from "../support/env.ts"
 
 const t = copy("item")
 // The notice the app raises from the HTTP layer when a refresh cannot succeed (#1555).
@@ -65,9 +66,67 @@ test.describe("#1555 session expiry in the item wizard", () => {
     await expect(sessionNotice(page)).toHaveCount(1)
   })
 
-  // What is NOT covered here, on purpose, with the reason in the issue rather than hidden: whether
-  // the typed form survives the failed request. Driving the wizard's submit needs the full
-  // multi-step form, and the submit button could not be located reliably after the two step
-  // transitions in CI (three runs, same timeout), so that half stays unproven instead of asserted
-  // by a journey that would fail on its own selector rather than on the app. #1555 says so plainly.
+  test("an expired session does not throw away what was typed", async ({
+    signedInPage: page,
+    account,
+    context,
+  }) => {
+    const org = await createOrganization(context.request, account)
+    await setModule(context.request, account, org.id, "inventory", true)
+
+    // A category has to exist before the wizard can reach its last step. It is created through the
+    // API while the session is alive: this journey is about the form after the expiry.
+    const categoryName = `Expiry ${org.code}`
+    const created = await context.request.post(
+      `${API_URL}/api/itemCategory/organizations/${org.id}/item-categories`,
+      {
+        data: { name: categoryName },
+        headers: { authorization: `Bearer ${account.accessToken}` },
+      }
+    )
+    expect(created.ok()).toBeTruthy()
+
+    await page.goto(`/organization/${org.id}/items`)
+    await page
+      .getByRole("button", { name: t("actions.create") })
+      .first()
+      .click()
+
+    const name = page.getByLabel(t("fields.name.label"))
+    await expect(name).toBeVisible()
+    await name.fill("Expired session keeps this name")
+
+    // Select the category while the session still works, and prove the selection landed: an earlier
+    // attempt clicked the option without checking, the form stayed on step 1, and the journey then
+    // failed looking for a submit button that was never rendered.
+    const category = page.getByLabel(t("fields.category.label"))
+    await category.click()
+    await page.getByRole("option", { name: categoryName }).click()
+    await expect(category).toHaveValue(categoryName)
+
+    await expireSession(page, context)
+
+    // Walk to the last step. Each step change is client-side; the submit is the first thing that has
+    // to reach the server.
+    await page.getByRole("button", { name: t("create.steps.next") }).click()
+    await expect(
+      page.getByText(t("create.steps.prices"), { exact: true }).first()
+    ).toBeVisible()
+    await page.getByRole("button", { name: t("create.steps.next") }).click()
+    await expect(
+      page.getByText(t("create.steps.stock"), { exact: true }).first()
+    ).toBeVisible()
+
+    await page
+      .getByRole("button", { name: t("actions.create") })
+      .last()
+      .click()
+
+    await expect(sessionNotice(page)).toHaveCount(1, { timeout: 15_000 })
+
+    // Back to the first step: what the user typed is still there, which is what the issue asks for.
+    await page.getByRole("button", { name: t("create.steps.back") }).click()
+    await page.getByRole("button", { name: t("create.steps.back") }).click()
+    await expect(name).toHaveValue("Expired session keeps this name")
+  })
 })
