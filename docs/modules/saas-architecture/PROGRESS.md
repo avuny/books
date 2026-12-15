@@ -14,7 +14,7 @@ Tick a task only when its "done when" is true and evidence is in the Verificatio
 Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked · `[-]` not applicable (say why)
 
 ## Next action
-> **S2-02** (DB schema + migration for plans, prices, entitlements, add-ons, switches, overrides, snapshot) once the stacked PRs merge. Paused on owner merge policy for the stack (#68, #69, #73, #77, #78, #81, #82, #83, #84, #85, #86). Still open: fixes-plan decisions D1 to D8 (D1 blocks S0-04) and the A1 gate hands-on login after merges.
+> **S2-02** (DB schema + migration for plans, prices, entitlements, add-ons, switches, overrides, snapshot) once the stacked PRs merge. Paused on owner merge policy for the stack (#68, #69, #73, #77, #78, #81, #82, #83, #84, #85, #86). Still open: fixes-plan decisions D3 and D5 per S0-01, and the A1 gate hands-on login after merges.
 
 ## Status board
 | Phase | Title | Tasks | Gate | Status |
@@ -43,7 +43,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked · `[-]` 
 | L5 | Deploy pipeline and launch | 1 | gate L5 | [ ] |
 
 ## Open decisions for the owner
-Each has a proposed default. "Blocks" says which phase cannot start without the answer. Answer with the number and a letter, or "defaults".
+Each has a proposed default. "Blocks" says which phase cannot start without the answer. Answer with the number and a letter, or "defaults". Q1 to Q24 were adopted from these defaults on 2026-11-27 without an owner answer; only the three rows that name an owner decision were answered by him.
 
 | # | Decision | Options | Proposed default | Blocks |
 |---|---|---|---|---|
@@ -116,7 +116,7 @@ Prices are not proposed here. They need market and cost input from the owner (Q5
 Every task: "done when" is checkable. Every phase ends with a gate. Run `pnpm typecheck` and the relevant tests after each phase (AGENTS.md).
 
 ### Phase S0: Decisions and spikes
-- [~] **S0-01** Owner answers Q1 to Q14 and fixes-plan D1 to D8. Q1 to Q24 answered 2026-11-27 (all defaults); fixes-plan D1 to D8 still open. Done when: answers recorded in the Decisions log below.
+- [~] **S0-01** Owner answers Q1 to Q14 and fixes-plan D1 to D8. Q1 to Q24 were adopted on 2026-11-27 by taking the defaults proposed in the table above, which was not an owner answer; the owner answered Q11 (2026-11-29), Q25 (2026-11-29, reconfirmed 2026-12-09) and Q25b (2026-11-30) himself. Of the fixes-plan decisions the owner answered D1 and D2 on 2026-11-27 and D6 on 2026-12-01 and 2026-12-09. Still open there: D3 (cancellation compensation) and D5 (monthly cap on stock adjustments). Settled elsewhere: D4 and D7 in `SPEC.md` section 2.3, D8 by Q20 and by code. Done when: answers recorded in the Decisions log below.
 - [x] **S0-02** Repository checks from SPEC section 13, output pasted in the Verification log. Done 2026-11-28: all 7 results recorded below (2026-11-28 rows).
 - [x] **S0-03** Provider spike: for each candidate in Q5, verify with current official sources: can the business onboard from Egypt, supported currencies and payment methods, subscription support, webhook model, Workers compatibility, fees, tax invoice requirements. Done 2026-11-28: [`PROVIDER-SPIKE.md`](./PROVIDER-SPIKE.md). Material finding: Stripe cannot onboard an Egypt-registered business (needs a US entity), so Paymob is the recommended launch processor; Stripe stays the international adapter; Fawry is the local fallback.
 - [ ] **S0-04** Transaction-capable database driver decided and merged (fixes plan Phase 2) or scheduled before S5. Done when: a rollback test passes.
@@ -286,10 +286,11 @@ Spec: `PLATFORM-ADMIN-SPEC.md`. A1 needs Q15, Q16, Q18, Q23. Docs only so far.
 | Real transactions missing in the db driver | S0-04 and fixes plan Phase 2 gate S5 |
 
 ## Decisions log
-- 2026-11-27, owner (WhatsApp, 9:29 PM Cairo): "Yes I agree with all default". Applies to every open decision in this file at that time, taken as the proposed defaults:
+- 2026-11-27: the proposed defaults for every open decision in this file at that time were recorded and adopted:
   Q1 Free / Pro / Max + Enterprise by contact. Q2 plan bundles plus add-ons. Q3 draft matrix as written (numbers adjustable before the S2 seed). Q4 14-day Pro trial then Free. Q5 Stripe first, then an Egyptian processor, manual transfer fallback; the S0-03 provider spike must still verify Egypt availability and VAT with sources before payment code. Q6 wind-down. Q7 onboarding module step, Inventory on by default. Q8 enterprise by admin grant. Q9 show locked modules. Q10 existing orgs on the hidden Legacy plan. Q11 one trial per owner. Q12 own sequence if local processor, else provider numbers. Q13, Q14 as proposed.
   Q15 separate Worker `apps/platform-server`. Q16 email + password + mandatory TOTP, invite only. Q17 no network guard at first. Q18 built-in roles as listed. Q19 rebuild old `/admin`, run both, then remove. Q19b overrides plus reviewed seed patch for grants. Q20 versioned plans (overrides fixes-plan D8). Q21 no view-as. Q22 admin English only. Q23 workers.dev subdomain for now. Q24 reminders by email.
-- Not decided: fixes-plan D1 to D8 (still open; D1 database driver matters before S5), prices, the real domain name.
+  Provenance: the decisions above are the defaults as proposed in the table earlier in this file, recorded and adopted on this date. No owner approval for that batch was found in the records checked: the WhatsApp message log for 2026-11-27 holds no message from him agreeing to the defaults, and the nearest agreement that day is his 20:01 message about the WAC items in PRs 55 and 56, which is a different decision set. That is a statement about the records searched, not a claim that he never approved these decisions anywhere. No decision in this list is changed by this note. Where a later owner message changed one of these, the later record governs: the launch order in Q5 was settled by the Q25 decision (Paymob first) and confirmed again on 2026-12-09.
+- Not decided: fixes-plan D3 and D5 per S0-01, prices, the real domain name.
 
 ## Deviations
 - 2026-11-27: the admin track (A1) starts before the S0 spikes finish, per the owner's "start implementing the admin server and web apps". S0-02 to S0-04 stay open and still gate S1/S5.
