@@ -857,7 +857,9 @@ async function capturePosSaleSteps(
       held = true
       await new Promise((r) => setTimeout(r, 6000))
     }
-    await route.continue()
+    // The capture moves on to the next screen once the picture is taken, and a request still held at that
+    // moment is already handled: continuing it then throws and fails the run for a reason that is not a defect.
+    await route.continue().catch(() => undefined)
   })
   await page.getByRole("button", { name: chargeName }).click()
   // The create posts nothing since #1549, so the first document the cashier waits on is the order.
