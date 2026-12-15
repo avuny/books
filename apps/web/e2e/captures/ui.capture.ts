@@ -2050,6 +2050,35 @@ async function captureSalesCreditCreatePaths(
   await post(
     `/api/customerPayment/organizations/${orgId}/customer-payments/${payment.id}/post`
   )
+  // #1616: a third posted invoice with a posted credit note for part of
+  // what it is owed, so its detail has a credited amount to show.
+  const credited = await seedDraftInvoice(api, account, orgId)
+  await post(
+    `/api/salesInvoice/organizations/${orgId}/sales-invoices/${credited.invoiceId}/post`
+  )
+  const creditedInvoice = await (
+    await api.get(
+      `${API_URL}/api/salesInvoice/organizations/${orgId}/sales-invoices/${credited.invoiceId}`,
+      { headers }
+    )
+  )
+    .json()
+    .then((body) => body.data)
+  const creditAmount = (
+    BigInt(creditedInvoice.outstandingAmount) / 2n
+  ).toString()
+  const note = await post(
+    `/api/salesCreditNote/organizations/${orgId}/sales-credit-notes`,
+    {
+      salesInvoiceId: credited.invoiceId,
+      creditDate: new Date().toISOString().slice(0, 10),
+      amountMinor: creditAmount,
+      reason: "Capture seed credit",
+    }
+  )
+  await post(
+    `/api/salesCreditNote/organizations/${orgId}/sales-credit-notes/${note.id}/post`
+  )
   const step = STEP_TIMEOUT_MS
   const pickers = [
     {
@@ -2142,6 +2171,23 @@ async function captureSalesCreditCreatePaths(
           })
         ).toBeDisabled({ timeout: step })
         await shoot(EXTRA_CAPTURES.salesInvoiceDetailPaid.screen)
+        const invoiceCopy = copyLocale("sales-invoice", locale)
+        console.log(
+          `sales credit create paths ${where}: ${EXTRA_CAPTURES.salesInvoiceDetailCredited.screen}`
+        )
+        await page.goto(
+          `${WEB_URL}/organization/${orgId}/sales-invoices/${credited.invoiceId}`,
+          { waitUntil: "load" }
+        )
+        // The credited line itself, by its label - a detail that leaves
+        // creditedAmount unrendered fails here instead of being shot.
+        await expect(
+          page.getByText(invoiceCopy("ui.credited"), { exact: true }).first()
+        ).toBeVisible({ timeout: step })
+        await expect(
+          page.getByText(credited.invoiceNumber).first()
+        ).toBeVisible({ timeout: step })
+        await shoot(EXTRA_CAPTURES.salesInvoiceDetailCredited.screen)
         await context.close()
       }
     }
