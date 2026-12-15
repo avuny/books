@@ -19,7 +19,7 @@ type Props = {
  * the server selected. Every list here came from the server already filtered by entitlement and
  * permission, so the screen never decides what a member may see.
  *
- * Widgets are listed with their keys only. The response deliberately carries no widget data, and
+ * Widgets are listed by label and size only. The response deliberately carries no widget data, and
  * each widget endpoint authorizes its own read, so the layout is not a data source.
  */
 export function ModeWorkspacePage({ orgId, mode }: Props) {
@@ -116,9 +116,10 @@ export function ModeWorkspacePage({ orgId, mode }: Props) {
             {data.widgets.map((widget) => (
               <li
                 key={widget.key}
+                title={widget.description}
                 className="rounded-md border px-2 py-1 text-xs text-muted-foreground"
               >
-                {widget.key}
+                {widget.label}
               </li>
             ))}
           </ul>

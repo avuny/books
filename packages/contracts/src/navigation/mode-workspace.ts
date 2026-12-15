@@ -49,7 +49,8 @@ export const WorkspaceSectionSchema = z.object({
 
 /**
  * The catalog's own access rule, carried through rather than flattened: `all` needs every key,
- * `any` needs one, and `extra` is required in both cases.
+ * `any` needs one, and `extra` keys are optional — the handler shows only the parts the caller
+ * may see, exactly as the widget data endpoint reads them (dashboard SPEC composite rule).
  */
 export const WorkspaceWidgetAccessSchema = z.object({
   mode: z.enum(["all", "any"]),
@@ -60,6 +61,11 @@ export const WorkspaceWidgetAccessSchema = z.object({
 export const WorkspaceWidgetSchema = z.object({
   /** Code-owned widget key from the catalog. */
   key: z.string(),
+  /** Catalog label in the request locale, so clients never render the raw key. */
+  label: z.string(),
+  description: z.string(),
+  /** Assigned layout size, validated against the catalog's supported sizes. */
+  size: z.enum(["kpi", "wide", "half", "third"]),
   handler: z.string(),
   /** Position within the mode's layout, ascending. */
   position: z.number().int().nonnegative(),
@@ -125,6 +131,9 @@ export interface AssignedApplicationInput {
     }[]
     widgets: {
       key: string
+      label: string
+      description: string
+      size: "kpi" | "wide" | "half" | "third"
       handler: string
       position: number
       access: { mode: "all" | "any"; keys: string[]; extra?: string[] }
@@ -162,8 +171,9 @@ const widgetVisible = (
   hasPermission: (key: string) => boolean
 ) => {
   if (!widget.catalogReady || !widget.entitled) return false
-  const { mode, keys, extra } = widget.access
-  if (!(extra ?? []).every((key) => hasPermission(key))) return false
+  const { mode, keys } = widget.access
+  // `extra` keys never gate visibility: they name optional parts the handler omits for callers
+  // without them, the same reading the data endpoint applies.
   if (keys.length === 0) return true
   return mode === "all" ? keys.every((key) => hasPermission(key)) : keys.some((key) => hasPermission(key))
 }
@@ -239,7 +249,15 @@ export function resolveModeWorkspace(input: ModeWorkspaceInput): ModeWorkspaceRe
         mode.modeId,
         mode.widgets
           .filter((widget) => widgetVisible(widget, hasPermission))
-          .map(({ key, handler, position, access }) => ({ key, handler, position, access }))
+          .map(({ key, label, description, size, handler, position, access }) => ({
+            key,
+            label,
+            description,
+            size,
+            handler,
+            position,
+            access,
+          }))
           .sort((a, b) => a.position - b.position)
       )
     }

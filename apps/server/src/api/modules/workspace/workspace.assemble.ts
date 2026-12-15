@@ -1,6 +1,7 @@
 import {
   APP_MODULE_CATALOG,
   APP_WIDGET_CATALOG,
+  DASHBOARD_WIDGETS,
   MODULE_LIST,
   PRODUCT_MODULES,
   SYSTEM_PLANS,
@@ -61,6 +62,8 @@ export interface ModuleRow {
 export interface WidgetRow {
   versionModeId: string
   widgetKey: string
+  /** Stored layout size; validated against the catalog's supported sizes on read. */
+  size: string
   sortOrder: number
 }
 
@@ -229,8 +232,24 @@ export function assembleAssignedApplications(
           .sort(bySortOrder)
           .map((row) => {
             const entry = widgetCatalog.get(row.widgetKey)
+            // Product entitlement joins the dashboard registry — the same product + requires
+            // the data endpoint enforces — so the layout never lists a widget whose endpoint
+            // would refuse it. The catalog key is `dashboard.<id>`.
+            const spec = DASHBOARD_WIDGETS.find(
+              (widget) =>
+                `dashboard.${widget.id.replaceAll("_", "-")}` === row.widgetKey
+            )
+            const products = spec ? [spec.product, ...(spec.requires ?? [])] : []
             return {
               key: row.widgetKey,
+              label: entry ? label(entry.label.en, entry.label.ar) : row.widgetKey,
+              description: entry ? label(entry.description.en, entry.description.ar) : "",
+              // Never emit a size the catalog does not support: a stale or junk stored size
+              // falls back to the catalog's first supported size.
+              size:
+                entry && (entry.sizes as readonly string[]).includes(row.size)
+                  ? (row.size as (typeof entry.sizes)[number])
+                  : (entry?.sizes[0] ?? "third"),
               handler: entry?.handler ?? "",
               position: row.sortOrder,
               access: {
@@ -240,10 +259,12 @@ export function assembleAssignedApplications(
               },
               catalogReady:
                 Boolean(entry) &&
+                Boolean(spec) &&
                 entry!.status !== "retired" &&
                 entry!.ready[input.platform ?? "web"],
               entitled: entry
-                ? featuresEntitled(entry.requiredFeatures, input.featureStates ?? {})
+                ? featuresEntitled(entry.requiredFeatures, input.featureStates ?? {}) &&
+                  moduleEntitled(products, input.moduleStates)
                 : false,
             }
           })

@@ -37,7 +37,7 @@ Legend: [ ] todo · [~] in progress · [x] done · [blocked] blocked · [-] not 
 | P2    |  #733 | Platform Business Application editor and versions   | [ ] Slices merged (#783, #784, #794, #787, #1245, #1253); both original acceptance gaps closed, see Verification log     |
 | P3    |  #734 | Organization assignments and version pins           | [ ] All five slices merged (#812, #816, #826, #834, #838); not Done until accepted. See the acceptance tracker below |
 | P4    |  #735 | Dynamic App Mode RBAC and role editor               | [ ]                                                                                                                  |
-| P5    |  #736 | Authoritative navigation and per-mode dashboard API | [~] Workspace endpoint landed 2026-12-08 (`78b3c73`); slice 1 reconciliation in progress (mode-key identity, deterministic union, readiness/locked gates) |
+| P5    |  #736 | Authoritative navigation and per-mode dashboard API | [~] Workspace endpoint landed 2026-12-08 (`78b3c73`); slice 1 merged 2026-12-15 (`edd3e365`); slice 2 widgets in progress (label/size, product entitlement, extra semantics) |
 | P6    |  #622 | Edition-driven web shell/dashboard                  | [ ]                                                                                                                  |
 | P7    |  #623 | Edition-driven mobile and offline continuity        | [ ]                                                                                                                  |
 | P8    |  #624 | POS specialized mode, independently gated           | [ ]                                                                                                                  |
@@ -52,7 +52,7 @@ Legend: [ ] todo · [~] in progress · [x] done · [blocked] blocked · [-] not 
 | P2 Platform admin |     8 | Valid draft publishes immutably                | [ ] Code and tests merged; not Done until the two gaps below are decided |
 | P3 Org assignment |     7 | Multiple pinned apps and primary fallback work | [ ]                                                                      |
 | P4 RBAC           |     8 | Dynamic grants org-scoped and non-escalating   | [ ]                                                                      |
-| P5 API            |     9 | Secure union and widget layout work            | [~] Slice 1 reconciliation; widgets (slice 2) and privacy/invalidation tests (slice 3) follow |
+| P5 API            |     9 | Secure union and widget layout work            | [~] Slice 1 merged; widgets (slice 2) in progress; privacy/invalidation tests (slice 3) follow |
 | P6 Web            |     5 | Shell consumes API; canonical routes preserved | [ ]                                                                      |
 | P7 Mobile         |     5 | Real screens, RTL and offline continuity pass  | [ ]                                                                      |
 | P8 POS            |     5 | Transaction and register/branch gates pass     | [ ]                                                                      |

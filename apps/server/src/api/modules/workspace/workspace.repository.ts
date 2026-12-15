@@ -124,6 +124,7 @@ export function createWorkspaceRepository({ db }: { db: DB }) {
       .select({
         versionModeId: businessApplicationVersionWidgetAssignments.versionModeId,
         widgetKey: businessApplicationVersionWidgetAssignments.widgetKey,
+        size: businessApplicationVersionWidgetAssignments.size,
         sortOrder: businessApplicationVersionWidgetAssignments.sortOrder,
       })
       .from(businessApplicationVersionWidgetAssignments)
