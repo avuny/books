@@ -1,5 +1,6 @@
 import type {
   AssignedBusinessApplication,
+  BusinessApplicationAssignmentSource,
   BusinessApplicationMode,
   BusinessApplicationSection,
 } from "@avuny/contracts/business-application"
@@ -32,7 +33,7 @@ export interface ApplicationView {
   name: string
   versionNumber: number
   assignedAt: string
-  source: "admin" | "backfill"
+  source: BusinessApplicationAssignmentSource
   modes: ModeView[]
 }
 

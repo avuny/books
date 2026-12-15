@@ -68,6 +68,15 @@ export const SCREENS: CaptureScreen[] = [
     path: ({ orgId }) => `/organization/${orgId}/settings/features`,
     ready: "h1",
   },
+  // #1435: the tenant's read of the application it is assigned. Shot on the populated organization
+  // (see `buildScreens`), because the assigned state is what this screen exists to show; the fresh
+  // organization's "nothing assigned yet" message is the paired `application-not-assigned` capture,
+  // and both states are the point of the change rather than one of them being a corner case.
+  {
+    slug: "application",
+    path: ({ orgId }) => `/organization/${orgId}/settings/application`,
+    ready: "h1",
+  },
 
   // The five inventory master-data lists (#1177). Each one now says a request failed and offers a
   // retry instead of rendering its first-run copy, so a change to that wiring has to be visible
@@ -221,7 +230,7 @@ export const ONE_COMBO: Combo[] = [
  */
 export const GROUP_SCREENS = {
   shell: ["dashboard", "items", "workspace", "sales-invoices"],
-  settings: ["modules", "features"],
+  settings: ["modules", "features", "application"],
   masterData: [
     "units",
     "unit-collections",
@@ -331,6 +340,12 @@ export const EXTRA_CAPTURES = {
   dashboardOwner: { screen: "dashboard-owner", combos: DESKTOP_COMBOS },
   dashboardViewer: { screen: "dashboard-viewer", combos: DESKTOP_COMBOS },
   modulesBlocked: { screen: "modules-blocked", combos: ONE_COMBO },
+  // #1435: the same screen on an organization with nothing assigned, so the message a tenant reads
+  // when no application reaches it is a picture rather than a description.
+  applicationNotAssigned: {
+    screen: "application-not-assigned",
+    combos: ALL_COMBOS,
+  },
   moduleLockedDeepLink: {
     screen: "module-locked-deep-link",
     combos: ONE_COMBO,

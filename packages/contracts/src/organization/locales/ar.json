@@ -329,7 +329,8 @@
     "assignedOn": "أُسند في {date}",
     "source": {
       "admin": "أسنده مسؤول",
-      "backfill": "أُسند عند إعداد التطبيق"
+      "backfill": "أُسند عند إعداد التطبيق",
+      "creation": "مُسنَد عند إنشاء المؤسسة"
     },
     "modesCount": "{count, plural, one {نمط واحد} other {# أنماط}}",
     "noModes": "لا يحمل هذا التطبيق أي أنماط بعد.",

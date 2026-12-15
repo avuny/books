@@ -329,7 +329,8 @@
     "assignedOn": "Assigned {date}",
     "source": {
       "admin": "Assigned by an administrator",
-      "backfill": "Assigned when the application was set up"
+      "backfill": "Assigned when the application was set up",
+      "creation": "Assigned when the organization was created"
     },
     "modesCount": "{count, plural, one {# mode} other {# modes}}",
     "noModes": "This application carries no modes yet.",
