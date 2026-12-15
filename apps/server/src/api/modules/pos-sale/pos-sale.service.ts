@@ -7,18 +7,21 @@ import {
   parties,
   posSales,
   salesInvoices,
+  salesOrders,
   unitCollectionUnits,
   unitConversions,
   warehouseLocations,
   type DB,
 } from "@avuny/db"
-import type {
-  CreatePosSale,
-  PosSale,
-  PosSaleList,
-  PosSaleReceipt,
-  PosSaleResolvedRequest,
-  PosSaleTaxStatus,
+import {
+  computeLineAmounts,
+  sumLineAmounts,
+  type CreatePosSale,
+  type PosSale,
+  type PosSaleList,
+  type PosSaleReceipt,
+  type PosSaleResolvedRequest,
+  type PosSaleTaxStatus,
 } from "@avuny/contracts"
 import {
   createPosSaleEngine,
@@ -292,6 +295,8 @@ export function createPosSaleService({
         .select({
           id: posSales.id,
           status: posSales.status,
+          taxStatus: posSales.taxStatus,
+          resolvedRequest: posSales.resolvedRequest,
           createdAt: posSales.createdAt,
           isWalkIn: parties.isWalkIn,
           invoiceId: posSales.salesInvoiceId,
@@ -300,6 +305,8 @@ export function createPosSaleService({
           partyName: parties.displayName,
           currency: salesInvoices.currency,
           total: salesInvoices.totalAmount,
+          orderCurrency: salesOrders.currency,
+          orderTotal: salesOrders.totalAmount,
         })
         .from(posSales)
         .leftJoin(
@@ -316,11 +323,47 @@ export function createPosSaleService({
             eq(salesInvoices.id, posSales.salesInvoiceId)
           )
         )
+        // The order is the first document a sale posts, so a sale that stopped before its invoice still
+        // has a real total to show (#1557 review: the history showed a dash for a sale worth 100.00).
+        .leftJoin(
+          salesOrders,
+          and(
+            eq(salesOrders.orgId, posSales.orgId),
+            eq(salesOrders.id, posSales.salesOrderId)
+          )
+        )
         .where(eq(posSales.orgId, orgId))
         .orderBy(desc(posSales.createdAt), desc(posSales.id))
         .limit(limit)
-      return {
-        items: rows.map((r) => ({
+
+      /**
+       * What a sale is worth before it has posted anything. Since #1549 the create only prices and records
+       * the sale, so a sale abandoned on its first step has no document to read a figure from - and a
+       * cashier looking at a PROCESSING row is the person who most needs to know what it is worth.
+       *
+       * The figure is the sum of the lines priced at create, through the same per-line rule the order
+       * applies (`computeLineAmounts`), so it is the number the order posts. It is only offered when the
+       * organization has no tax configuration: with one, the classifier answers per document and a taxed
+       * total is not known until the order exists, so printing a pre-tax figure would be a wrong number.
+       */
+      const pricedTotal = (r: (typeof rows)[number]): bigint | null => {
+        if (r.status !== "PROCESSING") return null
+        if (r.taxStatus !== "TAX_NOT_CONFIGURED" || !r.resolvedRequest) return null
+        return sumLineAmounts(
+          r.resolvedRequest.lines.map((l) =>
+            computeLineAmounts(l.quantity, l.unitPrice, l.discountAmount ?? "0", {
+              discountRateBps: 0,
+              taxRateBps: l.taxRateBps,
+            })
+          )
+        ).total
+      }
+
+      const items = rows.map((r) => {
+        // Newest document first: the invoice, then the confirmed order it came from.
+        const documentTotal = r.total ?? r.orderTotal
+        const priced = documentTotal == null ? pricedTotal(r) : null
+        return {
           id: r.id,
           status: r.status,
           createdAt: r.createdAt.toISOString(),
@@ -328,10 +371,25 @@ export function createPosSaleService({
           isWalkIn: r.isWalkIn ?? false,
           invoiceId: r.invoiceId,
           invoiceNumber: r.invoiceNumber ?? null,
-          currency: r.currency ?? null,
-          total: r.total == null ? null : String(r.total),
-        })),
+          currency: r.currency ?? r.orderCurrency ?? null,
+          total:
+            documentTotal != null
+              ? String(documentTotal)
+              : priced == null
+                ? null
+                : String(priced),
+        }
+      })
+      // A sale with no document yet has no currency of its own either. The organization's currency is
+      // what its order will be written in, so that is what the row says.
+      if (items.some((i) => i.total != null && i.currency == null)) {
+        const settings = await orgSettings.get(orgId)
+        for (const item of items) {
+          if (item.total != null && item.currency == null)
+            item.currency = settings?.currency ?? null
+        }
       }
+      return { items }
     },
 
     /** The receipt of a completed sale, read from its own invoice and payment so a reprint never changes. */

@@ -239,10 +239,17 @@ describe("pos-sale journey (integration)", { timeout: 120_000 }, () => {
     expect(sale.salesInvoiceId).toBeNull()
     expect(sale.customerPaymentId).toBeNull()
     const listed = expectOk(
-      await f.owner.api.get<{ items: { id: string; status: string }[] }>(`/posSale/organizations/${f.org.id}/pos-sales`),
+      await f.owner.api.get<{ items: { id: string; status: string; total: string | null; currency: string | null }[] }>(
+        `/posSale/organizations/${f.org.id}/pos-sales`
+      ),
       200
     )
-    expect(listed.items.find((i) => i.id === sale.id)?.status).toBe("PROCESSING")
+    const unfinished = listed.items.find((i) => i.id === sale.id)
+    expect(unfinished?.status).toBe("PROCESSING")
+    // 2 x 2000 minor units. Nothing is posted yet (#1549), so the figure comes from the lines the create
+    // priced, not from a document - the cashier reading a PROCESSING row still needs to know the amount.
+    expect(unfinished?.total).toBe("4000")
+    expect(unfinished?.currency).toBeTruthy()
 
     // Resume: every request continues at the first step with no document, and what is already posted stays.
     sale = expectOk(await f.owner.api.post<Sale>(`${f.url}/${sale.id}/advance`, {}), 200)
@@ -272,6 +279,17 @@ describe("pos-sale journey (integration)", { timeout: 120_000 }, () => {
     expect(after.status).toBe("COMPLETED")
     expect(after.salesInvoiceId).toBe(sale.salesInvoiceId)
     expect(await count(salesInvoices)).toBe(1)
+
+    // The finished sale reads its total from the invoice, and it is the same figure the PROCESSING row
+    // showed, so the amount does not change under the cashier when the last step lands.
+    const finished = expectOk(
+      await f.owner.api.get<{ items: { id: string; status: string; total: string | null }[] }>(
+        `/posSale/organizations/${f.org.id}/pos-sales`
+      ),
+      200
+    ).items.find((i) => i.id === sale.id)
+    expect(finished?.status).toBe("COMPLETED")
+    expect(finished?.total).toBe("4000")
   })
 
   it("resumes a sale that failed at a step at that step, not from the beginning (#1549)", async () => {

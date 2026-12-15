@@ -108,8 +108,14 @@ export const PosSaleListItemSchema = z.object({
   isWalkIn: z.boolean(),
   invoiceId: id.nullable(),
   invoiceNumber: z.string().nullable(),
+  /** Currency of the sale's newest document, or of the organization while it has posted none. */
   currency: z.string().nullable(),
-  /** Invoice total, minor units. */
+  /**
+   * What the sale is worth in minor units, from its newest document: the invoice once it is complete,
+   * otherwise the confirmed order it posted. A sale that has posted nothing yet (#1549: the create only
+   * prices and records it) carries the sum of its priced lines when the organization has no tax
+   * configuration, and null when it does, because a taxed total is only decided per document.
+   */
   total: z.string().nullable(),
 })
 export type PosSaleListItem = z.infer<typeof PosSaleListItemSchema>
