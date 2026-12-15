@@ -1,3 +1,4 @@
+import { useMemo } from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
 import {
   AsyncComboboxField,
@@ -16,7 +17,7 @@ import { useExpenseCategoryOptions } from "../expenses-api.js"
 import { currencyDigits, formatMinorAmount, sumMinorUnits, toMinorUnits } from "../lib/index.js"
 import {
   blankExpenseClaimLine,
-  expenseClaimFormSchema,
+  createExpenseClaimFormSchema,
   type ExpenseClaimFormValues,
 } from "./expense-claim-form-schema.js"
 import type { ExpenseClaimFormCopy } from "./expense-claim-form-types.js"
@@ -44,7 +45,9 @@ export function ExpenseClaimForm({
   onCancel,
 }: ExpenseClaimFormProps) {
   const form = useForm<ExpenseClaimFormValues>({
-    resolver: zodResolver(expenseClaimFormSchema),
+    resolver: zodResolver(
+      useMemo(() => createExpenseClaimFormSchema(copy.validation), [copy.validation]),
+    ),
     defaultValues,
     mode: "onSubmit",
   })

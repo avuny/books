@@ -1,8 +1,10 @@
 import { useTranslation } from "react-i18next"
 
+import { expensesValidationCopy } from "./expenses-form-validation.js"
+
 import type { ExpenseLoanFormCopy } from "./expense-loan-form-types.js"
 
-/** Loan form copy (validation messages are English literals in the schema). */
+/** Loan form copy. */
 export function useExpenseLoanFormCopy(
   submitLabel: string,
   submittingLabel: string,
@@ -12,6 +14,7 @@ export function useExpenseLoanFormCopy(
   const { t } = useTranslation("expenses")
   return {
     title,
+    validation: expensesValidationCopy(t),
     description,
     employeeId: {
       label: t("form.employeeId"),

@@ -1,11 +1,10 @@
 import { useTranslation } from "react-i18next"
 
+import { expensesValidationCopy } from "./expenses-form-validation.js"
+
 import type { ExpenseClaimFormCopy } from "./expense-claim-form-types.js"
 
-/**
- * Claim form copy. The form schema's validation messages are English
- * literals (leave precedent); only labels and buttons are translated.
- */
+/** Claim form copy, including the translated validation messages. */
 export function useExpenseClaimFormCopy(
   submitLabel: string,
   submittingLabel: string,
@@ -15,6 +14,7 @@ export function useExpenseClaimFormCopy(
   const { t } = useTranslation("expenses")
   return {
     title,
+    validation: expensesValidationCopy(t),
     description,
     employeeId: {
       label: t("form.employeeId"),

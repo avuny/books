@@ -1,3 +1,4 @@
+import { useMemo } from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
 import {
   AsyncComboboxField,
@@ -13,7 +14,7 @@ import { useAsyncComboboxCopy } from "@/features/lib/options/use-async-combobox-
 import { useEmployeeOptionsSource } from "@/features/lib/options/use-employee-options-source"
 
 import {
-  expenseAdvanceFormSchema,
+  createExpenseAdvanceFormSchema,
   type ExpenseAdvanceFormValues,
 } from "./expense-advance-form-schema.js"
 import type { ExpenseAdvanceFormCopy } from "./expense-advance-form-types.js"
@@ -41,7 +42,9 @@ export function ExpenseAdvanceForm({
   onCancel,
 }: ExpenseAdvanceFormProps) {
   const form = useForm<ExpenseAdvanceFormValues>({
-    resolver: zodResolver(expenseAdvanceFormSchema),
+    resolver: zodResolver(
+      useMemo(() => createExpenseAdvanceFormSchema(copy.validation), [copy.validation]),
+    ),
     defaultValues,
     mode: "onSubmit",
   })

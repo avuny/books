@@ -1,3 +1,4 @@
+import { useMemo } from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
 import {
   FormShell,
@@ -9,7 +10,7 @@ import { Button } from "@workspace/ui/components/button"
 import { useForm } from "react-hook-form"
 
 import {
-  decideExpenseFormSchema,
+  createDecideExpenseFormSchema,
   type DecideExpenseFormValues,
 } from "./decide-expense-form-schema.js"
 import type { DecideExpenseFormCopy } from "./decide-expense-form-types.js"
@@ -32,7 +33,9 @@ export function DecideExpenseForm({
   onCancel,
 }: DecideExpenseFormProps) {
   const form = useForm<DecideExpenseFormValues>({
-    resolver: zodResolver(decideExpenseFormSchema),
+    resolver: zodResolver(
+      useMemo(() => createDecideExpenseFormSchema(copy.validation), [copy.validation]),
+    ),
     defaultValues,
     mode: "onSubmit",
   })

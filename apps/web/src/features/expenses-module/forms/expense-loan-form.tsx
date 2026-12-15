@@ -1,3 +1,4 @@
+import { useMemo } from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
 import {
   AsyncComboboxField,
@@ -13,7 +14,7 @@ import { useAsyncComboboxCopy } from "@/features/lib/options/use-async-combobox-
 import { useEmployeeOptionsSource } from "@/features/lib/options/use-employee-options-source"
 
 import {
-  expenseLoanFormSchema,
+  createExpenseLoanFormSchema,
   type ExpenseLoanFormValues,
 } from "./expense-loan-form-schema.js"
 import type { ExpenseLoanFormCopy } from "./expense-loan-form-types.js"
@@ -41,7 +42,9 @@ export function ExpenseLoanForm({
   onCancel,
 }: ExpenseLoanFormProps) {
   const form = useForm<ExpenseLoanFormValues>({
-    resolver: zodResolver(expenseLoanFormSchema),
+    resolver: zodResolver(
+      useMemo(() => createExpenseLoanFormSchema(copy.validation), [copy.validation]),
+    ),
     defaultValues,
     mode: "onSubmit",
   })
