@@ -25,8 +25,13 @@ globalThis.localStorage = {
   key: () => null,
 }
 
+// base64url without Buffer: the web project has no node types, and the token only has to be
+// decodable by the guard, not by a real server.
+const base64url = (value: string) =>
+  btoa(value).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "")
+
 const jwt = (payload: Record<string, unknown>) =>
-  `header.${Buffer.from(JSON.stringify(payload)).toString("base64url")}.signature`
+  `header.${base64url(JSON.stringify(payload))}.signature`
 
 const NOW = 1_700_000_000_000
 
