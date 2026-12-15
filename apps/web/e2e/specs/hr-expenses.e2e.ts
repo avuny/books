@@ -1134,6 +1134,23 @@ test.describe("hr expenses (real browser, real API, real database)", () => {
         testInfo,
         `expense-claim-form-${variant.name}`,
       )
+
+      // #1176: submitting the empty claim form fails validation and the
+      // message renders in the variant's language (the expected string
+      // comes from the expenses locale files, so Arabic variants assert
+      // the Arabic string itself after a real validation failure).
+      const localeCopy = copyLocale("expenses", variant.locale)
+      await dialog
+        .getByRole("button", { name: localeCopy("create.submit") })
+        .click()
+      await expect(
+        dialog.getByText(localeCopy("validation.employeeRequired")),
+      ).toBeVisible()
+      await snap(
+        variantPage,
+        testInfo,
+        `expense-claim-validation-${variant.name}`,
+      )
       const axe = await new AxeBuilder({ page: variantPage })
         .withTags(["wcag2a", "wcag2aa"])
         .analyze()

@@ -1,8 +1,10 @@
 import { useTranslation } from "react-i18next"
 
+import { expensesValidationCopy } from "./expenses-form-validation.js"
+
 import type { ExpenseAdvanceFormCopy } from "./expense-advance-form-types.js"
 
-/** Advance form copy (validation messages are English literals in the schema). */
+/** Advance form copy. */
 export function useExpenseAdvanceFormCopy(
   submitLabel: string,
   submittingLabel: string,
@@ -12,6 +14,7 @@ export function useExpenseAdvanceFormCopy(
   const { t } = useTranslation("expenses")
   return {
     title,
+    validation: expensesValidationCopy(t),
     description,
     employeeId: {
       label: t("form.employeeId"),

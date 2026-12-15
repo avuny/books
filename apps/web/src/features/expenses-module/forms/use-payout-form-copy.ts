@@ -1,5 +1,7 @@
 import { useTranslation } from "react-i18next"
 
+import { expensesValidationCopy } from "./expenses-form-validation.js"
+
 import type { PayoutFormCopy } from "./payout-form-types.js"
 
 /** Payout form copy. */
@@ -12,6 +14,7 @@ export function usePayoutFormCopy(
   const { t } = useTranslation("expenses")
   return {
     title,
+    validation: expensesValidationCopy(t),
     description,
     method: {
       label: t("payout.method"),
