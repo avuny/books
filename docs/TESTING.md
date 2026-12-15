@@ -67,4 +67,6 @@ Combined dev speed check: https://github.com/avuny/books/actions/runs/4636511104
 
 ## CI
 
-`.github/workflows/tests.yml` runs both suites on every pull request: compose database up, build workspace packages, `test:int`; and for e2e additionally build the server (OpenAPI), `api:generate`, install Chromium, `e2e`. The Playwright report is uploaded when a run fails.
+`.github/workflows/tests.yml` runs the full matrix on a ready pull request: compose database up, build workspace packages, `test:int`; and for e2e additionally build the server (OpenAPI), `api:generate`, install Chromium, `e2e`. The Playwright report is uploaded when a run fails.
+
+A draft pull request and a push to `dev` run the affected tier instead (#1605): unit tests and typecheck always, plus only the expensive jobs the diff can break, decided in `scripts/ci-tier.mjs`. Undrafting re-runs the head with the full matrix, so the head that merges carries every required check; the nightly dispatch runs the full matrix on `dev`.
