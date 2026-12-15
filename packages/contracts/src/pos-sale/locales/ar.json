@@ -94,7 +94,8 @@
       "PROCESSING": "قيد المعالجة",
       "COMPLETED": "مكتمل",
       "FAILED": "لم يكتمل",
-      "COMPENSATED": "ملغى بالعكس"
+      "COMPENSATED": "ملغى بالعكس",
+      "CANCELLED": "ملغاة"
     },
     "omniLabel": "امسح صنفاً أو ابحث عنه",
     "omniPlaceholder": "امسح الباركود أو اكتب الاسم أو رمز الصنف",
