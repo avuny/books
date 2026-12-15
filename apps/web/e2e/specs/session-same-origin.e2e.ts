@@ -14,8 +14,15 @@ import { API_URL, WEB_URL } from "../support/env.ts"
  */
 const API_ORIGIN = new URL(API_URL).origin
 
+/**
+ * `context.cookies(url)` returns only the cookies a request to that URL would carry, so asking for
+ * the origin root hides a cookie scoped to `/api/auth` — the refresh cookie has to be looked up at
+ * a URL inside its own path.
+ */
 const refreshCookie = async (context: import("@playwright/test").BrowserContext) =>
-  (await context.cookies(WEB_URL)).find((cookie) => cookie.name === "refresh_token")
+  (await context.cookies(`${WEB_URL}/api/auth/refresh`)).find(
+    (cookie) => cookie.name === "refresh_token"
+  )
 
 test.describe("#1591 the browser only talks to the web origin", () => {
   test("API calls go through the web origin and the refresh cookie rotates there", async ({
