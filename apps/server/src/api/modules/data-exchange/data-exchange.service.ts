@@ -19,6 +19,9 @@ import {
   type ExportPackageResponse,
   IMPORT_STALLED_AFTER_MS,
   IMPORT_UPDATE_ENTITIES,
+  canAccess,
+  parsePermissionKey,
+  type PermissionKey,
 } from "@avuny/contracts"
 import type { ImportJob } from "@avuny/db"
 import { fail, ok } from "@avuny/utils"
@@ -68,8 +71,35 @@ export function createDataExchangeService(deps: DataExchangeServiceDeps) {
   const can = (actorId: string, key: ReturnType<typeof importKey>, orgId: string) =>
     deps.permissions.check({ userId: actorId }, key, { resourceId: orgId, orgId })
 
-  /** Entities (registry modules) for which the actor holds the import or the export key. */
+  /**
+   * Entities (registry modules) for which the actor holds the import or the export key.
+   *
+   * This asks one question per registry key, thirty-three of them. Answered through `check` that was
+   * thirty-three membership reads (sixty-six queries for a managed member, which is over the Worker
+   * subrequest budget on its own, #1594). The caller's effective permissions are resolved once and the
+   * keys are evaluated against them with the same `canAccess` the checker uses, so every decision is the
+   * one the per-key path would have returned. Nothing is cached beyond this call.
+   */
   const heldKeys = async (actorId: string, orgId: string) => {
+    const effective = await deps.permissions.resolveEffective?.(orgId, actorId)
+    if (effective) {
+      const decide = (key: PermissionKey) => {
+        const { action, resource } = parsePermissionKey(key)
+        return canAccess(effective, { action, resource, resourceId: orgId })
+      }
+      const rows = DATA_EXCHANGE_MODULES.map((key) => ({
+        key: key as string,
+        canImport: decide(importKey(key)),
+        canExport: decide(exportKey(key)),
+      }))
+      const aliases = Object.keys(ALIAS_ENTITIES).map((key) => ({
+        key,
+        canImport: decide(importKey(key)),
+        canExport: false,
+      }))
+      return [...rows, ...aliases].filter((r) => r.canImport || r.canExport)
+    }
+    // A checker without `resolveEffective` (test doubles) keeps the per-key path.
     const rows = await Promise.all(
       DATA_EXCHANGE_MODULES.map(async (key) => ({
         key: key as string,
