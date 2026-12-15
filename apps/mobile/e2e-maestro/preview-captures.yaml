@@ -69,16 +69,19 @@ appId: com.avuny.books
 # action sits in the Home header. Both are on screen in this first frame.
 - assertVisible: ".*More.*"
 - takeScreenshot: en-light-01-home
-- tapOn: "Items"
+- tapOn:
+    id: "tab-items"
 - assertVisible: ".*Items.*"
 - takeScreenshot: en-light-02-items-list
 - tapOn: "Preview Notebook"
 - takeScreenshot: en-light-03-item-detail
 - back
-- tapOn: "Sales orders"
+- tapOn:
+    id: "tab-sales-orders"
 - assertVisible: ".*Sales orders.*"
 - takeScreenshot: en-light-04-sales-orders
-- tapOn: "Purchases"
+- tapOn:
+    id: "tab-purchases"
 - assertVisible: ".*Purchases.*"
 - takeScreenshot: en-light-05-purchases
 - tapOn: "Create"
@@ -100,7 +103,7 @@ appId: com.avuny.books
 # 48583394798, so the flow taps the header position:
 # bounds [923,163][1038,278] on a 1080x2400 screen.
 - tapOn:
-    point: "8%,92%"
+    id: "tab-home"
 - tapOn:
     point: "91%,9%"
 - takeScreenshot: en-light-08-notifications-empty
@@ -118,7 +121,7 @@ appId: com.avuny.books
 - tapOn: "System"
 - tapOn: "Dark"
 - tapOn:
-    point: "8%,92%"
+    id: "tab-home"
 - takeScreenshot: en-dark-01-home
 - tapOn: "More"
 - takeScreenshot: en-dark-02-more
@@ -196,8 +199,13 @@ appId: com.avuny.books
 # A second Arabic frame with money on it: the bills list totals are what the
 # bidi defect mangled ("$US 0.00"), so the Arabic list is captured as well as
 # the Arabic home.
-- tapOn: "المشتريات"
-- assertVisible: ".*المشتريات.*"
+# The tab is tapped by its own testID, not by its label: "المشتريات" is also a
+# dashboard card title on Home, so a text tap can land on the card and the
+# assertion below would pass on the label alone. The assertion is the vendor
+# bills title, which exists only on this screen.
+- tapOn:
+    id: "tab-purchases"
+- assertVisible: ".*فواتير الموردين.*"
 - takeScreenshot: ar-purchases
 # More from the header in Arabic.
 - tapOn: "المزيد"

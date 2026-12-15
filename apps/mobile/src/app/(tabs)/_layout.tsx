@@ -128,6 +128,7 @@ export default function TabsLayout() {
           name="index"
           options={{
             title: t('common:headers.home'),
+            tabBarButtonTestID: 'tab-home',
             ...glyphIcon(TAB_GLYPHS.home),
           }}
         />
@@ -135,6 +136,7 @@ export default function TabsLayout() {
           name="items"
           options={{
             title: t('item:list.title'),
+            tabBarButtonTestID: 'tab-items',
             ...glyphIcon(TAB_GLYPHS.inventory),
           }}
         />
@@ -189,6 +191,7 @@ export default function TabsLayout() {
         <Tabs.Screen
           name="sales-orders"
           options={{
+            tabBarButtonTestID: 'tab-sales-orders',
             // The scaffold used the wrong namespace (`salesOrder:`);
             // the contracts namespace is `sales-order`.
             title: t('sales-order:list.title'),
@@ -198,6 +201,7 @@ export default function TabsLayout() {
         <Tabs.Screen
           name="purchases"
           options={{
+            tabBarButtonTestID: 'tab-purchases',
             // No `purchases` tab label exists in contracts; the
             // dashboard chart-series label is the same word in both
             // languages. A dedicated navigation key is a contracts
