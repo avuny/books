@@ -5,7 +5,15 @@ import {
   startSubscription,
 } from "@avuny/entitlements"
 import { NewOrgDefaultsSchema } from "@avuny/contracts/entitlement"
-import { eq, plans, platformSettings, type Tx } from "@avuny/db"
+import {
+  assignFirstOrganizationApplication,
+  eq,
+  lockOrganization,
+  plans,
+  platformSettings,
+  publishedApplicationForMode,
+  type Tx,
+} from "@avuny/db"
 import {
   ActivityLogAction,
   OrganizationErrorCode as Err,
@@ -95,8 +103,39 @@ const startDefaultSubscription = async (tx: Tx, orgId: string) => {
 }
 
 /**
+ * The organization's first business-application assignment, taken from the configured default app
+ * mode (#1089's third Done-when clause, #1526).
+ *
+ * A null mode means the organization starts with none - that is the shipped default - so this is a
+ * no-op until an admin picks one, which is what makes it safe to land. A mode that no published
+ * version carries is skipped rather than failing the creation: a misconfigured default must not
+ * stop people signing up, and the missing assignment is visible in the organization's own
+ * assignments list. Same shape as `startDefaultSubscription`, which returns false on the same two
+ * conditions.
+ */
+const assignDefaultAppMode = async (tx: Tx, orgId: string) => {
+  const [configured] = await tx
+    .select({ value: platformSettings.value })
+    .from(platformSettings)
+    .where(eq(platformSettings.key, NEW_ORG_DEFAULTS_SETTING_KEY))
+  const parsed = NewOrgDefaultsSchema.safeParse(configured?.value)
+  const mode = parsed.success ? parsed.data.defaultAppMode : null
+  if (!mode) return false
+  if (!(await lockOrganization(tx, orgId))) return false
+  const target = await publishedApplicationForMode(tx, mode)
+  if (!target.ok) return false
+  await assignFirstOrganizationApplication(tx, {
+    organizationId: orgId,
+    applicationId: target.value.applicationId,
+    versionId: target.value.versionId,
+  })
+  return true
+}
+
+/**
  * Defaults every new organization gets: inventory defaults, its subscription on the configured
- * plan, then its first entitlement snapshot (R8: an organization always has one).
+ * plan, its first entitlement snapshot (R8: an organization always has one), then the business
+ * application its configured default mode names.
  */
 const seedOrganizationDefaults = async (tx: Tx, orgId: string) => {
   await seedInventoryDefaults(tx, orgId)
@@ -105,6 +144,7 @@ const seedOrganizationDefaults = async (tx: Tx, orgId: string) => {
   if (!subscribed) {
     await recomputeEntitlements(tx, orgId, { cause: "organization_created" })
   }
+  await assignDefaultAppMode(tx, orgId)
 }
 
 /* ---------- service ---------- */
