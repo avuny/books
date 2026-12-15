@@ -48,8 +48,11 @@ test.describe("#1591 the browser only talks to the web origin", () => {
     page.on("request", (request) => {
       if (request.url().startsWith(API_ORIGIN)) offOrigin.push(request.url())
     })
-    const refreshed = page.waitForRequest(
-      (request) => request.url() === `${WEB_URL}/api/auth/refresh`,
+    // Watch the response, not just the request: a refresh that is refused never rotates the
+    // token, and asserting on the response status names that instead of leaving a bare value
+    // comparison to guess at it.
+    const refreshed = page.waitForResponse(
+      (response) => response.url() === `${WEB_URL}/api/auth/refresh`,
       { timeout: 30_000 }
     )
 
@@ -57,7 +60,11 @@ test.describe("#1591 the browser only talks to the web origin", () => {
     // the long-idle tab this issue is about. It has to recover by refreshing through the web
     // origin rather than by reaching the API origin.
     await page.goto("/")
-    await refreshed
+    const refreshResponse = await refreshed
+    expect(
+      refreshResponse.status(),
+      `the refresh through the web origin must succeed, got ${refreshResponse.status()}`
+    ).toBe(200)
 
     // The refresh rotated the token, and the session carried on rather than landing on sign-in.
     const rotated = await refreshCookie(context)
