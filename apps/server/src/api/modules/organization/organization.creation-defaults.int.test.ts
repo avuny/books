@@ -150,14 +150,16 @@ describe("organization creation consumes the new-organization defaults (integrat
     const owner = await createUser(t.app)
     const org = await createOrganization(owner)
 
-    const [{ count: accountCount }] = await db
+    const accountRows = await db
       .select({ count: sql<number>`count(*)::int` })
       .from(accounts)
       .where(eq(accounts.orgId, org.id))
-    const [{ count: mappingCount }] = await db
+    const mappingRows = await db
       .select({ count: sql<number>`count(*)::int` })
       .from(accountMappings)
       .where(eq(accountMappings.orgId, org.id))
+    const accountCount = accountRows[0]?.count ?? 0
+    const mappingCount = mappingRows[0]?.count ?? 0
 
     // Without these, every posting document in the organization fails on a missing mapping, and a
     // goods receipt - the only route to a vendor bill - fails with it (#1552).
