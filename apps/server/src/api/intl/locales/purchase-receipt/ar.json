@@ -22,7 +22,8 @@
     "PURCHASE_RECEIPT_PROJECTION_CONFLICT": "تغيرت كميات المخزون أثناء الترحيل. حاول مرة أخرى",
     "PURCHASE_RECEIPT_HAS_RETURNS": "للإيصال مرتجع مرحّل إلى المورد. اعكس المرتجع أولاً",
     "PURCHASE_RECEIPT_ALREADY_BILLED": "للإيصال فاتورة مورد مرحّلة. اعكس الفاتورة أولاً",
-    "PURCHASE_RECEIPT_NUMBER_TAKEN": "تعذر تخصيص رقم الإيصال. حاول مرة أخرى"
+    "PURCHASE_RECEIPT_NUMBER_TAKEN": "تعذر تخصيص رقم الإيصال. حاول مرة أخرى",
+    "PURCHASE_RECEIPT_ACCOUNTS_NOT_CONFIGURED": "دليل الحسابات في المؤسسة غير مُهيّأ، لذا لا يمكن ترحيل إيصال الاستلام إلى المحاسبة. أعد تهيئة الحسابات ثم حاول الترحيل مرة أخرى"
   },
   "labels": {
     "status": {

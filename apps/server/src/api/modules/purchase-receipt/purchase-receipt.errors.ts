@@ -21,6 +21,7 @@ export const purchaseReceiptErrorsHttpMap = {
   PURCHASE_RECEIPT_LOCATION_REQUIRED: { statusCode: 422, responseMessage: "A valid stockable location is required for the received goods" },
   PURCHASE_RECEIPT_STOCK_ALREADY_USED: { statusCode: 409, responseMessage: "The received stock was already used, so the receipt cannot be reversed" },
   PURCHASE_RECEIPT_POSTING_FAILED: { statusCode: 409, responseMessage: "Posting the receipt to stock or accounting failed" },
+  PURCHASE_RECEIPT_ACCOUNTS_NOT_CONFIGURED: { statusCode: 409, responseMessage: "The organization's chart of accounts is not set up, so the receipt cannot post to accounting. Set up the accounts and post again" },
   PURCHASE_RECEIPT_PROJECTION_CONFLICT: { statusCode: 409, responseMessage: "Stock quantities changed while posting. Please try again" },
   PURCHASE_RECEIPT_HAS_RETURNS: { statusCode: 409, responseMessage: "The receipt has a posted return to the supplier. Reverse the return first" },
   PURCHASE_RECEIPT_ALREADY_BILLED: { statusCode: 409, responseMessage: "The receipt has a posted supplier bill. Reverse the bill first" },
