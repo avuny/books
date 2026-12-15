@@ -318,4 +318,100 @@ describe("pos-sale journey (integration)", { timeout: 120_000 }, () => {
     expect((await db.select().from(salesOrders).where(eq(salesOrders.orgId, f.org.id))).length).toBe(1)
     expect((await db.select().from(salesDeliveries).where(eq(salesDeliveries.orgId, f.org.id))).length).toBe(1)
   })
+
+  /**
+   * Abandonment at every boundary, not two of them (#1557 review): the sale stops after 1, 2 or 3 posted
+   * documents - after the order, after the delivery, after the invoice with the payment still outstanding -
+   * and each case has to stay resumable, keep exactly one of every document it already posted, and post only
+   * what is missing when the cashier presses again.
+   */
+  for (const posted of [1, 2, 3] as const) {
+    it(`abandons after ${posted} posted document(s) and resumes posting only what is missing (#1557)`, async () => {
+      const f = await fixture()
+      const db = (await import("../../db.js")).db
+      let sale = expectOk(await f.owner.api.post<Sale>(f.url, { json: f.sale() }), 201)
+      for (let i = 0; i < posted; i++) {
+        sale = expectOk(await f.owner.api.post<Sale>(`${f.url}/${sale.id}/advance`, {}), 200)
+      }
+      expect(sale.status).toBe("PROCESSING")
+
+      const count = async (table: typeof salesOrders | typeof salesDeliveries | typeof salesInvoices | typeof customerPayments) =>
+        (await db.select().from(table).where(eq(table.orgId, f.org.id))).length
+      const postedDocs = async () => ({
+        orders: await count(salesOrders),
+        deliveries: await count(salesDeliveries),
+        invoices: await count(salesInvoices),
+        payments: await count(customerPayments),
+      })
+
+      // What was posted before the cashier walked away: one of each step up to the boundary, nothing after it.
+      expect(await postedDocs()).toEqual({
+        orders: 1,
+        deliveries: posted >= 2 ? 1 : 0,
+        invoices: posted >= 3 ? 1 : 0,
+        payments: 0,
+      })
+      const before = {
+        order: sale.salesOrderId,
+        delivery: sale.salesDeliveryId,
+        invoice: sale.salesInvoiceId,
+      }
+
+      while (sale.status === "PROCESSING") {
+        sale = expectOk(await f.owner.api.post<Sale>(`${f.url}/${sale.id}/advance`, {}), 200)
+      }
+      expect(sale.status).toBe("COMPLETED")
+      // Every document exists exactly once, and the ones posted before the abandonment are the same rows.
+      expect(await postedDocs()).toEqual({ orders: 1, deliveries: 1, invoices: 1, payments: 1 })
+      if (before.order) expect(sale.salesOrderId).toBe(before.order)
+      if (before.delivery) expect(sale.salesDeliveryId).toBe(before.delivery)
+      if (before.invoice) expect(sale.salesInvoiceId).toBe(before.invoice)
+    })
+  }
+
+  /**
+   * The lost response (#1557 review): the server commits a step, the answer never reaches the client, and the
+   * client sends the same advance again. Nothing is posted twice - and because each advance runs "the next
+   * document", the retry continues at the step after the committed one rather than replaying it, which is what
+   * the charge button's "will not be charged twice" rests on.
+   */
+  it("does not post a committed step twice when its response never reaches the client (#1557)", async () => {
+    const f = await fixture()
+    const db = (await import("../../db.js")).db
+    const sale = expectOk(await f.owner.api.post<Sale>(f.url, { json: f.sale() }), 201)
+
+    const committed = expectOk(await f.owner.api.post<Sale>(`${f.url}/${sale.id}/advance`, {}), 200)
+    expect(committed.salesOrderId).toBeTruthy()
+    // The step lease is released when the step ends, so the client's retry is not refused as "in progress".
+    const [row] = await db.select().from(posSales).where(and(eq(posSales.orgId, f.org.id), eq(posSales.id, sale.id)))
+    expect(row?.claimedUntil).toBeNull()
+
+    const retried = expectOk(await f.owner.api.post<Sale>(`${f.url}/${sale.id}/advance`, {}), 200)
+    const count = async (table: typeof salesOrders | typeof salesDeliveries) =>
+      (await db.select().from(table).where(eq(table.orgId, f.org.id))).length
+    expect(await count(salesOrders)).toBe(1)
+    expect(retried.salesOrderId).toBe(committed.salesOrderId)
+    // The retry moved the sale forward instead of replaying the order: the delivery is the new document.
+    expect(retried.salesDeliveryId).toBeTruthy()
+    expect(await count(salesDeliveries)).toBe(1)
+  })
+
+  /**
+   * The same sale with five lines, so the per-request counts in the DB_TIMING_LOG output cover a basket bigger
+   * than the one-line journey sale (#1557 review). Nothing is asserted about the counts here: they are printed
+   * by the middleware and read from the job log.
+   */
+  it("completes a five-line sale, so the per-request counts cover a bigger basket (#1557)", async () => {
+    const f = await fixture()
+    const lines = Array.from({ length: 5 }, () => ({
+      itemId: f.item.id,
+      quantity: "1",
+      unitId: f.unit.id,
+      locationId: f.location.id,
+      unitPrice: "2000",
+      taxRateBps: 0,
+    }))
+    const made = await runSale(f, { idempotencyKey: randomUUID(), paymentMethod: "CASH", lines })
+    expect(made.status).toBe("COMPLETED")
+  })
 })
