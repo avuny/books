@@ -858,7 +858,8 @@ async function capturePosSaleSteps(
     await route.continue()
   })
   await page.getByRole("button", { name: chargeName }).click()
-  await expect(page.getByRole("button", { name: copyFor("ui.step.delivery") })).toBeVisible({ timeout: READY_TIMEOUT_MS })
+  // The create posts nothing since #1549, so the first document the cashier waits on is the order.
+  await expect(page.getByRole("button", { name: copyFor("ui.step.order") })).toBeVisible({ timeout: READY_TIMEOUT_MS })
   const stepFile = "en-light-desktop-pos-sale-step.png"
   await page.screenshot({ path: resolve(OUT, stepFile) })
   shots.push({ file: stepFile, screen: "pos-sale-step", locale: "en", scheme: "light", viewport: "desktop", bytes: (await stat(resolve(OUT, stepFile))).size })

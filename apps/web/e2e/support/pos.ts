@@ -57,7 +57,25 @@ export async function seedCompletedPosSale(
       paymentMethod: "CASH",
     }
   )
-  return { saleId: sale.id, itemName: catalog.itemName, catalog }
+  // #1549: one request per document, so a completed sale is the create plus four advances. The seed drives
+  // them the way the cashier's screen does, which is also what makes the receipt a real completed sale.
+  let status = "PROCESSING"
+  let saleId = sale.id
+  for (let step = 0; step < 5 && status === "PROCESSING"; step++) {
+    const advanced = await call<{ id: string; status: string }>(
+      request,
+      account,
+      "POST",
+      `/posSale/organizations/${orgId}/pos-sales/${saleId}/advance`,
+      {}
+    )
+    status = advanced.status
+    saleId = advanced.id
+  }
+  if (status !== "COMPLETED")
+    throw new Error(`capture pos sale: the seeded sale ended ${status}, not COMPLETED`)
+
+  return { saleId, itemName: catalog.itemName, catalog }
 }
 
 /** Major units to the integer minor units a POS line carries ("100" -> "10000"). */
