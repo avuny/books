@@ -1,8 +1,6 @@
 import { AxiosError } from "axios"
-import { toast } from "sonner"
 
-import i18n from "@/i18n/i18n"
-
+import { announceSessionExpired } from "../auth/session-notice"
 import { refreshAccessToken } from "../auth/refresh-token"
 import { refreshQueue } from "../auth/refresh-queue"
 import { tokenStorage } from "../auth/token-storage"
@@ -100,17 +98,4 @@ async function retryRequest(request: RetryableRequest) {
   const { AXIOS_INSTANCE } = await import("../axios-instance")
 
   return AXIOS_INSTANCE(request)
-}
-
-let sessionExpiredNoticeShown = false
-
-/** Called by the response path once a request succeeds again, so a new session can be announced. */
-export function resetSessionExpiredNotice() {
-  sessionExpiredNoticeShown = false
-}
-
-function announceSessionExpired() {
-  if (sessionExpiredNoticeShown) return
-  sessionExpiredNoticeShown = true
-  toast.error(i18n.t("session.expired", { ns: "common" }))
 }

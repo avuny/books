@@ -2,10 +2,8 @@ import Axios from "axios"
 
 import { API_CONFIG } from "./config"
 import { requestInterceptor } from "./interceptors/request.interceptor"
-import {
-  resetSessionExpiredNotice,
-  responseErrorInterceptor,
-} from "./interceptors/response.interceptor"
+import { resetSessionExpiredNotice } from "./auth/session-notice"
+import { responseErrorInterceptor } from "./interceptors/response.interceptor"
 
 export const AXIOS_INSTANCE = Axios.create({
   baseURL: API_CONFIG.baseURL,
