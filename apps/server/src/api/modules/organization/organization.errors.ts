@@ -33,6 +33,11 @@ export const organizationErrorsHttpMap = {
     responseMessage:
       "A referenced value (currency, country or timezone) does not exist; the reference data may not be seeded in this environment",
   },
+  ORGANIZATION_INITIALIZATION_FAILED: {
+    statusCode: 422,
+    responseMessage:
+      "The organization could not be initialized, so it was not created",
+  },
 } as const satisfies Record<OrganizationErrorCode, ErrorMeta>
 
 export const organizationsErrorsHttpMap = organizationErrorsHttpMap

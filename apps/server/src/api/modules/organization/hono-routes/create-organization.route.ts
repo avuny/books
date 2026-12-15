@@ -18,6 +18,7 @@ const rawErrorMap = {
   ORGANIZATION_CODE_TAKEN: errors.ORGANIZATION_CODE_TAKEN,
   ORGANIZATION_CODE_RESERVED: errors.ORGANIZATION_CODE_RESERVED,
   ORGANIZATION_REFERENCE_MISSING: errors.ORGANIZATION_REFERENCE_MISSING,
+  ORGANIZATION_INITIALIZATION_FAILED: errors.ORGANIZATION_INITIALIZATION_FAILED,
 } as const
 
 const createOrganizationErrorMap = rawErrorMap as Record<
@@ -52,9 +53,10 @@ export const createOrganizationRoute = ({ service, requireAuth }: RouteDeps) => 
         Code.ORGANIZATION_NAME_TAKEN,
         Code.ORGANIZATION_CODE_TAKEN,
       ]),
-      422: jsonError("Organization code is reserved or a referenced value is missing", [
+      422: jsonError("Organization code is reserved, a referenced value is missing, or initialization failed", [
         Code.ORGANIZATION_CODE_RESERVED,
         Code.ORGANIZATION_REFERENCE_MISSING,
+        Code.ORGANIZATION_INITIALIZATION_FAILED,
       ]),
       ...globalErrorResponses,
     },
