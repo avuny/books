@@ -1,8 +1,8 @@
 import { useCallback, useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
 
-import { Button } from "@workspace/ui/components/button"
-import { Input } from "@workspace/ui/components/input"
+import { AsyncCombobox } from "@workspace/ui/blocks/form"
+import { Field, FieldLabel } from "@workspace/ui/components/field"
 import {
   Dialog,
   DialogContent,
@@ -30,6 +30,8 @@ import {
 } from "../leave-api.js"
 import { formatLeaveDays } from "../lib/leave-days.js"
 import { useLeaveLabels } from "../lib/use-leave-labels.js"
+import { useAsyncComboboxCopy } from "../../lib/options/use-async-combobox-copy.js"
+import { useEmployeeOptionsSource } from "../../lib/options/use-employee-options-source.js"
 import {
   LeaveBalanceView,
   type LeaveBalanceViewCopy,
@@ -51,10 +53,11 @@ export function LeaveBalanceStatement({
   employeeId,
 }: LeaveBalanceStatementProps) {
   const { t, i18n } = useTranslation("leave")
-  const [employeeInput, setEmployeeInput] = useState(employeeId ?? "")
   const [selectedEmployeeId, setSelectedEmployeeId] = useState(
     employeeId ?? "",
   )
+  const employeeSource = useEmployeeOptionsSource(orgId)
+  const employeeCombobox = useAsyncComboboxCopy()
   const [adjustTypeId, setAdjustTypeId] = useState<string | null>(null)
   const [adjustError, setAdjustError] = useState<string | null>(null)
 
@@ -101,14 +104,18 @@ export function LeaveBalanceStatement({
         balance: t("balance.columns.balance"),
       },
       ledgerTitle: t("balance.ledgerTitle"),
-      emptyTitle: t("balance.empty.title"),
-      emptyDescription: t("balance.empty.description"),
+      emptyTitle: selectedEmployeeId
+        ? t("balance.empty.title")
+        : t("balance.selectEmployee.title"),
+      emptyDescription: selectedEmployeeId
+        ? t("balance.empty.description")
+        : t("balance.selectEmployee.description"),
       ledgerEmpty: t("balance.ledgerEmpty"),
       unknownType: t("table.unknownType"),
       adjustLabel: t("actions.adjust"),
       getLedgerKindLabel,
     }),
-    [t, getLedgerKindLabel],
+    [t, getLedgerKindLabel, selectedEmployeeId],
   )
 
   const adjustCopy: AdjustLeaveBalanceFormCopy = useMemo(
@@ -134,10 +141,6 @@ export function LeaveBalanceStatement({
     }),
     [t],
   )
-
-  const showEmployee = () => {
-    setSelectedEmployeeId(employeeInput.trim())
-  }
 
   const handleAdjustSubmit = async (
     values: AdjustLeaveBalanceFormValues,
@@ -183,24 +186,19 @@ export function LeaveBalanceStatement({
         }
         formatLedgerDate={formatDate}
         headerActions={
-          <div className="flex flex-wrap items-center gap-2">
-            <Input
-              value={employeeInput}
-              onChange={(event) => setEmployeeInput(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === "Enter") {
-                  event.preventDefault()
-                  showEmployee()
-                }
-              }}
-              placeholder={t("balance.employeePlaceholder")}
-              aria-label={t("balance.employeeLabel")}
-              className="w-[220px]"
-            />
-            <Button type="button" variant="outline" onClick={showEmployee}>
+          <Field className="w-[260px] max-w-full">
+            <FieldLabel htmlFor="leave-balance-employee">
               {t("balance.employeeLabel")}
-            </Button>
-          </div>
+            </FieldLabel>
+            <AsyncCombobox
+              id="leave-balance-employee"
+              value={selectedEmployeeId || null}
+              onValueChange={(id) => setSelectedEmployeeId(id ?? "")}
+              source={employeeSource}
+              copy={employeeCombobox}
+              placeholder={t("balance.employeePlaceholder")}
+            />
+          </Field>
         }
         onAdjust={canAdjust ? setAdjustTypeId : undefined}
       />

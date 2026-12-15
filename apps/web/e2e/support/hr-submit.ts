@@ -44,6 +44,7 @@ async function call<T>(
 }
 
 export interface DraftSubmitSeed {
+  employeeName: string
   leaveRequestId: string
   leaveReason: string
   expenseClaimId: string
@@ -68,13 +69,14 @@ export async function seedDraftLeaveAndExpense(
   const categories = `/expenses/organizations/${orgId}/hr/expense-categories`
   const claims = `/expenses/organizations/${orgId}/hr/expenses`
 
+  const employeeFirstName = `Capture ${uniqueId()}`
   const employee = await call<{ id: string }>(
     request,
     account,
     "POST",
     employees,
     {
-      firstNameEn: `Capture ${uniqueId()}`,
+      firstNameEn: employeeFirstName,
       lastNameEn: "Employee",
       firstNameAr: "موظف",
       lastNameAr: "التقاط",
@@ -177,6 +179,7 @@ export async function seedDraftLeaveAndExpense(
   }
 
   return {
+    employeeName: `${employeeFirstName} Employee`,
     leaveRequestId: leaveRequest.id,
     leaveReason,
     expenseClaimId: claim.id,
