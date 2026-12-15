@@ -1,12 +1,26 @@
+import { CanceledError } from "axios"
 import Cookies from "js-cookie"
 import type { InternalAxiosRequestConfig } from "axios"
 
+import { ensureLiveSession } from "../auth/session-guard"
 import { tokenStorage } from "../auth/token-storage"
 import { API_CONFIG } from "../config"
 import i18n from "@/i18n/i18n"
 import { defaultLocale, isLocale } from "@avuny/i18n"
 
-export function requestInterceptor(config: InternalAxiosRequestConfig) {
+/** Methods that commit work. A read is never held up by the session check. */
+const MUTATING_METHODS = new Set(["post", "put", "patch", "delete"])
+
+export async function requestInterceptor(config: InternalAxiosRequestConfig) {
+  // #1572: a screen running on a warm cache can submit into a session that is already gone, and
+  // nothing fails, so nothing is announced. A write is the moment the user can lose typed work, so
+  // the session is checked here - before it is sent - and the notice from #1555 is raised when it
+  // cannot be revived. Cancelling rather than sending leaves the form's values exactly as they are.
+  if (MUTATING_METHODS.has((config.method ?? "").toLowerCase())) {
+    const live = await ensureLiveSession()
+    if (!live) throw new CanceledError("session expired")
+  }
+
   attachAccessToken(config)
 
   attachOrganizationId(config)

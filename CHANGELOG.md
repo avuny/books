@@ -9,6 +9,7 @@
 ### Fixed
 
 - Sales orders: picking an item on a line now defaults the unit price from the item's **selling** price, not its cost, and leaves the field blank when the item has none, so a line no longer opens at cost and undercharges silently until someone retypes it (#1547).
+- Sessions: a screen left open on a warm cache now checks the session before it sends a write, so an expired session is announced before the save goes out rather than after a form has been filled (#1572).
 
 ### Fixed
 
