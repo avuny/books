@@ -428,7 +428,7 @@ describe("pos-sale journey (integration)", { timeout: 120_000 }, () => {
    * classification, so lines are the only dimension that grows a step. Nothing is asserted about the counts
    * here: the middleware prints them and they are read from the job log.
    */
-  for (const lineCount of [3, 5] as const) {
+  for (const lineCount of [3, 5, 20] as const) {
     it(`completes a ${lineCount}-line sale, so the per-request counts cover a bigger basket (#1557)`, async () => {
       const f = await fixture()
       const lines = Array.from({ length: lineCount }, () => ({
@@ -441,6 +441,36 @@ describe("pos-sale journey (integration)", { timeout: 120_000 }, () => {
       }))
       const made = await runSale(f, { idempotencyKey: randomUUID(), paymentMethod: "CASH", lines })
       expect(made.status).toBe("COMPLETED")
+    })
+  }
+
+  /**
+   * The standalone create: a plain POST /sales-orders at 1, 3, 5 and 20 lines, counted separately from the
+   * POS order step, which also confirms the order.
+   */
+  for (const lineCount of [1, 3, 5, 20] as const) {
+    it(`creates a plain sales order with ${lineCount} lines, for the create endpoint's own count`, async () => {
+      const f = await fixture()
+      const customer = expectOk(
+        await f.owner.api.post<{ id: string }>(`/party/organizations/${f.org.id}/parties`, {
+          json: { partyType: "ORGANIZATION", displayName: `Customer ${uniqueId()}`, legalName: "Customer Ltd", roles: ["CUSTOMER"] },
+        }),
+        201
+      )
+      const lines = Array.from({ length: lineCount }, () => ({
+        itemId: f.item.id,
+        locationId: f.location.id,
+        unitId: f.unit.id,
+        orderedQty: "1",
+        unitPrice: "2000",
+        taxRateBps: 0,
+      }))
+      expectOk(
+        await f.owner.api.post(`/salesOrder/organizations/${f.org.id}/sales-orders`, {
+          json: { partyId: customer.id, orderDate: "2026-12-15", lines },
+        }),
+        201
+      )
     })
   }
 })
