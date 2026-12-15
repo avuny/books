@@ -17,6 +17,7 @@ import {
   type BaRolloutPreview,
   type PlatformBaMigrate,
 } from "@avuny/contracts/platform-admin"
+import { BusinessApplicationAssignmentSourceSchema } from "@avuny/contracts/business-application"
 import { fail, ok, type Result } from "@avuny/utils"
 import { writePlatformAudit } from "../platform-auth/platform-auth.audit.js"
 import type { RequestContext } from "../platform-auth/platform-auth.service.js"
@@ -347,7 +348,7 @@ export async function rollbackOrganizationPin(
           previousPinnedVersionId: s.previousPinnedVersionId,
           status: s.status,
           isPrimary: s.isPrimary,
-          source: s.source as "admin" | "backfill",
+          source: BusinessApplicationAssignmentSourceSchema.parse(s.source),
           createdAt: s.createdAt.toISOString(),
           updatedAt: s.updatedAt.toISOString(),
         },

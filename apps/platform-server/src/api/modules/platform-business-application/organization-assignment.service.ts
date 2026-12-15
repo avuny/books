@@ -22,6 +22,7 @@ import {
   type BaOrgAssignmentSummary,
   type PlatformBaOrgAssignmentUpsert,
 } from "@avuny/contracts/platform-admin"
+import { BusinessApplicationAssignmentSourceSchema } from "@avuny/contracts/business-application"
 import { fail, ok, type Result } from "@avuny/utils"
 import { writePlatformAudit } from "../platform-auth/platform-auth.audit.js"
 import type { RequestContext } from "../platform-auth/platform-auth.service.js"
@@ -57,7 +58,9 @@ const toSummary = (
   previousPinnedVersionId: r.previousPinnedVersionId,
   status: r.status,
   isPrimary: r.isPrimary,
-  source: r.source as "admin" | "backfill",
+  // Report the stored origin instead of casting it to the two values the console used to know:
+  // a row written by the configured default (#1551) is not an administrator's choice (#1568).
+  source: BusinessApplicationAssignmentSourceSchema.parse(r.source),
   createdAt: r.createdAt.toISOString(),
   updatedAt: r.updatedAt.toISOString(),
 })
