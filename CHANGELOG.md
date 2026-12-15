@@ -4,6 +4,7 @@
 
 ### Fixed
 
+- Landing: the public home page no longer shows stray delete-confirmation text; it now presents the product with labelled sign-in and create-account actions in English and Arabic (#1544).
 - Purchasing: a goods receipt that cannot post because the organization's chart of accounts is not set up now says so, instead of "Posting the receipt failed. Nothing was changed. Please try again", which asked the user to retry a configuration problem forever (#1552).
 
 ### Fixed
