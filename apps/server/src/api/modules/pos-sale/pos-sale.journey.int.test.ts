@@ -199,4 +199,34 @@ describe("pos-sale journey (integration)", { timeout: 120_000 }, () => {
     expect(made.status).toBe("COMPLETED")
     expectFailure(await f.owner.api.post(f.url, { json: f.sale({ lines: lines("287") }) }), 422, "POS_SALE_PRICE_MISMATCH")
   })
+
+  /**
+   * The standalone create: a plain POST /sales-orders at 1, 3, 5 and 20 lines. Measured separately from the
+   * POS order step, which also confirms the order. Counts are read from the DB_TIMING_LOG line for the route.
+   */
+  for (const lineCount of [1, 3, 5, 20] as const) {
+    it(`creates a plain sales order with ${lineCount} lines, for the create endpoint's own count`, async () => {
+      const f = await fixture()
+      const customer = expectOk(
+        await f.owner.api.post<{ id: string }>(`/party/organizations/${f.org.id}/parties`, {
+          json: { partyType: "ORGANIZATION", displayName: `Customer ${uniqueId()}`, legalName: "Customer Ltd", roles: ["CUSTOMER"] },
+        }),
+        201
+      )
+      const lines = Array.from({ length: lineCount }, () => ({
+        itemId: f.item.id,
+        locationId: f.location.id,
+        unitId: f.unit.id,
+        orderedQty: "1",
+        unitPrice: "2000",
+        taxRateBps: 0,
+      }))
+      expectOk(
+        await f.owner.api.post(`/salesOrder/organizations/${f.org.id}/sales-orders`, {
+          json: { partyId: customer.id, orderDate: "2026-12-15", lines },
+        }),
+        201
+      )
+    })
+  }
 })
