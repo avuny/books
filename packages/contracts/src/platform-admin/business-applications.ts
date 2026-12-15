@@ -1,5 +1,6 @@
 import { z } from "@avuny/zod"
 import { APP_MODULE_LAYOUTS } from "../app-catalog/constants.js"
+import { BusinessApplicationAssignmentSourceSchema } from "../business-application/schemas.js"
 
 /**
  * Business Application editor (#733, SPEC sections 3, 6 and 7). Platform-admin-owned
@@ -462,7 +463,8 @@ export const BaOrgAssignmentSummarySchema = z.object({
   previousPinnedVersionId: z.string().uuid().nullable(),
   status: z.enum(BA_ASSIGNMENT_STATUSES),
   isPrimary: z.boolean(),
-  source: z.enum(["admin", "backfill"]),
+  /** The stored origin. One definition for the tenant read and the platform console (#1568). */
+  source: BusinessApplicationAssignmentSourceSchema,
   createdAt: z.string(),
   updatedAt: z.string(),
 })
