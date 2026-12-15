@@ -28,6 +28,7 @@ import { ApiErrorState } from "@/components/query-error-state"
 
 import {
   useCancelExpenseLoanMutation,
+  useApproverNames,
   useEmployeeNames,
   useExpenseAbilities,
   useExpenseLoanListQuery,
@@ -39,6 +40,7 @@ import {
   ExpenseLoanButton,
   UpdateExpenseLoanDialog,
 } from "../forms/index.js"
+import { formatApproverName } from "../lib/approver-name.js"
 import { formatMinorAmount } from "../lib/expense-money.js"
 import { allowedExpenseLoanActions } from "../lib/expenses-transitions.js"
 import { useExpenseLabels } from "../lib/use-expense-labels.js"
@@ -121,6 +123,7 @@ export function ExpenseLoanList({
   const abilities = useExpenseAbilities(orgId)
   const { getLoanStatusLabel } = useExpenseLabels()
   const { getEmployeeName } = useEmployeeNames(orgId)
+  const { getApproverName } = useApproverNames(orgId)
   const cancelMutation = useCancelExpenseLoanMutation(orgId)
   const submitMutation = useSubmitExpenseLoanMutation(orgId)
 
@@ -156,6 +159,19 @@ export function ExpenseLoanList({
     setEmployeeId("")
     resetPage()
   }, [resetPage])
+
+  // A decision shows the approver's permitted display name, a localized
+  // fallback when that name is not resolvable, and the empty placeholder
+  // before a decision. The raw user id never reaches the list (#1610).
+  const formatApprover = useCallback(
+    (decidedBy: string | null) =>
+      formatApproverName(
+        decidedBy,
+        getApproverName,
+        t("table.approverNameNotShown"),
+      ),
+    [getApproverName, t],
+  )
 
   const describeLoan = useCallback(
     (loan: ExpenseLoanDto) =>
@@ -248,8 +264,9 @@ export function ExpenseLoanList({
       formatMoney,
       getEmployeeName,
       unknownEmployee: t("table.unknownEmployee"),
+      formatApprover,
     }),
-    [t, getLoanStatusLabel, formatDate, formatMoney, getEmployeeName],
+    [t, getLoanStatusLabel, formatDate, formatMoney, getEmployeeName, formatApprover],
   )
 
   const columns = useMemo(
@@ -427,6 +444,7 @@ export function ExpenseLoanList({
               formatMoney,
               getEmployeeName,
               unknownEmployee: t("table.unknownEmployee"),
+              formatApprover,
             }}
             actions={getActions(row.original)}
             actionsTriggerLabel={t("table.actionsFor").replace(

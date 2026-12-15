@@ -29,6 +29,7 @@ import { ApiErrorState } from "@/components/query-error-state"
 
 import {
   useCancelExpenseAdvanceMutation,
+  useApproverNames,
   useEmployeeNames,
   useExpenseAbilities,
   useExpenseAdvanceListQuery,
@@ -42,6 +43,7 @@ import {
   SettleExpenseAdvanceDialog,
   UpdateExpenseAdvanceDialog,
 } from "../forms/index.js"
+import { formatApproverName } from "../lib/approver-name.js"
 import { formatMinorAmount } from "../lib/expense-money.js"
 import { allowedExpenseAdvanceActions } from "../lib/expenses-transitions.js"
 import { useExpenseLabels } from "../lib/use-expense-labels.js"
@@ -134,6 +136,7 @@ export function ExpenseAdvanceList({
   const abilities = useExpenseAbilities(orgId)
   const { getAdvanceStatusLabel } = useExpenseLabels()
   const { getEmployeeName } = useEmployeeNames(orgId)
+  const { getApproverName } = useApproverNames(orgId)
   const cancelMutation = useCancelExpenseAdvanceMutation(orgId)
   const submitMutation = useSubmitExpenseAdvanceMutation(orgId)
 
@@ -169,6 +172,19 @@ export function ExpenseAdvanceList({
     setEmployeeId("")
     resetPage()
   }, [resetPage])
+
+  // A decision shows the approver's permitted display name, a localized
+  // fallback when that name is not resolvable, and the empty placeholder
+  // before a decision. The raw user id never reaches the list (#1610).
+  const formatApprover = useCallback(
+    (decidedBy: string | null) =>
+      formatApproverName(
+        decidedBy,
+        getApproverName,
+        t("table.approverNameNotShown"),
+      ),
+    [getApproverName, t],
+  )
 
   const describeAdvance = useCallback(
     (advance: ExpenseAdvanceDto) =>
@@ -278,8 +294,9 @@ export function ExpenseAdvanceList({
       formatMoney,
       getEmployeeName,
       unknownEmployee: t("table.unknownEmployee"),
+      formatApprover,
     }),
-    [t, getAdvanceStatusLabel, formatDate, formatMoney, getEmployeeName],
+    [t, getAdvanceStatusLabel, formatDate, formatMoney, getEmployeeName, formatApprover],
   )
 
   const columns = useMemo(
@@ -462,6 +479,7 @@ export function ExpenseAdvanceList({
               formatMoney,
               getEmployeeName,
               unknownEmployee: t("table.unknownEmployee"),
+              formatApprover,
             }}
             actions={getActions(row.original)}
             actionsTriggerLabel={t("table.actionsFor").replace(
