@@ -115,6 +115,14 @@ function groupDigits(
  * `formatDashboardMoney` and `formatAccountingMoney` delegate here; they
  * were the same function three times over.
  */
+/** Languages whose script runs right to left, so an LTR run needs isolating. */
+const RTL_LANGUAGES = new Set(['ar', 'fa', 'he', 'ur']);
+
+/** True when the language's paragraph direction is right to left. */
+export function isRtlLanguage(language: string): boolean {
+  return RTL_LANGUAGES.has(language.split('-')[0]!.toLowerCase());
+}
+
 export function formatMinorMoney(
   value: string,
   currency: string,
@@ -136,7 +144,7 @@ export function formatMinorMoney(
   const grouped = groupDigits(major.toString(), groupingFor(formatter));
   // A one-unit sample carries the locale's layout: symbol, sign, decimal
   // separator and spacing. Every digit in it is replaced below.
-  return formatter
+  const text = formatter
     .formatToParts(negative ? -1 : 1)
     .map((part) => {
       if (part.type === 'integer') return grouped;
@@ -144,6 +152,13 @@ export function formatMinorMoney(
       return part.value;
     })
     .join('');
+  // In an RTL paragraph the currency symbol is bidi class ET and detaches from
+  // the number, so an Arabic total reads "$US 0.00" with the symbol thrown to
+  // the far end. A left-to-right isolate (LRI ... PDI) keeps the whole amount
+  // one LTR run in its own order, which is what a number inside Arabic text
+  // needs. It is added only for RTL languages, so every existing LTR output is
+  // byte-identical to what it was.
+  return isRtlLanguage(language) ? `\u2066${text}\u2069` : text;
 }
 
 /** A YYYY-MM-DD date (or ISO datetime) as a medium locale date; the raw string back when unparseable. */

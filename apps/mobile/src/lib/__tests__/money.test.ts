@@ -62,6 +62,25 @@ describe('money formatting', () => {
     expect(formatMinorMoney('0', 'USD', 'en')).toBe('$0.00');
   });
 
+  it('isolates an RTL amount so the currency symbol cannot detach from the number', () => {
+    // In an Arabic paragraph the symbol is bidi class ET: without isolation the
+    // trailing "$US" jumps to the far end of the line and the total reads
+    // backwards. LRI (U+2066) ... PDI (U+2069) keeps the amount one LTR run.
+    const ar = formatMinorMoney('0', 'USD', 'ar');
+    expect(ar.startsWith('\u2066')).toBe(true);
+    expect(ar.endsWith('\u2069')).toBe(true);
+    // The isolate wraps the amount and nothing else: no marker leaks into the
+    // text, and the digits are still the ones we formatted.
+    const inner = ar.slice(1, -1);
+    expect(inner.includes('\u2066')).toBe(false);
+    expect(inner.includes('\u2069')).toBe(false);
+    expect(inner).toContain('0');
+    // Every LTR output is unchanged, which is what keeps the assertions above
+    // byte-identical.
+    expect(formatMinorMoney('12550', 'USD', 'en')).toBe('$125.50');
+    expect(formatMinorMoney('12550', 'USD', 'en').includes('\u2066')).toBe(false);
+  });
+
   it('never hands a BigInt to Intl, which is what Hermes rejects', () => {
     // Hermes converts the formatter's argument to a number and throws
     // `TypeError: Cannot convert BigInt to number`. V8 accepts a BigInt there,
