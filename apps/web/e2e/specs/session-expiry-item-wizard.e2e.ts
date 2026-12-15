@@ -1,8 +1,10 @@
 import { expect, test } from "../fixtures.ts"
 import { createOrganization, setModule } from "../support/api.ts"
-import { copy } from "../support/copy.ts"
+import { copy, copyLocale } from "../support/copy.ts"
 
 const t = copy("item")
+// The notice the app raises from the HTTP layer when a refresh cannot succeed (#1555).
+const sessionExpired = copyLocale("common", "en")("session.expired")
 
 /**
  * #1555: an expired session silently destroys the item wizard.
@@ -29,12 +31,9 @@ const expireSession = async (
   await context.clearCookies()
 }
 
-/** A message that names the session rather than failing silently. */
+/** The session notice, asserted by its own copy so a role change in the toast cannot fake it. */
 const sessionNotice = (page: import("@playwright/test").Page) =>
-  page
-    .getByRole("alert")
-    .filter({ hasText: /session|sign in again|sign in/i })
-    .first()
+  page.getByText(sessionExpired)
 
 test.describe("#1555 session expiry in the item wizard", () => {
   test("an expired session is announced when the user acts", async ({
@@ -54,8 +53,16 @@ test.describe("#1555 session expiry in the item wizard", () => {
     await expireSession(page, context)
     await create.click()
 
-    // Today: nothing happens here at all, and the banner arrives later from elsewhere.
-    await expect(sessionNotice(page)).toBeVisible({ timeout: 10_000 })
+    // The click that did nothing in the QA report, then the first control inside the wizard that
+    // needs the session: the category picker reads its options from the API.
+    await page.getByLabel(t("fields.category.label")).click()
+
+    await expect(sessionNotice(page)).toHaveCount(1, { timeout: 15_000 })
+
+    // Several failed calls share one expiry, so a second attempt must not stack a second notice.
+    await page.keyboard.press("Escape")
+    await page.getByLabel(t("fields.category.label")).click()
+    await expect(sessionNotice(page)).toHaveCount(1)
   })
 
   test("an expired session does not throw away what was typed", async ({
@@ -81,7 +88,7 @@ test.describe("#1555 session expiry in the item wizard", () => {
     // An in-form action that needs the session: the category picker reads its options from the API.
     await page.getByLabel(t("fields.category.label")).click()
 
-    await expect(sessionNotice(page)).toBeVisible({ timeout: 10_000 })
+    await expect(sessionNotice(page)).toHaveCount(1, { timeout: 15_000 })
     await expect(name).toHaveValue("Expired session keeps this name")
   })
 })
