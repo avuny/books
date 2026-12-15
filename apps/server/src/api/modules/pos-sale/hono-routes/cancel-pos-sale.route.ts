@@ -23,6 +23,10 @@ const body = (code: string, msg: string, sale?: unknown) => ({
  * reversed. A sale that completed is refused here, because it is reversed through its own invoice and payment,
  * and a repeat cancel returns the same cancelled sale instead of an error.
  *
+ * A COMPENSATED sale is refused on purpose. It is already reversed, and its status carries the record of why:
+ * the system reversed it after a terminal step failure. A cancel that overwrote it would delete the only
+ * evidence an auditor has of that reason, so a non-terminal status is not the same as a cancellable one.
+ *
  * The permission is the one that lets a cashier ring a sale: whoever may take the money may give it back.
  */
 export const cancelPosSaleRoute = ({
