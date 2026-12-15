@@ -2,19 +2,25 @@
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-15
+
+### Added
+
+- App Mode and onboarding (the SaaS base): Mode Access rows in the role editor (#735), workspace mode resolution and entitlement-gated widgets (#736), new-organization defaults consumed at creation with a trial subscription (#1518), the configured default app mode assigned at creation (#1551), and the web app reading the organization's assigned business application in the reader's language (#1435, #1575). Read-only accounting journals stay reachable with the accounting module off (#1151).
+- POS quick sale now posts one document per request/step so every request fits the subrequest budget, and an abandoned sale can be finished from the history (#1549, #1557, #1589); sales invoices print the document tax status (#1041), and order/invoice lines record it (migration `0121`, #1390). POS step ledger migration `0123`; org assignment creation source migration `0122`.
+- Sales returns list page for the sidebar link (#1545), employee pickers instead of raw user ids in admin forms (#1478, #1500), the shared calculator field (#1519), and batch tracking as a choice only when Advanced Inventory is on (#824).
+- Release safety: the whole production environment is validated at boot so a missing secret fails before migration (#1535), and the post-deploy smoke test runs when the deploy fails (#1543).
+
 ### Fixed
+- Goods-receipt posting for a fresh organization: the chart of accounts is created with the organization and a missing account mapping is named instead of asking for a retry (#1552). Session expiry in forms is announced and typed input is preserved (#1555, #1572). Sales credit-note/payment create paths and the paid-invoice credit reason (#1554); supplier credit-note number aliasing (#1062); expense approvers named on claim detail and list (#1597, #1607); organization initialization failures named instead of a bare 500 (#1593).
 
 - Business Applications P5 (#736) workspace widgets: the workspace response now carries each widget's label, description and assigned size (validated against the catalog) instead of only its key; a widget is listed only when its product entitlement is enabled, joining the same registry rule its data endpoint enforces, so the layout never offers a widget the endpoint would refuse; `extra` permission keys no longer hide a widget, matching the endpoint's optional-parts reading.
 
 - Landing: the public home page no longer shows stray delete-confirmation text; it now presents the product with labelled sign-in and create-account actions in English and Arabic (#1544).
 - Purchasing: a goods receipt that cannot post because the organization's chart of accounts is not set up now says so, instead of "Posting the receipt failed. Nothing was changed. Please try again", which asked the user to retry a configuration problem forever (#1552).
 
-### Fixed
-
 - Sales orders: picking an item on a line now defaults the unit price from the item's **selling** price, not its cost, and leaves the field blank when the item has none, so a line no longer opens at cost and undercharges silently until someone retypes it (#1547).
 - Sessions: a screen left open on a warm cache now checks the session before it sends a write, so an expired session is announced before the save goes out rather than after a form has been filled (#1572).
-
-### Fixed
 
 - Assembly: the New bill of materials form labels every component and cost line control, and its unit and cost-type selects read "Select unit" / "Select cost type" instead of showing the field label where a value belongs, so a line no longer reads as three unlabelled boxes and a dropdown that was already answered (#1541).
 - Campaign form validation messages now render in the user's language (#1176, campaign module only): the 8 messages the create/edit campaign and add-recipient forms can surface are `validation.*` keys in the campaign locale files, in English and Arabic, instead of English literals and zod defaults. English wording is unchanged.
