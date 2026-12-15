@@ -8,6 +8,7 @@ import {
   importKey,
 } from "./data-exchange.permissions.js"
 import type { DataExchangeRepository } from "./data-exchange.types.js"
+import type { PermissionKey } from "@avuny/contracts"
 
 const ORG = "11111111-1111-4111-8111-111111111111"
 const ME = "22222222-2222-4222-8222-222222222222"
@@ -115,7 +116,7 @@ describe("data-exchange entities: one resolution instead of thirty-three checks 
     const service = createDataExchangeService({
       repository: {} as unknown as DataExchangeRepository,
       permissions: {
-        check: async (_a, key) => {
+        check: async (_a: { userId: string }, key: PermissionKey) => {
           calls.push(key as string)
           return key === importKey("item")
         },

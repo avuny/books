@@ -7,6 +7,7 @@ import type {
   ImportJobStatus,
   ListImportJobsQuery,
   PermissionKey,
+  EffectivePermissions,
   ProductModuleKey,
   RoleErrorCode,
 } from "@avuny/contracts"
@@ -134,6 +135,12 @@ export interface DataExchangeServiceDeps {
       action: PermissionKey,
       scope: { resourceId: string; orgId: string }
     ): Promise<boolean>
+    /**
+     * The caller's effective permissions in the organization, resolved once. When present the registry
+     * sweep evaluates every key against it instead of asking `check` thirty-three times (#1594); absent
+     * (test doubles), the per-key path runs.
+     */
+    resolveEffective?(orgId: string, userId: string): Promise<EffectivePermissions>
   }
   /** Entities that have a descriptor. Empty until phase 4. */
   entities: readonly { key: string; label: { en: string; ar: string } }[]
