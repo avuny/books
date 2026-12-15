@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { AssignedBusinessApplicationSchema } from "./schemas"
+import { AssignedBusinessApplicationSchema } from "./schemas.js"
 
 const assigned = {
   applicationId: "11111111-1111-4111-8111-111111111111",
