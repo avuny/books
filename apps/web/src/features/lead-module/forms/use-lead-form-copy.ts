@@ -9,6 +9,16 @@ export function useLeadFormCopy(mode: "create" | "update"): LeadFormCopy {
   const { getSourceLabel } = useLeadLabels()
 
   return {
+    validation: {
+      invalidId: t("validation.invalidId"),
+      contactNameRequired: t("validation.contactNameRequired"),
+      contactNameTooLong: t("validation.contactNameTooLong"),
+      companyNameTooLong: t("validation.companyNameTooLong"),
+      emailInvalid: t("validation.emailInvalid"),
+      emailTooLong: t("validation.emailTooLong"),
+      phoneInvalid: t("validation.phoneInvalid"),
+      phoneTooLong: t("validation.phoneTooLong"),
+    },
     title: t(`${mode}.title`),
     description: t(`${mode}.description`),
     owner: {
