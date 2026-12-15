@@ -78,7 +78,12 @@ test.describe("quick sale: finish an abandoned sale from the history", () => {
     // The order is the one that was posted before this page ever opened.
     expect(orders.items[0]!.id).toBe(advanced.salesOrderId)
 
-    const deliveries = await call<{ items: unknown[] }>(request, account, "GET", `/salesDelivery/organizations/${org.id}/sales-deliveries`)
+    const deliveries = await call<{ items: unknown[] }>(
+      request,
+      account,
+      "GET",
+      `/salesDelivery/organizations/${org.id}/sales-orders/${advanced.salesOrderId}/deliveries`
+    )
     expect(deliveries.items).toHaveLength(1)
 
     const invoices = await call<{ items: { total: string }[] }>(request, account, "GET", `/salesInvoice/organizations/${org.id}/sales-invoices`)
