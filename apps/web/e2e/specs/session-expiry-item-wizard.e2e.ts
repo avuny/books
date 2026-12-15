@@ -1,5 +1,6 @@
 import { expect, test } from "../fixtures.ts"
 import { createOrganization, setModule } from "../support/api.ts"
+import { call } from "../support/sales.ts"
 import { copy, copyLocale } from "../support/copy.ts"
 
 const t = copy("item")
@@ -65,9 +66,98 @@ test.describe("#1555 session expiry in the item wizard", () => {
     await expect(sessionNotice(page)).toHaveCount(1)
   })
 
-  // What is NOT covered here, on purpose, with the reason in the issue rather than hidden: whether
-  // the typed form survives the failed request. Driving the wizard's submit needs the full
-  // multi-step form, and the submit button could not be located reliably after the two step
-  // transitions in CI (three runs, same timeout), so that half stays unproven instead of asserted
-  // by a journey that would fail on its own selector rather than on the app. #1555 says so plainly.
+  test("an expired session does not throw away what was typed", async ({
+    signedInPage: page,
+    account,
+    context,
+  }) => {
+    const org = await createOrganization(context.request, account)
+    await setModule(context.request, account, org.id, "inventory", true)
+
+    // Step 1 will not advance without a category and a unit collection (#1121), so both are
+    // seeded through the API while the session is still alive: this journey is about the form
+    // after the expiry, not about creating its fixtures through the dialog.
+    const categoryName = `Expiry ${org.code}`
+    await call(
+      context.request,
+      account,
+      "POST",
+      `/itemCategory/organizations/${org.id}/item-categories`,
+      { name: categoryName }
+    )
+
+    const tag = String(Date.now()).slice(-6)
+    const unit = await call<{ id: string }>(
+      context.request,
+      account,
+      "POST",
+      `/unit/organizations/${org.id}/units`,
+      { name: `Kilogram ${tag}`, symbol: `kg${tag}`.slice(0, 8), type: "count" }
+    )
+    const collection = await call<{ id: string; name: string }>(
+      context.request,
+      account,
+      "POST",
+      `/unitCollection/organizations/${org.id}/unit-collections`,
+      { baseUnitId: unit.id }
+    )
+
+    await page.goto(`/organization/${org.id}/items`)
+    await page
+      .getByRole("button", { name: t("actions.create") })
+      .first()
+      .click()
+
+    const dialog = page.getByRole("dialog")
+    const name = dialog.getByLabel(t("fields.name.label"))
+    await expect(name).toBeVisible()
+    await name.fill("Expired session keeps this name")
+
+    // Every picker is proved to have landed before the session goes away: two earlier attempts
+    // clicked an option without checking, the form stayed on step 1 for want of a required field,
+    // and the journey then failed looking for a control that was never rendered.
+    const category = dialog.getByPlaceholder(t("fields.category.placeholder"))
+    await category.click()
+    await page.getByRole("option", { name: categoryName }).click()
+    await expect(category).toHaveValue(categoryName)
+
+    const unitCollection = dialog.getByPlaceholder(
+      t("fields.unitCollection.placeholder")
+    )
+    await unitCollection.click()
+    await page
+      .getByRole("option", { name: collection.name, exact: false })
+      .first()
+      .click()
+    await expect(unitCollection).toHaveValue(collection.name)
+
+    await expireSession(page, context)
+
+    // Each step change is client-side and free: the submit is the first thing that has to reach
+    // the server. The change is read off the progress label the shell renders, the same signal the
+    // item-create unit spec asserts, not off a heading the wizard never renders.
+    const stepLabel = (current: number) =>
+      t("create.steps.stepLabel")
+        .replace("{current}", String(current))
+        .replace("{total}", "3")
+
+    await dialog.getByRole("button", { name: t("create.steps.next") }).click()
+    await expect(dialog.getByText(stepLabel(2))).toBeVisible()
+
+    await dialog.getByRole("button", { name: t("create.steps.next") }).click()
+    await expect(dialog.getByText(stepLabel(3))).toBeVisible()
+
+    const submit = dialog.getByRole("button", { name: t("create.submitLabel") })
+    await expect(submit).toBeVisible()
+    await submit.click()
+
+    await expect(sessionNotice(page)).toHaveCount(1, { timeout: 15_000 })
+
+    // Back to the first step: what the user typed is still there, which is what the issue asks for.
+    const back = dialog.getByRole("button", { name: t("create.steps.back") })
+    await back.click()
+    await back.click()
+    await expect(dialog.getByText(stepLabel(1))).toBeVisible()
+    await expect(name).toHaveValue("Expired session keeps this name")
+  })
 })
