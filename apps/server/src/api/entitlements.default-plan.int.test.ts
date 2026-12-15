@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest"
 
-import { SYSTEM_PLANS, PRODUCT_MODULES } from "@avuny/contracts/entitlement"
+import { SYSTEM_PLANS } from "@avuny/contracts/entitlement"
 import { eq, organizationEntitlements, plans, sql } from "@avuny/db"
 
 import { db } from "./db.js"
@@ -34,11 +34,13 @@ type Modules = Record<string, { state: string; entitled: boolean }>
  */
 const DEFAULT_PLAN = SYSTEM_PLANS.find((p) => p.isDefaultForNewOrgs)!
 const DEFAULT_PLAN_MODULES = DEFAULT_PLAN.modules
-/** A switchable module that plan does not include, for the negative half of the assertion. */
-const EXCLUDED_MODULE = Object.entries(PRODUCT_MODULES).find(
-  ([key, spec]) =>
-    spec.switchable && !DEFAULT_PLAN_MODULES.includes(key as never)
-)![0]
+/**
+ * A switchable module the default plan does not include, for the negative half of the assertion: the
+ * snapshot must be the plan, not a blanket yes. `assembly` is Max-only in the catalog today, and the
+ * `not.toContain` below fails loudly the day the default plan grows to include it, which is the
+ * moment this constant needs a different module rather than a silent pass.
+ */
+const EXCLUDED_MODULE = "assembly"
 
 const snapshotModules = async (orgId: string): Promise<Modules | null> => {
   const [row] = await db
@@ -72,6 +74,7 @@ describe("a new organization's plan (real database)", () => {
       expect(modules![key]?.state, key).toBe("enabled")
     }
     // A module that plan does not include stays off: the snapshot is the plan, not a blanket yes.
+    expect(DEFAULT_PLAN_MODULES).not.toContain(EXCLUDED_MODULE)
     expect(modules![EXCLUDED_MODULE]?.state).not.toBe("enabled")
   })
 
