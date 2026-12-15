@@ -47,6 +47,9 @@ class MemStore implements PosSaleStore {
   async markCompensated(_o: string, id: string, code: string) {
     Object.assign(this.byId(id), { status: "COMPENSATED", failedStep: null, errorCode: code })
   }
+  async markCancelled(_o: string, id: string) {
+    Object.assign(this.byId(id), { status: "CANCELLED", failedStep: null, errorCode: null })
+  }
 }
 
 function ports(script: Partial<Record<"ORDER" | "DELIVERY" | "INVOICE" | "PAYMENT", StepOutcome[] | "throw">> = {}, compensateOutcome: StepOutcome = { ok: true, id: "compensated" }) {

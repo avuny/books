@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { cancelDecision } from "./pos-sale.cancel.rules"
+import { cancelDecision } from "./pos-sale.cancel.rules.js"
 
 // #1613: the register may only cancel a sale whose documents can be reversed, and a second press is a
 // no-op success rather than a failure the cashier has to interpret.
