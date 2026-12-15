@@ -43,6 +43,8 @@ export interface WorkspacePermissionGate {
     subject: WorkspaceSubject,
     entries: readonly WorkspacePermissionEntry[]
   ): Promise<Map<string, boolean>>
+  /** Membership itself, read fresh: a nonmember learns nothing, not even that the org exists. */
+  isMember(subject: WorkspaceSubject): Promise<boolean>
 }
 
 export interface WorkspaceEntitlementSource {
@@ -73,6 +75,10 @@ export function createPermissionResolverWorkspaceGate(
         granted.set(entry, canAccess(effective, { action, resource, resourceId }))
       }
       return granted
+    },
+    async isMember({ userId, orgId }) {
+      const effective = await resolver.resolve(orgId, userId)
+      return effective.kind !== "none"
     },
   }
 }
@@ -113,7 +119,15 @@ export function createWorkspaceService(deps: WorkspaceServiceDeps = {}) {
     lang,
     platform,
     requestedModeId,
-  }: GetWorkspaceInput): Promise<ModeWorkspaceResponse> {
+  }: GetWorkspaceInput): Promise<
+    | { success: true; data: ModeWorkspaceResponse }
+    | { success: false; error: "ROLE_PERMISSION_DENIED"; msg: string }
+  > {
+    // Membership first, mirroring the dashboard widget endpoint: a nonmember gets a refusal,
+    // not an empty workspace echoing the org id and entitlement version back as an oracle.
+    if (!(await gate.isMember({ userId, orgId })))
+      return { success: false, error: "ROLE_PERMISSION_DENIED", msg: "Not a member of this organization" }
+
     const [rows, snapshot] = await Promise.all([
       repository.loadWorkspaceRows(orgId),
       source.snapshot(orgId),
@@ -159,7 +173,7 @@ export function createWorkspaceService(deps: WorkspaceServiceDeps = {}) {
       hasPermission: (key) => granted.get(key) ?? false,
     })
 
-    return response
+    return { success: true, data: response }
   }
 
   return { getForUser }
