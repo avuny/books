@@ -7,7 +7,8 @@ import { toApplicationView } from "./application-view"
 const application: AssignedBusinessApplication = {
   applicationId: "11111111-1111-4111-8111-111111111111",
   applicationKey: "general-business",
-  applicationName: "General Business",
+  applicationNameEn: "General Business",
+  applicationNameAr: "أعمال عامة",
   versionId: "22222222-2222-4222-8222-222222222222",
   versionNumber: 3,
   assignedAt: "2026-12-15T00:00:00.000Z",
@@ -80,6 +81,17 @@ describe("toApplicationView", () => {
     expect(view.versionNumber).toBe(3)
     expect(view.source).toBe("admin")
     expect(view.assignedAt).toBe("2026-12-15T00:00:00.000Z")
+  })
+
+  it("names the application in the reader's language, falling back to the other", () => {
+    // #1575: the card's own title was the one English string on an Arabic screen.
+    expect(toApplicationView(application, "en").name).toBe("General Business")
+    expect(toApplicationView(application, "ar").name).toBe("أعمال عامة")
+    const untranslated: AssignedBusinessApplication = {
+      ...application,
+      applicationNameAr: "",
+    }
+    expect(toApplicationView(untranslated, "ar").name).toBe("General Business")
   })
 
   it("keeps the `creation` origin of an application assigned by the configured default", () => {

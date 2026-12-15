@@ -83,7 +83,7 @@ export const toApplicationView = (
 ): ApplicationView => ({
   applicationId: application.applicationId,
   applicationKey: application.applicationKey,
-  name: application.applicationName,
+  name: pickLabel(application.applicationNameEn, application.applicationNameAr, locale),
   versionNumber: application.versionNumber,
   assignedAt: application.assignedAt,
   source: application.source,
