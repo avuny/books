@@ -32,7 +32,10 @@ export interface SystemPlanDefinition {
   isDefaultForNewOrgs?: boolean
 }
 
-export const SYSTEM_PLAN_CODES = ["free", "pro", "max", "legacy"] as const
+// `free` is not a system plan code (#1096): there is no free tier, so nothing in the code may offer
+// one. The plan row itself stays - it is retired in place - because subscriptions and invoices point
+// at it, and a code is not needed to read a row that already exists.
+export const SYSTEM_PLAN_CODES = ["pro", "max", "legacy"] as const
 export type SystemPlanCode = (typeof SYSTEM_PLAN_CODES)[number]
 
 const SWITCHABLE_MODULES = PRODUCT_MODULE_KEYS.filter(
@@ -52,11 +55,15 @@ export const SYSTEM_PLANS: readonly SystemPlanDefinition[] = [
     // Retired in place (#1096, owner decision 2026-12-08, plan SPEC 5.4): there is no free tier, so the
     // row ships hidden and unpurchasable. It is not removed: existing subscriptions and invoices point at
     // it, so it stays resolvable and keeps its entitlements, and an organization already on it keeps
-    // working. `isDefaultForNewOrgs` stays until the creation path consumes the configured defaults
-    // (#1088, #1089); retiring it here is about the plan catalog, not about what a new organization gets.
+    // working.
+    //
+    // It no longer carries `isDefaultForNewOrgs`. That flag is what a new organization without a
+    // subscription resolves to, and since #1089 creation starts a trial on the plan the platform admin
+    // configured instead; leaving the flag here would keep pointing new organizations at a plan nobody
+    // can buy. `backfillDefaultPlan` moves a flag it finds on a retired plan like this one.
     //
     // The seed is insert-only, so this reaches new databases only. Retiring the row on a database that
-    // already has it public is a data migration, held with #1096 for Bot-001's number.
+    // already has it public is a data migration, held with #1096 for the coordinator's number.
     code: "free",
     name: "Free",
     tier: 0,
@@ -65,10 +72,13 @@ export const SYSTEM_PLANS: readonly SystemPlanDefinition[] = [
     trialDays: 0,
     sort: 10,
     modules: ["inventory", "tax"],
-    isDefaultForNewOrgs: true,
   },
   {
     // Q4 (b): 14-day trial of Pro, then Free.
+    // The catalog's default for a new organization (#1096, owner decision 2026-12-08: a new
+    // organization lands on Pro with a 14-day trial). Starter data, like the rest of this file: the
+    // platform admin's saved setting overrides it, and this is the answer when no admin has saved one.
+    // `trialDays` is the length that trial runs, read by `DEFAULT_NEW_ORG_DEFAULTS`.
     code: "pro",
     name: "Pro",
     tier: 1,
@@ -76,6 +86,7 @@ export const SYSTEM_PLANS: readonly SystemPlanDefinition[] = [
     isPurchasable: true,
     trialDays: 14,
     sort: 20,
+    isDefaultForNewOrgs: true,
     modules: [
       "inventory",
       "inventory_advanced",

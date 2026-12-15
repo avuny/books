@@ -7,6 +7,7 @@ import {
   CRM_HR_MODULES,
   STARTER_FEATURES,
   STARTER_MODULES,
+  SYSTEM_PLAN_CODES,
   SYSTEM_PLANS,
   systemPlanEntitlements,
 } from "./system-plans.js"
@@ -48,6 +49,22 @@ describe("system plans", () => {
         }
       }
     }
+  })
+
+  it("retires the free tier and names Pro as the new-organization default (#1096)", () => {
+    // No free tier (owner decision 2026-12-08, plan SPEC 5.4). The row stays for the subscriptions
+    // and invoices that point at it, but it is not a system plan code, it is not offered, and it is
+    // not what a new organization lands on.
+    expect(SYSTEM_PLAN_CODES).not.toContain("free")
+    const free = SYSTEM_PLANS.find((p) => p.code === "free")!
+    expect(free.isPublic).toBe(false)
+    expect(free.isPurchasable).toBe(false)
+    expect(free.isDefaultForNewOrgs).toBeFalsy()
+
+    // Exactly one plan is the default for a new organization, and it carries the trial length.
+    const flagged = SYSTEM_PLANS.filter((p) => p.isDefaultForNewOrgs)
+    expect(flagged.map((p) => p.code)).toEqual(["pro"])
+    expect(flagged[0]!.trialDays).toBeGreaterThan(0)
   })
 
   it("legacy is hidden, not purchasable, and has every switchable module", () => {

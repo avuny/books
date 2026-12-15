@@ -214,7 +214,7 @@ describe("syncSystemPlans (real database)", () => {
     const flagged = all.filter(
       (p) => (p.metadata as { defaultForNewOrgs?: boolean }).defaultForNewOrgs
     )
-    expect(flagged.map((p) => p.code)).toEqual(["free"])
+    expect(flagged.map((p) => p.code)).toEqual(["pro"])
   })
 
   // Each seed call is wrapped in `seedStage` (#1031): the vitest timeout says only that the test
@@ -437,37 +437,67 @@ describe("syncSystemPlans (real database)", () => {
       await tx
         .update(plans)
         .set({ updatedAt: new Date("2020-01-01T00:00:00Z") })
-        .where(eq(plans.code, "free"))
+        .where(eq(plans.code, "pro"))
       expect(await flaggedPlans(tx)).toEqual([])
 
-      expect(await backfillDefaultPlan(tx)).toEqual({ repaired: "free" })
-      expect(await flaggedPlans(tx)).toEqual(["free"])
+      expect(await backfillDefaultPlan(tx)).toEqual({ repaired: "pro" })
+      expect(await flaggedPlans(tx)).toEqual(["pro"])
       const [repaired] = await tx
         .select()
         .from(plans)
-        .where(eq(plans.code, "free"))
+        .where(eq(plans.code, "pro"))
       expect(repaired!.updatedAt.getTime()).toBeGreaterThan(
         Date.parse("2021-01-01T00:00:00Z")
       )
 
       // Idempotent: the next deploy finds the flag and changes nothing.
       expect(await backfillDefaultPlan(tx)).toEqual({ repaired: null })
-      expect(await flaggedPlans(tx)).toEqual(["free"])
+      expect(await flaggedPlans(tx)).toEqual(["pro"])
     })
   })
 
   it("does not move a default an admin set on another plan (#1039)", async () => {
     await withRollback(async (tx) => {
       await clearDefaultFlag(tx)
-      await flagPlan("pro", tx)
-      expect(await flaggedPlans(tx)).toEqual(["pro"])
+      await flagPlan("max", tx)
+      expect(await flaggedPlans(tx)).toEqual(["max"])
 
       expect(await backfillDefaultPlan(tx)).toEqual({ repaired: null })
-      expect(await flaggedPlans(tx)).toEqual(["pro"])
+      expect(await flaggedPlans(tx)).toEqual(["max"])
     })
     // The rollback above is what puts the catalog default back, so the rest of the suite is
     // untouched; this reads it back from the pool to prove it.
-    expect(await flaggedPlans()).toEqual(["free"])
+    expect(await flaggedPlans()).toEqual(["pro"])
+  })
+
+  // #1096: the flag a database seeded before this change carries sits on `free`, which the catalog
+  // has retired in place. That is stale catalog data rather than an admin's choice - nothing can buy
+  // that plan - and the repair moves it to the plan the catalog declares, leaving exactly one plan
+  // flagged. Without this a new organization on an existing database keeps resolving through a plan
+  // the catalog no longer offers.
+  it("moves the flag off a retired plan onto the catalog default (#1096)", async () => {
+    await withRollback(async (tx) => {
+      await clearDefaultFlag(tx)
+      await flagPlan("free", tx)
+      expect(await flaggedPlans(tx)).toEqual(["free"])
+
+      expect(await backfillDefaultPlan(tx)).toEqual({ repaired: "pro" })
+      expect(await flaggedPlans(tx)).toEqual(["pro"])
+
+      // Exactly one plan carries it: the retired row lost the flag in the same repair.
+      const [retired] = await tx
+        .select({ metadata: plans.metadata })
+        .from(plans)
+        .where(eq(plans.code, "free"))
+      expect(
+        (retired!.metadata as { defaultForNewOrgs?: boolean }).defaultForNewOrgs,
+        "the retired plan must not keep the flag it was moved off"
+      ).toBeUndefined()
+
+      // Idempotent: the next deploy finds the flag on the catalog default and changes nothing.
+      expect(await backfillDefaultPlan(tx)).toEqual({ repaired: null })
+      expect(await flaggedPlans(tx)).toEqual(["pro"])
+    })
   })
 
   // A parallel file in this shard creates organizations while this file clears the global default

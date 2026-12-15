@@ -140,11 +140,16 @@ export async function syncSystemPlans(
  * written with every switchable module locked: the screens are there and every one of them
  * refuses. This is the repair for that class of hole, the same shape as `backfillStarterModules`.
  *
- * Two rules, and the reason for each:
- * - If any plan already carries the flag, do nothing. An admin may have moved the default
- *   deliberately, and a deploy must not move it back.
- * - Otherwise set it on the plan the catalog declares (`isDefaultForNewOrgs`), and only when that
- *   row exists.
+ * Three rules, and the reason for each:
+ * - If the flag already sits on the plan the catalog declares, do nothing.
+ * - If it sits on another plan that is still public, do nothing. An admin may have moved the
+ *   default deliberately, and a deploy must not move it back.
+ * - Otherwise - no plan carries it, or the plan carrying it is one the catalog has retired in place
+ *   (`isPublic: false`, which is `free` since #1096) - set it on the plan the catalog declares, and
+ *   only when that row exists. A retired plan carrying the flag is stale catalog data rather than an
+ *   admin's choice: nothing can buy that plan, so a new organization resolving through it lands on a
+ *   plan the catalog no longer offers. Moving the flag off it is the repair, and it clears the flag
+ *   from the retired row so exactly one plan carries it.
  *
  * Where it runs, and what it leaves behind. `pnpm seed` runs on every deploy, against the
  * production database, before the API is deployed. This is the one statement in that seed that
@@ -163,13 +168,16 @@ export async function backfillDefaultPlan(
   // A transaction is a database to every statement below; the cast only settles the union.
   const db = handle as Database
   const [existing] = await db
-    .select({ code: plans.code })
+    .select({ id: plans.id, code: plans.code, isPublic: plans.isPublic })
     .from(plans)
     .where(sql`${plans.metadata}->>'defaultForNewOrgs' = 'true'`)
     .limit(1)
-  if (existing) return { repaired: null }
   const declared = SYSTEM_PLANS.find((p) => p.isDefaultForNewOrgs)
   if (!declared) return { repaired: null }
+  if (existing) {
+    // The catalog's own plan, or a plan an admin moved the default to: leave both alone.
+    if (existing.code === declared.code || existing.isPublic) return { repaired: null }
+  }
   const [row] = await db
     .select({ id: plans.id, metadata: plans.metadata })
     .from(plans)
@@ -184,6 +192,20 @@ export async function backfillDefaultPlan(
       },
     })
     .where(eq(plans.id, row.id))
+  if (existing) {
+    // Exactly one plan carries the flag, so the retired row loses it in the same transaction.
+    await db
+      .update(plans)
+      .set({
+        metadata: sql`${plans.metadata} - 'defaultForNewOrgs'`,
+      })
+      .where(eq(plans.id, existing.id))
+    // A silent repair is one nobody can date later when they ask why the default plan changed.
+    console.log(
+      `default-plan: "${existing.code}" is retired in place but carried metadata.defaultForNewOrgs, so the flag moved to "${declared.code}"`
+    )
+    return { repaired: declared.code }
+  }
   // A silent repair is one nobody can date later when they ask why the default plan changed.
   console.log(
     `default-plan: no plan carried metadata.defaultForNewOrgs, so it was set on "${declared.code}"`

@@ -37,8 +37,10 @@ export const billingIntervalEnum = pgEnum("billing_interval", BILLING_INTERVALS)
 
 /**
  * PLANS: global catalog of plans (saas-architecture SPEC 5). Not tenant-scoped.
- * `code` is stable and lowercase (`free`, `pro`, `max`, `legacy`); `legacy` is hidden and
- * not purchasable (R20). Plan versions arrive with the admin configurator (A2).
+ * `code` is stable and lowercase (`pro`, `max`, `legacy`); `legacy` is hidden and
+ * not purchasable (R20). `free` is retired in place and is no longer a system plan code (#1096); its
+ * row stays for the subscriptions and invoices that point at it. Plan versions arrive with the
+ * admin configurator (A2).
  */
 export const plans = pgTable(
   "plans",

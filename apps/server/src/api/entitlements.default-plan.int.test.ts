@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest"
 
+import { SYSTEM_PLANS, PRODUCT_MODULES } from "@avuny/contracts/entitlement"
 import { eq, organizationEntitlements, plans, sql } from "@avuny/db"
 
 import { db } from "./db.js"
@@ -26,8 +27,17 @@ import {
 
 type Modules = Record<string, { state: string; entitled: boolean }>
 
-/** Modules the Free plan includes. `free.modules` in @avuny/contracts/entitlement. */
-const FREE_MODULES = ["inventory", "tax"]
+/**
+ * Modules the plan a new organization falls back to includes. Read from the catalog rather than
+ * hardcoded (#1096): the fallback plan is whichever plan the catalog flags `isDefaultForNewOrgs`,
+ * and since the free tier was retired that is Pro.
+ */
+const DEFAULT_PLAN = SYSTEM_PLANS.find((p) => p.isDefaultForNewOrgs)!
+const DEFAULT_PLAN_MODULES = DEFAULT_PLAN.modules
+/** A switchable module that plan does not include, for the negative half of the assertion. */
+const EXCLUDED_MODULE = Object.entries(PRODUCT_MODULES).find(
+  ([key, spec]) => spec.switchable && !DEFAULT_PLAN_MODULES.includes(key as never)
+)![0]
 
 const snapshotModules = async (orgId: string): Promise<Modules | null> => {
   const [row] = await db
@@ -53,15 +63,15 @@ describe("a new organization's plan (real database)", () => {
     owner = await createUser(app)
   })
 
-  it("carries the free plan's modules, with no subscription and no manual recompute", async () => {
+  it("carries the default plan's modules, with no subscription and no manual recompute", async () => {
     const org = await createOrganization(owner)
     const modules = await snapshotModules(org.id)
     expect(modules, "the creation path must write a snapshot row").toBeTruthy()
-    for (const key of FREE_MODULES) {
+    for (const key of DEFAULT_PLAN_MODULES) {
       expect(modules![key]?.state, key).toBe("enabled")
     }
-    // A module Free does not include stays off: the snapshot is the plan, not a blanket yes.
-    expect(modules!.accounting?.state).not.toBe("enabled")
+    // A module that plan does not include stays off: the snapshot is the plan, not a blanket yes.
+    expect(modules![EXCLUDED_MODULE]?.state).not.toBe("enabled")
   })
 
   it("is locked out of every switchable module when no plan carries the flag (#1039)", async () => {
