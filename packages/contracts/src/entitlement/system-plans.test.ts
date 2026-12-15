@@ -112,7 +112,9 @@ describe("system plans", () => {
     const row = STARTER_FEATURES.find((f) => f.key === "feature.custom_roles")!
     expect(row.value).toBe(true)
     expect([...row.plans!].sort()).toEqual(["legacy", "max", "pro"])
-    expect(ENTITLEMENT_FEATURE_CATALOG.some((f) => f.key === "feature.custom_roles")).toBe(true)
+    expect(
+      ENTITLEMENT_FEATURE_CATALOG.some((f) => f.key === "feature.custom_roles")
+    ).toBe(true)
   })
 
   it("includes CRM and HR on Pro, Max and Legacy, not on Free", () => {

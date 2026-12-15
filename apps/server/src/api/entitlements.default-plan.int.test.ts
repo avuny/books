@@ -36,7 +36,8 @@ const DEFAULT_PLAN = SYSTEM_PLANS.find((p) => p.isDefaultForNewOrgs)!
 const DEFAULT_PLAN_MODULES = DEFAULT_PLAN.modules
 /** A switchable module that plan does not include, for the negative half of the assertion. */
 const EXCLUDED_MODULE = Object.entries(PRODUCT_MODULES).find(
-  ([key, spec]) => spec.switchable && !DEFAULT_PLAN_MODULES.includes(key as never)
+  ([key, spec]) =>
+    spec.switchable && !DEFAULT_PLAN_MODULES.includes(key as never)
 )![0]
 
 const snapshotModules = async (orgId: string): Promise<Modules | null> => {

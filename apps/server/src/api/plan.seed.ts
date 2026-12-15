@@ -176,7 +176,8 @@ export async function backfillDefaultPlan(
   if (!declared) return { repaired: null }
   if (existing) {
     // The catalog's own plan, or a plan an admin moved the default to: leave both alone.
-    if (existing.code === declared.code || existing.isPublic) return { repaired: null }
+    if (existing.code === declared.code || existing.isPublic)
+      return { repaired: null }
   }
   const [row] = await db
     .select({ id: plans.id, metadata: plans.metadata })
@@ -265,7 +266,8 @@ export async function organizationsOnPlanVersions(
     // A pending version is merged into the resolved rows generously, so an organization whose
     // pending version received rows does see them on its next recompute.
     const pending =
-      sub.pendingPlanVersionId !== null && ids.includes(sub.pendingPlanVersionId)
+      sub.pendingPlanVersionId !== null &&
+      ids.includes(sub.pendingPlanVersionId)
     if (pinned || unpinned || pending) affected.add(sub.orgId)
   }
   // The default plan reaches every organization with no live subscription.
@@ -351,7 +353,10 @@ export async function backfillStarterModules(
     // Only the organizations on the plan versions that received rows (#1053). Sweeping every
     // organization made a deploy's seed cost grow with the organization count, for rows that only
     // organizations on those plans can see.
-    for (const orgId of await organizationsOnPlanVersions(db, affectedVersions)) {
+    for (const orgId of await organizationsOnPlanVersions(
+      db,
+      affectedVersions
+    )) {
       await recomputeEntitlements(db, orgId, { cause: "plan_backfill" })
       orgsRecomputed += 1
     }
@@ -496,7 +501,10 @@ export async function backfillStarterFeatures(
     // insert touches exactly the organizations whose switch row was added. Both can happen in one
     // call and an organization can be in both sets, so they are unioned rather than chosen between.
     const orgIds = new Set(switchOrgs)
-    for (const orgId of await organizationsOnPlanVersions(db, affectedVersions)) {
+    for (const orgId of await organizationsOnPlanVersions(
+      db,
+      affectedVersions
+    )) {
       orgIds.add(orgId)
     }
     for (const orgId of orgIds) {
@@ -576,7 +584,10 @@ export async function backfillStarterLimits(
     // Only the organizations on the plan versions that received rows (#1053). Sweeping every
     // organization made a deploy's seed cost grow with the organization count, for rows that only
     // organizations on those plans can see.
-    for (const orgId of await organizationsOnPlanVersions(db, affectedVersions)) {
+    for (const orgId of await organizationsOnPlanVersions(
+      db,
+      affectedVersions
+    )) {
       await recomputeEntitlements(db, orgId, { cause: "plan_backfill" })
       orgsRecomputed += 1
     }

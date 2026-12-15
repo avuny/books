@@ -282,8 +282,9 @@ describe("syncSystemPlans (real database)", () => {
       type: "physical",
     })
 
-    const summary = await seedStage("backfillStarterFeatures (switch only)", () =>
-      backfillStarterFeatures(db)
+    const summary = await seedStage(
+      "backfillStarterFeatures (switch only)",
+      () => backfillStarterFeatures(db)
     )
     expect(summary.entitlementsInserted).toBe(0)
 
@@ -415,7 +416,8 @@ describe("syncSystemPlans (real database)", () => {
       .select({ count: sql<number>`count(*)::int` })
       .from(organizations)
     // count(*) always returns a row; failing here says the query broke rather than casting it away.
-    if (!orgCount) throw new Error("count(*) over organizations returned no row")
+    if (!orgCount)
+      throw new Error("count(*) over organizations returned no row")
 
     const summary = await seedStage("backfillStarterModules (pro only)", () =>
       backfillStarterModules(db)
@@ -490,7 +492,8 @@ describe("syncSystemPlans (real database)", () => {
         .from(plans)
         .where(eq(plans.code, "free"))
       expect(
-        (retired!.metadata as { defaultForNewOrgs?: boolean }).defaultForNewOrgs,
+        (retired!.metadata as { defaultForNewOrgs?: boolean })
+          .defaultForNewOrgs,
         "the retired plan must not keep the flag it was moved off"
       ).toBeUndefined()
 
