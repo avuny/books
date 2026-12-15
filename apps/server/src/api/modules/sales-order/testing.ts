@@ -1,5 +1,6 @@
 import type { SalesOrder, SalesOrderLine } from "@avuny/db"
 import type { ReserveInput, ReserveLineResult, ReserveResult } from "../inventory-reservation/index.js"
+import { itemUnitKey, locationKey } from "./sales-order.types.js"
 import type {
   ItemUnitPort,
   LocationPort,
@@ -169,14 +170,23 @@ export class FakeReservations {
   }
 }
 
+const okItemUnit = (unitId: string) =>
+  unitId === "box"
+    ? ({ ok: true, baseUnitId: "pc", factor: "12", factorSource: "collection", derivedFrom: null } as const)
+    : ({ ok: true, baseUnitId: "pc", factor: "1", factorSource: "base", derivedFrom: null } as const)
 export const okItems: ItemUnitPort = {
   async resolve(_o, _i, unitId) {
-    return unitId === "box"
-      ? { ok: true, baseUnitId: "pc", factor: "12", factorSource: "collection", derivedFrom: null }
-      : { ok: true, baseUnitId: "pc", factor: "1", factorSource: "base", derivedFrom: null }
+    return okItemUnit(unitId)
+  },
+  async resolveMany(_o, requests) {
+    return new Map(requests.map((r) => [itemUnitKey(r.itemId, r.unitId), okItemUnit(r.unitId)]))
   },
 }
-export const okLocations: LocationPort = { validate: async () => ({ ok: true }) }
+export const okLocations: LocationPort = {
+  validate: async () => ({ ok: true }),
+  validateMany: async (_o, requests) =>
+    new Map(requests.map((r) => [locationKey(r.warehouseId, r.locationId), { ok: true as const }])),
+}
 export const okCustomers: CustomerPort = { assertActiveCustomer: async () => ({ ok: true }) }
 export const okTerms: PaymentTermPort = { getDefault: async () => term({ name: "Due on receipt", method: "DUE_ON_RECEIPT", days: 0 }), get: async () => term() }
 export const okOrgSettings: OrgSettingsPort = { get: async () => ({ currency: "EGP", timezone: "Africa/Cairo" }) }
