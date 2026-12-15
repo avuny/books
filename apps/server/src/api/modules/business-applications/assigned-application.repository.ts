@@ -27,7 +27,8 @@ import {
 export interface AssignedApplicationRow {
   applicationId: string
   applicationKey: string
-  applicationName: string
+  applicationNameEn: string
+  applicationNameAr: string
   versionId: string
   versionNumber: number
   assignedAt: Date
@@ -43,7 +44,8 @@ export function createAssignedApplicationRepository({ db }: { db: DB }) {
         .select({
           applicationId: businessApplications.id,
           applicationKey: businessApplications.key,
-          applicationName: businessApplications.labelEn,
+          applicationNameEn: businessApplications.labelEn,
+          applicationNameAr: businessApplications.labelAr,
           versionId: businessApplicationVersions.id,
           versionNumber: businessApplicationVersions.versionNumber,
           assignedAt: organizationBusinessApplications.createdAt,

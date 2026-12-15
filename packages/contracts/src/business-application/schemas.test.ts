@@ -5,7 +5,8 @@ import { AssignedBusinessApplicationSchema } from "./schemas.js"
 const assigned = {
   applicationId: "11111111-1111-4111-8111-111111111111",
   applicationKey: "general-business",
-  applicationName: "General Business",
+  applicationNameEn: "General Business",
+  applicationNameAr: "أعمال عامة",
   versionId: "22222222-2222-4222-8222-222222222222",
   versionNumber: 1,
   assignedAt: "2026-12-15T00:00:00.000Z",

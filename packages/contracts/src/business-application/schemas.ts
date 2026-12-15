@@ -52,7 +52,9 @@ export type BusinessApplicationAssignmentSource = z.infer<
 export const AssignedBusinessApplicationSchema = z.object({
   applicationId: z.string().uuid(),
   applicationKey: z.string(),
-  applicationName: z.string(),
+  /** The application's name in both languages: the screen picks the reader's, like every label below. */
+  applicationNameEn: z.string(),
+  applicationNameAr: z.string(),
   /** The version the assignment pins, and the number the platform editor shows. */
   versionId: z.string().uuid(),
   versionNumber: z.number().int(),
