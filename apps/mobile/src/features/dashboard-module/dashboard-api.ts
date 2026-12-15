@@ -326,6 +326,12 @@ export function normalizeDashboardWidgetData(
       return normalizeRecentActivity(data);
     case 'main_chart':
       return normalizeMainChart(data);
+    default:
+      // Ids this shell does not render yet (the HR widgets added on dev) and any
+      // id a newer server sends: the documented contract of this function is
+      // `null` for an id it cannot normalise, so the widget is skipped rather
+      // than the screen failing to build against a widget it has no view for.
+      return null;
   }
 }
 

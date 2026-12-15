@@ -111,6 +111,7 @@ describe('sales-order response normalization', () => {
             unitId: '77777777-7777-4777-8777-777777777777',
             unitName: 'Piece',
             unitSymbol: 'pc',
+            documentTaxStatus: 'TAX_RESOLVED',
             baseUnitFactor: '1',
             orderedQty: '2',
             orderedBaseQty: '2',

@@ -128,6 +128,7 @@ describe('inventory-adjustment response normalization', () => {
         systemQuantitySelectedUnit: '10',
         snapshotToken: 'tok-1',
         proposedUnitCost: '1250',
+        batchRequired: false,
       },
     });
     expect(snapshot.systemQuantitySelectedUnit).toBe('10');

@@ -59,6 +59,7 @@ const invoice = {
       itemName: 'Widget',
       unitId: '99999999-9999-4999-8999-999999999999',
       unitSymbol: 'pc',
+      documentTaxStatus: 'TAX_RESOLVED',
       description: null,
       quantity: '2',
       baseQuantity: '2',
