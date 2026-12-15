@@ -397,21 +397,24 @@ describe("pos-sale journey (integration)", { timeout: 120_000 }, () => {
   })
 
   /**
-   * The same sale with five lines, so the per-request counts in the DB_TIMING_LOG output cover a basket bigger
-   * than the one-line journey sale (#1557 review). Nothing is asserted about the counts here: they are printed
-   * by the middleware and read from the job log.
+   * Baskets of three and five lines, so the per-request counts in the DB_TIMING_LOG output say where the
+   * subrequest budget actually runs out (#1557 review). A quick sale carries one document tax
+   * classification, so lines are the only dimension that grows a step. Nothing is asserted about the counts
+   * here: the middleware prints them and they are read from the job log.
    */
-  it("completes a five-line sale, so the per-request counts cover a bigger basket (#1557)", async () => {
-    const f = await fixture()
-    const lines = Array.from({ length: 5 }, () => ({
-      itemId: f.item.id,
-      quantity: "1",
-      unitId: f.unit.id,
-      locationId: f.location.id,
-      unitPrice: "2000",
-      taxRateBps: 0,
-    }))
-    const made = await runSale(f, { idempotencyKey: randomUUID(), paymentMethod: "CASH", lines })
-    expect(made.status).toBe("COMPLETED")
-  })
+  for (const lineCount of [3, 5] as const) {
+    it(`completes a ${lineCount}-line sale, so the per-request counts cover a bigger basket (#1557)`, async () => {
+      const f = await fixture()
+      const lines = Array.from({ length: lineCount }, () => ({
+        itemId: f.item.id,
+        quantity: "1",
+        unitId: f.unit.id,
+        locationId: f.location.id,
+        unitPrice: "2000",
+        taxRateBps: 0,
+      }))
+      const made = await runSale(f, { idempotencyKey: randomUUID(), paymentMethod: "CASH", lines })
+      expect(made.status).toBe("COMPLETED")
+    })
+  }
 })
