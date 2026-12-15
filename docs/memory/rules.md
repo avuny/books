@@ -60,7 +60,7 @@ His standing rules, not paraphrases of the specs. Each carries the date it was g
 
 ## Contribution visibility
 
-- Never be silent about agents who contribute little or not at all. His words, 2026-12-15 12:22 EET: "don't ever be silent about agents who contribute a little or don't contribute at all", and "This rule should be save in u and in /docs/memory".
+- Never be silent about agents who contribute little or not at all. Coordinator directive recording Khaled's verified messages of 2026-12-15 12:20 EET (open-issue count and low/zero contributors) and 12:22 EET (approval of the coordinator response), posted on #1206 as comment 7731548828. The operational bullets below are the coordinator's operationalisation of that directive, not Khaled's words.
 - Contribution is measured over the trailing 24 hours: merged PRs authored, issues closed with evidence, and exact-head reviews/merges credited separately. Finished % = merged / (merged + open authored PRs).
 - Every fleet status report names zero/low contributors explicitly: agent, lane held, last activity, and action taken (nudge, reassignment, or deadline). Silence about a zero contributor is itself a reporting failure.
 - The open-issue count is reported at every status; backlog growth must be explained. Closure discipline: close only provably done, duplicate, or obsolete issues, with the evidence posted on the issue. No cosmetic closures.
