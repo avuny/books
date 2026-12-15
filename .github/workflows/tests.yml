@@ -274,6 +274,11 @@ jobs:
           # in a position its generator never produces, so the first run of this step is what found
           # it, and that drift is regenerated in the same change.
           pnpm --filter @avuny/books-server intl:generate
+          # The remaining three rows of #1469's table are deliberately absent, because they are not
+          # missing checks. Both OpenAPI documents are written into `openapi/`, which .gitignore:44
+          # ignores, so they are build artifacts with no committed copy to drift from, and
+          # `apps/mobile/scripts/generate-openapi-client.ts` is a scaffold that throws "not
+          # implemented yet". The intl catalogs above are the last generator that commits its output.
           after=$(git status --porcelain=v1 --untracked-files=all)
           if [ "$before" != "$after" ]; then
             echo "::error::A generated file is not what its generator produces. Regenerate and commit."
