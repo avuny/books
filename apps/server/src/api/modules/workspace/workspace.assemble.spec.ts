@@ -62,8 +62,8 @@ const input = (overrides: Partial<AssembleWorkspaceInput> = {}): AssembleWorkspa
     { versionSectionId: "s-row-1", moduleKey: "inventory.items", sortOrder: 1 },
     { versionSectionId: "s-row-1", moduleKey: "inventory.units", sortOrder: 0 },
   ],
-  widgets: [{ versionModeId: "m-row-1", widgetKey: "stock", sortOrder: 0 }],
-  moduleStates: { inventory: "enabled" },
+  widgets: [{ versionModeId: "m-row-1", widgetKey: "dashboard.receivables", size: "half", sortOrder: 0 }],
+  moduleStates: { inventory: "enabled", sales: "enabled" },
   featureStates: { "feature.stock": "enabled" },
   lang: "en",
   moduleCatalog: [
@@ -71,7 +71,7 @@ const input = (overrides: Partial<AssembleWorkspaceInput> = {}): AssembleWorkspa
     moduleEntry("inventory.units"),
     moduleEntry("sales.orders", { modules: ["sales_order"] }),
   ],
-  widgetCatalog: [widgetEntry("stock", { requiredFeatures: ["feature.stock"] })],
+  widgetCatalog: [widgetEntry("dashboard.receivables", { requiredFeatures: ["feature.stock"] })],
   ...overrides,
 })
 
@@ -181,10 +181,13 @@ describe("assemble the per-mode workspace input (P5, #736)", () => {
     const [application] = assembleAssignedApplications(input())
     expect(application!.modes[0]!.widgets).toEqual([
       {
-        key: "stock",
-        handler: "handler.stock",
+        key: "dashboard.receivables",
+        label: "dashboard.receivables",
+        description: "",
+        size: "half",
+        handler: "handler.dashboard.receivables",
         position: 0,
-        access: { mode: "all", keys: ["read:stock"], extra: [] },
+        access: { mode: "all", keys: ["read:dashboard.receivables"], extra: [] },
         catalogReady: true,
         entitled: true,
       },
@@ -250,5 +253,27 @@ describe("assemble the per-mode workspace input (P5, #736)", () => {
       input({ featureStates: { "feature.stock": "off" } })
     )
     expect(application!.modes[0]!.widgets[0]!.entitled).toBe(false)
+  })
+
+  it("marks a widget unentitled when its registry product is not enabled", () => {
+    // dashboard.receivables reads sales; with sales locked the data endpoint refuses it, so
+    // the layout must not list it as entitled either.
+    const [application] = assembleAssignedApplications(
+      input({ moduleStates: { inventory: "enabled", sales: "locked" } })
+    )
+    const widget = application!.modes[0]!.widgets[0]!
+    expect(widget.catalogReady).toBe(true)
+    expect(widget.entitled).toBe(false)
+  })
+
+  it("falls back to the catalog size when the stored size is unsupported", () => {
+    const [application] = assembleAssignedApplications(
+      input({
+        widgets: [
+          { versionModeId: "m-row-1", widgetKey: "dashboard.receivables", size: "junk", sortOrder: 0 },
+        ],
+      })
+    )
+    expect(application!.modes[0]!.widgets[0]!.size).toBe("half")
   })
 })
