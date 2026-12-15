@@ -147,7 +147,22 @@
       "read_absence": "View absence report",
       "read_leave_liability": "View leave liability report",
       "read_payroll_cost": "View payroll cost report",
-      "read_certificates": "View certificates report"
+      "read_certificates": "View certificates report",
+      "list": "List",
+      "block": "Block",
+      "change_barcode": "Change barcode",
+      "change_status": "Change status",
+      "close_short": "Close short",
+      "dispatch": "Dispatch",
+      "hire": "Hire",
+      "migrate_units": "Migrate units",
+      "move": "Move",
+      "read_financial": "View financial data",
+      "receive": "Receive",
+      "record_outcome": "Record outcome",
+      "return": "Return",
+      "review": "Review",
+      "withdraw_consent": "Withdraw consent"
     },
     "effects": {
       "allow": "Allow",
