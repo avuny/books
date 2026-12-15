@@ -180,9 +180,23 @@ describe("SalesOrderService", () => {
     })
 
     it("maps location and item failures to sales order codes", async () => {
-      overrides = { locations: { validate: async () => ({ ok: false, reason: "location_blocked" }) } }
+      // Both the single-line and the batched call have to answer the same way (#1573).
+      const blocked = { ok: false as const, reason: "location_blocked" as const }
+      overrides = {
+        locations: {
+          validate: async () => blocked,
+          validateMany: async (_o, requests) =>
+            new Map(requests.map((r) => [`${r.warehouseId}:${r.locationId}`, blocked])),
+        },
+      }
       expect(await make().create(actorId, orgId, input())).toMatchObject({ error: Err.SALES_ORDER_LOCATION_BLOCKED })
-      overrides = { items: { resolve: async () => ({ ok: false, reason: "item_inactive" }) } }
+      const inactive = { ok: false as const, reason: "item_inactive" as const }
+      overrides = {
+        items: {
+          resolve: async () => inactive,
+          resolveMany: async (_o, requests) => new Map(requests.map((r) => [`${r.itemId}:${r.unitId}`, inactive])),
+        },
+      }
       expect(await make().create(actorId, orgId, input())).toMatchObject({ error: Err.SALES_ORDER_ITEM_INACTIVE })
     })
 
