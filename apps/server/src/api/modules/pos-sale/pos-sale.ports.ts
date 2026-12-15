@@ -40,7 +40,7 @@ export interface PosSaleServices {
       actorId: string,
       orgId: string,
       id: string
-    ): Promise<Res<{ lines: Array<{ id: string; orderedQty: string }> }>>
+    ): Promise<Res<{ status?: string; lines: Array<{ id: string; orderedQty: string }> }>>
     delete(actorId: string, orgId: string, id: string): Promise<Res<unknown>>
     cancel(
       actorId: string,
@@ -59,6 +59,7 @@ export interface PosSaleServices {
         lines: Array<{ salesOrderLineId: string; quantity: string }>
       }
     ): Promise<Res<{ id: string }>>
+    get(actorId: string, orgId: string, id: string): Promise<Res<{ status?: string }>>
     post(actorId: string, orgId: string, id: string): Promise<Res<unknown>>
     delete(actorId: string, orgId: string, id: string): Promise<Res<unknown>>
     reverse(
@@ -89,6 +90,8 @@ export interface PosSaleServices {
         id: string
         partyId: string
         total: string
+        /** POSTED once the invoice has posted; the payment step and step recovery both read it. */
+        status?: string
         number?: string
         invoiceDate?: string
         customerName?: string | null
@@ -120,7 +123,7 @@ export interface PosSaleServices {
       actorId: string,
       orgId: string,
       id: string
-    ): Promise<Res<{ number?: string; method: string }>>
+    ): Promise<Res<{ number?: string; method: string; status?: string }>>
     create(
       actorId: string,
       orgId: string,
@@ -177,7 +180,17 @@ export function createPosSalePorts(
 ): PosSalePorts {
   const { actorId: a, orgId: o } = c
   return {
-    async createOrder() {
+    async createOrder(_sale, documentId) {
+      // A retry after a lost recording (#1549 review): the order exists with this id, so adopt it - confirming
+      // it if the previous attempt died between the create and the confirm - instead of posting a second one.
+      const existing = await s.orders.get(a, o, documentId)
+      if (existing.success) {
+        if (existing.data.status === "DRAFT") {
+          const confirmed = await s.orders.confirm(a, o, documentId)
+          if (!confirmed.success) return fail(confirmed.error)
+        }
+        return { ok: true, id: documentId }
+      }
       const created = await s.orders.create(
         a,
         o,
@@ -198,7 +211,7 @@ export function createPosSalePorts(
           })),
           // The sale counts once as a pos_sale. Its generated order is an internal artifact (DOCUMENT-QUOTAS.md, answer 3).
         },
-        { skipQuota: true }
+        { skipQuota: true, id: documentId }
       )
       if (!created.success) return fail(created.error)
       const confirmed = await s.orders.confirm(a, o, created.data.id)
@@ -209,8 +222,16 @@ export function createPosSalePorts(
       return { ok: true, id: created.data.id }
     },
 
-    async createDelivery(sale: PosSaleRecord) {
+    async createDelivery(sale: PosSaleRecord, documentId) {
       if (!sale.salesOrderId) return fail("POS_SALE_ORDER_MISSING")
+      const existing = await s.deliveries.get(a, o, documentId)
+      if (existing.success) {
+        if (existing.data.status === "DRAFT") {
+          const posted = await s.deliveries.post(a, o, documentId)
+          if (!posted.success) return fail(posted.error)
+        }
+        return { ok: true, id: documentId }
+      }
       const order = await s.orders.get(a, o, sale.salesOrderId)
       if (!order.success) return fail(order.error)
       const created = await s.deliveries.createForOrder(
@@ -223,7 +244,8 @@ export function createPosSalePorts(
             salesOrderLineId: l.id,
             quantity: l.orderedQty,
           })),
-        }
+        },
+        { id: documentId }
       )
       if (!created.success) return fail(created.error)
       const posted = await s.deliveries.post(a, o, created.data.id)
@@ -234,8 +256,16 @@ export function createPosSalePorts(
       return { ok: true, id: created.data.id }
     },
 
-    async createInvoice(sale: PosSaleRecord) {
+    async createInvoice(sale: PosSaleRecord, documentId) {
       if (!sale.salesDeliveryId) return fail("POS_SALE_DELIVERY_MISSING")
+      const existing = await s.invoices.get(a, o, documentId)
+      if (existing.success) {
+        if (existing.data.status === "DRAFT") {
+          const posted = await s.invoices.post(a, o, documentId)
+          if (!posted.success) return fail(posted.error)
+        }
+        return { ok: true, id: documentId }
+      }
       const created = await s.invoices.createFromDelivery(
         a,
         o,
@@ -245,7 +275,7 @@ export function createPosSalePorts(
           dueDate: c.today,
           // The sale counts once as a pos_sale. Its generated invoice is an internal artifact (DOCUMENT-QUOTAS.md, answer 3).
         },
-        { skipQuota: true }
+        { skipQuota: true, id: documentId }
       )
       if (!created.success) return fail(created.error)
       const posted = await s.invoices.post(a, o, created.data.id)
@@ -256,8 +286,16 @@ export function createPosSalePorts(
       return { ok: true, id: created.data.id }
     },
 
-    async recordPayment(sale: PosSaleRecord) {
+    async recordPayment(sale: PosSaleRecord, documentId) {
       if (!sale.salesInvoiceId) return fail("POS_SALE_INVOICE_MISSING")
+      const existing = await s.payments.get(a, o, documentId)
+      if (existing.success) {
+        if (existing.data.status !== "POSTED") {
+          const posted = await s.payments.post(a, o, documentId)
+          if (!posted.success) return fail(posted.error)
+        }
+        return { ok: true, id: documentId }
+      }
       const invoice = await s.invoices.get(a, o, sale.salesInvoiceId)
       if (!invoice.success) return fail(invoice.error)
       const draft = await s.payments.create(
@@ -277,7 +315,7 @@ export function createPosSalePorts(
             },
           ],
         },
-        { skipQuota: true }
+        { skipQuota: true, id: documentId }
       )
       if (!draft.success) return fail(draft.error)
       const posted = await s.payments.post(a, o, draft.data.id)

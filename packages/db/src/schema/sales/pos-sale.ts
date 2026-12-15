@@ -128,3 +128,40 @@ export const posSales = pgTable(
 )
 export type PosSale = typeof posSales.$inferSelect
 export type NewPosSale = typeof posSales.$inferInsert
+
+/**
+ * POS_SALE_STEP_DOCUMENTS: the document each step of a quick sale is allowed to create (#1549 review).
+ *
+ * The row is written before the document is created and carries the id that document will have, so the
+ * document's own primary key is what stops a second create for the same step. Without it the only record
+ * of "this step already posted" was the id on `pos_sales`, and an invocation that died between the
+ * document commit and that write left a sale that looked unposted: the retry posted a second document.
+ * A retry now reads this row, asks for the same id, and either adopts the document that is there or
+ * creates it with that id.
+ *
+ * Integrity: one row per sale and step; one row per document in the organization; both documents and
+ * sale in the same organization; the sale's rows go with it.
+ */
+export const posSaleStepDocuments = pgTable(
+    "pos_sale_step_documents",
+    {
+        id: pk(),
+        orgId: orgRef(),
+        posSaleId: uuid("pos_sale_id").notNull(),
+        step: posSaleStepEnum("step").notNull(),
+        /** The id the step's document is created with, fixed before the create. */
+        documentId: uuid("document_id").notNull(),
+        ...timestamps(),
+    },
+    (t) => [
+        uniqueIndex("ux_pos_sale_step_document").on(t.posSaleId, t.step),
+        uniqueIndex("ux_pos_sale_step_document_id").on(t.orgId, t.documentId),
+        foreignKey({
+            name: "fk_pos_sale_step_sale",
+            columns: [t.orgId, t.posSaleId],
+            foreignColumns: [posSales.orgId, posSales.id],
+        }).onDelete("cascade"),
+    ]
+)
+export type PosSaleStepDocument = typeof posSaleStepDocuments.$inferSelect
+export type NewPosSaleStepDocument = typeof posSaleStepDocuments.$inferInsert

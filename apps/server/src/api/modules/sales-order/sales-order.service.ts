@@ -278,7 +278,7 @@ export function createSalesOrderService(deps: SalesOrderServiceDeps) {
       actorId: string,
       orgId: string,
       input: CreateSalesOrderInput,
-      opts?: { tx?: Tx; skipQuota?: boolean }
+      opts?: { tx?: Tx; skipQuota?: boolean; id?: string }
     ): Promise<Result<SalesOrderDto, Code>> {
       const tx = opts?.tx
       if (!(await can(actorId, P.CREATE, orgId))) return forbidden()
@@ -304,6 +304,9 @@ export function createSalesOrderService(deps: SalesOrderServiceDeps) {
           const inserted = await repo.insertAggregate(
             orgId,
             {
+              // A quick sale fixes the document id before it creates the order, so a retry that lost the
+              // recording adopts this row instead of posting a second one (#1549 review).
+              id: opts?.id,
               number,
               partyId: input.partyId,
               orderDate: input.orderDate,

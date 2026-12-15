@@ -375,7 +375,7 @@ describe("pos-sale journey (integration)", { timeout: 120_000 }, () => {
    * document", the retry continues at the step after the committed one rather than replaying it, which is what
    * the charge button's "will not be charged twice" rests on.
    */
-  it("does not post a committed step twice when its response never reaches the client (#1557)", async () => {
+  it("retries after a step that completed without posting the document again (#1557)", async () => {
     const f = await fixture()
     const db = (await import("../../db.js")).db
     const sale = expectOk(await f.owner.api.post<Sale>(f.url, { json: f.sale() }), 201)
@@ -394,6 +394,32 @@ describe("pos-sale journey (integration)", { timeout: 120_000 }, () => {
     // The retry moved the sale forward instead of replaying the order: the delivery is the new document.
     expect(retried.salesDeliveryId).toBeTruthy()
     expect(await count(salesDeliveries)).toBe(1)
+  })
+
+  /**
+   * The lost recording (#1557 review): the document committed and the write that remembers it did not. That is
+   * the failure a Worker invocation dying mid-step leaves behind, and it is what used to produce a second
+   * document. The step's id is fixed before the create, so the retry adopts the order that exists instead of
+   * posting another one.
+   */
+  it("recovers a step whose recording was lost instead of posting the document twice (#1557)", async () => {
+    const f = await fixture()
+    const db = (await import("../../db.js")).db
+    const created = expectOk(await f.owner.api.post<Sale>(f.url, { json: f.sale() }), 201)
+    const posted = expectOk(await f.owner.api.post<Sale>(`${f.url}/${created.id}/advance`, {}), 200)
+    expect(posted.salesOrderId).toBeTruthy()
+    const orderId = posted.salesOrderId
+
+    // The document is committed; the sale row never learned about it.
+    await db
+      .update(posSales)
+      .set({ salesOrderId: null, status: "PROCESSING", claimedUntil: null })
+      .where(and(eq(posSales.orgId, f.org.id), eq(posSales.id, created.id)))
+
+    const resumed = expectOk(await f.owner.api.post<Sale>(`${f.url}/${created.id}/advance`, {}), 200)
+    // The same order, adopted through the step's fixed id - not a second one.
+    expect(resumed.salesOrderId).toBe(orderId)
+    expect((await db.select().from(salesOrders).where(eq(salesOrders.orgId, f.org.id))).length).toBe(1)
   })
 
   /**
