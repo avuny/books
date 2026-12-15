@@ -33,7 +33,7 @@ export interface PosSaleServices {
           taxCodeId?: string | null
         }>
       },
-      opts?: { skipQuota?: boolean }
+      opts?: { skipQuota?: boolean; id?: string }
     ): Promise<Res<{ id: string }>>
     confirm(actorId: string, orgId: string, id: string): Promise<Res<unknown>>
     get(
@@ -57,7 +57,8 @@ export interface PosSaleServices {
       input: {
         deliveryDate: string
         lines: Array<{ salesOrderLineId: string; quantity: string }>
-      }
+      },
+      opts?: { id?: string }
     ): Promise<Res<{ id: string }>>
     get(actorId: string, orgId: string, id: string): Promise<Res<{ status?: string }>>
     post(actorId: string, orgId: string, id: string): Promise<Res<unknown>>
@@ -78,7 +79,7 @@ export interface PosSaleServices {
         invoiceDate: string
         dueDate: string
       },
-      opts?: { skipQuota?: boolean }
+      opts?: { skipQuota?: boolean; id?: string }
     ): Promise<Res<{ id: string }>>
     post(actorId: string, orgId: string, id: string): Promise<Res<unknown>>
     get(
@@ -136,7 +137,7 @@ export interface PosSaleServices {
         notes: string
         allocations: Array<{ salesInvoiceId: string; amountMinor: string }>
       },
-      opts?: { skipQuota?: boolean }
+      opts?: { skipQuota?: boolean; id?: string }
     ): Promise<Res<{ id: string }>>
     post(actorId: string, orgId: string, id: string): Promise<Res<unknown>>
     delete(actorId: string, orgId: string, id: string): Promise<Res<unknown>>
