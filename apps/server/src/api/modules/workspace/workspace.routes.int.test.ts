@@ -395,7 +395,8 @@ describe("workspace routes (integration)", { timeout: 120_000 }, () => {
   it("reflects assignment, entitlement and grant changes on the next read", async () => {
     const org = await entitledOrg()
     const seeded = await seedApplication("General Business")
-    await assign(org.id, seeded, true)
+    // Non-primary: the primary assignment cannot leave active status (check constraint).
+    await assign(org.id, seeded, false)
     const member = await memberWithRole(org.id, [
       { key: "access:mode", resourceId: seeded.modeId },
       { key: "read:item" },
@@ -442,7 +443,7 @@ describe("workspace routes (integration)", { timeout: 120_000 }, () => {
 
   it("refuses an unauthenticated caller", async () => {
     const org = await entitledOrg()
-    const res = await t.app.request(base(org.id))
-    expect(res.status).toBe(401)
+    const res = await t.anonymous.get(base(org.id))
+    expect(res.status, JSON.stringify(res.body)).toBe(401)
   })
 })
