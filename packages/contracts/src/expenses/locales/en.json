@@ -242,6 +242,7 @@
     "employee": "Employee",
     "requestedBy": "Requested by",
     "decidedBy": "Decided by",
+    "approverNameNotShown": "Name not shown",
     "decidedAt": "Decided at",
     "createdAt": "Created",
     "updatedAt": "Updated",

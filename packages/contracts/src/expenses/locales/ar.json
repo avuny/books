@@ -242,6 +242,7 @@
     "employee": "الموظف",
     "requestedBy": "طُلب بواسطة",
     "decidedBy": "قُرر بواسطة",
+    "approverNameNotShown": "الاسم غير معروض",
     "decidedAt": "تاريخ القرار",
     "createdAt": "أُنشئ",
     "updatedAt": "حُدّث",
