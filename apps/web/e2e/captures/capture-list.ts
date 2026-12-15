@@ -55,6 +55,18 @@ export const SCREENS: CaptureScreen[] = [
     path: ({ orgId }) => `/organization/${orgId}/sales-invoices`,
     ready: "h1",
   },
+  // #1554: both lists gained a create path (an invoice picker) and an empty-state
+  // table shell; neither screen was photographed before, so the change had no pixels.
+  {
+    slug: "sales-credit-notes",
+    path: ({ orgId }) => `/organization/${orgId}/sales-credit-notes`,
+    ready: "h1",
+  },
+  {
+    slug: "customer-payments",
+    path: ({ orgId }) => `/organization/${orgId}/customer-payments`,
+    ready: "h1",
+  },
   // Both module screens. `modules` is where a module is switched off, and the refusal is the thing
   // a reviewer has to see when an entitlement rule changes; `features` is the per-feature switches
   // beside it. One did not replace the other: both routes exist.
@@ -242,6 +254,8 @@ export const GROUP_SCREENS = {
   documents: [
     "purchase-orders",
     "sales-orders",
+    "sales-credit-notes",
+    "customer-payments",
     "boms",
     "boms-new",
     "assembly-orders",
@@ -335,6 +349,21 @@ export const EXTRA_CAPTURES = {
   // input that rejected a real name as Invalid UUID.
   performanceReviewCreateDialog: {
     screen: "performance-review-create-dialog",
+    combos: ALL_COMBOS,
+  },
+  // #1554: the invoice picker opened from each list (posted invoice with money
+  // owed visible, fully paid one not offered) and the paid invoice detail with
+  // its disabled credit action and stated reason.
+  salesCreditNoteInvoicePicker: {
+    screen: "sales-credit-note-invoice-picker",
+    combos: ALL_COMBOS,
+  },
+  customerPaymentInvoicePicker: {
+    screen: "customer-payment-invoice-picker",
+    combos: ALL_COMBOS,
+  },
+  salesInvoiceDetailPaid: {
+    screen: "sales-invoice-detail-paid",
     combos: ALL_COMBOS,
   },
   dashboardOwner: { screen: "dashboard-owner", combos: DESKTOP_COMBOS },

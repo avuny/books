@@ -178,7 +178,7 @@
         "invalid": "Quantities must be positive numbers."
       }
     },
-    "create": "Create invoice",
+    "create": "Invoice from a sales order",
     "quickSale": "Quick sale"
   }
 }
