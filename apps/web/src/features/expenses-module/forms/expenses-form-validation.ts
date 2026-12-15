@@ -1,3 +1,5 @@
+import type { TFunction } from "i18next"
+
 /**
  * Already-translated validation messages for the expenses forms, built by
  * the containers from the `expenses` namespace (`copy.validation.*`) and
@@ -42,7 +44,7 @@ export type ExpensesFormValidationStrings = {
 
 /** Validation messages from the expenses locale files, already translated. */
 export function expensesValidationCopy(
-  t: (key: string) => string
+  t: TFunction<"expenses">
 ): ExpensesFormValidationStrings {
   return {
     employeeRequired: t("validation.employeeRequired"),

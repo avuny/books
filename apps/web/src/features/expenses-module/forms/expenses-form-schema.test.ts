@@ -51,9 +51,7 @@ const UUID = "11111111-1111-4111-8111-111111111111"
 const LONG = "x".repeat(501)
 
 /** One failing input per schema, exercising every wired message. */
-function failingMessages(
-  validation: ExpensesFormValidationStrings,
-): string[] {
+function failingMessages(validation: ExpensesFormValidationStrings): string[] {
   type AnySchema = {
     safeParse: (v: unknown) => {
       success: boolean
@@ -61,138 +59,140 @@ function failingMessages(
     }
   }
   const cases: { schema: AnySchema; values: unknown }[] = [
-      {
-        schema: createExpenseAdvanceFormSchema(validation),
-        values: { employeeId: "", amount: "abc", currency: "US", purpose: "" },
+    {
+      schema: createExpenseAdvanceFormSchema(validation),
+      values: { employeeId: "", amount: "abc", currency: "US", purpose: "" },
+    },
+    {
+      schema: createExpenseAdvanceFormSchema(validation),
+      values: {
+        employeeId: UUID,
+        amount: "0",
+        currency: "USD",
+        purpose: "Taxi",
       },
-      {
-        schema: createExpenseAdvanceFormSchema(validation),
-        values: {
-          employeeId: UUID,
-          amount: "0",
-          currency: "USD",
-          purpose: "Taxi",
-        },
+    },
+    {
+      schema: createExpenseCategoryFormSchema(validation),
+      values: {
+        code: "",
+        nameEn: "",
+        nameAr: "",
+        descriptionEn: LONG,
+        descriptionAr: "",
+        expenseMappingKey: "x".repeat(65),
+        requiresReceipt: "no",
+        approvalThreshold: "0",
       },
-      {
-        schema: createExpenseCategoryFormSchema(validation),
-        values: {
-          code: "",
-          nameEn: "",
-          nameAr: "",
-          descriptionEn: LONG,
-          descriptionAr: "",
-          expenseMappingKey: "x".repeat(65),
-          requiresReceipt: "no",
-          approvalThreshold: "0",
-        },
+    },
+    {
+      schema: createExpenseClaimFormSchema(validation),
+      values: {
+        employeeId: "",
+        currency: "US",
+        lines: [
+          { categoryId: "", expenseDate: "", description: "", amount: "x" },
+        ],
+        note: LONG,
       },
-      {
-        schema: createExpenseClaimFormSchema(validation),
-        values: {
-          employeeId: "",
-          currency: "US",
-          lines: [
-            { categoryId: "", expenseDate: "", description: "", amount: "x" },
-          ],
-          note: LONG,
-        },
-      },
-      {
-        schema: createExpenseClaimFormSchema(validation),
-        values: {
-          employeeId: UUID,
-          currency: "USD",
-          lines: [
-            {
-              categoryId: UUID,
-              expenseDate: "2026-12-01",
-              description: "Taxi",
-              amount: "0",
-            },
-          ],
-          note: "",
-        },
-      },
-      {
-        schema: createExpenseClaimFormSchema(validation),
-        values: {
-          employeeId: UUID,
-          currency: "USD",
-          lines: [{ categoryId: "", expenseDate: "", description: "", amount: "" }],
-          note: "",
-        },
-      },
-      {
-        schema: createExpenseClaimFormSchema(validation),
-        values: {
-          employeeId: UUID,
-          currency: "USD",
-          lines: Array.from({ length: 101 }, () => ({
+    },
+    {
+      schema: createExpenseClaimFormSchema(validation),
+      values: {
+        employeeId: UUID,
+        currency: "USD",
+        lines: [
+          {
             categoryId: UUID,
             expenseDate: "2026-12-01",
             description: "Taxi",
-            amount: "1",
-          })),
-          note: "",
-        },
+            amount: "0",
+          },
+        ],
+        note: "",
       },
-      {
-        schema: createExpenseLoanFormSchema(validation),
-        values: {
-          employeeId: "",
-          principal: "abc",
-          currency: "US",
-          purpose: "",
-          installmentCount: "1.5",
-          firstDueDate: "",
-        },
+    },
+    {
+      schema: createExpenseClaimFormSchema(validation),
+      values: {
+        employeeId: UUID,
+        currency: "USD",
+        lines: [
+          { categoryId: "", expenseDate: "", description: "", amount: "" },
+        ],
+        note: "",
       },
-      {
-        schema: createExpenseLoanFormSchema(validation),
-        values: {
-          employeeId: UUID,
-          principal: "0",
-          currency: "USD",
-          purpose: "Loan",
-          installmentCount: "121",
-          firstDueDate: "2027-01-01",
-        },
-      },
-      {
-        schema: createPayoutFormSchema(validation),
-        values: { method: "BANK", paymentAccountId: "not-an-id" },
-      },
-      {
-        schema: createSettleExpenseAdvanceFormSchema(validation),
-        values: {
-          amount: "abc",
-          categoryId: "",
-          expenseDate: "",
-          description: "",
-          currency: "USD",
-        },
-      },
-      {
-        schema: createSettleExpenseAdvanceFormSchema(validation),
-        values: {
-          amount: "0",
+    },
+    {
+      schema: createExpenseClaimFormSchema(validation),
+      values: {
+        employeeId: UUID,
+        currency: "USD",
+        lines: Array.from({ length: 101 }, () => ({
           categoryId: UUID,
           expenseDate: "2026-12-01",
           description: "Taxi",
-          currency: "USD",
-        },
+          amount: "1",
+        })),
+        note: "",
       },
-      {
-        schema: createDecideExpenseFormSchema(validation),
-        values: { decision: "REJECTED", note: LONG },
+    },
+    {
+      schema: createExpenseLoanFormSchema(validation),
+      values: {
+        employeeId: "",
+        principal: "abc",
+        currency: "US",
+        purpose: "",
+        installmentCount: "1.5",
+        firstDueDate: "",
       },
-    ]
+    },
+    {
+      schema: createExpenseLoanFormSchema(validation),
+      values: {
+        employeeId: UUID,
+        principal: "0",
+        currency: "USD",
+        purpose: "Loan",
+        installmentCount: "121",
+        firstDueDate: "2027-01-01",
+      },
+    },
+    {
+      schema: createPayoutFormSchema(validation),
+      values: { method: "BANK", paymentAccountId: "not-an-id" },
+    },
+    {
+      schema: createSettleExpenseAdvanceFormSchema(validation),
+      values: {
+        amount: "abc",
+        categoryId: "",
+        expenseDate: "",
+        description: "",
+        currency: "USD",
+      },
+    },
+    {
+      schema: createSettleExpenseAdvanceFormSchema(validation),
+      values: {
+        amount: "0",
+        categoryId: UUID,
+        expenseDate: "2026-12-01",
+        description: "Taxi",
+        currency: "USD",
+      },
+    },
+    {
+      schema: createDecideExpenseFormSchema(validation),
+      values: { decision: "REJECTED", note: LONG },
+    },
+  ]
   const messages: string[] = []
   for (const { schema, values } of cases) {
     const result = schema.safeParse(values)
     expect(result.success).toBe(false)
-    if (!result.success) {
+    if (!result.success && result.error) {
       for (const issue of result.error.issues) messages.push(issue.message)
     }
   }
@@ -215,9 +215,7 @@ describe("expenses form validation messages (#1176)", () => {
     expect(messages).toEqual(new Set(Object.values(EN)))
     expect(EN.employeeRequired).toBe("Employee is required")
     expect(EN.purposeLength).toBe("Purpose must be 1–500 characters")
-    expect(EN.linesTooMany).toBe(
-      "Too big: expected array to have <=100 items",
-    )
+    expect(EN.linesTooMany).toBe("Too big: expected array to have <=100 items")
   })
 
   it("Arabic messages come from the Arabic locale file", () => {
