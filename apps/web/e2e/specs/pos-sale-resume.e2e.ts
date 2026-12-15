@@ -70,15 +70,25 @@ test.describe("quick sale: finish an abandoned sale from the history", () => {
     await expect(completed).toContainText("INV-")
     await expect(page.getByRole("button", { name: t("ui.history.finish") })).toHaveCount(0)
 
-    // Nothing was posted twice: one invoice for the organization, and the order is the one that was posted
-    // before the page ever opened.
-    const invoices = await call<{ items: { id: string; salesOrderId?: string }[] }>(
-      request,
-      account,
-      "GET",
-      `/salesInvoice/organizations/${org.id}/sales-invoices`
-    )
+    // Nothing was posted twice. One document of each kind, and the money posted once: a second charge would
+    // show as a second payment, or as one payment of twice the amount, and neither is visible from the
+    // invoice count alone (#1589 review).
+    const orders = await call<{ items: { id: string }[] }>(request, account, "GET", `/salesOrder/organizations/${org.id}/sales-orders`)
+    expect(orders.items).toHaveLength(1)
+    // The order is the one that was posted before this page ever opened.
+    expect(orders.items[0]!.id).toBe(advanced.salesOrderId)
+
+    const deliveries = await call<{ items: unknown[] }>(request, account, "GET", `/salesDelivery/organizations/${org.id}/sales-deliveries`)
+    expect(deliveries.items).toHaveLength(1)
+
+    const invoices = await call<{ items: { total: string }[] }>(request, account, "GET", `/salesInvoice/organizations/${org.id}/sales-invoices`)
     expect(invoices.items).toHaveLength(1)
+
+    const payments = await call<{ items: { amount: string; status: string }[] }>(request, account, "GET", `/customerPayment/organizations/${org.id}/customer-payments`)
+    expect(payments.items).toHaveLength(1)
+    // One payment, for the invoice, not two payments and not a doubled amount.
+    expect(payments.items[0]!.amount).toBe(invoices.items[0]!.total)
+    expect(payments.items[0]!.status).toBe("POSTED")
 
     // And the sale is finished for good: another advance changes nothing.
     const after = await call<{ status: string; salesOrderId: string | null }>(

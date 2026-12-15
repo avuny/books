@@ -5,6 +5,7 @@ import { Button } from "@workspace/ui/components/button"
 
 import { currencyDigits } from "../sales-order-module/lib"
 import { formatMinor } from "./cart"
+import { useSalesOrderAbilities } from "../sales-order-module/sales-order-api"
 import { useAdvancePosSaleMutation, usePosSales } from "./pos-sale-api"
 import { ReceiptDialog } from "./receipt-dialog"
 
@@ -14,6 +15,10 @@ export function SaleHistory({ orgId, onNewSale }: Props) {
   const { t, i18n } = useTranslation("pos-sale")
   const { items, isLoading, error } = usePosSales(orgId)
   const advance = useAdvancePosSaleMutation(orgId)
+  // The advance route requires create:sales-order, so a cashier without it is not offered an action that
+  // would only come back 403 (#1589 review).
+  const abilities = useSalesOrderAbilities(orgId)
+  const canFinish = abilities.canCreate
   const [receiptId, setReceiptId] = useState<string | null>(null)
   const [finishing, setFinishing] = useState<string | null>(null)
   const [finishError, setFinishError] = useState<string | null>(null)
@@ -80,7 +85,7 @@ export function SaleHistory({ orgId, onNewSale }: Props) {
                   <td className="p-2 text-end">
                     {s.status === "COMPLETED" ? (
                       <Button variant="outline" size="sm" onClick={() => setReceiptId(s.id)}>{t("ui.history.reprint")}</Button>
-                    ) : s.status === "PROCESSING" ? (
+                    ) : s.status === "PROCESSING" && canFinish ? (
                       <Button variant="outline" size="sm" disabled={finishing === s.id} onClick={() => finish(s.id)}>
                         {finishing === s.id ? t("ui.history.finishing") : t("ui.history.finish")}
                       </Button>

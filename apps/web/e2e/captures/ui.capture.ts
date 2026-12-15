@@ -25,7 +25,7 @@ import {
 import { seedDraftLeaveAndExpense } from "../support/hr-submit.ts"
 import { seedPerformanceDialogs } from "../support/performance.ts"
 import { seedRoleForDialog } from "../support/role.ts"
-import { seedCompletedPosSale } from "../support/pos.ts"
+import { seedAbandonedPosSale, seedCompletedPosSale } from "../support/pos.ts"
 import { seedDraftInvoice } from "../support/sales.ts"
 import {
   seedSecondWorkspaceApplication,
@@ -892,6 +892,70 @@ async function capturePosSaleSteps(
   await context.close()
 }
 
+/**
+ * The history row of a sale left PROCESSING, and the same row after the cashier finishes it (#1589).
+ *
+ * Two states, because the action and its result are different claims: the first image has to show the Finish
+ * button on an unfinished sale that carries its amount, and the second has to show that same sale finished,
+ * with its receipt, and no Finish left. The click is the real one, so a broken action fails the capture run
+ * instead of producing a picture of a button that does nothing.
+ */
+async function capturePosSaleResume(
+  browser: import("@playwright/test").Browser,
+  base: Base,
+  sale: { saleId: string }
+) {
+  const { account, organization } = base
+  const copyFor = copyLocale("pos-sale", "en")
+  const context = await browser.newContext({
+    viewport: VIEWPORTS.desktop,
+    colorScheme: "light",
+    reducedMotion: "reduce",
+    locale: "en-US",
+  })
+  await context.addInitScript(
+    ({ token }: { token: string }) => {
+      localStorage.setItem("accessToken", token)
+      localStorage.setItem("i18nextLng", "en")
+    },
+    { token: account.accessToken }
+  )
+  const page = await context.newPage()
+  await page.goto(`${WEB_URL}/organization/${organization.id}/pos-sales`, { waitUntil: "load" })
+
+  const processing = page.getByRole("row").filter({ hasText: copyFor("ui.status.PROCESSING") })
+  await expect(processing).toHaveCount(1, { timeout: READY_TIMEOUT_MS })
+  const finish = processing.getByRole("button", { name: copyFor("ui.history.finish") })
+  await expect(finish).toBeVisible({ timeout: READY_TIMEOUT_MS })
+  const processingFile = `en-light-desktop-${EXTRA_CAPTURES.posSaleResumeProcessing.screen}.png`
+  await page.screenshot({ path: resolve(OUT, processingFile) })
+  shots.push({
+    file: processingFile,
+    screen: EXTRA_CAPTURES.posSaleResumeProcessing.screen,
+    locale: "en",
+    scheme: "light",
+    viewport: "desktop",
+    bytes: (await stat(resolve(OUT, processingFile))).size,
+  })
+
+  await finish.click()
+  const completed = page.getByRole("row").filter({ hasText: copyFor("ui.status.COMPLETED") })
+  await expect(completed).toHaveCount(1, { timeout: READY_TIMEOUT_MS })
+  await expect(page.getByRole("button", { name: copyFor("ui.history.finish") })).toHaveCount(0, { timeout: READY_TIMEOUT_MS })
+  const finishedFile = `en-light-desktop-${EXTRA_CAPTURES.posSaleResumeFinished.screen}.png`
+  await page.screenshot({ path: resolve(OUT, finishedFile) })
+  shots.push({
+    file: finishedFile,
+    screen: EXTRA_CAPTURES.posSaleResumeFinished.screen,
+    locale: "en",
+    scheme: "light",
+    viewport: "desktop",
+    bytes: (await stat(resolve(OUT, finishedFile))).size,
+  })
+
+  await context.close()
+}
+
 async function captureModulesBlocked(
   browser: import("@playwright/test").Browser,
   base: Base
@@ -1571,6 +1635,17 @@ test("capture the tenant app: POS sale steps", async () => {
   )
   const browser = await chromium.launch()
   await capturePosSaleSteps(browser, base, sale)
+  await browser.close()
+  await base.api.dispose()
+})
+
+test("capture the tenant app: POS sale finished from the history", async () => {
+  test.setTimeout(GROUP_TIMEOUT_MS)
+  await mkdir(OUT, { recursive: true })
+  const base = await arrangeBase()
+  const sale = await seedAbandonedPosSale(base.api, base.account, base.organization.id)
+  const browser = await chromium.launch()
+  await capturePosSaleResume(browser, base, sale)
   await browser.close()
   await base.api.dispose()
 })
