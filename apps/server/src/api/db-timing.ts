@@ -16,6 +16,8 @@ export const DB_TIMING_ROUTES: { method: string; pattern: RegExp }[] = [
   // here to make the before/after a query count rather than an argument.
   { method: "GET", pattern: /^\/api\/organizations$/ },
   { method: "GET", pattern: /^\/api\/sidebar\/[^/]+\/sidebar$/ },
+  // Measurement only: the standalone create, so its count is separate from the POS order step.
+  { method: "POST", pattern: /^\/api\/salesOrder\/organizations\/[^/]+\/sales-orders$/ },
   // #1549: a quick sale composes four posting services in one invocation, and whether it fits the
   // Worker subrequest budget is a question of how many round trips it makes. Measured here so the
   // count is a number in a log, not an argument.
