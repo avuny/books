@@ -84,6 +84,16 @@ describe("ensureLiveSession (#1572)", () => {
     expect(announceSessionExpired).toHaveBeenCalledTimes(1)
   })
 
+  it("clears the dead token, so the sign-in the notice asks for is not cancelled", async () => {
+    tokenStorage.setAccessToken(jwt({ exp: 1 }))
+    vi.mocked(refreshAccessToken).mockRejectedValueOnce(new Error("401"))
+    await expect(ensureLiveSession()).resolves.toBe(false)
+    expect(tokenStorage.getAccessToken()).toBeNull()
+    // The next write is the sign-in POST: no token means the guard leaves it alone.
+    await expect(ensureLiveSession()).resolves.toBe(true)
+    expect(refreshAccessToken).toHaveBeenCalledTimes(1)
+  })
+
   it("shares one refresh between concurrent writes", async () => {
     tokenStorage.setAccessToken(jwt({ exp: 1 }))
     vi.mocked(refreshAccessToken).mockResolvedValue("new-token")

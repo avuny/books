@@ -59,7 +59,8 @@ function refreshOnce(): Promise<string> {
  *   failure means the session is over, so the same notice #1555 introduced is raised and the
  *   caller stops before sending anything, leaving the form's values untouched.
  *
- * Returns false only when the session could not be revived; the notice has been raised by then.
+ * Returns false only when the session could not be revived; the notice has been raised by then and
+ * the dead token has been cleared, so the sign-in the notice asks for is not cancelled by this guard.
  */
 export async function ensureLiveSession(): Promise<boolean> {
   const token = tokenStorage.getAccessToken()
@@ -69,6 +70,12 @@ export async function ensureLiveSession(): Promise<boolean> {
     await refreshOnce()
     return true
   } catch {
+    // Drop the dead token, as the response path does (#1555). Without this the guard keeps seeing a
+    // stale token and cancelling every later write - including the sign-in POST the notice just
+    // told the user to make, which is the recovery step this whole check exists to protect (#1578
+    // review, agent-006). With the token gone the next write is a signed-out request, which the
+    // guard leaves alone.
+    tokenStorage.removeAccessToken()
     announceSessionExpired()
     return false
   }
