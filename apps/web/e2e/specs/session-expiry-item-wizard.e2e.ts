@@ -107,26 +107,25 @@ test.describe("#1555 session expiry in the item wizard", () => {
     await expireSession(page, context)
 
     // Walk to the last step. Each step change is client-side; the submit is the first thing that has
-    // to reach the server.
+    // to reach the server. The change is asserted structurally: the progress indicator reads
+    // "Step 2 of 3" and the step names appear only in the shell description, so the Back button -
+    // which exists only past the first step - is the honest signal.
+    const back = page.getByRole("button", { name: t("create.steps.back") })
     await page.getByRole("button", { name: t("create.steps.next") }).click()
-    await expect(
-      page.getByText(t("create.steps.prices"), { exact: true }).first()
-    ).toBeVisible()
-    await page.getByRole("button", { name: t("create.steps.next") }).click()
-    await expect(
-      page.getByText(t("create.steps.stock"), { exact: true }).first()
-    ).toBeVisible()
+    await expect(back).toBeVisible()
 
-    await page
+    await page.getByRole("button", { name: t("create.steps.next") }).click()
+    const submit = page
       .getByRole("button", { name: t("actions.create") })
       .last()
-      .click()
+    await expect(submit).toBeVisible()
+    await submit.click()
 
     await expect(sessionNotice(page)).toHaveCount(1, { timeout: 15_000 })
 
     // Back to the first step: what the user typed is still there, which is what the issue asks for.
-    await page.getByRole("button", { name: t("create.steps.back") }).click()
-    await page.getByRole("button", { name: t("create.steps.back") }).click()
+    await back.click()
+    await back.click()
     await expect(name).toHaveValue("Expired session keeps this name")
   })
 })
