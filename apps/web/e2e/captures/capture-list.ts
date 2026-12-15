@@ -355,6 +355,13 @@ export const EXTRA_CAPTURES = {
     screen: "expense-claim-detail-draft",
     combos: ALL_COMBOS,
   },
+  // #1500: the Balances tab before an employee is chosen — the empty
+  // state names the missing step and the Employee picker is open on the
+  // seeded active employee by name (it was a free-text UUID box).
+  leaveBalancesEmployeePicker: {
+    screen: "leave-balances-employee-picker",
+    combos: ALL_COMBOS,
+  },
   // #1478: the New review dialog with the Employee picker open on the
   // seeded active employee — before the fix this field was a plain text
   // input that rejected a real name as Invalid UUID.

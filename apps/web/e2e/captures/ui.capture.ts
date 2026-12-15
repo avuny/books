@@ -2159,6 +2159,97 @@ test("capture the tenant app: sales credit create paths", async () => {
 })
 
 /**
+ * #1500: the Balances tab with no employee chosen yet. The shot is only
+ * taken once the select-first empty copy is visible and the Employee
+ * picker is open on the seeded active employee by name — the old
+ * free-text UUID box (placeholder "Employee ID", no options) fails here
+ * instead of being photographed.
+ */
+async function captureLeaveBalancesEmployeePicker(
+  browser: import("@playwright/test").Browser,
+  base: Base
+) {
+  const { api, account, organization } = base
+  const seed = await seedDraftLeaveAndExpense(api, account, organization.id)
+  const step = STEP_TIMEOUT_MS
+  const extra = EXTRA_CAPTURES.leaveBalancesEmployeePicker
+  for (const locale of LOCALES) {
+    const copyFor = copyLocale("leave", locale)
+    for (const scheme of SCHEMES) {
+      for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
+        const where = `${locale} ${scheme} ${viewportName}`
+        const context = await browser.newContext({
+          viewport,
+          colorScheme: scheme,
+          reducedMotion: "reduce",
+          locale: locale === "ar" ? "ar" : "en-US",
+        })
+        await context.addInitScript(
+          ({ token, lng }) => {
+            localStorage.setItem("accessToken", token)
+            localStorage.setItem("i18nextLng", lng)
+          },
+          { token: account.accessToken, lng: locale }
+        )
+        const page = await context.newPage()
+        console.log(`leave balances picker ${where}: ${extra.screen}`)
+        await page.goto(`${WEB_URL}/organization/${organization.id}/hr/leave`, {
+          waitUntil: "load",
+        })
+        await page
+          .getByRole("tab", {
+            name: copyFor("page.tabs.balances"),
+            exact: true,
+          })
+          .click({ timeout: step })
+        await expect(
+          page.getByText(copyFor("balance.selectEmployee.title"), {
+            exact: true,
+          })
+        ).toBeVisible({ timeout: step })
+        await expect(
+          page.getByText(copyFor("balance.selectEmployee.description"), {
+            exact: true,
+          })
+        ).toBeVisible({ timeout: step })
+        await page
+          .locator('[id="leave-balance-employee"]')
+          .click({ timeout: step })
+        await expect(
+          page.getByRole("option", { name: seed.employeeName })
+        ).toBeVisible({ timeout: step })
+        await page.waitForTimeout(400)
+        const file = `${locale}-${scheme}-${viewportName}-${extra.screen}.png`
+        await page.screenshot({ path: resolve(OUT, file) })
+        const { size } = await stat(resolve(OUT, file))
+        shots.push({
+          file,
+          screen: extra.screen,
+          locale,
+          scheme,
+          viewport: viewportName,
+          bytes: size,
+        })
+        console.log(
+          `captured ${locale} ${scheme} ${viewportName} ${extra.screen} (${size} bytes)`
+        )
+        await context.close()
+      }
+    }
+  }
+}
+
+test("capture the tenant app: leave balances employee picker", async () => {
+  test.setTimeout(GROUP_TIMEOUT_MS)
+  await mkdir(OUT, { recursive: true })
+  const base = await arrangeBase()
+  const browser = await chromium.launch()
+  await captureLeaveBalancesEmployeePicker(browser, base)
+  await browser.close()
+  await base.api.dispose()
+})
+
+/**
  * Last, so it lists whatever the groups above actually produced. A group that failed names itself
  * in the run; the index then shows which images are missing instead of implying a complete set.
  */
