@@ -1,6 +1,8 @@
 import { afterEach, beforeAll, describe, expect, it } from "vitest"
-import { eq } from "drizzle-orm"
+import { eq, sql } from "drizzle-orm"
 import {
+  accountMappings,
+  accounts,
   businessApplicationModes,
   businessApplicationVersionModes,
   businessApplicationVersions,
@@ -143,6 +145,27 @@ describe("organization creation consumes the new-organization defaults (integrat
       .where(eq(organizationEntitlements.orgId, orgId))
     return row
   }
+
+  it("comes out of creation able to post: a chart of accounts and its default mappings (#1552)", async () => {
+    const owner = await createUser(t.app)
+    const org = await createOrganization(owner)
+
+    const accountRows = await db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(accounts)
+      .where(eq(accounts.orgId, org.id))
+    const mappingRows = await db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(accountMappings)
+      .where(eq(accountMappings.orgId, org.id))
+    const accountCount = accountRows[0]?.count ?? 0
+    const mappingCount = mappingRows[0]?.count ?? 0
+
+    // Without these, every posting document in the organization fails on a missing mapping, and a
+    // goods receipt - the only route to a vendor bill - fails with it (#1552).
+    expect(accountCount, "a new organization must have its chart of accounts").toBeGreaterThan(0)
+    expect(mappingCount, "a new organization must have its default account mappings").toBeGreaterThan(0)
+  })
 
   it("arrives trialing on the configured plan with the configured length", async () => {
     await setDefaults({ defaultPlanCode: "pro", trialDays: 14, defaultAppMode: null })

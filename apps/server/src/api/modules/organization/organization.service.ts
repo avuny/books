@@ -31,6 +31,7 @@ import {
 import { toOrganizationDto } from "./organization.mapper.js"
 import { seedInventoryDefaults } from "../warehouse/warehouse.defaults.js"
 import { seedUnitConversionDefaults } from "../unit-conversion/unit-conversion.seed.js"
+import { accountingService } from "../accounting/deps.js"
 import type { OrganizationServiceDeps } from "./organization.types.js"
 
 export type {
@@ -133,13 +134,24 @@ const assignDefaultAppMode = async (tx: Tx, orgId: string) => {
 }
 
 /**
- * Defaults every new organization gets: inventory defaults, its subscription on the configured
- * plan, its first entitlement snapshot (R8: an organization always has one), then the business
- * application its configured default mode names.
+ * Defaults every new organization gets: inventory defaults, its chart of accounts and default
+ * account mappings, its subscription on the configured plan, its first entitlement snapshot
+ * (R8: an organization always has one), then the business application its configured default
+ * mode names.
+ *
+ * The chart belongs here, not in a backfill script: without it every posting document fails on a
+ * missing account mapping, and a purchase receipt - the only way to a vendor bill - fails with it
+ * (#1552). Creation is the one moment the organization is known to be empty, and the whole thing
+ * runs inside the creation transaction, so an organization that cannot post is never created
+ * rather than created and stuck.
  */
 const seedOrganizationDefaults = async (tx: Tx, orgId: string) => {
   await seedInventoryDefaults(tx, orgId)
   await seedUnitConversionDefaults(tx, orgId)
+  const chart = await accountingService.initializeChartOfAccounts(orgId, tx)
+  if (!chart.success) {
+    throw new Error(`ACCOUNTING_CHART_NOT_INITIALIZED: ${chart.error} ${chart.msg}`)
+  }
   const subscribed = await startDefaultSubscription(tx, orgId)
   if (!subscribed) {
     await recomputeEntitlements(tx, orgId, { cause: "organization_created" })
