@@ -1,9 +1,12 @@
+import { useTranslation } from "react-i18next"
+
 import { Checkbox } from "@workspace/ui/components/checkbox"
 import { modeAccessState, setModeAccess } from "@avuny/contracts"
 import type { PermissionStatement } from "@avuny/contracts"
 import { Skeleton } from "@workspace/ui/components/skeleton"
 import { cn } from "@workspace/ui/lib/utils"
 
+import { groupRowsByApplication } from "../lib/group-mode-rows"
 import {
   countHiddenStatements,
   getGroupSelectionState,
@@ -40,6 +43,8 @@ export function RolePermissionsField({
   errorMessage,
   className,
 }: RolePermissionsFieldProps) {
+  const { i18n } = useTranslation()
+  const locale = i18n.language.startsWith("ar") ? "ar" : "en"
   const { groups, isLoading, getResourceLabel, getActionLabel } = options
   const hiddenCount = isLoading ? 0 : countHiddenStatements(value, groups)
 
@@ -90,6 +95,7 @@ export function RolePermissionsField({
 
       <ModeAccessRows
         copy={copy}
+        locale={locale}
         rows={options.modes}
         modeSource={options.modeSource}
         isLoading={options.modesLoading}
@@ -181,9 +187,12 @@ export function displayState(state: string): "inherit" | "allow" | "deny" {
   return "inherit"
 }
 
+
 interface ModeAccessRowsProps {
   copy: RolePermissionsFieldCopy
   rows: RoleModeRowOption[]
+  /** The interface language, for the application names stored in both locales. */
+  locale: "en" | "ar"
   modeSource: "catalog" | "fallback" | null
   isLoading: boolean
   value: PermissionStatementDto[]
@@ -205,6 +214,7 @@ interface ModeAccessRowsProps {
  */
 function ModeAccessRows({
   copy,
+  locale,
   rows,
   modeSource,
   isLoading,
@@ -254,7 +264,18 @@ function ModeAccessRows({
         </p>
       ) : (
         <ul className="grid gap-2">
-          {rows.map((row) => (
+          {groupRowsByApplication(rows, locale).map((group) => (
+            <li key={group.applicationKey} className="grid gap-2">
+              {group.label ? (
+                <p
+                  className="text-xs font-medium text-muted-foreground"
+                  data-testid="role-mode-application"
+                >
+                  {group.label}
+                </p>
+              ) : null}
+              <ul className="grid gap-2">
+                {group.rows.map((row) => (
             <li
               key={row.id}
               className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-card p-2"
@@ -288,6 +309,9 @@ function ModeAccessRows({
                 </option>
                 <option value="deny">{copy.modes.state.deny}</option>
               </select>
+            </li>
+                ))}
+              </ul>
             </li>
           ))}
         </ul>

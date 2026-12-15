@@ -22,9 +22,16 @@ const mode = (
 const app = (
   applicationKey: string,
   modes: OrganizationModeCatalogApplication["modes"],
-  extra: Partial<Pick<OrganizationModeCatalogApplication, "isPrimary" | "versionId" | "versionNumber">> = {}
+  extra: Partial<
+    Pick<
+      OrganizationModeCatalogApplication,
+      "isPrimary" | "versionId" | "versionNumber" | "labelEn" | "labelAr"
+    >
+  > = {}
 ): OrganizationModeCatalogApplication => ({
   applicationKey,
+  labelEn: extra.labelEn,
+  labelAr: extra.labelAr,
   versionId: extra.versionId ?? `${applicationKey}-v1-id`,
   versionNumber: extra.versionNumber ?? 1,
   isPrimary: extra.isPrimary ?? false,
@@ -73,6 +80,21 @@ describe("resolveOrganizationModeCatalog", () => {
       "books",
       "books",
     ])
+  })
+
+  it("carries each application's own name so two modes with one label stay distinguishable", () => {
+    // #735 item 9: two assigned applications can each offer a mode called "Workspaces"; the row
+    // has to say which application it came from, and the name travels in both locales.
+    const catalog = resolveOrganizationModeCatalog([
+      app("core", [mode("workspaces", { isDefault: true })], {
+        isPrimary: true,
+        labelEn: "Core",
+        labelAr: "الأساسية",
+      }),
+      app("inventory", [mode("stock")], { labelEn: "Inventory", labelAr: "المخزون" }),
+    ])
+    expect(catalog.map((entry) => entry.applicationLabelEn)).toEqual(["Core", "Inventory"])
+    expect(catalog.map((entry) => entry.applicationLabelAr)).toEqual(["الأساسية", "المخزون"])
   })
 
   it("falls back to the primary application's default mode, and derives a primary when none is marked", () => {

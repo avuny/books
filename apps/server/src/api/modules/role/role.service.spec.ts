@@ -476,6 +476,8 @@ describe("roleService", () => {
           entries: [
             {
               applicationKey: "clinic",
+              applicationLabelEn: "Clinic",
+              applicationLabelAr: "العيادة",
               versionId: "version-2",
               versionNumber: 2,
               isPrimary: true,
@@ -500,6 +502,8 @@ describe("roleService", () => {
           label: { en: "Clinic", ar: "ar:Clinic" },
           isDefault: true,
           applicationKey: "clinic",
+          // #735 item 9: the application's own name travels with the row, in both locales.
+          applicationLabel: { en: "Clinic", ar: "العيادة" },
           versionNumber: 2,
           order: 1,
         },

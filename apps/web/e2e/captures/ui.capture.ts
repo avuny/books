@@ -27,7 +27,10 @@ import { seedPerformanceDialogs } from "../support/performance.ts"
 import { seedRoleForDialog } from "../support/role.ts"
 import { seedCompletedPosSale } from "../support/pos.ts"
 import { seedDraftInvoice } from "../support/sales.ts"
-import { seedWorkspaceApplication } from "../support/workspace.ts"
+import {
+  seedSecondWorkspaceApplication,
+  seedWorkspaceApplication,
+} from "../support/workspace.ts"
 import {
   expectCaptureSettled,
   expectScreenRendered,
@@ -1342,6 +1345,9 @@ async function captureRoleDialogs(
   // run of this group photographed the empty state, which is a real state but not the change.
   const { api, account, populated } = base
   const seed = await seedRoleForDialog(api, account, populated.id)
+  // #735 item 9: a second assigned application, so the rows are grouped under their application
+  // rather than listed flat.
+  seedSecondWorkspaceApplication(populated.id)
   const step = STEP_TIMEOUT_MS
   const dialogs = [
     {
