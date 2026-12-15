@@ -66,6 +66,7 @@ jobs:
       platform: ${{ steps.tier.outputs.platform }}
       integration: ${{ steps.tier.outputs.integration }}
       integration_files: ${{ steps.tier.outputs.integration_files }}
+      integration_shards: ${{ steps.tier.outputs.integration_shards }}
       e2e: ${{ steps.tier.outputs.e2e }}
     steps:
       - uses: actions/checkout@v4
@@ -390,14 +391,16 @@ jobs:
     name: API integration tests (${{ matrix.shard }}/4)
     needs: changes
     # Full tier: all four shards. Affected tier (draft or dev push): the named modules' files
-    # on shard 1 only, so one runner job carries the iteration evidence instead of four.
-    if: needs.changes.outputs.integration == 'full' || (needs.changes.outputs.integration == 'subset' && matrix.shard == 1)
+    # on shard 1 only, so one runner job carries the iteration evidence instead of four. The
+    # shard list is the tier job's output because the matrix context cannot be read in a
+    # job-level condition.
+    if: needs.changes.outputs.integration != 'none'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: ${{ fromJSON(needs.changes.outputs.integration_shards) }}
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4

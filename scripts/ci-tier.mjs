@@ -134,6 +134,10 @@ export function decide({ event, isDraft, baseRef, refName, files }) {
     tier,
     ...parts,
     expensive: parts.schema || parts.platform || parts.integration !== "none",
+    // The integration matrix is dynamic because the `matrix` context is not available in a
+    // job-level `if`: full tier expands to all four shards, the affected tier to shard 1
+    // alone, and `none` never expands because the job condition skips it.
+    integrationShards: parts.integration === "full" ? [1, 2, 3, 4] : [1],
     e2e,
   })
   if (event === "pull_request") {
@@ -212,6 +216,10 @@ export function check(
     if (want.integration !== "subset" && got.integrationFiles.length > 0) {
       failures.push(`${label}: integration files named outside the subset tier`)
     }
+    const wantShards = want.integration === "full" ? "1,2,3,4" : "1"
+    if (got.integrationShards.join(",") !== wantShards) {
+      failures.push(`${label}: got integration shards ${got.integrationShards}, want ${wantShards}`)
+    }
   }
   const pullRequest = testsYaml.slice(testsYaml.indexOf("  pull_request:"), testsYaml.indexOf("  merge_group:"))
   if (!pullRequest.includes("ready_for_review")) {
@@ -232,6 +240,13 @@ export function check(
   const integrationBody = integrationAt === -1 ? "" : testsYaml.slice(integrationAt, integrationAt + 4000)
   if (!integrationBody.includes("needs.changes.outputs.integration")) {
     failures.push("tests.yml: the integration job no longer reads the integration output from the Change tier job")
+  }
+  if (!integrationBody.includes("fromJSON(needs.changes.outputs.integration_shards)")) {
+    failures.push("tests.yml: the integration matrix no longer comes from the tier decision, so a subset run expands to every shard")
+  }
+  const integrationIf = integrationBody.match(/\n    if: ([^\n]+)/)?.[1] ?? ""
+  if (integrationIf.includes("matrix.")) {
+    failures.push("tests.yml: the integration job condition reads the matrix context, which GitHub does not provide there and rejects the whole workflow")
   }
   if (!/id: tier[\s\S]{0,2000}node scripts\/ci-tier\.mjs/.test(testsYaml)) {
     failures.push("tests.yml: the Change tier job no longer runs scripts/ci-tier.mjs")
@@ -266,7 +281,8 @@ if (invokedDirectly) {
     })
     process.stdout.write(
       `tier=${got.tier}\nexpensive=${got.expensive}\nschema=${got.schema}\nplatform=${got.platform}\n` +
-        `integration=${got.integration}\nintegration_files=${got.integrationFiles.join(",")}\ne2e=${got.e2e}\n`,
+        `integration=${got.integration}\nintegration_files=${got.integrationFiles.join(",")}\n` +
+        `integration_shards=${JSON.stringify(got.integrationShards)}\ne2e=${got.e2e}\n`,
     )
   }
 }
