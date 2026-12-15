@@ -234,9 +234,10 @@ describe("preview session hook", () => {
       spy.mockRestore()
     }
     const logged = lines.join("\n")
-    // A successful sign-in body carries the token. The probe may name the field; it may never
-    // print the value.
-    expect(logged).toContain("accessToken")
+    // A successful sign-in body carries the token. The probe logs the body's shape
+    // (key names and types, depth-capped in shapeOf so the tokens object itself is
+    // never opened); it may never print the value.
+    expect(logged).toContain('"tokens":"object"')
     expect(logged).not.toContain(TOKEN)
   })
 
