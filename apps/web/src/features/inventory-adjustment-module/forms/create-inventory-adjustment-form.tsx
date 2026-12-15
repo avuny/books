@@ -15,6 +15,11 @@ import {
 import { Button } from "@workspace/ui/components/button"
 import { cn } from "@workspace/ui/lib/utils"
 
+import {
+  formatUnitCostMinor,
+  hasDirectionMismatch,
+  isBatchMissing,
+} from "../lib/adjustment-line-validation"
 import type { CreateInventoryAdjustmentInput } from "../types"
 import type {
   InventoryAdjustmentFormCopy,
@@ -198,7 +203,7 @@ export function CreateInventoryAdjustmentForm({
   // Pre-fill the cost of a gain line with the suggestion, once. The user sees it and confirms it by
   // saving; the server records it as a confirmed proposal only if it is kept as is (never silent).
   useEffect(() => {
-    if (currentDirection !== "INCREASE" || !watchedLines) return
+    if (!watchedLines) return
     watchedLines.forEach((line, index) => {
       if (!line?.itemId || !line.locationId || !line.unitId) return
       if (line.unitCost || line.proposedUnitCost) return
@@ -225,6 +230,31 @@ export function CreateInventoryAdjustmentForm({
       }
     })
   }, [watchedLines, watchedWarehouseId, onLineDimensionChange])
+
+  // Confirm is blocked while a line is known to fail posting: a required
+  // batch not yet selected, or a counted quantity against the chosen
+  // direction (#1530). Draft save stays available. The dialog therefore
+  // never offers a confirm the server would refuse for these reasons.
+  const confirmBlocked = (watchedLines ?? []).some((line) => {
+    if (!line?.itemId) return false
+    const key = `${line.itemId}:${line.locationId}:${line.unitId}:${line.batchId || ""}`
+    const snap = stockSnapshots[key]
+    return (
+      isBatchMissing({
+        itemId: line.itemId,
+        batchId: line.batchId,
+        batchTracked: itemBatchTrackedMap[line.itemId],
+        batchRequired: snap?.batchRequired,
+      }) ||
+      (snap
+        ? hasDirectionMismatch(
+            currentDirection,
+            line.countedQuantity,
+            snap.systemQuantity
+          )
+        : false)
+    )
+  })
 
   return (
     <FormShell
@@ -337,6 +367,7 @@ export function CreateInventoryAdjustmentForm({
           itemComboboxCopy={itemComboboxCopy}
           itemPlaceholder={copy.fields.item.placeholder}
           itemColSpan="sm:col-span-7"
+          autoAppend={false}
           disabled={isPending}
           onItemChange={(index, itemId) => {
             onItemChange?.(index, itemId)
@@ -402,6 +433,7 @@ export function CreateInventoryAdjustmentForm({
                       name={`lines.${index}.batchId` as const}
                       copy={{ ...copy.fields.batch, required: true }}
                       options={batchOptions}
+                      emptyLabel={copy.fields.batchEmpty}
                       disabled={disabled}
                     />
                   </div>
@@ -418,19 +450,19 @@ export function CreateInventoryAdjustmentForm({
                   />
                 </div>
 
-                {currentDirection === "INCREASE" && (
-                  <>
-                    <div className="sm:col-span-3">
-                      <InputField
-                        control={form.control}
-                        name={`lines.${index}.unitCost` as const}
-                        copy={copy.fields.unitCost}
-                        type="text"
-                        disabled={disabled}
-                      />
-                    </div>
-                    {String(lineData?.unitCost ?? "").trim() !== "" &&
-                      Number(lineData?.unitCost) === 0 && (
+                <>
+                  <div className="sm:col-span-3">
+                    <InputField
+                      control={form.control}
+                      name={`lines.${index}.unitCost` as const}
+                      copy={copy.fields.unitCost}
+                      type="text"
+                      disabled={disabled || currentDirection === "DECREASE"}
+                    />
+                  </div>
+                  {currentDirection === "INCREASE" &&
+                    String(lineData?.unitCost ?? "").trim() !== "" &&
+                    Number(lineData?.unitCost) === 0 && (
                         <div className="sm:col-span-3">
                           <SelectField
                             control={form.control}
@@ -441,8 +473,7 @@ export function CreateInventoryAdjustmentForm({
                           />
                         </div>
                       )}
-                  </>
-                )}
+                </>
 
                 <div className="sm:col-span-6">
                   <InputField
@@ -492,9 +523,27 @@ export function CreateInventoryAdjustmentForm({
                       {systemQty.toFixed(4)}
                     </strong>
                   </span>
-                  {snap?.batchRequired && (
+                  {snap?.batchRequired && !batchId && (
                     <span className="text-destructive">
                       {copy.fields.batchRequired}
+                    </span>
+                  )}
+                  {snap &&
+                    hasDirectionMismatch(
+                      currentDirection,
+                      lineData?.countedQuantity,
+                      snap.systemQuantity
+                    ) && (
+                      <span className="text-destructive">
+                        {copy.fields.directionMismatch}
+                      </span>
+                    )}
+                  {formatUnitCostMinor(lineData?.unitCost) && (
+                    <span>
+                      {copy.fields.unitCost.label}:{" "}
+                      <strong className="text-foreground tabular-nums">
+                        {formatUnitCostMinor(lineData?.unitCost)}
+                      </strong>
                     </span>
                   )}
                   <span>
@@ -536,7 +585,7 @@ export function CreateInventoryAdjustmentForm({
             <Button
               type="button"
               className="flex-1"
-              disabled={isPending}
+              disabled={isPending || confirmBlocked}
               onClick={form.handleSubmit(onConfirm)}
             >
               {copy.submitConfirmLabel}

@@ -63,7 +63,7 @@ export function useInventoryAdjustmentFormCopy(
       },
       unitCost: {
         label: t("fields.unitCost", {
-          defaultValue: "Unit cost per base unit (minor units)",
+          defaultValue: "Unit cost per base unit",
         }),
         placeholder: t("fields.unitCostPlaceholder", {
           defaultValue: "Suggested from the last receipt",
@@ -96,6 +96,13 @@ export function useInventoryAdjustmentFormCopy(
       systemQuantity: t("fields.systemQuantity"),
       systemQuantityLocationTotal: t("fields.systemQuantityLocationTotal"),
       batchRequired: t("fields.batchRequired"),
+      batchEmpty: t("fields.batchEmpty", {
+        defaultValue: "No batches available for this item",
+      }),
+      directionMismatch: t("fields.directionMismatch", {
+        defaultValue:
+          "Counted quantity does not match the adjustment type — a surplus must count above system stock and a shortage below it",
+      }),
       difference: t("fields.difference"),
       notes: {
         label: t("fields.notes"),
