@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ItemListItemDto, ItemStatus } from '../types';
 import { useItemCategories, useItemList } from '../item-api';
@@ -8,6 +8,8 @@ const PAGE_SIZE = 20;
 const STATUS_OPTIONS: ItemStatus[] = ['all', 'active', 'inactive'];
 
 export type ItemListProps = {
+  /** Header trailing slot (the tabs route passes the More action). */
+  headerAction?: ReactNode;
   orgId: string;
   onViewItem: (itemId: string) => void;
   onCreateItem?: () => void;
@@ -19,7 +21,12 @@ export type ItemListProps = {
  * Pagination accumulates pages ("Load more"); any filter/search change
  * restarts from page 1.
  */
-export function ItemList({ orgId, onViewItem, onCreateItem }: ItemListProps) {
+export function ItemList({
+  orgId,
+  onViewItem,
+  onCreateItem,
+  headerAction,
+}: ItemListProps) {
   const { t, i18n } = useTranslation(['item', 'common']);
   const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState('');
@@ -107,6 +114,7 @@ export function ItemList({ orgId, onViewItem, onCreateItem }: ItemListProps) {
 
   return (
     <ItemListView
+      headerAction={headerAction}
       copy={copy}
       items={accumulated}
       total={total}

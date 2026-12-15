@@ -5,6 +5,7 @@ import { useOrg } from '../../providers/org-context';
 import { VendorBillList } from '../../features/vendor-bill-module';
 import { useMyPermissions } from '../../features/permissions-module/permissions-api';
 import { hasPermission } from '../../features/permissions-module/lib/permissions';
+import { MoreAction } from '../../features/more-module/more-action';
 
 /**
  * Purchases tab: vendor bills list. Bills are the primary purchases
@@ -33,6 +34,7 @@ export default function PurchasesScreen() {
 
   return (
     <VendorBillList
+      headerAction={<MoreAction />}
       orgId={orgId}
       onOpenBill={(billId) =>
         router.push(`/organization/${orgId}/vendor-bills/${billId}`)

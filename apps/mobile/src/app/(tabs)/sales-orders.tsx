@@ -5,6 +5,7 @@ import { useOrg } from '../../providers/org-context';
 import { SalesOrderList } from '../../features/sales-order-module';
 import { useMyPermissions } from '../../features/permissions-module/permissions-api';
 import { hasPermission } from '../../features/permissions-module/lib/permissions';
+import { MoreAction } from '../../features/more-module/more-action';
 
 /**
  * Sales tab: sales orders list. The org comes from the shared
@@ -32,6 +33,7 @@ export default function SalesOrdersScreen() {
 
   return (
     <SalesOrderList
+      headerAction={<MoreAction />}
       orgId={orgId}
       onSelectOrder={(order) =>
         router.push(`/organization/${orgId}/sales-orders/${order.id}`)

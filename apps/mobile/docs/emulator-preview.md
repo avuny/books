@@ -151,7 +151,8 @@ assuming the action covers it:
   Maestro visibility assertions on real screens, which render in
   the visible area.
 - `apps/mobile/e2e-maestro/preview-captures.yaml` — the full #790 set:
-  five tabs, Create bottom sheet, Home widgets, More launcher, Items
+  four tabs with the Create action in the middle slot, Create bottom
+  sheet, Home widgets, the More launcher reached from the header, Items
   list → item detail, notifications empty state, offline + reconnect,
   en/ar, light/dark. Runs only when `PREVIEW_CAPTURES_ENABLED=true`
   (workflow_dispatch input `preview_captures`, or the repo variable of

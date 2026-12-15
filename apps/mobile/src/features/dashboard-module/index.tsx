@@ -44,7 +44,13 @@
  * rows are the whole feed — the list is pagination-ready, but
  * `hasMore` is false until such an endpoint exists).
  */
-import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { RefreshControl } from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -138,6 +144,8 @@ const CHART_RANGE: DashboardRangeInput = {
 };
 
 export interface DashboardViewProps {
+  /** Header trailing slot (the tabs Home route passes the More action). */
+  headerAction?: ReactNode;
   /**
    * Org to show. From the `organization/[orgId]` route when present;
    * when omitted (tabs Home) the shared `OrgProvider` selection is
@@ -270,6 +278,7 @@ function useServerLabels() {
 /* ------------------------------ container ----------------------------- */
 
 export function DashboardView({
+  headerAction,
   orgId: orgIdProp,
   onAction,
   onOpenActivity,
@@ -911,6 +920,7 @@ export function DashboardView({
           />
         ))}
       <DashboardHomeView
+        headerAction={headerAction}
         copy={copy}
         orgName={currentOrg.name}
         initials={orgInitials(currentOrg.name)}

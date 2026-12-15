@@ -5,6 +5,7 @@ import { useOrg } from '../../providers/org-context';
 import { ItemList } from '../../features/item-module';
 import { useMyPermissions } from '../../features/permissions-module/permissions-api';
 import { hasPermission } from '../../features/permissions-module/lib/permissions';
+import { MoreAction } from '../../features/more-module/more-action';
 
 /**
  * Inventory tab: items list. The org comes from the shared OrgProvider
@@ -33,6 +34,7 @@ export default function ItemsScreen() {
 
   return (
     <ItemList
+      headerAction={<MoreAction />}
       orgId={orgId}
       onViewItem={(itemId) =>
         router.push(`/organization/${orgId}/items/${itemId}`)

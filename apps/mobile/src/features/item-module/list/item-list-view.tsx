@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { FlatList, RefreshControl, Text, View } from 'react-native';
 import {
   Button,
@@ -31,6 +32,8 @@ export type ItemListViewCopy = {
 };
 
 export type ItemListViewProps = {
+  /** Header trailing slot (the route passes the More action). */
+  headerAction?: ReactNode;
   copy: ItemListViewCopy;
   items: ItemListItemDto[];
   total: number;
@@ -54,6 +57,7 @@ export type ItemListViewProps = {
 };
 
 export function ItemListView({
+  headerAction,
   copy,
   items,
   page,
@@ -82,9 +86,12 @@ export function ItemListView({
       }
     >
       <View className="gap-3 px-4 pb-4">
-        <View className="gap-1 pt-2">
-          <Text className="text-xl font-semibold text-foreground">{copy.title}</Text>
-          <Text className="text-sm text-muted-foreground">{copy.description}</Text>
+        <View className="flex-row items-start justify-between gap-2 pt-2">
+          <View className="min-w-0 flex-1 gap-1">
+            <Text className="text-xl font-semibold text-foreground">{copy.title}</Text>
+            <Text className="text-sm text-muted-foreground">{copy.description}</Text>
+          </View>
+          {headerAction}
         </View>
         <SearchBar
           value={search}

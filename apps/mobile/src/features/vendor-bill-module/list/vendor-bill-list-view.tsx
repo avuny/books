@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { FlatList, View } from 'react-native';
 import {
   AppHeader,
@@ -39,6 +40,8 @@ export interface VendorBillListCopy {
 }
 
 export interface VendorBillListViewProps {
+  /** Header trailing slot (the route passes the More action). */
+  headerAction?: ReactNode;
   copy: VendorBillListCopy;
   rows: readonly VendorBillListRow[];
   statusOptions: readonly FilterChipOption[];
@@ -64,6 +67,7 @@ export interface VendorBillListViewProps {
  * ListRows. No hooks, no navigation — the container owns data and copy.
  */
 export function VendorBillListView({
+  headerAction,
   copy,
   rows,
   statusOptions,
@@ -85,13 +89,16 @@ export function VendorBillListView({
           title={copy.title}
           subtitle={copy.subtitle}
           actions={
-            onCreate ? (
-              <Button
-                label={copy.createLabel}
-                size="sm"
-                onPress={onCreate}
-              />
-            ) : undefined
+            <View className="flex-row items-center gap-2">
+              {onCreate ? (
+                <Button
+                  label={copy.createLabel}
+                  size="sm"
+                  onPress={onCreate}
+                />
+              ) : null}
+              {headerAction}
+            </View>
           }
         />
       }

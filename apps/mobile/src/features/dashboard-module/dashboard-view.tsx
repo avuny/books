@@ -19,7 +19,7 @@
  *   inflows/outflows over time, so income-vs-expenses is shown as
  *   what it is (accrual P&L / posted documents), never as cash flow.
  */
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import type { DashboardWidgetId } from '@avuny/contracts/dashboard';
 import {
@@ -150,6 +150,9 @@ export interface HomeCopy {
 }
 
 export interface DashboardHomeViewProps {
+  /** Header trailing slot. The route passes the More action; the view
+   * stays navigation-free. */
+  headerAction?: ReactNode;
   copy: HomeCopy;
   orgName: string;
   /** Org initials for the avatar circle — never a person's name. */
@@ -194,6 +197,7 @@ export interface DashboardHomeViewProps {
 }
 
 export function DashboardHomeView({
+  headerAction,
   copy,
   orgName,
   initials,
@@ -250,6 +254,7 @@ export function DashboardHomeView({
           ⌄
         </Text>
         </Pressable>
+        {headerAction}
         <Pressable
           onPress={onOpenNotifications}
           accessibilityRole="button"

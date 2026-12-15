@@ -10,7 +10,7 @@
  * search box filters the fetched bills client-side by bill number,
  * supplier name and supplier invoice number.
  */
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocale } from '../../../i18n/use-locale';
 import { formatMinorAmount } from '../../purchase-order-module/lib/format-money';
@@ -23,6 +23,8 @@ import {
 } from './vendor-bill-list-view';
 
 export interface VendorBillListProps {
+  /** Header trailing slot (the tabs route passes the More action). */
+  headerAction?: ReactNode;
   orgId: string;
   /** Bill tap. The route decides the destination. */
   onOpenBill?: (billId: string) => void;
@@ -35,6 +37,7 @@ export interface VendorBillListProps {
 const STATUSES: readonly VendorBillStatus[] = ['DRAFT', 'POSTED', 'REVERSED'];
 
 export function VendorBillList({
+  headerAction,
   orgId,
   onOpenBill,
   onCreate,
@@ -93,6 +96,7 @@ export function VendorBillList({
 
   return (
     <VendorBillListView
+      headerAction={headerAction}
       copy={copy}
       rows={rows}
       statusOptions={[

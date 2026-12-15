@@ -3,6 +3,7 @@ import { DashboardView } from '../../features/dashboard-module';
 import { activityDetailHref } from '../../features/dashboard-module/lib/activity-feed';
 import { quickActionHref } from '../../features/dashboard-module/lib/home';
 import { useOrg } from '../../providers/org-context';
+import { MoreAction } from '../../features/more-module/more-action';
 
 /**
  * Organisation home. Server module: apps/server/src/api/modules/dashboard (dev).
@@ -20,6 +21,7 @@ export default function DashboardScreen() {
   const { orgId } = useOrg();
   return (
     <DashboardView
+      headerAction={<MoreAction />}
       onOpenNotifications={() => router.push('/notifications')}
       onAction={(key) => {
         if (!orgId) return;

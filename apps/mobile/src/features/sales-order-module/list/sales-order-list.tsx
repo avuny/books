@@ -7,7 +7,7 @@
  * appears here once its outbox entry replays (the local draft row
  * has no number yet and is not listed — see TODO.md).
  */
-import { useCallback, useState } from 'react';
+import { useCallback, useState, type ReactNode } from 'react';
 import { FlatList, RefreshControl, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import type {
@@ -41,6 +41,8 @@ const STATUS_OPTIONS: (SalesOrderStatus | 'all')[] = [
 ];
 
 export interface SalesOrderListProps {
+  /** Header trailing slot (the tabs route passes the More action). */
+  headerAction?: ReactNode;
   orgId?: string;
   partyId?: string;
   onSelectOrder?: (order: SalesOrderListItemDto) => void;
@@ -73,6 +75,7 @@ export interface SalesOrderListRow {
 }
 
 export function SalesOrderListView({
+  headerAction,
   copy,
   rows,
   isLoading,
@@ -114,12 +117,20 @@ export function SalesOrderListView({
   onSelectOrder?: (order: SalesOrderListItemDto) => void;
   onCreate?: () => void;
   onRetry: () => void;
+  /** Header trailing slot (the route passes the More action). */
+  headerAction?: ReactNode;
 }) {
   return (
     <Screen
       testID="sales-order-list-screen"
       scrollable={false}
-      header={<AppHeader title={copy.title} subtitle={copy.description} />}
+      header={
+        <AppHeader
+          title={copy.title}
+          subtitle={copy.description}
+          actions={headerAction}
+        />
+      }
       refreshControl={
         <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
       }
@@ -218,6 +229,7 @@ export function SalesOrderListView({
 }
 
 export function SalesOrderList({
+  headerAction,
   orgId: orgIdProp,
   partyId,
   onSelectOrder,
@@ -335,6 +347,7 @@ export function SalesOrderList({
 
   return (
     <SalesOrderListView
+      headerAction={headerAction}
       copy={copy}
       rows={rows}
       isLoading={query.isPending}

@@ -19,8 +19,10 @@ import {
 } from '../../lib/navigation/create-actions';
 
 /**
- * Tab bar. Web has a sidebar (packages/ui sidebar); mobile has tabs:
- * Home, Inventory, Sales, Create, Purchases, More.
+ * Tab bar. Web has a sidebar (packages/ui sidebar); mobile has four tabs
+ * - Home, Inventory, Sales, Purchases - with the Create action in the
+ * middle slot, and More as a header action on every tab screen (it used to
+ * be a fifth tab; see features/more-module/more-action.tsx).
  *
  * - Tabs are navigation only — permission checks stay on the server.
  * - Tab state is preserved by default: Expo Router keeps tab screens
@@ -137,15 +139,6 @@ export default function TabsLayout() {
           }}
         />
         <Tabs.Screen
-          name="sales-orders"
-          options={{
-            // The scaffold used the wrong namespace (`salesOrder:`);
-            // the contracts namespace is `sales-order`.
-            title: t('sales-order:list.title'),
-            ...glyphIcon(TAB_GLYPHS.sales),
-          }}
-        />
-        <Tabs.Screen
           name="create"
           options={{
             title: createLabel,
@@ -169,7 +162,14 @@ export default function TabsLayout() {
                   not called: tapping opens the sheet, it never focuses
                   the `create` route.
                 */}
-                <View className="mt-[-18px] h-14 w-14 items-center justify-center rounded-full bg-primary shadow-lg">
+                {/*
+                  The circle sits in the middle slot with a ring in the
+                  screen background colour: the ring covers the bar's top
+                  edge around the button, so the button reads as sitting in
+                  a notch cut out of the bar rather than floating over it.
+                  No SVG and no new dependency.
+                */}
+                <View className="mt-[-26px] h-16 w-16 items-center justify-center rounded-full border-[6px] border-background bg-primary shadow-lg">
                   <Text
                     aria-hidden
                     className="text-2xl font-semibold text-primary-foreground"
@@ -184,6 +184,15 @@ export default function TabsLayout() {
                 */}
               </Pressable>
             ),
+          }}
+        />
+        <Tabs.Screen
+          name="sales-orders"
+          options={{
+            // The scaffold used the wrong namespace (`salesOrder:`);
+            // the contracts namespace is `sales-order`.
+            title: t('sales-order:list.title'),
+            ...glyphIcon(TAB_GLYPHS.sales),
           }}
         />
         <Tabs.Screen
@@ -214,6 +223,11 @@ export default function TabsLayout() {
         <Tabs.Screen
           name="more"
           options={{
+            // More is a header action on every tab screen, not a tab: it
+            // holds secondary entry points, so it does not deserve one of
+            // the four slots. The route stays registered (the header action
+            // pushes it) and `href: null` keeps it out of the bar.
+            href: null,
             // No `more` namespace exists in contracts yet; the More
             // screen uses the same `t('more.title', 'More')`
             // default-value fallback (see more-screen.tsx), so the tab

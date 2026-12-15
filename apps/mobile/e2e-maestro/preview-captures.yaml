@@ -6,30 +6,40 @@
 # app lands on the sign-in scaffold and every step here fails; that
 # failure is the auth gate, not a flow bug.
 #
-# Coverage (phone portrait, #790): five tabs + Create bottom sheet,
-# Home with dashboard widgets, More with the grouped launcher, one
+# Re-authored for the decided navigation (2026-12-15): four tabs - Home,
+# Items, Sales orders, Purchases - with the Create action in the middle slot,
+# and More as a header action on every tab screen instead of a fifth tab. The
+# tab labels did not change; where More lives did, and so did the way the flow
+# proves RTL (there is no More tab left to compare against).
+#
+# Coverage (phone portrait, #790): four tabs + the centred Create action and
+# its sheet, Home with dashboard widgets, More reached from the header, one
 # list + one detail (Items → item detail), one empty/error state (the
-# notifications screen, which honestly reports that no notifications
-# backend exists yet) — in en/ar, light/dark. Offline is not covered (see below).
+# notifications screen, which honestly reports that no notifications backend
+# exists yet) — in en/ar, light/dark. Offline is not covered (see below).
 #
 # Selectors verified against the #439 tree (feat/mobile-redesign):
-# - Tab labels (en): Home, Items, Sales orders, Create, Purchases,
-#   More (common:headers.home, item:list.title,
-#   sales-order:list.title, common:actions.create,
-#   dashboard:ui.series.purchases, more.title fallback "More").
-# - Create sheet testID "create-sheet"; actions
-#   "create-action-<id>".
+# - Tab labels (en): Home, Items, Sales orders, Create, Purchases
+#   (common:headers.home, item:list.title, sales-order:list.title,
+#   common:actions.create, dashboard:ui.series.purchases).
+# - Tab labels (ar): الرئيسية, الأصناف, أوامر البيع, المشتريات.
+# - The More header action carries testID "header-more-action" and the
+#   label common:more.title ("More" / "المزيد"); the word itself is drawn, so
+#   a text tap matches it.
+# - Create sheet testID "create-sheet"; actions "create-action-<id>".
 # - Notifications bell testID "home-notifications-button".
 # - Item names come from preview-seed.ts ("Preview Notebook", ...).
 #
-# Verified by runs (final: 48640057759):
+# Verified by runs (final before the nav change: 48640057759):
 # - The More Appearance and Language rows are selectors: the flow taps the
 #   row value, then the option ("System"/"Dark", "English"/"العربية").
 # - tapOn "Home" also matches the Android system Home button; tabs are tapped
 #   by position.
-# - Arabic frames are named by a measured direction check (More tab left of
-#   the Home tab = RTL), because the layout needs a second cold start after the
-#   switch to mirror. Language is not direction.
+# - Arabic frames are named by a measured direction check, because the layout
+#   needs a second cold start after the switch to mirror. Language is not
+#   direction. The check is the tab order: in RTL the Purchases tab
+#   (المشتريات) sits to the LEFT of the Home tab (الرئيسية); in LTR it sits to
+#   the right.
 # - The Create sheet close is a scrim tap (top of screen); the bottom-sheet
 #   component has no verified close-button testID.
 # - Offline is NOT covered. A cold start offline lands on the sign-in scaffold
@@ -55,6 +65,9 @@ appId: com.avuny.books
 # Home affordance, so a green on it proved nothing; "Sales orders" can only come from this app's tab
 # bar, which is on screen from the first signed-in frame.
 - assertVisible: ".*Sales orders.*"
+# The bar is four tabs with the Create circle in the middle slot; the More
+# action sits in the Home header. Both are on screen in this first frame.
+- assertVisible: ".*More.*"
 - takeScreenshot: en-light-01-home
 - tapOn: "Items"
 - assertVisible: ".*Items.*"
@@ -75,17 +88,19 @@ appId: com.avuny.books
 # Scrim tap closes the sheet (no verified close-button testID).
 - tapOn:
     point: "50%,8%"
+# More is a header action now: this tap hits the header of the Purchases
+# screen, not a tab.
 - tapOn: "More"
 - assertVisible: ".*More.*"
 - takeScreenshot: en-light-07-more
-# Empty/error state: no notifications backend exists yet.
+# Home tab, then the dashboard bell. The bell is at a fixed place in the
+# dashboard header. Both its testID (resource-id "home-notifications-button")
+# and its label ("Notifications") are in the uiautomator dump, but Maestro's
+# query matched neither right after the tab switch in runs 48576761445 and
+# 48583394798, so the flow taps the header position:
+# bounds [923,163][1038,278] on a 1080x2400 screen.
 - tapOn:
     point: "8%,92%"
-# The bell is at a fixed place in the dashboard header. Both its testID
-# (resource-id "home-notifications-button") and its label ("Notifications") are
-# in the uiautomator dump, but Maestro's query matched neither right after the
-# tab switch in runs 48576761445 and 48583394798, so the flow taps the header
-# position: bounds [923,163][1038,278] on a 1080x2400 screen.
 - tapOn:
     point: "91%,9%"
 - takeScreenshot: en-light-08-notifications-empty
@@ -136,8 +151,8 @@ appId: com.avuny.books
 - waitForAnimationToEnd
 # Direction is the thing being proven, not the strings. A frame is named for
 # the direction the layout actually has: the check is the tab order (in RTL the
-# More tab sits to the LEFT of the Home tab), not the eye. Two cold starts are
-# captured because forceRTL only applies on a start after the switch.
+# Purchases tab sits to the LEFT of the Home tab), not the eye. Two cold starts
+# are captured because forceRTL only applies on a start after the switch.
 - stopApp
 - launchApp
 - extendedWaitUntil:
@@ -147,14 +162,14 @@ appId: com.avuny.books
 - runFlow:
     when:
       visible:
-        text: "المزيد"
+        text: "المشتريات"
         leftOf: "الرئيسية"
     commands:
       - takeScreenshot: ar-cold1-home-RTL
 - runFlow:
     when:
       notVisible:
-        text: "المزيد"
+        text: "المشتريات"
         leftOf: "الرئيسية"
     commands:
       - takeScreenshot: ar-cold1-home-STILL-LTR
@@ -167,17 +182,24 @@ appId: com.avuny.books
 - runFlow:
     when:
       visible:
-        text: "المزيد"
+        text: "المشتريات"
         leftOf: "الرئيسية"
     commands:
       - takeScreenshot: ar-cold2-home-RTL
 - runFlow:
     when:
       notVisible:
-        text: "المزيد"
+        text: "المشتريات"
         leftOf: "الرئيسية"
     commands:
       - takeScreenshot: ar-cold2-home-STILL-LTR
+# A second Arabic frame with money on it: the bills list totals are what the
+# bidi defect mangled ("$US 0.00"), so the Arabic list is captured as well as
+# the Arabic home.
+- tapOn: "المشتريات"
+- assertVisible: ".*المشتريات.*"
+- takeScreenshot: ar-purchases
+# More from the header in Arabic.
 - tapOn: "المزيد"
 - extendedWaitUntil:
     visible: "المؤسسة"
