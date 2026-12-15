@@ -10,6 +10,8 @@ const WorkspaceOrgParamsSchema = z.object({ orgId: z.string().uuid() })
 const WorkspaceQuerySchema = z.object({
   /** The mode the client wants. Resolved against what the member may actually open. */
   mode: z.string().min(1).max(64).optional(),
+  /** Readiness is per platform, as on the navigation endpoint. */
+  platform: z.enum(["web", "mobile"]).optional(),
 })
 
 export const createGetWorkspaceRoute = (service: WorkspaceService = workspaceService) => {
@@ -46,12 +48,13 @@ export const createGetWorkspaceRoute = (service: WorkspaceService = workspaceSer
     const lang = getRequestLocale() === "ar" ? "ar" : "en"
     const user = c.get("user")
     const { orgId } = c.req.valid("param")
-    const { mode } = c.req.valid("query")
+    const { mode, platform } = c.req.valid("query")
 
     const workspace = await service.getForUser({
       userId: user.id,
       orgId,
       lang,
+      platform,
       requestedModeId: mode,
     })
 

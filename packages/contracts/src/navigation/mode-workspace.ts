@@ -27,6 +27,18 @@ export const WorkspaceDestinationSchema = z.object({
   /** Permission keys the member was checked against, kept for the client's lock state. */
   /** OR semantics, as the catalog declares them: holding any one opens the page. */
   permissionKeys: z.array(z.string()),
+  /**
+   * Present when the destination is shown as a signpost the plan does not include, mirroring the
+   * navigation resolver's locked state: the module is locked and the catalog asks to show it
+   * locked, so the member sees the suite exists. A locked destination opens nothing.
+   */
+  locked: z
+    .object({
+      module: z.string(),
+      /** Cheapest public plan including the module, for the upgrade prompt. */
+      plan: z.string().optional(),
+    })
+    .optional(),
 })
 
 export const WorkspaceSectionSchema = z.object({
@@ -89,9 +101,12 @@ export interface AssignedApplicationInput {
   /** True for the primary application, whose default mode is the fallback. */
   isPrimary: boolean
   modes: {
+    /** The stable mode key (`inventory`, `sales`, ...), never the row id: grants name keys. */
     modeId: string
     label: string
     isDefault: boolean
+    /** Stored display order within the application version. */
+    sortOrder: number
     sections: {
       key: string
       label: string
@@ -104,6 +119,8 @@ export interface AssignedApplicationInput {
         catalogReady: boolean
         /** False when the organization's entitlement does not cover it. */
         entitled: boolean
+        /** Set when unentitled only because the module is locked and shown locked. */
+        locked?: { module: string; plan?: string }
       }[]
     }[]
     widgets: {
@@ -131,7 +148,9 @@ const destinationVisible = (
   hasPermission: (key: string) => boolean
 ) =>
   destination.catalogReady &&
-  destination.entitled &&
+  // Entitled, or shown locked as a signpost the plan does not include. Either way the member's
+  // permission is still checked below: a locked destination is never an unauthorized one.
+  (destination.entitled || destination.locked !== undefined) &&
   // The catalog declares page-opening keys with OR semantics: any one of them opens the page. A
   // destination that declares none opens nothing. An empty list must not read as "everyone may",
   // because a catalog entry that forgets its keys would then be visible to every member.
@@ -158,21 +177,55 @@ export function resolveModeWorkspace(input: ModeWorkspaceInput): ModeWorkspaceRe
 
   const availableModes: WorkspaceMode[] = []
   const widgetsByMode = new Map<string, WorkspaceWidget[]>()
+  const seenModes = new Set<string>()
 
-  for (const application of input.applications)
-    for (const mode of application.modes) {
+  // Deterministic union, the same rule the organization mode catalog resolves by: the primary
+  // application first, then application key; within an application the default mode first, then
+  // stored order, then mode key. Row arrival order must never decide the response, and a mode two
+  // applications both carry is offered once, from the first application in that order.
+  const applications = [...input.applications].sort((a, b) =>
+    a.isPrimary !== b.isPrimary
+      ? a.isPrimary
+        ? -1
+        : 1
+      : a.applicationKey.localeCompare(b.applicationKey)
+  )
+
+  for (const application of applications)
+    for (const mode of [...application.modes].sort(
+      (a, b) =>
+        Number(b.isDefault) - Number(a.isDefault) ||
+        a.sortOrder - b.sortOrder ||
+        a.modeId.localeCompare(b.modeId)
+    )) {
+      if (seenModes.has(mode.modeId)) continue
       // A mode is offered only if the member may access it and something inside it survives the
       // catalog, entitlement and permission filters. An empty mode is not a mode.
       if (!hasPermission("access:mode#" + mode.modeId)) continue
 
       const sections: WorkspaceSection[] = []
+      const seenDestinations = new Set<string>()
       for (const section of mode.sections) {
         const destinations = section.destinations
           .filter((destination) => destinationVisible(destination, hasPermission))
-          .map(({ key, label, route, permissionKeys }) => ({ key, label, route, permissionKeys }))
+          // The same destination composed into two sections (or two applications' versions of
+          // this mode) is one destination; the first placement wins.
+          .filter((destination) => {
+            if (seenDestinations.has(destination.key)) return false
+            seenDestinations.add(destination.key)
+            return true
+          })
+          .map(({ key, label, route, permissionKeys, locked }) => ({
+            key,
+            label,
+            route,
+            permissionKeys,
+            ...(locked ? { locked } : {}),
+          }))
         if (destinations.length > 0) sections.push({ key: section.key, label: section.label, destinations })
       }
       if (sections.length === 0) continue
+      seenModes.add(mode.modeId)
 
       availableModes.push({
         modeId: mode.modeId,
@@ -197,17 +250,26 @@ export function resolveModeWorkspace(input: ModeWorkspaceInput): ModeWorkspaceRe
   const primaryDefault = availableModes.find(
     (mode) =>
       mode.isDefault &&
-      input.applications.some(
+      applications.some(
         (application) => application.isPrimary && application.applicationKey === mode.applicationKey
       )
   )
   const selected = requested ?? primaryDefault ?? availableModes[0]
 
+  // A fallback happened when the caller asked for a mode and did not get it, or asked for none
+  // and the primary application's default was not available, so another mode was selected in its
+  // place. Either way the client is not looking at the mode it expected, and the response says so.
+  const primaryDefaultDeclared = applications.some(
+    (application) => application.isPrimary && application.modes.some((mode) => mode.isDefault)
+  )
+  const fallbackApplied =
+    (Boolean(input.requestedModeId) && requested === undefined) ||
+    (!input.requestedModeId && primaryDefaultDeclared && primaryDefault === undefined && selected !== undefined)
+
   return {
     orgId: input.orgId,
     selectedModeId: selected ? selected.modeId : "",
-    // A fallback only happened if the caller asked for a mode and did not get it.
-    fallbackApplied: Boolean(input.requestedModeId) && requested === undefined,
+    fallbackApplied,
     availableModes,
     widgets: selected ? widgetsByMode.get(selected.modeId) ?? [] : [],
     version: input.version,
