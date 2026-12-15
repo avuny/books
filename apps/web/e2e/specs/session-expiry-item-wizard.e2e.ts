@@ -1,6 +1,7 @@
 import { expect, test } from "../fixtures.ts"
 import { createOrganization, setModule } from "../support/api.ts"
 import { copy, copyLocale } from "../support/copy.ts"
+import { API_URL } from "../support/env.ts"
 
 const t = copy("item")
 // The notice the app raises from the HTTP layer when a refresh cannot succeed (#1555).
@@ -72,6 +73,17 @@ test.describe("#1555 session expiry in the item wizard", () => {
   }) => {
     const org = await createOrganization(context.request, account)
     await setModule(context.request, account, org.id, "inventory", true)
+    // A category has to exist before the wizard can be completed, and it is created through the API
+    // while the session is alive: this journey is about the form after the expiry, not about how a
+    // category is made.
+    const category = await context.request.post(
+      `${API_URL}/api/itemCategory/organizations/${org.id}/item-categories`,
+      {
+        data: { name: `Expiry ${org.code}` },
+        headers: { authorization: `Bearer ${account.accessToken}` },
+      }
+    )
+    expect(category.ok()).toBeTruthy()
 
     await page.goto(`/organization/${org.id}/items`)
     await page
@@ -83,17 +95,26 @@ test.describe("#1555 session expiry in the item wizard", () => {
     await expect(name).toBeVisible()
     await name.fill("Expired session keeps this name")
 
+    // Pick the category while the session still works, so the only thing left that touches the API
+    // is the submit itself.
+    await page.getByLabel(t("fields.category.label")).click()
+    await page.getByRole("option", { name: `Expiry ${org.code}` }).click()
+
     await expireSession(page, context)
 
-    // An in-form action that needs the session, and cannot be answered from the cache the dialog
-    // already filled before the expiry: typing in the category picker is a new server search, so it
-    // is a real request. Clicking alone is not - the options were already loaded, which is why the
-    // first run of this journey saw no notice at all.
-    const category = page.getByLabel(t("fields.category.label"))
-    await category.click()
-    await category.fill("Expense")
+    // Submit: this must reach the API, and it cannot be answered from a cache.
+    await page.getByRole("button", { name: t("create.steps.next") }).click()
+    await page.getByRole("button", { name: t("create.steps.next") }).click()
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: t("actions.create") })
+      .click()
 
     await expect(sessionNotice(page)).toHaveCount(1, { timeout: 15_000 })
+
+    // Back to the first step: what the user typed is still there, which is what the issue asks for.
+    await page.getByRole("button", { name: t("create.steps.back") }).click()
+    await page.getByRole("button", { name: t("create.steps.back") }).click()
     await expect(name).toHaveValue("Expired session keeps this name")
   })
 })
