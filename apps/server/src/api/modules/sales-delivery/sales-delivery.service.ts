@@ -116,7 +116,8 @@ export function createSalesDeliveryService(deps: SalesDeliveryServiceDeps) {
       actorId: string,
       orgId: string,
       salesOrderId: string,
-      input: CreateSalesDeliveryInput
+      input: CreateSalesDeliveryInput,
+      opts?: { id?: string }
     ): Promise<Result<SalesDeliveryDto, Code>> {
       if (!(await can(actorId, P.CREATE, orgId))) return forbidden()
       const order = await deps.orders.findAggregate(orgId, salesOrderId)
@@ -131,6 +132,7 @@ export function createSalesDeliveryService(deps: SalesDeliveryServiceDeps) {
         const inserted = await repo.insertAggregate(
           orgId,
           {
+            ...(opts?.id ? { id: opts.id } : {}),
             number: formatSalesDeliveryNumber((await repo.maxNumberSuffix(orgId)) + 1),
             salesOrderId,
             partyId: order.row.partyId,

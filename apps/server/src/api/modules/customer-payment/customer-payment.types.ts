@@ -43,7 +43,7 @@ export interface CustomerPaymentRepository {
   maxNumberSuffix(orgId: string, tx?: Tx): Promise<number>
   insertAggregate(
     orgId: string,
-    values: Omit<NewCustomerPayment, "orgId" | "id">,
+    values: Omit<NewCustomerPayment, "orgId">,
     allocations: readonly NewAllocation[],
     tx?: Tx
   ): Promise<{ ok: true; row: CustomerPayment } | { ok: false; reason: "number_taken" }>

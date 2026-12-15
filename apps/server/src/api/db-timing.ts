@@ -20,6 +20,7 @@ export const DB_TIMING_ROUTES: { method: string; pattern: RegExp }[] = [
   // Worker subrequest budget is a question of how many round trips it makes. Measured here so the
   // count is a number in a log, not an argument.
   { method: "POST", pattern: /^\/api\/posSale\/organizations\/[^/]+\/pos-sales$/ },
+  { method: "POST", pattern: /^\/api\/posSale\/organizations\/[^/]+\/pos-sales\/[^/]+\/advance$/ },
 ]
 
 export const isTimedRoute = (method: string, path: string): boolean =>

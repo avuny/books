@@ -79,7 +79,7 @@ export interface SalesInvoiceRepository {
   maxNumberSuffix(orgId: string, tx?: Tx): Promise<number>
   insertAggregate(
     orgId: string,
-    values: Omit<NewSalesInvoice, "orgId" | "id">,
+    values: Omit<NewSalesInvoice, "orgId">,
     lines: readonly NewInvoiceLine[],
     tx?: Tx
   ): Promise<{ ok: true; row: SalesInvoice } | { ok: false; reason: "number_taken" }>

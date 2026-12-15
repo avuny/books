@@ -821,6 +821,89 @@ async function capturePosReceipt(
   }
 }
 
+/**
+ * The quick sale as the cashier sees it since #1549. A sale is four posting lifecycles driven one per request,
+ * so the screen has states a green run cannot show a reviewer:
+ *  - mid-loop: the advance request is held open, so the charge button is photographed naming the document it is
+ *    posting ("Posting the delivery...") instead of one anonymous spinner;
+ *  - finished: the receipt of the completed sale;
+ *  - abandoned: a second sale with its remaining steps refused, left unfinished. The screen offers to resume it
+ *    and the history lists it as PROCESSING rather than as a sale that happened.
+ */
+async function capturePosSaleSteps(
+  browser: import("@playwright/test").Browser,
+  base: Base,
+  sale: { itemName: string }
+) {
+  const { account, organization } = base
+  const copyFor = copyLocale("pos-sale", "en")
+  const context = await browser.newContext({
+    viewport: VIEWPORTS.desktop,
+    colorScheme: "light",
+    reducedMotion: "reduce",
+    locale: "en-US",
+  })
+  await context.addInitScript(
+    ({ token }: { token: string }) => {
+      localStorage.setItem("accessToken", token)
+      localStorage.setItem("i18nextLng", "en")
+    },
+    { token: account.accessToken }
+  )
+  const page = await context.newPage()
+  const chargeName = new RegExp(copyFor("ui.charge").split("{")[0]!.trim(), "i")
+  const ringUp = async () => {
+    await page.goto(`${WEB_URL}/organization/${organization.id}/pos-sales/new`, { waitUntil: "load" })
+    const omni = page.getByRole("combobox", { name: copyFor("ui.omniLabel") })
+    await omni.fill(sale.itemName)
+    await omni.press("ArrowDown")
+    await omni.press("Enter")
+    await expect(page.getByTestId("pos-cart")).toContainText(sale.itemName, { timeout: READY_TIMEOUT_MS })
+  }
+
+  // 1. Mid-loop: the first advance is held open, so the charge button's own words are the evidence.
+  await ringUp()
+  let held = false
+  await page.route("**/pos-sales/*/advance", async (route) => {
+    if (!held) {
+      held = true
+      await new Promise((r) => setTimeout(r, 6000))
+    }
+    // The capture moves on to the next screen once the picture is taken, and a request still held at that
+    // moment is already handled: continuing it then throws and fails the run for a reason that is not a defect.
+    await route.continue().catch(() => undefined)
+  })
+  await page.getByRole("button", { name: chargeName }).click()
+  // The create posts nothing since #1549, so the first document the cashier waits on is the order.
+  await expect(page.getByRole("button", { name: copyFor("ui.step.order") })).toBeVisible({ timeout: READY_TIMEOUT_MS })
+  const stepFile = `en-light-desktop-${EXTRA_CAPTURES.posSaleStep.screen}.png`
+  await page.screenshot({ path: resolve(OUT, stepFile) })
+  shots.push({ file: stepFile, screen: EXTRA_CAPTURES.posSaleStep.screen, locale: "en", scheme: "light", viewport: "desktop", bytes: (await stat(resolve(OUT, stepFile))).size })
+  await page.unroute("**/pos-sales/*/advance")
+
+  // 2. A sale left unfinished: every advance is refused, which is what a dropped connection or a closed tab
+  // leaves behind. The screen says the sale was not finished and that pressing again resumes it.
+  await ringUp()
+  await page.route("**/pos-sales/*/advance", (route) => route.abort())
+  await page.getByRole("button", { name: chargeName }).click()
+  await expect(page.getByText(copyFor("ui.retryHint"), { exact: false }).first()).toBeVisible({ timeout: READY_TIMEOUT_MS })
+  const abandonedFile = `en-light-desktop-${EXTRA_CAPTURES.posSaleAbandoned.screen}.png`
+  await page.screenshot({ path: resolve(OUT, abandonedFile) })
+  shots.push({ file: abandonedFile, screen: EXTRA_CAPTURES.posSaleAbandoned.screen, locale: "en", scheme: "light", viewport: "desktop", bytes: (await stat(resolve(OUT, abandonedFile))).size })
+  await page.unroute("**/pos-sales/*/advance")
+
+  // 3. The history, where a finished sale and an unfinished one sit side by side: the seeded completed sale
+  // from this test and the sale the cashier just left half done.
+  await page.goto(`${WEB_URL}/organization/${organization.id}/pos-sales`, { waitUntil: "load" })
+  await expect(page.getByText(copyFor("ui.status.PROCESSING")).first()).toBeVisible({ timeout: READY_TIMEOUT_MS })
+  await expect(page.getByText(copyFor("ui.status.COMPLETED")).first()).toBeVisible({ timeout: READY_TIMEOUT_MS })
+  const historyFile = `en-light-desktop-${EXTRA_CAPTURES.posSaleHistory.screen}.png`
+  await page.screenshot({ path: resolve(OUT, historyFile) })
+  shots.push({ file: historyFile, screen: EXTRA_CAPTURES.posSaleHistory.screen, locale: "en", scheme: "light", viewport: "desktop", bytes: (await stat(resolve(OUT, historyFile))).size })
+
+  await context.close()
+}
+
 async function captureModulesBlocked(
   browser: import("@playwright/test").Browser,
   base: Base
@@ -1482,6 +1565,24 @@ test("capture the tenant app: role editor dialogs", async () => {
   const base = await arrangeBase()
   const browser = await chromium.launch()
   await captureRoleDialogs(browser, base)
+  await browser.close()
+  await base.api.dispose()
+})
+
+// #1549: the cashier's screen drives one document per request, so its states get their own test with their own
+// budget. Inside the receipt test the extra work pushed it past its eight minutes and the artifact came back
+// short, which fails the index check.
+test("capture the tenant app: POS sale steps", async () => {
+  test.setTimeout(GROUP_TIMEOUT_MS)
+  await mkdir(OUT, { recursive: true })
+  const base = await arrangeBase()
+  const sale = await seedCompletedPosSale(
+    base.api,
+    base.account,
+    base.organization.id
+  )
+  const browser = await chromium.launch()
+  await capturePosSaleSteps(browser, base, sale)
   await browser.close()
   await base.api.dispose()
 })

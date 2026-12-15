@@ -93,6 +93,9 @@ export const createPosSaleRoute = ({
           ),
           409
         ) as never
+      case "PROGRESS":
+        // The sale exists and its first document is posted; the client sends the next step to /advance (#1549).
+        return c.json({ success: true as const, data: out.sale }, 201) as never
       case "IN_PROGRESS":
         return c.json(
           body(

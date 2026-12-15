@@ -17,78 +17,117 @@ const ctx = (method: "CASH" | "CARD" = "CASH"): PosSaleContext => ({
 const good = <T>(data: T) => ({ success: true as const, data })
 const bad = (error: string) => ({ success: false as const, error })
 
-function fake(over: { [K in keyof PosSaleServices]?: Partial<PosSaleServices[K]> } = {}) {
+/**
+ * Fakes that behave like the real services where it matters here (#1549 review): a create honours the id it is
+ * given, and a get only finds a document that already exists. `existing` is that set - a document left behind by
+ * an attempt whose recording was lost is put there by a test, and the port has to adopt it instead of creating.
+ */
+function fake(
+  over: { [K in keyof PosSaleServices]?: Partial<PosSaleServices[K]> } = {},
+  existing: string[] = ["ord", "del", "inv"]
+) {
   const calls: string[] = []
+  const documents = new Set(existing)
   const rec = <T>(name: string, r: T) => async (..._args: unknown[]) => (calls.push(name), r)
   const base: PosSaleServices = {
     orders: {
-      create: rec("order.create", good({ id: "ord" })) as never,
+      create: (async (...args: unknown[]) => {
+        calls.push("order.create")
+        const opts = args[3] as { id?: string } | undefined
+        return good({ id: opts?.id ?? "ord" })
+      }) as never,
       confirm: rec("order.confirm", good(null)) as never,
-      get: rec("order.get", good({ lines: [{ id: "ol1", orderedQty: "2" }] })) as never,
+      get: (async (_a: string, _o: string, id: string) => {
+        calls.push("order.get")
+        return documents.has(id) ? good({ status: "POSTED", lines: [{ id: "ol1", orderedQty: "2" }] }) : bad("SALES_ORDER_NOT_FOUND")
+      }) as never,
       delete: rec("order.delete", good(null)) as never,
       cancel: rec("order.cancel", good(null)) as never,
     },
     deliveries: {
-      createForOrder: rec("del.create", good({ id: "del" })) as never,
+      createForOrder: (async (...args: unknown[]) => {
+        calls.push("del.create")
+        const opts = args[4] as { id?: string } | undefined
+        return good({ id: opts?.id ?? "del" })
+      }) as never,
+      get: (async (_a: string, _o: string, id: string) => {
+        calls.push("del.get")
+        return documents.has(id) ? good({ status: "POSTED" }) : bad("SALES_DELIVERY_NOT_FOUND")
+      }) as never,
       post: rec("del.post", good(null)) as never,
       delete: rec("del.delete", good(null)) as never,
       reverse: rec("del.reverse", good(null)) as never,
     },
     invoices: {
-      createFromDelivery: rec("inv.create", good({ id: "inv" })) as never,
+      createFromDelivery: (async (...args: unknown[]) => {
+        calls.push("inv.create")
+        const opts = args[4] as { id?: string } | undefined
+        return good({ id: opts?.id ?? "inv" })
+      }) as never,
       post: rec("inv.post", good(null)) as never,
-      get: rec("inv.get", good({ id: "inv", partyId: "p", total: "1140" })) as never,
+      get: (async (_a: string, _o: string, id: string) => {
+        calls.push("inv.get")
+        if (id === "inv") return good({ id: "inv", partyId: "p", total: "1140" })
+        return documents.has(id) ? good({ status: "POSTED" }) : bad("SALES_INVOICE_NOT_FOUND")
+      }) as never,
       delete: rec("inv.delete", good(null)) as never,
       reverse: rec("inv.reverse", good(null)) as never,
     },
     payments: {
-      create: rec("pay.create", good({ id: "pay" })) as never,
+      create: (async (...args: unknown[]) => {
+        calls.push("pay.create")
+        const opts = args[3] as { id?: string } | undefined
+        return good({ id: opts?.id ?? "pay" })
+      }) as never,
       post: rec("pay.post", good(null)) as never,
-      get: rec("pay.get", good({ number: "RC-1", method: "CASH" })) as never,
+      get: (async (_a: string, _o: string, id: string) => {
+        calls.push("pay.get")
+        return documents.has(id) ? good({ number: "RC-1", method: "CASH", status: "POSTED" }) : bad("CUSTOMER_PAYMENT_NOT_FOUND")
+      }) as never,
       delete: rec("pay.delete", good(null)) as never,
       reverse: rec("pay.reverse", good(null)) as never,
     },
   }
   for (const k of Object.keys(over) as Array<keyof PosSaleServices>) Object.assign(base[k], over[k])
-  return { services: base, calls }
+  return { services: base, calls, documents }
 }
 
 describe("pos-sale ports", () => {
   it("creates and confirms the order", async () => {
     const f = fake()
-    expect(await createPosSalePorts(f.services, ctx()).createOrder(sale())).toEqual({ ok: true, id: "ord" })
-    expect(f.calls).toEqual(["order.create", "order.confirm"])
+    expect(await createPosSalePorts(f.services, ctx()).createOrder(sale(), "doc-order")).toEqual({ ok: true, id: "doc-order" })
+    expect(f.calls).toEqual(["order.get", "order.create", "order.confirm"])
   })
 
   it("removes the draft order when confirm fails", async () => {
     const f = fake({ orders: { confirm: async () => bad("SALES_ORDER_INSUFFICIENT_STOCK") } })
-    expect(await createPosSalePorts(f.services, ctx()).createOrder(sale())).toEqual({ ok: false, code: "SALES_ORDER_INSUFFICIENT_STOCK" })
-    expect(f.calls).toEqual(["order.create", "order.delete"])
+    expect(await createPosSalePorts(f.services, ctx()).createOrder(sale(), "doc-order")).toEqual({ ok: false, code: "SALES_ORDER_INSUFFICIENT_STOCK" })
+    expect(f.calls).toEqual(["order.get", "order.create", "order.delete"])
   })
 
   it("delivers the full ordered quantity and posts", async () => {
     const f = fake()
-    expect(await createPosSalePorts(f.services, ctx()).createDelivery(sale({ salesOrderId: "ord" }))).toEqual({ ok: true, id: "del" })
-    expect(f.calls).toEqual(["order.get", "del.create", "del.post"])
+    expect(await createPosSalePorts(f.services, ctx()).createDelivery(sale({ salesOrderId: "ord" }), "doc-delivery")).toEqual({ ok: true, id: "doc-delivery" })
+    expect(f.calls).toEqual(["del.get", "order.get", "del.create", "del.post"])
   })
 
   it("deletes the draft delivery when posting fails", async () => {
     const f = fake({ deliveries: { post: async () => bad("SALES_DELIVERY_PROJECTION_CONFLICT") } })
-    const r = await createPosSalePorts(f.services, ctx()).createDelivery(sale({ salesOrderId: "ord" }))
+    const r = await createPosSalePorts(f.services, ctx()).createDelivery(sale({ salesOrderId: "ord" }), "doc-delivery")
     expect(r).toEqual({ ok: false, code: "SALES_DELIVERY_PROJECTION_CONFLICT" })
     expect(f.calls).toContain("del.delete")
   })
 
   it("invoices from the delivery and posts", async () => {
     const f = fake()
-    expect(await createPosSalePorts(f.services, ctx()).createInvoice(sale({ salesDeliveryId: "del" }))).toEqual({ ok: true, id: "inv" })
-    expect(f.calls).toEqual(["inv.create", "inv.post"])
+    expect(await createPosSalePorts(f.services, ctx()).createInvoice(sale({ salesDeliveryId: "del" }), "doc-invoice")).toEqual({ ok: true, id: "doc-invoice" })
+    expect(f.calls).toEqual(["inv.get", "inv.create", "inv.post"])
   })
 
   it("pays the invoice total in full, card uses the clearing account as bank", async () => {
     let seen: any
-    const f = fake({ payments: { create: async (_a: string, _o: string, i: any) => ((seen = i), good({ id: "pay" })) } })
-    expect(await createPosSalePorts(f.services, ctx("CARD")).recordPayment(sale({ salesInvoiceId: "inv" }))).toEqual({ ok: true, id: "pay" })
+    const f = fake({ payments: { create: async (_a: string, _o: string, i: any, o: any) => ((seen = i), good({ id: o?.id ?? "pay" })) } })
+    expect(await createPosSalePorts(f.services, ctx("CARD")).recordPayment(sale({ salesInvoiceId: "inv" }), "doc-payment")).toEqual({ ok: true, id: "doc-payment" })
     expect(seen.method).toBe("bank")
     expect(seen.paymentAccountId).toBe("acc")
     expect(seen.allocations).toEqual([{ salesInvoiceId: "inv", amountMinor: "1140" }])
@@ -96,8 +135,8 @@ describe("pos-sale ports", () => {
 
   it("cash payments use the cash method", async () => {
     let seen: any
-    const f = fake({ payments: { create: async (_a: string, _o: string, i: any) => ((seen = i), good({ id: "pay" })) } })
-    await createPosSalePorts(f.services, ctx("CASH")).recordPayment(sale({ salesInvoiceId: "inv" }))
+    const f = fake({ payments: { create: async (_a: string, _o: string, i: any, o: any) => ((seen = i), good({ id: o?.id ?? "pay" })) } })
+    await createPosSalePorts(f.services, ctx("CASH")).recordPayment(sale({ salesInvoiceId: "inv" }), "doc-payment")
     expect(seen.method).toBe("cash")
   })
 
@@ -128,5 +167,24 @@ describe("pos-sale ports", () => {
     const f = fake()
     await createPosSalePorts(f.services, ctx()).compensate(sale({ salesOrderId: "ord" }))
     expect(f.calls).toEqual(["order.cancel"])
+  })
+
+  it("adopts an order left behind by an attempt whose recording was lost", async () => {
+    const f = fake({}, ["doc-order"])
+    // The order exists with the id this step derives, so it is adopted and nothing is created again.
+    expect(await createPosSalePorts(f.services, ctx()).createOrder(sale(), "doc-order")).toEqual({ ok: true, id: "doc-order" })
+    expect(f.calls).toEqual(["order.get"])
+  })
+
+  it("confirms an adopted order that was left as a draft", async () => {
+    const f = fake({ orders: { get: async () => good({ status: "DRAFT", lines: [{ id: "ol1", orderedQty: "2" }] }) } })
+    expect(await createPosSalePorts(f.services, ctx()).createOrder(sale(), "doc-order")).toEqual({ ok: true, id: "doc-order" })
+    expect(f.calls).toEqual(["order.confirm"])
+  })
+
+  it("posts an adopted delivery that was left unposted", async () => {
+    const f = fake({ deliveries: { get: async () => good({ status: "DRAFT" }) } })
+    expect(await createPosSalePorts(f.services, ctx()).createDelivery(sale({ salesOrderId: "ord" }), "doc-delivery")).toEqual({ ok: true, id: "doc-delivery" })
+    expect(f.calls).toEqual(["del.post"])
   })
 })

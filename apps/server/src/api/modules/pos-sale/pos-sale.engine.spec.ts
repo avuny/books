@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { createPosSaleEngine, type PosSalePorts, type PosSaleRecord, type PosSaleStore, type StepOutcome } from "./pos-sale.engine.js"
+import { posSaleDocumentId } from "./pos-sale.document-id.js"
 
 class MemStore implements PosSaleStore {
   rows = new Map<string, PosSaleRecord>()
@@ -21,7 +22,18 @@ class MemStore implements PosSaleStore {
   async claim() {
     return !this.busy
   }
+  async release() {}
+  async findById(_o: string, id: string) {
+    const sale = [...this.rows.values()].find((r) => r.id === id)
+    return sale ? { sale, resolvedRequest: null } : undefined
+  }
+  /** When set, the next recordStep call throws: the document committed and the recording did not. */
+  failRecordOnce = false
   async recordStep(_o: string, id: string, step: string, doc: string) {
+    if (this.failRecordOnce) {
+      this.failRecordOnce = false
+      throw new Error("recording lost")
+    }
     const r = this.byId(id)
     const f = { ORDER: "salesOrderId", DELIVERY: "salesDeliveryId", INVOICE: "salesInvoiceId", PAYMENT: "customerPaymentId" }[step] as keyof PosSaleRecord
     ;(r as any)[f] = doc
@@ -40,12 +52,12 @@ class MemStore implements PosSaleStore {
 function ports(script: Partial<Record<"ORDER" | "DELIVERY" | "INVOICE" | "PAYMENT", StepOutcome[] | "throw">> = {}, compensateOutcome: StepOutcome = { ok: true, id: "compensated" }) {
   const calls: string[] = []
   const queues = Object.fromEntries(Object.entries(script).map(([k, v]) => [k, v === "throw" ? v : [...(v as StepOutcome[])]]))
-  const make = (step: string, name: string) => async (): Promise<StepOutcome> => {
+  const make = (step: string, name: string) => async (_sale: PosSaleRecord, documentId: string): Promise<StepOutcome> => {
     calls.push(name)
     const q = queues[step]
     if (q === "throw") throw new Error("boom")
     const next = (q as StepOutcome[] | undefined)?.shift()
-    return next ?? { ok: true, id: name + "-id" }
+    return next ?? { ok: true, id: documentId }
   }
   const p: PosSalePorts = {
     createOrder: make("ORDER", "order"),
@@ -109,7 +121,9 @@ describe("pos-sale engine", () => {
     const r = await createPosSaleEngine(s, p).run("o", "key-12345", H)
     expect(r).toMatchObject({ kind: "RETRYABLE", step: "PAYMENT", code: "TRANSIENT" })
     expect(calls).not.toContain("compensate")
-    expect(s.rows.get("key-12345")!.salesInvoiceId).toBe("invoice-id")
+    const sale = s.rows.get("key-12345")!
+    // The invoice id is the one derived from the sale and the step, not a port-chosen id.
+    expect(sale.salesInvoiceId).toBe(posSaleDocumentId(sale.id, "INVOICE"))
   })
 
   it("a terminal failure compensates once and the sale stays compensated", async () => {
@@ -145,5 +159,19 @@ describe("pos-sale engine", () => {
     const r = await createPosSaleEngine(s, p).run("o", "key-12345", H)
     expect(r.kind).toBe("IN_PROGRESS")
     expect(calls).toEqual([])
+  })
+
+  it("recovers a step whose recording was lost, without reversing the document it posted (#1557)", async () => {
+    const s = new MemStore()
+    const { p, calls } = ports()
+    const e = createPosSaleEngine(s, p)
+    s.failRecordOnce = true
+    const r = await e.run("o", "key-lost-1", H, 1)
+    // The step posted, the recording failed, and the engine read the id back from the ledger and recorded it
+    // rather than compensating a document that is already correct.
+    expect(r.kind).toBe("PROGRESS")
+    expect(calls).toEqual(["order"])
+    const sale = [...s.rows.values()][0]!
+    expect(sale.salesOrderId).toBe(posSaleDocumentId(sale.id, "ORDER"))
   })
 })

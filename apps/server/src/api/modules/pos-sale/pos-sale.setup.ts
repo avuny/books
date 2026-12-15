@@ -89,6 +89,14 @@ export async function ensureWalkInCustomer(db: DB | Tx, orgId: string): Promise<
     partyId = await find()
     if (!partyId) throw new Error("WALK_IN_CUSTOMER_UNAVAILABLE")
   }
-  await db.insert(partyRoles).values({ orgId, partyId, role: "CUSTOMER", isActive: true }).onConflictDoNothing()
+  // The role is only written when the party does not already carry it (#1549): one round trip, not two,
+  // on the common path, because this runs on every quick sale.
+  const [withRole] = await db
+    .select({ roleId: partyRoles.id })
+    .from(partyRoles)
+    .where(and(eq(partyRoles.orgId, orgId), eq(partyRoles.partyId, partyId), eq(partyRoles.role, "CUSTOMER")))
+  if (!withRole) {
+    await db.insert(partyRoles).values({ orgId, partyId, role: "CUSTOMER", isActive: true }).onConflictDoNothing()
+  }
   return partyId
 }

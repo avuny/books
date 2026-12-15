@@ -91,7 +91,7 @@ export function createCustomerPaymentService(deps: CustomerPaymentServiceDeps) {
       actorId: string,
       orgId: string,
       input: CreateCustomerPaymentInput,
-      opts?: { skipQuota?: boolean }
+      opts?: { skipQuota?: boolean; id?: string }
     ): Promise<Result<CustomerPaymentDto, Code>> {
       if (!(await can(actorId, P.CREATE, orgId))) return forbidden()
       const customer = await deps.customers.assertActiveCustomer(orgId, input.partyId)
@@ -115,6 +115,7 @@ export function createCustomerPaymentService(deps: CustomerPaymentServiceDeps) {
           const inserted = await repo.insertAggregate(
             orgId,
             {
+              ...(opts?.id ? { id: opts.id } : {}),
               number: formatCustomerPaymentNumber((await repo.maxNumberSuffix(orgId, t)) + 1),
               partyId: input.partyId,
               paymentDate: input.paymentDate,
