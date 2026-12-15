@@ -85,8 +85,13 @@ test.describe("#1555 session expiry in the item wizard", () => {
 
     await expireSession(page, context)
 
-    // An in-form action that needs the session: the category picker reads its options from the API.
-    await page.getByLabel(t("fields.category.label")).click()
+    // An in-form action that needs the session, and cannot be answered from the cache the dialog
+    // already filled before the expiry: typing in the category picker is a new server search, so it
+    // is a real request. Clicking alone is not - the options were already loaded, which is why the
+    // first run of this journey saw no notice at all.
+    const category = page.getByLabel(t("fields.category.label"))
+    await category.click()
+    await category.fill("Expense")
 
     await expect(sessionNotice(page)).toHaveCount(1, { timeout: 15_000 })
     await expect(name).toHaveValue("Expired session keeps this name")
