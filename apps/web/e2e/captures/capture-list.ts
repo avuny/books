@@ -316,8 +316,8 @@ export const EXTRA_CAPTURES = {
   // naming the step mid-loop, the finished sale, and an abandoned sale still listed as PROCESSING with the
   // screen offering to resume it. One deliberate picture each, not a matrix.
   posSaleStep: { screen: "pos-sale-step", combos: ONE_COMBO },
-  posSaleFinished: { screen: "pos-sale-finished", combos: ONE_COMBO },
   posSaleAbandoned: { screen: "pos-sale-abandoned", combos: ONE_COMBO },
+  posSaleHistory: { screen: "pos-sale-history", combos: ONE_COMBO },
   // #1425 (#1477): the draft leave-request and expense-claim details,
   // seeded DRAFT so the header Submit/Cancel actions are in the picture.
   leaveRequestDetailDraft: {
