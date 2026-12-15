@@ -147,7 +147,22 @@
       "read_absence": "عرض تقرير الغياب",
       "read_leave_liability": "عرض تقرير التزام الإجازات",
       "read_payroll_cost": "عرض تقرير تكلفة الرواتب",
-      "read_certificates": "عرض تقرير الشهادات"
+      "read_certificates": "عرض تقرير الشهادات",
+      "list": "عرض القائمة",
+      "block": "حظر",
+      "change_barcode": "تغيير الباركود",
+      "change_status": "تغيير الحالة",
+      "close_short": "إغلاق بعجز",
+      "dispatch": "إرسال",
+      "hire": "توظيف",
+      "migrate_units": "ترحيل الوحدات",
+      "move": "نقل",
+      "read_financial": "عرض البيانات المالية",
+      "receive": "استلام",
+      "record_outcome": "تسجيل النتيجة",
+      "return": "إرجاع",
+      "review": "مراجعة",
+      "withdraw_consent": "سحب الموافقة"
     },
     "effects": {
       "allow": "السماح",
