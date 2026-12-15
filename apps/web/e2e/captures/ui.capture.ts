@@ -27,7 +27,10 @@ import { seedPerformanceDialogs } from "../support/performance.ts"
 import { seedRoleForDialog } from "../support/role.ts"
 import { seedCompletedPosSale } from "../support/pos.ts"
 import { seedDraftInvoice } from "../support/sales.ts"
-import { seedWorkspaceApplication } from "../support/workspace.ts"
+import {
+  seedSecondWorkspaceApplication,
+  seedWorkspaceApplication,
+} from "../support/workspace.ts"
 import {
   expectCaptureSettled,
   expectScreenRendered,
@@ -282,13 +285,25 @@ function buildScreens(
 ): CaptureScreen[] {
   const selected = SCREENS.filter((screen) => slugs.includes(screen.slug)).map(
     (screen): CaptureScreen =>
-      screen.slug === "workspace"
+      screen.slug === "workspace" || screen.slug === "application"
         ? { ...screen, orgId: base.populated.id }
         : screen
   )
-  if (!inventory) return selected
+  // #1435: the assigned state is shot on the populated organization above; this is the fresh one,
+  // where the same screen has nothing to show and says so.
+  const withApplicationStates = slugs.includes("application")
+    ? [
+        ...selected,
+        {
+          slug: EXTRA_CAPTURES.applicationNotAssigned.screen,
+          path: () => `/organization/${base.organization.id}/settings/application`,
+          ready: "h1",
+        },
+      ]
+    : selected
+  if (!inventory) return withApplicationStates
   return [
-    ...selected,
+    ...withApplicationStates,
     {
       slug: EXTRA_CAPTURES.inventoryAdjustmentDetails.screen,
       path: () =>
@@ -1342,6 +1357,9 @@ async function captureRoleDialogs(
   // run of this group photographed the empty state, which is a real state but not the change.
   const { api, account, populated } = base
   const seed = await seedRoleForDialog(api, account, populated.id)
+  // #735 item 9: a second assigned application, so the rows are grouped under their application
+  // rather than listed flat.
+  seedSecondWorkspaceApplication(populated.id)
   const step = STEP_TIMEOUT_MS
   const dialogs = [
     {
@@ -1784,6 +1802,172 @@ test("capture the tenant app: performance review create dialog", async () => {
   const base = await arrangeBase()
   const browser = await chromium.launch()
   await capturePerformanceReviewCreateDialog(browser, base)
+  await browser.close()
+  await base.api.dispose()
+})
+
+/**
+ * #1554: the create paths on the credit-note and customer-payment lists and the
+ * paid-invoice credit reason. Two posted invoices are seeded through the real
+ * API - one still owed, one paid in full through a posted customer payment -
+ * so each picker shot is only taken once the owed invoice is a visible option
+ * and the paid one is not offered, and the detail shot only once the disabled
+ * credit action and its stated reason are on the page. A picker that offered
+ * the paid invoice, or a detail that hid the action, fails here instead of
+ * photographing the bug.
+ */
+async function captureSalesCreditCreatePaths(
+  browser: import("@playwright/test").Browser,
+  base: Base
+) {
+  const { api, account, organization } = base
+  const orgId = organization.id
+  const headers = { authorization: `Bearer ${account.accessToken}` }
+  const post = async (path: string, data: unknown = {}) => {
+    const res = await api.post(`${API_URL}${path}`, { headers, data })
+    if (!res.ok())
+      throw new Error(
+        `capture seed ${path}: ${res.status()} ${await res.text()}`
+      )
+    return (await res.json()).data
+  }
+  const owed = await seedDraftInvoice(api, account, orgId)
+  await post(
+    `/api/salesInvoice/organizations/${orgId}/sales-invoices/${owed.invoiceId}/post`
+  )
+  const paid = await seedDraftInvoice(api, account, orgId)
+  await post(
+    `/api/salesInvoice/organizations/${orgId}/sales-invoices/${paid.invoiceId}/post`
+  )
+  const paidInvoice = await (
+    await api.get(
+      `${API_URL}/api/salesInvoice/organizations/${orgId}/sales-invoices/${paid.invoiceId}`,
+      { headers }
+    )
+  )
+    .json()
+    .then((body) => body.data)
+  const payment = await post(
+    `/api/customerPayment/organizations/${orgId}/customer-payments`,
+    {
+      partyId: paidInvoice.partyId,
+      paymentDate: new Date().toISOString().slice(0, 10),
+      method: "cash",
+      allocations: [
+        {
+          salesInvoiceId: paid.invoiceId,
+          amountMinor: paidInvoice.outstandingAmount,
+        },
+      ],
+    }
+  )
+  await post(
+    `/api/customerPayment/organizations/${orgId}/customer-payments/${payment.id}/post`
+  )
+  const step = STEP_TIMEOUT_MS
+  const pickers = [
+    {
+      extra: EXTRA_CAPTURES.salesCreditNoteInvoicePicker,
+      namespace: "sales-credit-note",
+      path: `/organization/${orgId}/sales-credit-notes`,
+    },
+    {
+      extra: EXTRA_CAPTURES.customerPaymentInvoicePicker,
+      namespace: "customer-payment",
+      path: `/organization/${orgId}/customer-payments`,
+    },
+  ] as const
+  for (const locale of LOCALES) {
+    for (const scheme of SCHEMES) {
+      for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
+        const where = `${locale} ${scheme} ${viewportName}`
+        const context = await browser.newContext({
+          viewport,
+          colorScheme: scheme,
+          reducedMotion: "reduce",
+          locale: locale === "ar" ? "ar" : "en-US",
+        })
+        await context.addInitScript(
+          ({ token, lng }) => {
+            localStorage.setItem("accessToken", token)
+            localStorage.setItem("i18nextLng", lng)
+          },
+          { token: account.accessToken, lng: locale }
+        )
+        const page = await context.newPage()
+        const shoot = async (screen: string) => {
+          await page.waitForTimeout(400)
+          const file = `${locale}-${scheme}-${viewportName}-${screen}.png`
+          await page.screenshot({ path: resolve(OUT, file) })
+          const { size } = await stat(resolve(OUT, file))
+          shots.push({
+            file,
+            screen,
+            locale,
+            scheme,
+            viewport: viewportName,
+            bytes: size,
+          })
+          console.log(`captured ${where} ${screen} (${size} bytes)`)
+        }
+        for (const { extra, namespace, path } of pickers) {
+          const copyFor = copyLocale(namespace, locale)
+          console.log(`sales credit create paths ${where}: ${extra.screen}`)
+          await page.goto(`${WEB_URL}${path}`, { waitUntil: "load" })
+          await page
+            .getByRole("button", {
+              name: copyFor("ui.dialog.open"),
+              exact: true,
+            })
+            .first()
+            .click({ timeout: step })
+          const dialog = page.getByRole("dialog")
+          await expect(dialog).toBeVisible({ timeout: step })
+          await expect(
+            dialog
+              .getByText(copyFor("ui.pick.description"), { exact: true })
+              .first()
+          ).toBeVisible({ timeout: step })
+          await expect(
+            dialog.getByText(owed.invoiceNumber).first()
+          ).toBeVisible({
+            timeout: step,
+          })
+          await expect(dialog.getByText(paid.invoiceNumber)).toHaveCount(0)
+          await shoot(extra.screen)
+        }
+        const creditCopy = copyLocale("sales-credit-note", locale)
+        console.log(
+          `sales credit create paths ${where}: ${EXTRA_CAPTURES.salesInvoiceDetailPaid.screen}`
+        )
+        await page.goto(
+          `${WEB_URL}/organization/${orgId}/sales-invoices/${paid.invoiceId}`,
+          { waitUntil: "load" }
+        )
+        await expect(
+          page
+            .getByText(creditCopy("ui.dialog.paidReason"), { exact: true })
+            .first()
+        ).toBeVisible({ timeout: step })
+        await expect(
+          page.getByRole("button", {
+            name: creditCopy("ui.dialog.open"),
+            exact: true,
+          })
+        ).toBeDisabled({ timeout: step })
+        await shoot(EXTRA_CAPTURES.salesInvoiceDetailPaid.screen)
+        await context.close()
+      }
+    }
+  }
+}
+
+test("capture the tenant app: sales credit create paths", async () => {
+  test.setTimeout(GROUP_TIMEOUT_MS)
+  await mkdir(OUT, { recursive: true })
+  const base = await arrangeBase()
+  const browser = await chromium.launch()
+  await captureSalesCreditCreatePaths(browser, base)
   await browser.close()
   await base.api.dispose()
 })

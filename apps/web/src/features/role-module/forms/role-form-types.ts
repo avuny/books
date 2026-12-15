@@ -18,6 +18,12 @@ export type RoleModeRowOption = {
   id: string
   label: string
   isDefault: boolean
+  /** The application that offers the mode; the role editor groups rows by it (#735 item 9). */
+  applicationKey: string
+  /** The application's name in both locales, null when the catalog row did not carry one. */
+  applicationLabel: { en: string; ar: string } | null
+  versionNumber: number | null
+  order: number
   /** Stored grants on a retired mode stay valid but cannot be newly granted. */
   retired: boolean
 }

@@ -55,6 +55,18 @@ export const SCREENS: CaptureScreen[] = [
     path: ({ orgId }) => `/organization/${orgId}/sales-invoices`,
     ready: "h1",
   },
+  // #1554: both lists gained a create path (an invoice picker) and an empty-state
+  // table shell; neither screen was photographed before, so the change had no pixels.
+  {
+    slug: "sales-credit-notes",
+    path: ({ orgId }) => `/organization/${orgId}/sales-credit-notes`,
+    ready: "h1",
+  },
+  {
+    slug: "customer-payments",
+    path: ({ orgId }) => `/organization/${orgId}/customer-payments`,
+    ready: "h1",
+  },
   // Both module screens. `modules` is where a module is switched off, and the refusal is the thing
   // a reviewer has to see when an entitlement rule changes; `features` is the per-feature switches
   // beside it. One did not replace the other: both routes exist.
@@ -66,6 +78,15 @@ export const SCREENS: CaptureScreen[] = [
   {
     slug: "features",
     path: ({ orgId }) => `/organization/${orgId}/settings/features`,
+    ready: "h1",
+  },
+  // #1435: the tenant's read of the application it is assigned. Shot on the populated organization
+  // (see `buildScreens`), because the assigned state is what this screen exists to show; the fresh
+  // organization's "nothing assigned yet" message is the paired `application-not-assigned` capture,
+  // and both states are the point of the change rather than one of them being a corner case.
+  {
+    slug: "application",
+    path: ({ orgId }) => `/organization/${orgId}/settings/application`,
     ready: "h1",
   },
 
@@ -221,7 +242,7 @@ export const ONE_COMBO: Combo[] = [
  */
 export const GROUP_SCREENS = {
   shell: ["dashboard", "items", "workspace", "sales-invoices"],
-  settings: ["modules", "features"],
+  settings: ["modules", "features", "application"],
   masterData: [
     "units",
     "unit-collections",
@@ -233,6 +254,8 @@ export const GROUP_SCREENS = {
   documents: [
     "purchase-orders",
     "sales-orders",
+    "sales-credit-notes",
+    "customer-payments",
     "boms",
     "boms-new",
     "assembly-orders",
@@ -328,9 +351,30 @@ export const EXTRA_CAPTURES = {
     screen: "performance-review-create-dialog",
     combos: ALL_COMBOS,
   },
+  // #1554: the invoice picker opened from each list (posted invoice with money
+  // owed visible, fully paid one not offered) and the paid invoice detail with
+  // its disabled credit action and stated reason.
+  salesCreditNoteInvoicePicker: {
+    screen: "sales-credit-note-invoice-picker",
+    combos: ALL_COMBOS,
+  },
+  customerPaymentInvoicePicker: {
+    screen: "customer-payment-invoice-picker",
+    combos: ALL_COMBOS,
+  },
+  salesInvoiceDetailPaid: {
+    screen: "sales-invoice-detail-paid",
+    combos: ALL_COMBOS,
+  },
   dashboardOwner: { screen: "dashboard-owner", combos: DESKTOP_COMBOS },
   dashboardViewer: { screen: "dashboard-viewer", combos: DESKTOP_COMBOS },
   modulesBlocked: { screen: "modules-blocked", combos: ONE_COMBO },
+  // #1435: the same screen on an organization with nothing assigned, so the message a tenant reads
+  // when no application reaches it is a picture rather than a description.
+  applicationNotAssigned: {
+    screen: "application-not-assigned",
+    combos: ALL_COMBOS,
+  },
   moduleLockedDeepLink: {
     screen: "module-locked-deep-link",
     combos: ONE_COMBO,

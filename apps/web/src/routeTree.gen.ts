@@ -71,6 +71,7 @@ import { Route as OrganizationOrgIdSalesOrdersIndexRouteImport } from './routes/
 import { Route as OrganizationOrgIdSalesOrdersOrderIdRouteImport } from './routes/organization/$orgId/sales-orders/$orderId'
 import { Route as OrganizationOrgIdSalesOrdersNewRouteImport } from './routes/organization/$orgId/sales-orders/new'
 import { Route as OrganizationOrgIdSettingsIndexRouteImport } from './routes/organization/$orgId/settings/index'
+import { Route as OrganizationOrgIdSettingsApplicationRouteImport } from './routes/organization/$orgId/settings/application'
 import { Route as OrganizationOrgIdSettingsBillingRouteImport } from './routes/organization/$orgId/settings/billing'
 import { Route as OrganizationOrgIdSettingsFeaturesRouteImport } from './routes/organization/$orgId/settings/features'
 import { Route as OrganizationOrgIdSettingsModulesRouteImport } from './routes/organization/$orgId/settings/modules'
@@ -505,6 +506,12 @@ const OrganizationOrgIdSettingsIndexRoute =
   OrganizationOrgIdSettingsIndexRouteImport.update({
     id: '/',
     path: '/',
+    getParentRoute: () => OrganizationOrgIdSettingsRouteRoute,
+  } as any)
+const OrganizationOrgIdSettingsApplicationRoute =
+  OrganizationOrgIdSettingsApplicationRouteImport.update({
+    id: '/application',
+    path: '/application',
     getParentRoute: () => OrganizationOrgIdSettingsRouteRoute,
   } as any)
 const OrganizationOrgIdSettingsBillingRoute =
@@ -1041,6 +1048,7 @@ export interface FileRoutesByFullPath {
   '/organization/$orgId/sales-invoices/reports': typeof OrganizationOrgIdSalesInvoicesReportsRoute
   '/organization/$orgId/sales-orders/$orderId': typeof OrganizationOrgIdSalesOrdersOrderIdRoute
   '/organization/$orgId/sales-orders/new': typeof OrganizationOrgIdSalesOrdersNewRoute
+  '/organization/$orgId/settings/application': typeof OrganizationOrgIdSettingsApplicationRoute
   '/organization/$orgId/settings/billing': typeof OrganizationOrgIdSettingsBillingRoute
   '/organization/$orgId/settings/features': typeof OrganizationOrgIdSettingsFeaturesRoute
   '/organization/$orgId/settings/modules': typeof OrganizationOrgIdSettingsModulesRoute
@@ -1180,6 +1188,7 @@ export interface FileRoutesByTo {
   '/organization/$orgId/sales-invoices/reports': typeof OrganizationOrgIdSalesInvoicesReportsRoute
   '/organization/$orgId/sales-orders/$orderId': typeof OrganizationOrgIdSalesOrdersOrderIdRoute
   '/organization/$orgId/sales-orders/new': typeof OrganizationOrgIdSalesOrdersNewRoute
+  '/organization/$orgId/settings/application': typeof OrganizationOrgIdSettingsApplicationRoute
   '/organization/$orgId/settings/billing': typeof OrganizationOrgIdSettingsBillingRoute
   '/organization/$orgId/settings/features': typeof OrganizationOrgIdSettingsFeaturesRoute
   '/organization/$orgId/settings/modules': typeof OrganizationOrgIdSettingsModulesRoute
@@ -1326,6 +1335,7 @@ export interface FileRoutesById {
   '/organization/$orgId/sales-invoices/reports': typeof OrganizationOrgIdSalesInvoicesReportsRoute
   '/organization/$orgId/sales-orders/$orderId': typeof OrganizationOrgIdSalesOrdersOrderIdRoute
   '/organization/$orgId/sales-orders/new': typeof OrganizationOrgIdSalesOrdersNewRoute
+  '/organization/$orgId/settings/application': typeof OrganizationOrgIdSettingsApplicationRoute
   '/organization/$orgId/settings/billing': typeof OrganizationOrgIdSettingsBillingRoute
   '/organization/$orgId/settings/features': typeof OrganizationOrgIdSettingsFeaturesRoute
   '/organization/$orgId/settings/modules': typeof OrganizationOrgIdSettingsModulesRoute
@@ -1473,6 +1483,7 @@ export interface FileRouteTypes {
     | '/organization/$orgId/sales-invoices/reports'
     | '/organization/$orgId/sales-orders/$orderId'
     | '/organization/$orgId/sales-orders/new'
+    | '/organization/$orgId/settings/application'
     | '/organization/$orgId/settings/billing'
     | '/organization/$orgId/settings/features'
     | '/organization/$orgId/settings/modules'
@@ -1612,6 +1623,7 @@ export interface FileRouteTypes {
     | '/organization/$orgId/sales-invoices/reports'
     | '/organization/$orgId/sales-orders/$orderId'
     | '/organization/$orgId/sales-orders/new'
+    | '/organization/$orgId/settings/application'
     | '/organization/$orgId/settings/billing'
     | '/organization/$orgId/settings/features'
     | '/organization/$orgId/settings/modules'
@@ -1757,6 +1769,7 @@ export interface FileRouteTypes {
     | '/organization/$orgId/sales-invoices/reports'
     | '/organization/$orgId/sales-orders/$orderId'
     | '/organization/$orgId/sales-orders/new'
+    | '/organization/$orgId/settings/application'
     | '/organization/$orgId/settings/billing'
     | '/organization/$orgId/settings/features'
     | '/organization/$orgId/settings/modules'
@@ -2300,6 +2313,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/organization/$orgId/settings/'
       preLoaderRoute: typeof OrganizationOrgIdSettingsIndexRouteImport
+      parentRoute: typeof OrganizationOrgIdSettingsRouteRoute
+    }
+    '/organization/$orgId/settings/application': {
+      id: '/organization/$orgId/settings/application'
+      path: '/application'
+      fullPath: '/organization/$orgId/settings/application'
+      preLoaderRoute: typeof OrganizationOrgIdSettingsApplicationRouteImport
       parentRoute: typeof OrganizationOrgIdSettingsRouteRoute
     }
     '/organization/$orgId/settings/billing': {
@@ -2904,6 +2924,7 @@ const InvitationsRouteRouteWithChildren =
   InvitationsRouteRoute._addFileChildren(InvitationsRouteRouteChildren)
 
 interface OrganizationOrgIdSettingsRouteRouteChildren {
+  OrganizationOrgIdSettingsApplicationRoute: typeof OrganizationOrgIdSettingsApplicationRoute
   OrganizationOrgIdSettingsBillingRoute: typeof OrganizationOrgIdSettingsBillingRoute
   OrganizationOrgIdSettingsFeaturesRoute: typeof OrganizationOrgIdSettingsFeaturesRoute
   OrganizationOrgIdSettingsModulesRoute: typeof OrganizationOrgIdSettingsModulesRoute
@@ -2912,6 +2933,8 @@ interface OrganizationOrgIdSettingsRouteRouteChildren {
 
 const OrganizationOrgIdSettingsRouteRouteChildren: OrganizationOrgIdSettingsRouteRouteChildren =
   {
+    OrganizationOrgIdSettingsApplicationRoute:
+      OrganizationOrgIdSettingsApplicationRoute,
     OrganizationOrgIdSettingsBillingRoute:
       OrganizationOrgIdSettingsBillingRoute,
     OrganizationOrgIdSettingsFeaturesRoute:

@@ -1,11 +1,19 @@
 import { afterEach, beforeAll, describe, expect, it } from "vitest"
 import { eq } from "drizzle-orm"
 import {
+  businessApplicationModes,
+  businessApplicationVersionModes,
+  businessApplicationVersions,
+  businessApplications,
+  organizationBusinessApplications,
   organizationEntitlements,
   plans,
   platformSettings,
+  publishedApplicationForMode,
   subscriptions,
+  type AssignmentTx,
 } from "@avuny/db"
+import { MODE_IDS } from "@avuny/contracts"
 import { NEW_ORG_DEFAULTS_SETTING_KEY } from "@avuny/entitlements"
 import {
   createOrganization,
@@ -33,6 +41,12 @@ import {
 describe("organization creation consumes the new-organization defaults (integration, #1089)", { timeout: 120_000 }, () => {
   let t: TestApp
   let db: typeof import("../../db.js").db
+  /**
+   * Fixtures this file creates (application, mode, version); removed in dependency order after every
+   * test. Leftovers would matter: `publishedApplicationForMode` picks the newest published version
+   * carrying a mode, so a stale fixture would make the assertion on the application id flaky.
+   */
+  const fixtures: { app: string; mode: string; version: string }[] = []
 
   beforeAll(async () => {
     t = await createTestApp()
@@ -41,6 +55,19 @@ describe("organization creation consumes the new-organization defaults (integrat
 
   afterEach(async () => {
     await db.delete(platformSettings).where(eq(platformSettings.key, NEW_ORG_DEFAULTS_SETTING_KEY))
+    for (const f of fixtures.splice(0)) {
+      await db
+        .delete(organizationBusinessApplications)
+        .where(eq(organizationBusinessApplications.applicationId, f.app))
+      await db
+        .delete(businessApplicationVersionModes)
+        .where(eq(businessApplicationVersionModes.versionId, f.version))
+      await db
+        .delete(businessApplicationVersions)
+        .where(eq(businessApplicationVersions.id, f.version))
+      await db.delete(businessApplicationModes).where(eq(businessApplicationModes.id, f.mode))
+      await db.delete(businessApplications).where(eq(businessApplications.id, f.app))
+    }
   })
 
   const setDefaults = async (value: {
@@ -52,6 +79,52 @@ describe("organization creation consumes the new-organization defaults (integrat
       .insert(platformSettings)
       .values({ key: NEW_ORG_DEFAULTS_SETTING_KEY, value })
       .onConflictDoUpdate({ target: platformSettings.key, set: { value } })
+  }
+
+  const assignmentsOf = (orgId: string) =>
+    db
+      .select()
+      .from(organizationBusinessApplications)
+      .where(eq(organizationBusinessApplications.organizationId, orgId))
+
+  /**
+   * A published application version carrying one real mode, created here rather than assumed: the
+   * integration database seeds no business-application catalog, so a test that read one would fail
+   * for a reason that has nothing to do with organization creation. The mode key is a real
+   * `MODE_IDS` entry, because that is what the configured default holds.
+   */
+  const publishMode = async () => {
+    const suffix = Math.random().toString(36).slice(2, 10)
+    const [app] = await db
+      .insert(businessApplications)
+      .values({
+        key: `it-${suffix}`,
+        labelEn: "IT application",
+        labelAr: "IT application",
+        descriptionEn: "fixture",
+        descriptionAr: "fixture",
+        icon: "box",
+        status: "active",
+      })
+      .returning({ id: businessApplications.id })
+    const [mode] = await db
+      .insert(businessApplicationModes)
+      .values({ applicationId: app!.id, key: MODE_IDS[0] })
+      .returning({ id: businessApplicationModes.id })
+    const [version] = await db
+      .insert(businessApplicationVersions)
+      .values({ applicationId: app!.id, versionNumber: 1, status: "published" })
+      .returning({ id: businessApplicationVersions.id })
+    await db.insert(businessApplicationVersionModes).values({
+      versionId: version!.id,
+      modeId: mode!.id,
+      labelEn: "Mode",
+      labelAr: "Mode",
+      icon: "box",
+      sortOrder: 1,
+    })
+    fixtures.push({ app: app!.id, mode: mode!.id, version: version!.id })
+    return { modeId: MODE_IDS[0] as string, applicationId: app!.id, versionId: version!.id }
   }
 
   const planId = async (code: string) => {
@@ -173,5 +246,57 @@ describe("organization creation consumes the new-organization defaults (integrat
       "an owner who used their trial does not get the configured plan for free"
     ).toHaveLength(0)
     expect(await snapshotOf(second.id), "the fallback path still owes the second organization a snapshot").toBeDefined()
+  })
+
+  it("assigns the configured default mode as the organization's first assignment (#1526)", async () => {
+    const { modeId, applicationId, versionId } = await publishMode()
+    await setDefaults({ defaultPlanCode: "pro", trialDays: 14, defaultAppMode: modeId })
+    const owner = await createUser(t.app)
+    const org = await createOrganization(owner)
+
+    const rows = await assignmentsOf(org.id)
+    expect(rows, "exactly one assignment, the configured default").toHaveLength(1)
+    const row = rows[0]!
+    expect(row.source, "the configured default wrote it, not an admin and not the backfill").toBe("creation")
+    expect(row.isPrimary, "a first assignment is the primary one").toBe(true)
+    expect(row.status).toBe("active")
+    expect(row.assignedBy, "no platform admin made this decision").toBeNull()
+    expect(row.applicationId, "the application the configured mode belongs to").toBe(applicationId)
+    expect(row.pinnedVersionId, "pinned to the published version that carries it").toBe(versionId)
+  })
+
+  it("starts with no assignment when the default mode is null, which is the shipped default", async () => {
+    await setDefaults({ defaultPlanCode: "pro", trialDays: 14, defaultAppMode: null })
+    const owner = await createUser(t.app)
+    const org = await createOrganization(owner)
+
+    expect(
+      await assignmentsOf(org.id),
+      "a null mode means the organization starts with none, and that must stay a no-op"
+    ).toHaveLength(0)
+  })
+
+  it("keeps each organization's assignment to itself", async () => {
+    const { modeId } = await publishMode()
+    await setDefaults({ defaultPlanCode: "pro", trialDays: 14, defaultAppMode: modeId })
+    const first = await createOrganization(await createUser(t.app))
+    const second = await createOrganization(await createUser(t.app))
+
+    const firstRows = await assignmentsOf(first.id)
+    const secondRows = await assignmentsOf(second.id)
+    expect(firstRows).toHaveLength(1)
+    expect(secondRows).toHaveLength(1)
+    expect(firstRows[0]!.organizationId).toBe(first.id)
+    expect(secondRows[0]!.organizationId).toBe(second.id)
+  })
+
+  it("refuses a mode no published version carries, rather than guessing one", async () => {
+    // Creation skips this case rather than failing a signup, so the refusal itself is proved here,
+    // on the shared helper, where the reason is visible.
+    const result = await publishedApplicationForMode(
+      db as unknown as AssignmentTx,
+      "no-mode-carries-this-key"
+    )
+    expect(result).toEqual({ ok: false, reason: "MODE_NOT_PUBLISHED" })
   })
 })

@@ -108,5 +108,8 @@
       "title": "Access refused",
       "description": "You do not have permission to view this."
     }
+  },
+  "session": {
+    "expired": "Your session has expired. Sign in again and your work will still be here."
   }
 }

@@ -1,6 +1,29 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 import { and, eq, isNull } from "drizzle-orm"
-import { accounts, inventoryItems, items, journalEntryLines, taxCodes, taxLines, units, warehouseLocations } from "@avuny/db"
+import {
+  accounts,
+  inventoryItems,
+  items,
+  journalEntryLines,
+  purchaseReceipts,
+  purchaseReturnLines,
+  purchaseReturns,
+  supplierCreditNoteAllocations,
+  supplierCreditNoteLines,
+  supplierCreditNotes,
+  taxCodes,
+  taxLines,
+  units,
+  vendorBills,
+  warehouseLocations,
+} from "@avuny/db"
+import {
+  createSupplierCreditNoteRepository,
+  pendingSupplierCreditSelect,
+  supplierCreditNoteAllocationSelect,
+  supplierCreditNoteDetailLineSelect,
+  supplierCreditNoteHeadSelect,
+} from "./supplier-credit-note.repository.js"
 import { createTestApp, createUserWithOrganization, expectOk, type TestApp } from "../../test-support/index.js"
 
 /**
@@ -347,4 +370,76 @@ describe("supplier credit note (integration)", { timeout: 120_000 }, () => {
     expect(detail.success && detail.data).toMatchObject({ status: "POSTED", allocatedAmount: "400" })
     expect(detail.success && detail.data.allocations.length).toBe(1)
   })
+  it("#1062: joined document numbers keep their own table's value, and the SQL carries the aliases", async () => {
+    const a = await arrange("fifo")
+    const bill = await a.billAll()
+    const ret = await a.postedBilledReturn("4")
+    const id = await a.draftNote(ret.returnLineId, bill.billLineId, "4", "400")
+
+    // Every joined number is a value no other joined row shares, so a collapsed
+    // column cannot hide behind an equal value.
+    await db.update(supplierCreditNotes).set({ number: "SCN-000101" }).where(eq(supplierCreditNotes.id, id))
+    await db.update(purchaseReceipts).set({ number: "PR-000202" }).where(eq(purchaseReceipts.id, a.receiptId))
+    await db.update(purchaseReturns).set({ number: "PRT-000303" }).where(eq(purchaseReturns.id, ret.returnId))
+    await db.update(vendorBills).set({ number: "BILL-000404" }).where(eq(vendorBills.id, bill.billId))
+
+    const repo = createSupplierCreditNoteRepository({ db })
+    const detail = await repo.findDetail(a.org.id, id)
+    expect(detail).not.toBeNull()
+    expect(detail!.row.number).toBe("SCN-000101")
+    expect(detail!.row.purchaseReceiptNumber).toBe("PR-000202")
+    expect(detail!.lines).toHaveLength(1)
+    expect(detail!.lines[0]!.purchaseReturnNumber).toBe("PRT-000303")
+    expect(detail!.lines[0]!.vendorBillNumber).toBe("BILL-000404")
+    expect(detail!.lines[0]!.purchaseReturnNumber).not.toBe(detail!.lines[0]!.vendorBillNumber)
+
+    const listed = await repo.list(a.org.id, {})
+    expect(listed).toHaveLength(1)
+    expect(listed[0]!.row.number).toBe("SCN-000101")
+    expect(listed[0]!.row.purchaseReceiptNumber).toBe("PR-000202")
+
+    const pending = await repo.pendingCredits(a.org.id, {})
+    expect(pending).toHaveLength(1)
+    expect(pending[0]!.purchaseReturnNumber).toBe("PRT-000303")
+    expect(pending[0]!.purchaseReceiptNumber).toBe("PR-000202")
+    expect(pending[0]!.purchaseReturnNumber).not.toBe(pending[0]!.purchaseReceiptNumber)
+
+    // The regression test for the #1060 convention, per AGENTS.md: built from the
+    // repository's own select objects (not a copy), so removing an alias fails this.
+    // The mapped Drizzle path reads rows by position, so the value assertions above
+    // are shape coverage; this generated-SQL assertion is what pins the fix.
+    const aliasCases = [
+      {
+        sql: db.select(supplierCreditNoteDetailLineSelect).from(supplierCreditNoteLines).toSQL().sql,
+        aliases: ["item_name", "purchase_return_number", "vendor_bill_number"],
+      },
+      {
+        sql: db.select(supplierCreditNoteAllocationSelect).from(supplierCreditNoteAllocations).toSQL().sql,
+        aliases: ["vendor_bill_number"],
+      },
+      {
+        sql: db.select(supplierCreditNoteHeadSelect).from(supplierCreditNotes).toSQL().sql,
+        aliases: ["party_name", "purchase_receipt_number"],
+      },
+      {
+        sql: db.select(pendingSupplierCreditSelect).from(purchaseReturnLines).toSQL().sql,
+        aliases: [
+          "purchase_return_id",
+          "purchase_return_number",
+          "purchase_return_date",
+          "purchase_return_currency",
+          "party_id",
+          "party_name",
+          "purchase_receipt_id",
+          "purchase_receipt_number",
+          "returned_cost",
+          "credited_cost",
+        ],
+      },
+    ]
+    for (const { sql, aliases } of aliasCases) {
+      for (const alias of aliases) expect(sql).toContain(`as "${alias}"`)
+    }
+  })
+
 })

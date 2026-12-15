@@ -4,7 +4,16 @@
 
 ### Fixed
 
+- Purchasing: a goods receipt that cannot post because the organization's chart of accounts is not set up now says so, instead of "Posting the receipt failed. Nothing was changed. Please try again", which asked the user to retry a configuration problem forever (#1552).
+
+### Fixed
+
+- Sales orders: picking an item on a line now defaults the unit price from the item's **selling** price, not its cost, and leaves the field blank when the item has none, so a line no longer opens at cost and undercharges silently until someone retypes it (#1547).
+
+### Fixed
+
 - Assembly: the New bill of materials form labels every component and cost line control, and its unit and cost-type selects read "Select unit" / "Select cost type" instead of showing the field label where a value belongs, so a line no longer reads as three unlabelled boxes and a dropdown that was already answered (#1541).
+- Campaign form validation messages now render in the user's language (#1176, campaign module only): the 8 messages the create/edit campaign and add-recipient forms can surface are `validation.*` keys in the campaign locale files, in English and Arabic, instead of English literals and zod defaults. English wording is unchanged.
 - Business Applications P5 (#736) workspace resolution: modes resolve by their stable key, so an `access:mode` grant made in the role editor opens the workspace mode (it previously checked the mode row id and only wildcard/owner grants worked); retired modes are never offered; the multi-application union is deterministic (primary first, shared modes and destinations deduplicated); a fallback is reported when the primary default is unavailable even if no mode was requested; destinations and widgets honour catalog status, per-platform readiness (`platform=web|mobile` on `GET /organizations/{orgId}/workspace`) and required features; a plan-locked destination is shown locked with its module and cheapest including plan, mirroring navigation; a pinned version is verified published on read.
 
 ## [0.7.0] - 2026-12-14
@@ -43,6 +52,8 @@
 - Lead disable/re-enable and Sales-disabled flow verified: writes are rejected while CRM is disabled with data retained, re-enabling restores the exact prior state, and the full create → qualify → convert flow works with Sales disabled and creates no Sales document (unit tests pass; route integration tests are written and await a test database).
 
 ### Fixed
+
+- Supplier credit note selects no longer emit duplicate `number` output names (#1062): the detail-line, head and pending-credits selects in the supplier-credit-note repository joined tables that share a `number` column without explicit output names, so the generated SQL carried duplicate `number` labels that a consumer reading rows by label could not tell apart. Every joined column in those selects now carries an `.as("...")` alias, proved by a real-database integration test asserting distinct note/receipt/return/bill numbers plus the generated-SQL aliases, and a browser journey on the supplier-credit-notes list.
 
 - Onboarding, recruitment and performance refusals now read as sentences in English and Arabic (#1342): their server locale namespaces existed on disk but were never registered in the generated server i18n resources, so every refusal returned its raw `errors.<CODE>` key. The generator template also stops handing back a raw key for a missing translation — shared codes such as `ROLE_PERMISSION_DENIED` resolve from the role namespace, and anything still missing falls back to the error map's message — with a guard test deriving the namespace set from the locale directories on disk.
 - Checklist template names up to the declared 150 characters now insert (#1370): migration 0111 created the `ck_hr_checklist_template_name_en_len` / `_ar_len` checks at 120 while the contracts constant and schema declare 150, so a 121–150 character name passed API validation and failed on insert, and `drizzle-kit generate` emitted a spurious drop/re-add every migration author had to strip. A new migration (provisional 0114, agent-001 allocates at merge) widens both checks to `BETWEEN 1 AND 150`; no existing row can be rejected by widening.

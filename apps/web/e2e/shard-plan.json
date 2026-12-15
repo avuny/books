@@ -61,6 +61,7 @@
     "e2e/specs/hr-self-service.e2e.ts": 298.8,
     "e2e/specs/hr-training.e2e.ts": 100.5,
     "e2e/specs/inventory-adjustment-counted-quantity.e2e.ts": 30.6,
+    "e2e/specs/inventory-transfer.e2e.ts": 85.7,
     "e2e/specs/item-create-unit-required.e2e.ts": 87.3,
     "e2e/specs/item-quantity-format.e2e.ts": 22.0,
     "e2e/specs/items-first-run.e2e.ts": 143.7,
@@ -78,7 +79,9 @@
     "e2e/specs/sales-invoice-multi-delivery.e2e.ts": 63.1,
     "e2e/specs/sales-invoice.e2e.ts": 44.4,
     "e2e/specs/sales-order-tax.e2e.ts": 208.4,
+    "e2e/specs/supplier-credit-note.e2e.ts": 60.0,
     "e2e/specs/tax.e2e.ts": 195.6,
-    "e2e/specs/vendor-bill.e2e.ts": 29.1
+    "e2e/specs/vendor-bill.e2e.ts": 29.1,
+    "e2e/specs/session-expiry-item-wizard.e2e.ts": 25.0
   }
 }

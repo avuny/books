@@ -9,9 +9,11 @@ import {
   organizationBusinessApplications,
   type DB,
 } from "@avuny/db"
-import type {
-  BusinessApplicationMode,
-  BusinessApplicationSection,
+import {
+  BusinessApplicationAssignmentSourceSchema,
+  type BusinessApplicationAssignmentSource,
+  type BusinessApplicationMode,
+  type BusinessApplicationSection,
 } from "@avuny/contracts/business-application"
 
 /**
@@ -29,7 +31,7 @@ export interface AssignedApplicationRow {
   versionId: string
   versionNumber: number
   assignedAt: Date
-  source: "admin" | "backfill"
+  source: BusinessApplicationAssignmentSource
 }
 
 export function createAssignedApplicationRepository({ db }: { db: DB }) {
@@ -71,7 +73,12 @@ export function createAssignedApplicationRepository({ db }: { db: DB }) {
       return {
         ...row,
         versionNumber: row.versionNumber ?? 0,
-        source: row.source === "backfill" ? "backfill" : "admin",
+        // Report the stored origin rather than collapsing it to `admin`: a row created by the
+        // configured default (#1551) is not an administrator's choice, and a tenant screen that
+        // said so would be stating a false provenance. The parse is a guard, not a branch - the
+        // column's check constraint holds the same three values - so a value this contract cannot
+        // name fails here instead of being reported as something it is not.
+        source: BusinessApplicationAssignmentSourceSchema.parse(row.source),
       }
     },
 
