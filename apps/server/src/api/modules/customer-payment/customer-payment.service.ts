@@ -115,7 +115,7 @@ export function createCustomerPaymentService(deps: CustomerPaymentServiceDeps) {
           const inserted = await repo.insertAggregate(
             orgId,
             {
-              id: opts?.id,
+              ...(opts?.id ? { id: opts.id } : {}),
               number: formatCustomerPaymentNumber((await repo.maxNumberSuffix(orgId, t)) + 1),
               partyId: input.partyId,
               paymentDate: input.paymentDate,

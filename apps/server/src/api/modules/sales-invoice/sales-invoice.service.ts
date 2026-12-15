@@ -241,7 +241,11 @@ export function createSalesInvoiceService(deps: SalesInvoiceServiceDeps) {
       for (let i = 0; i < 5; i++) {
         const inserted = await repo.insertAggregate(
           orgId,
-          { ...values, id: opts.id, number: formatSalesInvoiceNumber((await repo.maxNumberSuffix(orgId, t)) + 1) },
+          {
+            ...values,
+            ...(opts.id ? { id: opts.id } : {}),
+            number: formatSalesInvoiceNumber((await repo.maxNumberSuffix(orgId, t)) + 1),
+          },
           lines,
           t
         )

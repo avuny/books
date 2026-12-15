@@ -132,7 +132,7 @@ export function createSalesDeliveryService(deps: SalesDeliveryServiceDeps) {
         const inserted = await repo.insertAggregate(
           orgId,
           {
-            id: opts?.id,
+            ...(opts?.id ? { id: opts.id } : {}),
             number: formatSalesDeliveryNumber((await repo.maxNumberSuffix(orgId)) + 1),
             salesOrderId,
             partyId: order.row.partyId,

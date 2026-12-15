@@ -304,9 +304,10 @@ export function createSalesOrderService(deps: SalesOrderServiceDeps) {
           const inserted = await repo.insertAggregate(
             orgId,
             {
-              // A quick sale fixes the document id before it creates the order, so a retry that lost the
-              // recording adopts this row instead of posting a second one (#1549 review).
-              id: opts?.id,
+              // A quick sale derives the document id from the sale and the step, so a retry that lost the
+              // recording adopts this row instead of posting a second one (#1549 review). Absent for every
+              // other caller, and then the column default mints the id exactly as before.
+              ...(opts?.id ? { id: opts.id } : {}),
               number,
               partyId: input.partyId,
               orderDate: input.orderDate,
