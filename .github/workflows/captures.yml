@@ -45,7 +45,14 @@ jobs:
       contains(github.event.pull_request.labels.*.name, 'ui-captures'))
     # Pinned (#1260): ubuntu-26.04 archives lack the font packages playwright install-deps needs.
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    # 75, not 45 (#1549): this job photographs the whole tenant app twice, head then base, so its cost
+    # is roughly double a single pass. At 19 screens the two passes plus setup crossed the old
+    # 45-minute cap during the base pass, and the cap killed the job before the upload step ran - the
+    # after set, which is the evidence a reviewer needs, never reached the artifact. The head pass alone
+    # measured 23.9 minutes on 4d3c7861e, so the cap leaves room for both passes and the upload. The
+    # base pass is `continue-on-error` for the same reason: a slow or broken before set must not cost
+    # the after set.
+    timeout-minutes: 75
     steps:
       # Full history: the coverage step below compares this pull request's routes against its base.
       - uses: actions/checkout@v4
