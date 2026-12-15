@@ -1,7 +1,7 @@
 import { expect, test } from "../fixtures.ts"
 import { createOrganization, setModule } from "../support/api.ts"
+import { call } from "../support/sales.ts"
 import { copy, copyLocale } from "../support/copy.ts"
-import { API_URL } from "../support/env.ts"
 
 const t = copy("item")
 // The notice the app raises from the HTTP layer when a refresh cannot succeed (#1555).
@@ -74,17 +74,33 @@ test.describe("#1555 session expiry in the item wizard", () => {
     const org = await createOrganization(context.request, account)
     await setModule(context.request, account, org.id, "inventory", true)
 
-    // A category has to exist before the wizard can reach its last step. It is created through the
-    // API while the session is alive: this journey is about the form after the expiry.
+    // Step 1 will not advance without a category and a unit collection (#1121), so both are
+    // seeded through the API while the session is still alive: this journey is about the form
+    // after the expiry, not about creating its fixtures through the dialog.
     const categoryName = `Expiry ${org.code}`
-    const created = await context.request.post(
-      `${API_URL}/api/itemCategory/organizations/${org.id}/item-categories`,
-      {
-        data: { name: categoryName },
-        headers: { authorization: `Bearer ${account.accessToken}` },
-      }
+    await call(
+      context.request,
+      account,
+      "POST",
+      `/itemCategory/organizations/${org.id}/item-categories`,
+      { name: categoryName }
     )
-    expect(created.ok()).toBeTruthy()
+
+    const tag = String(Date.now()).slice(-6)
+    const unit = await call<{ id: string }>(
+      context.request,
+      account,
+      "POST",
+      `/unit/organizations/${org.id}/units`,
+      { name: `Kilogram ${tag}`, symbol: `kg${tag}`.slice(0, 8), type: "count" }
+    )
+    const collection = await call<{ id: string; name: string }>(
+      context.request,
+      account,
+      "POST",
+      `/unitCollection/organizations/${org.id}/unit-collections`,
+      { baseUnitId: unit.id }
+    )
 
     await page.goto(`/organization/${org.id}/items`)
     await page
@@ -92,40 +108,56 @@ test.describe("#1555 session expiry in the item wizard", () => {
       .first()
       .click()
 
-    const name = page.getByLabel(t("fields.name.label"))
+    const dialog = page.getByRole("dialog")
+    const name = dialog.getByLabel(t("fields.name.label"))
     await expect(name).toBeVisible()
     await name.fill("Expired session keeps this name")
 
-    // Select the category while the session still works, and prove the selection landed: an earlier
-    // attempt clicked the option without checking, the form stayed on step 1, and the journey then
-    // failed looking for a submit button that was never rendered.
-    const category = page.getByLabel(t("fields.category.label"))
+    // Every picker is proved to have landed before the session goes away: two earlier attempts
+    // clicked an option without checking, the form stayed on step 1 for want of a required field,
+    // and the journey then failed looking for a control that was never rendered.
+    const category = dialog.getByPlaceholder(t("fields.category.placeholder"))
     await category.click()
     await page.getByRole("option", { name: categoryName }).click()
     await expect(category).toHaveValue(categoryName)
 
+    const unitCollection = dialog.getByPlaceholder(
+      t("fields.unitCollection.placeholder")
+    )
+    await unitCollection.click()
+    await page
+      .getByRole("option", { name: collection.name, exact: false })
+      .first()
+      .click()
+    await expect(unitCollection).toHaveValue(collection.name)
+
     await expireSession(page, context)
 
-    // Walk to the last step. Each step change is client-side; the submit is the first thing that has
-    // to reach the server. The change is asserted structurally: the progress indicator reads
-    // "Step 2 of 3" and the step names appear only in the shell description, so the Back button -
-    // which exists only past the first step - is the honest signal.
-    const back = page.getByRole("button", { name: t("create.steps.back") })
-    await page.getByRole("button", { name: t("create.steps.next") }).click()
-    await expect(back).toBeVisible()
+    // Each step change is client-side and free: the submit is the first thing that has to reach
+    // the server. The change is read off the progress label the shell renders, the same signal the
+    // item-create unit spec asserts, not off a heading the wizard never renders.
+    const stepLabel = (current: number) =>
+      t("create.steps.stepLabel")
+        .replace("{current}", String(current))
+        .replace("{total}", "3")
 
-    await page.getByRole("button", { name: t("create.steps.next") }).click()
-    const submit = page
-      .getByRole("button", { name: t("actions.create") })
-      .last()
+    await dialog.getByRole("button", { name: t("create.steps.next") }).click()
+    await expect(dialog.getByText(stepLabel(2))).toBeVisible()
+
+    await dialog.getByRole("button", { name: t("create.steps.next") }).click()
+    await expect(dialog.getByText(stepLabel(3))).toBeVisible()
+
+    const submit = dialog.getByRole("button", { name: t("create.submitLabel") })
     await expect(submit).toBeVisible()
     await submit.click()
 
     await expect(sessionNotice(page)).toHaveCount(1, { timeout: 15_000 })
 
     // Back to the first step: what the user typed is still there, which is what the issue asks for.
+    const back = dialog.getByRole("button", { name: t("create.steps.back") })
     await back.click()
     await back.click()
+    await expect(dialog.getByText(stepLabel(1))).toBeVisible()
     await expect(name).toHaveValue("Expired session keeps this name")
   })
 })
