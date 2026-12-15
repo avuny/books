@@ -136,5 +136,17 @@ export function createPosSaleStore({
         .set({ status: "COMPENSATED", failedStep: null, errorCode, updatedAt: sql`now()` })
         .where(and(eq(posSales.orgId, orgId), eq(posSales.id, id)))
     },
+
+    /**
+     * The cashier abandoned the sale and its documents were reversed (#1613). Written only by the cancel
+     * route, and only after the reversal succeeded: a row that says CANCELLED is a row whose documents are
+     * reversed, never a row that hoped to be.
+     */
+    async markCancelled(orgId, id) {
+      await db
+        .update(posSales)
+        .set({ status: "CANCELLED", failedStep: null, errorCode: null, claimedUntil: null, updatedAt: sql`now()` })
+        .where(and(eq(posSales.orgId, orgId), eq(posSales.id, id)))
+    },
   }
 }

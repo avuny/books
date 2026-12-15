@@ -14,7 +14,9 @@
     "POS_SALE_PRICE_MISMATCH": "السعر في هذا البيع لا يطابق سعر البيع المخزَّن. حدّث قائمة الأصناف.",
     "POS_SALE_DISCOUNT_BLOCKED": "الخصومات اليدوية غير مُفعَّلة لقناة البيع هذه.",
     "POS_SALE_TAX_NOT_CONFIGURED": "الضريبة غير مُعدَّة للبيع السريع بعد. قم بالبيع بدون نسبة ضريبة.",
-    "SALES_ORDER_INSUFFICIENT_STOCK": "المخزون غير كافٍ لإتمام البيع"
+    "SALES_ORDER_INSUFFICIENT_STOCK": "المخزون غير كافٍ لإتمام البيع",
+    "POS_SALE_NOT_CANCELLABLE": "لا يمكن إلغاء عملية البيع هذه من نقطة البيع.",
+    "POS_SALE_CANCEL_REVERSAL_FAILED": "تعذّر عكس عملية البيع، فبقيت كما هي. حاول مرة أخرى."
   },
   "ui": {
     "title": "بيع جديد",

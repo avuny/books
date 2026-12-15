@@ -50,6 +50,11 @@ export interface PosSaleStore {
   markFailed(orgId: string, id: string, step: PosSaleStep, errorCode: string): Promise<void>
   markCompleted(orgId: string, id: string): Promise<void>
   markCompensated(orgId: string, id: string, errorCode: string): Promise<void>
+  /**
+   * Record that a cashier abandoned the sale and its documents were reversed (#1613). Written by the
+   * cancel route only, and only after the reversal succeeded.
+   */
+  markCancelled(orgId: string, id: string): Promise<void>
 }
 
 export interface PosSalePorts {

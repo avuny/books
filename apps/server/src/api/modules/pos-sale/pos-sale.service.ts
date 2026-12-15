@@ -21,8 +21,10 @@ import {
   type PosSaleList,
   type PosSaleReceipt,
   type PosSaleResolvedRequest,
+  type PosSaleStatus,
   type PosSaleTaxStatus,
 } from "@avuny/contracts"
+import { cancelDecision } from "./pos-sale.cancel.rules.js"
 import {
   createPosSaleEngine,
   type PosSaleRunResult,
@@ -587,7 +589,86 @@ export function createPosSaleService({
       sale.isWalkIn = resolved.isWalkIn
       return outcomeOf(run, sale)
     },
+
+    /**
+     * Cancel a quick sale from the register (#1613): reverse every document it already posted, then record
+     * the row as CANCELLED. The order matters: the status is written only after the reversal succeeded, so a
+     * row that reads CANCELLED is a row whose documents are reversed. A failed reversal leaves the row
+     * untouched and says so, because a half-reversed sale is the state this route exists to prevent.
+     */
+    async cancel(
+      actorId: string,
+      orgId: string,
+      saleId: string
+    ): Promise<PosSaleCancelOutcome> {
+      const [row] = await db
+        .select()
+        .from(posSales)
+        .where(and(eq(posSales.orgId, orgId), eq(posSales.id, saleId)))
+      if (!row) return { kind: "NOT_FOUND" }
+
+      const decision = cancelDecision(row.status as PosSaleStatus)
+      if (decision === "ALREADY") {
+        const sale = await loadDto(orgId, row.idempotencyKey)
+        sale.isWalkIn = row.resolvedRequest?.isWalkIn ?? false
+        return { kind: "CANCELLED", sale }
+      }
+      // A completed sale is reversed through its own invoice and payment, not from the till; a sale the
+      // system already compensated is already over and its record must not be overwritten.
+      if (decision === "REFUSE") return { kind: "NOT_CANCELLABLE" }
+      // The documents can only be reversed with the context the sale was priced from. A row from before
+      // #1549 has none, so it cannot be reversed safely from here and is refused rather than guessed at.
+      const resolved = row.resolvedRequest
+      if (!resolved) return { kind: "NOT_CANCELLABLE" }
+
+      const store = createPosSaleStore({
+        db,
+        partyId: row.partyId,
+        createdBy: row.createdBy,
+        taxStatus: row.taxStatus as PosSaleTaxStatus,
+        resolvedRequest: resolved,
+      })
+      const found = await store.findById(orgId, saleId)
+      if (!found) return { kind: "NOT_FOUND" }
+
+      const ports = createPosSalePorts(services, {
+        actorId,
+        orgId,
+        partyId: resolved.partyId,
+        today: resolved.today,
+        request: {
+          lines: resolved.lines,
+          paymentMethod: resolved.paymentMethod,
+          taxCodeId: resolved.taxCodeId,
+        },
+        paymentAccountId: resolved.paymentAccountId,
+        warehouseByLocation: resolved.warehouseByLocation,
+      })
+      let reversal: { ok: true; id: string } | { ok: false; code: string }
+      try {
+        reversal = await ports.compensate(found.sale)
+      } catch {
+        // A throw here is the same fact as a failed reversal: the documents may be partly reversed, so the row
+        // keeps its status and the caller is told to retry rather than shown a sale that reads cancelled.
+        reversal = { ok: false, code: "TRANSIENT" }
+      }
+      if (!reversal.ok) return { kind: "REVERSAL_FAILED", code: reversal.code }
+
+      await store.markCancelled(orgId, saleId)
+      const sale = await loadDto(orgId, row.idempotencyKey)
+      sale.isWalkIn = resolved.isWalkIn
+      return { kind: "CANCELLED", sale }
+    },
   }
 }
+
+/** What a cancel attempt did (#1613). `CANCELLED` is the success shape for both a first and a repeat press. */
+export type PosSaleCancelOutcome =
+  | { kind: "CANCELLED"; sale: PosSale }
+  | { kind: "NOT_FOUND" }
+  /** COMPLETED (reverse it through its own documents) or COMPENSATED (already reversed by the system). */
+  | { kind: "NOT_CANCELLABLE" }
+  /** The reversal did not finish, so the row was left exactly as it was. Retry. */
+  | { kind: "REVERSAL_FAILED"; code: string }
 
 export type PosSaleService = ReturnType<typeof createPosSaleService>

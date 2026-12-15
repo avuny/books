@@ -13,6 +13,10 @@ export const PosSaleErrorCode = {
   POS_SALE_TAX_NOT_CONFIGURED: "POS_SALE_TAX_NOT_CONFIGURED",
   POS_SALE_STEP_FAILED: "POS_SALE_STEP_FAILED",
   POS_SALE_COMPENSATED: "POS_SALE_COMPENSATED",
+  /** The sale cannot be cancelled from the register: it is COMPLETED, or it has no posted document to reverse. */
+  POS_SALE_NOT_CANCELLABLE: "POS_SALE_NOT_CANCELLABLE",
+  /** The reversal did not finish, so the row was left as it was. Retry the cancel. */
+  POS_SALE_CANCEL_REVERSAL_FAILED: "POS_SALE_CANCEL_REVERSAL_FAILED",
 } as const
 
 export type PosSaleErrorCode = (typeof PosSaleErrorCode)[keyof typeof PosSaleErrorCode]
