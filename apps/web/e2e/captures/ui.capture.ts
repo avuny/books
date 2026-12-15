@@ -26,6 +26,7 @@ import { seedDraftLeaveAndExpense } from "../support/hr-submit.ts"
 import { seedPerformanceDialogs } from "../support/performance.ts"
 import { seedRoleForDialog } from "../support/role.ts"
 import { seedAbandonedPosSale, seedCompletedPosSale } from "../support/pos.ts"
+import { call } from "../support/sales.ts"
 import { seedDraftInvoice } from "../support/sales.ts"
 import {
   seedSecondWorkspaceApplication,
@@ -902,8 +903,7 @@ async function capturePosSaleSteps(
  */
 async function capturePosSaleResume(
   browser: import("@playwright/test").Browser,
-  base: Base,
-  sale: { saleId: string }
+  base: Base
 ) {
   const { account, organization } = base
   const copyFor = copyLocale("pos-sale", "en")
@@ -1645,8 +1645,18 @@ test("capture the tenant app: POS sale finished from the history", async () => {
   const base = await arrangeBase()
   const sale = await seedAbandonedPosSale(base.api, base.account, base.organization.id)
   const browser = await chromium.launch()
-  await capturePosSaleResume(browser, base, sale)
+  await capturePosSaleResume(browser, base)
   await browser.close()
+  // The capture clicks Finish; this proves the click finished the sale the seed abandoned, not just the screen.
+  const listed = await call<{ items: { id: string; status: string }[] }>(
+    base.api,
+    base.account,
+    "GET",
+    `/posSale/organizations/${base.organization.id}/pos-sales`
+  )
+  const seeded = listed.items.find((i) => i.id === sale.saleId)
+  if (seeded?.status !== "COMPLETED")
+    throw new Error(`capture: the seeded sale ended ${seeded?.status ?? "missing"}, not COMPLETED`)
   await base.api.dispose()
 })
 
