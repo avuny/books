@@ -16,6 +16,10 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked · `[-]` 
 ## Next action
 > **Merged** — PR #754 merged 2026-12-05T19:10:22Z by avuny (merge commit 920f5fae, head 69f3aecb, 47 commits), CI 8/8 green (Unit, Typecheck & build, API integration, Platform API integration, Web e2e 1/4–4/4), migration 0095_hr_expenses (journal idx 95). Bot-001 to run the TanStack route generator + `pnpm api:generate` + `drizzle-kit generate` on fresh dev for the hand-edited generated files. Screenshots are PENDING human inspection (en/ar, light/dark, desktop/mobile) — the Playwright report artifacts are the record. Next: #471 self-service.
 
+## Follow-up verification
+
+- #1597: Claim details show localized generic text for the decision maker when a decision is recorded, and the existing empty placeholder before a decision. No API, identity lookup, or approval change. The claim journey checks both states and attaches approved views in English desktop and Arabic mobile; exact-head CI and capture inspection are required before closing.
+
 ## Status board
 | Phase | Title | Tasks | Gate | Status |
 |---|---|---|---|---|

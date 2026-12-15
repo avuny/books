@@ -170,6 +170,7 @@ export interface ExpenseClaim {
   lines: ExpenseClaimLine[]
   note: string | null
   reimbursementMethod: string | null
+  decidedBy: string | null
 }
 
 export interface ExpenseAdvance {
@@ -512,6 +513,7 @@ async function snap(page: Page, testInfo: TestInfo, name: string) {
 test.describe("hr expenses (real browser, real API, real database)", () => {
   test("claim journey: create in the UI with receipt → submit → approve → reimburse", async ({
     signedInPage: page,
+    browser,
     account,
     request,
   }, testInfo) => {
@@ -586,6 +588,12 @@ test.describe("hr expenses (real browser, real API, real database)", () => {
     await expect(
       page.getByRole("heading", { name: t("details.overviewTitle") }),
     ).toBeVisible()
+    const approverField = page
+      .getByText(t("details.decidedBy"), { exact: true })
+      .locator("..")
+      .locator("dd")
+    await expect(approverField).toHaveText("\u2014")
+
     // Receipts tab: the attachments panel stores the bytes (HR never
     // stores file bytes); text/plain is an allowed type.
     await page.getByRole("tab", { name: t("details.tabs.receipts") }).click()
@@ -621,7 +629,26 @@ test.describe("hr expenses (real browser, real API, real database)", () => {
     await expect(
       page.getByText(t("labels.claimStatuses.APPROVED")).first(),
     ).toBeVisible()
+    const approved = await getExpenseClaim(request, account, org.id, created.id)
+    expect(approved.decidedBy).toBeTruthy()
+    await expect(approverField).toHaveText(t("details.approverNameNotShown"))
     await snap(page, testInfo, "expense-claim-approved-en-light-desktop")
+
+    const arabicPage = await browser.newPage({ viewport: { width: 390, height: 844 } })
+    try {
+      await arabicPage.addInitScript((token) => {
+        localStorage.setItem("accessToken", token)
+        localStorage.setItem("i18nextLng", "ar")
+        localStorage.setItem("theme", "dark")
+      }, account.accessToken)
+      await arabicPage.goto(new URL(`/organization/${org.id}/hr/expenses/${created.id}`, page.url()).href)
+      await expect(
+        arabicPage.getByText(tAr("details.decidedBy"), { exact: true }).locator("..").locator("dd"),
+      ).toHaveText(tAr("details.approverNameNotShown"))
+      await snap(arabicPage, testInfo, "expense-claim-approved-ar-dark-mobile")
+    } finally {
+      await arabicPage.close()
+    }
 
     await page.getByRole("button", { name: t("actions.reimburse") }).click()
     const reimburseDialog = page.getByRole("dialog", {
