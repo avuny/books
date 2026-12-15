@@ -864,9 +864,9 @@ async function capturePosSaleSteps(
   await page.getByRole("button", { name: chargeName }).click()
   // The create posts nothing since #1549, so the first document the cashier waits on is the order.
   await expect(page.getByRole("button", { name: copyFor("ui.step.order") })).toBeVisible({ timeout: READY_TIMEOUT_MS })
-  const stepFile = "en-light-desktop-pos-sale-step.png"
+  const stepFile = `en-light-desktop-${EXTRA_CAPTURES.posSaleStep.screen}.png`
   await page.screenshot({ path: resolve(OUT, stepFile) })
-  shots.push({ file: stepFile, screen: "pos-sale-step", locale: "en", scheme: "light", viewport: "desktop", bytes: (await stat(resolve(OUT, stepFile))).size })
+  shots.push({ file: stepFile, screen: EXTRA_CAPTURES.posSaleStep.screen, locale: "en", scheme: "light", viewport: "desktop", bytes: (await stat(resolve(OUT, stepFile))).size })
   await page.unroute("**/pos-sales/*/advance")
 
   // 2. A sale left unfinished: every advance is refused, which is what a dropped connection or a closed tab
@@ -875,9 +875,9 @@ async function capturePosSaleSteps(
   await page.route("**/pos-sales/*/advance", (route) => route.abort())
   await page.getByRole("button", { name: chargeName }).click()
   await expect(page.getByText(copyFor("ui.retryHint"), { exact: false }).first()).toBeVisible({ timeout: READY_TIMEOUT_MS })
-  const abandonedFile = "en-light-desktop-pos-sale-abandoned.png"
+  const abandonedFile = `en-light-desktop-${EXTRA_CAPTURES.posSaleAbandoned.screen}.png`
   await page.screenshot({ path: resolve(OUT, abandonedFile) })
-  shots.push({ file: abandonedFile, screen: "pos-sale-abandoned", locale: "en", scheme: "light", viewport: "desktop", bytes: (await stat(resolve(OUT, abandonedFile))).size })
+  shots.push({ file: abandonedFile, screen: EXTRA_CAPTURES.posSaleAbandoned.screen, locale: "en", scheme: "light", viewport: "desktop", bytes: (await stat(resolve(OUT, abandonedFile))).size })
   await page.unroute("**/pos-sales/*/advance")
 
   // 3. The history, where a finished sale and an unfinished one sit side by side: the seeded completed sale
@@ -885,9 +885,9 @@ async function capturePosSaleSteps(
   await page.goto(`${WEB_URL}/organization/${organization.id}/pos-sales`, { waitUntil: "load" })
   await expect(page.getByText(copyFor("ui.status.PROCESSING")).first()).toBeVisible({ timeout: READY_TIMEOUT_MS })
   await expect(page.getByText(copyFor("ui.status.COMPLETED")).first()).toBeVisible({ timeout: READY_TIMEOUT_MS })
-  const historyFile = "en-light-desktop-pos-sale-history.png"
+  const historyFile = `en-light-desktop-${EXTRA_CAPTURES.posSaleHistory.screen}.png`
   await page.screenshot({ path: resolve(OUT, historyFile) })
-  shots.push({ file: historyFile, screen: "pos-sale-history", locale: "en", scheme: "light", viewport: "desktop", bytes: (await stat(resolve(OUT, historyFile))).size })
+  shots.push({ file: historyFile, screen: EXTRA_CAPTURES.posSaleHistory.screen, locale: "en", scheme: "light", viewport: "desktop", bytes: (await stat(resolve(OUT, historyFile))).size })
 
   await context.close()
 }
