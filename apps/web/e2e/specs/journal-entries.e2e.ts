@@ -73,8 +73,11 @@ async function arrangePostedJournal(
     expect(res.ok(), await res.text()).toBe(true)
     return (await res.json()).data.id as string
   }
-  const cashId = await createAccount("1000", "Cash", "ASSET")
-  const revenueId = await createAccount("4000", "Sales Revenue", "REVENUE")
+  // A new organization now comes out of creation with the default chart of accounts (#1552), so
+  // these must not use a code the chart already owns: 1000 and 4000 are the Assets root and Sales
+  // Revenue. 1900 and 4900 are free in `chart-of-accounts.ts`.
+  const cashId = await createAccount("1900", "Cash", "ASSET")
+  const revenueId = await createAccount("4900", "Sales Revenue", "REVENUE")
   const created = await request.post(`${accounting}/journal-entries`, {
     headers,
     data: {
