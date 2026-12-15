@@ -1,4 +1,5 @@
 export { ApplicationPage } from "./application-page"
+export { moduleLabel } from "./lib/module-labels"
 export {
   useAssignedApplication,
   normalizeAssignedApplication,

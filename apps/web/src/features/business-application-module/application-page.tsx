@@ -12,6 +12,7 @@ import { Skeleton } from "@workspace/ui/components/skeleton"
 
 import { useAssignedApplication } from "./business-application-api"
 import { toApplicationView, type ApplicationLocale } from "./lib/application-view"
+import { moduleLabel } from "./lib/module-labels"
 
 /**
  * What this organization's Business Application actually contains (#1435).
@@ -89,7 +90,7 @@ export function ApplicationPage({ orgId }: { orgId: string }) {
                       <span className="flex flex-wrap gap-1">
                         {section.moduleKeys.map((moduleKey) => (
                           <Badge key={moduleKey} variant="secondary">
-                            {moduleKey}
+                            {moduleLabel(moduleKey, locale)}
                           </Badge>
                         ))}
                       </span>
