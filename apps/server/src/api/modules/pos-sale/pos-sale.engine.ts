@@ -1,4 +1,5 @@
 import type { PosSaleResolvedRequest, PosSaleStatus, PosSaleStep, PosSaleTaxStatus } from "@avuny/contracts"
+import { posSaleDocumentId } from "./pos-sale.document-id.js"
 
 /**
  * Quick sale step engine. Pure orchestration: the order, delivery, invoice and payment steps are ports, so the
@@ -45,13 +46,6 @@ export interface PosSaleStore {
   claim(orgId: string, id: string): Promise<boolean>
   /** Drop the step lease so the next request of the same client-driven sale can run the next step at once. */
   release(orgId: string, id: string): Promise<void>
-  /**
-   * The document id this step may create, fixed before the create (#1549 review). A retry gets the same id,
-   * so the document's own primary key refuses a second document even when the recording below was lost.
-   */
-  claimStep(orgId: string, id: string, step: PosSaleStep): Promise<{ documentId: string; claimed: boolean }>
-  /** The id a step's document was created with, or undefined when the step never claimed one. */
-  stepDocument(orgId: string, id: string, step: PosSaleStep): Promise<string | undefined>
   recordStep(orgId: string, id: string, step: PosSaleStep, documentId: string): Promise<void>
   markFailed(orgId: string, id: string, step: PosSaleStep, errorCode: string): Promise<void>
   markCompleted(orgId: string, id: string): Promise<void>
@@ -138,11 +132,13 @@ export function createPosSaleEngine(store: PosSaleStore, ports: PosSalePorts) {
           return { kind: "PROGRESS", sale: { ...sale, status: "PROCESSING" } }
         }
         ran += 1
-        // The id is fixed before the create, so a step that already posted can be adopted rather than repeated.
-        const claim = await store.claimStep(orgId, sale.id, step)
+        // The document id is derived from the sale and the step, so every attempt at this step asks for the same
+        // id with nothing stored in between (#1549 review). A retry after a lost recording therefore adopts the
+        // document that exists, and the document's primary key is what refuses a second one.
+        const documentId = posSaleDocumentId(sale.id, step)
         let outcome: StepOutcome
         try {
-          outcome = await ports[STEP_PORT[step]](sale, claim.documentId)
+          outcome = await ports[STEP_PORT[step]](sale, documentId)
         } catch {
           outcome = { ok: false, code: "TRANSIENT" }
         }
@@ -150,11 +146,10 @@ export function createPosSaleEngine(store: PosSaleStore, ports: PosSalePorts) {
           try {
             await store.recordStep(orgId, sale.id, step, outcome.id)
           } catch {
-            // The document is committed and its id is in the step ledger, so this is a lost recording rather
-            // than a lost document (#1549 review). Read the id back and record it; the document itself is
-            // already correct, so nothing is reversed.
-            const recorded = await store.stepDocument(orgId, sale.id, step)
-            if (!recorded) throw new Error("POS_SALE_STEP_RECORD_LOST")
+            // The document is committed; only the write that remembers it failed. Record the id we already
+            // know, and if even that fails, leave the sale retryable: the next attempt derives the same id,
+            // adopts the document and records it. Nothing is reversed for a document that is already correct.
+            const recorded = posSaleDocumentId(sale.id, step)
             try {
               await store.recordStep(orgId, sale.id, step, recorded)
             } catch {

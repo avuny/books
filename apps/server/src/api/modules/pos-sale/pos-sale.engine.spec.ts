@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { createPosSaleEngine, type PosSalePorts, type PosSaleRecord, type PosSaleStore, type StepOutcome } from "./pos-sale.engine.js"
+import { posSaleDocumentId } from "./pos-sale.document-id.js"
 
 class MemStore implements PosSaleStore {
   rows = new Map<string, PosSaleRecord>()
@@ -25,19 +26,6 @@ class MemStore implements PosSaleStore {
   async findById(_o: string, id: string) {
     const sale = [...this.rows.values()].find((r) => r.id === id)
     return sale ? { sale, resolvedRequest: null } : undefined
-  }
-  /** The step ledger the real store keeps: one document id per (sale, step), fixed before the create. */
-  steps = new Map<string, string>()
-  async claimStep(_o: string, id: string, step: string) {
-    const key = `${id}:${step}`
-    const existing = this.steps.get(key)
-    if (existing) return { documentId: existing, claimed: false }
-    const documentId = `${step.toLowerCase()}-${id}`
-    this.steps.set(key, documentId)
-    return { documentId, claimed: true }
-  }
-  async stepDocument(_o: string, id: string, step: string) {
-    return this.steps.get(`${id}:${step}`)
   }
   /** When set, the next recordStep call throws: the document committed and the recording did not. */
   failRecordOnce = false
@@ -134,8 +122,8 @@ describe("pos-sale engine", () => {
     expect(r).toMatchObject({ kind: "RETRYABLE", step: "PAYMENT", code: "TRANSIENT" })
     expect(calls).not.toContain("compensate")
     const sale = s.rows.get("key-12345")!
-    // The invoice id is the one the step ledger fixed before the create, not a port-chosen id.
-    expect(sale.salesInvoiceId).toBe(`invoice-${sale.id}`)
+    // The invoice id is the one derived from the sale and the step, not a port-chosen id.
+    expect(sale.salesInvoiceId).toBe(posSaleDocumentId(sale.id, "INVOICE"))
   })
 
   it("a terminal failure compensates once and the sale stays compensated", async () => {
@@ -184,6 +172,6 @@ describe("pos-sale engine", () => {
     expect(r.kind).toBe("PROGRESS")
     expect(calls).toEqual(["order"])
     const sale = [...s.rows.values()][0]!
-    expect(sale.salesOrderId).toBe(`order-${sale.id}`)
+    expect(sale.salesOrderId).toBe(posSaleDocumentId(sale.id, "ORDER"))
   })
 })

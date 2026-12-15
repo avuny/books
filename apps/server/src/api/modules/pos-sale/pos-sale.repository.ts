@@ -1,6 +1,5 @@
-import { randomUUID } from "node:crypto"
 import { and, eq, or, sql } from "drizzle-orm"
-import { posSaleStepDocuments, posSales, type DB, type PosSale } from "@avuny/db"
+import { posSales, type DB, type PosSale } from "@avuny/db"
 import type { PosSaleStep, PosSaleTaxStatus } from "@avuny/contracts"
 import type { PosSaleResolvedRequest } from "@avuny/contracts"
 import type { PosSaleRecord, PosSaleStore } from "./pos-sale.engine.js"
@@ -108,59 +107,6 @@ export function createPosSaleStore({
         .from(posSales)
         .where(and(eq(posSales.orgId, orgId), eq(posSales.id, id)))
       return row ? { sale: toRecord(row), resolvedRequest: row.resolvedRequest ?? null } : undefined
-    },
-
-    /**
-     * The document this step is allowed to create, fixed before the create (#1549 review). A retry reads the
-     * same id, so the document's primary key - not a write to this row - is what stops a second document.
-     */
-    async claimStep(orgId, id, step) {
-      const [existing] = await db
-        .select({ documentId: posSaleStepDocuments.documentId })
-        .from(posSaleStepDocuments)
-        .where(
-          and(
-            eq(posSaleStepDocuments.orgId, orgId),
-            eq(posSaleStepDocuments.posSaleId, id),
-            eq(posSaleStepDocuments.step, step)
-          )
-        )
-      if (existing) return { documentId: existing.documentId, claimed: false }
-
-      const documentId = randomUUID()
-      try {
-        await db.insert(posSaleStepDocuments).values({ orgId, posSaleId: id, step, documentId })
-        return { documentId, claimed: true }
-      } catch {
-        // Another request claimed the step between the read and the insert. Its id is the one that counts.
-        const [raced] = await db
-          .select({ documentId: posSaleStepDocuments.documentId })
-          .from(posSaleStepDocuments)
-          .where(
-            and(
-              eq(posSaleStepDocuments.orgId, orgId),
-              eq(posSaleStepDocuments.posSaleId, id),
-              eq(posSaleStepDocuments.step, step)
-            )
-          )
-        if (!raced) throw new Error("POS_SALE_STEP_CLAIM_FAILED")
-        return { documentId: raced.documentId, claimed: false }
-      }
-    },
-
-    /** The id a step's document was created with, for recovering a step whose recording was lost. */
-    async stepDocument(orgId, id, step) {
-      const [row] = await db
-        .select({ documentId: posSaleStepDocuments.documentId })
-        .from(posSaleStepDocuments)
-        .where(
-          and(
-            eq(posSaleStepDocuments.orgId, orgId),
-            eq(posSaleStepDocuments.posSaleId, id),
-            eq(posSaleStepDocuments.step, step)
-          )
-        )
-      return row?.documentId
     },
 
     async recordStep(orgId, id, step, documentId) {
