@@ -4,6 +4,10 @@
 
 ### Fixed
 
+- Purchasing: a goods receipt that cannot post because the organization's chart of accounts is not set up now says so, instead of "Posting the receipt failed. Nothing was changed. Please try again", which asked the user to retry a configuration problem forever (#1552).
+
+### Fixed
+
 - Sales orders: picking an item on a line now defaults the unit price from the item's **selling** price, not its cost, and leaves the field blank when the item has none, so a line no longer opens at cost and undercharges silently until someone retypes it (#1547).
 
 ### Fixed
