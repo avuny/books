@@ -691,6 +691,7 @@
     "balance": "الرصيد",
     "created": "أُنشئ",
     "decidedBy": "قُرر بواسطة",
+    "approverNameNotShown": "الاسم غير معروض",
     "installments": "الأقساط",
     "lines": "البنود",
     "outstanding": "المتبقي",

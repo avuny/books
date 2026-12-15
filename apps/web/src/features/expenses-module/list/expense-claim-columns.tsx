@@ -25,6 +25,12 @@ export type ExpenseClaimColumnsCopy = {
   getEmployeeName: (employeeId: string) => string | null
   /** Shown when the employee name cannot be resolved. */
   unknownEmployee: string
+  /**
+   * The decided-by cell: the approver's permitted display name, the
+   * `approverNameNotShown` copy when it cannot be resolved, or the empty
+   * placeholder before a decision. Never the raw user id (#1607).
+   */
+  formatApprover: (decidedBy: string | null) => string
 }
 
 type ExpenseClaimColumnsOptions = {
@@ -89,7 +95,7 @@ export function createExpenseClaimColumns({
       enableSorting: false,
       cell: ({ row }) => (
         <span className="text-sm text-muted-foreground">
-          {row.original.decidedBy ?? "—"}
+          {copy.formatApprover(row.original.decidedBy)}
         </span>
       ),
     },

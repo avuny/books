@@ -691,6 +691,7 @@
     "balance": "Balance",
     "created": "Created",
     "decidedBy": "Decided by",
+    "approverNameNotShown": "Name not shown",
     "installments": "Installments",
     "lines": "Lines",
     "outstanding": "Outstanding",

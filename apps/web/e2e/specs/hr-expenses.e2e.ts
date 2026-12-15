@@ -672,6 +672,30 @@ test.describe("hr expenses (real browser, real API, real database)", () => {
         openClaimsMinor: "0",
         unreimbursedApprovedMinor: "0",
       })
+
+    // #1607: the list names the approver instead of printing the raw
+    // `decidedBy` user id. The name comes from the member directory the
+    // owner may read, so the expected text is that member's username.
+    const members = await apiGet<{
+      items: { userId: string; username: string }[]
+    }>(
+      request,
+      `/organization-users/organizations/${org.id}/members?page=1&pageSize=100`,
+      account.accessToken,
+    )
+    const approverMember = members.items.find(
+      (member) => member.userId === approved.decidedBy,
+    )
+    expect(approverMember?.username).toBeTruthy()
+    await page.goto(`/organization/${org.id}/hr/expenses`)
+    const decidedRow = page.getByRole("row", {
+      name: new RegExp(employee.firstNameEn),
+    })
+    await expect(
+      decidedRow.getByText(approverMember!.username, { exact: true }),
+    ).toBeVisible()
+    await expect(decidedRow.getByText(approved.decidedBy!)).toHaveCount(0)
+    await snap(page, testInfo, "expense-claim-list-approver-en-light-desktop")
   })
 
   test("self-approval is refused", async ({

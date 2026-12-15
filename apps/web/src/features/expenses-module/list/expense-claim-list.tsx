@@ -27,6 +27,7 @@ import { parseApiError } from "@workspace/ui/lib/api-error"
 import { ApiErrorState } from "@/components/query-error-state"
 
 import {
+  useApproverNames,
   useCancelExpenseClaimMutation,
   useEmployeeNames,
   useExpenseAbilities,
@@ -39,6 +40,7 @@ import {
   ReimburseExpenseClaimDialog,
   UpdateExpenseClaimDialog,
 } from "../forms/index.js"
+import { formatApproverName } from "../lib/approver-name.js"
 import { allowedExpenseClaimActions } from "../lib/expenses-transitions.js"
 import { formatMinorAmount } from "../lib/expense-money.js"
 import { useExpenseLabels } from "../lib/use-expense-labels.js"
@@ -125,6 +127,7 @@ export function ExpenseClaimList({
   const abilities = useExpenseAbilities(orgId)
   const { getClaimStatusLabel } = useExpenseLabels()
   const { getEmployeeName } = useEmployeeNames(orgId)
+  const { getApproverName } = useApproverNames(orgId)
   const cancelMutation = useCancelExpenseClaimMutation(orgId)
   const submitMutation = useSubmitExpenseClaimMutation(orgId)
 
@@ -165,6 +168,19 @@ export function ExpenseClaimList({
     (claim: ExpenseClaimDto) =>
       getEmployeeName(claim.employeeId) ?? claim.employeeId,
     [getEmployeeName],
+  )
+
+  // A decision shows the approver's permitted display name, a localized
+  // fallback when that name is not resolvable, and the empty placeholder
+  // before a decision. The raw user id never reaches the list (#1607).
+  const formatApprover = useCallback(
+    (decidedBy: string | null) =>
+      formatApproverName(
+        decidedBy,
+        getApproverName,
+        t("table.approverNameNotShown"),
+      ),
+    [getApproverName, t],
   )
 
   /* row actions: view → submit / edit → approve / reject → reimburse → cancel (no delete: D-EXP-1) */
@@ -255,8 +271,16 @@ export function ExpenseClaimList({
       formatMoney,
       getEmployeeName,
       unknownEmployee: t("table.unknownEmployee"),
+      formatApprover,
     }),
-    [t, getClaimStatusLabel, formatDate, formatMoney, getEmployeeName],
+    [
+      t,
+      getClaimStatusLabel,
+      formatDate,
+      formatMoney,
+      getEmployeeName,
+      formatApprover,
+    ],
   )
 
   const columns = useMemo(
@@ -437,6 +461,7 @@ export function ExpenseClaimList({
               formatMoney,
               getEmployeeName,
               unknownEmployee: t("table.unknownEmployee"),
+              formatApprover,
             }}
             actions={getActions(row.original)}
             actionsTriggerLabel={t("table.actionsFor").replace(
