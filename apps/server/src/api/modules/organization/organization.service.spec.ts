@@ -2,7 +2,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import { ActivityLogAction, OrganizationErrorCode as Err } from "@avuny/contracts"
 import type { Tx } from "@avuny/db"
 import type { OrganizationRepository } from "./organization.repository.js"
-import { createOrganizationService } from "./organization.service.js"
+import {
+  createOrganizationService,
+  OrganizationInitializationError,
+} from "./organization.service.js"
 
 /*
  * Assertions use `toMatchObject` on `{ data }` / `{ error }` so they do not depend on
@@ -146,6 +149,21 @@ describe("organizationService", () => {
       const result = await t.service.create(ACTOR, createInput)
 
       expect(result).toMatchObject({ error: Err.ORGANIZATION_CODE_TAKEN })
+    })
+
+    it("maps a failed initialization seed to ORGANIZATION_INITIALIZATION_FAILED (#1593)", async () => {
+      t.seedDefaults.mockRejectedValue(
+        new OrganizationInitializationError(
+          "ACCOUNTING_CHART_NOT_INITIALIZED: ACCOUNTING_ACCOUNT_CODE_TAKEN seed failed"
+        )
+      )
+
+      const result = await t.service.create(ACTOR, createInput)
+
+      expect(result).toMatchObject({
+        error: Err.ORGANIZATION_INITIALIZATION_FAILED,
+      })
+      expect(t.activityLog.log).not.toHaveBeenCalled()
     })
 
     it("rethrows unexpected errors", async () => {

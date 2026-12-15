@@ -145,12 +145,25 @@ const assignDefaultAppMode = async (tx: Tx, orgId: string) => {
  * runs inside the creation transaction, so an organization that cannot post is never created
  * rather than created and stuck.
  */
+/**
+ * Thrown inside the creation transaction when a default the organization cannot
+ * function without fails to seed, so the whole creation rolls back. The create
+ * catch turns it into the named ORGANIZATION_INITIALIZATION_FAILED result
+ * (#1593); a plain Error here surfaced as a bare 500 with no machine-readable
+ * code, which the accounting SPEC already promised would not happen.
+ */
+export class OrganizationInitializationError extends Error {
+  readonly code = Err.ORGANIZATION_INITIALIZATION_FAILED
+}
+
 const seedOrganizationDefaults = async (tx: Tx, orgId: string) => {
   await seedInventoryDefaults(tx, orgId)
   await seedUnitConversionDefaults(tx, orgId)
   const chart = await accountingService.initializeChartOfAccounts(orgId, tx)
   if (!chart.success) {
-    throw new Error(`ACCOUNTING_CHART_NOT_INITIALIZED: ${chart.error} ${chart.msg}`)
+    throw new OrganizationInitializationError(
+      `ACCOUNTING_CHART_NOT_INITIALIZED: ${chart.error} ${chart.msg}`
+    )
   }
   const subscribed = await startDefaultSubscription(tx, orgId)
   if (!subscribed) {
@@ -263,6 +276,14 @@ export const createOrganizationService = ({
           return fail({
             error: Err.ORGANIZATION_REFERENCE_MISSING,
             msg: `The ${referenceField} reference does not exist; the reference data may not be seeded in this environment`,
+          })
+        }
+        // A default that failed to seed rolled the creation back; name it
+        // instead of surfacing a bare 500 (#1593).
+        if (err instanceof OrganizationInitializationError) {
+          return fail({
+            error: Err.ORGANIZATION_INITIALIZATION_FAILED,
+            msg: "The organization could not be initialized, so it was not created",
           })
         }
         throw err
