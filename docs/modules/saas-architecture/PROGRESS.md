@@ -43,7 +43,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked · `[-]` 
 | L5 | Deploy pipeline and launch | 1 | gate L5 | [ ] |
 
 ## Open decisions for the owner
-Each has a proposed default. "Blocks" says which phase cannot start without the answer. Answer with the number and a letter, or "defaults".
+Each has a proposed default. "Blocks" says which phase cannot start without the answer. Answer with the number and a letter, or "defaults". Q1 to Q24 were adopted from these defaults on 2026-11-27 without an owner answer; only the three rows that name an owner decision were answered by him.
 
 | # | Decision | Options | Proposed default | Blocks |
 |---|---|---|---|---|
@@ -116,7 +116,7 @@ Prices are not proposed here. They need market and cost input from the owner (Q5
 Every task: "done when" is checkable. Every phase ends with a gate. Run `pnpm typecheck` and the relevant tests after each phase (AGENTS.md).
 
 ### Phase S0: Decisions and spikes
-- [~] **S0-01** Owner answers Q1 to Q14 and fixes-plan D1 to D8. Q1 to Q24 answered 2026-11-27 (all defaults); fixes-plan D1 to D8 still open. Done when: answers recorded in the Decisions log below.
+- [~] **S0-01** Owner answers Q1 to Q14 and fixes-plan D1 to D8. Q1 to Q24 were adopted on 2026-11-27 by taking the defaults proposed in the table above, which was not an owner answer; the owner answered Q11 (2026-11-29), Q25 (2026-11-29, reconfirmed 2026-12-09) and Q25b (2026-11-30) himself. Of the fixes-plan decisions the owner answered D1 and D2 on 2026-11-27 and D6 on 2026-12-01 and 2026-12-09. Still open there: D3 (cancellation compensation) and D5 (monthly cap on stock adjustments). Settled elsewhere: D4 and D7 in `SPEC.md` section 2.3, D8 by Q20 and by code. Done when: answers recorded in the Decisions log below.
 - [x] **S0-02** Repository checks from SPEC section 13, output pasted in the Verification log. Done 2026-11-28: all 7 results recorded below (2026-11-28 rows).
 - [x] **S0-03** Provider spike: for each candidate in Q5, verify with current official sources: can the business onboard from Egypt, supported currencies and payment methods, subscription support, webhook model, Workers compatibility, fees, tax invoice requirements. Done 2026-11-28: [`PROVIDER-SPIKE.md`](./PROVIDER-SPIKE.md). Material finding: Stripe cannot onboard an Egypt-registered business (needs a US entity), so Paymob is the recommended launch processor; Stripe stays the international adapter; Fawry is the local fallback.
 - [ ] **S0-04** Transaction-capable database driver decided and merged (fixes plan Phase 2) or scheduled before S5. Done when: a rollback test passes.
