@@ -46,7 +46,9 @@ export function useAssignedApplication(orgId: string) {
         const status = errorStatus(error)
         return status !== 403 && status !== 404 && count < 2
       },
-      select: (response) => normalizeAssignedApplication(response.data),
+      // `customInstance` resolves with the response body, not an AxiosResponse, so this is the
+      // `{data, success}` envelope itself (see `mutator/custom-instance.ts`).
+      select: (response) => normalizeAssignedApplication(response),
     },
   })
 

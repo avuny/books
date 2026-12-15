@@ -21,26 +21,49 @@ import { moduleLabel } from "./lib/module-labels"
  * version, so a tenant screen that could edit it would be a second source of truth. The smallest
  * honest rendering is the assignment facts plus each mode's sections and the modules they assign;
  * turning that into navigation is a design decision this lane does not take.
+ *
+ * The heading renders in every state, including loading and failure. A screen that drops its own
+ * title while it is busy or broken reads as a missing page, and a capture of it cannot say which
+ * state it was in.
  */
 export function ApplicationPage({ orgId }: { orgId: string }) {
   const { t, i18n } = useTranslation("organization")
   const locale: ApplicationLocale = i18n.language?.startsWith("ar") ? "ar" : "en"
-  const { isLoading, isError, notAssigned, application } = useAssignedApplication(orgId)
+  const { isLoading, isError, notAssigned, application } =
+    useAssignedApplication(orgId)
 
-  if (isLoading) return <Skeleton className="h-64 w-full" />
+  const heading = (
+    <div>
+      <h1 className="text-xl font-semibold">{t("application.title")}</h1>
+      <p className="text-sm text-muted-foreground">{t("application.intro")}</p>
+    </div>
+  )
+
+  if (isLoading)
+    return (
+      <div className="mx-auto flex max-w-3xl flex-col gap-6">
+        {heading}
+        <Skeleton className="h-64 w-full" />
+      </div>
+    )
 
   if (notAssigned)
     return (
-      <div className="mx-auto max-w-3xl">
-        <h1 className="text-xl font-semibold">{t("application.title")}</h1>
-        <p className="mt-2 text-sm text-muted-foreground">
+      <div className="mx-auto flex max-w-3xl flex-col gap-6">
+        {heading}
+        <p className="text-sm text-muted-foreground">
           {t("application.notAssigned")}
         </p>
       </div>
     )
 
   if (isError || !application)
-    return <p className="text-destructive">{t("application.error")}</p>
+    return (
+      <div className="mx-auto flex max-w-3xl flex-col gap-6">
+        {heading}
+        <p className="text-destructive">{t("application.error")}</p>
+      </div>
+    )
 
   const view = toApplicationView(application, locale)
   const assignedOn = new Intl.DateTimeFormat(i18n.language, {
@@ -49,10 +72,7 @@ export function ApplicationPage({ orgId }: { orgId: string }) {
 
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-6">
-      <div>
-        <h1 className="text-xl font-semibold">{t("application.title")}</h1>
-        <p className="text-sm text-muted-foreground">{t("application.intro")}</p>
-      </div>
+      {heading}
 
       <Card>
         <CardHeader>
