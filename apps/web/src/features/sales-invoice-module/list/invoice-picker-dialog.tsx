@@ -49,12 +49,12 @@ export function InvoicePickerDialog({ orgId, title, description, noneLabel, canc
         ) : (
           <div className="flex max-h-80 flex-col gap-1 overflow-y-auto">
             {open.map((b) => (
-              <Button key={b.id} variant="outline" className="justify-between" onClick={() => onPick(b)}>
-                <span>
+              <Button key={b.id} variant="outline" className="min-w-0 justify-between gap-3" onClick={() => onPick(b)}>
+                <span className="min-w-0 truncate">
                   {b.number}
                   {b.customerName ? ` — ${b.customerName}` : ""}
                 </span>
-                <span>{formatMinorAmount(b.outstandingAmount, b.currency, i18n.language)}</span>
+                <span className="shrink-0">{formatMinorAmount(b.outstandingAmount, b.currency, i18n.language)}</span>
               </Button>
             ))}
           </div>
