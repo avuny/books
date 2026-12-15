@@ -285,13 +285,25 @@ function buildScreens(
 ): CaptureScreen[] {
   const selected = SCREENS.filter((screen) => slugs.includes(screen.slug)).map(
     (screen): CaptureScreen =>
-      screen.slug === "workspace"
+      screen.slug === "workspace" || screen.slug === "application"
         ? { ...screen, orgId: base.populated.id }
         : screen
   )
-  if (!inventory) return selected
+  // #1435: the assigned state is shot on the populated organization above; this is the fresh one,
+  // where the same screen has nothing to show and says so.
+  const withApplicationStates = slugs.includes("application")
+    ? [
+        ...selected,
+        {
+          slug: EXTRA_CAPTURES.applicationNotAssigned.screen,
+          path: () => `/organization/${base.organization.id}/settings/application`,
+          ready: "h1",
+        },
+      ]
+    : selected
+  if (!inventory) return withApplicationStates
   return [
-    ...selected,
+    ...withApplicationStates,
     {
       slug: EXTRA_CAPTURES.inventoryAdjustmentDetails.screen,
       path: () =>
