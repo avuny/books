@@ -19,6 +19,7 @@ function fakeReconciliation(over: Partial<Record<"i1" | "i2" | "i3" | "i4" | "i5
     i6: r(over.i6),
     ledgerAndStockValue: async () => money,
     organizationsWithCostRecords: async () => orgs,
+    failingOrganizationsByInvariant: async () => ({ I1: [], I2: [], I3: [], I4: [], I5: [], I6: [], I7: [] }),
   } as unknown as ReconciliationRepository
 }
 
@@ -93,17 +94,66 @@ describe("inventory costing reports service", () => {
   })
 
   it("the scheduled check lists failing organizations with their invariant ids", async () => {
-    const calls: string[] = []
     const rec = fakeReconciliation({}, { account: 1500n, pools: 1000n, layers: 500n }, ["org-1", "org-2"])
-    const flaky = {
+    const grouped = {
       ...rec,
-      i3: async () => {
-        calls.push("i3")
-        return calls.length === 2 ? { count: 1, skipped: 0, offenders: [{ ref: "e", detail: {} }] } : clean
+      failingOrganizationsByInvariant: async () => ({
+        I1: [],
+        I2: ["org-2"],
+        I3: ["org-2", "org-without-cost-records"],
+        I4: [],
+        I5: [],
+        I6: [],
+        I7: ["org-1"],
+      }),
+    } as unknown as ReconciliationRepository
+    const out = await service(grouped).checkAllOrganizations()
+    // Organizations without cost records are not checked, however the grouped queries flag them.
+    expect(out).toEqual({
+      checked: 2,
+      failing: [
+        { orgId: "org-1", invariants: ["I7"] },
+        { orgId: "org-2", invariants: ["I2", "I3"] },
+      ],
+    })
+  })
+
+  it("the scheduled check costs a constant number of queries however many organizations exist (#1640)", async () => {
+    const orgs = Array.from({ length: 200 }, (_, n) => `org-${n}`)
+    let orgListCalls = 0
+    let groupedCalls = 0
+    let perOrgCalls = 0
+    const perOrg = async () => {
+      perOrgCalls += 1
+      return clean
+    }
+    const rec = {
+      i1: perOrg,
+      i2: perOrg,
+      i3: perOrg,
+      i4: perOrg,
+      i5: perOrg,
+      i6: perOrg,
+      ledgerAndStockValue: async () => {
+        perOrgCalls += 1
+        return { account: 0n, pools: 0n, layers: 0n }
+      },
+      organizationsWithCostRecords: async () => {
+        orgListCalls += 1
+        return orgs
+      },
+      failingOrganizationsByInvariant: async () => {
+        groupedCalls += 1
+        return { I1: [], I2: [], I3: ["org-199"], I4: [], I5: [], I6: [], I7: [] }
       },
     } as unknown as ReconciliationRepository
-    const out = await service(flaky).checkAllOrganizations()
-    expect(out).toEqual({ checked: 2, failing: [{ orgId: "org-2", invariants: ["I3"] }] })
+    const out = await service(rec).checkAllOrganizations()
+    expect(out).toEqual({ checked: 200, failing: [{ orgId: "org-199", invariants: ["I3"] }] })
+    // One organization-list query plus one grouped call (seven invariant queries inside it): eight
+    // subrequests total at 200 organizations, the same as at two. No per-organization fan-out.
+    expect(orgListCalls).toBe(1)
+    expect(groupedCalls).toBe(1)
+    expect(perOrgCalls).toBe(0)
   })
 })
 

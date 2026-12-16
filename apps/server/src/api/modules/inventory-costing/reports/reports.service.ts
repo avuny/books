@@ -145,12 +145,25 @@ export function createInventoryCostingReports(deps: InventoryCostingReportsDeps)
      * change) decides where to report it. Read only.
      */
     async checkAllOrganizations(): Promise<{ checked: number; failing: { orgId: string; invariants: ReconciliationInvariantId[] }[] }> {
-      const orgIds = await deps.reconciliation.organizationsWithCostRecords()
-      const failing: { orgId: string; invariants: ReconciliationInvariantId[] }[] = []
-      for (const orgId of orgIds) {
-        const r = await reconcile(orgId)
-        if (!r.ok) failing.push({ orgId, invariants: r.invariants.filter((i) => i.status === "fail").map((i) => i.id) })
+      // Grouped per invariant across organizations (#1640): a constant eight queries however many
+      // organizations exist, instead of ~1 + 8 x organizations subrequests in one Worker invocation.
+      const [orgIds, byInvariant] = await Promise.all([
+        deps.reconciliation.organizationsWithCostRecords(),
+        deps.reconciliation.failingOrganizationsByInvariant(),
+      ])
+      const checked = new Set(orgIds)
+      const invariantsByOrg = new Map<string, ReconciliationInvariantId[]>()
+      for (const id of Object.keys(TITLES) as ReconciliationInvariantId[]) {
+        for (const orgId of byInvariant[id]) {
+          if (!checked.has(orgId)) continue
+          const list = invariantsByOrg.get(orgId) ?? []
+          list.push(id)
+          invariantsByOrg.set(orgId, list)
+        }
       }
+      const failing = orgIds
+        .filter((orgId) => invariantsByOrg.has(orgId))
+        .map((orgId) => ({ orgId, invariants: invariantsByOrg.get(orgId)! }))
       return { checked: orgIds.length, failing }
     },
   }

@@ -239,6 +239,156 @@ export function createReconciliationRepository({ db }: { db: DB }) {
       return { account: BigInt(r?.account ?? "0"), pools: BigInt(r?.pools ?? "0"), layers: BigInt(r?.layers ?? "0") }
     },
 
+    /**
+     * Grouped forms of I1 to I7 for the scheduled check (#1640): one query per invariant across every
+     * organization, returning the organization ids that fail it. The per-organization forms above cost
+     * roughly 1 + 8 x organizations subrequests in one Worker invocation and threw "Too many
+     * subrequests"; these cost a constant eight (the organization list plus I1 to I7) however many
+     * organizations exist. Same predicates as the per-organization queries, with org_id carried through
+     * instead of filtered on. Callers intersect with organizationsWithCostRecords(), because the
+     * scheduled check only covers organizations that have cost records.
+     */
+    async failingOrganizationsByInvariant(): Promise<Record<"I1" | "I2" | "I3" | "I4" | "I5" | "I6" | "I7", string[]>> {
+      const orgsOf = async (query: SQL): Promise<string[]> =>
+        rowsOf<{ org_id: string }>(await db.execute(query)).map((r) => r.org_id)
+      const [i1, i2, i3, i4, i5, i6, i7] = await Promise.all([
+        orgsOf(sql`
+          with stock as (
+            select org_id, item_id, sum(on_hand_qty) as qty from inventory_items group by org_id, item_id
+          ), wac as (
+            select i.org_id
+            from items i
+            left join inventory_cost_pools p on p.org_id = i.org_id and p.item_id = i.id and p.scope_warehouse_id is null
+            left join stock s on s.org_id = i.org_id and s.item_id = i.id
+            where (i.inventory_valuation_method = 'weighted_average' or p.id is not null)
+              and coalesce(p.on_hand_qty, 0) <> coalesce(s.qty, 0)
+          ), fifo as (
+            select ii.org_id
+            from inventory_items ii
+            join items i on i.org_id = ii.org_id and i.id = ii.item_id
+            left join (
+              select org_id, inventory_item_id, sum(remaining_qty) as qty from inventory_cost_layers
+              group by org_id, inventory_item_id
+            ) l on l.org_id = ii.org_id and l.inventory_item_id = ii.id
+            where i.inventory_valuation_method = 'fifo' and coalesce(l.qty, 0) <> ii.on_hand_qty
+          ), bad as (select org_id from wac union all select org_id from fifo)
+          select distinct org_id from bad`),
+        orgsOf(sql`
+          select distinct p.org_id
+          from inventory_cost_pools p
+          left join (
+            select org_id, pool_id, sum(qty_delta) as q, sum(value_delta) as v from inventory_cost_entries
+            group by org_id, pool_id
+          ) e on e.org_id = p.org_id and e.pool_id = p.id
+          where p.on_hand_qty <> coalesce(e.q, 0) or p.total_value <> coalesce(e.v, 0)`),
+        orgsOf(sql`
+          with run as (
+            select e.org_id, e.pool_id, e.seq, e.qty_after, e.value_after,
+                   sum(e.qty_delta) over (partition by e.pool_id order by e.seq) as cq,
+                   sum(e.value_delta) over (partition by e.pool_id order by e.seq) as cv
+            from inventory_cost_entries e
+          ), entry_bad as (
+            select org_id from run
+            where value_after < 0 or (qty_after = 0 and value_after <> 0) or qty_after <> cq or value_after <> cv
+          ), seq_bad as (
+            select p.org_id
+            from inventory_cost_pools p
+            left join (
+              select org_id, pool_id, count(*) as n, max(seq) as mx, min(seq) as mn from inventory_cost_entries
+              group by org_id, pool_id
+            ) s on s.org_id = p.org_id and s.pool_id = p.id
+            where p.seq <> coalesce(s.mx, 0) or coalesce(s.n, 0) <> coalesce(s.mx, 0) or (s.n > 0 and s.mn <> 1)
+          ), bad as (select org_id from entry_bad union all select org_id from seq_bad)
+          select distinct org_id from bad`),
+        orgsOf(sql`
+          select distinct l.org_id
+          from stock_movement_lines l
+          join warehouse_locations f on f.org_id = l.org_id and f.id = l.from_location_id and f.system_role is not null
+          join warehouse_locations t on t.org_id = l.org_id and t.id = l.to_location_id and t.system_role is null
+          where not exists (select 1 from inventory_cost_entries e where e.org_id = l.org_id and e.movement_line_id = l.id)
+            and not exists (select 1 from inventory_cost_layers y where y.org_id = l.org_id and y.source_movement_line_id = l.id)`),
+        orgsOf(sql`
+          with mv as (
+            select m.org_id, m.id, m.source_id, m.source_type from stock_movements m
+            where m.reversal_of_id is null and m.source_id is not null
+              and m.source_type in ('sales_delivery', 'inventory_adjustment', 'purchase_receipt', 'purchase_return',
+                                    'assembly_order_consume', 'assembly_order_produce')
+              and not exists (select 1 from stock_movements r where r.org_id = m.org_id and r.reversal_of_id = m.id)
+          ), src as (
+            select distinct org_id, source_id from mv
+          ), lines as (
+            select mv.org_id, mv.source_id, l.id as line_id from mv
+            join stock_movement_lines l on l.org_id = mv.org_id and l.movement_id = mv.id
+          ), out_alloc as (
+            select ln.org_id, ln.source_id, sum(a.allocated_value) as v from lines ln
+            join inventory_cost_allocations a on a.org_id = ln.org_id and a.outgoing_movement_line_id = ln.line_id and a.kind = 'ISSUE'
+            group by ln.org_id, ln.source_id
+          ), out_entry as (
+            select ln.org_id, ln.source_id, sum(-e.value_delta) as v from lines ln
+            join inventory_cost_entries e on e.org_id = ln.org_id and e.movement_line_id = ln.line_id and e.kind = 'ISSUE'
+            group by ln.org_id, ln.source_id
+          ), in_layer as (
+            select ln.org_id, ln.source_id, sum(y.received_value) as v from lines ln
+            join inventory_cost_layers y on y.org_id = ln.org_id and y.source_movement_line_id = ln.line_id
+            group by ln.org_id, ln.source_id
+          ), in_entry as (
+            select ln.org_id, ln.source_id, sum(e.value_delta) as v from lines ln
+            join inventory_cost_entries e on e.org_id = ln.org_id and e.movement_line_id = ln.line_id
+              and e.kind in ('RECEIPT', 'REVERSAL_IN')
+            group by ln.org_id, ln.source_id
+          ), jr as (
+            select s.org_id, s.source_id, sum(jl.credit - jl.debit) as v from src s
+            join journal_entries je on je.org_id = s.org_id and je.source_id = s.source_id
+              and je.reversal_of_id is null and je.status in ('POSTED', 'REVERSED')
+            join journal_entry_lines jl on jl.org_id = s.org_id and jl.journal_entry_id = je.id
+            join accounts ac on ac.org_id = s.org_id and ac.id = jl.account_id and ac.system_key = 'INVENTORY_ASSET'
+            group by s.org_id, s.source_id
+          ), cmp as (
+            select s.org_id,
+                   coalesce(oa.v, 0) + coalesce(oe.v, 0) - coalesce(il.v, 0) - coalesce(ie.v, 0) as engine_net,
+                   coalesce(jr.v, 0) as journal_net
+            from src s
+            left join out_alloc oa on oa.org_id = s.org_id and oa.source_id = s.source_id
+            left join out_entry oe on oe.org_id = s.org_id and oe.source_id = s.source_id
+            left join in_layer il on il.org_id = s.org_id and il.source_id = s.source_id
+            left join in_entry ie on ie.org_id = s.org_id and ie.source_id = s.source_id
+            left join jr on jr.org_id = s.org_id and jr.source_id = s.source_id
+          )
+          select distinct org_id from cmp where engine_net <> journal_net`),
+        orgsOf(sql`
+          with pair as (
+            select r.org_id,
+                   o.qty_delta + r.qty_delta as q_net, o.value_delta + r.value_delta as v_net,
+                   (select count(*) from inventory_cost_entries x
+                    where x.org_id = r.org_id and x.pool_id = o.pool_id and x.seq > o.seq and x.seq < r.seq) as between_count
+            from inventory_cost_entries r
+            join inventory_cost_entries o on o.org_id = r.org_id and o.id = r.reverses_entry_id
+          )
+          select distinct org_id from pair where q_net <> 0 or (between_count = 0 and v_net <> 0)`),
+        orgsOf(sql`
+          with orgs as (
+            select org_id from inventory_cost_pools union select org_id from inventory_cost_layers
+          ), account as (
+            select jl.org_id, sum(jl.debit) - sum(jl.credit) as v
+            from journal_entry_lines jl
+            join journal_entries je on je.org_id = jl.org_id and je.id = jl.journal_entry_id
+              and je.status in ('POSTED', 'REVERSED')
+            join accounts ac on ac.org_id = jl.org_id and ac.id = jl.account_id and ac.system_key = 'INVENTORY_ASSET'
+            group by jl.org_id
+          ), pools as (
+            select org_id, sum(total_value) as v from inventory_cost_pools group by org_id
+          ), layers as (
+            select org_id, sum(remaining_value) as v from inventory_cost_layers group by org_id
+          )
+          select o.org_id from orgs o
+          left join account a on a.org_id = o.org_id
+          left join pools p on p.org_id = o.org_id
+          left join layers l on l.org_id = o.org_id
+          where coalesce(a.v, 0) <> coalesce(p.v, 0) + coalesce(l.v, 0)`),
+      ])
+      return { I1: i1, I2: i2, I3: i3, I4: i4, I5: i5, I6: i6, I7: i7 }
+    },
+
     /** Organizations that have any cost record, for the scheduled check. */
     async organizationsWithCostRecords(): Promise<string[]> {
       const rows = rowsOf<{ org_id: string }>(
