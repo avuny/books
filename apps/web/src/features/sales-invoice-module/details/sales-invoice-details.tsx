@@ -165,6 +165,12 @@ export function SalesInvoiceDetails({ orgId, invoiceId, onBack }: Props) {
         ) : null}
         {invoice.taxDate && invoice.taxDate !== invoice.invoiceDate ? <Field label={t("ui.taxDate")} value={invoice.taxDate} /> : null}
         <Field label={t("ui.paid")} value={money(invoice.paidAmount)} />
+        {/* #1616: outstanding already subtracts posted credit notes, so the
+            credited amount must be on the screen or the figures cannot be
+            reconciled (total 50, paid 0, outstanding 40, credit unseen). */}
+        {BigInt(invoice.creditedAmount) > 0n ? (
+          <Field label={t("ui.credited")} value={money(invoice.creditedAmount)} />
+        ) : null}
         <Field label={t("ui.outstanding")} value={money(invoice.outstandingAmount)} />
         <Field label={t("ui.notes")} value={invoice.notes} />
       </dl>

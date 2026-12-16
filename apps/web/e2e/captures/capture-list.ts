@@ -384,6 +384,13 @@ export const EXTRA_CAPTURES = {
     screen: "sales-invoice-detail-paid",
     combos: ALL_COMBOS,
   },
+  // #1616: a posted invoice with a posted credit note against it - the
+  // detail must show the credited amount so total/paid/credited/
+  // outstanding reconcile on the screen.
+  salesInvoiceDetailCredited: {
+    screen: "sales-invoice-detail-credited",
+    combos: ALL_COMBOS,
+  },
   dashboardOwner: { screen: "dashboard-owner", combos: DESKTOP_COMBOS },
   dashboardViewer: { screen: "dashboard-viewer", combos: DESKTOP_COMBOS },
   modulesBlocked: { screen: "modules-blocked", combos: ONE_COMBO },

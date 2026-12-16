@@ -72,6 +72,7 @@
     "taxNotConfigured": "الضريبة غير مُعدَّة",
     "taxStatusUnknown": "حالة الضريبة غير مسجّلة",
     "paid": "المدفوع",
+    "credited": "المخصوم بإشعارات دائن",
     "outstanding": "المتبقي",
     "status": "الحالة",
     "payment": "الدفع",
