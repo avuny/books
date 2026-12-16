@@ -1,4 +1,5 @@
 import { swaggerUI } from "@hono/swagger-ui"
+import { createOpenApiDocumentBody } from "./openapi-document.js"
 import { onError } from "./onError.js"
 import { dbTimingLog } from "./db-timing.js"
 
@@ -272,9 +273,18 @@ app.notFound((c) =>
 app.onError(onError)
 
 // ── OpenAPI docs ──────────────────────────────────────────────────────────────
-app.doc("/openapi.json", {
-  openapi: "3.0.0",
-  info: { title: APP_NAME, version: APP_VERSION },
-})
+// Built once per isolate, not per request (#1641): the document walks 530 paths and serializes
+// about 2.4 MB, which cost more CPU than a request is allowed and answered 503 with Cloudflare
+// 1102 on v0.8.0. See `openapi-document.ts` for what this does and does not fix.
+const openApiDocumentBody = createOpenApiDocumentBody(() =>
+  app.getOpenAPIDocument({
+    openapi: "3.0.0",
+    info: { title: APP_NAME, version: APP_VERSION },
+  })
+)
+
+app.get("/openapi.json", (c) =>
+  c.body(openApiDocumentBody(), 200, { "content-type": "application/json" })
+)
 
 app.get("/docs", swaggerUI({ url: `${API_BASE_PATH}/openapi.json` }))
