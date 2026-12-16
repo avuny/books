@@ -470,6 +470,37 @@ test("the template runs do not excuse a full tier", async () => {
   assert.equal(out.conclusion, "failure", "skipped matrix jobs are only acceptable on a docs tier")
 })
 
+test("a draft tier does not excuse skipped jobs on a ready head", async () => {
+  // #1605: a draft runs the affected tier and publishes `tier: draft`. If the gate evaluates
+  // in the window after undrafting but before the ready run's Change tier check lands, that
+  // draft tier is the newest one on the head. It must read as not-docs, or a code head would
+  // pass on the jobs its draft run skipped.
+  const draftTier = [
+    { name: "Change tier", status: "completed", conclusion: "success", app: ACTIONS_APP, output: { summary: "tier: draft\nintegration: subset\nbrowser suite: off" } },
+    { name: "Unit tests", status: "completed", conclusion: "success", app: ACTIONS_APP },
+    { name: "Typecheck & build", status: "completed", conclusion: "success", app: ACTIONS_APP },
+    ...REQUIRED.filter((check) => check.tierGated).map((check) => ({
+      name: check.template,
+      status: "completed",
+      conclusion: "skipped",
+      app: ACTIONS_APP,
+    })),
+  ]
+  const out = await run(pull(), { comments: [record()], checkRuns: draftTier })
+  assert.equal(out.conclusion, "failure", "a draft tier is iteration evidence, not merge evidence")
+  assert.match(out.published.at(-1).output.text, /docs tier: no \(from the Change tier job\)/)
+})
+
+test("only a comment carrying a review-record header wakes the gate", () => {
+  // #1605: the job condition is the filter, so it is asserted on the workflow text. A fleet
+  // status comment must not start an evaluation; a record header in either house shape must.
+  const yaml = fs.readFileSync(WORKFLOW, "utf8")
+  assert.match(yaml, /contains\(github\.event\.comment\.body, '\*\*Bot-'\)/)
+  assert.match(yaml, /contains\(github\.event\.comment\.body, '\*\*avuny-agent-'\)/)
+  assert.match(yaml, /contains\(github\.event\.comment\.body, 'review'\)/)
+  assert.match(yaml, /github\.event\.label\.name == 'identity-exception'/)
+})
+
 test("a check published by another app does not satisfy the gate, even with the right name", async () => {
   const impostor = greenChecks.map((check) =>
     check.name === "Unit tests" ? { ...check, app: { id: 99999, slug: "someone-else" } } : check

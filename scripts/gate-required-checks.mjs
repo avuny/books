@@ -75,6 +75,13 @@ function matrixKeys(body) {
       )
       continue
     }
+    // The integration shards are decided by the Change tier job (#1605): a ready head gets
+    // [1, 2, 3, 4] and an affected-tier iteration run gets [1]. The required names are the
+    // full set, because the gate only reads a ready head.
+    if (/^\s+shard:\s*\$\{\{ fromJSON\(needs\.changes\.outputs\.integration_shards\) \}\}\s*$/.test(line)) {
+      keys.set('shard', ['1', '2', '3', '4'])
+      continue
+    }
     const other = line.match(/^\s+([A-Za-z0-9_-]+):\s*\S/)
     if (other) {
       throw new Error(`matrix key ${other[1]} is not an inline list; extend the parser before using it`)

@@ -41,23 +41,27 @@ name: Merge gate
 # its own. The shared owner account is not bound to any agent, so it cannot satisfy the gate: an
 # owner decision arrives through the bot he tells, and the bot records it.
 #
-# The `issue_comment` trigger below has never fired on this repository. A query for `issue_comment`
-# workflow runs returns none at all, ever, while `pull_request_review` runs exist on this same file.
-# The difference is the default branch: `main` carries only `deploy.yml` and `tests.yml`, and GitHub
-# reads comment-triggered workflows from the default branch, so a comment record cannot wake this job
-# until this file is on `main`, which is a release and the owner's decision. `workflow_dispatch` is
-# the on-demand path until then: dispatch it with a pull request number and it re-evaluates that head
-# and republishes the check, so a record posted as a comment takes effect without a formal review and
-# without a body edit. None of this changes what the gate requires, only when it runs.
+# This file is on `main` now, so the `issue_comment` trigger below fires - measured 2026-12-15,
+# it was 323 of the newest 500 workflow runs, most of them fleet status comments that cannot
+# change a verdict (#1605). The job condition therefore only evaluates a comment that carries a
+# review-record header; a status comment, a question or a fleet post starts no evaluation. A
+# record edited or deleted still carries its header in the payload, so both still re-evaluate.
+# Formal reviews wake the job through `pull_request_review`, and `workflow_dispatch` remains the
+# on-demand path: dispatch it with a pull request number and it re-evaluates that head and
+# republishes the check. None of this changes what the gate requires, only when it runs.
+#
+# `labeled`/`unlabeled` are in the pull_request types for the identity-exception labels only
+# (the job condition filters the rest): applying one used to leave the gate red until somebody
+# dispatched it by hand, which cost a merge-train cycle on #1598.
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review, edited]
+    types: [opened, synchronize, reopened, ready_for_review, edited, labeled, unlabeled]
   pull_request_review:
     types: [submitted, dismissed]
   issue_comment:
     types: [created, edited, deleted]
-  # On-demand re-evaluation. See the note above on why a comment record cannot wake this job yet.
+  # On-demand re-evaluation of one pull request.
   workflow_dispatch:
     inputs:
       pr:
@@ -89,7 +93,20 @@ jobs:
     # (#1413, #1506). Quoted because a bare space-then-hash in a plain scalar starts a YAML comment,
     # which cut the expression in half and made the workflow unparseable.
     name: "Gate evaluation (PR #${{ inputs.pr || github.event.pull_request.number || github.event.issue.number || 'unknown' }})"
-    if: github.event_name != 'issue_comment' || github.event.issue.pull_request
+    # Only events that can change the verdict evaluate: a pull request event other than a
+    # label change, an identity-exception label change, a formal review, a dispatch, or a
+    # comment carrying a review-record header (`**Bot-NNN review` or the agent-name form).
+    # Every other comment - fleet status, questions, answers - starts no job (#1605).
+    if: >-
+      (github.event_name != 'issue_comment' ||
+      (github.event.issue.pull_request &&
+      (contains(github.event.comment.body, '**Bot-') ||
+      contains(github.event.comment.body, '**avuny-agent-')) &&
+      contains(github.event.comment.body, 'review'))) &&
+      (github.event_name != 'pull_request' ||
+      (github.event.action != 'labeled' && github.event.action != 'unlabeled') ||
+      github.event.label.name == 'identity-exception' ||
+      github.event.label.name == 'local')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -289,14 +306,18 @@ jobs:
               if (!prev || at(r) >= at(prev)) newestByName.set(r.name, r)
             }
             // The docs tier comes from the `Change tier` job's own check run, which publishes
-            // `tier: docs` or `tier: full`. That job is required and has to have succeeded to get
-            // this far, so its answer is the one CI acted on. Recomputing the rule here would be a
-            // second copy of it, and a widened docs rule in tests.yml would then leave the gate
-            // calling a legitimate head incomplete. The file-list computation is kept only as a
-            // fallback for a run that predates the published tier or whose publish step failed.
+            // `tier: docs`, `tier: draft`, `tier: dev` or `tier: full` (#1605). That job is
+            // required and has to have succeeded to get this far, so its answer is the one CI
+            // acted on. Recomputing the rule here would be a second copy of it, and a widened
+            // docs rule in tests.yml would then leave the gate calling a legitimate head
+            // incomplete. Only `docs` accepts a skipped job below: a draft or dev tier is
+            // iteration evidence, and a ready head whose newest tier run still says `draft`
+            // (the undraft re-run has not landed yet) must not pass on the jobs it skipped.
+            // The file-list computation is kept only as a fallback for a run that predates the
+            // published tier or whose publish step failed.
             const tierRun = newestByName.get('Change tier')
             const publishedTier = ((tierRun && tierRun.output && tierRun.output.summary) || '').match(
-              /tier:\s*(docs|full)/
+              /tier:\s*(docs|draft|dev|full)/
             )
             let docsOnly
             if (publishedTier) {
