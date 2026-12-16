@@ -1,62 +1,59 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-const toastError = vi.fn()
+const { toastError } = vi.hoisted(() => ({ toastError: vi.fn() }))
 vi.mock("sonner", () => ({ toast: { error: toastError } }))
 vi.mock("@/i18n/i18n", () => ({
   default: { t: () => "Your session has expired.", resolvedLanguage: "en", language: "en" },
 }))
 
-const storage: Record<string, string> = {}
-globalThis.localStorage = {
-  getItem: (key: string) => storage[key] ?? null,
-  setItem: (key: string, value: string) => {
-    storage[key] = value
-  },
-  removeItem: (key: string) => {
-    delete storage[key]
-  },
-  clear: () => {
-    for (const key of Object.keys(storage)) delete storage[key]
-  },
-  length: 0,
-  key: () => null,
-}
+import { announceSessionExpired, isPublicPath, resetSessionExpiredNotice } from "./session-notice"
 
 /**
- * #1643: the notice is about losing a session, so it is only shown to a tab that had one.
- * #1555: a tab that signed in and then lost its token must still be told.
- *
- * The modules hold that state at import time (it is seeded from storage), so each case loads them
- * fresh after arranging storage - that is what a page load does.
+ * The unit project runs without a DOM, so `window.location.pathname` is stubbed. That is the only
+ * thing the module reads from it.
  */
-const load = async () => {
-  vi.resetModules()
-  const notice = await import("./session-notice")
-  const tokens = await import("./token-storage")
-  return { ...notice, ...tokens }
+const location = { pathname: "/" }
+;(globalThis as unknown as { window: unknown }).window = { location }
+
+/** Point the module at a route the way a browser would. */
+const onRoute = (pathname: string) => {
+  location.pathname = pathname
 }
 
-describe("announceSessionExpired (#1643, #1555)", () => {
+describe("#1643 the expiry notice only belongs to a screen a session can lapse on", () => {
   beforeEach(() => {
-    localStorage.clear()
-    toastError.mockClear()
+    vi.clearAllMocks()
+    resetSessionExpiredNotice()
+    onRoute("/")
   })
 
-  it("says nothing in a tab that never held a session", async () => {
-    // The public landing page asks for the current user on every visit; a visitor who never signed
-    // in gets 401s and must not be told their session expired.
-    const { announceSessionExpired } = await load()
+  it("treats the landing page, auth screens and invitation links as public", () => {
+    expect(isPublicPath("/")).toBe(true)
+    expect(isPublicPath("/auth")).toBe(true)
+    expect(isPublicPath("/auth/sign-in")).toBe(true)
+    expect(isPublicPath("/invitations/accept")).toBe(true)
+    expect(isPublicPath("/organization/abc/items")).toBe(false)
+    expect(isPublicPath("/organization")).toBe(false)
+  })
+
+  it("says nothing to a visitor on the public landing page", () => {
+    onRoute("/")
 
     announceSessionExpired()
 
     expect(toastError).not.toHaveBeenCalled()
   })
 
-  it("announces once in a tab that signed in and then lost its token", async () => {
-    // The #1555 state: signed in earlier, token gone, refresh cannot revive it.
-    const { announceSessionExpired, tokenStorage } = await load()
-    tokenStorage.setAccessToken("stale-token")
-    tokenStorage.removeAccessToken()
+  it("says nothing on the sign-in screen", () => {
+    onRoute("/auth/sign-in")
+
+    announceSessionExpired()
+
+    expect(toastError).not.toHaveBeenCalled()
+  })
+
+  it("still announces once inside the app, which is the #1555 case", () => {
+    onRoute("/organization/abc/items")
 
     announceSessionExpired()
     announceSessionExpired()
@@ -64,25 +61,13 @@ describe("announceSessionExpired (#1643, #1555)", () => {
     expect(toastError).toHaveBeenCalledTimes(1)
   })
 
-  it("counts a token already in storage at load, so a reload of a signed-in tab still announces", async () => {
-    localStorage.setItem("accessToken", "token-from-a-previous-page")
-
-    const { announceSessionExpired } = await load()
+  it("announces again after a request succeeds, so the next expiry is not swallowed", () => {
+    onRoute("/organization/abc/items")
 
     announceSessionExpired()
-
-    expect(toastError).toHaveBeenCalledTimes(1)
-  })
-
-  it("stops announcing again once a request has succeeded", async () => {
-    const { announceSessionExpired, resetSessionExpiredNotice, tokenStorage } = await load()
-    tokenStorage.setAccessToken("stale-token")
-
-    announceSessionExpired()
-    expect(toastError).toHaveBeenCalledTimes(1)
-
     resetSessionExpiredNotice()
     announceSessionExpired()
+
     expect(toastError).toHaveBeenCalledTimes(2)
   })
 })

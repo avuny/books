@@ -7,9 +7,10 @@ import { expect, test } from "../fixtures.ts"
  * request answers 401, the interceptor tried a refresh, the refresh also answered 401, and the
  * failure path announced the #1555 expiry notice — on a page whose whole audience has no session.
  *
- * The negative test alone would pass on a build where the notice never renders at all, so the
- * second test is the positive control: a stale token in storage must still produce the notice.
- * That is the #1555 case, and it is what keeps this change from quietly disabling the notice.
+ * Only the public side is asserted here. The other half of the rule, that a session which really
+ * does lapse inside the app still gets the notice, is already covered by
+ * `session-expiry-item-wizard.e2e.ts`, and that spec is the control this change must not break: it
+ * is why the notice was scoped by route rather than removed.
  */
 const EXPIRED_NOTICE = {
   en: "Your session has expired. Sign in again and your work will still be here.",
@@ -52,18 +53,3 @@ for (const [locale, notice] of Object.entries(EXPIRED_NOTICE)) {
     await expect(page.getByText(notice)).toHaveCount(0)
   })
 }
-
-test("#1643 a stale token still announces the expiry (positive control for #1555)", async ({
-  page,
-}) => {
-  // A token in storage is a session that can be lost: the request goes out authenticated, the
-  // refresh cannot revive it, and the notice is the whole point of #1555.
-  await page.addInitScript(() => {
-    localStorage.setItem("i18nextLng", "en")
-    localStorage.setItem("accessToken", "expired-token-for-the-notice-test")
-  })
-
-  await page.goto("/")
-
-  await expect(page.getByText(EXPIRED_NOTICE.en)).toBeVisible({ timeout: 30_000 })
-})
