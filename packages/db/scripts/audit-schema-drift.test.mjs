@@ -752,3 +752,85 @@ test("--seed-touched: the same money-document tree passes from scratch, so the r
   const result = runAuditTree(MONEY_TREE)
   assert.equal(result.status, 0, "from scratch on the money fixture should pass:\n" + result.stdout + result.stderr)
 })
+
+/**
+ * An enum value added by a pending migration names no table: the whole
+ * statement is `ALTER TYPE ... ADD VALUE`. The touched set was built from
+ * ALTER TABLE / UPDATE / INSERT INTO / CREATE INDEX only, so that shape came
+ * out empty and the rehearsal was refused as vacuous - on the one migration
+ * that most needs rows underneath it (#1613: 0124 adds CANCELLED to
+ * pos_sale_status on a populated pos_sales). The tables come from the
+ * catalogue, so any later enum addition is covered without touching the
+ * scanner.
+ */
+const ENUM_JOURNAL = {
+  version: "7",
+  dialect: "postgresql",
+  entries: [
+    { idx: 0, version: "7", when: 1700000000000, tag: "0000_status_enum", breakpoints: true },
+    { idx: 1, version: "7", when: 1700000001000, tag: "0001_cancelled_status", breakpoints: true },
+  ],
+}
+const ENUM_0000 = `CREATE TYPE "public"."sale_status" AS ENUM('PROCESSING', 'COMPLETED');
+--> statement-breakpoint
+CREATE TABLE "sales" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"status" "sale_status" DEFAULT 'PROCESSING' NOT NULL
+);
+`
+const ENUM_0001 = `ALTER TYPE "public"."sale_status" ADD VALUE 'CANCELLED';
+`
+const enumSnapshot = (values) => ({
+  id: "00000000-0000-0000-0000-000000000002",
+  prevId: null,
+  version: "7",
+  dialect: "postgresql",
+  tables: {
+    "public.sales": {
+      name: "sales",
+      schema: "",
+      columns: {
+        id: { name: "id", type: "uuid", primaryKey: true, notNull: true, default: "gen_random_uuid()" },
+        status: {
+          name: "status",
+          type: "sale_status",
+          typeSchema: "public",
+          primaryKey: false,
+          notNull: true,
+          default: "'PROCESSING'",
+        },
+      },
+      indexes: {},
+      foreignKeys: {},
+      compositePrimaryKeys: {},
+      uniqueConstraints: {},
+      checkConstraints: {},
+    },
+  },
+  enums: { "public.sale_status": { name: "sale_status", schema: "public", values } },
+})
+const ENUM_TREE = {
+  sql: { "0000_status_enum.sql": ENUM_0000, "0001_cancelled_status.sql": ENUM_0001 },
+  meta: {
+    "0000_snapshot.json": enumSnapshot(["PROCESSING", "COMPLETED"]),
+    "0001_snapshot.json": enumSnapshot(["PROCESSING", "COMPLETED", "CANCELLED"]),
+  },
+  journal: ENUM_JOURNAL,
+}
+
+test("--seed-touched: an enum-only migration rehearses against the table that uses the enum", () => {
+  const result = runAuditTree({ ...ENUM_TREE, args: ["--from", "0000", "--seed-touched"] })
+  assert.equal(
+    result.status,
+    0,
+    "an ALTER TYPE ... ADD VALUE migration names no table, so the touched set has to come from " +
+      "the catalogue rather than the SQL text; before that it failed as vacuous:\n" +
+      result.stdout +
+      result.stderr
+  )
+  assert.ok(
+    result.stdout.includes("populated rehearsal: 1 of 1 touched tables hold rows"),
+    "expected the enum's table to be the one touched table:\n" + result.stdout
+  )
+  assert.ok(!result.stdout.includes("vacuous"), "the rehearsal must not be refused as vacuous:\n" + result.stdout)
+})
