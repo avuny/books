@@ -1,12 +1,36 @@
 import { describe, expect, it } from "vitest"
 
+import { leadTranslationsAr, leadTranslationsEn } from "@avuny/contracts/lead"
+
 import {
-  CreateLeadFormSchema,
+  createLeadFormSchema,
   getCreateLeadDefaults,
   getUpdateLeadDefaults,
   toCreateLeadInput,
   toUpdateLeadInput,
+  type LeadFormValidationStrings,
 } from "./lead-form-schema"
+
+/** The locale files are the source of the messages, never literals here. */
+const EN: LeadFormValidationStrings = leadTranslationsEn.validation
+const AR: LeadFormValidationStrings = leadTranslationsAr.validation
+
+/**
+ * Distinct sentinels: if any message surfaces that is not one of these, it
+ * is a zod default (or a leftover literal) leaking through.
+ */
+const SENTINEL: LeadFormValidationStrings = {
+  invalidId: "SENTINEL_INVALID_ID",
+  contactNameRequired: "SENTINEL_CONTACT_NAME_REQUIRED",
+  contactNameTooLong: "SENTINEL_CONTACT_NAME_TOO_LONG",
+  companyNameTooLong: "SENTINEL_COMPANY_NAME_TOO_LONG",
+  emailInvalid: "SENTINEL_EMAIL_INVALID",
+  emailTooLong: "SENTINEL_EMAIL_TOO_LONG",
+  phoneInvalid: "SENTINEL_PHONE_INVALID",
+  phoneTooLong: "SENTINEL_PHONE_TOO_LONG",
+}
+
+const CreateLeadFormSchema = createLeadFormSchema(EN)
 
 const OWNER = "11111111-1111-4111-8111-111111111111"
 
@@ -147,6 +171,68 @@ describe("CreateLeadFormSchema", () => {
         source: "SMOKE_SIGNAL",
       }).success
     ).toBe(false)
+  })
+})
+
+describe("lead validation messages (#1176)", () => {
+  const base = {
+    ownerId: OWNER,
+    contactName: "Jane Smith",
+    companyName: "",
+    email: "",
+    phone: "",
+    source: "",
+    campaignId: "",
+  }
+  const cases: [
+    string,
+    Record<string, string>,
+    keyof LeadFormValidationStrings,
+  ][] = [
+    ["missing owner", { ownerId: "" }, "invalidId"],
+    ["blank contact name", { contactName: "  " }, "contactNameRequired"],
+    [
+      "over-long contact name",
+      { contactName: "x".repeat(151) },
+      "contactNameTooLong",
+    ],
+    [
+      "over-long company name",
+      { companyName: "x".repeat(151) },
+      "companyNameTooLong",
+    ],
+    ["invalid email", { email: "not-an-email" }, "emailInvalid"],
+    ["over-long email", { email: "x".repeat(255) }, "emailTooLong"],
+    ["invalid phone", { phone: "12" }, "phoneInvalid"],
+    ["over-long phone", { phone: "1".repeat(33) }, "phoneTooLong"],
+    ["non-uuid campaign id", { campaignId: "not-a-uuid" }, "invalidId"],
+  ]
+
+  it.each(cases)(
+    "%s shows the sentinel, never a zod default",
+    (_label, patch, key) => {
+      const parsed = createLeadFormSchema(SENTINEL).safeParse({
+        ...base,
+        ...patch,
+      })
+      expect(parsed.success).toBe(false)
+      if (!parsed.success) {
+        expect(parsed.error.issues.map((issue) => issue.message)).toContain(
+          SENTINEL[key]
+        )
+      }
+    }
+  )
+
+  it.each(cases)("%s is translated in Arabic", (_label, patch, key) => {
+    const parsed = createLeadFormSchema(AR).safeParse({ ...base, ...patch })
+    expect(parsed.success).toBe(false)
+    if (!parsed.success) {
+      expect(parsed.error.issues.map((issue) => issue.message)).toContain(
+        AR[key]
+      )
+      expect(AR[key]).not.toBe(EN[key])
+    }
   })
 })
 
