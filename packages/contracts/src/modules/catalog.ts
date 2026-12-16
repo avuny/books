@@ -70,3 +70,19 @@ const deriveCatalog = (): Record<ProductModuleKey, CatalogEntry> => {
 
 export const MODULE_CATALOG: Record<ProductModuleKey, CatalogEntry> =
   deriveCatalog()
+
+/**
+ * Whether a product module has anything to present yet (#1556).
+ *
+ * A module whose catalog entry carries no shipped module - only `plannedModules` - has no screen of
+ * its own, so it must not be offered to an organization as a switchable module, and it must not be
+ * reported as locked over a feature that gates nothing. `assembly` is the case that matters today:
+ * single-step assembly (bills of materials, assembly orders, cost types) is built and belongs to
+ * `inventory`, while the `assembly` product module is reserved for production orders with work in
+ * progress and for disassembly, neither of which exists. Presenting it as locked told a Free
+ * organization that a feature it could use was behind a plan, which is the contradiction QA
+ * reproduced between the modules screen and the screens that actually work.
+ */
+export function isModulePresentable(key: ProductModuleKey): boolean {
+  return MODULE_CATALOG[key].modules.length > 0
+}

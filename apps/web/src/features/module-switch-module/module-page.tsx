@@ -1,6 +1,11 @@
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
+import {
+  isModulePresentable,
+  type ProductModuleKey,
+} from "@avuny/contracts/modules"
+
 import { Badge } from "@workspace/ui/components/badge"
 import {
   Card,
@@ -29,8 +34,15 @@ export function ModulesPage({ orgId }: { orgId: string }) {
   if (data.isError)
     return <p className="text-destructive">{t("modules.error")}</p>
 
-  // Core is always on and never switchable, so it is not a row here.
-  const rows = data.modules.filter((m) => m.switchable)
+  // Core is always on and never switchable, so it is not a row here. A product module with no
+  // shipped module behind it is not a row either (#1556): `assembly`, `hr_payroll` and `hr_extras`
+  // carry only planned modules today, so a switch here would promise a feature that does not exist,
+  // and a "locked" badge would claim a plan gate over one. The list itself stays complete on the
+  // wire - dependency handling needs every module, including the ones with no screen yet, which is
+  // how a switch-off names the dependent to turn off first.
+  const rows = data.modules.filter(
+    (m) => m.switchable && isModulePresentable(m.key as ProductModuleKey)
+  )
 
   const change = async (module: ModuleView, enabled: boolean) => {
     const refusal = await actions.setEnabled(module.key, enabled)

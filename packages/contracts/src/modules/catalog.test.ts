@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import { MODULES, type ModuleSpec } from "./registry.js"
-import { MODULE_CATALOG } from "./catalog.js"
+import { isModulePresentable, MODULE_CATALOG } from "./catalog.js"
 import { PRODUCT_MODULES, type ProductModuleKey } from "./product-modules.js"
 
 /**
@@ -13,7 +13,9 @@ import { PRODUCT_MODULES, type ProductModuleKey } from "./product-modules.js"
 
 describe("MODULE_CATALOG (S1-01)", () => {
   it("lists every registry module under exactly one product module", () => {
-    const assigned = Object.values(MODULE_CATALOG).flatMap((entry) => entry.modules)
+    const assigned = Object.values(MODULE_CATALOG).flatMap(
+      (entry) => entry.modules
+    )
     expect(new Set(assigned).size).toBe(assigned.length)
     expect([...assigned].sort()).toEqual(Object.keys(MODULES).sort())
   })
@@ -95,7 +97,26 @@ describe("MODULE_CATALOG (S1-01)", () => {
     }
   })
 
+  it("does not present a product module that has no shipped module (#1556)", () => {
+    // `assembly`, `hr_payroll` and `hr_extras` are the modules whose catalog entry carries only
+    // `plannedModules` today. None of them has a screen of its own, so none of them may be listed as
+    // a switchable module, and none may be shown as locked over a feature that does not exist.
+    // `assembly` is the one QA hit: single-step assembly is built and belongs to `inventory`, so a
+    // Free organization was told Assembly was locked while /boms and /assembly-orders worked.
+    expect(isModulePresentable("assembly")).toBe(false)
+    expect(isModulePresentable("inventory")).toBe(true)
+    for (const [key, entry] of Object.entries(MODULE_CATALOG)) {
+      if (isModulePresentable(key as ProductModuleKey)) continue
+      expect(
+        entry.plannedModules?.length,
+        `${key} presents nothing and names no planned module to explain why`
+      ).toBeGreaterThan(0)
+    }
+  })
+
   it("catalog entries are a copy, not a view into PRODUCT_MODULES", () => {
-    expect(MODULE_CATALOG.core.dependsOn).not.toBe(PRODUCT_MODULES.core.dependsOn)
+    expect(MODULE_CATALOG.core.dependsOn).not.toBe(
+      PRODUCT_MODULES.core.dependsOn
+    )
   })
 })
