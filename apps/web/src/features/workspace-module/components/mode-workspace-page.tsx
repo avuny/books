@@ -50,13 +50,18 @@ export function ModeWorkspacePage({ orgId, mode }: Props) {
     )
 
   const data = workspace.data
-  const selected = data.availableModes.find((entry) => entry.modeId === data.selectedModeId)
+  const selected = data.availableModes.find(
+    (entry) => entry.modeId === data.selectedModeId
+  )
 
   return (
     <div className="flex flex-col gap-6 p-6">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold">{t("title")}</h1>
-        <nav className="flex flex-wrap items-center gap-2" aria-label={t("modes")}>
+        <nav
+          className="flex flex-wrap items-center gap-2"
+          aria-label={t("modes")}
+        >
           {data.availableModes.map((entry) => {
             const active = entry.modeId === data.selectedModeId
             return (
@@ -66,7 +71,12 @@ export function ModeWorkspacePage({ orgId, mode }: Props) {
                 params={{ orgId }}
                 search={{ mode: entry.modeId }}
                 aria-current={active ? "page" : undefined}
-                className={cn(buttonVariants({ variant: active ? "default" : "outline", size: "sm" }))}
+                className={cn(
+                  buttonVariants({
+                    variant: active ? "default" : "outline",
+                    size: "sm",
+                  })
+                )}
               >
                 {entry.label}
               </Link>
@@ -85,19 +95,45 @@ export function ModeWorkspacePage({ orgId, mode }: Props) {
         <div className="flex flex-col gap-5">
           {selected.sections.map((section) => (
             <section key={section.key} className="flex flex-col gap-2">
-              <h2 className="text-sm font-medium text-muted-foreground">{section.label}</h2>
+              <h2 className="text-sm font-medium text-muted-foreground">
+                {section.label}
+              </h2>
               <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
                 {section.destinations.map((destination) => (
                   <li key={destination.key}>
-                    <a
-                      className="flex items-center justify-between rounded-md border p-3 text-sm hover:bg-accent"
-                      href={`/organization/${orgId}${destination.route}`}
-                    >
-                      <span>{destination.label}</span>
-                      <span className="text-xs text-muted-foreground" dir="ltr">
-                        {destination.route}
-                      </span>
-                    </a>
+                    {destination.locked ? (
+                      // A locked destination is a signpost, not a page (#622 slice 1, mirroring
+                      // the sidebar's locked suites): it shows the suite exists and which plan
+                      // includes it, and it opens nothing.
+                      <div
+                        className="flex items-center justify-between rounded-md border border-dashed p-3 text-sm text-muted-foreground"
+                        aria-disabled="true"
+                        data-locked-module={destination.locked.module}
+                      >
+                        <span>{destination.label}</span>
+                        <span className="text-xs">
+                          {destination.locked.plan
+                            ? t("lockedPlan").replace(
+                                "{plan}",
+                                destination.locked.plan
+                              )
+                            : t("locked")}
+                        </span>
+                      </div>
+                    ) : (
+                      <a
+                        className="flex items-center justify-between rounded-md border p-3 text-sm hover:bg-accent"
+                        href={`/organization/${orgId}${destination.route}`}
+                      >
+                        <span>{destination.label}</span>
+                        <span
+                          className="text-xs text-muted-foreground"
+                          dir="ltr"
+                        >
+                          {destination.route}
+                        </span>
+                      </a>
+                    )}
                   </li>
                 ))}
               </ul>
@@ -110,7 +146,9 @@ export function ModeWorkspacePage({ orgId, mode }: Props) {
 
       {data.widgets.length > 0 ? (
         <section className="flex flex-col gap-2">
-          <h2 className="text-sm font-medium text-muted-foreground">{t("widgetsTitle")}</h2>
+          <h2 className="text-sm font-medium text-muted-foreground">
+            {t("widgetsTitle")}
+          </h2>
           <p className="text-xs text-muted-foreground">{t("widgetsPending")}</p>
           <ul className="flex flex-wrap gap-2">
             {data.widgets.map((widget) => (
