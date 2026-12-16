@@ -68,6 +68,8 @@ const customerPayment1 = "'f0000000-0000-4000-8000-00000000000e'"
 const customerPayment2 = "'f0000000-0000-4000-8000-00000000000f'"
 const vendorPayment1 = "'f0000000-0000-4000-8000-000000000010'"
 const vendorPayment2 = "'f0000000-0000-4000-8000-000000000011'"
+const posSale1 = "'f0000000-0000-4000-8000-000000000012'"
+const posSale2 = "'f0000000-0000-4000-8000-000000000013'"
 
 /**
  * Ordered: every row's parents appear before it. The order is the dependency
@@ -611,6 +613,40 @@ export const SEED_FIXTURES = [
         method: "'cash'",
         currency: "'EGP'",
         amount: "200",
+      },
+    ],
+  },
+  // ---- quick sales: the enum-only migration shape (#1669, follow-up to #1613) ----
+  {
+    table: "pos_sales",
+    why: "ck_pos_sale_key_len, ck_pos_sale_hash_len and ck_pos_sale_failed_fields; a sale mid-flight and one that failed at a step",
+    rows: [
+      {
+        // A quick sale driven part way: the order exists, the rest has not posted. This is the
+        // shape a cancel acts on, and the one the type-derived pass cannot build, because an
+        // idempotency key has a length and a request hash is exactly 64 characters.
+        id: posSale1,
+        org_id: org,
+        idempotency_key: "'pos-sale-fixture-0001'",
+        request_hash: "'5f2c0d1e8a4b7c3d9e6f1a2b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f'",
+        status: "'PROCESSING'",
+        party_id: customer,
+        tax_status: "'TAX_RESOLVED'",
+        created_by: user1,
+      },
+      {
+        // A sale that stopped at the invoice step: ck_pos_sale_failed_fields requires the step and
+        // the code to travel together, so a row that carries one without the other is not a row.
+        id: posSale2,
+        org_id: org,
+        idempotency_key: "'pos-sale-fixture-0002'",
+        request_hash: "'0a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f9'",
+        status: "'FAILED'",
+        party_id: customer,
+        failed_step: "'INVOICE'",
+        error_code: "'POS_SALE_STEP_FAILED'",
+        tax_status: "'TAX_NOT_CONFIGURED'",
+        created_by: user1,
       },
     ],
   },
