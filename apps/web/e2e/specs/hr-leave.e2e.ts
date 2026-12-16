@@ -941,3 +941,94 @@ test.describe("hr leave (real browser, real API, real database)", () => {
     ).toHaveCount(0)
   })
 })
+
+// #1176: a failed submit on the create-leave-request form shows the
+// validation messages in the variant's language (expected strings come
+// from the leave locale files, so Arabic variants assert the Arabic
+// strings themselves after a real validation failure). Variants mirror
+// the layout variants above.
+const VALIDATION_BOOT = { timeout: 30_000 }
+
+const validationVariants = [
+  {
+    name: "narrow",
+    locale: "en",
+    theme: "light",
+    viewport: { width: 390, height: 844 },
+  },
+  {
+    name: "arabic-rtl",
+    locale: "ar",
+    theme: "light",
+    viewport: { width: 1280, height: 720 },
+  },
+  {
+    name: "dark",
+    locale: "en",
+    theme: "dark",
+    viewport: { width: 1280, height: 720 },
+  },
+  {
+    name: "arabic-rtl-mobile-dark",
+    locale: "ar",
+    theme: "dark",
+    viewport: { width: 390, height: 844 },
+  },
+] as const
+
+for (const v of validationVariants) {
+  const localeCopy = copyLocale("leave", v.locale)
+
+  test.describe(`hr leave validation, ${v.name}`, () => {
+    test.use({ viewport: v.viewport })
+
+    test.beforeEach(async ({ page }) => {
+      await page.addInitScript(
+        ([locale, theme]) => {
+          localStorage.setItem("i18nextLng", locale!)
+          localStorage.setItem("theme", theme!)
+        },
+        [v.locale, v.theme]
+      )
+    })
+
+    test("create leave request ending before it starts shows the localized validation messages", async ({
+      signedInPage: page,
+      account,
+      request,
+    }, testInfo) => {
+      const org = await createOrganization(request, account)
+      await enableHrModulesForE2E(org.id)
+
+      await page.goto(`/organization/${org.id}/hr/leave`)
+      await expect(
+        page.getByRole("heading", { name: localeCopy("list.title") })
+      ).toBeVisible(VALIDATION_BOOT)
+      await page
+        .getByRole("button", { name: localeCopy("actions.create") })
+        .click()
+
+      const dialog = page.getByRole("dialog")
+      await expect(dialog).toBeVisible(VALIDATION_BOOT)
+      // End before start, and the reason stays blank, so a failed submit
+      // must surface both localized messages.
+      await dialog
+        .getByLabel(localeCopy("fields.startDate.label"))
+        .fill("2026-12-08")
+      await dialog
+        .getByLabel(localeCopy("fields.endDate.label"))
+        .fill("2026-12-07")
+      await dialog
+        .getByRole("button", { name: localeCopy("create.submitLabel") })
+        .click()
+
+      await expect(
+        dialog.getByText(localeCopy("validation.endDateBeforeStartDate"))
+      ).toBeVisible(VALIDATION_BOOT)
+      await expect(
+        dialog.getByText(localeCopy("validation.reasonRequired")).first()
+      ).toBeVisible(VALIDATION_BOOT)
+      await snap(page, testInfo, `hr-leave-validation-${v.name}`)
+    })
+  })
+}

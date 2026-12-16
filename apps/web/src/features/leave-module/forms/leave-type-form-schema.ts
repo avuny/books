@@ -5,6 +5,7 @@ import {
   LEAVE_NAME_MAX_LENGTH,
 } from "@avuny/contracts/leave"
 
+import type { LeaveFormValidationStrings } from "./leave-form-validation.js"
 import type {
   CreateLeaveTypeInput,
   LeaveTypeDto,
@@ -15,47 +16,62 @@ import type {
 // truth). Re-exported so existing import sites keep working.
 export { LEAVE_TYPE_CODE_MAX_LENGTH, LEAVE_NAME_MAX_LENGTH }
 
-/** Blank → null; a non-blank value must be a non-negative integer. */
-const optionalMaxDays = z
-  .string()
-  .trim()
-  .transform((value) => (value === "" ? null : value))
-  .pipe(
-    z
-      .string()
-      .regex(/^\d+$/, "Must be a whole number")
-      .transform((value) => Number(value))
-      .nullable(),
-  )
-
-const baseLeaveTypeFormSchema = z.object({
-  code: z
+/**
+ * Create and update share one schema shape; the form builds it from
+ * `copy.validation` (already-translated strings, see
+ * `leave-form-validation.ts`).
+ */
+export function createLeaveTypeFormSchema(
+  validation: LeaveFormValidationStrings
+) {
+  /** Blank → null; a non-blank value must be a non-negative integer. */
+  const optionalMaxDays = z
     .string()
     .trim()
-    .min(LEAVE_TYPE_CODE_MIN_LENGTH)
-    .max(LEAVE_TYPE_CODE_MAX_LENGTH)
-    .regex(/^[A-Z0-9_]+$/, "Code must be uppercase letters, digits or _"),
-  nameEn: z.string().trim().min(1).max(LEAVE_NAME_MAX_LENGTH),
-  nameAr: z.string().trim().min(1).max(LEAVE_NAME_MAX_LENGTH),
-  paid: z.enum(["paid", "unpaid"]),
-  requiresAttachment: z.enum(["required", "not-required"]),
-  // Required by CreateLeaveTypeInput (contracts): the select defaults
-  // to "NONE" (no carry-over), matching the contract default.
-  carryOverMode: z.enum(["NONE", "CARRY_ALL", "CARRY_UP_TO_DAYS"]),
-  maxConsecutiveDays: optionalMaxDays,
-})
+    .transform((value) => (value === "" ? null : value))
+    .pipe(
+      z
+        .string()
+        .regex(/^\d+$/, validation.maxConsecutiveDaysWholeNumber)
+        .transform((value) => Number(value))
+        .nullable()
+    )
 
-export const CreateLeaveTypeFormSchema = baseLeaveTypeFormSchema
+  const name = z
+    .string()
+    .trim()
+    .min(1, validation.nameRequired)
+    .max(LEAVE_NAME_MAX_LENGTH, validation.nameTooLong)
 
-export const UpdateLeaveTypeFormSchema = baseLeaveTypeFormSchema
+  return z.object({
+    code: z
+      .string()
+      .trim()
+      .min(LEAVE_TYPE_CODE_MIN_LENGTH, validation.codeRequired)
+      .max(LEAVE_TYPE_CODE_MAX_LENGTH, validation.codeTooLong)
+      .regex(/^[A-Z0-9_]+$/, validation.codeFormat),
+    nameEn: name,
+    nameAr: name,
+    paid: z.enum(["paid", "unpaid"]),
+    requiresAttachment: z.enum(["required", "not-required"]),
+    // Required by CreateLeaveTypeInput (contracts): the select defaults
+    // to "NONE" (no carry-over), matching the contract default.
+    carryOverMode: z.enum(["NONE", "CARRY_ALL", "CARRY_UP_TO_DAYS"]),
+    maxConsecutiveDays: optionalMaxDays,
+  })
+}
 
 /** What the form holds: text inputs are always strings, "" means "not set". */
-export type LeaveTypeFormInput = z.input<typeof CreateLeaveTypeFormSchema>
+export type LeaveTypeFormInput = z.input<
+  ReturnType<typeof createLeaveTypeFormSchema>
+>
 
-export type LeaveTypeFormValues = z.output<typeof CreateLeaveTypeFormSchema>
+export type LeaveTypeFormValues = z.output<
+  ReturnType<typeof createLeaveTypeFormSchema>
+>
 
 export function toCreateLeaveTypeInput(
-  values: LeaveTypeFormValues,
+  values: LeaveTypeFormValues
 ): CreateLeaveTypeInput {
   return {
     code: values.code,
@@ -69,7 +85,7 @@ export function toCreateLeaveTypeInput(
 }
 
 export function toUpdateLeaveTypeInput(
-  values: LeaveTypeFormValues,
+  values: LeaveTypeFormValues
 ): UpdateLeaveTypeInput {
   return {
     code: values.code,
@@ -95,7 +111,7 @@ export function getCreateLeaveTypeDefaults(): LeaveTypeFormInput {
 }
 
 export function getUpdateLeaveTypeDefaults(
-  leaveType: LeaveTypeDto,
+  leaveType: LeaveTypeDto
 ): LeaveTypeFormInput {
   return {
     code: leaveType.code,

@@ -1,5 +1,7 @@
 import { useTranslation } from "react-i18next"
 
+import { leaveValidationCopy } from "./leave-form-validation.js"
+
 import type { LeaveTypeFormCopy } from "./leave-type-form-types.js"
 
 export function useLeaveTypeFormCopy(
@@ -8,6 +10,7 @@ export function useLeaveTypeFormCopy(
   const { t } = useTranslation("leave")
 
   return {
+    validation: leaveValidationCopy(t),
     title: t(`leaveTypes.${mode}.title`),
     description: t(`leaveTypes.${mode}.description`),
     code: {

@@ -1,4 +1,4 @@
-import { useEffect } from "react"
+import { useEffect, useMemo } from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useForm } from "react-hook-form"
 
@@ -14,7 +14,7 @@ import {
 } from "@workspace/ui/blocks/form"
 
 import {
-  CreateLeaveRequestFormSchema,
+  createLeaveRequestFormSchema,
   type LeaveRequestFormInput,
   type LeaveRequestFormValues,
 } from "./leave-request-form-schema.js"
@@ -71,12 +71,12 @@ export function LeaveRequestForm({
   insufficientBalance,
   onDraftChange,
 }: LeaveRequestFormProps) {
-  const form = useForm<
-    LeaveRequestFormInput,
-    unknown,
-    LeaveRequestFormValues
-  >({
-    resolver: zodResolver(CreateLeaveRequestFormSchema),
+  const schema = useMemo(
+    () => createLeaveRequestFormSchema(copy.validation),
+    [copy.validation]
+  )
+  const form = useForm<LeaveRequestFormInput, unknown, LeaveRequestFormValues>({
+    resolver: zodResolver(schema),
     defaultValues,
   })
 

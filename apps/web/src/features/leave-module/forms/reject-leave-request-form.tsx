@@ -1,13 +1,10 @@
 import { zodResolver } from "@hookform/resolvers/zod"
+import { useMemo } from "react"
 import { useForm } from "react-hook-form"
 
-import { z } from "@avuny/zod"
-import {
-  FormShell,
-  InputField,
-  SubmitButton,
-} from "@workspace/ui/blocks/form"
+import { FormShell, InputField, SubmitButton } from "@workspace/ui/blocks/form"
 
+import { createRejectLeaveRequestFormSchema } from "./reject-leave-request-form-schema.js"
 import type { RejectLeaveRequestFormCopy } from "./reject-leave-request-form-types.js"
 
 export type RejectLeaveRequestFormProps = {
@@ -18,10 +15,6 @@ export type RejectLeaveRequestFormProps = {
   errorMessage?: string | null
 }
 
-const RejectReasonSchema = z.object({
-  reason: z.string().trim().min(1, "A reason is required"),
-})
-
 // UI + validation only. No i18n, API, auth or navigation knowledge.
 export function RejectLeaveRequestForm({
   copy,
@@ -29,8 +22,12 @@ export function RejectLeaveRequestForm({
   isPending,
   errorMessage,
 }: RejectLeaveRequestFormProps) {
+  const schema = useMemo(
+    () => createRejectLeaveRequestFormSchema(copy.validation),
+    [copy.validation]
+  )
   const form = useForm<{ reason: string }>({
-    resolver: zodResolver(RejectReasonSchema),
+    resolver: zodResolver(schema),
     defaultValues: { reason: "" },
   })
 
