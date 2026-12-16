@@ -27,17 +27,23 @@ jobs:
   dispatch:
     name: Dispatch the full suite on dev
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    # The job watches the dispatched full suite to completion, and a full run takes tens of
+    # minutes, so the timeout has to cover the suite, not just the dispatch.
+    timeout-minutes: 90
     steps:
       - name: Dispatch tests.yml on dev and wait for it
         id: suite
         env:
           GH_TOKEN: ${{ github.token }}
+          # There is no checkout step, so `gh` has no git remote to infer the repository from
+          # and every call without --repo dies with "failed to determine base repo" (#1660).
+          # GH_REPO names it once for all of them.
+          GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
           before=$(gh run list --workflow tests.yml --branch dev --limit 1 \
             --json databaseId --jq '.[0].databaseId // 0')
-          gh workflow run tests.yml --ref dev --repo "${{ github.repository }}"
+          gh workflow run tests.yml --ref dev
           run_id=""
           for _ in $(seq 1 30); do
             sleep 10
@@ -45,7 +51,7 @@ jobs:
               --json databaseId --jq '.[0].databaseId // empty')
             if [ -n "$run_id" ] && [ "$run_id" != "$before" ]; then break; fi
           done
-          if [ -z "$run_id" ]; then
+          if [ -z "$run_id" ] || [ "$run_id" = "$before" ]; then
             echo "the dispatched run never appeared in the API" >&2
             exit 1
           fi
@@ -58,6 +64,7 @@ jobs:
         if: failure()
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
           RUN_ID: ${{ steps.suite.outputs.run_id }}
         run: |
           set -euo pipefail
@@ -75,5 +82,5 @@ jobs:
           issue=$(gh issue create --repo "$repo" \
             --title "Nightly dev suite failed: $(date -u +%Y-%m-%d)" \
             --label bug --body "$body")
-          gh issue comment 479 --repo "$repo" \
+          gh issue comment 1659 --repo "$repo" \
             --body "Nightly dev full suite failed: $issue"
