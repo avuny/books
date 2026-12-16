@@ -147,7 +147,10 @@ export function useInventoryAdjustmentFormCopy(
         placeholder: t("fields.notesPlaceholder"),
       },
     },
-    calculator: inventoryAdjustmentCalculatorCopy(t),
+    // The arrow, not `t` itself: passing i18next's overloaded `t` straight into a narrower
+    // function type made tsc 6.0.3 crash ("Debug Failure. No error for last overload signature")
+    // while checking this object literal. The arrow has one signature, so nothing overloads.
+    calculator: inventoryAdjustmentCalculatorCopy((key) => t(key)),
     submitDraftLabel: t("create.saveDraft"),
     submittingDraftLabel: t("create.saveDraft"),
     submitConfirmLabel: t("create.confirm"),
