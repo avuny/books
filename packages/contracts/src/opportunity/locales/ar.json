@@ -197,6 +197,20 @@
     "submittingLabel": "جارٍ الحفظ...",
     "title": "تعديل الصفقة"
   },
+  "validation": {
+    "amountInvalid": "المبلغ غير صالح",
+    "currencyCodeFormat": "رمز العملة غير صالح",
+    "currencyCodeTooLong": "رمز العملة طويل جدًا: يجب أن يكون 3 أحرف بالضبط",
+    "currencyCodeTooShort": "رمز العملة قصير جدًا: يجب أن يكون 3 أحرف بالضبط",
+    "expectedCloseDateFormat": "السنة-الشهر-اليوم (YYYY-MM-DD)",
+    "invalidDate": "تاريخ غير صالح",
+    "invalidId": "معرّف غير صالح",
+    "lostReasonRequired": "يلزم ذكر سبب لتسجيل الصفقة كخاسرة",
+    "lostReasonTooLong": "يجب ألا يتجاوز سبب الخسارة 500 حرف",
+    "stageInvalid": "مرحلة غير صالحة",
+    "titleRequired": "العنوان مطلوب",
+    "titleTooLong": "يجب ألا يتجاوز العنوان 150 حرفًا"
+  },
   "win": {
     "description": "سيتم تسجيل “{name}” كرابحة. الفوز لا ينشئ أي مستند مبيعات؛ التسليم التجاري يدوي.",
     "requiresParty": "لا يمكن الفوز بهذه الصفقة إلا بعد تحويل العميل المحتمل إلى عميل.",
