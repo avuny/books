@@ -341,6 +341,16 @@ export const EXTRA_CAPTURES = {
   posSaleStep: { screen: "pos-sale-step", combos: ONE_COMBO },
   posSaleAbandoned: { screen: "pos-sale-abandoned", combos: ONE_COMBO },
   posSaleHistory: { screen: "pos-sale-history", combos: ONE_COMBO },
+  // #1646: a charge that fails on insufficient stock. The routes answer with the step code in
+  // `message`; the cashier must read the written message in their language, never the raw enum.
+  // English and Arabic, because the copy itself is the claim.
+  posChargeError: {
+    screen: "pos-charge-error",
+    combos: [
+      { locale: "en", scheme: "light", viewport: "desktop" },
+      { locale: "ar", scheme: "light", viewport: "desktop" },
+    ],
+  },
   // #1589: a sale abandoned by a closed tab can be finished from the history. The row has to show the
   // action while the sale is PROCESSING and be the finished sale afterwards, so both states are photographed.
   posSaleResumeProcessing: { screen: "pos-sale-resume-processing", combos: ONE_COMBO },

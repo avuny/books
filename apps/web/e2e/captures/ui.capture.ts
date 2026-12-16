@@ -906,6 +906,79 @@ async function capturePosSaleSteps(
 }
 
 /**
+ * A charge refused for insufficient stock (#1646), in English and Arabic. The create/advance routes
+ * answer a step failure with the wrapper code in `code` and the step's own code in `message`
+ * (`SALES_ORDER_INSUFFICIENT_STOCK`), which the screen used to print raw in front of the written
+ * sentence. The refusal is served with that exact payload, as the abandoned-sale capture serves its
+ * dropped connection, and the picture must show the written message with no enum anywhere on it.
+ */
+async function capturePosChargeError(
+  browser: import("@playwright/test").Browser,
+  base: Base,
+  sale: { itemName: string }
+) {
+  const { account, organization } = base
+  for (const locale of ["en", "ar"] as const) {
+    const copyFor = copyLocale("pos-sale", locale)
+    const context = await browser.newContext({
+      viewport: VIEWPORTS.desktop,
+      colorScheme: "light",
+      reducedMotion: "reduce",
+      locale: locale === "ar" ? "ar-EG" : "en-US",
+    })
+    await context.addInitScript(
+      ({ token, lng }: { token: string; lng: string }) => {
+        localStorage.setItem("accessToken", token)
+        localStorage.setItem("i18nextLng", lng)
+      },
+      { token: account.accessToken, lng: locale }
+    )
+    const page = await context.newPage()
+    await page.goto(`${WEB_URL}/organization/${organization.id}/pos-sales/new`, { waitUntil: "load" })
+    const omni = page.getByRole("combobox", { name: copyFor("ui.omniLabel") })
+    await omni.fill(sale.itemName)
+    await omni.press("ArrowDown")
+    await omni.press("Enter")
+    await expect(page.getByTestId("pos-cart")).toContainText(sale.itemName, { timeout: READY_TIMEOUT_MS })
+    const refuse = (route: import("@playwright/test").Route) =>
+      route.request().method() === "POST"
+        ? route.fulfill({
+            status: 503,
+            contentType: "application/json",
+            body: JSON.stringify({
+              success: false,
+              code: "POS_SALE_STEP_FAILED",
+              message: "SALES_ORDER_INSUFFICIENT_STOCK",
+              type: "domain",
+            }),
+          })
+        : route.continue()
+    await page.route("**/pos-sales", refuse)
+    await page.route("**/pos-sales/*/advance", refuse)
+    const chargeName = new RegExp(copyFor("ui.charge").split("{")[0]!.trim(), "i")
+    await page.getByRole("button", { name: chargeName }).click()
+    const alert = page.getByRole("alert")
+    await expect(alert).toHaveText(copyFor("errors.SALES_ORDER_INSUFFICIENT_STOCK"), {
+      timeout: READY_TIMEOUT_MS,
+    })
+    await expect(page.locator("body")).not.toContainText("SALES_ORDER_INSUFFICIENT_STOCK")
+    await alert.scrollIntoViewIfNeeded()
+    await page.waitForTimeout(400)
+    const file = `${locale}-light-desktop-${EXTRA_CAPTURES.posChargeError.screen}.png`
+    await page.screenshot({ path: resolve(OUT, file) })
+    shots.push({
+      file,
+      screen: EXTRA_CAPTURES.posChargeError.screen,
+      locale,
+      scheme: "light",
+      viewport: "desktop",
+      bytes: (await stat(resolve(OUT, file))).size,
+    })
+    await context.close()
+  }
+}
+
+/**
  * The history row of a sale left PROCESSING, and the same row after the cashier finishes it (#1589).
  *
  * Two states, because the action and its result are different claims: the first image has to show the Finish
@@ -1647,6 +1720,7 @@ test("capture the tenant app: POS sale steps", async () => {
   )
   const browser = await chromium.launch()
   await capturePosSaleSteps(browser, base, sale)
+  await capturePosChargeError(browser, base, sale)
   await browser.close()
   await base.api.dispose()
 })
