@@ -906,11 +906,14 @@ async function capturePosSaleSteps(
 }
 
 /**
- * A charge refused for insufficient stock (#1646), in English and Arabic. The create/advance routes
- * answer a step failure with the wrapper code in `code` and the step's own code in `message`
+ * A charge refused for insufficient stock (#1646), in English and Arabic. Insufficient stock is
+ * terminal, not transient, so the engine compensates and the create/advance routes answer 422 with
+ * the wrapper code `POS_SALE_COMPENSATED` in `code` and the step's own code in `message`
  * (`SALES_ORDER_INSUFFICIENT_STOCK`), which the screen used to print raw in front of the written
- * sentence. The refusal is served with that exact payload, as the abandoned-sale capture serves its
- * dropped connection, and the picture must show the written message with no enum anywhere on it.
+ * sentence. (A 503 `POS_SALE_STEP_FAILED` is the retryable answer, and the screen correctly reads
+ * any 5xx as an unknown outcome, #1613 — serving that here photographs the wrong message.) The
+ * refusal is served with that exact payload, as the abandoned-sale capture serves its dropped
+ * connection, and the picture must show the written message with no enum anywhere on it.
  */
 async function capturePosChargeError(
   browser: import("@playwright/test").Browser,
@@ -943,11 +946,11 @@ async function capturePosChargeError(
     const refuse = (route: import("@playwright/test").Route) =>
       route.request().method() === "POST"
         ? route.fulfill({
-            status: 503,
+            status: 422,
             contentType: "application/json",
             body: JSON.stringify({
               success: false,
-              code: "POS_SALE_STEP_FAILED",
+              code: "POS_SALE_COMPENSATED",
               message: "SALES_ORDER_INSUFFICIENT_STOCK",
               type: "domain",
             }),

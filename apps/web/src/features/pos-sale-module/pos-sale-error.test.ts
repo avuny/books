@@ -16,6 +16,11 @@ describe("pos sale error message", () => {
     expect(posSaleErrorMessage(e, lookup, fallback)).toBe("Not enough stock to complete the sale")
   })
 
+  it("renders the written message under the compensated wrapper a terminal refusal carries", () => {
+    const e = apiError("POS_SALE_COMPENSATED", "SALES_ORDER_INSUFFICIENT_STOCK")
+    expect(posSaleErrorMessage(e, lookup, fallback)).toBe("Not enough stock to complete the sale")
+  })
+
   it("resolves an invalid sale from its code in both fields", () => {
     const e = apiError("POS_SALE_NO_LINES", "POS_SALE_NO_LINES")
     expect(posSaleErrorMessage(e, lookup, fallback)).toBe("Add at least one item to the sale")
