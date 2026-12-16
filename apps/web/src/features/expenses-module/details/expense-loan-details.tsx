@@ -7,6 +7,7 @@ import { parseApiError } from "@workspace/ui/lib/api-error"
 
 import {
   useCancelExpenseLoanMutation,
+  useApproverNames,
   useEmployeeNames,
   useExpenseAbilities,
   useExpenseLoan,
@@ -17,6 +18,7 @@ import {
   DisburseExpenseLoanDialog,
   UpdateExpenseLoanDialog,
 } from "../forms/index.js"
+import { formatApproverName } from "../lib/approver-name.js"
 import { formatMinorAmount } from "../lib/expense-money.js"
 import { allowedExpenseLoanActions } from "../lib/expenses-transitions.js"
 import { useExpenseLabels } from "../lib/use-expense-labels.js"
@@ -46,6 +48,7 @@ export function ExpenseLoanDetails({
   const abilities = useExpenseAbilities(orgId)
   const { getLoanStatusLabel, getInstallmentStatusLabel } = useExpenseLabels()
   const { getEmployeeName } = useEmployeeNames(orgId)
+  const { getApproverName } = useApproverNames(orgId)
 
   const [isEditOpen, setIsEditOpen] = useState(false)
   const [decide, setDecide] = useState<"APPROVED" | "REJECTED" | null>(null)
@@ -90,6 +93,19 @@ export function ExpenseLoanDetails({
     [],
   )
 
+  // A decision shows the approver's permitted display name, a localized
+  // fallback when that name is not resolvable, and the empty placeholder
+  // before a decision. The raw user id never reaches the detail view (#1632).
+  const formatApprover = useCallback(
+    (decidedBy: string | null) =>
+      formatApproverName(
+        decidedBy,
+        getApproverName,
+        t("table.approverNameNotShown"),
+      ),
+    [getApproverName, t],
+  )
+
   const copy: ExpenseLoanDetailsViewCopy = useMemo(
     () => ({
       backLabel: t("details.back"),
@@ -121,8 +137,9 @@ export function ExpenseLoanDetails({
       getInstallmentStatusLabel,
       formatDate,
       formatMoney,
+      formatApprover,
     }),
-    [t, getLoanStatusLabel, getInstallmentStatusLabel, formatDate, formatMoney],
+    [t, getLoanStatusLabel, getInstallmentStatusLabel, formatDate, formatMoney, formatApprover],
   )
 
   const allowed = loan ? allowedExpenseLoanActions(loan.status) : null
