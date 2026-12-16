@@ -16,7 +16,6 @@ import { DATA_EXCHANGE_LIMITS, detectSourceSystem, IMPORT_SOURCE_SYSTEMS, IMPORT
 
 import { PageHeader } from "../page-header"
 import {
-  ParseError,
   SUPPORTED_ENCODINGS,
   detectCsvSettings,
   parseCsvBytes,
@@ -27,6 +26,7 @@ import {
   PARSE_LIMITS,
   type ParsedFile,
 } from "../parser"
+import { nextStepAfterParse, parseErrorMessageKey } from "./parse-error-message"
 import { MappingStep } from "./mapping-step"
 import { RunStep } from "./run-step"
 import { OpeningBalancesStep } from "./opening-balances-step"
@@ -79,27 +79,30 @@ export function ImportWizard({ orgId, initialEntity }: { orgId: string; initialE
   const [jobId, setJobId] = useState<string | null>(null)
 
   const describe = (e: unknown) => {
-    if (e instanceof ParseError) {
-      return t(`import.parseErrors.${e.code}` as never)
-    }
+    // #1619: a refused workbook says which check refused it, not just that it was refused.
+    const key = parseErrorMessageKey(e)
+    if (key) return t(key as never)
     return apiErrorMessage(e, { fallback: t("import.genericError") }) ?? t("import.genericError")
   }
 
-  const reparse = async (s: FileState, next: ParseSettings) => {
+  /** Returns the parsed table, or `null` when the parse failed and the message is already set. */
+  const reparse = async (s: FileState, next: ParseSettings): Promise<ParsedFile | null> => {
+    let table: ParsedFile | null = null
     try {
-      const p =
+      table =
         next.format === "xlsx"
           ? await parseXlsxFile(s.file, next)
           : next.format === "json"
             ? parseJsonBytes(new Uint8Array(s.bytes), next)
             : parseCsvBytes(new Uint8Array(s.bytes), next)
-      setParsed(p)
+      setParsed(table)
       setError(null)
     } catch (e) {
       setParsed(null)
       setError(describe(e))
     }
     setSettings(next)
+    return table
   }
 
   const onFile = async (file: File | undefined) => {
@@ -118,9 +121,18 @@ export function ImportWizard({ orgId, initialEntity }: { orgId: string; initialE
         : isJson(file)
           ? { format: "json", encoding: "utf-8", delimiter: ",", quote: '"', headerRow: 1 }
           : detectCsvSettings(new Uint8Array(bytes))
-      await reparse(s, initial)
-      setStep("format")
+      const table = await reparse(s, initial)
+      // #1619: only a table that parsed opens the format step. Advancing after a failure left the
+      // wizard holding the refused file's settings, so the next file - a CSV that had just parsed -
+      // was parsed with the failed file's format and failed too, until the page was abandoned.
+      setStep(nextStepAfterParse(table))
+      if (!table) {
+        setSource(null)
+        setSettings(null)
+      }
     } catch (e) {
+      setSource(null)
+      setSettings(null)
       setError(describe(e))
     }
   }
