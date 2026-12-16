@@ -19,7 +19,15 @@ class MemStore implements PosSaleStore {
   private byId(id: string) {
     return [...this.rows.values()].find((r) => r.id === id)!
   }
-  async claim() {
+  async claim(_o?: string, id?: string) {
+    if (this.busy) return false
+    // The real store writes PROCESSING and clears the failed step when it takes the lease, which is what makes a
+    // retry of a FAILED sale writable again. The fake has to do the same or the fence refuses a legitimate retry.
+    if (id) Object.assign(this.byId(id), { status: "PROCESSING", failedStep: null })
+    return true
+  }
+  /** A cancel takes the same lease; busy stands for a step that is posting right now. */
+  async claimLease() {
     return !this.busy
   }
   async release() {}
@@ -29,23 +37,54 @@ class MemStore implements PosSaleStore {
   }
   /** When set, the next recordStep call throws: the document committed and the recording did not. */
   failRecordOnce = false
+  /** When set, the next write is refused as if a cancel had taken the row: the fence the engine must obey. */
+  refuseWriteOnce = false
+  /** When set, the completion write is the one refused: a cancel landing between the last document and the status. */
+  refuseOnComplete = false
+  private inFlight(id: string) {
+    return this.byId(id).status === "PROCESSING"
+  }
+  private refuse(): boolean {
+    if (!this.refuseWriteOnce) return false
+    this.refuseWriteOnce = false
+    return true
+  }
   async recordStep(_o: string, id: string, step: string, doc: string) {
     if (this.failRecordOnce) {
       this.failRecordOnce = false
       throw new Error("recording lost")
     }
+    if (this.refuse() || !this.inFlight(id)) return false
     const r = this.byId(id)
     const f = { ORDER: "salesOrderId", DELIVERY: "salesDeliveryId", INVOICE: "salesInvoiceId", PAYMENT: "customerPaymentId" }[step] as keyof PosSaleRecord
     ;(r as any)[f] = doc
+    return true
   }
   async markFailed(_o: string, id: string, step: any, code: string) {
+    if (this.refuse() || !this.inFlight(id)) return false
     Object.assign(this.byId(id), { status: "FAILED", failedStep: step, errorCode: code })
+    return true
   }
   async markCompleted(_o: string, id: string) {
+    if (this.refuseOnComplete) {
+      this.refuseOnComplete = false
+      return false
+    }
+    if (this.refuse() || !this.inFlight(id)) return false
     Object.assign(this.byId(id), { status: "COMPLETED", failedStep: null, errorCode: null })
+    return true
   }
   async markCompensated(_o: string, id: string, code: string) {
+    if (this.refuse() || !this.inFlight(id)) return false
     Object.assign(this.byId(id), { status: "COMPENSATED", failedStep: null, errorCode: code })
+    return true
+  }
+  async markCancelled(_o: string, id: string) {
+    // The real store is guarded on the row still being cancellable; this fake mirrors the row count it checks.
+    const r = this.byId(id)
+    if (r.status !== "PROCESSING" && r.status !== "FAILED") return false
+    Object.assign(r, { status: "CANCELLED", failedStep: null, errorCode: null })
+    return true
   }
 }
 
@@ -159,6 +198,54 @@ describe("pos-sale engine", () => {
     const r = await createPosSaleEngine(s, p).run("o", "key-12345", H)
     expect(r.kind).toBe("IN_PROGRESS")
     expect(calls).toEqual([])
+  })
+
+  it("stops when a cancel takes the sale while a step is posting (#1624 review)", async () => {
+    const s = new MemStore()
+    const { p, calls } = ports()
+    const e = createPosSaleEngine(s, p)
+    // The step posted its document, and the write that would remember it is refused because a cancel owns the row.
+    s.refuseWriteOnce = true
+    const r = await e.run("o", "key-fence-1", H)
+    expect(r.kind).toBe("CANCELLED")
+    expect(calls).toEqual(["order"])
+    // Nothing further was posted and the row was not pointed at the document the cancelled sale created.
+    const sale = s.rows.get("key-fence-1")!
+    expect(sale.salesOrderId).toBeNull()
+    expect(sale.salesInvoiceId).toBeNull()
+  })
+
+  it("does not complete a sale a cancel took during the last step (#1624 review)", async () => {
+    const s = new MemStore()
+    const { p, calls } = ports()
+    const e = createPosSaleEngine(s, p)
+    // Every step posts; the completion write is the one refused, which is the cancel landing between the last
+    // document and the status. The row must not read COMPLETED over a cancellation.
+    s.refuseOnComplete = true
+    const r = await e.run("o", "key-fence-2", H)
+    expect(r.kind).toBe("CANCELLED")
+    expect(calls).toEqual(["order", "delivery", "invoice", "payment"])
+    expect(s.rows.get("key-fence-2")!.status).toBe("PROCESSING")
+  })
+
+  it("a cancelled sale posts nothing and stays CANCELLED when a client retries it (#1613 review)", async () => {
+    const s = new MemStore()
+    const { p, calls } = ports()
+    const e = createPosSaleEngine(s, p)
+    // One step, then the cashier cancels the sale mid-flight: the order is posted and the rest is not.
+    const first = await e.run("o", "key-cancel-1", H, 1)
+    expect(first.kind).toBe("PROGRESS")
+    expect(calls).toEqual(["order"])
+    expect(await s.markCancelled("o", (first as { sale: PosSaleRecord }).sale.id)).toBe(true)
+
+    // The client's retry, and a fresh request on the same key, both stop at the cancellation: no invoice, no
+    // payment, and the status the cashier was shown is the status that survives.
+    const retry = await e.run("o", "key-cancel-1", H)
+    expect(retry.kind).toBe("CANCELLED")
+    expect(calls).toEqual(["order"])
+    expect(s.rows.get("key-cancel-1")!.status).toBe("CANCELLED")
+    expect(s.rows.get("key-cancel-1")!.salesInvoiceId).toBeNull()
+    expect(s.rows.get("key-cancel-1")!.customerPaymentId).toBeNull()
   })
 
   it("recovers a step whose recording was lost, without reversing the document it posted (#1557)", async () => {

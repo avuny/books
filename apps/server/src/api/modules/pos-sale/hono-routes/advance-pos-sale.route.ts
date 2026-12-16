@@ -50,7 +50,11 @@ export const advancePosSaleRoute = ({
       200: jsonOk("Step done, the sale carries its progress", PosSaleSchema),
       403: jsonError("Forbidden", [RoleErrorCode.ROLE_PERMISSION_DENIED]),
       404: jsonError("No such sale", [Code.POS_SALE_NOT_FOUND]),
-      409: jsonError("Conflict", [Code.POS_SALE_IDEMPOTENCY_CONFLICT, Code.POS_SALE_IN_PROGRESS]),
+      409: jsonError("Conflict", [
+        Code.POS_SALE_IDEMPOTENCY_CONFLICT,
+        Code.POS_SALE_IN_PROGRESS,
+        Code.POS_SALE_NOT_CANCELLABLE,
+      ]),
       422: jsonError("The sale could not be made and was reversed", [
         Code.POS_SALE_COMPENSATED,
         Code.POS_SALE_STEP_FAILED,
@@ -77,6 +81,12 @@ export const advancePosSaleRoute = ({
         ) as never
       case "IN_PROGRESS":
         return c.json(body(Code.POS_SALE_IN_PROGRESS, "This sale is still being processed", out.sale), 409) as never
+      case "CANCELLED":
+        // A cancelled sale had its documents reversed, so there is no step left to run and nothing may post on it.
+        return c.json(
+          body(Code.POS_SALE_NOT_CANCELLABLE, "This sale was cancelled and cannot continue", out.sale),
+          409
+        ) as never
       case "RETRYABLE":
         return c.json(body(Code.POS_SALE_STEP_FAILED, out.code, out.sale), 503) as never
       case "INVALID":

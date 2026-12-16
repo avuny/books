@@ -1,0 +1,1 @@
+ALTER TYPE "public"."pos_sale_status" ADD VALUE 'CANCELLED';

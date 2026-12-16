@@ -15,6 +15,8 @@ import { posSaleDocumentId } from "./pos-sale.document-id.js"
  *  - A temporary failure (transient code or thrown error) leaves the sale FAILED and retryable. Nothing is reversed.
  *  - Only a terminal failure compensates. Compensation reverses what was posted with reversal documents; stock and
  *    accounting history is never edited or deleted.
+ *  - CANCELLED is terminal (#1613 review): a sale a cashier cancelled has had its documents reversed, so no request
+ *    may post another step on it, and no later write may overwrite the status.
  */
 
 export type StepOutcome = { ok: true; id: string } | { ok: false; code: string }
@@ -42,14 +44,37 @@ export interface PosSaleStore {
   ): Promise<{ sale: PosSaleRecord; resolvedRequest: PosSaleResolvedRequest | null } | undefined>
   /** Insert a PROCESSING sale. Returns the existing row when another request inserted the same key first. */
   insert(orgId: string, key: string, requestHash: string): Promise<{ sale: PosSaleRecord; created: boolean }>
-  /** Take over an existing sale: FAILED, or PROCESSING with an expired lease. False when another runner holds it. */
+  /**
+   * Take over an existing sale that is still in flight: FAILED, or PROCESSING, and only while its lease is free.
+   * False when another runner holds it, and false for every status that is not in flight (COMPLETED, COMPENSATED,
+   * CANCELLED): a finished sale is never re-claimed, whatever its lease clock says.
+   */
   claim(orgId: string, id: string): Promise<boolean>
+  /**
+   * Take the step lease without touching the row's status, for a caller that reverses the sale's documents instead
+   * of posting another step (#1613 review). False when the sale is finished or another request holds the lease, so
+   * a cancel cannot reverse underneath a step that is posting.
+   */
+  claimLease(orgId: string, id: string): Promise<boolean>
   /** Drop the step lease so the next request of the same client-driven sale can run the next step at once. */
   release(orgId: string, id: string): Promise<void>
-  recordStep(orgId: string, id: string, step: PosSaleStep, documentId: string): Promise<void>
-  markFailed(orgId: string, id: string, step: PosSaleStep, errorCode: string): Promise<void>
-  markCompleted(orgId: string, id: string): Promise<void>
-  markCompensated(orgId: string, id: string, errorCode: string): Promise<void>
+  /**
+   * Remember a step's document on the row. Returns false when the row is no longer in flight, which means a cancel
+   * took the sale while this step was posting (#1624 review): the caller must stop rather than write further.
+   */
+  recordStep(orgId: string, id: string, step: PosSaleStep, documentId: string): Promise<boolean>
+  /** False when the row is no longer in flight, so the caller knows a cancel owns it now. */
+  markFailed(orgId: string, id: string, step: PosSaleStep, errorCode: string): Promise<boolean>
+  /** False when the row is no longer in flight, so the caller knows a cancel owns it now. */
+  markCompleted(orgId: string, id: string): Promise<boolean>
+  /** False when the row is no longer in flight, so the caller knows a cancel owns it now. */
+  markCompensated(orgId: string, id: string, errorCode: string): Promise<boolean>
+  /**
+   * Record that a cashier abandoned the sale and its documents were reversed (#1613). Written by the
+   * cancel route only, and only after the reversal succeeded. False when the row was no longer cancellable, which
+   * means another writer finished it while the reversal ran: the status it wrote is kept, never overwritten.
+   */
+  markCancelled(orgId: string, id: string): Promise<boolean>
 }
 
 export interface PosSalePorts {
@@ -86,6 +111,8 @@ export type PosSaleRunResult =
   | { kind: "RETRYABLE"; sale: PosSaleRecord; step: PosSaleStep; code: string }
   | { kind: "COMPENSATED"; sale: PosSaleRecord; code: string }
   | { kind: "IN_PROGRESS"; sale: PosSaleRecord }
+  /** A cashier cancelled this sale and its documents are reversed. Nothing is run, ever. */
+  | { kind: "CANCELLED"; sale: PosSaleRecord }
   /** The key was used before with a different request. Nothing is run. */
   | { kind: "CONFLICT"; sale: PosSaleRecord }
 
@@ -119,6 +146,9 @@ export function createPosSaleEngine(store: PosSaleStore, ports: PosSalePorts) {
       if (found.status === "COMPENSATED") {
         return { kind: "COMPENSATED", sale: found, code: found.errorCode ?? "POS_SALE_COMPENSATED" }
       }
+      // A cancelled sale is over: its documents are reversed, so running a step would post documents for a sale
+      // whose earlier ones were taken back, and completing it would overwrite the cancellation (#1613 review).
+      if (found.status === "CANCELLED") return { kind: "CANCELLED", sale: found }
       if (!created && !(await store.claim(orgId, found.id))) return { kind: "IN_PROGRESS", sale: found }
 
       let sale: PosSaleRecord = { ...found, status: "PROCESSING", failedStep: null }
@@ -143,15 +173,16 @@ export function createPosSaleEngine(store: PosSaleStore, ports: PosSalePorts) {
           outcome = { ok: false, code: "TRANSIENT" }
         }
         if (outcome.ok) {
+          let wrote: boolean
           try {
-            await store.recordStep(orgId, sale.id, step, outcome.id)
+            wrote = await store.recordStep(orgId, sale.id, step, outcome.id)
           } catch {
             // The document is committed; only the write that remembers it failed. Record the id we already
             // know, and if even that fails, leave the sale retryable: the next attempt derives the same id,
             // adopts the document and records it. Nothing is reversed for a document that is already correct.
             const recorded = posSaleDocumentId(sale.id, step)
             try {
-              await store.recordStep(orgId, sale.id, step, recorded)
+              wrote = await store.recordStep(orgId, sale.id, step, recorded)
             } catch {
               await store.release(orgId, sale.id)
               return {
@@ -161,14 +192,20 @@ export function createPosSaleEngine(store: PosSaleStore, ports: PosSalePorts) {
                 code: "POS_SALE_STEP_RECORD_LOST",
               }
             }
+            // A refused write means a cancel took the sale while this step was posting (#1624 review): the
+            // document exists, but the sale is over and nothing else may be written or reversed for it.
+            if (!wrote) return { kind: "CANCELLED", sale: { ...sale, status: "CANCELLED" } }
             sale = { ...sale, [STEP_FIELD[step]]: recorded }
             continue
           }
+          if (!wrote) return { kind: "CANCELLED", sale: { ...sale, status: "CANCELLED" } }
           sale = { ...sale, [STEP_FIELD[step]]: outcome.id }
           continue
         }
         if (TRANSIENT_CODES.has(outcome.code)) {
-          await store.markFailed(orgId, sale.id, step, outcome.code)
+          if (!(await store.markFailed(orgId, sale.id, step, outcome.code))) {
+            return { kind: "CANCELLED", sale: { ...sale, status: "CANCELLED" } }
+          }
           return { kind: "RETRYABLE", sale: { ...sale, status: "FAILED", failedStep: step, errorCode: outcome.code }, step, code: outcome.code }
         }
         let compensation: StepOutcome
@@ -180,13 +217,21 @@ export function createPosSaleEngine(store: PosSaleStore, ports: PosSalePorts) {
         if (!compensation.ok) {
           // A posted document could not be reversed, so the sale is not compensated.
           // Leave it FAILED/retryable with the reversal code surfaced.
-          await store.markFailed(orgId, sale.id, step, compensation.code)
+          if (!(await store.markFailed(orgId, sale.id, step, compensation.code))) {
+            return { kind: "CANCELLED", sale: { ...sale, status: "CANCELLED" } }
+          }
           return { kind: "RETRYABLE", sale: { ...sale, status: "FAILED", failedStep: step, errorCode: compensation.code }, step, code: compensation.code }
         }
-        await store.markCompensated(orgId, sale.id, outcome.code)
+        if (!(await store.markCompensated(orgId, sale.id, outcome.code))) {
+          return { kind: "CANCELLED", sale: { ...sale, status: "CANCELLED" } }
+        }
         return { kind: "COMPENSATED", sale: { ...sale, status: "COMPENSATED", errorCode: outcome.code }, code: outcome.code }
       }
-      await store.markCompleted(orgId, sale.id)
+      if (!(await store.markCompleted(orgId, sale.id))) {
+        // Every step posted, and the sale was cancelled while the last one ran: the row keeps CANCELLED, and the
+        // cashier sees the cancellation rather than a completion that the row does not record.
+        return { kind: "CANCELLED", sale: { ...sale, status: "CANCELLED" } }
+      }
       return { kind: "COMPLETED", sale: { ...sale, status: "COMPLETED" } }
     },
   }
