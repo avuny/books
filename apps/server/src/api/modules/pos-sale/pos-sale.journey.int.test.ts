@@ -424,12 +424,13 @@ describe("pos-sale journey (integration)", { timeout: 120_000 }, () => {
   })
 
   /**
-   * Baskets of three and five lines, so the per-request counts in the DB_TIMING_LOG output say where the
-   * subrequest budget actually runs out (#1557 review). A quick sale carries one document tax
-   * classification, so lines are the only dimension that grows a step. Nothing is asserted about the counts
-   * here: the middleware prints them and they are read from the job log.
+   * Baskets of three, five and twenty lines, so the per-request counts in the DB_TIMING_LOG output say where
+   * the subrequest budget actually runs out (#1557 review) and whether the batched reads in #1574 removed the
+   * per-line growth (#1573). A quick sale carries one document tax classification, so lines are the only
+   * dimension that grows a step. Nothing is asserted about the counts here: the middleware prints them and
+   * they are read from the job log, which is how the before-table on #1573 was taken.
    */
-  for (const lineCount of [3, 5] as const) {
+  for (const lineCount of [3, 5, 20] as const) {
     it(`completes a ${lineCount}-line sale, so the per-request counts cover a bigger basket (#1557)`, async () => {
       const f = await fixture()
       const lines = Array.from({ length: lineCount }, () => ({
