@@ -1,6 +1,8 @@
 import { z } from "@avuny/zod"
 import {
   VENDOR_PAYMENT_MAX_ALLOCATIONS,
+  VENDOR_PAYMENT_IDEMPOTENCY_KEY_MAX_LENGTH,
+  VENDOR_PAYMENT_IDEMPOTENCY_KEY_MIN_LENGTH,
   VENDOR_PAYMENT_MAX_MINOR_AMOUNT,
   VENDOR_PAYMENT_METHODS,
   VENDOR_PAYMENT_NOTES_MAX_LENGTH,
@@ -50,7 +52,15 @@ const headerFields = {
   notes: text(VENDOR_PAYMENT_NOTES_MAX_LENGTH).nullish(),
 }
 
-export const CreateVendorPaymentSchema = z.object({ partyId: id, ...headerFields, allocations })
+/** `idempotencyKey` makes a repeat submit resolve to the payment the first submit made (#1649). */
+export const CreateVendorPaymentSchema = z.object({
+  partyId: id,
+  ...headerFields,
+  allocations,
+  idempotencyKey: text(VENDOR_PAYMENT_IDEMPOTENCY_KEY_MAX_LENGTH)
+    .min(VENDOR_PAYMENT_IDEMPOTENCY_KEY_MIN_LENGTH, "Use at least 8 characters")
+    .optional(),
+})
 export type CreateVendorPaymentInput = z.infer<typeof CreateVendorPaymentSchema>
 
 export const UpdateVendorPaymentSchema = z

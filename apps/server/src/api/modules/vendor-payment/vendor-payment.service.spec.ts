@@ -30,6 +30,8 @@ function setup(opts: { quota?: any; allowed?: boolean; bills?: PayableBill[] } =
       payments.get(id).allocations = allocs.map((a, i) => ({ id: `a-${i}`, vendorPaymentId: id, ...a }))
     },
     deleteById: async (_o: string, id: string) => void payments.delete(id),
+    findByIdempotencyKey: async (_o: string, key: string) =>
+      [...payments.values()].map((p) => p.row).find((r) => r.idempotencyKey === key) ?? null,
     loadPayableBills: async (_o: string, ids: string[]) => bills.filter((b) => ids.includes(b.bill.id)),
   } as unknown as VendorPaymentRepository
   const postBusinessEvent = vi.fn(async () => ({ success: true, data: { id: "je-1" } }))
@@ -42,7 +44,7 @@ function setup(opts: { quota?: any; allowed?: boolean; bills?: PayableBill[] } =
     permissions: { check: async () => opts.allowed ?? true },
     activityLog: { record: async () => undefined },
   }
-  return { service: createVendorPaymentService(deps), postBusinessEvent, reverseJournalEntry }
+  return { service: createVendorPaymentService(deps), postBusinessEvent, reverseJournalEntry, bills, payments }
 }
 
 const input = (allocs: { vendorBillId: string; amountMinor: string }[]) => ({
@@ -134,5 +136,33 @@ describe("vendor payment service", () => {
     expect(!edit.success && edit.error).toBe("VENDOR_PAYMENT_NOT_EDITABLE")
     const del = await service.delete(ACTOR, ORG, created.data.id)
     expect(!del.success && del.error).toBe("VENDOR_PAYMENT_NOT_DELETABLE")
+  })
+
+  // #1649: a repeat submit of the same form must resolve to the payment the first submit made.
+  it("returns the payment it already made for the same idempotency key", async () => {
+    const { service, bills } = setup()
+    const keyed = (amountMinor: string) => ({ ...input([{ vendorBillId: BILL1, amountMinor }]), idempotencyKey: "form-open-1" })
+    const first = await service.create(ACTOR, ORG, keyed("40000"))
+    if (!first.success) throw new Error("setup")
+    // The first submit paid the bill in full; a retry of the same request must still resolve to it, not fail
+    // EXCEEDS_OUTSTANDING and not mint a second payment.
+    bills[0]!.paidAmount = 57000
+    const second = await service.create(ACTOR, ORG, keyed("40000"))
+    expect(second.success && second.data.id).toBe(first.data.id)
+  })
+
+  it("refuses the same idempotency key carrying a different request", async () => {
+    const { service } = setup()
+    const first = await service.create(ACTOR, ORG, { ...input([{ vendorBillId: BILL1, amountMinor: "10000" }]), idempotencyKey: "form-open-2" })
+    expect(first.success).toBe(true)
+    const second = await service.create(ACTOR, ORG, { ...input([{ vendorBillId: BILL1, amountMinor: "20000" }]), idempotencyKey: "form-open-2" })
+    expect(!second.success && second.error).toBe("VENDOR_PAYMENT_IDEMPOTENCY_CONFLICT")
+  })
+
+  it("still creates a second payment for a genuinely new request", async () => {
+    const { service } = setup()
+    const a = await service.create(ACTOR, ORG, { ...input([{ vendorBillId: BILL1, amountMinor: "10000" }]), idempotencyKey: "form-open-3" })
+    const b = await service.create(ACTOR, ORG, { ...input([{ vendorBillId: BILL1, amountMinor: "10000" }]), idempotencyKey: "form-open-4" })
+    expect(a.success && b.success && a.data.id !== b.data.id).toBe(true)
   })
 })

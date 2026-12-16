@@ -14,7 +14,7 @@ import {
   type VendorPaymentDto,
   type VendorPaymentListResponse,
 } from "@avuny/contracts"
-import type { Tx } from "@avuny/db"
+import type { Tx, VendorPayment } from "@avuny/db"
 import { fail, ok, type Result } from "@avuny/utils"
 import { toVendorPaymentDto } from "./vendor-payment.mapper.js"
 import { VENDOR_PAYMENT_PERMISSIONS as P } from "./vendor-payment.permissions.js"
@@ -86,9 +86,29 @@ export function createVendorPaymentService(deps: VendorPaymentServiceDeps) {
     return ok({ data: { allocations: built, amount: Number(sumAllocations(inputs)), currency } })
   }
 
+  /**
+   * #1649: a repeat submit carries the same idempotency key and resolves to the payment it already made.
+   * The same key with a different request is a conflict, never a replay.
+   */
+  const replay = async (
+    orgId: string,
+    input: CreateVendorPaymentInput,
+    existing: VendorPayment
+  ): Promise<Result<VendorPaymentDto, Code>> => {
+    const amount = Number(sumAllocations(input.allocations))
+    if (existing.partyId !== input.partyId || existing.amount !== amount) return failWith(Err.VENDOR_PAYMENT_IDEMPOTENCY_CONFLICT)
+    return loadDto(orgId, existing.id)
+  }
+
   return {
     async create(actorId: string, orgId: string, input: CreateVendorPaymentInput): Promise<Result<VendorPaymentDto, Code>> {
       if (!(await can(actorId, P.CREATE, orgId))) return forbidden()
+      // Before the allocation check: the bill may be fully paid by the first submit, which would fail EXCEEDS_OUTSTANDING
+      // on the retry even though the retry is the same request.
+      if (input.idempotencyKey) {
+        const existing = await repo.findByIdempotencyKey(orgId, input.idempotencyKey)
+        if (existing) return replay(orgId, input, existing)
+      }
       const supplier = await deps.suppliers.assertActiveVendor(orgId, input.partyId)
       if (!supplier.ok) return failWith(supplierErrors[supplier.reason])
       const built = await buildAllocations(orgId, input.partyId, input.allocations, {})
@@ -119,6 +139,7 @@ export function createVendorPaymentService(deps: VendorPaymentServiceDeps) {
               currency: built.data.currency,
               amount: built.data.amount,
               notes: input.notes ?? null,
+              idempotencyKey: input.idempotencyKey ?? null,
               status: "DRAFT",
               createdBy: actorId,
             },
@@ -126,6 +147,7 @@ export function createVendorPaymentService(deps: VendorPaymentServiceDeps) {
             t
           )
           if (inserted.ok) id = inserted.row.id
+          else if (inserted.reason === "idempotency_taken") break
         }
         if (id && deps.quota && t) {
           const q = await deps.quota.consume(t, { orgId, documentId: id })
@@ -140,7 +162,13 @@ export function createVendorPaymentService(deps: VendorPaymentServiceDeps) {
         if (err instanceof QuotaRefused) return failWith(Err.VENDOR_PAYMENT_LIMIT_REACHED)
         throw err
       }
-      if (!createdId) return failWith(Err.VENDOR_PAYMENT_NUMBER_TAKEN)
+      if (!createdId) {
+        if (input.idempotencyKey) {
+          const raced = await repo.findByIdempotencyKey(orgId, input.idempotencyKey)
+          if (raced) return replay(orgId, input, raced)
+        }
+        return failWith(Err.VENDOR_PAYMENT_NUMBER_TAKEN)
+      }
       await audit(orgId, actorId, VENDOR_PAYMENT_AUDIT_EVENTS.CREATED, createdId)
       return loadDto(orgId, createdId)
     },

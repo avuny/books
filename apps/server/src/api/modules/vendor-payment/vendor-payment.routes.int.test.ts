@@ -49,6 +49,13 @@ describe("vendor-payment routes (integration)", () => {
     expectFailure(await owner.api.post(base, { json: {} }), 422)
     expectFailure(await owner.api.post(base, { json: { partyId: randomUUID(), paymentDate: "2026-11-26", method: "bank", allocations: [] } }), 422)
     expectFailure(await owner.api.post(base, { json: { partyId: "nope", paymentDate: "26/11/2026", method: "bank", allocations: [] } }), 422)
+    // #1649: the idempotency key is optional, but a short one is a validation error rather than a silent new payment.
+    expectFailure(
+      await owner.api.post(base, {
+        json: { partyId: randomUUID(), paymentDate: "2026-11-26", method: "bank", allocations: [], idempotencyKey: "abc" },
+      }),
+      422
+    )
   })
 
   it("does not expose another organization's data", async () => {

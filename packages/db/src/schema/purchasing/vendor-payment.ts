@@ -1,6 +1,8 @@
 import { sql } from "drizzle-orm"
 import { check, date, foreignKey, index, pgEnum, pgTable, text, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core"
 import {
+    VENDOR_PAYMENT_IDEMPOTENCY_KEY_MAX_LENGTH,
+    VENDOR_PAYMENT_IDEMPOTENCY_KEY_MIN_LENGTH,
     VENDOR_PAYMENT_MAX_MINOR_AMOUNT,
     VENDOR_PAYMENT_METHODS,
     VENDOR_PAYMENT_NOTES_MAX_LENGTH,
@@ -24,7 +26,8 @@ export const vendorPaymentMethodEnum = pgEnum("vendor_payment_method", VENDOR_PA
 /**
  * VENDOR_PAYMENTS: money paid to a supplier, applied in full to posted vendor bills.
  * Flow: DRAFT -> POSTED -> REVERSED. Posting books Dr Accounts Payable / Cr Cash or Bank (by method).
- * Integrity: composite FKs to supplier and journal in the same organization; number unique per organization;
+ * Integrity: composite FKs to supplier and journal in the same organization; number unique per organization; the client's
+ * idempotency key is unique per organization (a repeat submit resolves to the payment it already made);
  * amount positive and bounded; the amount equals the sum of its allocations (checked in the service).
  * Not expressible here: that every allocated bill belongs to this supplier and that allocations stay within each
  * bill's outstanding amount (checked in the service under a row lock on the bills).
@@ -44,6 +47,8 @@ export const vendorPayments = pgTable(
         currency: currency("currency"),
         amount: money("amount").default(0),
         notes: text("notes"),
+        /** The client's key for one create request. Unique per organization, so a repeat submit cannot mint a second payment. */
+        idempotencyKey: text("idempotency_key"),
         status: vendorPaymentStatusEnum("status").notNull().default("DRAFT"),
         journalEntryId: uuid("journal_entry_id"),
         createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
@@ -57,6 +62,7 @@ export const vendorPayments = pgTable(
     (t) => [
         unique("ux_vendor_payment_org_id").on(t.orgId, t.id),
         uniqueIndex("ux_vendor_payment_org_number").on(t.orgId, t.number),
+        uniqueIndex("ux_vendor_payment_org_key").on(t.orgId, t.idempotencyKey),
         foreignKey({
             name: "fk_vendor_payment_party",
             columns: [t.orgId, t.partyId],
@@ -76,6 +82,10 @@ export const vendorPayments = pgTable(
         check(
             "ck_vendor_payment_text_len",
             sql`(${t.referenceNumber} is null or char_length(${t.referenceNumber}) <= ${sqlNum(VENDOR_PAYMENT_REFERENCE_MAX_LENGTH)}) and (${t.notes} is null or char_length(${t.notes}) <= ${sqlNum(VENDOR_PAYMENT_NOTES_MAX_LENGTH)}) and (${t.reverseReason} is null or char_length(${t.reverseReason}) <= ${sqlNum(VENDOR_PAYMENT_REASON_MAX_LENGTH)})`
+        ),
+        check(
+            "ck_vendor_payment_key_len",
+            sql`${t.idempotencyKey} is null or char_length(${t.idempotencyKey}) between ${sqlNum(VENDOR_PAYMENT_IDEMPOTENCY_KEY_MIN_LENGTH)} and ${sqlNum(VENDOR_PAYMENT_IDEMPOTENCY_KEY_MAX_LENGTH)}`
         ),
         check("ck_vendor_payment_amount_max", sql`${t.amount} between 1 and ${sqlNum(VENDOR_PAYMENT_MAX_MINOR_AMOUNT)}`),
         index("ix_vendor_payment_party").on(t.orgId, t.partyId),
