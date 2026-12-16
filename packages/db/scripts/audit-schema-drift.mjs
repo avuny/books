@@ -810,6 +810,24 @@ async function seedTouchedTables(pendingSql, present) {
   for (const sql of pendingSql) {
     for (const m of sql.matchAll(re)) touched.add(m[1] || m[2])
   }
+  // An enum value added by a pending migration touches every table that has a
+  // column of that type, and it names none of them: `ALTER TYPE ... ADD VALUE`
+  // is the whole statement. Without this the touched set is empty for that
+  // shape and the rehearsal is refused as vacuous on the one migration that
+  // most needs rows underneath it (#1613, 0124 adds CANCELLED to
+  // pos_sale_status). The tables are read from the catalogue rather than
+  // guessed, so a later enum addition is covered without touching this code.
+  for (const sql of pendingSql) {
+    for (const m of sql.matchAll(
+      /ALTER\s+TYPE\s+(?:"?public"?\.)?"?([a-z0-9_]+)"?\s+ADD\s+VALUE/gi
+    )) {
+      const rows = await db.query(
+        "select c.relname as tbl from pg_attribute a join pg_class c on c.oid = a.attrelid join pg_type t on t.oid = a.atttypid where t.typname = $1 and c.relkind = 'r' and a.attnum > 0 and not a.attisdropped",
+        [m[1]]
+      )
+      for (const row of rows.rows) touched.add(row.tbl)
+    }
+  }
   const targets = [...touched].filter((t) => present.has(t)).sort()
   if (targets.length === 0) {
     fail(
