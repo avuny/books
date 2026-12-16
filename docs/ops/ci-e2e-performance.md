@@ -239,9 +239,17 @@ run's length.
 
 Ten shards hold 10.7 minutes each, about 5.8 at two workers. The single-file floor still applies and
 now sets the worst shard: `primary-hover.e2e.ts` is 7.3 minutes on its own, so the shard that
-carries it runs about 7.3 + 3.1 = 10.4 minutes whatever the packer does, against 19.3 for the worst
-shard at six. That is the whole win: the median job lands near 9 minutes and the worst near 10.5.
-Going past ten buys little, because the floor and the 3.1-minute setup are most of a shard's share.
+carries it cannot go below about 7.3 + 3.1 = 10.4 minutes whatever the packer does.
+
+Measured on a dispatch of the branch (run 49841370628, full tier, every job green): the ten shard
+jobs took 8.4, 8.5, 8.8, 8.8, 8.9, 9.7, 9.7, 9.8, 12.4 and 13.1 minutes - median 9.3, worst 13.1,
+against 12.7 and 19.3 at six. A shard waited 0.4 to 5.6 minutes for a runner, median 3.9, which is
+no worse than the 5.3 the six-shard layout waited. The run took 17.2 minutes end to end.
+
+The floor turned out to be a bound rather than a forecast: two shards ran 12.4 and 13.1 against a
+10.7 plan, and this page does not yet explain either. The next measurement should look at those two
+rather than at the count, because going past ten buys little while the floor and the 3.1-minute
+setup are most of a shard's share.
 
 The setup is the next lever rather than more shards. It is paid once per shard, ten times now, and
 most of it is the server build the browser suite needs but which does not change between shards.
