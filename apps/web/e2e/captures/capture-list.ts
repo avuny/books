@@ -361,6 +361,23 @@ export const EXTRA_CAPTURES = {
     screen: "leave-request-detail-draft",
     combos: ALL_COMBOS,
   },
+  // #1499: the surfaces that printed raw ISO dates - the open Submit
+  // confirm dialog on the draft detail and the My HR leave card.
+  // English and Arabic, because the formatted date itself is the claim.
+  leaveRequestSubmitDialog: {
+    screen: "leave-request-submit-dialog",
+    combos: [
+      { locale: "en", scheme: "light", viewport: "desktop" },
+      { locale: "ar", scheme: "light", viewport: "desktop" },
+    ],
+  },
+  myHrLeaveCard: {
+    screen: "my-hr-leave-card",
+    combos: [
+      { locale: "en", scheme: "light", viewport: "desktop" },
+      { locale: "ar", scheme: "light", viewport: "desktop" },
+    ],
+  },
   expenseClaimDetailDraft: {
     screen: "expense-claim-detail-draft",
     combos: ALL_COMBOS,

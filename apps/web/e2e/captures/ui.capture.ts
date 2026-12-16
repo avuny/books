@@ -1900,7 +1900,12 @@ async function captureDraftSubmitDetails(
   base: Base
 ) {
   const { api, account, organization } = base
-  const seed = await seedDraftLeaveAndExpense(api, account, organization.id)
+  const seed = await seedDraftLeaveAndExpense(
+    api,
+    account,
+    organization.id,
+    account.id
+  )
   const step = STEP_TIMEOUT_MS
   const screens = [
     {
@@ -1972,6 +1977,78 @@ async function captureDraftSubmitDetails(
         await context.close()
       }
     }
+  }
+  // #1499: the open Submit dialog and the My HR leave card, en/ar.
+  // Both printed raw ISO dates; the shot is only taken once the seeded
+  // record is visible and no raw ISO date is on the surface.
+  for (const locale of LOCALES) {
+    const context = await browser.newContext({
+      viewport: VIEWPORTS.desktop,
+      colorScheme: "light",
+      reducedMotion: "reduce",
+      locale: locale === "ar" ? "ar" : "en-US",
+    })
+    await context.addInitScript(
+      ({ token, lng }) => {
+        localStorage.setItem("accessToken", token)
+        localStorage.setItem("i18nextLng", lng)
+      },
+      { token: account.accessToken, lng: locale }
+    )
+    const page = await context.newPage()
+    const leaveCopy = copyLocale("leave", locale)
+    await page.goto(
+      `${WEB_URL}/organization/${organization.id}/hr/leave/${seed.leaveRequestId}`,
+      { waitUntil: "load" }
+    )
+    const submit = page.getByRole("button", {
+      name: leaveCopy("actions.submit"),
+      exact: true,
+    })
+    await expect(submit).toBeVisible({ timeout: step })
+    await submit.click()
+    await expect(
+      page.getByText(leaveCopy("submit.title"), { exact: true })
+    ).toBeVisible({ timeout: step })
+    await expect(page.getByText(/2027-01-0[45]T/)).toHaveCount(0)
+    await page.waitForTimeout(400)
+    const dialogFile = `${locale}-light-desktop-${EXTRA_CAPTURES.leaveRequestSubmitDialog.screen}.png`
+    await page.screenshot({ path: resolve(OUT, dialogFile) })
+    const { size: dialogSize } = await stat(resolve(OUT, dialogFile))
+    shots.push({
+      file: dialogFile,
+      screen: EXTRA_CAPTURES.leaveRequestSubmitDialog.screen,
+      locale,
+      scheme: "light",
+      viewport: "desktop",
+      bytes: dialogSize,
+    })
+    console.log(
+      `captured ${locale} light desktop ${EXTRA_CAPTURES.leaveRequestSubmitDialog.screen} (${dialogSize} bytes)`
+    )
+    await page.goto(`${WEB_URL}/organization/${organization.id}/hr/me`, {
+      waitUntil: "load",
+    })
+    const reason = page.getByText(seed.leaveReason, { exact: false }).first()
+    await expect(reason).toBeVisible({ timeout: step })
+    await expect(page.getByText(/2027-01-0[45]T/)).toHaveCount(0)
+    await reason.scrollIntoViewIfNeeded({ timeout: step })
+    await page.waitForTimeout(400)
+    const cardFile = `${locale}-light-desktop-${EXTRA_CAPTURES.myHrLeaveCard.screen}.png`
+    await page.screenshot({ path: resolve(OUT, cardFile) })
+    const { size: cardSize } = await stat(resolve(OUT, cardFile))
+    shots.push({
+      file: cardFile,
+      screen: EXTRA_CAPTURES.myHrLeaveCard.screen,
+      locale,
+      scheme: "light",
+      viewport: "desktop",
+      bytes: cardSize,
+    })
+    console.log(
+      `captured ${locale} light desktop ${EXTRA_CAPTURES.myHrLeaveCard.screen} (${cardSize} bytes)`
+    )
+    await context.close()
   }
 }
 
