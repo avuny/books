@@ -1,5 +1,5 @@
 {
-  "shards": 6,
+  "shards": 10,
   "note": "Per-spec e2e durations, seconds, measured from the Playwright JSON reports of run 48938515158 (all six shards, 462 results). Re-recorded only where the tests that ran are the tests the spec declares; a spec whose skipped count exceeds its declared test.fixme/test.skip lines keeps its previous value (#1428). Refresh with scripts/e2e-shard-plan.mjs --write <report.json>...",
   "durations": {
     "e2e/specs/assembly-cost-type.e2e.ts": 172.6,

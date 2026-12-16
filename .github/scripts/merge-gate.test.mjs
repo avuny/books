@@ -98,6 +98,12 @@ const formalReview = (over = {}) => ({
  * would then mean green against a suite that no longer exists.
  */
 const REQUIRED = requiredChecks().required
+
+// The e2e shard count is read out of the workflows rather than typed here. It moved from six to ten
+// in #1605 and every fixture that spelled "(n/6)" broke with it, which is the same drift
+// `gate-required-checks.mjs --check` exists to catch.
+const E2E_SHARDS = REQUIRED.filter((check) => check.name.startsWith("Web e2e tests (")).length
+const e2eCheck = (n) => `Web e2e tests (${n}/${E2E_SHARDS})`
 const ACTIONS_APP = { id: 15368, slug: "github-actions" }
 const greenChecks = REQUIRED.map((check) => ({
   name: check.name,
@@ -349,11 +355,11 @@ test("a pull request based on a feature branch that closes an issue fails", asyn
 test("a head missing a required check fails, and the message names it", async () => {
   const out = await run(pull(), {
     comments: [record()],
-    checkRuns: withCheck("Web e2e tests (3/6)", null),
+    checkRuns: withCheck(e2eCheck(3), null),
   })
   assert.equal(out.conclusion, "failure")
   assert.match(out.text, /The suite is not complete on head/)
-  assert.match(out.text, /Web e2e tests \(3\/6\) - no run on this head/)
+  assert.ok(out.text.includes(`${e2eCheck(3)} - no run on this head`), out.text)
 })
 
 test("a job whose only run was cancelled fails, and says so rather than calling it absent", async () => {
@@ -370,7 +376,7 @@ test("a success followed by a cancelled re-run keeps its success", async () => {
     comments: [record()],
     checkRuns: [
       ...greenChecks,
-      { name: "Web e2e tests (1/6)", status: "completed", conclusion: "cancelled", app: ACTIONS_APP, started_at: "2026-12-11T10:00:00Z" },
+      { name: e2eCheck(1), status: "completed", conclusion: "cancelled", app: ACTIONS_APP, started_at: "2026-12-11T10:00:00Z" },
     ],
   })
   assert.equal(out.conclusion, "success", "a cancellation must not void an earlier success on the same sha")
@@ -414,13 +420,13 @@ test("a code head may not skip the tier-gated jobs", async () => {
   const kept = greenChecks.filter((check) => !REQUIRED.some((r) => r.tierGated && r.name === check.name))
   const out = await run(pull(), { comments: [record()], checkRuns: [...kept, ...skipped] })
   assert.equal(out.conclusion, "failure")
-  assert.match(out.text, /Web e2e tests \(1\/6\) - skipped/)
+  assert.ok(out.text.includes(`${e2eCheck(1)} - skipped`), out.text)
 })
 
 test("queued jobs are told to wait, and missing or cancelled ones are told to dispatch", async () => {
   const waiting = await run(pull(), {
     comments: [record()],
-    checkRuns: withCheck("Web e2e tests (2/6)", { status: "in_progress", conclusion: null }),
+    checkRuns: withCheck(e2eCheck(2), { status: "in_progress", conclusion: null }),
   })
   assert.equal(waiting.conclusion, "failure")
   assert.match(waiting.text, /wait for the run to finish and re-run the gate/)
@@ -428,7 +434,7 @@ test("queued jobs are told to wait, and missing or cancelled ones are told to di
 
   const broken = await run(pull(), {
     comments: [record()],
-    checkRuns: withCheck("Web e2e tests (2/6)", null),
+    checkRuns: withCheck(e2eCheck(2), null),
   })
   assert.equal(broken.conclusion, "failure")
   assert.match(broken.text, /Dispatch the workflow again/)
