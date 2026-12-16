@@ -45,9 +45,9 @@ export interface PosSaleStore {
   /** Insert a PROCESSING sale. Returns the existing row when another request inserted the same key first. */
   insert(orgId: string, key: string, requestHash: string): Promise<{ sale: PosSaleRecord; created: boolean }>
   /**
-   * Take over an existing sale: FAILED, or PROCESSING with an expired lease. False when another runner holds it,
-   * and false for every status that is not in flight (COMPLETED, COMPENSATED, CANCELLED): a finished sale is never
-   * re-claimed, whatever its lease clock says.
+   * Take over an existing sale that is still in flight: FAILED, or PROCESSING, and only while its lease is free.
+   * False when another runner holds it, and false for every status that is not in flight (COMPLETED, COMPENSATED,
+   * CANCELLED): a finished sale is never re-claimed, whatever its lease clock says.
    */
   claim(orgId: string, id: string): Promise<boolean>
   /**

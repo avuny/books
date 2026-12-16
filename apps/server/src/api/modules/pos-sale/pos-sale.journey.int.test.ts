@@ -480,6 +480,36 @@ describe("pos-sale journey (integration)", { timeout: 120_000 }, () => {
     expect(again.status).toBe("CANCELLED")
   })
 
+  it("a failed step leaves no lease behind, so the cashier can cancel it at once (#1624 review)", async () => {
+    const f = await fixture()
+    const db = (await import("../../db.js")).db
+    const { createPosSaleStore } = await import("./pos-sale.repository.js")
+
+    // One document posted, then the next step fails the way the engine records it: status FAILED, step and code
+    // written, and - the point of this case - no lease left over from the runner that failed.
+    let sale = expectOk(await f.owner.api.post<Sale>(f.url, { json: f.sale() }), 201)
+    sale = expectOk(await f.owner.api.post<Sale>(`${f.url}/${sale.id}/advance`, {}), 200)
+    expect(sale.salesOrderId).toBeTruthy()
+    const [row] = await db.select().from(posSales).where(and(eq(posSales.orgId, f.org.id), eq(posSales.id, sale.id)))
+    const store = createPosSaleStore({
+      db,
+      partyId: row!.partyId,
+      createdBy: row!.createdBy,
+      taxStatus: row!.taxStatus as PosSaleTaxStatus,
+      resolvedRequest: row!.resolvedRequest!,
+    })
+    await store.markFailed(f.org.id, sale.id, "DELIVERY", "TRANSIENT")
+    const [failed] = await db.select().from(posSales).where(and(eq(posSales.orgId, f.org.id), eq(posSales.id, sale.id)))
+    expect(failed?.status).toBe("FAILED")
+    expect(failed?.claimedUntil).toBeNull()
+
+    // So a cancel takes the sale immediately instead of being told a step is still running for the rest of a
+    // lease nobody holds, and the documents it posted are reversed. Without the cleared lease this call answers 409
+    // POS_SALE_IN_PROGRESS for the remaining seconds of the failed runner's lease.
+    const cancelled = expectOk(await f.owner.api.post<Sale>(`${f.url}/${sale.id}/cancel`, {}), 200)
+    expect(cancelled.status).toBe("CANCELLED")
+  })
+
   it("keeps the status another writer set when a cancel loses the race (#1613 review)", async () => {
     const f = await fixture()
     const db = (await import("../../db.js")).db

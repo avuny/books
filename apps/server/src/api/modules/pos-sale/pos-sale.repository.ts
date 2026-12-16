@@ -82,10 +82,10 @@ export function createPosSaleStore({
       // client-driven sale start immediately. A PROCESSING row with no live lease is either an interrupted
       // step or a sale whose client stopped between steps: both are resumable, never restarted.
       //
-      // Only a row that is still in flight is claimable (#1613 review). The lease condition alone used to let a
-      // COMPLETED, COMPENSATED or CANCELLED row be claimed once its lease clock passed, because the finished row
-      // carries no lease: a retry after a cancel then posted the remaining documents and completed a sale whose
-      // earlier ones had been reversed.
+      // Only a row that is still in flight is claimable, and only while its lease is free (#1613 review). The lease
+      // condition alone used to let a COMPLETED, COMPENSATED or CANCELLED row be claimed once its lease clock passed,
+      // because a finished row carries no lease: a retry after a cancel then posted the remaining documents and
+      // completed a sale whose earlier ones had been reversed.
       const rows = await db
         .update(posSales)
         .set({
@@ -98,10 +98,8 @@ export function createPosSaleStore({
           and(
             eq(posSales.orgId, orgId),
             eq(posSales.id, id),
-            or(
-              eq(posSales.status, "FAILED"),
-              and(eq(posSales.status, "PROCESSING"), leaseIsFree())
-            )
+            inArray(posSales.status, ["FAILED", "PROCESSING"]),
+            leaseIsFree()
           )
         )
         .returning({ id: posSales.id })
@@ -153,9 +151,12 @@ export function createPosSaleStore({
     },
 
     async markFailed(orgId, id, step, errorCode) {
+      // The lease is dropped with the failure (#1624 review): the runner that failed this step is finished, and a
+      // lease left behind for its remaining seconds made a cancel answer "still being processed" for up to fifteen
+      // seconds after a step had already stopped. A row that is not being driven holds no lease.
       await db
         .update(posSales)
-        .set({ status: "FAILED", failedStep: step, errorCode, updatedAt: sql`now()` })
+        .set({ status: "FAILED", failedStep: step, errorCode, claimedUntil: null, updatedAt: sql`now()` })
         .where(and(eq(posSales.orgId, orgId), eq(posSales.id, id)))
     },
 
