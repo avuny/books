@@ -22,6 +22,10 @@ class MemStore implements PosSaleStore {
   async claim() {
     return !this.busy
   }
+  /** A cancel takes the same lease; busy stands for a step that is posting right now. */
+  async claimLease() {
+    return !this.busy
+  }
   async release() {}
   async findById(_o: string, id: string) {
     const sale = [...this.rows.values()].find((r) => r.id === id)
@@ -48,7 +52,11 @@ class MemStore implements PosSaleStore {
     Object.assign(this.byId(id), { status: "COMPENSATED", failedStep: null, errorCode: code })
   }
   async markCancelled(_o: string, id: string) {
-    Object.assign(this.byId(id), { status: "CANCELLED", failedStep: null, errorCode: null })
+    // The real store is guarded on the row still being cancellable; this fake mirrors the row count it checks.
+    const r = this.byId(id)
+    if (r.status !== "PROCESSING" && r.status !== "FAILED") return false
+    Object.assign(r, { status: "CANCELLED", failedStep: null, errorCode: null })
+    return true
   }
 }
 
@@ -162,6 +170,26 @@ describe("pos-sale engine", () => {
     const r = await createPosSaleEngine(s, p).run("o", "key-12345", H)
     expect(r.kind).toBe("IN_PROGRESS")
     expect(calls).toEqual([])
+  })
+
+  it("a cancelled sale posts nothing and stays CANCELLED when a client retries it (#1613 review)", async () => {
+    const s = new MemStore()
+    const { p, calls } = ports()
+    const e = createPosSaleEngine(s, p)
+    // One step, then the cashier cancels the sale mid-flight: the order is posted and the rest is not.
+    const first = await e.run("o", "key-cancel-1", H, 1)
+    expect(first.kind).toBe("PROGRESS")
+    expect(calls).toEqual(["order"])
+    expect(await s.markCancelled("o", (first as { sale: PosSaleRecord }).sale.id)).toBe(true)
+
+    // The client's retry, and a fresh request on the same key, both stop at the cancellation: no invoice, no
+    // payment, and the status the cashier was shown is the status that survives.
+    const retry = await e.run("o", "key-cancel-1", H)
+    expect(retry.kind).toBe("CANCELLED")
+    expect(calls).toEqual(["order"])
+    expect(s.rows.get("key-cancel-1")!.status).toBe("CANCELLED")
+    expect(s.rows.get("key-cancel-1")!.salesInvoiceId).toBeNull()
+    expect(s.rows.get("key-cancel-1")!.customerPaymentId).toBeNull()
   })
 
   it("recovers a step whose recording was lost, without reversing the document it posted (#1557)", async () => {

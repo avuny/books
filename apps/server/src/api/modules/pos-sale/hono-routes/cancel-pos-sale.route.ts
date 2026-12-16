@@ -50,7 +50,10 @@ export const cancelPosSaleRoute = ({
       200: jsonOk("Sale cancelled", PosSaleSchema),
       403: jsonError("Forbidden", [RoleErrorCode.ROLE_PERMISSION_DENIED]),
       404: jsonError("Not found", [Code.POS_SALE_NOT_FOUND]),
-      409: jsonError("The sale cannot be cancelled", [Code.POS_SALE_NOT_CANCELLABLE]),
+      409: jsonError("The sale cannot be cancelled", [
+        Code.POS_SALE_NOT_CANCELLABLE,
+        Code.POS_SALE_IN_PROGRESS,
+      ]),
       422: jsonError("The sale could not be reversed and was left as it was", [
         Code.POS_SALE_CANCEL_REVERSAL_FAILED,
       ]),
@@ -69,6 +72,12 @@ export const cancelPosSaleRoute = ({
         return c.json({ success: true as const, data: out.sale }, 200) as never
       case "NOT_FOUND":
         return c.json(body(Code.POS_SALE_NOT_FOUND, "This sale does not exist"), 404) as never
+      case "IN_PROGRESS":
+        // A step of this sale is posting right now. Nothing was reversed, so the cashier retries when it settles.
+        return c.json(
+          body(Code.POS_SALE_IN_PROGRESS, "This sale is still being processed, try again in a moment"),
+          409
+        ) as never
       case "NOT_CANCELLABLE":
         return c.json(
           body(

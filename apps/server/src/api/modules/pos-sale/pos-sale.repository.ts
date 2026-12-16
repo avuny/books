@@ -1,4 +1,4 @@
-import { and, eq, or, sql } from "drizzle-orm"
+import { and, eq, inArray, or, sql } from "drizzle-orm"
 import { posSales, type DB, type PosSale } from "@avuny/db"
 import type { PosSaleStep, PosSaleTaxStatus } from "@avuny/contracts"
 import type { PosSaleResolvedRequest } from "@avuny/contracts"
@@ -72,6 +72,11 @@ export function createPosSaleStore({
       // keeps two tabs from posting the same document twice while letting the next step of the same
       // client-driven sale start immediately. A PROCESSING row with no live lease is either an interrupted
       // step or a sale whose client stopped between steps: both are resumable, never restarted.
+      //
+      // Only a row that is still in flight is claimable (#1613 review). The lease condition alone used to let a
+      // COMPLETED, COMPENSATED or CANCELLED row be claimed once its lease clock passed, because the finished row
+      // carries no lease: a retry after a cancel then posted the remaining documents and completed a sale whose
+      // earlier ones had been reversed.
       const rows = await db
         .update(posSales)
         .set({
@@ -86,8 +91,33 @@ export function createPosSaleStore({
             eq(posSales.id, id),
             or(
               eq(posSales.status, "FAILED"),
-              sql`${posSales.claimedUntil} is null or ${posSales.claimedUntil} < now()`
+              and(
+                eq(posSales.status, "PROCESSING"),
+                sql`${posSales.claimedUntil} is null or ${posSales.claimedUntil} < now()`
+              )
             )
+          )
+        )
+        .returning({ id: posSales.id })
+      return rows.length === 1
+    },
+
+    /**
+     * The lease for a caller that reverses the sale instead of advancing it (#1613 review). The status is left
+     * exactly as it was, so a cancel of a FAILED sale does not erase the step and code that say why it failed.
+     * Refuses a finished row and a row whose lease is live: a cancel must not reverse documents underneath a step
+     * that is posting.
+     */
+    async claimLease(orgId, id) {
+      const rows = await db
+        .update(posSales)
+        .set({ updatedAt: sql`now()`, claimedUntil: sql`now() + make_interval(secs => ${POS_SALE_LEASE_SECONDS})` })
+        .where(
+          and(
+            eq(posSales.orgId, orgId),
+            eq(posSales.id, id),
+            inArray(posSales.status, ["PROCESSING", "FAILED"]),
+            sql`${posSales.claimedUntil} is null or ${posSales.claimedUntil} < now()`
           )
         )
         .returning({ id: posSales.id })
@@ -141,12 +171,24 @@ export function createPosSaleStore({
      * The cashier abandoned the sale and its documents were reversed (#1613). Written only by the cancel
      * route, and only after the reversal succeeded: a row that says CANCELLED is a row whose documents are
      * reversed, never a row that hoped to be.
+     *
+     * Guarded on the row still being cancellable and the row count checked (#1613 review): a sale that completed
+     * between the cancel's read and this write keeps COMPLETED. Reporting that back is the caller's job, because a
+     * silent success here would show a cashier a cancellation that did not happen.
      */
     async markCancelled(orgId, id) {
-      await db
+      const rows = await db
         .update(posSales)
         .set({ status: "CANCELLED", failedStep: null, errorCode: null, claimedUntil: null, updatedAt: sql`now()` })
-        .where(and(eq(posSales.orgId, orgId), eq(posSales.id, id)))
+        .where(
+          and(
+            eq(posSales.orgId, orgId),
+            eq(posSales.id, id),
+            inArray(posSales.status, ["PROCESSING", "FAILED"])
+          )
+        )
+        .returning({ id: posSales.id })
+      return rows.length === 1
     },
   }
 }

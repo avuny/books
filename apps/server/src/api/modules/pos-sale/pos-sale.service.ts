@@ -196,6 +196,8 @@ export type PosSaleOutcome =
   | { kind: "RETRYABLE"; sale: PosSale; code: string }
   | { kind: "COMPENSATED"; sale: PosSale; code: string }
   | { kind: "IN_PROGRESS"; sale: PosSale }
+  /** A cashier cancelled this sale: its documents are reversed and no step will run again. */
+  | { kind: "CANCELLED"; sale: PosSale }
   | { kind: "CONFLICT" }
   | { kind: "INVALID"; code: string }
 
@@ -281,6 +283,8 @@ export function createPosSaleService({
         return { kind: "PROGRESS", sale }
       case "IN_PROGRESS":
         return { kind: "IN_PROGRESS", sale }
+      case "CANCELLED":
+        return { kind: "CANCELLED", sale }
       case "RETRYABLE":
         return { kind: "RETRYABLE", sale, code: run.code }
       case "CONFLICT":
@@ -595,6 +599,11 @@ export function createPosSaleService({
      * the row as CANCELLED. The order matters: the status is written only after the reversal succeeded, so a
      * row that reads CANCELLED is a row whose documents are reversed. A failed reversal leaves the row
      * untouched and says so, because a half-reversed sale is the state this route exists to prevent.
+     *
+     * The cancel takes the sale's step lease before it reverses anything (#1613 review). Without it, a cancel could
+     * reverse while a step was still posting, and whichever write landed last decided the status: a sale could be
+     * marked cancelled after it completed, or completed over a cancellation. A sale whose lease is live is busy,
+     * not cancelled, and the cashier is told to retry.
      */
     async cancel(
       actorId: string,
@@ -631,6 +640,10 @@ export function createPosSaleService({
       const found = await store.findById(orgId, saleId)
       if (!found) return { kind: "NOT_FOUND" }
 
+      // One writer at a time on this sale. A live lease means a step is posting right now, and reversing its
+      // documents underneath it is the race this route exists to close.
+      if (!(await store.claimLease(orgId, saleId))) return { kind: "IN_PROGRESS" }
+
       const ports = createPosSalePorts(services, {
         actorId,
         orgId,
@@ -652,9 +665,20 @@ export function createPosSaleService({
         // keeps its status and the caller is told to retry rather than shown a sale that reads cancelled.
         reversal = { ok: false, code: "TRANSIENT" }
       }
-      if (!reversal.ok) return { kind: "REVERSAL_FAILED", code: reversal.code }
+      if (!reversal.ok) {
+        // Nothing was cancelled, so the lease is handed back: the cashier's retry must not wait out a lease this
+        // request is no longer using, and the row keeps the status it had.
+        await store.release(orgId, saleId)
+        return { kind: "REVERSAL_FAILED", code: reversal.code }
+      }
 
-      await store.markCancelled(orgId, saleId)
+      // The status write is guarded on the sale still being cancellable (#1613 review). If another writer finished
+      // it while the reversal ran, the row keeps that status and the cashier is told the sale cannot be cancelled,
+      // rather than being shown a cancellation the row does not record.
+      if (!(await store.markCancelled(orgId, saleId))) {
+        await store.release(orgId, saleId)
+        return { kind: "NOT_CANCELLABLE" }
+      }
       const sale = await loadDto(orgId, row.idempotencyKey)
       sale.isWalkIn = resolved.isWalkIn
       return { kind: "CANCELLED", sale }
@@ -668,6 +692,8 @@ export type PosSaleCancelOutcome =
   | { kind: "NOT_FOUND" }
   /** COMPLETED (reverse it through its own documents) or COMPENSATED (already reversed by the system). */
   | { kind: "NOT_CANCELLABLE" }
+  /** A step of this sale is running right now. Nothing was reversed; retry when the sale settles. */
+  | { kind: "IN_PROGRESS" }
   /** The reversal did not finish, so the row was left exactly as it was. Retry. */
   | { kind: "REVERSAL_FAILED"; code: string }
 
