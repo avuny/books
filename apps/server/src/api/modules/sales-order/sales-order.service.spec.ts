@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest"
+import { beforeEach, describe, expect, it, vi } from "vitest"
 import { SalesOrderErrorCode as Err, RoleErrorCode, TAX_WRITABLE_LINE_STATUSES, type CreateSalesOrderInput } from "@avuny/contracts"
 import { createSalesOrderService } from "./sales-order.service.js"
 import {
@@ -198,6 +198,25 @@ describe("SalesOrderService", () => {
         },
       }
       expect(await make().create(actorId, orgId, input())).toMatchObject({ error: Err.SALES_ORDER_ITEM_INACTIVE })
+    })
+
+    it("answers the whole basket in one call per port, whatever the line count (#1573)", async () => {
+      // The order step cost about six subrequests per line, which is what capped a quick sale at two
+      // lines. One call per port per document is the property that removes that ceiling, so it is pinned
+      // at the basket size the issue asks for rather than at one line.
+      const validateMany = vi.fn(okLocations.validateMany)
+      const resolveMany = vi.fn(okItems.resolveMany)
+      overrides = {
+        locations: { ...okLocations, validateMany },
+        items: { ...okItems, resolveMany },
+      }
+      const lines = Array.from({ length: 20 }, () => line({ orderedQty: "1", unitPrice: "100" }))
+      const res = await make().create(actorId, orgId, input({ lines }))
+      expect(res.success).toBe(true)
+      if (!res.success) return
+      expect(res.data.lines).toHaveLength(20)
+      expect(validateMany).toHaveBeenCalledTimes(1)
+      expect(resolveMany).toHaveBeenCalledTimes(1)
     })
 
     it("rejects an inactive payment term", async () => {
