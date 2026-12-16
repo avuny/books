@@ -1,4 +1,4 @@
-import { and, eq, inArray, or, sql } from "drizzle-orm"
+import { and, eq, inArray, isNull, lt, or, sql } from "drizzle-orm"
 import { posSales, type DB, type PosSale } from "@avuny/db"
 import type { PosSaleStep, PosSaleTaxStatus } from "@avuny/contracts"
 import type { PosSaleResolvedRequest } from "@avuny/contracts"
@@ -11,6 +11,15 @@ import type { PosSaleRecord, PosSaleStore } from "./pos-sale.engine.js"
  * cost of the old 60 seconds was a cashier told "still being processed" for up to a minute after a request died.
  */
 export const POS_SALE_LEASE_SECONDS = 15
+
+/**
+ * The lease is free when no request holds it: never taken, or taken and expired.
+ *
+ * This is drizzle expressions rather than a raw `sql` fragment on purpose. A raw fragment carrying its own `or`
+ * nested inside `and(...)` is not parenthesised by drizzle, and `a and b and c and d or e` binds as
+ * `(a and b and c and d) or e`, which made the whole guard true whenever the lease had expired (#1613 review).
+ */
+const leaseIsFree = () => or(isNull(posSales.claimedUntil), lt(posSales.claimedUntil, sql`now()`))
 
 const STEP_COLUMN = {
   ORDER: "salesOrderId",
@@ -91,10 +100,7 @@ export function createPosSaleStore({
             eq(posSales.id, id),
             or(
               eq(posSales.status, "FAILED"),
-              and(
-                eq(posSales.status, "PROCESSING"),
-                sql`${posSales.claimedUntil} is null or ${posSales.claimedUntil} < now()`
-              )
+              and(eq(posSales.status, "PROCESSING"), leaseIsFree())
             )
           )
         )
@@ -117,7 +123,7 @@ export function createPosSaleStore({
             eq(posSales.orgId, orgId),
             eq(posSales.id, id),
             inArray(posSales.status, ["PROCESSING", "FAILED"]),
-            sql`${posSales.claimedUntil} is null or ${posSales.claimedUntil} < now()`
+            leaseIsFree()
           )
         )
         .returning({ id: posSales.id })
