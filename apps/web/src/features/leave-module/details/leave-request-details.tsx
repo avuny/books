@@ -130,7 +130,9 @@ export function LeaveRequestDetails({
     submitMutation.isPending
 
   const requestName = request
-    ? `${request.startDate} – ${request.endDate}`
+    ? request.startDate === request.endDate
+      ? formatDate(request.startDate)
+      : `${formatDate(request.startDate)} – ${formatDate(request.endDate)}`
     : ""
 
   const handleApprove = async () => {
