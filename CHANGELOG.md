@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed
+- Leave form validation messages now render in the user's language (#1176, leave module only): the 16 messages the leave-request, leave-type, balance-adjustment and reject forms can surface are `validation.*` keys in the leave locale files, in English and Arabic, instead of English literals and zod defaults. English wording is unchanged.
+
 ## [0.8.0] - 2026-12-15
 
 ### Added

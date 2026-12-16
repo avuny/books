@@ -1,11 +1,17 @@
 import { describe, expect, it } from "vitest"
 
+import { leaveTranslationsEn } from "@avuny/contracts/leave"
+
 import {
-  CreateLeaveRequestFormSchema,
+  createLeaveRequestFormSchema,
   getCreateLeaveRequestDefaults,
   toCreateLeaveRequestInput,
   toUpdateLeaveRequestInput,
 } from "./leave-request-form-schema"
+
+const CreateLeaveRequestFormSchema = createLeaveRequestFormSchema(
+  leaveTranslationsEn.validation
+)
 
 const TYPE_ID = "11111111-1111-4111-8111-111111111111"
 const EMPLOYEE_ID = "22222222-2222-4222-8222-222222222222"
@@ -61,10 +67,10 @@ describe("leave request form schema", () => {
   it("rejects a missing employee and a blank reason", () => {
     expect(
       CreateLeaveRequestFormSchema.safeParse({ ...valid, employeeId: "" })
-        .success,
+        .success
     ).toBe(false)
     expect(
-      CreateLeaveRequestFormSchema.safeParse({ ...valid, reason: "" }).success,
+      CreateLeaveRequestFormSchema.safeParse({ ...valid, reason: "" }).success
     ).toBe(false)
   })
 
@@ -78,7 +84,7 @@ describe("leave request form schema", () => {
         startHalfDay: "half",
         endHalfDay: "full",
         reason: "Family trip",
-      }),
+      })
     ).toEqual({
       employeeId: EMPLOYEE_ID,
       leaveTypeId: TYPE_ID,
@@ -100,7 +106,7 @@ describe("leave request form schema", () => {
         startHalfDay: "full",
         endHalfDay: "full",
         reason: "Family trip",
-      }),
+      })
     ).toMatchObject({ reason: "Family trip", startHalfDay: false })
   })
 })

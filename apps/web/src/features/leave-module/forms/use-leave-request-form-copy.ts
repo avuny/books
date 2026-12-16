@@ -1,5 +1,7 @@
 import { useTranslation } from "react-i18next"
 
+import { leaveValidationCopy } from "./leave-form-validation.js"
+
 import type { HalfDayOption } from "./leave-request-form-schema.js"
 import type { LeaveRequestFormCopy } from "./leave-request-form-types.js"
 
@@ -16,6 +18,7 @@ export function useLeaveRequestFormCopy(
   ]
 
   return {
+    validation: leaveValidationCopy(t),
     title: t(`${mode}.title`),
     description: t(`${mode}.description`),
     leaveType: {
