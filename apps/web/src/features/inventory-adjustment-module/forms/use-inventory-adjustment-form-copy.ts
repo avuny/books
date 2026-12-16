@@ -50,6 +50,12 @@ export function useInventoryAdjustmentFormCopy(
   mode: "create" | "update"
 ): InventoryAdjustmentFormCopy {
   const { t } = useTranslation("inventory-adjustment")
+  // i18next types `t` against this namespace's exact key union, which a generic copy builder
+  // cannot express: handing the overloaded `t` straight to it crashed tsc 6.0.3 ("No error for
+  // last overload signature"), and wrapping it in an arrow fails because a plain `string` is not
+  // that union. One cast at this single boundary, with the keys still written in this file and
+  // every one of them checked against both locales by calculator-copy.test.ts.
+  const translate = t as unknown as Translate
 
   return {
     title: t(`${mode}.title`),
@@ -147,10 +153,7 @@ export function useInventoryAdjustmentFormCopy(
         placeholder: t("fields.notesPlaceholder"),
       },
     },
-    // The arrow, not `t` itself: passing i18next's overloaded `t` straight into a narrower
-    // function type made tsc 6.0.3 crash ("Debug Failure. No error for last overload signature")
-    // while checking this object literal. The arrow has one signature, so nothing overloads.
-    calculator: inventoryAdjustmentCalculatorCopy((key) => t(key)),
+    calculator: inventoryAdjustmentCalculatorCopy(translate),
     submitDraftLabel: t("create.saveDraft"),
     submittingDraftLabel: t("create.saveDraft"),
     submitConfirmLabel: t("create.confirm"),
