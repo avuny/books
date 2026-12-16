@@ -25,6 +25,12 @@ export type ExpenseAdvanceColumnsCopy = {
   getEmployeeName: (employeeId: string) => string | null
   /** Shown when the employee name cannot be resolved. */
   unknownEmployee: string
+  /**
+   * The decided-by cell: the approver's permitted display name, the
+   * localized fallback when it cannot be resolved, or the empty
+   * placeholder before a decision. Never the raw user id (#1610).
+   */
+  formatApprover: (decidedBy: string | null) => string
 }
 
 type ExpenseAdvanceColumnsOptions = {
@@ -86,7 +92,7 @@ export function createExpenseAdvanceColumns({
       enableSorting: false,
       cell: ({ row }) => (
         <span className="text-sm text-muted-foreground">
-          {row.original.decidedBy ?? "—"}
+          {copy.formatApprover(row.original.decidedBy)}
         </span>
       ),
     },
