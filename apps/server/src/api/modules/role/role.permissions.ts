@@ -111,5 +111,10 @@ export function createRbacPermissionChecker({
       }
       return false
     },
+
+    /** One resolution for a caller that needs many decisions (#1594). Same inputs `check` uses. */
+    resolveEffective(orgId: string, userId: string): Promise<EffectivePermissions> {
+      return resolver.resolve(orgId, userId)
+    },
   }
 }
