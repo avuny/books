@@ -449,12 +449,15 @@ describe("pos-sale journey (integration)", { timeout: 120_000 }, () => {
     const f = await fixture()
     const db = (await import("../../db.js")).db
 
-    // A sale driven one step in: the order is posted, the delivery/invoice/payment are not. This is the window the
-    // cancel route exists for, and the window a client retry used to keep posting into after a cancel.
+    // A sale driven one step in: the create only prices and records the sale, and one advance posts the order, so
+    // the order exists and the delivery/invoice/payment do not. That is the window the cancel route exists for, and
+    // the window a client retry used to keep posting into after a cancel.
     let sale = expectOk(await f.owner.api.post<Sale>(f.url, { json: f.sale() }), 201)
     expect(sale.status).toBe("PROCESSING")
+    expect(sale.salesOrderId).toBeNull()
     sale = expectOk(await f.owner.api.post<Sale>(`${f.url}/${sale.id}/advance`, {}), 200)
-    expect(sale.salesDeliveryId).toBeTruthy()
+    expect(sale.salesOrderId).toBeTruthy()
+    expect(sale.salesDeliveryId).toBeNull()
     expect(sale.salesInvoiceId).toBeNull()
 
     const cancelled = expectOk(await f.owner.api.post<Sale>(`${f.url}/${sale.id}/cancel`, {}), 200)
