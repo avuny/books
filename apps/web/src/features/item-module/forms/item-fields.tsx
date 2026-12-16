@@ -1,3 +1,4 @@
+import type { ReactNode } from "react"
 import { useWatch, type Control } from "react-hook-form"
 
 import {
@@ -24,6 +25,8 @@ type ItemFieldsProps = {
   shelfLifeUnitOptions: ShelfLifeUnitOption[]
   /** Only the update form offers (de)activation. */
   showIsActive?: boolean
+  /** Rendered under the tracking fields, e.g. why batches are off when Advanced Inventory is off. */
+  trackingNotice?: ReactNode
   disabled: boolean
   /**
    * Show the base-unit cost and selling price inputs. Both forms set this to false: they show prices
@@ -40,6 +43,7 @@ export function ItemFields({
   valuationOptions,
   shelfLifeUnitOptions,
   showIsActive = false,
+  trackingNotice,
   disabled,
   showPrices = true,
 }: ItemFieldsProps) {
@@ -157,6 +161,8 @@ export function ItemFields({
           />
         ) : null}
       </div>
+
+      {trackingNotice}
 
       {isExpiryTracked ? (
         <div className="grid gap-3 sm:grid-cols-2">
