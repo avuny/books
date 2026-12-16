@@ -539,7 +539,7 @@ describe("pos-sale journey (integration)", { timeout: 120_000 }, () => {
       taxStatus: row!.taxStatus as PosSaleTaxStatus,
       resolvedRequest: row!.resolvedRequest!,
     })
-    expect(await store.recordStep(f.org.id, sale.id, "INVOICE", "late-document")).toBe(false)
+    expect(await store.recordStep(f.org.id, sale.id, "INVOICE", randomUUID())).toBe(false)
     expect(await store.markFailed(f.org.id, sale.id, "INVOICE", "TRANSIENT")).toBe(false)
     expect(await store.markCompleted(f.org.id, sale.id)).toBe(false)
     const [after] = await db.select().from(posSales).where(and(eq(posSales.orgId, f.org.id), eq(posSales.id, sale.id)))
