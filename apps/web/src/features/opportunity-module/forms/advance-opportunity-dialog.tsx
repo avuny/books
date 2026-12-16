@@ -3,8 +3,6 @@ import { zodResolver } from "@hookform/resolvers/zod"
 import { useForm } from "react-hook-form"
 import { useTranslation } from "react-i18next"
 
-import { MoveStageSchema } from "@avuny/contracts/opportunity"
-
 import { parseApiError } from "@workspace/ui/lib/api-error"
 import { FormShell, SelectField, SubmitButton } from "@workspace/ui/blocks/form"
 import {
@@ -27,6 +25,11 @@ import {
   type OpportunityDto,
   type OpportunityOpenStage,
 } from "../types.js"
+import { createAdvanceOpportunityFormSchema } from "./advance-opportunity-form-schema.js"
+import {
+  opportunityValidationCopy,
+  type OpportunityFormValidationStrings,
+} from "./opportunity-form-validation.js"
 
 /** Localized strings for the move-stage dialog. */
 export type AdvanceOpportunityFormCopy = {
@@ -37,6 +40,8 @@ export type AdvanceOpportunityFormCopy = {
   }
   submitLabel: string
   submittingLabel: string
+  /** Already-translated validation messages; the form builds its schema from these. */
+  validation: OpportunityFormValidationStrings
 }
 
 export type AdvanceOpportunityFormProps = {
@@ -58,7 +63,7 @@ export function AdvanceOpportunityForm({
   errorMessage,
 }: AdvanceOpportunityFormProps) {
   const form = useForm<MoveStageInput>({
-    resolver: zodResolver(MoveStageSchema),
+    resolver: zodResolver(createAdvanceOpportunityFormSchema(copy.validation)),
     defaultValues: {
       stage: initialStage ?? copy.stage.options[0]?.value ?? "PROSPECTING",
     },
@@ -161,6 +166,7 @@ export function AdvanceOpportunityDialog({
             },
             submitLabel: t("advance.submitLabel"),
             submittingLabel: t("advance.submittingLabel"),
+            validation: opportunityValidationCopy(t),
           }}
           initialStage={initialStage}
           onSubmit={handleSubmit}

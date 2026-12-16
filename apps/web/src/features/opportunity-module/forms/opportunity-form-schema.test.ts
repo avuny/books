@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest"
 
 import type { OpportunityDto } from "../types.js"
+import { opportunityTranslationsEn } from "@avuny/contracts/opportunity"
+
 import {
+  createOpportunityFormSchema,
   getCreateOpportunityDefaults,
   getUpdateOpportunityDefaults,
-  OpportunityFormSchema,
   toCreateOpportunityInput,
   toUpdateOpportunityInput,
   type OpportunityFormInput,
@@ -43,7 +45,11 @@ function opportunityFixture(): OpportunityDto {
   }
 }
 
-describe("OpportunityFormSchema", () => {
+const OpportunityFormSchema = createOpportunityFormSchema(
+  opportunityTranslationsEn.validation
+)
+
+describe("createOpportunityFormSchema", () => {
   it("accepts a valid input and uppercases the currency", () => {
     const parsed = OpportunityFormSchema.parse({
       ...VALID_INPUT,

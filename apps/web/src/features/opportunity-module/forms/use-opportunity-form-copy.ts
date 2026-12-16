@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next"
 
 import type { OpportunityFormCopy } from "./opportunity-form-types.js"
+import { opportunityValidationCopy } from "./opportunity-form-validation.js"
 
 export function useOpportunityFormCopy(
   mode: "create" | "update"
@@ -40,5 +41,6 @@ export function useOpportunityFormCopy(
     },
     submitLabel: t(`${mode}.submitLabel`),
     submittingLabel: t(`${mode}.submittingLabel`),
+    validation: opportunityValidationCopy(t),
   }
 }

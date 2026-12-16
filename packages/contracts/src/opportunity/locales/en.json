@@ -197,6 +197,20 @@
     "submittingLabel": "Saving...",
     "title": "Edit deal"
   },
+  "validation": {
+    "amountInvalid": "Invalid amount",
+    "currencyCodeFormat": "Invalid currency code",
+    "currencyCodeTooLong": "Too big: expected string to have exactly 3 characters",
+    "currencyCodeTooShort": "Too small: expected string to have exactly 3 characters",
+    "expectedCloseDateFormat": "YYYY-MM-DD",
+    "invalidDate": "Invalid input",
+    "invalidId": "Invalid UUID",
+    "lostReasonRequired": "A reason is required to lose a deal",
+    "lostReasonTooLong": "Too big: expected string to have <=500 characters",
+    "stageInvalid": "Invalid option: expected one of \"PROSPECTING\"|\"QUALIFICATION\"|\"PROPOSAL\"|\"NEGOTIATION\"",
+    "titleRequired": "Too small: expected string to have >=1 characters",
+    "titleTooLong": "Too big: expected string to have <=150 characters"
+  },
   "win": {
     "description": "“{name}” will be marked as won. Winning creates no sales document; the commercial handoff is manual.",
     "requiresParty": "This deal can only be won after its lead is converted to a customer.",
