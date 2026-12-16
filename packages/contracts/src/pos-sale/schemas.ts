@@ -56,6 +56,26 @@ export const CreatePosSaleSchema = z.object({
 })
 export type CreatePosSale = z.infer<typeof CreatePosSaleSchema>
 
+/**
+ * What the sale was priced and classified from, resolved on the server when the sale row is created and stored
+ * with it. Each step request then resumes from this instead of re-running the price authority and the tax
+ * classifier, and a sale abandoned between steps still knows exactly what it was going to post (#1549).
+ */
+export const PosSaleResolvedRequestSchema = z.object({
+  lines: z.array(PosSaleLineInputSchema),
+  paymentMethod: PosSalePaymentMethodSchema,
+  taxCodeId: id.nullable(),
+  paymentAccountId: id.nullable(),
+  partyId: id,
+  /** True when the sale used the organization's walk-in customer, so every step knows what the receipt says. */
+  isWalkIn: z.boolean(),
+  /** Organization-local date the documents are dated. */
+  today: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  /** Warehouse of each stock location the sale uses. */
+  warehouseByLocation: z.record(z.string(), id),
+})
+export type PosSaleResolvedRequest = z.infer<typeof PosSaleResolvedRequestSchema>
+
 export const PosSaleSchema = z.object({
   id,
   idempotencyKey: z.string(),
@@ -88,8 +108,14 @@ export const PosSaleListItemSchema = z.object({
   isWalkIn: z.boolean(),
   invoiceId: id.nullable(),
   invoiceNumber: z.string().nullable(),
+  /** Currency of the sale's newest document, or of the organization while it has posted none. */
   currency: z.string().nullable(),
-  /** Invoice total, minor units. */
+  /**
+   * What the sale is worth in minor units, from its newest document: the invoice once it is complete,
+   * otherwise the confirmed order it posted. A sale that has posted nothing yet (#1549: the create only
+   * prices and records it) carries the sum of its priced lines when the organization has no tax
+   * configuration, and null when it does, because a taxed total is only decided per document.
+   */
   total: z.string().nullable(),
 })
 export type PosSaleListItem = z.infer<typeof PosSaleListItemSchema>

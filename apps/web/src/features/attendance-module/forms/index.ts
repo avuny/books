@@ -81,18 +81,18 @@ export type { OvertimeRuleButtonProps } from "./overtime-rule-button.js"
 export { OvertimeRuleDialog } from "./overtime-rule-dialog.js"
 export type { OvertimeRuleDialogProps } from "./overtime-rule-dialog.js"
 export {
-  ClockInFormSchema,
-  ClockOutFormSchema,
-  CreateCorrectionFormSchema,
-  CreateHolidayCalendarFormSchema,
-  CreateOvertimeRuleFormSchema,
-  CreateShiftFormSchema,
-  DecideCorrectionFormSchema,
-  HolidayFormSchema,
-  ShiftAssignmentFormSchema,
-  UpdateHolidayCalendarFormSchema,
-  UpdateOvertimeRuleFormSchema,
-  UpdateShiftFormSchema,
+  clockInFormSchema,
+  clockOutFormSchema,
+  createCorrectionFormSchema,
+  createHolidayCalendarFormSchema,
+  createOvertimeRuleFormSchema,
+  createShiftFormSchema,
+  decideCorrectionFormSchema,
+  holidayFormSchema,
+  shiftAssignmentFormSchema,
+  updateHolidayCalendarFormSchema,
+  updateOvertimeRuleFormSchema,
+  updateShiftFormSchema,
   getCreateCorrectionDefaults,
   getCreateHolidayCalendarDefaults,
   getCreateHolidayDefaults,
@@ -144,6 +144,7 @@ export type {
   AttendanceFormDecision,
   AttendanceFormDayType,
   AttendanceFormStatus,
+  AttendanceFormValidationStrings,
 } from "./attendance-form-schema.js"
 export type {
   AttendanceResourceFormCopy,

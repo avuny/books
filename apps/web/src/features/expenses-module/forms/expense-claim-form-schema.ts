@@ -12,6 +12,8 @@ import {
 import { z } from "zod"
 
 import { currencyDigits, fromMinorUnits, toMinorUnits } from "../lib/index.js"
+import type { ExpensesFormValidationStrings } from "./expenses-form-validation.js"
+
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/
 const UUID_PATTERN =
@@ -52,25 +54,30 @@ export function blankExpenseClaimLine(): ExpenseClaimLineFormValues {
  * The payload builder re-validates the dropped-and-converted input
  * against the contract schema, so the server never sees a blank line.
  */
-export const expenseClaimFormSchema = z
+export const createExpenseClaimFormSchema = (
+  validation: ExpensesFormValidationStrings,
+) =>
+  z
   .object({
     employeeId: z.string(),
     currency: z.string(),
-    lines: z.array(expenseClaimLineFormSchema).max(EXPENSE_CLAIM_LINES_MAX),
+    lines: z
+      .array(expenseClaimLineFormSchema)
+      .max(EXPENSE_CLAIM_LINES_MAX, validation.linesTooMany),
     note: z.string().optional(),
   })
   .superRefine((values, ctx) => {
     if (!UUID_PATTERN.test(values.employeeId)) {
       ctx.addIssue({
         code: "custom",
-        message: "Employee is required",
+        message: validation.employeeRequired,
         path: ["employeeId"],
       })
     }
     if (!CURRENCY_PATTERN.test(values.currency)) {
       ctx.addIssue({
         code: "custom",
-        message: "Currency must be a 3-letter code",
+        message: validation.currencyCode,
         path: ["currency"],
       })
     }
@@ -87,14 +94,14 @@ export const expenseClaimFormSchema = z
       if (!UUID_PATTERN.test(line.categoryId)) {
         ctx.addIssue({
           code: "custom",
-          message: "Category is required",
+          message: validation.categoryRequired,
           path: ["lines", index, "categoryId"],
         })
       }
       if (!isValidDate(line.expenseDate)) {
         ctx.addIssue({
           code: "custom",
-          message: "Date is required",
+          message: validation.dateRequired,
           path: ["lines", index, "expenseDate"],
         })
       }
@@ -104,14 +111,14 @@ export const expenseClaimFormSchema = z
       ) {
         ctx.addIssue({
           code: "custom",
-          message: `Description must be ${EXPENSE_DESCRIPTION_MIN_LENGTH}–${EXPENSE_DESCRIPTION_MAX_LENGTH} characters`,
+          message: validation.descriptionLength,
           path: ["lines", index, "description"],
         })
       }
       if (!DECIMAL_PATTERN.test(line.amount.trim())) {
         ctx.addIssue({
           code: "custom",
-          message: "Amount must be a number",
+          message: validation.amountNumber,
           path: ["lines", index, "amount"],
         })
       } else {
@@ -120,7 +127,7 @@ export const expenseClaimFormSchema = z
         if (fraction.length > digits || minor === null || BigInt(minor) <= 0n) {
           ctx.addIssue({
             code: "custom",
-            message: "Amount must be greater than zero",
+            message: validation.amountPositive,
             path: ["lines", index, "amount"],
           })
         }
@@ -129,7 +136,7 @@ export const expenseClaimFormSchema = z
     if (nonBlank === 0) {
       ctx.addIssue({
         code: "custom",
-        message: "At least one expense line is required",
+        message: validation.lineRequired,
         path: ["lines"],
       })
     }
@@ -139,13 +146,15 @@ export const expenseClaimFormSchema = z
     ) {
       ctx.addIssue({
         code: "custom",
-        message: `Note must be at most ${EXPENSE_NOTE_MAX_LENGTH} characters`,
+        message: validation.noteTooLong,
         path: ["note"],
       })
     }
   })
 
-export type ExpenseClaimFormValues = z.infer<typeof expenseClaimFormSchema>
+export type ExpenseClaimFormValues = z.infer<
+  ReturnType<typeof createExpenseClaimFormSchema>
+>
 
 export function getCreateExpenseClaimDefaults(): ExpenseClaimFormValues {
   return {

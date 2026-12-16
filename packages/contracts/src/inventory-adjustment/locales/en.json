@@ -174,5 +174,34 @@
     "showing": "Showing {from} to {to} of {total} adjustments",
     "pageOf": "Page {page} of {pageCount}",
     "goTo": "Go to page {page}"
+  },
+  "calculator": {
+    "title": "Calculator",
+    "expressionLabel": "Expression",
+    "resultLabel": "Result",
+    "apply": "Apply",
+    "cancel": "Cancel",
+    "clear": "Clear",
+    "backspace": "Backspace",
+    "keys": {
+      "add": "Plus",
+      "subtract": "Minus",
+      "multiply": "Multiply",
+      "divide": "Divide",
+      "openParenthesis": "Open parenthesis",
+      "closeParenthesis": "Close parenthesis"
+    },
+    "errors": {
+      "fallback": "This expression cannot be calculated",
+      "emptyExpression": "Enter a quantity to calculate",
+      "invalidCharacter": "Only numbers, + - * / and parentheses are allowed",
+      "malformedNumber": "That number is not written correctly",
+      "unexpectedToken": "This expression is not complete",
+      "missingOperand": "A number is missing here",
+      "unbalancedParenthesis": "A parenthesis is not closed",
+      "divideByZero": "Cannot divide by zero",
+      "expressionTooLong": "This expression is too long",
+      "numberTooLong": "This number is too long"
+    }
   }
 }

@@ -6,6 +6,7 @@
     "ORGANIZATION_NAME_TAKEN": "You already have an organization with this name.",
     "ORGANIZATION_CODE_TAKEN": "Organization code is already taken.",
     "ORGANIZATION_CODE_RESERVED": "This organization code is reserved.",
-    "ORGANIZATION_REFERENCE_MISSING": "A referenced value (currency, country or timezone) does not exist. The reference data may not be seeded in this environment."
+    "ORGANIZATION_REFERENCE_MISSING": "A referenced value (currency, country or timezone) does not exist. The reference data may not be seeded in this environment.",
+    "ORGANIZATION_INITIALIZATION_FAILED": "The organization could not be initialized, so it was not created."
   }
 }

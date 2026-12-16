@@ -19,6 +19,46 @@ import {
 import { isUniqueViolation } from "../shared/pg-errors.js"
 import type { CreditedSoFar, SupplierCreditNoteDetail, SupplierCreditNoteRepository } from "./supplier-credit-note.types.js"
 
+/**
+ * #1062 (batch of #1060): every column taken from a joined table carries an explicit
+ * output name. Without the aliases the detail-line select returns two columns called
+ * `number` (purchase return, vendor bill), the head select returns the note's own
+ * `number` beside the receipt's, and the pending-credits select returns the return's
+ * beside the receipt's, so a consumer reading rows by label cannot tell one document's
+ * number from another's — a credit note can print its bill or receipt number as its
+ * own. Exported so the integration test can assert the aliases in the generated SQL.
+ */
+export const supplierCreditNoteDetailLineSelect = {
+  line: supplierCreditNoteLines,
+  itemName: sql<string | null>`${items.name}`.as("item_name"),
+  returnNumber: sql<string | null>`${purchaseReturns.number}`.as("purchase_return_number"),
+  billNumber: sql<string | null>`${vendorBills.number}`.as("vendor_bill_number"),
+}
+
+export const supplierCreditNoteAllocationSelect = {
+  alloc: supplierCreditNoteAllocations,
+  billNumber: sql<string | null>`${vendorBills.number}`.as("vendor_bill_number"),
+}
+
+export const supplierCreditNoteHeadSelect = {
+  note: supplierCreditNotes,
+  partyName: sql<string | null>`${parties.displayName}`.as("party_name"),
+  receiptNumber: sql<string | null>`${purchaseReceipts.number}`.as("purchase_receipt_number"),
+}
+
+export const pendingSupplierCreditSelect = {
+  returnId: sql<string>`${purchaseReturns.id}`.as("purchase_return_id"),
+  returnNumber: sql<string>`${purchaseReturns.number}`.as("purchase_return_number"),
+  returnDate: sql<string>`${purchaseReturns.returnDate}`.as("purchase_return_date"),
+  currency: sql<string>`${purchaseReturns.currency}`.as("purchase_return_currency"),
+  partyId: sql<string>`${purchaseReturns.partyId}`.as("party_id"),
+  partyName: sql<string | null>`${parties.displayName}`.as("party_name"),
+  receiptId: sql<string>`${purchaseReturns.purchaseReceiptId}`.as("purchase_receipt_id"),
+  receiptNumber: sql<string | null>`${purchaseReceipts.number}`.as("purchase_receipt_number"),
+  cost: sql<string>`sum(${purchaseReturnLines.engineCostAmount})::text`.as("returned_cost"),
+  credited: sql<string>`coalesce(sum((select coalesce(sum(l.engine_cost_amount), 0) from ${supplierCreditNoteLines} l join ${supplierCreditNotes} n on n.org_id = l.org_id and n.id = l.supplier_credit_note_id where l.org_id = ${purchaseReturnLines.orgId} and l.purchase_return_line_id = ${purchaseReturnLines.id} and n.status = 'POSTED')), 0)::text`.as("credited_cost"),
+}
+
 const NUMBER_UNIQUE = "ux_supplier_credit_note_org_number"
 const REFERENCE_UNIQUE = "ux_supplier_credit_note_reference"
 
@@ -41,12 +81,7 @@ export function createSupplierCreditNoteRepository({ db }: { db: DB }): Supplier
     head: { note: typeof supplierCreditNotes.$inferSelect; partyName: string | null; receiptNumber: string | null }
   ): Promise<SupplierCreditNoteDetail> => {
     const lines = await exec
-      .select({
-        line: supplierCreditNoteLines,
-        itemName: items.name,
-        returnNumber: purchaseReturns.number,
-        billNumber: vendorBills.number,
-      })
+      .select(supplierCreditNoteDetailLineSelect)
       .from(supplierCreditNoteLines)
       .leftJoin(items, and(eq(items.orgId, supplierCreditNoteLines.orgId), eq(items.id, supplierCreditNoteLines.itemId)))
       .leftJoin(
@@ -61,7 +96,7 @@ export function createSupplierCreditNoteRepository({ db }: { db: DB }): Supplier
       .where(and(eq(supplierCreditNoteLines.orgId, orgId), eq(supplierCreditNoteLines.supplierCreditNoteId, head.note.id)))
       .orderBy(asc(supplierCreditNoteLines.lineNo))
     const allocations = await exec
-      .select({ alloc: supplierCreditNoteAllocations, billNumber: vendorBills.number })
+      .select(supplierCreditNoteAllocationSelect)
       .from(supplierCreditNoteAllocations)
       .leftJoin(
         vendorBills,
@@ -78,7 +113,7 @@ export function createSupplierCreditNoteRepository({ db }: { db: DB }): Supplier
 
   const headSelect = (exec: DB | Tx) =>
     exec
-      .select({ note: supplierCreditNotes, partyName: parties.displayName, receiptNumber: purchaseReceipts.number })
+      .select(supplierCreditNoteHeadSelect)
       .from(supplierCreditNotes)
       .leftJoin(parties, and(eq(parties.orgId, supplierCreditNotes.orgId), eq(parties.id, supplierCreditNotes.partyId)))
       .leftJoin(
@@ -307,18 +342,7 @@ export function createSupplierCreditNoteRepository({ db }: { db: DB }): Supplier
 
     async pendingCredits(orgId, filter) {
       const billed = await db
-        .select({
-          returnId: purchaseReturns.id,
-          returnNumber: purchaseReturns.number,
-          returnDate: purchaseReturns.returnDate,
-          currency: purchaseReturns.currency,
-          partyId: purchaseReturns.partyId,
-          partyName: parties.displayName,
-          receiptId: purchaseReturns.purchaseReceiptId,
-          receiptNumber: purchaseReceipts.number,
-          cost: sql<string>`sum(${purchaseReturnLines.engineCostAmount})::text`,
-          credited: sql<string>`coalesce(sum((select coalesce(sum(l.engine_cost_amount), 0) from ${supplierCreditNoteLines} l join ${supplierCreditNotes} n on n.org_id = l.org_id and n.id = l.supplier_credit_note_id where l.org_id = ${purchaseReturnLines.orgId} and l.purchase_return_line_id = ${purchaseReturnLines.id} and n.status = 'POSTED')), 0)::text`,
-        })
+        .select(pendingSupplierCreditSelect)
         .from(purchaseReturnLines)
         .innerJoin(
           purchaseReturns,

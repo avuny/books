@@ -1,3 +1,4 @@
+import { useMemo } from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useForm } from "react-hook-form"
 
@@ -9,7 +10,7 @@ import {
 } from "@workspace/ui/blocks/form"
 
 import {
-  UpdateShiftFormSchema,
+  updateShiftFormSchema,
   type ShiftFormInput,
   type ShiftFormValues,
 } from "./attendance-form-schema.js"
@@ -32,8 +33,12 @@ export function ShiftForm({
   isPending,
   errorMessage,
 }: ShiftFormProps) {
+  const schema = useMemo(
+    () => updateShiftFormSchema(copy.validation),
+    [copy.validation]
+  )
   const form = useForm<ShiftFormInput, unknown, ShiftFormValues>({
-    resolver: zodResolver(UpdateShiftFormSchema),
+    resolver: zodResolver(schema),
     defaultValues,
   })
 

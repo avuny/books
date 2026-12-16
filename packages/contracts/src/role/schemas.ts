@@ -59,6 +59,12 @@ export const RoleModeEntrySchema = z.object({
   label: z.object({ en: z.string(), ar: z.string() }),
   isDefault: z.boolean(),
   applicationKey: z.string().min(1),
+  /**
+   * The application's stored name, both locales. Two assigned applications can each offer a mode
+   * with the same label, so the editor groups rows under this name when there is more than one
+   * (#735 item 9). Null when the catalog row did not carry it.
+   */
+  applicationLabel: z.object({ en: z.string(), ar: z.string() }).nullish(),
   versionNumber: z.number().int().nullable(),
   order: z.number().int(),
 })

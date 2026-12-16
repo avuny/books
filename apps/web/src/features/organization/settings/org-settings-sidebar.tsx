@@ -4,6 +4,7 @@ import {
   BoxesIcon,
   Building2Icon,
   CreditCardIcon,
+  LayoutGridIcon,
   SettingsIcon,
   ToggleRightIcon,
 } from "lucide-react"
@@ -58,6 +59,12 @@ export function OrgSettingsSidebar({ orgId }: { orgId: string }) {
           label: t("settings.nav.modules"),
           icon: <BoxesIcon className="size-4" />,
           href: `${ROUTES.app.settings(orgId)}/modules`,
+        },
+        {
+          id: "organization-application",
+          label: t("settings.nav.application"),
+          icon: <LayoutGridIcon className="size-4" />,
+          href: `${ROUTES.app.settings(orgId)}/application`,
         },
       ],
     },

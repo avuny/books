@@ -2,25 +2,15 @@
  * The only file in this module that knows the shape of the generated API
  * client (@/api). Everything else consumes the normalized values returned here.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import {
-  keepPreviousData,
-  useInfiniteQuery,
-  useQueryClient,
-} from "@tanstack/react-query"
+import { useCallback, useMemo } from "react"
+import { keepPreviousData, useQueryClient } from "@tanstack/react-query"
 import type {
   PermissionSnapshot,
   PermissionStatement,
 } from "@avuny/contracts"
-import type {
-  AsyncOptionsSource,
-  ComboboxOption,
-} from "@workspace/ui/blocks/form"
 
 import {
-  employeeOptions,
   getEmployeeListQueryKey,
-  getEmployeeOptionsQueryKey,
   getGetEmployeeQueryKey,
   getGetMySidebarQueryKey,
   useCreateEmployee,
@@ -245,92 +235,15 @@ export function useHrVisible(orgId: string): {
   return { hrVisible, isLoading: query.isLoading }
 }
 
-const EMPLOYEE_OPTIONS_PAGE_SIZE = 20
 const EMPLOYEE_NAME_PAGE_SIZE = 50
 
 /**
- * Employees as an async combobox source (manager picker). Cursor-paginated
- * employee options endpoint (option id = employee id). Mirrors the lead
- * member-options source: debounced search, nothing fetched until the list
- * is first opened.
+ * Employees as an async combobox source. The shared picker source lives
+ * in lib/options (#1478); re-exported here under both names so the
+ * manager picker and admin HR forms consume the one pager.
  */
-export function useEmployeeManagerOptions(orgId: string): AsyncOptionsSource {
-  const [open, setOpen] = useState(false)
-  const [search, setSearch] = useState("")
-  const [committed, setCommitted] = useState("")
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
-
-  const onSearchChange = useCallback((text: string) => {
-    const next = text.trim()
-    setSearch(next)
-    clearTimeout(timer.current)
-    if (next === "") setCommitted("")
-    else timer.current = setTimeout(() => setCommitted(next), 300)
-  }, [])
-
-  useEffect(() => () => clearTimeout(timer.current), [])
-
-  const onOpenChange = useCallback(
-    (next: boolean) => {
-      setOpen(next)
-      if (!next) onSearchChange("")
-    },
-    [onSearchChange],
-  )
-
-  const query = useInfiniteQuery({
-    queryKey: [
-      ...getEmployeeOptionsQueryKey(orgId),
-      "employee-manager-options",
-      { search: committed },
-    ],
-    queryFn: async ({ pageParam, signal }) => {
-      const res = await employeeOptions(
-        orgId,
-        {
-          limit: EMPLOYEE_OPTIONS_PAGE_SIZE,
-          cursor: pageParam,
-          search: committed || undefined,
-        },
-        { signal },
-      )
-      return res.data
-    },
-    initialPageParam: undefined as string | undefined,
-    getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
-    enabled: Boolean(orgId) && open,
-    staleTime: 60_000,
-    placeholderData: keepPreviousData,
-  })
-
-  const options = useMemo(() => {
-    const byId = new Map<string, ComboboxOption>()
-    for (const page of query.data?.pages ?? []) {
-      for (const item of page.items) {
-        byId.set(item.id, { id: item.id, name: item.name })
-      }
-    }
-    return [...byId.values()]
-  }, [query.data])
-
-  const { fetchNextPage, refetch } = query
-  const loadMore = useCallback(() => void fetchNextPage(), [fetchNextPage])
-  const retry = useCallback(() => void refetch(), [refetch])
-
-  return {
-    options,
-    isLoading: query.isLoading,
-    isSearching: search !== committed || query.isPlaceholderData,
-    isError: query.isError,
-    hasNextPage: query.hasNextPage && !query.isPlaceholderData,
-    isFetchingNextPage: query.isFetchingNextPage,
-    fetchNextPage: loadMore,
-    retry,
-    search,
-    onSearchChange,
-    onOpenChange,
-  }
-}
+export { useEmployeeOptionsSource } from "../lib/options/use-employee-options-source.js"
+export { useEmployeeOptionsSource as useEmployeeManagerOptions } from "../lib/options/use-employee-options-source.js"
 
 /**
  * Employee display names (list/detail manager columns). First options page

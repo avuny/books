@@ -1,3 +1,4 @@
+import { useMemo } from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useForm } from "react-hook-form"
 
@@ -13,7 +14,7 @@ import {
 } from "@workspace/ui/blocks/form"
 
 import {
-  CreateCampaignFormSchema,
+  createCampaignFormSchema,
   type CampaignFormInput,
   type CampaignFormValues,
 } from "./campaign-form-schema.js"
@@ -43,8 +44,12 @@ export function CampaignForm({
   isPending,
   errorMessage,
 }: CampaignFormProps) {
+  const schema = useMemo(
+    () => createCampaignFormSchema(copy.validation),
+    [copy.validation]
+  )
   const form = useForm<CampaignFormInput, unknown, CampaignFormValues>({
-    resolver: zodResolver(CreateCampaignFormSchema),
+    resolver: zodResolver(schema),
     defaultValues,
   })
 

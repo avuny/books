@@ -86,7 +86,11 @@ import { warehouseRoutes } from "./modules/warehouse/index.js"
 import { warehouseLocationRoutes } from "./modules/warehouse-location/index.js"
 // [codegen:imports:end]
 import { config } from "./index.js"
-import { MODULE_ROUTE_GROUPS, createModuleGate } from "./module-gate.js"
+import {
+  MODULE_GATE_EXEMPTIONS,
+  MODULE_ROUTE_GROUPS,
+  createModuleGate,
+} from "./module-gate.js"
 import { createAccessGate } from "./access-gate.js"
 import { registerStockMovementUsageProvider } from "./modules/stock-movement/deps.js"
 
@@ -153,7 +157,11 @@ app.use(dbTimingLog()) // opt-in (DB_TIMING_LOG=1), off by default
 
 // Module gate: one entry per route group in MODULE_ROUTE_GROUPS (module-gate.ts).
 for (const [prefix, modules] of Object.entries(MODULE_ROUTE_GROUPS)) {
-  const gate = createModuleGate(modules)
+  const gate = createModuleGate(
+    modules,
+    undefined,
+    MODULE_GATE_EXEMPTIONS[prefix]
+  )
   // The switch is read per request, so this file stays free of config reads at load time.
   app.use(`/${prefix}/*`, (c, next) =>
     config.API_MODULE_GATE === "on" ? gate(c, next) : next()

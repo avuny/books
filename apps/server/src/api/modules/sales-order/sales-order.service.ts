@@ -114,6 +114,12 @@ export function createSalesOrderService(deps: SalesOrderServiceDeps) {
     tx?: Tx
   ): Promise<Result<{ lines: NewLine[]; subtotal: bigint; discount: bigint; tax: bigint; total: bigint; withheld: bigint }, Code>> => {
     const lines: NewLine[] = []
+    // The classifier answers per document (#1390), so it is asked once and the answer is carried on every line.
+    // A line's own taxability is taxCodeId plus taxRateBps; this column is not a statement about it.
+    const documentTax = await deps.taxClassification.resolve(orgId, taxDate)
+    if (documentTax.kind === "INVALID") return failWith(documentTax.code)
+    const documentTaxStatus =
+      documentTax.kind === "TAXED" ? "TAX_RESOLVED" : "TAX_NOT_CONFIGURED"
     const amounts: LineAmounts[] = []
     const coded: { index: number; lineId: string; amountMinor: bigint; taxCodeId: string }[] = []
     for (const [i, input] of inputs.entries()) {
@@ -147,6 +153,7 @@ export function createSalesOrderService(deps: SalesOrderServiceDeps) {
       }
 
       lines.push({
+        documentTaxStatus,
         taxCodeId: input.taxCodeId ?? null,
         taxRateVersionId: null,
         lineNo: i + 1,
@@ -271,7 +278,7 @@ export function createSalesOrderService(deps: SalesOrderServiceDeps) {
       actorId: string,
       orgId: string,
       input: CreateSalesOrderInput,
-      opts?: { tx?: Tx; skipQuota?: boolean }
+      opts?: { tx?: Tx; skipQuota?: boolean; id?: string }
     ): Promise<Result<SalesOrderDto, Code>> {
       const tx = opts?.tx
       if (!(await can(actorId, P.CREATE, orgId))) return forbidden()
@@ -297,6 +304,10 @@ export function createSalesOrderService(deps: SalesOrderServiceDeps) {
           const inserted = await repo.insertAggregate(
             orgId,
             {
+              // A quick sale derives the document id from the sale and the step, so a retry that lost the
+              // recording adopts this row instead of posting a second one (#1549 review). Absent for every
+              // other caller, and then the column default mints the id exactly as before.
+              ...(opts?.id ? { id: opts.id } : {}),
               number,
               partyId: input.partyId,
               orderDate: input.orderDate,

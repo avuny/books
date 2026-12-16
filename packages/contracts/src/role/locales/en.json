@@ -147,7 +147,22 @@
       "read_absence": "View absence report",
       "read_leave_liability": "View leave liability report",
       "read_payroll_cost": "View payroll cost report",
-      "read_certificates": "View certificates report"
+      "read_certificates": "View certificates report",
+      "list": "List",
+      "block": "Block",
+      "change_barcode": "Change barcode",
+      "change_status": "Change status",
+      "close_short": "Close short",
+      "dispatch": "Dispatch",
+      "hire": "Hire",
+      "migrate_units": "Migrate units",
+      "move": "Move",
+      "read_financial": "View financial data",
+      "receive": "Receive",
+      "record_outcome": "Record outcome",
+      "return": "Return",
+      "review": "Review",
+      "withdraw_consent": "Withdraw consent"
     },
     "effects": {
       "allow": "Allow",
@@ -216,7 +231,7 @@
     }
   },
   "modeAccess": {
-    "title": "Workspaces",
+    "title": "Workspace access",
     "description": "Choose which workspaces this role can open. Inherit leaves the choice to the member's other roles.",
     "states": {
       "inherit": "Inherit",
@@ -235,7 +250,11 @@
     "warnings": {
       "mode_without_destination": "This role opens {mode}, but none of its pages are allowed by this role's permissions.",
       "permission_without_mode": "This role allows {permission}, but {mode} stays closed, so members cannot reach it."
-    }
+    },
+    "empty": "This organization has no workspaces yet. Assign a Business Application to add them.",
+    "fallback": "The organization's workspaces could not be read just now. This list is the built-in default, shown for reference only.",
+    "retired": "no longer available",
+    "wildcardDeny": "A rule on this role closes every workspace, so allowing one here would have no effect. Remove the role-wide rule first."
   },
   "actions": {
     "create": "Create role",

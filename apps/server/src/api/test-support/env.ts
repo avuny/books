@@ -82,8 +82,10 @@ export function loadTestEnv(): void {
     MESSAGE_SENDER_MODE: "capture", // OTPs/invitations are captured, never sent
     BACKGROUND_RUNNER: "inline",
     // Route tests arrange data through many modules on fresh organizations. The gate itself is
-    // covered by module-gate.int.test.ts, which mounts it directly.
-    API_MODULE_GATE: "off",
+    // covered by module-gate.int.test.ts, which mounts it directly. A suite whose subject is
+    // the gate through the real app (#1151) presets API_MODULE_GATE=on before the app imports
+    // (vi.hoisted), and the preset wins over this default.
+    API_MODULE_GATE: process.env.API_MODULE_GATE ?? "off",
   })
   // `packages/logger` picks "silent" whenever NODE_ENV is "test", so the app's own error handler
   // logs a 500 into nothing: the run shows the response body and no stack (#1389). Errors only, so

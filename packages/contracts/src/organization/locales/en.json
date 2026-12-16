@@ -7,6 +7,7 @@
     "ORGANIZATION_CODE_TAKEN": "Organization code is already taken.",
     "ORGANIZATION_CODE_RESERVED": "This organization code is reserved.",
     "ORGANIZATION_REFERENCE_MISSING": "A referenced value (currency, country or timezone) does not exist. The reference data may not be seeded in this environment.",
+    "ORGANIZATION_INITIALIZATION_FAILED": "The organization could not be initialized, so it was not created.",
     "fallback": "An unexpected error occurred while processing the organization request."
   },
   "labels": {
@@ -148,7 +149,8 @@
       "information": "Organization Information",
       "billing": "Plan and billing",
       "features": "Features",
-      "modules": "Modules"
+      "modules": "Modules",
+      "application": "Business application"
     }
   },
   "dashboard": {
@@ -320,5 +322,21 @@
   },
   "sidebar": {
     "locked": "Not in plan"
+  },
+  "application": {
+    "title": "Business application",
+    "intro": "The application this organization is assigned, with the modes and the sections it carries.",
+    "version": "Version {number}",
+    "assignedOn": "Assigned {date}",
+    "source": {
+      "admin": "Assigned by an administrator",
+      "backfill": "Assigned when the application was set up",
+      "creation": "Assigned when the organization was created"
+    },
+    "modesCount": "{count, plural, one {# mode} other {# modes}}",
+    "noModes": "This application carries no modes yet.",
+    "noSections": "This mode carries no sections yet.",
+    "notAssigned": "No application is assigned to this organization yet.",
+    "error": "Could not load the organization's application."
   }
 }

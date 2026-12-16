@@ -23,12 +23,14 @@ import {
 import {
   type SaleOption,
   type SaleUnit,
+  useAdvancePosSaleMutation,
   useCreatePosSaleMutation,
   usePartyOptions,
   usePosDefaults,
   usePosLocations,
 } from "./pos-sale-api"
 import { OmniField } from "./omni-field"
+import { nextStep, type SaleProgress, type SaleStep } from "./pos-sale-steps"
 import { ReceiptDialog } from "./receipt-dialog"
 
 type Props = { orgId: string; onOpenHistory?: () => void }
@@ -36,9 +38,11 @@ type Props = { orgId: string; onOpenHistory?: () => void }
 const newKey = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`)
 
 /**
- * Quick sale: pick items, choose cash or card, charge. One request makes the order, delivery, invoice and payment.
+ * Quick sale: pick items, choose cash or card, charge. The sale is driven one document at a time (#1549): the
+ * create request makes the order, and each advance request makes the delivery, then the invoice, then the
+ * payment, because one request that composed all four needed more database round trips than a Worker may make.
  * The idempotency key is made once per sale and reused on every retry, so pressing the button again after a
- * temporary failure resumes the same sale and never charges twice.
+ * temporary failure resumes the same sale at the step it stopped on and never charges twice.
  */
 export function NewSale({ orgId, onOpenHistory }: Props) {
   const { t, i18n } = useTranslation("pos-sale")
@@ -58,6 +62,8 @@ export function NewSale({ orgId, onOpenHistory }: Props) {
   const [doneSaleId, setDoneSaleId] = useState<string | null>(null)
   const keyRef = useRef(newKey())
   const mutation = useCreatePosSaleMutation(orgId)
+  const advance = useAdvancePosSaleMutation(orgId)
+  const [step, setStep] = useState<SaleStep | null>(null)
 
   const picker = useForm<{ customerId: string }>({ defaultValues: { customerId: "" } })
   const customerId = useWatch({ control: picker.control, name: "customerId" })
@@ -125,17 +131,27 @@ export function NewSale({ orgId, onOpenHistory }: Props) {
       return
     }
     try {
-      const res = await mutation.mutateAsync({ orgId, data: body })
-      setDoneSaleId((res as { data?: { id?: string } }).data?.id ?? null)
+      let res = await mutation.mutateAsync({ orgId, data: body })
+      let sale = (res as { data?: SaleProgress }).data
+      // One posting lifecycle per request: keep going until the sale reports a finished state.
+      while (sale && sale.status === "PROCESSING") {
+        setStep(nextStep(sale))
+        res = await advance.mutateAsync({ orgId, saleId: sale.id })
+        sale = (res as { data?: SaleProgress }).data
+      }
+      setStep(null)
+      setDoneSaleId(sale?.id ?? null)
     } catch (e) {
+      setStep(null)
       const parsed = parseApiError(e)
       setError(parsed.message || null)
-      // A temporary failure keeps the key: the next press resumes the same sale.
+      // A temporary failure keeps the key: the next press resumes the same sale where it stopped.
       setRetry(true)
     }
   }
 
   const startNew = () => {
+    setStep(null)
     setDoneSaleId(null)
     setCart([])
     setError(null)
@@ -145,7 +161,7 @@ export function NewSale({ orgId, onOpenHistory }: Props) {
     setFocusSignal((x) => x + 1)
   }
 
-  const pending = mutation.isPending
+  const pending = mutation.isPending || advance.isPending
   const canCharge = cart.length > 0 && cart.every((l) => l.price !== "") && totals.valid && Boolean(effectiveLocation) && !pending
 
   return (
@@ -243,7 +259,17 @@ export function NewSale({ orgId, onOpenHistory }: Props) {
           {retry && error ? <p className="text-xs text-muted-foreground">{t("ui.retryHint")}</p> : null}
 
           <Button size="lg" onClick={submit} disabled={!canCharge} loading={pending}>
-            {pending ? t("ui.charging") : t("ui.charge", { amount: `${money(totals.total)} ${currency ?? ""}`.trim() })}
+            {pending
+              ? step === "ORDER"
+                ? t("ui.step.order")
+                : step === "DELIVERY"
+                ? t("ui.step.delivery")
+                : step === "INVOICE"
+                  ? t("ui.step.invoice")
+                  : step === "PAYMENT"
+                    ? t("ui.step.payment")
+                    : t("ui.charging")
+              : t("ui.charge", { amount: `${money(totals.total)} ${currency ?? ""}`.trim() })}
           </Button>
         </div>
       </div>

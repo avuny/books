@@ -41,67 +41,137 @@ import type {
 // of truth). Text inputs are always strings, and a blank optional field
 // means "not set" (sent as null, or omitted for the status, the id
 // links and the shift minutes — the server defaults those to 0).
+
+/**
+ * Already-translated validation messages for the attendance forms, built
+ * by the containers from the `attendance` namespace (`copy.validation.*`)
+ * and passed in here. The schemas take only strings: no `t()`, no locale
+ * branch, and no code naming any locale.
+ *
+ * English values are byte-identical to what the forms showed before this
+ * change (explicit literals, and zod's own defaults for the length,
+ * number and datetime checks); only the Arabic values are new.
+ * Deliberately without explicit messages: the enum defaults
+ * (boolean/status/day-type/decision selects — fixed options with valid
+ * defaults) and `invalid_type` for string fields (react-hook-form only
+ * writes strings for text inputs), so those issues cannot surface in the
+ * app. A non-numeric entry in a numeric text input does surface, as NaN,
+ * so `invalidNumber` is wired on every piped number schema.
+ */
+export type AttendanceFormValidationStrings = {
+  invalidId: string
+  invalidDate: string
+  invalidTime: string
+  invalidDatetime: string
+  weeklyOffDaysRepeat: string
+  proposedValueRequired: string
+  textRequired: string
+  codeTooLong: string
+  nameTooLong: string
+  textTooLong: string
+  invalidNumber: string
+  notInteger: string
+  numberTooSmall: string
+  minutesTooBig: string
+  weekdayTooBig: string
+  weeklyOffDaysTooMany: string
+  multiplierTooSmall: string
+}
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/
 const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 /** Blank → null; a non-blank value must be a uuid. */
-const optionalUuid = z
-  .string()
-  .trim()
-  .transform((value) => (value === "" ? null : value))
-  .pipe(z.string().regex(UUID_PATTERN, "Invalid id").nullable())
+const optionalUuid = (validation: AttendanceFormValidationStrings) =>
+  z
+    .string()
+    .trim()
+    .transform((value) => (value === "" ? null : value))
+    .pipe(z.string().regex(UUID_PATTERN, validation.invalidId).nullable())
 
 /** A link the API requires: blank is a validation error, never null. */
-const requiredUuid = z.string().trim().regex(UUID_PATTERN, "Invalid id")
+const requiredUuid = (validation: AttendanceFormValidationStrings) =>
+  z.string().trim().regex(UUID_PATTERN, validation.invalidId)
 
 /** Blank → null; a non-blank value must be a valid date (`YYYY-MM-DD`). */
-const optionalDate = z
-  .string()
-  .trim()
-  .transform((value) => (value === "" ? null : value))
-  .pipe(z.string().regex(DATE_PATTERN, "Invalid date").nullable())
+const optionalDate = (validation: AttendanceFormValidationStrings) =>
+  z
+    .string()
+    .trim()
+    .transform((value) => (value === "" ? null : value))
+    .pipe(z.string().regex(DATE_PATTERN, validation.invalidDate).nullable())
 
 /** A date the API requires: blank is a validation error, never null. */
-const requiredDate = z.string().trim().regex(DATE_PATTERN, "Invalid date")
+const requiredDate = (validation: AttendanceFormValidationStrings) =>
+  z.string().trim().regex(DATE_PATTERN, validation.invalidDate)
 
 /** A time of day the API requires (`HH:mm`, 24-hour clock). */
-const requiredTime = z.string().trim().regex(TIME_PATTERN, "Invalid time")
+const requiredTime = (validation: AttendanceFormValidationStrings) =>
+  z.string().trim().regex(TIME_PATTERN, validation.invalidTime)
 
 /**
  * An optional integer the form holds as text: blank means "not set"
  * (sent as null — the contract field is nullish).
  */
-const optionalInt = (min: number, max: number) =>
+const optionalInt = (
+  validation: AttendanceFormValidationStrings,
+  min: number,
+  max: number
+) =>
   z
     .string()
     .trim()
     .transform((value) => (value === "" ? null : Number(value)))
-    .pipe(z.number().int().min(min).max(max).nullable())
+    .pipe(
+      z
+        .number({ error: validation.invalidNumber })
+        .int({ error: validation.notInteger })
+        .min(min, { error: validation.numberTooSmall })
+        .max(max, { error: validation.minutesTooBig })
+        .nullable()
+    )
 
 /**
  * An optional integer the form holds as text: blank means "omit"
  * (the contract field has a server default — shift break / grace
  * minutes default to 0).
  */
-const optionalIntOrOmit = (min: number, max: number) =>
+const optionalIntOrOmit = (
+  validation: AttendanceFormValidationStrings,
+  min: number,
+  max: number
+) =>
   z
     .string()
     .trim()
     .transform((value) => (value === "" ? undefined : Number(value)))
-    .pipe(z.number().int().min(min).max(max).optional())
+    .pipe(
+      z
+        .number({ error: validation.invalidNumber })
+        .int({ error: validation.notInteger })
+        .min(min, { error: validation.numberTooSmall })
+        .max(max, { error: validation.minutesTooBig })
+        .optional()
+    )
 
 /**
  * A required decimal the form holds as text: blank or non-numeric is
  * a validation error, never 0.
  */
-const requiredDecimal = (minExclusive: number) =>
+const requiredDecimal = (
+  validation: AttendanceFormValidationStrings,
+  minExclusive: number
+) =>
   z
     .string()
     .trim()
     .transform((value) => (value === "" ? Number.NaN : Number(value)))
-    .pipe(z.number().gt(minExclusive))
+    .pipe(
+      z
+        .number({ error: validation.invalidNumber })
+        .gt(minExclusive, { error: validation.multiplierTooSmall })
+    )
 
 /** A boolean the form holds as a "true" / "false" select value. */
 const booleanSelect = z
@@ -113,7 +183,7 @@ const optionalBooleanSelect = z
   .union([z.enum(["true", "false"]), z.literal("")])
   .optional()
   .transform((value) =>
-    value === "" || value === undefined ? undefined : value === "true",
+    value === "" || value === undefined ? undefined : value === "true"
   )
 
 /** A status the UI may set: ACTIVE / INACTIVE. Blank means "unchanged". */
@@ -121,115 +191,144 @@ const optionalStatus = z
   .union([z.enum(["ACTIVE", "INACTIVE"]), z.literal("")])
   .optional()
   .transform((value) =>
-    value === "" || value === undefined ? undefined : value,
+    value === "" || value === undefined ? undefined : value
   )
 
 /** Client-supplied shift code (backend `CreateShiftSchema` requires it). */
-const shiftCode = z
-  .string()
-  .trim()
-  .min(ATTENDANCE_SHIFT_CODE_MIN_LENGTH)
-  .max(ATTENDANCE_SHIFT_CODE_MAX_LENGTH)
+const shiftCode = (validation: AttendanceFormValidationStrings) =>
+  z
+    .string()
+    .trim()
+    .min(ATTENDANCE_SHIFT_CODE_MIN_LENGTH, { error: validation.textRequired })
+    .max(ATTENDANCE_SHIFT_CODE_MAX_LENGTH, { error: validation.codeTooLong })
 
 /** Client-supplied holiday-calendar code. */
-const holidayCalendarCode = z
-  .string()
-  .trim()
-  .min(ATTENDANCE_HOLIDAY_CALENDAR_CODE_MIN_LENGTH)
-  .max(ATTENDANCE_HOLIDAY_CALENDAR_CODE_MAX_LENGTH)
+const holidayCalendarCode = (validation: AttendanceFormValidationStrings) =>
+  z
+    .string()
+    .trim()
+    .min(ATTENDANCE_HOLIDAY_CALENDAR_CODE_MIN_LENGTH, {
+      error: validation.textRequired,
+    })
+    .max(ATTENDANCE_HOLIDAY_CALENDAR_CODE_MAX_LENGTH, {
+      error: validation.codeTooLong,
+    })
 
-const bilingualName = {
+const bilingualName = (validation: AttendanceFormValidationStrings) => ({
   nameEn: z
     .string()
     .trim()
-    .min(ATTENDANCE_NAME_MIN_LENGTH)
-    .max(ATTENDANCE_NAME_MAX_LENGTH),
+    .min(ATTENDANCE_NAME_MIN_LENGTH, { error: validation.textRequired })
+    .max(ATTENDANCE_NAME_MAX_LENGTH, { error: validation.nameTooLong }),
   nameAr: z
     .string()
     .trim()
-    .min(ATTENDANCE_NAME_MIN_LENGTH)
-    .max(ATTENDANCE_NAME_MAX_LENGTH),
-}
+    .min(ATTENDANCE_NAME_MIN_LENGTH, { error: validation.textRequired })
+    .max(ATTENDANCE_NAME_MAX_LENGTH, { error: validation.nameTooLong }),
+})
 
 /**
  * Weekly off days as comma-separated weekday numbers ("0,5,6",
  * 0 = Sunday). Blank means "no weekly off days".
  */
-const weekdaysText = z
-  .string()
-  .trim()
-  .transform((value) => {
-    if (value === "") return []
-    return value.split(",").map((part) => Number(part.trim()))
-  })
-  .pipe(
-    z
-      .array(z.number().int().min(0).max(6))
-      .max(7)
-      .refine((days) => new Set(days).size === days.length, {
-        message: "Weekly off days must not repeat",
-      }),
-  )
+const weekdaysText = (validation: AttendanceFormValidationStrings) =>
+  z
+    .string()
+    .trim()
+    .transform((value) => {
+      if (value === "") return []
+      return value.split(",").map((part) => Number(part.trim()))
+    })
+    .pipe(
+      z
+        .array(
+          z
+            .number({ error: validation.invalidNumber })
+            .int({ error: validation.notInteger })
+            .min(0, { error: validation.numberTooSmall })
+            .max(6, { error: validation.weekdayTooBig })
+        )
+        .max(7, { error: validation.weeklyOffDaysTooMany })
+        .refine((days) => new Set(days).size === days.length, {
+          message: validation.weeklyOffDaysRepeat,
+        })
+    )
 
 /**
  * Weekly off days on update: blank means "unchanged" (the stored set
  * stays), otherwise the sent list replaces it.
  */
-const optionalWeekdaysText = z
-  .string()
-  .trim()
-  .transform((value) => {
-    if (value === "") return undefined
-    return value.split(",").map((part) => Number(part.trim()))
-  })
-  .pipe(
-    z
-      .array(z.number().int().min(0).max(6))
-      .max(7)
-      .refine((days) => new Set(days).size === days.length, {
-        message: "Weekly off days must not repeat",
-      })
-      .optional(),
-  )
+const optionalWeekdaysText = (validation: AttendanceFormValidationStrings) =>
+  z
+    .string()
+    .trim()
+    .transform((value) => {
+      if (value === "") return undefined
+      return value.split(",").map((part) => Number(part.trim()))
+    })
+    .pipe(
+      z
+        .array(
+          z
+            .number({ error: validation.invalidNumber })
+            .int({ error: validation.notInteger })
+            .min(0, { error: validation.numberTooSmall })
+            .max(6, { error: validation.weekdayTooBig })
+        )
+        .max(7, { error: validation.weeklyOffDaysTooMany })
+        .refine((days) => new Set(days).size === days.length, {
+          message: validation.weeklyOffDaysRepeat,
+        })
+        .optional()
+    )
 
 /** A datetime the form holds as a `datetime-local` input value. */
-const optionalDatetimeLocal = z
-  .string()
-  .trim()
-  .transform((value) => {
-    if (value === "") return null
-    const date = new Date(value)
-    return Number.isNaN(date.getTime()) ? value : date.toISOString()
-  })
-  .pipe(z.string().datetime().nullable())
+const optionalDatetimeLocal = (validation: AttendanceFormValidationStrings) =>
+  z
+    .string()
+    .trim()
+    .transform((value) => {
+      if (value === "") return null
+      const date = new Date(value)
+      return Number.isNaN(date.getTime()) ? value : date.toISOString()
+    })
+    .pipe(z.string().datetime({ error: validation.invalidDatetime }).nullable())
 
 /* ---------------------------------- shift ---------------------------------- */
 
-export const CreateShiftFormSchema = z.object({
-  code: shiftCode,
-  ...bilingualName,
-  startTime: requiredTime,
-  endTime: requiredTime,
-  breakMinutes: optionalIntOrOmit(0, ATTENDANCE_MINUTES_PER_DAY),
-  graceMinutes: optionalIntOrOmit(0, ATTENDANCE_MINUTES_PER_DAY),
-  crossesMidnight: booleanSelect,
-  weeklyOffDays: weekdaysText,
-})
+export function createShiftFormSchema(
+  validation: AttendanceFormValidationStrings
+) {
+  return z.object({
+    code: shiftCode(validation),
+    ...bilingualName(validation),
+    startTime: requiredTime(validation),
+    endTime: requiredTime(validation),
+    breakMinutes: optionalIntOrOmit(validation, 0, ATTENDANCE_MINUTES_PER_DAY),
+    graceMinutes: optionalIntOrOmit(validation, 0, ATTENDANCE_MINUTES_PER_DAY),
+    crossesMidnight: booleanSelect,
+    weeklyOffDays: weekdaysText(validation),
+  })
+}
 
-export const UpdateShiftFormSchema = z.object({
-  code: shiftCode,
-  ...bilingualName,
-  startTime: requiredTime,
-  endTime: requiredTime,
-  breakMinutes: optionalIntOrOmit(0, ATTENDANCE_MINUTES_PER_DAY),
-  graceMinutes: optionalIntOrOmit(0, ATTENDANCE_MINUTES_PER_DAY),
-  crossesMidnight: optionalBooleanSelect,
-  weeklyOffDays: optionalWeekdaysText,
-  status: optionalStatus,
-})
+export function updateShiftFormSchema(
+  validation: AttendanceFormValidationStrings
+) {
+  return z.object({
+    code: shiftCode(validation),
+    ...bilingualName(validation),
+    startTime: requiredTime(validation),
+    endTime: requiredTime(validation),
+    breakMinutes: optionalIntOrOmit(validation, 0, ATTENDANCE_MINUTES_PER_DAY),
+    graceMinutes: optionalIntOrOmit(validation, 0, ATTENDANCE_MINUTES_PER_DAY),
+    crossesMidnight: optionalBooleanSelect,
+    weeklyOffDays: optionalWeekdaysText(validation),
+    status: optionalStatus,
+  })
+}
 
-export type ShiftFormInput = z.input<typeof UpdateShiftFormSchema>
-export type ShiftFormValues = z.output<typeof UpdateShiftFormSchema>
+export type ShiftFormInput = z.input<ReturnType<typeof updateShiftFormSchema>>
+export type ShiftFormValues = z.output<ReturnType<typeof updateShiftFormSchema>>
 
 export function toCreateShiftInput(values: ShiftFormValues): CreateShiftInput {
   const { status: _status, ...create } = values
@@ -270,10 +369,8 @@ export function getUpdateShiftDefaults(shift: ShiftDto): ShiftFormInput {
     nameAr: shift.nameAr ?? "",
     startTime: shift.startTime,
     endTime: shift.endTime,
-    breakMinutes:
-      shift.breakMinutes == null ? "" : String(shift.breakMinutes),
-    graceMinutes:
-      shift.graceMinutes == null ? "" : String(shift.graceMinutes),
+    breakMinutes: shift.breakMinutes == null ? "" : String(shift.breakMinutes),
+    graceMinutes: shift.graceMinutes == null ? "" : String(shift.graceMinutes),
     crossesMidnight: shift.crossesMidnight ? "true" : "false",
     weeklyOffDays: shift.weeklyOffDays.join(","),
     status: shift.status,
@@ -288,28 +385,32 @@ export function getUpdateShiftDefaults(shift: ShiftDto): ShiftFormInput {
  * so the update form shows the employee picker disabled and the
  * container strips the field before sending.
  */
-export const ShiftAssignmentFormSchema = z.object({
-  employeeId: requiredUuid,
-  shiftId: requiredUuid,
-  effectiveFrom: requiredDate,
-  effectiveTo: optionalDate,
-})
+export function shiftAssignmentFormSchema(
+  validation: AttendanceFormValidationStrings
+) {
+  return z.object({
+    employeeId: requiredUuid(validation),
+    shiftId: requiredUuid(validation),
+    effectiveFrom: requiredDate(validation),
+    effectiveTo: optionalDate(validation),
+  })
+}
 
 export type ShiftAssignmentFormInput = z.input<
-  typeof ShiftAssignmentFormSchema
+  ReturnType<typeof shiftAssignmentFormSchema>
 >
 export type ShiftAssignmentFormValues = z.output<
-  typeof ShiftAssignmentFormSchema
+  ReturnType<typeof shiftAssignmentFormSchema>
 >
 
 export function toCreateShiftAssignmentInput(
-  values: ShiftAssignmentFormValues,
+  values: ShiftAssignmentFormValues
 ): CreateShiftAssignmentInput {
   return values
 }
 
 export function toUpdateShiftAssignmentInput(
-  values: ShiftAssignmentFormValues,
+  values: ShiftAssignmentFormValues
 ): UpdateShiftAssignmentInput {
   const { employeeId: _employeeId, ...update } = values
   return update
@@ -320,7 +421,7 @@ export function getCreateShiftAssignmentDefaults(): ShiftAssignmentFormInput {
 }
 
 export function getUpdateShiftAssignmentDefaults(
-  assignment: ShiftAssignmentDto,
+  assignment: ShiftAssignmentDto
 ): ShiftAssignmentFormInput {
   return {
     employeeId: assignment.employeeId,
@@ -332,18 +433,20 @@ export function getUpdateShiftAssignmentDefaults(
 
 /* ------------------------------- clock in/out ------------------------------ */
 
-export const ClockInFormSchema = z.object({
-  employeeId: requiredUuid,
-  workDate: requiredDate,
-  checkInAt: requiredTime,
-})
+export function clockInFormSchema(validation: AttendanceFormValidationStrings) {
+  return z.object({
+    employeeId: requiredUuid(validation),
+    workDate: requiredDate(validation),
+    checkInAt: requiredTime(validation),
+  })
+}
 
-export type ClockInFormInput = z.input<typeof ClockInFormSchema>
-export type ClockInFormValues = z.output<typeof ClockInFormSchema>
+export type ClockInFormInput = z.input<ReturnType<typeof clockInFormSchema>>
+export type ClockInFormValues = z.output<ReturnType<typeof clockInFormSchema>>
 
 export function toClockInInput(
   values: ClockInFormValues,
-  toIso: (workDate: string, time: string) => string,
+  toIso: (workDate: string, time: string) => string
 ): ClockInInput {
   return {
     employeeId: values.employeeId,
@@ -355,48 +458,62 @@ export function toClockInInput(
   }
 }
 
-export const ClockOutFormSchema = z.object({
-  checkOutAt: requiredTime,
-})
+export function clockOutFormSchema(
+  validation: AttendanceFormValidationStrings
+) {
+  return z.object({
+    checkOutAt: requiredTime(validation),
+  })
+}
 
-export type ClockOutFormInput = z.input<typeof ClockOutFormSchema>
-export type ClockOutFormValues = z.output<typeof ClockOutFormSchema>
+export type ClockOutFormInput = z.input<ReturnType<typeof clockOutFormSchema>>
+export type ClockOutFormValues = z.output<ReturnType<typeof clockOutFormSchema>>
 
 export function toClockOutInput(
   values: ClockOutFormValues,
   workDate: string,
-  toIso: (workDate: string, time: string) => string,
+  toIso: (workDate: string, time: string) => string
 ): ClockOutInput {
   return { checkOutAt: toIso(workDate, values.checkOutAt) }
 }
 
 /* ------------------------------- correction -------------------------------- */
 
-export const CreateCorrectionFormSchema = z
-  .object({
-    reason: z
-      .string()
-      .trim()
-      .min(1)
-      .max(ATTENDANCE_CORRECTION_REASON_MAX_LENGTH),
-    proposedCheckInAt: optionalDatetimeLocal,
-    proposedCheckOutAt: optionalDatetimeLocal,
-    proposedWorkDate: optionalDate,
-  })
-  .refine(
-    (v) =>
-      v.proposedCheckInAt != null ||
-      v.proposedCheckOutAt != null ||
-      v.proposedWorkDate != null,
-    { message: "Send at least one proposed value" },
-  )
+export function createCorrectionFormSchema(
+  validation: AttendanceFormValidationStrings
+) {
+  return z
+    .object({
+      reason: z
+        .string()
+        .trim()
+        .min(1, { error: validation.textRequired })
+        .max(ATTENDANCE_CORRECTION_REASON_MAX_LENGTH, {
+          error: validation.textTooLong,
+        }),
+      proposedCheckInAt: optionalDatetimeLocal(validation),
+      proposedCheckOutAt: optionalDatetimeLocal(validation),
+      proposedWorkDate: optionalDate(validation),
+    })
+    .refine(
+      (v) =>
+        v.proposedCheckInAt != null ||
+        v.proposedCheckOutAt != null ||
+        v.proposedWorkDate != null,
+      { message: validation.proposedValueRequired }
+    )
+}
 
-export type CorrectionFormInput = z.input<typeof CreateCorrectionFormSchema>
-export type CorrectionFormValues = z.output<typeof CreateCorrectionFormSchema>
+export type CorrectionFormInput = z.input<
+  ReturnType<typeof createCorrectionFormSchema>
+>
+export type CorrectionFormValues = z.output<
+  ReturnType<typeof createCorrectionFormSchema>
+>
 
 export function toCreateCorrectionInput(
   recordId: string,
-  values: CorrectionFormValues,
+  values: CorrectionFormValues
 ): CreateAttendanceCorrectionInput {
   return { recordId, ...values }
 }
@@ -410,24 +527,30 @@ export function getCreateCorrectionDefaults(): CorrectionFormInput {
   }
 }
 
-export const DecideCorrectionFormSchema = z.object({
-  decision: z.enum(["APPROVED", "REJECTED"]),
-  note: z
-    .string()
-    .trim()
-    .max(ATTENDANCE_DECISION_NOTE_MAX_LENGTH)
-    .transform((value) => (value === "" ? null : value)),
-})
+export function decideCorrectionFormSchema(
+  validation: AttendanceFormValidationStrings
+) {
+  return z.object({
+    decision: z.enum(["APPROVED", "REJECTED"]),
+    note: z
+      .string()
+      .trim()
+      .max(ATTENDANCE_DECISION_NOTE_MAX_LENGTH, {
+        error: validation.textTooLong,
+      })
+      .transform((value) => (value === "" ? null : value)),
+  })
+}
 
 export type DecideCorrectionFormInput = z.input<
-  typeof DecideCorrectionFormSchema
+  ReturnType<typeof decideCorrectionFormSchema>
 >
 export type DecideCorrectionFormValues = z.output<
-  typeof DecideCorrectionFormSchema
+  ReturnType<typeof decideCorrectionFormSchema>
 >
 
 export function toDecideCorrectionInput(
-  values: DecideCorrectionFormValues,
+  values: DecideCorrectionFormValues
 ): DecideAttendanceCorrectionInput {
   return values
 }
@@ -438,35 +561,43 @@ export function getDecideCorrectionDefaults(): DecideCorrectionFormInput {
 
 /* ---------------------------- holiday calendar ----------------------------- */
 
-export const CreateHolidayCalendarFormSchema = z.object({
-  code: holidayCalendarCode,
-  ...bilingualName,
-  branchId: optionalUuid,
-})
+export function createHolidayCalendarFormSchema(
+  validation: AttendanceFormValidationStrings
+) {
+  return z.object({
+    code: holidayCalendarCode(validation),
+    ...bilingualName(validation),
+    branchId: optionalUuid(validation),
+  })
+}
 
-export const UpdateHolidayCalendarFormSchema = z.object({
-  code: holidayCalendarCode,
-  ...bilingualName,
-  branchId: optionalUuid,
-  status: optionalStatus,
-})
+export function updateHolidayCalendarFormSchema(
+  validation: AttendanceFormValidationStrings
+) {
+  return z.object({
+    code: holidayCalendarCode(validation),
+    ...bilingualName(validation),
+    branchId: optionalUuid(validation),
+    status: optionalStatus,
+  })
+}
 
 export type HolidayCalendarFormInput = z.input<
-  typeof UpdateHolidayCalendarFormSchema
+  ReturnType<typeof updateHolidayCalendarFormSchema>
 >
 export type HolidayCalendarFormValues = z.output<
-  typeof UpdateHolidayCalendarFormSchema
+  ReturnType<typeof updateHolidayCalendarFormSchema>
 >
 
 export function toCreateHolidayCalendarInput(
-  values: HolidayCalendarFormValues,
+  values: HolidayCalendarFormValues
 ): CreateHolidayCalendarInput {
   const { status: _status, ...create } = values
   return create
 }
 
 export function toUpdateHolidayCalendarInput(
-  values: HolidayCalendarFormValues,
+  values: HolidayCalendarFormValues
 ): UpdateHolidayCalendarInput {
   return values
 }
@@ -476,7 +607,7 @@ export function getCreateHolidayCalendarDefaults(): HolidayCalendarFormInput {
 }
 
 export function getUpdateHolidayCalendarDefaults(
-  calendar: HolidayCalendarDto,
+  calendar: HolidayCalendarDto
 ): HolidayCalendarFormInput {
   return {
     code: calendar.code,
@@ -495,24 +626,26 @@ export function getUpdateHolidayCalendarDefaults(
  * update form shows the calendar picker disabled and the container
  * strips the field before sending.
  */
-export const HolidayFormSchema = z.object({
-  calendarId: requiredUuid,
-  date: requiredDate,
-  ...bilingualName,
-  paid: booleanSelect,
-})
+export function holidayFormSchema(validation: AttendanceFormValidationStrings) {
+  return z.object({
+    calendarId: requiredUuid(validation),
+    date: requiredDate(validation),
+    ...bilingualName(validation),
+    paid: booleanSelect,
+  })
+}
 
-export type HolidayFormInput = z.input<typeof HolidayFormSchema>
-export type HolidayFormValues = z.output<typeof HolidayFormSchema>
+export type HolidayFormInput = z.input<ReturnType<typeof holidayFormSchema>>
+export type HolidayFormValues = z.output<ReturnType<typeof holidayFormSchema>>
 
 export function toCreateHolidayInput(
-  values: HolidayFormValues,
+  values: HolidayFormValues
 ): CreateHolidayInput {
   return values
 }
 
 export function toUpdateHolidayInput(
-  values: HolidayFormValues,
+  values: HolidayFormValues
 ): UpdateHolidayInput {
   const { calendarId: _calendarId, ...update } = values
   return update
@@ -528,7 +661,9 @@ export function getCreateHolidayDefaults(): HolidayFormInput {
   }
 }
 
-export function getUpdateHolidayDefaults(holiday: HolidayDto): HolidayFormInput {
+export function getUpdateHolidayDefaults(
+  holiday: HolidayDto
+): HolidayFormInput {
   return {
     calendarId: holiday.calendarId,
     date: holiday.date,
@@ -540,32 +675,40 @@ export function getUpdateHolidayDefaults(holiday: HolidayDto): HolidayFormInput 
 
 /* ------------------------------ overtime rule ------------------------------ */
 
-export const CreateOvertimeRuleFormSchema = z.object({
-  dayType: z.enum(["WORKDAY", "WEEKLY_OFF", "HOLIDAY"]),
-  multiplier: requiredDecimal(ATTENDANCE_OVERTIME_MULTIPLIER_MIN),
-  dailyCapMinutes: optionalInt(0, ATTENDANCE_MINUTES_PER_DAY),
-  monthlyCapMinutes: optionalInt(0, ATTENDANCE_MINUTES_PER_DAY),
-  effectiveFrom: requiredDate,
-  effectiveTo: optionalDate,
-})
+export function createOvertimeRuleFormSchema(
+  validation: AttendanceFormValidationStrings
+) {
+  return z.object({
+    dayType: z.enum(["WORKDAY", "WEEKLY_OFF", "HOLIDAY"]),
+    multiplier: requiredDecimal(validation, ATTENDANCE_OVERTIME_MULTIPLIER_MIN),
+    dailyCapMinutes: optionalInt(validation, 0, ATTENDANCE_MINUTES_PER_DAY),
+    monthlyCapMinutes: optionalInt(validation, 0, ATTENDANCE_MINUTES_PER_DAY),
+    effectiveFrom: requiredDate(validation),
+    effectiveTo: optionalDate(validation),
+  })
+}
 
-export const UpdateOvertimeRuleFormSchema = CreateOvertimeRuleFormSchema
+export function updateOvertimeRuleFormSchema(
+  validation: AttendanceFormValidationStrings
+) {
+  return createOvertimeRuleFormSchema(validation)
+}
 
 export type OvertimeRuleFormInput = z.input<
-  typeof UpdateOvertimeRuleFormSchema
+  ReturnType<typeof updateOvertimeRuleFormSchema>
 >
 export type OvertimeRuleFormValues = z.output<
-  typeof UpdateOvertimeRuleFormSchema
+  ReturnType<typeof updateOvertimeRuleFormSchema>
 >
 
 export function toCreateOvertimeRuleInput(
-  values: OvertimeRuleFormValues,
+  values: OvertimeRuleFormValues
 ): CreateOvertimeRuleInput {
   return values
 }
 
 export function toUpdateOvertimeRuleInput(
-  values: OvertimeRuleFormValues,
+  values: OvertimeRuleFormValues
 ): UpdateOvertimeRuleInput {
   return values
 }
@@ -582,7 +725,7 @@ export function getCreateOvertimeRuleDefaults(): OvertimeRuleFormInput {
 }
 
 export function getUpdateOvertimeRuleDefaults(
-  rule: OvertimeRuleDto,
+  rule: OvertimeRuleDto
 ): OvertimeRuleFormInput {
   return {
     dayType: rule.dayType,

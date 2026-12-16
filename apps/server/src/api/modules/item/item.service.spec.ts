@@ -68,7 +68,7 @@ const detail = (o: Partial<Item> = {}): ItemRow => ({
   unit: unit(),
 })
 
-function setup() {
+function setup(overrides: { batchModuleEnabled?: (orgId: string) => Promise<boolean> } = {}) {
   const repository = {
     transaction: vi.fn(async (fn: (tx: Tx) => unknown) => fn({} as Tx)),
     lockOrgItems: vi.fn(async () => {}),
@@ -122,6 +122,7 @@ function setup() {
     activityLog,
     permissions,
     openingStock,
+    ...(overrides.batchModuleEnabled ? { batchModuleEnabled: overrides.batchModuleEnabled } : {}),
   })
   return { repository, unitRepository, categoryRepository, stockHistory, activityLog, permissions, openingStock, service }
 }
@@ -155,6 +156,23 @@ describe("itemService", () => {
       t.permissions.check.mockResolvedValueOnce(false)
       const res = await t.service.create("u1", "org-1", createInput)
       expect(res).toMatchObject({ success: false, error: "ITEM_FORBIDDEN" })
+    })
+
+    it("with Advanced Inventory off, a stocked item keeps the batch flag the caller asked for", async () => {
+      const off = setup({ batchModuleEnabled: async () => false })
+      const res = await off.service.create("u1", "org-1", { ...createInput, isBatchTracked: false })
+      expect(res).toMatchObject({ success: true })
+      expect(off.repository.insertItem).toHaveBeenCalledWith(
+        expect.objectContaining({ isInventoryTracked: true, isBatchTracked: false }),
+        expect.anything()
+      )
+    })
+
+    it("with Advanced Inventory on, a contradictory batch flag is refused instead of stored", async () => {
+      const on = setup({ batchModuleEnabled: async () => true })
+      const res = await on.service.create("u1", "org-1", { ...createInput, isBatchTracked: false })
+      expect(res).toMatchObject({ success: false, error: "ITEM_BATCH_TRACKING_FOLLOWS_INVENTORY" })
+      expect(on.repository.insertItem).not.toHaveBeenCalled()
     })
 
     it("batch tracking without inventory tracking fails before any query", async () => {

@@ -951,7 +951,17 @@ async function seedFixtures(present) {
   return applied
 }
 
-if (seedTouched) {
+if (seedTouched && phases[1].length === 0) {
+  // A branch that carries no migration has nothing to rehearse: the populated
+  // run would repeat the from-scratch run with extra steps. That is the normal
+  // case for a code-only PR once main carries the newest journal entry, and
+  // failing on an empty set made every such PR red. The vacuous failure inside
+  // seedTouchedTables still covers what it was written for: pending migrations
+  // that touch no table present at the baseline.
+  console.log("no pending migrations after " + baseline.tag + ": nothing to rehearse, so the populated run is skipped")
+}
+
+if (seedTouched && phases[1].length > 0) {
   const present = new Set(
     (await db.query("select tablename from pg_tables where schemaname = 'public'")).rows.map((r) => r.tablename)
   )

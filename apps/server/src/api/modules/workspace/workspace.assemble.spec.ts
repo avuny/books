@@ -62,8 +62,8 @@ const input = (overrides: Partial<AssembleWorkspaceInput> = {}): AssembleWorkspa
     { versionSectionId: "s-row-1", moduleKey: "inventory.items", sortOrder: 1 },
     { versionSectionId: "s-row-1", moduleKey: "inventory.units", sortOrder: 0 },
   ],
-  widgets: [{ versionModeId: "m-row-1", widgetKey: "stock", sortOrder: 0 }],
-  moduleStates: { inventory: "enabled" },
+  widgets: [{ versionModeId: "m-row-1", widgetKey: "dashboard.receivables", size: "half", sortOrder: 0 }],
+  moduleStates: { inventory: "enabled", sales: "enabled" },
   featureStates: { "feature.stock": "enabled" },
   lang: "en",
   moduleCatalog: [
@@ -71,7 +71,7 @@ const input = (overrides: Partial<AssembleWorkspaceInput> = {}): AssembleWorkspa
     moduleEntry("inventory.units"),
     moduleEntry("sales.orders", { modules: ["sales_order"] }),
   ],
-  widgetCatalog: [widgetEntry("stock", { requiredFeatures: ["feature.stock"] })],
+  widgetCatalog: [widgetEntry("dashboard.receivables", { requiredFeatures: ["feature.stock"] })],
   ...overrides,
 })
 
@@ -181,14 +181,71 @@ describe("assemble the per-mode workspace input (P5, #736)", () => {
     const [application] = assembleAssignedApplications(input())
     expect(application!.modes[0]!.widgets).toEqual([
       {
-        key: "stock",
-        handler: "handler.stock",
+        key: "dashboard.receivables",
+        label: "dashboard.receivables",
+        description: "",
+        size: "half",
+        handler: "handler.dashboard.receivables",
         position: 0,
-        access: { mode: "all", keys: ["read:stock"], extra: [] },
+        access: { mode: "all", keys: ["read:dashboard.receivables"], extra: [] },
         catalogReady: true,
         entitled: true,
       },
     ])
+  })
+
+  it("does not resolve a retired catalog entry, or one not ready on the platform", () => {
+    const [retired] = assembleAssignedApplications(
+      input({
+        modules: [{ versionSectionId: "s-row-1", moduleKey: "inventory.items", sortOrder: 0 }],
+        moduleCatalog: [moduleEntry("inventory.items", { status: "retired" })],
+      })
+    )
+    expect(retired!.modes[0]!.sections[0]!.destinations[0]!.catalogReady).toBe(false)
+
+    // The fixture entries are web-ready only, so the same composition resolves nothing on mobile.
+    const [mobile] = assembleAssignedApplications(input({ platform: "mobile" }))
+    expect(
+      mobile!.modes[0]!.sections[0]!.destinations.every((d) => !d.catalogReady)
+    ).toBe(true)
+  })
+
+  it("marks a destination unentitled when a required feature is off", () => {
+    const [application] = assembleAssignedApplications(
+      input({
+        modules: [{ versionSectionId: "s-row-1", moduleKey: "inventory.items", sortOrder: 0 }],
+        moduleCatalog: [
+          moduleEntry("inventory.items", { requiredFeatures: ["feature.stock"] }),
+        ],
+        featureStates: { "feature.stock": "off" },
+      })
+    )
+    const destination = application!.modes[0]!.sections[0]!.destinations[0]!
+    expect(destination.catalogReady).toBe(true)
+    expect(destination.entitled).toBe(false)
+    expect(destination.locked).toBeUndefined()
+  })
+
+  it("marks a locked product module as a signpost when the catalog shows it locked", () => {
+    // sales shows locked in the product catalog.
+    const [locked] = assembleAssignedApplications(
+      input({
+        modules: [{ versionSectionId: "s-row-1", moduleKey: "sales.orders", sortOrder: 0 }],
+        moduleStates: { sales: "locked" },
+      })
+    )
+    const destination = locked!.modes[0]!.sections[0]!.destinations[0]!
+    expect(destination.entitled).toBe(false)
+    expect(destination.locked?.module).toBe("sales")
+
+    // Off is not locked: no signpost, the destination simply does not resolve as entitled.
+    const [hidden] = assembleAssignedApplications(
+      input({
+        modules: [{ versionSectionId: "s-row-1", moduleKey: "sales.orders", sortOrder: 0 }],
+        moduleStates: { sales: "off" },
+      })
+    )
+    expect(hidden!.modes[0]!.sections[0]!.destinations[0]!.locked).toBeUndefined()
   })
 
   it("marks a widget unentitled when a required feature is off, and keeps its handler", () => {
@@ -196,5 +253,27 @@ describe("assemble the per-mode workspace input (P5, #736)", () => {
       input({ featureStates: { "feature.stock": "off" } })
     )
     expect(application!.modes[0]!.widgets[0]!.entitled).toBe(false)
+  })
+
+  it("marks a widget unentitled when its registry product is not enabled", () => {
+    // dashboard.receivables reads sales; with sales locked the data endpoint refuses it, so
+    // the layout must not list it as entitled either.
+    const [application] = assembleAssignedApplications(
+      input({ moduleStates: { inventory: "enabled", sales: "locked" } })
+    )
+    const widget = application!.modes[0]!.widgets[0]!
+    expect(widget.catalogReady).toBe(true)
+    expect(widget.entitled).toBe(false)
+  })
+
+  it("falls back to the catalog size when the stored size is unsupported", () => {
+    const [application] = assembleAssignedApplications(
+      input({
+        widgets: [
+          { versionModeId: "m-row-1", widgetKey: "dashboard.receivables", size: "junk", sortOrder: 0 },
+        ],
+      })
+    )
+    expect(application!.modes[0]!.widgets[0]!.size).toBe("half")
   })
 })

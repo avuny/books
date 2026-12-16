@@ -9,7 +9,16 @@ import type {
 import type { NewSalesOrder, NewSalesOrderLine, SalesOrder, SalesOrderLine, Tx } from "@avuny/db"
 import type { ReleaseLineResult, ReserveInput, ReserveResult } from "../inventory-reservation/index.js"
 
-export type Code = SalesOrderErrorCode | RoleErrorCode
+/**
+ * The resolver's own codes are part of this union so an unmapped or invalid tax configuration stops the order
+ * with the code that names it (#1390), the way the POS path already does, rather than a generic rejection.
+ */
+export type TaxClassificationCode =
+  | "TAX_CLASS_UNRESOLVED"
+  | "TAX_RULE_UNRESOLVED"
+  | "TAX_RULE_INVALID"
+
+export type Code = SalesOrderErrorCode | RoleErrorCode | TaxClassificationCode
 
 export interface SalesOrderDetailRow extends SalesOrder {
   partyName?: string | null
@@ -40,7 +49,7 @@ export interface SalesOrderRepository {
   maxNumberSuffix(orgId: string, tx?: Tx): Promise<number>
   insertAggregate(
     orgId: string,
-    values: Omit<NewSalesOrder, "orgId" | "id">,
+    values: Omit<NewSalesOrder, "orgId">,
     lines: readonly NewLine[],
     tx?: Tx
   ): Promise<{ ok: true; row: SalesOrder; lines: SalesOrderLine[] } | { ok: false; reason: "number_taken" }>
@@ -168,6 +177,12 @@ export interface DocumentQuotaPort {
 /** What the order needs from the tax module (one call per document, writes in the caller's transaction). */
 export type { TaxPort } from "../tax/tax-port.js"
 import type { TaxPort } from "../tax/tax-port.js"
+import type { DocumentTaxResolution } from "../tax/document-tax.js"
+
+/** The shared document-level classification, so the order does not grow its own copy of the tax rules. */
+export interface TaxClassificationPort {
+  resolve(orgId: string, taxDate: string): Promise<DocumentTaxResolution>
+}
 
 export interface SalesOrderServiceDeps {
   repository: SalesOrderRepository
@@ -181,6 +196,12 @@ export interface SalesOrderServiceDeps {
   reservations: ReservationPort
   /** Optional so tests and orgs without the tax module keep the legacy rate-in-basis-points path. */
   tax?: TaxPort
+  /**
+   * The document-level classification (#1390). Required, not optional: a line has to record the document's
+   * outcome, and a missing port has no honest value to write - defaulting it would label a configured
+   * organization's line as unconfigured, which is the mislabelling this column exists to prevent.
+   */
+  taxClassification: TaxClassificationPort
   permissions: {
     check(
       actor: { userId: string },

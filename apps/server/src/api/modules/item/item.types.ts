@@ -57,4 +57,9 @@ export interface ItemServiceDeps {
   rules?: ItemRules
   openingStock?: ItemOpeningStockDeps
   existingStock?: ItemExistingStock
+  /**
+   * Whether Advanced Inventory is on for the organization, which decides if batch tracking is a
+   * choice or follows inventory tracking (#824). Defaults to the real module gate.
+   */
+  batchModuleEnabled?: (orgId: string) => Promise<boolean>
 }

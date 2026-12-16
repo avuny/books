@@ -7,6 +7,8 @@ import {
 import { z } from "zod"
 
 import { currencyDigits, toMinorUnits } from "../lib/index.js"
+import type { ExpensesFormValidationStrings } from "./expenses-form-validation.js"
+
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/
 const UUID_PATTERN =
@@ -30,7 +32,10 @@ function isValidDate(value: string) {
  * builder converts it and re-validates against the contract schema.
  * The advance currency is fixed (shown, not editable).
  */
-export const settleExpenseAdvanceFormSchema = z
+export const createSettleExpenseAdvanceFormSchema = (
+  validation: ExpensesFormValidationStrings,
+) =>
+  z
   .object({
     amount: z.string(),
     categoryId: z.string(),
@@ -43,7 +48,7 @@ export const settleExpenseAdvanceFormSchema = z
     if (!DECIMAL_PATTERN.test(values.amount.trim())) {
       ctx.addIssue({
         code: "custom",
-        message: "Amount must be a number",
+        message: validation.amountNumber,
         path: ["amount"],
       })
     } else {
@@ -52,7 +57,7 @@ export const settleExpenseAdvanceFormSchema = z
       if (fraction.length > digits || minor === null || BigInt(minor) <= 0n) {
         ctx.addIssue({
           code: "custom",
-          message: "Amount must be greater than zero",
+          message: validation.amountPositive,
           path: ["amount"],
         })
       }
@@ -60,14 +65,14 @@ export const settleExpenseAdvanceFormSchema = z
     if (!UUID_PATTERN.test(values.categoryId)) {
       ctx.addIssue({
         code: "custom",
-        message: "Category is required",
+        message: validation.categoryRequired,
         path: ["categoryId"],
       })
     }
     if (!isValidDate(values.expenseDate)) {
       ctx.addIssue({
         code: "custom",
-        message: "Date is required",
+        message: validation.dateRequired,
         path: ["expenseDate"],
       })
     }
@@ -77,14 +82,14 @@ export const settleExpenseAdvanceFormSchema = z
     ) {
       ctx.addIssue({
         code: "custom",
-        message: `Description must be ${EXPENSE_DESCRIPTION_MIN_LENGTH}–${EXPENSE_DESCRIPTION_MAX_LENGTH} characters`,
+        message: validation.descriptionLength,
         path: ["description"],
       })
     }
   })
 
 export type SettleExpenseAdvanceFormValues = z.infer<
-  typeof settleExpenseAdvanceFormSchema
+  ReturnType<typeof createSettleExpenseAdvanceFormSchema>
 >
 
 export function getSettleExpenseAdvanceDefaults(

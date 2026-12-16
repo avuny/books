@@ -87,6 +87,8 @@ export interface GetWorkspaceInput {
   userId: string
   orgId: string
   lang: "en" | "ar"
+  /** Readiness is per platform; defaults to web, as the navigation endpoint does. */
+  platform?: "web" | "mobile"
   /** The mode the client asks for. A request, never an authority. */
   requestedModeId?: string
 }
@@ -109,6 +111,7 @@ export function createWorkspaceService(deps: WorkspaceServiceDeps = {}) {
     userId,
     orgId,
     lang,
+    platform,
     requestedModeId,
   }: GetWorkspaceInput): Promise<ModeWorkspaceResponse> {
     const [rows, snapshot] = await Promise.all([
@@ -122,6 +125,7 @@ export function createWorkspaceService(deps: WorkspaceServiceDeps = {}) {
         Object.entries(snapshot.modules).map(([key, value]) => [key, value.state])
       ) as Partial<Record<ProductModuleKey, ModuleState>>,
       featureStates: snapshot.featureStates ?? {},
+      platform: platform ?? "web",
       lang,
     })
 

@@ -59,3 +59,21 @@ describe("role mode catalog normalizer (#735 step b)", () => {
     })
   })
 })
+
+describe("normalizeModeCatalog on a payload it cannot read", () => {
+  it("says the read failed instead of throwing when the envelope arrives as the payload", () => {
+    // The server answers { success, data }; reading that as the payload made `[...input.modes]`
+    // throw inside render, which took the whole dialog down in capture round 5.
+    const envelope = { success: true, data: { modes: [], retiredModeIds: [], modeSource: "catalog" } }
+    expect(normalizeModeCatalog(envelope as unknown as RoleModeCatalogResponse)).toEqual({
+      modeSource: "fallback",
+      modes: [],
+    })
+  })
+
+  it("does the same for an empty body", () => {
+    expect(
+      normalizeModeCatalog(undefined as unknown as RoleModeCatalogResponse)
+    ).toEqual({ modeSource: "fallback", modes: [] })
+  })
+})

@@ -115,3 +115,45 @@ describe("ReceiptView tax status", () => {
     expect(html).not.toContain("ui.receipt.taxNotConfigured")
   })
 })
+
+// #1502: the unit line sits under the item name, where a reader looks for the price. It is price then unit, and
+// without an explicit direction it inherits the surrounding Arabic paragraph's, which prints the unit first so the
+// number under the item name reads as a different price. The direction is the fix; the order assertion keeps a
+// refactor from dropping it.
+const unitLine = (html: string) =>
+  html.match(/<div class="text-\[10px\] opacity-80"[^>]*>([\s\S]*?)<\/div>/)?.[0] ?? ""
+/** The unit line's text, with React's text-node comments removed. Arabic prints its own decimal separator. */
+const unitLineText = (html: string) =>
+  (html.match(/<div class="text-\[10px\] opacity-80"[^>]*>([\s\S]*?)<\/div>/)?.[1] ?? "").replace(/<!--[\s\S]*?-->/g, "")
+
+const withUnit = (unitSymbol: string) =>
+  receipt({
+    lines: [
+      {
+        itemName: "Item",
+        unitSymbol,
+        quantity: "1",
+        unitPrice: "10000",
+        discountAmount: "0",
+        taxRateBps: 0,
+        lineTotal: "10000",
+      },
+    ],
+  })
+
+describe("ReceiptView unit line", () => {
+  it("prints the unit line in its own left-to-right direction on an Arabic receipt", () => {
+    state.locale = "ar"
+    const html = renderToString(<ReceiptView receipt={withUnit("kg")} />)
+    expect(unitLine(html)).toContain('dir="ltr"')
+  })
+
+  it("prints the price before the unit in both directions", () => {
+    const en = unitLineText(renderToString(<ReceiptView receipt={withUnit("kg")} />))
+    state.locale = "ar"
+    const ar = unitLineText(renderToString(<ReceiptView receipt={withUnit("kg")} />))
+    for (const text of [en, ar]) {
+      expect(text).toMatch(/^[\d\u0660-\u0669\u066B.,]+\s*\/\s*kg$/)
+    }
+  })
+})

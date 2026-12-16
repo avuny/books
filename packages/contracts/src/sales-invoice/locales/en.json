@@ -69,6 +69,8 @@
     "subtotal": "Subtotal",
     "discount": "Discount",
     "tax": "Tax",
+    "taxNotConfigured": "Tax not configured",
+    "taxStatusUnknown": "Tax status not recorded",
     "paid": "Paid",
     "outstanding": "Outstanding",
     "status": "Status",
@@ -176,7 +178,7 @@
         "invalid": "Quantities must be positive numbers."
       }
     },
-    "create": "Create invoice",
+    "create": "Invoice from a sales order",
     "quickSale": "Quick sale"
   }
 }

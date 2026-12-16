@@ -108,5 +108,14 @@
       "title": "Access refused",
       "description": "You do not have permission to view this."
     }
+  },
+  "session": {
+    "expired": "Your session has expired. Sign in again and your work will still be here."
+  },
+  "landing": {
+    "title": "Run your business in one place",
+    "subtitle": "Accounting, inventory, sales and operations for your organization — sign in to continue, or create an account to get started.",
+    "signIn": "Sign in",
+    "signUp": "Create account"
   }
 }

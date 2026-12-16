@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next"
 import { parseApiError, resolveErrorMessage } from "@workspace/ui/lib/api-error"
 
 import { useUpdateExpenseAdvanceMutation } from "../expenses-api.js"
+import { useEmployeeNames } from "../../employee-module/employee-api.js"
 import type { ExpenseAdvanceDto } from "../types.js"
 import {
   buildExpenseAdvancePayload,
@@ -34,6 +35,7 @@ export function UpdateExpenseAdvance({
     "",
   )
   const [serverError, setServerError] = useState<string | null>(null)
+  const { getEmployeeName } = useEmployeeNames(orgId)
   const update = useUpdateExpenseAdvanceMutation(orgId)
 
   async function handleSubmit(values: ExpenseAdvanceFormValues) {
@@ -61,6 +63,11 @@ export function UpdateExpenseAdvance({
 
   return (
     <ExpenseAdvanceForm
+      orgId={orgId}
+      employeeInitialOption={{
+        id: advance.employeeId,
+        name: getEmployeeName(advance.employeeId) ?? advance.employeeId,
+      }}
       copy={copy}
       defaultValues={getUpdateExpenseAdvanceDefaults(advance)}
       serverError={serverError}

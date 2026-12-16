@@ -7,16 +7,21 @@ import {
   parties,
   posSales,
   salesInvoices,
+  salesOrders,
   unitCollectionUnits,
   unitConversions,
   warehouseLocations,
   type DB,
 } from "@avuny/db"
-import type {
-  CreatePosSale,
-  PosSale,
-  PosSaleList,
-  PosSaleReceipt,
+import {
+  computeLineAmounts,
+  sumLineAmounts,
+  type CreatePosSale,
+  type PosSale,
+  type PosSaleList,
+  type PosSaleReceipt,
+  type PosSaleResolvedRequest,
+  type PosSaleTaxStatus,
 } from "@avuny/contracts"
 import {
   createPosSaleEngine,
@@ -68,7 +73,8 @@ export function posSaleRequestHash(body: CreatePosSale): string {
 async function loadPricingContext(
   db: DB,
   orgId: string,
-  lines: CreatePosSale["lines"]
+  lines: CreatePosSale["lines"],
+  currency: string | null
 ): Promise<PosPricingContext> {
   const itemIds = [...new Set(lines.map((l) => l.itemId))]
   const itemRows = await db
@@ -169,12 +175,10 @@ async function loadPricingContext(
     }
   }
 
-  const [org] = await db
-    .select({ defaultCurrency: organizations.defaultCurrency })
-    .from(organizations)
-    .where(eq(organizations.id, orgId))
+  // The organization row was already read for the sale's currency and timezone (orgSettings), so pricing
+  // does not read it a second time (#1549).
   return {
-    digits: currencyDigits(org?.defaultCurrency ?? "USD"),
+    digits: currencyDigits(currency ?? "USD"),
     items: itemsById,
     unitSellingPrices: new Map(
       priceRows.map((r) => [`${r.itemId}:${r.unitId}`, r.sellingPrice])
@@ -185,6 +189,8 @@ async function loadPricingContext(
 
 export type PosSaleOutcome =
   | { kind: "COMPLETED"; sale: PosSale }
+  /** Steps remain. The cashier's client sends the next request; the sale is resumable until it completes. */
+  | { kind: "PROGRESS"; sale: PosSale }
   | { kind: "RETRYABLE"; sale: PosSale; code: string }
   | { kind: "COMPENSATED"; sale: PosSale; code: string }
   | { kind: "IN_PROGRESS"; sale: PosSale }
@@ -195,7 +201,7 @@ export interface PosSaleServiceDeps {
   db: DB
   services: PosSaleServices
   orgSettings: {
-    get(orgId: string): Promise<{ timezone: string | null } | null>
+    get(orgId: string): Promise<{ timezone: string | null; currency: string | null } | null>
   }
 }
 
@@ -228,6 +234,60 @@ export function createPosSaleService({
     }
   }
 
+  /** One posting lifecycle per request: the engine skips finished steps and stops after one new one. */
+  const runOneStep = async (
+    actorId: string,
+    orgId: string,
+    key: string,
+    requestHash: string,
+    resolved: PosSaleResolvedRequest,
+    taxStatus: PosSaleTaxStatus,
+    createdBy: string | null,
+    maxSteps: number
+  ): Promise<PosSaleRunResult> => {
+    const ports = createPosSalePorts(services, {
+      actorId,
+      orgId,
+      partyId: resolved.partyId,
+      today: resolved.today,
+      request: {
+        lines: resolved.lines,
+        paymentMethod: resolved.paymentMethod,
+        taxCodeId: resolved.taxCodeId,
+      },
+      paymentAccountId: resolved.paymentAccountId,
+      warehouseByLocation: resolved.warehouseByLocation,
+    })
+    const engine = createPosSaleEngine(
+      createPosSaleStore({
+        db,
+        partyId: resolved.partyId,
+        createdBy,
+        taxStatus,
+        resolvedRequest: resolved,
+      }),
+      ports
+    )
+    return engine.run(orgId, key, requestHash, maxSteps)
+  }
+
+  const outcomeOf = (run: PosSaleRunResult, sale: PosSale): PosSaleOutcome => {
+    switch (run.kind) {
+      case "COMPLETED":
+        return { kind: "COMPLETED", sale }
+      case "PROGRESS":
+        return { kind: "PROGRESS", sale }
+      case "IN_PROGRESS":
+        return { kind: "IN_PROGRESS", sale }
+      case "RETRYABLE":
+        return { kind: "RETRYABLE", sale, code: run.code }
+      case "CONFLICT":
+        return { kind: "CONFLICT" }
+      default:
+        return { kind: "COMPENSATED", sale, code: run.code }
+    }
+  }
+
   return {
     /** Sales history, newest first. Needs the right to read sales invoices (checked by the route). */
     async list(orgId: string, limit: number): Promise<PosSaleList> {
@@ -235,6 +295,8 @@ export function createPosSaleService({
         .select({
           id: posSales.id,
           status: posSales.status,
+          taxStatus: posSales.taxStatus,
+          resolvedRequest: posSales.resolvedRequest,
           createdAt: posSales.createdAt,
           isWalkIn: parties.isWalkIn,
           invoiceId: posSales.salesInvoiceId,
@@ -243,6 +305,8 @@ export function createPosSaleService({
           partyName: parties.displayName,
           currency: salesInvoices.currency,
           total: salesInvoices.totalAmount,
+          orderCurrency: salesOrders.currency,
+          orderTotal: salesOrders.totalAmount,
         })
         .from(posSales)
         .leftJoin(
@@ -259,11 +323,47 @@ export function createPosSaleService({
             eq(salesInvoices.id, posSales.salesInvoiceId)
           )
         )
+        // The order is the first document a sale posts, so a sale that stopped before its invoice still
+        // has a real total to show (#1557 review: the history showed a dash for a sale worth 100.00).
+        .leftJoin(
+          salesOrders,
+          and(
+            eq(salesOrders.orgId, posSales.orgId),
+            eq(salesOrders.id, posSales.salesOrderId)
+          )
+        )
         .where(eq(posSales.orgId, orgId))
         .orderBy(desc(posSales.createdAt), desc(posSales.id))
         .limit(limit)
-      return {
-        items: rows.map((r) => ({
+
+      /**
+       * What a sale is worth before it has posted anything. Since #1549 the create only prices and records
+       * the sale, so a sale abandoned on its first step has no document to read a figure from - and a
+       * cashier looking at a PROCESSING row is the person who most needs to know what it is worth.
+       *
+       * The figure is the sum of the lines priced at create, through the same per-line rule the order
+       * applies (`computeLineAmounts`), so it is the number the order posts. It is only offered when the
+       * organization has no tax configuration: with one, the classifier answers per document and a taxed
+       * total is not known until the order exists, so printing a pre-tax figure would be a wrong number.
+       */
+      const pricedTotal = (r: (typeof rows)[number]): bigint | null => {
+        if (r.status !== "PROCESSING") return null
+        if (r.taxStatus !== "TAX_NOT_CONFIGURED" || !r.resolvedRequest) return null
+        return sumLineAmounts(
+          r.resolvedRequest.lines.map((l) =>
+            computeLineAmounts(l.quantity, l.unitPrice, l.discountAmount ?? "0", {
+              discountRateBps: 0,
+              taxRateBps: l.taxRateBps,
+            })
+          )
+        ).total
+      }
+
+      const items = rows.map((r) => {
+        // Newest document first: the invoice, then the confirmed order it came from.
+        const documentTotal = r.total ?? r.orderTotal
+        const priced = documentTotal == null ? pricedTotal(r) : null
+        return {
           id: r.id,
           status: r.status,
           createdAt: r.createdAt.toISOString(),
@@ -271,10 +371,25 @@ export function createPosSaleService({
           isWalkIn: r.isWalkIn ?? false,
           invoiceId: r.invoiceId,
           invoiceNumber: r.invoiceNumber ?? null,
-          currency: r.currency ?? null,
-          total: r.total == null ? null : String(r.total),
-        })),
+          currency: r.currency ?? r.orderCurrency ?? null,
+          total:
+            documentTotal != null
+              ? String(documentTotal)
+              : priced == null
+                ? null
+                : String(priced),
+        }
+      })
+      // A sale with no document yet has no currency of its own either. The organization's currency is
+      // what its order will be written in, so that is what the row says.
+      if (items.some((i) => i.total != null && i.currency == null)) {
+        const settings = await orgSettings.get(orgId)
+        for (const item of items) {
+          if (item.total != null && item.currency == null)
+            item.currency = settings?.currency ?? null
+        }
       }
+      return { items }
     },
 
     /** The receipt of a completed sale, read from its own invoice and payment so a reprint never changes. */
@@ -355,21 +470,24 @@ export function createPosSaleService({
       body: CreatePosSale
     ): Promise<PosSaleOutcome> {
       const locationIds = [...new Set(body.lines.map((l) => l.locationId))]
-      const warehouseByLocation: Record<string, string> = {}
-      for (const id of locationIds) {
-        const [loc] = await db
-          .select({ warehouseId: warehouseLocations.warehouseId })
-          .from(warehouseLocations)
-          .where(
-            and(
-              eq(warehouseLocations.orgId, orgId),
-              eq(warehouseLocations.id, id)
-            )
+      // One round trip for every stock location on the sale, not one per location (#1549).
+      const locationRows = await db
+        .select({
+          id: warehouseLocations.id,
+          warehouseId: warehouseLocations.warehouseId,
+        })
+        .from(warehouseLocations)
+        .where(
+          and(
+            eq(warehouseLocations.orgId, orgId),
+            inArray(warehouseLocations.id, locationIds)
           )
-        if (!loc)
-          return { kind: "INVALID", code: "SALES_ORDER_LOCATION_NOT_FOUND" }
-        warehouseByLocation[id] = loc.warehouseId
-      }
+        )
+      if (locationRows.length !== locationIds.length)
+        return { kind: "INVALID", code: "SALES_ORDER_LOCATION_NOT_FOUND" }
+      const warehouseByLocation: Record<string, string> = Object.fromEntries(
+        locationRows.map((l) => [l.id, l.warehouseId])
+      )
 
       // Tax first (#1041): the classifier answers before anything is created, so a line whose classification is
       // missing stops the sale instead of being priced at zero. A sale with no tax configuration at all is
@@ -384,7 +502,12 @@ export function createPosSaleService({
 
       // Server price authority (#801): resolve each line from the stored prices and reject conflicts,
       // free-form discounts and client tax rates before anything is created.
-      const pricing = await loadPricingContext(db, orgId, body.lines)
+      const pricing = await loadPricingContext(
+        db,
+        orgId,
+        body.lines,
+        settings?.currency ?? null
+      )
       const resolvedLines: CreatePosSale["lines"] = []
       for (const l of body.lines) {
         const priced = pricePosLine(l, pricing)
@@ -404,41 +527,65 @@ export function createPosSaleService({
           ? (await ensureCardClearingAccount(db, orgId)).accountId
           : (body.paymentAccountId ?? null)
 
-      const ports = createPosSalePorts(services, {
+      const resolved: PosSaleResolvedRequest = {
+        lines: resolvedBody.lines,
+        paymentMethod: body.paymentMethod,
+        taxCodeId: tax.kind === "TAXED" ? tax.taxCodeId : null,
+        paymentAccountId,
+        partyId,
+        isWalkIn: !body.customerId,
+        today: todayIn(settings?.timezone ?? "UTC"),
+        warehouseByLocation,
+      }
+      // Create prices the sale and writes the row; it posts no document. The order, delivery, invoice and
+      // payment are four posting lifecycles, and the create request plus the first of them was already at the
+      // 50-subrequest limit on its own (#1549), so the client drives all four through /advance.
+      const run = await runOneStep(
         actorId,
         orgId,
-        partyId,
-        today: todayIn(settings?.timezone ?? "UTC"),
-        request: {
-          lines: resolvedBody.lines,
-          paymentMethod: body.paymentMethod,
-          taxCodeId: tax.kind === "TAXED" ? tax.taxCodeId : null,
-        },
-        paymentAccountId,
-        warehouseByLocation,
-      })
-      const engine = createPosSaleEngine(
-        createPosSaleStore({
-          db,
-          partyId,
-          createdBy: actorId,
-          taxStatus: posSaleTaxStatus(tax),
-        }),
-        ports
-      )
-      const run: PosSaleRunResult = await engine.run(
-        orgId,
         body.idempotencyKey,
-        posSaleRequestHash(resolvedBody)
+        posSaleRequestHash(resolvedBody),
+        resolved,
+        posSaleTaxStatus(tax),
+        actorId,
+        0
       )
       if (run.kind === "CONFLICT") return { kind: "CONFLICT" }
       const sale = await loadDto(orgId, body.idempotencyKey)
-      sale.isWalkIn = !body.customerId
-      if (run.kind === "COMPLETED") return { kind: "COMPLETED", sale }
-      if (run.kind === "IN_PROGRESS") return { kind: "IN_PROGRESS", sale }
-      if (run.kind === "RETRYABLE")
-        return { kind: "RETRYABLE", sale, code: run.code }
-      return { kind: "COMPENSATED", sale, code: run.code }
+      sale.isWalkIn = resolved.isWalkIn
+      return outcomeOf(run, sale)
+    },
+
+    /**
+     * Run the next step of a sale the cashier's client is driving (#1549). Every step resumes from the request
+     * the sale was priced from, so nothing is re-priced, and a step already done is skipped rather than redone.
+     * An abandoned sale is picked up exactly where it stopped, including one that failed at a step.
+     */
+    async advance(
+      actorId: string,
+      orgId: string,
+      saleId: string
+    ): Promise<PosSaleOutcome> {
+      const [row] = await db
+        .select()
+        .from(posSales)
+        .where(and(eq(posSales.orgId, orgId), eq(posSales.id, saleId)))
+      if (!row) return { kind: "INVALID", code: "POS_SALE_NOT_FOUND" }
+      const resolved = row.resolvedRequest
+      if (!resolved) return { kind: "INVALID", code: "POS_SALE_NOT_FOUND" }
+      const run = await runOneStep(
+        actorId,
+        orgId,
+        row.idempotencyKey,
+        row.requestHash,
+        resolved,
+        row.taxStatus as PosSaleTaxStatus,
+        row.createdBy,
+        1
+      )
+      const sale = await loadDto(orgId, row.idempotencyKey)
+      sale.isWalkIn = resolved.isWalkIn
+      return outcomeOf(run, sale)
     },
   }
 }

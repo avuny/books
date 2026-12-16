@@ -111,6 +111,7 @@ export function ExpenseClaimDetails({
       statusLabel: t("table.status"),
       noteLabel: t("details.note"),
       decidedByLabel: t("details.decidedBy"),
+      approverNameNotShown: t("details.approverNameNotShown"),
       decidedAtLabel: t("details.decidedAt"),
       decisionNoteLabel: t("details.decisionNote"),
       reimbursedAtLabel: t("details.reimbursedAt"),

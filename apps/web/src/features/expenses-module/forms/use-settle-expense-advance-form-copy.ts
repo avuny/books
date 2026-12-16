@@ -1,8 +1,10 @@
 import { useTranslation } from "react-i18next"
 
+import { expensesValidationCopy } from "./expenses-form-validation.js"
+
 import type { SettleExpenseAdvanceFormCopy } from "./settle-expense-advance-form-types.js"
 
-/** Settle form copy (validation messages are English literals in the schema). */
+/** Settle form copy. */
 export function useSettleExpenseAdvanceFormCopy(
   submitLabel: string,
   submittingLabel: string,
@@ -12,6 +14,7 @@ export function useSettleExpenseAdvanceFormCopy(
   const { t } = useTranslation("expenses")
   return {
     title,
+    validation: expensesValidationCopy(t),
     formDescription,
     amount: {
       label: t("advance.settle.amount"),

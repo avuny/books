@@ -62,18 +62,36 @@ export function useInventoryAdjustmentFormCopy(
         placeholder: "0.0000",
       },
       unitCost: {
-        label: t("fields.unitCost", { defaultValue: "Unit cost per base unit (minor units)" }),
-        placeholder: t("fields.unitCostPlaceholder", { defaultValue: "Suggested from the last receipt" }),
+        label: t("fields.unitCost", {
+          defaultValue: "Unit cost per base unit (minor units)",
+        }),
+        placeholder: t("fields.unitCostPlaceholder", {
+          defaultValue: "Suggested from the last receipt",
+        }),
       },
       zeroCostReason: {
         label: t("fields.zeroCostReason", { defaultValue: "Why is it free?" }),
-        placeholder: t("fields.zeroCostReasonPlaceholder", { defaultValue: "Select reason..." }),
+        placeholder: t("fields.zeroCostReasonPlaceholder", {
+          defaultValue: "Select reason...",
+        }),
       },
       zeroCostReasons: [
-        { value: "SAMPLE", label: t("zeroCost.sample", { defaultValue: "Sample" }) },
-        { value: "PROMOTION", label: t("zeroCost.promotion", { defaultValue: "Promotion" }) },
-        { value: "FREE_ISSUE", label: t("zeroCost.freeIssue", { defaultValue: "Free issue" }) },
-        { value: "OTHER", label: t("zeroCost.other", { defaultValue: "Other" }) },
+        {
+          value: "SAMPLE",
+          label: t("zeroCost.sample", { defaultValue: "Sample" }),
+        },
+        {
+          value: "PROMOTION",
+          label: t("zeroCost.promotion", { defaultValue: "Promotion" }),
+        },
+        {
+          value: "FREE_ISSUE",
+          label: t("zeroCost.freeIssue", { defaultValue: "Free issue" }),
+        },
+        {
+          value: "OTHER",
+          label: t("zeroCost.other", { defaultValue: "Other" }),
+        },
       ],
       systemQuantity: t("fields.systemQuantity"),
       systemQuantityLocationTotal: t("fields.systemQuantityLocationTotal"),
@@ -82,6 +100,35 @@ export function useInventoryAdjustmentFormCopy(
       notes: {
         label: t("fields.notes"),
         placeholder: t("fields.notesPlaceholder"),
+      },
+    },
+    calculator: {
+      title: t("calculator.title"),
+      expressionLabel: t("calculator.expressionLabel"),
+      resultLabel: t("calculator.resultLabel"),
+      apply: t("calculator.apply"),
+      cancel: t("calculator.cancel"),
+      clear: t("calculator.clear"),
+      backspace: t("calculator.backspace"),
+      keyLabels: {
+        "+": t("calculator.keys.add"),
+        "-": t("calculator.keys.subtract"),
+        "*": t("calculator.keys.multiply"),
+        "/": t("calculator.keys.divide"),
+        "(": t("calculator.keys.openParenthesis"),
+        ")": t("calculator.keys.closeParenthesis"),
+      },
+      errors: {
+        fallback: t("calculator.errors.fallback"),
+        "empty-expression": t("calculator.errors.emptyExpression"),
+        "invalid-character": t("calculator.errors.invalidCharacter"),
+        "malformed-number": t("calculator.errors.malformedNumber"),
+        "unexpected-token": t("calculator.errors.unexpectedToken"),
+        "missing-operand": t("calculator.errors.missingOperand"),
+        "unbalanced-parenthesis": t("calculator.errors.unbalancedParenthesis"),
+        "divide-by-zero": t("calculator.errors.divideByZero"),
+        "expression-too-long": t("calculator.errors.expressionTooLong"),
+        "number-too-long": t("calculator.errors.numberTooLong"),
       },
     },
     submitDraftLabel: t("create.saveDraft"),

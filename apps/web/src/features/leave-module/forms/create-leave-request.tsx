@@ -13,6 +13,7 @@ import {
 import { formatLeaveDays } from "../lib/leave-days.js"
 import type { LeaveRequestDto } from "../types.js"
 import { useAsyncComboboxCopy } from "../../lib/options/use-async-combobox-copy.js"
+import { useEmployeeOptionsSource } from "../../lib/options/use-employee-options-source.js"
 import { LeaveRequestForm } from "./leave-request-form.js"
 import {
   getCreateLeaveRequestDefaults,
@@ -60,6 +61,8 @@ export function CreateLeaveRequest({ orgId, onSuccess }: CreateLeaveRequestProps
   const copy = useLeaveRequestFormCopy("create")
   const leaveTypeSource = useLeaveTypeOptions(orgId)
   const leaveTypeCombobox = useAsyncComboboxCopy()
+  const employeeSource = useEmployeeOptionsSource(orgId)
+  const employeeCombobox = useAsyncComboboxCopy()
 
   const params = useMemo(() => previewParams(draft), [draft])
   const dayCount = useLeaveDayCountPreview(orgId, params)
@@ -135,6 +138,8 @@ export function CreateLeaveRequest({ orgId, onSuccess }: CreateLeaveRequestProps
       defaultValues={getCreateLeaveRequestDefaults()}
       leaveTypeSource={leaveTypeSource}
       leaveTypeCombobox={leaveTypeCombobox}
+      employeeSource={employeeSource}
+      employeeCombobox={employeeCombobox}
       onSubmit={handleSubmit}
       isPending={createMutation.isPending}
       errorMessage={serverError}

@@ -1,3 +1,4 @@
+import { useMemo } from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useForm } from "react-hook-form"
 
@@ -9,7 +10,7 @@ import {
 } from "@workspace/ui/blocks/form"
 
 import {
-  CreateCorrectionFormSchema,
+  createCorrectionFormSchema,
   type CorrectionFormInput,
   type CorrectionFormValues,
 } from "./attendance-form-schema.js"
@@ -32,8 +33,12 @@ export function CorrectionForm({
   isPending,
   errorMessage,
 }: CorrectionFormProps) {
+  const schema = useMemo(
+    () => createCorrectionFormSchema(copy.validation),
+    [copy.validation]
+  )
   const form = useForm<CorrectionFormInput, unknown, CorrectionFormValues>({
-    resolver: zodResolver(CreateCorrectionFormSchema),
+    resolver: zodResolver(schema),
     defaultValues,
   })
 

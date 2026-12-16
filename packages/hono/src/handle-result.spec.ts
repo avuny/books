@@ -1,4 +1,4 @@
-import { describe, expect, it, vi, beforeEach } from "vitest"
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest"
 import { ClientErrorStatusCode, fail, ok } from "@avuny/utils"
 import { handleResult, mapErrorsToResponses } from "./utils/handleResult.js"
 import { logHttpRequest } from "./create-log.js"
@@ -407,5 +407,99 @@ describe("mapErrorsToResponses", () => {
     expect(responses[400].content["application/json"].example).toEqual({
       message: "First error",
     })
+  })
+})
+
+/**
+ * A code the route's map cannot answer (#1473, #1474).
+ *
+ * The map is declared complete by a cast, so TypeScript cannot see the gap; without this guard the
+ * response is a 500 whose body names a domain code, which is a contract that contradicts itself.
+ */
+describe("handleResult: an unmapped domain code", () => {
+  const json = vi.fn()
+  const c = {
+    json,
+    var: {},
+    req: { path: "/api/inventory-adjustment/confirm/123", method: "POST", url: "http://localhost/x" },
+  } as any
+  // A map that answers one code and not another, which is what a route map looks like when the cast
+  // hides the gap. Keyed by string so the "unmapped" call is an ordinary value, not a cast.
+  const errorMap: Record<string, { statusCode: ClientErrorStatusCode; responseMessage: string }> = {
+    NOT_FOUND: { statusCode: 404, responseMessage: "Resource not found" },
+  }
+  const unmapped = () =>
+    fail({ error: "COST_REQUIRED", msg: "A line that adds stock needs a unit cost" })
+
+  const originalEnv = process.env.NODE_ENV
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    process.env.NODE_ENV = originalEnv
+  })
+
+  afterAll(() => {
+    process.env.NODE_ENV = originalEnv
+  })
+
+  it("throws in a test build, naming the route, the module and the code", () => {
+    process.env.NODE_ENV = "test"
+
+    expect(() =>
+      handleResult({ c, result: unmapped(), errorMap, successStatus: 200, moduleName: "inventory-adjustment" })
+    ).toThrow(/COST_REQUIRED/)
+    expect(() =>
+      handleResult({ c, result: unmapped(), errorMap, successStatus: 200, moduleName: "inventory-adjustment" })
+    ).toThrow(/POST \/api\/inventory-adjustment\/confirm\/123/)
+    expect(() =>
+      handleResult({ c, result: unmapped(), errorMap, successStatus: 200, moduleName: "inventory-adjustment" })
+    ).toThrow(/inventory-adjustment/)
+  })
+
+  it("throws in a development build too", () => {
+    process.env.NODE_ENV = "development"
+
+    expect(() =>
+      handleResult({ c, result: unmapped(), errorMap, successStatus: 200, moduleName: "inventory-adjustment" })
+    ).toThrow(/Unmapped domain error code/)
+  })
+
+  it("does not throw in production: the guard must never fail a live request", () => {
+    process.env.NODE_ENV = "production"
+
+    handleResult({ c, result: unmapped(), errorMap, successStatus: 200, moduleName: "inventory-adjustment" })
+
+    expect(json).toHaveBeenCalledWith(
+      expect.objectContaining({ success: false, code: "COST_REQUIRED" }),
+      500
+    )
+  })
+
+  it("does not throw when the runtime sets no NODE_ENV at all", () => {
+    delete process.env.NODE_ENV
+
+    handleResult({ c, result: unmapped(), errorMap, successStatus: 200, moduleName: "inventory-adjustment" })
+
+    expect(json).toHaveBeenCalledWith(
+      expect.objectContaining({ success: false, code: "COST_REQUIRED" }),
+      500
+    )
+  })
+
+  it("leaves a mapped code alone", () => {
+    process.env.NODE_ENV = "test"
+
+    handleResult({
+      c,
+      result: fail({ error: "NOT_FOUND", msg: "missing" }),
+      errorMap,
+      successStatus: 200,
+      moduleName: "inventory-adjustment",
+    })
+
+    expect(json).toHaveBeenCalledWith(
+      expect.objectContaining({ success: false, code: "NOT_FOUND" }),
+      404
+    )
   })
 })

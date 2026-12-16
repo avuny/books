@@ -73,11 +73,13 @@ describe("import natural key lookups (integration)", () => {
 
     const account = expectOk(
       await owner.api.post<{ id: string }>(`/accounting/organizations/${org.id}/accounts`, {
-        json: { code: "1190", name: "Petty Cash", type: "ASSET" },
+        // 1190 is the default chart's withholding-tax-receivable account, and a new organization
+        // comes out of creation with the chart (#1552); 1990 is free.
+        json: { code: "1990", name: "Petty Cash", type: "ASSET" },
       }),
       201
     )
-    expect((await createAccountingRepository({ db }).findAccountByCode(org.id, " 1190 "))?.id).toBe(account.id)
+    expect((await createAccountingRepository({ db }).findAccountByCode(org.id, " 1990 "))?.id).toBe(account.id)
     expect(await createAccountingRepository({ db }).findAccountByCode(org.id, "9999")).toBeNull()
 
     const term = expectOk(

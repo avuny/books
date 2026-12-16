@@ -31,6 +31,10 @@ export type LeaveRequestFormProps = {
   leaveTypeCombobox: AsyncComboboxCopy
   /** Edit forms: the already-selected leave type, so its name shows before the list loads. */
   leaveTypeInitialOption?: ComboboxOption | null
+  employeeSource: AsyncOptionsSource
+  employeeCombobox: AsyncComboboxCopy
+  /** Edit forms: the already-selected employee, so its name shows before the list loads. */
+  employeeInitialOption?: ComboboxOption | null
   onSubmit: (values: LeaveRequestFormValues) => void
   isPending: boolean
   /** Already localized. Shown in the form-level alert. */
@@ -56,6 +60,9 @@ export function LeaveRequestForm({
   leaveTypeSource,
   leaveTypeCombobox,
   leaveTypeInitialOption,
+  employeeSource,
+  employeeCombobox,
+  employeeInitialOption,
   onSubmit,
   isPending,
   errorMessage,
@@ -102,13 +109,15 @@ export function LeaveRequestForm({
           disabled={isPending}
           placeholder={copy.leaveType.placeholder}
         />
-        <InputField
+        <AsyncComboboxField
           control={form.control}
           name="employeeId"
           copy={copy.employeeId}
-          type="text"
-          autoComplete="off"
+          comboboxCopy={employeeCombobox}
+          source={employeeSource}
+          initialOption={employeeInitialOption}
           disabled={isPending}
+          placeholder={copy.employeeId.placeholder}
         />
         <InputField
           control={form.control}

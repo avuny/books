@@ -8,6 +8,7 @@ import {
 } from "../performance-api.js"
 import type { GoalDto } from "../types.js"
 import { useAsyncComboboxCopy } from "../../lib/options/use-async-combobox-copy.js"
+import { useEmployeeOptionsSource } from "../../lib/options/use-employee-options-source.js"
 import { GoalForm } from "./goal-form.js"
 import {
   getCreateGoalDefaults,
@@ -28,6 +29,8 @@ export function CreateGoal({ orgId, onSuccess }: CreateGoalProps) {
   const copy = useGoalFormCopy("create")
   const cycleSource = useReviewCycleOptions(orgId)
   const cycleCombobox = useAsyncComboboxCopy()
+  const employeeSource = useEmployeeOptionsSource(orgId)
+  const employeeCombobox = useAsyncComboboxCopy()
 
   const handleSubmit = async (values: GoalFormValues) => {
     setServerError(null)
@@ -48,6 +51,8 @@ export function CreateGoal({ orgId, onSuccess }: CreateGoalProps) {
       defaultValues={getCreateGoalDefaults()}
       cycleSource={cycleSource}
       cycleCombobox={cycleCombobox}
+      employeeSource={employeeSource}
+      employeeCombobox={employeeCombobox}
       onSubmit={handleSubmit}
       isPending={createMutation.isPending}
       errorMessage={serverError}

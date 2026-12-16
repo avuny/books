@@ -13,6 +13,16 @@ export function useCampaignFormCopy(
   return {
     title: t(`${mode}.title`),
     description: t(`${mode}.description`),
+    validation: {
+      invalidId: t("validation.invalidId"),
+      nameRequired: t("validation.nameRequired"),
+      nameTooLong: t("validation.nameTooLong"),
+      dateFormat: t("validation.dateFormat"),
+      costDigits: t("validation.costDigits"),
+      currencyCode: t("validation.currencyCode"),
+      endBeforeStart: t("validation.endBeforeStart"),
+      costCurrencyTogether: t("validation.costCurrencyTogether"),
+    },
     owner: {
       label: t("fields.owner.label"),
       placeholder: t("fields.owner.placeholder"),

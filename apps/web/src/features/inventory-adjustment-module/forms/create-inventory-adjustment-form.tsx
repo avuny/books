@@ -3,6 +3,7 @@ import { zodResolver } from "@hookform/resolvers/zod"
 import { useForm, useWatch, type Resolver } from "react-hook-form"
 import { CreateInventoryAdjustmentSchema } from "@avuny/contracts"
 import {
+  CalculatorField,
   FormShell,
   InputField,
   LineItems,
@@ -407,11 +408,12 @@ export function CreateInventoryAdjustmentForm({
                 )}
 
                 <div className="sm:col-span-3">
-                  <InputField
+                  <CalculatorField
                     control={form.control}
                     name={`lines.${index}.countedQuantity` as const}
                     copy={copy.fields.countedQuantity}
-                    type="number"
+                    calculatorCopy={copy.calculator}
+                    inputMode="decimal"
                     disabled={disabled}
                   />
                 </div>

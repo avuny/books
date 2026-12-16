@@ -89,19 +89,27 @@ test.describe("accounts import update mode (real browser, real API, real databas
         fill(t("import.run.created"), { count: mode === "UPSERT" ? 1 : 0 })
       )
 
-      const res = await request.get(`${url}?limit=100`, { headers })
-      expect(res.ok(), await res.text()).toBe(true)
-      const body = (await res.json()) as {
-        data: AccountRow[] | { items: AccountRow[] }
+      // A new organization comes out of creation with the default chart of accounts (#1552), so the
+      // chart no longer fits one page and the codes created here sort after the seeded ones. Look
+      // each row up by code instead of paging the whole list.
+      const findByCode = async (code: string) => {
+        const res = await request.get(`${url}?search=${encodeURIComponent(code)}`, {
+          headers,
+        })
+        expect(res.ok(), await res.text()).toBe(true)
+        const body = (await res.json()) as {
+          data: AccountRow[] | { items: AccountRow[] }
+        }
+        const rows = Array.isArray(body.data) ? body.data : body.data.items
+        return rows.find((x) => x.code === code)
       }
-      const accounts = Array.isArray(body.data) ? body.data : body.data.items
-      const rowA = accounts.find((x) => x.code === a.code)
+      const rowA = await findByCode(a.code)
       expect(rowA?.name).toBe(`E2E Renamed Acc ${id}`)
       expect(rowA?.description).toBe(a.description)
-      const rowB = accounts.find((x) => x.code === b.code)
+      const rowB = await findByCode(b.code)
       expect(rowB?.name).toBe(b.name)
       expect(rowB?.description).toBe(`New Desc B ${id}`)
-      const created = accounts.find((x) => x.code === ghost.code)
+      const created = await findByCode(ghost.code)
       if (mode === "UPSERT")
         expect(created?.description).toBe(`Ghost Desc ${id}`)
       else expect(created).toBeUndefined()

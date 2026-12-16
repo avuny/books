@@ -1,7 +1,12 @@
+import { useTranslation } from "react-i18next"
+
 import { Checkbox } from "@workspace/ui/components/checkbox"
+import { modeAccessState, setModeAccess } from "@avuny/contracts"
+import type { PermissionStatement } from "@avuny/contracts"
 import { Skeleton } from "@workspace/ui/components/skeleton"
 import { cn } from "@workspace/ui/lib/utils"
 
+import { groupRowsByApplication } from "../lib/group-mode-rows"
 import {
   countHiddenStatements,
   getGroupSelectionState,
@@ -11,6 +16,7 @@ import {
 } from "../lib"
 import type { PermissionGroup, PermissionStatementDto } from "../types"
 import type {
+  RoleModeRowOption,
   RolePermissionsFieldCopy,
   RolePermissionsOptions,
 } from "./role-form-types"
@@ -37,6 +43,8 @@ export function RolePermissionsField({
   errorMessage,
   className,
 }: RolePermissionsFieldProps) {
+  const { i18n } = useTranslation()
+  const locale = i18n.language.startsWith("ar") ? "ar" : "en"
   const { groups, isLoading, getResourceLabel, getActionLabel } = options
   const hiddenCount = isLoading ? 0 : countHiddenStatements(value, groups)
 
@@ -65,7 +73,12 @@ export function RolePermissionsField({
           {copy.empty}
         </p>
       ) : (
-        <div className="grid max-h-72 gap-3 overflow-y-auto pe-1">
+        // No inner scroll: the dialog already scrolls (`RoleDialog` sets max-h-[90dvh]
+        // overflow-y-auto), and a capped list inside a scrolling dialog clipped the last
+        // permission group mid-row at the point the Mode Access section begins. In the
+        // captures that read as the new section overlapping the Members card, and on a
+        // 390px screen it hid that group entirely.
+        <div className="grid gap-3">
           {groups.map((group) => (
             <PermissionGroupCard
               key={group.resource}
@@ -79,6 +92,17 @@ export function RolePermissionsField({
           ))}
         </div>
       )}
+
+      <ModeAccessRows
+        copy={copy}
+        locale={locale}
+        rows={options.modes}
+        modeSource={options.modeSource}
+        isLoading={options.modesLoading}
+        value={value}
+        onChange={onChange}
+        disabled={disabled}
+      />
 
       {hiddenCount > 0 ? (
         <p className="text-xs text-muted-foreground">
@@ -145,6 +169,153 @@ function PermissionGroupCard({
           </label>
         ))}
       </div>
+    </div>
+  )
+}
+
+/**
+ * What the row's select shows for a computed state.
+ *
+ * A wildcard state has no scoped statement of its own, so the control shows the effect the server
+ * will apply rather than the absence that produced it: `wildcard-deny` reads as Deny, and the Allow
+ * option is disabled beside it with the reason, because offering a choice the server ignores is the
+ * silent no-op this section exists to avoid.
+ */
+export function displayState(state: string): "inherit" | "allow" | "deny" {
+  if (state === "deny" || state === "wildcard-deny") return "deny"
+  if (state === "allow" || state === "wildcard-allow") return "allow"
+  return "inherit"
+}
+
+
+interface ModeAccessRowsProps {
+  copy: RolePermissionsFieldCopy
+  rows: RoleModeRowOption[]
+  /** The interface language, for the application names stored in both locales. */
+  locale: "en" | "ar"
+  modeSource: "catalog" | "fallback" | null
+  isLoading: boolean
+  value: PermissionStatementDto[]
+  onChange: (value: PermissionStatementDto[]) => void
+  disabled: boolean
+}
+
+/**
+ * Mode Access (#735 step b, SPEC 4.6): one row per mode the organization owns.
+ *
+ * Three states, and "Inherit" is a real choice rather than a blank: the absence of a statement
+ * means another role may still open the mode, so the row says so instead of implying a denial.
+ * A retired mode is shown and disabled rather than dropped — a stored grant on it stays valid, and
+ * a picker that hid it would strip that grant on the next save.
+ *
+ * The two "not a list" states are kept apart on purpose: an organization with no application
+ * assigned really has no modes, while a failed catalog read is showing this build's registry and
+ * must say so, because an editor that read a failure as "no modes" would strip grants on save.
+ */
+function ModeAccessRows({
+  copy,
+  locale,
+  rows,
+  modeSource,
+  isLoading,
+  value,
+  onChange,
+  disabled,
+}: ModeAccessRowsProps) {
+  if (isLoading) return null
+
+  // The editor's statements arrive as the API's DTO, whose `resource` and `action` are plain
+  // strings; the shared helpers take the typed statement. Narrowing once here keeps every call
+  // below honest instead of casting each result.
+  const asStatements = (list: PermissionStatementDto[]): PermissionStatement[] =>
+    list.map((s) => ({
+      effect: s.effect,
+      resource: s.resource as PermissionStatement["resource"],
+      action: s.action as PermissionStatement["action"],
+      resourceId: s.resourceId,
+    }))
+
+  const choose = (modeId: string, raw: string) => {
+    const choice = raw === "allow" || raw === "deny" ? raw : "inherit"
+    onChange(setModeAccess(asStatements(value), modeId, choice))
+  }
+
+  const shownState = (modeId: string) => modeAccessState(asStatements(value), modeId)
+
+  return (
+    <div
+      className="grid gap-2 rounded-lg border border-border p-3"
+      data-testid="role-mode-access"
+    >
+      <div className="grid gap-1">
+        <p className="text-sm font-medium text-foreground">{copy.modes.label}</p>
+        <p className="text-xs text-muted-foreground">{copy.modes.description}</p>
+      </div>
+
+      {modeSource === "fallback" ? (
+        <p role="status" className="rounded-md bg-muted p-2 text-xs text-muted-foreground">
+          {copy.modes.fallback}
+        </p>
+      ) : null}
+
+      {rows.length === 0 ? (
+        <p className="rounded-lg border border-dashed border-border p-4 text-center text-sm text-muted-foreground">
+          {copy.modes.empty}
+        </p>
+      ) : (
+        <ul className="grid gap-2">
+          {groupRowsByApplication(rows, locale).map((group) => (
+            <li key={group.applicationKey} className="grid gap-2">
+              {group.label ? (
+                <p
+                  className="text-xs font-medium text-muted-foreground"
+                  data-testid="role-mode-application"
+                >
+                  {group.label}
+                </p>
+              ) : null}
+              <ul className="grid gap-2">
+                {group.rows.map((row) => (
+            <li
+              key={row.id}
+              className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-card p-2"
+            >
+              <span className="text-sm text-foreground">
+                {row.label}
+                {row.retired ? (
+                  <span className="ms-2 text-xs text-muted-foreground">
+                    {copy.modes.retired}
+                  </span>
+                ) : null}
+              </span>
+              {shownState(row.id) === "wildcard-deny" ? (
+                <p className="basis-full text-xs text-muted-foreground">
+                  {copy.modes.wildcardDeny}
+                </p>
+              ) : null}
+              <select
+                className="h-8 rounded-md border border-input bg-background px-2 text-sm"
+                aria-label={row.label}
+                value={displayState(shownState(row.id))}
+                disabled={disabled || row.retired}
+                onChange={(e) => choose(row.id, e.target.value)}
+              >
+                <option value="inherit">{copy.modes.state.inherit}</option>
+                <option
+                  value="allow"
+                  disabled={shownState(row.id) === "wildcard-deny"}
+                >
+                  {copy.modes.state.allow}
+                </option>
+                <option value="deny">{copy.modes.state.deny}</option>
+              </select>
+            </li>
+                ))}
+              </ul>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   )
 }

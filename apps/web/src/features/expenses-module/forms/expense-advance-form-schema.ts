@@ -10,6 +10,8 @@ import {
 import { z } from "zod"
 
 import { currencyDigits, fromMinorUnits, toMinorUnits } from "../lib/index.js"
+import type { ExpensesFormValidationStrings } from "./expenses-form-validation.js"
+
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -21,7 +23,10 @@ const DECIMAL_PATTERN = /^\d+(\.\d+)?$/
  * builder converts it to a minor-unit string and re-validates against
  * the contract schema (sales-order payload pattern).
  */
-export const expenseAdvanceFormSchema = z
+export const createExpenseAdvanceFormSchema = (
+  validation: ExpensesFormValidationStrings,
+) =>
+  z
   .object({
     employeeId: z.string(),
     amount: z.string(),
@@ -32,14 +37,14 @@ export const expenseAdvanceFormSchema = z
     if (!UUID_PATTERN.test(values.employeeId)) {
       ctx.addIssue({
         code: "custom",
-        message: "Employee is required",
+        message: validation.employeeRequired,
         path: ["employeeId"],
       })
     }
     if (!CURRENCY_PATTERN.test(values.currency)) {
       ctx.addIssue({
         code: "custom",
-        message: "Currency must be a 3-letter code",
+        message: validation.currencyCode,
         path: ["currency"],
       })
     }
@@ -47,7 +52,7 @@ export const expenseAdvanceFormSchema = z
     if (!DECIMAL_PATTERN.test(values.amount.trim())) {
       ctx.addIssue({
         code: "custom",
-        message: "Amount must be a number",
+        message: validation.amountNumber,
         path: ["amount"],
       })
     } else {
@@ -56,7 +61,7 @@ export const expenseAdvanceFormSchema = z
       if (fraction.length > digits || minor === null || BigInt(minor) <= 0n) {
         ctx.addIssue({
           code: "custom",
-          message: "Amount must be greater than zero",
+          message: validation.amountPositive,
           path: ["amount"],
         })
       }
@@ -67,13 +72,15 @@ export const expenseAdvanceFormSchema = z
     ) {
       ctx.addIssue({
         code: "custom",
-        message: `Purpose must be ${EXPENSE_PURPOSE_MIN_LENGTH}–${EXPENSE_PURPOSE_MAX_LENGTH} characters`,
+        message: validation.purposeLength,
         path: ["purpose"],
       })
     }
   })
 
-export type ExpenseAdvanceFormValues = z.infer<typeof expenseAdvanceFormSchema>
+export type ExpenseAdvanceFormValues = z.infer<
+  ReturnType<typeof createExpenseAdvanceFormSchema>
+>
 
 export function getCreateExpenseAdvanceDefaults(): ExpenseAdvanceFormValues {
   return { employeeId: "", amount: "", currency: "USD", purpose: "" }

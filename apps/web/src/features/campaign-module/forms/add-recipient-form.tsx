@@ -1,4 +1,4 @@
-import { useEffect } from "react"
+import { useEffect, useMemo } from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useForm, useWatch } from "react-hook-form"
 import { z } from "@avuny/zod"
@@ -17,6 +17,8 @@ import type { FieldCopy } from "@workspace/ui/blocks/types"
 export type AddRecipientFormCopy = {
   title: string
   description: string
+  /** Already-translated validation messages; the form builds its schema from these. */
+  validation: { invalidId: string }
   kind: FieldCopy & {
     options: { value: AddRecipientKind; label: string }[]
   }
@@ -30,12 +32,18 @@ export type AddRecipientFormCopy = {
 
 export type AddRecipientKind = "lead" | "party"
 
-export const AddRecipientFormSchema = z.object({
-  kind: z.enum(["lead", "party"]),
-  addresseeId: z.string().uuid(),
-})
+export function createAddRecipientFormSchema(validation: {
+  invalidId: string
+}) {
+  return z.object({
+    kind: z.enum(["lead", "party"]),
+    addresseeId: z.string().uuid(validation.invalidId),
+  })
+}
 
-export type AddRecipientFormValues = z.infer<typeof AddRecipientFormSchema>
+export type AddRecipientFormValues = z.infer<
+  ReturnType<typeof createAddRecipientFormSchema>
+>
 
 export type AddRecipientFormProps = {
   copy: AddRecipientFormCopy
@@ -58,8 +66,12 @@ export function AddRecipientForm({
   isPending,
   errorMessage,
 }: AddRecipientFormProps) {
+  const schema = useMemo(
+    () => createAddRecipientFormSchema(copy.validation),
+    [copy.validation]
+  )
   const form = useForm<AddRecipientFormValues>({
-    resolver: zodResolver(AddRecipientFormSchema),
+    resolver: zodResolver(schema),
     defaultValues: { kind: "lead", addresseeId: "" },
   })
 

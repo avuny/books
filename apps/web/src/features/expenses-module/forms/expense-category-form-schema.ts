@@ -14,6 +14,8 @@ import {
 import { z } from "zod"
 
 import { fromMinorUnits, toMinorUnits } from "../lib/index.js"
+import type { ExpensesFormValidationStrings } from "./expenses-form-validation.js"
+
 
 const DECIMAL_PATTERN = /^\d+(\.\d+)?$/
 
@@ -24,7 +26,10 @@ const DECIMAL_PATTERN = /^\d+(\.\d+)?$/
  * it to a minor-unit string and re-validates against the contract
  * schema (sales-order payload pattern).
  */
-export const expenseCategoryFormSchema = z
+export const createExpenseCategoryFormSchema = (
+  validation: ExpensesFormValidationStrings,
+) =>
+  z
   .object({
     code: z.string(),
     nameEn: z.string(),
@@ -44,7 +49,7 @@ export const expenseCategoryFormSchema = z
     ) {
       ctx.addIssue({
         code: "custom",
-        message: `Code must be ${EXPENSE_CATEGORY_CODE_MIN_LENGTH}–${EXPENSE_CATEGORY_CODE_MAX_LENGTH} characters`,
+        message: validation.codeLength,
         path: ["code"],
       })
     }
@@ -55,7 +60,7 @@ export const expenseCategoryFormSchema = z
       ) {
         ctx.addIssue({
           code: "custom",
-          message: `Name must be ${EXPENSE_NAME_MIN_LENGTH}–${EXPENSE_NAME_MAX_LENGTH} characters`,
+          message: validation.nameLength,
           path: [field],
         })
       }
@@ -67,7 +72,7 @@ export const expenseCategoryFormSchema = z
       ) {
         ctx.addIssue({
           code: "custom",
-          message: `Description must be at most ${EXPENSE_DESCRIPTION_MAX_LENGTH} characters`,
+          message: validation.descriptionTooLong,
           path: [field],
         })
       }
@@ -78,7 +83,7 @@ export const expenseCategoryFormSchema = z
     ) {
       ctx.addIssue({
         code: "custom",
-        message: `Mapping key must be at most ${EXPENSE_MAPPING_KEY_MAX_LENGTH} characters`,
+        message: validation.mappingKeyTooLong,
         path: ["expenseMappingKey"],
       })
     }
@@ -95,7 +100,7 @@ export const expenseCategoryFormSchema = z
       ) {
         ctx.addIssue({
           code: "custom",
-          message: "Threshold must be a number greater than zero",
+          message: validation.thresholdPositive,
           path: ["approvalThreshold"],
         })
       }
@@ -103,7 +108,7 @@ export const expenseCategoryFormSchema = z
   })
 
 export type ExpenseCategoryFormValues = z.infer<
-  typeof expenseCategoryFormSchema
+  ReturnType<typeof createExpenseCategoryFormSchema>
 >
 
 export function getCreateExpenseCategoryDefaults(): ExpenseCategoryFormValues {

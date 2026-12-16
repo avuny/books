@@ -217,6 +217,10 @@ export const JournalEntryLineDtoSchema = z.object({
   id,
   lineNo: z.number().int(),
   accountId: id,
+  /** The account's code and name beside its id (#1151): the read-only journals screen names
+   * accounts while the accounting module is off, when the accounts endpoints are gated. */
+  accountCode: z.string(),
+  accountName: z.string(),
   description: z.string().nullable(),
   debit: z.string(),
   credit: z.string(),

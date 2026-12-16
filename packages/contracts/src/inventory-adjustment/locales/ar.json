@@ -174,5 +174,34 @@
     "showing": "عرض {from} إلى {to} من أصل {total} تسوية",
     "pageOf": "الصفحة {page} من {pageCount}",
     "goTo": "الانتقال إلى الصفحة {page}"
+  },
+  "calculator": {
+    "title": "الحاسبة",
+    "expressionLabel": "التعبير",
+    "resultLabel": "النتيجة",
+    "apply": "تطبيق",
+    "cancel": "إلغاء",
+    "clear": "مسح",
+    "backspace": "حذف",
+    "keys": {
+      "add": "زائد",
+      "subtract": "ناقص",
+      "multiply": "ضرب",
+      "divide": "قسمة",
+      "openParenthesis": "قوس فتح",
+      "closeParenthesis": "قوس إغلاق"
+    },
+    "errors": {
+      "fallback": "لا يمكن حساب هذا التعبير",
+      "emptyExpression": "أدخل كمية لحسابها",
+      "invalidCharacter": "يُسمح بالأرقام و + - * / والأقواس فقط",
+      "malformedNumber": "هذا الرقم غير مكتوب بشكل صحيح",
+      "unexpectedToken": "هذا التعبير غير مكتمل",
+      "missingOperand": "رقم مفقود هنا",
+      "unbalancedParenthesis": "قوس غير مغلق",
+      "divideByZero": "لا يمكن القسمة على صفر",
+      "expressionTooLong": "هذا التعبير طويل جدًا",
+      "numberTooLong": "هذا الرقم طويل جدًا"
+    }
   }
 }

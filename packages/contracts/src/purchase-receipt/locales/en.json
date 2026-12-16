@@ -22,7 +22,8 @@
     "PURCHASE_RECEIPT_PROJECTION_CONFLICT": "Stock quantities changed while posting. Please try again",
     "PURCHASE_RECEIPT_HAS_RETURNS": "The receipt has a posted return to the supplier. Reverse the return first",
     "PURCHASE_RECEIPT_ALREADY_BILLED": "The receipt has a posted supplier bill. Reverse the bill first",
-    "PURCHASE_RECEIPT_NUMBER_TAKEN": "Could not allocate a receipt number. Please try again"
+    "PURCHASE_RECEIPT_NUMBER_TAKEN": "Could not allocate a receipt number. Please try again",
+    "PURCHASE_RECEIPT_ACCOUNTS_NOT_CONFIGURED": "The organization's chart of accounts is not set up, so the receipt cannot post to accounting. Set up the accounts and post again"
   },
   "labels": {
     "status": {

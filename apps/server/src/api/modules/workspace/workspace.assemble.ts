@@ -1,7 +1,10 @@
 import {
   APP_MODULE_CATALOG,
   APP_WIDGET_CATALOG,
+  DASHBOARD_WIDGETS,
   MODULE_LIST,
+  PRODUCT_MODULES,
+  SYSTEM_PLANS,
   type AppModuleCatalogEntry,
   type AppWidgetCatalogEntry,
 } from "@avuny/contracts"
@@ -59,6 +62,8 @@ export interface ModuleRow {
 export interface WidgetRow {
   versionModeId: string
   widgetKey: string
+  /** Stored layout size; validated against the catalog's supported sizes on read. */
+  size: string
   sortOrder: number
 }
 
@@ -70,8 +75,10 @@ export interface AssembleWorkspaceInput {
   widgets: WidgetRow[]
   /** Module state from the entitlement snapshot; a missing key is treated as not entitled. */
   moduleStates: Partial<Record<ProductModuleKey, ModuleState>>
-  /** Feature state from the same snapshot, which is what a widget's requiredFeatures are checked against. */
+  /** Feature state from the same snapshot, which requiredFeatures are checked against. */
   featureStates?: Record<string, FeatureState>
+  /** Readiness is per platform: a destination not ready on mobile must not resolve there. */
+  platform?: "web" | "mobile"
   lang: "en" | "ar"
   moduleCatalog?: readonly AppModuleCatalogEntry[]
   widgetCatalog?: readonly AppWidgetCatalogEntry[]
@@ -111,6 +118,35 @@ const featuresEntitled = (
   features: readonly string[] | undefined,
   states: Record<string, FeatureState>
 ) => (features ?? []).every((key) => states[key] === "enabled")
+
+/** The cheapest public system plan that includes a module, for the upgrade prompt. */
+const planIncluding = (module: ProductModuleKey): string | undefined =>
+  [...SYSTEM_PLANS]
+    .filter(
+      (plan) =>
+        plan.isPublic &&
+        (plan.modules as readonly ProductModuleKey[]).includes(module)
+    )
+    .sort((a, b) => a.tier - b.tier)[0]?.name
+
+/**
+ * A destination the plan excludes is shown locked only when every product module it needs is
+ * either enabled or locked-and-shown-locked, mirroring the navigation resolver: the member sees
+ * the suite exists, and the signpost names the first locked module and the plan that opens it.
+ * Any other state (off, frozen, missing) hides it outright.
+ */
+const lockedState = (
+  products: readonly ProductModuleKey[],
+  states: Partial<Record<ProductModuleKey, ModuleState>>
+): { module: string; plan?: string } | undefined => {
+  const locked = products.filter((key) => states[key] !== "enabled")
+  if (locked.length === 0) return undefined
+  if (!locked.every((key) => states[key] === "locked" && PRODUCT_MODULES[key]?.showLocked))
+    return undefined
+  const module = locked[0]!
+  const plan = planIncluding(module)
+  return { module, ...(plan ? { plan } : {}) }
+}
 
 export function assembleAssignedApplications(
   input: AssembleWorkspaceInput
@@ -160,14 +196,30 @@ export function assembleAssignedApplications(
                 // module at all. That is not "no entitlement requirement", it is a catalog that has
                 // not caught up, and `[].every(...)` would otherwise read as entitled for everyone.
                 const products = entry ? productsOf(entry) : []
-                const catalogReady = Boolean(entry) && products.length > 0
+                // Readiness is the catalog's own word: a retired entry, or one not ready on this
+                // platform, does not resolve however the version composes it (SPEC section 8).
+                const catalogReady =
+                  Boolean(entry) &&
+                  products.length > 0 &&
+                  entry!.status !== "retired" &&
+                  entry!.ready[input.platform ?? "web"]
+                const featuresOk =
+                  entry !== undefined &&
+                  featuresEntitled(entry.requiredFeatures, input.featureStates ?? {})
+                const entitled =
+                  catalogReady && featuresOk && moduleEntitled(products, input.moduleStates)
+                const locked =
+                  catalogReady && featuresOk && !entitled
+                    ? lockedState(products, input.moduleStates)
+                    : undefined
                 return {
                   key: row.moduleKey,
                   label: entry ? label(entry.label.en, entry.label.ar) : row.moduleKey,
                   route: entry?.route ?? "",
                   permissionKeys: [...(entry?.permissionKeys ?? [])],
                   catalogReady,
-                  entitled: catalogReady && moduleEntitled(products, input.moduleStates),
+                  entitled,
+                  ...(locked ? { locked } : {}),
                 }
               })
               // A module the catalog retired has no route to open, so it is not a destination.
@@ -180,8 +232,24 @@ export function assembleAssignedApplications(
           .sort(bySortOrder)
           .map((row) => {
             const entry = widgetCatalog.get(row.widgetKey)
+            // Product entitlement joins the dashboard registry — the same product + requires
+            // the data endpoint enforces — so the layout never lists a widget whose endpoint
+            // would refuse it. The catalog key is `dashboard.<id>`.
+            const spec = DASHBOARD_WIDGETS.find(
+              (widget) =>
+                `dashboard.${widget.id.replaceAll("_", "-")}` === row.widgetKey
+            )
+            const products = spec ? [spec.product, ...(spec.requires ?? [])] : []
             return {
               key: row.widgetKey,
+              label: entry ? label(entry.label.en, entry.label.ar) : row.widgetKey,
+              description: entry ? label(entry.description.en, entry.description.ar) : "",
+              // Never emit a size the catalog does not support: a stale or junk stored size
+              // falls back to the catalog's first supported size.
+              size:
+                entry && (entry.sizes as readonly string[]).includes(row.size)
+                  ? (row.size as (typeof entry.sizes)[number])
+                  : (entry?.sizes[0] ?? "third"),
               handler: entry?.handler ?? "",
               position: row.sortOrder,
               access: {
@@ -189,9 +257,14 @@ export function assembleAssignedApplications(
                 keys: [...(entry?.access.keys ?? [])],
                 extra: [...(entry?.access.extra ?? [])],
               },
-              catalogReady: Boolean(entry),
+              catalogReady:
+                Boolean(entry) &&
+                Boolean(spec) &&
+                entry!.status !== "retired" &&
+                entry!.ready[input.platform ?? "web"],
               entitled: entry
-                ? featuresEntitled(entry.requiredFeatures, input.featureStates ?? {})
+                ? featuresEntitled(entry.requiredFeatures, input.featureStates ?? {}) &&
+                  moduleEntitled(products, input.moduleStates)
                 : false,
             }
           })
@@ -201,6 +274,7 @@ export function assembleAssignedApplications(
           modeId: mode.modeId,
           label: label(mode.labelEn, mode.labelAr),
           isDefault: mode.isDefault,
+          sortOrder: mode.sortOrder,
           sections,
           widgets,
         }

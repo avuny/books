@@ -56,6 +56,8 @@ export function createOrganizationModeCatalogSource({
       const assignments = await db
         .select({
           applicationKey: businessApplications.key,
+          applicationLabelEn: businessApplications.labelEn,
+          applicationLabelAr: businessApplications.labelAr,
           versionId: organizationBusinessApplications.pinnedVersionId,
           versionNumber: businessApplicationVersions.versionNumber,
           isPrimary: organizationBusinessApplications.isPrimary,
@@ -105,6 +107,8 @@ export function createOrganizationModeCatalogSource({
 
       const applications = assignments.map((assignment) => ({
           applicationKey: assignment.applicationKey,
+          labelEn: assignment.applicationLabelEn,
+          labelAr: assignment.applicationLabelAr,
           versionId: assignment.versionId,
           versionNumber: assignment.versionNumber,
           isPrimary: assignment.isPrimary,

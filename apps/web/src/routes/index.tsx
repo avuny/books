@@ -1,6 +1,7 @@
-import { createFileRoute } from "@tanstack/react-router"
+import { createFileRoute, useNavigate } from "@tanstack/react-router"
 import { useTranslation } from "react-i18next"
 
+import { Button } from "@workspace/ui/components/button"
 import { Navbar } from "@workspace/ui/blocks/layout/navbar"
 import ModeSwitcherBtn from "@workspace/ui/blocks/buttons/mode-switcher-btn"
 import { UserButtonContainer } from "@/components/buttons/user-button"
@@ -18,6 +19,7 @@ function Index() {
   const { t } = useTranslation("common")
 
   const { data, isLoading } = useAuthenticatedHandler()
+  const navigate = useNavigate()
 
   return (
     <>
@@ -38,15 +40,27 @@ function Index() {
         }
       />
 
-      <div className="flex min-h-svh p-6">
-        <div className="flex max-w-md min-w-0 flex-col gap-4 text-sm leading-loose">
-          <h1>{t("msgs.confirmDeleteDescription")}</h1>
-
-          <div className="font-mono text-xs text-muted-foreground">
-            (Press <kbd>d</kbd> to toggle dark mode)
+      <main className="flex min-h-svh items-center justify-center p-6">
+        <div className="flex max-w-xl flex-col items-start gap-6">
+          <h1 className="text-4xl font-semibold tracking-tight">
+            {t("landing.title")}
+          </h1>
+          <p className="text-base leading-relaxed text-muted-foreground">
+            {t("landing.subtitle")}
+          </p>
+          <div className="flex flex-wrap gap-3">
+            <Button onClick={() => void navigate({ to: "/auth/sign-in" })}>
+              {t("landing.signIn")}
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() => void navigate({ to: "/auth/sign-up" })}
+            >
+              {t("landing.signUp")}
+            </Button>
           </div>
         </div>
-      </div>
+      </main>
     </>
   )
 }

@@ -20,6 +20,9 @@ import {
   usePostPaymentMutation,
   useReversePaymentMutation,
 } from "../customer-payment-api"
+import { InvoicePaymentDialog } from "../dialog"
+import { InvoicePickerDialog } from "../../sales-invoice-module/list/invoice-picker-dialog"
+import type { SalesInvoiceDto } from "../../sales-invoice-module/types"
 import type { CustomerPaymentDto } from "../types"
 
 type Props = { orgId: string }
@@ -34,6 +37,8 @@ export function CustomerPaymentList({ orgId }: Props) {
   const [reversing, setReversing] = useState<CustomerPaymentDto | null>(null)
   const [reason, setReason] = useState("")
   const [error, setError] = useState<string | null>(null)
+  const [picking, setPicking] = useState(false)
+  const [creatingFor, setCreatingFor] = useState<SalesInvoiceDto | null>(null)
 
   const run = async (fn: () => Promise<unknown>) => {
     setError(null)
@@ -56,15 +61,18 @@ export function CustomerPaymentList({ orgId }: Props) {
 
   return (
     <div className="flex flex-col gap-4 p-6">
-      <div>
-        <h1 className="text-xl font-semibold">{t("ui.title")}</h1>
-        <p className="text-sm text-muted-foreground">{t("ui.description")}</p>
+      <div className="flex items-start justify-between gap-2">
+        <div>
+          <h1 className="text-xl font-semibold">{t("ui.title")}</h1>
+          <p className="text-sm text-muted-foreground">{t("ui.description")}</p>
+        </div>
+        {abilities.canCreatePayment && abilities.canPostPayment ? (
+          <Button onClick={() => setPicking(true)}>{t("ui.dialog.open")}</Button>
+        ) : null}
       </div>
       {error && !reversing ? <p className="text-sm text-destructive">{error}</p> : null}
       {isLoading ? (
         <p className="text-sm text-muted-foreground">…</p>
-      ) : payments.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{t("ui.none")}</p>
       ) : (
         <div className="overflow-x-auto rounded-md border">
           <table className="w-full text-sm">
@@ -76,6 +84,11 @@ export function CustomerPaymentList({ orgId }: Props) {
               </tr>
             </thead>
             <tbody>
+              {payments.length === 0 ? (
+                <tr className="border-t">
+                  <td colSpan={8} className="px-3 py-6 text-center text-muted-foreground">{t("ui.none")}</td>
+                </tr>
+              ) : null}
               {payments.map((p) => (
                 <tr key={p.id} className="border-t">
                   <td className="px-3 py-2 font-medium">{p.number}</td>
@@ -108,6 +121,23 @@ export function CustomerPaymentList({ orgId }: Props) {
           </table>
         </div>
       )}
+      {picking ? (
+        <InvoicePickerDialog
+          orgId={orgId}
+          title={t("ui.pick.title")}
+          description={t("ui.pick.description")}
+          noneLabel={t("ui.pick.none")}
+          cancelLabel={t("ui.cancel")}
+          onClose={() => setPicking(false)}
+          onPick={(invoice) => {
+            setPicking(false)
+            setCreatingFor(invoice)
+          }}
+        />
+      ) : null}
+      {creatingFor ? (
+        <InvoicePaymentDialog orgId={orgId} invoice={creatingFor} onClose={() => setCreatingFor(null)} />
+      ) : null}
       <Dialog open={Boolean(reversing)} onOpenChange={(o) => !o && setReversing(null)}>
         <DialogContent>
           <DialogHeader>

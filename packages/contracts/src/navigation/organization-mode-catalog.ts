@@ -29,6 +29,14 @@ export interface OrganizationModeCatalogMode {
 
 export interface OrganizationModeCatalogApplication {
   applicationKey: string
+  /**
+   * The application's own stored name, both locales. The role editor shows it above a group of rows
+   * when the organization has more than one application: two applications can each offer a mode
+   * whose label reads the same, and without the application's name the editor cannot tell them
+   * apart (#735 item 9).
+   */
+  labelEn?: string
+  labelAr?: string
   versionId: string
   /** The published version number, when the caller has it. */
   versionNumber?: number | null
@@ -39,6 +47,9 @@ export interface OrganizationModeCatalogApplication {
 /** One offerable mode, with the application and version that carry it. */
 export interface OrganizationModeCatalogEntry {
   applicationKey: string
+  /** The application's stored name, both locales; undefined when the caller did not read it. */
+  applicationLabelEn?: string
+  applicationLabelAr?: string
   versionId: string
   versionNumber: number | null
   /** True for the application the catalog treats as primary, including the derived one. */
@@ -108,6 +119,8 @@ export function resolveOrganizationModeCatalog(
       seen.add(mode.modeId)
       catalog.push({
         applicationKey: application.applicationKey,
+        applicationLabelEn: application.labelEn,
+        applicationLabelAr: application.labelAr,
         versionId: application.versionId,
         versionNumber: application.versionNumber ?? null,
         isPrimary: applicationIndex === 0,

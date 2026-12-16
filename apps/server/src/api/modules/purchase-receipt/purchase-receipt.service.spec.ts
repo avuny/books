@@ -97,6 +97,7 @@ describe("PurchaseReceiptService", () => {
   let reversedJournals: string[]
   let layerUsed: boolean
   let failMovement: boolean
+  let journalFailure: string | null
   let batchTracked: boolean
   let resolveInputs: { expiresOn?: string | null }[]
 
@@ -133,6 +134,7 @@ describe("PurchaseReceiptService", () => {
       accounting: {
         async postBusinessEvent(_a, _o, event) {
           journals.push(event)
+          if (journalFailure) return { success: false, error: journalFailure, msg: "no mapping" } as any
           return { success: true, data: { id: `je-${journals.length}` } } as any
         },
         async reverseJournalEntry(_a, _o, id) {
@@ -169,7 +171,7 @@ describe("PurchaseReceiptService", () => {
     orders = new InMemoryPurchaseOrderRepository()
     receipts = new InMemoryReceiptRepository()
     projection = new FakeProjection()
-    movements = []; reversedMovements = []; layers = []; journals = []; reversedJournals = []
+    movements = []; reversedMovements = []; layers = []; journals = []; reversedJournals = []; journalFailure = null
     layerUsed = false; failMovement = false; batchTracked = false; resolveInputs = []
     const poService = createPurchaseOrderService({
       repository: orders, items: okItems, locations: okLocations, suppliers: okSuppliers, paymentTerms: okTerms,
@@ -286,6 +288,22 @@ describe("PurchaseReceiptService", () => {
     shipped("10")
     const r = await newReceipt()
     failMovement = true
+    expect(await service().post(actorId, orgId, r.id)).toMatchObject({ error: Err.PURCHASE_RECEIPT_POSTING_FAILED })
+  })
+
+  it("names a missing account mapping instead of asking the user to try again (#1552)", async () => {
+    shipped("10")
+    const r = await newReceipt()
+    journalFailure = "ACCOUNT_MAPPING_MISSING"
+    expect(await service().post(actorId, orgId, r.id)).toMatchObject({
+      error: Err.PURCHASE_RECEIPT_ACCOUNTS_NOT_CONFIGURED,
+    })
+  })
+
+  it("still reports a non-accounting journal failure as POSTING_FAILED", async () => {
+    shipped("10")
+    const r = await newReceipt()
+    journalFailure = "SOMETHING_ELSE"
     expect(await service().post(actorId, orgId, r.id)).toMatchObject({ error: Err.PURCHASE_RECEIPT_POSTING_FAILED })
   })
 

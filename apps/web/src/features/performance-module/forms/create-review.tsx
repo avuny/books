@@ -8,6 +8,7 @@ import {
 } from "../performance-api.js"
 import type { ReviewDto } from "../types.js"
 import { useAsyncComboboxCopy } from "../../lib/options/use-async-combobox-copy.js"
+import { useEmployeeOptionsSource } from "../../lib/options/use-employee-options-source.js"
 import { ReviewForm } from "./review-form.js"
 import {
   getCreateReviewDefaults,
@@ -28,6 +29,8 @@ export function CreateReview({ orgId, onSuccess }: CreateReviewProps) {
   const copy = useReviewFormCopy("create")
   const cycleSource = useReviewCycleOptions(orgId)
   const cycleCombobox = useAsyncComboboxCopy()
+  const employeeSource = useEmployeeOptionsSource(orgId)
+  const employeeCombobox = useAsyncComboboxCopy()
 
   const handleSubmit = async (values: ReviewFormValues) => {
     setServerError(null)
@@ -48,6 +51,8 @@ export function CreateReview({ orgId, onSuccess }: CreateReviewProps) {
       defaultValues={getCreateReviewDefaults()}
       cycleSource={cycleSource}
       cycleCombobox={cycleCombobox}
+      employeeSource={employeeSource}
+      employeeCombobox={employeeCombobox}
       onSubmit={handleSubmit}
       isPending={createMutation.isPending}
       errorMessage={serverError}

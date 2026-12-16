@@ -36,6 +36,8 @@ export type ReviewFormProps = {
   defaultValues: ReviewFormInput
   cycleSource: AsyncOptionsSource
   cycleCombobox: AsyncComboboxCopy
+  employeeSource: AsyncOptionsSource
+  employeeCombobox: AsyncComboboxCopy
   onSubmit: (values: ReviewFormValues) => void
   isPending: boolean
   /** Already localized. Shown in the form-level alert. */
@@ -51,6 +53,8 @@ export function ReviewForm({
   defaultValues,
   cycleSource,
   cycleCombobox,
+  employeeSource,
+  employeeCombobox,
   onSubmit,
   isPending,
   errorMessage,
@@ -80,11 +84,14 @@ export function ReviewForm({
           disabled={isPending}
           placeholder={copy.cycle.placeholder}
         />
-        <InputField
+        <AsyncComboboxField
           control={form.control}
           name="employeeId"
           copy={copy.employee}
+          comboboxCopy={employeeCombobox}
+          source={employeeSource}
           disabled={isPending}
+          placeholder={copy.employee.placeholder}
         />
         <SubmitButton loading={isPending} label={copy.submit} loadingLabel={copy.submitting} />
       </form>

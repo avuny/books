@@ -1,9 +1,11 @@
 import { and, eq, inArray } from "drizzle-orm"
 import {
+  businessApplicationModes,
   businessApplicationVersionModuleAssignments,
   businessApplicationVersionModes,
   businessApplicationVersionSections,
   businessApplicationVersionWidgetAssignments,
+  businessApplicationVersions,
   businessApplications,
   organizationBusinessApplications,
   type DB,
@@ -40,11 +42,18 @@ export function createWorkspaceRepository({ db }: { db: DB }) {
         businessApplications,
         eq(businessApplications.id, organizationBusinessApplications.applicationId)
       )
+      // The pin is written against a published version; verify it on read too, so a draft or
+      // retired version pinned by data corruption serves nothing rather than a workspace.
+      .innerJoin(
+        businessApplicationVersions,
+        eq(businessApplicationVersions.id, organizationBusinessApplications.pinnedVersionId)
+      )
       .where(
         and(
           eq(organizationBusinessApplications.organizationId, orgId),
           eq(organizationBusinessApplications.status, "active"),
-          eq(businessApplications.status, "active")
+          eq(businessApplications.status, "active"),
+          eq(businessApplicationVersions.status, "published")
         )
       )
   }
@@ -55,14 +64,26 @@ export function createWorkspaceRepository({ db }: { db: DB }) {
       .select({
         id: businessApplicationVersionModes.id,
         versionId: businessApplicationVersionModes.versionId,
-        modeId: businessApplicationVersionModes.modeId,
+        // The stable mode key, not the row id: access:mode grants, the role editor and the
+        // organization mode catalog all name modes by key, so the workspace must too.
+        modeId: businessApplicationModes.key,
         labelEn: businessApplicationVersionModes.labelEn,
         labelAr: businessApplicationVersionModes.labelAr,
         isDefault: businessApplicationVersionModes.isDefault,
         sortOrder: businessApplicationVersionModes.sortOrder,
       })
       .from(businessApplicationVersionModes)
-      .where(inArray(businessApplicationVersionModes.versionId, versionIds))
+      .innerJoin(
+        businessApplicationModes,
+        eq(businessApplicationModes.id, businessApplicationVersionModes.modeId)
+      )
+      .where(
+        and(
+          inArray(businessApplicationVersionModes.versionId, versionIds),
+          // A retired mode identity is never offered again, whatever a pinned version composes.
+          eq(businessApplicationModes.status, "active")
+        )
+      )
   }
 
   async function listSections(versionModeIds: string[]): Promise<SectionRow[]> {
@@ -103,6 +124,7 @@ export function createWorkspaceRepository({ db }: { db: DB }) {
       .select({
         versionModeId: businessApplicationVersionWidgetAssignments.versionModeId,
         widgetKey: businessApplicationVersionWidgetAssignments.widgetKey,
+        size: businessApplicationVersionWidgetAssignments.size,
         sortOrder: businessApplicationVersionWidgetAssignments.sortOrder,
       })
       .from(businessApplicationVersionWidgetAssignments)

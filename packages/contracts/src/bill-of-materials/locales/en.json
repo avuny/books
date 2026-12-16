@@ -116,7 +116,8 @@
       "label": "Output item"
     },
     "unit": {
-      "label": "Unit"
+      "label": "Unit",
+      "placeholder": "Select unit"
     },
     "outputQty": {
       "label": "Output quantity",
@@ -136,7 +137,8 @@
       "label": "Scrap %"
     },
     "costType": {
-      "label": "Cost type"
+      "label": "Cost type",
+      "placeholder": "Select cost type"
     },
     "costDescription": {
       "label": "Description"

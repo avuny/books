@@ -55,6 +55,18 @@ export const SCREENS: CaptureScreen[] = [
     path: ({ orgId }) => `/organization/${orgId}/sales-invoices`,
     ready: "h1",
   },
+  // #1554: both lists gained a create path (an invoice picker) and an empty-state
+  // table shell; neither screen was photographed before, so the change had no pixels.
+  {
+    slug: "sales-credit-notes",
+    path: ({ orgId }) => `/organization/${orgId}/sales-credit-notes`,
+    ready: "h1",
+  },
+  {
+    slug: "customer-payments",
+    path: ({ orgId }) => `/organization/${orgId}/customer-payments`,
+    ready: "h1",
+  },
   // Both module screens. `modules` is where a module is switched off, and the refusal is the thing
   // a reviewer has to see when an entitlement rule changes; `features` is the per-feature switches
   // beside it. One did not replace the other: both routes exist.
@@ -66,6 +78,15 @@ export const SCREENS: CaptureScreen[] = [
   {
     slug: "features",
     path: ({ orgId }) => `/organization/${orgId}/settings/features`,
+    ready: "h1",
+  },
+  // #1435: the tenant's read of the application it is assigned. Shot on the populated organization
+  // (see `buildScreens`), because the assigned state is what this screen exists to show; the fresh
+  // organization's "nothing assigned yet" message is the paired `application-not-assigned` capture,
+  // and both states are the point of the change rather than one of them being a corner case.
+  {
+    slug: "application",
+    path: ({ orgId }) => `/organization/${orgId}/settings/application`,
     ready: "h1",
   },
 
@@ -131,6 +152,13 @@ export const SCREENS: CaptureScreen[] = [
   {
     slug: "boms",
     path: ({ orgId }) => `/organization/${orgId}/boms`,
+    ready: "h1",
+  },
+  {
+    // The create form, not just the list: #1541 is a change to the component line controls, and the list screen
+    // would photograph none of it.
+    slug: "boms-new",
+    path: ({ orgId }) => `/organization/${orgId}/boms/new`,
     ready: "h1",
   },
   {
@@ -214,7 +242,7 @@ export const ONE_COMBO: Combo[] = [
  */
 export const GROUP_SCREENS = {
   shell: ["dashboard", "items", "workspace", "sales-invoices"],
-  settings: ["modules", "features"],
+  settings: ["modules", "features", "application"],
   masterData: [
     "units",
     "unit-collections",
@@ -226,7 +254,10 @@ export const GROUP_SCREENS = {
   documents: [
     "purchase-orders",
     "sales-orders",
+    "sales-credit-notes",
+    "customer-payments",
     "boms",
+    "boms-new",
     "assembly-orders",
     "assembly-cost-types",
   ],
@@ -252,6 +283,18 @@ export const EXTRA_CAPTURES = {
   // "System quantity" label, the pair is the comparison #994 is about.
   inventoryAdjustmentDialogBatchRequired: {
     screen: "inventory-adjustment-dialog-batch-required",
+    combos: ALL_COMBOS,
+  },
+  // #1519 (P4): the shared calculator opened on the adjustment's counted-quantity field, and the
+  // same field after Apply. The first picture is the affordance and the expression, the second is
+  // the value the calculator actually wrote into the form, so a reviewer sees both the control and
+  // its result rather than a component in isolation.
+  inventoryAdjustmentCalculator: {
+    screen: "inventory-adjustment-calculator",
+    combos: ALL_COMBOS,
+  },
+  inventoryAdjustmentCalculatorApplied: {
+    screen: "inventory-adjustment-calculator-applied",
     combos: ALL_COMBOS,
   },
   // #1352: the three performance edit dialogs, opened on seeded records
@@ -280,11 +323,28 @@ export const EXTRA_CAPTURES = {
     screen: "performance-review-cycle-detail-open",
     combos: ALL_COMBOS,
   },
+  // #735 step b: the role editor's Mode Access rows, in both dialogs. The
+  // section only has rows when the organization owns modes, and it renders
+  // Inherit / Allow / Deny per mode with retired rows disabled — that is the
+  // part a picture has to carry, not the permission cards beside it.
+  roleCreateDialog: { screen: "role-create-dialog", combos: ALL_COMBOS },
+  roleUpdateDialog: { screen: "role-update-dialog", combos: ALL_COMBOS },
   // #1381: the receipt, which no routed screen reaches - it is a dialog behind a sale that exists,
   // and `SCREENS` is a list of paths. Seeded sale, then the sale history's Reprint, in every locale,
   // scheme and viewport: the receipt follows the page direction, so Arabic is a different picture
   // rather than a translated one.
   posReceipt: { screen: "pos-receipt", combos: ALL_COMBOS },
+  // #1549: the quick sale is now driven one document per request, so the cashier sees the document being
+  // posted and can leave a sale unfinished. These are what a green e2e run cannot show: the charge button
+  // naming the step mid-loop, the finished sale, and an abandoned sale still listed as PROCESSING with the
+  // screen offering to resume it. One deliberate picture each, not a matrix.
+  posSaleStep: { screen: "pos-sale-step", combos: ONE_COMBO },
+  posSaleAbandoned: { screen: "pos-sale-abandoned", combos: ONE_COMBO },
+  posSaleHistory: { screen: "pos-sale-history", combos: ONE_COMBO },
+  // #1589: a sale abandoned by a closed tab can be finished from the history. The row has to show the
+  // action while the sale is PROCESSING and be the finished sale afterwards, so both states are photographed.
+  posSaleResumeProcessing: { screen: "pos-sale-resume-processing", combos: ONE_COMBO },
+  posSaleResumeFinished: { screen: "pos-sale-resume-finished", combos: ONE_COMBO },
   // #1425 (#1477): the draft leave-request and expense-claim details,
   // seeded DRAFT so the header Submit/Cancel actions are in the picture.
   leaveRequestDetailDraft: {
@@ -295,9 +355,44 @@ export const EXTRA_CAPTURES = {
     screen: "expense-claim-detail-draft",
     combos: ALL_COMBOS,
   },
+  // #1500: the Balances tab before an employee is chosen — the empty
+  // state names the missing step and the Employee picker is open on the
+  // seeded active employee by name (it was a free-text UUID box).
+  leaveBalancesEmployeePicker: {
+    screen: "leave-balances-employee-picker",
+    combos: ALL_COMBOS,
+  },
+  // #1478: the New review dialog with the Employee picker open on the
+  // seeded active employee — before the fix this field was a plain text
+  // input that rejected a real name as Invalid UUID.
+  performanceReviewCreateDialog: {
+    screen: "performance-review-create-dialog",
+    combos: ALL_COMBOS,
+  },
+  // #1554: the invoice picker opened from each list (posted invoice with money
+  // owed visible, fully paid one not offered) and the paid invoice detail with
+  // its disabled credit action and stated reason.
+  salesCreditNoteInvoicePicker: {
+    screen: "sales-credit-note-invoice-picker",
+    combos: ALL_COMBOS,
+  },
+  customerPaymentInvoicePicker: {
+    screen: "customer-payment-invoice-picker",
+    combos: ALL_COMBOS,
+  },
+  salesInvoiceDetailPaid: {
+    screen: "sales-invoice-detail-paid",
+    combos: ALL_COMBOS,
+  },
   dashboardOwner: { screen: "dashboard-owner", combos: DESKTOP_COMBOS },
   dashboardViewer: { screen: "dashboard-viewer", combos: DESKTOP_COMBOS },
   modulesBlocked: { screen: "modules-blocked", combos: ONE_COMBO },
+  // #1435: the same screen on an organization with nothing assigned, so the message a tenant reads
+  // when no application reaches it is a picture rather than a description.
+  applicationNotAssigned: {
+    screen: "application-not-assigned",
+    combos: ALL_COMBOS,
+  },
   moduleLockedDeepLink: {
     screen: "module-locked-deep-link",
     combos: ONE_COMBO,

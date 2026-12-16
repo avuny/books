@@ -1,3 +1,4 @@
+import type { CalculatorCopy } from "@workspace/ui/blocks/calculator"
 import type { FieldCopy } from "@workspace/ui/blocks/types"
 
 export type OptionItem = {
@@ -41,6 +42,7 @@ export type InventoryAdjustmentFormCopy = {
     difference: string
     notes: FieldCopy
   }
+  calculator: CalculatorCopy
   submitDraftLabel: string
   submittingDraftLabel: string
   submitConfirmLabel: string

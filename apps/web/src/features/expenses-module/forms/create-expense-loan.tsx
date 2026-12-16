@@ -57,6 +57,7 @@ export function CreateExpenseLoan({
 
   return (
     <ExpenseLoanForm
+      orgId={orgId}
       copy={copy}
       defaultValues={getCreateExpenseLoanDefaults()}
       serverError={serverError}

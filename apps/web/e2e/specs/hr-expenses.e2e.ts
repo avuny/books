@@ -170,6 +170,7 @@ export interface ExpenseClaim {
   lines: ExpenseClaimLine[]
   note: string | null
   reimbursementMethod: string | null
+  decidedBy: string | null
 }
 
 export interface ExpenseAdvance {
@@ -512,6 +513,7 @@ async function snap(page: Page, testInfo: TestInfo, name: string) {
 test.describe("hr expenses (real browser, real API, real database)", () => {
   test("claim journey: create in the UI with receipt → submit → approve → reimburse", async ({
     signedInPage: page,
+    browser,
     account,
     request,
   }, testInfo) => {
@@ -539,7 +541,15 @@ test.describe("hr expenses (real browser, real API, real database)", () => {
       .getByRole("button", { name: t("create.button") })
       .click()
     const dialog = memberPage.getByRole("dialog")
-    await dialog.getByLabel(t("form.employeeId")).fill(employee.id)
+    // Employee is a picker (#1478), not a raw UUID input: open it and
+    // choose the employee by name (option portaled to document.body).
+    await dialog.getByLabel(t("form.employeeId")).click()
+    await memberPage
+      .getByRole("option", {
+        name: `${employee.firstNameEn} ${employee.lastNameEn}`,
+      })
+      .first()
+      .click()
     await dialog.getByLabel(t("form.category")).click()
     // The combobox popup renders in a Base UI portal on document.body,
     // outside the dialog element, so a dialog-scoped option locator
@@ -578,6 +588,12 @@ test.describe("hr expenses (real browser, real API, real database)", () => {
     await expect(
       page.getByRole("heading", { name: t("details.overviewTitle") }),
     ).toBeVisible()
+    const approverField = page
+      .getByText(t("details.decidedBy"), { exact: true })
+      .locator("..")
+      .locator("dd")
+    await expect(approverField).toHaveText("\u2014")
+
     // Receipts tab: the attachments panel stores the bytes (HR never
     // stores file bytes); text/plain is an allowed type.
     await page.getByRole("tab", { name: t("details.tabs.receipts") }).click()
@@ -613,7 +629,26 @@ test.describe("hr expenses (real browser, real API, real database)", () => {
     await expect(
       page.getByText(t("labels.claimStatuses.APPROVED")).first(),
     ).toBeVisible()
+    const approved = await getExpenseClaim(request, account, org.id, created.id)
+    expect(approved.decidedBy).toBeTruthy()
+    await expect(approverField).toHaveText(t("details.approverNameNotShown"))
     await snap(page, testInfo, "expense-claim-approved-en-light-desktop")
+
+    const arabicPage = await browser.newPage({ viewport: { width: 390, height: 844 } })
+    try {
+      await arabicPage.addInitScript((token) => {
+        localStorage.setItem("accessToken", token)
+        localStorage.setItem("i18nextLng", "ar")
+        localStorage.setItem("theme", "dark")
+      }, account.accessToken)
+      await arabicPage.goto(new URL(`/organization/${org.id}/hr/expenses/${created.id}`, page.url()).href)
+      await expect(
+        arabicPage.getByText(tAr("details.decidedBy"), { exact: true }).locator("..").locator("dd"),
+      ).toHaveText(tAr("details.approverNameNotShown"))
+      await snap(arabicPage, testInfo, "expense-claim-approved-ar-dark-mobile")
+    } finally {
+      await arabicPage.close()
+    }
 
     await page.getByRole("button", { name: t("actions.reimburse") }).click()
     const reimburseDialog = page.getByRole("dialog", {
@@ -637,6 +672,30 @@ test.describe("hr expenses (real browser, real API, real database)", () => {
         openClaimsMinor: "0",
         unreimbursedApprovedMinor: "0",
       })
+
+    // #1607: the list names the approver instead of printing the raw
+    // `decidedBy` user id. The name comes from the member directory the
+    // owner may read, so the expected text is that member's username.
+    const members = await apiGet<{
+      items: { userId: string; username: string }[]
+    }>(
+      request,
+      `/organization-users/organizations/${org.id}/members?page=1&pageSize=100`,
+      account.accessToken,
+    )
+    const approverMember = members.items.find(
+      (member) => member.userId === approved.decidedBy,
+    )
+    expect(approverMember?.username).toBeTruthy()
+    await page.goto(`/organization/${org.id}/hr/expenses`)
+    const decidedRow = page.getByRole("row", {
+      name: new RegExp(employee.firstNameEn),
+    })
+    await expect(
+      decidedRow.getByText(approverMember!.username, { exact: true }),
+    ).toBeVisible()
+    await expect(decidedRow.getByText(approved.decidedBy!)).toHaveCount(0)
+    await snap(page, testInfo, "expense-claim-list-approver-en-light-desktop")
   })
 
   test("self-approval is refused", async ({
@@ -714,7 +773,15 @@ test.describe("hr expenses (real browser, real API, real database)", () => {
       .getByRole("button", { name: t("advance.create.button") })
       .click()
     const dialog = memberPage.getByRole("dialog")
-    await dialog.getByLabel(t("form.employeeId")).fill(employee.id)
+    // Employee is a picker (#1478), not a raw UUID input: open it and
+    // choose the employee by name (option portaled to document.body).
+    await dialog.getByLabel(t("form.employeeId")).click()
+    await memberPage
+      .getByRole("option", {
+        name: `${employee.firstNameEn} ${employee.lastNameEn}`,
+      })
+      .first()
+      .click()
     await dialog.getByLabel(t("form.amount")).fill("500.00")
     await dialog.getByLabel(t("form.purpose")).fill("Field trip float")
     await dialog
@@ -835,7 +902,15 @@ test.describe("hr expenses (real browser, real API, real database)", () => {
       .getByRole("button", { name: t("loan.create.button") })
       .click()
     const dialog = memberPage.getByRole("dialog")
-    await dialog.getByLabel(t("form.employeeId")).fill(employee.id)
+    // Employee is a picker (#1478), not a raw UUID input: open it and
+    // choose the employee by name (option portaled to document.body).
+    await dialog.getByLabel(t("form.employeeId")).click()
+    await memberPage
+      .getByRole("option", {
+        name: `${employee.firstNameEn} ${employee.lastNameEn}`,
+      })
+      .first()
+      .click()
     await dialog.getByLabel(t("loan.form.principal")).fill("1000.00")
     await dialog.getByLabel(t("form.purpose")).fill("Emergency loan")
     await dialog.getByLabel(t("loan.form.installmentCount")).fill("3")
@@ -1058,6 +1133,23 @@ test.describe("hr expenses (real browser, real API, real database)", () => {
         variantPage,
         testInfo,
         `expense-claim-form-${variant.name}`,
+      )
+
+      // #1176: submitting the empty claim form fails validation and the
+      // message renders in the variant's language (the expected string
+      // comes from the expenses locale files, so Arabic variants assert
+      // the Arabic string itself after a real validation failure).
+      const localeCopy = copyLocale("expenses", variant.locale)
+      await dialog
+        .getByRole("button", { name: localeCopy("create.submit") })
+        .click()
+      await expect(
+        dialog.getByText(localeCopy("validation.employeeRequired")),
+      ).toBeVisible()
+      await snap(
+        variantPage,
+        testInfo,
+        `expense-claim-validation-${variant.name}`,
       )
       const axe = await new AxeBuilder({ page: variantPage })
         .withTags(["wcag2a", "wcag2aa"])

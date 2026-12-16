@@ -27,6 +27,7 @@ const input = (overrides: Partial<ModeWorkspaceInput> = {}): ModeWorkspaceInput 
           modeId: "accounting",
           label: "Accounting",
           isDefault: true,
+          sortOrder: 0,
           sections: [
             {
               key: "money",
@@ -35,14 +36,15 @@ const input = (overrides: Partial<ModeWorkspaceInput> = {}): ModeWorkspaceInput 
             },
           ],
           widgets: [
-            { key: "cash", handler: "money.cash", position: 2, access: { mode: "all", keys: ["read:cash"] }, catalogReady: true, entitled: true },
-            { key: "receivables", handler: "money.receivables", position: 1, access: { mode: "all", keys: ["read:receivables"] }, catalogReady: true, entitled: true },
+            { key: "cash", label: "cash label", description: "cash description", size: "third" as const, handler: "money.cash", position: 2, access: { mode: "all", keys: ["read:cash"] }, catalogReady: true, entitled: true },
+            { key: "receivables", label: "receivables label", description: "receivables description", size: "third" as const, handler: "money.receivables", position: 1, access: { mode: "all", keys: ["read:receivables"] }, catalogReady: true, entitled: true },
           ],
         },
         {
           modeId: "inventory",
           label: "Inventory",
           isDefault: false,
+          sortOrder: 1,
           sections: [{ key: "stock", label: "Stock", destinations: [destination("items")] }],
           widgets: [],
         },
@@ -57,6 +59,7 @@ const input = (overrides: Partial<ModeWorkspaceInput> = {}): ModeWorkspaceInput 
           modeId: "memberships",
           label: "Memberships",
           isDefault: true,
+          sortOrder: 0,
           sections: [{ key: "members", label: "Members", destinations: [destination("members")] }],
           widgets: [],
         },
@@ -133,13 +136,14 @@ describe("per-mode workspace resolution (P5, #736)", () => {
     const base = input()
     const mode = base.applications[0]!.modes[0]!
     mode.widgets = [
-      { key: "cash", handler: "money.cash", position: 2, access: { mode: "all", keys: ["read:cash"] }, catalogReady: true, entitled: true },
-      { key: "receivables", handler: "money.receivables", position: 1, access: { mode: "all", keys: ["read:receivables"] }, catalogReady: true, entitled: true },
-      { key: "retired", handler: "money.retired", position: 0, access: { mode: "all", keys: [] }, catalogReady: false, entitled: true },
+      { key: "cash", label: "cash label", description: "cash description", size: "third" as const, handler: "money.cash", position: 2, access: { mode: "all", keys: ["read:cash"] }, catalogReady: true, entitled: true },
+      { key: "receivables", label: "receivables label", description: "receivables description", size: "third" as const, handler: "money.receivables", position: 1, access: { mode: "all", keys: ["read:receivables"] }, catalogReady: true, entitled: true },
+      { key: "retired", label: "retired label", description: "retired description", size: "third" as const, handler: "money.retired", position: 0, access: { mode: "all", keys: [] }, catalogReady: false, entitled: true },
     ]
     const result = resolveModeWorkspace(base)
     expect(result.widgets.map((w) => w.key)).toEqual(["receivables", "cash"])
     expect(result.widgets[0]!.access).toEqual({ mode: "all", keys: ["read:receivables"] })
+    expect(result.widgets[0]).toMatchObject({ label: "receivables label", size: "third" })
   })
 
   it("opens a destination when any one of its page-opening keys is granted", () => {
@@ -154,21 +158,75 @@ describe("per-mode workspace resolution (P5, #736)", () => {
     expect(result.availableModes[0]!.sections[0]!.destinations.map((d) => d.key)).toEqual(["invoices"])
   })
 
-  it("honours a widget's all/any access rule and its extra keys", () => {
+  it("honours a widget's all/any access rule; extra keys never gate visibility", () => {
     const base = input()
     // One destination the stub below grants, so the mode survives and the widgets are what is
     // under test. A destination with no key at all no longer keeps a mode alive: it fails closed.
     base.applications[0]!.modes[0]!.sections[0]!.destinations = [destination("invoices", { permissionKeys: ["read:a"] })]
     base.applications[0]!.modes[0]!.widgets = [
-      { key: "any-widget", handler: "money.any", position: 0, access: { mode: "any", keys: ["read:a", "read:b"] }, catalogReady: true, entitled: true },
-      { key: "all-widget", handler: "money.all", position: 1, access: { mode: "all", keys: ["read:a", "read:b"] }, catalogReady: true, entitled: true },
-      { key: "extra-widget", handler: "money.extra", position: 2, access: { mode: "any", keys: ["read:a"], extra: ["read:extra"] }, catalogReady: true, entitled: true },
+      { key: "any-widget", label: "any-widget label", description: "any-widget description", size: "third" as const, handler: "money.any", position: 0, access: { mode: "any", keys: ["read:a", "read:b"] }, catalogReady: true, entitled: true },
+      { key: "all-widget", label: "all-widget label", description: "all-widget description", size: "third" as const, handler: "money.all", position: 1, access: { mode: "all", keys: ["read:a", "read:b"] }, catalogReady: true, entitled: true },
+      { key: "extra-widget", label: "extra-widget label", description: "extra-widget description", size: "third" as const, handler: "money.extra", position: 2, access: { mode: "any", keys: ["read:a"], extra: ["read:extra"] }, catalogReady: true, entitled: true },
     ]
     const result = resolveModeWorkspace({
       ...base,
       hasPermission: (key) => key === "read:a" || key === "access:mode#accounting",
     })
-    expect(result.widgets.map((w) => w.key)).toEqual(["any-widget"])
+    // extra-widget survives without read:extra: extra names optional parts the handler omits,
+    // the same reading the data endpoint applies.
+    expect(result.widgets.map((w) => w.key)).toEqual(["any-widget", "extra-widget"])
+  })
+
+  it("unions two applications deterministically, whatever order the rows arrived in", () => {
+    const base = input()
+    // Gym also carries an accounting mode (same key, different composition) and arrives first.
+    base.applications[1]!.modes.push({
+      modeId: "accounting",
+      label: "Gym Accounting",
+      isDefault: false,
+      sortOrder: 0,
+      sections: [{ key: "money", label: "Money", destinations: [destination("invoices")] }],
+      widgets: [],
+    })
+    const forward = resolveModeWorkspace(base)
+    const reversed = resolveModeWorkspace({ ...base, applications: [...base.applications].reverse() })
+    expect(reversed).toEqual(forward)
+    // The shared mode is offered once, from the primary application.
+    expect(forward.availableModes.map((mode) => mode.modeId)).toEqual([
+      "accounting",
+      "inventory",
+      "memberships",
+    ])
+    expect(forward.availableModes[0]!.applicationKey).toBe("general-business")
+    expect(forward.availableModes[0]!.label).toBe("Accounting")
+  })
+
+  it("shows a locked destination as a signpost, still permission-gated", () => {
+    const base = input()
+    base.applications[0]!.modes[0]!.sections[0]!.destinations = [
+      destination("invoices"),
+      destination("payroll", { entitled: false, locked: { module: "payroll", plan: "Growth" } }),
+    ]
+    const result = resolveModeWorkspace(base)
+    const destinations = result.availableModes[0]!.sections[0]!.destinations
+    expect(destinations.map((d) => d.key)).toEqual(["invoices", "payroll"])
+    expect(destinations[1]!.locked).toEqual({ module: "payroll", plan: "Growth" })
+
+    const denied = resolveModeWorkspace({
+      ...base,
+      hasPermission: (key) => key !== "read:payroll",
+    })
+    expect(
+      denied.availableModes[0]!.sections[0]!.destinations.map((d) => d.key)
+    ).toEqual(["invoices"])
+  })
+
+  it("marks a fallback when no mode was requested but the primary default is unavailable", () => {
+    const result = resolveModeWorkspace(
+      input({ hasPermission: (key) => key !== "access:mode#accounting" })
+    )
+    expect(result.selectedModeId).toBe("inventory")
+    expect(result.fallbackApplied).toBe(true)
   })
 
   it("returns no widgets and an empty selection when nothing is available", () => {
@@ -192,6 +250,7 @@ describe("a destination that declares no permission key", () => {
               modeId: "accounting",
               label: "Accounting",
               isDefault: true,
+              sortOrder: 0,
               sections: [
                 {
                   key: "money",

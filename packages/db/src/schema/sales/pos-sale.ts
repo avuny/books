@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm"
-import { check, foreignKey, index, pgEnum, pgTable, text, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core"
+import { check, foreignKey, index, jsonb, pgEnum, pgTable, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core"
 import {
     POS_SALE_ERROR_CODE_MAX_LENGTH,
     POS_SALE_IDEMPOTENCY_KEY_MAX_LENGTH,
@@ -8,6 +8,7 @@ import {
     POS_SALE_STATUSES,
     POS_SALE_STEPS,
     POS_SALE_TAX_STATUSES,
+    type PosSaleResolvedRequest,
 } from "@avuny/contracts/pos-sale"
 import { pk, timestamps } from "../_helpers.js"
 import { orgRef } from "../organization/organizations.js"
@@ -63,6 +64,19 @@ export const posSales = pgTable(
          * not-configured. New code writes only RESOLVED or NOT_CONFIGURED.
          */
         taxStatus: text("tax_status").notNull(),
+        /**
+         * The request the sale was priced and classified from, written once when the row is created (#1549).
+         * A quick sale runs one document step per request, so every step after the first resumes from this
+         * instead of asking the client to send prices again: the server stays the price authority, and an
+         * abandoned sale can still be resumed exactly as it was priced.
+         */
+        resolvedRequest: jsonb("resolved_request").$type<PosSaleResolvedRequest>(),
+        /**
+         * Lease held by the request that is running a step right now, so two tabs cannot post the same document
+         * twice. Set when a step starts and cleared when it ends, which is what lets the next step of the same
+         * client-driven sale start immediately instead of waiting out a lease (#1549).
+         */
+        claimedUntil: timestamp("claimed_until", { withTimezone: true, mode: "date" }),
         createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
         ...timestamps(),
     },
@@ -114,3 +128,4 @@ export const posSales = pgTable(
 )
 export type PosSale = typeof posSales.$inferSelect
 export type NewPosSale = typeof posSales.$inferInsert
+

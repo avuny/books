@@ -45,6 +45,25 @@
       "OTHER": "Other"
     }
   },
+  "ui": {
+    "title": "Sales returns",
+    "description": "Goods a customer sends back against a posted delivery. Posting a return puts restocked goods back into stock.",
+    "none": "No sales returns yet.",
+    "number": "Sales return",
+    "customer": "Customer",
+    "delivery": "Delivery",
+    "date": "Date",
+    "lines": "Lines",
+    "totalCost": "Total cost",
+    "status": "Status",
+    "post": "Post",
+    "reverse": "Reverse",
+    "reverseTitle": "Reverse sales return",
+    "reverseDescription": "Reverses the stock movement and journal entries. The goods leave stock again.",
+    "reason": "Reason",
+    "delete": "Delete",
+    "cancel": "Cancel"
+  },
   "msgs": {
     "SALES_RETURN_CREATED": "Sales return created successfully",
     "SALES_RETURN_UPDATED": "Sales return updated successfully",

@@ -54,7 +54,9 @@ export function ReceiptView({ receipt }: { receipt: PosSaleReceipt }) {
               <tr key={i} className="align-top">
                 <td className="break-words py-0.5 pe-1">
                   {l.itemName ?? ""}
-                  <div className="text-[10px] opacity-80">{money(l.unitPrice)}{l.unitSymbol ? ` / ${l.unitSymbol}` : ""}</div>
+                  {/* #1502: price then unit. Without an explicit direction this line inherits the paragraph's, and an
+                      Arabic receipt prints the unit first, so the number under the item name reads as another price. */}
+                  <div className="text-[10px] opacity-80" dir="ltr">{money(l.unitPrice)}{l.unitSymbol ? ` / ${l.unitSymbol}` : ""}</div>
                 </td>
                 <td className="py-0.5 text-center" dir="ltr">{l.quantity.replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, "")}</td>
                 <td className="py-0.5 text-end" dir="ltr">{money(l.lineTotal)}</td>

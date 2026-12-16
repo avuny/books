@@ -375,7 +375,17 @@ export function createPurchaseReceiptService(deps: PurchaseReceiptServiceDeps) {
                 },
                 tx
               )
-              if (!journal.success) throw new PostingAbort(Err.PURCHASE_RECEIPT_POSTING_FAILED)
+              if (!journal.success) {
+                // The accounting service knows why it refused - a missing account mapping is a
+                // configuration state, not a hiccup, and "try again" sends the user round a loop
+                // that never ends (#1552). Name it, and leave the rest as a generic failure.
+                const accountingCode = String(journal.error ?? "")
+                throw new PostingAbort(
+                  accountingCode.startsWith("ACCOUNT_")
+                    ? Err.PURCHASE_RECEIPT_ACCOUNTS_NOT_CONFIGURED
+                    : Err.PURCHASE_RECEIPT_POSTING_FAILED
+                )
+              }
               journalEntryId = journal.data.id
             }
           }

@@ -1,5 +1,8 @@
 import { z } from "zod"
 
+import type { ExpensesFormValidationStrings } from "./expenses-form-validation.js"
+
+
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -8,7 +11,10 @@ const UUID_PATTERN =
  * (loan) and recover (advance). PAYROLL is not offered: the server
  * refuses it until #469 (payroll) merges (AC4 open item).
  */
-export const payoutFormSchema = z
+export const createPayoutFormSchema = (
+  validation: ExpensesFormValidationStrings,
+) =>
+  z
   .object({
     method: z.enum(["CASH", "BANK"]),
     paymentAccountId: z.string().optional(),
@@ -21,13 +27,15 @@ export const payoutFormSchema = z
     ) {
       ctx.addIssue({
         code: "custom",
-        message: "Payment account must be a valid id",
+        message: validation.paymentAccountId,
         path: ["paymentAccountId"],
       })
     }
   })
 
-export type PayoutFormValues = z.infer<typeof payoutFormSchema>
+export type PayoutFormValues = z.infer<
+  ReturnType<typeof createPayoutFormSchema>
+>
 
 export function getPayoutDefaults(): PayoutFormValues {
   return { method: "CASH", paymentAccountId: "" }

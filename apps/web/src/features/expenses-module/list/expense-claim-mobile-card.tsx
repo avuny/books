@@ -17,6 +17,8 @@ export type ExpenseClaimMobileCardCopy = {
   formatMoney: (amountMinor: string, currency: string) => string
   getEmployeeName: (employeeId: string) => string | null
   unknownEmployee: string
+  /** Approver display name, readable fallback, or the empty placeholder (#1607). */
+  formatApprover: (decidedBy: string | null) => string
 }
 
 export type ExpenseClaimMobileCardProps = {
@@ -55,7 +57,7 @@ export function ExpenseClaimMobileCard({
         },
         {
           label: copy.decidedByLabel,
-          value: claim.decidedBy ?? "—",
+          value: copy.formatApprover(claim.decidedBy),
         },
         {
           label: copy.createdLabel,

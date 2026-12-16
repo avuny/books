@@ -27,6 +27,7 @@ import {
 } from "@tanstack/react-query"
 import {
   EMPLOYEE_OPTION_MAX_LIMIT,
+  hasPermission,
   type OptionListResponse,
   type PermissionSnapshot,
   type PermissionStatement,
@@ -72,6 +73,7 @@ import {
   useListExpenseClaims,
   useListExpenseLoanInstallments,
   useListExpenseLoans,
+  useListOrganizationUsers,
   useReimburseExpenseClaim,
   useRecoverExpenseAdvance,
   useSettleExpenseAdvance,
@@ -700,6 +702,50 @@ export function useEmployeeNames(orgId: string): {
     [byId],
   )
   return { getEmployeeName }
+}
+
+const APPROVER_NAME_PAGE_SIZE = 100
+
+/**
+ * Approver display names for the claims list (#1607). `decidedBy` is a
+ * user id, so the only display name is the member directory's username,
+ * read through the caller's own `read:organization-user` grant. Without
+ * that grant the query never runs and every approver falls back to the
+ * list's "name not shown" copy: the list shows a permitted name or a
+ * readable fallback, never the raw id. First members page only, same
+ * trade-off as `useEmployeeNames`.
+ */
+export function useApproverNames(orgId: string): {
+  getApproverName: (userId: string) => string | null
+} {
+  const permissions = useGetMyPermissions(orgId)
+  const canReadMembers = useMemo(() => {
+    const snapshot = permissions.data?.data
+    if (!snapshot) return false
+    const normalized: PermissionSnapshot = {
+      isOwner: snapshot.isOwner,
+      statements: snapshot.statements.map(normalizeStatement),
+    }
+    return hasPermission(normalized, "read:organization-user")
+  }, [permissions.data])
+
+  const query = useListOrganizationUsers(
+    orgId,
+    { page: 1, pageSize: APPROVER_NAME_PAGE_SIZE },
+    { query: { enabled: canReadMembers, placeholderData: keepPreviousData } },
+  )
+  const byId = useMemo(() => {
+    const map = new Map<string, string>()
+    for (const item of query.data?.data.items ?? []) {
+      map.set(item.userId, item.username)
+    }
+    return map
+  }, [query.data])
+  const getApproverName = useCallback(
+    (userId: string) => byId.get(userId) ?? null,
+    [byId],
+  )
+  return { getApproverName }
 }
 
 /* ------------------------------- mutations ------------------------------- */

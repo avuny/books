@@ -1,5 +1,6 @@
 import { AxiosError } from "axios"
 
+import { announceSessionExpired } from "../auth/session-notice"
 import { refreshAccessToken } from "../auth/refresh-token"
 import { refreshQueue } from "../auth/refresh-queue"
 import { tokenStorage } from "../auth/token-storage"
@@ -38,6 +39,12 @@ export async function responseErrorInterceptor(error: AxiosError<any>) {
     refreshQueue.process(refreshError)
 
     tokenStorage.removeAccessToken()
+
+    // #1555: a refresh that cannot succeed is the end of the session, and until this notice the
+    // app said nothing at all - the user's next action simply did nothing, and whatever they had
+    // typed was still there but looked lost. One notice per expiry, not one per failed request:
+    // an expired tab usually has several queries in flight at once.
+    announceSessionExpired()
 
     return Promise.reject(refreshError)
   } finally {

@@ -156,6 +156,8 @@ export function createSalesInvoiceService(deps: SalesInvoiceServiceDeps) {
         coded.push({ index: i, lineId: String(i + 1), amountMinor, taxCodeId: o.taxCodeId })
       }
       built.push({
+        // Carried from the order line, never recomputed: the invoice says what the order said (#1390).
+        documentTaxStatus: o.documentTaxStatus,
         taxCodeId: o.taxCodeId ?? null,
         taxRateVersionId: null,
         lineNo: i + 1,
@@ -223,7 +225,7 @@ export function createSalesInvoiceService(deps: SalesInvoiceServiceDeps) {
   }
 
   class QuotaRefused extends Error {}
-  type Opts = { skipQuota?: boolean }
+  type Opts = { skipQuota?: boolean; id?: string }
 
   /**
    * Inserts the invoice and, unless it is an internal one (POS sale), its quota unit in one transaction,
@@ -239,7 +241,11 @@ export function createSalesInvoiceService(deps: SalesInvoiceServiceDeps) {
       for (let i = 0; i < 5; i++) {
         const inserted = await repo.insertAggregate(
           orgId,
-          { ...values, number: formatSalesInvoiceNumber((await repo.maxNumberSuffix(orgId, t)) + 1) },
+          {
+            ...values,
+            ...(opts.id ? { id: opts.id } : {}),
+            number: formatSalesInvoiceNumber((await repo.maxNumberSuffix(orgId, t)) + 1),
+          },
           lines,
           t
         )

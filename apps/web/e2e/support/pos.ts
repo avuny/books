@@ -57,6 +57,68 @@ export async function seedCompletedPosSale(
       paymentMethod: "CASH",
     }
   )
+  // #1549: one request per document, so a completed sale is the create plus four advances. The seed drives
+  // them the way the cashier's screen does, which is also what makes the receipt a real completed sale.
+  let status = "PROCESSING"
+  let saleId = sale.id
+  for (let step = 0; step < 5 && status === "PROCESSING"; step++) {
+    const advanced = await call<{ id: string; status: string }>(
+      request,
+      account,
+      "POST",
+      `/posSale/organizations/${orgId}/pos-sales/${saleId}/advance`,
+      {}
+    )
+    status = advanced.status
+    saleId = advanced.id
+  }
+  if (status !== "COMPLETED")
+    throw new Error(`capture pos sale: the seeded sale ended ${status}, not COMPLETED`)
+
+  return { saleId, itemName: catalog.itemName, catalog }
+}
+
+/**
+ * One quick sale abandoned after its order (#1589): the create prices and records it, one advance posts the
+ * order, and the sale is left PROCESSING with three documents missing. That is exactly what a closed tab
+ * leaves behind, and it is the state the history screen's Finish action exists for.
+ */
+export async function seedAbandonedPosSale(
+  request: APIRequestContext,
+  account: Account,
+  orgId: string
+): Promise<{ saleId: string; itemName: string; catalog: Catalog }> {
+  const catalog = await seedCatalog(request, account, orgId)
+  const sale = await call<{ id: string; status: string }>(
+    request,
+    account,
+    "POST",
+    `/posSale/organizations/${orgId}/pos-sales`,
+    {
+      idempotencyKey: `resume-pos-${uniqueId()}`,
+      lines: [
+        {
+          itemId: catalog.itemId,
+          quantity: "1",
+          unitId: catalog.unitId,
+          locationId: catalog.locationId,
+          unitPrice: toMinorUnits(catalog.sellingPrice),
+          discountAmount: "0",
+          taxRateBps: 0,
+        },
+      ],
+      paymentMethod: "CASH",
+    }
+  )
+  const advanced = await call<{ id: string; status: string }>(
+    request,
+    account,
+    "POST",
+    `/posSale/organizations/${orgId}/pos-sales/${sale.id}/advance`,
+    {}
+  )
+  if (advanced.status !== "PROCESSING")
+    throw new Error(`resume pos sale: the abandoned sale ended ${advanced.status}, not PROCESSING`)
   return { saleId: sale.id, itemName: catalog.itemName, catalog }
 }
 

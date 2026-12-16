@@ -34,8 +34,6 @@ export function SalesInvoiceList({ orgId, onViewInvoice, headerAction }: Props) 
       </div>
       {isLoading ? (
         <p className="text-sm text-muted-foreground">…</p>
-      ) : rows.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{t("ui.none")}</p>
       ) : (
         <div className="overflow-x-auto rounded-md border">
           <table className="w-full text-sm">
@@ -49,6 +47,11 @@ export function SalesInvoiceList({ orgId, onViewInvoice, headerAction }: Props) 
               </tr>
             </thead>
             <tbody>
+              {rows.length === 0 ? (
+                <tr className="border-t">
+                  <td colSpan={8} className="px-3 py-6 text-center text-muted-foreground">{t("ui.none")}</td>
+                </tr>
+              ) : null}
               {rows.map((b) => (
                 <tr key={b.id} className="cursor-pointer border-t hover:bg-muted/30" onClick={() => onViewInvoice(b.id)}>
                   <td className="px-3 py-2 font-medium">{b.number}</td>

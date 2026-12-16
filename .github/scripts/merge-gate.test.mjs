@@ -183,12 +183,23 @@ const client = ({
 }
 
 /** Run the gate's own script against a stubbed client and return what it published. */
-const run = async (pr, { reviews = [], comments = [], checkRuns = greenChecks, files, commits, events } = {}) => {
+const run = async (
+  pr,
+  { reviews = [], comments = [], checkRuns = greenChecks, files, commits, events, context: contextOver = null } = {}
+) => {
   const published = []
   const failed = []
+  const warnings = []
   const github = client({ pr, reviews, comments, checkRuns, files, commits, events, published })
-  const core = { info: () => {}, warning: () => {}, setFailed: (m) => failed.push(m) }
-  const context = { repo: { owner: "avuny", repo: "books" }, payload: { pull_request: { number: 999 } } }
+  const core = {
+    info: () => {},
+    warning: (m) => warnings.push(m),
+    setFailed: (m) => failed.push(m),
+  }
+  const context = contextOver ?? {
+    repo: { owner: "avuny", repo: "books" },
+    payload: { pull_request: { number: 999 } },
+  }
   await new AsyncFunction("context", "github", "core", "require", SCRIPT)(context, github, core, requireFromHere)
   const check = published.at(-1)
   assert.ok(check, "the gate published no check at all, which is a failure to evaluate rather than a pass")
@@ -197,6 +208,8 @@ const run = async (pr, { reviews = [], comments = [], checkRuns = greenChecks, f
     title: check.output.title,
     text: check.output.summary || "",
     failed: failed.length > 0,
+    warnings,
+    published,
   }
 }
 
@@ -225,6 +238,14 @@ test("a head with no review record fails even when everything else is green", as
   const out = await run(pull())
   assert.equal(out.conclusion, "failure")
   assert.match(out.text, /No review record on head/)
+})
+
+test("the no-record failure prints the documented review-record shape (#1174)", async () => {
+  const out = await run(pull())
+  assert.equal(out.conclusion, "failure")
+  assert.match(out.text, /No review record on head/)
+  assert.match(out.text, /Bot-NNN review, #999 at head/)
+  assert.match(out.text, /legacy \*\*avuny-agent-NNN \.\.\. review\*\*/)
 })
 
 test("changes requested on the head fails", async () => {
@@ -622,4 +643,72 @@ test("an unreadable commit list is a failure to evaluate, not a pass (#1203)", a
   const out = await run(pull(), { comments: [record()], commits: [] })
   assert.equal(out.conclusion, "failure")
   assert.match(out.text, /No commits could be read/)
+})
+
+/**
+ * #1413: a run's own check attaches to the ref the run belongs to, and that ref is not always the
+ * pull request - a dispatch lands on the dispatch ref, and an evaluation of a head that is still
+ * mid-flight lands on whatever `dev` is at that moment. Either way a red `Gate evaluation` appeared on
+ * `dev` for a verdict about a pull request (#1506 was tonight's example of the dispatch shape). The
+ * job's name carries the pull request on every event now, and the script warns when a dispatch ref is
+ * not the pull request's branch. What the check that counts does is unchanged: it is published on the
+ * head sha.
+ */
+const dispatchContext = (ref) => ({
+  repo: { owner: "avuny", repo: "books" },
+  eventName: "workflow_dispatch",
+  ref,
+  payload: { inputs: { pr: "999" } },
+})
+const BRANCH = "bot-004/some-branch"
+
+test("a dispatch from dev publishes the check on the head, and warns that its own row lands on dev (#1506)", async () => {
+  const out = await run(pull({ head: { sha: HEAD, ref: BRANCH } }), {
+    comments: [record()],
+    context: dispatchContext("refs/heads/dev"),
+  })
+  const check = out.published.at(-1)
+  assert.equal(check.head_sha, HEAD, "the check that counts is published on the head, never on the dispatch ref")
+  assert.equal(check.name, "Merge gate")
+  assert.equal(out.warnings.length, 1, "the dispatch-ref warning should fire once:\n" + out.warnings.join("\n"))
+  assert.match(out.warnings[0], /refs\/heads\/dev/)
+  assert.match(out.warnings[0], /--ref bot-004\/some-branch/)
+})
+
+test("a dispatch from the pull request's own branch needs no warning, because the row lands there (#1506)", async () => {
+  const out = await run(pull({ head: { sha: HEAD, ref: BRANCH } }), {
+    comments: [record()],
+    context: dispatchContext(`refs/heads/${BRANCH}`),
+  })
+  assert.equal(out.conclusion, "success")
+  assert.deepEqual(out.warnings, [], "no warning when the dispatch ref is the branch being judged")
+})
+
+test("a dispatched gate row on the head is not evidence that CI ran there (#1413)", async () => {
+  const out = await run(pull(), {
+    comments: [record()],
+    checkRuns: [
+      { name: "Gate evaluation (PR #999)", status: "completed", conclusion: "failure", app: ACTIONS_APP },
+    ],
+  })
+  assert.equal(out.conclusion, "failure")
+  assert.match(out.text, /No check runs on head/, "this workflow's own row is not CI evidence")
+})
+
+test("the gate job's name names the pull request, so a row cannot read as a verdict on dev (#1413)", () => {
+  const yaml = fs.readFileSync(WORKFLOW, "utf8")
+  // The scalar is quoted, because a bare space-then-hash inside it starts a YAML comment and the
+  // expression never closes. The quote is optional here so that quoting it again is not a failure.
+  const jobName = yaml.split("\n").find((line) => /^\s*name:\s*"?Gate evaluation/.test(line))
+  assert.ok(
+    jobName,
+    "no job named Gate evaluation in merge-gate.yml: the shape changed and this test can no longer check it"
+  )
+  assert.match(jobName, /PR #\$\{\{/, "a row has to name the pull request it evaluates")
+  assert.doesNotMatch(
+    jobName,
+    /workflow_dispatch/,
+    "the name must not be conditional on the event: a pull_request evaluation of a mid-flight head " +
+      "lands on dev just the same, and a dispatch-only fix misses it (#1413)"
+  )
 })

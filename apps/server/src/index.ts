@@ -1,10 +1,11 @@
 import { app } from "./api/index.js"
-import { assertProductionSecrets } from "./api/config.js"
+import { assertProductionConfig, assertProductionSecrets } from "./api/config.js"
 import { dataExchangeWorker } from "./api/modules/data-exchange/worker-wiring.js"
 import { inventoryCostingWorker } from "./api/modules/inventory-costing/worker-wiring.js"
 import { assemblyOrderWorker } from "./api/modules/assembly-order/worker-wiring.js"
 
 assertProductionSecrets()
+assertProductionConfig()
 
 export { app } // for openapi spec generation and testing
 // Cloudflare Workers entry point: HTTP (`fetch`), the data exchange queue consumer (`queue`) and the

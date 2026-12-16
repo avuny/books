@@ -54,7 +54,13 @@
       "reason": "Reason",
       "confirm": "Issue credit note",
       "amountInvalid": "Enter an amount greater than zero and not more than the outstanding amount.",
-      "reasonRequired": "Enter a reason."
+      "reasonRequired": "Enter a reason.",
+      "paidReason": "This invoice is fully paid, so it cannot be credited: a credit note cannot exceed what is still owed, and refunds for paid invoices are not available yet."
+    },
+    "pick": {
+      "title": "Issue credit note",
+      "description": "Pick a posted invoice with money still owed. A fully paid invoice cannot be credited.",
+      "none": "No posted invoice has money still owed."
     }
   }
 }

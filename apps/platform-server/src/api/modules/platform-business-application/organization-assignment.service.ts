@@ -1,9 +1,17 @@
-import { and, asc, eq, isNull, ne } from "@avuny/db"
 import {
+  activeApplication,
+  and,
+  asc,
   businessApplicationVersions,
   businessApplications,
+  eq,
+  isNull,
+  lockOrganization as lockOrganizationRow,
+  ne,
   organizationBusinessApplications,
   organizations,
+  publishedVersion,
+  type AssignmentRefusal,
   type DB,
   type PlatformAdmin,
 } from "@avuny/db"
@@ -14,6 +22,7 @@ import {
   type BaOrgAssignmentSummary,
   type PlatformBaOrgAssignmentUpsert,
 } from "@avuny/contracts/platform-admin"
+import { BusinessApplicationAssignmentSourceSchema } from "@avuny/contracts/business-application"
 import { fail, ok, type Result } from "@avuny/utils"
 import { writePlatformAudit } from "../platform-auth/platform-auth.audit.js"
 import type { RequestContext } from "../platform-auth/platform-auth.service.js"
@@ -49,7 +58,9 @@ const toSummary = (
   previousPinnedVersionId: r.previousPinnedVersionId,
   status: r.status,
   isPrimary: r.isPrimary,
-  source: r.source as "admin" | "backfill",
+  // Report the stored origin instead of casting it to the two values the console used to know:
+  // a row written by the configured default (#1551) is not an administrator's choice (#1568).
+  source: BusinessApplicationAssignmentSourceSchema.parse(r.source),
   createdAt: r.createdAt.toISOString(),
   updatedAt: r.updatedAt.toISOString(),
 })
@@ -61,16 +72,29 @@ const snapshotOf = (r: Row) => ({
   isPrimary: r.isPrimary,
 })
 
-/** Locks the organization row; null when it does not exist or is deleted. */
+/**
+ * Locks the organization row through the shared helper in `@avuny/db` (#1526), so the admin path
+ * and the creation path cannot drift on what "the organization exists" means.
+ */
 async function lockOrganization(tx: Tx, organizationId: string) {
-  const rows = await tx
-    .select({ id: organizations.id })
-    .from(organizations)
-    .where(
-      and(eq(organizations.id, organizationId), isNull(organizations.deletedAt))
-    )
-    .for("update")
-  return rows[0] ?? null
+  return (await lockOrganizationRow(tx, organizationId)) ? { id: organizationId } : null
+}
+
+/** The shared refusal reasons, in this file's error codes and messages. */
+const refused = (reason: AssignmentRefusal) => {
+  switch (reason) {
+    case "APPLICATION_NOT_FOUND":
+      return fail({ error: Code.APPLICATION_NOT_FOUND, msg: "Business Application not found" })
+    case "APPLICATION_NOT_ASSIGNABLE":
+      return fail({ error: Code.APPLICATION_NOT_ASSIGNABLE, msg: "Only an active application can be assigned" })
+    case "VERSION_NOT_FOUND":
+      return fail({ error: Code.VERSION_NOT_FOUND, msg: "Version not found" })
+    case "VERSION_NOT_PUBLISHED":
+    case "MODE_NOT_PUBLISHED":
+      return fail({ error: Code.VERSION_NOT_PUBLISHED, msg: "Only a published version can be assigned" })
+    case "ORGANIZATION_NOT_FOUND":
+      return fail({ error: Code.ORGANIZATION_NOT_FOUND, msg: "Organization not found" })
+  }
 }
 
 const rowsOf = (tx: Tx | DB, organizationId: string) =>
@@ -139,31 +163,10 @@ export async function setOrganizationAssignment(
         error: Code.ORGANIZATION_NOT_FOUND,
         msg: "Organization not found",
       })
-    const [app] = await tx
-      .select()
-      .from(businessApplications)
-      .where(eq(businessApplications.id, applicationId))
-    if (!app)
-      return fail({
-        error: Code.APPLICATION_NOT_FOUND,
-        msg: "Business Application not found",
-      })
-    if (app.status !== "active")
-      return fail({
-        error: Code.APPLICATION_NOT_ASSIGNABLE,
-        msg: "Only an active application can be assigned",
-      })
-    const [version] = await tx
-      .select()
-      .from(businessApplicationVersions)
-      .where(eq(businessApplicationVersions.id, input.versionId))
-    if (!version || version.applicationId !== applicationId)
-      return fail({ error: Code.VERSION_NOT_FOUND, msg: "Version not found" })
-    if (version.status !== "published")
-      return fail({
-        error: Code.VERSION_NOT_PUBLISHED,
-        msg: "Only a published version can be assigned",
-      })
+    const app = await activeApplication(tx, applicationId)
+    if (!app.ok) return refused(app.reason)
+    const version = await publishedVersion(tx, applicationId, input.versionId)
+    if (!version.ok) return refused(version.reason)
 
     const all = await rowsOf(tx, organizationId)
     const existing = all.find((r) => r.applicationId === applicationId)

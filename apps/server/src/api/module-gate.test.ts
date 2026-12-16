@@ -5,9 +5,11 @@ import { Hono } from "hono"
 import { describe, expect, it } from "vitest"
 
 import {
+  MODULE_GATE_EXEMPTIONS,
   MODULE_ROUTE_GROUPS,
   SHARED_ROUTE_GROUPS,
   createModuleGate,
+  isJournalReadExempt,
   isModuleEnabled,
 } from "./module-gate.js"
 
@@ -107,6 +109,137 @@ describe("module gate", () => {
     expect(MODULE_ROUTE_GROUPS.assemblyOrder).toEqual(["inventory"])
     expect(MODULE_ROUTE_GROUPS.inventoryCosting).toEqual(["inventory_costing"])
     expect(MODULE_ROUTE_GROUPS.posSale).toEqual(["sales"])
+  })
+})
+
+describe("journal read exemption (#1151)", () => {
+  const ENTRY = "22222222-2222-4222-8222-222222222222"
+  const base = `/accounting/organizations/${ORG}/journal-entries`
+  const accountingApp = () => {
+    const app = new Hono()
+    app.use(
+      "/accounting/*",
+      createModuleGate(["accounting"], portFor([]), isJournalReadExempt)
+    )
+    app.get("/accounting/organizations/:id/journal-entries", (c) =>
+      c.json({ ok: true })
+    )
+    app.get("/accounting/organizations/:id/journal-entries/:entryId", (c) =>
+      c.json({ ok: true })
+    )
+    app.post("/accounting/organizations/:id/journal-entries", (c) =>
+      c.json({ ok: true })
+    )
+    app.patch("/accounting/organizations/:id/journal-entries/:entryId", (c) =>
+      c.json({ ok: true })
+    )
+    app.delete("/accounting/organizations/:id/journal-entries/:entryId", (c) =>
+      c.json({ ok: true })
+    )
+    app.post(
+      "/accounting/organizations/:id/journal-entries/:entryId/post",
+      (c) => c.json({ ok: true })
+    )
+    app.post(
+      "/accounting/organizations/:id/journal-entries/:entryId/reverse",
+      (c) => c.json({ ok: true })
+    )
+    app.get("/accounting/organizations/:id/accounts", (c) =>
+      c.json({ ok: true })
+    )
+    app.get("/accounting/organizations/:id/reports/trial-balance", (c) =>
+      c.json({ ok: true })
+    )
+    return app
+  }
+
+  it("lets both journal reads through with accounting off", async () => {
+    expect((await accountingApp().request(base)).status).toBe(200)
+    expect((await accountingApp().request(`${base}/${ENTRY}`)).status).toBe(200)
+  })
+
+  it("keeps every mutating journal route gated with accounting off", async () => {
+    for (const [method, path] of [
+      ["POST", base],
+      ["PATCH", `${base}/${ENTRY}`],
+      ["DELETE", `${base}/${ENTRY}`],
+      ["POST", `${base}/${ENTRY}/post`],
+      ["POST", `${base}/${ENTRY}/reverse`],
+    ] as const) {
+      const res = await accountingApp().request(path, { method })
+      expect(res.status, `${method} ${path}`).toBe(403)
+      expect(((await res.json()) as { code: string }).code).toBe(
+        "MODULE_NOT_ENABLED"
+      )
+    }
+  })
+
+  it("keeps other accounting reads gated with accounting off", async () => {
+    for (const path of [
+      `/accounting/organizations/${ORG}/accounts`,
+      `/accounting/organizations/${ORG}/reports/trial-balance`,
+    ]) {
+      const res = await accountingApp().request(path)
+      expect(res.status, path).toBe(403)
+      expect(((await res.json()) as { code: string }).code).toBe(
+        "MODULE_NOT_ENABLED"
+      )
+    }
+  })
+
+  it("matches GET on the two journal paths only", () => {
+    expect(isJournalReadExempt("GET", base)).toBe(true)
+    expect(isJournalReadExempt("GET", `${base}/${ENTRY}`)).toBe(true)
+    expect(isJournalReadExempt("POST", base)).toBe(false)
+    expect(isJournalReadExempt("PATCH", `${base}/${ENTRY}`)).toBe(false)
+    expect(isJournalReadExempt("DELETE", `${base}/${ENTRY}`)).toBe(false)
+    expect(isJournalReadExempt("GET", `${base}/${ENTRY}/post`)).toBe(false)
+    expect(isJournalReadExempt("GET", `${base}/not-a-uuid`)).toBe(false)
+    expect(
+      isJournalReadExempt("GET", `/accounting/organizations/${ORG}/accounts`)
+    ).toBe(false)
+    expect(MODULE_GATE_EXEMPTIONS.accounting).toBe(isJournalReadExempt)
+    expect(Object.keys(MODULE_GATE_EXEMPTIONS)).toEqual(["accounting"])
+    // The real app mounts under the /api base path, and c.req.path carries it.
+    expect(isJournalReadExempt("GET", `/api${base}`)).toBe(true)
+    expect(isJournalReadExempt("GET", `/api${base}/${ENTRY}`)).toBe(true)
+    expect(isJournalReadExempt("DELETE", `/api${base}/${ENTRY}`)).toBe(false)
+    expect(isJournalReadExempt("GET", `/api${base}/${ENTRY}/reverse`)).toBe(
+      false
+    )
+    expect(
+      isJournalReadExempt(
+        "GET",
+        `/xaccounting/organizations/${ORG}/journal-entries`
+      )
+    ).toBe(false)
+  })
+
+  it("lets journal reads through under the /api base path, like the real app", async () => {
+    const app = new Hono().basePath("/api")
+    app.use(
+      "/accounting/*",
+      createModuleGate(["accounting"], portFor([]), isJournalReadExempt)
+    )
+    app.get("/accounting/organizations/:id/journal-entries", (c) =>
+      c.json({ ok: true })
+    )
+    app.delete("/accounting/organizations/:id/journal-entries/:entryId", (c) =>
+      c.json({ ok: true })
+    )
+    expect((await app.request(`/api${base}`)).status).toBe(200)
+    expect(
+      (await app.request(`/api${base}/${ENTRY}`, { method: "DELETE" })).status
+    ).toBe(403)
+  })
+
+  it("without the exemption the journal reads stay gated (exemption is opt-in)", async () => {
+    const app = new Hono()
+    app.use("/accounting/*", createModuleGate(["accounting"], portFor([])))
+    app.get("/accounting/organizations/:id/journal-entries", (c) =>
+      c.json({ ok: true })
+    )
+    expect((await app.request(base)).status).toBe(403)
   })
 })
 

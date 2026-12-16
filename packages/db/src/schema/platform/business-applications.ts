@@ -287,7 +287,7 @@ export const organizationBusinessApplications = pgTable(
       .notNull()
       .default("active"),
     isPrimary: boolean("is_primary").notNull().default(false),
-    /** `backfill` for rows created by the General Business backfill, else `admin`. */
+    /** `backfill` for the General Business backfill, `creation` for the configured default, else `admin`. */
     source: text("source").notNull().default("admin"),
     assignedBy: uuid("assigned_by").references(() => platformAdmins.id, {
       onDelete: "set null",
@@ -329,7 +329,7 @@ export const organizationBusinessApplications = pgTable(
     ),
     check(
       "ck_org_business_applications_source",
-      sql`${t.source} IN ('admin', 'backfill')`
+      sql`${t.source} IN ('admin', 'backfill', 'creation')`
     ),
     // A removed assignment cannot stay primary.
     check(

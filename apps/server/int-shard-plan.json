@@ -1,9 +1,10 @@
 {
   "shards": 4,
-  "note": "Per-file integration durations in seconds, from the vitest run on run 48152045116 (job 147781431241, 105 files, 2,296 s of test time). Refresh with scripts/int-shard-plan.mjs --write. Files added after that run carry the median as a placeholder until the next refresh. `src/api/test-support/costing-rehearsal.int.test.ts` is exclusive because it resets the schema mid-run (#1406): it stages the database before a migration, so it cannot share one with another file.",
+  "note": "Per-file integration durations in seconds, from the vitest run on run 48152045116 (job 147781431241, 105 files, 2,296 s of test time). Refresh with scripts/int-shard-plan.mjs --write. Files added after that run carry the median as a placeholder until the next refresh. `src/api/test-support/costing-rehearsal.int.test.ts` is exclusive because it resets the schema mid-run (#1406): it stages the database before a migration, so it cannot share one with another file. `src/api/modules/organization/organization.creation-defaults.int.test.ts` is exclusive because it writes the platform-wide new-organization defaults row (#1089): a concurrently running file that creates an organization would get a subscription it does not expect.",
   "exclusive": [
     "src/api/entitlements.default-plan.int.test.ts",
     "src/api/modules/business-applications/app-catalog.seed.int.test.ts",
+    "src/api/modules/organization/organization.creation-defaults.int.test.ts",
     "src/api/test-support/costing-rehearsal.int.test.ts"
   ],
   "durations": {
@@ -21,6 +22,7 @@
     "src/api/module-gate.int.test.ts": 0.3,
     "src/api/modules/accounting/accounting.payment-accounts.int.test.ts": 0.8,
     "src/api/modules/accounting/accounting.repository.int.test.ts": 0.9,
+    "src/api/modules/accounting/journal-entries.module-off.int.test.ts": 1.0,
     "src/api/modules/accounting/reconciliation.repository.int.test.ts": 2.5,
     "src/api/modules/activity/activity.routes.int.test.ts": 40.8,
     "src/api/modules/assembly-cost-type/assembly-cost-type.routes.int.test.ts": 9.1,
@@ -69,6 +71,7 @@
     "src/api/modules/expenses/expenses.routes.int.test.ts": 101.3,
     "src/api/modules/geo/__tests__/geo.repository.int.test.ts": 0.8,
     "src/api/modules/import-natural-keys.int.test.ts": 8.1,
+    "src/api/modules/inventory-adjustment/inventory-adjustment.confirm-cost-required.int.test.ts": 10.2,
     "src/api/modules/inventory-adjustment/inventory-adjustment.costing.int.test.ts": 7.2,
     "src/api/modules/inventory-adjustment/inventory-adjustment.repository.int.test.ts": 5.5,
     "src/api/modules/inventory-adjustment/inventory-adjustment.unit-resolution.int.test.ts": 5.7,
@@ -95,6 +98,7 @@
     "src/api/modules/organization-feature/organization-feature.routes.int.test.ts": 0.9,
     "src/api/modules/organization-module/organization-module.routes.int.test.ts": 5.3,
     "src/api/modules/organization-user/pos-pin.routes.int.test.ts": 12.9,
+    "src/api/modules/organization/organization.creation-defaults.int.test.ts": 6.5,
     "src/api/modules/organization/organization.routes.int.test.ts": 4,
     "src/api/modules/party/party.routes.int.test.ts": 12.9,
     "src/api/modules/payment-account/payment-account.adapter.int.test.ts": 1.7,
@@ -107,6 +111,7 @@
     "src/api/modules/purchase-order/purchase-order.repository.int.test.ts": 3,
     "src/api/modules/purchase-order/purchase-order.routes.int.test.ts": 4.4,
     "src/api/modules/purchase-order/purchase-order.unit-resolution.int.test.ts": 8,
+    "src/api/modules/purchase-receipt/purchase-receipt.fresh-org.int.test.ts": 6.5,
     "src/api/modules/purchase-return/purchase-return.int.test.ts": 53.6,
     "src/api/modules/recruitment/recruitment.routes.int.test.ts": 48.1,
     "src/api/modules/reports/reports.int.test.ts": 0.3,

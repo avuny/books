@@ -48,14 +48,17 @@ describe("assembly-order reports routes (integration)", { timeout: 120_000 }, ()
       await owner.api.get<any>(`/assemblyOrder/organizations/${org.id}/assembly-orders/reports/absorption`),
       200
     )
-    expect(res.absorbedAccount).toBeNull()
+    // A fresh organization now comes out of creation with its chart of accounts and default
+    // mappings (#1552), so the absorbed account is mapped rather than missing. Nothing has moved
+    // yet, so the two sides of the check agree at zero.
+    expect(res.absorbedAccount).not.toBeNull()
     expect(res.absorbedMinor).toBe("0")
     expect(res.actualMinor).toBe("0")
     // Nothing to report is complete: an organization with no cost types must not read as incomplete.
     expect(res.actualComplete).toBe(true)
     expect(res.accounts).toEqual([])
     expect(res.incomplete).toEqual([])
-    expect(res.accountCheck).toBe("UNMAPPED")
+    expect(res.accountCheck).toBe("MATCH")
     expect(res.variance).toBe("NONE")
   })
 

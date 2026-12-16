@@ -1,8 +1,10 @@
 import { useTranslation } from "react-i18next"
 
+import { expensesValidationCopy } from "./expenses-form-validation.js"
+
 import type { ExpenseCategoryFormCopy } from "./expense-category-form-types.js"
 
-/** Category form copy (validation messages are English literals in the schema). */
+/** Category form copy. */
 export function useExpenseCategoryFormCopy(
   submitLabel: string,
   submittingLabel: string,
@@ -12,6 +14,7 @@ export function useExpenseCategoryFormCopy(
   const { t } = useTranslation("expenses")
   return {
     title,
+    validation: expensesValidationCopy(t),
     description,
     code: {
       label: t("category.form.code"),

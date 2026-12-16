@@ -275,10 +275,51 @@ describe("organization-user POS PIN routes (integration)", () => {
     expect(actions).toContain(ORG_USER_AUDIT_EVENTS.POS_PIN_VERIFICATION_FAILED)
     expect(actions).toContain(ORG_USER_AUDIT_EVENTS.POS_PIN_LOCKED)
 
+    // #1563: the PIN literals are valid hex quads, so substring-matching them against the
+    // whole serialized audit page flakes whenever a random UUID (row id, actor/resource id,
+    // or the memberId inside metadata) happens to contain one. Assert instead on the parts
+    // of a row that could carry a secret — action, resource and metadata — with UUID-shaped
+    // values (ids, never secrets) blanked out. The hash/salt checks stay on the full page:
+    // those strings are long and high-entropy, so no UUID can contain them by chance.
+    const UUID_VALUE =
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+    const blankIds = (value: unknown): unknown => {
+      if (typeof value === "string")
+        return UUID_VALUE.test(value) ? "<id>" : value
+      if (Array.isArray(value)) return value.map(blankIds)
+      if (value !== null && typeof value === "object")
+        return Object.fromEntries(
+          Object.entries(value).map(([key, entry]) => [key, blankIds(entry)])
+        )
+      return value
+    }
+    const secretBearingContent = (rows: typeof logs) =>
+      JSON.stringify(
+        rows.map((row) => ({
+          action: row.action,
+          resource: row.resource,
+          metadata: blankIds(row.metadata),
+        }))
+      )
+
+    const auditable = secretBearingContent(logs)
+    expect(auditable).not.toContain("1234")
+    expect(auditable).not.toContain("5678")
+    expect(auditable).not.toContain("2468")
+
+    // Regression for the observed flake (PR #1551, run 49405076587): this audit row id
+    // contains "5678". The old whole-page assertion fails on it; the scoped one must not,
+    // even when the same id also rides inside metadata as memberId.
+    const offendingId = "233a5678-bd81-4f67-8689-d7fd62d41a64"
+    const poisoned = logs.map((row) => ({
+      ...row,
+      id: offendingId,
+      metadata: { ...row.metadata, memberId: offendingId },
+    }))
+    expect(JSON.stringify(poisoned)).toContain("5678")
+    expect(secretBearingContent(poisoned)).not.toContain("5678")
+
     const logsSerialized = JSON.stringify(logs)
-    expect(logsSerialized).not.toContain("1234")
-    expect(logsSerialized).not.toContain("5678")
-    expect(logsSerialized).not.toContain("2468")
     expect(logsSerialized).not.toContain(dbRow!.pinHash!)
     expect(logsSerialized).not.toContain(dbRow!.pinSalt!)
   })

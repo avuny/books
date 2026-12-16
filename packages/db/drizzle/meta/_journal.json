@@ -848,6 +848,27 @@
       "when": 1797018962526,
       "tag": "0120_pos_sale_tax_status",
       "breakpoints": true
+    },
+    {
+      "idx": 121,
+      "version": "7",
+      "when": 1797018962527,
+      "tag": "0121_order_invoice_line_document_tax_status",
+      "breakpoints": true
+    },
+    {
+      "idx": 122,
+      "version": "7",
+      "when": 1797018962528,
+      "tag": "0122_org_assignment_creation_source",
+      "breakpoints": true
+    },
+    {
+      "idx": 123,
+      "version": "7",
+      "when": 1797296728971,
+      "tag": "0123_pos_sale_steps",
+      "breakpoints": true
     }
   ]
 }

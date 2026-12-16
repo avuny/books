@@ -21,9 +21,51 @@ function placeholders(text: string): string[] {
 
 describe("inventory-adjustment locales", () => {
   it("en.json and ar.json have identical keys", () => {
-    expect(leafEntries(ar).map(([key]) => key).sort()).toEqual(
-      leafEntries(en).map(([key]) => key).sort()
+    expect(
+      leafEntries(ar)
+        .map(([key]) => key)
+        .sort()
+    ).toEqual(
+      leafEntries(en)
+        .map(([key]) => key)
+        .sort()
     )
+  })
+
+  it("carries every calculator key the shared Calculator asks for (#1529)", () => {
+    // A raw key reached the owner's screen because the build carried a stale bundle. This is the
+    // guard that turns a missing key into a red test rather than a screenshot.
+    const required = [
+      "calculator.title",
+      "calculator.expressionLabel",
+      "calculator.resultLabel",
+      "calculator.apply",
+      "calculator.cancel",
+      "calculator.clear",
+      "calculator.backspace",
+      "calculator.keys.add",
+      "calculator.keys.subtract",
+      "calculator.keys.multiply",
+      "calculator.keys.divide",
+      "calculator.keys.openParenthesis",
+      "calculator.keys.closeParenthesis",
+      "calculator.errors.fallback",
+      "calculator.errors.emptyExpression",
+      "calculator.errors.invalidCharacter",
+      "calculator.errors.malformedNumber",
+      "calculator.errors.unexpectedToken",
+      "calculator.errors.missingOperand",
+      "calculator.errors.unbalancedParenthesis",
+      "calculator.errors.divideByZero",
+      "calculator.errors.expressionTooLong",
+      "calculator.errors.numberTooLong",
+    ]
+    const enKeys = new Set(leafEntries(en).map(([key]) => key))
+    const arKeys = new Set(leafEntries(ar).map(([key]) => key))
+    for (const key of required) {
+      expect(enKeys.has(key), `en.json is missing ${key}`).toBe(true)
+      expect(arKeys.has(key), `ar.json is missing ${key}`).toBe(true)
+    }
   })
 
   it("placeholders match between en.json and ar.json", () => {
@@ -37,9 +79,15 @@ describe("inventory-adjustment locales", () => {
     // The list passed literal English into DataTablePagination (or keys the
     // Arabic bundle did not have), so the controls stayed English in Arabic.
     for (const locale of [en, ar]) {
-      expect(Object.keys(locale.pagination).sort()).toEqual(
-        ["goTo", "nav", "next", "pageOf", "previous", "rowsPerPage", "showing"]
-      )
+      expect(Object.keys(locale.pagination).sort()).toEqual([
+        "goTo",
+        "nav",
+        "next",
+        "pageOf",
+        "previous",
+        "rowsPerPage",
+        "showing",
+      ])
       for (const value of Object.values(locale.pagination)) {
         expect(value.trim()).not.toBe("")
       }

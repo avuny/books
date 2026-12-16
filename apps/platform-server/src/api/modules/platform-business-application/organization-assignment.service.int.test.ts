@@ -235,6 +235,25 @@ describe("organization assignments", () => {
     expect(back.success && back.data.assignment.isPrimary).toBe(false)
   })
 
+  it("reports a `creation` origin as itself instead of calling it an admin's choice (#1568)", async () => {
+    // Since #1551 organization creation writes this origin. The console used to cast every stored
+    // value to `admin | backfill`, so a created row was described as an administrator's decision.
+    const rows = await active(orgA)
+    const target = rows[0]!
+    await db
+      .update(organizationBusinessApplications)
+      .set({ source: "creation" })
+      .where(eq(organizationBusinessApplications.id, target.id))
+    const listed = await listOrganizationAssignments(db, orgA)
+    const found =
+      listed.success && listed.data.assignments.find((a) => a.id === target.id)
+    expect(found && found.source).toBe("creation")
+    await db
+      .update(organizationBusinessApplications)
+      .set({ source: "admin" })
+      .where(eq(organizationBusinessApplications.id, target.id))
+  })
+
   it("writes an audit row for each mutation kind", async () => {
     for (const action of [
       PLATFORM_AUDIT_ACTIONS.BA_ASSIGNMENT_SET,

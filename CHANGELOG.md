@@ -2,6 +2,31 @@
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-15
+
+### Added
+
+- App Mode and onboarding (the SaaS base): Mode Access rows in the role editor (#735), workspace mode resolution and entitlement-gated widgets (#736), new-organization defaults consumed at creation with a trial subscription (#1518), the configured default app mode assigned at creation (#1551), and the web app reading the organization's assigned business application in the reader's language (#1435, #1575). Read-only accounting journals stay reachable with the accounting module off (#1151).
+- POS quick sale now posts one document per request/step so every request fits the subrequest budget, and an abandoned sale can be finished from the history (#1549, #1557, #1589); sales invoices print the document tax status (#1041), and order/invoice lines record it (migration `0121`, #1390). POS step ledger migration `0123`; org assignment creation source migration `0122`.
+- Sales returns list page for the sidebar link (#1545), employee pickers instead of raw user ids in admin forms (#1478, #1500), the shared calculator field (#1519), and batch tracking as a choice only when Advanced Inventory is on (#824).
+- Release safety: the whole production environment is validated at boot so a missing secret fails before migration (#1535), and the post-deploy smoke test runs when the deploy fails (#1543).
+
+### Fixed
+- Goods-receipt posting for a fresh organization: the chart of accounts is created with the organization and a missing account mapping is named instead of asking for a retry (#1552). Session expiry in forms is announced and typed input is preserved (#1555, #1572). Sales credit-note/payment create paths and the paid-invoice credit reason (#1554); supplier credit-note number aliasing (#1062); expense approvers named on claim detail and list (#1597, #1607); organization initialization failures named instead of a bare 500 (#1593).
+
+- Business Applications P5 (#736) workspace widgets: the workspace response now carries each widget's label, description and assigned size (validated against the catalog) instead of only its key; a widget is listed only when its product entitlement is enabled, joining the same registry rule its data endpoint enforces, so the layout never offers a widget the endpoint would refuse; `extra` permission keys no longer hide a widget, matching the endpoint's optional-parts reading.
+
+- Landing: the public home page no longer shows stray delete-confirmation text; it now presents the product with labelled sign-in and create-account actions in English and Arabic (#1544).
+- Purchasing: a goods receipt that cannot post because the organization's chart of accounts is not set up now says so, instead of "Posting the receipt failed. Nothing was changed. Please try again", which asked the user to retry a configuration problem forever (#1552).
+
+- Sales orders: picking an item on a line now defaults the unit price from the item's **selling** price, not its cost, and leaves the field blank when the item has none, so a line no longer opens at cost and undercharges silently until someone retypes it (#1547).
+- Sessions: a screen left open on a warm cache now checks the session before it sends a write, so an expired session is announced before the save goes out rather than after a form has been filled (#1572).
+
+- Assembly: the New bill of materials form labels every component and cost line control, and its unit and cost-type selects read "Select unit" / "Select cost type" instead of showing the field label where a value belongs, so a line no longer reads as three unlabelled boxes and a dropdown that was already answered (#1541).
+- Campaign form validation messages now render in the user's language (#1176, campaign module only): the 8 messages the create/edit campaign and add-recipient forms can surface are `validation.*` keys in the campaign locale files, in English and Arabic, instead of English literals and zod defaults. English wording is unchanged.
+- Business Applications P5 (#736) workspace resolution: modes resolve by their stable key, so an `access:mode` grant made in the role editor opens the workspace mode (it previously checked the mode row id and only wildcard/owner grants worked); retired modes are never offered; the multi-application union is deterministic (primary first, shared modes and destinations deduplicated); a fallback is reported when the primary default is unavailable even if no mode was requested; destinations and widgets honour catalog status, per-platform readiness (`platform=web|mobile` on `GET /organizations/{orgId}/workspace`) and required features; a plan-locked destination is shown locked with its module and cheapest including plan, mirroring navigation; a pinned version is verified published on read.
+- Expenses form validation messages now render in the user's language (#1176, expenses module only): the 22 messages the advance, category, claim, loan, payout, settle and decide forms can surface are `validation.*` keys in the expenses locale files, in English and Arabic, instead of English literals. English wording is unchanged.
+
 ## [0.7.0] - 2026-12-14
 
 - Fleet: PR throughput policy — Ready/Needs work/Draft flow control, review rotation, no-automatic-rebase, risk-based CI tiers and sequential merge train codified in `.agents/rules/70-bot-coordination.md` (owner, 2026-12-10).
@@ -39,6 +64,8 @@
 
 ### Fixed
 
+- Supplier credit note selects no longer emit duplicate `number` output names (#1062): the detail-line, head and pending-credits selects in the supplier-credit-note repository joined tables that share a `number` column without explicit output names, so the generated SQL carried duplicate `number` labels that a consumer reading rows by label could not tell apart. Every joined column in those selects now carries an `.as("...")` alias, proved by a real-database integration test asserting distinct note/receipt/return/bill numbers plus the generated-SQL aliases, and a browser journey on the supplier-credit-notes list.
+
 - Onboarding, recruitment and performance refusals now read as sentences in English and Arabic (#1342): their server locale namespaces existed on disk but were never registered in the generated server i18n resources, so every refusal returned its raw `errors.<CODE>` key. The generator template also stops handing back a raw key for a missing translation — shared codes such as `ROLE_PERMISSION_DENIED` resolve from the role namespace, and anything still missing falls back to the error map's message — with a guard test deriving the namespace set from the locale directories on disk.
 - Checklist template names up to the declared 150 characters now insert (#1370): migration 0111 created the `ck_hr_checklist_template_name_en_len` / `_ar_len` checks at 120 while the contracts constant and schema declare 150, so a 121–150 character name passed API validation and failed on insert, and `drizzle-kit generate` emitted a spurious drop/re-add every migration author had to strip. A new migration (provisional 0114, agent-001 allocates at merge) widens both checks to `BETWEEN 1 AND 150`; no existing row can be rejected by widening.
 - Web translations for the sync, email, sales-return and unit-conversion modules are now registered in the web app: the strings existed in contracts but were never wired into the web i18n resources, so they could not render. The `sync:i18n` generator now preserves the hand-maintained `crm` and `workspace` namespaces instead of deleting them on regeneration, and `sync:i18n:check` passes again.
@@ -46,6 +73,7 @@
 - Sales-receipt and POS compensation now surface reversal failures (#973): a failed invoice reversal is reported instead of claiming the invoice was reversed, and a POS sale is never marked COMPENSATED while a posted document could not be reversed.
 - Item form validation messages now render in the user's language (#1176, item module only): the 19 messages the create/edit item forms can surface are `validation.*` keys in the item locale files, in English and Arabic, instead of English literals and zod defaults. English wording is unchanged.
 - Activity form validation messages now render in the user's language (#1176, activity module only): the 10 messages the create/edit/complete/cancel activity forms can surface are `validation.*` keys in the activity locale files, in English and Arabic, instead of English literals and zod defaults. English wording is unchanged.
+- Attendance form validation messages now render in the user's language (#1176, attendance module only): the 17 messages the shift, shift-assignment, clock-in/out, correction, holiday-calendar, holiday and overtime-rule forms can surface are `validation.*` keys in the attendance locale files, in English and Arabic, instead of English literals and zod defaults. English wording is unchanged.
 - Tax liability settlement is now a documented interim process (#975): until a guided settlement event exists, `OUTPUT_TAX` / `WITHHOLDING_TAX_PAYABLE` balances are cleared by manual journal, one entry per tax type, period and payment, with the money leg on the actual cash/bank account selected and the method and reference recorded in the entry description.
 - Partial supplier credits of one bill line now round tax cumulatively (#964): credits of 33/33/34 on net 100 / tax 14 reverse 5+4+5 instead of 5+5+5, and a credit after an over-credit carries a negative tax line reversing the excess so credits tie back to the original document's tax.
 - Sign-in uses less CPU: default bcrypt cost is 10 (was 12), and a successful sign-in moves an older higher-cost hash to the current cost. Existing hashes still verify. Prod showed intermittent Cloudflare error 1102 (Worker CPU limit) on sign-in.

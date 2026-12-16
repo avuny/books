@@ -1,20 +1,31 @@
+import { useMemo } from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
-import { FormShell, InputField, LineItems, SubmitButton } from "@workspace/ui/blocks/form"
+import {
+  AsyncComboboxField,
+  FormShell,
+  InputField,
+  LineItems,
+  SubmitButton,
+  type ComboboxOption,
+} from "@workspace/ui/blocks/form"
 import { Button } from "@workspace/ui/components/button"
 import { useForm, useWatch } from "react-hook-form"
 
 import { useAsyncComboboxCopy } from "@/features/lib/options/use-async-combobox-copy"
+import { useEmployeeOptionsSource } from "@/features/lib/options/use-employee-options-source"
 import { useExpenseCategoryOptions } from "../expenses-api.js"
 import { currencyDigits, formatMinorAmount, sumMinorUnits, toMinorUnits } from "../lib/index.js"
 import {
   blankExpenseClaimLine,
-  expenseClaimFormSchema,
+  createExpenseClaimFormSchema,
   type ExpenseClaimFormValues,
 } from "./expense-claim-form-schema.js"
 import type { ExpenseClaimFormCopy } from "./expense-claim-form-types.js"
 
 export interface ExpenseClaimFormProps {
   orgId: string
+  /** Edit forms: the already-selected employee, so its name shows before the list loads. */
+  employeeInitialOption?: ComboboxOption | null
   copy: ExpenseClaimFormCopy
   defaultValues: ExpenseClaimFormValues
   serverError: string | null
@@ -25,6 +36,7 @@ export interface ExpenseClaimFormProps {
 
 export function ExpenseClaimForm({
   orgId,
+  employeeInitialOption,
   copy,
   defaultValues,
   serverError,
@@ -33,13 +45,16 @@ export function ExpenseClaimForm({
   onCancel,
 }: ExpenseClaimFormProps) {
   const form = useForm<ExpenseClaimFormValues>({
-    resolver: zodResolver(expenseClaimFormSchema),
+    resolver: zodResolver(
+      useMemo(() => createExpenseClaimFormSchema(copy.validation), [copy.validation]),
+    ),
     defaultValues,
     mode: "onSubmit",
   })
   const { control, handleSubmit } = form
   const comboboxCopy = useAsyncComboboxCopy()
   const categorySource = useExpenseCategoryOptions(orgId)
+  const employeeSource = useEmployeeOptionsSource(orgId)
 
   const currency = useWatch({ control, name: "currency" })
   const lines = useWatch({ control, name: "lines" })
@@ -62,11 +77,15 @@ export function ExpenseClaimForm({
         className="space-y-6"
       >
       <div className="grid gap-4 sm:grid-cols-2">
-        <InputField
+        <AsyncComboboxField
           control={control}
           name="employeeId"
           copy={copy.employeeId}
-          autoComplete="off"
+          comboboxCopy={comboboxCopy}
+          source={employeeSource}
+          initialOption={employeeInitialOption}
+          disabled={isSubmitting}
+          placeholder={copy.employeeId.placeholder}
         />
         <InputField
           control={control}

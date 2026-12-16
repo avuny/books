@@ -80,7 +80,10 @@
       "reprint": "Reprint",
       "empty": "No quick sales yet.",
       "loading": "Loading sales...",
-      "error": "Sales could not be loaded."
+      "error": "Sales could not be loaded.",
+      "finish": "Finish",
+      "finishing": "Finishing...",
+      "finishFailed": "The sale could not be finished. Press Finish again."
     },
     "status": {
       "PROCESSING": "Processing",
@@ -102,6 +105,12 @@
     "manualCode": "Type the code",
     "useCode": "Use code",
     "added": "Added {name}",
-    "stockAt": "Stock shown for {location}"
+    "stockAt": "Stock shown for {location}",
+    "step": {
+      "delivery": "Posting the delivery...",
+      "invoice": "Posting the invoice...",
+      "payment": "Recording the payment...",
+      "order": "Posting the order..."
+    }
   }
 }

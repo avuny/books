@@ -12,6 +12,8 @@ import {
 import { z } from "zod"
 
 import { currencyDigits, fromMinorUnits, toMinorUnits } from "../lib/index.js"
+import type { ExpensesFormValidationStrings } from "./expenses-form-validation.js"
+
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/
 const UUID_PATTERN =
@@ -36,7 +38,10 @@ function isValidDate(value: string) {
  * builder converts it to a minor-unit string and re-validates against
  * the contract schema (sales-order payload pattern).
  */
-export const expenseLoanFormSchema = z
+export const createExpenseLoanFormSchema = (
+  validation: ExpensesFormValidationStrings,
+) =>
+  z
   .object({
     employeeId: z.string(),
     principal: z.string(),
@@ -49,14 +54,14 @@ export const expenseLoanFormSchema = z
     if (!UUID_PATTERN.test(values.employeeId)) {
       ctx.addIssue({
         code: "custom",
-        message: "Employee is required",
+        message: validation.employeeRequired,
         path: ["employeeId"],
       })
     }
     if (!CURRENCY_PATTERN.test(values.currency)) {
       ctx.addIssue({
         code: "custom",
-        message: "Currency must be a 3-letter code",
+        message: validation.currencyCode,
         path: ["currency"],
       })
     }
@@ -64,7 +69,7 @@ export const expenseLoanFormSchema = z
     if (!DECIMAL_PATTERN.test(values.principal.trim())) {
       ctx.addIssue({
         code: "custom",
-        message: "Principal must be a number",
+        message: validation.principalNumber,
         path: ["principal"],
       })
     } else {
@@ -73,7 +78,7 @@ export const expenseLoanFormSchema = z
       if (fraction.length > digits || minor === null || BigInt(minor) <= 0n) {
         ctx.addIssue({
           code: "custom",
-          message: "Principal must be greater than zero",
+          message: validation.principalPositive,
           path: ["principal"],
         })
       }
@@ -84,14 +89,14 @@ export const expenseLoanFormSchema = z
     ) {
       ctx.addIssue({
         code: "custom",
-        message: `Purpose must be ${EXPENSE_PURPOSE_MIN_LENGTH}–${EXPENSE_PURPOSE_MAX_LENGTH} characters`,
+        message: validation.purposeLength,
         path: ["purpose"],
       })
     }
     if (!INTEGER_PATTERN.test(values.installmentCount.trim())) {
       ctx.addIssue({
         code: "custom",
-        message: "Installments must be a whole number",
+        message: validation.installmentsWhole,
         path: ["installmentCount"],
       })
     } else {
@@ -102,7 +107,7 @@ export const expenseLoanFormSchema = z
       ) {
         ctx.addIssue({
           code: "custom",
-          message: `Installments must be ${EXPENSE_LOAN_INSTALLMENTS_MIN}–${EXPENSE_LOAN_INSTALLMENTS_MAX}`,
+          message: validation.installmentsRange,
           path: ["installmentCount"],
         })
       }
@@ -110,13 +115,15 @@ export const expenseLoanFormSchema = z
     if (!isValidDate(values.firstDueDate)) {
       ctx.addIssue({
         code: "custom",
-        message: "First due date is required",
+        message: validation.firstDueDateRequired,
         path: ["firstDueDate"],
       })
     }
   })
 
-export type ExpenseLoanFormValues = z.infer<typeof expenseLoanFormSchema>
+export type ExpenseLoanFormValues = z.infer<
+  ReturnType<typeof createExpenseLoanFormSchema>
+>
 
 export function getCreateExpenseLoanDefaults(): ExpenseLoanFormValues {
   return {

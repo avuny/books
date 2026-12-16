@@ -1,4 +1,5 @@
 import { z } from "@avuny/zod"
+import { TAX_LINE_STATUSES } from "../tax/constants.js"
 import { UNIT_QUANTITY_PATTERN } from "../unit/constants.js"
 import {
   SALES_INVOICE_MAX_LINES,
@@ -54,6 +55,8 @@ export const SalesInvoiceLineDtoSchema = z.object({
   /** Tax module: inherited from the order line, null on a legacy line. */
   taxCodeId: id.nullable(),
   taxRateVersionId: id.nullable(),
+  /** Carried from the line this invoice line was created from (#1390). TAX_UNKNOWN is history only. */
+  documentTaxStatus: z.enum(TAX_LINE_STATUSES),
   taxAmount: z.string(),
   lineTotal: z.string(),
 })

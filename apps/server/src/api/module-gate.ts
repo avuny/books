@@ -97,6 +97,33 @@ export const SHARED_ROUTE_GROUPS: Readonly<Record<string, string>> = {
 
 const ORG_PATH = /\/organizations\/([0-9a-f-]{36})(?:\/|$)/i
 
+// Unanchored at the start like ORG_PATH and the access-gate matchers: `c.req.path` carries the
+// `/api` base path, so the accounting segment is matched at a path-segment boundary, not at ^.
+const JOURNAL_READ_PATH =
+  /(?:^|\/)accounting\/organizations\/[0-9a-f-]{36}\/journal-entries(?:\/[0-9a-f-]{36})?$/i
+
+/**
+ * #1151: manual journals keep posting while the accounting module is off (the module switch gates
+ * screens only), so the two journal reads stay reachable with the module off or no screen can show
+ * what was posted. GET only, on the list and detail paths only: create (POST), update (PATCH),
+ * delete (DELETE) and post/reverse (POST) share these paths and stay gated. The routes' own
+ * `requirePermission("read:accounting")` still runs, so a non-holder is refused with
+ * ROLE_PERMISSION_DENIED, never an empty list. Posting is unchanged.
+ */
+export const isJournalReadExempt = (method: string, path: string): boolean =>
+  method === "GET" && JOURNAL_READ_PATH.test(path)
+
+/**
+ * Per-group gate exemptions (#1151). A group with no entry behaves exactly as before; an exemption
+ * lets one named read through the gate and nothing else — the route's own auth and permission
+ * checks still run.
+ */
+export const MODULE_GATE_EXEMPTIONS: Readonly<
+  Record<string, (method: string, path: string) => boolean>
+> = {
+  accounting: isJournalReadExempt,
+}
+
 /**
  * Is one product module effective for an organization? Exported so a service can enforce the suite
  * of the entity it is acting on when the route group is shared and the path cannot say which entity
@@ -141,11 +168,13 @@ export function moduleNotEnabled(c: {
  */
 export function createModuleGate(
   modules: readonly ProductModuleKey[],
-  port: EntitlementPort = createEntitlementPort(db)
+  port: EntitlementPort = createEntitlementPort(db),
+  isExempt?: (method: string, path: string) => boolean
 ): MiddlewareHandler {
   return async (c, next) => {
     const orgId = ORG_PATH.exec(c.req.path)?.[1]
     if (!orgId) return next()
+    if (isExempt?.(c.req.method, c.req.path)) return next()
     for (const key of modules) {
       if (await isModuleEnabled(orgId, key, port)) return next()
     }

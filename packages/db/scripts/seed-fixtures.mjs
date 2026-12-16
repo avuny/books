@@ -155,6 +155,9 @@ export const SEED_FIXTURES = [
         name: "'Widget A'",
         base_unit_id: unit,
         unit_collection_id: unitCollection,
+        // Not null with no default since 0085. The collection above holds one unit, so the item
+        // is "single" rather than "collection" - the same value the 0085 backfill would give it.
+        unit_mode: "'single'",
         category_id: category,
         cost_price: "100",
         selling_price: "150",

@@ -1,5 +1,7 @@
 import type { FieldCopy } from "@workspace/ui/blocks/types"
 
+import type { ExpensesFormValidationStrings } from "./expenses-form-validation.js"
+
 export interface ExpenseClaimLineFormCopy {
   category: FieldCopy
   expenseDate: FieldCopy
@@ -9,6 +11,8 @@ export interface ExpenseClaimLineFormCopy {
 
 export interface ExpenseClaimFormCopy {
   title: string
+  /** Already-translated validation messages; the form builds its schema from these. */
+  validation: ExpensesFormValidationStrings
   description: string
   employeeId: FieldCopy
   currency: FieldCopy

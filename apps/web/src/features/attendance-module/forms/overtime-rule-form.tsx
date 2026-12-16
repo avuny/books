@@ -1,3 +1,4 @@
+import { useMemo } from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useForm } from "react-hook-form"
 
@@ -10,7 +11,7 @@ import {
 } from "@workspace/ui/blocks/form"
 
 import {
-  UpdateOvertimeRuleFormSchema,
+  updateOvertimeRuleFormSchema,
   type OvertimeRuleFormInput,
   type OvertimeRuleFormValues,
 } from "./attendance-form-schema.js"
@@ -33,8 +34,12 @@ export function OvertimeRuleForm({
   isPending,
   errorMessage,
 }: OvertimeRuleFormProps) {
+  const schema = useMemo(
+    () => updateOvertimeRuleFormSchema(copy.validation),
+    [copy.validation]
+  )
   const form = useForm<OvertimeRuleFormInput, unknown, OvertimeRuleFormValues>({
-    resolver: zodResolver(UpdateOvertimeRuleFormSchema),
+    resolver: zodResolver(schema),
     defaultValues,
   })
 

@@ -80,6 +80,7 @@ export function AddRecipientDialog({
           copy={{
             title: t("recipients.addTitle"),
             description: t("recipients.addDescription"),
+            validation: { invalidId: t("validation.invalidId") },
             kind: {
               label: t("recipients.kindLabel"),
               placeholder: t("recipients.kindPlaceholder"),

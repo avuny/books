@@ -32,15 +32,34 @@ export type BusinessApplicationMode = z.infer<
   typeof BusinessApplicationModeSchema
 >
 
+/**
+ * How the assignment came to exist, and the only thing a tenant screen may say about its provenance.
+ *
+ * `creation` is the configured default assigned while the organization was being created (#1551);
+ * `admin` is an administrator choosing it; `backfill` is the rollout that assigned existing
+ * organizations. The set is closed on purpose: a value this contract does not name cannot be
+ * described honestly to a tenant, so it must fail the parse instead of being reported as `admin`.
+ */
+export const BusinessApplicationAssignmentSourceSchema = z.enum([
+  "admin",
+  "backfill",
+  "creation",
+])
+export type BusinessApplicationAssignmentSource = z.infer<
+  typeof BusinessApplicationAssignmentSourceSchema
+>
+
 export const AssignedBusinessApplicationSchema = z.object({
   applicationId: z.string().uuid(),
   applicationKey: z.string(),
-  applicationName: z.string(),
+  /** The application's name in both languages: the screen picks the reader's, like every label below. */
+  applicationNameEn: z.string(),
+  applicationNameAr: z.string(),
   /** The version the assignment pins, and the number the platform editor shows. */
   versionId: z.string().uuid(),
   versionNumber: z.number().int(),
   assignedAt: z.string().datetime(),
-  source: z.enum(["admin", "backfill"]),
+  source: BusinessApplicationAssignmentSourceSchema,
   modes: z.array(BusinessApplicationModeSchema),
 })
 export type AssignedBusinessApplication = z.infer<

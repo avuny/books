@@ -72,6 +72,7 @@ import type {
   AccountPatchValues,
   AccountTotals,
   AccountWriteResult,
+  JournalEntryLineView,
   LedgerFilter,
 } from "./accounting.repository.js"
 import { DummyActivityLog } from "./testing.js"
@@ -209,7 +210,7 @@ export const createAccountingService = ({
   const writeEntry = async (
     tx: Tx,
     a: WriteEntryArgs
-  ): Promise<Failure<Code> | { entry: JournalEntry; lines: JournalEntryLine[] }> => {
+  ): Promise<Failure<Code> | { entry: JournalEntry; lines: JournalEntryLineView[] }> => {
     if (a.status === "POSTED") {
       const closed = await assertPeriodOpen(a.orgId, a.date, tx)
       if (closed) return closed
@@ -250,7 +251,7 @@ export const createAccountingService = ({
         : failure(Err.JOURNAL_ENTRY_ALREADY_REVERSED, "The journal entry has already been reversed")
     }
 
-    const lines = await repo.insertLines(
+    await repo.insertLines(
       a.lines.map((l, i) => ({
         orgId: a.orgId,
         journalEntryId: entry.id,
@@ -262,10 +263,12 @@ export const createAccountingService = ({
       })),
       tx
     )
+    // Reload as line views so every journal response names its accounts (#1151).
+    const lines = await repo.findLines(a.orgId, entry.id, tx)
     return { entry, lines }
   }
 
-  const entryDto = (entry: JournalEntry, lines: readonly JournalEntryLine[], reversedById: string | null = null) => {
+  const entryDto = (entry: JournalEntry, lines: readonly JournalEntryLineView[], reversedById: string | null = null) => {
     const totals = sumLines(lines)
     return toJournalEntryDto(
       { entry, totalDebit: totals.debit.toString(), totalCredit: totals.credit.toString(), reversedById },

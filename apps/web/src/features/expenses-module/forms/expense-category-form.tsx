@@ -1,3 +1,4 @@
+import { useMemo } from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
 import {
   FormShell,
@@ -9,7 +10,7 @@ import { Button } from "@workspace/ui/components/button"
 import { useForm } from "react-hook-form"
 
 import {
-  expenseCategoryFormSchema,
+  createExpenseCategoryFormSchema,
   type ExpenseCategoryFormValues,
 } from "./expense-category-form-schema.js"
 import type { ExpenseCategoryFormCopy } from "./expense-category-form-types.js"
@@ -35,7 +36,9 @@ export function ExpenseCategoryForm({
   showStatus = false,
 }: ExpenseCategoryFormProps) {
   const form = useForm<ExpenseCategoryFormValues>({
-    resolver: zodResolver(expenseCategoryFormSchema),
+    resolver: zodResolver(
+      useMemo(() => createExpenseCategoryFormSchema(copy.validation), [copy.validation]),
+    ),
     defaultValues,
     mode: "onSubmit",
   })

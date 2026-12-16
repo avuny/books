@@ -1,3 +1,4 @@
+import { useMemo } from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
 import {
   AsyncComboboxField,
@@ -11,7 +12,7 @@ import { useForm } from "react-hook-form"
 import { useAsyncComboboxCopy } from "@/features/lib/options/use-async-combobox-copy"
 import { useExpenseCategoryOptions } from "../expenses-api.js"
 import {
-  settleExpenseAdvanceFormSchema,
+  createSettleExpenseAdvanceFormSchema,
   type SettleExpenseAdvanceFormValues,
 } from "./settle-expense-advance-form-schema.js"
 import type { SettleExpenseAdvanceFormCopy } from "./settle-expense-advance-form-types.js"
@@ -36,7 +37,9 @@ export function SettleExpenseAdvanceForm({
   onCancel,
 }: SettleExpenseAdvanceFormProps) {
   const form = useForm<SettleExpenseAdvanceFormValues>({
-    resolver: zodResolver(settleExpenseAdvanceFormSchema),
+    resolver: zodResolver(
+      useMemo(() => createSettleExpenseAdvanceFormSchema(copy.validation), [copy.validation]),
+    ),
     defaultValues,
     mode: "onSubmit",
   })

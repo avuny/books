@@ -1,6 +1,19 @@
 import { ok, fail } from "@avuny/utils"
-import { recomputeEntitlements } from "@avuny/entitlements"
-import type { Tx } from "@avuny/db"
+import {
+  NEW_ORG_DEFAULTS_SETTING_KEY,
+  recomputeEntitlements,
+  startSubscription,
+} from "@avuny/entitlements"
+import { NewOrgDefaultsSchema } from "@avuny/contracts/entitlement"
+import {
+  assignFirstOrganizationApplication,
+  eq,
+  lockOrganization,
+  plans,
+  platformSettings,
+  publishedApplicationForMode,
+  type Tx,
+} from "@avuny/db"
 import {
   ActivityLogAction,
   OrganizationErrorCode as Err,
@@ -18,6 +31,7 @@ import {
 import { toOrganizationDto } from "./organization.mapper.js"
 import { seedInventoryDefaults } from "../warehouse/warehouse.defaults.js"
 import { seedUnitConversionDefaults } from "../unit-conversion/unit-conversion.seed.js"
+import { accountingService } from "../accounting/deps.js"
 import type { OrganizationServiceDeps } from "./organization.types.js"
 
 export type {
@@ -41,13 +55,121 @@ const clamp = (n: number, min: number, max: number) =>
   Math.min(Math.max(n, min), max)
 
 /**
- * Defaults every new organization gets: inventory defaults, then its first entitlement snapshot
- * (R8: an organization always has one; with no subscription it resolves to Free).
+ * Subscribe a new organization on the platform's configured default plan, with the configured trial
+ * length (#1089). Returns false when nothing was started, and the caller then falls back to exactly
+ * what creation did before this change: resolve whatever plan is flagged
+ * `metadata.defaultForNewOrgs`.
+ *
+ * **The fallback is also the answer when no admin has saved the setting, or saved one that no longer
+ * parses.** `loadNewOrgDefaults` answers with `DEFAULT_NEW_ORG_DEFAULTS` - the starter plan,
+ * mirroring today's behaviour - in both cases, so consuming it unconditionally would subscribe
+ * every organization to the starter plan even in an environment where no plan carries the flag, and
+ * #1039's invariant (no flagged plan means a new organization is locked out of every switchable
+ * module) would silently stop holding. The stored value is parsed here for that reason: a document
+ * that fails the schema is not an admin's decision, it is a corrupt row, and it falls back.
+ *
+ * **A configured trial that cannot be granted starts nothing.** `requireTrial` refuses a subscription
+ * with no trial, so an owner who already used theirs (Q11) falls back to the pre-#1089 behaviour
+ * instead of receiving the configured plan for free and indefinitely - a `created` subscription has
+ * no period end and nothing for the lifecycle sweep (#188) to act on. An admin who saved
+ * `trialDays: 0` still gets a subscription, because that is the intent they stated.
+ *
+ * The snapshot is written by the subscription path itself (`trial_started` or
+ * `subscription_created`), which is why this runs before the recompute below rather than after it:
+ * a snapshot written first would describe the fallback plan, not the subscription.
  */
+const startDefaultSubscription = async (tx: Tx, orgId: string) => {
+  const [configured] = await tx
+    .select({ value: platformSettings.value })
+    .from(platformSettings)
+    .where(eq(platformSettings.key, NEW_ORG_DEFAULTS_SETTING_KEY))
+  if (!configured) return false
+  const parsed = NewOrgDefaultsSchema.safeParse(configured.value)
+  if (!parsed.success) return false
+  const defaults = parsed.data
+  if (!defaults.defaultPlanCode) return false
+  const [plan] = await tx
+    .select({ id: plans.id })
+    .from(plans)
+    .where(eq(plans.code, defaults.defaultPlanCode))
+  if (!plan) return false
+  const started = await startSubscription(tx, {
+    orgId,
+    planId: plan.id,
+    trialDays: defaults.trialDays,
+    requireTrial: defaults.trialDays > 0,
+    reason: "organization_created",
+  })
+  return started.ok
+}
+
+/**
+ * The organization's first business-application assignment, taken from the configured default app
+ * mode (#1089's third Done-when clause, #1526).
+ *
+ * A null mode means the organization starts with none - that is the shipped default - so this is a
+ * no-op until an admin picks one, which is what makes it safe to land. A mode that no published
+ * version carries is skipped rather than failing the creation: a misconfigured default must not
+ * stop people signing up, and the missing assignment is visible in the organization's own
+ * assignments list. Same shape as `startDefaultSubscription`, which returns false on the same two
+ * conditions.
+ */
+const assignDefaultAppMode = async (tx: Tx, orgId: string) => {
+  const [configured] = await tx
+    .select({ value: platformSettings.value })
+    .from(platformSettings)
+    .where(eq(platformSettings.key, NEW_ORG_DEFAULTS_SETTING_KEY))
+  const parsed = NewOrgDefaultsSchema.safeParse(configured?.value)
+  const mode = parsed.success ? parsed.data.defaultAppMode : null
+  if (!mode) return false
+  if (!(await lockOrganization(tx, orgId))) return false
+  const target = await publishedApplicationForMode(tx, mode)
+  if (!target.ok) return false
+  await assignFirstOrganizationApplication(tx, {
+    organizationId: orgId,
+    applicationId: target.value.applicationId,
+    versionId: target.value.versionId,
+  })
+  return true
+}
+
+/**
+ * Defaults every new organization gets: inventory defaults, its chart of accounts and default
+ * account mappings, its subscription on the configured plan, its first entitlement snapshot
+ * (R8: an organization always has one), then the business application its configured default
+ * mode names.
+ *
+ * The chart belongs here, not in a backfill script: without it every posting document fails on a
+ * missing account mapping, and a purchase receipt - the only way to a vendor bill - fails with it
+ * (#1552). Creation is the one moment the organization is known to be empty, and the whole thing
+ * runs inside the creation transaction, so an organization that cannot post is never created
+ * rather than created and stuck.
+ */
+/**
+ * Thrown inside the creation transaction when a default the organization cannot
+ * function without fails to seed, so the whole creation rolls back. The create
+ * catch turns it into the named ORGANIZATION_INITIALIZATION_FAILED result
+ * (#1593); a plain Error here surfaced as a bare 500 with no machine-readable
+ * code, which the accounting SPEC already promised would not happen.
+ */
+export class OrganizationInitializationError extends Error {
+  readonly code = Err.ORGANIZATION_INITIALIZATION_FAILED
+}
+
 const seedOrganizationDefaults = async (tx: Tx, orgId: string) => {
   await seedInventoryDefaults(tx, orgId)
   await seedUnitConversionDefaults(tx, orgId)
-  await recomputeEntitlements(tx, orgId, { cause: "organization_created" })
+  const chart = await accountingService.initializeChartOfAccounts(orgId, tx)
+  if (!chart.success) {
+    throw new OrganizationInitializationError(
+      `ACCOUNTING_CHART_NOT_INITIALIZED: ${chart.error} ${chart.msg}`
+    )
+  }
+  const subscribed = await startDefaultSubscription(tx, orgId)
+  if (!subscribed) {
+    await recomputeEntitlements(tx, orgId, { cause: "organization_created" })
+  }
+  await assignDefaultAppMode(tx, orgId)
 }
 
 /* ---------- service ---------- */
@@ -154,6 +276,14 @@ export const createOrganizationService = ({
           return fail({
             error: Err.ORGANIZATION_REFERENCE_MISSING,
             msg: `The ${referenceField} reference does not exist; the reference data may not be seeded in this environment`,
+          })
+        }
+        // A default that failed to seed rolled the creation back; name it
+        // instead of surfacing a bare 500 (#1593).
+        if (err instanceof OrganizationInitializationError) {
+          return fail({
+            error: Err.ORGANIZATION_INITIALIZATION_FAILED,
+            msg: "The organization could not be initialized, so it was not created",
           })
         }
         throw err

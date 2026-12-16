@@ -15,6 +15,8 @@ import {
 import { formatLeaveDays } from "../lib/leave-days.js"
 import type { LeaveRequestDto } from "../types.js"
 import { useAsyncComboboxCopy } from "../../lib/options/use-async-combobox-copy.js"
+import { useEmployeeOptionsSource } from "../../lib/options/use-employee-options-source.js"
+import { useEmployeeNames } from "../../employee-module/employee-api.js"
 import { LeaveRequestForm } from "./leave-request-form.js"
 import {
   getUpdateLeaveRequestDefaults,
@@ -68,7 +70,10 @@ export function UpdateLeaveRequest({
   const copy = useLeaveRequestFormCopy("update")
   const leaveTypeSource = useLeaveTypeOptions(orgId)
   const leaveTypeCombobox = useAsyncComboboxCopy()
+  const employeeSource = useEmployeeOptionsSource(orgId)
+  const employeeCombobox = useAsyncComboboxCopy()
   const { getLeaveTypeName } = useLeaveTypeNames(orgId)
+  const { getEmployeeName } = useEmployeeNames(orgId)
 
   const params = useMemo(() => previewParams(draft), [draft])
   const dayCount = useLeaveDayCountPreview(orgId, params)
@@ -169,6 +174,16 @@ export function UpdateLeaveRequest({
               id: request.leaveTypeId,
               name:
                 getLeaveTypeName(request.leaveTypeId) ?? request.leaveTypeId,
+            }
+          : null
+      }
+      employeeSource={employeeSource}
+      employeeCombobox={employeeCombobox}
+      employeeInitialOption={
+        request
+          ? {
+              id: request.employeeId,
+              name: getEmployeeName(request.employeeId) ?? request.employeeId,
             }
           : null
       }

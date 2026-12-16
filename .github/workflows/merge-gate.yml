@@ -12,6 +12,21 @@ name: Merge gate
 # push, which voids the record it was waiting for. Publishing explicitly puts the pass and the
 # failure on the same sha the record names.
 #
+# The job's own check is the exception that cannot be published explicitly: GitHub names it from the
+# job and attaches it to the ref the run belongs to. For a `pull_request` event that is the pull
+# request, for a `workflow_dispatch` it is the dispatch ref - so a dispatch with `ref=dev` wrote a red
+# `Gate evaluation` onto `dev`'s head for a verdict that was about a pull request (#1413, and #1506 as
+# tonight's example). A `pull_request` evaluation of a head that is still mid-flight does the same
+# thing without any dispatch: the job fails, and the row lands on whatever `dev` is at that moment.
+# Two rows of the same name on one sha with opposite conclusions is the part that costs a reader, and
+# "is `dev` green" then depends on which row is picked.
+#
+# So the job's name always carries the pull request it is about - `Gate evaluation (PR #1413)` - on
+# every event, not only on a dispatch. A row that names a pull request cannot be read as a verdict on
+# the ref it landed on, and that holds for both shapes rather than the one this started from. The
+# own-check filter below matches the prefix, so no version of this name can pass itself off as CI
+# evidence on a head either.
+#
 # A record counts when it is either a formal review whose commit_id is the head, or a comment in the
 # house review style that names the head's short sha, and in both cases only from a bot App that
 # reviews.
@@ -46,7 +61,7 @@ on:
   workflow_dispatch:
     inputs:
       pr:
-        description: Pull request number to re-evaluate
+        description: Pull request number to re-evaluate. Dispatch from the pull request's own branch (gh workflow run merge-gate.yml --ref <branch> -f pr=<number>) so this run's check lands there and not on dev.
         required: true
         type: string
 
@@ -69,7 +84,11 @@ permissions:
 
 jobs:
   gate:
-    name: Gate evaluation
+    # The name carries the pull request on every event, so a row that lands on `dev` - from a dispatch,
+    # or from an evaluation of a head that was still mid-flight - cannot read as a verdict on `dev`
+    # (#1413, #1506). Quoted because a bare space-then-hash in a plain scalar starts a YAML comment,
+    # which cut the expression in half and made the workflow unparseable.
+    name: "Gate evaluation (PR #${{ inputs.pr || github.event.pull_request.number || github.event.issue.number || 'unknown' }})"
     if: github.event_name != 'issue_comment' || github.event.issue.pull_request
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -115,6 +134,23 @@ jobs:
             // contains its eight-character prefix, so the substring test below is the match.
             const short = head.slice(0, 8)
             const author = pr.user.login
+
+            // A dispatched run's own check attaches to the dispatch ref, not to the head being
+            // judged (#1506). Dispatching from the pull request's branch keeps that row on the
+            // branch; dispatching from `dev` puts it on `dev`'s head, where it is true about the
+            // pull request and misleading about `dev`. The job name says which it is, and this says
+            // how to avoid the row on `dev` altogether.
+            if (context.eventName === 'workflow_dispatch' && pr.head && pr.head.ref) {
+              const wanted = `refs/heads/${pr.head.ref}`
+              if (context.ref && context.ref !== wanted) {
+                core.warning(
+                  `dispatched against ${context.ref}, not ${wanted}: this run's own check will land ` +
+                    `on ${context.ref} even though it evaluates #${number}. Dispatch with ` +
+                    `\`gh workflow run merge-gate.yml --ref ${pr.head.ref} -f pr=${number}\` to keep it ` +
+                    `on the pull request's branch.`
+                )
+              }
+            }
 
             const publish = async (conclusion, title, summary, text = '') => {
               await github.rest.checks.create({
@@ -181,15 +217,18 @@ jobs:
 
             // 1. The head has to have run something. A head with no check runs is not a pass, it is
             //    an empty one, and it reads as green to anything that only looks for failures.
-            //    This workflow's own two checks are not evidence: `Gate evaluation` is this job, and on
-            //    a `pull_request` run it is already on the head before any CI workflow has started.
-            const ownChecks = ['Merge gate', 'Gate evaluation']
+            //    This workflow's own rows are not evidence: `Gate evaluation (PR #N)` is this job, and
+            //    on a `pull_request` run it is already on the head before any CI workflow has started.
+            //    The test is on the prefix rather than the exact name so no version of it counts as CI
+            //    evidence, and so a rename does not quietly turn this workflow's own row into proof
+            //    that the head ran something (#1413).
+            const ownCheck = /^(?:Merge gate$|Gate evaluation\b)/
             // Evidence is only evidence from the app that runs this repository's workflows. Grouping
             // by name alone would let any app that can publish a check satisfy the gate by name -
             // the other half of the boundary the base-branch checkout closes.
             const ACTIONS_APP_ID = 15368
             const fromActions = (r) => r.app && r.app.id === ACTIONS_APP_ID
-            const evidence = checkRuns.filter((r) => !ownChecks.includes(r.name) && fromActions(r))
+            const evidence = checkRuns.filter((r) => !ownCheck.test(r.name) && fromActions(r))
             if (evidence.length === 0) {
               fails.push(
                 `No check runs on head ${short}. That is a trigger problem, not a pass: the push ` +
@@ -401,7 +440,9 @@ jobs:
               fails.push(
                 `No review record on head ${short} from a bot App that reviews. A pull request merges ` +
                   `only after someone other than ${author} has reviewed this exact head: a formal ` +
-                  `review, or a comment in the house review style naming head ${short}. If the head ` +
+                  `review, or a comment whose first line is exactly **Bot-NNN review, #${number} at head \`${short}\`.** ` +
+                  `with \`Review: approved\` on its own line. The legacy **avuny-agent-NNN ... review** ` +
+                  `header is still accepted for records already posted; write new ones in the shape above. If the head ` +
                   `moved after a review, the review is void and has to be redone on the new head.` +
                   (ignored.length
                     ? ` ${ignored.length} record(s) were ignored because their author is not a ` +

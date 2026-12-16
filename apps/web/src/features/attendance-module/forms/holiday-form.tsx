@@ -1,3 +1,4 @@
+import { useMemo } from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useForm } from "react-hook-form"
 
@@ -14,7 +15,7 @@ import {
 } from "@workspace/ui/blocks/form"
 
 import {
-  HolidayFormSchema,
+  holidayFormSchema,
   type HolidayFormInput,
   type HolidayFormValues,
 } from "./attendance-form-schema.js"
@@ -47,8 +48,12 @@ export function HolidayForm({
   isPending,
   errorMessage,
 }: HolidayFormProps) {
+  const schema = useMemo(
+    () => holidayFormSchema(copy.validation),
+    [copy.validation]
+  )
   const form = useForm<HolidayFormInput, unknown, HolidayFormValues>({
-    resolver: zodResolver(HolidayFormSchema),
+    resolver: zodResolver(schema),
     defaultValues,
   })
 

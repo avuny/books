@@ -1,3 +1,4 @@
+import { useMemo } from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
 import {
   FormShell,
@@ -9,7 +10,7 @@ import { Button } from "@workspace/ui/components/button"
 import { useForm } from "react-hook-form"
 
 import {
-  payoutFormSchema,
+  createPayoutFormSchema,
   type PayoutFormValues,
 } from "./payout-form-schema.js"
 import type { PayoutFormCopy } from "./payout-form-types.js"
@@ -32,7 +33,9 @@ export function PayoutForm({
   onCancel,
 }: PayoutFormProps) {
   const form = useForm<PayoutFormValues>({
-    resolver: zodResolver(payoutFormSchema),
+    resolver: zodResolver(
+      useMemo(() => createPayoutFormSchema(copy.validation), [copy.validation]),
+    ),
     defaultValues,
     mode: "onSubmit",
   })

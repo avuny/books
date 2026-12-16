@@ -26,6 +26,7 @@ export type ExpenseClaimDetailsViewCopy = {
   statusLabel: string
   noteLabel: string
   decidedByLabel: string
+  approverNameNotShown: string
   decidedAtLabel: string
   decisionNoteLabel: string
   reimbursedAtLabel: string
@@ -223,7 +224,7 @@ export function ExpenseClaimDetailsView({
               <TextValue value={claim.note} />
             </Field>
             <Field label={copy.decidedByLabel}>
-              <TextValue value={claim.decidedBy} />
+              <TextValue value={claim.decidedBy ? copy.approverNameNotShown : null} />
             </Field>
             <Field label={copy.decidedAtLabel}>
               <TextValue value={decidedAt} />
