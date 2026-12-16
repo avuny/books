@@ -144,34 +144,47 @@ export function createPosSaleStore({
     },
 
     async recordStep(orgId, id, step, documentId) {
-      await db
+      // Fenced on the row still being in flight (#1624 review): a step that outlived its lease can finish after a
+      // cancel reversed the sale, and pointing the row at a document created after the reversal is how a cancelled
+      // sale ends up holding documents nobody reversed. A refused write tells the engine to stop.
+      const rows = await db
         .update(posSales)
         .set({ [STEP_COLUMN[step]]: documentId, updatedAt: sql`now()` })
-        .where(and(eq(posSales.orgId, orgId), eq(posSales.id, id)))
+        .where(and(eq(posSales.orgId, orgId), eq(posSales.id, id), eq(posSales.status, "PROCESSING")))
+        .returning({ id: posSales.id })
+      return rows.length === 1
     },
 
     async markFailed(orgId, id, step, errorCode) {
       // The lease is dropped with the failure (#1624 review): the runner that failed this step is finished, and a
       // lease left behind for its remaining seconds made a cancel answer "still being processed" for up to fifteen
       // seconds after a step had already stopped. A row that is not being driven holds no lease.
-      await db
+      //
+      // Fenced on PROCESSING for the same reason as recordStep: the status a cancel wrote is the one that survives.
+      const rows = await db
         .update(posSales)
         .set({ status: "FAILED", failedStep: step, errorCode, claimedUntil: null, updatedAt: sql`now()` })
-        .where(and(eq(posSales.orgId, orgId), eq(posSales.id, id)))
+        .where(and(eq(posSales.orgId, orgId), eq(posSales.id, id), eq(posSales.status, "PROCESSING")))
+        .returning({ id: posSales.id })
+      return rows.length === 1
     },
 
     async markCompleted(orgId, id) {
-      await db
+      const rows = await db
         .update(posSales)
-        .set({ status: "COMPLETED", failedStep: null, errorCode: null, updatedAt: sql`now()` })
-        .where(and(eq(posSales.orgId, orgId), eq(posSales.id, id)))
+        .set({ status: "COMPLETED", failedStep: null, errorCode: null, claimedUntil: null, updatedAt: sql`now()` })
+        .where(and(eq(posSales.orgId, orgId), eq(posSales.id, id), eq(posSales.status, "PROCESSING")))
+        .returning({ id: posSales.id })
+      return rows.length === 1
     },
 
     async markCompensated(orgId, id, errorCode) {
-      await db
+      const rows = await db
         .update(posSales)
-        .set({ status: "COMPENSATED", failedStep: null, errorCode, updatedAt: sql`now()` })
-        .where(and(eq(posSales.orgId, orgId), eq(posSales.id, id)))
+        .set({ status: "COMPENSATED", failedStep: null, errorCode, claimedUntil: null, updatedAt: sql`now()` })
+        .where(and(eq(posSales.orgId, orgId), eq(posSales.id, id), eq(posSales.status, "PROCESSING")))
+        .returning({ id: posSales.id })
+      return rows.length === 1
     },
 
     /**

@@ -510,6 +510,43 @@ describe("pos-sale journey (integration)", { timeout: 120_000 }, () => {
     expect(cancelled.status).toBe("CANCELLED")
   })
 
+  it("a late runner cannot write over a cancellation it outlived (#1624 review)", async () => {
+    const f = await fixture()
+    const db = (await import("../../db.js")).db
+    const { createPosSaleStore } = await import("./pos-sale.repository.js")
+
+    // One document posted, then the row's lease put into the past with a direct update, which is the state a step
+    // slower than the fifteen-second lease leaves behind. No sleep: the clock is what the test moves.
+    let sale = expectOk(await f.owner.api.post<Sale>(f.url, { json: f.sale() }), 201)
+    sale = expectOk(await f.owner.api.post<Sale>(`${f.url}/${sale.id}/advance`, {}), 200)
+    expect(sale.salesOrderId).toBeTruthy()
+    await db
+      .update(posSales)
+      .set({ claimedUntil: new Date(Date.now() - 60_000) })
+      .where(and(eq(posSales.orgId, f.org.id), eq(posSales.id, sale.id)))
+
+    const cancelled = expectOk(await f.owner.api.post<Sale>(`${f.url}/${sale.id}/cancel`, {}), 200)
+    expect(cancelled.status).toBe("CANCELLED")
+
+    // The runner that outlived its lease now finishes its step. Every write it makes must be refused, so the row
+    // keeps CANCELLED instead of becoming FAILED (which a retry would then claim and post documents on) or
+    // COMPLETED (which would show a sale the documents of which are reversed).
+    const [row] = await db.select().from(posSales).where(and(eq(posSales.orgId, f.org.id), eq(posSales.id, sale.id)))
+    const store = createPosSaleStore({
+      db,
+      partyId: row!.partyId,
+      createdBy: row!.createdBy,
+      taxStatus: row!.taxStatus as PosSaleTaxStatus,
+      resolvedRequest: row!.resolvedRequest!,
+    })
+    expect(await store.recordStep(f.org.id, sale.id, "INVOICE", "late-document")).toBe(false)
+    expect(await store.markFailed(f.org.id, sale.id, "INVOICE", "TRANSIENT")).toBe(false)
+    expect(await store.markCompleted(f.org.id, sale.id)).toBe(false)
+    const [after] = await db.select().from(posSales).where(and(eq(posSales.orgId, f.org.id), eq(posSales.id, sale.id)))
+    expect(after?.status).toBe("CANCELLED")
+    expect(after?.salesInvoiceId).toBeNull()
+  })
+
   it("keeps the status another writer set when a cancel loses the race (#1613 review)", async () => {
     const f = await fixture()
     const db = (await import("../../db.js")).db
