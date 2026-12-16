@@ -7,6 +7,7 @@ import { parseApiError } from "@workspace/ui/lib/api-error"
 
 import {
   useCancelExpenseAdvanceMutation,
+  useApproverNames,
   useEmployeeNames,
   useExpenseAbilities,
   useExpenseAdvance,
@@ -19,6 +20,7 @@ import {
   SettleExpenseAdvanceDialog,
   UpdateExpenseAdvanceDialog,
 } from "../forms/index.js"
+import { formatApproverName } from "../lib/approver-name.js"
 import { formatMinorAmount } from "../lib/expense-money.js"
 import { allowedExpenseAdvanceActions } from "../lib/expenses-transitions.js"
 import { useExpenseLabels } from "../lib/use-expense-labels.js"
@@ -51,6 +53,7 @@ export function ExpenseAdvanceDetails({
   const abilities = useExpenseAbilities(orgId)
   const { getAdvanceStatusLabel } = useExpenseLabels()
   const { getEmployeeName } = useEmployeeNames(orgId)
+  const { getApproverName } = useApproverNames(orgId)
 
   const [isEditOpen, setIsEditOpen] = useState(false)
   const [decide, setDecide] = useState<"APPROVED" | "REJECTED" | null>(null)
@@ -84,6 +87,19 @@ export function ExpenseAdvanceDetails({
     [],
   )
 
+  // A decision shows the approver's permitted display name, a localized
+  // fallback when that name is not resolvable, and the empty placeholder
+  // before a decision. The raw user id never reaches the detail view (#1632).
+  const formatApprover = useCallback(
+    (decidedBy: string | null) =>
+      formatApproverName(
+        decidedBy,
+        getApproverName,
+        t("table.approverNameNotShown"),
+      ),
+    [getApproverName, t],
+  )
+
   const copy: ExpenseAdvanceDetailsViewCopy = useMemo(
     () => ({
       backLabel: t("details.back"),
@@ -105,8 +121,9 @@ export function ExpenseAdvanceDetails({
       unknownEmployee: t("table.unknownEmployee"),
       getAdvanceStatusLabel,
       formatMoney,
+      formatApprover,
     }),
-    [t, getAdvanceStatusLabel, formatMoney],
+    [t, getAdvanceStatusLabel, formatMoney, formatApprover],
   )
 
   const allowed = advance ? allowedExpenseAdvanceActions(advance.status) : null
