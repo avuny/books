@@ -8,6 +8,7 @@ import { API_CONFIG } from "../config"
 
 type RetryableRequest = AxiosError["config"] & {
   _retry?: boolean
+  issuedOnPublicRoute?: boolean
 }
 
 export async function responseErrorInterceptor(error: AxiosError<any>) {
@@ -43,8 +44,12 @@ export async function responseErrorInterceptor(error: AxiosError<any>) {
     // #1555: a refresh that cannot succeed is the end of the session, and until this notice the
     // app said nothing at all - the user's next action simply did nothing, and whatever they had
     // typed was still there but looked lost. One notice per expiry, not one per failed request:
-    // an expired tab usually has several queries in flight at once.
-    announceSessionExpired()
+    // an expired tab usually has several queries in flight at once. #1643: a request sent from a
+    // public page belongs to someone who was not signed in, and says nothing to announce.
+    announceSessionExpired({
+      issuedOnPublicRoute: originalRequest.issuedOnPublicRoute,
+      requestUrl: originalRequest.url,
+    })
 
     return Promise.reject(refreshError)
   } finally {

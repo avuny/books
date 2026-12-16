@@ -81,6 +81,7 @@
     "e2e/specs/sales-invoice.e2e.ts": 44.4,
     "e2e/specs/sales-order-tax.e2e.ts": 208.4,
     "e2e/specs/session-expiry-item-wizard.e2e.ts": 25.0,
+    "e2e/specs/session-notice-public.e2e.ts": 12.0,
     "e2e/specs/session-same-origin.e2e.ts": 12.0,
     "e2e/specs/supplier-credit-note.e2e.ts": 60.0,
     "e2e/specs/tax.e2e.ts": 195.6,
