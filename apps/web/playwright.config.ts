@@ -79,10 +79,7 @@ export default defineConfig({
       reuseExistingServer: !process.env.CI,
       stdout: "pipe",
       stderr: "pipe",
-      // Same-origin, the shape #1591 creates: the app is built with no API origin, so every
-      // call goes to this origin and the Vite proxy forwards it to the test API. A spec can then
-      // assert the browser never reaches the API origin at all.
-      env: { VITE_API_URL: "/", VITE_DEV_API_PROXY: API_URL },
+      env: { VITE_API_URL: API_URL },
     },
   ],
 })

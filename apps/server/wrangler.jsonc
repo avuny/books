@@ -17,14 +17,7 @@
     "ENVIRONMENT": "production",
     "LOG_LEVEL": "info",
     "NODE_ENV": "production",
-    // The web app is same-origin now (#1591): the browser talks to avuny-books-web and that Worker
-    // forwards /api/* to this one, so the refresh cookie is set and sent on the web origin and no
-    // longer needs to be a cross-site cookie. Lax is the stricter value that still works for the
-    // top-level navigations a sign-in makes. COOKIE_DOMAIN stays unset on purpose: an unset domain
-    // is what makes the cookie host-only. Keep Secure: NODE_ENV=production already forces it below,
-    // and a Lax cookie over HTTPS is the combination we want (cookie.helper.ts sets Secure when
-    // NODE_ENV is production).
-    "COOKIE_SAMESITE": "lax",
+    "COOKIE_SAMESITE": "none",
     "WEB_APP_URL": "https://avuny-books-web.khaledeveloper.workers.dev",
     "CORS_ORIGINS": "https://avuny-books-web.khaledeveloper.workers.dev",
     "POWERSYNC_AUDIENCE": "avuny-powersync",
