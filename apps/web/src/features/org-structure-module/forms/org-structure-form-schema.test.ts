@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest"
 
+import { orgStructureTranslationsEn } from "@avuny/contracts/org-structure"
+
 import {
-  CreateBranchFormSchema,
-  CreateDepartmentFormSchema,
-  CreateGradeFormSchema,
-  CreatePositionFormSchema,
-  UpdateDepartmentFormSchema,
-  UpdatePositionFormSchema,
+  createBranchFormSchema,
+  createDepartmentFormSchema,
+  createGradeFormSchema,
+  createPositionFormSchema,
+  updateDepartmentFormSchema,
+  updatePositionFormSchema,
   getCreateDepartmentDefaults,
   getCreateGradeDefaults,
   getCreatePositionDefaults,
@@ -17,14 +19,22 @@ import {
   toUpdateDepartmentInput,
 } from "./org-structure-form-schema"
 
+const validation = orgStructureTranslationsEn.validation
+const branchCreateSchema = createBranchFormSchema(validation)
+const departmentCreateSchema = createDepartmentFormSchema(validation)
+const gradeCreateSchema = createGradeFormSchema(validation)
+const positionCreateSchema = createPositionFormSchema(validation)
+const departmentUpdateSchema = updateDepartmentFormSchema(validation)
+const positionUpdateSchema = updatePositionFormSchema(validation)
+
 const PARENT = "33333333-3333-4333-8333-333333333333"
 const HEAD = "22222222-2222-4222-8222-222222222222"
 const DEPARTMENT = "44444444-4444-4444-8444-444444444444"
 const GRADE = "55555555-5555-4555-8555-555555555555"
 
-describe("CreateDepartmentFormSchema", () => {
+describe("createDepartmentFormSchema", () => {
   it("accepts a full department and keeps every value", () => {
-    const parsed = CreateDepartmentFormSchema.safeParse({
+    const parsed = departmentCreateSchema.safeParse({
       code: "FIN",
       nameEn: "Finance",
       nameAr: "المالية",
@@ -44,7 +54,7 @@ describe("CreateDepartmentFormSchema", () => {
   })
 
   it("turns blank optional links into null", () => {
-    const parsed = CreateDepartmentFormSchema.safeParse({
+    const parsed = departmentCreateSchema.safeParse({
       code: "FIN",
       nameEn: "Finance",
       nameAr: "المالية",
@@ -60,13 +70,13 @@ describe("CreateDepartmentFormSchema", () => {
 
   it("refuses a non-uuid parent", () => {
     expect(
-      CreateDepartmentFormSchema.safeParse({
+      departmentCreateSchema.safeParse({
         code: "FIN",
         nameEn: "Finance",
         nameAr: "المالية",
         parentId: "not-a-uuid",
         headEmployeeId: "",
-      }).success,
+      }).success
     ).toBe(false)
   })
 
@@ -80,7 +90,7 @@ describe("CreateDepartmentFormSchema", () => {
       headEmployeeId: "",
       status: "INACTIVE",
     }
-    const parsed = UpdateDepartmentFormSchema.safeParse(values)
+    const parsed = departmentUpdateSchema.safeParse(values)
     expect(parsed.success).toBe(true)
     if (parsed.success) {
       expect(toCreateDepartmentInput(parsed.data)).not.toHaveProperty("status")
@@ -98,15 +108,15 @@ describe("CreateDepartmentFormSchema", () => {
           createdAt: "2026-11-29T00:00:00.000Z",
           updatedAt: "2026-11-29T00:00:00.000Z",
           deletedAt: null,
-        }).status,
+        }).status
       ).toBe("INACTIVE")
     }
   })
 })
 
-describe("CreatePositionFormSchema", () => {
+describe("createPositionFormSchema", () => {
   it("accepts a full position with a numeric headcount from text", () => {
-    const parsed = CreatePositionFormSchema.safeParse({
+    const parsed = positionCreateSchema.safeParse({
       ...getCreatePositionDefaults(),
       code: "ACC",
       titleEn: "Accountant",
@@ -126,7 +136,7 @@ describe("CreatePositionFormSchema", () => {
   })
 
   it("turns a blank department and headcount into null (backend: nullish)", () => {
-    const parsed = CreatePositionFormSchema.safeParse({
+    const parsed = positionCreateSchema.safeParse({
       ...getCreatePositionDefaults(),
       code: "ACC",
       titleEn: "Accountant",
@@ -143,7 +153,7 @@ describe("CreatePositionFormSchema", () => {
   })
 
   it("keeps the status on update", () => {
-    const parsed = UpdatePositionFormSchema.safeParse({
+    const parsed = positionUpdateSchema.safeParse({
       ...getCreatePositionDefaults(),
       code: "ACC",
       titleEn: "Accountant",
@@ -158,9 +168,9 @@ describe("CreatePositionFormSchema", () => {
   })
 })
 
-describe("CreateBranchFormSchema", () => {
+describe("createBranchFormSchema", () => {
   it("turns a blank address into null", () => {
-    const parsed = CreateBranchFormSchema.safeParse({
+    const parsed = branchCreateSchema.safeParse({
       code: "CAI",
       name: "Cairo",
       address: "",
@@ -170,9 +180,9 @@ describe("CreateBranchFormSchema", () => {
   })
 })
 
-describe("CreateGradeFormSchema", () => {
+describe("createGradeFormSchema", () => {
   it("accepts a band and turns blanks into null", () => {
-    const parsed = CreateGradeFormSchema.safeParse({
+    const parsed = gradeCreateSchema.safeParse({
       ...getCreateGradeDefaults(),
       code: "G1",
       name: "G1",
@@ -192,19 +202,19 @@ describe("CreateGradeFormSchema", () => {
 
   it("refuses a band whose max is below its min", () => {
     expect(
-      CreateGradeFormSchema.safeParse({
+      gradeCreateSchema.safeParse({
         ...getCreateGradeDefaults(),
         code: "G1",
         name: "G1",
         rank: "1",
         salaryBandMin: "200000",
         salaryBandMax: "100000",
-      }).success,
+      }).success
     ).toBe(false)
   })
 
   it("accepts a one-sided band", () => {
-    const parsed = CreateGradeFormSchema.safeParse({
+    const parsed = gradeCreateSchema.safeParse({
       ...getCreateGradeDefaults(),
       code: "G1",
       name: "G1",

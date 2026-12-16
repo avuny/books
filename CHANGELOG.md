@@ -3,6 +3,8 @@
 ## [Unreleased]
 
 ### Fixed
+
+- Org-structure form validation messages now render in the user's language (#1176, org-structure module only): the 13 messages the department, position, branch and grade create/update forms can surface are `validation.*` keys in the org-structure locale files, in English and Arabic, instead of English literals and zod defaults. English wording is unchanged.
 - Opportunity form validation messages now render in the user's language (#1176, opportunity module only): the 12 messages the create/update deal, lose and advance forms can surface are `validation.*` keys in the opportunity locale files, in English and Arabic, instead of English literals and zod defaults. English wording is unchanged.
 - Leave form validation messages now render in the user's language (#1176, leave module only): the 16 messages the leave-request, leave-type, balance-adjustment and reject forms can surface are `validation.*` keys in the leave locale files, in English and Arabic, instead of English literals and zod defaults. English wording is unchanged.
 
@@ -16,6 +18,7 @@
 - Release safety: the whole production environment is validated at boot so a missing secret fails before migration (#1535), and the post-deploy smoke test runs when the deploy fails (#1543).
 
 ### Fixed
+
 - Goods-receipt posting for a fresh organization: the chart of accounts is created with the organization and a missing account mapping is named instead of asking for a retry (#1552). Session expiry in forms is announced and typed input is preserved (#1555, #1572). Sales credit-note/payment create paths and the paid-invoice credit reason (#1554); supplier credit-note number aliasing (#1062); expense approvers named on claim detail and list (#1597, #1607); organization initialization failures named instead of a bare 500 (#1593).
 
 - Business Applications P5 (#736) workspace widgets: the workspace response now carries each widget's label, description and assigned size (validated against the catalog) instead of only its key; a widget is listed only when its product entitlement is enabled, joining the same registry rule its data endpoint enforces, so the layout never offers a widget the endpoint would refuse; `extra` permission keys no longer hide a widget, matching the endpoint's optional-parts reading.
