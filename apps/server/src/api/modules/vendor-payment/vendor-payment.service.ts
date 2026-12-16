@@ -87,6 +87,26 @@ export function createVendorPaymentService(deps: VendorPaymentServiceDeps) {
   }
 
   /**
+   * The whole request, not just its total: the same key with a different supplier, date, method, account,
+   * reference, notes or bill set is a different payment that happens to share a key (#1666 review).
+   */
+  const sameRequest = (
+    row: { partyId: string; paymentDate: string; method: string; referenceNumber: string | null; paymentAccountId: string | null; notes: string | null },
+    allocations: readonly { vendorBillId: string; allocatedAmount: number }[],
+    input: CreateVendorPaymentInput
+  ): boolean => {
+    if (row.partyId !== input.partyId) return false
+    if (row.paymentDate !== input.paymentDate) return false
+    if (row.method !== input.method) return false
+    if (row.referenceNumber !== (input.referenceNumber?.trim() || null)) return false
+    if (row.paymentAccountId !== (input.paymentAccountId ?? null)) return false
+    if (row.notes !== (input.notes ?? null)) return false
+    if (allocations.length !== input.allocations.length) return false
+    const byBill = new Map(allocations.map((a) => [a.vendorBillId, a.allocatedAmount]))
+    return input.allocations.every((a) => byBill.get(a.vendorBillId) === Number(a.amountMinor))
+  }
+
+  /**
    * #1649: a repeat submit carries the same idempotency key and resolves to the payment it already made.
    * The same key with a different request is a conflict, never a replay.
    */
@@ -95,9 +115,10 @@ export function createVendorPaymentService(deps: VendorPaymentServiceDeps) {
     input: CreateVendorPaymentInput,
     existing: VendorPayment
   ): Promise<Result<VendorPaymentDto, Code>> => {
-    const amount = Number(sumAllocations(input.allocations))
-    if (existing.partyId !== input.partyId || existing.amount !== amount) return failWith(Err.VENDOR_PAYMENT_IDEMPOTENCY_CONFLICT)
-    return loadDto(orgId, existing.id)
+    const detail = await repo.findDetail(orgId, existing.id)
+    if (!detail) return failWith(Err.VENDOR_PAYMENT_NOT_FOUND)
+    if (!sameRequest(detail.row, detail.allocations, input)) return failWith(Err.VENDOR_PAYMENT_IDEMPOTENCY_CONFLICT)
+    return ok({ data: toVendorPaymentDto(detail.row, detail.allocations) })
   }
 
   return {
