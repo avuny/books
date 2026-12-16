@@ -146,6 +146,8 @@
     "resultCode": "Tax code",
     "resultGroup": "Tax group",
     "anyClass": "Any class",
+    "itemClassUnreachable": "Items do not carry a tax class yet, so a rule naming an item class cannot match a sale. Use \"Any class\" for a rule that applies today.",
+    "noMatchableRule": "No rule here can currently match a sale: every active rule names an item class, and items do not carry a tax class yet. Add a rule with \"Any class\" so tax can resolve.",
     "directions": {
       "SALES": "Sales",
       "PURCHASES": "Purchases",

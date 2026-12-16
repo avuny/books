@@ -414,6 +414,14 @@ export const EXTRA_CAPTURES = {
     screen: "module-locked-deep-link",
     combos: ONE_COMBO,
   },
+  // #1654: the tax rules tab when the only active rule names an item class.
+  // Items carry no tax class yet, so that rule can never match a sale; the
+  // banner saying so is the claim, and no routed screen reaches the rules
+  // tab in that state without seeding the class and the rule first.
+  taxRulesNoMatchable: {
+    screen: "tax-rules-no-matchable-rule",
+    combos: ALL_COMBOS,
+  },
 } as const
 
 export const EXPECTED: { screen: string; combos: readonly Combo[] }[] = [

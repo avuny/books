@@ -730,6 +730,43 @@ export async function createActiveTestTaxCode(
   return created
 }
 
+/**
+ * Arrange helper (#1654): an ITEM tax class plus the one active SALES rule
+ * naming it, pointing at the given TEST code. That is the configuration that
+ * looks complete and resolves nothing today, because items carry no tax
+ * class yet; the rules screen must say so.
+ */
+export async function createItemClassTaxRule(
+  request: APIRequestContext,
+  account: Account,
+  orgId: string,
+  taxCodeId: string
+): Promise<void> {
+  const taxClass = await post<TaxCodeItem>(
+    request,
+    `/tax/organizations/${orgId}/tax/classes`,
+    {
+      kind: "ITEM",
+      code: "TEST-ITEM-CLASS",
+      nameEn: "TEST item class",
+      nameAr: "فئة صنف للاختبار",
+    },
+    account.accessToken
+  )
+  await post<unknown>(
+    request,
+    `/tax/organizations/${orgId}/tax/rules`,
+    {
+      priority: 10,
+      effectiveFrom: "2026-01-01",
+      direction: "SALES",
+      itemClassId: taxClass.id,
+      resultTaxCodeId: taxCodeId,
+    },
+    account.accessToken
+  )
+}
+
 /* ------------------------- HR 08 Recruitment (#472) ------------------------- */
 
 export interface PositionItem {

@@ -10,6 +10,8 @@ import {
 
 import {
   acceptInvitation,
+  createActiveTestTaxCode,
+  createItemClassTaxRule,
   createOrganization,
   getViewerRoleId,
   inviteMember,
@@ -2368,6 +2370,82 @@ test("capture the tenant app: leave balances employee picker", async () => {
   const base = await arrangeBase()
   const browser = await chromium.launch()
   await captureLeaveBalancesEmployeePicker(browser, base)
+  await browser.close()
+  await base.api.dispose()
+})
+
+/**
+ * #1654: the tax rules tab in the state that used to read as complete and
+ * resolve nothing - an active TEST code, an ITEM class, and the only active
+ * rule naming that class. The shot is taken only once the banner naming the
+ * trap is visible with its own copy, in every locale, scheme and viewport.
+ */
+async function captureTaxRulesNoMatchable(
+  browser: import("@playwright/test").Browser,
+  base: Base
+) {
+  const { api, account, organization } = base
+  const code = await createActiveTestTaxCode(
+    api,
+    account,
+    organization.id,
+    "TEST-VAT",
+    1000
+  )
+  await createItemClassTaxRule(api, account, organization.id, code.id)
+  for (const locale of LOCALES) {
+    const copyFor = copyLocale("tax", locale)
+    for (const scheme of SCHEMES) {
+      for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
+        const context = await browser.newContext({
+          viewport,
+          colorScheme: scheme,
+          reducedMotion: "reduce",
+          locale: locale === "ar" ? "ar" : "en-US",
+        })
+        await context.addInitScript(
+          ({ token, lng }) => {
+            localStorage.setItem("accessToken", token)
+            localStorage.setItem("i18nextLng", lng)
+          },
+          { token: account.accessToken, lng: locale }
+        )
+        const page = await context.newPage()
+        await page.goto(`${WEB_URL}/organization/${organization.id}/tax`, {
+          waitUntil: "load",
+        })
+        await page
+          .getByTestId("tax-tab-rules")
+          .click({ timeout: STEP_TIMEOUT_MS })
+        const signal = page.getByTestId("tax-rules-no-matchable-rule")
+        await expect(signal).toBeVisible({ timeout: READY_TIMEOUT_MS })
+        await expect(signal).toHaveText(copyFor("rules.noMatchableRule"))
+        await signal.scrollIntoViewIfNeeded()
+        await page.waitForTimeout(400)
+        const file = `${locale}-${scheme}-${viewportName}-${EXTRA_CAPTURES.taxRulesNoMatchable.screen}.png`
+        await page.screenshot({ path: resolve(OUT, file), fullPage: true })
+        const { size } = await stat(resolve(OUT, file))
+        shots.push({
+          file,
+          screen: EXTRA_CAPTURES.taxRulesNoMatchable.screen,
+          locale,
+          scheme,
+          viewport: viewportName,
+          bytes: size,
+        })
+        console.log(`captured ${file} (${size} bytes)`)
+        await context.close()
+      }
+    }
+  }
+}
+
+test("capture the tenant app: tax rules no-matchable signal", async () => {
+  test.setTimeout(GROUP_TIMEOUT_MS)
+  await mkdir(OUT, { recursive: true })
+  const base = await arrangeBase()
+  const browser = await chromium.launch()
+  await captureTaxRulesNoMatchable(browser, base)
   await browser.close()
   await base.api.dispose()
 })

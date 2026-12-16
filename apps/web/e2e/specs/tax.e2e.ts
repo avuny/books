@@ -1,7 +1,11 @@
 import AxeBuilder from "@axe-core/playwright"
 import type { Page } from "@playwright/test"
 import { expect, test } from "../fixtures.ts"
-import { createActiveTestTaxCode, createOrganization } from "../support/api.ts"
+import {
+  createActiveTestTaxCode,
+  createItemClassTaxRule,
+  createOrganization,
+} from "../support/api.ts"
 import { copyLocale } from "../support/copy.ts"
 
 /**
@@ -89,8 +93,12 @@ for (const v of variants) {
     })
 
     test("groups, classes, rules, party profiles and policy tabs", async ({ signedInPage: page, account, request }, testInfo) => {
+      const t = copyLocale("tax", v.locale)
       const org = await createOrganization(request, account)
-      await createActiveTestTaxCode(request, account, org.id, "TEST-VAT", 1000)
+      const code = await createActiveTestTaxCode(request, account, org.id, "TEST-VAT", 1000)
+      // #1654: the only active rule names an item class, which no item can
+      // carry yet, so the rules tab must say no rule can match a sale.
+      await createItemClassTaxRule(request, account, org.id, code.id)
       await page.goto(`/organization/${org.id}/tax`)
       await expect(page.getByTestId("tax-page")).toBeVisible()
 
@@ -98,6 +106,11 @@ for (const v of variants) {
         await page.getByTestId(`tax-tab-${tab}`).click()
         const panel = page.getByTestId(`tax-${tab}-tab`)
         await expect(panel).toBeVisible()
+        if (tab === "rules") {
+          const signal = page.getByTestId("tax-rules-no-matchable-rule")
+          await expect(signal).toBeVisible()
+          await expect(signal).toHaveText(t("rules.noMatchableRule"))
+        }
         await expectNoSidewaysScroll(page)
         await attach(page, testInfo, `tax-${tab}-${v.name}`)
       }

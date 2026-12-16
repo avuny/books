@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Fixed
+- Tax rules screen now says when no rule can match a sale (#1654): items do not carry a tax class yet, so a rule naming an item class can never resolve tax. The rules tab warns when every active rule names an item class, notes the same beside a rule form, and no longer offers item-class choices for a new rule; use an "Any class" rule for tax to resolve today. No tax resolution, rate or statutory figure changed.
 - Opportunity form validation messages now render in the user's language (#1176, opportunity module only): the 12 messages the create/update deal, lose and advance forms can surface are `validation.*` keys in the opportunity locale files, in English and Arabic, instead of English literals and zod defaults. English wording is unchanged.
 - Leave form validation messages now render in the user's language (#1176, leave module only): the 16 messages the leave-request, leave-type, balance-adjustment and reject forms can surface are `validation.*` keys in the leave locale files, in English and Arabic, instead of English literals and zod defaults. English wording is unchanged.
 

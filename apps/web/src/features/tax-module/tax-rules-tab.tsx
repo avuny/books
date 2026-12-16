@@ -103,6 +103,16 @@ export function TaxRulesTab({ orgId }: { orgId: string }) {
   const selectCls = "h-9 rounded-md border bg-background px-2 text-sm"
   const itemClasses = classes.filter((c) => c.kind === "ITEM")
   const partyClasses = classes.filter((c) => c.kind === "PARTY")
+  // #1654: items and categories carry no tax class yet, so the document
+  // classifier is always called with a null item class and a rule naming one
+  // can never match. Say so where the rule is read and where it is written,
+  // instead of leaving a complete-looking configuration that resolves
+  // nothing. The item-class options are disabled for a new choice; a rule
+  // that already names one keeps its value selectable so it can be edited
+  // back to "Any class".
+  const activeRules = rules.filter((r) => r.isActive)
+  const hasItemClassRule = activeRules.some((r) => r.itemClassId)
+  const hasCatchAllRule = activeRules.some((r) => !r.itemClassId)
 
   return (
     <div className="flex flex-col gap-4" data-testid="tax-rules-tab">
@@ -111,6 +121,22 @@ export function TaxRulesTab({ orgId }: { orgId: string }) {
         {abilities.canCreate ? <Button variant="outline" onClick={() => setDraft(EMPTY)}>{t("rules.new")}</Button> : null}
       </div>
       {error ? <p className="text-sm text-destructive">{error}</p> : null}
+      {hasItemClassRule && !hasCatchAllRule ? (
+        <p
+          role="alert"
+          data-testid="tax-rules-no-matchable-rule"
+          className="rounded-md border border-destructive/50 bg-destructive/10 p-3 text-sm text-destructive"
+        >
+          {t("rules.noMatchableRule")}
+        </p>
+      ) : hasItemClassRule ? (
+        <p
+          data-testid="tax-rules-item-class-unreachable"
+          className="rounded-md border p-3 text-sm text-muted-foreground"
+        >
+          {t("rules.itemClassUnreachable")}
+        </p>
+      ) : null}
 
       {draft ? (
         <div className="flex flex-wrap items-end gap-2 rounded-md border p-3" data-testid="tax-rule-form">
@@ -125,7 +151,11 @@ export function TaxRulesTab({ orgId }: { orgId: string }) {
           <select className={selectCls} value={draft.itemClassId} onChange={(e) => setDraft({ ...draft, itemClassId: e.target.value })}
             aria-label={t("rules.itemClass")}>
             <option value="">{t("rules.anyClass")}</option>
-            {itemClasses.map((c) => <option key={c.id} value={c.id}>{c.code}</option>)}
+            {itemClasses.map((c) => (
+              <option key={c.id} value={c.id} disabled={draft.itemClassId !== c.id}>
+                {c.code}
+              </option>
+            ))}
           </select>
           <select className={selectCls} value={draft.partyClassId} onChange={(e) => setDraft({ ...draft, partyClassId: e.target.value })}
             aria-label={t("rules.partyClass")}>
@@ -145,6 +175,9 @@ export function TaxRulesTab({ orgId }: { orgId: string }) {
           </select>
           <Button variant="outline" onClick={save}>{t("common.save")}</Button>
           <Button variant="ghost" onClick={() => setDraft(null)}>{t("common.cancel")}</Button>
+          <p data-testid="tax-rule-item-class-note" className="w-full text-sm text-muted-foreground">
+            {t("rules.itemClassUnreachable")}
+          </p>
         </div>
       ) : null}
 
