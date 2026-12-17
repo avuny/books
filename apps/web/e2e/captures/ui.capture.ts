@@ -1085,7 +1085,10 @@ async function capturePosSaleCancel(
         const page = await context.newPage()
         await page.goto(`${WEB_URL}/organization/${organization.id}/pos-sales`, { waitUntil: "load" })
 
-        const processing = page.getByRole("row").filter({ hasText: copyFor("ui.status.PROCESSING") })
+        // Below the breakpoint the history is a list of cards, so the same sale is a list item rather than a row.
+        const item = (hasText: string) =>
+          (viewportName === "mobile" ? page.getByRole("listitem") : page.getByRole("row")).filter({ hasText })
+        const processing = item(copyFor("ui.status.PROCESSING"))
         await expect(processing).toHaveCount(1, { timeout: READY_TIMEOUT_MS })
         const cancel = processing.getByRole("button", { name: copyFor("ui.history.cancel") })
         await expect(cancel).toBeVisible({ timeout: READY_TIMEOUT_MS })
@@ -1108,7 +1111,10 @@ async function capturePosSaleCancel(
         // Every combination seeds its own sale and cancels it, so the earlier ones stay in the history as
         // Cancelled rows. The row this press produced is the newest, which is the first data row (the header is
         // row 0); counting Cancelled rows would count the previous combinations too.
-        const cancelled = page.getByRole("row").nth(1)
+        const cancelled =
+          viewportName === "mobile"
+            ? page.getByRole("listitem").first()
+            : page.getByRole("row").nth(1)
         await expect(cancelled).toContainText(copyFor("ui.status.CANCELLED"), { timeout: READY_TIMEOUT_MS })
         await expect(cancelled.getByRole("button", { name: copyFor("ui.history.cancel") })).toHaveCount(0, {
           timeout: READY_TIMEOUT_MS,

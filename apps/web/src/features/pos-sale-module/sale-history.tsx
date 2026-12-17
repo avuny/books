@@ -8,6 +8,7 @@ import { currencyDigits } from "../sales-order-module/lib"
 import { formatMinor } from "./cart"
 import { useSalesOrderAbilities } from "../sales-order-module/sales-order-api"
 import { useAdvancePosSaleMutation, useCancelPosSaleMutation, usePosSales } from "./pos-sale-api"
+import { useIsMobile } from "../../hooks/use-mobile"
 import { ReceiptDialog } from "./receipt-dialog"
 
 /**
@@ -77,6 +78,29 @@ export function SaleHistory({ orgId, onNewSale }: Props) {
     }
   }
   const fmt = new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeStyle: "short" })
+  // A phone cannot show six columns and a pair of buttons. Below the breakpoint the history is a list of cards,
+  // which is what keeps the row's actions - and the status beside them - on screen (#1677).
+  const isMobile = useIsMobile()
+  const total = (s: (typeof items)[number]) =>
+    s.total && s.currency ? `${formatMinor(s.total, currencyDigits(s.currency), i18n.language)} ${s.currency}` : "-"
+  const customer = (s: (typeof items)[number]) => (s.isWalkIn ? t("ui.walkIn") : (s.customerName ?? "-"))
+  const actions = (s: (typeof items)[number]) => (
+    <div className="flex flex-wrap justify-end gap-2">
+      {s.status === "COMPLETED" ? (
+        <Button variant="outline" size="sm" onClick={() => setReceiptId(s.id)}>{t("ui.history.reprint")}</Button>
+      ) : null}
+      {s.status === "PROCESSING" && canFinish ? (
+        <Button variant="outline" size="sm" disabled={finishing === s.id} onClick={() => finish(s.id)}>
+          {finishing === s.id ? t("ui.history.finishing") : t("ui.history.finish")}
+        </Button>
+      ) : null}
+      {canCancel(s.status) && canFinish ? (
+        <Button variant="outline" size="sm" disabled={cancelling === s.id} onClick={() => setConfirmCancel(s.id)}>
+          {cancelling === s.id ? t("ui.history.cancelling") : t("ui.history.cancel")}
+        </Button>
+      ) : null}
+    </div>
+  )
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -87,7 +111,28 @@ export function SaleHistory({ orgId, onNewSale }: Props) {
       {error ? <p className="text-sm text-destructive">{t("ui.history.error")}</p> : null}
       {finishError ? <p className="text-sm text-destructive">{finishError}</p> : null}
       {!isLoading && !error && items.length === 0 ? <p className="text-sm text-muted-foreground">{t("ui.history.empty")}</p> : null}
-      {items.length > 0 ? (
+      {items.length > 0 && isMobile ? (
+        <ul className="flex flex-col gap-2">
+          {items.map((s) => (
+            <li key={s.id} className="rounded-md border p-3 text-sm">
+              <div className="flex items-start justify-between gap-2">
+                <span className="font-medium">{fmt.format(new Date(s.createdAt))}</span>
+                <Badge variant={s.status === "COMPLETED" ? "secondary" : "outline"}>{t(`ui.status.${s.status}`)}</Badge>
+              </div>
+              <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1">
+                <dt className="text-muted-foreground">{t("ui.history.number")}</dt>
+                <dd dir="ltr">{s.invoiceNumber ?? "-"}</dd>
+                <dt className="text-muted-foreground">{t("ui.history.customer")}</dt>
+                <dd>{customer(s)}</dd>
+                <dt className="text-muted-foreground">{t("ui.history.total")}</dt>
+                <dd dir="ltr">{total(s)}</dd>
+              </dl>
+              <div className="mt-3">{actions(s)}</div>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {items.length > 0 && !isMobile ? (
         <div className="overflow-x-auto rounded-md border">
           <table className="w-full text-sm">
             <thead className="bg-muted/50 text-start">
@@ -97,10 +142,7 @@ export function SaleHistory({ orgId, onNewSale }: Props) {
                 <th className="p-2 text-start font-medium">{t("ui.history.customer")}</th>
                 <th className="p-2 text-end font-medium">{t("ui.history.total")}</th>
                 <th className="p-2 text-start font-medium">{t("ui.history.status")}</th>
-                {/* The action column stays pinned to the inline end. On a phone the table is wider than the
-                    screen, and without this the buttons - including the Cancel this issue is about - sit off the
-                    edge where a cashier cannot see or reach them (#1677). */}
-                <th className="sticky end-0 bg-muted/50 p-2" />
+                <th className="p-2" />
               </tr>
             </thead>
             <tbody>
@@ -108,28 +150,10 @@ export function SaleHistory({ orgId, onNewSale }: Props) {
                 <tr key={s.id} className="border-t">
                   <td className="p-2">{fmt.format(new Date(s.createdAt))}</td>
                   <td className="p-2" dir="ltr">{s.invoiceNumber ?? "-"}</td>
-                  <td className="p-2">{s.isWalkIn ? t("ui.walkIn") : (s.customerName ?? "-")}</td>
-                  <td className="p-2 text-end" dir="ltr">
-                    {s.total && s.currency ? `${formatMinor(s.total, currencyDigits(s.currency), i18n.language)} ${s.currency}` : "-"}
-                  </td>
+                  <td className="p-2">{customer(s)}</td>
+                  <td className="p-2 text-end" dir="ltr">{total(s)}</td>
                   <td className="p-2"><Badge variant={s.status === "COMPLETED" ? "secondary" : "outline"}>{t(`ui.status.${s.status}`)}</Badge></td>
-                  <td className="sticky end-0 bg-background p-2 text-end">
-                    <div className="flex justify-end gap-2">
-                      {s.status === "COMPLETED" ? (
-                        <Button variant="outline" size="sm" onClick={() => setReceiptId(s.id)}>{t("ui.history.reprint")}</Button>
-                      ) : null}
-                      {s.status === "PROCESSING" && canFinish ? (
-                        <Button variant="outline" size="sm" disabled={finishing === s.id} onClick={() => finish(s.id)}>
-                          {finishing === s.id ? t("ui.history.finishing") : t("ui.history.finish")}
-                        </Button>
-                      ) : null}
-                      {canCancel(s.status) && canFinish ? (
-                        <Button variant="outline" size="sm" disabled={cancelling === s.id} onClick={() => setConfirmCancel(s.id)}>
-                          {cancelling === s.id ? t("ui.history.cancelling") : t("ui.history.cancel")}
-                        </Button>
-                      ) : null}
-                    </div>
-                  </td>
+                  <td className="p-2 text-end">{actions(s)}</td>
                 </tr>
               ))}
             </tbody>
