@@ -16,14 +16,18 @@
  * lowercase-with-dashes code is a literal that would render in English".
  */
 
-import { readdirSync, readFileSync, statSync } from "node:fs"
-import { dirname, join, resolve } from "node:path"
-import { fileURLToPath } from "node:url"
-
 import { describe, expect, it } from "vitest"
 
-const here = dirname(fileURLToPath(import.meta.url))
-const featuresDir = here
+/**
+ * Every form schema under this directory, read at build time. A `?raw` glob
+ * keeps the guard inside the app's own type environment (the precedent is
+ * `role-module/lib/mode-catalog-url.test.ts`), so it needs no node types.
+ */
+const SCHEMA_SOURCES = import.meta.glob("./*/forms/*-schema.ts", {
+  query: "?raw",
+  import: "default",
+  eager: true,
+}) as Record<string, string>
 
 const PATTERNS: { name: string; pattern: RegExp }[] = [
   { name: "zod message", pattern: /message:\s*"([^"]*)"/g },
@@ -38,34 +42,15 @@ const PATTERNS: { name: string; pattern: RegExp }[] = [
 const isMachineCode = (value: string) => /^[a-z0-9-]+$/.test(value)
 const hasAsciiLetters = (value: string) => /[A-Za-z]/.test(value)
 
-const schemaFiles = (): string[] => {
-  const out: string[] = []
-  for (const feature of readdirSync(featuresDir)) {
-    const formsDir = join(featuresDir, feature, "forms")
-    let entries: string[]
-    try {
-      if (!statSync(formsDir).isDirectory()) continue
-      entries = readdirSync(formsDir)
-    } catch {
-      continue
-    }
-    for (const entry of entries) {
-      if (entry.endsWith("-schema.ts")) out.push(join(formsDir, entry))
-    }
-  }
-  return out
-}
-
 describe("form schemas carry no user-facing English literal (#1176)", () => {
   it("finds the schema files it is meant to guard", () => {
     // A guard that silently scans nothing would pass forever.
-    expect(schemaFiles().length).toBeGreaterThanOrEqual(40)
+    expect(Object.keys(SCHEMA_SOURCES).length).toBeGreaterThanOrEqual(40)
   })
 
   it("every message in every form schema comes from copy, not a literal", () => {
     const offenders: string[] = []
-    for (const file of schemaFiles()) {
-      const source = readFileSync(file, "utf-8")
+    for (const [file, source] of Object.entries(SCHEMA_SOURCES)) {
       for (const { name, pattern } of PATTERNS) {
         for (const match of source.matchAll(pattern)) {
           const value = match[1]

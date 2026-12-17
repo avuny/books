@@ -8,42 +8,24 @@
  * `form-validation-literals.test.ts`; a schema that stops routing a message
  * through its copy fails here.
  */
-import { readFileSync } from "node:fs"
-import { dirname, resolve } from "node:path"
-import { fileURLToPath } from "node:url"
+import trainingEn from "../../../../packages/contracts/src/training/locales/en.json?raw"
+import trainingAr from "../../../../packages/contracts/src/training/locales/ar.json?raw"
+import performanceEn from "../../../../packages/contracts/src/performance/locales/en.json?raw"
+import performanceAr from "../../../../packages/contracts/src/performance/locales/ar.json?raw"
+import onboardingEn from "../../../../packages/contracts/src/onboarding/locales/en.json?raw"
+import onboardingAr from "../../../../packages/contracts/src/onboarding/locales/ar.json?raw"
 
 import { describe, expect, it } from "vitest"
 
-import {
-  createCertificationFormSchema,
-  getCreateCertificationDefaults,
-} from "./training-module/forms/certification-form-schema.js"
-import {
-  createCourseFormSchema,
-  getCreateCourseDefaults,
-} from "./training-module/forms/course-form-schema.js"
+import { createCertificationFormSchema } from "./training-module/forms/certification-form-schema.js"
+import { createCourseFormSchema } from "./training-module/forms/course-form-schema.js"
 import { createUpdateEnrollmentFormSchema } from "./training-module/forms/enrollment-form-schema.js"
-import {
-  createSessionFormSchema,
-  getCreateSessionDefaults,
-} from "./training-module/forms/session-form-schema.js"
-import {
-  createGoalFormSchema,
-  getCreateGoalDefaults,
-} from "./performance-module/forms/goal-form-schema.js"
-import {
-  createReviewCycleFormSchema,
-  getCreateReviewCycleDefaults,
-} from "./performance-module/forms/review-cycle-form-schema.js"
+import { createSessionFormSchema } from "./training-module/forms/session-form-schema.js"
+import { createGoalFormSchema } from "./performance-module/forms/goal-form-schema.js"
+import { createReviewCycleFormSchema } from "./performance-module/forms/review-cycle-form-schema.js"
 import { createReviewTemplateFormSchema } from "./performance-module/forms/review-template-form-schema.js"
-import {
-  createChecklistInstanceFormSchema,
-  getCreateChecklistInstanceDefaults,
-} from "./onboarding-module/forms/checklist-instance-form-schema.js"
-import {
-  createFinalSettlementLineFormSchema,
-  getCreateFinalSettlementLineDefaults,
-} from "./onboarding-module/forms/final-settlement-line-form-schema.js"
+import { createChecklistInstanceFormSchema } from "./onboarding-module/forms/checklist-instance-form-schema.js"
+import { createFinalSettlementLineFormSchema } from "./onboarding-module/forms/final-settlement-line-form-schema.js"
 import { createOpportunityFormSchema } from "./opportunity-module/forms/opportunity-form-schema.js"
 import { createAdjustLeaveBalanceFormSchema } from "./leave-module/forms/adjust-leave-balance-form-schema.js"
 
@@ -65,6 +47,7 @@ describe("training form validation comes from the copy (#1176)", () => {
     dateFormat: "SENTINEL_DATE",
     courseOrName: "SENTINEL_COURSE",
     expiryBeforeIssue: "SENTINEL_EXPIRY",
+    employeeRequired: "SENTINEL_EMPLOYEE",
   }
   const schema = createCertificationFormSchema(validation)
 
@@ -102,6 +85,8 @@ describe("training form validation comes from the copy (#1176)", () => {
 
   it("pins the course month messages", () => {
     const course = createCourseFormSchema({
+      codeRequired: "SENTINEL_CODE",
+      nameRequired: "SENTINEL_NAME",
       monthsWholeNumber: "SENTINEL_MONTHS_INT",
       monthsOutOfRange: "SENTINEL_MONTHS_RANGE",
     })
@@ -121,6 +106,8 @@ describe("training form validation comes from the copy (#1176)", () => {
 
   it("pins the enrollment result message", () => {
     const enrollment = createUpdateEnrollmentFormSchema({
+      employeeRequired: "SENTINEL_EMPLOYEE",
+      sessionRequired: "SENTINEL_SESSION",
       resultOnlyWhenAttended: "SENTINEL_RESULT",
     })
     const out = enrollment.safeParse({ status: "ENROLLED", result: "PASSED" })
@@ -129,6 +116,7 @@ describe("training form validation comes from the copy (#1176)", () => {
 
   it("pins the session messages", () => {
     const session = createSessionFormSchema({
+      courseRequired: "SENTINEL_COURSE_ID",
       dateTimeRequired: "SENTINEL_DATETIME",
       endAfterStart: "SENTINEL_END",
     })
@@ -149,7 +137,11 @@ describe("training form validation comes from the copy (#1176)", () => {
 
 describe("performance form validation comes from the copy (#1176)", () => {
   it("pins the goal date message", () => {
-    const goal = createGoalFormSchema({ dateFormat: "SENTINEL_DATE" })
+    const goal = createGoalFormSchema({
+      dateFormat: "SENTINEL_DATE",
+      employeeRequired: "SENTINEL_EMPLOYEE",
+      titleRequired: "SENTINEL_TITLE",
+    })
     const out = goal.safeParse({
       cycleId: "",
       employeeId: EMPLOYEE,
@@ -162,7 +154,10 @@ describe("performance form validation comes from the copy (#1176)", () => {
   })
 
   it("pins the review-cycle date message", () => {
-    const cycle = createReviewCycleFormSchema({ dateFormat: "SENTINEL_DATE" })
+    const cycle = createReviewCycleFormSchema({
+      dateFormat: "SENTINEL_DATE",
+      nameRequired: "SENTINEL_NAME",
+    })
     const out = cycle.safeParse({
       name: "2026 H1",
       periodStart: "nope",
@@ -173,7 +168,11 @@ describe("performance form validation comes from the copy (#1176)", () => {
 
   it("pins the rating-scale message", () => {
     const template = createReviewTemplateFormSchema({
+      nameRequired: "SENTINEL_NAME",
+      ratingLabelRequired: "SENTINEL_RATING_LABEL",
       ratingScaleMaxAboveMin: "SENTINEL_RATING",
+      sectionKeyRequired: "SENTINEL_SECTION_KEY",
+      sectionTitleRequired: "SENTINEL_SECTION_TITLE",
     })
     const out = template.safeParse({
       name: "Default",
@@ -188,6 +187,8 @@ describe("onboarding form validation comes from the copy (#1176)", () => {
   it("pins the checklist-instance date message", () => {
     const instance = createChecklistInstanceFormSchema({
       dateFormat: "SENTINEL_DATE",
+      employeeRequired: "SENTINEL_EMPLOYEE",
+      templateRequired: "SENTINEL_TEMPLATE",
     })
     const out = instance.safeParse({
       templateId: TEMPLATE,
@@ -200,6 +201,7 @@ describe("onboarding form validation comes from the copy (#1176)", () => {
   it("pins the final-settlement amount message", () => {
     const line = createFinalSettlementLineFormSchema({
       amountIntegerMinorUnits: "SENTINEL_AMOUNT",
+      labelRequired: "SENTINEL_LABEL",
     })
     const out = line.safeParse({
       kind: "OTHER_EARNING",
@@ -211,36 +213,29 @@ describe("onboarding form validation comes from the copy (#1176)", () => {
 })
 
 describe("the locale files carry the copy both forms use (#1176)", () => {
-  const here = dirname(fileURLToPath(import.meta.url))
+  const RAW: Record<string, { en: string; ar: string }> = {
+    training: { en: trainingEn, ar: trainingAr },
+    performance: { en: performanceEn, ar: performanceAr },
+    onboarding: { en: onboardingEn, ar: onboardingAr },
+  }
   const locale = (module: string, language: "en" | "ar") =>
-    JSON.parse(
-      readFileSync(
-        resolve(
-          here,
-          "../../../../packages/contracts/src",
-          module,
-          "locales",
-          `${language}.json`
-        ),
-        "utf-8"
-      )
-    ) as { validation?: Record<string, string> }
+    JSON.parse(RAW[module][language]) as { validation?: Record<string, string> }
 
   const expected: Record<string, string[]> = {
     training: [
       "codeRequired",
       "courseOrName",
       "courseRequired",
-      "employeeRequired",
-      "nameRequired",
-      "sessionRequired",
       "dateFormat",
       "dateTimeRequired",
+      "employeeRequired",
       "endAfterStart",
       "expiryBeforeIssue",
       "monthsOutOfRange",
       "monthsWholeNumber",
+      "nameRequired",
       "resultOnlyWhenAttended",
+      "sessionRequired",
     ],
     performance: [
       "dateFormat",
@@ -291,6 +286,9 @@ describe("the mapper guards stay unreachable after validation (#1176)", () => {
       expectedCloseDateFormat: "SENTINEL_DATE",
       invalidDate: "SENTINEL_INVALID_DATE",
       amountInvalid: "SENTINEL_AMOUNT",
+      lostReasonRequired: "SENTINEL_LOST_REASON",
+      lostReasonTooLong: "SENTINEL_LOST_REASON_LONG",
+      stageInvalid: "SENTINEL_STAGE",
     })
     const out = schema.safeParse({
       leadId: "11111111-1111-4111-8111-111111111111",
