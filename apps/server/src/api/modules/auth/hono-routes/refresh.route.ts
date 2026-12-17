@@ -14,11 +14,7 @@ import { trans } from "../../../intl/i18next.js"
 import { db } from "../../../db.js"
 import { authErrorsHttpMap } from "../core/errors/index.js"
 import { refresh } from "../shell/auth.service.js"
-import {
-  getClientPlatform,
-  getRefreshTokenFromCookie,
-  setRefreshTokenCookie,
-} from "../shell/cookie.helper.js"
+import { getClientIp, getClientPlatform, getRefreshTokenFromCookie, setRefreshTokenCookie } from "../shell/cookie.helper.js"
 
 const router = createOpenAPIRouter()
 
@@ -117,8 +113,7 @@ router.openapi(refreshRoute, async (c) => {
     )
   }
 
-  const ipAddress =
-    c.req.header("x-forwarded-for")?.split(",")[0]?.trim() || undefined
+  const ipAddress = getClientIp(c)
   const userAgent = c.req.header("user-agent") || undefined
   const requestId = (c.var as unknown as { requestId?: string })?.requestId
 

@@ -16,6 +16,7 @@ import { otpErrorsHttpMap } from "../../otp/index.js"
 import { authErrorsHttpMap } from "../core/errors/index.js"
 import { resetPassword, type ResetPasswordErrorCode } from "../shell/auth.service.js"
 import type { ErrorMeta } from "@avuny/utils"
+import { getClientIp } from "../shell/cookie.helper.js"
 
 const resetPasswordErrorsHttpMap = {
   VERIFICATION_TOKEN_INVALID: otpErrorsHttpMap.VERIFICATION_TOKEN_INVALID,
@@ -72,8 +73,7 @@ router.openapi(forgotPasswordResetRoute, async (c) => {
   const errorTrans = trans({ lang })
   const body = c.req.valid("json")
 
-  const ipAddress =
-    c.req.header("x-forwarded-for")?.split(",")[0]?.trim() || undefined
+  const ipAddress = getClientIp(c)
   const userAgent = c.req.header("user-agent") || undefined
   const requestId = (c.var as unknown as { requestId?: string })?.requestId
 
