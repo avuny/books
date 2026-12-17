@@ -4,7 +4,7 @@ import { globalErrorResponses } from "@avuny/utils"
 import { db } from "../../../db.js"
 import { requireAuth } from "../shell/require-auth.middleware.js"
 import { signOutAll } from "../shell/auth.service.js"
-import { clearRefreshTokenCookie } from "../shell/cookie.helper.js"
+import { clearRefreshTokenCookie, getClientIp } from "../shell/cookie.helper.js"
 
 const router = createOpenAPIRouter()
 
@@ -27,8 +27,7 @@ router.openapi(signOutAllRoute, async (c) => {
   const session = c.var.session
   const user = c.var.user
 
-  const ipAddress =
-    c.req.header("x-forwarded-for")?.split(",")[0]?.trim() || undefined
+  const ipAddress = getClientIp(c)
   const userAgent = c.req.header("user-agent") || undefined
   const requestId = (c.var as unknown as { requestId?: string })?.requestId
 

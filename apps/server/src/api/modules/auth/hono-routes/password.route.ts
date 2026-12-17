@@ -13,6 +13,7 @@ import { db } from "../../../db.js"
 import { authErrorsHttpMap } from "../core/errors/index.js"
 import { changePassword } from "../shell/auth.service.js"
 import { requireAuth } from "../shell/require-auth.middleware.js"
+import { getClientIp } from "../shell/cookie.helper.js"
 
 const router = createOpenAPIRouter()
 
@@ -72,8 +73,7 @@ router.openapi(changePasswordRoute, async (c) => {
   const session = c.var.session
   const body = c.req.valid("json")
 
-  const ipAddress =
-    c.req.header("x-forwarded-for")?.split(",")[0]?.trim() || undefined
+  const ipAddress = getClientIp(c)
   const userAgent = c.req.header("user-agent") || undefined
   const requestId = (c.var as unknown as { requestId?: string })?.requestId
 

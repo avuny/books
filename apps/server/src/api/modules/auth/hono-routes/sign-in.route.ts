@@ -20,10 +20,7 @@ import { trans } from "../../../intl/i18next.js"
 import { db } from "../../../db.js"
 import { authErrorsHttpMap } from "../core/errors/index.js"
 import { signIn } from "../shell/auth.service.js"
-import {
-  getClientPlatform,
-  setRefreshTokenCookie,
-} from "../shell/cookie.helper.js"
+import { getClientIp, getClientPlatform, setRefreshTokenCookie } from "../shell/cookie.helper.js"
 
 const router = createOpenAPIRouter()
 
@@ -99,8 +96,7 @@ router.openapi(signInRoute, async (c) => {
   const body = c.req.valid("json")
   const platform = getClientPlatform(c)
 
-  const ipAddress =
-    c.req.header("x-forwarded-for")?.split(",")[0]?.trim() || undefined
+  const ipAddress = getClientIp(c)
   const userAgent = c.req.header("user-agent") || undefined
   const deviceName = c.req.header("x-device-name") || undefined
   const requestId = (c.var as unknown as { requestId?: string })?.requestId
