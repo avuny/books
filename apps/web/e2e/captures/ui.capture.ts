@@ -1044,6 +1044,93 @@ async function capturePosSaleResume(
   await context.close()
 }
 
+/**
+ * Cancelling a sale from the history (#1677): the row offering the action, the confirmation, and the cancelled
+ * sale afterwards, in every locale, scheme and viewport.
+ *
+ * Three states, because they are three different claims. The first image is the control the issue says does not
+ * exist; the second is the confirmation a cashier has to read before anything is reversed, in both directions,
+ * which is why Arabic is a different picture rather than a translation of the same one; the third is the
+ * cancelled row with nothing left to press. The click is the real one, so an action that does nothing fails the
+ * capture run instead of photographing a button.
+ *
+ * Each combination seeds its own abandoned sale: the first press cancels the sale it was photographed on, so a
+ * second combination would have no PROCESSING row to offer the action.
+ */
+async function capturePosSaleCancel(
+  browser: import("@playwright/test").Browser,
+  base: Base
+) {
+  const { api, account, organization } = base
+  let lastSaleId: string | null = null
+  for (const locale of LOCALES) {
+    const copyFor = copyLocale("pos-sale", locale)
+    for (const scheme of SCHEMES) {
+      for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
+        const seeded = await seedAbandonedPosSale(api, account, organization.id)
+        lastSaleId = seeded.saleId
+        const context = await browser.newContext({
+          viewport,
+          colorScheme: scheme,
+          reducedMotion: "reduce",
+          locale: locale === "ar" ? "ar" : "en-US",
+        })
+        await context.addInitScript(
+          ({ token, lng }) => {
+            localStorage.setItem("accessToken", token)
+            localStorage.setItem("i18nextLng", lng)
+          },
+          { token: account.accessToken, lng: locale }
+        )
+        const page = await context.newPage()
+        await page.goto(`${WEB_URL}/organization/${organization.id}/pos-sales`, { waitUntil: "load" })
+
+        // Below the breakpoint the history is a list of cards, so the same sale is a list item rather than a row.
+        const item = (hasText: string) =>
+          (viewportName === "mobile" ? page.getByRole("listitem") : page.getByRole("row")).filter({ hasText })
+        const processing = item(copyFor("ui.status.PROCESSING"))
+        await expect(processing).toHaveCount(1, { timeout: READY_TIMEOUT_MS })
+        const cancel = processing.getByRole("button", { name: copyFor("ui.history.cancel") })
+        await expect(cancel).toBeVisible({ timeout: READY_TIMEOUT_MS })
+        const shot = async (screen: string) => {
+          const file = `${locale}-${scheme}-${viewportName}-${screen}.png`
+          await page.screenshot({ path: resolve(OUT, file) })
+          const { size } = await stat(resolve(OUT, file))
+          shots.push({ file, screen, locale, scheme, viewport: viewportName, bytes: size })
+          console.log(`captured ${locale} ${scheme} ${viewportName} ${screen} (${size} bytes)`)
+        }
+
+        await shot(EXTRA_CAPTURES.posSaleCancelAction.screen)
+
+        await cancel.click()
+        const dialog = page.getByRole("dialog")
+        await expect(dialog).toContainText(copyFor("ui.cancelSale.body"), { timeout: READY_TIMEOUT_MS })
+        await shot(EXTRA_CAPTURES.posSaleCancelConfirm.screen)
+
+        await page.getByRole("button", { name: copyFor("ui.cancelSale.confirm") }).click()
+        // Every combination seeds its own sale and cancels it, so the earlier ones stay in the history as
+        // Cancelled rows. The row this press produced is the newest, which is the first data row (the header is
+        // row 0); counting Cancelled rows would count the previous combinations too.
+        const cancelled =
+          viewportName === "mobile"
+            ? page.getByRole("listitem").first()
+            : page.getByRole("row").nth(1)
+        await expect(cancelled).toContainText(copyFor("ui.status.CANCELLED"), { timeout: READY_TIMEOUT_MS })
+        await expect(cancelled.getByRole("button", { name: copyFor("ui.history.cancel") })).toHaveCount(0, {
+          timeout: READY_TIMEOUT_MS,
+        })
+        await expect(cancelled.getByRole("button", { name: copyFor("ui.history.finish") })).toHaveCount(0, {
+          timeout: READY_TIMEOUT_MS,
+        })
+        await shot(EXTRA_CAPTURES.posSaleCancelled.screen)
+
+        await context.close()
+      }
+    }
+  }
+  return lastSaleId
+}
+
 async function captureModulesBlocked(
   browser: import("@playwright/test").Browser,
   base: Base
@@ -1746,6 +1833,27 @@ test("capture the tenant app: POS sale finished from the history", async () => {
   const seeded = listed.items.find((i) => i.id === sale.saleId)
   if (seeded?.status !== "COMPLETED")
     throw new Error(`capture: the seeded sale ended ${seeded?.status ?? "missing"}, not COMPLETED`)
+  await base.api.dispose()
+})
+
+test("capture the tenant app: POS sale cancelled from the history", async () => {
+  test.setTimeout(GROUP_TIMEOUT_MS)
+  await mkdir(OUT, { recursive: true })
+  const base = await arrangeBase()
+  const browser = await chromium.launch()
+  // The capture seeds one abandoned sale per combination and clicks Cancel on each; the last one is checked
+  // below, so a screen that only looks cancelled fails the run.
+  const lastSaleId = await capturePosSaleCancel(browser, base)
+  await browser.close()
+  const listed = await call<{ items: { id: string; status: string }[] }>(
+    base.api,
+    base.account,
+    "GET",
+    `/posSale/organizations/${base.organization.id}/pos-sales`
+  )
+  const seeded = listed.items.find((i) => i.id === lastSaleId)
+  if (seeded?.status !== "CANCELLED")
+    throw new Error(`capture: the seeded sale ended ${seeded?.status ?? "missing"}, not CANCELLED`)
   await base.api.dispose()
 })
 
