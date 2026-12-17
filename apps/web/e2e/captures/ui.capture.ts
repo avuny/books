@@ -31,6 +31,7 @@ import { seedDraftInvoice } from "../support/sales.ts"
 import {
   seedSecondWorkspaceApplication,
   seedWorkspaceApplication,
+  WORKSPACE_MODE_LABELS,
 } from "../support/workspace.ts"
 import {
   expectCaptureSettled,
@@ -1213,6 +1214,129 @@ async function captureModeSwitcher(
   }
 }
 
+/**
+ * The saved-mode preference states (#622 slice 4): the canonical workspace URL restoring the
+ * mode the member chose, and the same URL falling back when that mode no longer exists.
+ *
+ * Each combination drives the choice through the switcher UI in its own context - the
+ * preference lives on the device, so seeding the storage key would photograph a state the
+ * app never wrote, and a shared context would leak one combination's choice into the next.
+ * The stale state mutates the value of the entry the app wrote, the way a retired mode
+ * presents. Both frames assert the selected label (and, for the fallback, the notice copy)
+ * before shooting, so a run that restored the default or swallowed the notice fails here
+ * instead of saving a plausible picture of the wrong state.
+ */
+async function captureModePreference(
+  browser: import("@playwright/test").Browser,
+  base: Base
+) {
+  const { api, account } = base
+  // Its own organization: the populated one is shot single-mode by the shell group, and
+  // adding modes to it would change pictures other slices are reviewed against.
+  const organization = await createOrganization(api, account)
+  seedWorkspaceApplication(organization.id, {
+    secondMode: true,
+    posMode: true,
+  })
+  const workspace = `${WEB_URL}/organization/${organization.id}/workspace`
+
+  for (const locale of LOCALES) {
+    const copyFor = copyLocale("navigation", locale)
+    const secondLabel = WORKSPACE_MODE_LABELS.second[locale]
+    const defaultLabel = WORKSPACE_MODE_LABELS.default[locale]
+    const fallbackNotice = copyFor("fallback").replace("{mode}", defaultLabel)
+    for (const scheme of SCHEMES) {
+      for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
+        const context = await browser.newContext({
+          viewport,
+          colorScheme: scheme,
+          reducedMotion: "reduce",
+          locale: locale === "ar" ? "ar" : "en-US",
+        })
+        await context.addInitScript(
+          ({ token, lng }) => {
+            localStorage.setItem("accessToken", token)
+            localStorage.setItem("i18nextLng", lng)
+          },
+          { token: account.accessToken, lng: locale }
+        )
+        const page = await context.newPage()
+        const shoot = async (screen: string) => {
+          await expectCaptureSettled(page, screen, READY_TIMEOUT_MS)
+          await page.waitForTimeout(400)
+          await page.addStyleTag({
+            content: ".sticky { position: static !important; }",
+          })
+          const file = `${locale}-${scheme}-${viewportName}-${screen}.png`
+          await page.screenshot({ path: resolve(OUT, file), fullPage: true })
+          shots.push({
+            file,
+            screen,
+            locale,
+            scheme,
+            viewport: viewportName,
+            bytes: (await stat(resolve(OUT, file))).size,
+          })
+          console.log(`captured ${locale} ${scheme} ${viewportName} ${screen}`)
+        }
+
+        // Choose the non-default mode through the switcher, then open the canonical URL
+        // with no `?mode=`: the second mode showing is the preference restoring.
+        await page.goto(workspace, { waitUntil: "load" })
+        const trigger = page.getByTestId("mode-switcher")
+        await expect(trigger).toBeVisible({ timeout: READY_TIMEOUT_MS })
+        await trigger.click()
+        const menu = page.getByRole("menu")
+        await expect(menu).toBeVisible({ timeout: READY_TIMEOUT_MS })
+        await menu.getByRole("menuitem", { name: secondLabel }).click()
+        await expect(trigger).toContainText(secondLabel, {
+          timeout: READY_TIMEOUT_MS,
+        })
+        await page.goto(workspace, { waitUntil: "load" })
+        await expect(page.getByTestId("mode-switcher")).toContainText(
+          secondLabel,
+          { timeout: READY_TIMEOUT_MS }
+        )
+        await expect(page.getByText(fallbackNotice)).toHaveCount(0)
+        await expect(page.getByText("Something went wrong!")).toHaveCount(0)
+        await shoot(EXTRA_CAPTURES.workspaceSavedModeRestored.screen)
+
+        // The saved mode stops existing: the configured default shows with the fallback
+        // notice, and the preference is cleared rather than overwritten with the fallback.
+        await page.evaluate(() => {
+          for (const key of Object.keys(localStorage)) {
+            if (key.startsWith("avuny:mode-pref:"))
+              localStorage.setItem(key, "retired-mode")
+          }
+        })
+        await page.goto(workspace, { waitUntil: "load" })
+        await expect(page.getByTestId("mode-switcher")).toContainText(
+          defaultLabel,
+          { timeout: READY_TIMEOUT_MS }
+        )
+        await expect(page.getByText(fallbackNotice)).toBeVisible({
+          timeout: READY_TIMEOUT_MS,
+        })
+        await expect(page.getByText("Something went wrong!")).toHaveCount(0)
+        await shoot(EXTRA_CAPTURES.workspaceStaleModeFallback.screen)
+        await expect
+          .poll(
+            () =>
+              page.evaluate(() =>
+                Object.keys(localStorage).filter((key) =>
+                  key.startsWith("avuny:mode-pref:")
+                )
+              ),
+            { timeout: READY_TIMEOUT_MS }
+          )
+          .toEqual([])
+
+        await context.close()
+      }
+    }
+  }
+}
+
 async function captureModulesBlocked(
   browser: import("@playwright/test").Browser,
   base: Base
@@ -2021,6 +2145,16 @@ test("capture the tenant app: App Mode switcher", async () => {
   seedWorkspaceApplication(base.organization.id)
   const browser = await chromium.launch()
   await captureModeSwitcher(browser, base)
+  await browser.close()
+  await base.api.dispose()
+})
+
+test("capture the tenant app: App Mode saved preference", async () => {
+  test.setTimeout(GROUP_TIMEOUT_MS)
+  await mkdir(OUT, { recursive: true })
+  const base = await arrangeBase()
+  const browser = await chromium.launch()
+  await captureModePreference(browser, base)
   await browser.close()
   await base.api.dispose()
 })
