@@ -70,6 +70,30 @@ describe("build-update-payload (WT-PAYLOAD)", () => {
     })
   })
 
+  it("never sends an unset salutation as an empty string (#1650)", () => {
+    // A vendor with no salutation: the select control holds "", and an
+    // unrelated edit must not put salutation: "" in the patch — "" is
+    // not a salutation enum value and the save was refused generically.
+    const initial = makePartyDto({ salutation: null })
+    const current = makeFormValues({
+      salutation: "" as PartyFormValues["salutation"],
+      displayName: "Arthur Philip Dent",
+    })
+    const payload = buildPartyUpdatePayload(initial, current)
+
+    expect(payload).toEqual({ displayName: "Arthur Philip Dent" })
+  })
+
+  it("clears a salutation to null, not an empty string (#1650)", () => {
+    const initial = makePartyDto({ salutation: "MR" })
+    const current = makeFormValues({
+      salutation: "" as PartyFormValues["salutation"],
+    })
+    const payload = buildPartyUpdatePayload(initial, current)
+
+    expect(payload).toEqual({ salutation: null })
+  })
+
   it("includes changed emails collection with mapped contactId to id", () => {
     const initial = makePartyDto()
     const current = makeFormValues({
