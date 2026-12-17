@@ -153,6 +153,16 @@ jobs:
               },
             })
 
+  mirror-test-images:
+    name: Mirror the test images
+    # Before any job that starts the database (#1751). The images live in this repository's registry
+    # namespace, so the pull quota is ours; this makes them exist before the first pull, including
+    # on the pull request that introduced the change.
+    uses: ./.github/workflows/mirror-test-images.yml
+    permissions:
+      contents: read
+      packages: write
+
   unit:
     name: Unit tests
     runs-on: ubuntu-latest
@@ -401,7 +411,7 @@ jobs:
   # exclusive file is in no shard's list.
   integration:
     name: API integration tests (${{ matrix.shard }}/4)
-    needs: changes
+    needs: [changes, mirror-test-images]
     # Full tier: all four shards. Affected tier (draft or dev push): the named modules' files
     # on shard 1 only, so one runner job carries the iteration evidence instead of four. The
     # shard list is the tier job's output because the matrix context cannot be read in a
@@ -546,7 +556,7 @@ jobs:
 
   platform-integration:
     name: Platform API integration tests
-    needs: changes
+    needs: [changes, mirror-test-images]
     if: needs.changes.outputs.platform == 'true'
     runs-on: ubuntu-latest
     # 30, not 20: the job hit 20 min four times on Nov 30 (issue #284). Mitigation only; the cause is not confirmed.
@@ -608,7 +618,7 @@ jobs:
     # same tree, and the shards are what make a dev push expensive. A dev push keeps the affected
     # database jobs for the diff it brought in (#1605); the nightly full run on dev is
     # `nightly-dev.yml`.
-    needs: changes
+    needs: [changes, mirror-test-images]
     # The browser suite runs when the Change tier job says so: a pull request that is ready for
     # review and based on dev or main, a push to main, a merge group, a dispatch. A draft and a
     # push to dev keep the light tier, and the decision is published on the Change tier check so

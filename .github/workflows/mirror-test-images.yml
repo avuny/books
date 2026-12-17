@@ -14,6 +14,11 @@ name: Mirror test images
 # which is why the schedule below re-copies them weekly rather than once.
 
 on:
+  # Called by `tests.yml` before any job that starts the test database, so the images exist before
+  # the first pull. Also runs on its own: on a push to `dev` that touches this file or the compose
+  # file, on a weekly schedule to refresh the two moving proxy tags, and by hand once it is on the
+  # default branch (GitHub only registers a workflow for dispatch from there).
+  workflow_call:
   workflow_dispatch:
   schedule:
     # Monday, 03:17 UTC: the mirror is refreshed before the working week, off the hour.
@@ -58,6 +63,14 @@ jobs:
           owner="${GITHUB_REPOSITORY_OWNER,,}"
           copy() {
             local upstream="$1" target="$2"
+            # A tag that already resolves is left alone. `tests.yml` calls this workflow before every
+            # run that needs a database, and paying for three pulls and three pushes each time would
+            # be minutes of a runner for bytes that are already there. The weekly schedule is what
+            # refreshes the moving tags; this guard is what keeps the common path cheap.
+            if docker manifest inspect "$target" >/dev/null 2>&1; then
+              echo "already mirrored, leaving it: $target"
+              return 0
+            fi
             echo "copying $upstream -> $target"
             docker pull "$upstream"
             docker tag "$upstream" "$target"
