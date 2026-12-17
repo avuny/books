@@ -177,9 +177,13 @@ describe("SalesDeliveryService", () => {
     const so = createSalesOrderService({
       repository: orders, items: okItems, locations: okLocations, customers: okCustomers, paymentTerms: okTerms,
       orgSettings: okOrgSettings, reservations, permissions: allowAll, activityLog: noopActivityLog,
-      // The order asks the classifier once per document (#1390); these tests assert delivery behaviour, so the
-      // answer is the not-configured case and no tax code is written.
-      taxClassification: { resolve: async () => ({ kind: "NOT_CONFIGURED" }) },
+      // The order asks the classifier per line (#1396); these tests assert delivery behaviour, so the answer is
+      // the not-configured case on every line and no tax code is written.
+      taxClassification: {
+        resolve: async () => ({ kind: "NOT_CONFIGURED" as const }),
+        resolveLines: async (_orgId: string, _taxDate: string, itemIds: readonly string[]) =>
+          new Map(itemIds.map((id) => [id, { kind: "NOT_CONFIGURED" as const }] as const)),
+      },
     })
     const created = await so.create(actorId, orgId, {
       partyId, orderDate: "2026-11-26", warehouseId,

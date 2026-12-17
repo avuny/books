@@ -1,10 +1,13 @@
 import { createRoute } from "@hono/zod-openapi"
 import { z } from "@avuny/zod"
-import { createOpenAPIRouter, getRequestLocale } from "@avuny/hono"
-import { ModeWorkspaceResponseSchema } from "@avuny/contracts"
+import { createOpenAPIRouter, getRequestLocale, handleResult } from "@avuny/hono"
+import { ModeWorkspaceResponseSchema, RoleErrorCode } from "@avuny/contracts"
 import { createResponseSchema, globalErrorResponses } from "@avuny/utils"
 import { workspaceService, type WorkspaceService } from "../workspace.service.js"
 import { requireAuth } from "../../auth/index.js"
+import { jsonError } from "../../shared/route-helpers.js"
+import { roleErrorsHttpMap } from "../../role/role.errors.js"
+import { trans } from "../../../intl/i18next.js"
 
 const WorkspaceOrgParamsSchema = z.object({ orgId: z.string().uuid() })
 const WorkspaceQuerySchema = z.object({
@@ -38,6 +41,7 @@ export const createGetWorkspaceRoute = (service: WorkspaceService = workspaceSer
           },
         },
       },
+      403: jsonError("Forbidden", [RoleErrorCode.ROLE_PERMISSION_DENIED]),
       ...globalErrorResponses,
     },
   })
@@ -50,7 +54,7 @@ export const createGetWorkspaceRoute = (service: WorkspaceService = workspaceSer
     const { orgId } = c.req.valid("param")
     const { mode, platform } = c.req.valid("query")
 
-    const workspace = await service.getForUser({
+    const result = await service.getForUser({
       userId: user.id,
       orgId,
       lang,
@@ -61,7 +65,16 @@ export const createGetWorkspaceRoute = (service: WorkspaceService = workspaceSer
     // Personalized: a mode list is per member and per permission, so no shared cache may store it.
     c.header("Cache-Control", "private, no-store")
 
-    return c.json({ success: true as const, data: workspace }, 200)
+    return handleResult({
+      c,
+      result,
+      successStatus: 200,
+      errorMap: {
+        ROLE_PERMISSION_DENIED: roleErrorsHttpMap.ROLE_PERMISSION_DENIED,
+      },
+      errorTrans: trans({ lang: getRequestLocale() }),
+      moduleName: "workspace",
+    })
   })
 
   return router

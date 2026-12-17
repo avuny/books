@@ -890,6 +890,13 @@
       "when": 1797479022359,
       "tag": "0126_vendor_payment_idempotency_key",
       "breakpoints": true
+    },
+    {
+      "idx": 127,
+      "version": "7",
+      "when": 1797479023359,
+      "tag": "0127_item_tax_class",
+      "breakpoints": true
     }
   ]
 }

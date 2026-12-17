@@ -346,6 +346,49 @@ test("an agent-name comment that is not a review does not count (#1288)", async 
   assert.match(out.text, /No review record on head/)
 })
 
+test("a quoted record template asking for a review is not itself a record (#1461)", async () => {
+  const ask = record({
+    user: { login: "avuny-agent-008[bot]" },
+    body:
+      "The read is there but the approval line is missing. Post it in this shape:\n\n" +
+      "```\n" +
+      `**Bot-003 review, #999 at head \`${SHORT}\`.**\n\nReview: approved\n` +
+      "```",
+  })
+  const out = await run(pull(), { comments: [ask] })
+  assert.equal(out.conclusion, "failure")
+  assert.match(out.text, /No review record on head/)
+})
+
+test("a record quoted with > lines is not a record (#1461)", async () => {
+  const quoted = record({
+    body: `> **Bot-003 review, #999 at head \`${SHORT}\`.**\n>\n> Review: approved`,
+  })
+  const out = await run(pull(), { comments: [quoted] })
+  assert.equal(out.conclusion, "failure")
+  assert.match(out.text, /No review record on head/)
+})
+
+test("the short sha elsewhere in the body does not make a header a record for this head (#1461)", async () => {
+  const elsewhere = record({
+    body: `**Bot-003 review, #999.**\n\nHead \`${SHORT}\` looked fine in the summary I was sent.\n\nReview: approved`,
+  })
+  const out = await run(pull(), { comments: [elsewhere] })
+  assert.equal(out.conclusion, "failure")
+  assert.match(out.text, /No review record on head/)
+})
+
+test("a real record still counts when it quotes the template below it (#1461)", async () => {
+  const real = record({
+    body:
+      `**Bot-003 review, #999 at head \`${SHORT}\`.**\n\nReview: approved\n\n` +
+      "For the next head, the shape is:\n\n```\n- [ ] an ask in the example, not on this record\n```",
+  })
+  const out = await run(pull(), { comments: [real] })
+  assert.equal(out.conclusion, "success")
+  assert.match(out.text, /reviewed by avuny-agent-003\[bot\]/)
+})
+
 test("a pull request based on a feature branch that closes an issue fails", async () => {
   const out = await run(pull({ base: { ref: "feature/x" }, body: "Closes #123" }), { comments: [record()] })
   assert.equal(out.conclusion, "failure")

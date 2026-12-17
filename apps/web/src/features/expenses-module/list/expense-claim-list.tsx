@@ -41,6 +41,7 @@ import {
   UpdateExpenseClaimDialog,
 } from "../forms/index.js"
 import { formatApproverName } from "../lib/approver-name.js"
+import { formatClaimEmployeeName } from "../lib/claim-employee-name.js"
 import { allowedExpenseClaimActions } from "../lib/expenses-transitions.js"
 import { formatMinorAmount } from "../lib/expense-money.js"
 import { useExpenseLabels } from "../lib/use-expense-labels.js"
@@ -164,10 +165,17 @@ export function ExpenseClaimList({
     resetPage()
   }, [resetPage])
 
+  // The name a claim is described by in labels and confirm copy: the
+  // resolved employee name, or the localized fallback — never the raw
+  // employee id (#1611).
   const describeClaim = useCallback(
     (claim: ExpenseClaimDto) =>
-      getEmployeeName(claim.employeeId) ?? claim.employeeId,
-    [getEmployeeName],
+      formatClaimEmployeeName(
+        claim.employeeId,
+        getEmployeeName,
+        t("table.unknownEmployee")
+      ),
+    [getEmployeeName, t]
   )
 
   // A decision shows the approver's permitted display name, a localized

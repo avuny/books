@@ -102,11 +102,23 @@ sale.
 | `tax_classes`, `tax_rules`, `tax_codes`, `tax_rates`, `tax_groups` | exist                                                                 |
 | `resolveRule`, `resolveDefault`                                    | exist, return `null` on no match                                      |
 | Pure resolver returning a named outcome                            | in #1334 (schema-free), not yet called by anything                    |
-| Tax class on item and on category                                  | missing (nullable columns, migration-bearing)                         |
+| Tax class on item and on category                                  | columns exist (#1396): nullable `items.tax_class_id`, `item_categories.tax_class_id` |
 | ETA item code on item                                              | missing (nullable column, migration-bearing)                          |
 | Tax code to ETA type/subtype mapping                               | missing, and its contents need the accountant                         |
 | POS calling a resolver                                             | missing, POS prices zero today                                        |
-| A resolver call site at order entry and at POS                     | missing; invoices inherit the order line's code by design (see above) |
+| A resolver call site at order entry and at POS                     | order entry asks per line (#1396); POS still asks per document; invoices inherit the order line's status by design (see above) |
+
+### The order path asks per line (#1396)
+
+`resolveLineTax` reads the item's class and its category's class, and the order asks it once per line, so a line
+that is unmapped while the organization **is** configured is refused with `TAX_CLASS_UNRESOLVED`,
+`TAX_RULE_UNRESOLVED` or `TAX_RULE_INVALID` instead of being written as an untaxed line. Subcategories are not
+walked: the class comes from the item's own category row, so a parent's class does not apply to a child's items by
+inheritance. A line whose class is deliberately absent still reaches the organization's default rule, which is the
+answer it got before the columns existed.
+
+The rule's resulting tax code is not yet applied to the line's amount. That is a separate step: it changes what a
+customer is charged, so it is a decision for the owner rather than a wiring detail.
 
 ## 6. Egypt-profile receipt checklist
 
