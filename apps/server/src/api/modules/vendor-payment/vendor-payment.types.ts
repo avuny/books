@@ -49,7 +49,9 @@ export interface VendorPaymentRepository {
     values: Omit<NewVendorPayment, "orgId" | "id">,
     allocations: readonly NewAllocation[],
     tx?: Tx
-  ): Promise<{ ok: true; row: VendorPayment } | { ok: false; reason: "number_taken" }>
+  ): Promise<{ ok: true; row: VendorPayment } | { ok: false; reason: "number_taken" | "idempotency_taken" }>
+  /** The payment already made under this idempotency key, if any. */
+  findByIdempotencyKey(orgId: string, key: string, tx?: Tx): Promise<VendorPayment | null>
   findAggregate(orgId: string, id: string, tx?: Tx): Promise<{ row: VendorPayment; allocations: VendorPaymentAllocation[] } | null>
   findDetail(
     orgId: string,

@@ -869,6 +869,27 @@
       "when": 1797296728971,
       "tag": "0123_pos_sale_steps",
       "breakpoints": true
+    },
+    {
+      "idx": 124,
+      "version": "7",
+      "when": 1797351749985,
+      "tag": "0124_pos_sale_cancelled_status",
+      "breakpoints": true
+    },
+    {
+      "idx": 125,
+      "version": "7",
+      "when": 1797460364595,
+      "tag": "0125_pos_sale_claim_token",
+      "breakpoints": true
+    },
+    {
+      "idx": 126,
+      "version": "7",
+      "when": 1797479022359,
+      "tag": "0126_vendor_payment_idempotency_key",
+      "breakpoints": true
     }
   ]
 }

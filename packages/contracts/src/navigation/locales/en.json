@@ -6,5 +6,9 @@
   "error": "The workspace could not be loaded.",
   "sections": "Sections",
   "widgetsTitle": "Widgets",
-  "widgetsPending": "Widgets are listed but their data lands next; the workspace response carries no widget data of its own."
+  "widgetsPending": "Widgets are listed but their data lands next; the workspace response carries no widget data of its own.",
+  "switcherLabel": "App mode",
+  "switcherAria": "App mode: {mode}. Switch mode",
+  "locked": "Locked",
+  "lockedPlan": "Included in {plan}"
 }

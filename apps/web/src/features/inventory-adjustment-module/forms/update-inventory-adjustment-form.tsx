@@ -14,6 +14,10 @@ import {
 } from "@workspace/ui/blocks/form"
 import { cn } from "@workspace/ui/lib/utils"
 
+import {
+  costFieldsForDirection,
+  formatUnitCostMinor,
+} from "../lib/adjustment-line-validation"
 import { calculateLineDifference } from "../lib/calculate-line-difference"
 import type {
   InventoryAdjustmentDto,
@@ -161,7 +165,17 @@ export function UpdateInventoryAdjustmentForm({
       errorMessage={errorMessage}
     >
       <form
-        onSubmit={form.handleSubmit(onSubmit)}
+        onSubmit={form.handleSubmit((values) =>
+          onSubmit({
+            ...values,
+            // A decrease sends no cost (see costFieldsForDirection): the
+            // read-only prefill is reference only, never a confirmed cost.
+            lines: values.lines?.map((l) => ({
+              ...l,
+              ...costFieldsForDirection(direction, l),
+            })),
+          })
+        )}
         noValidate
         className="space-y-6"
       >
@@ -265,6 +279,7 @@ export function UpdateInventoryAdjustmentForm({
           itemComboboxCopy={itemComboboxCopy}
           itemPlaceholder={copy.fields.item.placeholder}
           itemColSpan="sm:col-span-7"
+          autoAppend={false}
           disabled={isPending}
           onItemChange={(index, itemId) => {
             onItemChange?.(index, itemId)
@@ -327,8 +342,9 @@ export function UpdateInventoryAdjustmentForm({
                     <SelectField
                       control={form.control}
                       name={`lines.${index}.batchId` as const}
-                      copy={copy.fields.batch}
+                      copy={{ ...copy.fields.batch, required: true }}
                       options={batchOptions}
+                      emptyLabel={copy.fields.batchEmpty}
                       disabled={disabled}
                     />
                   </div>
@@ -345,19 +361,19 @@ export function UpdateInventoryAdjustmentForm({
                   />
                 </div>
 
-                {direction === "INCREASE" && (
-                  <>
-                    <div className="sm:col-span-3">
-                      <InputField
-                        control={form.control}
-                        name={`lines.${index}.unitCost` as const}
-                        copy={copy.fields.unitCost}
-                        type="text"
-                        disabled={disabled}
-                      />
-                    </div>
-                    {String(lineData?.unitCost ?? "").trim() !== "" &&
-                      Number(lineData?.unitCost) === 0 && (
+                <>
+                  <div className="sm:col-span-3">
+                    <InputField
+                      control={form.control}
+                      name={`lines.${index}.unitCost` as const}
+                      copy={copy.fields.unitCost}
+                      type="text"
+                      disabled={disabled || direction === "DECREASE"}
+                    />
+                  </div>
+                  {direction === "INCREASE" &&
+                    String(lineData?.unitCost ?? "").trim() !== "" &&
+                    Number(lineData?.unitCost) === 0 && (
                         <div className="sm:col-span-3">
                           <SelectField
                             control={form.control}
@@ -368,8 +384,7 @@ export function UpdateInventoryAdjustmentForm({
                           />
                         </div>
                       )}
-                  </>
-                )}
+                </>
 
                 <div className="sm:col-span-6">
                   <InputField
@@ -397,6 +412,14 @@ export function UpdateInventoryAdjustmentForm({
                     {provisionalDiff}
                   </strong>
                 </span>
+                {formatUnitCostMinor(lineData?.unitCost) && (
+                  <span>
+                    {copy.fields.unitCost.label}:{" "}
+                    <strong className="text-foreground tabular-nums">
+                      {formatUnitCostMinor(lineData?.unitCost)}
+                    </strong>
+                  </span>
+                )}
               </div>
             )
           }}

@@ -29,7 +29,18 @@ function fake(
   const calls: string[] = []
   const documents = new Set(existing)
   const rec = <T>(name: string, r: T) => async (..._args: unknown[]) => (calls.push(name), r)
+  // The probe answers the same question the fake `get`s do, from the same set (#1694).
+  const probeFor = (name: string) => async (_o: string, id: string) => {
+    calls.push("probe." + name)
+    return documents.has(id) ? { status: "POSTED" } : null
+  }
   const base: PosSaleServices = {
+    probe: {
+      order: probeFor("order") as never,
+      delivery: probeFor("delivery") as never,
+      invoice: probeFor("invoice") as never,
+      payment: probeFor("payment") as never,
+    },
     orders: {
       create: (async (...args: unknown[]) => {
         calls.push("order.create")
@@ -93,22 +104,38 @@ function fake(
 }
 
 describe("pos-sale ports", () => {
+  it("probes with the status-only read, not the document service's get (#1694)", async () => {
+    const f = fake()
+    expect(await createPosSalePorts(f.services, ctx()).createOrder(sale(), "doc-order")).toEqual({
+      ok: true,
+      id: "doc-order",
+    })
+    expect(f.calls[0]).toBe("probe.order")
+    expect(f.calls).not.toContain("order.get")
+  })
+
+  it("adopts a document the probe finds, without creating a second (#1694)", async () => {
+    const f = fake({}, ["doc-order"])
+    expect(await createPosSalePorts(f.services, ctx()).createOrder(sale(), "doc-order")).toEqual({ ok: true, id: "doc-order" })
+    expect(f.calls).toEqual(["probe.order"])
+  })
+
   it("creates and confirms the order", async () => {
     const f = fake()
     expect(await createPosSalePorts(f.services, ctx()).createOrder(sale(), "doc-order")).toEqual({ ok: true, id: "doc-order" })
-    expect(f.calls).toEqual(["order.get", "order.create", "order.confirm"])
+    expect(f.calls).toEqual(["probe.order", "order.create", "order.confirm"])
   })
 
   it("removes the draft order when confirm fails", async () => {
     const f = fake({ orders: { confirm: async () => bad("SALES_ORDER_INSUFFICIENT_STOCK") } })
     expect(await createPosSalePorts(f.services, ctx()).createOrder(sale(), "doc-order")).toEqual({ ok: false, code: "SALES_ORDER_INSUFFICIENT_STOCK" })
-    expect(f.calls).toEqual(["order.get", "order.create", "order.delete"])
+    expect(f.calls).toEqual(["probe.order", "order.create", "order.delete"])
   })
 
   it("delivers the full ordered quantity and posts", async () => {
     const f = fake()
     expect(await createPosSalePorts(f.services, ctx()).createDelivery(sale({ salesOrderId: "ord" }), "doc-delivery")).toEqual({ ok: true, id: "doc-delivery" })
-    expect(f.calls).toEqual(["del.get", "order.get", "del.create", "del.post"])
+    expect(f.calls).toEqual(["probe.delivery", "order.get", "del.create", "del.post"])
   })
 
   it("deletes the draft delivery when posting fails", async () => {
@@ -121,7 +148,7 @@ describe("pos-sale ports", () => {
   it("invoices from the delivery and posts", async () => {
     const f = fake()
     expect(await createPosSalePorts(f.services, ctx()).createInvoice(sale({ salesDeliveryId: "del" }), "doc-invoice")).toEqual({ ok: true, id: "doc-invoice" })
-    expect(f.calls).toEqual(["inv.get", "inv.create", "inv.post"])
+    expect(f.calls).toEqual(["probe.invoice", "inv.create", "inv.post"])
   })
 
   it("pays the invoice total in full, card uses the clearing account as bank", async () => {
@@ -173,17 +200,17 @@ describe("pos-sale ports", () => {
     const f = fake({}, ["doc-order"])
     // The order exists with the id this step derives, so it is adopted and nothing is created again.
     expect(await createPosSalePorts(f.services, ctx()).createOrder(sale(), "doc-order")).toEqual({ ok: true, id: "doc-order" })
-    expect(f.calls).toEqual(["order.get"])
+    expect(f.calls).toEqual(["probe.order"])
   })
 
   it("confirms an adopted order that was left as a draft", async () => {
-    const f = fake({ orders: { get: async () => good({ status: "DRAFT", lines: [{ id: "ol1", orderedQty: "2" }] }) } })
+    const f = fake({ probe: { order: async () => ({ status: "DRAFT" }) } as never })
     expect(await createPosSalePorts(f.services, ctx()).createOrder(sale(), "doc-order")).toEqual({ ok: true, id: "doc-order" })
     expect(f.calls).toEqual(["order.confirm"])
   })
 
   it("posts an adopted delivery that was left unposted", async () => {
-    const f = fake({ deliveries: { get: async () => good({ status: "DRAFT" }) } })
+    const f = fake({ probe: { delivery: async () => ({ status: "DRAFT" }) } as never })
     expect(await createPosSalePorts(f.services, ctx()).createDelivery(sale({ salesOrderId: "ord" }), "doc-delivery")).toEqual({ ok: true, id: "doc-delivery" })
     expect(f.calls).toEqual(["del.post"])
   })

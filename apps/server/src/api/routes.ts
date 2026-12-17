@@ -211,7 +211,11 @@ app.route("/lead", leadRoutes)
 app.route("/organizations", navigationRoutes)
 // The workspace screen calls GET /api/organizations/{orgId}/workspace. That path is this mount
 // plus the route's own "/{orgId}/workspace" (get-workspace.route.ts); nothing is mounted at
-// "/workspace", so /api/workspace/{orgId}/workspace answers 404 (#1142).
+// "/workspace", so /api/workspace/{orgId}/workspace answers 404 (#1142). The mount is not the
+// generator's default for this module, so scripts/routes.config.json carries the override —
+// without it the build-time generator rewrites this mount to /workspace, the OpenAPI document
+// and generated client follow, and a server started from committed source 404s the client
+// (#1684, guarded by routes-mounts.test.ts).
 app.route("/organizations", workspaceRoutes)
 app.route("/leave", leaveRoutes)
 app.route("/onboarding", onboardingRoutes)

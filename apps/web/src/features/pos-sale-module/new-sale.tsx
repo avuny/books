@@ -31,6 +31,7 @@ import {
 } from "./pos-sale-api"
 import { OmniField } from "./omni-field"
 import { afterChargeFailure } from "./charge-outcome"
+import { posSaleErrorMessage } from "./pos-sale-error"
 import { nextStep, type SaleProgress, type SaleStep } from "./pos-sale-steps"
 import { ReceiptDialog } from "./receipt-dialog"
 
@@ -161,8 +162,18 @@ export function NewSale({ orgId, onOpenHistory }: Props) {
       keyRef.current = failure.key
       setUnresolved(failure.unresolved)
       setRetry(failure.retry)
-      const parsed = parseApiError(e)
-      setError(failure.outcome === "UNKNOWN" ? t("ui.outcomeUnknown") : parsed.message || null)
+      // The routes put the failing step's code in `message` (#1646): log it for
+      // support, show the cashier the written message in their language.
+      console.error("pos sale failed", parseApiError(e))
+      setError(
+        failure.outcome === "UNKNOWN"
+          ? t("ui.outcomeUnknown")
+          : posSaleErrorMessage(
+              e,
+              (code) => (i18n.exists(`pos-sale:errors.${code}`) ? t(`errors.${code}` as never) : undefined),
+              t("errors.POS_SALE_STEP_FAILED")
+            )
+      )
     }
   }
 

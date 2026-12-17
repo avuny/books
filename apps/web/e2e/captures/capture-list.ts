@@ -341,6 +341,16 @@ export const EXTRA_CAPTURES = {
   posSaleStep: { screen: "pos-sale-step", combos: ONE_COMBO },
   posSaleAbandoned: { screen: "pos-sale-abandoned", combos: ONE_COMBO },
   posSaleHistory: { screen: "pos-sale-history", combos: ONE_COMBO },
+  // #1646: a charge that fails on insufficient stock. The routes answer with the step code in
+  // `message`; the cashier must read the written message in their language, never the raw enum.
+  // English and Arabic, because the copy itself is the claim.
+  posChargeError: {
+    screen: "pos-charge-error",
+    combos: [
+      { locale: "en", scheme: "light", viewport: "desktop" },
+      { locale: "ar", scheme: "light", viewport: "desktop" },
+    ],
+  },
   // #1589: a sale abandoned by a closed tab can be finished from the history. The row has to show the
   // action while the sale is PROCESSING and be the finished sale afterwards, so both states are photographed.
   posSaleResumeProcessing: { screen: "pos-sale-resume-processing", combos: ONE_COMBO },
@@ -350,6 +360,23 @@ export const EXTRA_CAPTURES = {
   leaveRequestDetailDraft: {
     screen: "leave-request-detail-draft",
     combos: ALL_COMBOS,
+  },
+  // #1499: the surfaces that printed raw ISO dates - the open Submit
+  // confirm dialog on the draft detail and the My HR leave card.
+  // English and Arabic, because the formatted date itself is the claim.
+  leaveRequestSubmitDialog: {
+    screen: "leave-request-submit-dialog",
+    combos: [
+      { locale: "en", scheme: "light", viewport: "desktop" },
+      { locale: "ar", scheme: "light", viewport: "desktop" },
+    ],
+  },
+  myHrLeaveCard: {
+    screen: "my-hr-leave-card",
+    combos: [
+      { locale: "en", scheme: "light", viewport: "desktop" },
+      { locale: "ar", scheme: "light", viewport: "desktop" },
+    ],
   },
   expenseClaimDetailDraft: {
     screen: "expense-claim-detail-draft",
@@ -389,6 +416,12 @@ export const EXTRA_CAPTURES = {
   // outstanding reconcile on the screen.
   salesInvoiceDetailCredited: {
     screen: "sales-invoice-detail-credited",
+    combos: ALL_COMBOS,
+  },
+  // #1644: the sales-invoices list with seeded posted invoices - search,
+  // pagination footer and footer total visible, at parity with sales orders.
+  salesInvoicesListParity: {
+    screen: "sales-invoices-list-parity",
     combos: ALL_COMBOS,
   },
   dashboardOwner: { screen: "dashboard-owner", combos: DESKTOP_COMBOS },

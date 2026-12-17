@@ -10,5 +10,6 @@
   "role": "/roles",
   "self-service": "/self-service",
   "sidebar": "/sidebar",
-  "users": "/users"
+  "users": "/users",
+  "workspace": "/organizations"
 }

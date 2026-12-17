@@ -120,6 +120,15 @@ export interface ReservationConsumePort {
   ): Promise<ConsumedPick[]>
   /** Free stock at a location: on hand minus reserved. */
   freeQty(orgId: string, itemId: string, locationId: string, tx: Tx): Promise<string>
+  /**
+   * The same answer for every distinct item and location of a document, in one round trip (#1573), keyed
+   * `itemId:locationId`. Rows are locked in a deterministic order so two postings cannot deadlock.
+   */
+  freeQtyMany(
+    orgId: string,
+    pairs: readonly { itemId: string; locationId: string }[],
+    tx: Tx
+  ): Promise<Map<string, string>>
 }
 
 export interface AccountingPort {

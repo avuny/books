@@ -13,7 +13,10 @@
     "POS_SALE_PRICE_NOT_FOUND": "No selling price is set for an item on this sale. Set the item price first.",
     "POS_SALE_PRICE_MISMATCH": "The price on this sale does not match the stored selling price. Refresh the item list.",
     "POS_SALE_DISCOUNT_BLOCKED": "Manual discounts are not enabled for this sales channel.",
-    "POS_SALE_TAX_NOT_CONFIGURED": "Tax is not configured for quick sales yet. Sell without a tax rate."
+    "POS_SALE_TAX_NOT_CONFIGURED": "Tax is not configured for quick sales yet. Sell without a tax rate.",
+    "SALES_ORDER_INSUFFICIENT_STOCK": "Not enough stock to complete the sale",
+    "POS_SALE_NOT_CANCELLABLE": "This sale cannot be cancelled from the register.",
+    "POS_SALE_CANCEL_REVERSAL_FAILED": "The sale could not be reversed, so it was left as it was. Try again."
   },
   "ui": {
     "title": "New sale",
@@ -91,7 +94,8 @@
       "PROCESSING": "Processing",
       "COMPLETED": "Completed",
       "FAILED": "Not finished",
-      "COMPENSATED": "Reversed"
+      "COMPENSATED": "Reversed",
+      "CANCELLED": "Cancelled"
     },
     "omniLabel": "Scan or search an item",
     "omniPlaceholder": "Scan a barcode or type a name or SKU",

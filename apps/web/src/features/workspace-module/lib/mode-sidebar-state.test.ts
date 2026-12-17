@@ -1,0 +1,154 @@
+import { describe, expect, it } from "vitest"
+
+import type { ModeWorkspaceResponse } from "../types"
+import { modeSidebarState } from "./mode-sidebar-state"
+
+const destination = (key: string, route = `/${key}`) => ({
+  key,
+  label: `${key} label`,
+  route,
+  permissionKeys: ["read:item"],
+})
+
+const response = (
+  overrides: Partial<ModeWorkspaceResponse> = {}
+): ModeWorkspaceResponse => ({
+  orgId: "org-1",
+  selectedModeId: "sales",
+  fallbackApplied: false,
+  availableModes: [
+    {
+      modeId: "sales",
+      label: "Sales",
+      applicationKey: "general-business",
+      versionId: "v1",
+      isDefault: true,
+      sections: [
+        {
+          key: "documents",
+          label: "Documents",
+          destinations: [
+            destination("general.sales-orders", "/sales-orders"),
+            destination("general.sales-invoices", "/sales-invoices"),
+          ],
+        },
+        {
+          key: "money",
+          label: "Money",
+          destinations: [
+            {
+              ...destination("general.customer-payments", "/customer-payments"),
+              locked: { module: "sales", plan: "Growth" },
+            },
+          ],
+        },
+      ],
+    },
+    {
+      modeId: "inventory",
+      label: "Inventory",
+      applicationKey: "general-business",
+      versionId: "v1",
+      isDefault: false,
+      sections: [
+        {
+          key: "catalog",
+          label: "Catalog",
+          destinations: [destination("general.items", "/items")],
+        },
+      ],
+    },
+  ],
+  widgets: [],
+  version: 1,
+  ...overrides,
+})
+
+describe("modeSidebarState (#622 slice 2)", () => {
+  it("renders the selected mode's sections in response order, unfiltered", () => {
+    expect(modeSidebarState(response())).toEqual({
+      source: "mode",
+      selectedModeId: "sales",
+      sections: [
+        {
+          key: "documents",
+          label: "Documents",
+          items: [
+            {
+              key: "general.sales-orders",
+              label: "general.sales-orders label",
+              route: "/sales-orders",
+            },
+            {
+              key: "general.sales-invoices",
+              label: "general.sales-invoices label",
+              route: "/sales-invoices",
+            },
+          ],
+        },
+        {
+          key: "money",
+          label: "Money",
+          items: [
+            {
+              key: "general.customer-payments",
+              label: "general.customer-payments label",
+              route: "/customer-payments",
+              locked: { module: "sales", plan: "Growth" },
+            },
+          ],
+        },
+      ],
+    })
+  })
+
+  it("carries a locked destination as signpost data, never dropping it", () => {
+    const state = modeSidebarState(response())
+    expect(state.source).toBe("mode")
+    if (state.source !== "mode") return
+    expect(state.sections[1].items[0].locked).toEqual({
+      module: "sales",
+      plan: "Growth",
+    })
+  })
+
+  it("falls back to the legacy source with no response (error passed as undefined)", () => {
+    expect(modeSidebarState(undefined)).toEqual({ source: "legacy" })
+  })
+
+  it("falls back to the legacy source when no mode is available", () => {
+    expect(
+      modeSidebarState(response({ availableModes: [], selectedModeId: "" }))
+    ).toEqual({ source: "legacy" })
+  })
+
+  it("still shows the server-selected mode when a fallback was applied", () => {
+    const state = modeSidebarState(
+      response({ selectedModeId: "inventory", fallbackApplied: true })
+    )
+    expect(state).toMatchObject({ source: "mode", selectedModeId: "inventory" })
+    if (state.source !== "mode") return
+    expect(state.sections.map((section) => section.key)).toEqual(["catalog"])
+  })
+
+  it("does not re-dedupe or re-sort what the server sent", () => {
+    const duplicated = response()
+    duplicated.availableModes[0].sections[0].destinations.push(
+      destination("general.sales-orders", "/sales-orders")
+    )
+    const state = modeSidebarState(duplicated)
+    if (state.source !== "mode") throw new Error("expected mode source")
+    expect(state.sections[0].items.map((item) => item.key)).toEqual([
+      "general.sales-orders",
+      "general.sales-invoices",
+      "general.sales-orders",
+    ])
+  })
+
+  it("invents no section the server did not send", () => {
+    const state = modeSidebarState(response({ selectedModeId: "inventory" }))
+    if (state.source !== "mode") throw new Error("expected mode source")
+    expect(state.sections).toHaveLength(1)
+    expect(state.sections[0].items).toHaveLength(1)
+  })
+})

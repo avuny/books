@@ -99,6 +99,16 @@ export interface InventoryReservationPort {
   ): Promise<ConsumedPick[]>
   /** Free stock at a location: on hand minus reserved, never below zero. */
   freeQty(orgId: string, itemId: string, locationId: string, tx: Tx): Promise<string>
+  /**
+   * Free stock for many item/location pairs in one round trip (#1573), keyed `itemId:locationId`.
+   * Locks the rows in item-then-location order, the same order `reserve` uses, so two postings that touch
+   * the same pair cannot deadlock by taking them in opposite order.
+   */
+  freeQtyMany(
+    orgId: string,
+    pairs: readonly { itemId: string; locationId: string }[],
+    tx: Tx
+  ): Promise<Map<string, string>>
   reserve(orgId: string, input: ReserveInput, tx: Tx): Promise<ReserveResult>
   /** Releases every active allocation of the source and closes the reservation. No-op without one. */
   release(orgId: string, sourceType: string, sourceId: string, tx: Tx): Promise<ReleaseLineResult[]>
@@ -337,6 +347,47 @@ export function createInventoryReservation({ db }: { db: DB }): InventoryReserva
       if (!inv) return "0"
       const free = subQty(inv.onHand, inv.reserved)
       return cmpQty(free, "0") === 1 ? free : "0"
+    },
+
+    async freeQtyMany(orgId, pairs, tx) {
+      const answers = new Map<string, string>()
+      const wanted = new Map<string, { itemId: string; locationId: string }>()
+      for (const p of sortLines(pairs)) wanted.set(`${p.itemId}:${p.locationId}`, p)
+      if (wanted.size === 0) return answers
+
+      // Every pair in one statement, and the rows come back in the same item-then-location order the sort
+      // above uses, so the locks are taken in one order for every caller.
+      const rows = await tx
+        .select({
+          itemId: inventoryItems.itemId,
+          locationId: inventoryItems.locationId,
+          onHand: inventoryItems.onHandQty,
+          reserved: inventoryItems.reservedQty,
+        })
+        .from(inventoryItems)
+        .where(
+          and(
+            eq(inventoryItems.orgId, orgId),
+            or(
+              ...[...wanted.values()].map((p) =>
+                and(eq(inventoryItems.itemId, p.itemId), eq(inventoryItems.locationId, p.locationId))
+              )
+            )
+          )
+        )
+        .orderBy(asc(inventoryItems.itemId), asc(inventoryItems.locationId))
+        .for("update")
+      const byKey = new Map(rows.map((r) => [`${r.itemId}:${r.locationId}`, r]))
+      for (const [key] of wanted) {
+        const inv = byKey.get(key)
+        if (!inv) {
+          answers.set(key, "0")
+          continue
+        }
+        const free = subQty(inv.onHand, inv.reserved)
+        answers.set(key, cmpQty(free, "0") === 1 ? free : "0")
+      }
+      return answers
     },
 
     async release(orgId, sourceType, sourceId, tx) {

@@ -906,6 +906,82 @@ async function capturePosSaleSteps(
 }
 
 /**
+ * A charge refused for insufficient stock (#1646), in English and Arabic. Insufficient stock is
+ * terminal, not transient, so the engine compensates and the create/advance routes answer 422 with
+ * the wrapper code `POS_SALE_COMPENSATED` in `code` and the step's own code in `message`
+ * (`SALES_ORDER_INSUFFICIENT_STOCK`), which the screen used to print raw in front of the written
+ * sentence. (A 503 `POS_SALE_STEP_FAILED` is the retryable answer, and the screen correctly reads
+ * any 5xx as an unknown outcome, #1613 — serving that here photographs the wrong message.) The
+ * refusal is served with that exact payload, as the abandoned-sale capture serves its dropped
+ * connection, and the picture must show the written message with no enum anywhere on it.
+ */
+async function capturePosChargeError(
+  browser: import("@playwright/test").Browser,
+  base: Base,
+  sale: { itemName: string }
+) {
+  const { account, organization } = base
+  for (const locale of ["en", "ar"] as const) {
+    const copyFor = copyLocale("pos-sale", locale)
+    const context = await browser.newContext({
+      viewport: VIEWPORTS.desktop,
+      colorScheme: "light",
+      reducedMotion: "reduce",
+      locale: locale === "ar" ? "ar-EG" : "en-US",
+    })
+    await context.addInitScript(
+      ({ token, lng }: { token: string; lng: string }) => {
+        localStorage.setItem("accessToken", token)
+        localStorage.setItem("i18nextLng", lng)
+      },
+      { token: account.accessToken, lng: locale }
+    )
+    const page = await context.newPage()
+    await page.goto(`${WEB_URL}/organization/${organization.id}/pos-sales/new`, { waitUntil: "load" })
+    const omni = page.getByRole("combobox", { name: copyFor("ui.omniLabel") })
+    await omni.fill(sale.itemName)
+    await omni.press("ArrowDown")
+    await omni.press("Enter")
+    await expect(page.getByTestId("pos-cart")).toContainText(sale.itemName, { timeout: READY_TIMEOUT_MS })
+    const refuse = (route: import("@playwright/test").Route) =>
+      route.request().method() === "POST"
+        ? route.fulfill({
+            status: 422,
+            contentType: "application/json",
+            body: JSON.stringify({
+              success: false,
+              code: "POS_SALE_COMPENSATED",
+              message: "SALES_ORDER_INSUFFICIENT_STOCK",
+              type: "domain",
+            }),
+          })
+        : route.continue()
+    await page.route("**/pos-sales", refuse)
+    await page.route("**/pos-sales/*/advance", refuse)
+    const chargeName = new RegExp(copyFor("ui.charge").split("{")[0]!.trim(), "i")
+    await page.getByRole("button", { name: chargeName }).click()
+    const alert = page.getByRole("alert")
+    await expect(alert).toHaveText(copyFor("errors.SALES_ORDER_INSUFFICIENT_STOCK"), {
+      timeout: READY_TIMEOUT_MS,
+    })
+    await expect(page.locator("body")).not.toContainText("SALES_ORDER_INSUFFICIENT_STOCK")
+    await alert.scrollIntoViewIfNeeded()
+    await page.waitForTimeout(400)
+    const file = `${locale}-light-desktop-${EXTRA_CAPTURES.posChargeError.screen}.png`
+    await page.screenshot({ path: resolve(OUT, file) })
+    shots.push({
+      file,
+      screen: EXTRA_CAPTURES.posChargeError.screen,
+      locale,
+      scheme: "light",
+      viewport: "desktop",
+      bytes: (await stat(resolve(OUT, file))).size,
+    })
+    await context.close()
+  }
+}
+
+/**
  * The history row of a sale left PROCESSING, and the same row after the cashier finishes it (#1589).
  *
  * Two states, because the action and its result are different claims: the first image has to show the Finish
@@ -1647,6 +1723,7 @@ test("capture the tenant app: POS sale steps", async () => {
   )
   const browser = await chromium.launch()
   await capturePosSaleSteps(browser, base, sale)
+  await capturePosChargeError(browser, base, sale)
   await browser.close()
   await base.api.dispose()
 })
@@ -1823,7 +1900,12 @@ async function captureDraftSubmitDetails(
   base: Base
 ) {
   const { api, account, organization } = base
-  const seed = await seedDraftLeaveAndExpense(api, account, organization.id)
+  const seed = await seedDraftLeaveAndExpense(
+    api,
+    account,
+    organization.id,
+    account.id
+  )
   const step = STEP_TIMEOUT_MS
   const screens = [
     {
@@ -1895,6 +1977,78 @@ async function captureDraftSubmitDetails(
         await context.close()
       }
     }
+  }
+  // #1499: the open Submit dialog and the My HR leave card, en/ar.
+  // Both printed raw ISO dates; the shot is only taken once the seeded
+  // record is visible and no raw ISO date is on the surface.
+  for (const locale of LOCALES) {
+    const context = await browser.newContext({
+      viewport: VIEWPORTS.desktop,
+      colorScheme: "light",
+      reducedMotion: "reduce",
+      locale: locale === "ar" ? "ar" : "en-US",
+    })
+    await context.addInitScript(
+      ({ token, lng }) => {
+        localStorage.setItem("accessToken", token)
+        localStorage.setItem("i18nextLng", lng)
+      },
+      { token: account.accessToken, lng: locale }
+    )
+    const page = await context.newPage()
+    const leaveCopy = copyLocale("leave", locale)
+    await page.goto(
+      `${WEB_URL}/organization/${organization.id}/hr/leave/${seed.leaveRequestId}`,
+      { waitUntil: "load" }
+    )
+    const submit = page.getByRole("button", {
+      name: leaveCopy("actions.submit"),
+      exact: true,
+    })
+    await expect(submit).toBeVisible({ timeout: step })
+    await submit.click()
+    await expect(
+      page.getByText(leaveCopy("submit.title"), { exact: true })
+    ).toBeVisible({ timeout: step })
+    await expect(page.getByText(/2027-01-0[45]T/)).toHaveCount(0)
+    await page.waitForTimeout(400)
+    const dialogFile = `${locale}-light-desktop-${EXTRA_CAPTURES.leaveRequestSubmitDialog.screen}.png`
+    await page.screenshot({ path: resolve(OUT, dialogFile) })
+    const { size: dialogSize } = await stat(resolve(OUT, dialogFile))
+    shots.push({
+      file: dialogFile,
+      screen: EXTRA_CAPTURES.leaveRequestSubmitDialog.screen,
+      locale,
+      scheme: "light",
+      viewport: "desktop",
+      bytes: dialogSize,
+    })
+    console.log(
+      `captured ${locale} light desktop ${EXTRA_CAPTURES.leaveRequestSubmitDialog.screen} (${dialogSize} bytes)`
+    )
+    await page.goto(`${WEB_URL}/organization/${organization.id}/hr/me`, {
+      waitUntil: "load",
+    })
+    const reason = page.getByText(seed.leaveReason, { exact: false }).first()
+    await expect(reason).toBeVisible({ timeout: step })
+    await expect(page.getByText(/2027-01-0[45]T/)).toHaveCount(0)
+    await reason.scrollIntoViewIfNeeded({ timeout: step })
+    await page.waitForTimeout(400)
+    const cardFile = `${locale}-light-desktop-${EXTRA_CAPTURES.myHrLeaveCard.screen}.png`
+    await page.screenshot({ path: resolve(OUT, cardFile) })
+    const { size: cardSize } = await stat(resolve(OUT, cardFile))
+    shots.push({
+      file: cardFile,
+      screen: EXTRA_CAPTURES.myHrLeaveCard.screen,
+      locale,
+      scheme: "light",
+      viewport: "desktop",
+      bytes: cardSize,
+    })
+    console.log(
+      `captured ${locale} light desktop ${EXTRA_CAPTURES.myHrLeaveCard.screen} (${cardSize} bytes)`
+    )
+    await context.close()
   }
 }
 
@@ -2188,6 +2342,25 @@ async function captureSalesCreditCreatePaths(
           page.getByText(credited.invoiceNumber).first()
         ).toBeVisible({ timeout: step })
         await shoot(EXTRA_CAPTURES.salesInvoiceDetailCredited.screen)
+        // #1644: the invoices list itself, on the same seeded org - the
+        // search box, a seeded invoice row and the footer total must all
+        // be on the page, or the parity claim fails here.
+        console.log(
+          `sales credit create paths ${where}: ${EXTRA_CAPTURES.salesInvoicesListParity.screen}`
+        )
+        await page.goto(`${WEB_URL}/organization/${orgId}/sales-invoices`, {
+          waitUntil: "load",
+        })
+        await expect(
+          page.getByPlaceholder(invoiceCopy("ui.searchPlaceholder"))
+        ).toBeVisible({ timeout: step })
+        await expect(page.getByText(owed.invoiceNumber).first()).toBeVisible({
+          timeout: step,
+        })
+        await expect(
+          page.getByText(invoiceCopy("ui.footerTotal"), { exact: false }).first()
+        ).toBeVisible({ timeout: step })
+        await shoot(EXTRA_CAPTURES.salesInvoicesListParity.screen)
         await context.close()
       }
     }

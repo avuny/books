@@ -54,7 +54,10 @@ export interface DraftSubmitSeed {
 export async function seedDraftLeaveAndExpense(
   request: APIRequestContext,
   account: Account,
-  orgId: string
+  orgId: string,
+  // #1499: link the seeded employee to this user so My HR (/hr/me)
+  // lists the seeded request on its leave card.
+  linkedUserId?: string
 ): Promise<DraftSubmitSeed> {
   // hr_leave depends on hr_core + hr_attendance; hr_expenses on hr_core.
   await setModule(request, account, orgId, "hr_core", true)
@@ -81,6 +84,7 @@ export async function seedDraftLeaveAndExpense(
       firstNameAr: "موظف",
       lastNameAr: "التقاط",
       hireDate: "2026-01-05",
+      ...(linkedUserId ? { userId: linkedUserId } : {}),
     }
   )
   await call(request, account, "PATCH", `${employees}/${employee.id}`, {

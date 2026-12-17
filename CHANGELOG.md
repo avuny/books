@@ -2,9 +2,13 @@
 
 ## [Unreleased]
 
-### Fixed
+### Added
+- The organization sidebar now follows the selected App Mode (#622 slice 2): when the workspace response offers a mode, the sidebar shows that mode's sections and destinations in server order, with plan-locked destinations as muted signposts to the modules screen; organizations or members with no available mode (or a failed workspace request) keep the existing sidebar unchanged. Sidebar navigation and organization switching now route through the shell leave guard, so a screen holding unsaved work can refuse or settle it before the member leaves.
+- App Mode is visible in the web shell (#622 slice 1): an "App mode" switcher in the organization navbar lists exactly the modes the workspace response offers for the member, names the selected one, and switches through the workspace route; it renders nothing when no mode is available or the response fails. Locked workspace destinations now render as signposts naming the plan instead of links. The shell also exposes a registrable leave guard that mode switching routes through, for screens holding work leaving would destroy (#624 POS cart).
 
+### Fixed
 - Org-structure form validation messages now render in the user's language (#1176, org-structure module only): the 13 messages the department, position, branch and grade create/update forms can surface are `validation.*` keys in the org-structure locale files, in English and Arabic, instead of English literals and zod defaults. English wording is unchanged.
+- Workspace screen request path (#1684): `scripts/routes.config.json` now carries the workspace module's `/organizations` mount override, so the build-time route generator, the OpenAPI document and the generated web client agree with the committed server mount (`GET /api/organizations/{orgId}/workspace`) instead of intermittently generating `/api/workspace/{orgId}/workspace`, which the committed server answers 404. A mount-drift guard test covers every module.
 - Opportunity form validation messages now render in the user's language (#1176, opportunity module only): the 12 messages the create/update deal, lose and advance forms can surface are `validation.*` keys in the opportunity locale files, in English and Arabic, instead of English literals and zod defaults. English wording is unchanged.
 - Leave form validation messages now render in the user's language (#1176, leave module only): the 16 messages the leave-request, leave-type, balance-adjustment and reject forms can surface are `validation.*` keys in the leave locale files, in English and Arabic, instead of English literals and zod defaults. English wording is unchanged.
 

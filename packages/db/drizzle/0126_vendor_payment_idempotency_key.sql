@@ -1,0 +1,3 @@
+ALTER TABLE "vendor_payments" ADD COLUMN "idempotency_key" text;--> statement-breakpoint
+CREATE UNIQUE INDEX "ux_vendor_payment_org_key" ON "vendor_payments" USING btree ("org_id","idempotency_key");--> statement-breakpoint
+ALTER TABLE "vendor_payments" ADD CONSTRAINT "ck_vendor_payment_key_len" CHECK ("vendor_payments"."idempotency_key" is null or char_length("vendor_payments"."idempotency_key") between 8 and 100);

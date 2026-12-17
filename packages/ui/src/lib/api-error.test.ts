@@ -19,6 +19,51 @@ describe("parseApiError", () => {
     })
   })
 
+
+  it("names the field and rule from validation errors (#1650)", () => {
+    const error = {
+      response: {
+        data: {
+          code: "VALIDATION_ERROR",
+          message: "Invalid request data",
+          errors: [
+            {
+              path: ["salutation"],
+              code: "invalid_enum_value",
+              message: "Invalid enum value",
+            },
+          ],
+        },
+      },
+    }
+    const parsed = parseApiError(error)
+    expect(parsed.message).toBe(
+      "Invalid request data (salutation: Invalid enum value)"
+    )
+    expect(parsed.issues).toEqual([
+      {
+        path: ["salutation"],
+        code: "invalid_enum_value",
+        message: "Invalid enum value",
+      },
+    ])
+  })
+
+  it("names nested fields by dotted path and tolerates junk entries", () => {
+    const parsed = parseApiError({
+      data: {
+        message: "Invalid request data",
+        errors: [
+          { path: ["emails", 0, "email"], code: "invalid_string", message: "Invalid email" },
+          "junk",
+        ],
+      },
+    })
+    expect(parsed.message).toBe(
+      "Invalid request data (emails.0.email: Invalid email)"
+    )
+  })
+
   it("returns an empty object for non-objects", () => {
     expect(parseApiError("nope")).toEqual({})
     expect(parseApiError(null)).toEqual({})

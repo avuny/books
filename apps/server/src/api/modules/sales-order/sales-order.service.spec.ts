@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest"
+import { beforeEach, describe, expect, it, vi } from "vitest"
 import { SalesOrderErrorCode as Err, RoleErrorCode, TAX_WRITABLE_LINE_STATUSES, type CreateSalesOrderInput } from "@avuny/contracts"
 import { createSalesOrderService } from "./sales-order.service.js"
 import {
@@ -180,10 +180,43 @@ describe("SalesOrderService", () => {
     })
 
     it("maps location and item failures to sales order codes", async () => {
-      overrides = { locations: { validate: async () => ({ ok: false, reason: "location_blocked" }) } }
+      // Both the single-line and the batched call have to answer the same way (#1573).
+      const blocked = { ok: false as const, reason: "location_blocked" as const }
+      overrides = {
+        locations: {
+          validate: async () => blocked,
+          validateMany: async (_o, requests) =>
+            new Map(requests.map((r) => [`${r.warehouseId}:${r.locationId}`, blocked])),
+        },
+      }
       expect(await make().create(actorId, orgId, input())).toMatchObject({ error: Err.SALES_ORDER_LOCATION_BLOCKED })
-      overrides = { items: { resolve: async () => ({ ok: false, reason: "item_inactive" }) } }
+      const inactive = { ok: false as const, reason: "item_inactive" as const }
+      overrides = {
+        items: {
+          resolve: async () => inactive,
+          resolveMany: async (_o, requests) => new Map(requests.map((r) => [`${r.itemId}:${r.unitId}`, inactive])),
+        },
+      }
       expect(await make().create(actorId, orgId, input())).toMatchObject({ error: Err.SALES_ORDER_ITEM_INACTIVE })
+    })
+
+    it("answers the whole basket in one call per port, whatever the line count (#1573)", async () => {
+      // The order step cost about six subrequests per line, which is what capped a quick sale at two
+      // lines. One call per port per document is the property that removes that ceiling, so it is pinned
+      // at the basket size the issue asks for rather than at one line.
+      const validateMany = vi.fn(okLocations.validateMany)
+      const resolveMany = vi.fn(okItems.resolveMany)
+      overrides = {
+        locations: { ...okLocations, validateMany },
+        items: { ...okItems, resolveMany },
+      }
+      const lines = Array.from({ length: 20 }, () => line({ orderedQty: "1", unitPrice: "100" }))
+      const res = await make().create(actorId, orgId, input({ lines }))
+      expect(res.success).toBe(true)
+      if (!res.success) return
+      expect(res.data.lines).toHaveLength(20)
+      expect(validateMany).toHaveBeenCalledTimes(1)
+      expect(resolveMany).toHaveBeenCalledTimes(1)
     })
 
     it("rejects an inactive payment term", async () => {
