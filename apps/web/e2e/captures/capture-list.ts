@@ -358,9 +358,9 @@ export const EXTRA_CAPTURES = {
   // #1677: the register had no way to cancel a sale, though the route and the hook existed. The row has to
   // offer Cancel while the sale is PROCESSING, the press has to ask first, and the sale has to read Cancelled
   // afterwards with nothing left to press - three states, because the control and its result are different claims.
-  posSaleCancelAction: { screen: "pos-sale-cancel-action", combos: ONE_COMBO },
-  posSaleCancelConfirm: { screen: "pos-sale-cancel-confirm", combos: ONE_COMBO },
-  posSaleCancelled: { screen: "pos-sale-cancelled", combos: ONE_COMBO },
+  posSaleCancelAction: { screen: "pos-sale-cancel-action", combos: ALL_COMBOS },
+  posSaleCancelConfirm: { screen: "pos-sale-cancel-confirm", combos: ALL_COMBOS },
+  posSaleCancelled: { screen: "pos-sale-cancelled", combos: ALL_COMBOS },
   // #1425 (#1477): the draft leave-request and expense-claim details,
   // seeded DRAFT so the header Submit/Cancel actions are in the picture.
   leaveRequestDetailDraft: {
