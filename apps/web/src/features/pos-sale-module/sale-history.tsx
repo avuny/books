@@ -52,9 +52,9 @@ export function SaleHistory({ orgId, onNewSale }: Props) {
     setFinishError(null)
     setFinishing(saleId)
     try {
-      let sale = (await advance.mutateAsync({ orgId, saleId })) as { data?: { status?: string } }
+      let sale = (await advance.mutateAsync({ orgId, posSaleId })) as { data?: { status?: string } }
       for (let step = 0; step < 5 && sale?.data?.status === "PROCESSING"; step++) {
-        sale = (await advance.mutateAsync({ orgId, saleId })) as { data?: { status?: string } }
+        sale = (await advance.mutateAsync({ orgId, posSaleId })) as { data?: { status?: string } }
       }
       if (sale?.data?.status === "PROCESSING") setFinishError(t("ui.history.finishFailed"))
     } catch {

@@ -38,13 +38,13 @@ export const advancePosSaleRoute = ({
 
   const route = createRoute({
     method: "post",
-    path: "/organizations/{orgId}/pos-sales/{saleId}/advance",
+    path: "/organizations/{orgId}/pos-sales/{posSaleId}/advance",
     operationId: "advancePosSale",
     tags: ["pos-sale"],
     summary: "Run the next step of a quick sale",
     middleware: [requireAuth, requirePermission("create:sales-order")] as const,
     request: {
-      params: z.object({ orgId: z.string().uuid(), saleId: z.string().uuid() }),
+      params: z.object({ orgId: z.string().uuid(), posSaleId: z.string().uuid() }),
     },
     responses: {
       200: jsonOk("Step done, the sale carries its progress", PosSaleSchema),
@@ -68,8 +68,8 @@ export const advancePosSaleRoute = ({
 
   router.openapi(route, async (c) => {
     const user = c.get("user")
-    const { orgId, saleId } = c.req.valid("param")
-    const out = await service.advance(user.id, orgId, saleId)
+    const { orgId, posSaleId } = c.req.valid("param")
+    const out = await service.advance(user.id, orgId, posSaleId)
     switch (out.kind) {
       case "COMPLETED":
       case "PROGRESS":
