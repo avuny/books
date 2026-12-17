@@ -1,3 +1,4 @@
+import { formatDateOnly } from "@/lib/format-date"
 import {
   formatTimeOfDay,
   formatWorkedMinutes,
@@ -18,12 +19,15 @@ export type AttendanceRecordsViewCopy = {
 export type AttendanceRecordsViewProps = {
   copy: AttendanceRecordsViewCopy
   records: AttendanceRecordDto[]
+  /** BCP 47 locale ("en" / "ar") for formatting the work date. */
+  locale: string
 }
 
 // Pure view: copy + records only.
 export function AttendanceRecordsView({
   copy,
   records,
+  locale,
 }: AttendanceRecordsViewProps) {
   return (
     <ul className="flex flex-col gap-3">
@@ -34,7 +38,7 @@ export function AttendanceRecordsView({
         >
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <span className="font-medium text-foreground">
-              {record.workDate}
+              {formatDateOnly(record.workDate, locale)}
             </span>
             <span className="text-muted-foreground">
               {copy.statuses[record.status] ?? record.status}

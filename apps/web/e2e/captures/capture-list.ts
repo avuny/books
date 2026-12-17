@@ -374,6 +374,11 @@ export const EXTRA_CAPTURES = {
   posSaleCancelAction: { screen: "pos-sale-cancel-action", combos: ALL_COMBOS },
   posSaleCancelConfirm: { screen: "pos-sale-cancel-confirm", combos: ALL_COMBOS },
   posSaleCancelled: { screen: "pos-sale-cancelled", combos: ALL_COMBOS },
+  // #1711: the App Mode switcher crashed the shell when it was opened, and the defect was invisible until someone
+  // clicked it. Two frames per combination: the menu open with its label and options, and the shell intact after
+  // closing it, so a fix that only moved the failure cannot pass.
+  modeSwitcherOpen: { screen: "mode-switcher-open", combos: ALL_COMBOS },
+  modeSwitcherClosed: { screen: "mode-switcher-closed", combos: ALL_COMBOS },
   // #1425 (#1477): the draft leave-request and expense-claim details,
   // seeded DRAFT so the header Submit/Cancel actions are in the picture.
   leaveRequestDetailDraft: {
@@ -446,6 +451,11 @@ export const EXTRA_CAPTURES = {
   dashboardOwner: { screen: "dashboard-owner", combos: DESKTOP_COMBOS },
   dashboardViewer: { screen: "dashboard-viewer", combos: DESKTOP_COMBOS },
   modulesBlocked: { screen: "modules-blocked", combos: ONE_COMBO },
+  // #1704: the two settings screens as a read-only Viewer, which is the state #1630 fixed. The
+  // harness signs in as the organization owner everywhere else, so without these the artifact can
+  // only show the writer's view of a screen whose bug was the Viewer's.
+  modulesViewer: { screen: "modules-viewer", combos: DESKTOP_COMBOS },
+  featuresViewer: { screen: "features-viewer", combos: DESKTOP_COMBOS },
   // #1435: the same screen on an organization with nothing assigned, so the message a tenant reads
   // when no application reaches it is a picture rather than a description.
   applicationNotAssigned: {

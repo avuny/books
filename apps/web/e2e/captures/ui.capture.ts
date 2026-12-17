@@ -261,6 +261,18 @@ async function arrangeDashboard(base: Base) {
   console.log(
     `seeded an overdue posted invoice (invoiced ${overdueInvoiceDate}, due ${overdueDueDate}) for the To do widget`
   )
+  const { viewer } = await arrangeViewer(base)
+
+  return { viewer }
+}
+
+/**
+ * A viewer of the populated organization: a fresh account invited with the Viewer role and then
+ * accepting (#1704). Split out of `arrangeDashboard` so a group that only needs the viewer does not
+ * also seed the dashboard's overdue invoice.
+ */
+async function arrangeViewer(base: Base) {
+  const { api, account, populated } = base
   const viewerRoleId = await getViewerRoleId(api, account, populated.id)
   const viewerIdentifier = `e2e-viewer-${uniqueId()}@example.com`
   // The invitee has to exist before the invitation: an invitation is targeted at the invitee's
@@ -275,7 +287,6 @@ async function arrangeDashboard(base: Base) {
     viewerRoleId
   )
   await acceptInvitation(api, viewer, invitation.id)
-
   return { viewer }
 }
 
@@ -1247,6 +1258,77 @@ async function capturePosSaleCancel(
   return lastSaleId
 }
 
+/**
+ * The App Mode switcher, opened and closed (#1711).
+ *
+ * The crash was invisible until the menu opened: the page rendered, the button rendered, and the first click threw
+ * "MenuGroupContext is missing" and handed the page to the error boundary. So the artifact has to show the menu
+ * open, and then the shell still standing after it closes - a fix that moved the failure instead of removing it
+ * would pass the first frame and fail the second.
+ */
+async function captureModeSwitcher(
+  browser: import("@playwright/test").Browser,
+  base: Base
+) {
+  const { account, organization } = base
+  for (const locale of LOCALES) {
+    for (const scheme of SCHEMES) {
+      for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
+        const context = await browser.newContext({
+          viewport,
+          colorScheme: scheme,
+          reducedMotion: "reduce",
+          locale: locale === "ar" ? "ar" : "en-US",
+        })
+        await context.addInitScript(
+          ({ token, lng }) => {
+            localStorage.setItem("accessToken", token)
+            localStorage.setItem("i18nextLng", lng)
+          },
+          { token: account.accessToken, lng: locale }
+        )
+        const page = await context.newPage()
+        await page.goto(`${WEB_URL}/organization/${organization.id}/workspace`, { waitUntil: "load" })
+
+        const trigger = page.getByTestId("mode-switcher")
+        await expect(trigger).toBeVisible({ timeout: READY_TIMEOUT_MS })
+        await trigger.click()
+        const menu = page.getByRole("menu")
+        await expect(menu).toBeVisible({ timeout: READY_TIMEOUT_MS })
+        // The shell's error boundary, if the crash comes back: it replaces the page, so the menu would never show.
+        await expect(page.getByText("Something went wrong!")).toHaveCount(0)
+        const openFile = `${locale}-${scheme}-${viewportName}-${EXTRA_CAPTURES.modeSwitcherOpen.screen}.png`
+        await page.screenshot({ path: resolve(OUT, openFile) })
+        shots.push({
+          file: openFile,
+          screen: EXTRA_CAPTURES.modeSwitcherOpen.screen,
+          locale,
+          scheme,
+          viewport: viewportName,
+          bytes: (await stat(resolve(OUT, openFile))).size,
+        })
+
+        await page.keyboard.press("Escape")
+        await expect(menu).toHaveCount(0, { timeout: READY_TIMEOUT_MS })
+        await expect(page.getByText("Something went wrong!")).toHaveCount(0)
+        const closedFile = `${locale}-${scheme}-${viewportName}-${EXTRA_CAPTURES.modeSwitcherClosed.screen}.png`
+        await page.screenshot({ path: resolve(OUT, closedFile) })
+        shots.push({
+          file: closedFile,
+          screen: EXTRA_CAPTURES.modeSwitcherClosed.screen,
+          locale,
+          scheme,
+          viewport: viewportName,
+          bytes: (await stat(resolve(OUT, closedFile))).size,
+        })
+        console.log(`captured ${locale} ${scheme} ${viewportName} mode-switcher`)
+
+        await context.close()
+      }
+    }
+  }
+}
+
 async function captureModulesBlocked(
   browser: import("@playwright/test").Browser,
   base: Base
@@ -1380,6 +1462,78 @@ async function captureDashboardRoles(
   }
 }
 
+/**
+ * The two settings screens as a read-only Viewer (#1704). The harness otherwise signs in as the
+ * organization owner, so without this the artifact can only show the writer's view of the screens
+ * whose bug was the Viewer's: a switch that looks live and refuses, or does nothing at all (#1630).
+ *
+ * Desktop only, the same shape as the dashboard's role captures: the point is the disabled control
+ * and the reason beside it, not a second set of viewports.
+ */
+async function captureSettingsAsViewer(
+  browser: import("@playwright/test").Browser,
+  base: Base,
+  viewer: { accessToken: string }
+) {
+  const { populated } = base
+  const screens = [
+    {
+      screen: EXTRA_CAPTURES.modulesViewer.screen,
+      path: `/organization/${populated.id}/settings/modules`,
+    },
+    {
+      screen: EXTRA_CAPTURES.featuresViewer.screen,
+      path: `/organization/${populated.id}/settings/features`,
+    },
+  ] as const
+  for (const locale of LOCALES) {
+    for (const scheme of SCHEMES) {
+      const context = await browser.newContext({
+        viewport: VIEWPORTS.desktop,
+        colorScheme: scheme,
+        reducedMotion: "reduce",
+        locale: locale === "ar" ? "ar" : "en-US",
+      })
+      await context.addInitScript(
+        ({ accessToken, lng }) => {
+          localStorage.setItem("accessToken", accessToken)
+          localStorage.setItem("i18nextLng", lng)
+        },
+        { accessToken: viewer.accessToken, lng: locale }
+      )
+      const page = await context.newPage()
+      for (const { screen, path } of screens) {
+        await page.goto(`${WEB_URL}${path}`, { waitUntil: "load" })
+        await page
+          .locator("h1")
+          .first()
+          .waitFor({ state: "visible", timeout: READY_TIMEOUT_MS })
+        await expectScreenRendered(page, screen, path)
+        await expectCaptureSettled(page, screen, READY_TIMEOUT_MS)
+        await page.waitForTimeout(400)
+        await page.addStyleTag({
+          content: ".sticky { position: static !important; }"
+        })
+        const file = `${locale}-${scheme}-desktop-${screen}.png`
+        await page.screenshot({ path: resolve(OUT, file), fullPage: true })
+        const { size } = await stat(resolve(OUT, file))
+        shots.push({
+          file,
+          screen,
+          locale,
+          scheme,
+          viewport: "desktop",
+          bytes: size,
+        })
+        console.log(
+          `captured ${locale} ${scheme} desktop ${screen} (${size} bytes)`
+        )
+      }
+      await context.close()
+    }
+  }
+}
+
 async function captureModuleLocked(
   browser: import("@playwright/test").Browser,
   base: Base
@@ -1458,6 +1612,7 @@ test("capture the tenant app: module and feature settings", async () => {
   test.setTimeout(GROUP_TIMEOUT_MS)
   await mkdir(OUT, { recursive: true })
   const base = await arrangeBase()
+  const { viewer } = await arrangeViewer(base)
   const browser = await chromium.launch()
   await captureScreens(
     browser,
@@ -1465,6 +1620,7 @@ test("capture the tenant app: module and feature settings", async () => {
     buildScreens(base, null, [...GROUP_SCREENS.settings])
   )
   await captureModulesBlocked(browser, base)
+  await captureSettingsAsViewer(browser, base, viewer)
   await browser.close()
   await base.api.dispose()
 })
@@ -1983,6 +2139,18 @@ test("capture the tenant app: POS sale cancelled from the history", async () => 
   const seeded = listed.items.find((i) => i.id === lastSaleId)
   if (seeded?.status !== "CANCELLED")
     throw new Error(`capture: the seeded sale ended ${seeded?.status ?? "missing"}, not CANCELLED`)
+  await base.api.dispose()
+})
+
+test("capture the tenant app: App Mode switcher", async () => {
+  test.setTimeout(GROUP_TIMEOUT_MS)
+  await mkdir(OUT, { recursive: true })
+  const base = await arrangeBase()
+  // The switcher renders only when the organization has a published application to offer modes from.
+  seedWorkspaceApplication(base.organization.id)
+  const browser = await chromium.launch()
+  await captureModeSwitcher(browser, base)
+  await browser.close()
   await base.api.dispose()
 })
 

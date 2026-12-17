@@ -120,6 +120,35 @@ describe("pos-sale ports", () => {
     expect(f.calls).toEqual(["probe.order"])
   })
 
+  // #1689: on a fresh sale the engine knows no document can be there, so the port must not pay for the read.
+  it("skips the probe on the order when the engine says nothing can be there (#1689)", async () => {
+    const f = fake()
+    expect(await createPosSalePorts(f.services, ctx()).createOrder(sale(), "doc-order", { probe: false })).toEqual({
+      ok: true,
+      id: "doc-order",
+    })
+    expect(f.calls).toEqual(["order.create", "order.confirm"])
+  })
+
+  it("skips the probe on delivery, invoice and payment too (#1689)", async () => {
+    const f = fake()
+    const ports = createPosSalePorts(f.services, ctx())
+    await ports.createDelivery(sale({ salesOrderId: "ord" }), "doc-delivery", { probe: false })
+    await ports.createInvoice(sale({ salesDeliveryId: "del" }), "doc-invoice", { probe: false })
+    await ports.recordPayment(sale({ salesInvoiceId: "inv" }), "doc-payment", { probe: false })
+    expect(f.calls.filter((c) => c.startsWith("probe."))).toEqual([])
+  })
+
+  // The read is what makes a resume adopt instead of posting twice, so it stays whenever it could find something.
+  it("still probes when the engine does not rule a document out", async () => {
+    const f = fake({}, ["doc-order"])
+    expect(await createPosSalePorts(f.services, ctx()).createOrder(sale(), "doc-order", { probe: true })).toEqual({
+      ok: true,
+      id: "doc-order",
+    })
+    expect(f.calls).toEqual(["probe.order"])
+  })
+
   it("creates and confirms the order", async () => {
     const f = fake()
     expect(await createPosSalePorts(f.services, ctx()).createOrder(sale(), "doc-order")).toEqual({ ok: true, id: "doc-order" })

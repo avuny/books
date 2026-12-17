@@ -6,6 +6,7 @@ import { parseApiError } from "@workspace/ui/lib/api-error"
 import { useLeaveTypeOptions } from "@/features/leave-module/leave-api.js"
 import { useAsyncComboboxCopy } from "@/features/lib/options/use-async-combobox-copy.js"
 import { useCreateSelfServiceLeaveRequestMutation } from "../self-service-api.js"
+import { selfServiceValidationCopy } from "./self-service-form-validation.js"
 import { SelfServiceLeaveRequestForm } from "./self-service-leave-request-form.js"
 import {
   getCreateSelfServiceLeaveRequestDefaults,
@@ -92,6 +93,7 @@ export function CreateSelfServiceLeaveRequest({
         submitLabel: t("leaveForm.submitLabel"),
         submittingLabel: t("leaveForm.submittingLabel"),
         cancelLabel: t("actions.cancel"),
+        validation: selfServiceValidationCopy(t),
       }}
       defaultValues={getCreateSelfServiceLeaveRequestDefaults()}
       leaveTypeSource={leaveTypeSource}

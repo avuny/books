@@ -62,8 +62,8 @@ export function useAdvancePosSaleMutation(orgId: string) {
  * Cancel a sale from the register (#1677). The route reverses every document the sale posted, newest first, and
  * only then records the row as CANCELLED, so the row a cashier sees is one whose documents are already reversed.
  *
- * The generated hook takes `posSaleId` where every other pos-sale route takes `saleId`; the name is translated here
- * so callers keep the module's own vocabulary.
+ * The generated hook takes `posSaleId`, and since #1702 so do `advance` and `receipt`, so a caller passes one name
+ * for all three instead of switching vocabulary mid-flow.
  */
 export function useCancelPosSaleMutation(orgId: string) {
   const queryClient = useQueryClient()

@@ -6,6 +6,14 @@ import { cn } from "@workspace/ui/lib/utils"
 
 import { ApiErrorState } from "@/components/query-error-state"
 
+import { DashboardWidgetCard } from "@/features/dashboard-module"
+import { parseDashboardSearch } from "@/features/dashboard-module/lib"
+
+import {
+  dashboardWidgetIdForHandler,
+  widgetSizeSpan,
+} from "../lib/mode-dashboard-widgets"
+import type { WorkspaceWidget } from "../types"
 import { useModeWorkspace } from "../workspace-api"
 
 type Props = {
@@ -19,8 +27,11 @@ type Props = {
  * the server selected. Every list here came from the server already filtered by entitlement and
  * permission, so the screen never decides what a member may see.
  *
- * Widgets are listed by label and size only. The response deliberately carries no widget data, and
- * each widget endpoint authorizes its own read, so the layout is not a data source.
+ * Widgets render as the mode's dashboard (#622 slice 3): the response lists them already
+ * filtered by entitlement and permission and ordered by position, so they render in response
+ * order with no client re-filter or re-sort. The response carries no widget data; each card
+ * fetches through its widget endpoint, which authorizes its own read, so the layout is not a
+ * data source. A handler this client does not know shows its label and description only.
  */
 export function ModeWorkspacePage({ orgId, mode }: Props) {
   const { t } = useTranslation("workspace")
@@ -144,25 +155,45 @@ export function ModeWorkspacePage({ orgId, mode }: Props) {
         <p className="text-sm text-muted-foreground">{t("empty")}</p>
       )}
 
-      {data.widgets.length > 0 ? (
-        <section className="flex flex-col gap-2">
-          <h2 className="text-sm font-medium text-muted-foreground">
-            {t("widgetsTitle")}
-          </h2>
-          <p className="text-xs text-muted-foreground">{t("widgetsPending")}</p>
-          <ul className="flex flex-wrap gap-2">
-            {data.widgets.map((widget) => (
-              <li
-                key={widget.key}
-                title={widget.description}
-                className="rounded-md border px-2 py-1 text-xs text-muted-foreground"
-              >
-                {widget.label}
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
+      <section className="flex flex-col gap-2">
+        <h2 className="text-sm font-medium text-muted-foreground">
+          {t("widgetsTitle")}
+        </h2>
+        {data.widgets.length > 0 ? (
+          <div
+            className="grid grid-cols-12 gap-4"
+            data-testid="mode-dashboard-grid"
+          >
+            {data.widgets.map((widget: WorkspaceWidget) => {
+              const id = dashboardWidgetIdForHandler(widget.handler)
+              return id ? (
+                <DashboardWidgetCard
+                  key={widget.key}
+                  orgId={orgId}
+                  id={id}
+                  search={parseDashboardSearch({})}
+                  className={widgetSizeSpan(widget.size)}
+                />
+              ) : (
+                <div
+                  key={widget.key}
+                  className={cn(
+                    "rounded-md border p-3",
+                    widgetSizeSpan(widget.size)
+                  )}
+                >
+                  <p className="text-sm font-medium">{widget.label}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {widget.description}
+                  </p>
+                </div>
+              )
+            })}
+          </div>
+        ) : (
+          <p className="text-sm text-muted-foreground">{t("widgetsEmpty")}</p>
+        )}
+      </section>
     </div>
   )
 }
