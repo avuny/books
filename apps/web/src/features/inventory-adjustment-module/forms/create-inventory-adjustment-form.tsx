@@ -200,8 +200,10 @@ export function CreateInventoryAdjustmentForm({
     })
   }, [unitOptionsMap, form])
 
-  // Pre-fill the cost of a gain line with the suggestion, once. The user sees it and confirms it by
-  // saving; the server records it as a confirmed proposal only if it is kept as is (never silent).
+  // Pre-fill the unit cost with the suggestion, once, in both directions: on a gain the user sees
+  // it and confirms it by saving (the server records a confirmed proposal only if it is kept as
+  // is, never silent); on a shortage it is read-only reference and is stripped from the payload
+  // (costFieldsForDirection), so no unconfirmed cost is recorded for a loss.
   useEffect(() => {
     if (!watchedLines) return
     watchedLines.forEach((line, index) => {

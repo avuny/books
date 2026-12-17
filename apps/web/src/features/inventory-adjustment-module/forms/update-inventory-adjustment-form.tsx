@@ -14,7 +14,10 @@ import {
 } from "@workspace/ui/blocks/form"
 import { cn } from "@workspace/ui/lib/utils"
 
-import { formatUnitCostMinor } from "../lib/adjustment-line-validation"
+import {
+  costFieldsForDirection,
+  formatUnitCostMinor,
+} from "../lib/adjustment-line-validation"
 import { calculateLineDifference } from "../lib/calculate-line-difference"
 import type {
   InventoryAdjustmentDto,
@@ -162,7 +165,17 @@ export function UpdateInventoryAdjustmentForm({
       errorMessage={errorMessage}
     >
       <form
-        onSubmit={form.handleSubmit(onSubmit)}
+        onSubmit={form.handleSubmit((values) =>
+          onSubmit({
+            ...values,
+            // A decrease sends no cost (see costFieldsForDirection): the
+            // read-only prefill is reference only, never a confirmed cost.
+            lines: values.lines?.map((l) => ({
+              ...l,
+              ...costFieldsForDirection(direction, l),
+            })),
+          })
+        )}
         noValidate
         className="space-y-6"
       >

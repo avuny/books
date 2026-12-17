@@ -18,6 +18,7 @@ import {
   useWarehouseOptions,
 } from "../inventory-adjustment-api"
 import {
+  costFieldsForDirection,
   hasDirectionMismatch,
   isBatchMissing,
 } from "../lib/adjustment-line-validation"
@@ -228,13 +229,8 @@ export function CreateInventoryAdjustment({
           countedQuantity: finalCounted.toFixed(4),
           snapshotToken: snap?.snapshotToken || null,
           notes: l.notes?.trim() || null,
-          // Cost only goes with a gain. A typed zero needs its reason (the server checks).
-          unitCost: dir === "INCREASE" ? l.unitCost?.trim() || null : null,
-          zeroCostReason:
-            dir === "INCREASE" && Number(l.unitCost) === 0 && l.unitCost?.trim()
-              ? l.zeroCostReason || null
-              : null,
-          proposedUnitCost: dir === "INCREASE" ? l.proposedUnitCost || null : null,
+          // Cost only goes with a gain (see costFieldsForDirection).
+          ...costFieldsForDirection(dir, l),
         }
       })
     )

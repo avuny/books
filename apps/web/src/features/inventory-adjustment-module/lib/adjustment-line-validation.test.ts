@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 import {
+  costFieldsForDirection,
   formatUnitCostMinor,
   hasDirectionMismatch,
   isBatchMissing,
@@ -66,5 +67,46 @@ describe("formatUnitCostMinor", () => {
     expect(formatUnitCostMinor(null)).toBeNull()
     expect(formatUnitCostMinor(undefined)).toBeNull()
     expect(formatUnitCostMinor("abc")).toBeNull()
+  })
+})
+
+describe("costFieldsForDirection", () => {
+  it("sends no cost on a decrease, however the field was prefilled", () => {
+    expect(
+      costFieldsForDirection("DECREASE", {
+        unitCost: "19750",
+        zeroCostReason: "OTHER",
+        proposedUnitCost: "19750",
+      })
+    ).toEqual({ unitCost: null, zeroCostReason: null, proposedUnitCost: null })
+  })
+
+  it("keeps the typed cost and proposal on an increase", () => {
+    expect(
+      costFieldsForDirection("INCREASE", {
+        unitCost: " 19750 ",
+        zeroCostReason: "OTHER",
+        proposedUnitCost: "19750",
+      })
+    ).toEqual({
+      unitCost: "19750",
+      zeroCostReason: null,
+      proposedUnitCost: "19750",
+    })
+  })
+
+  it("keeps the reason only for a typed zero on an increase", () => {
+    expect(
+      costFieldsForDirection("INCREASE", {
+        unitCost: "0",
+        zeroCostReason: "SAMPLE",
+        proposedUnitCost: null,
+      })
+    ).toEqual({ unitCost: "0", zeroCostReason: "SAMPLE", proposedUnitCost: null })
+    expect(costFieldsForDirection("INCREASE", {})).toEqual({
+      unitCost: null,
+      zeroCostReason: null,
+      proposedUnitCost: null,
+    })
   })
 })

@@ -45,6 +45,40 @@ export function isBatchMissing(line: {
 }
 
 /**
+ * Cost fields for the payload, by direction. A decrease is valued by the
+ * server from existing cost layers and its movement carries no cost, so a
+ * decrease line must not send the read-only prefilled `unitCost`: the
+ * server would store it with a USER/CONFIRMED_PROPOSAL source the user
+ * never confirmed and the engine never used (#1639 review). The field
+ * stays visible in shortage for reference; it just does not travel.
+ * On an increase the typed cost travels, and a typed zero keeps its
+ * reason (the server checks it).
+ */
+export function costFieldsForDirection<T extends string>(
+  direction: AdjustmentDirection,
+  line: {
+    unitCost?: string | null
+    zeroCostReason?: T | null
+    proposedUnitCost?: string | null
+  }
+): {
+  unitCost: string | null
+  zeroCostReason: T | null
+  proposedUnitCost: string | null
+} {
+  if (direction !== "INCREASE") {
+    return { unitCost: null, zeroCostReason: null, proposedUnitCost: null }
+  }
+  const unitCost = line.unitCost?.trim() || null
+  return {
+    unitCost,
+    zeroCostReason:
+      unitCost && Number(unitCost) === 0 ? line.zeroCostReason || null : null,
+    proposedUnitCost: line.proposedUnitCost || null,
+  }
+}
+
+/**
  * Unit cost is stored and sent in minor units (payload unchanged, #1530
  * item 3); this is display only, so 19750 reads as 197.50. Sub-minor
  * precision a proposal can carry is rounded for display, never for the
