@@ -20,11 +20,20 @@ See [AGENTS.md](./AGENTS.md) for architecture rules and conventions, and [docs/]
 
 ```bash
 pnpm install
-pnpm codegen        # routes, barrels and schema
-pnpm dev            # runs server and web through turbo
+pnpm codegen                            # routes, barrels and schema
+pnpm --filter @avuny/db db:migrate      # apply migrations to DATABASE_URL
+pnpm seed                               # system data: plans, permissions, sidebar
+pnpm --filter @avuny/db seed:geo        # reference data: countries, currencies, timezones, states
+pnpm dev                                # runs server and web through turbo
 ```
 
 The web app needs `VITE_API_URL` set to the API base URL.
+
+`pnpm seed` does **not** load geo reference data, and nothing else does it for you locally. Without
+`seed:geo`, `countries`, `currencies` and `timezones` stay empty, and the create-organisation form
+cannot be submitted: its Country combobox opens with no options and State stays disabled until a
+country is chosen. `SEED_CITIES=1 pnpm --filter @avuny/db seed:geo` also loads cities, which is off
+by default because it is about 150k rows.
 
 ## Common commands
 
@@ -34,7 +43,8 @@ The web app needs `VITE_API_URL` set to the API base URL.
 | `pnpm lint` / `pnpm typecheck` / `pnpm format` | Lint, type-check, format |
 | `pnpm openapi:generate` then `pnpm api:generate` | Regenerate the OpenAPI spec, then the web API client |
 | `pnpm intl:generate` | Regenerate server locale files |
-| `pnpm seed` | Seed the database |
+| `pnpm seed` | Seed system data: plans, permissions, sidebar |
+| `pnpm --filter @avuny/db seed:geo` | Seed geo reference data: countries, currencies, timezones, states (`SEED_CITIES=1` adds cities) |
 | `pnpm test:int` | Server integration tests (starts the test database) |
 | `pnpm test:e2e` | Playwright e2e tests (starts the test database) |
 | `pnpm test:db:down` | Stop the test database |
