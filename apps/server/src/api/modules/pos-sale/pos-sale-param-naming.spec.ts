@@ -18,7 +18,7 @@ const deps = { service: {} as never, requireAuth: noop, requirePermission: (() =
 function saleParamByOperation(): Map<string, string> {
   const found = new Map<string, string>()
   for (const router of [advancePosSaleRoute(deps), readPosSaleRoutes(deps), cancelPosSaleRoute(deps)]) {
-    const doc = router.getOpenAPIDocument({ openapi: "3.0.0", info: { title: "t", version: "1" } }) as {
+    const doc = router.getOpenAPIDocument({ openapi: "3.0.0", info: { title: "t", version: "1" } }) as unknown as {
       paths: Record<string, Record<string, { operationId?: string }>>
     }
     for (const [path, item] of Object.entries(doc.paths)) {
