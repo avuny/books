@@ -1105,9 +1105,15 @@ async function capturePosSaleCancel(
         await shot(EXTRA_CAPTURES.posSaleCancelConfirm.screen)
 
         await page.getByRole("button", { name: copyFor("ui.cancelSale.confirm") }).click()
-        const cancelled = page.getByRole("row").filter({ hasText: copyFor("ui.status.CANCELLED") })
-        await expect(cancelled).toHaveCount(1, { timeout: READY_TIMEOUT_MS })
+        // Every combination seeds its own sale and cancels it, so the earlier ones stay in the history as
+        // Cancelled rows. The row this press produced is the newest, which is the first data row (the header is
+        // row 0); counting Cancelled rows would count the previous combinations too.
+        const cancelled = page.getByRole("row").nth(1)
+        await expect(cancelled).toContainText(copyFor("ui.status.CANCELLED"), { timeout: READY_TIMEOUT_MS })
         await expect(cancelled.getByRole("button", { name: copyFor("ui.history.cancel") })).toHaveCount(0, {
+          timeout: READY_TIMEOUT_MS,
+        })
+        await expect(cancelled.getByRole("button", { name: copyFor("ui.history.finish") })).toHaveCount(0, {
           timeout: READY_TIMEOUT_MS,
         })
         await shot(EXTRA_CAPTURES.posSaleCancelled.screen)
