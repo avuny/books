@@ -63,6 +63,11 @@
       "inputs": ["$TURBO_DEFAULT$", ".env*"],
       "outputs": ["dist/**"]
     },
+    "@avuny/books-server#build": {
+      "dependsOn": ["^build"],
+      "inputs": ["$TURBO_DEFAULT$", ".env*"],
+      "outputs": ["dist/**", "openapi/**"]
+    },
     "@avuny/books-web#build": {
       "dependsOn": ["^build", "api:generate"],
       "inputs": ["$TURBO_DEFAULT$", ".env*"],
