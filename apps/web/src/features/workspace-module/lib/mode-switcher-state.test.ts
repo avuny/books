@@ -10,12 +10,16 @@ const response = (
   overrides: Partial<ModeWorkspaceResponse> = {}
 ): ModeWorkspaceResponse => ({
   orgId: "org-1",
+  applications: [],
+  globals: [],
   selectedModeId: "sales",
   fallbackApplied: false,
   availableModes: [
     {
       modeId: "sales",
       label: "Sales",
+      icon: "box",
+      layout: "standard",
       applicationKey: "general-business",
       versionId: "v1",
       isDefault: true,
@@ -24,6 +28,8 @@ const response = (
     {
       modeId: "inventory",
       label: "Inventory",
+      icon: "box",
+      layout: "standard",
       applicationKey: "general-business",
       versionId: "v1",
       isDefault: false,
