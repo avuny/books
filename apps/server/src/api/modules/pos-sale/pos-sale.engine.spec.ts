@@ -110,8 +110,10 @@ class MemStore implements PosSaleStore {
 function ports(script: Partial<Record<"ORDER" | "DELIVERY" | "INVOICE" | "PAYMENT", StepOutcome[] | "throw">> = {}, compensateOutcome: StepOutcome = { ok: true, id: "compensated" }) {
   const calls: string[] = []
   const queues = Object.fromEntries(Object.entries(script).map(([k, v]) => [k, v === "throw" ? v : [...(v as StepOutcome[])]]))
-  const make = (step: string, name: string) => async (_sale: PosSaleRecord, documentId: string): Promise<StepOutcome> => {
+  const freshFlags: Array<boolean | undefined> = []
+  const make = (step: string, name: string) => async (_sale: PosSaleRecord, documentId: string, opts?: { fresh?: boolean }): Promise<StepOutcome> => {
     calls.push(name)
+    freshFlags.push(opts?.fresh)
     const q = queues[step]
     if (q === "throw") throw new Error("boom")
     const next = (q as StepOutcome[] | undefined)?.shift()
@@ -127,12 +129,21 @@ function ports(script: Partial<Record<"ORDER" | "DELIVERY" | "INVOICE" | "PAYMEN
       return compensateOutcome
     },
   }
-  return { p, calls }
+  return { p, calls, freshFlags }
 }
 
 const H = "a".repeat(64)
 
 describe("pos-sale engine", () => {
+  it("tells the ports the sale is fresh only on the run that inserted it (#1689)", async () => {
+    const s = new MemStore()
+    const { p, freshFlags } = ports()
+    const e = createPosSaleEngine(s, p)
+    await e.run("o", "k", H, 1)
+    await e.run("o", "k", H, 1)
+    expect(freshFlags).toEqual([true, false])
+  })
+
   it("a repeated key with a different request is a conflict and runs nothing", async () => {
     const s = new MemStore()
     const { p, calls } = ports()

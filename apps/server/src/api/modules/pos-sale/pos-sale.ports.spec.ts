@@ -93,6 +93,21 @@ function fake(
 }
 
 describe("pos-sale ports", () => {
+  it("skips the adoption probe on a fresh sale, where nothing has been written yet (#1689)", async () => {
+    const f = fake()
+    expect(await createPosSalePorts(f.services, ctx()).createOrder(sale(), "doc-order", { fresh: true })).toEqual({
+      ok: true,
+      id: "doc-order",
+    })
+    expect(f.calls).not.toContain("order.get")
+  })
+
+  it("still probes, and adopts, when the run did not create the sale (#1689)", async () => {
+    const f = fake({}, ["doc-order"])
+    expect(await createPosSalePorts(f.services, ctx()).createOrder(sale(), "doc-order")).toEqual({ ok: true, id: "doc-order" })
+    expect(f.calls).toEqual(["order.get"])
+  })
+
   it("creates and confirms the order", async () => {
     const f = fake()
     expect(await createPosSalePorts(f.services, ctx()).createOrder(sale(), "doc-order")).toEqual({ ok: true, id: "doc-order" })

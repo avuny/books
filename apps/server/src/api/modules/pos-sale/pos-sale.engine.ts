@@ -85,16 +85,29 @@ export interface PosSaleStore {
   markCancelled(orgId: string, id: string, token: string): Promise<boolean>
 }
 
+/**
+ * Whether this run created the sale's row, so a step knows if there can be anything to adopt (#1689).
+ *
+ * A step probes for an existing document before creating one, because an invocation can die between the
+ * document's commit and the recording of its id. On the run that inserted the sale row nothing has been
+ * written yet, so the probe can only answer "no" - and it costs a permission resolve and an aggregate
+ * load, two subrequests, on every step of every sale.
+ */
+export interface PosSaleStepOptions {
+  fresh?: boolean
+}
+
 export interface PosSalePorts {
   /**
    * Each step creates its document with the id it is given, and adopts the document when one already exists
    * with that id (#1549 review). That is what makes a step safe to repeat after an invocation died between
-   * the document's commit and the recording of its id.
+   * the document's commit and the recording of its id. `opts.fresh` says the sale row was inserted by this
+   * run, so there is nothing to adopt and the probe is skipped (#1689).
    */
-  createOrder(sale: PosSaleRecord, documentId: string): Promise<StepOutcome>
-  createDelivery(sale: PosSaleRecord, documentId: string): Promise<StepOutcome>
-  createInvoice(sale: PosSaleRecord, documentId: string): Promise<StepOutcome>
-  recordPayment(sale: PosSaleRecord, documentId: string): Promise<StepOutcome>
+  createOrder(sale: PosSaleRecord, documentId: string, opts?: PosSaleStepOptions): Promise<StepOutcome>
+  createDelivery(sale: PosSaleRecord, documentId: string, opts?: PosSaleStepOptions): Promise<StepOutcome>
+  createInvoice(sale: PosSaleRecord, documentId: string, opts?: PosSaleStepOptions): Promise<StepOutcome>
+  recordPayment(sale: PosSaleRecord, documentId: string, opts?: PosSaleStepOptions): Promise<StepOutcome>
   /**
    * Reverse every posted document of the sale, newest first. Must itself be safe to repeat.
    * A failed reversal is reported, never swallowed: the sale is only COMPENSATED when this succeeds.
@@ -148,7 +161,9 @@ export function createPosSaleEngine(store: PosSaleStore, ports: PosSalePorts) {
       requestHash: string,
       maxSteps: number = STEPS.length
     ): Promise<PosSaleRunResult> {
-      const { sale: found } = await store.insert(orgId, key, requestHash)
+      // `created` is the only signal a step has for "nothing can exist to adopt yet" (#1689). The lease below
+      // is taken for a fresh row too (#1672), so it is not that signal.
+      const { sale: found, created } = await store.insert(orgId, key, requestHash)
       if (found.requestHash !== requestHash) return { kind: "CONFLICT", sale: found }
       if (found.status === "COMPLETED") return { kind: "COMPLETED", sale: found }
       if (found.status === "COMPENSATED") {
@@ -180,7 +195,7 @@ export function createPosSaleEngine(store: PosSaleStore, ports: PosSalePorts) {
         const documentId = posSaleDocumentId(sale.id, step)
         let outcome: StepOutcome
         try {
-          outcome = await ports[STEP_PORT[step]](sale, documentId)
+          outcome = await ports[STEP_PORT[step]](sale, documentId, { fresh: created })
         } catch {
           outcome = { ok: false, code: "TRANSIENT" }
         }

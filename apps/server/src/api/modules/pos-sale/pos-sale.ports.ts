@@ -181,11 +181,13 @@ export function createPosSalePorts(
 ): PosSalePorts {
   const { actorId: a, orgId: o } = c
   return {
-    async createOrder(_sale, documentId) {
+    async createOrder(_sale, documentId, opts) {
       // A retry after a lost recording (#1549 review): the order exists with this id, so adopt it - confirming
       // it if the previous attempt died between the create and the confirm - instead of posting a second one.
-      const existing = await s.orders.get(a, o, documentId)
-      if (existing.success) {
+      // A fresh sale has written nothing yet, so the probe is skipped and the step saves its two subrequests
+      // (#1689).
+      const existing = opts?.fresh ? null : await s.orders.get(a, o, documentId)
+      if (existing && existing.success) {
         if (existing.data.status === "DRAFT") {
           const confirmed = await s.orders.confirm(a, o, documentId)
           if (!confirmed.success) return fail(confirmed.error)
@@ -223,10 +225,10 @@ export function createPosSalePorts(
       return { ok: true, id: created.data.id }
     },
 
-    async createDelivery(sale: PosSaleRecord, documentId) {
+    async createDelivery(sale: PosSaleRecord, documentId, opts) {
       if (!sale.salesOrderId) return fail("POS_SALE_ORDER_MISSING")
-      const existing = await s.deliveries.get(a, o, documentId)
-      if (existing.success) {
+      const existing = opts?.fresh ? null : await s.deliveries.get(a, o, documentId)
+      if (existing && existing.success) {
         if (existing.data.status === "DRAFT") {
           const posted = await s.deliveries.post(a, o, documentId)
           if (!posted.success) return fail(posted.error)
@@ -257,10 +259,10 @@ export function createPosSalePorts(
       return { ok: true, id: created.data.id }
     },
 
-    async createInvoice(sale: PosSaleRecord, documentId) {
+    async createInvoice(sale: PosSaleRecord, documentId, opts) {
       if (!sale.salesDeliveryId) return fail("POS_SALE_DELIVERY_MISSING")
-      const existing = await s.invoices.get(a, o, documentId)
-      if (existing.success) {
+      const existing = opts?.fresh ? null : await s.invoices.get(a, o, documentId)
+      if (existing && existing.success) {
         if (existing.data.status === "DRAFT") {
           const posted = await s.invoices.post(a, o, documentId)
           if (!posted.success) return fail(posted.error)
@@ -287,10 +289,10 @@ export function createPosSalePorts(
       return { ok: true, id: created.data.id }
     },
 
-    async recordPayment(sale: PosSaleRecord, documentId) {
+    async recordPayment(sale: PosSaleRecord, documentId, opts) {
       if (!sale.salesInvoiceId) return fail("POS_SALE_INVOICE_MISSING")
-      const existing = await s.payments.get(a, o, documentId)
-      if (existing.success) {
+      const existing = opts?.fresh ? null : await s.payments.get(a, o, documentId)
+      if (existing && existing.success) {
         if (existing.data.status !== "POSTED") {
           const posted = await s.payments.post(a, o, documentId)
           if (!posted.success) return fail(posted.error)
