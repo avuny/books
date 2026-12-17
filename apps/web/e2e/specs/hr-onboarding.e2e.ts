@@ -85,7 +85,7 @@ async function apiPost<T>(
   request: APIRequestContext,
   path: string,
   data: unknown,
-  token: string,
+  token: string
 ): Promise<T> {
   const res = await request.post(`${API_URL}/api${path}`, {
     data,
@@ -94,7 +94,7 @@ async function apiPost<T>(
   const body = (await res.json()) as Envelope<T>
   if (!res.ok() || !body.success) {
     throw new Error(
-      `POST ${path} failed: ${res.status()} ${JSON.stringify(body)}`,
+      `POST ${path} failed: ${res.status()} ${JSON.stringify(body)}`
     )
   }
   return body.data
@@ -104,7 +104,7 @@ async function apiPostExpectError(
   request: APIRequestContext,
   path: string,
   data: unknown,
-  token: string,
+  token: string
 ): Promise<{ status: number; code: string }> {
   const res = await request.post(`${API_URL}/api${path}`, {
     data,
@@ -123,7 +123,7 @@ async function apiPutExpectError(
   request: APIRequestContext,
   path: string,
   data: unknown,
-  token: string,
+  token: string
 ): Promise<{ status: number; code: string; body: ErrorBody }> {
   const res = await request.put(`${API_URL}/api${path}`, {
     data,
@@ -143,7 +143,7 @@ async function apiPutExpectError(
 async function apiGet<T>(
   request: APIRequestContext,
   path: string,
-  token: string,
+  token: string
 ): Promise<T> {
   const res = await request.get(`${API_URL}/api${path}`, {
     headers: { authorization: `Bearer ${token}` },
@@ -151,7 +151,7 @@ async function apiGet<T>(
   const body = (await res.json()) as Envelope<T>
   if (!res.ok() || !body.success) {
     throw new Error(
-      `GET ${path} failed: ${res.status()} ${JSON.stringify(body)}`,
+      `GET ${path} failed: ${res.status()} ${JSON.stringify(body)}`
     )
   }
   return body.data
@@ -161,7 +161,7 @@ async function apiPatch<T>(
   request: APIRequestContext,
   path: string,
   data: unknown,
-  token: string,
+  token: string
 ): Promise<T> {
   const res = await request.patch(`${API_URL}/api${path}`, {
     data,
@@ -170,7 +170,7 @@ async function apiPatch<T>(
   const body = (await res.json()) as Envelope<T>
   if (!res.ok() || !body.success) {
     throw new Error(
-      `PATCH ${path} failed: ${res.status()} ${JSON.stringify(body)}`,
+      `PATCH ${path} failed: ${res.status()} ${JSON.stringify(body)}`
     )
   }
   return body.data
@@ -180,7 +180,7 @@ async function apiPatchExpectError(
   request: APIRequestContext,
   path: string,
   data: unknown,
-  token: string,
+  token: string
 ): Promise<{ status: number; code: string }> {
   const res = await request.patch(`${API_URL}/api${path}`, {
     data,
@@ -196,7 +196,7 @@ async function apiPatchExpectError(
 async function apiDelete(
   request: APIRequestContext,
   path: string,
-  token: string,
+  token: string
 ): Promise<void> {
   const res = await request.delete(`${API_URL}/api${path}`, {
     headers: { authorization: `Bearer ${token}` },
@@ -209,7 +209,7 @@ async function apiDelete(
 async function apiDeleteExpectError(
   request: APIRequestContext,
   path: string,
-  token: string,
+  token: string
 ): Promise<{ status: number; code: string }> {
   const res = await request.delete(`${API_URL}/api${path}`, {
     headers: { authorization: `Bearer ${token}` },
@@ -321,7 +321,7 @@ interface OffsetList<T> {
 async function createEmployee(
   request: APIRequestContext,
   account: Account,
-  orgId: string,
+  orgId: string
 ): Promise<Employee> {
   return apiPost<Employee>(
     request,
@@ -333,7 +333,7 @@ async function createEmployee(
       lastNameAr: "اختبار",
       hireDate: "2026-01-05",
     },
-    account.accessToken,
+    account.accessToken
   )
 }
 
@@ -341,12 +341,12 @@ async function getEmployee(
   request: APIRequestContext,
   account: Account,
   orgId: string,
-  employeeId: string,
+  employeeId: string
 ): Promise<Employee> {
   return apiGet<Employee>(
     request,
     `${EMPLOYEE_BASE(orgId)}/${employeeId}`,
-    account.accessToken,
+    account.accessToken
   )
 }
 
@@ -354,13 +354,13 @@ async function activateEmployee(
   request: APIRequestContext,
   account: Account,
   orgId: string,
-  employeeId: string,
+  employeeId: string
 ): Promise<Employee> {
   return apiPatch<Employee>(
     request,
     `${EMPLOYEE_BASE(orgId)}/${employeeId}`,
     { status: "ACTIVE" },
-    account.accessToken,
+    account.accessToken
   )
 }
 
@@ -369,13 +369,13 @@ async function terminateEmployee(
   account: Account,
   orgId: string,
   employeeId: string,
-  reason: string,
+  reason: string
 ): Promise<Employee> {
   return apiPost<Employee>(
     request,
     `${EMPLOYEE_BASE(orgId)}/${employeeId}/terminate`,
     { reason },
-    account.accessToken,
+    account.accessToken
   )
 }
 
@@ -383,7 +383,7 @@ async function createTemplate(
   request: APIRequestContext,
   account: Account,
   orgId: string,
-  overrides: Partial<ChecklistTemplate> = {},
+  overrides: Partial<ChecklistTemplate> = {}
 ): Promise<ChecklistTemplate> {
   const suffix = uniqueId()
   return apiPost<ChecklistTemplate>(
@@ -395,7 +395,7 @@ async function createTemplate(
       nameAr: `قائمة تعيين ${suffix}`,
       ...overrides,
     },
-    account.accessToken,
+    account.accessToken
   )
 }
 
@@ -410,13 +410,13 @@ async function createTemplateItem(
     ownerRole: string
     dueOffsetDays: number
     isRequired: boolean
-  },
+  }
 ): Promise<ChecklistTemplateItem> {
   return apiPost<ChecklistTemplateItem>(
     request,
     `${TEMPLATES_BASE(orgId)}/${templateId}/items`,
     data,
-    account.accessToken,
+    account.accessToken
   )
 }
 
@@ -424,12 +424,12 @@ async function listTemplateItems(
   request: APIRequestContext,
   account: Account,
   orgId: string,
-  templateId: string,
+  templateId: string
 ): Promise<OffsetList<ChecklistTemplateItem>> {
   return apiGet<OffsetList<ChecklistTemplateItem>>(
     request,
     `${TEMPLATES_BASE(orgId)}/${templateId}/items`,
-    account.accessToken,
+    account.accessToken
   )
 }
 
@@ -438,13 +438,13 @@ async function updateTemplate(
   account: Account,
   orgId: string,
   templateId: string,
-  data: { nameEn?: string; nameAr?: string },
+  data: { nameEn?: string; nameAr?: string }
 ): Promise<ChecklistTemplate> {
   return apiPatch<ChecklistTemplate>(
     request,
     `${TEMPLATES_BASE(orgId)}/${templateId}`,
     data,
-    account.accessToken,
+    account.accessToken
   )
 }
 
@@ -452,13 +452,13 @@ async function createInstance(
   request: APIRequestContext,
   account: Account,
   orgId: string,
-  data: { templateId: string; employeeId: string; startDate?: string },
+  data: { templateId: string; employeeId: string; startDate?: string }
 ): Promise<ChecklistInstance> {
   return apiPost<ChecklistInstance>(
     request,
     INSTANCES_BASE(orgId),
     data,
-    account.accessToken,
+    account.accessToken
   )
 }
 
@@ -466,24 +466,24 @@ async function getInstance(
   request: APIRequestContext,
   account: Account,
   orgId: string,
-  instanceId: string,
+  instanceId: string
 ): Promise<ChecklistInstance> {
   return apiGet<ChecklistInstance>(
     request,
     `${INSTANCES_BASE(orgId)}/${instanceId}`,
-    account.accessToken,
+    account.accessToken
   )
 }
 
 async function listInstances(
   request: APIRequestContext,
   account: Account,
-  orgId: string,
+  orgId: string
 ): Promise<OffsetList<ChecklistInstance>> {
   return apiGet<OffsetList<ChecklistInstance>>(
     request,
     INSTANCES_BASE(orgId),
-    account.accessToken,
+    account.accessToken
   )
 }
 
@@ -491,12 +491,12 @@ async function listInstanceItems(
   request: APIRequestContext,
   account: Account,
   orgId: string,
-  instanceId: string,
+  instanceId: string
 ): Promise<OffsetList<ChecklistInstanceItem>> {
   return apiGet<OffsetList<ChecklistInstanceItem>>(
     request,
     `${INSTANCES_BASE(orgId)}/${instanceId}/items`,
-    account.accessToken,
+    account.accessToken
   )
 }
 
@@ -505,13 +505,13 @@ async function completeInstanceItem(
   account: Account,
   orgId: string,
   instanceId: string,
-  itemId: string,
+  itemId: string
 ): Promise<ChecklistInstanceItem> {
   return apiPost<ChecklistInstanceItem>(
     request,
     `${INSTANCES_BASE(orgId)}/${instanceId}/items/${itemId}/complete`,
     {},
-    account.accessToken,
+    account.accessToken
   )
 }
 
@@ -520,13 +520,13 @@ async function createHandover(
   account: Account,
   orgId: string,
   instanceId: string,
-  assetId: string,
+  assetId: string
 ): Promise<AssetHandover> {
   return apiPost<AssetHandover>(
     request,
     `${INSTANCES_BASE(orgId)}/${instanceId}/handovers`,
     { assetId, note: "E2E handover" },
-    account.accessToken,
+    account.accessToken
   )
 }
 
@@ -534,12 +534,12 @@ async function listHandovers(
   request: APIRequestContext,
   account: Account,
   orgId: string,
-  instanceId: string,
+  instanceId: string
 ): Promise<OffsetList<AssetHandover>> {
   return apiGet<OffsetList<AssetHandover>>(
     request,
     `${INSTANCES_BASE(orgId)}/${instanceId}/handovers`,
-    account.accessToken,
+    account.accessToken
   )
 }
 
@@ -547,13 +547,13 @@ async function createSettlement(
   request: APIRequestContext,
   account: Account,
   orgId: string,
-  employeeId: string,
+  employeeId: string
 ): Promise<FinalSettlement> {
   return apiPost<FinalSettlement>(
     request,
     SETTLEMENTS_BASE(orgId),
     { employeeId },
-    account.accessToken,
+    account.accessToken
   )
 }
 
@@ -561,24 +561,24 @@ async function getSettlement(
   request: APIRequestContext,
   account: Account,
   orgId: string,
-  settlementId: string,
+  settlementId: string
 ): Promise<FinalSettlement> {
   return apiGet<FinalSettlement>(
     request,
     `${SETTLEMENTS_BASE(orgId)}/${settlementId}`,
-    account.accessToken,
+    account.accessToken
   )
 }
 
 async function listSettlements(
   request: APIRequestContext,
   account: Account,
-  orgId: string,
+  orgId: string
 ): Promise<OffsetList<FinalSettlement>> {
   return apiGet<OffsetList<FinalSettlement>>(
     request,
     SETTLEMENTS_BASE(orgId),
-    account.accessToken,
+    account.accessToken
   )
 }
 
@@ -587,13 +587,13 @@ async function createSettlementLine(
   account: Account,
   orgId: string,
   settlementId: string,
-  data: { kind: string; label: string; amountMinor: string },
+  data: { kind: string; label: string; amountMinor: string }
 ): Promise<FinalSettlementLine> {
   return apiPost<FinalSettlementLine>(
     request,
     `${SETTLEMENTS_BASE(orgId)}/${settlementId}/lines`,
     { sourceType: "MANUAL", ...data },
-    account.accessToken,
+    account.accessToken
   )
 }
 
@@ -603,13 +603,13 @@ async function updateSettlementLine(
   orgId: string,
   settlementId: string,
   lineId: string,
-  data: { amountMinor?: string; label?: string },
+  data: { amountMinor?: string; label?: string }
 ): Promise<FinalSettlementLine> {
   return apiPatch<FinalSettlementLine>(
     request,
     `${SETTLEMENTS_BASE(orgId)}/${settlementId}/lines/${lineId}`,
     data,
-    account.accessToken,
+    account.accessToken
   )
 }
 
@@ -618,12 +618,12 @@ async function deleteSettlementLine(
   account: Account,
   orgId: string,
   settlementId: string,
-  lineId: string,
+  lineId: string
 ): Promise<void> {
   return apiDelete(
     request,
     `${SETTLEMENTS_BASE(orgId)}/${settlementId}/lines/${lineId}`,
-    account.accessToken,
+    account.accessToken
   )
 }
 
@@ -632,14 +632,14 @@ async function setOnboardingModule(
   request: APIRequestContext,
   account: Account,
   orgId: string,
-  enabled: boolean,
+  enabled: boolean
 ): Promise<{ status: number; body: unknown }> {
   const res = await request.put(
     `${API_URL}/api${MODULE_SWITCH_BASE(orgId)}/hr_onboarding`,
     {
       data: { enabled },
       headers: { authorization: `Bearer ${account.accessToken}` },
-    },
+    }
   )
   return { status: res.status(), body: await res.json().catch(() => ({})) }
 }
@@ -647,12 +647,12 @@ async function setOnboardingModule(
 async function getModuleState(
   request: APIRequestContext,
   account: Account,
-  orgId: string,
+  orgId: string
 ): Promise<string | undefined> {
   const data = await apiGet<{ modules: { key: string; state: string }[] }>(
     request,
     MODULE_SWITCH_BASE(orgId),
-    account.accessToken,
+    account.accessToken
   )
   return data.modules.find((m) => m.key === "hr_onboarding")?.state
 }
@@ -668,7 +668,7 @@ async function inviteMemberWithGrants(
   account: Account,
   orgId: string,
   grants: { resource: string; action: string }[],
-  roleName: string,
+  roleName: string
 ): Promise<Account> {
   const role = await apiPost<{ id: string }>(
     request,
@@ -677,7 +677,7 @@ async function inviteMemberWithGrants(
       name: `${roleName} ${uniqueId().slice(0, 8)}`,
       permissions: grants,
     },
-    account.accessToken,
+    account.accessToken
   )
   const identifier = `e2e-${roleName.toLowerCase()}-${uniqueId()}@example.com`
   // Register BEFORE inviting: the invitation service's sign-up auto-link
@@ -692,7 +692,7 @@ async function inviteMemberWithGrants(
     account,
     orgId,
     identifier,
-    role.id,
+    role.id
   )
   await acceptInvitation(request, member, invitation.id)
   return member
@@ -703,7 +703,7 @@ async function pageAs(page: Page, account: Account): Promise<Page> {
   const memberPage = await page.context().newPage()
   await memberPage.addInitScript(
     (token) => localStorage.setItem("accessToken", token),
-    account.accessToken,
+    account.accessToken
   )
   return memberPage
 }
@@ -725,7 +725,7 @@ async function snap(page: Page, testInfo: TestInfo, name: string) {
 async function inviteSettlementApprover(
   request: APIRequestContext,
   account: Account,
-  orgId: string,
+  orgId: string
 ): Promise<Account> {
   return inviteMemberWithGrants(
     request,
@@ -739,7 +739,7 @@ async function inviteSettlementApprover(
       { resource: "employee", action: "read" },
       { resource: "hr_scope", action: "scope_all" },
     ],
-    "Settlement-approver",
+    "Settlement-approver"
   )
 }
 
@@ -753,14 +753,9 @@ async function arrangeUnrecoveredSettlement(
   request: APIRequestContext,
   account: Account,
   orgId: string,
-  employeeId: string,
+  employeeId: string
 ): Promise<{ settlement: FinalSettlement; salaryLine: FinalSettlementLine }> {
-  const settlement = await createSettlement(
-    request,
-    account,
-    orgId,
-    employeeId,
-  )
+  const settlement = await createSettlement(request, account, orgId, employeeId)
   const salaryLine = await createSettlementLine(
     request,
     account,
@@ -770,7 +765,7 @@ async function arrangeUnrecoveredSettlement(
       kind: "SALARY_TO_DATE",
       label: "Salary to date",
       amountMinor: "50000",
-    },
+    }
   )
   await createSettlementLine(request, account, orgId, settlement.id, {
     kind: "OTHER_EARNING",
@@ -810,7 +805,7 @@ test.describe("hr onboarding (real browser, real API, real database)", () => {
         ownerRole: "HR",
         dueOffsetDays: 0,
         isRequired: true,
-      },
+      }
     )
     const optionalItem = await createTemplateItem(
       request,
@@ -823,7 +818,7 @@ test.describe("hr onboarding (real browser, real API, real database)", () => {
         ownerRole: "IT",
         dueOffsetDays: 5,
         isRequired: false,
-      },
+      }
     )
 
     // Template update: the new name shows on the templates tab.
@@ -843,16 +838,17 @@ test.describe("hr onboarding (real browser, real API, real database)", () => {
     expect(instance.status).toBe("NOT_STARTED")
     expect(instance.dueDate).toBe("2026-12-06")
     expect(instance.totalItems).toBe(2)
-    const items = (await listInstanceItems(request, account, org.id, instance.id))
-      .items
+    const items = (
+      await listInstanceItems(request, account, org.id, instance.id)
+    ).items
     expect(items).toHaveLength(2)
     // Instance items are snapshots with their own ids; the template
     // item id is the link back to the template row.
     const requiredInstanceItem = items.find(
-      (i) => i.templateItemId === requiredItem.id,
+      (i) => i.templateItemId === requiredItem.id
     )
     const optionalInstanceItem = items.find(
-      (i) => i.templateItemId === optionalItem.id,
+      (i) => i.templateItemId === optionalItem.id
     )
     expect(requiredInstanceItem?.dueDate).toBe("2026-12-01")
     expect(optionalInstanceItem?.dueDate).toBe("2026-12-06")
@@ -863,21 +859,21 @@ test.describe("hr onboarding (real browser, real API, real database)", () => {
       request,
       `${MODULE_SWITCH_BASE(org.id)}/hr_onboarding`,
       { enabled: false },
-      account.accessToken,
+      account.accessToken
     )
     expect(blocked.status).toBe(409)
     expect(blocked.code).toBe("MODULE_IN_USE")
     expect(
       (blocked.body as { blockers?: { code?: string }[] }).blockers?.some(
-        (b) => b.code === "HR_ONBOARDING_HAS_OPEN_INSTANCES",
-      ),
+        (b) => b.code === "HR_ONBOARDING_HAS_OPEN_INSTANCES"
+      )
     ).toBe(true)
 
     // Checklists list shows the instance with the employee and the
     // updated template name; the templates tab shows the updated name.
     await page.goto(`/organization/${org.id}/hr/checklists`)
     await expect(
-      page.getByRole("heading", { name: t("list.checklistInstances.title") }),
+      page.getByRole("heading", { name: t("list.checklistInstances.title") })
     ).toBeVisible()
     await expect(page.getByText(employeeName)).toBeVisible()
     await page
@@ -893,28 +889,28 @@ test.describe("hr onboarding (real browser, real API, real database)", () => {
     // filter tabs carry the same label).
     await page.goto(`/organization/${org.id}/hr/checklists/${instance.id}`)
     await expect(
-      page.getByRole("heading", { name: employeeName }),
+      page.getByRole("heading", { name: employeeName })
     ).toBeVisible()
     // Status asked for by its row, like the counter below: the list
     // page's status filter tabs carry the same label, so bare text
     // is ambiguous wherever both render.
     await expect(
       page.locator(
-        `dt:has-text("${t("checklistInstance.details.statusTitle")}") + dd`,
-      ),
+        `dt:has-text("${t("checklistInstance.details.statusTitle")}") + dd`
+      )
     ).toHaveText(t("labels.checklistInstanceStatuses.NOT_STARTED"))
     await expect(
-      page.locator("li", { hasText: "Complete paperwork" }),
+      page.locator("li", { hasText: "Complete paperwork" })
     ).toBeVisible()
     await expect(
-      page.locator("li", { hasText: "Set up workstation" }),
+      page.locator("li", { hasText: "Set up workstation" })
     ).toBeVisible()
     // Same row-scoped counter as below (#1403): "0/2" is a substring of a
     // date such as 12/02/2026, so bare text is ambiguous on some days.
     await expect(
       page.locator(
-        `dt:has-text("${t("checklistInstance.details.progressTitle")}") + dd`,
-      ),
+        `dt:has-text("${t("checklistInstance.details.progressTitle")}") + dd`
+      )
     ).toHaveText("0/2")
 
     // A required item cannot be skipped (409); the server refuses even
@@ -924,12 +920,10 @@ test.describe("hr onboarding (real browser, real API, real database)", () => {
       request,
       `${INSTANCES_BASE(org.id)}/${instance.id}/items/${requiredInstanceItem?.id}/skip`,
       {},
-      account.accessToken,
+      account.accessToken
     )
     expect(skipRefused.status).toBe(409)
-    expect(skipRefused.code).toBe(
-      "HR_CHECKLIST_INSTANCE_ITEM_INVALID_STATE",
-    )
+    expect(skipRefused.code).toBe("HR_CHECKLIST_INSTANCE_ITEM_INVALID_STATE")
 
     // Complete the required item through the UI dialog, then skip the
     // optional one: the last open item finishing completes the instance.
@@ -946,13 +940,11 @@ test.describe("hr onboarding (real browser, real API, real database)", () => {
     await expect(
       page
         .locator("li", { hasText: "Complete paperwork" })
-        .getByText(t("labels.checklistInstanceItemStatuses.COMPLETED")),
+        .getByText(t("labels.checklistInstanceItemStatuses.COMPLETED"))
     ).toBeVisible()
 
     const optionalRow = page.locator("li", { hasText: "Set up workstation" })
-    await optionalRow
-      .getByRole("button", { name: t("actions.skip") })
-      .click()
+    await optionalRow.getByRole("button", { name: t("actions.skip") }).click()
     const skipDialog = page.getByRole("dialog")
     await skipDialog
       .getByRole("button", {
@@ -962,15 +954,16 @@ test.describe("hr onboarding (real browser, real API, real database)", () => {
     await expect(
       page
         .locator("li", { hasText: "Set up workstation" })
-        .getByText(t("labels.checklistInstanceItemStatuses.SKIPPED")),
+        .getByText(t("labels.checklistInstanceItemStatuses.SKIPPED"))
     ).toBeVisible()
 
     // The instance is COMPLETED with completedBy = the actor (the
     // owner), and the employee is still ACTIVE (AC4: completing the
     // checklist never terminates the employee).
     await expect
-      .poll(async () =>
-        (await getInstance(request, account, org.id, instance.id)).status,
+      .poll(
+        async () =>
+          (await getInstance(request, account, org.id, instance.id)).status
       )
       .toBe("COMPLETED")
     const completed = await getInstance(request, account, org.id, instance.id)
@@ -985,11 +978,12 @@ test.describe("hr onboarding (real browser, real API, real database)", () => {
     // assertion failed on the calendar instead of on the code.
     await expect(
       page.locator(
-        `dt:has-text("${t("checklistInstance.details.progressTitle")}") + dd`,
-      ),
+        `dt:has-text("${t("checklistInstance.details.progressTitle")}") + dd`
+      )
     ).toHaveText("2/2")
-    expect((await getEmployee(request, account, org.id, employee.id)).status)
-      .toBe("ACTIVE")
+    expect(
+      (await getEmployee(request, account, org.id, employee.id)).status
+    ).toBe("ACTIVE")
 
     // Asset handover: created against a plain uuid (the extras module
     // does not exist yet, D-ONB-12), completed through the UI dialog.
@@ -1000,7 +994,7 @@ test.describe("hr onboarding (real browser, real API, real database)", () => {
     await expect(
       page
         .locator("li", { hasText: assetId })
-        .getByText(t("labels.assetHandoverStatuses.PENDING")),
+        .getByText(t("labels.assetHandoverStatuses.PENDING"))
     ).toBeVisible()
     await page
       .locator("li", { hasText: assetId })
@@ -1015,10 +1009,11 @@ test.describe("hr onboarding (real browser, real API, real database)", () => {
     await expect(
       page
         .locator("li", { hasText: assetId })
-        .getByText(t("labels.assetHandoverStatuses.HANDED_OVER")),
+        .getByText(t("labels.assetHandoverStatuses.HANDED_OVER"))
     ).toBeVisible()
-    const handovers = (await listHandovers(request, account, org.id, instance.id))
-      .items
+    const handovers = (
+      await listHandovers(request, account, org.id, instance.id)
+    ).items
     expect(handovers).toHaveLength(1)
     expect(handovers[0]?.status).toBe("HANDED_OVER")
     expect(handovers[0]?.handedBy).toBe(account.id)
@@ -1036,7 +1031,7 @@ test.describe("hr onboarding (real browser, real API, real database)", () => {
           localStorage.setItem("i18nextLng", locale)
           localStorage.setItem("theme", "light")
         },
-        [account.accessToken, variant.locale],
+        [account.accessToken, variant.locale]
       )
       await variantPage.goto(`/organization/${org.id}/hr/checklists`)
       await expect(
@@ -1045,32 +1040,30 @@ test.describe("hr onboarding (real browser, real API, real database)", () => {
             variant.locale === "ar"
               ? tAr("list.checklistInstances.title")
               : t("list.checklistInstances.title"),
-        }),
+        })
       ).toBeVisible()
       await expect(variantPage.getByText(employeeName)).toBeVisible()
       await snap(
         variantPage,
         testInfo,
-        `onboarding-checklists-list-${variant.name}`,
+        `onboarding-checklists-list-${variant.name}`
       )
       await variantPage.goto(
-        `/organization/${org.id}/hr/checklists/${instance.id}`,
+        `/organization/${org.id}/hr/checklists/${instance.id}`
       )
       await expect(
-        variantPage.getByRole("heading", { name: employeeName }),
+        variantPage.getByRole("heading", { name: employeeName })
       ).toBeVisible()
       await expect(
         variantPage.locator("li", {
           hasText:
-            variant.locale === "ar"
-              ? "إكمال الأوراق"
-              : "Complete paperwork",
-        }),
+            variant.locale === "ar" ? "إكمال الأوراق" : "Complete paperwork",
+        })
       ).toBeVisible()
       await snap(
         variantPage,
         testInfo,
-        `onboarding-instance-detail-${variant.name}`,
+        `onboarding-instance-detail-${variant.name}`
       )
       await variantPage.close()
     }
@@ -1092,8 +1085,9 @@ test.describe("hr onboarding (real browser, real API, real database)", () => {
       })
       .click()
     await expect
-      .poll(async () =>
-        (await getInstance(request, account, org.id, instance.id)).status,
+      .poll(
+        async () =>
+          (await getInstance(request, account, org.id, instance.id)).status
       )
       .toBe("IN_PROGRESS")
     const reopened = await getInstance(request, account, org.id, instance.id)
@@ -1106,20 +1100,20 @@ test.describe("hr onboarding (real browser, real API, real database)", () => {
     const deleteRefused = await apiDeleteExpectError(
       request,
       `${TEMPLATES_BASE(org.id)}/${template.id}`,
-      account.accessToken,
+      account.accessToken
     )
     expect(deleteRefused.status).toBe(409)
     expect(deleteRefused.code).toBe("HR_CHECKLIST_TEMPLATE_REFERENCED")
     await apiDelete(
       request,
       `${TEMPLATES_BASE(org.id)}/${template.id}/items/${optionalItem.id}`,
-      account.accessToken,
+      account.accessToken
     )
     expect(
-      (await listTemplateItems(request, account, org.id, template.id)).total,
+      (await listTemplateItems(request, account, org.id, template.id)).total
     ).toBe(1)
     expect(
-      (await listInstanceItems(request, account, org.id, instance.id)).total,
+      (await listInstanceItems(request, account, org.id, instance.id)).total
     ).toBe(2)
 
     // Finish the reopened item so the instance completes again, then
@@ -1130,11 +1124,12 @@ test.describe("hr onboarding (real browser, real API, real database)", () => {
       account,
       org.id,
       instance.id,
-      requiredInstanceItem!.id,
+      requiredInstanceItem!.id
     )
     await expect
-      .poll(async () =>
-        (await getInstance(request, account, org.id, instance.id)).status,
+      .poll(
+        async () =>
+          (await getInstance(request, account, org.id, instance.id)).status
       )
       .toBe("COMPLETED")
     // The instance is COMPLETED, so switching off is allowed — but
@@ -1144,22 +1139,15 @@ test.describe("hr onboarding (real browser, real API, real database)", () => {
       request,
       account,
       org.id,
-      false,
+      false
     )
     expect(switchedOff.status).toBe(200)
-    expect(await getModuleState(request, account, org.id)).toBe(
-      "winding_down",
-    )
-    const switchedOn = await setOnboardingModule(
-      request,
-      account,
-      org.id,
-      true,
-    )
+    expect(await getModuleState(request, account, org.id)).toBe("winding_down")
+    const switchedOn = await setOnboardingModule(request, account, org.id, true)
     expect(switchedOn.status).toBe(200)
     expect(await getModuleState(request, account, org.id)).toBe("enabled")
     expect(
-      (await getInstance(request, account, org.id, instance.id)).status,
+      (await getInstance(request, account, org.id, instance.id)).status
     ).toBe("COMPLETED")
   })
 
@@ -1185,16 +1173,14 @@ test.describe("hr onboarding (real browser, real API, real database)", () => {
       request,
       account,
       org.id,
-      false,
+      false
     )
     expect(switchedOff.status).toBe(200)
-    expect(await getModuleState(request, account, org.id)).toBe(
-      "winding_down",
-    )
+    expect(await getModuleState(request, account, org.id)).toBe("winding_down")
 
     await page.goto(`/organization/${org.id}/hr/checklists`)
     await expect(
-      page.getByRole("heading", { name: t("list.checklistInstances.title") }),
+      page.getByRole("heading", { name: t("list.checklistInstances.title") })
     ).toBeVisible()
     // Reads are not gated by the module, so the list renders empty; the
     // sidebar (server-driven) must not offer Checklists while it is locked.
@@ -1203,10 +1189,10 @@ test.describe("hr onboarding (real browser, real API, real database)", () => {
       page.getByRole("link", {
         name: t("list.checklistInstances.title"),
         exact: true,
-      }),
+      })
     ).toHaveCount(0)
     await expect(
-      page.getByText(t("checklistInstance.empty.title")).first(),
+      page.getByText(t("checklistInstance.empty.title")).first()
     ).toBeVisible()
 
     // Create is attempted as the owner; the server rejects it. The
@@ -1218,16 +1204,13 @@ test.describe("hr onboarding (real browser, real API, real database)", () => {
     await page.getByRole("button", { name: t("actions.create") }).click()
     const dialog = page.getByRole("dialog")
     await dialog.getByLabel(t("fields.template.label")).click()
-    await page
-      .getByRole("option", { name: template.nameEn })
-      .first()
-      .click()
+    await page.getByRole("option", { name: template.nameEn }).first().click()
     await dialog.getByLabel(t("fields.employee.label")).fill(employee.id)
     await dialog
       .getByRole("button", { name: t("checklistInstance.create.submitLabel") })
       .click()
     await expect(dialog.getByRole("alert")).toContainText(
-      t("errors.HR_ONBOARDING_MODULE_DISABLED"),
+      t("errors.HR_ONBOARDING_MODULE_DISABLED")
     )
 
     // Nothing was created, through the UI or the API.
@@ -1238,7 +1221,7 @@ test.describe("hr onboarding (real browser, real API, real database)", () => {
       request,
       INSTANCES_BASE(org.id),
       { templateId: template.id, employeeId: employee.id },
-      account.accessToken,
+      account.accessToken
     )
     expect(refused.status).toBe(403)
     expect(refused.code).toBe("HR_ONBOARDING_MODULE_DISABLED")
@@ -1247,17 +1230,12 @@ test.describe("hr onboarding (real browser, real API, real database)", () => {
     // the exact prior state (the template is still there).
     await page.goto(`/organization/${org.id}/hr/settlements`)
     await expect(
-      page.getByRole("heading", { name: t("list.finalSettlements.title") }),
+      page.getByRole("heading", { name: t("list.finalSettlements.title") })
     ).toBeVisible()
     await expect(
-      page.getByText(t("finalSettlement.empty.title")).first(),
+      page.getByText(t("finalSettlement.empty.title")).first()
     ).toBeVisible()
-    const switchedOn = await setOnboardingModule(
-      request,
-      account,
-      org.id,
-      true,
-    )
+    const switchedOn = await setOnboardingModule(request, account, org.id, true)
     expect(switchedOn.status).toBe(200)
     expect(await getModuleState(request, account, org.id)).toBe("enabled")
     await page.reload()
@@ -1265,7 +1243,7 @@ test.describe("hr onboarding (real browser, real API, real database)", () => {
       page.getByRole("link", {
         name: t("list.checklistInstances.title"),
         exact: true,
-      }),
+      })
     ).toHaveCount(1)
   })
 
@@ -1300,7 +1278,7 @@ test.describe("hr onboarding (real browser, real API, real database)", () => {
       request,
       account,
       org.id,
-      employee.id,
+      employee.id
     )
     expect(settlement.status).toBe("DRAFT")
 
@@ -1310,31 +1288,25 @@ test.describe("hr onboarding (real browser, real API, real database)", () => {
       request,
       `${MODULE_SWITCH_BASE(org.id)}/hr_onboarding`,
       { enabled: false },
-      account.accessToken,
+      account.accessToken
     )
     expect(blocked.status).toBe(409)
     expect(blocked.code).toBe("MODULE_IN_USE")
     expect(
       (blocked.body as { blockers?: { code?: string }[] }).blockers?.some(
-        (b) => b.code === "HR_ONBOARDING_HAS_DRAFT_SETTLEMENTS",
-      ),
+        (b) => b.code === "HR_ONBOARDING_HAS_DRAFT_SETTLEMENTS"
+      )
     ).toBe(true)
 
     // AC2: lines are proposals (D-ONB-1) with reviewer-entered amounts
     // (D-ONB-3 — no auto-valuation). Hand-calculated: earnings
     // 50000 + 25000 = 75000, recoveries 10000, net 65000,
     // unrecovered 0.
-    await createSettlementLine(
-      request,
-      account,
-      org.id,
-      settlement.id,
-      {
-        kind: "SALARY_TO_DATE",
-        label: "Salary to date",
-        amountMinor: "50000",
-      },
-    )
+    await createSettlementLine(request, account, org.id, settlement.id, {
+      kind: "SALARY_TO_DATE",
+      label: "Salary to date",
+      amountMinor: "50000",
+    })
     const bonusLine = await createSettlementLine(
       request,
       account,
@@ -1344,7 +1316,7 @@ test.describe("hr onboarding (real browser, real API, real database)", () => {
         kind: "OTHER_EARNING",
         label: "Performance bonus",
         amountMinor: "25000",
-      },
+      }
     )
     const loanLine = await createSettlementLine(
       request,
@@ -1355,7 +1327,7 @@ test.describe("hr onboarding (real browser, real API, real database)", () => {
         kind: "LOAN_RECOVERY",
         label: "Loan recovery",
         amountMinor: "-10000",
-      },
+      }
     )
     // The sign rule refuses a recovery kind with a positive amount.
     const signRefused = await apiPostExpectError(
@@ -1367,7 +1339,7 @@ test.describe("hr onboarding (real browser, real API, real database)", () => {
         amountMinor: "100",
         sourceType: "MANUAL",
       },
-      account.accessToken,
+      account.accessToken
     )
     expect(signRefused.status).toBe(409)
     expect(signRefused.code).toBe("HR_FINAL_SETTLEMENT_LINE_INVALID_STATE")
@@ -1382,23 +1354,36 @@ test.describe("hr onboarding (real browser, real API, real database)", () => {
     // Line update recomputes the totals; line delete removes the
     // recovery; then a larger recovery leaves an unrecovered balance
     // (AC3 setup: net -10000, unrecovered 10000).
-    await updateSettlementLine(request, account, org.id, settlement.id, bonusLine.id, {
-      amountMinor: "30000",
-    })
+    await updateSettlementLine(
+      request,
+      account,
+      org.id,
+      settlement.id,
+      bonusLine.id,
+      {
+        amountMinor: "30000",
+      }
+    )
     const afterUpdate = await getSettlement(
       request,
       account,
       org.id,
-      settlement.id,
+      settlement.id
     )
     expect(afterUpdate.totalEarningsMinor).toBe("80000")
     expect(afterUpdate.netMinor).toBe("70000")
-    await deleteSettlementLine(request, account, org.id, settlement.id, loanLine.id)
-    const afterDelete = await getSettlement(
+    await deleteSettlementLine(
       request,
       account,
       org.id,
       settlement.id,
+      loanLine.id
+    )
+    const afterDelete = await getSettlement(
+      request,
+      account,
+      org.id,
+      settlement.id
     )
     expect(afterDelete.totalRecoveriesMinor).toBe("0")
     expect(afterDelete.netMinor).toBe("80000")
@@ -1411,7 +1396,7 @@ test.describe("hr onboarding (real browser, real API, real database)", () => {
       request,
       account,
       org.id,
-      settlement.id,
+      settlement.id
     )
     expect(unrecovered.totalEarningsMinor).toBe("80000")
     expect(unrecovered.totalRecoveriesMinor).toBe("90000")
@@ -1422,28 +1407,26 @@ test.describe("hr onboarding (real browser, real API, real database)", () => {
     // its lines; the list row carries the masked-aware totals.
     await page.goto(`/organization/${org.id}/hr/settlements`)
     await expect(
-      page.getByRole("heading", { name: t("list.finalSettlements.title") }),
+      page.getByRole("heading", { name: t("list.finalSettlements.title") })
     ).toBeVisible()
     await expect(page.getByText(employeeName)).toBeVisible()
     await page.goto(`/organization/${org.id}/hr/settlements/${settlement.id}`)
     await expect(
-      page.getByRole("heading", { name: employeeName }),
+      page.getByRole("heading", { name: employeeName })
     ).toBeVisible()
     // A line row renders both its label and its kind label, so the
     // label text matches twice per row — scope to the row, not the text.
     await expect(
-      page.locator("li", { hasText: "Salary to date" }),
+      page.locator("li", { hasText: "Salary to date" })
     ).toBeVisible()
     await expect(
-      page.locator("li", { hasText: "Performance bonus" }),
+      page.locator("li", { hasText: "Performance bonus" })
     ).toBeVisible()
-    await expect(
-      page.locator("li", { hasText: "Loan recovery" }),
-    ).toBeVisible()
+    await expect(page.locator("li", { hasText: "Loan recovery" })).toBeVisible()
     await expect(
       page.locator(
-        `dt:has-text("${t("finalSettlement.details.statusTitle")}") + dd`,
-      ),
+        `dt:has-text("${t("finalSettlement.details.statusTitle")}") + dd`
+      )
     ).toHaveText(t("labels.finalSettlementStatuses.DRAFT"))
   })
 
@@ -1469,21 +1452,19 @@ test.describe("hr onboarding (real browser, real API, real database)", () => {
       request,
       account,
       org.id,
-      employee.id,
+      employee.id
     )
     expect(settlement.status).toBe("DRAFT")
 
     await page.goto(`/organization/${org.id}/hr/settlements/${settlement.id}`)
     await expect(
-      page.getByRole("heading", { name: employeeName }),
+      page.getByRole("heading", { name: employeeName })
     ).toBeVisible()
 
     // Terminate the employee (a separate permissioned action, R4),
     // then review through the UI dialog.
     await terminateEmployee(request, account, org.id, employee.id, "E2E leaver")
-    await page
-      .getByRole("button", { name: t("actions.review") })
-      .click()
+    await page.getByRole("button", { name: t("actions.review") }).click()
     // ConfirmDialog is a Base UI AlertDialog (role "alertdialog"), not a
     // Dialog (role "dialog"): getByRole("dialog") never matches it, so
     // the confirm click timed out (leave journey precedent, Web e2e job
@@ -1495,8 +1476,9 @@ test.describe("hr onboarding (real browser, real API, real database)", () => {
       .getByRole("button", { name: t("finalSettlement.review.submitLabel") })
       .click()
     await expect
-      .poll(async () =>
-        (await getSettlement(request, account, org.id, settlement.id)).status,
+      .poll(
+        async () =>
+          (await getSettlement(request, account, org.id, settlement.id)).status
       )
       .toBe("REVIEWED")
 
@@ -1505,7 +1487,7 @@ test.describe("hr onboarding (real browser, real API, real database)", () => {
       request,
       `${SETTLEMENTS_BASE(org.id)}/${settlement.id}/lines/${salaryLine.id}`,
       { amountMinor: "1" },
-      account.accessToken,
+      account.accessToken
     )
     expect(frozen.status).toBe(409)
     expect(frozen.code).toBe("HR_FINAL_SETTLEMENT_LINE_INVALID_STATE")
@@ -1515,7 +1497,7 @@ test.describe("hr onboarding (real browser, real API, real database)", () => {
       request,
       `${SETTLEMENTS_BASE(org.id)}/${settlement.id}/approve`,
       {},
-      account.accessToken,
+      account.accessToken
     )
     expect(selfApproval.status).toBe(403)
     expect(selfApproval.code).toBe("HR_FINAL_SETTLEMENT_FORBIDDEN")
@@ -1526,20 +1508,18 @@ test.describe("hr onboarding (real browser, real API, real database)", () => {
       request,
       `${SETTLEMENTS_BASE(org.id)}/${settlement.id}/approve`,
       {},
-      approver.accessToken,
+      approver.accessToken
     )
     expect(noteRequired.status).toBe(422)
-    expect(noteRequired.code).toBe(
-      "HR_FINAL_SETTLEMENT_APPROVAL_NOTE_REQUIRED",
-    )
+    expect(noteRequired.code).toBe("HR_FINAL_SETTLEMENT_APPROVAL_NOTE_REQUIRED")
 
     // The approver approves through the UI dialog, with the note.
     const approverPage = await pageAs(page, approver)
     await approverPage.goto(
-      `/organization/${org.id}/hr/settlements/${settlement.id}`,
+      `/organization/${org.id}/hr/settlements/${settlement.id}`
     )
     await expect(
-      approverPage.getByRole("heading", { name: employeeName }),
+      approverPage.getByRole("heading", { name: employeeName })
     ).toBeVisible()
     // The approver's sidebar carries an "Approve" menu button, so
     // the bare button locator resolves to two elements (strict-mode
@@ -1556,8 +1536,9 @@ test.describe("hr onboarding (real browser, real API, real database)", () => {
       .getByRole("button", { name: t("finalSettlement.approve.submitLabel") })
       .click()
     await expect
-      .poll(async () =>
-        (await getSettlement(request, account, org.id, settlement.id)).status,
+      .poll(
+        async () =>
+          (await getSettlement(request, account, org.id, settlement.id)).status
       )
       .toBe("APPROVED")
     await approverPage.close()
@@ -1575,7 +1556,7 @@ test.describe("hr onboarding (real browser, real API, real database)", () => {
           localStorage.setItem("i18nextLng", locale)
           localStorage.setItem("theme", "light")
         },
-        [account.accessToken, variant.locale],
+        [account.accessToken, variant.locale]
       )
       await variantPage.goto(`/organization/${org.id}/hr/settlements`)
       await expect(
@@ -1584,27 +1565,27 @@ test.describe("hr onboarding (real browser, real API, real database)", () => {
             variant.locale === "ar"
               ? tAr("list.finalSettlements.title")
               : t("list.finalSettlements.title"),
-        }),
+        })
       ).toBeVisible()
       await expect(variantPage.getByText(employeeName)).toBeVisible()
       await snap(
         variantPage,
         testInfo,
-        `onboarding-settlements-list-${variant.name}`,
+        `onboarding-settlements-list-${variant.name}`
       )
       await variantPage.goto(
-        `/organization/${org.id}/hr/settlements/${settlement.id}`,
+        `/organization/${org.id}/hr/settlements/${settlement.id}`
       )
       await expect(
-        variantPage.getByRole("heading", { name: employeeName }),
+        variantPage.getByRole("heading", { name: employeeName })
       ).toBeVisible()
       await expect(
-        variantPage.locator("li", { hasText: "Salary to date" }),
+        variantPage.locator("li", { hasText: "Salary to date" })
       ).toBeVisible()
       await snap(
         variantPage,
         testInfo,
-        `onboarding-settlement-detail-${variant.name}`,
+        `onboarding-settlement-detail-${variant.name}`
       )
       await variantPage.close()
     }
@@ -1633,12 +1614,13 @@ test.describe("hr onboarding (real browser, real API, real database)", () => {
     // (leave journey precedent). The dialog shows the server's
     // message, which is the locale string without its trailing full
     // stop, so match the shared stem instead of the full string.
-    const refusal = t(
-      "errors.HR_FINAL_SETTLEMENT_POSTING_UNAVAILABLE",
-    ).replace(/\.$/, "")
+    const refusal = t("errors.HR_FINAL_SETTLEMENT_POSTING_UNAVAILABLE").replace(
+      /\.$/,
+      ""
+    )
     await expect(postDialog.getByText(refusal)).toBeVisible()
     expect(
-      (await getSettlement(request, account, org.id, settlement.id)).status,
+      (await getSettlement(request, account, org.id, settlement.id)).status
     ).toBe("APPROVED")
 
     // An APPROVED settlement does not block switching off; the data
@@ -1648,21 +1630,14 @@ test.describe("hr onboarding (real browser, real API, real database)", () => {
       request,
       account,
       org.id,
-      false,
+      false
     )
     expect(switchedOff.status).toBe(200)
-    expect(await getModuleState(request, account, org.id)).toBe(
-      "winding_down",
-    )
-    const switchedOn = await setOnboardingModule(
-      request,
-      account,
-      org.id,
-      true,
-    )
+    expect(await getModuleState(request, account, org.id)).toBe("winding_down")
+    const switchedOn = await setOnboardingModule(request, account, org.id, true)
     expect(switchedOn.status).toBe(200)
     expect(
-      (await getSettlement(request, account, org.id, settlement.id)).status,
+      (await getSettlement(request, account, org.id, settlement.id)).status
     ).toBe("APPROVED")
   })
 
@@ -1680,7 +1655,7 @@ test.describe("hr onboarding (real browser, real API, real database)", () => {
       request,
       account,
       org.id,
-      employee.id,
+      employee.id
     )
     await createSettlementLine(request, account, org.id, settlement.id, {
       kind: "SALARY_TO_DATE",
@@ -1695,7 +1670,7 @@ test.describe("hr onboarding (real browser, real API, real database)", () => {
       request,
       account,
       org.id,
-      settlement.id,
+      settlement.id
     )
     expect(ownerDetail.totalEarningsMinor).toBe("50000")
     expect(ownerDetail.netMinor).toBe("50000")
@@ -1715,13 +1690,13 @@ test.describe("hr onboarding (real browser, real API, real database)", () => {
         // acts org-wide in these journeys.
         { resource: "hr_scope", action: "scope_all" },
       ],
-      "Settlement-viewer",
+      "Settlement-viewer"
     )
     const memberDetail = await getSettlement(
       request,
       member,
       org.id,
-      settlement.id,
+      settlement.id
     )
     expect(memberDetail.totalEarningsMinor).toBeNull()
     expect(memberDetail.totalRecoveriesMinor).toBeNull()
@@ -1739,29 +1714,104 @@ test.describe("hr onboarding (real browser, real API, real database)", () => {
     // line, and offers no review / approve / post / create actions.
     const memberPage = await pageAs(page, member)
     await memberPage.goto(
-      `/organization/${org.id}/hr/settlements/${settlement.id}`,
+      `/organization/${org.id}/hr/settlements/${settlement.id}`
     )
     await expect(
-      memberPage.getByRole("heading", { name: employeeName }),
+      memberPage.getByRole("heading", { name: employeeName })
     ).toBeVisible()
     await expect(
-      memberPage.getByText(t("finalSettlement.details.amountsMasked")),
+      memberPage.getByText(t("finalSettlement.details.amountsMasked"))
     ).toBeVisible()
     await expect(
-      memberPage.locator("li", { hasText: "Salary to date" }),
+      memberPage.locator("li", { hasText: "Salary to date" })
     ).toBeVisible()
     await expect(
-      memberPage.getByRole("button", { name: t("actions.review") }),
+      memberPage.getByRole("button", { name: t("actions.review") })
     ).toHaveCount(0)
     await expect(
-      memberPage.getByRole("button", { name: t("actions.approve") }),
+      memberPage.getByRole("button", { name: t("actions.approve") })
     ).toHaveCount(0)
     await expect(
-      memberPage.getByRole("button", { name: t("actions.post") }),
+      memberPage.getByRole("button", { name: t("actions.post") })
     ).toHaveCount(0)
     await expect(
-      memberPage.getByRole("button", { name: t("actions.create") }),
+      memberPage.getByRole("button", { name: t("actions.create") })
     ).toHaveCount(0)
     await memberPage.close()
   })
 })
+
+// #1176: a failed submit shows the module's own copy, so the Arabic UI shows
+// Arabic. The variant submits the form untouched, which is how a user meets
+// these messages: before #1176 those fields answered with zod's English
+// defaults.
+const validationVariants = [
+  {
+    name: "en-light-desktop",
+    locale: "en",
+    theme: "light",
+    viewport: { width: 1280, height: 720 },
+  },
+  {
+    name: "ar-rtl-light-desktop",
+    locale: "ar",
+    theme: "light",
+    viewport: { width: 1280, height: 720 },
+  },
+  {
+    name: "ar-rtl-dark-mobile",
+    locale: "ar",
+    theme: "dark",
+    viewport: { width: 390, height: 844 },
+  },
+] as const
+
+for (const v of validationVariants) {
+  const localeCopy = copyLocale("onboarding", v.locale)
+
+  test.describe(`hr onboarding validation, ${v.name}`, () => {
+    test("an empty form shows the localized messages", async ({
+      signedInPage: page,
+      account,
+      request,
+    }, testInfo) => {
+      const org = await createOrganization(request, account)
+      await enableHrModulesForE2E(org.id)
+
+      const variantPage = await page.context().newPage()
+      await variantPage.setViewportSize(v.viewport)
+      await variantPage.addInitScript(
+        ([token, locale, theme]) => {
+          localStorage.setItem("accessToken", token)
+          localStorage.setItem("i18nextLng", locale)
+          localStorage.setItem("theme", theme)
+        },
+        [account.accessToken, v.locale, v.theme]
+      )
+
+      await variantPage.goto(`/organization/${org.id}/hr/checklists`)
+      const createButton = variantPage.getByRole("button", {
+        name: localeCopy("actions.create"),
+      })
+      await expect(createButton).toBeVisible()
+      await createButton.click()
+
+      const dialog = variantPage.getByRole("dialog")
+      await expect(dialog).toBeVisible()
+      await dialog
+        .getByRole("button", {
+          name: localeCopy("checklistInstance.create.submitLabel"),
+        })
+        .click()
+
+      await expect(
+        dialog.getByText(localeCopy("validation.templateRequired"))
+      ).toBeVisible()
+      await expect(
+        dialog.getByText(localeCopy("validation.employeeRequired"))
+      ).toBeVisible()
+      await snap(variantPage, testInfo, `hr-onboarding-validation-${v.name}`)
+      await variantPage.close()
+    })
+  })
+}
