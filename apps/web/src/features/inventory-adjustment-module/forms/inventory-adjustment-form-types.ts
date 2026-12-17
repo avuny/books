@@ -39,6 +39,8 @@ export type InventoryAdjustmentFormCopy = {
     systemQuantity: string
     systemQuantityLocationTotal: string
     batchRequired: string
+    batchEmpty: string
+    directionMismatch: string
     difference: string
     notes: FieldCopy
   }
