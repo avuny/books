@@ -16,6 +16,7 @@ import {
 } from "@avuny/contracts/item-category"
 import { lengthBetween, pk, timestamps } from "../_helpers.js"
 import { orgRef } from "../organization/organizations.js"
+import { taxClasses } from "../tax/tax-config.js"
 
 /**
  * ITEM_CATEGORIES: a per-organization category tree (adjacency list: parent_id).
@@ -55,6 +56,12 @@ export const itemCategories = pgTable(
         name: text("name").notNull(),
         description: text("description"),
         isActive: boolean("is_active").notNull().default(true),
+        /**
+         * The category's tax class (#1396): the second step of the classification precedence, used when the
+         * item itself declares none. Subcategories are not walked - a class is read from the item's own
+         * category, so a parent's class does not silently apply to a child's items.
+         */
+        taxClassId: uuid("tax_class_id"),
         ...timestamps(),
     },
     (t) => [
@@ -63,6 +70,11 @@ export const itemCategories = pgTable(
             name: "fk_item_category_parent",
             columns: [t.orgId, t.parentId],
             foreignColumns: [t.orgId, t.id],
+        }).onDelete("restrict"),
+        foreignKey({
+            name: "fk_item_category_tax_class",
+            columns: [t.orgId, t.taxClassId],
+            foreignColumns: [taxClasses.orgId, taxClasses.id],
         }).onDelete("restrict"),
         uniqueIndex("ux_item_category_root_name")
             .on(t.orgId, sql`lower(${t.name})`)

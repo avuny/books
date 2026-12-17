@@ -19,7 +19,7 @@ import { createInventoryReservation } from "../inventory-reservation/index.js"
 import { assertActiveRole } from "../party/index.js"
 import { getPaymentTermService } from "../payment-term/index.js"
 import { taxPortAdapter } from "../tax/tax-port.adapter.js"
-import { resolveDocumentTax } from "../tax/document-tax.js"
+import { resolveDocumentTax, resolveLinesTax } from "../tax/document-tax.js"
 import { permissionChecker } from "../role/index.js"
 import { createSalesOrderRepository } from "./sales-order.repository.js"
 import { createSalesOrderService, type SalesOrderService } from "./sales-order.service.js"
@@ -290,6 +290,8 @@ export function getSalesOrderService(): SalesOrderService {
     tax: taxPortAdapter("SALES_ORDER"),
     taxClassification: {
       resolve: (orgId, taxDate) => resolveDocumentTax(db, orgId, taxDate, "SALES_ORDER"),
+      resolveLines: (orgId, taxDate, itemIds) =>
+        resolveLinesTax(db, orgId, taxDate, "SALES_ORDER", itemIds),
     },
     quota: {
       consume: (tx, input) =>
