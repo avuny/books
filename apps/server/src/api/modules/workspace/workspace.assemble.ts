@@ -1,6 +1,7 @@
 import {
   APP_MODES,
   APP_MODULE_CATALOG,
+  GLOBAL_DESTINATIONS,
   APP_WIDGET_CATALOG,
   DASHBOARD_WIDGETS,
   MODULE_LIST,
@@ -31,7 +32,10 @@ export interface AssignmentRow {
   applicationKey: string
   applicationLabelEn: string
   applicationLabelAr: string
+  applicationIcon?: string
   versionId: string
+  versionNumber?: number | null
+  catalogSnapshotVersion?: string | null
   isPrimary: boolean
 }
 
@@ -41,6 +45,8 @@ export interface ModeRow {
   modeId: string
   labelEn: string
   labelAr: string
+  icon?: string
+  layout?: string
   isDefault: boolean
   sortOrder: number
 }
@@ -51,6 +57,7 @@ export interface SectionRow {
   key: string
   labelEn: string
   labelAr: string
+  icon?: string
   sortOrder: number
 }
 
@@ -189,6 +196,7 @@ export function assembleAssignedApplications(
           .map((section) => ({
             key: section.key,
             label: label(section.labelEn, section.labelAr),
+            icon: section.icon ?? "",
             destinations: (modulesBySection.get(section.id) ?? [])
               .sort(bySortOrder)
               .map((row) => {
@@ -216,6 +224,7 @@ export function assembleAssignedApplications(
                 return {
                   key: row.moduleKey,
                   label: entry ? label(entry.label.en, entry.label.ar) : row.moduleKey,
+                  icon: entry?.icon ?? "",
                   route: entry?.route ?? "",
                   permissionKeys: [...(entry?.permissionKeys ?? [])],
                   catalogReady,
@@ -274,10 +283,16 @@ export function assembleAssignedApplications(
         return {
           modeId: mode.modeId,
           label: label(mode.labelEn, mode.labelAr),
-          // The catalog layout (#622 slice 4): a POS-layout mode must never be a fallback
-          // landing place. An admin-composed mode the catalog does not know carries no layout;
-          // the resolver still treats the well-known `pos` id as a register by identity.
-          layout: APP_MODES.find((entry) => entry.id === mode.modeId)?.layout,
+          icon: mode.icon ?? "",
+          // The stored layout as the version configures it (#736), falling back to the catalog
+          // layout (#622 slice 4) so a POS-layout mode is never a fallback landing place even
+          // when the stored row names no layout. An admin-composed mode the catalog does not
+          // know carries no layout; the resolver still treats the well-known `pos` id as a
+          // register by identity and defaults the response layout to `standard`.
+          layout:
+            mode.layout === "pos" || mode.layout === "standard"
+              ? mode.layout
+              : APP_MODES.find((entry) => entry.id === mode.modeId)?.layout,
           isDefault: mode.isDefault,
           sortOrder: mode.sortOrder,
           sections,
@@ -289,9 +304,35 @@ export function assembleAssignedApplications(
 
     return {
       applicationKey: assignment.applicationKey,
+      label: label(assignment.applicationLabelEn, assignment.applicationLabelAr),
+      icon: assignment.applicationIcon ?? "",
       versionId: assignment.versionId,
+      versionNumber: assignment.versionNumber ?? null,
+      catalogSnapshotVersion: assignment.catalogSnapshotVersion ?? null,
       isPrimary: assignment.isPrimary,
       modes,
     }
   })
+}
+
+/**
+ * Global destinations are code-owned core product (overview, settings, ...), not composed by any
+ * application version: readiness is per platform and the permission check in the resolver is the
+ * only member gate, mirroring the navigation resolver.
+ */
+export function assembleGlobalDestinations(input: {
+  lang: "en" | "ar"
+  platform?: "web" | "mobile"
+}) {
+  return GLOBAL_DESTINATIONS.filter((global) => global.ready[input.platform ?? "web"]).map(
+    (global) => ({
+      key: global.id,
+      label: input.lang === "ar" ? global.label.ar : global.label.en,
+      icon: global.icon,
+      route: global.route,
+      permissionKeys: [...global.permissionKeys],
+      catalogReady: true,
+      entitled: true,
+    })
+  )
 }

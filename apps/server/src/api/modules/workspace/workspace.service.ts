@@ -14,7 +14,7 @@ import {
   createWorkspaceRepository,
   type WorkspaceRepository,
 } from "./workspace.repository.js"
-import { assembleAssignedApplications } from "./workspace.assemble.js"
+import { assembleAssignedApplications, assembleGlobalDestinations } from "./workspace.assemble.js"
 
 // ---------- Ports ----------
 
@@ -172,11 +172,16 @@ export function createWorkspaceService(deps: WorkspaceServiceDeps = {}) {
         }
       }
 
+    const globals = assembleGlobalDestinations({ lang, platform: platform ?? "web" })
+    for (const global of globals)
+      for (const key of global.permissionKeys) needed.set(key, { entry: key, key })
+
     const granted = session.allowed([...needed.values()])
 
     const response = resolveModeWorkspace({
       orgId,
       applications,
+      globals,
       requestedModeId,
       version: snapshot.version,
       hasPermission: (key) => granted.get(key) ?? false,
