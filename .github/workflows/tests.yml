@@ -37,6 +37,7 @@ concurrency:
 
 permissions:
   contents: read
+  packages: read
 
 env:
   TURBO_TELEMETRY_DISABLED: "1"
@@ -421,6 +422,12 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
 
+      # The test images come from our own registry namespace, and the pull is authenticated with
+      # this workflow's token so the quota is ours rather than a public pool shared with the
+      # internet (#1751). Without this the suite dies in `compose up` before a test runs.
+      - name: Log in to the container registry
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
       - name: Start the test database
         run: docker compose -f apps/server/docker-compose.test.yml up -d --wait
 
@@ -553,6 +560,12 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
 
+      # The test images come from our own registry namespace, and the pull is authenticated with
+      # this workflow's token so the quota is ours rather than a public pool shared with the
+      # internet (#1751). Without this the suite dies in `compose up` before a test runs.
+      - name: Log in to the container registry
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
       - name: Start the test database
         run: docker compose -f apps/server/docker-compose.test.yml up -d --wait
 
@@ -619,6 +632,12 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+
+      # The test images come from our own registry namespace, and the pull is authenticated with
+      # this workflow's token so the quota is ours rather than a public pool shared with the
+      # internet (#1751). Without this the suite dies in `compose up` before a test runs.
+      - name: Log in to the container registry
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
 
       - name: Start the test database
         run: docker compose -f apps/server/docker-compose.test.yml up -d --wait
