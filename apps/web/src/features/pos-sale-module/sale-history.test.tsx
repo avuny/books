@@ -66,21 +66,23 @@ describe("SaleHistory finish action", () => {
 // #1677: the register could cancel a sale through the API and had no control for it. What the row offers is the
 // whole defect, so these read the rendered buttons rather than the handler.
 describe("SaleHistory cancel action", () => {
-  const cancelLabel = translate("ui.history.cancel")
+  // The button's own text, not the word: the Cancelled badge on another row contains "Cancel" too, and a test
+  // that counts substrings passes or fails for the wrong reason.
+  const cancelButton = `>${translate("ui.history.cancel")}<`
 
   beforeEach(() => {
     state.canCreate = false
   })
 
   it("does not offer Cancel to a cashier who cannot create sales orders", () => {
-    expect(render()).not.toContain(cancelLabel)
+    expect(render()).not.toContain(cancelButton)
   })
 
   it("offers Cancel on the unfinished row, once, when the cashier can create sales orders", () => {
     state.canCreate = true
     const html = render()
     // The PROCESSING row is the only cancellable one: the completed and cancelled rows must not offer it.
-    expect(html.split(cancelLabel).length - 1).toBe(1)
+    expect(html.split(cancelButton).length - 1).toBe(1)
   })
 
   it("shows a cancelled sale as Cancelled and offers it nothing", () => {
