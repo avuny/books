@@ -2,9 +2,9 @@
  * Online API client. Same Hono OpenAPI contract as web.
  * Web generates its client with Orval into apps/web/src/api (not
  * committed — see the survey in docs/modules/mobile/SPEC.md).
- * Mobile uses the same OpenAPI document: run
- * `pnpm --filter @avuny/books-mobile openapi:generate`
- * (scripts/generate-openapi-client.ts) to regenerate this client.
+ * Mobile uses the same OpenAPI document, but generates nothing from it yet: this client is
+ * hand-written, and `scripts/generate-openapi-client.ts` is a scaffold that throws on purpose
+ * until Phase 1 (docs/modules/mobile/IMPLEMENTATION-PLAN.md).
  * Offline reads do NOT go through here — they read SQLite.
  *
  * EXPO_PUBLIC_API_URL must include the `/api` prefix
