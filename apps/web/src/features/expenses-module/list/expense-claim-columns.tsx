@@ -6,6 +6,7 @@ import {
 } from "@workspace/ui/blocks/data-table"
 
 import { ExpenseStatusBadge } from "../components/index.js"
+import { formatClaimEmployeeName } from "../lib/claim-employee-name.js"
 import type { ExpenseClaimDto, ExpenseClaimStatus } from "../types.js"
 
 export type ExpenseClaimColumnsCopy = {
@@ -49,8 +50,11 @@ export function createExpenseClaimColumns({
       enableSorting: false,
       cell: ({ row }) => (
         <div className="font-medium text-foreground">
-          {copy.getEmployeeName(row.original.employeeId) ??
-            copy.unknownEmployee}
+          {formatClaimEmployeeName(
+            row.original.employeeId,
+            copy.getEmployeeName,
+            copy.unknownEmployee
+          )}
         </div>
       ),
     },
@@ -113,7 +117,11 @@ export function createExpenseClaimColumns({
       headerLabel: copy.actions,
       triggerLabel: (claim) =>
         copy.actionsFor(
-          copy.getEmployeeName(claim.employeeId) ?? claim.employeeId,
+          formatClaimEmployeeName(
+            claim.employeeId,
+            copy.getEmployeeName,
+            copy.unknownEmployee
+          )
         ),
       getActions,
     }),
