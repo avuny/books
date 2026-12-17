@@ -53,7 +53,7 @@ export const advancePosSaleRoute = ({
       409: jsonError("Conflict", [
         Code.POS_SALE_IDEMPOTENCY_CONFLICT,
         Code.POS_SALE_IN_PROGRESS,
-        Code.POS_SALE_NOT_CANCELLABLE,
+        Code.POS_SALE_ALREADY_CANCELLED,
       ]),
       422: jsonError("The sale could not be made and was reversed", [
         Code.POS_SALE_COMPENSATED,
@@ -84,7 +84,11 @@ export const advancePosSaleRoute = ({
       case "CANCELLED":
         // A cancelled sale had its documents reversed, so there is no step left to run and nothing may post on it.
         return c.json(
-          body(Code.POS_SALE_NOT_CANCELLABLE, "This sale was cancelled and cannot continue", out.sale),
+          body(
+            Code.POS_SALE_ALREADY_CANCELLED,
+            "This sale was cancelled, so it cannot be continued. Start a new sale.",
+            out.sale
+          ),
           409
         ) as never
       case "RETRYABLE":
