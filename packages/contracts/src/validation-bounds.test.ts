@@ -34,6 +34,8 @@ import en_leave from "./leave/locales/en.json" with { type: "json" }
 import ar_leave from "./leave/locales/ar.json" with { type: "json" }
 import en_opportunity from "./opportunity/locales/en.json" with { type: "json" }
 import ar_opportunity from "./opportunity/locales/ar.json" with { type: "json" }
+import en_selfService from "./self-service/locales/en.json" with { type: "json" }
+import ar_selfService from "./self-service/locales/ar.json" with { type: "json" }
 import * as activityConstants from "./activity/constants.js"
 import * as attendanceConstants from "./attendance/constants.js"
 import * as campaignConstants from "./campaign/constants.js"
@@ -134,6 +136,16 @@ const MODULES: ModuleBounds[] = [
       { key: "codeTooLong", values: [leaveConstants.LEAVE_TYPE_CODE_MAX_LENGTH] },
       { key: "nameRequired", values: [leaveConstants.LEAVE_NAME_MIN_LENGTH] },
       { key: "nameTooLong", values: [leaveConstants.LEAVE_NAME_MAX_LENGTH] },
+      { key: "reasonRequired", values: [leaveConstants.LEAVE_REASON_MIN_LENGTH] },
+      { key: "reasonTooLong", values: [leaveConstants.LEAVE_REASON_MAX_LENGTH] },
+    ],
+  },
+  {
+    // The self-service leave form restates the leave module's reason bounds.
+    name: "self-service",
+    en: en_selfService as Record<string, unknown>,
+    ar: ar_selfService as Record<string, unknown>,
+    bounds: [
       { key: "reasonRequired", values: [leaveConstants.LEAVE_REASON_MIN_LENGTH] },
       { key: "reasonTooLong", values: [leaveConstants.LEAVE_REASON_MAX_LENGTH] },
     ],

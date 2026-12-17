@@ -1365,3 +1365,92 @@ test.describe("hr self-service (real browser, real API, real database)", () => {
     }
   })
 })
+
+// #1176: a failed submit on the /me leave-request form shows the
+// validation messages in the variant's language (expected strings come
+// from the self-service locale files, so Arabic variants assert the
+// Arabic strings themselves after a real validation failure). Variants
+// mirror the layout variants above.
+const VALIDATION_BOOT = { timeout: 30_000 }
+
+const validationVariants = [
+  {
+    name: "narrow",
+    locale: "en",
+    theme: "light",
+    viewport: { width: 390, height: 844 },
+  },
+  {
+    name: "arabic-rtl",
+    locale: "ar",
+    theme: "light",
+    viewport: { width: 1280, height: 720 },
+  },
+  {
+    name: "dark",
+    locale: "en",
+    theme: "dark",
+    viewport: { width: 1280, height: 720 },
+  },
+  {
+    name: "arabic-rtl-mobile-dark",
+    locale: "ar",
+    theme: "dark",
+    viewport: { width: 390, height: 844 },
+  },
+] as const
+
+for (const v of validationVariants) {
+  const localeCopy = copyLocale("self-service", v.locale)
+
+  test.describe(`hr self-service validation, ${v.name}`, () => {
+    test("leave request ending before it starts shows the localized validation messages", async ({
+      signedInPage: page,
+      account,
+      request,
+    }, testInfo) => {
+      const { org, member } = await arrangeLinkedMember(request, account, page)
+
+      const variantPage = await page.context().newPage()
+      await variantPage.setViewportSize(v.viewport)
+      await variantPage.addInitScript(
+        ([token, locale, theme]) => {
+          localStorage.setItem("accessToken", token)
+          localStorage.setItem("i18nextLng", locale)
+          localStorage.setItem("theme", theme)
+        },
+        [member.accessToken, v.locale, v.theme]
+      )
+      await variantPage.goto(`/organization/${org.id}/hr/me`)
+      await expect(
+        variantPage.getByRole("heading", { name: localeCopy("page.title") })
+      ).toBeVisible(VALIDATION_BOOT)
+      await variantPage
+        .getByRole("button", { name: localeCopy("leaveForm.title") })
+        .click()
+
+      const dialog = variantPage.getByRole("dialog")
+      await expect(dialog).toBeVisible(VALIDATION_BOOT)
+      // End before start, and the reason stays blank, so a failed submit
+      // must surface both localized messages.
+      await dialog
+        .getByLabel(localeCopy("leaveForm.fields.startDate.label"))
+        .fill("2026-12-08")
+      await dialog
+        .getByLabel(localeCopy("leaveForm.fields.endDate.label"))
+        .fill("2026-12-07")
+      await dialog
+        .getByRole("button", { name: localeCopy("leaveForm.submitLabel") })
+        .click()
+
+      await expect(
+        dialog.getByText(localeCopy("validation.endDateBeforeStartDate"))
+      ).toBeVisible(VALIDATION_BOOT)
+      await expect(
+        dialog.getByText(localeCopy("validation.reasonRequired")).first()
+      ).toBeVisible(VALIDATION_BOOT)
+      await snap(variantPage, testInfo, `hr-self-service-validation-${v.name}`)
+      await variantPage.close()
+    })
+  })
+}
