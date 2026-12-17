@@ -255,7 +255,10 @@ describe("pos-sale engine", () => {
     const first = await e.run("o", "key-cancel-1", H, 1)
     expect(first.kind).toBe("PROGRESS")
     expect(calls).toEqual(["order"])
-    expect(await s.markCancelled("o", (first as { sale: PosSaleRecord }).sale.id)).toBe(true)
+    // The cashier cancels: the cancel takes the lease first and writes the status with the token it took (#1672).
+    const cancelToken = await s.claimLease("o", (first as { sale: PosSaleRecord }).sale.id)
+    expect(cancelToken).toBeTruthy()
+    expect(await s.markCancelled("o", (first as { sale: PosSaleRecord }).sale.id, cancelToken!)).toBe(true)
 
     // The client's retry, and a fresh request on the same key, both stop at the cancellation: no invoice, no
     // payment, and the status the cashier was shown is the status that survives.
