@@ -54,18 +54,15 @@
   "scripts": {
     "android": "node ./scripts/doctor.mjs && expo run:android",
     "build": "expo export --platform ios --platform android",
-    "codegen": "pnpm --filter @avuny/books-mobile openapi:generate",
     "db:generate": "drizzle-kit generate",
     "dev": "node ./scripts/doctor.mjs --no-android && expo start --dev-client",
     "dev:go": "expo start",
     "doctor": "node ./scripts/doctor.mjs",
     "ios": "expo run:ios",
     "lint": "eslint .",
-    "openapi:generate": "tsx ./scripts/generate-openapi-client.ts",
     "sync:types": "tsx ./scripts/sync-types.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },
   "version": "0.1.0"
 }
-
