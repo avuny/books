@@ -26,16 +26,15 @@ test.describe("quick sale: cancel from the register", () => {
     const seeded = await seedAbandonedPosSale(request, account, org.id)
 
     // The sale is PROCESSING with its order posted, and no invoice or payment behind it yet.
-    const before = await call<{ items: { id: string; status: string; salesOrderId: string | null }[] }>(
+    const before = await call<{ items: { id: string; status: string }[] }>(
       request,
       account,
       "GET",
       `/posSale/organizations/${org.id}/pos-sales`
     )
-    const processing = before.items.find((s) => s.id === seeded.saleId)
-    expect(processing?.status).toBe("PROCESSING")
-    const orderId = processing!.salesOrderId
-    expect(orderId).toBeTruthy()
+    expect(before.items.find((s) => s.id === seeded.saleId)?.status).toBe("PROCESSING")
+    // The order the seed's one advance posted; the list endpoint does not carry it.
+    const orderId = seeded.salesOrderId
 
     await page.goto(`/organization/${org.id}/pos-sales`)
     const row = page.getByRole("row").filter({ hasText: t("ui.status.PROCESSING") })
