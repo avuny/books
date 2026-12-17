@@ -1,5 +1,13 @@
 > **Canonical follow-up (2026-12-04):** This file preserves the original standalone quick-sale proposal and its phase notes. The backend pos-sale workflow is now present in the repository. Use [docs/modules/pos/SPEC.md](../pos/SPEC.md), [PROGRESS.md](../pos/PROGRESS.md), [IMPLEMENTATION-PLAN.md](../pos/IMPLEMENTATION-PLAN.md) and [TEST-PLAN.md](../pos/TEST-PLAN.md) as the current specification for cashier UX, register/shift, branch, payment and remaining gaps. The unchecked QS-1 to QS-5 checklist below is historical and must not be read as evidence that the current pos-sale backend is absent. No new POS implementation is implied by this notice.
 
+## The two-line ceiling, and where it came from (2026-12-17)
+
+A quick sale completed only for baskets of one or two lines until #1574 landed, and that ceiling was measured rather than guessed (#1573). A Worker invocation is limited to 50 subrequests, and the order step of the quick-sale flow was costing about **6 subrequests per line**: 42 at one line, 66 at five, with delivery growing about 2 per line and the invoice and payment steps flat in that range. The third line is where the flow stopped fitting.
+
+Where it came from: `buildLines` in the sales-order service resolved the stock location and the item unit **per line**, each its own round trip, and the confirm path did per-line work of its own. #1574 resolves locations and item units for the whole document in one call per port, so that growth is gone; the per-line cost that remains is the confirm path, which is tracked in #1573.
+
+The batching is pinned by a unit test at a 20-line basket: one call per port regardless of line count. The production-shaped 20-line measurement the issue asks for runs in the integration harness with `DB_TIMING_LOG=1`, not in the unit suite.
+
 # Standalone quick sale: progress
 
 Spec of record: [`docs/proposals/standalone-sales-receipt.md`](../../proposals/standalone-sales-receipt.md) (decisions D-4 to D-8 recorded there, answers in `docs/decisions/DECISIONS-ANSWERS-2026-12-01.md`). Owner: Bot-001.
