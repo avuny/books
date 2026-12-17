@@ -4,7 +4,7 @@ import { neon, neonConfig, Pool } from "@neondatabase/serverless"
 import type { PgDatabase, PgTransaction } from "drizzle-orm/pg-core"
 import * as schema from "./schema/index.js"
 import { dbTimingEnabled, timed } from "./timing.js"
-import { withBoundedFetch, withOneConnectionRetry } from "./connection-retry.js"
+import { withBoundedFetch } from "./connection-retry.js"
 
 /**
  * Database type backed by Neon's HTTP driver.
@@ -128,19 +128,7 @@ export const createDbClient = (connectionString: string): Database => {
     : boundedFetch
 
   const sql = neon(connectionString)
-  // One retry, and only for a connection-level failure raised before the statement ran.
-  //
-  // The Neon client is a tagged-template function, not an object with a `.query` method: drizzle does
-  // `client.query ?? client`, so the function itself is the query path and the retry wraps the call.
-  // Its other members (`transaction`, used for batches) are carried across untouched - a batch is
-  // deliberately not retried, because a batch replayed after a lost response can duplicate writes.
-  const retryingSql = Object.assign(
-    withOneConnectionRetry((...args: unknown[]) =>
-      (sql as unknown as (...call: unknown[]) => Promise<unknown>)(...args)
-    ),
-    sql
-  ) as unknown as typeof sql
-  const db = drizzle(retryingSql, { schema }) as unknown as Database
+  const db = drizzle(sql, { schema }) as unknown as Database
 
   // drizzle-orm/neon-http has no transactions (HTTP queries are stateless).
   // Production: run db.transaction on a real WebSocket connection so a failure
