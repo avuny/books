@@ -89,6 +89,8 @@ describe("modeSwitcherState (#622 slice 1)", () => {
     const pos = {
       modeId: "pos",
       label: "Point of sale",
+      icon: "box",
+      layout: "standard",
       applicationKey: "general-business",
       versionId: "v1",
       isDefault: true,

@@ -159,6 +159,8 @@ describe("modeSidebarState (#622 slice 2)", () => {
     const pos = {
       modeId: "pos",
       label: "Point of sale",
+      icon: "box",
+      layout: "standard",
       applicationKey: "general-business",
       versionId: "v1",
       isDefault: true,
@@ -166,6 +168,7 @@ describe("modeSidebarState (#622 slice 2)", () => {
         {
           key: "sell",
           label: "Sell",
+          icon: "box",
           destinations: [destination("pos.terminal", "/pos-sales/new")],
         },
       ],
