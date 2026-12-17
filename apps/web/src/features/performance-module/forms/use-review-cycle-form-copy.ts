@@ -20,7 +20,10 @@ export function useReviewCycleFormCopy(
   const { t } = useTranslation("performance")
   const { getReviewCycleStatusLabel } = usePerformanceLabels()
   const base = {
-    validation: { dateFormat: t("validation.dateFormat") },
+    validation: {
+      dateFormat: t("validation.dateFormat"),
+      nameRequired: t("validation.nameRequired"),
+    },
     title: t(`reviewCycle.${mode}.title`),
     description: t(`reviewCycle.${mode}.description`),
     name: {

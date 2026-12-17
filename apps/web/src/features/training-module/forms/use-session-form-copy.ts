@@ -21,6 +21,7 @@ export function useSessionFormCopy(
   const { getSessionStatusLabel } = useTrainingLabels()
   const base = {
     validation: {
+      courseRequired: t("validation.courseRequired"),
       dateTimeRequired: t("validation.dateTimeRequired"),
       endAfterStart: t("validation.endAfterStart"),
     },

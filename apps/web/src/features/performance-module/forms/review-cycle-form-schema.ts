@@ -19,6 +19,7 @@ import type {
  */
 export type ReviewCycleFormValidation = {
   dateFormat: string
+  nameRequired: string
 }
 
 const isoDate = (validation: ReviewCycleFormValidation) =>
@@ -37,7 +38,7 @@ export function createReviewCycleFormSchema(
     name: z
       .string()
       .trim()
-      .min(REVIEW_CYCLE_NAME_MIN_LENGTH)
+      .min(REVIEW_CYCLE_NAME_MIN_LENGTH, validation.nameRequired)
       .max(REVIEW_CYCLE_NAME_MAX_LENGTH),
     periodStart: IsoDateSchema,
     periodEnd: IsoDateSchema,

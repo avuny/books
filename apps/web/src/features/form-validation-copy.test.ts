@@ -14,15 +14,36 @@ import { fileURLToPath } from "node:url"
 
 import { describe, expect, it } from "vitest"
 
-import { createCertificationFormSchema } from "./training-module/forms/certification-form-schema.js"
-import { createCourseFormSchema } from "./training-module/forms/course-form-schema.js"
+import {
+  createCertificationFormSchema,
+  getCreateCertificationDefaults,
+} from "./training-module/forms/certification-form-schema.js"
+import {
+  createCourseFormSchema,
+  getCreateCourseDefaults,
+} from "./training-module/forms/course-form-schema.js"
 import { createUpdateEnrollmentFormSchema } from "./training-module/forms/enrollment-form-schema.js"
-import { createSessionFormSchema } from "./training-module/forms/session-form-schema.js"
-import { createGoalFormSchema } from "./performance-module/forms/goal-form-schema.js"
-import { createReviewCycleFormSchema } from "./performance-module/forms/review-cycle-form-schema.js"
+import {
+  createSessionFormSchema,
+  getCreateSessionDefaults,
+} from "./training-module/forms/session-form-schema.js"
+import {
+  createGoalFormSchema,
+  getCreateGoalDefaults,
+} from "./performance-module/forms/goal-form-schema.js"
+import {
+  createReviewCycleFormSchema,
+  getCreateReviewCycleDefaults,
+} from "./performance-module/forms/review-cycle-form-schema.js"
 import { createReviewTemplateFormSchema } from "./performance-module/forms/review-template-form-schema.js"
-import { createChecklistInstanceFormSchema } from "./onboarding-module/forms/checklist-instance-form-schema.js"
-import { createFinalSettlementLineFormSchema } from "./onboarding-module/forms/final-settlement-line-form-schema.js"
+import {
+  createChecklistInstanceFormSchema,
+  getCreateChecklistInstanceDefaults,
+} from "./onboarding-module/forms/checklist-instance-form-schema.js"
+import {
+  createFinalSettlementLineFormSchema,
+  getCreateFinalSettlementLineDefaults,
+} from "./onboarding-module/forms/final-settlement-line-form-schema.js"
 import { createOpportunityFormSchema } from "./opportunity-module/forms/opportunity-form-schema.js"
 import { createAdjustLeaveBalanceFormSchema } from "./leave-module/forms/adjust-leave-balance-form-schema.js"
 
@@ -207,7 +228,12 @@ describe("the locale files carry the copy both forms use (#1176)", () => {
 
   const expected: Record<string, string[]> = {
     training: [
+      "codeRequired",
       "courseOrName",
+      "courseRequired",
+      "employeeRequired",
+      "nameRequired",
+      "sessionRequired",
       "dateFormat",
       "dateTimeRequired",
       "endAfterStart",
@@ -216,8 +242,23 @@ describe("the locale files carry the copy both forms use (#1176)", () => {
       "monthsWholeNumber",
       "resultOnlyWhenAttended",
     ],
-    performance: ["dateFormat", "ratingScaleMaxAboveMin"],
-    onboarding: ["amountIntegerMinorUnits", "dateFormat"],
+    performance: [
+      "dateFormat",
+      "employeeRequired",
+      "nameRequired",
+      "ratingLabelRequired",
+      "ratingScaleMaxAboveMin",
+      "sectionKeyRequired",
+      "sectionTitleRequired",
+      "titleRequired",
+    ],
+    onboarding: [
+      "amountIntegerMinorUnits",
+      "dateFormat",
+      "employeeRequired",
+      "labelRequired",
+      "templateRequired",
+    ],
   }
 
   for (const [module, keys] of Object.entries(expected)) {

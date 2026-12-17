@@ -21,6 +21,7 @@ export type CertificationFormValidation = {
   dateFormat: string
   courseOrName: string
   expiryBeforeIssue: string
+  employeeRequired: string
 }
 
 /**
@@ -66,7 +67,7 @@ export function createCertificationFormSchema(
 ) {
   return z
     .object({
-      employeeId: z.string().uuid(),
+      employeeId: z.string().uuid(validation.employeeRequired),
       courseId: courseIdSchema,
       ...certificationFields(validation),
     })

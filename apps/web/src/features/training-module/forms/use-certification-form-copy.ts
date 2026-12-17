@@ -11,6 +11,7 @@ export function useCertificationFormCopy(
       dateFormat: t("validation.dateFormat"),
       courseOrName: t("validation.courseOrName"),
       expiryBeforeIssue: t("validation.expiryBeforeIssue"),
+      employeeRequired: t("validation.employeeRequired"),
     },
     title: t(`certification.${mode}.title`),
     description: t(`certification.${mode}.description`),

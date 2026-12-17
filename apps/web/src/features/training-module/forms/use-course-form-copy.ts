@@ -22,7 +22,9 @@ export function useCourseFormCopy(
   const base = {
     validation: {
       monthsWholeNumber: t("validation.monthsWholeNumber"),
+      codeRequired: t("validation.codeRequired"),
       monthsOutOfRange: t("validation.monthsOutOfRange"),
+      nameRequired: t("validation.nameRequired"),
     },
     title: t(`course.${mode}.title`),
     description: t(`course.${mode}.description`),

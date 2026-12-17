@@ -36,6 +36,11 @@ export function useEnrollmentFormCopy(
       label: t("fields.notes.label"),
       placeholder: t("fields.notes.placeholder"),
     },
+    validation: {
+      employeeRequired: t("validation.employeeRequired"),
+      resultOnlyWhenAttended: t("validation.resultOnlyWhenAttended"),
+      sessionRequired: t("validation.sessionRequired"),
+    },
     submit: t(`enrollment.${mode}.submitLabel`),
     submitting: t(`enrollment.${mode}.submittingLabel`),
   }
@@ -57,9 +62,6 @@ export function useEnrollmentFormCopy(
         value,
         label: getEnrollmentResultLabel(value),
       })),
-      validation: {
-        resultOnlyWhenAttended: t("validation.resultOnlyWhenAttended"),
-      },
     }
   }
   return base

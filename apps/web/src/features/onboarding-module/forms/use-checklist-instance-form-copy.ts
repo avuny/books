@@ -17,7 +17,11 @@ export function useChecklistInstanceFormCopy(
   const { t } = useTranslation("onboarding")
   if (mode === "update") {
     return {
-      validation: { dateFormat: t("validation.dateFormat") },
+      validation: {
+        dateFormat: t("validation.dateFormat"),
+        employeeRequired: t("validation.employeeRequired"),
+        templateRequired: t("validation.templateRequired"),
+      },
       title: t("checklistInstance.update.title"),
       description: t("checklistInstance.update.description"),
       dueDate: {
@@ -33,7 +37,11 @@ export function useChecklistInstanceFormCopy(
     }
   }
   return {
-    validation: { dateFormat: t("validation.dateFormat") },
+    validation: {
+      dateFormat: t("validation.dateFormat"),
+      employeeRequired: t("validation.employeeRequired"),
+      templateRequired: t("validation.templateRequired"),
+    },
     title: t("checklistInstance.create.title"),
     description: t("checklistInstance.create.description"),
     template: {

@@ -14,6 +14,8 @@ import type {
  */
 export type ChecklistInstanceFormValidation = {
   dateFormat: string
+  employeeRequired: string
+  templateRequired: string
 }
 
 const isoDate = (validation: ChecklistInstanceFormValidation) =>
@@ -24,8 +26,8 @@ export function createChecklistInstanceFormSchema(
 ) {
   const IsoDateSchema = isoDate(validation)
   return z.object({
-    templateId: z.string().uuid(),
-    employeeId: z.string().uuid(),
+    templateId: z.string().uuid(validation.templateRequired),
+    employeeId: z.string().uuid(validation.employeeRequired),
     startDate: IsoDateSchema.optional(),
     dueDate: IsoDateSchema.nullable().optional(),
   })

@@ -21,6 +21,8 @@ import type { CreateGoalInput, GoalStatus, UpdateGoalInput } from "../types.js"
  */
 export type GoalFormValidation = {
   dateFormat: string
+  employeeRequired: string
+  titleRequired: string
 }
 
 const isoDate = (validation: GoalFormValidation) =>
@@ -35,11 +37,11 @@ export function createGoalFormSchema(validation: GoalFormValidation) {
   const IsoDateSchema = isoDate(validation)
   return z.object({
     cycleId: CycleIdSchema,
-    employeeId: z.string().uuid(),
+    employeeId: z.string().uuid(validation.employeeRequired),
     title: z
       .string()
       .trim()
-      .min(GOAL_TITLE_MIN_LENGTH)
+      .min(GOAL_TITLE_MIN_LENGTH, validation.titleRequired)
       .max(GOAL_TITLE_MAX_LENGTH),
     target: z.string().trim().max(GOAL_TARGET_MAX_LENGTH).nullable().optional(),
     weightBps: z.coerce

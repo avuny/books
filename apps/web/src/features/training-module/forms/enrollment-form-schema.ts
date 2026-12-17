@@ -10,26 +10,36 @@ import type { CreateEnrollmentInput, UpdateEnrollmentInput } from "../types.js"
 /**
  * Already-translated validation messages for the enrollment form, built by the
  * container from the `training` namespace (`validation.*`) and passed into the
- * schema factory (#1176). The create form has no message of its own, so only
- * the update schema takes this copy.
+ * schema factory (#1176). Both forms take it: the create form's two combobox
+ * ids are required, and the update form's result depends on the status.
  */
 export type EnrollmentFormValidation = {
+  employeeRequired: string
   resultOnlyWhenAttended: string
+  sessionRequired: string
 }
 
-export const EnrollmentFormSchema = z.object({
-  sessionId: z.string().uuid(),
-  employeeId: z.string().uuid(),
-  notes: z
-    .string()
-    .trim()
-    .max(ENROLLMENT_NOTES_MAX_LENGTH)
-    .nullable()
-    .optional(),
-})
+export function createEnrollmentFormSchema(
+  validation: EnrollmentFormValidation
+) {
+  return z.object({
+    sessionId: z.string().uuid(validation.sessionRequired),
+    employeeId: z.string().uuid(validation.employeeRequired),
+    notes: z
+      .string()
+      .trim()
+      .max(ENROLLMENT_NOTES_MAX_LENGTH)
+      .nullable()
+      .optional(),
+  })
+}
 
-export type EnrollmentFormInput = z.input<typeof EnrollmentFormSchema>
-export type EnrollmentFormValues = z.output<typeof EnrollmentFormSchema>
+export type EnrollmentFormInput = z.input<
+  ReturnType<typeof createEnrollmentFormSchema>
+>
+export type EnrollmentFormValues = z.output<
+  ReturnType<typeof createEnrollmentFormSchema>
+>
 
 export function createUpdateEnrollmentFormSchema(
   validation: EnrollmentFormValidation

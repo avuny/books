@@ -15,7 +15,7 @@ import { Field, FieldError, FieldLabel } from "@workspace/ui/components/field"
 import { Textarea } from "@workspace/ui/components/textarea"
 
 import {
-  EnrollmentFormSchema,
+  createEnrollmentFormSchema,
   createUpdateEnrollmentFormSchema,
   type EnrollmentFormInput,
   type EnrollmentFormValues,
@@ -54,8 +54,12 @@ export function EnrollmentForm({
   isPending,
   errorMessage,
 }: EnrollmentFormProps) {
+  const schema = useMemo(
+    () => createEnrollmentFormSchema(copy.validation),
+    [copy.validation]
+  )
   const form = useForm<EnrollmentFormInput, unknown, EnrollmentFormValues>({
-    resolver: zodResolver(EnrollmentFormSchema),
+    resolver: zodResolver(schema),
     defaultValues,
   })
 

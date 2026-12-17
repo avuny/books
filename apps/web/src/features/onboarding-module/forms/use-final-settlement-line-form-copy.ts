@@ -27,6 +27,7 @@ export function useFinalSettlementLineFormCopy(
   const shared = {
     validation: {
       amountIntegerMinorUnits: t("validation.amountIntegerMinorUnits"),
+      labelRequired: t("validation.labelRequired"),
     },
     label: {
       label: t("fields.label.label"),

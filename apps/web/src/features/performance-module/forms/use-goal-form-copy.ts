@@ -17,7 +17,11 @@ export function useGoalFormCopy(
   const { t } = useTranslation("performance")
   const { getGoalStatusLabel } = usePerformanceLabels()
   const base = {
-    validation: { dateFormat: t("validation.dateFormat") },
+    validation: {
+      dateFormat: t("validation.dateFormat"),
+      employeeRequired: t("validation.employeeRequired"),
+      titleRequired: t("validation.titleRequired"),
+    },
     title: t(`goal.${mode}.title`),
     description: t(`goal.${mode}.description`),
     cycle: {

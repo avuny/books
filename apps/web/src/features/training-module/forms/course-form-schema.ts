@@ -23,8 +23,10 @@ import type { CreateCourseInput, UpdateCourseInput } from "../types.js"
  * the literals the form showed before the change.
  */
 export type CourseFormValidation = {
+  codeRequired: string
   monthsWholeNumber: string
   monthsOutOfRange: string
+  nameRequired: string
 }
 
 function courseFields(validation: CourseFormValidation) {
@@ -47,17 +49,17 @@ function courseFields(validation: CourseFormValidation) {
     code: z
       .string()
       .trim()
-      .min(COURSE_CODE_MIN_LENGTH)
+      .min(COURSE_CODE_MIN_LENGTH, validation.codeRequired)
       .max(COURSE_CODE_MAX_LENGTH),
     nameEn: z
       .string()
       .trim()
-      .min(COURSE_NAME_MIN_LENGTH)
+      .min(COURSE_NAME_MIN_LENGTH, validation.nameRequired)
       .max(COURSE_NAME_MAX_LENGTH),
     nameAr: z
       .string()
       .trim()
-      .min(COURSE_NAME_MIN_LENGTH)
+      .min(COURSE_NAME_MIN_LENGTH, validation.nameRequired)
       .max(COURSE_NAME_MAX_LENGTH),
     descriptionEn: z
       .string()

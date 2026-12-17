@@ -20,6 +20,7 @@ import type {
  */
 export type FinalSettlementLineFormValidation = {
   amountIntegerMinorUnits: string
+  labelRequired: string
 }
 
 // Money travels as a minor-unit string (H2); the sign rule is
@@ -42,7 +43,7 @@ export function createFinalSettlementLineFormSchema(
     label: z
       .string()
       .trim()
-      .min(FINAL_SETTLEMENT_LABEL_MIN_LENGTH)
+      .min(FINAL_SETTLEMENT_LABEL_MIN_LENGTH, validation.labelRequired)
       .max(FINAL_SETTLEMENT_LABEL_MAX_LENGTH),
     amountMinor: MinorUnitsSchema,
     balanceHalfUnits: z.coerce.number().int().min(0).nullable().optional(),

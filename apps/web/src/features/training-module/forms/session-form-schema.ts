@@ -21,6 +21,7 @@ import type {
  * the literals the form showed before the change.
  */
 export type SessionFormValidation = {
+  courseRequired: string
   dateTimeRequired: string
   endAfterStart: string
 }
@@ -76,7 +77,7 @@ const endsAfterStarts = (v: { startsAt: string; endsAt: string }) =>
 export function createSessionFormSchema(validation: SessionFormValidation) {
   return z
     .object({
-      courseId: z.string().uuid(),
+      courseId: z.string().uuid(validation.courseRequired),
       ...sessionFields(validation),
     })
     .refine(endsAfterStarts, { message: validation.endAfterStart })

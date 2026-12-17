@@ -8,7 +8,11 @@ export function useReviewTemplateFormCopy(
   const { t } = useTranslation("performance")
   return {
     validation: {
+      nameRequired: t("validation.nameRequired"),
+      ratingLabelRequired: t("validation.ratingLabelRequired"),
       ratingScaleMaxAboveMin: t("validation.ratingScaleMaxAboveMin"),
+      sectionKeyRequired: t("validation.sectionKeyRequired"),
+      sectionTitleRequired: t("validation.sectionTitleRequired"),
     },
     title: t(`reviewTemplate.${mode}.title`),
     description: t(`reviewTemplate.${mode}.description`),
