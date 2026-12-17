@@ -427,6 +427,11 @@ export const EXTRA_CAPTURES = {
   dashboardOwner: { screen: "dashboard-owner", combos: DESKTOP_COMBOS },
   dashboardViewer: { screen: "dashboard-viewer", combos: DESKTOP_COMBOS },
   modulesBlocked: { screen: "modules-blocked", combos: ONE_COMBO },
+  // #1704: the two settings screens as a read-only Viewer, which is the state #1630 fixed. The
+  // harness signs in as the organization owner everywhere else, so without these the artifact can
+  // only show the writer's view of a screen whose bug was the Viewer's.
+  modulesViewer: { screen: "modules-viewer", combos: DESKTOP_COMBOS },
+  featuresViewer: { screen: "features-viewer", combos: DESKTOP_COMBOS },
   // #1435: the same screen on an organization with nothing assigned, so the message a tenant reads
   // when no application reaches it is a picture rather than a description.
   applicationNotAssigned: {
