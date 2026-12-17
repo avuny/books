@@ -34,6 +34,7 @@ import {
 } from "../purchase-order-api"
 import { useTaxCodes } from "@/features/tax-module/tax-api"
 import { formatQuantity } from "@/lib/format-quantity"
+import { formatDateOnly } from "@/lib/format-date"
 
 type Props = { orgId: string; orderId: string; onBack: () => void; onEdit?: () => void }
 type Action = "confirm" | "close" | "cancel" | null
@@ -127,7 +128,7 @@ export function PurchaseOrderDetails({ orgId, orderId, onBack, onEdit }: Props) 
 
       <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <Field label={t("details.supplier")} value={order.partyName ?? "—"} />
-        <Field label={t("details.orderDate")} value={order.orderDate} />
+        <Field label={t("details.orderDate")} value={formatDateOnly(order.orderDate, i18n.language)} />
         <Field label={t("details.expectedDelivery")} value={order.expectedDeliveryDate ?? "—"} />
         <Field label={t("details.paymentTerm")} value={order.paymentTermName ?? t("details.none")} />
         <Field label={t("details.warehouse")} value={order.warehouseName ?? t("details.none")} />
