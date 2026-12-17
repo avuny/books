@@ -763,6 +763,122 @@ async function captureAdjustmentBatchFooter(
 }
 
 /**
+ * #1614: the item page's Batches tab, and the create-batch dialog opened from it.
+ *
+ * The item detail page had no entry in `capture-list.ts` at all, so a change to it could not be
+ * photographed: the review on #1721 recorded approved with no frames of the screen the PR changed,
+ * and avuny refused the waiver for exactly that reason (17:26 EET watch). The seeded catalog item
+ * is batch-tracked and its opening stock already recorded a batch, so the tab lists a real row
+ * rather than the first-run empty state, and the dialog beside it is the same screen's create path.
+ *
+ * Its own group, like the batch footer above: a picker walk and a dialog inside another group is
+ * what ran that group into its budget on the first attempt (#1291).
+ */
+async function captureItemBatches(
+  browser: import("@playwright/test").Browser,
+  base: Base,
+  inventory: Inventory
+) {
+  const { account, organization } = base
+  const { itemId } = inventory.adjustment
+  const step = STEP_TIMEOUT_MS
+  for (const locale of LOCALES) {
+    const itemCopy = copyLocale("item", locale)
+    const batchCopy = copyLocale("batch", locale)
+    for (const scheme of SCHEMES) {
+      for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
+        const where = `${locale} ${scheme} ${viewportName}`
+        const context = await browser.newContext({
+          viewport,
+          colorScheme: scheme,
+          reducedMotion: "reduce",
+          locale: locale === "ar" ? "ar" : "en-US",
+        })
+        await context.addInitScript(
+          ({ token, lng }) => {
+            localStorage.setItem("accessToken", token)
+            localStorage.setItem("i18nextLng", lng)
+          },
+          { token: account.accessToken, lng: locale }
+        )
+        const page = await context.newPage()
+        await page.goto(
+          `${WEB_URL}/organization/${organization.id}/items/${itemId}`,
+          { waitUntil: "load" }
+        )
+
+        // The tab is the proof the page mounted as this item rather than the list.
+        console.log(`item batches ${where}: tab`)
+        const batchesTab = page.getByRole("tab", {
+          name: itemCopy("details.tabs.batches"),
+        })
+        await expect(batchesTab).toBeVisible({ timeout: step })
+        await batchesTab.click({ timeout: step })
+
+        // The tab's own table header, then a body row: an empty state would show neither, and
+        // shooting before the row arrives would photograph the skeleton.
+        await expect(
+          page.getByRole("columnheader", {
+            name: batchCopy("list.columns.number"),
+          })
+        ).toBeVisible({ timeout: step })
+        await expect(page.getByRole("row").nth(1)).toBeVisible({ timeout: step })
+        await page.waitForTimeout(400)
+
+        const file = `${locale}-${scheme}-${viewportName}-${EXTRA_CAPTURES.itemDetailsBatches.screen}.png`
+        await page.screenshot({
+          path: resolve(OUT, file),
+          timeout: step,
+          animations: "disabled",
+        })
+        const { size } = await stat(resolve(OUT, file))
+        shots.push({
+          file,
+          screen: EXTRA_CAPTURES.itemDetailsBatches.screen,
+          locale,
+          scheme,
+          viewport: viewportName,
+          bytes: size,
+        })
+        console.log(`captured ${locale} ${scheme} ${viewportName} item-details-batches (${size} bytes)`)
+
+        // The dialog: the screen's create path, which is the half of #1614 that records the dates.
+        console.log(`item batches ${where}: dialog`)
+        await page
+          .getByRole("button", { name: batchCopy("list.newBatch") })
+          .click({ timeout: step })
+        const dialog = page.getByRole("dialog")
+        await expect(dialog).toBeVisible({ timeout: step })
+        await expect(
+          dialog.getByLabel(batchCopy("fields.number.label"))
+        ).toBeVisible({ timeout: step })
+        await page.waitForTimeout(400)
+
+        const dialogFile = `${locale}-${scheme}-${viewportName}-${EXTRA_CAPTURES.itemDetailsBatchesDialog.screen}.png`
+        await page.screenshot({
+          path: resolve(OUT, dialogFile),
+          timeout: step,
+          animations: "disabled",
+        })
+        const { size: dialogSize } = await stat(resolve(OUT, dialogFile))
+        shots.push({
+          file: dialogFile,
+          screen: EXTRA_CAPTURES.itemDetailsBatchesDialog.screen,
+          locale,
+          scheme,
+          viewport: viewportName,
+          bytes: dialogSize,
+        })
+        console.log(
+          `captured ${locale} ${scheme} ${viewportName} item-details-batches-dialog (${dialogSize} bytes)`
+        )
+        await context.close()
+      }
+    }
+  }
+}
+
+/**
  * The receipt (#1381). It is a dialog behind a sale that exists, so no routed screen can reach it:
  * the capture opens the seeded sale's receipt from the sale history, which renders the same
  * `ReceiptDialog` a cashier sees after a sale. `#pos-receipt` is the element the receipt prints
@@ -1550,6 +1666,19 @@ test("capture the tenant app: adjustment batch footer", async () => {
   const inventory = await arrangeInventory(base)
   const browser = await chromium.launch()
   await captureAdjustmentBatchFooter(browser, base, inventory)
+  await browser.close()
+  await base.api.dispose()
+})
+
+// #1614, its own group for the same budget reason as the footer above: it clicks a tab and opens a
+// dialog per combo, and the item page it lands on is the screen no capture had ever photographed.
+test("capture the tenant app: item batches", async () => {
+  test.setTimeout(GROUP_TIMEOUT_MS)
+  await mkdir(OUT, { recursive: true })
+  const base = await arrangeBase()
+  const inventory = await arrangeInventory(base)
+  const browser = await chromium.launch()
+  await captureItemBatches(browser, base, inventory)
   await browser.close()
   await base.api.dispose()
 })

@@ -38,6 +38,7 @@ export function ItemDetails({ orgId, itemId, onBack }: ItemDetailsProps) {
         tabOverview: t("details.tabs.overview", "Overview"),
         tabInventory: t("details.tabs.inventory", "Inventory"),
         tabMovements: t("details.tabs.movements", "Stock movements"),
+        tabBatches: t("details.tabs.batches", "Batches"),
         activeLabel: t("type.active"),
         inactiveLabel: t("type.inactive"),
         trackedLabel: t("type.tracked"),

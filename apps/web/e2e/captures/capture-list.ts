@@ -285,6 +285,19 @@ export const EXTRA_CAPTURES = {
     screen: "inventory-adjustment-dialog-batch-required",
     combos: ALL_COMBOS,
   },
+  // #1614: the item page's Batches tab and its create dialog. The item detail page had no entry
+  // in this list at all, so #1721 could not be photographed at all - the review recorded approved
+  // with no frames of the screen the PR changed, and avuny refused the waiver for that reason
+  // (17:26 EET watch). The seeded catalog item is batch-tracked and its opening stock already
+  // recorded a batch, so the tab has a real row to show rather than an empty state.
+  itemDetailsBatches: {
+    screen: "item-details-batches",
+    combos: ALL_COMBOS,
+  },
+  itemDetailsBatchesDialog: {
+    screen: "item-details-batches-dialog",
+    combos: ALL_COMBOS,
+  },
   // #1519 (P4): the shared calculator opened on the adjustment's counted-quantity field, and the
   // same field after Apply. The first picture is the affordance and the expression, the second is
   // the value the calculator actually wrote into the form, so a reviewer sees both the control and
