@@ -1,5 +1,6 @@
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
+import { TAX_STATUTORY_KINDS } from "@avuny/contracts/tax"
 import { parseApiError } from "@workspace/ui/lib/api-error"
 import { Button } from "@workspace/ui/components/button"
 import { Input } from "@workspace/ui/components/input"
@@ -57,6 +58,16 @@ function StatusBadge({ status }: { status: TaxCode["status"] }) {
   return <span className={`rounded px-1.5 py-0.5 text-xs ${cls}`}>{label}</span>
 }
 
+/**
+ * The rates panel (#1743). A rate is part of what a sign-off reviews, so saving one clears the
+ * sign-off, and on a statutory ACTIVE code the status drops back to DRAFT (D-TAX-3,
+ * `clearSignOffPatch` on the server). That revocation is the intended rule and it is tested, but
+ * it used to happen with nothing said about it: the panel looked like a plain list, the save
+ * looked like a plain save, and the first sign the code had changed was a badge somewhere else.
+ *
+ * So the panel states the rule while a signed-off code is open, the save asks first and names
+ * exactly what it takes away, and the result says what happened.
+ */
 function RatesPanel({ orgId, code }: { orgId: string; code: TaxCode }) {
   const { t } = useTranslation("tax")
   const abilities = useTaxAbilities(orgId)
@@ -64,9 +75,28 @@ function RatesPanel({ orgId, code }: { orgId: string; code: TaxCode }) {
   const { create } = useTaxRateMutations(orgId, code.id)
   const [draft, setDraft] = useState<{ rateBps: string; effectiveFrom: string; note: string } | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const signedOff = code.signedOffBy != null
+  // A statutory ACTIVE code is the case that loses its status, not only its sign-off, so the
+  // warning has to say which of the two is about to happen rather than hedge between them.
+  const dropsToDraft =
+    signedOff && code.status === "ACTIVE" && (TAX_STATUTORY_KINDS as readonly string[]).includes(code.kind)
+  const [confirmingRevoke, setConfirmingRevoke] = useState(false)
+  // Which revocation the last save performed, captured at save time: the code refetches to DRAFT
+  // afterwards, and a message derived from the live row would then understate what happened.
+  const [revoked, setRevoked] = useState<"draft" | "signoff" | null>(null)
+
+  const startDraft = () => {
+    setError(null)
+    setConfirmingRevoke(false)
+    setRevoked(null)
+    setDraft({ rateBps: "", effectiveFrom: "", note: "" })
+  }
 
   const save = async () => {
     if (!draft) return
+    // The first press opens the confirmation and writes nothing: a person reads what the save
+    // revokes before it is revoked.
+    if (signedOff && !confirmingRevoke) return setConfirmingRevoke(true)
     setError(null)
     const rateBps = Number(draft.rateBps)
     if (!Number.isInteger(rateBps) || rateBps < 0 || rateBps > 10000 || !draft.effectiveFrom) {
@@ -83,6 +113,8 @@ function RatesPanel({ orgId, code }: { orgId: string; code: TaxCode }) {
         },
       })
       setDraft(null)
+      setConfirmingRevoke(false)
+      setRevoked(signedOff ? (dropsToDraft ? "draft" : "signoff") : null)
     } catch (e) {
       setError(parseApiError(e).message || null)
     }
@@ -93,11 +125,23 @@ function RatesPanel({ orgId, code }: { orgId: string; code: TaxCode }) {
       <div className="flex items-center justify-between">
         <h3 className="text-sm font-medium">{t("codes.rates")}</h3>
         {abilities.canCreate ? (
-          <Button size="sm" variant="outline" onClick={() => setDraft({ rateBps: "", effectiveFrom: "", note: "" })}>
+          <Button size="sm" variant="outline" onClick={startDraft}>
             {t("codes.addRate")}
           </Button>
         ) : null}
       </div>
+      {signedOff ? (
+        <p className="text-sm text-muted-foreground" data-testid={`rate-signoff-rule-${code.code}`}>
+          {dropsToDraft ? t("codes.rateSignoffRuleDraft") : t("codes.rateSignoffRuleOnly")}
+        </p>
+      ) : null}
+      {revoked ? (
+        <p className="text-sm font-medium" role="status" data-testid={`rate-signoff-revoked-${code.code}`}>
+          {revoked === "draft"
+            ? t("codes.rateRevokedDraft", { code: code.code })
+            : t("codes.rateRevokedOnly", { code: code.code })}
+        </p>
+      ) : null}
       {error ? <p className="text-sm text-destructive">{error}</p> : null}
       {draft ? (
         <div className="flex flex-wrap items-end gap-2">
@@ -107,8 +151,33 @@ function RatesPanel({ orgId, code }: { orgId: string; code: TaxCode }) {
             onChange={(e) => setDraft({ ...draft, effectiveFrom: e.target.value })} aria-label={t("codes.effectiveFrom")} />
           <Input className="w-48" value={draft.note} onChange={(e) => setDraft({ ...draft, note: e.target.value })}
             placeholder={t("codes.note")} aria-label={t("codes.note")} />
-          <Button variant="outline" size="sm" onClick={save}>{t("common.save")}</Button>
-          <Button size="sm" variant="ghost" onClick={() => setDraft(null)}>{t("common.cancel")}</Button>
+          {confirmingRevoke ? null : (
+            <Button variant="outline" size="sm" onClick={save}>{t("common.save")}</Button>
+          )}
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => (confirmingRevoke ? setConfirmingRevoke(false) : setDraft(null))}
+          >
+            {t("common.cancel")}
+          </Button>
+        </div>
+      ) : null}
+      {draft && confirmingRevoke ? (
+        <div role="alert" className="flex flex-col gap-2 rounded-md border border-destructive/40 bg-destructive/5 p-2">
+          <p className="text-sm" data-testid={`rate-signoff-confirm-${code.code}`}>
+            {dropsToDraft
+              ? t("codes.rateRevokeConfirmDraft", { code: code.code })
+              : t("codes.rateRevokeConfirmOnly", { code: code.code })}
+          </p>
+          <div className="flex gap-2">
+            <Button variant="destructive" size="sm" onClick={save}>
+              {t("codes.saveRateAndRevoke")}
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => setConfirmingRevoke(false)}>
+              {t("common.cancel")}
+            </Button>
+          </div>
         </div>
       ) : null}
       {rates.length === 0 ? (

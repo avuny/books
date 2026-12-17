@@ -479,6 +479,17 @@ export const EXTRA_CAPTURES = {
     screen: "module-locked-deep-link",
     combos: ONE_COMBO,
   },
+  // #1743: the rates panel on a signed-off ACTIVE code, with the save asking first and naming what
+  // it revokes. The panel's stated rule and its confirmation are the change; a picture of the tax
+  // page alone would show neither, which is why this is an interaction capture and not a screen.
+  taxRateSignOffWarning: {
+    screen: "tax-rate-signoff-warning",
+    combos: ALL_COMBOS,
+  },
+  taxRateSignOffRule: {
+    screen: "tax-rate-signoff-rule",
+    combos: ALL_COMBOS,
+  },
 } as const
 
 export const EXPECTED: { screen: string; combos: readonly Combo[] }[] = [
