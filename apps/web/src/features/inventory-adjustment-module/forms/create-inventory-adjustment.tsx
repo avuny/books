@@ -17,6 +17,11 @@ import {
   useWarehouseLocationOptions,
   useWarehouseOptions,
 } from "../inventory-adjustment-api"
+import {
+  costFieldsForDirection,
+  hasDirectionMismatch,
+  isBatchMissing,
+} from "../lib/adjustment-line-validation"
 import type { InventoryAdjustmentDto } from "../types"
 import {
   CreateInventoryAdjustmentForm,
@@ -148,16 +153,28 @@ export function CreateInventoryAdjustment({
       [itemId]: batchTrackedHere,
     }))
 
+    const defaultLoc = locationOptions[0]?.value
+    const defaultUnit = details.baseUnitId || details.units[0]?.value
+
+    // #1626: dev's contextual batch fetch, still gated on the module being on - with it off there is
+    // no batch to list and the endpoint answers 403.
     if (batchTrackedHere) {
-      const batches = await fetchItemBatches(orgId, itemId)
+      const batches = await fetchItemBatches(
+        orgId,
+        itemId,
+        effectiveWarehouseId && defaultLoc && defaultUnit
+          ? {
+              warehouseId: effectiveWarehouseId,
+              locationId: defaultLoc,
+              unitId: defaultUnit,
+            }
+          : undefined
+      )
       setBatchOptionsMap((prev) => ({
         ...prev,
         [itemId]: batches,
       }))
     }
-
-    const defaultLoc = locationOptions[0]?.value
-    const defaultUnit = details.baseUnitId || details.units[0]?.value
     if (effectiveWarehouseId && defaultLoc && defaultUnit) {
       handleLineDimensionChange({
         warehouseId: effectiveWarehouseId,
@@ -223,13 +240,8 @@ export function CreateInventoryAdjustment({
           countedQuantity: finalCounted.toFixed(4),
           snapshotToken: snap?.snapshotToken || null,
           notes: l.notes?.trim() || null,
-          // Cost only goes with a gain. A typed zero needs its reason (the server checks).
-          unitCost: dir === "INCREASE" ? l.unitCost?.trim() || null : null,
-          zeroCostReason:
-            dir === "INCREASE" && Number(l.unitCost) === 0 && l.unitCost?.trim()
-              ? l.zeroCostReason || null
-              : null,
-          proposedUnitCost: dir === "INCREASE" ? l.proposedUnitCost || null : null,
+          // Cost only goes with a gain (see costFieldsForDirection).
+          ...costFieldsForDirection(dir, l),
         }
       })
     )
@@ -273,6 +285,36 @@ export function CreateInventoryAdjustment({
     const activeLines = values.lines.filter((l) => Boolean(l.itemId))
     if (activeLines.length === 0) {
       setServerError(copy.noLines || "At least one adjustment line is required")
+      return
+    }
+    // Defence in depth behind the form's disabled confirm (#1530): never
+    // open the dialog for a line known to fail posting.
+    const batchBlocked = activeLines.some((l) =>
+      isBatchMissing({
+        itemId: l.itemId,
+        batchId: l.batchId,
+        batchTracked: itemBatchTrackedMap[l.itemId],
+      })
+    )
+    const blocked = activeLines.some((l) => {
+      const key = `${l.itemId}:${l.locationId}:${l.unitId}:${l.batchId || ""}`
+      const snap = stockSnapshots[key]
+      return (
+        isBatchMissing({
+          itemId: l.itemId,
+          batchId: l.batchId,
+          batchTracked: itemBatchTrackedMap[l.itemId],
+          batchRequired: snap?.batchRequired,
+        }) ||
+        (snap
+          ? hasDirectionMismatch(direction, l.countedQuantity, snap.systemQuantity)
+          : false)
+      )
+    })
+    if (blocked) {
+      setServerError(
+        batchBlocked ? copy.fields.batchRequired : copy.fields.directionMismatch
+      )
       return
     }
     setPendingConfirmValues(values)

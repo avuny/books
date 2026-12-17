@@ -46,3 +46,45 @@ export async function runLeaveGuards(intent: LeaveIntent): Promise<boolean> {
   }
   return true
 }
+
+/**
+ * Run `navigate` only when every registered guard allows the leave (#622 slice 2).
+ *
+ * Sidebar navigation and organization switching route through here so a screen holding work
+ * (the #624 POS cart) can refuse or settle it first. Returns whether navigation happened;
+ * with no guard registered it navigates immediately, exactly as a plain link would.
+ */
+export async function navigateThroughLeaveGuards(
+  intent: LeaveIntent,
+  navigate: () => void | Promise<void>
+): Promise<boolean> {
+  if (!(await runLeaveGuards(intent))) return false
+  await navigate()
+  return true
+}
+
+/** The click facts that decide whether a link click is an ordinary in-app navigation. */
+export type LeaveClick = {
+  button?: number
+  metaKey?: boolean
+  ctrlKey?: boolean
+  shiftKey?: boolean
+  altKey?: boolean
+  defaultPrevented?: boolean
+}
+
+/**
+ * A modified click (new tab/window, download, context menu) is not leaving this screen, so it
+ * bypasses the leave guards and keeps plain-link behaviour; so does a click another handler
+ * already claimed. Only an ordinary primary click is guarded.
+ */
+export function bypassesLeaveGuards(click: LeaveClick): boolean {
+  return Boolean(
+    click.defaultPrevented ||
+    (click.button !== undefined && click.button !== 0) ||
+    click.metaKey ||
+    click.ctrlKey ||
+    click.shiftKey ||
+    click.altKey
+  )
+}

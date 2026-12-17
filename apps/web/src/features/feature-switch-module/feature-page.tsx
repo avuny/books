@@ -15,6 +15,7 @@ import { Skeleton } from "@workspace/ui/components/skeleton"
 import { Switch } from "@workspace/ui/components/switch"
 
 import {
+  useFeatureAbilities,
   useFeatureActions,
   useFeatureData,
   type FeatureRefusal,
@@ -28,6 +29,7 @@ export function FeaturesPage({ orgId }: { orgId: string }) {
   const { t } = useTranslation("organization")
   const data = useFeatureData(orgId)
   const actions = useFeatureActions(orgId)
+  const abilities = useFeatureAbilities(orgId)
   const [refusals, setRefusals] = useState<Record<string, FeatureRefusal>>({})
   const [confirming, setConfirming] = useState<string | null>(null)
 
@@ -36,6 +38,9 @@ export function FeaturesPage({ orgId }: { orgId: string }) {
     return <p className="text-destructive">{t("features.error")}</p>
 
   const change = async (feature: FeatureView, enabled: boolean) => {
+    // The server would refuse this anyway; not sending it is what keeps a read-only caller from being
+    // told a setting is theirs to change (#1630).
+    if (!abilities.canUpdate) return
     setConfirming(null)
     const refusal = await actions.setEnabled(feature.key, enabled)
     setRefusals((prev) => {
@@ -68,6 +73,8 @@ export function FeaturesPage({ orgId }: { orgId: string }) {
           orgId={orgId}
           feature={feature}
           busy={actions.pending}
+          canUpdate={abilities.canUpdate}
+          readOnly={abilities.resolved && !abilities.canUpdate}
           refusal={refusals[feature.key]}
           confirming={confirming === feature.key}
           onToggle={(on) => onToggle(feature, on)}
@@ -83,6 +90,10 @@ interface FeatureCardProps {
   orgId: string
   feature: FeatureView
   busy: boolean
+  /** Whether this caller may write the switch at all (#1630). */
+  canUpdate: boolean
+  /** True once the caller's rights are known and do not include the write. */
+  readOnly: boolean
   refusal: FeatureRefusal | undefined
   confirming: boolean
   onToggle: (enabled: boolean) => void
@@ -116,14 +127,20 @@ function FeatureCard(p: FeatureCardProps) {
           ) : (
             <Switch
               checked={state === "enabled"}
-              disabled={p.busy}
+              disabled={p.busy || !p.canUpdate}
               aria-label={name}
+              aria-describedby={p.readOnly ? `${p.feature.key}-read-only` : undefined}
               onCheckedChange={(on: boolean) => p.onToggle(on)}
             />
           )}
         </div>
       </CardHeader>
       <CardContent className="flex flex-col gap-3 text-sm">
+        {p.readOnly && (
+          <p id={`${p.feature.key}-read-only`} className="text-muted-foreground">
+            {t("features.readOnlyHint")}
+          </p>
+        )}
         {state === "locked" && (
           <p className="text-muted-foreground">
             {t("features.lockedHint")}{" "}

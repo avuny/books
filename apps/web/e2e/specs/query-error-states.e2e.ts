@@ -26,9 +26,11 @@ const workspaceCopy = copy("navigation") // the workspace namespace is the navig
 const BOOT = { timeout: 30_000 }
 
 // The client URL is a fact read from the shard trace, not a guess: the workspace query
-// calls /api/workspace/<orgId>/workspace (the generated client's own prefix), and the
-// items list calls /api/item/organizations/<orgId>/items. Both predicates pin the org
-// id and the trailing segment, so they survive either prefix shape.
+// calls /api/organizations/<orgId>/workspace (the /organizations mount plus the route's
+// own /{orgId}/workspace; #1684 was the generated client calling /api/workspace/... when
+// routes.config.json lacked the mount override), and the items list calls
+// /api/item/organizations/<orgId>/items. Both predicates pin the org id and the
+// trailing segment, so they survive either prefix shape.
 const isWorkspaceApi = (orgId: string) => (url: URL) =>
   url.pathname.includes("/api/") && url.pathname.endsWith(`/${orgId}/workspace`)
 

@@ -441,12 +441,24 @@ jobs:
             // The fleet writes the approval line in bold: `**Review: approved.**`. Allow the emphasis
             // rather than requiring a form the house style does not use.
             const approvalLine = /(^|\n)\s*(?:\*\*)?\s*Review:\s*approved/i
+            // Quoted text is not a record (#1461): a comment asking for a record pastes the
+            // documented shape in a fenced block, and matching anywhere in the body read that
+            // request as an approving review of the head it quoted. Strip fenced blocks and
+            // quoted lines before matching, and require the short sha on the header line
+            // itself, not as a bare substring anywhere in the comment.
+            const unquoted = (body) =>
+              (body || '')
+                .replace(/```[\s\S]*?(?:```|$)/g, '')
+                .replace(/~~~[\s\S]*?(?:~~~|$)/g, '')
+                .split('\n')
+                .filter((line) => !/^\s*>/.test(line))
+                .join('\n')
+            const isCommentRecord = (c) =>
+              unquoted(c.body)
+                .split('\n')
+                .some((line) => houseStyle.test(line) && line.includes(short))
             const commentRecords = comments.filter(
-              (c) =>
-                c.user.login !== author &&
-                botLogin.test(c.user.login) &&
-                houseStyle.test(c.body || '') &&
-                (c.body || '').includes(short)
+              (c) => c.user.login !== author && botLogin.test(c.user.login) && isCommentRecord(c)
             )
 
             // Only the newest record per reviewer on this head counts. Answering an ask in a new record
@@ -463,9 +475,9 @@ jobs:
               ...commentRecords.map((c) => ({
                 who: c.user.login,
                 at: c.created_at,
-                body: c.body || '',
+                body: unquoted(c.body),
                 blocking: false,
-                approved: approvalLine.test(c.body || ''),
+                approved: approvalLine.test(unquoted(c.body)),
               })),
             ]
             const newest = new Map()
@@ -477,8 +489,7 @@ jobs:
 
             if (records.length === 0) {
               const ignored = comments.filter(
-                (c) => c.user.login !== author && !botLogin.test(c.user.login) &&
-                  houseStyle.test(c.body || '') && (c.body || '').includes(short)
+                (c) => c.user.login !== author && !botLogin.test(c.user.login) && isCommentRecord(c)
               )
               fails.push(
                 `No review record on head ${short} from a bot App that reviews. A pull request merges ` +

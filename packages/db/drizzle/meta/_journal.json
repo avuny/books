@@ -883,6 +883,13 @@
       "when": 1797460364595,
       "tag": "0125_pos_sale_claim_token",
       "breakpoints": true
+    },
+    {
+      "idx": 126,
+      "version": "7",
+      "when": 1797479022359,
+      "tag": "0126_vendor_payment_idempotency_key",
+      "breakpoints": true
     }
   ]
 }

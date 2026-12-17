@@ -18,6 +18,7 @@ import { Skeleton } from "@workspace/ui/components/skeleton"
 import { Switch } from "@workspace/ui/components/switch"
 
 import {
+  useModuleAbilities,
   useModuleActions,
   useModuleData,
   type ModuleRefusal,
@@ -28,6 +29,7 @@ export function ModulesPage({ orgId }: { orgId: string }) {
   const { t } = useTranslation("organization")
   const data = useModuleData(orgId)
   const actions = useModuleActions(orgId)
+  const abilities = useModuleAbilities(orgId)
   const [refusals, setRefusals] = useState<Record<string, ModuleRefusal>>({})
 
   if (data.isLoading) return <Skeleton className="h-64 w-full" />
@@ -45,6 +47,9 @@ export function ModulesPage({ orgId }: { orgId: string }) {
   )
 
   const change = async (module: ModuleView, enabled: boolean) => {
+    // The server would refuse this anyway; not sending it is what keeps a read-only caller from being
+    // told a setting is theirs to change (#1630).
+    if (!abilities.canUpdate) return
     const refusal = await actions.setEnabled(module.key, enabled)
     setRefusals((prev) => {
       const next = { ...prev }
@@ -66,6 +71,8 @@ export function ModulesPage({ orgId }: { orgId: string }) {
           key={module.key}
           module={module}
           busy={actions.pending}
+          canUpdate={abilities.canUpdate}
+          readOnly={abilities.resolved && !abilities.canUpdate}
           refusal={refusals[module.key]}
           onToggle={(on) => void change(module, on)}
         />
@@ -77,11 +84,17 @@ export function ModulesPage({ orgId }: { orgId: string }) {
 function ModuleCard({
   module,
   busy,
+  canUpdate,
+  readOnly,
   refusal,
   onToggle,
 }: {
   module: ModuleView
   busy: boolean
+  /** Whether this caller may write the switch at all (#1630). */
+  canUpdate: boolean
+  /** True once the caller's rights are known and do not include the write. */
+  readOnly: boolean
   refusal: ModuleRefusal | undefined
   onToggle: (enabled: boolean) => void
 }) {
@@ -110,14 +123,18 @@ function ModuleCard({
           ) : (
             <Switch
               checked={module.state === "enabled"}
-              disabled={busy}
+              disabled={busy || !canUpdate}
               aria-label={name}
+              aria-describedby={readOnly ? `${module.key}-read-only` : undefined}
               onCheckedChange={onToggle}
             />
           )}
         </div>
       </CardHeader>
       <CardContent className="flex flex-col gap-2 text-sm text-muted-foreground">
+        {readOnly ? (
+          <p id={`${module.key}-read-only`}>{t("modules.readOnlyHint")}</p>
+        ) : null}
         {locked ? <p>{t("modules.lockedHint")}</p> : null}
         {blocked ? (
           <p>
