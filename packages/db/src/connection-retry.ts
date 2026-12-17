@@ -11,12 +11,15 @@
  * ## Why only these codes are retried
  *
  * A retry is only safe when the statement cannot have run. `08P01` (protocol violation, which is what
- * Postgres returns while shutting down), `57P01` (admin shutdown), `08000` and `08003` (connection
- * exception / does not exist) are all raised while establishing the session, so the statement never
- * reached the server and running it again cannot duplicate anything.
+ * Postgres returns while shutting down), `57P01` (admin shutdown) and `08003` (connection does not
+ * exist) are raised while establishing the session, so the statement never reached the server and
+ * running it again cannot duplicate anything.
  *
  * `08006` (`connection_failure`) is deliberately **not** here: it can be raised after the statement
- * was accepted, and a write retried at that point may execute twice. A duplicate write is a worse
+ * was accepted, and a write retried at that point may execute twice. `08000` (`connection_exception`)
+ * is not here either, and for the same reason: it is the generic class-08 member and does not itself
+ * prove the session never established, so it cannot carry the "the statement never ran" argument the
+ * other three do (agent-008's review on #1744 caught that inconsistency). A duplicate write is a worse
  * failure than a visible 500, and the queue's job is to make sign-in reliable, not to make writes
  * ambiguous.
  *
@@ -28,7 +31,6 @@
 export const CONNECTION_LEVEL_CODES = [
   "08P01",
   "57P01",
-  "08000",
   "08003",
 ] as const
 

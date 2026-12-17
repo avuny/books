@@ -81,10 +81,10 @@ describe("one retry for a connection-level failure", () => {
 
 describe("the connection-level test", () => {
   it("accepts the pre-execution codes and nothing else", () => {
-    for (const code of ["08P01", "57P01", "08000", "08003"]) {
+    for (const code of ["08P01", "57P01", "08003"]) {
       expect(isConnectionLevelBeforeExecution(connectionError(code))).toBe(true)
     }
-    for (const code of ["08006", "23505", "42501", ""]) {
+    for (const code of ["08000", "08006", "23505", "42501", ""]) {
       expect(isConnectionLevelBeforeExecution(connectionError(code))).toBe(false)
     }
     expect(isConnectionLevelBeforeExecution(new Error("no code"))).toBe(false)
