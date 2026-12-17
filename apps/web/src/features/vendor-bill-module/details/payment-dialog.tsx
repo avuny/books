@@ -48,6 +48,8 @@ export function BillPaymentDialog({ orgId, bill, mode, canPay, onClose }: Props)
   const [reference, setReference] = useState("")
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  // One key per open dialog: a repeat submit resolves to the payment the first submit made (#1649).
+  const [idempotencyKey] = useState(() => crypto.randomUUID())
 
   const limit = mode === "pay" ? bill.outstandingAmount : bill.total
   const showPayFields = choice !== "later"
@@ -69,6 +71,7 @@ export function BillPaymentDialog({ orgId, bill, mode, canPay, onClose }: Props)
             method,
             referenceNumber: reference.trim() || null,
             allocations: [{ vendorBillId: bill.id, amountMinor: plan.amountMinor }],
+            idempotencyKey,
           },
         })
         const paymentId = (created as { data?: { id?: string } }).data?.id

@@ -31,6 +31,7 @@ const rawErrorMap = {
   VENDOR_PAYMENT_NUMBER_TAKEN: errors.VENDOR_PAYMENT_NUMBER_TAKEN,
   VENDOR_PAYMENT_LIMIT_REACHED: errors.VENDOR_PAYMENT_LIMIT_REACHED,
   VENDOR_PAYMENT_PAYMENT_ACCOUNT_INVALID: errors.VENDOR_PAYMENT_PAYMENT_ACCOUNT_INVALID,
+  VENDOR_PAYMENT_IDEMPOTENCY_CONFLICT: errors.VENDOR_PAYMENT_IDEMPOTENCY_CONFLICT,
 } as const
 
 const errorMap = rawErrorMap as unknown as Record<Code | RoleErrorCode, (typeof rawErrorMap)[keyof typeof rawErrorMap]>
@@ -64,6 +65,7 @@ export const createVendorPaymentRoute = ({
         Code.VENDOR_PAYMENT_BILL_NOT_POSTED,
         Code.VENDOR_PAYMENT_EXCEEDS_OUTSTANDING,
         Code.VENDOR_PAYMENT_NUMBER_TAKEN,
+        Code.VENDOR_PAYMENT_IDEMPOTENCY_CONFLICT,
       ]),
       422: jsonError("Invalid request", [
         Code.VENDOR_PAYMENT_SUPPLIER_NOT_VENDOR,

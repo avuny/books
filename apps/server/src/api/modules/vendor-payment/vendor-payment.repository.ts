@@ -59,8 +59,17 @@ export function createVendorPaymentRepository({ db }: { db: DB }): VendorPayment
         return { ok: true, row }
       } catch (err) {
         if (isUniqueViolation(err, "ux_vendor_payment_org_number")) return { ok: false, reason: "number_taken" }
+        if (isUniqueViolation(err, "ux_vendor_payment_org_key")) return { ok: false, reason: "idempotency_taken" }
         throw err
       }
+    },
+
+    async findByIdempotencyKey(orgId, key, tx) {
+      const [row] = await ex(tx)
+        .select()
+        .from(vendorPayments)
+        .where(and(eq(vendorPayments.orgId, orgId), eq(vendorPayments.idempotencyKey, key)))
+      return row ?? null
     },
 
     async findAggregate(orgId, id, tx) {
