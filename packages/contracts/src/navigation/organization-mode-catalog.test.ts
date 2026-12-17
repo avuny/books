@@ -145,6 +145,17 @@ describe("resolveOrganizationModeCatalog", () => {
     expect(retiredModeIds([])).toEqual([])
   })
 
+  it("never falls back to POS while another mode exists (#622 slice 4)", () => {
+    const catalog = resolveOrganizationModeCatalog([
+      app("books", [mode("pos", { isDefault: true }), mode("sales")], { isPrimary: true }),
+    ])
+    expect(catalogFallbackMode(catalog)?.modeId).toBe("sales")
+    const posOnly = resolveOrganizationModeCatalog([
+      app("books", [mode("pos", { isDefault: true })], { isPrimary: true }),
+    ])
+    expect(catalogFallbackMode(posOnly)?.modeId).toBe("pos")
+  })
+
   it("resolves an organization with no assignment to an empty catalog", () => {
     expect(resolveOrganizationModeCatalog([])).toEqual([])
     expect(catalogFallbackMode([])).toBeUndefined()

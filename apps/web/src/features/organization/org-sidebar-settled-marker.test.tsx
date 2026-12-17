@@ -28,6 +28,11 @@ vi.mock("@/api", () => ({
 }))
 
 vi.mock("@/features/workspace-module/workspace-api", () => ({
+  useModePreferenceMember: () => ({
+    memberId: "member-1",
+    isPending: false,
+    isError: false,
+  }),
   // Error and empty-mode results are not pending: they settle into the legacy fallback.
   useModeWorkspace: () => ({ isPending: queryState.workspacePending }),
 }))

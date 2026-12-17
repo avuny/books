@@ -1,4 +1,5 @@
 import {
+  APP_MODES,
   APP_MODULE_CATALOG,
   APP_WIDGET_CATALOG,
   DASHBOARD_WIDGETS,
@@ -273,6 +274,10 @@ export function assembleAssignedApplications(
         return {
           modeId: mode.modeId,
           label: label(mode.labelEn, mode.labelAr),
+          // The catalog layout (#622 slice 4): a POS-layout mode must never be a fallback
+          // landing place. An admin-composed mode the catalog does not know carries no layout;
+          // the resolver still treats the well-known `pos` id as a register by identity.
+          layout: APP_MODES.find((entry) => entry.id === mode.modeId)?.layout,
           isDefault: mode.isDefault,
           sortOrder: mode.sortOrder,
           sections,

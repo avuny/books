@@ -144,6 +144,11 @@ vi.mock("@/api", () => ({
 }))
 
 vi.mock("@/features/workspace-module/workspace-api", () => ({
+  useModePreferenceMember: () => ({
+    memberId: "member-1",
+    isPending: false,
+    isError: false,
+  }),
   useModeWorkspace: () => queryState.workspace,
 }))
 

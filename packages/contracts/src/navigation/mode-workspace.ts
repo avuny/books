@@ -1,5 +1,7 @@
 import { z } from "@avuny/zod"
 
+import type { ModeLayout } from "../modes/constants.js"
+
 /**
  * The per-mode workspace response (Business Applications P5, #736).
  *
@@ -110,6 +112,13 @@ export interface AssignedApplicationInput {
     /** The stable mode key (`inventory`, `sales`, ...), never the row id: grants name keys. */
     modeId: string
     label: string
+    /**
+     * The catalog layout of this mode, when the caller could name it (#622 slice 4). A `pos`-layout
+     * mode is a register, not a landing place: fallback selection never lands in it while another
+     * mode is available, however it was composed. Absent means the caller could not name a layout;
+     * the well-known `pos` mode id is still treated as a register by identity.
+     */
+    layout?: ModeLayout
     isDefault: boolean
     /** Stored display order within the application version. */
     sortOrder: number
@@ -188,6 +197,10 @@ export function resolveModeWorkspace(input: ModeWorkspaceInput): ModeWorkspaceRe
   const availableModes: WorkspaceMode[] = []
   const widgetsByMode = new Map<string, WorkspaceWidget[]>()
   const seenModes = new Set<string>()
+  // Modes fallback selection must never land in (#622 slice 4): a point-of-sale register is
+  // entered explicitly or not at all, mirroring the role service's never-inferred POS rule. The
+  // layout travels on the input, not the response, so clients need no new field to honour this.
+  const neverFallbackModes = new Set<string>()
 
   // Deterministic union, the same rule the organization mode catalog resolves by: the primary
   // application first, then application key; within an application the default mode first, then
@@ -236,6 +249,8 @@ export function resolveModeWorkspace(input: ModeWorkspaceInput): ModeWorkspaceRe
       }
       if (sections.length === 0) continue
       seenModes.add(mode.modeId)
+      if (mode.layout === "pos" || mode.modeId === "pos")
+        neverFallbackModes.add(mode.modeId)
 
       availableModes.push({
         modeId: mode.modeId,
@@ -272,17 +287,32 @@ export function resolveModeWorkspace(input: ModeWorkspaceInput): ModeWorkspaceRe
         (application) => application.isPrimary && application.applicationKey === mode.applicationKey
       )
   )
-  const selected = requested ?? primaryDefault ?? availableModes[0]
+  // Never fall back into POS (#622 slice 4): an explicit request for the register is honoured,
+  // but a stale saved mode, a POS primary default, or POS merely sorting first must not drop a
+  // member into the register while any other mode is available. A POS-only organization is the
+  // one exception — bricking it into an empty workspace helps nobody — and is named as an open
+  // board call in the slice-4 PR for avuny to rule on.
+  const fallbackCandidate = primaryDefault ?? availableModes[0]
+  const divertedFromPos =
+    fallbackCandidate !== undefined &&
+    neverFallbackModes.has(fallbackCandidate.modeId) &&
+    availableModes.some((mode) => !neverFallbackModes.has(mode.modeId))
+  const fallbackSelection = divertedFromPos
+    ? availableModes.find((mode) => !neverFallbackModes.has(mode.modeId))
+    : fallbackCandidate
+  const selected = requested ?? fallbackSelection
 
   // A fallback happened when the caller asked for a mode and did not get it, or asked for none
   // and the primary application's default was not available, so another mode was selected in its
   // place. Either way the client is not looking at the mode it expected, and the response says so.
+  // Diverting away from a POS default/first mode is a fallback in the same sense.
   const primaryDefaultDeclared = applications.some(
     (application) => application.isPrimary && application.modes.some((mode) => mode.isDefault)
   )
   const fallbackApplied =
     (Boolean(input.requestedModeId) && requested === undefined) ||
-    (!input.requestedModeId && primaryDefaultDeclared && primaryDefault === undefined && selected !== undefined)
+    (!input.requestedModeId && primaryDefaultDeclared && primaryDefault === undefined && selected !== undefined) ||
+    (requested === undefined && divertedFromPos)
 
   return {
     orgId: input.orgId,
