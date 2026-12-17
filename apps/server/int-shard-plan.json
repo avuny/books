@@ -103,6 +103,7 @@
     "src/api/modules/party/party.routes.int.test.ts": 12.9,
     "src/api/modules/payment-account/payment-account.adapter.int.test.ts": 1.7,
     "src/api/modules/payment-account/payment-account.routes.int.test.ts": 3,
+    "src/api/modules/payment-method/payment-method.resolver.int.test.ts": 10.4,
     "src/api/modules/payment-term/payment-term.routes.int.test.ts": 7.2,
     "src/api/modules/performance/performance.int.test.ts": 0.3,
     "src/api/modules/pos-sale/pos-sale.journey.int.test.ts": 67.7,
