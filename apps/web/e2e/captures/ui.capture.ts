@@ -1142,6 +1142,77 @@ async function capturePosSaleCancel(
   return lastSaleId
 }
 
+/**
+ * The App Mode switcher, opened and closed (#1711).
+ *
+ * The crash was invisible until the menu opened: the page rendered, the button rendered, and the first click threw
+ * "MenuGroupContext is missing" and handed the page to the error boundary. So the artifact has to show the menu
+ * open, and then the shell still standing after it closes - a fix that moved the failure instead of removing it
+ * would pass the first frame and fail the second.
+ */
+async function captureModeSwitcher(
+  browser: import("@playwright/test").Browser,
+  base: Base
+) {
+  const { account, organization } = base
+  for (const locale of LOCALES) {
+    for (const scheme of SCHEMES) {
+      for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
+        const context = await browser.newContext({
+          viewport,
+          colorScheme: scheme,
+          reducedMotion: "reduce",
+          locale: locale === "ar" ? "ar" : "en-US",
+        })
+        await context.addInitScript(
+          ({ token, lng }) => {
+            localStorage.setItem("accessToken", token)
+            localStorage.setItem("i18nextLng", lng)
+          },
+          { token: account.accessToken, lng: locale }
+        )
+        const page = await context.newPage()
+        await page.goto(`${WEB_URL}/organization/${organization.id}/workspace`, { waitUntil: "load" })
+
+        const trigger = page.getByTestId("mode-switcher")
+        await expect(trigger).toBeVisible({ timeout: READY_TIMEOUT_MS })
+        await trigger.click()
+        const menu = page.getByRole("menu")
+        await expect(menu).toBeVisible({ timeout: READY_TIMEOUT_MS })
+        // The shell's error boundary, if the crash comes back: it replaces the page, so the menu would never show.
+        await expect(page.getByText("Something went wrong!")).toHaveCount(0)
+        const openFile = `${locale}-${scheme}-${viewportName}-${EXTRA_CAPTURES.modeSwitcherOpen.screen}.png`
+        await page.screenshot({ path: resolve(OUT, openFile) })
+        shots.push({
+          file: openFile,
+          screen: EXTRA_CAPTURES.modeSwitcherOpen.screen,
+          locale,
+          scheme,
+          viewport: viewportName,
+          bytes: (await stat(resolve(OUT, openFile))).size,
+        })
+
+        await page.keyboard.press("Escape")
+        await expect(menu).toHaveCount(0, { timeout: READY_TIMEOUT_MS })
+        await expect(page.getByText("Something went wrong!")).toHaveCount(0)
+        const closedFile = `${locale}-${scheme}-${viewportName}-${EXTRA_CAPTURES.modeSwitcherClosed.screen}.png`
+        await page.screenshot({ path: resolve(OUT, closedFile) })
+        shots.push({
+          file: closedFile,
+          screen: EXTRA_CAPTURES.modeSwitcherClosed.screen,
+          locale,
+          scheme,
+          viewport: viewportName,
+          bytes: (await stat(resolve(OUT, closedFile))).size,
+        })
+        console.log(`captured ${locale} ${scheme} ${viewportName} mode-switcher`)
+
+        await context.close()
+      }
+    }
+  }
+}
+
 async function captureModulesBlocked(
   browser: import("@playwright/test").Browser,
   base: Base
@@ -1939,6 +2010,18 @@ test("capture the tenant app: POS sale cancelled from the history", async () => 
   const seeded = listed.items.find((i) => i.id === lastSaleId)
   if (seeded?.status !== "CANCELLED")
     throw new Error(`capture: the seeded sale ended ${seeded?.status ?? "missing"}, not CANCELLED`)
+  await base.api.dispose()
+})
+
+test("capture the tenant app: App Mode switcher", async () => {
+  test.setTimeout(GROUP_TIMEOUT_MS)
+  await mkdir(OUT, { recursive: true })
+  const base = await arrangeBase()
+  // The switcher renders only when the organization has a published application to offer modes from.
+  seedWorkspaceApplication(base.organization.id)
+  const browser = await chromium.launch()
+  await captureModeSwitcher(browser, base)
+  await browser.close()
   await base.api.dispose()
 })
 

@@ -361,6 +361,11 @@ export const EXTRA_CAPTURES = {
   posSaleCancelAction: { screen: "pos-sale-cancel-action", combos: ALL_COMBOS },
   posSaleCancelConfirm: { screen: "pos-sale-cancel-confirm", combos: ALL_COMBOS },
   posSaleCancelled: { screen: "pos-sale-cancelled", combos: ALL_COMBOS },
+  // #1711: the App Mode switcher crashed the shell when it was opened, and the defect was invisible until someone
+  // clicked it. Two frames per combination: the menu open with its label and options, and the shell intact after
+  // closing it, so a fix that only moved the failure cannot pass.
+  modeSwitcherOpen: { screen: "mode-switcher-open", combos: ALL_COMBOS },
+  modeSwitcherClosed: { screen: "mode-switcher-closed", combos: ALL_COMBOS },
   // #1425 (#1477): the draft leave-request and expense-claim details,
   // seeded DRAFT so the header Submit/Cancel actions are in the picture.
   leaveRequestDetailDraft: {
