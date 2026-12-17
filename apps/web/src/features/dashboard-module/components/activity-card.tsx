@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next"
 import { Activity } from "lucide-react"
 
-import { ActivityDataSchema, formatDashboardMoney, type DashboardSearch } from "../lib"
+import { ActivityDataSchema, formatDashboardMoney, formatDateOnly, type DashboardSearch } from "../lib"
 import { WidgetCard, ltr } from "./widget-card"
 
 const CHIP: Record<string, string> = {
@@ -38,7 +38,7 @@ export function ActivityCard({ orgId, search, className }: { orgId: string; sear
                   <tr key={`${r.type}-${r.id}`} className="border-t border-border">
                     <td className="px-2 py-2 font-medium" dir="ltr">{r.number}</td>
                     <td className="px-2 py-2"><span className={`inline-flex whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${CHIP[r.type] ?? "bg-muted"}`}>{t(`ui.activityTypes.${r.type}`, { defaultValue: r.type })}</span></td>
-                    <td className="px-2 py-2 text-muted-foreground" dir="ltr">{r.date}</td>
+                    <td className="px-2 py-2 text-muted-foreground">{formatDateOnly(r.date, i18n.language)}</td>
                     {showAmount(d.rows) && <td className="px-2 py-2 tabular-nums">{r.amount !== null && r.currency ? ltr(formatDashboardMoney(r.amount, r.currency, i18n.language)) : ""}</td>}
                   </tr>
                 ))}

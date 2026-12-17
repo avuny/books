@@ -27,6 +27,21 @@ export function formatDashboardMoney(
     .join("")
 }
 
+/**
+ * Format a date-only string (`YYYY-MM-DD`) in the viewer's locale. Parsed as UTC midnight so the
+ * calendar day never shifts with the viewer's timezone; a bad value is shown as it arrived (#1256).
+ */
+export function formatDateOnly(value: string, language: string): string {
+  try {
+    return new Intl.DateTimeFormat(language, {
+      dateStyle: "medium",
+      timeZone: "UTC",
+    }).format(new Date(value))
+  } catch {
+    return value
+  }
+}
+
 /** Basis points are integer strings; preserve sign and two decimal places without floating math. */
 export function formatDashboardChange(value: string | null): string | null {
   if (value === null) return null

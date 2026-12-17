@@ -31,7 +31,8 @@ import { formatQuantity } from "@/lib/format-quantity"
 type Confirm = "dispatch" | "cancel" | "delete" | "returnRest" | "closeShort" | "reverseDispatch" | { receiptId: string }
 
 export function TransferDetails({ orgId, transferId, onBack }: { orgId: string; transferId: string; onBack: () => void }) {
-  const { t } = useTranslation("inventory-transfer")
+  const { t, i18n } = useTranslation("inventory-transfer")
+  const language = i18n.resolvedLanguage ?? i18n.language
   const { transfer, isLoading } = useTransfer(orgId, transferId)
   const ab = useTransferAbilities(orgId)
   const [confirm, setConfirm] = useState<Confirm | null>(null)
@@ -192,7 +193,7 @@ export function TransferDetails({ orgId, transferId, onBack }: { orgId: string; 
               <li key={e.id} className="flex flex-wrap items-center gap-3 rounded-lg border border-border p-3 text-sm">
                 <span className="font-medium">{t(`labels.eventKind.${e.kind}`, { defaultValue: e.kind })}</span>
                 <span className="text-muted-foreground">{e.status}</span>
-                <span className="tabular-nums text-muted-foreground">{new Date(e.occurredAt).toLocaleString()}</span>
+                <span className="tabular-nums text-muted-foreground">{new Date(e.occurredAt).toLocaleString(language)}</span>
                 <span className="flex-1 tabular-nums">{eventLine(e)}</span>
                 {e.note ? <span className="text-muted-foreground">{e.note}</span> : null}
                 {e.kind === "RECEIPT" && e.status === "POSTED" && ab.canReverse ? (
