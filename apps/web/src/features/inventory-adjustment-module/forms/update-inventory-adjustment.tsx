@@ -24,7 +24,6 @@ import {
 } from "./update-inventory-adjustment-form"
 import { useInventoryAdjustmentFormCopy } from "./use-inventory-adjustment-form-copy"
 import { useInventoryAdjustmentLabels } from "../lib/use-inventory-adjustment-labels"
-import { useModuleData } from "@/features/module-switch-module/module-api"
 
 type UpdateInventoryAdjustmentProps = {
   orgId: string
@@ -46,11 +45,6 @@ export function UpdateInventoryAdjustment({
   const [batchOptionsMap, setBatchOptionsMap] = useState<
     Record<string, OptionItem[]>
   >({})
-  // #1626: batch tracking only exists while Advanced Inventory is on - see the create container.
-  const { modules } = useModuleData(orgId)
-  const batchModuleOn =
-    modules.find((m) => m.key === "inventory_advanced")?.state !== "off"
-
   const [itemBatchTrackedMap, setItemBatchTrackedMap] = useState<
     Record<string, boolean>
   >({})
@@ -105,12 +99,11 @@ export function UpdateInventoryAdjustment({
         ...prev,
         [id]: details.units,
       }))
-      const batchTrackedHere = details.isBatchTracked && batchModuleOn
       setItemBatchTrackedMap((prev) => ({
         ...prev,
-        [id]: batchTrackedHere,
+        [id]: details.isBatchTracked,
       }))
-      if (batchTrackedHere) {
+      if (details.isBatchTracked) {
         const batches = await fetchItemBatches(orgId, id)
         setBatchOptionsMap((prev) => ({
           ...prev,
@@ -118,7 +111,7 @@ export function UpdateInventoryAdjustment({
         }))
       }
     })
-  }, [adjustment, orgId, batchModuleOn])
+  }, [adjustment, orgId])
 
   const handleItemChange = async (_index: number, itemId: string) => {
     if (!itemId) return
@@ -127,13 +120,12 @@ export function UpdateInventoryAdjustment({
       ...prev,
       [itemId]: details.units,
     }))
-    const batchTrackedHere = details.isBatchTracked && batchModuleOn
     setItemBatchTrackedMap((prev) => ({
       ...prev,
-      [itemId]: batchTrackedHere,
+      [itemId]: details.isBatchTracked,
     }))
 
-    if (batchTrackedHere) {
+    if (details.isBatchTracked) {
       const batches = await fetchItemBatches(orgId, itemId)
       setBatchOptionsMap((prev) => ({
         ...prev,
