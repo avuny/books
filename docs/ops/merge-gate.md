@@ -146,9 +146,19 @@ Two consequences, and the second is the one that matters in practice:
   as a verdict on `dev`, and the job warns when the ref is not the branch - but a row that is not
   there at all beats a row that is labelled (#1413).
 
-Making the comment trigger work needs this file on `main`. That is a release, which is the owner's
-decision, not a fix an agent ships on its own. Until then the dispatch is the mechanism, and this
-section is the record of why.
+`merge-gate.yml` reached `main` with v0.8.0, so the `issue_comment` trigger does fire now (measured
+2026-12-15: 323 of the newest 500 runs), which is what the workflow header describes. That moved the
+problem rather than closing it, because a comment or review event carries no pull request payload, and
+the policy ref was falling back to `github.ref_name` - the default branch. On 2026-12-17 `main` was at
+v0.8.0 with six e2e shards while `dev` ran ten, so every comment-triggered evaluation demanded `Web e2e
+tests (1/6)`..`(6/6)` from heads that could only produce `(1/10)`..`(10/10)`, and no head cut from
+`dev` could pass one (#1574, #1573, #1528). Dispatching the gate was the only path that worked, which
+is the opposite of the state this section used to describe.
+
+The policy ref is therefore resolved from the pull request's base branch on every event: the payload
+where it carries one, the API where it does not, `workflow_dispatch` included. The workflow is checked
+out at the base branch of the pull request being judged - never the default branch, and never the head,
+so a pull request still cannot rewrite the script that decides its own merge.
 
 ## The settings that make it an enforcement
 

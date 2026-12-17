@@ -749,3 +749,29 @@ test("the gate job's name names the pull request, so a row cannot read as a verd
       "lands on dev just the same, and a dispatch-only fix misses it (#1413)"
   )
 })
+
+// The policy ref is the pull request's BASE branch on every event, and it is resolved rather than
+// guessed from `github.ref_name` (#1664). A comment or review event carries no pull request payload,
+// and `github.ref_name` there is the default branch - which on 2026-12-17 was `main` at v0.8.0 with
+// six e2e shards while `dev` ran ten. Every comment-triggered evaluation then demanded
+// `Web e2e tests (1/6)`..`(6/6)` from heads that could only produce `(1/10)`..`(10/10)`, and no head
+// cut from `dev` could pass one (#1574, #1573, #1528). The ref is checked out from a resolved step so
+// that the default branch can never stand in for a base branch again.
+test("the policy ref is the pull request's base branch, never the default branch", () => {
+  const yaml = fs.readFileSync(WORKFLOW, "utf8")
+
+  assert.match(
+    yaml,
+    /- uses: actions\/checkout@v4\n\s+with:\n\s+ref: \$\{\{ steps\.policy\.outputs\.ref \}\}/,
+    "checkout must be pinned to the resolved policy ref",
+  )
+  assert.doesNotMatch(
+    yaml,
+    /ref: \$\{\{ github\.event\.pull_request\.base\.ref \|\| github\.ref_name \}\}/,
+    "the default branch must not stand in for the pull request's base branch",
+  )
+  // The resolver takes the base from the payload where the event carries one...
+  assert.match(yaml, /BASE: \$\{\{ github\.event\.pull_request\.base\.ref \}\}/)
+  // ...and asks the API where it does not, which is the comment and review paths.
+  assert.match(yaml, /gh api "repos\/\$\{\{ github\.repository \}\}\/pulls\/\$\{PR\}" --jq \.base\.ref/)
+})
