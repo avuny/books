@@ -469,7 +469,7 @@ describe("pos-sale journey (integration)", { timeout: 120_000 }, () => {
     expect(order?.status).toBe("CANCELLED")
 
     // The client's next step is refused, and it is refused as a cancelled sale rather than run and completed.
-    expectFailure(await f.owner.api.post(`${f.url}/${sale.id}/advance`, {}), 409, "POS_SALE_NOT_CANCELLABLE")
+    expectFailure(await f.owner.api.post(`${f.url}/${sale.id}/advance`, {}), 409, "POS_SALE_ALREADY_CANCELLED")
     const [row] = await db.select().from(posSales).where(and(eq(posSales.orgId, f.org.id), eq(posSales.id, sale.id)))
     expect(row?.status).toBe("CANCELLED")
     // Nothing posted into the sale after the cancel, so no invoice and no payment exist for it.
