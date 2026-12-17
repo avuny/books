@@ -12,7 +12,8 @@ describe("workspace permission gate", () => {
     const resolve = vi.fn(async () => ({ kind: "owner" as const }))
     const gate = createPermissionResolverWorkspaceGate({ resolve } as never)
 
-    const granted = await gate.allowed({ userId: "user-1", orgId: "org-1" }, [
+    const session = await gate.open({ userId: "user-1", orgId: "org-1" })
+    const granted = session.allowed([
       { entry: "access:mode#mode-1", key: "access:mode", resourceId: "mode-1" },
       { entry: "read:item", key: "read:item" },
       { entry: "read:sales_order", key: "read:sales_order" },
@@ -31,11 +32,13 @@ describe("workspace permission gate", () => {
     const resolve = vi.fn(async () => ({ kind: "none" as const }))
     const gate = createPermissionResolverWorkspaceGate({ resolve } as never)
 
-    const granted = await gate.allowed({ userId: "stranger", orgId: "org-1" }, [
+    const session = await gate.open({ userId: "stranger", orgId: "org-1" })
+    const granted = session.allowed([
       { entry: "access:mode#mode-1", key: "access:mode", resourceId: "mode-1" },
       { entry: "read:item", key: "read:item" },
     ])
 
+    expect(session.isManagedMember).toBe(false)
     expect(granted.get("access:mode#mode-1")).toBe(false)
     expect(granted.get("read:item")).toBe(false)
   })
@@ -51,7 +54,8 @@ describe("workspace permission gate", () => {
     }))
     const gate = createPermissionResolverWorkspaceGate({ resolve } as never)
 
-    const granted = await gate.allowed({ userId: "user-1", orgId: "org-1" }, [
+    const session = await gate.open({ userId: "user-1", orgId: "org-1" })
+    const granted = session.allowed([
       { entry: "access:mode#mode-1", key: "access:mode", resourceId: "mode-1" },
       { entry: "access:mode#mode-2", key: "access:mode", resourceId: "mode-2" },
       { entry: "read:item", key: "read:item" },
