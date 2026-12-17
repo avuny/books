@@ -142,7 +142,39 @@ export function TransferDetails({ orgId, transferId, onBack }: { orgId: string; 
 
       <section className="space-y-2">
         <h2 className="text-base font-semibold">{t("ui.details.lines")}</h2>
-        <div className="rounded-lg border border-border">
+        {/* Phone width: one card per line, item, both location codes and
+            quantities readable without horizontal scrolling (#1559). */}
+        <div className="flex flex-col gap-2 md:hidden">
+          {transfer.lines.map((l) => {
+            const sum = (k: "receivedBaseQty" | "returnedBaseQty" | "lostBaseQty" | "pendingBaseQty") =>
+              l.allocations.reduce((s, a) => s + Number(a[k]), 0)
+            const qty = (label: string, value: string) => (
+              <span>
+                <span className="text-muted-foreground">{label}: </span>
+                <span className="tabular-nums">{value}</span>
+              </span>
+            )
+            return (
+              <div key={l.id} className="rounded-lg border border-border p-3 text-sm">
+                <p className="font-medium">
+                  {l.lineNo}. {l.itemName}
+                </p>
+                <p className="mt-1">
+                  {l.sourceLocationCode} → {l.destinationLocationCode}
+                </p>
+                <p className="mt-1 flex flex-wrap gap-x-3 gap-y-1">
+                  {qty(t("ui.details.requested"), `${formatQuantity(l.requestedQty)} ${l.unitSymbol}`)}
+                  {qty(t("ui.details.dispatched"), formatQuantity(l.dispatchedBaseQty))}
+                  {qty(t("ui.details.received"), String(sum("receivedBaseQty")))}
+                  {qty(t("ui.details.returned"), String(sum("returnedBaseQty")))}
+                  {qty(t("ui.details.lost"), String(sum("lostBaseQty")))}
+                  {qty(t("ui.details.pending"), String(sum("pendingBaseQty")))}
+                </p>
+              </div>
+            )
+          })}
+        </div>
+        <div className="hidden rounded-lg border border-border md:block">
           <Table>
             <TableHeader>
               <TableRow>
