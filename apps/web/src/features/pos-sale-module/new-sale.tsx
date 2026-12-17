@@ -148,7 +148,7 @@ export function NewSale({ orgId, onOpenHistory }: Props) {
       // One posting lifecycle per request: keep going until the sale reports a finished state.
       while (sale && sale.status === "PROCESSING") {
         setStep(nextStep(sale))
-        res = await advance.mutateAsync({ orgId, saleId: sale.id })
+        res = await advance.mutateAsync({ orgId, posSaleId: sale.id })
         sale = (res as { data?: SaleProgress }).data
       }
       setStep(null)
