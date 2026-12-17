@@ -25,7 +25,7 @@ import { ApiErrorState } from "@/components/query-error-state"
 import { useBatchAbilities, useBatchList } from "../batch-api"
 import { formatBatchDate, formatShelfLife } from "../batch-view"
 import { CreateBatchDialog } from "../forms/create-batch-dialog"
-import type { BatchListItem, BatchListStatus } from "../types"
+import type { BatchListStatus } from "../types"
 import { useBatchListCopy } from "../use-batch-copy"
 import { BatchCard, BatchStatusBadge } from "./batch-card"
 
