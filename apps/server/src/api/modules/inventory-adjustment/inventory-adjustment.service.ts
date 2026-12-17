@@ -17,6 +17,9 @@ import {
 } from "@avuny/contracts"
 import type { Tx } from "@avuny/db"
 import { fail, ok, toCursorPage, type Result } from "@avuny/utils"
+import { config } from "../../index.js"
+import { isModuleEnabled } from "../../module-gate.js"
+import { batchRequirement } from "./inventory-adjustment.batch.rules.js"
 import {
   toInventoryAdjustmentDto,
   toInventoryAdjustmentListItemDto,
@@ -99,6 +102,12 @@ const message = (code: Err) => inventoryAdjustmentTranslationsEn.errors[code]
 
 export function createInventoryAdjustmentService(deps: InventoryAdjustmentServiceDeps) {
   const repo = deps.repository
+  // `API_MODULE_GATE=off` means the deployment does not gate modules at all (test and e2e servers run that
+  // way), so every module counts as on. `item.service.ts` reads the same switch for the item flag (#1618).
+  const batchModuleEnabled =
+    deps.batchModuleEnabled ??
+    ((orgId: string) =>
+      config.API_MODULE_GATE === "off" ? true : isModuleEnabled(orgId, "inventory_advanced"))
 
   const can = (actorId: string, action: string, orgId: string, resourceId = orgId) =>
     deps.permissions.check({ userId: actorId }, action as any, { resourceId, orgId })
@@ -176,6 +185,10 @@ export function createInventoryAdjustmentService(deps: InventoryAdjustmentServic
         dimensionKeys.add(key)
       }
 
+      // Read once per request, outside the transaction: the batch requirement follows the module that makes
+      // batches exist, so it does not belong inside the per-line loop (#1618).
+      const batchModuleOn = await batchModuleEnabled(orgId)
+
       const outcome = await repo.transaction(async (tx) => {
         // 1. Validate reason
         const reason = await repo.findReason(orgId, input.reasonId, tx)
@@ -223,11 +236,16 @@ export function createInventoryAdjustmentService(deps: InventoryAdjustmentServic
             return { ok: false as const, error: errMap[itemCheck.reason] }
           }
 
-          if (itemCheck.isBatchTracked && !line.batchId) {
-            return { ok: false as const, error: Err.INVENTORY_ADJUSTMENT_BATCH_REQUIRED }
+          const batchCheckResult = batchRequirement(
+            itemCheck.isBatchTracked,
+            line.batchId,
+            batchModuleOn
+          )
+          if (!batchCheckResult.ok) {
+            return { ok: false as const, error: batchCheckResult.error }
           }
-          if (!itemCheck.isBatchTracked && line.batchId) {
-            return { ok: false as const, error: Err.INVENTORY_ADJUSTMENT_BATCH_NOT_TRACKED }
+          if (batchCheckResult.required) {
+            return { ok: false as const, error: Err.INVENTORY_ADJUSTMENT_BATCH_REQUIRED }
           }
 
           if (line.batchId) {
@@ -313,6 +331,8 @@ export function createInventoryAdjustmentService(deps: InventoryAdjustmentServic
     ): Promise<Result<InventoryAdjustmentDto, Code>> {
       if (!(await can(actorId, P.UPDATE, orgId, id))) return forbidden()
 
+      const batchModuleOn = await batchModuleEnabled(orgId)
+
       const outcome = await repo.transaction(async (tx) => {
         const current = await repo.findAggregate(orgId, id, tx, { forUpdate: true })
         if (!current) return { ok: false as const, error: Err.INVENTORY_ADJUSTMENT_NOT_FOUND }
@@ -376,11 +396,16 @@ export function createInventoryAdjustmentService(deps: InventoryAdjustmentServic
               return { ok: false as const, error: errMap[itemCheck.reason] }
             }
 
-            if (itemCheck.isBatchTracked && !line.batchId) {
-              return { ok: false as const, error: Err.INVENTORY_ADJUSTMENT_BATCH_REQUIRED }
+            const batchCheckResult = batchRequirement(
+              itemCheck.isBatchTracked,
+              line.batchId,
+              batchModuleOn
+            )
+            if (!batchCheckResult.ok) {
+              return { ok: false as const, error: batchCheckResult.error }
             }
-            if (!itemCheck.isBatchTracked && line.batchId) {
-              return { ok: false as const, error: Err.INVENTORY_ADJUSTMENT_BATCH_NOT_TRACKED }
+            if (batchCheckResult.required) {
+              return { ok: false as const, error: Err.INVENTORY_ADJUSTMENT_BATCH_REQUIRED }
             }
 
             if (line.batchId) {
@@ -768,6 +793,8 @@ export function createInventoryAdjustmentService(deps: InventoryAdjustmentServic
     ): Promise<Result<StockSnapshotDto, Code>> {
       if (!(await can(actorId, P.READ, orgId))) return forbidden()
 
+      const batchModuleOn = await batchModuleEnabled(orgId)
+
       const locCheck = await deps.warehouseLocation.validateLocation(
         orgId,
         query.warehouseId,
@@ -800,15 +827,16 @@ export function createInventoryAdjustmentService(deps: InventoryAdjustmentServic
         return fail({ error: errMap[itemCheck.reason], msg: message(errMap[itemCheck.reason]) })
       }
 
-      // Batch-tracked item with no batch: return the location total
-      // with batchRequired set, instead of refusing before reading
-      // any stock. Posting still refuses without a batch (create /
-      // update keep their BATCH_REQUIRED gate), so nothing can post
-      // against the location total. (#994)
-      const batchRequired = itemCheck.isBatchTracked && !query.batchId
-      if (!itemCheck.isBatchTracked && query.batchId) {
-        return fail({ error: Err.INVENTORY_ADJUSTMENT_BATCH_NOT_TRACKED, msg: message(Err.INVENTORY_ADJUSTMENT_BATCH_NOT_TRACKED) })
+      // Batch-tracked item with no batch: return the location total with batchRequired set, instead of
+      // refusing before reading any stock. Posting still refuses without a batch (create / update keep
+      // their BATCH_REQUIRED gate), so nothing can post against the location total. (#994)
+      // With the module off no batch can exist here, so nothing is required and a supplied batch is
+      // refused rather than accepted and ignored (#1618).
+      const batchRule = batchRequirement(itemCheck.isBatchTracked, query.batchId, batchModuleOn)
+      if (!batchRule.ok) {
+        return fail({ error: batchRule.error, msg: message(batchRule.error) })
       }
+      const batchRequired = batchRule.required
 
       if (query.batchId) {
         const batchCheck = await deps.batch.validateBatch(orgId, query.itemId, query.batchId)

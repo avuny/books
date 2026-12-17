@@ -253,6 +253,11 @@ export interface InventoryAdjustmentServiceDeps {
     ): Promise<boolean>
   }
   activityLog: ActivityLogPort
+  /**
+   * Whether `inventory_advanced` is on for the organization (#1618). Injectable so tests can drive both
+   * sides without a module table; defaults to the same module-gate read `item.service.ts` uses.
+   */
+  batchModuleEnabled?: (orgId: string) => Promise<boolean>
 }
 
 export type { InventoryAdjustmentService } from "./inventory-adjustment.service.js"

@@ -640,4 +640,105 @@ describe("InventoryAdjustmentService", () => {
       expect(updateRes.error).toBe(Err.INVENTORY_ADJUSTMENT_BATCH_REQUIRED)
     })
   })
+
+  // #1618: with `inventory_advanced` off, an item stored batch-tracked used to be unpostable - the batch it
+  // had to supply could not exist, because `GET /batches` is gated behind the module. The requirement now
+  // follows the module, the same answer `item.rules.ts` takes for the item flag.
+  describe("batch requirement follows the module (#1618)", () => {
+    const batchItemId = "99999999-9999-4999-a999-999999999999"
+    const batchId = "aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa"
+
+    const batchTrackedItemConversion: typeof dummyItemConversion = {
+      async resolveUnitConversion(_orgId, itemId, unitId) {
+        if (itemId === batchItemId) {
+          return {
+            ok: true,
+            baseUnitId: unitId,
+            factor: "1",
+            factorSource: "base" as const,
+            derivedFrom: null,
+            tracksStock: true,
+            isBatchTracked: true,
+            allowNegativeStock: false,
+          }
+        }
+        return dummyItemConversion.resolveUnitConversion(_orgId, itemId, unitId)
+      },
+    }
+
+    const serviceWithModule = (batchModuleOn: boolean) =>
+      createInventoryAdjustmentService({
+        repository: repo,
+        itemConversion: batchTrackedItemConversion,
+        warehouseLocation: dummyWarehouseLocation,
+        batch: dummyBatch,
+        stockMovement: dummyStockMovement,
+        inventoryCosting: dummyInventoryCosting,
+        accounting: dummyAccounting,
+        permissions: dummyPermissions,
+        activityLog: dummyActivityLog,
+        batchModuleEnabled: async () => batchModuleOn,
+      })
+
+    const createInput = (withBatch: boolean) => ({
+      date: "2026-11-20",
+      warehouseId,
+      reasonId: reasonShortageId,
+      lines: [
+        {
+          itemId: batchItemId,
+          locationId,
+          unitId,
+          countedQuantity: "90",
+          ...(withBatch ? { batchId } : {}),
+        },
+      ],
+    })
+
+    it("posts a batch-tracked item with no batch when the module is off", async () => {
+      const res = await serviceWithModule(false).create(actorId, orgId, createInput(false))
+      expect(res.success).toBe(true)
+      if (!res.success) return
+      expect(res.data.lines[0]?.batchId).toBeNull()
+    })
+
+    it("refuses a supplied batch when the module is off, rather than accepting one it cannot validate", async () => {
+      const res = await serviceWithModule(false).create(actorId, orgId, createInput(true))
+      expect(res.success).toBe(false)
+      if (res.success) return
+      expect(res.error).toBe(Err.INVENTORY_ADJUSTMENT_BATCH_NOT_TRACKED)
+    })
+
+    it("reports batchRequired false in the snapshot when the module is off", async () => {
+      repo.stock.set(`${locationId}:${batchItemId}:`, "100")
+      const res = await serviceWithModule(false).getSnapshot(actorId, orgId, {
+        warehouseId,
+        itemId: batchItemId,
+        locationId,
+        unitId,
+      })
+      expect(res.success).toBe(true)
+      if (!res.success) return
+      expect(res.data.batchRequired).toBe(false)
+      expect(res.data.systemQuantityBase).toBe("100")
+    })
+
+    it("still requires the batch when the module is on", async () => {
+      const res = await serviceWithModule(true).create(actorId, orgId, createInput(false))
+      expect(res.success).toBe(false)
+      if (res.success) return
+      expect(res.error).toBe(Err.INVENTORY_ADJUSTMENT_BATCH_REQUIRED)
+    })
+
+    it("accepts an update without a batch on a batch-tracked item when the module is off", async () => {
+      const svc = serviceWithModule(false)
+      const created = await svc.create(actorId, orgId, createInput(false))
+      expect(created.success).toBe(true)
+      if (!created.success) return
+      const updated = await svc.update(actorId, orgId, created.data.id, {
+        lines: [{ itemId: batchItemId, locationId, unitId, countedQuantity: "80" }],
+      })
+      expect(updated.success).toBe(true)
+    })
+  })
 })
