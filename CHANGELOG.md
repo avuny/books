@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- The organization sidebar now follows the selected App Mode (#622 slice 2): when the workspace response offers a mode, the sidebar shows that mode's sections and destinations in server order, with plan-locked destinations as muted signposts to the modules screen; organizations or members with no available mode (or a failed workspace request) keep the existing sidebar unchanged. Sidebar navigation and organization switching now route through the shell leave guard, so a screen holding unsaved work can refuse or settle it before the member leaves.
 - App Mode is visible in the web shell (#622 slice 1): an "App mode" switcher in the organization navbar lists exactly the modes the workspace response offers for the member, names the selected one, and switches through the workspace route; it renders nothing when no mode is available or the response fails. Locked workspace destinations now render as signposts naming the plan instead of links. The shell also exposes a registrable leave guard that mode switching routes through, for screens holding work leaving would destroy (#624 POS cart).
 
 ### Fixed
