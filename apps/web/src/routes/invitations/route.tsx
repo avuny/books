@@ -8,15 +8,18 @@ import UserButton from "@/components/buttons/user-button"
 import { useAuthenticatedHandler } from "@/features/auth"
 
 // Shell for every /invitations/* page. Children render only after the auth
-// check settles, so they never flash a signed-out state.
+// check first settles, so they never flash a signed-out state. The gate is
+// first-settle only: once settled, the shell stays mounted, because blanking
+// it on a later refetch unmounts the child and its remount restarts the
+// check - the signed-out accept page looped on exactly that (#1343).
 export const Route = createFileRoute("/invitations")({
   component: InvitationsLayout,
 })
 
 function InvitationsLayout() {
-  const { data, isLoading } = useAuthenticatedHandler()
+  const { data, isLoading, isFetched } = useAuthenticatedHandler()
 
-  if (isLoading) return <LoadingPage />
+  if (isLoading && !isFetched) return <LoadingPage />
 
   const isAuthenticated = Boolean(data?.success)
 
