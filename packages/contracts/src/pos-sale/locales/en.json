@@ -107,6 +107,7 @@
     "cancel": "Cancel",
     "noPriceShort": "No price",
     "outOfStock": "Out of stock",
+    "outOfStockRefused": "{name} is out of stock at this location, so it cannot be added to the sale.",
     "inStock": "{qty} in stock",
     "itemNotFound": "Item not found",
     "createItem": "Create item",
