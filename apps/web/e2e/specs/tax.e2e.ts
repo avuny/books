@@ -132,6 +132,18 @@ for (const v of variants) {
       await rates.getByRole("button", { name: t("codes.addRate") }).click()
       await rates.getByLabel(t("codes.rateBps")).fill("1200")
       await rates.getByLabel(t("codes.effectiveFrom")).fill("2026-07-01")
+
+      // An entry that could never be saved is refused before the question is asked: a warning
+      // shown for a save that was never going to happen is a warning people learn to dismiss.
+      await rates.getByLabel(t("codes.rateBps")).fill("20000")
+      await rates.getByRole("button", { name: t("common.save") }).click()
+      await expect(page.getByText(t("errors.TAX_CALC_INVALID_RATE"))).toBeVisible()
+      await expect(
+        page.getByTestId("rate-signoff-confirm-TEST-VAT"),
+        "an invalid rate never reaches the revoke question"
+      ).toHaveCount(0)
+      await rates.getByLabel(t("codes.rateBps")).fill("1200")
+
       await rates.getByRole("button", { name: t("common.save") }).click()
 
       // The first press asks and writes nothing.

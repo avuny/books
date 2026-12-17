@@ -94,14 +94,17 @@ function RatesPanel({ orgId, code }: { orgId: string; code: TaxCode }) {
 
   const save = async () => {
     if (!draft) return
-    // The first press opens the confirmation and writes nothing: a person reads what the save
-    // revokes before it is revoked.
-    if (signedOff && !confirmingRevoke) return setConfirmingRevoke(true)
     setError(null)
     const rateBps = Number(draft.rateBps)
+    // Validate before asking. The other order opens the revoke question for an entry that could
+    // never be saved, which teaches a person to dismiss the one warning that matters (bot-002 on
+    // this PR, 17 Dec).
     if (!Number.isInteger(rateBps) || rateBps < 0 || rateBps > 10000 || !draft.effectiveFrom) {
       return setError(t("errors.TAX_CALC_INVALID_RATE"))
     }
+    // The first press opens the confirmation and writes nothing: a person reads what the save
+    // revokes before it is revoked.
+    if (signedOff && !confirmingRevoke) return setConfirmingRevoke(true)
     try {
       await create.mutateAsync({
         orgId,
