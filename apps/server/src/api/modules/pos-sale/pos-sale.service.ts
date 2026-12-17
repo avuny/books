@@ -641,8 +641,11 @@ export function createPosSaleService({
       if (!found) return { kind: "NOT_FOUND" }
 
       // One writer at a time on this sale. A live lease means a step is posting right now, and reversing its
-      // documents underneath it is the race this route exists to close.
-      if (!(await store.claimLease(orgId, saleId))) return { kind: "IN_PROGRESS" }
+      // documents underneath it is the race this route exists to close. The token it returns is this cancel's claim
+      // on the lease (#1672): the release and the status write below name it, so a runner that outlived its own
+      // lease can no longer clear this cancel's lease or write the status underneath the reversal.
+      const token = await store.claimLease(orgId, saleId)
+      if (!token) return { kind: "IN_PROGRESS" }
 
       const ports = createPosSalePorts(services, {
         actorId,
@@ -668,15 +671,15 @@ export function createPosSaleService({
       if (!reversal.ok) {
         // Nothing was cancelled, so the lease is handed back: the cashier's retry must not wait out a lease this
         // request is no longer using, and the row keeps the status it had.
-        await store.release(orgId, saleId)
+        await store.release(orgId, saleId, token)
         return { kind: "REVERSAL_FAILED", code: reversal.code }
       }
 
       // The status write is guarded on the sale still being cancellable (#1613 review). If another writer finished
       // it while the reversal ran, the row keeps that status and the cashier is told the sale cannot be cancelled,
       // rather than being shown a cancellation the row does not record.
-      if (!(await store.markCancelled(orgId, saleId))) {
-        await store.release(orgId, saleId)
+      if (!(await store.markCancelled(orgId, saleId, token))) {
+        await store.release(orgId, saleId, token)
         return { kind: "NOT_CANCELLABLE" }
       }
       const sale = await loadDto(orgId, row.idempotencyKey)

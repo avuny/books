@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto"
 import { and, eq, inArray, isNull, lt, or, sql } from "drizzle-orm"
 import { posSales, type DB, type PosSale } from "@avuny/db"
 import type { PosSaleStep, PosSaleTaxStatus } from "@avuny/contracts"
@@ -20,6 +21,13 @@ export const POS_SALE_LEASE_SECONDS = 15
  * `(a and b and c and d) or e`, which made the whole guard true whenever the lease had expired (#1613 review).
  */
 const leaseIsFree = () => or(isNull(posSales.claimedUntil), lt(posSales.claimedUntil, sql`now()`))
+
+/**
+ * The lease belongs to the runner that took it (#1672). A runner whose lease expired is no longer the owner, so its
+ * `release` and its writes must be no-ops rather than a handover: `release` used to clear whatever lease was on the
+ * row, which is how a late step dropped a cancel's lease in the middle of its reversal.
+ */
+const leaseIsHeldBy = (token: string) => eq(posSales.claimToken, token)
 
 const STEP_COLUMN = {
   ORDER: "salesOrderId",
@@ -86,6 +94,10 @@ export function createPosSaleStore({
       // condition alone used to let a COMPLETED, COMPENSATED or CANCELLED row be claimed once its lease clock passed,
       // because a finished row carries no lease: a retry after a cancel then posted the remaining documents and
       // completed a sale whose earlier ones had been reversed.
+      //
+      // The token it writes is the claim on the lease (#1672): every write this runner makes names it, and a runner
+      // whose lease expired cannot clear or write over a lease another request has taken since.
+      const token = randomUUID()
       const rows = await db
         .update(posSales)
         .set({
@@ -93,6 +105,7 @@ export function createPosSaleStore({
           failedStep: null,
           updatedAt: sql`now()`,
           claimedUntil: sql`now() + make_interval(secs => ${POS_SALE_LEASE_SECONDS})`,
+          claimToken: token,
         })
         .where(
           and(
@@ -103,7 +116,7 @@ export function createPosSaleStore({
           )
         )
         .returning({ id: posSales.id })
-      return rows.length === 1
+      return rows.length === 1 ? token : null
     },
 
     /**
@@ -113,9 +126,14 @@ export function createPosSaleStore({
      * that is posting.
      */
     async claimLease(orgId, id) {
+      const token = randomUUID()
       const rows = await db
         .update(posSales)
-        .set({ updatedAt: sql`now()`, claimedUntil: sql`now() + make_interval(secs => ${POS_SALE_LEASE_SECONDS})` })
+        .set({
+          updatedAt: sql`now()`,
+          claimedUntil: sql`now() + make_interval(secs => ${POS_SALE_LEASE_SECONDS})`,
+          claimToken: token,
+        })
         .where(
           and(
             eq(posSales.orgId, orgId),
@@ -125,14 +143,17 @@ export function createPosSaleStore({
           )
         )
         .returning({ id: posSales.id })
-      return rows.length === 1
+      return rows.length === 1 ? token : null
     },
 
-    async release(orgId, id) {
+    async release(orgId, id, token) {
+      // Only the holder can drop the lease (#1672). A runner whose lease expired is no longer the owner, so this is
+      // a no-op instead of the handover it used to be: the row it would have cleared may now belong to a cancel
+      // that is reversing the sale's documents.
       await db
         .update(posSales)
-        .set({ claimedUntil: null, updatedAt: sql`now()` })
-        .where(and(eq(posSales.orgId, orgId), eq(posSales.id, id)))
+        .set({ claimedUntil: null, claimToken: null, updatedAt: sql`now()` })
+        .where(and(eq(posSales.orgId, orgId), eq(posSales.id, id), leaseIsHeldBy(token)))
     },
 
     async findById(orgId, id) {
@@ -143,46 +164,78 @@ export function createPosSaleStore({
       return row ? { sale: toRecord(row), resolvedRequest: row.resolvedRequest ?? null } : undefined
     },
 
-    async recordStep(orgId, id, step, documentId) {
+    async recordStep(orgId, id, step, documentId, token) {
       // Fenced on the row still being in flight (#1624 review): a step that outlived its lease can finish after a
       // cancel reversed the sale, and pointing the row at a document created after the reversal is how a cancelled
       // sale ends up holding documents nobody reversed. A refused write tells the engine to stop.
+      //
+      // Fenced on the lease token too (#1672): the document is only recorded by the runner that still holds the
+      // lease, so a step whose lease expired cannot point the row at what it posted under a cancel's reversal.
       const rows = await db
         .update(posSales)
         .set({ [STEP_COLUMN[step]]: documentId, updatedAt: sql`now()` })
-        .where(and(eq(posSales.orgId, orgId), eq(posSales.id, id), eq(posSales.status, "PROCESSING")))
+        .where(
+          and(
+            eq(posSales.orgId, orgId),
+            eq(posSales.id, id),
+            eq(posSales.status, "PROCESSING"),
+            leaseIsHeldBy(token)
+          )
+        )
         .returning({ id: posSales.id })
       return rows.length === 1
     },
 
-    async markFailed(orgId, id, step, errorCode) {
+    async markFailed(orgId, id, step, errorCode, token) {
       // The lease is dropped with the failure (#1624 review): the runner that failed this step is finished, and a
       // lease left behind for its remaining seconds made a cancel answer "still being processed" for up to fifteen
       // seconds after a step had already stopped. A row that is not being driven holds no lease.
       //
       // Fenced on PROCESSING for the same reason as recordStep: the status a cancel wrote is the one that survives.
+      // Fenced on the token (#1672) so only the lease holder writes the failure, never a runner that outlived it.
       const rows = await db
         .update(posSales)
-        .set({ status: "FAILED", failedStep: step, errorCode, claimedUntil: null, updatedAt: sql`now()` })
-        .where(and(eq(posSales.orgId, orgId), eq(posSales.id, id), eq(posSales.status, "PROCESSING")))
+        .set({ status: "FAILED", failedStep: step, errorCode, claimedUntil: null, claimToken: null, updatedAt: sql`now()` })
+        .where(
+          and(
+            eq(posSales.orgId, orgId),
+            eq(posSales.id, id),
+            eq(posSales.status, "PROCESSING"),
+            leaseIsHeldBy(token)
+          )
+        )
         .returning({ id: posSales.id })
       return rows.length === 1
     },
 
-    async markCompleted(orgId, id) {
+    async markCompleted(orgId, id, token) {
       const rows = await db
         .update(posSales)
-        .set({ status: "COMPLETED", failedStep: null, errorCode: null, claimedUntil: null, updatedAt: sql`now()` })
-        .where(and(eq(posSales.orgId, orgId), eq(posSales.id, id), eq(posSales.status, "PROCESSING")))
+        .set({ status: "COMPLETED", failedStep: null, errorCode: null, claimedUntil: null, claimToken: null, updatedAt: sql`now()` })
+        .where(
+          and(
+            eq(posSales.orgId, orgId),
+            eq(posSales.id, id),
+            eq(posSales.status, "PROCESSING"),
+            leaseIsHeldBy(token)
+          )
+        )
         .returning({ id: posSales.id })
       return rows.length === 1
     },
 
-    async markCompensated(orgId, id, errorCode) {
+    async markCompensated(orgId, id, errorCode, token) {
       const rows = await db
         .update(posSales)
-        .set({ status: "COMPENSATED", failedStep: null, errorCode, claimedUntil: null, updatedAt: sql`now()` })
-        .where(and(eq(posSales.orgId, orgId), eq(posSales.id, id), eq(posSales.status, "PROCESSING")))
+        .set({ status: "COMPENSATED", failedStep: null, errorCode, claimedUntil: null, claimToken: null, updatedAt: sql`now()` })
+        .where(
+          and(
+            eq(posSales.orgId, orgId),
+            eq(posSales.id, id),
+            eq(posSales.status, "PROCESSING"),
+            leaseIsHeldBy(token)
+          )
+        )
         .returning({ id: posSales.id })
       return rows.length === 1
     },
@@ -196,15 +249,16 @@ export function createPosSaleStore({
      * between the cancel's read and this write keeps COMPLETED. Reporting that back is the caller's job, because a
      * silent success here would show a cashier a cancellation that did not happen.
      */
-    async markCancelled(orgId, id) {
+    async markCancelled(orgId, id, token) {
       const rows = await db
         .update(posSales)
-        .set({ status: "CANCELLED", failedStep: null, errorCode: null, claimedUntil: null, updatedAt: sql`now()` })
+        .set({ status: "CANCELLED", failedStep: null, errorCode: null, claimedUntil: null, claimToken: null, updatedAt: sql`now()` })
         .where(
           and(
             eq(posSales.orgId, orgId),
             eq(posSales.id, id),
-            inArray(posSales.status, ["PROCESSING", "FAILED"])
+            inArray(posSales.status, ["PROCESSING", "FAILED"]),
+            leaseIsHeldBy(token)
           )
         )
         .returning({ id: posSales.id })

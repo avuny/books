@@ -77,6 +77,12 @@ export const posSales = pgTable(
          * client-driven sale start immediately instead of waiting out a lease (#1549).
          */
         claimedUntil: timestamp("claimed_until", { withTimezone: true, mode: "date" }),
+        /**
+         * Who holds that lease (#1672): the token written when a request took it. The holder's `release` and every
+         * write it makes name this token, so a runner whose lease expired cannot clear or write over a lease another
+         * request now holds. Null when no request holds the lease.
+         */
+        claimToken: uuid("claim_token"),
         createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
         ...timestamps(),
     },

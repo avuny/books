@@ -46,35 +46,43 @@ export interface PosSaleStore {
   insert(orgId: string, key: string, requestHash: string): Promise<{ sale: PosSaleRecord; created: boolean }>
   /**
    * Take over an existing sale that is still in flight: FAILED, or PROCESSING, and only while its lease is free.
-   * False when another runner holds it, and false for every status that is not in flight (COMPLETED, COMPENSATED,
-   * CANCELLED): a finished sale is never re-claimed, whatever its lease clock says.
+   * Returns the lease token it wrote, or null when another runner holds the lease or the status is not in flight
+   * (COMPLETED, COMPENSATED, CANCELLED): a finished sale is never re-claimed, whatever its lease clock says.
+   *
+   * The token names this runner for every later write (#1672), so a runner whose lease expired cannot clear or write
+   * over a lease another request has taken since.
    */
-  claim(orgId: string, id: string): Promise<boolean>
+  claim(orgId: string, id: string): Promise<string | null>
   /**
    * Take the step lease without touching the row's status, for a caller that reverses the sale's documents instead
-   * of posting another step (#1613 review). False when the sale is finished or another request holds the lease, so
-   * a cancel cannot reverse underneath a step that is posting.
+   * of posting another step (#1613 review). Null when the sale is finished or another request holds the lease, so
+   * a cancel cannot reverse underneath a step that is posting. The token it returns is the cancel's claim (#1672).
    */
-  claimLease(orgId: string, id: string): Promise<boolean>
-  /** Drop the step lease so the next request of the same client-driven sale can run the next step at once. */
-  release(orgId: string, id: string): Promise<void>
+  claimLease(orgId: string, id: string): Promise<string | null>
+  /**
+   * Drop the step lease so the next request of the same client-driven sale can run the next step at once.
+   * A no-op once another request holds the lease (#1672): only the runner that took it may clear it.
+   */
+  release(orgId: string, id: string, token: string): Promise<void>
   /**
    * Remember a step's document on the row. Returns false when the row is no longer in flight, which means a cancel
-   * took the sale while this step was posting (#1624 review): the caller must stop rather than write further.
+   * took the sale while this step was posting (#1624 review), or when this runner no longer holds the lease (#1672):
+   * the caller must stop rather than write further.
    */
-  recordStep(orgId: string, id: string, step: PosSaleStep, documentId: string): Promise<boolean>
-  /** False when the row is no longer in flight, so the caller knows a cancel owns it now. */
-  markFailed(orgId: string, id: string, step: PosSaleStep, errorCode: string): Promise<boolean>
-  /** False when the row is no longer in flight, so the caller knows a cancel owns it now. */
-  markCompleted(orgId: string, id: string): Promise<boolean>
-  /** False when the row is no longer in flight, so the caller knows a cancel owns it now. */
-  markCompensated(orgId: string, id: string, errorCode: string): Promise<boolean>
+  recordStep(orgId: string, id: string, step: PosSaleStep, documentId: string, token: string): Promise<boolean>
+  /** False when the row is no longer in flight or the lease moved on, so the caller knows a cancel owns it now. */
+  markFailed(orgId: string, id: string, step: PosSaleStep, errorCode: string, token: string): Promise<boolean>
+  /** False when the row is no longer in flight or the lease moved on, so the caller knows a cancel owns it now. */
+  markCompleted(orgId: string, id: string, token: string): Promise<boolean>
+  /** False when the row is no longer in flight or the lease moved on, so the caller knows a cancel owns it now. */
+  markCompensated(orgId: string, id: string, errorCode: string, token: string): Promise<boolean>
   /**
    * Record that a cashier abandoned the sale and its documents were reversed (#1613). Written by the
    * cancel route only, and only after the reversal succeeded. False when the row was no longer cancellable, which
-   * means another writer finished it while the reversal ran: the status it wrote is kept, never overwritten.
+   * means another writer finished it while the reversal ran: the status it wrote is kept, never overwritten. False
+   * too when this caller no longer holds the lease (#1672).
    */
-  markCancelled(orgId: string, id: string): Promise<boolean>
+  markCancelled(orgId: string, id: string, token: string): Promise<boolean>
 }
 
 export interface PosSalePorts {
@@ -140,7 +148,7 @@ export function createPosSaleEngine(store: PosSaleStore, ports: PosSalePorts) {
       requestHash: string,
       maxSteps: number = STEPS.length
     ): Promise<PosSaleRunResult> {
-      const { sale: found, created } = await store.insert(orgId, key, requestHash)
+      const { sale: found } = await store.insert(orgId, key, requestHash)
       if (found.requestHash !== requestHash) return { kind: "CONFLICT", sale: found }
       if (found.status === "COMPLETED") return { kind: "COMPLETED", sale: found }
       if (found.status === "COMPENSATED") {
@@ -149,7 +157,11 @@ export function createPosSaleEngine(store: PosSaleStore, ports: PosSalePorts) {
       // A cancelled sale is over: its documents are reversed, so running a step would post documents for a sale
       // whose earlier ones were taken back, and completing it would overwrite the cancellation (#1613 review).
       if (found.status === "CANCELLED") return { kind: "CANCELLED", sale: found }
-      if (!created && !(await store.claim(orgId, found.id))) return { kind: "IN_PROGRESS", sale: found }
+      // The lease is taken for a freshly inserted row too (#1672). A created row used to carry no lease, so a cancel
+      // could take it and start reversing while this request was posting its first step, and this runner then wrote
+      // as if it still owned the row. Every write below names the token taken here.
+      const token = await store.claim(orgId, found.id)
+      if (!token) return { kind: "IN_PROGRESS", sale: found }
 
       let sale: PosSaleRecord = { ...found, status: "PROCESSING", failedStep: null }
       let ran = 0
@@ -158,7 +170,7 @@ export function createPosSaleEngine(store: PosSaleStore, ports: PosSalePorts) {
         // One request carries one posting lifecycle (#1549). Everything already done is skipped, so a
         // resumed sale continues at the first step with no document instead of starting over.
         if (ran >= maxSteps) {
-          await store.release(orgId, sale.id)
+          await store.release(orgId, sale.id, token)
           return { kind: "PROGRESS", sale: { ...sale, status: "PROCESSING" } }
         }
         ran += 1
@@ -175,16 +187,16 @@ export function createPosSaleEngine(store: PosSaleStore, ports: PosSalePorts) {
         if (outcome.ok) {
           let wrote: boolean
           try {
-            wrote = await store.recordStep(orgId, sale.id, step, outcome.id)
+            wrote = await store.recordStep(orgId, sale.id, step, outcome.id, token)
           } catch {
             // The document is committed; only the write that remembers it failed. Record the id we already
             // know, and if even that fails, leave the sale retryable: the next attempt derives the same id,
             // adopts the document and records it. Nothing is reversed for a document that is already correct.
             const recorded = posSaleDocumentId(sale.id, step)
             try {
-              wrote = await store.recordStep(orgId, sale.id, step, recorded)
+              wrote = await store.recordStep(orgId, sale.id, step, recorded, token)
             } catch {
-              await store.release(orgId, sale.id)
+              await store.release(orgId, sale.id, token)
               return {
                 kind: "RETRYABLE",
                 sale: { ...sale, status: "FAILED", failedStep: step, errorCode: "POS_SALE_STEP_RECORD_LOST" },
@@ -203,7 +215,7 @@ export function createPosSaleEngine(store: PosSaleStore, ports: PosSalePorts) {
           continue
         }
         if (TRANSIENT_CODES.has(outcome.code)) {
-          if (!(await store.markFailed(orgId, sale.id, step, outcome.code))) {
+          if (!(await store.markFailed(orgId, sale.id, step, outcome.code, token))) {
             return { kind: "CANCELLED", sale: { ...sale, status: "CANCELLED" } }
           }
           return { kind: "RETRYABLE", sale: { ...sale, status: "FAILED", failedStep: step, errorCode: outcome.code }, step, code: outcome.code }
@@ -217,17 +229,17 @@ export function createPosSaleEngine(store: PosSaleStore, ports: PosSalePorts) {
         if (!compensation.ok) {
           // A posted document could not be reversed, so the sale is not compensated.
           // Leave it FAILED/retryable with the reversal code surfaced.
-          if (!(await store.markFailed(orgId, sale.id, step, compensation.code))) {
+          if (!(await store.markFailed(orgId, sale.id, step, compensation.code, token))) {
             return { kind: "CANCELLED", sale: { ...sale, status: "CANCELLED" } }
           }
           return { kind: "RETRYABLE", sale: { ...sale, status: "FAILED", failedStep: step, errorCode: compensation.code }, step, code: compensation.code }
         }
-        if (!(await store.markCompensated(orgId, sale.id, outcome.code))) {
+        if (!(await store.markCompensated(orgId, sale.id, outcome.code, token))) {
           return { kind: "CANCELLED", sale: { ...sale, status: "CANCELLED" } }
         }
         return { kind: "COMPENSATED", sale: { ...sale, status: "COMPENSATED", errorCode: outcome.code }, code: outcome.code }
       }
-      if (!(await store.markCompleted(orgId, sale.id))) {
+      if (!(await store.markCompleted(orgId, sale.id, token))) {
         // Every step posted, and the sale was cancelled while the last one ran: the row keeps CANCELLED, and the
         // cashier sees the cancellation rather than a completion that the row does not record.
         return { kind: "CANCELLED", sale: { ...sale, status: "CANCELLED" } }
