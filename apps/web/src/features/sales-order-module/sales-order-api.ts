@@ -262,11 +262,21 @@ function trimDecimal(v: string): string {
   return v.includes(".") ? v.replace(/0+$/, "").replace(/\.$/, "") : v
 }
 
-/** Units an item can be ordered in, plus its selling price: what a line defaults to. */
+/**
+ * Units an item can be ordered in, plus its selling prices: what a line defaults to.
+ * `unitSellingPrices`/`factorByUnit` let a unit change re-derive the line price for the new unit
+ * instead of carrying the old unit's price against the new unit's quantity (#1612).
+ */
 export async function fetchItemUnits(
   orgId: string,
   itemId: string
-): Promise<{ baseUnitId: string; units: { value: string; label: string }[]; sellingPrice: string | null }> {
+): Promise<{
+  baseUnitId: string
+  units: { value: string; label: string }[]
+  sellingPrice: string | null
+  unitSellingPrices: Record<string, string>
+  factorByUnit: Record<string, string>
+}> {
   try {
     const item = (await getItem(orgId, itemId)).data
     const base = {
@@ -274,19 +284,30 @@ export async function fetchItemUnits(
       label: `${item.baseUnit.name} (${item.baseUnit.symbol})`,
     }
     const sellingPrice = item.sellingPrice ? trimDecimal(item.sellingPrice) : null
-    if (!item.unitCollectionId) return { baseUnitId: item.baseUnit.id, units: [base], sellingPrice }
+    const unitSellingPrices: Record<string, string> = {}
+    for (const up of item.unitPrices ?? []) {
+      if (up.sellingPrice) unitSellingPrices[up.unit.id] = trimDecimal(up.sellingPrice)
+    }
+    const factorByUnit: Record<string, string> = { [item.baseUnit.id]: "1" }
+    if (!item.unitCollectionId) {
+      return { baseUnitId: item.baseUnit.id, units: [base], sellingPrice, unitSellingPrices, factorByUnit }
+    }
     const collection = (await getUnitCollection(orgId, item.unitCollectionId)).data
-    const units = (collection.units ?? []).map((u: { id: string; name: string; symbol: string }) => ({
-      value: u.id,
-      label: `${u.name} (${u.symbol})`,
-    }))
+    const units = (collection.units ?? []).map(
+      (u: { id: string; name: string; symbol: string; conversionFactor?: string }) => {
+        if (u.conversionFactor) factorByUnit[u.id] = trimDecimal(u.conversionFactor)
+        return { value: u.id, label: `${u.name} (${u.symbol})` }
+      }
+    )
     return {
       baseUnitId: item.baseUnit.id,
       sellingPrice,
+      unitSellingPrices,
+      factorByUnit,
       units: units.some((u: { value: string }) => u.value === item.baseUnit.id) ? units : [base, ...units],
     }
   } catch {
-    return { baseUnitId: "", units: [], sellingPrice: null }
+    return { baseUnitId: "", units: [], sellingPrice: null, unitSellingPrices: {}, factorByUnit: {} }
   }
 }
 
