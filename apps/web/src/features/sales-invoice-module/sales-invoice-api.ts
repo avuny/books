@@ -56,7 +56,7 @@ export function useSalesInvoices(orgId: string) {
     () => (query.data?.data?.items ?? NO_INVOICES) as SalesInvoiceDto[],
     [query.data]
   )
-  return { invoices, isLoading: query.isLoading, error: query.error }
+  return { invoices, isLoading: query.isLoading, error: query.error, refetch: query.refetch }
 }
 
 export function useSalesInvoice(orgId: string, id: string) {

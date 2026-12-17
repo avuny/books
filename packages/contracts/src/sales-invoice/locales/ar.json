@@ -180,6 +180,18 @@
       }
     },
     "create": "فاتورة من أمر بيع",
-    "quickSale": "بيع سريع"
+    "quickSale": "بيع سريع",
+    "searchPlaceholder": "ابحث بالرقم أو العميل أو الطلب",
+    "searchClear": "مسح البحث",
+    "footerTotal": "الإجمالي (كل الفواتير المطابقة)"
+  },
+  "pagination": {
+    "nav": "ترقيم صفحات فواتير المبيعات",
+    "previous": "السابق",
+    "next": "التالي",
+    "rowsPerPage": "عدد الصفوف في الصفحة",
+    "showing": "عرض {from} إلى {to} من {total} فاتورة مبيعات",
+    "pageOf": "الصفحة {page} من {pageCount}",
+    "goTo": "الانتقال إلى الصفحة {page}"
   }
 }
