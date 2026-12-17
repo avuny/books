@@ -12,6 +12,20 @@ type Res<T> = { success: true; data: T } | { success: false; error: string }
  * Every call is made as the cashier, so the cashier's own permissions apply to every document.
  */
 export interface PosSaleServices {
+  /**
+   * A status-only read of a document this sale would have created (#1694).
+   *
+   * The step ports probe before creating so a retry adopts instead of posting twice, and they only ever read
+   * `.status`. Going through the document service's `get` for that costs a permission resolve plus an aggregate
+   * load, two subrequests; this is one read.
+   */
+  probe: {
+    order(orgId: string, id: string): Promise<{ status?: string } | null>
+    delivery(orgId: string, id: string): Promise<{ status?: string } | null>
+    invoice(orgId: string, id: string): Promise<{ status?: string } | null>
+    payment(orgId: string, id: string): Promise<{ status?: string } | null>
+  }
+
   orders: {
     create(
       actorId: string,
@@ -184,9 +198,9 @@ export function createPosSalePorts(
     async createOrder(_sale, documentId) {
       // A retry after a lost recording (#1549 review): the order exists with this id, so adopt it - confirming
       // it if the previous attempt died between the create and the confirm - instead of posting a second one.
-      const existing = await s.orders.get(a, o, documentId)
-      if (existing.success) {
-        if (existing.data.status === "DRAFT") {
+      const existing = await s.probe.order(o, documentId)
+      if (existing) {
+        if (existing.status === "DRAFT") {
           const confirmed = await s.orders.confirm(a, o, documentId)
           if (!confirmed.success) return fail(confirmed.error)
         }
@@ -225,9 +239,9 @@ export function createPosSalePorts(
 
     async createDelivery(sale: PosSaleRecord, documentId) {
       if (!sale.salesOrderId) return fail("POS_SALE_ORDER_MISSING")
-      const existing = await s.deliveries.get(a, o, documentId)
-      if (existing.success) {
-        if (existing.data.status === "DRAFT") {
+      const existing = await s.probe.delivery(o, documentId)
+      if (existing) {
+        if (existing.status === "DRAFT") {
           const posted = await s.deliveries.post(a, o, documentId)
           if (!posted.success) return fail(posted.error)
         }
@@ -259,9 +273,9 @@ export function createPosSalePorts(
 
     async createInvoice(sale: PosSaleRecord, documentId) {
       if (!sale.salesDeliveryId) return fail("POS_SALE_DELIVERY_MISSING")
-      const existing = await s.invoices.get(a, o, documentId)
-      if (existing.success) {
-        if (existing.data.status === "DRAFT") {
+      const existing = await s.probe.invoice(o, documentId)
+      if (existing) {
+        if (existing.status === "DRAFT") {
           const posted = await s.invoices.post(a, o, documentId)
           if (!posted.success) return fail(posted.error)
         }
@@ -289,9 +303,9 @@ export function createPosSalePorts(
 
     async recordPayment(sale: PosSaleRecord, documentId) {
       if (!sale.salesInvoiceId) return fail("POS_SALE_INVOICE_MISSING")
-      const existing = await s.payments.get(a, o, documentId)
-      if (existing.success) {
-        if (existing.data.status !== "POSTED") {
+      const existing = await s.probe.payment(o, documentId)
+      if (existing) {
+        if (existing.status !== "POSTED") {
           const posted = await s.payments.post(a, o, documentId)
           if (!posted.success) return fail(posted.error)
         }
