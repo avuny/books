@@ -134,11 +134,16 @@ for (const v of variants) {
             { exact: true }
           )
         ).toBeVisible()
+        // Scope to the visible rendering: the hidden desktop table carries the
+        // same quantity cell in the DOM, so an unscoped getByText strict-mode
+        // matches both the mobile card and that hidden cell.
         await expect(
-          page.getByText(
-            `${transfer.requestedQuantity} ${transfer.unitSymbol}`,
-            { exact: true }
-          )
+          page
+            .getByText(
+              `${transfer.requestedQuantity} ${transfer.unitSymbol}`,
+              { exact: true }
+            )
+            .filter({ visible: true })
         ).toBeVisible()
       } else {
         const lineRow = page.getByRole("row", {
