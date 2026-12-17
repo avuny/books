@@ -14,7 +14,7 @@ export type ProfileSectionProps = {
 
 // Container: useTranslation, API, and error mapping only.
 export function ProfileSection({ orgId, present }: ProfileSectionProps) {
-  const { t } = useTranslation("self-service")
+  const { t, i18n } = useTranslation("self-service")
   const query = useSelfServiceProfileQuery(orgId)
   const errorMessage = query.isError
     ? (parseApiError(query.error).message ?? t("errors.generic"))
@@ -51,6 +51,7 @@ export function ProfileSection({ orgId, present }: ProfileSectionProps) {
             empty: t("profile.empty"),
           }}
           profile={query.profile}
+          locale={i18n.language}
         />
       ) : null}
     </SelfServiceSection>

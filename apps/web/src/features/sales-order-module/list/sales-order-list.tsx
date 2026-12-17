@@ -3,6 +3,7 @@ import type { ColumnDef, PaginationState } from "@tanstack/react-table"
 import { CheckCircle2, Eye, Trash2, XCircle } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { parseApiError } from "@workspace/ui/lib/api-error"
+import { formatDateOnly } from "@/lib/format-date"
 import { ApiErrorState } from "@/components/query-error-state"
 import {
   ConfirmDialog,
@@ -148,7 +149,7 @@ export function SalesOrderList({ orgId, onViewOrder, createAction }: Props) {
         header: t("table.orderDate"),
         enableSorting: false,
         cell: ({ row }) => (
-          <span className="tabular-nums">{row.original.orderDate}</span>
+          <span className="tabular-nums">{formatDateOnly(row.original.orderDate, i18n.language)}</span>
         ),
       },
       {
