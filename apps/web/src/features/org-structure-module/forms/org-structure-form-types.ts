@@ -1,6 +1,7 @@
 import type { FieldCopy } from "@workspace/ui/blocks/types"
 
 import type { OrgStructureStatus } from "../types.js"
+import type { OrgStructureFormValidationStrings } from "./org-structure-form-validation.js"
 
 /** Localized strings for an org-structure create/update form. */
 export type OrgResourceFormCopy = {
@@ -16,6 +17,8 @@ export type OrgResourceFormCopy = {
   maskedLabel: string
   submitLabel: string
   submittingLabel: string
+  /** Already-translated validation messages; the form builds its schema from these. */
+  validation: OrgStructureFormValidationStrings
 }
 
 /** Bilingual name (departments and positions keep nameEn/nameAr). */

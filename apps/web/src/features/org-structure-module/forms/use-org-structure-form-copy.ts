@@ -8,6 +8,7 @@ import type {
   GradeFormCopy,
   PositionFormCopy,
 } from "./org-structure-form-types.js"
+import { orgStructureValidationCopy } from "./org-structure-form-validation.js"
 
 export type OrgFormResource = "department" | "position" | "branch" | "grade"
 
@@ -18,7 +19,10 @@ function useStatusOptions(): {
   label: string
 }[] {
   const { getStatusLabel } = useOrgStructureLabels()
-  return STATUS_OPTIONS.map((value) => ({ value, label: getStatusLabel(value) }))
+  return STATUS_OPTIONS.map((value) => ({
+    value,
+    label: getStatusLabel(value),
+  }))
 }
 
 /**
@@ -26,7 +30,7 @@ function useStatusOptions(): {
  * field is only present on update (create always starts ACTIVE).
  */
 export function useDepartmentFormCopy(
-  mode: "create" | "update",
+  mode: "create" | "update"
 ): DepartmentFormCopy {
   const { t } = useTranslation("org-structure")
   const statusOptions = useStatusOptions()
@@ -68,10 +72,13 @@ export function useDepartmentFormCopy(
     maskedLabel: t("details.maskedLabel"),
     submitLabel: t(`department.${mode}.submitLabel`),
     submittingLabel: t(`department.${mode}.submittingLabel`),
+    validation: orgStructureValidationCopy(t),
   }
 }
 
-export function usePositionFormCopy(mode: "create" | "update"): PositionFormCopy {
+export function usePositionFormCopy(
+  mode: "create" | "update"
+): PositionFormCopy {
   const { t } = useTranslation("org-structure")
   const statusOptions = useStatusOptions()
   return {
@@ -126,6 +133,7 @@ export function usePositionFormCopy(mode: "create" | "update"): PositionFormCopy
     maskedLabel: t("details.maskedLabel"),
     submitLabel: t(`position.${mode}.submitLabel`),
     submittingLabel: t(`position.${mode}.submittingLabel`),
+    validation: orgStructureValidationCopy(t),
   }
 }
 
@@ -163,6 +171,7 @@ export function useBranchFormCopy(mode: "create" | "update"): BranchFormCopy {
     maskedLabel: t("details.maskedLabel"),
     submitLabel: t(`branch.${mode}.submitLabel`),
     submittingLabel: t(`branch.${mode}.submittingLabel`),
+    validation: orgStructureValidationCopy(t),
   }
 }
 
@@ -210,5 +219,6 @@ export function useGradeFormCopy(mode: "create" | "update"): GradeFormCopy {
     maskedLabel: t("details.maskedLabel"),
     submitLabel: t(`grade.${mode}.submitLabel`),
     submittingLabel: t(`grade.${mode}.submittingLabel`),
+    validation: orgStructureValidationCopy(t),
   }
 }

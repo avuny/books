@@ -385,5 +385,20 @@
     "previous": "Previous",
     "rowsPerPage": "Rows per page",
     "summary": "{from}–{to} of {total}"
+  },
+  "validation": {
+    "addressTooLong": "Too big: expected string to have <=500 characters",
+    "codeTooLong": "Too big: expected string to have <=32 characters",
+    "headcountTooBig": "Too big: expected number to be <=10000",
+    "invalidId": "Invalid id",
+    "invalidNumber": "Invalid input: expected number, received NaN",
+    "nameTooLong": "Too big: expected string to have <=150 characters",
+    "notInteger": "Invalid input: expected int, received number",
+    "numberTooSmall": "Too small: expected number to be >=0",
+    "rankTooBig": "Too big: expected number to be <=100",
+    "rankTooSmall": "Too small: expected number to be >=1",
+    "salaryBandInvalid": "Invalid salary band",
+    "statusInvalid": "Invalid input",
+    "textRequired": "Too small: expected string to have >=1 characters"
   }
 }

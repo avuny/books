@@ -385,5 +385,20 @@
     "previous": "السابق",
     "rowsPerPage": "عدد الصفوف في الصفحة",
     "summary": "{from}–{to} من {total}"
+  },
+  "validation": {
+    "addressTooLong": "يجب ألا يتجاوز العنوان 500 حرف",
+    "codeTooLong": "يجب ألا يتجاوز الرمز 32 حرفًا",
+    "headcountTooBig": "يجب ألا يتجاوز عدد الموظفين المخطط 10000",
+    "invalidId": "معرّف غير صالح",
+    "invalidNumber": "أدخل رقمًا صالحًا",
+    "nameTooLong": "يجب ألا يتجاوز الاسم 150 حرفًا",
+    "notInteger": "أدخل عددًا صحيحًا",
+    "numberTooSmall": "يجب ألا يقل الرقم عن 0",
+    "rankTooBig": "يجب ألا تتجاوز الرتبة 100",
+    "rankTooSmall": "يجب ألا تقل الرتبة عن 1",
+    "salaryBandInvalid": "نطاق الراتب غير صالح",
+    "statusInvalid": "حالة غير صالحة",
+    "textRequired": "هذا الحقل مطلوب"
   }
 }

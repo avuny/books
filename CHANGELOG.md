@@ -8,6 +8,7 @@
 
 ### Fixed
 - Sign-in on an unknown identifier now compares against a dummy bcrypt hash at the configured cost (#1641): the constant was cost 12 while the default `BCRYPT_ROUNDS` is 10, so a missing account cost four times a real compare. The dummy now matches the configured cost, with the cost-12 constant kept as the fallback for a configuration outside the table.
+- Org-structure form validation messages now render in the user's language (#1176, org-structure module only): the 13 messages the department, position, branch and grade create/update forms can surface are `validation.*` keys in the org-structure locale files, in English and Arabic, instead of English literals and zod defaults. English wording is unchanged.
 - Workspace screen request path (#1684): `scripts/routes.config.json` now carries the workspace module's `/organizations` mount override, so the build-time route generator, the OpenAPI document and the generated web client agree with the committed server mount (`GET /api/organizations/{orgId}/workspace`) instead of intermittently generating `/api/workspace/{orgId}/workspace`, which the committed server answers 404. A mount-drift guard test covers every module.
 - Opportunity form validation messages now render in the user's language (#1176, opportunity module only): the 12 messages the create/update deal, lose and advance forms can surface are `validation.*` keys in the opportunity locale files, in English and Arabic, instead of English literals and zod defaults. English wording is unchanged.
 - Leave form validation messages now render in the user's language (#1176, leave module only): the 16 messages the leave-request, leave-type, balance-adjustment and reject forms can surface are `validation.*` keys in the leave locale files, in English and Arabic, instead of English literals and zod defaults. English wording is unchanged.
@@ -22,6 +23,7 @@
 - Release safety: the whole production environment is validated at boot so a missing secret fails before migration (#1535), and the post-deploy smoke test runs when the deploy fails (#1543).
 
 ### Fixed
+
 - Goods-receipt posting for a fresh organization: the chart of accounts is created with the organization and a missing account mapping is named instead of asking for a retry (#1552). Session expiry in forms is announced and typed input is preserved (#1555, #1572). Sales credit-note/payment create paths and the paid-invoice credit reason (#1554); supplier credit-note number aliasing (#1062); expense approvers named on claim detail and list (#1597, #1607); organization initialization failures named instead of a bare 500 (#1593).
 
 - Business Applications P5 (#736) workspace privacy: a nonmember calling the workspace endpoint is now refused with 403 instead of receiving an empty workspace that echoed the organization id and entitlement version; authorization, cross-tenant and invalidation behaviour is covered by integration tests (mode-access-only member, widget data-permission and entitlement filtering, assignment removal reflected on the next read, same-organization members seeing only their own destinations).
