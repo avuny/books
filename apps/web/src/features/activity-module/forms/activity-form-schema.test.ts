@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest"
 
 import {
+  ACTIVITY_CANCEL_REASON_MAX_LENGTH,
+  CancelActivitySchema,
   activityTranslationsAr,
   activityTranslationsEn,
 } from "@avuny/contracts/activity"
@@ -162,7 +164,7 @@ describe("activity validation copy (#1176)", () => {
       titleTooLong: "Too big: expected string to have <=150 characters",
       bodyTooLong: "Too big: expected string to have <=2000 characters",
       outcomeTooLong: "Too big: expected string to have <=1000 characters",
-      reasonTooLong: "Too big: expected string to have <=1000 characters",
+      reasonTooLong: "Too big: expected string to have <=500 characters",
     })
   })
 
@@ -215,7 +217,11 @@ describe("activity validation copy (#1176)", () => {
           createFollowUp: true,
         })
       ),
-      ...messages(cancel.safeParse({ reason: "x".repeat(1001) })),
+      ...messages(
+        cancel.safeParse({
+          reason: "x".repeat(ACTIVITY_CANCEL_REASON_MAX_LENGTH + 1),
+        })
+      ),
       ...messages(
         create.safeParse({
           ...getCreateActivityDefaults(),
@@ -227,6 +233,23 @@ describe("activity validation copy (#1176)", () => {
     ]
 
     expect(new Set(surfaced)).toEqual(new Set(Object.values(SENTINEL)))
+  })
+
+  it("caps the cancel reason at the same bound as the API schema", () => {
+    const cancel = cancelActivityFormSchema(EN)
+    const atBound = "x".repeat(ACTIVITY_CANCEL_REASON_MAX_LENGTH)
+    const overBound = "x".repeat(ACTIVITY_CANCEL_REASON_MAX_LENGTH + 1)
+
+    expect(cancel.safeParse({ reason: atBound }).success).toBe(true)
+    expect(CancelActivitySchema.safeParse({ reason: atBound }).success).toBe(
+      true
+    )
+    expect(messages(cancel.safeParse({ reason: overBound }))).toEqual([
+      EN.reasonTooLong,
+    ])
+    expect(
+      CancelActivitySchema.safeParse({ reason: overBound }).success
+    ).toBe(false)
   })
 
   it("renders the Arabic messages from the real locale file", () => {
