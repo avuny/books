@@ -1,5 +1,29 @@
 import type { TFunction } from "i18next"
 
+/**
+ * Intl disambiguates some symbols in Arabic (`US$`, `UK£`) where English
+ * renders the bare symbol (`$`, `£`), and the Latin prefix reads reversed
+ * in an RTL paragraph (#1521). `currencyDisplay: "narrowSymbol"` does not
+ * change that output and would regress Arabic EGP (`ج.م.` -> `E£`), so:
+ * when the English symbol is a single bare symbol, use it in every locale;
+ * otherwise keep Intl's locale symbol (Arabic-script symbols included).
+ */
+function currencySymbol(currency: string, localeSymbol: string): string {
+  try {
+    const english = new Intl.NumberFormat("en", {
+      style: "currency",
+      currency,
+    })
+      .formatToParts(0)
+      .find((part) => part.type === "currency")?.value
+    return english && /^[^A-Za-z0-9\s]$/.test(english)
+      ? english
+      : localeSymbol
+  } catch {
+    return localeSymbol
+  }
+}
+
 /** Status badge text for an assembly order (SPEC section 7). */
 export function statusLabel(
   t: TFunction<"assembly-order">,
@@ -47,7 +71,14 @@ export function formatMinor(
     return new Intl.NumberFormat(locale, {
       style: "currency",
       currency,
-    }).format(Number(`${negative ? "-" : ""}${major}`))
+    })
+      .formatToParts(Number(`${negative ? "-" : ""}${major}`))
+      .map((part) =>
+        part.type === "currency"
+          ? currencySymbol(currency, part.value)
+          : part.value
+      )
+      .join("")
   } catch {
     return `${negative ? "-" : ""}${major} ${currency}`
   }
