@@ -257,6 +257,7 @@
       "frozen": "Frozen"
     },
     "lockedHint": "Your plan does not include this feature.",
+    "readOnlyHint": "Your role can see these settings but not change them. Ask an organization admin to switch this on or off.",
     "upgrade": "See plans",
     "frozenHint": "Your plan no longer includes this feature. Existing records stay readable. You cannot add new ones until it is back in your plan.",
     "confirmDefault": "Switch this feature on?",
@@ -306,6 +307,7 @@
     "intro": "Switch the parts of the product this organization uses. A module your plan does not include shows as locked.",
     "error": "Could not load the modules.",
     "lockedHint": "Not included in your plan.",
+    "readOnlyHint": "Your role can see these settings but not change them. Ask an organization admin to switch this on or off.",
     "blockedBy": "Switch {module} on first.",
     "refused": "This module cannot be switched off right now.",
     "inUseHeading": "This module can't be switched off yet.",
