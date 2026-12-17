@@ -107,6 +107,35 @@ describe("assemble the per-mode workspace input (P5, #736)", () => {
     expect(notEntitled?.entitled).toBe(false)
   })
 
+  it("carries the catalog layout so fallback never lands in POS (#622 slice 4)", () => {
+    const assembled = assembleAssignedApplications(
+      input({
+        modes: [
+          { id: "m-row-1", versionId: "v1", modeId: "pos", labelEn: "Point of sale", labelAr: "نقطة البيع", isDefault: true, sortOrder: 0 },
+          { id: "m-row-2", versionId: "v1", modeId: "inventory", labelEn: "Inventory", labelAr: "المخزون", isDefault: false, sortOrder: 1 },
+          { id: "m-row-3", versionId: "v1", modeId: "custom-mode", labelEn: "Custom", labelAr: "مخصص", isDefault: false, sortOrder: 2 },
+        ],
+        sections: [
+          { id: "s-row-1", versionModeId: "m-row-1", key: "sell", labelEn: "Sell", labelAr: "بيع", sortOrder: 0 },
+          { id: "s-row-2", versionModeId: "m-row-2", key: "catalog", labelEn: "Catalog", labelAr: "الكتالوج", sortOrder: 0 },
+          { id: "s-row-3", versionModeId: "m-row-3", key: "main", labelEn: "Main", labelAr: "رئيسي", sortOrder: 0 },
+        ],
+        modules: [
+          { versionSectionId: "s-row-1", moduleKey: "inventory.items", sortOrder: 0 },
+          { versionSectionId: "s-row-2", moduleKey: "inventory.items", sortOrder: 0 },
+          { versionSectionId: "s-row-3", moduleKey: "inventory.items", sortOrder: 0 },
+        ],
+        widgets: [],
+      })
+    )
+    expect(assembled[0]!.modes.map((mode) => [mode.modeId, mode.layout])).toEqual([
+      ["pos", "pos"],
+      ["inventory", "standard"],
+      // An admin-composed mode the catalog does not know carries no layout.
+      ["custom-mode", undefined],
+    ])
+  })
+
   it("maps module assignments through the catalog, in stored order", () => {
     const [application] = assembleAssignedApplications(input())
     expect(application!.applicationKey).toBe("general-business")

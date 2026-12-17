@@ -379,6 +379,19 @@ export const EXTRA_CAPTURES = {
   // closing it, so a fix that only moved the failure cannot pass.
   modeSwitcherOpen: { screen: "mode-switcher-open", combos: ALL_COMBOS },
   modeSwitcherClosed: { screen: "mode-switcher-closed", combos: ALL_COMBOS },
+  // #622 slice 4: the two workspace states only a saved preference reaches. The member chose
+  // the non-default mode, then opened the canonical URL with no `?mode=` and it restored;
+  // and the saved mode no longer exists, so the configured default shows with the fallback
+  // notice. Both are driven through the switcher UI per combination (the preference is
+  // per device), asserted by label and notice copy before shooting.
+  workspaceSavedModeRestored: {
+    screen: "workspace-saved-mode-restored",
+    combos: ALL_COMBOS,
+  },
+  workspaceStaleModeFallback: {
+    screen: "workspace-stale-mode-fallback",
+    combos: ALL_COMBOS,
+  },
   // #1425 (#1477): the draft leave-request and expense-claim details,
   // seeded DRAFT so the header Submit/Cancel actions are in the picture.
   leaveRequestDetailDraft: {

@@ -154,11 +154,16 @@ export function retiredModeIds(
   return [...retired].sort()
 }
 
-/** The catalog entry a client should land in when it has no usable stored preference. */
+/**
+ * The catalog entry a client should land in when it has no usable stored preference.
+ *
+ * Never the POS register while another mode exists (#622 slice 4): fallback is not an explicit
+ * choice to open a till. A POS-only catalog still returns its one entry rather than nothing.
+ */
 export function catalogFallbackMode(
   catalog: readonly OrganizationModeCatalogEntry[]
 ): OrganizationModeCatalogEntry | undefined {
-  return catalog[0]
+  return catalog.find((entry) => entry.modeId !== "pos") ?? catalog[0]
 }
 
 /**

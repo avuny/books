@@ -15,6 +15,7 @@ import {
 } from "../lib/mode-dashboard-widgets"
 import type { WorkspaceWidget } from "../types"
 import { useModeWorkspace } from "../workspace-api"
+import { useClearStaleSavedMode, useRequestedMode } from "./use-requested-mode"
 
 type Props = {
   orgId: string
@@ -35,7 +36,17 @@ type Props = {
  */
 export function ModeWorkspacePage({ orgId, mode }: Props) {
   const { t } = useTranslation("workspace")
-  const workspace = useModeWorkspace(orgId, mode)
+  // The route's `?mode=` is the URL request; without one the saved preference answers,
+  // and without either the server default does (#622 slice 4). The URL is never rewritten
+  // to name the saved mode: canonical-without-mode means "my saved/default mode".
+  const requested = useRequestedMode(orgId, mode)
+  const workspace = useModeWorkspace(orgId, requested.requested.mode, {
+    enabled: requested.ready,
+  })
+  useClearStaleSavedMode(
+    requested,
+    workspace.isError ? undefined : workspace.data
+  )
 
   if (workspace.isPending)
     return (
@@ -81,6 +92,7 @@ export function ModeWorkspacePage({ orgId, mode }: Props) {
                 to="/organization/$orgId/workspace"
                 params={{ orgId }}
                 search={{ mode: entry.modeId }}
+                onClick={() => requested.saveMode(entry.modeId)}
                 aria-current={active ? "page" : undefined}
                 className={cn(
                   buttonVariants({

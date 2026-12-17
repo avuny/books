@@ -145,6 +145,42 @@ describe("modeSidebarState (#622 slice 2)", () => {
     ])
   })
 
+  it("never invents a POS landing when the selected id is not offered (#622 slice 4)", () => {
+    const pos = {
+      modeId: "pos",
+      label: "Point of sale",
+      applicationKey: "general-business",
+      versionId: "v1",
+      isDefault: true,
+      sections: [
+        {
+          key: "sell",
+          label: "Sell",
+          destinations: [destination("pos.terminal", "/pos-sales/new")],
+        },
+      ],
+    }
+    const state = modeSidebarState(
+      response({
+        selectedModeId: "retired-mode",
+        availableModes: [pos, ...response().availableModes],
+      })
+    )
+    expect(state).toMatchObject({ source: "mode", selectedModeId: "sales" })
+    // Explicit server POS selection renders POS sections; POS-only does too.
+    expect(
+      modeSidebarState(
+        response({
+          selectedModeId: "pos",
+          availableModes: [pos, ...response().availableModes],
+        })
+      )
+    ).toMatchObject({ source: "mode", selectedModeId: "pos" })
+    expect(
+      modeSidebarState(response({ selectedModeId: "", availableModes: [pos] }))
+    ).toMatchObject({ source: "mode", selectedModeId: "pos" })
+  })
+
   it("invents no section the server did not send", () => {
     const state = modeSidebarState(response({ selectedModeId: "inventory" }))
     if (state.source !== "mode") throw new Error("expected mode source")

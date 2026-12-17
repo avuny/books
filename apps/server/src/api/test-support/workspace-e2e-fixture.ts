@@ -13,6 +13,17 @@ const orgId = process.argv[2]
 // from two applications and the application heading visible. Off by default so every existing
 // capture keeps exactly the single-application organization it was taken against.
 const withSecondApplication = process.argv.includes("--second-application")
+// #622 slice 4: extra modes inside the primary application, so the saved-mode preference
+// journey and captures can select a non-default mode through the UI and prove POS is never
+// persisted or fallen back into. Off by default so every existing capture keeps exactly the
+// single-mode organization it was taken against. The labels are mirrored in
+// apps/web/e2e/support/workspace.ts, which is where specs read them from.
+const withSecondMode = process.argv.includes("--second-mode")
+const withPosMode = process.argv.includes("--pos-mode")
+if (withSecondApplication && (withSecondMode || withPosMode))
+  throw new Error(
+    "--second-mode/--pos-mode extend the primary application: run them on the fixture run without --second-application"
+  )
 if (!orgId || !/^[0-9a-f-]{36}$/i.test(orgId))
   throw new Error("Expected organization UUID")
 
@@ -85,46 +96,104 @@ if (!withSecondApplication) {
     .insert(businessApplicationVersionModules)
     .values(MODULE_KEYS.map((moduleKey) => ({ versionId: version.id, moduleKey })))
 
-  const [mode] = await db
-    .insert(businessApplicationModes)
-    .values({ applicationId: application.id, key: `mode-${stamp}` })
-    .returning()
-  if (!mode) throw new Error("Could not create the capture mode")
+  // One mode with one section of catalog destinations. A mode with no section is dropped
+  // by the workspace assembly, so every fixture mode carries the same destinations; what
+  // differs is the key, the labels, and whether it is the configured default.
+  const addMode = async (input: {
+    key: string
+    labelEn: string
+    labelAr: string
+    sectionKey: string
+    sectionLabelEn: string
+    sectionLabelAr: string
+    sortOrder: number
+    isDefault: boolean
+  }) => {
+    const [mode] = await db
+      .insert(businessApplicationModes)
+      .values({ applicationId: application.id, key: input.key })
+      .returning()
+    if (!mode) throw new Error(`Could not create the capture mode ${input.key}`)
 
-  const [versionMode] = await db
-    .insert(businessApplicationVersionModes)
-    .values({
-      versionId: version.id,
-      modeId: mode.id,
-      labelEn: label,
-      labelAr,
-      icon: "box",
-      sortOrder: 0,
-      isDefault: true,
+    const [versionMode] = await db
+      .insert(businessApplicationVersionModes)
+      .values({
+        versionId: version.id,
+        modeId: mode.id,
+        labelEn: input.labelEn,
+        labelAr: input.labelAr,
+        icon: "box",
+        sortOrder: input.sortOrder,
+        isDefault: input.isDefault,
+      })
+      .returning()
+    if (!versionMode)
+      throw new Error(`Could not create the capture version mode ${input.key}`)
+
+    const [section] = await db
+      .insert(businessApplicationVersionSections)
+      .values({
+        versionModeId: versionMode.id,
+        key: input.sectionKey,
+        labelEn: input.sectionLabelEn,
+        labelAr: input.sectionLabelAr,
+        icon: "box",
+        sortOrder: 0,
+      })
+      .returning()
+    if (!section)
+      throw new Error(`Could not create the capture section for ${input.key}`)
+
+    await db.insert(businessApplicationVersionModuleAssignments).values(
+      MODULE_KEYS.map((moduleKey, index) => ({
+        versionSectionId: section.id,
+        moduleKey,
+        sortOrder: index,
+      }))
+    )
+  }
+
+  await addMode({
+    key: `mode-${stamp}`,
+    labelEn: label,
+    labelAr,
+    sectionKey: `section-${stamp}`,
+    sectionLabelEn: "Catalog",
+    sectionLabelAr: "الكتالوج",
+    sortOrder: 0,
+    isDefault: true,
+  })
+
+  if (withSecondMode) {
+    // A non-default mode the member can explicitly choose, so a saved preference has
+    // somewhere to restore to that is visibly not the server default (#622 slice 4).
+    await addMode({
+      key: `mode-stock-${stamp}`,
+      labelEn: "Stock Control",
+      labelAr: "مراقبة المخزون",
+      sectionKey: `section-stock-${stamp}`,
+      sectionLabelEn: "Stock",
+      sectionLabelAr: "المخزون",
+      sortOrder: 1,
+      isDefault: false,
     })
-    .returning()
-  if (!versionMode) throw new Error("Could not create the capture version mode")
+  }
 
-  const [section] = await db
-    .insert(businessApplicationVersionSections)
-    .values({
-      versionModeId: versionMode.id,
-      key: `section-${stamp}`,
-      labelEn: "Catalog",
-      labelAr: "الكتالوج",
-      icon: "box",
-      sortOrder: 0,
+  if (withPosMode) {
+    // The register, under its well-known key: the resolver treats `pos` as POS by identity
+    // (and by catalog layout), so this is the mode fallback must never land in and the
+    // preference must never persist. Explicitly selecting it still works.
+    await addMode({
+      key: "pos",
+      labelEn: "Point of Sale",
+      labelAr: "نقطة البيع",
+      sectionKey: `section-pos-${stamp}`,
+      sectionLabelEn: "Register",
+      sectionLabelAr: "المبيعات",
+      sortOrder: 2,
+      isDefault: false,
     })
-    .returning()
-  if (!section) throw new Error("Could not create the capture section")
-
-  await db.insert(businessApplicationVersionModuleAssignments).values(
-    MODULE_KEYS.map((moduleKey, index) => ({
-      versionSectionId: section.id,
-      moduleKey,
-      sortOrder: index,
-    }))
-  )
+  }
 
   await db.insert(organizationBusinessApplications).values({
     organizationId: orgId,

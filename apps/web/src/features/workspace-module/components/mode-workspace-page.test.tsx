@@ -7,6 +7,10 @@ vi.mock("react-i18next", () => ({
 }))
 
 vi.mock("@tanstack/react-router", () => ({
+  useLocation: () => ({
+    pathname: "/organization/org-1/workspace",
+    search: {},
+  }),
   Link: ({
     children,
     className,
@@ -31,6 +35,11 @@ vi.mock("@/features/dashboard-module/lib", () => ({
 }))
 
 vi.mock("../workspace-api", () => ({
+  useModePreferenceMember: () => ({
+    memberId: "member-1",
+    isPending: false,
+    isError: false,
+  }),
   useModeWorkspace: () => ({
     isPending: false,
     isError: false,

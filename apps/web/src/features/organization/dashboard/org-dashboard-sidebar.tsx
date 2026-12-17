@@ -75,8 +75,11 @@ import {
   bypassesLeaveGuards,
   modeSidebarState,
   navigateThroughLeaveGuards,
-  requestedModeFromLocation,
 } from "@/features/workspace-module/lib"
+import {
+  useClearStaleSavedMode,
+  useRequestedMode,
+} from "@/features/workspace-module/components/use-requested-mode"
 import { useModeWorkspace } from "@/features/workspace-module/workspace-api"
 
 /**
@@ -257,17 +260,15 @@ export function OrgDashboardSidebar({ orgId }: { orgId: string }) {
   })
 
   // The selected mode's sections drive the sidebar when the workspace response offers a mode
-  // (#622 slice 2). Same hook and arguments as the ModeSwitcher, so React Query dedupes to
-  // one request per organization and requested mode. Off the workspace route no mode is
-  // requested and the server answers with the primary default until slice 4 lands the saved
-  // preference; routes stay canonical and mode-independent.
-  const workspace = useModeWorkspace(
-    orgId,
-    requestedModeFromLocation(
-      location.pathname,
-      location.search as Record<string, unknown>
-    )
-  )
+  // (#622 slice 2). Same shared derivation as the ModeSwitcher (#622 slice 4: URL mode >
+  // saved preference > server default), so React Query dedupes to one request per
+  // organization and requested mode, and the member's mode follows them off the workspace
+  // route. Routes stay canonical and mode-independent.
+  const mode = useRequestedMode(orgId)
+  const workspace = useModeWorkspace(orgId, mode.requested.mode, {
+    enabled: mode.ready,
+  })
+  useClearStaleSavedMode(mode, workspace.isError ? undefined : workspace.data)
   const modeState = modeSidebarState(
     workspace.isError ? undefined : workspace.data
   )

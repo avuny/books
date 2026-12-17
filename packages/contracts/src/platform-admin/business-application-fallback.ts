@@ -45,6 +45,13 @@ const byOrder = (a: BaFallbackMode, b: BaFallbackMode) =>
 
 const usable = (m: BaFallbackMode) => m.authorizedDestinations > 0
 
+/**
+ * Fallback never lands in the POS register while another usable mode exists (#622 slice 4);
+ * an explicit stored selection of POS is still honoured above. A POS-only assignment is the
+ * exception, so the organization is not bricked into an empty workspace.
+ */
+const neverFallback = (m: BaFallbackMode) => m.key === "pos"
+
 export function resolveBaMode(
   assignments: readonly BaFallbackAssignment[],
   selected?: BaModeSelection | null
@@ -62,10 +69,16 @@ export function resolveBaMode(
         modeKey: m.key,
       }
   }
+  const hasNonPosAlternative = assignments.some((a) =>
+    a.modes.some((m) => usable(m) && !neverFallback(m))
+  )
+  const fallbackUsable = (m: BaFallbackMode) =>
+    usable(m) && !(neverFallback(m) && hasNonPosAlternative)
+
   // 2. The primary application's default mode, if the user can use it.
   const primary = assignments.find((x) => x.isPrimary)
   const primaryDefault = primary?.modes.find((m) => m.isDefault)
-  if (primary && primaryDefault && usable(primaryDefault))
+  if (primary && primaryDefault && fallbackUsable(primaryDefault))
     return {
       kind: "primary-fallback",
       applicationKey: primary.applicationKey,
@@ -78,7 +91,7 @@ export function resolveBaMode(
       a.applicationKey.localeCompare(b.applicationKey)
   )
   for (const a of ordered) {
-    const m = [...a.modes].sort(byOrder).find(usable)
+    const m = [...a.modes].sort(byOrder).find(fallbackUsable)
     if (m)
       return {
         kind: "first-authorized",
