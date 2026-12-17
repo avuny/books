@@ -6,39 +6,58 @@ import type {
   UpdateChecklistInstanceInput,
 } from "../types.js"
 
-const IsoDateSchema = z
-  .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/, { message: "Date must be YYYY-MM-DD" })
+/**
+ * Already-translated validation messages for the checklist-instance form, built
+ * by the container from the `onboarding` namespace (`validation.*`) and passed
+ * into the schema factory (#1176). English values are byte-identical to the
+ * literal the form showed before the change.
+ */
+export type ChecklistInstanceFormValidation = {
+  dateFormat: string
+}
 
-export const ChecklistInstanceFormSchema = z.object({
-  templateId: z.string().uuid(),
-  employeeId: z.string().uuid(),
-  startDate: IsoDateSchema.optional(),
-  dueDate: IsoDateSchema.nullable().optional(),
-})
+const isoDate = (validation: ChecklistInstanceFormValidation) =>
+  z.string().regex(/^\d{4}-\d{2}-\d{2}$/, { message: validation.dateFormat })
+
+export function createChecklistInstanceFormSchema(
+  validation: ChecklistInstanceFormValidation
+) {
+  const IsoDateSchema = isoDate(validation)
+  return z.object({
+    templateId: z.string().uuid(),
+    employeeId: z.string().uuid(),
+    startDate: IsoDateSchema.optional(),
+    dueDate: IsoDateSchema.nullable().optional(),
+  })
+}
 
 export type ChecklistInstanceFormInput = z.input<
-  typeof ChecklistInstanceFormSchema
+  ReturnType<typeof createChecklistInstanceFormSchema>
 >
 export type ChecklistInstanceFormValues = z.output<
-  typeof ChecklistInstanceFormSchema
+  ReturnType<typeof createChecklistInstanceFormSchema>
 >
 
-export const UpdateChecklistInstanceFormSchema = z.object({
-  dueDate: IsoDateSchema.nullable().optional(),
-  notes: z
-    .string()
-    .trim()
-    .max(CHECKLIST_INSTANCE_NOTES_MAX_LENGTH)
-    .nullable()
-    .optional(),
-})
+export function createUpdateChecklistInstanceFormSchema(
+  validation: ChecklistInstanceFormValidation
+) {
+  const IsoDateSchema = isoDate(validation)
+  return z.object({
+    dueDate: IsoDateSchema.nullable().optional(),
+    notes: z
+      .string()
+      .trim()
+      .max(CHECKLIST_INSTANCE_NOTES_MAX_LENGTH)
+      .nullable()
+      .optional(),
+  })
+}
 
 export type UpdateChecklistInstanceFormInput = z.input<
-  typeof UpdateChecklistInstanceFormSchema
+  ReturnType<typeof createUpdateChecklistInstanceFormSchema>
 >
 export type UpdateChecklistInstanceFormValues = z.output<
-  typeof UpdateChecklistInstanceFormSchema
+  ReturnType<typeof createUpdateChecklistInstanceFormSchema>
 >
 
 export function getCreateChecklistInstanceDefaults(): ChecklistInstanceFormInput {
@@ -61,7 +80,7 @@ export function getUpdateChecklistInstanceDefaults(input: {
 }
 
 export function toCreateChecklistInstanceInput(
-  values: ChecklistInstanceFormValues,
+  values: ChecklistInstanceFormValues
 ): CreateChecklistInstanceInput {
   return {
     templateId: values.templateId,
@@ -72,7 +91,7 @@ export function toCreateChecklistInstanceInput(
 }
 
 export function toUpdateChecklistInstanceInput(
-  values: UpdateChecklistInstanceFormValues,
+  values: UpdateChecklistInstanceFormValues
 ): UpdateChecklistInstanceInput {
   return {
     dueDate: values.dueDate ?? null,

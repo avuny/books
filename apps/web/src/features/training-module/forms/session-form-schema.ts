@@ -1,4 +1,3 @@
-
 import { z } from "@avuny/zod"
 import {
   TRAINING_SESSION_CAPACITY_MAX,
@@ -14,82 +13,102 @@ import type {
   UpdateTrainingSessionInput,
 } from "../types.js"
 
-/** A datetime-local value ("YYYY-MM-DDTHH:mm"); converted to an instant in the mappers. */
-const LocalDateTimeSchema = z
-  .string()
-  .regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/, {
-    message: "Date and time are required",
+/**
+ * Already-translated validation messages for the session form, built by the
+ * container from the `training` namespace (`validation.*`) and passed into the
+ * schema factory (#1176). The schema takes only strings: no `t()`, no locale
+ * branch, and no code naming any locale. English values are byte-identical to
+ * the literals the form showed before the change.
+ */
+export type SessionFormValidation = {
+  dateTimeRequired: string
+  endAfterStart: string
+}
+
+function sessionFields(validation: SessionFormValidation) {
+  /** A datetime-local value ("YYYY-MM-DDTHH:mm"); converted to an instant in the mappers. */
+  const localDateTime = z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/, {
+    message: validation.dateTimeRequired,
   })
-
-/** An empty combobox value means "no trainer employee" (free-text name instead). */
-const TrainerEmployeeIdSchema = z
-  .union([z.string().uuid(), z.literal(""), z.null()])
-  .optional()
-
-const sessionFields = {
-  titleEn: z
-    .string()
-    .trim()
-    .max(TRAINING_SESSION_TITLE_MAX_LENGTH)
-    .nullable()
-    .optional(),
-  titleAr: z
-    .string()
-    .trim()
-    .max(TRAINING_SESSION_TITLE_MAX_LENGTH)
-    .nullable()
-    .optional(),
-  startsAt: LocalDateTimeSchema,
-  endsAt: LocalDateTimeSchema,
-  location: z
-    .string()
-    .trim()
-    .max(TRAINING_SESSION_LOCATION_MAX_LENGTH)
-    .nullable()
-    .optional(),
-  capacity: z.coerce
-    .number()
-    .int()
-    .min(TRAINING_SESSION_CAPACITY_MIN)
-    .max(TRAINING_SESSION_CAPACITY_MAX),
-  trainerEmployeeId: TrainerEmployeeIdSchema,
-  trainerName: z
-    .string()
-    .trim()
-    .max(TRAINING_SESSION_TRAINER_NAME_MAX_LENGTH)
-    .nullable()
-    .optional(),
+  /** An empty combobox value means "no trainer employee" (free-text name instead). */
+  const trainerEmployeeId = z
+    .union([z.string().uuid(), z.literal(""), z.null()])
+    .optional()
+  return {
+    titleEn: z
+      .string()
+      .trim()
+      .max(TRAINING_SESSION_TITLE_MAX_LENGTH)
+      .nullable()
+      .optional(),
+    titleAr: z
+      .string()
+      .trim()
+      .max(TRAINING_SESSION_TITLE_MAX_LENGTH)
+      .nullable()
+      .optional(),
+    startsAt: localDateTime,
+    endsAt: localDateTime,
+    location: z
+      .string()
+      .trim()
+      .max(TRAINING_SESSION_LOCATION_MAX_LENGTH)
+      .nullable()
+      .optional(),
+    capacity: z.coerce
+      .number()
+      .int()
+      .min(TRAINING_SESSION_CAPACITY_MIN)
+      .max(TRAINING_SESSION_CAPACITY_MAX),
+    trainerEmployeeId,
+    trainerName: z
+      .string()
+      .trim()
+      .max(TRAINING_SESSION_TRAINER_NAME_MAX_LENGTH)
+      .nullable()
+      .optional(),
+  }
 }
 
 const endsAfterStarts = (v: { startsAt: string; endsAt: string }) =>
   new Date(v.endsAt) > new Date(v.startsAt)
 
-export const SessionFormSchema = z
-  .object({
-    courseId: z.string().uuid(),
-    ...sessionFields,
-  })
-  .refine(endsAfterStarts, {
-    message: "Session end must be after its start",
-  })
+export function createSessionFormSchema(validation: SessionFormValidation) {
+  return z
+    .object({
+      courseId: z.string().uuid(),
+      ...sessionFields(validation),
+    })
+    .refine(endsAfterStarts, { message: validation.endAfterStart })
+}
 
-export type SessionFormInput = z.input<typeof SessionFormSchema>
-export type SessionFormValues = z.output<typeof SessionFormSchema>
+export type SessionFormInput = z.input<
+  ReturnType<typeof createSessionFormSchema>
+>
+export type SessionFormValues = z.output<
+  ReturnType<typeof createSessionFormSchema>
+>
 
-export const UpdateSessionFormSchema = z
-  .object({
-    ...sessionFields,
-    status: z.enum(TRAINING_SESSION_STATUSES).optional(),
-  })
-  .refine(endsAfterStarts, {
-    message: "Session end must be after its start",
-  })
+export function createUpdateSessionFormSchema(
+  validation: SessionFormValidation
+) {
+  return z
+    .object({
+      ...sessionFields(validation),
+      status: z.enum(TRAINING_SESSION_STATUSES).optional(),
+    })
+    .refine(endsAfterStarts, { message: validation.endAfterStart })
+}
 
-export type UpdateSessionFormInput = z.input<typeof UpdateSessionFormSchema>
-export type UpdateSessionFormValues = z.output<typeof UpdateSessionFormSchema>
+export type UpdateSessionFormInput = z.input<
+  ReturnType<typeof createUpdateSessionFormSchema>
+>
+export type UpdateSessionFormValues = z.output<
+  ReturnType<typeof createUpdateSessionFormSchema>
+>
 
 export function getCreateSessionDefaults(
-  initialCourseId?: string,
+  initialCourseId?: string
 ): SessionFormInput {
   return {
     courseId: initialCourseId ?? "",
@@ -141,7 +160,7 @@ const emptyToNull = (v: string | null | undefined): string | null =>
 const toInstant = (local: string): string => new Date(local).toISOString()
 
 export function toCreateSessionInput(
-  values: SessionFormValues,
+  values: SessionFormValues
 ): CreateTrainingSessionInput {
   return {
     courseId: values.courseId,
@@ -159,7 +178,7 @@ export function toCreateSessionInput(
 }
 
 export function toUpdateSessionInput(
-  values: UpdateSessionFormValues,
+  values: UpdateSessionFormValues
 ): UpdateTrainingSessionInput {
   return {
     titleEn: emptyToNull(values.titleEn),

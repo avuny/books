@@ -1,5 +1,5 @@
-
 import { zodResolver } from "@hookform/resolvers/zod"
+import { useMemo } from "react"
 import { Controller, useForm } from "react-hook-form"
 
 import {
@@ -11,16 +11,12 @@ import {
   type AsyncOptionsSource,
   type ComboboxOption,
 } from "@workspace/ui/blocks/form"
-import {
-  Field,
-  FieldError,
-  FieldLabel,
-} from "@workspace/ui/components/field"
+import { Field, FieldError, FieldLabel } from "@workspace/ui/components/field"
 import { Textarea } from "@workspace/ui/components/textarea"
 
 import {
   EnrollmentFormSchema,
-  UpdateEnrollmentFormSchema,
+  createUpdateEnrollmentFormSchema,
   type EnrollmentFormInput,
   type EnrollmentFormValues,
   type UpdateEnrollmentFormInput,
@@ -111,7 +107,11 @@ export function EnrollmentForm({
             </Field>
           )}
         />
-        <SubmitButton loading={isPending} label={copy.submit} loadingLabel={copy.submitting} />
+        <SubmitButton
+          loading={isPending}
+          label={copy.submit}
+          loadingLabel={copy.submitting}
+        />
       </form>
     </FormShell>
   )
@@ -136,12 +136,16 @@ export function UpdateEnrollmentForm({
   isPending,
   errorMessage,
 }: UpdateEnrollmentFormProps) {
+  const updateSchema = useMemo(
+    () => createUpdateEnrollmentFormSchema(copy.validation),
+    [copy.validation]
+  )
   const form = useForm<
     UpdateEnrollmentFormInput,
     unknown,
     UpdateEnrollmentFormValues
   >({
-    resolver: zodResolver(UpdateEnrollmentFormSchema),
+    resolver: zodResolver(updateSchema),
     defaultValues,
   })
 
@@ -190,7 +194,11 @@ export function UpdateEnrollmentForm({
             </Field>
           )}
         />
-        <SubmitButton loading={isPending} label={copy.submit} loadingLabel={copy.submitting} />
+        <SubmitButton
+          loading={isPending}
+          label={copy.submit}
+          loadingLabel={copy.submitting}
+        />
       </form>
     </FormShell>
   )

@@ -11,46 +11,69 @@ import type {
   UpdateReviewCycleInput,
 } from "../types.js"
 
-const IsoDateSchema = z
-  .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/, { message: "Date must be YYYY-MM-DD" })
+/**
+ * Already-translated validation messages for the review-cycle form, built by
+ * the container from the `performance` namespace (`validation.*`) and passed
+ * into the schema factory (#1176). English values are byte-identical to the
+ * literal the form showed before the change.
+ */
+export type ReviewCycleFormValidation = {
+  dateFormat: string
+}
+
+const isoDate = (validation: ReviewCycleFormValidation) =>
+  z.string().regex(/^\d{4}-\d{2}-\d{2}$/, { message: validation.dateFormat })
 
 /** An empty combobox value means "no template" (D-PERF-3: a cycle is created before its template). */
 const TemplateIdSchema = z
   .union([z.string().uuid(), z.literal(""), z.null()])
   .optional()
 
-export const ReviewCycleFormSchema = z.object({
-  name: z
-    .string()
-    .trim()
-    .min(REVIEW_CYCLE_NAME_MIN_LENGTH)
-    .max(REVIEW_CYCLE_NAME_MAX_LENGTH),
-  periodStart: IsoDateSchema,
-  periodEnd: IsoDateSchema,
-})
+export function createReviewCycleFormSchema(
+  validation: ReviewCycleFormValidation
+) {
+  const IsoDateSchema = isoDate(validation)
+  return z.object({
+    name: z
+      .string()
+      .trim()
+      .min(REVIEW_CYCLE_NAME_MIN_LENGTH)
+      .max(REVIEW_CYCLE_NAME_MAX_LENGTH),
+    periodStart: IsoDateSchema,
+    periodEnd: IsoDateSchema,
+  })
+}
 
-export type ReviewCycleFormInput = z.input<typeof ReviewCycleFormSchema>
-export type ReviewCycleFormValues = z.output<typeof ReviewCycleFormSchema>
+export type ReviewCycleFormInput = z.input<
+  ReturnType<typeof createReviewCycleFormSchema>
+>
+export type ReviewCycleFormValues = z.output<
+  ReturnType<typeof createReviewCycleFormSchema>
+>
 
-export const UpdateReviewCycleFormSchema = z.object({
-  name: z
-    .string()
-    .trim()
-    .min(REVIEW_CYCLE_NAME_MIN_LENGTH)
-    .max(REVIEW_CYCLE_NAME_MAX_LENGTH)
-    .optional(),
-  periodStart: IsoDateSchema.optional(),
-  periodEnd: IsoDateSchema.optional(),
-  templateId: TemplateIdSchema,
-  status: z.enum(REVIEW_CYCLE_STATUSES).optional(),
-})
+export function createUpdateReviewCycleFormSchema(
+  validation: ReviewCycleFormValidation
+) {
+  const IsoDateSchema = isoDate(validation)
+  return z.object({
+    name: z
+      .string()
+      .trim()
+      .min(REVIEW_CYCLE_NAME_MIN_LENGTH)
+      .max(REVIEW_CYCLE_NAME_MAX_LENGTH)
+      .optional(),
+    periodStart: IsoDateSchema.optional(),
+    periodEnd: IsoDateSchema.optional(),
+    templateId: TemplateIdSchema,
+    status: z.enum(REVIEW_CYCLE_STATUSES).optional(),
+  })
+}
 
 export type UpdateReviewCycleFormInput = z.input<
-  typeof UpdateReviewCycleFormSchema
+  ReturnType<typeof createUpdateReviewCycleFormSchema>
 >
 export type UpdateReviewCycleFormValues = z.output<
-  typeof UpdateReviewCycleFormSchema
+  ReturnType<typeof createUpdateReviewCycleFormSchema>
 >
 
 export function getCreateReviewCycleDefaults(): ReviewCycleFormInput {
@@ -78,7 +101,7 @@ export function getUpdateReviewCycleDefaults(input: {
 }
 
 export function toCreateReviewCycleInput(
-  values: ReviewCycleFormValues,
+  values: ReviewCycleFormValues
 ): CreateReviewCycleInput {
   return {
     name: values.name,
@@ -89,7 +112,7 @@ export function toCreateReviewCycleInput(
 
 export function toUpdateReviewCycleInput(
   values: UpdateReviewCycleFormValues,
-  currentStatus: ReviewCycleStatus,
+  currentStatus: ReviewCycleStatus
 ): UpdateReviewCycleInput {
   return {
     name: values.name,

@@ -1,4 +1,3 @@
-
 import { useTranslation } from "react-i18next"
 
 import { allowedSessionStatusTargets } from "../lib/training-transitions.js"
@@ -12,15 +11,19 @@ import type {
 export function useSessionFormCopy(mode: "create"): SessionFormCopy
 export function useSessionFormCopy(
   mode: "update",
-  status: TrainingSessionStatus,
+  status: TrainingSessionStatus
 ): UpdateSessionFormCopy
 export function useSessionFormCopy(
   mode: "create" | "update",
-  status?: TrainingSessionStatus,
+  status?: TrainingSessionStatus
 ): SessionFormCopy | UpdateSessionFormCopy {
   const { t } = useTranslation("training")
   const { getSessionStatusLabel } = useTrainingLabels()
   const base = {
+    validation: {
+      dateTimeRequired: t("validation.dateTimeRequired"),
+      endAfterStart: t("validation.endAfterStart"),
+    },
     title: t(`session.${mode}.title`),
     description: t(`session.${mode}.description`),
     course: {
@@ -70,7 +73,7 @@ export function useSessionFormCopy(
         placeholder: t("fields.status.placeholder"),
       },
       statusOptions: allowedSessionStatusTargets(status ?? "DRAFT").map(
-        (value) => ({ value, label: getSessionStatusLabel(value) }),
+        (value) => ({ value, label: getSessionStatusLabel(value) })
       ),
     }
   }

@@ -6,17 +6,18 @@ import type {
 } from "./checklist-instance-form-types.js"
 
 export function useChecklistInstanceFormCopy(
-  mode: "create",
+  mode: "create"
 ): ChecklistInstanceFormCopy
 export function useChecklistInstanceFormCopy(
-  mode: "update",
+  mode: "update"
 ): UpdateChecklistInstanceFormCopy
 export function useChecklistInstanceFormCopy(
-  mode: "create" | "update",
+  mode: "create" | "update"
 ): ChecklistInstanceFormCopy | UpdateChecklistInstanceFormCopy {
   const { t } = useTranslation("onboarding")
   if (mode === "update") {
     return {
+      validation: { dateFormat: t("validation.dateFormat") },
       title: t("checklistInstance.update.title"),
       description: t("checklistInstance.update.description"),
       dueDate: {
@@ -32,6 +33,7 @@ export function useChecklistInstanceFormCopy(
     }
   }
   return {
+    validation: { dateFormat: t("validation.dateFormat") },
     title: t("checklistInstance.create.title"),
     description: t("checklistInstance.create.description"),
     template: {

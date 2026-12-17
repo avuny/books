@@ -1,4 +1,3 @@
-
 import { useTranslation } from "react-i18next"
 
 import { allowedEnrollmentStatusTargets } from "../lib/training-transitions.js"
@@ -13,11 +12,11 @@ import type {
 export function useEnrollmentFormCopy(mode: "create"): EnrollmentFormCopy
 export function useEnrollmentFormCopy(
   mode: "update",
-  status: EnrollmentStatus,
+  status: EnrollmentStatus
 ): UpdateEnrollmentFormCopy
 export function useEnrollmentFormCopy(
   mode: "create" | "update",
-  status?: EnrollmentStatus,
+  status?: EnrollmentStatus
 ): EnrollmentFormCopy | UpdateEnrollmentFormCopy {
   const { t } = useTranslation("training")
   const { getEnrollmentStatusLabel, getEnrollmentResultLabel } =
@@ -48,7 +47,7 @@ export function useEnrollmentFormCopy(
         placeholder: t("fields.status.placeholder"),
       },
       statusOptions: allowedEnrollmentStatusTargets(status ?? "ENROLLED").map(
-        (value) => ({ value, label: getEnrollmentStatusLabel(value) }),
+        (value) => ({ value, label: getEnrollmentStatusLabel(value) })
       ),
       result: {
         label: t("fields.result.label"),
@@ -58,6 +57,9 @@ export function useEnrollmentFormCopy(
         value,
         label: getEnrollmentResultLabel(value),
       })),
+      validation: {
+        resultOnlyWhenAttended: t("validation.resultOnlyWhenAttended"),
+      },
     }
   }
   return base

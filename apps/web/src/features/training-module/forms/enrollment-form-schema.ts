@@ -1,4 +1,3 @@
-
 import { z } from "@avuny/zod"
 import {
   ENROLLMENT_NOTES_MAX_LENGTH,
@@ -7,6 +6,16 @@ import {
 } from "@avuny/contracts/training"
 
 import type { CreateEnrollmentInput, UpdateEnrollmentInput } from "../types.js"
+
+/**
+ * Already-translated validation messages for the enrollment form, built by the
+ * container from the `training` namespace (`validation.*`) and passed into the
+ * schema factory (#1176). The create form has no message of its own, so only
+ * the update schema takes this copy.
+ */
+export type EnrollmentFormValidation = {
+  resultOnlyWhenAttended: string
+}
 
 export const EnrollmentFormSchema = z.object({
   sessionId: z.string().uuid(),
@@ -22,35 +31,39 @@ export const EnrollmentFormSchema = z.object({
 export type EnrollmentFormInput = z.input<typeof EnrollmentFormSchema>
 export type EnrollmentFormValues = z.output<typeof EnrollmentFormSchema>
 
-export const UpdateEnrollmentFormSchema = z
-  .object({
-    status: z.enum(ENROLLMENT_STATUSES).optional(),
-    result: z.enum(ENROLLMENT_RESULTS).nullable().optional(),
-    notes: z
-      .string()
-      .trim()
-      .max(ENROLLMENT_NOTES_MAX_LENGTH)
-      .nullable()
-      .optional(),
-  })
-  .refine(
-    (v) =>
-      v.result === undefined ||
-      v.result === null ||
-      v.status === undefined ||
-      v.status === "ATTENDED",
-    { message: "Result is only recorded for an attended enrollment" },
-  )
+export function createUpdateEnrollmentFormSchema(
+  validation: EnrollmentFormValidation
+) {
+  return z
+    .object({
+      status: z.enum(ENROLLMENT_STATUSES).optional(),
+      result: z.enum(ENROLLMENT_RESULTS).nullable().optional(),
+      notes: z
+        .string()
+        .trim()
+        .max(ENROLLMENT_NOTES_MAX_LENGTH)
+        .nullable()
+        .optional(),
+    })
+    .refine(
+      (v) =>
+        v.result === undefined ||
+        v.result === null ||
+        v.status === undefined ||
+        v.status === "ATTENDED",
+      { message: validation.resultOnlyWhenAttended }
+    )
+}
 
 export type UpdateEnrollmentFormInput = z.input<
-  typeof UpdateEnrollmentFormSchema
+  ReturnType<typeof createUpdateEnrollmentFormSchema>
 >
 export type UpdateEnrollmentFormValues = z.output<
-  typeof UpdateEnrollmentFormSchema
+  ReturnType<typeof createUpdateEnrollmentFormSchema>
 >
 
 export function getCreateEnrollmentDefaults(
-  initialSessionId?: string,
+  initialSessionId?: string
 ): EnrollmentFormInput {
   return {
     sessionId: initialSessionId ?? "",
@@ -74,7 +87,7 @@ const emptyToNull = (v: string | null | undefined): string | null =>
   v && v.trim() !== "" ? v : null
 
 export function toCreateEnrollmentInput(
-  values: EnrollmentFormValues,
+  values: EnrollmentFormValues
 ): CreateEnrollmentInput {
   return {
     sessionId: values.sessionId,
@@ -84,7 +97,7 @@ export function toCreateEnrollmentInput(
 }
 
 export function toUpdateEnrollmentInput(
-  values: UpdateEnrollmentFormValues,
+  values: UpdateEnrollmentFormValues
 ): UpdateEnrollmentInput {
   return {
     status: values.status,

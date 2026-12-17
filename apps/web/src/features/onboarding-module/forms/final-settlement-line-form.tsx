@@ -1,4 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod"
+import { useMemo } from "react"
 import { Controller, useForm } from "react-hook-form"
 
 import {
@@ -9,8 +10,8 @@ import {
 } from "@workspace/ui/blocks/form"
 
 import {
-  FinalSettlementLineFormSchema,
-  UpdateFinalSettlementLineFormSchema,
+  createFinalSettlementLineFormSchema,
+  createUpdateFinalSettlementLineFormSchema,
   type FinalSettlementLineFormInput,
   type FinalSettlementLineFormValues,
   type UpdateFinalSettlementLineFormInput,
@@ -41,12 +42,20 @@ export function FinalSettlementLineForm({
   isPending,
   errorMessage,
 }: FinalSettlementLineFormProps) {
+  const schema = useMemo(
+    () => createFinalSettlementLineFormSchema(copy.validation),
+    [copy.validation]
+  )
+  const updateSchema = useMemo(
+    () => createUpdateFinalSettlementLineFormSchema(copy.validation),
+    [copy.validation]
+  )
   const form = useForm<
     FinalSettlementLineFormInput,
     unknown,
     FinalSettlementLineFormValues
   >({
-    resolver: zodResolver(FinalSettlementLineFormSchema),
+    resolver: zodResolver(schema),
     defaultValues,
   })
 
@@ -129,7 +138,11 @@ export function FinalSettlementLineForm({
           copy={copy.sortOrder}
           disabled={isPending}
         />
-        <SubmitButton loading={isPending} label={copy.submit} loadingLabel={copy.submitting} />
+        <SubmitButton
+          loading={isPending}
+          label={copy.submit}
+          loadingLabel={copy.submitting}
+        />
       </form>
     </FormShell>
   )
@@ -158,7 +171,7 @@ export function UpdateFinalSettlementLineForm({
     unknown,
     UpdateFinalSettlementLineFormValues
   >({
-    resolver: zodResolver(UpdateFinalSettlementLineFormSchema),
+    resolver: zodResolver(updateSchema),
     defaultValues,
   })
 
@@ -214,7 +227,11 @@ export function UpdateFinalSettlementLineForm({
           copy={copy.note}
           disabled={isPending}
         />
-        <SubmitButton loading={isPending} label={copy.submit} loadingLabel={copy.submitting} />
+        <SubmitButton
+          loading={isPending}
+          label={copy.submit}
+          loadingLabel={copy.submitting}
+        />
       </form>
     </FormShell>
   )

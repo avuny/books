@@ -11,18 +11,23 @@ import type {
 } from "./final-settlement-line-form-types.js"
 
 export function useFinalSettlementLineFormCopy(
-  mode: "create",
+  mode: "create"
 ): FinalSettlementLineFormCopy
 export function useFinalSettlementLineFormCopy(
-  mode: "update",
+  mode: "update"
 ): UpdateFinalSettlementLineFormCopy
 export function useFinalSettlementLineFormCopy(
-  mode: "create" | "update",
+  mode: "create" | "update"
 ): FinalSettlementLineFormCopy | UpdateFinalSettlementLineFormCopy {
   const { t } = useTranslation("onboarding")
-  const { getFinalSettlementLineKindLabel, getFinalSettlementLineSourceTypeLabel } =
-    useOnboardingLabels()
+  const {
+    getFinalSettlementLineKindLabel,
+    getFinalSettlementLineSourceTypeLabel,
+  } = useOnboardingLabels()
   const shared = {
+    validation: {
+      amountIntegerMinorUnits: t("validation.amountIntegerMinorUnits"),
+    },
     label: {
       label: t("fields.label.label"),
       placeholder: t("fields.label.placeholder"),

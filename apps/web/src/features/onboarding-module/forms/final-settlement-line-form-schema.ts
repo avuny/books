@@ -12,64 +12,81 @@ import type {
   UpdateFinalSettlementLineInput,
 } from "../types.js"
 
+/**
+ * Already-translated validation messages for the final-settlement-line form,
+ * built by the container from the `onboarding` namespace (`validation.*`) and
+ * passed into the schema factory (#1176). English values are byte-identical to
+ * the literal the form showed before the change.
+ */
+export type FinalSettlementLineFormValidation = {
+  amountIntegerMinorUnits: string
+}
+
 // Money travels as a minor-unit string (H2); the sign rule is
 // service-enforced (earnings ≥ 0; recoveries/deductions ≤ 0).
-const MinorUnitsSchema = z.string().regex(/^-?\d+$/, {
-  message: "Amount must be an integer number of minor units",
-})
+const minorUnits = (validation: FinalSettlementLineFormValidation) =>
+  z.string().regex(/^-?\d+$/, {
+    message: validation.amountIntegerMinorUnits,
+  })
 
-export const FinalSettlementLineFormSchema = z.object({
-  kind: z.enum(FINAL_SETTLEMENT_LINE_KINDS),
-  sourceType: z.enum(FINAL_SETTLEMENT_LINE_SOURCE_TYPES).optional(),
-  // Free text in the form; "" means "no source". The server validates
-  // the uuid when one is given.
-  sourceId: z.string().trim().nullable().optional(),
-  label: z
-    .string()
-    .trim()
-    .min(FINAL_SETTLEMENT_LABEL_MIN_LENGTH)
-    .max(FINAL_SETTLEMENT_LABEL_MAX_LENGTH),
-  amountMinor: MinorUnitsSchema,
-  balanceHalfUnits: z.coerce.number().int().min(0).nullable().optional(),
-  isPayable: z.boolean().optional(),
-  note: z
-    .string()
-    .trim()
-    .max(FINAL_SETTLEMENT_NOTE_MAX_LENGTH)
-    .nullish(),
-  sortOrder: z.coerce.number().int().min(0).optional(),
-})
+export function createFinalSettlementLineFormSchema(
+  validation: FinalSettlementLineFormValidation
+) {
+  const MinorUnitsSchema = minorUnits(validation)
+  return z.object({
+    kind: z.enum(FINAL_SETTLEMENT_LINE_KINDS),
+    sourceType: z.enum(FINAL_SETTLEMENT_LINE_SOURCE_TYPES).optional(),
+    // Free text in the form; "" means "no source". The server validates
+    // the uuid when one is given.
+    sourceId: z.string().trim().nullable().optional(),
+    label: z
+      .string()
+      .trim()
+      .min(FINAL_SETTLEMENT_LABEL_MIN_LENGTH)
+      .max(FINAL_SETTLEMENT_LABEL_MAX_LENGTH),
+    amountMinor: MinorUnitsSchema,
+    balanceHalfUnits: z.coerce.number().int().min(0).nullable().optional(),
+    isPayable: z.boolean().optional(),
+    note: z.string().trim().max(FINAL_SETTLEMENT_NOTE_MAX_LENGTH).nullish(),
+    sortOrder: z.coerce.number().int().min(0).optional(),
+  })
+}
 
 export type FinalSettlementLineFormInput = z.input<
-  typeof FinalSettlementLineFormSchema
+  ReturnType<typeof createFinalSettlementLineFormSchema>
 >
 export type FinalSettlementLineFormValues = z.output<
-  typeof FinalSettlementLineFormSchema
+  ReturnType<typeof createFinalSettlementLineFormSchema>
 >
 
-export const UpdateFinalSettlementLineFormSchema = z.object({
-  label: z
-    .string()
-    .trim()
-    .min(FINAL_SETTLEMENT_LABEL_MIN_LENGTH)
-    .max(FINAL_SETTLEMENT_LABEL_MAX_LENGTH)
-    .optional(),
-  amountMinor: MinorUnitsSchema.optional(),
-  balanceHalfUnits: z.coerce.number().int().min(0).nullable().optional(),
-  isPayable: z.boolean().optional(),
-  note: z
-    .string()
-    .trim()
-    .max(FINAL_SETTLEMENT_NOTE_MAX_LENGTH)
-    .nullable()
-    .optional(),
-})
+export function createUpdateFinalSettlementLineFormSchema(
+  validation: FinalSettlementLineFormValidation
+) {
+  const MinorUnitsSchema = minorUnits(validation)
+  return z.object({
+    label: z
+      .string()
+      .trim()
+      .min(FINAL_SETTLEMENT_LABEL_MIN_LENGTH)
+      .max(FINAL_SETTLEMENT_LABEL_MAX_LENGTH)
+      .optional(),
+    amountMinor: MinorUnitsSchema.optional(),
+    balanceHalfUnits: z.coerce.number().int().min(0).nullable().optional(),
+    isPayable: z.boolean().optional(),
+    note: z
+      .string()
+      .trim()
+      .max(FINAL_SETTLEMENT_NOTE_MAX_LENGTH)
+      .nullable()
+      .optional(),
+  })
+}
 
 export type UpdateFinalSettlementLineFormInput = z.input<
-  typeof UpdateFinalSettlementLineFormSchema
+  ReturnType<typeof createUpdateFinalSettlementLineFormSchema>
 >
 export type UpdateFinalSettlementLineFormValues = z.output<
-  typeof UpdateFinalSettlementLineFormSchema
+  ReturnType<typeof createUpdateFinalSettlementLineFormSchema>
 >
 
 export function getCreateFinalSettlementLineDefaults(): FinalSettlementLineFormInput {
@@ -107,7 +124,7 @@ export function getUpdateFinalSettlementLineDefaults(input: {
 }
 
 export function toCreateFinalSettlementLineInput(
-  values: FinalSettlementLineFormValues,
+  values: FinalSettlementLineFormValues
 ): CreateFinalSettlementLineInput {
   return {
     kind: values.kind,
@@ -123,7 +140,7 @@ export function toCreateFinalSettlementLineInput(
 }
 
 export function toUpdateFinalSettlementLineInput(
-  values: UpdateFinalSettlementLineFormValues,
+  values: UpdateFinalSettlementLineFormValues
 ): UpdateFinalSettlementLineInput {
   return {
     label: values.label,

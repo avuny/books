@@ -1,23 +1,29 @@
-
 import { useTranslation } from "react-i18next"
 
 import { allowedCourseStatusTargets } from "../lib/training-transitions.js"
 import { useTrainingLabels } from "../lib/use-training-labels.js"
 import type { CourseStatus } from "../types.js"
-import type { CourseFormCopy, UpdateCourseFormCopy } from "./course-form-types.js"
+import type {
+  CourseFormCopy,
+  UpdateCourseFormCopy,
+} from "./course-form-types.js"
 
 export function useCourseFormCopy(mode: "create"): CourseFormCopy
 export function useCourseFormCopy(
   mode: "update",
-  status: CourseStatus,
+  status: CourseStatus
 ): UpdateCourseFormCopy
 export function useCourseFormCopy(
   mode: "create" | "update",
-  status?: CourseStatus,
+  status?: CourseStatus
 ): CourseFormCopy | UpdateCourseFormCopy {
   const { t } = useTranslation("training")
   const { getCourseStatusLabel } = useTrainingLabels()
   const base = {
+    validation: {
+      monthsWholeNumber: t("validation.monthsWholeNumber"),
+      monthsOutOfRange: t("validation.monthsOutOfRange"),
+    },
     title: t(`course.${mode}.title`),
     description: t(`course.${mode}.description`),
     code: {
@@ -64,7 +70,7 @@ export function useCourseFormCopy(
         placeholder: t("fields.status.placeholder"),
       },
       statusOptions: allowedCourseStatusTargets(status ?? "ACTIVE").map(
-        (value) => ({ value, label: getCourseStatusLabel(value) }),
+        (value) => ({ value, label: getCourseStatusLabel(value) })
       ),
     }
   }

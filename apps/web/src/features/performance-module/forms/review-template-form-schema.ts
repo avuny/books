@@ -15,16 +15,8 @@ import type {
 } from "../types.js"
 
 const ReviewTemplateSectionFormSchema = z.object({
-  key: z
-    .string()
-    .trim()
-    .min(1)
-    .max(REVIEW_TEMPLATE_SECTION_KEY_MAX_LENGTH),
-  title: z
-    .string()
-    .trim()
-    .min(1)
-    .max(REVIEW_TEMPLATE_SECTION_TITLE_MAX_LENGTH),
+  key: z.string().trim().min(1).max(REVIEW_TEMPLATE_SECTION_KEY_MAX_LENGTH),
+  title: z.string().trim().min(1).max(REVIEW_TEMPLATE_SECTION_TITLE_MAX_LENGTH),
   description: z
     .string()
     .trim()
@@ -36,39 +28,56 @@ const ReviewTemplateSectionFormSchema = z.object({
 
 const ReviewRatingLabelFormSchema = z.object({
   value: z.coerce.number().int(),
-  label: z
-    .string()
-    .trim()
-    .min(1)
-    .max(REVIEW_TEMPLATE_SECTION_TITLE_MAX_LENGTH),
+  label: z.string().trim().min(1).max(REVIEW_TEMPLATE_SECTION_TITLE_MAX_LENGTH),
 })
 
-const ReviewRatingScaleFormSchema = z
-  .object({
-    min: z.coerce.number().int(),
-    max: z.coerce.number().int(),
-    labels: z.array(ReviewRatingLabelFormSchema).min(1),
-  })
-  .refine((v) => v.max > v.min, {
-    message: "Rating scale max must be greater than min",
-  })
+/**
+ * Already-translated validation messages for the review-template form, built
+ * by the container from the `performance` namespace (`validation.*`) and passed
+ * into the schema factory (#1176). English values are byte-identical to the
+ * literal the form showed before the change.
+ */
+export type ReviewTemplateFormValidation = {
+  ratingScaleMaxAboveMin: string
+}
+
+const reviewRatingScaleFormSchema = (
+  validation: ReviewTemplateFormValidation
+) =>
+  z
+    .object({
+      min: z.coerce.number().int(),
+      max: z.coerce.number().int(),
+      labels: z.array(ReviewRatingLabelFormSchema).min(1),
+    })
+    .refine((v) => v.max > v.min, {
+      message: validation.ratingScaleMaxAboveMin,
+    })
 
 // One schema for create and update (the onboarding template-form
 // precedent): a template is edited as a whole — name, sections and
 // rating scale are always submitted together.
-export const ReviewTemplateFormSchema = z.object({
-  name: z
-    .string()
-    .trim()
-    .min(REVIEW_TEMPLATE_NAME_MIN_LENGTH)
-    .max(REVIEW_TEMPLATE_NAME_MAX_LENGTH),
-  sections: z.array(ReviewTemplateSectionFormSchema).min(1),
-  ratingScale: ReviewRatingScaleFormSchema,
-  isActive: z.boolean().optional(),
-})
+export function createReviewTemplateFormSchema(
+  validation: ReviewTemplateFormValidation
+) {
+  return z.object({
+    name: z
+      .string()
+      .trim()
+      .min(REVIEW_TEMPLATE_NAME_MIN_LENGTH)
+      .max(REVIEW_TEMPLATE_NAME_MAX_LENGTH),
+    sections: z.array(ReviewTemplateSectionFormSchema).min(1),
+    ratingScale: reviewRatingScaleFormSchema(validation),
+    isActive: z.boolean().optional(),
+  })
+}
 
-export type ReviewTemplateFormInput = z.input<typeof ReviewTemplateFormSchema>
-export type ReviewTemplateFormValues = z.output<typeof ReviewTemplateFormSchema>
+export type ReviewTemplateFormInput = z.input<
+  ReturnType<typeof createReviewTemplateFormSchema>
+>
+export type ReviewTemplateFormValues = z.output<
+  ReturnType<typeof createReviewTemplateFormSchema>
+>
 
 export function getCreateReviewTemplateDefaults(): ReviewTemplateFormInput {
   return {
@@ -116,7 +125,7 @@ export function getUpdateReviewTemplateDefaults(input: {
 }
 
 export function toCreateReviewTemplateInput(
-  values: ReviewTemplateFormValues,
+  values: ReviewTemplateFormValues
 ): CreateReviewTemplateInput {
   return {
     name: values.name,
@@ -139,7 +148,7 @@ export function toCreateReviewTemplateInput(
 }
 
 export function toUpdateReviewTemplateInput(
-  values: ReviewTemplateFormValues,
+  values: ReviewTemplateFormValues
 ): UpdateReviewTemplateInput {
   return {
     name: values.name,
