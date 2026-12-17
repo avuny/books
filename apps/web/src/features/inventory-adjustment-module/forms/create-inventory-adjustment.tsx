@@ -277,17 +277,29 @@ export function CreateInventoryAdjustment({
       return
     }
     // Defence in depth behind the form's disabled confirm (#1530): never
-    // open the dialog for a line known to fail posting.
+    // open the dialog for a line known to fail posting. The snapshot's
+    // `batchRequired` is the server's own answer, so it decides when present
+    // (#1618) - a stored batch-tracked item on a tenant without the batch
+    // module answers false and must not be blocked by the stored flag.
+    const snapshotFor = (l: {
+      itemId: string
+      locationId: string
+      unitId: string
+      batchId?: string | null
+    }) =>
+      stockSnapshots[
+        `${l.itemId}:${l.locationId}:${l.unitId}:${l.batchId || ""}`
+      ]
     const batchBlocked = activeLines.some((l) =>
       isBatchMissing({
         itemId: l.itemId,
         batchId: l.batchId,
         batchTracked: itemBatchTrackedMap[l.itemId],
+        batchRequired: snapshotFor(l)?.batchRequired,
       })
     )
     const blocked = activeLines.some((l) => {
-      const key = `${l.itemId}:${l.locationId}:${l.unitId}:${l.batchId || ""}`
-      const snap = stockSnapshots[key]
+      const snap = snapshotFor(l)
       return (
         isBatchMissing({
           itemId: l.itemId,

@@ -53,6 +53,42 @@ describe("isBatchMissing", () => {
     expect(isBatchMissing({ itemId: "item-1", batchId: null })).toBe(false)
     expect(isBatchMissing({ itemId: "", batchTracked: true })).toBe(false)
   })
+
+  // #1618: an item stored as batch-tracked on a tenant without the batch module. The server answers
+  // `batchRequired: false` for those lines and posts them without a batch, so the screen must not
+  // keep blocking a confirm it would now accept.
+  it("lets the snapshot's batchRequired false clear a stored batch-tracked flag (#1618)", () => {
+    expect(
+      isBatchMissing({
+        itemId: "item-1",
+        batchId: null,
+        batchTracked: true,
+        batchRequired: false,
+      })
+    ).toBe(false)
+  })
+
+  it("still blocks when the snapshot answers batchRequired true (#1618)", () => {
+    expect(
+      isBatchMissing({
+        itemId: "item-1",
+        batchId: null,
+        batchTracked: true,
+        batchRequired: true,
+      })
+    ).toBe(true)
+  })
+
+  it("blocks from the stored flag alone until the snapshot answers (#1618)", () => {
+    expect(
+      isBatchMissing({
+        itemId: "item-1",
+        batchId: null,
+        batchTracked: true,
+        batchRequired: undefined,
+      })
+    ).toBe(true)
+  })
 })
 
 describe("formatUnitCostMinor", () => {

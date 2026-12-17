@@ -30,8 +30,13 @@ export function hasDirectionMismatch(
 
 /**
  * True when a line on a batch-tracked item has no batch selected yet.
- * `batchRequired` is the snapshot's word for the same thing (batch-tracked
- * and no batch in the query); either signal blocks confirm.
+ *
+ * `batchRequired` is the snapshot's answer for this exact line, and once the
+ * snapshot has answered it decides (#1618): a tenant without the batch module
+ * keeps the stored `isBatchTracked` flag on items it stored earlier, and the
+ * server no longer asks those lines for a batch, so answering from the flag
+ * alone would block a confirm the server would accept. Before the snapshot
+ * answers, the item's stored flag is the only signal there is.
  */
 export function isBatchMissing(line: {
   itemId?: string | null
@@ -41,7 +46,8 @@ export function isBatchMissing(line: {
 }): boolean {
   if (!line.itemId) return false
   if (line.batchId && line.batchId.trim() !== "") return false
-  return Boolean(line.batchTracked || line.batchRequired)
+  if (typeof line.batchRequired === "boolean") return line.batchRequired
+  return Boolean(line.batchTracked)
 }
 
 /**
