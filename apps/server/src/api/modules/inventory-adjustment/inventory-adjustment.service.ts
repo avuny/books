@@ -17,6 +17,8 @@ import {
 } from "@avuny/contracts"
 import type { Tx } from "@avuny/db"
 import { fail, ok, toCursorPage, type Result } from "@avuny/utils"
+import { config } from "../../index.js"
+import { isModuleEnabled } from "../../module-gate.js"
 import {
   toInventoryAdjustmentDto,
   toInventoryAdjustmentListItemDto,
@@ -100,6 +102,18 @@ const message = (code: Err) => inventoryAdjustmentTranslationsEn.errors[code]
 export function createInventoryAdjustmentService(deps: InventoryAdjustmentServiceDeps) {
   const repo = deps.repository
 
+  // #1626: batch tracking only exists while Advanced Inventory is on. #1313 stopped new items on a
+  // module-off tenant from being stored as batch-tracked, but the items stored before it keep the flag
+  // and there is no batch to name - the batch API answers 403 MODULE_NOT_ENABLED there - so requiring
+  // one refused every adjustment of those items with no way out. The stored flag is left alone: with
+  // the module off it gates nothing, and switching the module back on restores the requirement.
+  // `API_MODULE_GATE=off` means the deployment does not gate modules at all (test and e2e servers run
+  // that way), so every module counts as on.
+  const batchModuleEnabled =
+    deps.batchModuleEnabled ??
+    ((orgId: string) =>
+      config.API_MODULE_GATE === "off" ? true : isModuleEnabled(orgId, "inventory_advanced"))
+
   const can = (actorId: string, action: string, orgId: string, resourceId = orgId) =>
     deps.permissions.check({ userId: actorId }, action as any, { resourceId, orgId })
 
@@ -176,6 +190,7 @@ export function createInventoryAdjustmentService(deps: InventoryAdjustmentServic
         dimensionKeys.add(key)
       }
 
+      const batchModuleOn = await batchModuleEnabled(orgId)
       const outcome = await repo.transaction(async (tx) => {
         // 1. Validate reason
         const reason = await repo.findReason(orgId, input.reasonId, tx)
@@ -223,7 +238,7 @@ export function createInventoryAdjustmentService(deps: InventoryAdjustmentServic
             return { ok: false as const, error: errMap[itemCheck.reason] }
           }
 
-          if (itemCheck.isBatchTracked && !line.batchId) {
+          if (batchModuleOn && itemCheck.isBatchTracked && !line.batchId) {
             return { ok: false as const, error: Err.INVENTORY_ADJUSTMENT_BATCH_REQUIRED }
           }
           if (!itemCheck.isBatchTracked && line.batchId) {
@@ -313,6 +328,7 @@ export function createInventoryAdjustmentService(deps: InventoryAdjustmentServic
     ): Promise<Result<InventoryAdjustmentDto, Code>> {
       if (!(await can(actorId, P.UPDATE, orgId, id))) return forbidden()
 
+      const batchModuleOn = await batchModuleEnabled(orgId)
       const outcome = await repo.transaction(async (tx) => {
         const current = await repo.findAggregate(orgId, id, tx, { forUpdate: true })
         if (!current) return { ok: false as const, error: Err.INVENTORY_ADJUSTMENT_NOT_FOUND }
@@ -376,7 +392,7 @@ export function createInventoryAdjustmentService(deps: InventoryAdjustmentServic
               return { ok: false as const, error: errMap[itemCheck.reason] }
             }
 
-            if (itemCheck.isBatchTracked && !line.batchId) {
+            if (batchModuleOn && itemCheck.isBatchTracked && !line.batchId) {
               return { ok: false as const, error: Err.INVENTORY_ADJUSTMENT_BATCH_REQUIRED }
             }
             if (!itemCheck.isBatchTracked && line.batchId) {
@@ -802,10 +818,11 @@ export function createInventoryAdjustmentService(deps: InventoryAdjustmentServic
 
       // Batch-tracked item with no batch: return the location total
       // with batchRequired set, instead of refusing before reading
-      // any stock. Posting still refuses without a batch (create /
-      // update keep their BATCH_REQUIRED gate), so nothing can post
-      // against the location total. (#994)
-      const batchRequired = itemCheck.isBatchTracked && !query.batchId
+      // any stock. Posting still refuses without a batch while the batch
+      // module is on (create / update keep their BATCH_REQUIRED gate), so
+      // nothing can post against the location total. (#994, #1626)
+      const batchModuleOn = await batchModuleEnabled(orgId)
+      const batchRequired = batchModuleOn && itemCheck.isBatchTracked && !query.batchId
       if (!itemCheck.isBatchTracked && query.batchId) {
         return fail({ error: Err.INVENTORY_ADJUSTMENT_BATCH_NOT_TRACKED, msg: message(Err.INVENTORY_ADJUSTMENT_BATCH_NOT_TRACKED) })
       }
