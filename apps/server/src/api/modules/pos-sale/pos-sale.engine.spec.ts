@@ -109,9 +109,12 @@ class MemStore implements PosSaleStore {
 
 function ports(script: Partial<Record<"ORDER" | "DELIVERY" | "INVOICE" | "PAYMENT", StepOutcome[] | "throw">> = {}, compensateOutcome: StepOutcome = { ok: true, id: "compensated" }) {
   const calls: string[] = []
+  // What each step was told about the probe (#1689), so a test can assert the read is skipped only where it must be.
+  const probes: Array<[string, boolean | undefined]> = []
   const queues = Object.fromEntries(Object.entries(script).map(([k, v]) => [k, v === "throw" ? v : [...(v as StepOutcome[])]]))
-  const make = (step: string, name: string) => async (_sale: PosSaleRecord, documentId: string): Promise<StepOutcome> => {
+  const make = (step: string, name: string) => async (_sale: PosSaleRecord, documentId: string, opts?: { probe?: boolean }): Promise<StepOutcome> => {
     calls.push(name)
+    probes.push([name, opts?.probe])
     const q = queues[step]
     if (q === "throw") throw new Error("boom")
     const next = (q as StepOutcome[] | undefined)?.shift()
@@ -127,7 +130,7 @@ function ports(script: Partial<Record<"ORDER" | "DELIVERY" | "INVOICE" | "PAYMEN
       return compensateOutcome
     },
   }
-  return { p, calls }
+  return { p, calls, probes }
 }
 
 const H = "a".repeat(64)
@@ -282,5 +285,38 @@ describe("pos-sale engine", () => {
     expect(calls).toEqual(["order"])
     const sale = [...s.rows.values()][0]!
     expect(sale.salesOrderId).toBe(posSaleDocumentId(sale.id, "ORDER"))
+  })
+})
+
+// #1689: the probe is a read per step, and it can only come back non-empty on a resume. The engine is the only
+// place that knows which case a run is in, so these pin what it tells the ports.
+describe("pos-sale engine step probes (#1689)", () => {
+  it("tells every step of a fresh sale that no document can be there", async () => {
+    const s = new MemStore()
+    const { p, probes } = ports()
+    await createPosSaleEngine(s, p).run("o", "key-12345", H)
+    expect(probes).toEqual([
+      ["order", false],
+      ["delivery", false],
+      ["invoice", false],
+      ["payment", false],
+    ])
+  })
+
+  it("probes only the first attempted step of a resumed sale", async () => {
+    const s = new MemStore()
+    const first = ports()
+    const e = createPosSaleEngine(s, first.p)
+    // One step per request, the way the client drives a sale: the first request inserts the row, the next resumes.
+    await e.run("o", "key-12345", H, 1)
+    expect(first.probes).toEqual([["order", false]])
+
+    const second = ports()
+    await createPosSaleEngine(s, second.p).run("o", "key-12345", H)
+    expect(second.probes).toEqual([
+      ["delivery", true],
+      ["invoice", false],
+      ["payment", false],
+    ])
   })
 })
