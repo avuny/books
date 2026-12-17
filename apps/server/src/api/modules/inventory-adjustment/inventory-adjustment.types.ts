@@ -239,6 +239,12 @@ export interface ActivityLogPort {
 
 export interface InventoryAdjustmentServiceDeps {
   repository: InventoryAdjustmentRepository
+  /**
+   * Whether Advanced Inventory - and with it batch tracking - is on for this organization (#1626).
+   * Defaults to the same entitlement read the item service uses, with `API_MODULE_GATE=off` counting
+   * every module as on.
+   */
+  batchModuleEnabled?: (orgId: string) => Promise<boolean>
   itemConversion: ItemConversionPort
   warehouseLocation: WarehouseLocationPort
   batch: BatchPort

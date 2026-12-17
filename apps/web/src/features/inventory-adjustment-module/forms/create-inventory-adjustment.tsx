@@ -25,6 +25,7 @@ import {
 import type { OptionItem } from "./inventory-adjustment-form-types"
 import { useInventoryAdjustmentFormCopy } from "./use-inventory-adjustment-form-copy"
 import { useInventoryAdjustmentLabels } from "../lib/use-inventory-adjustment-labels"
+import { useModuleData } from "@/features/module-switch-module/module-api"
 
 type CreateInventoryAdjustmentProps = {
   orgId: string
@@ -64,6 +65,13 @@ export function CreateInventoryAdjustment({
   const [pendingConfirmValues, setPendingConfirmValues] =
     useState<CreateInventoryAdjustmentFormValues | null>(null)
   const [confirmError, setConfirmError] = useState<string | null>(null)
+
+  // #1626: batch tracking only exists while Advanced Inventory is on. With the module off there is no
+  // batch to pick (the batch API answers 403 there) and the server no longer asks for one, so the form
+  // must not ask either. No module row yet reads as "on", so a slow module list never hides the field.
+  const { modules } = useModuleData(orgId)
+  const batchModuleOn =
+    modules.find((m) => m.key === "inventory_advanced")?.state !== "off"
 
   const createMutation = useCreateInventoryAdjustmentMutation(orgId)
   const confirmMutation = useConfirmInventoryAdjustmentMutation(orgId)
@@ -134,12 +142,13 @@ export function CreateInventoryAdjustment({
       ...prev,
       [itemId]: details.units,
     }))
+    const batchTrackedHere = details.isBatchTracked && batchModuleOn
     setItemBatchTrackedMap((prev) => ({
       ...prev,
-      [itemId]: details.isBatchTracked,
+      [itemId]: batchTrackedHere,
     }))
 
-    if (details.isBatchTracked) {
+    if (batchTrackedHere) {
       const batches = await fetchItemBatches(orgId, itemId)
       setBatchOptionsMap((prev) => ({
         ...prev,

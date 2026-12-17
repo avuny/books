@@ -66,6 +66,9 @@ describe("InventoryAdjustmentService", () => {
       accounting: dummyAccounting,
       permissions: dummyPermissions,
       activityLog: dummyActivityLog,
+      // Advanced Inventory on: the batch gates below are the subject, and this keeps the unit test
+      // off the entitlement read (#1626).
+      batchModuleEnabled: async () => true,
     })
   })
 
@@ -517,7 +520,7 @@ describe("InventoryAdjustmentService", () => {
       },
     }
 
-    const batchService = () =>
+    const batchService = (batchModuleOn = true) =>
       createInventoryAdjustmentService({
         repository: repo,
         itemConversion: batchTrackedItemConversion,
@@ -528,6 +531,7 @@ describe("InventoryAdjustmentService", () => {
         accounting: dummyAccounting,
         permissions: dummyPermissions,
         activityLog: dummyActivityLog,
+        batchModuleEnabled: async () => batchModuleOn,
       })
 
     it("returns the location total with batchRequired true when no batch is given", async () => {
@@ -638,6 +642,101 @@ describe("InventoryAdjustmentService", () => {
       expect(updateRes.success).toBe(false)
       if (updateRes.success) return
       expect(updateRes.error).toBe(Err.INVENTORY_ADJUSTMENT_BATCH_REQUIRED)
+    })
+  })
+  // #1626: an item stored as batch-tracked on a tenant without Advanced Inventory. #1313 stopped new
+  // items from being stored that way, but the ones already stored keep the flag, the batch API answers
+  // 403 MODULE_NOT_ENABLED there, and the adjustment refused every one of them with no way out.
+  describe("batch tracking with the batch module off (#1626)", () => {
+    const batchItemId = "99999999-9999-4999-a999-999999999999"
+    const batchId = "aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa"
+
+    const batchTrackedItemConversion: typeof dummyItemConversion = {
+      async resolveUnitConversion(_orgId, itemId, unitId) {
+        if (itemId === batchItemId) {
+          return {
+            ok: true,
+            baseUnitId: unitId,
+            factor: "1",
+            factorSource: "base" as const,
+            derivedFrom: null,
+            tracksStock: true,
+            isBatchTracked: true,
+            allowNegativeStock: false,
+          }
+        }
+        return dummyItemConversion.resolveUnitConversion(_orgId, itemId, unitId)
+      },
+    }
+
+    const offService = () =>
+      createInventoryAdjustmentService({
+        repository: repo,
+        itemConversion: batchTrackedItemConversion,
+        warehouseLocation: dummyWarehouseLocation,
+        batch: dummyBatch,
+        stockMovement: dummyStockMovement,
+        inventoryCosting: dummyInventoryCosting,
+        accounting: dummyAccounting,
+        permissions: dummyPermissions,
+        activityLog: dummyActivityLog,
+        batchModuleEnabled: async () => false,
+      })
+
+    it("creates a draft for a stored batch-tracked item with no batch, instead of refusing", async () => {
+      repo.stock.set(`${locationId}:${batchItemId}:`, "100")
+
+      const res = await offService().create(actorId, orgId, {
+        date: "2026-11-20",
+        warehouseId,
+        reasonId: reasonShortageId,
+        lines: [
+          { itemId: batchItemId, locationId, unitId, countedQuantity: "90" },
+        ],
+      })
+
+      expect(res.success).toBe(true)
+      if (!res.success) return
+      expect(res.data.lines[0]?.batchId).toBeNull()
+    })
+
+    it("still takes a batch when one is supplied, so a stored batch keeps working", async () => {
+      repo.stock.set(`${locationId}:${batchItemId}:${batchId}`, "40")
+
+      const res = await offService().create(actorId, orgId, {
+        date: "2026-11-20",
+        warehouseId,
+        reasonId: reasonShortageId,
+        lines: [
+          {
+            itemId: batchItemId,
+            locationId,
+            unitId,
+            countedQuantity: "30",
+            batchId,
+          },
+        ],
+      })
+
+      expect(res.success).toBe(true)
+      if (!res.success) return
+      expect(res.data.lines[0]?.batchId).toBe(batchId)
+    })
+
+    it("reports batchRequired false in the snapshot, so the screen stops asking for one", async () => {
+      repo.stock.set(`${locationId}:${batchItemId}:`, "100")
+
+      const res = await offService().getSnapshot(actorId, orgId, {
+        warehouseId,
+        itemId: batchItemId,
+        locationId,
+        unitId,
+      })
+
+      expect(res.success).toBe(true)
+      if (!res.success) return
+      expect(res.data.systemQuantityBase).toBe("100")
+      expect(res.data.batchRequired).toBe(false)
     })
   })
 })
