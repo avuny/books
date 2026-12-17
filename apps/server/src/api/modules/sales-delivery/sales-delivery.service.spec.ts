@@ -261,7 +261,8 @@ describe("SalesDeliveryService", () => {
     const res = await service().post(actorId, orgId, d.id)
     expect(res).toMatchObject({ success: true })
     expect(freeQtyMany).toHaveBeenCalledTimes(1)
-    expect(freeQtyMany.mock.calls[0][1]).toEqual([{ itemId: itemA, locationId }])
+    const [firstCall] = freeQtyMany.mock.calls
+    expect(firstCall?.[1]).toEqual([{ itemId: itemA, locationId }])
   })
 
   it("delivers the unreserved part from free stock and refuses when free stock is short", async () => {
