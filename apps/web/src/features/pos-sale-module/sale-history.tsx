@@ -2,12 +2,23 @@ import { useState } from "react"
 import { useTranslation } from "react-i18next"
 import { Badge } from "@workspace/ui/components/badge"
 import { Button } from "@workspace/ui/components/button"
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@workspace/ui/components/dialog"
 
 import { currencyDigits } from "../sales-order-module/lib"
 import { formatMinor } from "./cart"
 import { useSalesOrderAbilities } from "../sales-order-module/sales-order-api"
-import { useAdvancePosSaleMutation, usePosSales } from "./pos-sale-api"
+import { useAdvancePosSaleMutation, useCancelPosSaleMutation, usePosSales } from "./pos-sale-api"
 import { ReceiptDialog } from "./receipt-dialog"
+
+/**
+ * The register may cancel a sale whose documents can still be reversed (#1613, #1677). This mirrors
+ * `cancelDecision` on the server: a COMPLETED sale is reversed through its own invoice and payment, and a
+ * COMPENSATED one is already reversed and carries the reason, so neither is offered here. A CANCELLED sale has
+ * nothing left to do. PROCESSING and FAILED are both cancellable, and the server is the one that decides.
+ */
+function canCancel(status: string): boolean {
+  return status !== "COMPLETED" && status !== "COMPENSATED" && status !== "CANCELLED"
+}
 
 type Props = { orgId: string; onNewSale: () => void }
 
@@ -15,13 +26,17 @@ export function SaleHistory({ orgId, onNewSale }: Props) {
   const { t, i18n } = useTranslation("pos-sale")
   const { items, isLoading, error } = usePosSales(orgId)
   const advance = useAdvancePosSaleMutation(orgId)
-  // The advance route requires create:sales-order, so a cashier without it is not offered an action that
-  // would only come back 403 (#1589 review).
+  const cancelSale = useCancelPosSaleMutation(orgId)
+  // Both actions go through routes that require create:sales-order, so a cashier without it is not offered an
+  // action that would only come back 403 (#1589 review).
   const abilities = useSalesOrderAbilities(orgId)
   const canFinish = abilities.canCreate
   const [receiptId, setReceiptId] = useState<string | null>(null)
   const [finishing, setFinishing] = useState<string | null>(null)
   const [finishError, setFinishError] = useState<string | null>(null)
+  const [confirmCancel, setConfirmCancel] = useState<string | null>(null)
+  const [cancelling, setCancelling] = useState<string | null>(null)
+  const [cancelError, setCancelError] = useState<string | null>(null)
 
   /**
    * Finish a sale that was left PROCESSING (#1589).
@@ -47,8 +62,21 @@ export function SaleHistory({ orgId, onNewSale }: Props) {
       setFinishing(null)
     }
   }
+  const cancel = async (saleId: string) => {
+    setCancelError(null)
+    setCancelling(saleId)
+    try {
+      await cancelSale.mutateAsync({ orgId, posSaleId: saleId })
+      setConfirmCancel(null)
+    } catch {
+      // The route refuses a sale a step is posting on (409) and one whose reversal failed (422). Either way
+      // nothing was reversed, so the row stays as it was and the cashier can press again.
+      setCancelError(t("ui.history.cancelFailed"))
+    } finally {
+      setCancelling(null)
+    }
+  }
   const fmt = new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeStyle: "short" })
-
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -83,13 +111,21 @@ export function SaleHistory({ orgId, onNewSale }: Props) {
                   </td>
                   <td className="p-2"><Badge variant={s.status === "COMPLETED" ? "secondary" : "outline"}>{t(`ui.status.${s.status}`)}</Badge></td>
                   <td className="p-2 text-end">
-                    {s.status === "COMPLETED" ? (
-                      <Button variant="outline" size="sm" onClick={() => setReceiptId(s.id)}>{t("ui.history.reprint")}</Button>
-                    ) : s.status === "PROCESSING" && canFinish ? (
-                      <Button variant="outline" size="sm" disabled={finishing === s.id} onClick={() => finish(s.id)}>
-                        {finishing === s.id ? t("ui.history.finishing") : t("ui.history.finish")}
-                      </Button>
-                    ) : null}
+                    <div className="flex justify-end gap-2">
+                      {s.status === "COMPLETED" ? (
+                        <Button variant="outline" size="sm" onClick={() => setReceiptId(s.id)}>{t("ui.history.reprint")}</Button>
+                      ) : null}
+                      {s.status === "PROCESSING" && canFinish ? (
+                        <Button variant="outline" size="sm" disabled={finishing === s.id} onClick={() => finish(s.id)}>
+                          {finishing === s.id ? t("ui.history.finishing") : t("ui.history.finish")}
+                        </Button>
+                      ) : null}
+                      {canCancel(s.status) && canFinish ? (
+                        <Button variant="outline" size="sm" disabled={cancelling === s.id} onClick={() => setConfirmCancel(s.id)}>
+                          {cancelling === s.id ? t("ui.history.cancelling") : t("ui.history.cancel")}
+                        </Button>
+                      ) : null}
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -98,6 +134,23 @@ export function SaleHistory({ orgId, onNewSale }: Props) {
         </div>
       ) : null}
       <ReceiptDialog orgId={orgId} saleId={receiptId} onClose={() => setReceiptId(null)} />
+      <Dialog open={Boolean(confirmCancel)} onOpenChange={(open) => { if (!open && !cancelling) { setConfirmCancel(null); setCancelError(null) } }}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>{t("ui.cancelSale.title")}</DialogTitle>
+            <DialogDescription>{t("ui.cancelSale.body")}</DialogDescription>
+          </DialogHeader>
+          {cancelError ? <p className="text-sm text-destructive">{cancelError}</p> : null}
+          <DialogFooter className="gap-2 sm:justify-end">
+            <Button variant="outline" disabled={Boolean(cancelling)} onClick={() => { setConfirmCancel(null); setCancelError(null) }}>
+              {t("ui.cancelSale.dismiss")}
+            </Button>
+            <Button variant="destructive" disabled={Boolean(cancelling)} onClick={() => confirmCancel && cancel(confirmCancel)}>
+              {cancelling ? t("ui.history.cancelling") : t("ui.cancelSale.confirm")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

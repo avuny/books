@@ -11,6 +11,7 @@ import {
   lookupItemByCode,
   getListPosSalesQueryKey,
   useAdvancePosSale,
+  useCancelPosSale,
   useCreatePosSale,
   useGetPosSaleReceipt,
   useListPosSales,
@@ -53,6 +54,20 @@ export function useCreatePosSaleMutation(orgId: string) {
 export function useAdvancePosSaleMutation(orgId: string) {
   const queryClient = useQueryClient()
   return useAdvancePosSale({
+    mutation: { onSuccess: () => queryClient.invalidateQueries({ queryKey: getListPosSalesQueryKey(orgId) }) },
+  })
+}
+
+/**
+ * Cancel a sale from the register (#1677). The route reverses every document the sale posted, newest first, and
+ * only then records the row as CANCELLED, so the row a cashier sees is one whose documents are already reversed.
+ *
+ * The generated hook takes `posSaleId` where every other pos-sale route takes `saleId`; the name is translated here
+ * so callers keep the module's own vocabulary.
+ */
+export function useCancelPosSaleMutation(orgId: string) {
+  const queryClient = useQueryClient()
+  return useCancelPosSale({
     mutation: { onSuccess: () => queryClient.invalidateQueries({ queryKey: getListPosSalesQueryKey(orgId) }) },
   })
 }

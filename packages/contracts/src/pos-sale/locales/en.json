@@ -88,7 +88,10 @@
       "error": "Sales could not be loaded.",
       "finish": "Finish",
       "finishing": "Finishing...",
-      "finishFailed": "The sale could not be finished. Press Finish again."
+      "finishFailed": "The sale could not be finished. Press Finish again.",
+      "cancel": "Cancel",
+      "cancelling": "Cancelling...",
+      "cancelFailed": "The sale could not be cancelled. Nothing was reversed; press Cancel again."
     },
     "status": {
       "PROCESSING": "Processing",
@@ -117,6 +120,12 @@
       "invoice": "Posting the invoice...",
       "payment": "Recording the payment...",
       "order": "Posting the order..."
+    },
+    "cancelSale": {
+      "title": "Cancel this sale?",
+      "body": "Every document this sale already posted is reversed, then the sale is marked Cancelled. A cancelled sale cannot be finished.",
+      "confirm": "Cancel the sale",
+      "dismiss": "Keep it"
     }
   }
 }

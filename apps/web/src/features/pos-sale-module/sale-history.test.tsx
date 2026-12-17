@@ -24,11 +24,13 @@ vi.mock("react-i18next", () => ({
 const sales = [
   { id: "sale-processing", invoiceNumber: null, customerName: null, isWalkIn: true, total: "10000", currency: "EGP", status: "PROCESSING", createdAt: "2026-12-12T10:00:00.000Z" },
   { id: "sale-done", invoiceNumber: "INV-1", customerName: null, isWalkIn: true, total: "10000", currency: "EGP", status: "COMPLETED", createdAt: "2026-12-12T09:00:00.000Z" },
+  { id: "sale-cancelled", invoiceNumber: null, customerName: null, isWalkIn: true, total: "10000", currency: "EGP", status: "CANCELLED", createdAt: "2026-12-12T08:00:00.000Z" },
 ]
 
 vi.mock("./pos-sale-api", () => ({
   usePosSales: () => ({ items: sales, isLoading: false, error: null }),
   useAdvancePosSaleMutation: () => ({ mutateAsync: vi.fn() }),
+  useCancelPosSaleMutation: () => ({ mutateAsync: vi.fn() }),
 }))
 
 vi.mock("../sales-order-module/sales-order-api", () => ({
@@ -58,5 +60,35 @@ describe("SaleHistory finish action", () => {
     const html = render()
     expect(html.split(finishLabel).length - 1).toBe(1)
     expect(html).toContain(translate("ui.history.reprint"))
+  })
+})
+
+// #1677: the register could cancel a sale through the API and had no control for it. What the row offers is the
+// whole defect, so these read the rendered buttons rather than the handler.
+describe("SaleHistory cancel action", () => {
+  const cancelLabel = translate("ui.history.cancel")
+
+  beforeEach(() => {
+    state.canCreate = false
+  })
+
+  it("does not offer Cancel to a cashier who cannot create sales orders", () => {
+    expect(render()).not.toContain(cancelLabel)
+  })
+
+  it("offers Cancel on the unfinished row, once, when the cashier can create sales orders", () => {
+    state.canCreate = true
+    const html = render()
+    // The PROCESSING row is the only cancellable one: the completed and cancelled rows must not offer it.
+    expect(html.split(cancelLabel).length - 1).toBe(1)
+  })
+
+  it("shows a cancelled sale as Cancelled and offers it nothing", () => {
+    state.canCreate = true
+    const html = render()
+    expect(html).toContain(translate("ui.status.CANCELLED"))
+    // Nothing to finish, reprint or cancel on that row: its documents are already reversed.
+    const cancelledRow = html.slice(html.indexOf(translate("ui.status.CANCELLED")))
+    expect(cancelledRow).not.toContain(finishLabel)
   })
 })

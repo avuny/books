@@ -1044,6 +1044,86 @@ async function capturePosSaleResume(
   await context.close()
 }
 
+/**
+ * Cancelling a sale from the history (#1677): the row offering the action, the confirmation, and the cancelled
+ * sale afterwards.
+ *
+ * Three states, because they are three different claims. The first image is the control the issue says does not
+ * exist; the second is the confirmation a cashier has to read before anything is reversed; the third is the
+ * cancelled row with nothing left to press. The click is the real one, so an action that does nothing fails the
+ * capture run instead of photographing a button.
+ */
+async function capturePosSaleCancel(
+  browser: import("@playwright/test").Browser,
+  base: Base
+) {
+  const { account, organization } = base
+  const copyFor = copyLocale("pos-sale", "en")
+  const context = await browser.newContext({
+    viewport: VIEWPORTS.desktop,
+    colorScheme: "light",
+    reducedMotion: "reduce",
+    locale: "en-US",
+  })
+  await context.addInitScript(
+    ({ token }: { token: string }) => {
+      localStorage.setItem("accessToken", token)
+      localStorage.setItem("i18nextLng", "en")
+    },
+    { token: account.accessToken }
+  )
+  const page = await context.newPage()
+  await page.goto(`${WEB_URL}/organization/${organization.id}/pos-sales`, { waitUntil: "load" })
+
+  const processing = page.getByRole("row").filter({ hasText: copyFor("ui.status.PROCESSING") })
+  await expect(processing).toHaveCount(1, { timeout: READY_TIMEOUT_MS })
+  const cancel = processing.getByRole("button", { name: copyFor("ui.history.cancel") })
+  await expect(cancel).toBeVisible({ timeout: READY_TIMEOUT_MS })
+  const actionFile = `en-light-desktop-${EXTRA_CAPTURES.posSaleCancelAction.screen}.png`
+  await page.screenshot({ path: resolve(OUT, actionFile) })
+  shots.push({
+    file: actionFile,
+    screen: EXTRA_CAPTURES.posSaleCancelAction.screen,
+    locale: "en",
+    scheme: "light",
+    viewport: "desktop",
+    bytes: (await stat(resolve(OUT, actionFile))).size,
+  })
+
+  await cancel.click()
+  const dialog = page.getByRole("dialog")
+  await expect(dialog).toContainText(copyFor("ui.cancelSale.body"), { timeout: READY_TIMEOUT_MS })
+  const confirmFile = `en-light-desktop-${EXTRA_CAPTURES.posSaleCancelConfirm.screen}.png`
+  await page.screenshot({ path: resolve(OUT, confirmFile) })
+  shots.push({
+    file: confirmFile,
+    screen: EXTRA_CAPTURES.posSaleCancelConfirm.screen,
+    locale: "en",
+    scheme: "light",
+    viewport: "desktop",
+    bytes: (await stat(resolve(OUT, confirmFile))).size,
+  })
+
+  await page.getByRole("button", { name: copyFor("ui.cancelSale.confirm") }).click()
+  const cancelled = page.getByRole("row").filter({ hasText: copyFor("ui.status.CANCELLED") })
+  await expect(cancelled).toHaveCount(1, { timeout: READY_TIMEOUT_MS })
+  await expect(cancelled.getByRole("button", { name: copyFor("ui.history.cancel") })).toHaveCount(0, {
+    timeout: READY_TIMEOUT_MS,
+  })
+  const cancelledFile = `en-light-desktop-${EXTRA_CAPTURES.posSaleCancelled.screen}.png`
+  await page.screenshot({ path: resolve(OUT, cancelledFile) })
+  shots.push({
+    file: cancelledFile,
+    screen: EXTRA_CAPTURES.posSaleCancelled.screen,
+    locale: "en",
+    scheme: "light",
+    viewport: "desktop",
+    bytes: (await stat(resolve(OUT, cancelledFile))).size,
+  })
+
+  await context.close()
+}
+
 async function captureModulesBlocked(
   browser: import("@playwright/test").Browser,
   base: Base
@@ -1746,6 +1826,27 @@ test("capture the tenant app: POS sale finished from the history", async () => {
   const seeded = listed.items.find((i) => i.id === sale.saleId)
   if (seeded?.status !== "COMPLETED")
     throw new Error(`capture: the seeded sale ended ${seeded?.status ?? "missing"}, not COMPLETED`)
+  await base.api.dispose()
+})
+
+test("capture the tenant app: POS sale cancelled from the history", async () => {
+  test.setTimeout(GROUP_TIMEOUT_MS)
+  await mkdir(OUT, { recursive: true })
+  const base = await arrangeBase()
+  const sale = await seedAbandonedPosSale(base.api, base.account, base.organization.id)
+  const browser = await chromium.launch()
+  await capturePosSaleCancel(browser, base)
+  await browser.close()
+  // The capture clicks Cancel; this proves the click cancelled the sale the seed abandoned, not just the screen.
+  const listed = await call<{ items: { id: string; status: string }[] }>(
+    base.api,
+    base.account,
+    "GET",
+    `/posSale/organizations/${base.organization.id}/pos-sales`
+  )
+  const seeded = listed.items.find((i) => i.id === sale.saleId)
+  if (seeded?.status !== "CANCELLED")
+    throw new Error(`capture: the seeded sale ended ${seeded?.status ?? "missing"}, not CANCELLED`)
   await base.api.dispose()
 })
 
