@@ -15,6 +15,7 @@ import {
 import { formatMinorAmount } from "../../purchase-order-module/lib/format-money"
 import {
   useDeletePaymentMutation,
+  useInvalidateVendorBills,
   usePostPaymentMutation,
   useReversePaymentMutation,
   useVendorBillAbilities,
@@ -32,14 +33,18 @@ export function VendorPaymentList({ orgId }: Props) {
   const postMutation = usePostPaymentMutation(orgId)
   const reverseMutation = useReversePaymentMutation(orgId)
   const deleteMutation = useDeletePaymentMutation(orgId)
+  const invalidateBills = useInvalidateVendorBills(orgId)
   const [reversing, setReversing] = useState<VendorPaymentDto | null>(null)
   const [reason, setReason] = useState("")
   const [error, setError] = useState<string | null>(null)
 
-  const run = async (fn: () => Promise<unknown>) => {
+  // #1651: every payment action also refreshes the bills it touches, so a bill detail opened within the
+  // 30s staleTime window does not show the figures from before the payment.
+  const run = async (fn: () => Promise<unknown>, payment?: VendorPaymentDto) => {
     setError(null)
     try {
       await fn()
+      if (payment) await invalidateBills(payment.allocations.map((a) => a.vendorBillId))
       return true
     } catch (e) {
       setError(parseApiError(e).message || null)
@@ -49,7 +54,7 @@ export function VendorPaymentList({ orgId }: Props) {
 
   const reverse = async () => {
     if (!reversing) return
-    if (await run(() => reverseMutation.mutateAsync({ orgId, id: reversing.id, data: { reason: reason.trim() } }))) {
+    if (await run(() => reverseMutation.mutateAsync({ orgId, id: reversing.id, data: { reason: reason.trim() } }), reversing)) {
       setReversing(null)
       setReason("")
     }
@@ -88,12 +93,12 @@ export function VendorPaymentList({ orgId }: Props) {
                   <td className="px-3 py-2">{tp(`labels.status.${p.status}`)}</td>
                   <td className="flex gap-2 px-3 py-2">
                     {p.status === "DRAFT" && abilities.canPostPayment ? (
-                      <Button loading={postMutation.isPending} size="sm" variant="outline" disabled={postMutation.isPending} onClick={() => run(() => postMutation.mutateAsync({ orgId, id: p.id }))}>
+                      <Button loading={postMutation.isPending} size="sm" variant="outline" disabled={postMutation.isPending} onClick={() => run(() => postMutation.mutateAsync({ orgId, id: p.id }), p)}>
                         {t("ui.payments.post")}
                       </Button>
                     ) : null}
                     {p.status === "DRAFT" && abilities.canDeletePayment ? (
-                      <Button loading={deleteMutation.isPending} size="sm" variant="outline" disabled={deleteMutation.isPending} onClick={() => run(() => deleteMutation.mutateAsync({ orgId, id: p.id }))}>
+                      <Button loading={deleteMutation.isPending} size="sm" variant="outline" disabled={deleteMutation.isPending} onClick={() => run(() => deleteMutation.mutateAsync({ orgId, id: p.id }), p)}>
                         {t("ui.payments.delete")}
                       </Button>
                     ) : null}
