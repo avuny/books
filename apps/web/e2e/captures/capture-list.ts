@@ -418,6 +418,12 @@ export const EXTRA_CAPTURES = {
     screen: "sales-invoice-detail-credited",
     combos: ALL_COMBOS,
   },
+  // #1644: the sales-invoices list with seeded posted invoices - search,
+  // pagination footer and footer total visible, at parity with sales orders.
+  salesInvoicesListParity: {
+    screen: "sales-invoices-list-parity",
+    combos: ALL_COMBOS,
+  },
   dashboardOwner: { screen: "dashboard-owner", combos: DESKTOP_COMBOS },
   dashboardViewer: { screen: "dashboard-viewer", combos: DESKTOP_COMBOS },
   modulesBlocked: { screen: "modules-blocked", combos: ONE_COMBO },

@@ -2342,6 +2342,25 @@ async function captureSalesCreditCreatePaths(
           page.getByText(credited.invoiceNumber).first()
         ).toBeVisible({ timeout: step })
         await shoot(EXTRA_CAPTURES.salesInvoiceDetailCredited.screen)
+        // #1644: the invoices list itself, on the same seeded org - the
+        // search box, a seeded invoice row and the footer total must all
+        // be on the page, or the parity claim fails here.
+        console.log(
+          `sales credit create paths ${where}: ${EXTRA_CAPTURES.salesInvoicesListParity.screen}`
+        )
+        await page.goto(`${WEB_URL}/organization/${orgId}/sales-invoices`, {
+          waitUntil: "load",
+        })
+        await expect(
+          page.getByPlaceholder(invoiceCopy("ui.searchPlaceholder"))
+        ).toBeVisible({ timeout: step })
+        await expect(page.getByText(owed.invoiceNumber).first()).toBeVisible({
+          timeout: step,
+        })
+        await expect(
+          page.getByText(invoiceCopy("ui.footerTotal"), { exact: false }).first()
+        ).toBeVisible({ timeout: step })
+        await shoot(EXTRA_CAPTURES.salesInvoicesListParity.screen)
         await context.close()
       }
     }
