@@ -97,7 +97,10 @@ export function SaleHistory({ orgId, onNewSale }: Props) {
                 <th className="p-2 text-start font-medium">{t("ui.history.customer")}</th>
                 <th className="p-2 text-end font-medium">{t("ui.history.total")}</th>
                 <th className="p-2 text-start font-medium">{t("ui.history.status")}</th>
-                <th className="p-2" />
+                {/* The action column stays pinned to the inline end. On a phone the table is wider than the
+                    screen, and without this the buttons - including the Cancel this issue is about - sit off the
+                    edge where a cashier cannot see or reach them (#1677). */}
+                <th className="sticky end-0 bg-muted/50 p-2" />
               </tr>
             </thead>
             <tbody>
@@ -110,7 +113,7 @@ export function SaleHistory({ orgId, onNewSale }: Props) {
                     {s.total && s.currency ? `${formatMinor(s.total, currencyDigits(s.currency), i18n.language)} ${s.currency}` : "-"}
                   </td>
                   <td className="p-2"><Badge variant={s.status === "COMPLETED" ? "secondary" : "outline"}>{t(`ui.status.${s.status}`)}</Badge></td>
-                  <td className="p-2 text-end">
+                  <td className="sticky end-0 bg-background p-2 text-end">
                     <div className="flex justify-end gap-2">
                       {s.status === "COMPLETED" ? (
                         <Button variant="outline" size="sm" onClick={() => setReceiptId(s.id)}>{t("ui.history.reprint")}</Button>
