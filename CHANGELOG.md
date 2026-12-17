@@ -23,6 +23,8 @@
 ### Fixed
 - Goods-receipt posting for a fresh organization: the chart of accounts is created with the organization and a missing account mapping is named instead of asking for a retry (#1552). Session expiry in forms is announced and typed input is preserved (#1555, #1572). Sales credit-note/payment create paths and the paid-invoice credit reason (#1554); supplier credit-note number aliasing (#1062); expense approvers named on claim detail and list (#1597, #1607); organization initialization failures named instead of a bare 500 (#1593).
 
+- Business Applications P5 (#736) workspace privacy: a nonmember calling the workspace endpoint is now refused with 403 instead of receiving an empty workspace that echoed the organization id and entitlement version; authorization, cross-tenant and invalidation behaviour is covered by integration tests (mode-access-only member, widget data-permission and entitlement filtering, assignment removal reflected on the next read, same-organization members seeing only their own destinations).
+
 - Business Applications P5 (#736) workspace widgets: the workspace response now carries each widget's label, description and assigned size (validated against the catalog) instead of only its key; a widget is listed only when its product entitlement is enabled, joining the same registry rule its data endpoint enforces, so the layout never offers a widget the endpoint would refuse; `extra` permission keys no longer hide a widget, matching the endpoint's optional-parts reading.
 
 - Landing: the public home page no longer shows stray delete-confirmation text; it now presents the product with labelled sign-in and create-account actions in English and Arabic (#1544).

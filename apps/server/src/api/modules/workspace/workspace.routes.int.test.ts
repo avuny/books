@@ -12,6 +12,7 @@ import {
   businessApplicationVersionModules,
   businessApplicationVersionSections,
   businessApplicationVersions,
+  businessApplicationVersionWidgetAssignments,
   businessApplications,
   organizationBusinessApplications,
   organizationUserRoles,
@@ -43,6 +44,7 @@ interface SeededApplication {
   applicationId: string
   versionId: string
   modeId: string
+  versionModeId: string
 }
 
 describe("workspace routes (integration)", { timeout: 120_000 }, () => {
@@ -56,7 +58,8 @@ describe("workspace routes (integration)", { timeout: 120_000 }, () => {
   /** A published application version with one mode, one section and the given catalog modules. */
   const seedApplication = async (
     label: string,
-    moduleKeys: string[] = ["general.items"]
+    moduleKeys: string[] = ["general.items"],
+    widgetKeys: string[] = []
   ): Promise<SeededApplication> => {
     const [application] = await db
       .insert(businessApplications)
@@ -115,9 +118,23 @@ describe("workspace routes (integration)", { timeout: 120_000 }, () => {
         sortOrder: index,
       }))
     )
+    if (widgetKeys.length)
+      await db.insert(businessApplicationVersionWidgetAssignments).values(
+        widgetKeys.map((widgetKey, index) => ({
+          versionModeId: versionMode!.id,
+          widgetKey,
+          size: "third",
+          sortOrder: index,
+        }))
+      )
     // The mode identity grants name is the stable key, not the row id (#736): the workspace
     // resolves access:mode against the key, as the role editor and navigation do.
-    return { applicationId: application!.id, versionId: version!.id, modeId: mode!.key }
+    return {
+      applicationId: application!.id,
+      versionId: version!.id,
+      modeId: mode!.key,
+      versionModeId: versionMode!.id,
+    }
   }
 
   const assign = async (orgId: string, seeded: SeededApplication, isPrimary: boolean) => {
@@ -261,13 +278,12 @@ describe("workspace routes (integration)", { timeout: 120_000 }, () => {
     const body = expectOk(await outsider.api.get<ModeWorkspaceResponse>(base(otherOrg.id)), 200)
     expect(body.availableModes).toEqual([])
 
-    // And a nonmember of the assigned organization sees nothing either.
+    // And a nonmember of the assigned organization is refused outright: an empty workspace
+    // echoing the org id and entitlement version would be an existence oracle.
     const stranger = await createUser(t.app)
-    const strangerBody = expectOk(
-      await stranger.api.get<ModeWorkspaceResponse>(base(assignedOrg.id)),
-      200
-    )
-    expect(strangerBody.availableModes).toEqual([])
+    const strangerRes = await stranger.api.get(base(assignedOrg.id))
+    expect(strangerRes.status, JSON.stringify(strangerRes.body)).toBe(403)
+    expect(JSON.stringify(strangerRes.body)).not.toContain("general.items")
   })
 
   it("never offers a retired mode, even to a member granted its key", async () => {
@@ -313,5 +329,121 @@ describe("workspace routes (integration)", { timeout: 120_000 }, () => {
     ])
     expect(destinations[0]!.locked).toBeUndefined()
     expect(destinations[1]!.locked?.module).toBe("sales")
+  })
+
+  it("shows a mode-access-only member nothing unauthorized", async () => {
+    const org = await entitledOrg()
+    const seeded = await seedApplication("General Business", ["general.items"], ["dashboard.receivables"])
+    await assign(org.id, seeded, true)
+    // Mode access alone, no destination or widget data permission.
+    const member = await memberWithRole(org.id, [
+      { key: "access:mode", resourceId: seeded.modeId },
+    ])
+    const res = await member.api.get<ModeWorkspaceResponse>(base(org.id))
+    expect(res.headers.get("cache-control")).toBe("private, no-store")
+    const body = expectOk(res, 200)
+    expect(body.availableModes).toEqual([])
+    expect(body.widgets).toEqual([])
+    expect(JSON.stringify(body)).not.toContain("general.items")
+    expect(JSON.stringify(body)).not.toContain("dashboard.receivables")
+  })
+
+  it("lists an assigned widget with label and size only for a member who may read its data", async () => {
+    const org = await entitledOrg()
+    await setModuleOverride(org.id, "module.sales", true, "workspace int test")
+    await recomputeEntitlements(db, org.id, { cause: "workspace_test" })
+    const seeded = await seedApplication("General Business", ["general.items"], ["dashboard.receivables"])
+    await assign(org.id, seeded, true)
+
+    const reader = await memberWithRole(org.id, [
+      { key: "access:mode", resourceId: seeded.modeId },
+      { key: "read:item" },
+      { key: "read:sales-invoice" },
+      { key: "read_financial:accounting" },
+    ])
+    const body = expectOk(await reader.api.get<ModeWorkspaceResponse>(base(org.id)), 200)
+    expect(body.widgets.map((widget) => widget.key)).toEqual(["dashboard.receivables"])
+    expect(body.widgets[0]!.size).toBe("third")
+    expect(body.widgets[0]!.label.length).toBeGreaterThan(0)
+    expect(body.widgets[0]!.label).not.toBe("dashboard.receivables")
+
+    // Same mode and destination access, no widget data permission: the widget never lists.
+    const noData = await memberWithRole(org.id, [
+      { key: "access:mode", resourceId: seeded.modeId },
+      { key: "read:item" },
+    ])
+    const noDataBody = expectOk(await noData.api.get<ModeWorkspaceResponse>(base(org.id)), 200)
+    expect(noDataBody.widgets).toEqual([])
+  })
+
+  it("hides an assigned widget when its product entitlement is off", async () => {
+    const org = await entitledOrg()
+    await setModuleOverride(org.id, "module.sales", false, "workspace int test: sales off")
+    await recomputeEntitlements(db, org.id, { cause: "workspace_test" })
+    const seeded = await seedApplication("General Business", ["general.items"], ["dashboard.receivables"])
+    await assign(org.id, seeded, true)
+    const reader = await memberWithRole(org.id, [
+      { key: "access:mode", resourceId: seeded.modeId },
+      { key: "read:item" },
+      { key: "read:sales-invoice" },
+      { key: "read_financial:accounting" },
+    ])
+    const body = expectOk(await reader.api.get<ModeWorkspaceResponse>(base(org.id)), 200)
+    expect(body.widgets).toEqual([])
+  })
+
+  it("reflects assignment, entitlement and grant changes on the next read", async () => {
+    const org = await entitledOrg()
+    const seeded = await seedApplication("General Business")
+    // Non-primary: the primary assignment cannot leave active status (check constraint).
+    await assign(org.id, seeded, false)
+    const member = await memberWithRole(org.id, [
+      { key: "access:mode", resourceId: seeded.modeId },
+      { key: "read:item" },
+    ])
+    const before = expectOk(await member.api.get<ModeWorkspaceResponse>(base(org.id)), 200)
+    expect(before.availableModes.map((mode) => mode.modeId)).toEqual([seeded.modeId])
+
+    // Assignment deactivated: gone on the next read, no cache to invalidate.
+    const { eq, and } = await import("drizzle-orm")
+    await db
+      .update(organizationBusinessApplications)
+      .set({ status: "removed" })
+      .where(
+        and(
+          eq(organizationBusinessApplications.organizationId, org.id),
+          eq(organizationBusinessApplications.applicationId, seeded.applicationId)
+        )
+      )
+    const after = expectOk(await member.api.get<ModeWorkspaceResponse>(base(org.id)), 200)
+    expect(after.availableModes).toEqual([])
+  })
+
+  it("gives two members of one organization different workspaces, neither leaking the other", async () => {
+    const org = await entitledOrg()
+    const seeded = await seedApplication("General Business", ["general.items", "general.units"])
+    await assign(org.id, seeded, true)
+    const itemsOnly = await memberWithRole(org.id, [
+      { key: "access:mode", resourceId: seeded.modeId },
+      { key: "read:item" },
+    ])
+    const unitsOnly = await memberWithRole(org.id, [
+      { key: "access:mode", resourceId: seeded.modeId },
+      { key: "read:unit" },
+    ])
+    const a = expectOk(await itemsOnly.api.get<ModeWorkspaceResponse>(base(org.id)), 200)
+    const b = expectOk(await unitsOnly.api.get<ModeWorkspaceResponse>(base(org.id)), 200)
+    const keys = (body: ModeWorkspaceResponse) =>
+      body.availableModes.flatMap((mode) =>
+        mode.sections.flatMap((section) => section.destinations.map((d) => d.key))
+      )
+    expect(keys(a)).toEqual(["general.items"])
+    expect(keys(b)).toEqual(["general.units"])
+  })
+
+  it("refuses an unauthenticated caller", async () => {
+    const org = await entitledOrg()
+    const res = await t.anonymous.get(base(org.id))
+    expect(res.status, JSON.stringify(res.body)).toBe(401)
   })
 })
