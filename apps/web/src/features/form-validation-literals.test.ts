@@ -56,9 +56,7 @@ describe("form schemas carry no user-facing English literal (#1176)", () => {
           const value = match[1]
           if (!hasAsciiLetters(value) || isMachineCode(value)) continue
           const line = source.slice(0, match.index ?? 0).split("\n").length
-          offenders.push(
-            `${file.replace(resolve(here, "../../../.."), "")}:${line} ${name} -> ${JSON.stringify(value)}`
-          )
+          offenders.push(`${file}:${line} ${name} -> ${JSON.stringify(value)}`)
         }
       }
     }

@@ -53,10 +53,6 @@ export function ChecklistInstanceForm({
     () => createChecklistInstanceFormSchema(copy.validation),
     [copy.validation]
   )
-  const updateSchema = useMemo(
-    () => createUpdateChecklistInstanceFormSchema(copy.validation),
-    [copy.validation]
-  )
   const form = useForm<
     ChecklistInstanceFormInput,
     unknown,
@@ -136,6 +132,10 @@ export function UpdateChecklistInstanceForm({
   isPending,
   errorMessage,
 }: UpdateChecklistInstanceFormProps) {
+  const updateSchema = useMemo(
+    () => createUpdateChecklistInstanceFormSchema(copy.validation),
+    [copy.validation]
+  )
   const form = useForm<
     UpdateChecklistInstanceFormInput,
     unknown,

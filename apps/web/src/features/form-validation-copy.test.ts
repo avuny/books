@@ -305,9 +305,20 @@ describe("the mapper guards stay unreachable after validation (#1176)", () => {
     const schema = createAdjustLeaveBalanceFormSchema({
       adjustmentDaysInvalid: "SENTINEL_DAYS",
       adjustmentZero: "SENTINEL_ZERO",
+      codeFormat: "SENTINEL_CODE_FORMAT",
+      codeRequired: "SENTINEL_CODE",
+      codeTooLong: "SENTINEL_CODE_LONG",
+      endDateBeforeStartDate: "SENTINEL_END_BEFORE_START",
+      halfDaySingleDayOnly: "SENTINEL_HALF_DAY",
+      invalidDate: "SENTINEL_DATE",
+      invalidId: "SENTINEL_ID",
+      maxConsecutiveDaysWholeNumber: "SENTINEL_CONSECUTIVE",
+      nameRequired: "SENTINEL_NAME",
+      nameTooLong: "SENTINEL_NAME_LONG",
       reasonRequired: "SENTINEL_REASON",
       reasonTooLong: "SENTINEL_REASON_LONG",
-      invalidDate: "SENTINEL_DATE",
+      rejectReasonRequired: "SENTINEL_REJECT_REASON",
+      singleDayTwoHalfDays: "SENTINEL_TWO_HALVES",
     })
     const out = schema.safeParse({
       halfUnitsText: "not-days",

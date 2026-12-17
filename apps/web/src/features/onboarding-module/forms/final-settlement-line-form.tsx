@@ -46,10 +46,6 @@ export function FinalSettlementLineForm({
     () => createFinalSettlementLineFormSchema(copy.validation),
     [copy.validation]
   )
-  const updateSchema = useMemo(
-    () => createUpdateFinalSettlementLineFormSchema(copy.validation),
-    [copy.validation]
-  )
   const form = useForm<
     FinalSettlementLineFormInput,
     unknown,
@@ -166,6 +162,10 @@ export function UpdateFinalSettlementLineForm({
   isPending,
   errorMessage,
 }: UpdateFinalSettlementLineFormProps) {
+  const updateSchema = useMemo(
+    () => createUpdateFinalSettlementLineFormSchema(copy.validation),
+    [copy.validation]
+  )
   const form = useForm<
     UpdateFinalSettlementLineFormInput,
     unknown,
