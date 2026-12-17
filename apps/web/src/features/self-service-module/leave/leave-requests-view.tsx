@@ -1,4 +1,7 @@
-import { formatDaysHalfUnits } from "../lib/self-service-format.js"
+import {
+  formatDaysHalfUnits,
+  formatLocalDate,
+} from "../lib/self-service-format.js"
 import type { LeaveRequestDto } from "../types.js"
 
 export type LeaveRequestsViewCopy = {
@@ -18,6 +21,8 @@ export type LeaveRequestsViewProps = {
   requests: LeaveRequestDto[]
   /** Leave-type display names, resolved by the container from listLeaveTypes. */
   leaveTypeNames: Record<string, string>
+  /** BCP 47 locale ("en" / "ar") for formatting the request dates. */
+  locale: string
 }
 
 // Pure view: copy + requests only.
@@ -25,6 +30,7 @@ export function LeaveRequestsView({
   copy,
   requests,
   leaveTypeNames,
+  locale,
 }: LeaveRequestsViewProps) {
   return (
     <ul className="flex flex-col gap-3">
@@ -42,8 +48,9 @@ export function LeaveRequestsView({
             </span>
           </div>
           <p className="text-muted-foreground">
-            {copy.fields.startDate}: {request.startDate} ·{" "}
-            {copy.fields.endDate}: {request.endDate} · {copy.fields.days}:{" "}
+            {copy.fields.startDate}: {formatLocalDate(request.startDate, locale)} ·{" "}
+            {copy.fields.endDate}: {formatLocalDate(request.endDate, locale)} ·{" "}
+            {copy.fields.days}:{" "}
             {formatDaysHalfUnits(request.daysHalfUnits)}
           </p>
           {request.reason ? (
