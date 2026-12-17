@@ -62,7 +62,37 @@ export function TransferList({ orgId, onView }: { orgId: string; onView: (id: st
         ) : null}
       </div>
 
-      <div className="rounded-lg border border-border">
+      {/* Phone width: cards, so number, both route names and status are
+          readable without horizontal scrolling (#1559). */}
+      <div className="flex flex-col gap-2 md:hidden">
+        {rows.map((r) => (
+          <button
+            key={r.id}
+            type="button"
+            className="rounded-lg border border-border p-3 text-start"
+            onClick={() => onView(r.id)}
+          >
+            <span className="flex items-center justify-between gap-2">
+              <span className="font-medium">{r.number}</span>
+              <TransferStatusBadge status={r.status} />
+            </span>
+            <span className="mt-1 block text-sm">
+              {r.sourceWarehouseName ?? "-"} → {r.destinationWarehouseName ?? "-"}
+            </span>
+            <span className="mt-1 block text-sm tabular-nums text-muted-foreground">
+              {r.date} · {t("ui.cols.lines")}: {r.lineCount}
+            </span>
+          </button>
+        ))}
+        {!isLoading && rows.length === 0 ? (
+          <div className="rounded-lg border border-border py-12 text-center">
+            <p className="text-sm font-medium text-foreground">{t("ui.empty")}</p>
+            <p className="text-sm text-muted-foreground">{t("ui.emptyHint")}</p>
+          </div>
+        ) : null}
+      </div>
+
+      <div className="hidden rounded-lg border border-border md:block">
         <Table>
           <TableHeader>
             <TableRow>
