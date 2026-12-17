@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest"
+import { beforeEach, describe, expect, it, vi } from "vitest"
 import { SalesDeliveryErrorCode as Err, RoleErrorCode, type CreateSalesOrderInput } from "@avuny/contracts"
 import type { SalesDelivery, SalesDeliveryLine } from "@avuny/db"
 import { createSalesOrderService } from "../sales-order/sales-order.service.js"
@@ -141,6 +141,9 @@ describe("SalesDeliveryService", () => {
         async freeQty() {
           return free
         },
+        async freeQtyMany(_o: any, pairs: readonly { itemId: string; locationId: string }[]) {
+          return new Map(pairs.map((p) => [`${p.itemId}:${p.locationId}`, free]))
+        },
       },
       accounting: {
         async postBusinessEvent(_a: any, _o: any, event: any) {
@@ -231,6 +234,34 @@ describe("SalesDeliveryService", () => {
     const line = orders.lines.find((l) => l.id === soLineId)!
     expect(line.deliveredBaseQty).toBe("4")
     expect(line.reservedBaseQty).toBe("6")
+  })
+
+  it("asks the catalog and the stock once for the whole delivery, not once per line (#1573)", async () => {
+    const validateMany = vi.fn(okLocations.validateMany)
+    const freeQtyMany = vi.fn(
+      async (_o: string, pairs: readonly { itemId: string; locationId: string }[]) =>
+        new Map(pairs.map((p) => [`${p.itemId}:${p.locationId}`, free]))
+    )
+    free = "10"
+    picks = [{ sourceLineId: soLineId, batchId: null, baseQty: "4" }]
+    overrides = {
+      locations: { ...okLocations, validateMany },
+      reservations: {
+        async consume() {
+          return picks as any
+        },
+        async freeQty() {
+          throw new Error("freeQty must not be called per line")
+        },
+        freeQtyMany,
+      },
+    }
+    const d = await draft("4")
+    expect(validateMany).toHaveBeenCalledTimes(1)
+    const res = await service().post(actorId, orgId, d.id)
+    expect(res).toMatchObject({ success: true })
+    expect(freeQtyMany).toHaveBeenCalledTimes(1)
+    expect(freeQtyMany.mock.calls[0][1]).toEqual([{ itemId: itemA, locationId }])
   })
 
   it("delivers the unreserved part from free stock and refuses when free stock is short", async () => {
