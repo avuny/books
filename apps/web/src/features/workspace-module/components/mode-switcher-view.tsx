@@ -4,6 +4,7 @@ import { Button } from "@workspace/ui/components/button"
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuTrigger,
@@ -66,29 +67,34 @@ export function ModeSwitcherView({
         }
       />
       <DropdownMenuContent align="end" className="min-w-48">
-        <DropdownMenuLabel>{copy.label}</DropdownMenuLabel>
-        {options.map((option) => (
-          <DropdownMenuItem
-            key={option.modeId}
-            nativeButton={false}
-            render={
-              <a
-                href={option.href}
-                aria-current={option.active ? "page" : undefined}
-                data-mode-id={option.modeId}
-              />
-            }
-            onClick={(event) => {
-              event.preventDefault()
-              onSelectMode(option.modeId)
-            }}
-          >
-            <span className="flex-1 truncate">{option.label}</span>
-            {option.active ? (
-              <CheckIcon className="size-4" aria-hidden />
-            ) : null}
-          </DropdownMenuItem>
-        ))}
+        {/* Base UI refuses a menu label outside a group: opening this menu threw "MenuGroupContext is missing"
+            and the shell's error boundary took the page (#1711). The group is also what gives the label its
+            accessible meaning - it names the options under it. */}
+        <DropdownMenuGroup>
+          <DropdownMenuLabel>{copy.label}</DropdownMenuLabel>
+          {options.map((option) => (
+            <DropdownMenuItem
+              key={option.modeId}
+              nativeButton={false}
+              render={
+                <a
+                  href={option.href}
+                  aria-current={option.active ? "page" : undefined}
+                  data-mode-id={option.modeId}
+                />
+              }
+              onClick={(event) => {
+                event.preventDefault()
+                onSelectMode(option.modeId)
+              }}
+            >
+              <span className="flex-1 truncate">{option.label}</span>
+              {option.active ? (
+                <CheckIcon className="size-4" aria-hidden />
+              ) : null}
+            </DropdownMenuItem>
+          ))}
+        </DropdownMenuGroup>
       </DropdownMenuContent>
     </DropdownMenu>
   )
