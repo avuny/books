@@ -3062,9 +3062,7 @@ async function captureTaxRateSignOffWarning(
         ).toHaveText(copyFor("codes.rateSignoffRuleDraft"), { timeout: step })
         await page.waitForTimeout(400)
         const ruleFile = `${locale}-${scheme}-${viewportName}-${rule.screen}.png`
-        // Full page, not the viewport: at 390px the confirmation sits below the fold, and a frame
-        // that cuts the sentence a reviewer is meant to read is not evidence of it.
-        await page.screenshot({ path: resolve(OUT, ruleFile), fullPage: true })
+        await page.screenshot({ path: resolve(OUT, ruleFile) })
         const ruleSize = (await stat(resolve(OUT, ruleFile))).size
         shots.push({
           file: ruleFile,
@@ -3091,12 +3089,15 @@ async function captureTaxRateSignOffWarning(
         await rates
           .getByRole("button", { name: copyFor("common.save") })
           .click({ timeout: step })
-        await expect(
-          page.getByTestId("rate-signoff-confirm-TEST-VAT")
-        ).toBeVisible({ timeout: step })
+        const confirm = page.getByTestId("rate-signoff-confirm-TEST-VAT")
+        await expect(confirm).toBeVisible({ timeout: step })
+        // The app scrolls an inner container, not the document, so `fullPage` still photographs one
+        // viewport (run 50164111754: a 390px frame that ended mid-sentence). Scroll the thing being
+        // photographed into view instead, the way the adjustment-dialog capture does.
+        await confirm.scrollIntoViewIfNeeded({ timeout: step })
         await page.waitForTimeout(400)
         const file = `${locale}-${scheme}-${viewportName}-${extra.screen}.png`
-        await page.screenshot({ path: resolve(OUT, file), fullPage: true })
+        await page.screenshot({ path: resolve(OUT, file) })
         const { size } = await stat(resolve(OUT, file))
         shots.push({
           file,
