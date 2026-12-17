@@ -160,8 +160,34 @@ jobs:
           pnpm seed
 
       # API first, so the web app never goes live pointing at an API that isn't there.
+      #
+      # One retry, and only for Cloudflare's 10021 (`Script startup exceeded CPU time limit`). That code is
+      # a measurement the platform takes of the upload rather than a property of it: on 2026-12-16 the same
+      # bytes were refused and then accepted ten minutes later, measured at 363 ms startup (run 49744553906,
+      # issue #1645), and it has cleared on a rerun twice in three days. Every other failure stops here on
+      # the first attempt. The retry is inside this step on purpose: a job-level rerun would run the
+      # migrations and the seed above a second time, and those stay single-run.
       - name: Deploy API (Worker)
-        run: pnpm turbo run deploy --filter="${{ env.API_PACKAGE }}"
+        run: |
+          # The runner's unspecified shell on Linux is `bash -e {0}`, which does NOT give a pipeline the
+          # status of anything but its last command. Without this line `pnpm ... | tee` returns tee's
+          # success, `if attempt` is always true, the retry below is dead code, and a failed deploy exits
+          # 0 with the step green - worse than the flake it is here to handle (agent-002, 7792840931).
+          set -o pipefail
+          log="$(mktemp)"
+          attempt() {
+            pnpm turbo run deploy --filter="${{ env.API_PACKAGE }}" 2>&1 | tee "$log"
+          }
+          if attempt; then
+            exit 0
+          fi
+          if grep -q '10021' "$log"; then
+            echo "::warning::Cloudflare refused the API Worker upload with 10021. Retrying this step once (issue #1645)."
+            attempt
+            exit $?
+          fi
+          echo "::error::The API Worker deploy failed for a reason other than 10021. Not retrying."
+          exit 1
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
