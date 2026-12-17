@@ -381,5 +381,14 @@
     "field": "Field",
     "proposedValue": "Proposed value",
     "status": "Status"
+  },
+  "validation": {
+    "endDateBeforeStartDate": "End date must be on or after start date",
+    "halfDaySingleDayOnly": "Half-day flags apply only to a single-day request",
+    "invalidDate": "Invalid date",
+    "invalidId": "Invalid id",
+    "reasonRequired": "Too small: expected string to have >=1 characters",
+    "reasonTooLong": "Too big: expected string to have <=500 characters",
+    "singleDayTwoHalfDays": "A single day cannot be two half days"
   }
 }
