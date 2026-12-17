@@ -3062,7 +3062,9 @@ async function captureTaxRateSignOffWarning(
         ).toHaveText(copyFor("codes.rateSignoffRuleDraft"), { timeout: step })
         await page.waitForTimeout(400)
         const ruleFile = `${locale}-${scheme}-${viewportName}-${rule.screen}.png`
-        await page.screenshot({ path: resolve(OUT, ruleFile) })
+        // Full page, not the viewport: at 390px the confirmation sits below the fold, and a frame
+        // that cuts the sentence a reviewer is meant to read is not evidence of it.
+        await page.screenshot({ path: resolve(OUT, ruleFile), fullPage: true })
         const ruleSize = (await stat(resolve(OUT, ruleFile))).size
         shots.push({
           file: ruleFile,
@@ -3094,7 +3096,7 @@ async function captureTaxRateSignOffWarning(
         ).toBeVisible({ timeout: step })
         await page.waitForTimeout(400)
         const file = `${locale}-${scheme}-${viewportName}-${extra.screen}.png`
-        await page.screenshot({ path: resolve(OUT, file) })
+        await page.screenshot({ path: resolve(OUT, file), fullPage: true })
         const { size } = await stat(resolve(OUT, file))
         shots.push({
           file,
