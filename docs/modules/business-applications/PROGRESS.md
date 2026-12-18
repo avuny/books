@@ -5,7 +5,7 @@
 | Spec                | SPEC.md v1.0 · 2026-12-05                  |
 | Plan                | IMPLEMENTATION-PLAN.md                     |
 | Tests               | TEST-PLAN.md                               |
-| Last updated        | 2026-12-14                                 |
+| Last updated        | 2026-12-17                                 |
 | Current phase       | P5 — authoritative navigation and per-mode dashboard API (#736) |
 | Implementation done | 0 / 9 phases                               |
 | Gates passed        | 1 / 10 (P0 audit)                          |
@@ -39,7 +39,7 @@ Legend: [ ] todo · [~] in progress · [x] done · [blocked] blocked · [-] not 
 | P4    |  #735 | Dynamic App Mode RBAC and role editor               | [ ]                                                                                                                  |
 | P5    |  #736 | Authoritative navigation and per-mode dashboard API | [~] Workspace endpoint landed 2026-12-08 (`78b3c73`); slice 1 merged 2026-12-15 (`edd3e365`); slice 2 merged 2026-12-15 (`4664da6d`); slice 3 merged 2026-12-17 (`31875eac`); DTO-completeness slice (SPEC section 11: assigned applications/versions, globals, icon/layout, catalog snapshot version) in progress |
 | P6    |  #622 | Edition-driven web shell/dashboard                  | [ ]                                                                                                                  |
-| P7    |  #623 | Edition-driven mobile and offline continuity        | [ ]                                                                                                                  |
+| P7    |  #623 | Edition-driven mobile and offline continuity        | [~] Slice 0 readiness truth in progress (#623): audit found no mobile-ready destination — four scaffold tab routes (overview, items, sales orders, settings), no other Expo routes, no feature tests; `ready.mobile` stays false everywhere and scaffold destinations are never advertised (destination→Expo-route map + guard tests in `apps/mobile/src/lib/navigation/`). Selector slices blocked on #439 ruling, #736 DTO, endpoint/storage/sync rulings |
 | P8    |  #624 | POS specialized mode, independently gated           | [ ]                                                                                                                  |
 | P9    |  #625 | Regression, migration cleanup and release           | [ ]                                                                                                                  |
 

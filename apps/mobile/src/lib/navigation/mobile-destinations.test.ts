@@ -1,0 +1,115 @@
+import { describe, expect, it } from 'vitest';
+import {
+  APP_MODES,
+  GLOBAL_DESTINATIONS,
+  mobilePrimaryDestinations,
+  selectableModes,
+} from '@avuny/contracts/modes';
+import {
+  MOBILE_DESTINATION_ROUTES,
+  advertisedMobileDestinations,
+  catalogDestinations,
+  mobileRouteForDestination,
+  type MobileDestinationRoute,
+} from './mobile-destinations';
+
+/**
+ * #623 slice 0 — readiness truth. Scaffold-only destinations are
+ * never advertised: a destination needs the catalog's `ready.mobile`
+ * AND a `ready` Expo route in the map, and today it has neither.
+ */
+
+// Raw sources under src/, so the audit claims below are checked
+// against the files that actually ship (same pattern as the sync
+// import-boundary test; no node:fs types in this app).
+// @ts-expect-error — import.meta.glob has no types in this app; vitest provides it at runtime.
+const SOURCES = import.meta.glob('../../**/*.tsx', {
+  query: '?raw',
+  import: 'default',
+  eager: true,
+}) as Record<string, string>;
+
+function sourceOf(srcRelPath: string): string | undefined {
+  const key = Object.keys(SOURCES).find((k) =>
+    k.endsWith(`/${srcRelPath}`),
+  );
+  return key ? SOURCES[key] : undefined;
+}
+
+describe('mobile readiness truth (#623 slice 0)', () => {
+  it('no catalog destination or mode is mobile-ready yet', () => {
+    for (const mode of APP_MODES) {
+      expect(mode.ready.mobile, mode.id).toBe(false);
+      expect(mobilePrimaryDestinations(mode), mode.id).toEqual([]);
+    }
+    for (const destination of catalogDestinations()) {
+      expect(destination.ready.mobile, destination.id).toBe(false);
+    }
+    expect(selectableModes('mobile')).toEqual([]);
+    expect(advertisedMobileDestinations()).toEqual([]);
+  });
+
+  it('maps only real catalog destinations, once each', () => {
+    const catalogIds = new Set(catalogDestinations().map((d) => d.id));
+    const mapped = MOBILE_DESTINATION_ROUTES.map((r) => r.destinationId);
+    expect(new Set(mapped).size).toBe(mapped.length);
+    for (const id of mapped) expect(catalogIds.has(id), id).toBe(true);
+    // The four tab routes are the whole Expo surface on dev; every
+    // other destination has no route and therefore no map entry.
+    expect(mapped.sort()).toEqual([
+      'global.overview',
+      'global.settings',
+      'inventory.items',
+      'sales.orders',
+    ]);
+    expect(mobileRouteForDestination('inventory.warehouses')).toBeUndefined();
+    expect(GLOBAL_DESTINATIONS.length).toBeGreaterThan(0);
+  });
+
+  it('every mapped route and screen file exists and is scaffold', () => {
+    for (const route of MOBILE_DESTINATION_ROUTES) {
+      expect(route.status, route.destinationId).toBe('scaffold');
+      expect(sourceOf(route.routeFile), route.routeFile).toBeDefined();
+      const screen = sourceOf(route.screenFile);
+      expect(screen, route.screenFile).toBeDefined();
+      // The screen still calls itself scaffold. When a real screen
+      // lands this fails, forcing the re-audit that flips the map
+      // entry and the catalog together instead of drifting.
+      expect(screen, route.screenFile).toMatch(/scaffold/i);
+    }
+  });
+
+  it('a scaffold route is never advertised, even if the catalog flips', () => {
+    const flipped = catalogDestinations().map((d) => ({
+      ...d,
+      ready: { mobile: true },
+    }));
+    expect(advertisedMobileDestinations(flipped)).toEqual([]);
+  });
+
+  it('a ready route stays hidden until the catalog flips too', () => {
+    const readyRoutes: MobileDestinationRoute[] =
+      MOBILE_DESTINATION_ROUTES.map((r) => ({ ...r, status: 'ready' }));
+    expect(
+      advertisedMobileDestinations(catalogDestinations(), readyRoutes),
+    ).toEqual([]);
+  });
+
+  it('advertises only when catalog and route are both ready', () => {
+    const destinations = catalogDestinations().map((d) => ({
+      ...d,
+      ready: { mobile: d.id === 'inventory.items' },
+    }));
+    const routes: MobileDestinationRoute[] = MOBILE_DESTINATION_ROUTES.map(
+      (r) =>
+        r.destinationId === 'inventory.items'
+          ? { ...r, status: 'ready' as const }
+          : r,
+    );
+    expect(
+      advertisedMobileDestinations(destinations, routes).map(
+        (r) => r.destinationId,
+      ),
+    ).toEqual(['inventory.items']);
+  });
+});
