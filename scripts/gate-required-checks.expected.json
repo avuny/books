@@ -118,6 +118,10 @@
   ],
   "excluded": [
     {
+      "name": "Mirror the test images",
+      "workflow": "tests.yml"
+    },
+    {
       "name": "Deploy to Cloudflare",
       "workflow": "deploy.yml"
     },

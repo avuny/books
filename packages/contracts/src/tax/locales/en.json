@@ -109,7 +109,14 @@
       "GROSS": "Gross amount"
     },
     "edit": "Edit",
-    "invalid": "Fill code and both names"
+    "invalid": "Fill code and both names",
+    "rateSignoffRuleDraft": "This code is signed off and active. A rate is part of what the sign-off reviews, so saving one here clears the sign-off and returns the code to Draft. It cannot be used on a new document until someone signs it off and activates it again.",
+    "rateSignoffRuleOnly": "This code is signed off. A rate is part of what the sign-off reviews, so saving one here clears the sign-off. The code keeps its status but is no longer signed off.",
+    "rateRevokeConfirmDraft": "Saving this rate clears the sign-off on {code} and returns it to Draft. Documents that already used it keep their figures, but no new document can use it until it is signed off and activated again.",
+    "rateRevokeConfirmOnly": "Saving this rate clears the sign-off on {code}. The code keeps its status but is no longer signed off.",
+    "saveRateAndRevoke": "Save rate and clear sign-off",
+    "rateRevokedDraft": "Rate saved. {code} is back to Draft and cannot be used on a new document until it is signed off and activated again.",
+    "rateRevokedOnly": "Rate saved. The sign-off on {code} has been cleared."
   },
   "groups": {
     "title": "Tax groups",

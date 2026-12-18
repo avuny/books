@@ -53,9 +53,67 @@ function jobsOf(path) {
   return jobs
 }
 
+/**
+ * Reads a job-level scalar. Two YAML forms are handled beyond the plain one, because a value that is
+ * read wrongly here becomes a required check name no head produces, and that fails closed on every
+ * pull request (#1756, #1759):
+ *
+ * - a quoted value keeps its quotes in the file but not in what GitHub publishes, so they are stripped;
+ * - a block scalar (`|`, `>`) is folded back into one string, which is what `if:` needs to be read as.
+ */
 function field(body, key) {
-  const line = body.find((l) => new RegExp(`^ {4}${key}:\\s*\\S`).test(l))
-  return line ? line.replace(new RegExp(`^ {4}${key}:\\s*`), '').trim() : null
+  const at = body.findIndex((l) => new RegExp(`^ {4}${key}:\\s*(\\S|$)`).test(l))
+  if (at === -1) return null
+  const raw = body[at].replace(new RegExp(`^ {4}${key}:\\s*`), '').trim()
+  if (/^[|>][+-]?$/.test(raw)) {
+    const rest = []
+    for (let i = at + 1; i < body.length; i += 1) {
+      const line = body[i]
+      if (line.trim() !== '' && !/^ {6,}/.test(line)) break
+      rest.push(line.trim())
+    }
+    const folded = rest.join(' ').trim()
+    return folded === '' ? null : folded
+  }
+  if (raw === '') return null
+  // Only a value that is quoted as a whole is unquoted. Stripping a trailing quote unconditionally
+  // mangles a condition that merely ends with one (`github.ref == 'refs/heads/main'`).
+  const quote = raw[0]
+  if ((quote === '"' || quote === "'") && raw.length > 1 && raw.endsWith(quote)) {
+    return raw.slice(1, -1)
+  }
+  return raw
+}
+
+/**
+ * The job's dependencies in every form GitHub accepts: a scalar, an inline list, or a block list.
+ * Reading only the scalar form silently made every database job an always-required check when it
+ * waited on the tier and the mirror together (#1752), which refuses docs-only heads for a job that
+ * legitimately did not run.
+ */
+function needsOf(body) {
+  const at = body.findIndex((l) => /^ {4}needs:\s*(\S|$)/.test(l))
+  if (at === -1) return []
+  const raw = body[at].replace(/^ {4}needs:\s*/, '').trim()
+  const clean = (v) => v.trim().replace(/^["']|["']$/g, '')
+  if (raw.startsWith('[')) {
+    return raw
+      .replace(/^\[/, '')
+      .replace(/\]$/, '')
+      .split(',')
+      .map(clean)
+      .filter(Boolean)
+  }
+  if (raw !== '') return [clean(raw)]
+  const out = []
+  for (let i = at + 1; i < body.length; i += 1) {
+    const line = body[i]
+    if (line.trim() === '') continue
+    const item = line.match(/^ {6}-\s*(\S+)\s*$/)
+    if (!item) break
+    out.push(clean(item[1]))
+  }
+  return out
 }
 
 function matrixKeys(body) {
@@ -115,10 +173,10 @@ function expandName(name, matrix) {
   return out
 }
 
-export function requiredChecks() {
+export function requiredChecks(paths = WORKFLOWS) {
   const required = []
   const excluded = []
-  for (const path of WORKFLOWS) {
+  for (const path of paths) {
     for (const job of jobsOf(path)) {
       // GitHub names a check after the job's `name:` when it has one and after the job id when it
       // does not, so both forms are derived. Skipping an unnamed job would leave it required by
@@ -131,7 +189,26 @@ export function requiredChecks() {
       }
       // Jobs the docs tier can legitimately skip. Their absence is only acceptable when the diff
       // is documentation, which the gate decides from the pull request's own file list.
-      const tierGated = job.id !== TIER_JOB && /needs:\s*changes\b/.test(job.body.join('\n'))
+      //
+      // `changes` may be the only dependency or the first of several (`needs: [changes, ...]`, which
+      // is how a job waits for the test images as well as for the tier, #1751). Either form is a
+      // tier dependency; reading only the scalar form silently turned every database job into an
+      // always-required one, which is the drift this file exists to catch.
+      // A reusable-workflow call (`uses:`) is a producer the suite depends on, not evidence about
+      // the head. The jobs that consume it declare `needs:` on it, so a failed mirror already
+      // blocks them; requiring its check as well only makes every head cut before the call was
+      // added unmergeable until it merges `dev` in (#1751 follow-up) - a head-versus-list mismatch
+      // of the same kind as #1700, not a safety property.
+      const uses = field(job.body, 'uses')
+      if (uses) {
+        excluded.push({
+          name,
+          workflow: path.split('/').pop(),
+          condition: `reusable workflow call (${uses}); its consumers need it`,
+        })
+        continue
+      }
+      const tierGated = job.id !== TIER_JOB && needsOf(job.body).includes(TIER_JOB)
       // `template` is the raw `name:` as written, matrix expressions and all. A skipped job never
       // expands its matrix, so GitHub publishes ONE check under the template name - and on a docs
       // tier every matrix job in this file is skipped. The gate matches a required name exactly, so

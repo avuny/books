@@ -11,6 +11,7 @@ import {
 import {
   acceptInvitation,
   createOrganization,
+  createSignedOffActiveTestTaxCode,
   getViewerRoleId,
   inviteMember,
   registerAccount,
@@ -959,10 +960,32 @@ async function capturePosReceipt(
  *  - abandoned: a second sale with its remaining steps refused, left unfinished. The screen offers to resume it
  *    and the history lists it as PROCESSING rather than as a sale that happened.
  */
+/**
+ * Pick the seed warehouse (and its stockable bin) before ringing up. The screen scopes stock
+ * to its default warehouse, not the one the seed stocked; since #1577 the seeded item reads
+ * as zero-stock there and the add is refused, so the cart never fills and this group times out.
+ * Select by option value (the ids): the selects render only when there is more than one
+ * warehouse/location, and with one the screen already scopes stock to it.
+ */
+async function pickSeedWarehouse(
+  page: import("@playwright/test").Page,
+  seed: { warehouseId: string; locationId: string }
+) {
+  const warehouseOption = page.locator(`option[value="${seed.warehouseId}"]`)
+  if (await warehouseOption.waitFor({ state: "attached", timeout: 30_000 }).then(() => true, () => false)) {
+    await page.locator("select").filter({ has: warehouseOption }).first().selectOption(seed.warehouseId)
+  }
+  const binOption = page.locator(`option[value="${seed.locationId}"]`)
+  if (await binOption.waitFor({ state: "attached", timeout: 3_000 }).then(() => true, () => false)) {
+    const bin = page.locator("select").filter({ has: binOption }).first()
+    if ((await bin.inputValue()) !== seed.locationId) await bin.selectOption(seed.locationId)
+  }
+}
+
 async function capturePosSaleSteps(
   browser: import("@playwright/test").Browser,
   base: Base,
-  sale: { itemName: string }
+  sale: { itemName: string; catalog: { warehouseId: string; locationId: string } }
 ) {
   const { account, organization } = base
   const copyFor = copyLocale("pos-sale", "en")
@@ -983,6 +1006,7 @@ async function capturePosSaleSteps(
   const chargeName = new RegExp(copyFor("ui.charge").split("{")[0]!.trim(), "i")
   const ringUp = async () => {
     await page.goto(`${WEB_URL}/organization/${organization.id}/pos-sales/new`, { waitUntil: "load" })
+    await pickSeedWarehouse(page, sale.catalog)
     const omni = page.getByRole("combobox", { name: copyFor("ui.omniLabel") })
     await omni.fill(sale.itemName)
     await omni.press("ArrowDown")
@@ -1046,7 +1070,7 @@ async function capturePosSaleSteps(
 async function capturePosChargeError(
   browser: import("@playwright/test").Browser,
   base: Base,
-  sale: { itemName: string }
+  sale: { itemName: string; catalog: { warehouseId: string; locationId: string } }
 ) {
   const { account, organization } = base
   for (const locale of ["en", "ar"] as const) {
@@ -1066,6 +1090,7 @@ async function capturePosChargeError(
     )
     const page = await context.newPage()
     await page.goto(`${WEB_URL}/organization/${organization.id}/pos-sales/new`, { waitUntil: "load" })
+    await pickSeedWarehouse(page, sale.catalog)
     const omni = page.getByRole("combobox", { name: copyFor("ui.omniLabel") })
     await omni.fill(sale.itemName)
     await omni.press("ArrowDown")
@@ -3003,6 +3028,124 @@ test("capture the tenant app: leave balances employee picker", async () => {
   const base = await arrangeBase()
   const browser = await chromium.launch()
   await captureLeaveBalancesEmployeePicker(browser, base)
+  await browser.close()
+  await base.api.dispose()
+})
+
+/**
+ * #1743: the rates panel on a signed-off ACTIVE code. The code is arranged through the API (a
+ * statutory TEST kind with a rate, a sign-off and ACTIVE), because the state that matters only
+ * exists after a person has signed the code off, and the capture has to show the screen in that
+ * state rather than describe it.
+ *
+ * Two frames per combination: the panel with the rule stated, then the save asking first and
+ * naming what it revokes. The second is the change; the first is why the question is not a
+ * surprise.
+ */
+async function captureTaxRateSignOffWarning(
+  browser: import("@playwright/test").Browser,
+  base: Base
+) {
+  const { api, account, organization } = base
+  const extra = EXTRA_CAPTURES.taxRateSignOffWarning
+  const rule = EXTRA_CAPTURES.taxRateSignOffRule
+  const step = STEP_TIMEOUT_MS
+  await createSignedOffActiveTestTaxCode(api, account, organization.id, "TEST-VAT", 1000)
+  for (const locale of LOCALES) {
+    const copyFor = copyLocale("tax", locale)
+    for (const scheme of SCHEMES) {
+      for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
+        const where = `${locale} ${scheme} ${viewportName}`
+        const context = await browser.newContext({
+          viewport,
+          colorScheme: scheme,
+          reducedMotion: "reduce",
+          locale: locale === "ar" ? "ar" : "en-US",
+        })
+        await context.addInitScript(
+          ({ token, lng }) => {
+            localStorage.setItem("accessToken", token)
+            localStorage.setItem("i18nextLng", lng)
+          },
+          { token: account.accessToken, lng: locale }
+        )
+        const page = await context.newPage()
+        console.log(`tax rate sign-off warning ${where}: ${rule.screen}, ${extra.screen}`)
+        await page.goto(`${WEB_URL}/organization/${organization.id}/tax`, {
+          waitUntil: "load",
+        })
+        await page
+          .getByRole("button", { name: copyFor("codes.rates") })
+          .click({ timeout: step })
+        const rates = page.getByTestId("rates-TEST-VAT")
+        await expect(rates).toBeVisible({ timeout: step })
+        // The rule, by its own copy: a panel that renders without it fails here instead of being
+        // photographed as if it were the warning.
+        await expect(
+          page.getByTestId("rate-signoff-rule-TEST-VAT")
+        ).toHaveText(copyFor("codes.rateSignoffRuleDraft"), { timeout: step })
+        await page.waitForTimeout(400)
+        const ruleFile = `${locale}-${scheme}-${viewportName}-${rule.screen}.png`
+        await page.screenshot({ path: resolve(OUT, ruleFile) })
+        const ruleSize = (await stat(resolve(OUT, ruleFile))).size
+        shots.push({
+          file: ruleFile,
+          screen: rule.screen,
+          locale,
+          scheme,
+          viewport: viewportName,
+          bytes: ruleSize,
+        })
+        console.log(
+          `captured ${where} ${rule.screen} (${ruleSize} bytes)`
+        )
+
+        // The question itself, opened the way a person opens it: Add rate, a figure, Save.
+        await rates
+          .getByRole("button", { name: copyFor("codes.addRate") })
+          .click({ timeout: step })
+        await rates
+          .getByLabel(copyFor("codes.rateBps"))
+          .fill("1200", { timeout: step })
+        await rates
+          .getByLabel(copyFor("codes.effectiveFrom"))
+          .fill("2026-07-01", { timeout: step })
+        await rates
+          .getByRole("button", { name: copyFor("common.save") })
+          .click({ timeout: step })
+        const confirm = page.getByTestId("rate-signoff-confirm-TEST-VAT")
+        await expect(confirm).toBeVisible({ timeout: step })
+        // The panel, not the page. Two attempts at framing this from the viewport failed for the
+        // same reason: the app scrolls an inner container, so `fullPage` photographs one screen
+        // (run 50164111754) and `scrollIntoViewIfNeeded` moves only as far as the element's edge
+        // requires (run 50182431476) - both ended mid-sentence at 390px. An element screenshot is
+        // the thing under review - the rule, the figures and the question - and a fold cannot cut
+        // it at any viewport.
+        await page.waitForTimeout(400)
+        const file = `${locale}-${scheme}-${viewportName}-${extra.screen}.png`
+        await rates.screenshot({ path: resolve(OUT, file) })
+        const { size } = await stat(resolve(OUT, file))
+        shots.push({
+          file,
+          screen: extra.screen,
+          locale,
+          scheme,
+          viewport: viewportName,
+          bytes: size,
+        })
+        console.log(`captured ${where} ${extra.screen} (${size} bytes)`)
+        await context.close()
+      }
+    }
+  }
+}
+
+test("capture the tenant app: tax rate sign-off warning", async () => {
+  test.setTimeout(GROUP_TIMEOUT_MS)
+  await mkdir(OUT, { recursive: true })
+  const base = await arrangeBase()
+  const browser = await chromium.launch()
+  await captureTaxRateSignOffWarning(browser, base)
   await browser.close()
   await base.api.dispose()
 })

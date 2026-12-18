@@ -212,6 +212,15 @@ describe("workspace routes (integration)", { timeout: 120_000 }, () => {
     expect(destinations.map((destination) => destination.key)).toEqual(["general.items"])
     expect(destinations[0]!.route).toBe("/items")
     expect(destinations[0]!.permissionKeys).toEqual(["read:item"])
+    // SPEC section 11 DTO completeness: assigned applications with pinned version, mode
+    // icon/layout, and global destinations (this member holds no read:organization, so none).
+    expect(body.applications).toHaveLength(1)
+    expect(body.applications[0]!.versionId).toBe(seeded.versionId)
+    expect(body.applications[0]!.versionNumber).toBe(1)
+    expect(body.applications[0]!.isPrimary).toBe(true)
+    expect(mode.icon).toBe("box")
+    expect(mode.layout).toBe("standard")
+    expect(body.globals).toEqual([])
   })
 
   it("answers on the path the client calls, and on no other prefix", async () => {

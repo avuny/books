@@ -16,6 +16,7 @@
     "POS_SALE_TAX_NOT_CONFIGURED": "الضريبة غير مُعدَّة للبيع السريع بعد. قم بالبيع بدون نسبة ضريبة.",
     "SALES_ORDER_INSUFFICIENT_STOCK": "المخزون غير كافٍ لإتمام البيع",
     "POS_SALE_NOT_CANCELLABLE": "لا يمكن إلغاء عملية البيع هذه من نقطة البيع.",
+    "POS_SALE_ALREADY_CANCELLED": "تم إلغاء عملية البيع هذه، لذا لا يمكن متابعتها. ابدأ عملية بيع جديدة.",
     "POS_SALE_CANCEL_REVERSAL_FAILED": "تعذّر عكس عملية البيع، فبقيت كما هي. حاول مرة أخرى."
   },
   "ui": {
@@ -107,6 +108,7 @@
     "cancel": "إلغاء",
     "noPriceShort": "بلا سعر",
     "outOfStock": "نفد المخزون",
+    "outOfStockRefused": "{name} نفد مخزونه في هذا الموقع، لذا لا يمكن إضافته إلى عملية البيع.",
     "inStock": "{qty} في المخزون",
     "itemNotFound": "الصنف غير موجود",
     "createItem": "إنشاء صنف",

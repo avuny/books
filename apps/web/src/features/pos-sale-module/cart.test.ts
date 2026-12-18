@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { addToCart, buildPosSale, cartTotals, formatMinor, lineGross, parseMoney, parseQty, stockLevel, unitSellingPrice, type CartLine } from "./cart"
+import { addToCart, buildPosSale, cartTotals, formatMinor, lineGross, parseMoney, parseQty, canAddStock, stockLevel, unitSellingPrice, type CartLine } from "./cart"
 
 const line = (over: Partial<CartLine> = {}): CartLine => ({
   key: "a", itemId: "i1", name: "Tea", unitId: "u1", unitLabel: "Box", qty: "2", price: "12.50", discount: "0", ...over,
@@ -87,5 +87,14 @@ describe("unit price and stock level", () => {
     expect(stockLevel("6", true)).toBe("ok")
     expect(stockLevel("0", false)).toBe("ok")
     expect(stockLevel(null, true)).toBe("ok")
+  })
+  it("refuses to add a tracked item with no available stock (bug #1577)", () => {
+    expect(canAddStock("0", true)).toBe(false)
+    expect(canAddStock("-2", true)).toBe(false)
+    expect(canAddStock("0.0000", true)).toBe(false)
+    expect(canAddStock("1", true)).toBe(true)
+    expect(canAddStock("5", true)).toBe(true)
+    expect(canAddStock("0", false)).toBe(true)
+    expect(canAddStock(null, true)).toBe(true)
   })
 })

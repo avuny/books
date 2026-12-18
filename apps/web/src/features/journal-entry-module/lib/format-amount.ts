@@ -5,6 +5,30 @@
  * Number conversion at format time is exact at currency precision.
  */
 
+/**
+ * Intl disambiguates some symbols in Arabic (`US$`, `UK£`) where English
+ * renders the bare symbol (`$`, `£`), and the Latin prefix reads reversed
+ * in an RTL paragraph (#1521). `currencyDisplay: "narrowSymbol"` does not
+ * change that output and would regress Arabic EGP (`ج.م.` -> `E£`), so:
+ * when the English symbol is a single bare symbol, use it in every locale;
+ * otherwise keep Intl's locale symbol (Arabic-script symbols included).
+ */
+function currencySymbol(currency: string, localeSymbol: string): string {
+  try {
+    const english = new Intl.NumberFormat("en", {
+      style: "currency",
+      currency,
+    })
+      .formatToParts(0)
+      .find((part) => part.type === "currency")?.value
+    return english && /^[^A-Za-z0-9\s]$/.test(english)
+      ? english
+      : localeSymbol
+  } catch {
+    return localeSymbol
+  }
+}
+
 /** Decimal places of a currency, from Intl (2 when unknown). */
 export function currencyDigits(currency: string): number {
   try {
@@ -29,7 +53,7 @@ export function minorToDecimal(minor: string, digits: number): string {
   return negative ? `-${decimal}` : decimal
 }
 
-/** Minor units as a localized currency amount ("$420.00", "٤٢٠٫٠٠ US$"). */
+/** Minor units as a localized currency amount ("$420.00", "٤٢٠٫٠٠ $"). */
 export function formatMinorAmount(
   minor: string,
   currency: string,
@@ -40,7 +64,14 @@ export function formatMinorAmount(
     return new Intl.NumberFormat(locale, {
       style: "currency",
       currency,
-    }).format(Number(decimal))
+    })
+      .formatToParts(Number(decimal))
+      .map((part) =>
+        part.type === "currency"
+          ? currencySymbol(currency, part.value)
+          : part.value
+      )
+      .join("")
   } catch {
     return `${decimal} ${currency}`
   }
