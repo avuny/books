@@ -118,7 +118,7 @@ const createOrganizationThroughTheApp = async (
   const email = `journey-${suffix}-${Date.now().toString(36)}@example.com`
   const password = "Journey-Passw0rd!"
 
-  await page.goto(`${TENANT_URL}/sign-up`)
+  await page.goto(`${TENANT_URL}/auth/sign-up`)
   await page.locator('input[name="identifier"]').fill(email)
   await page.getByRole("button").first().click()
 
@@ -127,8 +127,12 @@ const createOrganizationThroughTheApp = async (
     .locator('input[name="code"], input[inputmode="numeric"]')
     .first()
   await code.waitFor({ state: "visible", timeout: 30_000 })
+  // The OTP field submits the form itself once the last digit lands (`onComplete`), so the next
+  // step is waited for by its own field rather than by a URL: the sign-up flow is state-driven and
+  // its address stays `/auth/sign-up` until the end.
   await code.fill(otp)
-  await page.waitForURL((url) => !url.pathname.includes("verify"), {
+  await page.locator('input[name="name"]').waitFor({
+    state: "visible",
     timeout: 30_000,
   })
 
