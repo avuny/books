@@ -64,8 +64,8 @@ export default defineConfig({
       url: `${API_URL}/api/health`,
       timeout: 300_000,
       reuseExistingServer: false,
-      stdout: "pipe",
-      stderr: "pipe",
+      stdout: "pipe" as const,
+      stderr: "pipe" as const,
       env: {
         PORT: String(API_PORT),
         CORS_ORIGINS: WEB_URL,
@@ -81,8 +81,8 @@ export default defineConfig({
       url: WEB_URL,
       timeout: 120_000,
       reuseExistingServer: false,
-      stdout: "pipe",
-      stderr: "pipe",
+      stdout: "pipe" as const,
+      stderr: "pipe" as const,
       env: { VITE_PLATFORM_API_URL: API_URL },
     },
     ...(TENANT_ENABLED
@@ -95,8 +95,8 @@ export default defineConfig({
             url: `${TENANT_API_URL}/api/health`,
             timeout: 300_000,
             reuseExistingServer: false,
-            stdout: "pipe",
-            stderr: "pipe",
+            stdout: "pipe" as const,
+            stderr: "pipe" as const,
             env: {
               PORT: String(TENANT_API_PORT),
               API_MODULE_GATE: "off",
@@ -112,8 +112,8 @@ export default defineConfig({
             url: TENANT_WEB_URL,
             timeout: 120_000,
             reuseExistingServer: false,
-            stdout: "pipe",
-            stderr: "pipe",
+            stdout: "pipe" as const,
+            stderr: "pipe" as const,
             env: { VITE_API_URL: TENANT_API_URL },
           },
         ]
