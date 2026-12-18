@@ -1,7 +1,7 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises"
 import { resolve } from "node:path"
 
-import { expect, test, type Page } from "@playwright/test"
+import { expect, test, type Browser, type Page } from "@playwright/test"
 
 import { CAPTURE_ADMIN } from "../captures/credentials.ts"
 import { totpCode } from "../captures/totp.ts"
@@ -113,20 +113,34 @@ const waitForOtp = async (identifier: string, timeoutMs = 20_000) => {
   )
 }
 
-type Created = { orgId: string; email: string }
+type Created = {
+  orgId: string
+  email: string
+  /** The customer app's own page, for the frames that show its screens. */
+  tenantPage: Page
+  close: () => Promise<void>
+}
 
-/** Creates an organization the way a customer does: the real sign-up, clicked. */
+/**
+ * Creates an organization the way a customer does: the real sign-up, clicked.
+ *
+ * It runs in **its own browser context**, and that is load-bearing. Cookies ignore ports, so the
+ * platform admin on `localhost:5274` and the customer app on `localhost:5174` share one jar:
+ * clearing it to start a clean sign-up (which the app requires - it redirects a signed-in browser
+ * away from `/auth/sign-up`) also signed the admin out, and the thirteenth run then read the new
+ * organization back with no session and got `401 UNAUTHENTICATED`. A separate context keeps the
+ * admin signed in while each customer signs up from nothing.
+ */
 const createOrganizationThroughTheApp = async (
-  page: Page,
+  browser: Browser,
   suffix: string
 ): Promise<Created> => {
+  const context = await browser.newContext()
+  const page = await context.newPage()
+  const close = () => context.close()
+
   const email = `journey-${suffix}-${Date.now().toString(36)}@example.com`
   const password = "Journey-Passw0rd!"
-
-  // Start from a clean session. The customer app redirects a signed-in browser away from its
-  // sign-up screen - which is correct of it, and which is why the twelfth run found the first
-  // organization's workspace instead of a sign-up form on the second creation.
-  await page.context().clearCookies()
 
   await page.goto(`${TENANT_URL}/auth/sign-up`)
   // Fail here with something a reader can act on, not with the test budget expiring: the first run
@@ -222,7 +236,7 @@ const createOrganizationThroughTheApp = async (
     throw new Error(
       `creating the organization did not land on one: ${page.url()}`
     )
-  return { orgId, email }
+  return { orgId, email, tenantPage: page, close }
 }
 
 /** The subscription the platform reports for an organization, read off its own endpoint. */
@@ -346,7 +360,9 @@ test("an admin sets the defaults and the next organizations land on them (@tenan
   )
 
   // Criterion 3: a new organization created from the customer app is trialing on that plan.
-  const first = await createOrganizationThroughTheApp(page, "first")
+  const browser = page.context().browser()
+  if (!browser) throw new Error("no browser to open a customer session in")
+  const first = await createOrganizationThroughTheApp(browser, "first")
   const firstSub = await subscriptionOf(page, first.orgId)
   const firstDays = daysUntil(firstSub.trialEndsAt)
   expect(firstSub.planCode).toBe(paidPlan)
@@ -356,27 +372,30 @@ test("an admin sets the defaults and the next organizations land on them (@tenan
   await record(
     "created an organization from the customer app",
     `${first.email} -> ${first.orgId}, subscription ${firstSub.status} on ${firstSub.planCode}, ${firstDays} days left`,
-    { page, name: "organization-created-30" }
+    { page: first.tenantPage, name: "organization-created-30" }
   )
 
   // Criterion 4: its workspace opened on the mode that was set. The sign-up lands on the new
   // organization; the mode is what the frame shows, so the step records the workspace text rather
   // than asserting a URL parameter the landing route does not have to carry.
-  expect(page.url()).toContain(`/organization/${first.orgId}`)
-  await page.goto(`${TENANT_URL}/organization/${first.orgId}/workspace`)
-  await page.waitForLoadState("networkidle")
-  const workspaceText = (await page.locator("body").innerText())
+  expect(first.tenantPage.url()).toContain(`/organization/${first.orgId}`)
+  await first.tenantPage.goto(
+    `${TENANT_URL}/organization/${first.orgId}/workspace`
+  )
+  await first.tenantPage.waitForLoadState("networkidle")
+  const workspaceText = (await first.tenantPage.locator("body").innerText())
     .replace(/\s+/g, " ")
     .trim()
   await record(
     "the new organization's workspace, on the mode the defaults set",
     workspaceText.slice(0, 400),
-    { page, name: "workspace-mode" }
+    { page: first.tenantPage, name: "workspace-mode" }
   )
+  await first.close()
 
   // Criterion 5: change the trial, create a second organization, and it arrives with the new value.
   await setDefaults(page, { plan: paidPlan, trialDays: 14, mode: "inventory" })
-  const second = await createOrganizationThroughTheApp(page, "second")
+  const second = await createOrganizationThroughTheApp(browser, "second")
   const secondSub = await subscriptionOf(page, second.orgId)
   const secondDays = daysUntil(secondSub.trialEndsAt)
   expect(secondSub.planCode).toBe(paidPlan)
@@ -386,8 +405,9 @@ test("an admin sets the defaults and the next organizations land on them (@tenan
   await record(
     "changed the trial to 14 days and created a second organization, with no deploy in between",
     `${second.email} -> ${second.orgId}, ${secondDays} days left`,
-    { page, name: "organization-created-14" }
+    { page: second.tenantPage, name: "organization-created-14" }
   )
+  await second.close()
 
   // Criterion 6 has nothing to show on a screen, which the story names as its one exception: the
   // values are rows in `platform_settings`. The CI step after this run reads them with SQL and
