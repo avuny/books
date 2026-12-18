@@ -24,5 +24,15 @@ export async function loadNewOrgDefaults(tx: DB | Tx): Promise<NewOrgDefaults> {
     .from(platformSettings)
     .where(eq(platformSettings.key, NEW_ORG_DEFAULTS_SETTING_KEY))
   const parsed = NewOrgDefaultsSchema.safeParse(row?.value)
-  return parsed.success ? parsed.data : DEFAULT_NEW_ORG_DEFAULTS
+  if (!parsed.success) return DEFAULT_NEW_ORG_DEFAULTS
+  // A document saved before `defaultApplicationKey` existed has no opinion on it, and absence is
+  // not the same as the admin choosing none: `null` is that. Resolving it here means every reader -
+  // the creation path and the admin screen - sees one answer.
+  return {
+    ...parsed.data,
+    defaultApplicationKey:
+      parsed.data.defaultApplicationKey === undefined
+        ? DEFAULT_NEW_ORG_DEFAULTS.defaultApplicationKey
+        : parsed.data.defaultApplicationKey,
+  }
 }
