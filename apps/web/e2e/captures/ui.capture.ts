@@ -3088,6 +3088,7 @@ async function captureLeaveBalancesEmployeePicker(
   const seed = await seedDraftLeaveAndExpense(api, account, organization.id)
   const step = STEP_TIMEOUT_MS
   const extra = EXTRA_CAPTURES.leaveBalancesEmployeePicker
+  const accrual = EXTRA_CAPTURES.leaveAccrualRun
   for (const locale of LOCALES) {
     const copyFor = copyLocale("leave", locale)
     for (const scheme of SCHEMES) {
@@ -3127,6 +3128,37 @@ async function captureLeaveBalancesEmployeePicker(
             exact: true,
           })
         ).toBeVisible({ timeout: step })
+        // #1791: run the accrual from the Balances tab and photograph
+        // the result — counts plus why skipped employees were skipped.
+        // A panel that only showed a bare skip count fails here.
+        await expect(
+          page.getByText(copyFor("accrual.title"), { exact: true })
+        ).toBeVisible({ timeout: step })
+        await page
+          .getByRole("button", { name: copyFor("accrual.runLabel") })
+          .click({ timeout: step })
+        await expect(
+          page.getByText(copyFor("accrual.processedLabel"), { exact: true })
+        ).toBeVisible({ timeout: step })
+        await expect(
+          page
+            .getByText(copyFor("accrual.reasonsTitle"), { exact: true })
+            .or(page.getByText(copyFor("accrual.noReasons"), { exact: true }))
+        ).toBeVisible({ timeout: step })
+        const accrualFile = `${locale}-${scheme}-${viewportName}-${accrual.screen}.png`
+        await page.screenshot({ path: resolve(OUT, accrualFile) })
+        const accrualStat = await stat(resolve(OUT, accrualFile))
+        shots.push({
+          file: accrualFile,
+          screen: accrual.screen,
+          locale,
+          scheme,
+          viewport: viewportName,
+          bytes: accrualStat.size,
+        })
+        console.log(
+          `captured ${locale} ${scheme} ${viewportName} ${accrual.screen} (${accrualStat.size} bytes)`
+        )
         await page
           .locator('[id="leave-balance-employee"]')
           .click({ timeout: step })

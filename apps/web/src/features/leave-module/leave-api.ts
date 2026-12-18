@@ -908,8 +908,9 @@ export function useAdjustLeaveLedgerMutation(orgId: string) {
 
 /**
  * `mutateAsync({ orgId, data: { period, employeeIds?, limit? } })`.
- * v1 creates no accrual rows (no monthly rate exists yet) — the run
- * reports processed / created (0) / skipped.
+ * The run reports processed / created / skipped plus a per-reason
+ * tally of why each skipped employee produced no accrual row (#1571);
+ * the Balances tab renders that tally (#1791).
  */
 export function useRunLeaveAccrualMutation(orgId: string) {
   const invalidate = useInvalidateLeave(orgId)

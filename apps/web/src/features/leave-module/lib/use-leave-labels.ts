@@ -18,5 +18,11 @@ export function useLeaveLabels() {
     [t],
   )
 
-  return { getStatusLabel, getLedgerKindLabel }
+  const getAccrualReasonLabel = useCallback(
+    (reason: string) =>
+      t(`accrual.reasons.${reason}`, { defaultValue: reason }),
+    [t],
+  )
+
+  return { getStatusLabel, getLedgerKindLabel, getAccrualReasonLabel }
 }
