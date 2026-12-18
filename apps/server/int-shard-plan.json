@@ -144,6 +144,7 @@
     "src/api/subscription-start.int.test.ts": 5.1,
     "src/api/subscription-sweep.int.test.ts": 3.4,
     "src/api/test-support/costing-rehearsal.int.test.ts": 4.2,
-    "src/api/usage.int.test.ts": 0.5
+    "src/api/usage.int.test.ts": 0.5,
+    "src/api/modules/dashboard/m.int.test.ts": 6.6
   }
 }

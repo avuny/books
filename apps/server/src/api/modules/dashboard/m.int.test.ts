@@ -4,16 +4,12 @@ import {
   type DashboardLayout,
   type DashboardWidgetResponse,
 } from "@avuny/contracts"
-import { recomputeEntitlements } from "@avuny/entitlements"
-import {
-  organizationEntitlementOverrides,
-  organizationModules,
-} from "@avuny/db"
 import {
   createTestApp,
   createUserWithOrganization,
   expectFailure,
   expectOk,
+  setModuleOverride,
   type TestApp,
 } from "../../test-support/index.js"
 
@@ -25,26 +21,19 @@ import {
  */
 describe("dashboard module entitlement (integration)", () => {
   let t: TestApp
-  let db: typeof import("../../db.js").db
 
   beforeAll(async () => {
     t = await createTestApp()
-    db = (await import("../../db.js")).db
   })
 
+  /**
+   * Switch a module on or off for one organization the way the integration suites do: an entitlement
+   * override, the module row, and a recompute (`setModuleOverride`). The shipped default plan does
+   * not carry accounting, so writing the module row alone would leave it unentitled and the widget
+   * would never appear - which is the state this test is here to distinguish from a switched-on one.
+   */
   const setModule = async (orgId: string, key: string, on: boolean) => {
-    await db
-      .insert(organizationEntitlementOverrides)
-      .values({ orgId, key: `module.${key}`, kind: "module", value: true, reason: "dashboard test" })
-      .onConflictDoNothing()
-    await db
-      .insert(organizationModules)
-      .values({ orgId, moduleKey: `module.${key}`, enabled: on })
-      .onConflictDoUpdate({
-        target: [organizationModules.orgId, organizationModules.moduleKey],
-        set: { enabled: on },
-      })
-    await recomputeEntitlements(db, orgId, { cause: "dashboard_test" })
+    await setModuleOverride(orgId, `module.${key}`, on, "dashboard widget test")
   }
 
   it("lists accounting widgets only while accounting is on, and refuses them when it is off (AC7)", async () => {
