@@ -23,10 +23,13 @@ import { useClearStaleSavedMode, useRequestedMode } from "./use-requested-mode"
 export function ModeSwitcher({
   orgId,
   compact = false,
+  quiet = false,
 }: {
   orgId: string
   /** Icon-only rendering for the collapsed sidebar (#1786 follow-up). */
   compact?: boolean
+  /** Quieter rendering for the sidebar head (#1804); see ModeSwitcherView. */
+  quiet?: boolean
 }) {
   const { t } = useTranslation("workspace")
   const location = useLocation()
@@ -70,6 +73,7 @@ export function ModeSwitcher({
   return (
     <ModeSwitcherView
       compact={compact}
+      quiet={quiet}
       copy={{
         label: t("switcherLabel"),
         ariaLabel: t("switcherAria").replace("{mode}", state.selectedLabel),

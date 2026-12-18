@@ -136,6 +136,12 @@ export interface CreateOrganizationOptions {
    * `off` state has to start from an organization that never had the module on.
    */
   switchOnModules?: boolean
+  /**
+   * The organization's display name. Defaults to the generated `E2E Org <id>`, which is fine for a
+   * spec that only needs an organization - but a screenshot of a control that shows the name needs a
+   * name shaped like a customer's, or the capture proves nothing about how a real one fits (#1804).
+   */
+  name?: string
 }
 
 /**
@@ -155,7 +161,7 @@ export async function createOrganization(
     "/organizations",
     {
       code: `e2e-${id}`,
-      name: `E2E Org ${id}`,
+      name: options.name ?? `E2E Org ${id}`,
       defaultCurrency: "USD",
       timezone: "UTC",
       ownerUsername: `owner-${id}`,

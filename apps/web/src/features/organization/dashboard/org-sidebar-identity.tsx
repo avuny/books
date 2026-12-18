@@ -35,7 +35,7 @@ export function OrgSidebarIdentity({ orgId }: { orgId: string }) {
         compact={collapsed}
         className="w-full min-w-0"
       />
-      <ModeSwitcher orgId={orgId} compact={collapsed} />
+      <ModeSwitcher orgId={orgId} compact={collapsed} quiet={!collapsed} />
     </div>
   )
 }

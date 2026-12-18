@@ -1337,7 +1337,14 @@ async function captureSidebarStates(
   browser: import("@playwright/test").Browser,
   base: Base
 ) {
-  const { account, populated } = base
+  const { account } = base
+  // A name shaped like a customer's, not `E2E Org <hash>`: the question this capture answers is
+  // whether a real organisation name and a real mode name fit the sidebar head, and generated test
+  // data cannot answer it (#1804).
+  const populated = await createOrganization(base.api, account, {
+    name: "Zamalek Dental Clinic",
+  })
+  seedWorkspaceApplication(populated.id)
   for (const combo of [...DESKTOP_COMBOS, ...MOBILE_COMBOS]) {
     const context = await browser.newContext({
       viewport: VIEWPORTS[combo.viewport],
