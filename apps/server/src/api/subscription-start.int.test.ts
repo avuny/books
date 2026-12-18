@@ -214,7 +214,7 @@ describe("subscription start for an organisation with none (real database)", () 
       "no subscription row means no modules (#1736)"
     ).toBe(false)
     expect(
-      (await port.isModuleEffective(other, "hr_core")).effective
+      (await port.isModuleEffective(other, "accounting")).effective
     ).toBe(false)
 
     expect(
@@ -230,12 +230,13 @@ describe("subscription start for an organisation with none (real database)", () 
       "the plan grants inventory"
     ).toBe(true)
     // A module the plan does not grant stays off: the flip is proven by the plan's modules coming
-    // on, not by everything coming on. (`purchasing` is deliberately not the second probe: it is in
-    // the plan, but this fixture's organisation has its module switch off, so it would fail for a
-    // reason that has nothing to do with the subscription.)
+    // on, not by everything coming on. `accounting` is the probe because it is `defaultOn: false`
+    // and switchable, so it can only come on if something granted it. (`purchasing` and `hr_core`
+    // were both wrong probes: the first is in the plan with its switch off, the second is on by
+    // default, and each failed for a reason that had nothing to do with the subscription.)
     expect(
-      (await port.isModuleEffective(other, "hr_core")).effective,
-      "the plan does not grant HR"
+      (await port.isModuleEffective(other, "accounting")).effective,
+      "the plan does not grant accounting"
     ).toBe(false)
   })
 
