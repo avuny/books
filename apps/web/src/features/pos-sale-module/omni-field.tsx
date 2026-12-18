@@ -4,7 +4,7 @@ import { Link } from "@tanstack/react-router"
 import { Button } from "@workspace/ui/components/button"
 import { Input } from "@workspace/ui/components/input"
 
-import { stockLevel, trimDecimal } from "./cart"
+import { canAddStock, stockLevel, trimDecimal } from "./cart"
 import { lookupSaleOption, searchSaleOptions, type SaleOption, type SaleUnit } from "./pos-sale-api"
 
 type Props = {
@@ -53,6 +53,7 @@ export function OmniField({ orgId, warehouseId, locationId, locationLabel, disab
   const [active, setActive] = useState(-1)
   const [unitFor, setUnitFor] = useState<SaleOption | null>(null)
   const [notFound, setNotFound] = useState(false)
+  const [refused, setRefused] = useState<string | null>(null)
   const [scanning, setScanning] = useState(false)
   const seq = useRef(0)
 
@@ -77,6 +78,7 @@ export function OmniField({ orgId, warehouseId, locationId, locationLabel, disab
   const onQueryChange = (value: string) => {
     setQuery(value)
     setNotFound(false)
+    setRefused(null)
     setActive(-1)
     if (!value.trim()) {
       seq.current++
@@ -92,11 +94,22 @@ export function OmniField({ orgId, warehouseId, locationId, locationLabel, disab
     setActive(-1)
     setUnitFor(null)
     setNotFound(false)
+    setRefused(null)
     focus()
   }, [focus])
 
   const choose = useCallback(
     (item: SaleOption) => {
+      // Zero available stock at the sale location refuses the add here (bug #1577), with the
+      // same outcome the server would give at Charge (POS_SALE_INSUFFICIENT_STOCK).
+      if (!canAddStock(item.stockOnHand, item.isInventoryTracked)) {
+        setRefused(t("ui.outOfStockRefused", { name: item.name }))
+        setOptions([])
+        setActive(-1)
+        focus()
+        return
+      }
+      setRefused(null)
       if (item.units.length > 1) {
         setUnitFor(item)
         return
@@ -104,7 +117,7 @@ export function OmniField({ orgId, warehouseId, locationId, locationLabel, disab
       onPick(item, baseUnitOf(item))
       reset()
     },
-    [onPick, reset]
+    [onPick, reset, t, focus]
   )
 
   const chooseUnit = (item: SaleOption, unit: SaleUnit) => {
@@ -186,6 +199,7 @@ export function OmniField({ orgId, warehouseId, locationId, locationLabel, disab
       </div>
 
       {locationLabel ? <p className="text-xs text-muted-foreground">{t("ui.stockAt", { location: locationLabel })}</p> : null}
+      {refused ? <p className="text-sm text-destructive" role="alert" data-testid="pos-omni-refused">{refused}</p> : null}
 
       {unitFor ? (
         <div className="absolute inset-x-0 top-full z-20 mt-1 rounded-md border bg-popover p-2 shadow-md" role="group" aria-label={t("ui.chooseUnit", { name: unitFor.name })}>
@@ -212,8 +226,9 @@ export function OmniField({ orgId, warehouseId, locationId, locationLabel, disab
                 id={`${listId}-opt-${i}`}
                 role="option"
                 aria-selected={i === active}
+                aria-disabled={level === "out"}
                 data-testid="pos-omni-option"
-                className={`flex cursor-pointer items-center justify-between gap-3 px-3 py-2 text-sm ${i === active ? "bg-accent text-accent-foreground" : ""}`}
+                className={`flex items-center justify-between gap-3 px-3 py-2 text-sm ${level === "out" ? "cursor-not-allowed opacity-60" : "cursor-pointer"} ${i === active ? "bg-accent text-accent-foreground" : ""}`}
                 onMouseEnter={() => setActive(i)}
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => choose(o)}

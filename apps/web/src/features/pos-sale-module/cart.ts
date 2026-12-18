@@ -185,3 +185,12 @@ export function stockLevel(stockOnHand: string | null, tracked: boolean): "ok" |
   if (n <= 0) return "out"
   return n <= LOW_STOCK_THRESHOLD ? "low" : "ok"
 }
+
+/**
+ * Whether an item may be added to a quick sale at the sale location. A tracked item with no
+ * available stock is refused at add time (bug #1577), so Charge is never enabled for a basket
+ * the server would refuse with POS_SALE_INSUFFICIENT_STOCK. Untracked items always sell.
+ */
+export function canAddStock(stockOnHand: string | null, tracked: boolean): boolean {
+  return stockLevel(stockOnHand, tracked) !== "out"
+}

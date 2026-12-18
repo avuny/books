@@ -960,10 +960,32 @@ async function capturePosReceipt(
  *  - abandoned: a second sale with its remaining steps refused, left unfinished. The screen offers to resume it
  *    and the history lists it as PROCESSING rather than as a sale that happened.
  */
+/**
+ * Pick the seed warehouse (and its stockable bin) before ringing up. The screen scopes stock
+ * to its default warehouse, not the one the seed stocked; since #1577 the seeded item reads
+ * as zero-stock there and the add is refused, so the cart never fills and this group times out.
+ * Select by option value (the ids): the selects render only when there is more than one
+ * warehouse/location, and with one the screen already scopes stock to it.
+ */
+async function pickSeedWarehouse(
+  page: import("@playwright/test").Page,
+  seed: { warehouseId: string; locationId: string }
+) {
+  const warehouseOption = page.locator(`option[value="${seed.warehouseId}"]`)
+  if (await warehouseOption.waitFor({ state: "attached", timeout: 30_000 }).then(() => true, () => false)) {
+    await page.locator("select").filter({ has: warehouseOption }).first().selectOption(seed.warehouseId)
+  }
+  const binOption = page.locator(`option[value="${seed.locationId}"]`)
+  if (await binOption.waitFor({ state: "attached", timeout: 3_000 }).then(() => true, () => false)) {
+    const bin = page.locator("select").filter({ has: binOption }).first()
+    if ((await bin.inputValue()) !== seed.locationId) await bin.selectOption(seed.locationId)
+  }
+}
+
 async function capturePosSaleSteps(
   browser: import("@playwright/test").Browser,
   base: Base,
-  sale: { itemName: string }
+  sale: { itemName: string; catalog: { warehouseId: string; locationId: string } }
 ) {
   const { account, organization } = base
   const copyFor = copyLocale("pos-sale", "en")
@@ -984,6 +1006,7 @@ async function capturePosSaleSteps(
   const chargeName = new RegExp(copyFor("ui.charge").split("{")[0]!.trim(), "i")
   const ringUp = async () => {
     await page.goto(`${WEB_URL}/organization/${organization.id}/pos-sales/new`, { waitUntil: "load" })
+    await pickSeedWarehouse(page, sale.catalog)
     const omni = page.getByRole("combobox", { name: copyFor("ui.omniLabel") })
     await omni.fill(sale.itemName)
     await omni.press("ArrowDown")
@@ -1047,7 +1070,7 @@ async function capturePosSaleSteps(
 async function capturePosChargeError(
   browser: import("@playwright/test").Browser,
   base: Base,
-  sale: { itemName: string }
+  sale: { itemName: string; catalog: { warehouseId: string; locationId: string } }
 ) {
   const { account, organization } = base
   for (const locale of ["en", "ar"] as const) {
@@ -1067,6 +1090,7 @@ async function capturePosChargeError(
     )
     const page = await context.newPage()
     await page.goto(`${WEB_URL}/organization/${organization.id}/pos-sales/new`, { waitUntil: "load" })
+    await pickSeedWarehouse(page, sale.catalog)
     const omni = page.getByRole("combobox", { name: copyFor("ui.omniLabel") })
     await omni.fill(sale.itemName)
     await omni.press("ArrowDown")

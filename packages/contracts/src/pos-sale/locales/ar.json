@@ -108,6 +108,7 @@
     "cancel": "إلغاء",
     "noPriceShort": "بلا سعر",
     "outOfStock": "نفد المخزون",
+    "outOfStockRefused": "{name} نفد مخزونه في هذا الموقع، لذا لا يمكن إضافته إلى عملية البيع.",
     "inStock": "{qty} في المخزون",
     "itemNotFound": "الصنف غير موجود",
     "createItem": "إنشاء صنف",
