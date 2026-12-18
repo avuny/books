@@ -25,6 +25,7 @@ export const WorkspaceDestinationSchema = z.object({
   /** Canonical business route key, independent of any mode id. */
   key: z.string(),
   label: z.string(),
+  icon: z.string(),
   route: z.string(),
   /** Permission keys the member was checked against, kept for the client's lock state. */
   /** OR semantics, as the catalog declares them: holding any one opens the page. */
@@ -46,6 +47,7 @@ export const WorkspaceDestinationSchema = z.object({
 export const WorkspaceSectionSchema = z.object({
   key: z.string(),
   label: z.string(),
+  icon: z.string(),
   destinations: z.array(WorkspaceDestinationSchema),
 })
 
@@ -78,6 +80,9 @@ export const WorkspaceWidgetSchema = z.object({
 export const WorkspaceModeSchema = z.object({
   modeId: z.string(),
   label: z.string(),
+  icon: z.string(),
+  /** Stored mode layout (`standard` or `pos`), as the version configures it. */
+  layout: z.string(),
   applicationKey: z.string(),
   /** The published application version this mode came from. */
   versionId: z.string(),
@@ -85,8 +90,25 @@ export const WorkspaceModeSchema = z.object({
   sections: z.array(WorkspaceSectionSchema),
 })
 
+/** One assigned application and the published version it is pinned to (SPEC section 11). */
+export const WorkspaceApplicationSchema = z.object({
+  applicationKey: z.string(),
+  label: z.string(),
+  icon: z.string(),
+  versionId: z.string(),
+  /** Published version number; null only if the pin somehow names an unpublished version. */
+  versionNumber: z.number().int().nullable(),
+  /** Catalog snapshot the pinned version was published against. */
+  catalogSnapshotVersion: z.string().nullable(),
+  isPrimary: z.boolean(),
+})
+
 export const ModeWorkspaceResponseSchema = z.object({
   orgId: z.string(),
+  /** Every assigned application, even one whose modes all filter out for this member. */
+  applications: z.array(WorkspaceApplicationSchema),
+  /** Global destinations (overview, settings, ...), permission-filtered like any destination. */
+  globals: z.array(WorkspaceDestinationSchema),
   selectedModeId: z.string(),
   /** True when the requested mode was not available and the default was used instead. */
   fallbackApplied: z.boolean(),
@@ -100,23 +122,30 @@ export type WorkspaceDestination = z.infer<typeof WorkspaceDestinationSchema>
 export type WorkspaceSection = z.infer<typeof WorkspaceSectionSchema>
 export type WorkspaceWidget = z.infer<typeof WorkspaceWidgetSchema>
 export type WorkspaceMode = z.infer<typeof WorkspaceModeSchema>
+export type WorkspaceApplication = z.infer<typeof WorkspaceApplicationSchema>
 export type ModeWorkspaceResponse = z.infer<typeof ModeWorkspaceResponseSchema>
 
 /** What one assigned application contributes, as the service read it from the published version. */
 export interface AssignedApplicationInput {
   applicationKey: string
+  label?: string
+  icon?: string
   versionId: string
+  versionNumber?: number | null
+  catalogSnapshotVersion?: string | null
   /** True for the primary application, whose default mode is the fallback. */
   isPrimary: boolean
   modes: {
     /** The stable mode key (`inventory`, `sales`, ...), never the row id: grants name keys. */
     modeId: string
     label: string
+    icon?: string
     /**
-     * The catalog layout of this mode, when the caller could name it (#622 slice 4). A `pos`-layout
-     * mode is a register, not a landing place: fallback selection never lands in it while another
-     * mode is available, however it was composed. Absent means the caller could not name a layout;
-     * the well-known `pos` mode id is still treated as a register by identity.
+     * The mode layout as the version configures it, or the catalog layout when the caller could
+     * name only that (#736 DTO completeness; #622 slice 4). A `pos`-layout mode is a register,
+     * not a landing place: fallback selection never lands in it while another mode is available,
+     * however it was composed. Absent means the caller could not name a layout; the well-known
+     * `pos` mode id is still treated as a register by identity.
      */
     layout?: ModeLayout
     isDefault: boolean
@@ -125,9 +154,11 @@ export interface AssignedApplicationInput {
     sections: {
       key: string
       label: string
+      icon?: string
       destinations: {
         key: string
         label: string
+        icon?: string
         route: string
         permissionKeys: string[]
         /** False when the code-owned catalog no longer declares this destination. */
@@ -155,6 +186,16 @@ export interface AssignedApplicationInput {
 export interface ModeWorkspaceInput {
   orgId: string
   applications: AssignedApplicationInput[]
+  /** Global destinations, pre-filtered for catalog readiness by the caller. */
+  globals?: {
+    key: string
+    label: string
+    icon?: string
+    route: string
+    permissionKeys: string[]
+    catalogReady: boolean
+    entitled: boolean
+  }[]
   /** The mode the client asked for, if any. A request, never an authority. */
   requestedModeId?: string
   version: number
@@ -199,7 +240,7 @@ export function resolveModeWorkspace(input: ModeWorkspaceInput): ModeWorkspaceRe
   const seenModes = new Set<string>()
   // Modes fallback selection must never land in (#622 slice 4): a point-of-sale register is
   // entered explicitly or not at all, mirroring the role service's never-inferred POS rule. The
-  // layout travels on the input, not the response, so clients need no new field to honour this.
+  // The layout also travels on the response (#736); the fallback rule itself is the resolver's.
   const neverFallbackModes = new Set<string>()
 
   // Deterministic union, the same rule the organization mode catalog resolves by: the primary
@@ -238,14 +279,15 @@ export function resolveModeWorkspace(input: ModeWorkspaceInput): ModeWorkspaceRe
             seenDestinations.add(destination.key)
             return true
           })
-          .map(({ key, label, route, permissionKeys, locked }) => ({
+          .map(({ key, label, icon, route, permissionKeys, locked }) => ({
             key,
             label,
+            icon: icon ?? "",
             route,
             permissionKeys,
             ...(locked ? { locked } : {}),
           }))
-        if (destinations.length > 0) sections.push({ key: section.key, label: section.label, destinations })
+        if (destinations.length > 0) sections.push({ key: section.key, label: section.label, icon: section.icon ?? "", destinations })
       }
       if (sections.length === 0) continue
       seenModes.add(mode.modeId)
@@ -255,6 +297,8 @@ export function resolveModeWorkspace(input: ModeWorkspaceInput): ModeWorkspaceRe
       availableModes.push({
         modeId: mode.modeId,
         label: mode.label,
+        icon: mode.icon ?? "",
+        layout: mode.layout ?? "standard",
         applicationKey: application.applicationKey,
         versionId: application.versionId,
         isDefault: mode.isDefault,
@@ -316,6 +360,24 @@ export function resolveModeWorkspace(input: ModeWorkspaceInput): ModeWorkspaceRe
 
   return {
     orgId: input.orgId,
+    applications: applications.map((application) => ({
+      applicationKey: application.applicationKey,
+      label: application.label ?? application.applicationKey,
+      icon: application.icon ?? "",
+      versionId: application.versionId,
+      versionNumber: application.versionNumber ?? null,
+      catalogSnapshotVersion: application.catalogSnapshotVersion ?? null,
+      isPrimary: application.isPrimary,
+    })),
+    globals: (input.globals ?? [])
+      .filter((destination) => destinationVisible(destination, hasPermission))
+      .map(({ key, label, icon, route, permissionKeys }) => ({
+        key,
+        label,
+        icon: icon ?? "",
+        route,
+        permissionKeys,
+      })),
     selectedModeId: selected ? selected.modeId : "",
     fallbackApplied,
     availableModes,

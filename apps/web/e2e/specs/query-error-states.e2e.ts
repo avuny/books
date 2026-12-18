@@ -155,12 +155,16 @@ test("a valid empty response is the only thing that says there is nothing to ope
       success: true,
       data: {
         orgId: org.id,
+        applications: [],
+        globals: [],
         selectedModeId: "main",
         fallbackApplied: false,
         availableModes: [
           {
             modeId: "main",
             label: "Main",
+            icon: "box",
+            layout: "standard",
             applicationKey: "ims",
             versionId: "v1",
             isDefault: true,
