@@ -119,6 +119,13 @@ const createOrganizationThroughTheApp = async (
   const password = "Journey-Passw0rd!"
 
   await page.goto(`${TENANT_URL}/auth/sign-up`)
+  // Fail here with something a reader can act on, not with the test budget expiring: the first run
+  // of this journey spent fifteen minutes on this line because the customer app's generated API
+  // client had never been built in this job, so the page could not compile and no field existed.
+  await expect(
+    page.locator('input[name="identifier"]'),
+    "the customer app's sign-up screen did not render - check that @avuny/books-web api:generate ran in this job"
+  ).toBeVisible({ timeout: 60_000 })
   await page.locator('input[name="identifier"]').fill(email)
   await page.getByRole("button").first().click()
 

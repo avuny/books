@@ -221,6 +221,12 @@ jobs:
         run: pnpm --filter @avuny/books-server seed:test
 
       - run: pnpm --filter @avuny/platform-web api:generate
+      # The onboarding journey (#1092) drives the customer app too, and that web app imports its
+      # generated client (`@/api`). Without this the tenant server serves fine, the journey
+      # navigates to /auth/sign-up, and vite answers "Failed to resolve import @/api" - which is
+      # exactly how the first run of that journey died: fifteen minutes waiting for a sign-in field
+      # on a page that could not compile.
+      - run: pnpm --filter @avuny/books-web api:generate
 
       - name: Cache Playwright browsers
         id: pw-cache
