@@ -6,8 +6,8 @@ import { pk, timestamps } from "../_helpers.js"
  * APP TYPES (#1772). The category above a business application: ERP, GYM, Dental.
  *
  * Rows, not an enum: an admin can add a type, and the platform admin screen names it in
- * both languages. A code is the stable identity and is never reused; renaming a type
- * changes `name_en` and `name_ar`, never `code`.
+ * both languages. A key is the stable identity and is never reused; renaming a type
+ * changes `name_en` and `name_ar`, never `key`.
  *
  * The type grants nothing. It constrains which business application an organisation may
  * be given - an admin-choice constraint, not a runtime one. Entitlements still come from
@@ -20,7 +20,7 @@ export const appTypes = pgTable(
   "app_types",
   {
     id: pk(),
-    code: text("code").notNull(),
+    key: text("key").notNull(),
     nameEn: text("name_en").notNull(),
     nameAr: text("name_ar").notNull(),
     /**
@@ -31,8 +31,8 @@ export const appTypes = pgTable(
     ...timestamps(),
   },
   (t) => [
-    unique("ux_app_types_code").on(t.code),
-    check("ck_app_types_code_format", sql`${t.code} ~ '^[a-z][a-z0-9-]*$'`),
+    unique("ux_app_types_key").on(t.key),
+    check("ck_app_types_key_format", sql`${t.key} ~ '^[a-z][a-z0-9-]*$'`),
   ]
 )
 export type AppType = typeof appTypes.$inferSelect

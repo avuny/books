@@ -15,9 +15,9 @@ import { z } from "@avuny/zod"
 
 /* ---------- identity ---------- */
 
-/** Type codes are stable lower-kebab. A code is the identity and is never reused. */
-export const APP_TYPE_CODE_PATTERN = /^[a-z][a-z0-9-]*$/
-export const APP_TYPE_CODE_MAX_LENGTH = 40
+/** Type keys are stable lower-kebab. A key is the identity and is never reused. */
+export const APP_TYPE_KEY_PATTERN = /^[a-z][a-z0-9-]*$/
+export const APP_TYPE_KEY_MAX_LENGTH = 40
 export const APP_TYPE_NAME_MAX_LENGTH = 80
 
 /**
@@ -25,15 +25,15 @@ export const APP_TYPE_NAME_MAX_LENGTH = 80
  * a fourth, and renaming a type changes its names, never its code.
  */
 export const APP_TYPE_SEEDS = [
-  { code: "erp", nameEn: "ERP", nameAr: "تخطيط موارد المؤسسات" },
-  { code: "gym", nameEn: "GYM", nameAr: "نادٍ رياضي" },
-  { code: "dental", nameEn: "Dental", nameAr: "عيادة أسنان" },
+  { key: "erp", nameEn: "ERP", nameAr: "تخطيط موارد المؤسسات" },
+  { key: "gym", nameEn: "GYM", nameAr: "نادٍ رياضي" },
+  { key: "dental", nameEn: "Dental", nameAr: "عيادة أسنان" },
 ] as const
 
-export type AppTypeSeedCode = (typeof APP_TYPE_SEEDS)[number]["code"]
+export type AppTypeSeedKey = (typeof APP_TYPE_SEEDS)[number]["key"]
 
 /** The type the seeded General Business application belongs to (BA-D1, #1772). */
-export const APP_TYPE_ERP_CODE: AppTypeSeedCode = "erp"
+export const APP_TYPE_ERP_KEY: AppTypeSeedKey = "erp"
 
 /* ---------- errors ---------- */
 
@@ -67,11 +67,11 @@ export type AppTypeName = z.infer<typeof AppTypeNameSchema>
 /* ---------- inputs ---------- */
 
 export const PlatformAppTypeCreateSchema = z.object({
-  code: z
+  key: z
     .string()
     .trim()
-    .regex(APP_TYPE_CODE_PATTERN)
-    .max(APP_TYPE_CODE_MAX_LENGTH),
+    .regex(APP_TYPE_KEY_PATTERN)
+    .max(APP_TYPE_KEY_MAX_LENGTH),
   name: AppTypeNameSchema,
 })
 export type PlatformAppTypeCreate = z.infer<typeof PlatformAppTypeCreateSchema>
@@ -97,7 +97,7 @@ export type PlatformOrganizationAppType = z.infer<
 
 export const PlatformAppTypeSchema = z.object({
   id: z.string().uuid(),
-  code: z.string(),
+  key: z.string(),
   name: AppTypeNameSchema,
   isActive: z.boolean(),
   /** Applications inside this type. Zero is a valid state: a market with no product yet. */

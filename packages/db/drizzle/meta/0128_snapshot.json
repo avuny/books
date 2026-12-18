@@ -1,5 +1,5 @@
 {
-  "id": "268f6950-37aa-4b3e-96f7-c9eeadd4c1fb",
+  "id": "47ad99a1-3f11-48d9-a959-de9d24e4c273",
   "prevId": "5bbef767-4eb7-4ad8-9cc8-a13c9cda3f13",
   "version": "7",
   "dialect": "postgresql",
@@ -33222,8 +33222,8 @@
           "notNull": true,
           "default": "gen_random_uuid()"
         },
-        "code": {
-          "name": "code",
+        "key": {
+          "name": "key",
           "type": "text",
           "primaryKey": false,
           "notNull": true
@@ -33266,19 +33266,19 @@
       "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
-        "ux_app_types_code": {
-          "name": "ux_app_types_code",
+        "ux_app_types_key": {
+          "name": "ux_app_types_key",
           "nullsNotDistinct": false,
           "columns": [
-            "code"
+            "key"
           ]
         }
       },
       "policies": {},
       "checkConstraints": {
-        "ck_app_types_code_format": {
-          "name": "ck_app_types_code_format",
-          "value": "\"app_types\".\"code\" ~ '^[a-z][a-z0-9-]*$'"
+        "ck_app_types_key_format": {
+          "name": "ck_app_types_key_format",
+          "value": "\"app_types\".\"key\" ~ '^[a-z][a-z0-9-]*$'"
         }
       },
       "isRLSEnabled": false

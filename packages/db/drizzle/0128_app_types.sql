@@ -5,18 +5,19 @@
 -- organisation and for the seeded application until the seed classifies it: the type grants nothing, so no row's
 -- entitlement or navigation depends on it.
 --
--- The code format check mirrors APP_TYPE_CODE_PATTERN in @avuny/contracts/platform-admin: a code is the identity and
--- is never reused, so a name change never moves it.
+-- The identity column is `key`, not `code`, to match `business_applications.key`: the same idea one layer up should
+-- have the same name, and two names for one concept is a rename waiting to happen. The format check mirrors
+-- APP_TYPE_KEY_PATTERN in @avuny/contracts/platform-admin.
 CREATE TABLE "app_types" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
-	"code" text NOT NULL,
+	"key" text NOT NULL,
 	"name_en" text NOT NULL,
 	"name_ar" text NOT NULL,
 	"is_active" boolean DEFAULT true NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "ux_app_types_code" UNIQUE("code"),
-	CONSTRAINT "ck_app_types_code_format" CHECK ("app_types"."code" ~ '^[a-z][a-z0-9-]*$')
+	CONSTRAINT "ux_app_types_key" UNIQUE("key"),
+	CONSTRAINT "ck_app_types_key_format" CHECK ("app_types"."key" ~ '^[a-z][a-z0-9-]*$')
 );
 --> statement-breakpoint
 ALTER TABLE "organizations" ADD COLUMN "app_type_id" uuid;--> statement-breakpoint

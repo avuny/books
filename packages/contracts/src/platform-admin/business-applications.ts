@@ -96,6 +96,8 @@ export const PlatformBusinessApplicationErrorCode = {
   PRIMARY_REQUIRED: "PRIMARY_REQUIRED",
   NO_PREVIOUS_PIN: "NO_PREVIOUS_PIN",
   GENERAL_BUSINESS_NOT_PUBLISHED: "GENERAL_BUSINESS_NOT_PUBLISHED",
+  /** The application belongs to another app type than the organisation (#1772). */
+  APPLICATION_TYPE_MISMATCH: "APPLICATION_TYPE_MISMATCH",
 } as const
 export type PlatformBusinessApplicationErrorCode =
   (typeof PlatformBusinessApplicationErrorCode)[keyof typeof PlatformBusinessApplicationErrorCode]

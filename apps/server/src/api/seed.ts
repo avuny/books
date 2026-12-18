@@ -18,6 +18,7 @@ import {
 import { syncSystemRoles } from "./modules/role/role.seed.js"
 import { seedSidebar } from "./modules/sidebar/sidebar.seed.js"
 import { syncAppCatalogSnapshots } from "./modules/business-applications/app-catalog.seed.js"
+import { seedAppTypes } from "./modules/business-applications/app-types.seed.js"
 import { seedGeneralBusinessAssignment } from "./modules/business-applications/general-business-assignment.seed.js"
 import { seedGeneralBusiness } from "./modules/business-applications/general-business.seed.js"
 import { syncSystemUnits } from "./modules/unit/unit.seed.js"
@@ -29,6 +30,9 @@ import { syncUnitConversions } from "./modules/unit-conversion/unit-conversion.s
 // module is added.
 console.log("roles:", await syncSystemRoles(db))
 console.log("sidebar:", await seedSidebar({ db }))
+// Before the composition: General Business is classified as the ERP application, and the
+// assignment below is what the type then constrains (#1772).
+console.log("app-types:", await seedAppTypes(db))
 console.log("app-catalog:", await syncAppCatalogSnapshots(db))
 // After the catalog sync: the seeded composition pins the snapshot that sync just made current.
 console.log("general-business:", await seedGeneralBusiness(db))

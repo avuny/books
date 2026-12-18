@@ -7,8 +7,10 @@ import {
 import { NewOrgDefaultsSchema } from "@avuny/contracts/entitlement"
 import {
   assignFirstOrganizationApplication,
+  businessApplications,
   eq,
   lockOrganization,
+  organizations,
   plans,
   platformSettings,
   publishedApplicationForMode,
@@ -130,6 +132,21 @@ const assignDefaultAppMode = async (tx: Tx, orgId: string) => {
     applicationId: target.value.applicationId,
     versionId: target.value.versionId,
   })
+  // The type comes with the application, in the same transaction and off the same decision (#1772):
+  // an organisation that holds an application but no type is the inconsistent state the type-change
+  // refusal exists to prevent, so creation must not be able to produce it. A type that is still null
+  // on the application (an admin has not classified it yet) leaves the organisation null too -
+  // unclassified is honest, and the type grants nothing.
+  const [assigned] = await tx
+    .select({ appTypeId: businessApplications.appTypeId })
+    .from(businessApplications)
+    .where(eq(businessApplications.id, target.value.applicationId))
+  if (assigned?.appTypeId) {
+    await tx
+      .update(organizations)
+      .set({ appTypeId: assigned.appTypeId })
+      .where(eq(organizations.id, orgId))
+  }
   return true
 }
 
