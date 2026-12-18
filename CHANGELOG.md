@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-18
+
 ### Added
 - Saved App Mode preference (#622 slice 4): the last mode a member explicitly chooses is remembered per member and organization on the device and restored across reloads and non-workspace pages, with an explicit `?mode=` deep link always winning and never rewriting the preference. A saved mode that is no longer available falls back to the primary application's configured default and is cleared. POS is never persisted and fallback never lands in POS while another mode exists; explicitly choosing POS still opens it.
 - Workspace response DTO completeness (#736): the response now carries every assigned application with its pinned version number and catalog snapshot version, global destinations permission-filtered like any destination, and icon/layout on modes, sections and destinations (SPEC section 11).
