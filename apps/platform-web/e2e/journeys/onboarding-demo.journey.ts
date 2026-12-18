@@ -123,6 +123,11 @@ const createOrganizationThroughTheApp = async (
   const email = `journey-${suffix}-${Date.now().toString(36)}@example.com`
   const password = "Journey-Passw0rd!"
 
+  // Start from a clean session. The customer app redirects a signed-in browser away from its
+  // sign-up screen - which is correct of it, and which is why the twelfth run found the first
+  // organization's workspace instead of a sign-up form on the second creation.
+  await page.context().clearCookies()
+
   await page.goto(`${TENANT_URL}/auth/sign-up`)
   // Fail here with something a reader can act on, not with the test budget expiring: the first run
   // of this journey spent fifteen minutes on this line because the customer app's generated API
