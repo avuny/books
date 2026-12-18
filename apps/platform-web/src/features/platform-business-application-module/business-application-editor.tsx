@@ -324,8 +324,11 @@ export function BusinessApplicationEditor({ applicationId, onBack }: Props) {
 
       <ApplicationAppTypeSelect
         applicationId={applicationId}
-        // appTypeId arrives with slice 2b-1's DTO; until the client is
-        // regenerated it is read defensively and defaults to unclassified.
+        label={app.application.label}
+        description={app.application.description}
+        icon={app.application.icon}
+        // appTypeId is on the summary DTO since slice 2b-1; until the client
+        // is regenerated it is read defensively and defaults to unclassified.
         appTypeId={
           (app.application as { appTypeId?: string | null }).appTypeId ?? null
         }
@@ -418,9 +421,7 @@ export function BusinessApplicationEditor({ applicationId, onBack }: Props) {
                   size="sm"
                   variant="outline"
                   disabled={
-                    busy ||
-                    !revert.allowed ||
-                    revertReason.trim() === ""
+                    busy || !revert.allowed || revertReason.trim() === ""
                   }
                   onClick={async () => {
                     const ok = await run(() =>

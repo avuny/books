@@ -19,12 +19,21 @@ import { useAppTypes, useSetApplicationAppType } from "./app-type-api"
 // but a deactivated type cannot be newly picked.
 export function ApplicationAppTypeSelect({
   applicationId,
+  label,
+  description,
+  icon,
   appTypeId,
   canEdit,
   onChanged,
 }: {
   applicationId: string
+  // Current summary fields, sent unchanged: appTypeId rides the application
+  // update payload (PATCH), there is no separate app-type endpoint.
+  label: { en: string; ar: string }
+  description: { en: string; ar: string }
+  icon: string
   appTypeId: string | null
+  /** update:platform-business-application */
   canEdit: boolean
   onChanged?: () => void
 }) {
@@ -42,6 +51,9 @@ export function ApplicationAppTypeSelect({
     try {
       await setAppType.mutateAsync({
         applicationId,
+        label,
+        description,
+        icon,
         appTypeId: value === "" ? null : value,
       })
       setSelected(null)
