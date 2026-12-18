@@ -150,19 +150,37 @@ function main() {
     }
   }
 
+  // Four states, because they mean different things to whoever reads this. `clean` and `warnings`
+  // exit 0. `errors` exits non-zero with a count, which is a code problem. `broken` exits non-zero
+  // with no count at all, which is a repository problem: the script is dead, and no amount of
+  // cleanup in that package would change it. Lumping the last two together would have hidden
+  // three dead lint scripts behind a "5 with findings" line on the first real run.
+  for (const r of results) {
+    r.state = r.ok ? (r.problems ? "warnings" : "clean") : (r.problems === null ? "broken" : "errors")
+  }
   const totalProblems = results.reduce((sum, r) => sum + (r.problems ?? 0), 0)
   const totalFiles = results.reduce((sum, r) => sum + r.files, 0)
-  const clean = results.filter((r) => r.ok)
-  const broken = results.filter((r) => !r.ok)
+  const errorProblems = results.filter((r) => r.state === "errors").reduce((sum, r) => sum + (r.problems ?? 0), 0)
+  const clean = results.filter((r) => r.state === "clean")
+  const warningOnly = results.filter((r) => r.state === "warnings")
+  const broken = results.filter((r) => r.state === "errors" || r.state === "broken")
+  const dead = results.filter((r) => r.state === "broken")
 
   if (asJson) {
     console.log(JSON.stringify({ totalProblems, totalFiles, packages: results }, null, 2))
   } else {
-    console.log(`lint-report: ${results.length} packages with a lint script, ${clean.length} clean, ${broken.length} with findings`)
-    console.log(`lint-report: ${totalProblems} problems across ${totalFiles} files`)
+    console.log(
+      `lint-report: ${results.length} packages with a lint script — ${clean.length} clean, ${warningOnly.length} with warnings only, ` +
+        `${results.filter((r) => r.state === "errors").length} with errors, ${dead.length} that could not run`
+    )
+    console.log(`lint-report: ${totalProblems} problems across ${totalFiles} files (${errorProblems} of them errors)`)
     for (const r of broken) {
       const rules = r.rules.slice(0, 6).map(([name, count]) => `${count} ${name}`).join(", ")
-      console.log(`  ${r.name.padEnd(28)} ${String(r.problems ?? "?").padStart(4)} in ${r.files} files${rules ? ` — ${rules}` : ""}${r.fatal ? ` — ${r.fatal}` : ""}`)
+      const label = r.state === "broken" ? "COULD NOT RUN" : `${r.problems} in ${r.files} files`
+      console.log(`  ${r.name.padEnd(28)} ${label}${rules ? ` — ${rules}` : ""}`)
+    }
+    if (dead.length > 0) {
+      console.log(`lint-report: ${dead.length} package(s) declare a lint script that cannot run — see the tails above`)
     }
   }
 
@@ -170,11 +188,12 @@ function main() {
     const rows = results
       .slice()
       .sort((a, b) => (b.problems ?? 0) - (a.problems ?? 0))
-      .map((r) => `| \`${r.name}\` | ${r.ok ? "clean" : (r.problems ?? "did not run")} | ${r.files} | ${r.rules.slice(0, 3).map(([n, c]) => `${c} \`${n}\``).join("<br>") || "—"} |`)
+      .map((r) => `| \`${r.name}\` | ${r.state === "clean" ? "clean" : r.state === "warnings" ? `${r.problems} (warnings)` : r.state === "errors" ? `${r.problems} (errors)` : "**could not run**"} | ${r.files} | ${r.rules.slice(0, 3).map(([n, c]) => `${c} \`${n}\``).join("<br>") || "—"} |`)
     const markdown = [
       "## Lint (report-only, #1462)",
       "",
-      `**${totalProblems} problems across ${totalFiles} files**, in ${broken.length} of ${results.length} packages that declare a lint script.`,
+      `**${totalProblems} problems across ${totalFiles} files** (${errorProblems} of them errors), in ${broken.length} of ${results.length} packages that declare a lint script.` +
+        (dead.length > 0 ? ` **${dead.length} of those packages cannot run their lint script at all** — they are marked "could not run" below, and their output is in the log.` : ""),
       "",
       "This step does not fail the job. Lint becomes a gate when the count reaches zero; until then a red step in a required job would block every open head for problems that predate it.",
       "",
