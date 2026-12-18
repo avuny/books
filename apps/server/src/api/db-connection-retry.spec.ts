@@ -4,15 +4,18 @@ import {
   createDbClient,
   DB_FETCH_TIMEOUT_MS_DEFAULT,
   fetchTimeoutMs,
+  isConnectionLevelFailure,
+  retryOnceOnConnectionFailure,
   withBoundedFetch,
 } from "@avuny/db"
 
 /**
- * #1734, timeout half only.
+ * #1734, both halves.
  *
- * The retry half was removed before merge: a SQLSTATE alone does not prove the statement never ran,
- * and a retry that can duplicate a write is worse than a slow sign-in. What is left is the bound the
- * 17:56 event actually needs - no round trip may wait forever - and these tests hold it to that.
+ * The bound: no round trip may wait forever. The retry: once, on a connection-level failure, and
+ * only where the caller declares the operation read-only or idempotent - a SQLSTATE alone does not
+ * prove the statement never ran, and a retry that can duplicate a write is worse than a slow
+ * sign-in, so an undeclared operation and a genuine query error are never retried.
  */
 
 describe("the bounded fetch", () => {
@@ -78,5 +81,76 @@ describe("the client that gets built", () => {
     const db = createDbClient("postgres://user:pass@db.example.invalid/app")
 
     expect(typeof db.transaction).toBe("function")
+  })
+})
+
+
+describe("the one connection-level retry", () => {
+  const dropped = () =>
+    Object.assign(new Error("server shutting down"), { code: "08P01" })
+
+  it("succeeds on the retry when a declared read-only operation loses its connection", async () => {
+    let calls = 0
+    const read = () => {
+      calls += 1
+      return calls === 1 ? Promise.reject(dropped()) : Promise.resolve("the user row")
+    }
+
+    await expect(retryOnceOnConnectionFailure(read, { readOnly: true })).resolves.toBe(
+      "the user row"
+    )
+    expect(calls).toBe(2)
+  })
+
+  it("retries a declared idempotent operation, including a wrapped connection failure", async () => {
+    let calls = 0
+    const write = () => {
+      calls += 1
+      return calls === 1
+        ? Promise.reject(new Error("fetch failed", { cause: dropped() }))
+        : Promise.resolve("landed")
+    }
+
+    await expect(retryOnceOnConnectionFailure(write, { idempotent: true })).resolves.toBe(
+      "landed"
+    )
+    expect(calls).toBe(2)
+  })
+
+  it("never retries a genuine query error", async () => {
+    let calls = 0
+    const read = () => {
+      calls += 1
+      return Promise.reject(
+        Object.assign(new Error('relation "users" does not exist'), { code: "42P01" })
+      )
+    }
+
+    await expect(retryOnceOnConnectionFailure(read, { readOnly: true })).rejects.toThrow(
+      'relation "users" does not exist'
+    )
+    expect(calls).toBe(1)
+  })
+
+  it("retries at most once, so a second dropped connection reaches the caller", async () => {
+    let calls = 0
+    const read = () => {
+      calls += 1
+      return Promise.reject(dropped())
+    }
+
+    await expect(retryOnceOnConnectionFailure(read, { readOnly: true })).rejects.toThrow(
+      "server shutting down"
+    )
+    expect(calls).toBe(2)
+  })
+
+  it("names only connection-level failures as such", () => {
+    expect(isConnectionLevelFailure(dropped())).toBe(true)
+    expect(
+      isConnectionLevelFailure(Object.assign(new Error("dup"), { code: "23505" }))
+    ).toBe(false)
+    expect(isConnectionLevelFailure(new Error("plain"))).toBe(false)
+    expect(isConnectionLevelFailure(undefined)).toBe(false)
   })
 })
