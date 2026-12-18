@@ -34,11 +34,22 @@ application anywhere - not in the seed (General Business under ERP), not in the 
 specs, not in the platform admin screens - so an app type would carry no information the application
 does not already carry.
 
-What merging would cost, measured in the repository on 18 December 2026: **9 tables**, **22 route
-paths**, **8 permission keys**, **86 i18n keys** and **81 files**, about **34-43 hours** of one agent
-end to end, of which one piece is not mechanical - permission statements are rows in
-`role_permissions`, so renaming a permission key needs a statement migration, and audit rows keep the
-old resource string as history.
+What merging would cost, measured in the repository on 18 December 2026: **9 tables**, **22 distinct
+paths** (29 method-and-path declarations, counted from
+`apps/platform-server/src/api/modules/platform-business-application/hono-routes/index.ts`), **7
+permission keys** (`read`, `create`, `update`, `clone`, `archive`, `retire`, `publish` - assignment
+routes reuse `update`, there is no separate assign key), **67 translation strings** (the leaves under
+`businessApplications` in `packages/contracts/src/platform-admin/locales/en.json`) and **81 files**,
+about **34-43 hours** of one agent end to end, of which one piece is not mechanical - permission
+statements are rows in `role_permissions`, so renaming a permission key needs a statement migration,
+and audit rows keep the old resource string as history.
+
+**A correction, kept visible rather than quietly edited.** An earlier draft of this section said 8
+permission keys and 86 translation strings "in both languages". Both were wrong, and the second was
+wrong in a way that mattered: the platform admin app is **English only in v1** (decision Q22,
+`packages/contracts/src/platform-admin/locales/index.ts`), so there is no Arabic bundle for that
+namespace to count at all. Counted on 18 December 2026: 7 keys from the permissions file, 67 leaves
+from the English locale file. A translation count for the admin app is a count of one language.
 
 Two consequences worth carrying:
 
