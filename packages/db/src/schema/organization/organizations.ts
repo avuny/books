@@ -18,6 +18,7 @@ import { isUsername, pk, softDelete, timestamps, timestamptz } from "../_helpers
 import { users } from "../user/users.js"
 import { roles } from "../access-control/role.js"
 import { countries, currencies, timezones, states } from "./geo.js"
+import { appTypes } from "../platform/app-types.js"
 
 
 /* ---------- enums (owned by this file) ---------- */
@@ -93,11 +94,21 @@ export const organizations = pgTable(
     trialUsedAt: timestamptz("trial_used_at"),
     // Grace period after a downgrade leaves the organization over a limit (SPEC 3.2).
     limitsGraceUntil: timestamptz("limits_grace_until"),
+    /**
+     * The organisation's app type (#1772): ERP, GYM, Dental. Nullable because the type is
+     * added above tenants that are not classified yet - null means "not classified",
+     * never "no type". It constrains which applications the admin may assign; it grants
+     * nothing, and it changes no entitlement.
+     */
+    appTypeId: uuid("app_type_id").references(() => appTypes.id, {
+      onDelete: "restrict",
+    }),
     ...timestamps(),
     ...softDelete(), // soft delete; code stays reserved
   },
   (t) => [
     uniqueIndex("ux_org_code").on(t.code),
+    index("ix_org_app_type").on(t.appTypeId),
     check(
       "ck_org_code_format",
       sql`${t.code} ~ '^[a-z0-9][a-z0-9-]{1,29}[a-z0-9]$'`
