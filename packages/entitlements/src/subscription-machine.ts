@@ -198,11 +198,19 @@ export function applySubscriptionEvent(
 
     case "trial_ended":
       // A trial that ends without payment leaves the organization read only rather than on the
-      // default plan: its data stays readable and writes are refused (enforcement in #1087).
+      // default plan: its data stays readable and writes are refused (enforcement in #1087,
+      // `apps/server/src/api/access-gate.ts`).
       //
-      // Recorded as a coordinator default on 2026-12-08 (#188). The comment there cites an owner
-      // message at 13:29 that the owner's own channel does not hold, so this is not written as his
-      // decision, and the behaviour needs his word before it reaches a customer.
+      // **This is the owner's decision, not a coordinator default.** His verified message of
+      // 2026-12-08 at 13:29 EET answers "at expiry" with "2. Read only", recorded in
+      // `docs/architecture/APP-TYPES-MODES-PLANS.md` §5, which also fixes what read only has to
+      // mean: writes refuse and reads and export still work, so the organization can see and take
+      // its data. He confirmed it again on 2026-12-18.
+      //
+      // An earlier version of this comment said the message could not be found in his own channel
+      // and that the behaviour still needed his word. That was wrong on both counts (#1773), and a
+      // comment that contradicts the decision it implements is worse than none on the one behaviour
+      // where being wrong costs a customer their data.
       if (s === "trialing") {
         return next(
           { status: "canceled", canceledAt: event.at, trialLapsedAt: event.at },
