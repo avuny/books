@@ -140,7 +140,7 @@ const createOrganizationThroughTheApp = async (
       (response) => response.url().includes("/sign-up/send-otp"),
       { timeout: 30_000 }
     ),
-    page.getByRole("button").first().click(),
+    page.locator('form button[type="submit"]').first().click(),
   ])
   if (!sent.ok())
     throw new Error(
@@ -164,7 +164,7 @@ const createOrganizationThroughTheApp = async (
   await page.locator('input[name="name"]').fill(`Journey ${suffix}`)
   await page.locator('input[name="password"]').fill(password)
   await page.locator('input[name="confirmPassword"]').fill(password)
-  await page.getByRole("button").first().click()
+  await page.locator('form button[type="submit"]').first().click()
 
   await page.waitForURL(/\/organization\/[0-9a-f-]{36}/, { timeout: 60_000 })
   const orgId = /\/organization\/([0-9a-f-]{36})/.exec(page.url())?.[1]
