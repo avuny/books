@@ -1320,10 +1320,17 @@ async function openMobileDrawer(
   viewportName: string
 ) {
   if (viewportName !== "mobile") return
+  const identity = page.getByTestId("sidebar-identity").first()
+  // Opening the drawer is not a toggle. A client-side navigation keeps the shell - and the drawer's
+  // open state - alive, so after a mode change the drawer is still open and the trigger sits behind
+  // the drawer's own overlay: the click lands on the overlay, never on the trigger, and the capture
+  // times out waiting for a drawer that was already there (#1804). Open it only when it is shut.
+  if (await identity.isVisible().catch(() => false)) return
   await page
     .locator('[data-sidebar="trigger"]')
     .first()
     .click({ timeout: READY_TIMEOUT_MS })
+  await identity.waitFor({ state: "visible", timeout: READY_TIMEOUT_MS })
 }
 
 /**
@@ -1383,10 +1390,12 @@ async function captureSidebarStates(
         timeout: READY_TIMEOUT_MS,
       })
     } else {
-      await expect(page.getByTestId("sidebar-identity")).toContainText(
-        "Zamalek Dental Clinic",
-        { timeout: READY_TIMEOUT_MS }
-      )
+      // The organization's name lives in the switcher's input, not in a text node: the head is a
+      // search field carrying the current organization's name as its value (#1804). Asserting text
+      // here found the mode's label and called the capture wrong.
+      await expect(
+        page.getByTestId("sidebar-identity").getByRole("combobox").first()
+      ).toHaveValue("Zamalek Dental Clinic", { timeout: READY_TIMEOUT_MS })
       await expect(page.getByTestId("mode-switcher").first()).toContainText(
         "General Business",
         { timeout: READY_TIMEOUT_MS }
