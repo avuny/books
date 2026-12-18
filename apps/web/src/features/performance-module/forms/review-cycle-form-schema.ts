@@ -60,7 +60,7 @@ export function createUpdateReviewCycleFormSchema(
     name: z
       .string()
       .trim()
-      .min(REVIEW_CYCLE_NAME_MIN_LENGTH)
+      .min(REVIEW_CYCLE_NAME_MIN_LENGTH, validation.nameRequired)
       .max(REVIEW_CYCLE_NAME_MAX_LENGTH)
       .optional(),
     periodStart: IsoDateSchema.optional(),
