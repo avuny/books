@@ -34,10 +34,12 @@ function setup() {
   } satisfies Cache
   const repository = {
     findMembership: vi.fn(),
-    listStatementsForMember: vi.fn(async () => [read]),
-    // Roles decide whether anything may be inferred for this member (#735): an empty list means
-    // no system-role default, which is the conservative reading.
-    listMemberRoles: vi.fn(async () => [] as { orgId: string | null }[]),
+    // Statements and role scope arrive together (#735); the conservative default is "holds a
+    // custom role", so nothing is inferred unless a case says otherwise.
+    listMemberPermissionBundle: vi.fn(async () => ({
+      statements: [read],
+      onlySystemRoles: false,
+    })),
     listAssignedOrgUserIds: vi.fn(async () => ["m1", "m2"]),
   }
   const resolver = createPermissionResolver({
@@ -56,7 +58,7 @@ describe("permission resolver", () => {
   it("owners have implicit full access and never touch roles", async () => {
     t.repository.findMembership.mockResolvedValue(member({ type: "owner" }))
     expect(await t.resolver.resolve("org-1", "u1")).toEqual({ kind: "owner" })
-    expect(t.repository.listStatementsForMember).not.toHaveBeenCalled()
+    expect(t.repository.listMemberPermissionBundle).not.toHaveBeenCalled()
   })
 
   it("strangers, ex-members and portal users get nothing", async () => {
@@ -72,7 +74,7 @@ describe("permission resolver", () => {
     t.repository.findMembership.mockResolvedValue(member())
     await t.resolver.resolve("org-1", "u1")
     await t.resolver.resolve("org-1", "u1")
-    expect(t.repository.listStatementsForMember).toHaveBeenCalledTimes(1)
+    expect(t.repository.listMemberPermissionBundle).toHaveBeenCalledTimes(1)
     expect(t.repository.findMembership).toHaveBeenCalledTimes(2)
   })
 
@@ -83,19 +85,22 @@ describe("permission resolver", () => {
     expect(await t.resolver.resolve("org-1", "u1")).toEqual({ kind: "none" })
   })
 
-  it("says whether every role behind the statements is a global system role (#735)", async () => {
+  it("carries whether every role behind the statements is a global system role (#735)", async () => {
     t.repository.findMembership.mockResolvedValue(member())
-    t.repository.listMemberRoles.mockResolvedValueOnce([
-      { orgId: null },
-      { orgId: null },
-    ])
+    t.repository.listMemberPermissionBundle.mockResolvedValueOnce({
+      statements: [read],
+      onlySystemRoles: true,
+    })
     expect(await t.resolver.resolve("org-1", "u1")).toMatchObject({
       kind: "member",
       onlySystemRoles: true,
     })
 
     await t.resolver.invalidateMember("m1")
-    t.repository.listMemberRoles.mockResolvedValueOnce([{ orgId: null }, { orgId: "org-1" }])
+    t.repository.listMemberPermissionBundle.mockResolvedValueOnce({
+      statements: [read],
+      onlySystemRoles: false,
+    })
     expect(await t.resolver.resolve("org-1", "u1")).toMatchObject({
       kind: "member",
       onlySystemRoles: false,
@@ -111,7 +116,7 @@ describe("permission resolver", () => {
       kind: "member",
       onlySystemRoles: false,
     })
-    expect(t.repository.listStatementsForMember).not.toHaveBeenCalled()
+    expect(t.repository.listMemberPermissionBundle).not.toHaveBeenCalled()
   })
 
   it("invalidateMember and invalidateRole drop the cached statements", async () => {
@@ -119,7 +124,7 @@ describe("permission resolver", () => {
     await t.resolver.resolve("org-1", "u1")
     await t.resolver.invalidateMember("m1")
     await t.resolver.resolve("org-1", "u1")
-    expect(t.repository.listStatementsForMember).toHaveBeenCalledTimes(2)
+    expect(t.repository.listMemberPermissionBundle).toHaveBeenCalledTimes(2)
 
     await t.resolver.invalidateRole("role-1")
     expect(t.cache.del).toHaveBeenCalledWith("rbac:statements:m1")

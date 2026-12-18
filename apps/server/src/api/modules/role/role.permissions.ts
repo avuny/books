@@ -59,16 +59,7 @@ export function createPermissionResolver(deps: PermissionResolverDeps) {
       } else if (cached) {
         record = cached
       } else {
-        const [memberStatements, roles] = await Promise.all([
-          repo.listStatementsForMember(member.id),
-          repo.listMemberRoles(member.id),
-        ])
-        record = {
-          statements: memberStatements,
-          // `roles.org_id IS NULL` is what makes a role global (see the roles table comment), so a
-          // member with at least one organization role holds statements their organization chose.
-          onlySystemRoles: roles.length > 0 && roles.every((r) => r.orgId === null),
-        }
+        record = await repo.listMemberPermissionBundle(member.id)
         await cache.set(key, record, ttl)
       }
       return {
