@@ -90,7 +90,17 @@ export function parsePermissionKey(key: string): { action: string; resource: str
 export type EffectivePermissions =
   | { kind: "owner" } // implicit full access
   | { kind: "none" } // not an active managed member (portal users, ex-members, strangers)
-  | { kind: "member"; orgUserId: string; statements: PermissionStatement[] }
+  | {
+      kind: "member"
+      orgUserId: string
+      statements: PermissionStatement[]
+      /**
+       * True when every role this member holds is a global system role (`roles.org_id IS NULL`),
+       * so no organization-specific grant exists to read. `false` (or absent) means the member
+       * holds at least one custom role, and nothing is inferred for them (#735).
+       */
+      onlySystemRoles?: boolean
+    }
 
 export function canAccess(eff: EffectivePermissions, req: PermissionRequest): boolean {
   if (eff.kind === "owner") return true

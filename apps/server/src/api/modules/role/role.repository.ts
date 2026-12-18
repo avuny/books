@@ -306,18 +306,45 @@ export function createRoleRepository({ db }: { db: DB }) {
       return rows.map((r) => r.role)
     },
 
-    /** Effective statements of a member = union over all their roles. */
-    async listStatementsForMember(orgUserId: string, tx?: Tx): Promise<PermissionStatement[]> {
-      return exec(tx)
+    /**
+     * Effective statements of a member = union over all their roles, plus whether every role
+     * behind them is a global system role (#735).
+     *
+     * Both answers come from one query on purpose. The resolver runs on every screen load, and a
+     * second read for the role scope would be a second round trip for a fact that is already in
+     * the join. The left join keeps a role with no statements visible, so a member holding only
+     * an empty custom role is still told apart from one holding only system roles.
+     */
+    async listMemberPermissionBundle(
+      orgUserId: string,
+      tx?: Tx
+    ): Promise<{ statements: PermissionStatement[]; onlySystemRoles: boolean }> {
+      const rows = await exec(tx)
         .select({
+          orgId: roles.orgId,
           effect: rolePermissions.effect,
           resource: rolePermissions.resource,
           action: rolePermissions.action,
           resourceId: rolePermissions.resourceId,
         })
         .from(organizationUserRoles)
-        .innerJoin(rolePermissions, eq(rolePermissions.roleId, organizationUserRoles.roleId))
+        .innerJoin(roles, eq(roles.id, organizationUserRoles.roleId))
+        .leftJoin(rolePermissions, eq(rolePermissions.roleId, organizationUserRoles.roleId))
         .where(eq(organizationUserRoles.orgUserId, orgUserId))
+
+      const statements = rows
+        .filter((row) => row.effect !== null)
+        .map((row) => ({
+          effect: row.effect as PermissionStatement["effect"],
+          resource: row.resource as PermissionStatement["resource"],
+          action: row.action as PermissionStatement["action"],
+          resourceId: row.resourceId as PermissionStatement["resourceId"],
+        }))
+      return {
+        statements,
+        // `roles.org_id IS NULL` is what makes a role global (see the roles table comment).
+        onlySystemRoles: rows.length > 0 && rows.every((row) => row.orgId === null),
+      }
     },
 
     async listAssignedOrgUserIds(roleId: string, tx?: Tx): Promise<string[]> {

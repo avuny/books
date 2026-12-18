@@ -455,11 +455,14 @@ describe("one permission resolution per sidebar request (#1442)", () => {
   /** The real resolver over a repository that counts what it is asked. */
   function realGate(membership: Membership, statements: unknown[] = []) {
     const findMembership = vi.fn(async () => membership)
-    const listStatementsForMember = vi.fn(async () => statements)
+    const listMemberPermissionBundle = vi.fn(async () => ({
+      statements,
+      onlySystemRoles: false,
+    }))
     const resolver = createPermissionResolver({
       repository: {
         findMembership,
-        listStatementsForMember,
+        listMemberPermissionBundle,
         listAssignedOrgUserIds: vi.fn(async () => []),
       } as never,
     })
@@ -467,7 +470,7 @@ describe("one permission resolution per sidebar request (#1442)", () => {
     return {
       gate: createPermissionCheckerGate(checker, resolver),
       findMembership,
-      listStatementsForMember,
+      listMemberPermissionBundle,
     }
   }
 
@@ -490,7 +493,7 @@ describe("one permission resolution per sidebar request (#1442)", () => {
   })
 
   it("reads the membership and the statements once for a managed member, and still honours a deny", async () => {
-    const { gate, findMembership, listStatementsForMember } = realGate(
+    const { gate, findMembership, listMemberPermissionBundle } = realGate(
       { id: "m2", isActive: true, type: "managed" },
       [
         { effect: "allow", resource: "item", action: "read", resourceId: "*" },
@@ -507,7 +510,7 @@ describe("one permission resolution per sidebar request (#1442)", () => {
     const names = data.flatMap((h) => h.options.map((o) => o.name))
 
     expect(findMembership).toHaveBeenCalledTimes(1)
-    expect(listStatementsForMember).toHaveBeenCalledTimes(1)
+    expect(listMemberPermissionBundle).toHaveBeenCalledTimes(1)
     expect(names).toContain("item")
     // The deny beats the allow, exactly as the checker would have decided it.
     expect(names).not.toContain("role")
