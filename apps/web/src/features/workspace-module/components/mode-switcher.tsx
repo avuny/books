@@ -2,7 +2,12 @@
 import { useLocation, useNavigate } from "@tanstack/react-router"
 import { useTranslation } from "react-i18next"
 
-import { modeSwitcherState, runLeaveGuards } from "../lib"
+import {
+  modeIdForRoute,
+  modeSwitcherState,
+  orgRelativePath,
+  runLeaveGuards,
+} from "../lib"
 import { useModeWorkspace } from "../workspace-api"
 import { ModeSwitcherView } from "./mode-switcher-view"
 import { useClearStaleSavedMode, useRequestedMode } from "./use-requested-mode"
@@ -31,8 +36,11 @@ export function ModeSwitcher({ orgId }: { orgId: string }) {
     enabled: mode.ready,
   })
   useClearStaleSavedMode(mode, workspace.isError ? undefined : workspace.data)
+  const data = workspace.isError ? undefined : workspace.data
+  // Deep link into another mode's route: show the route-owning mode (#1809).
   const state = modeSwitcherState(
-    workspace.isError ? undefined : workspace.data
+    data,
+    modeIdForRoute(data, orgRelativePath(location.pathname, orgId) ?? "")
   )
 
   if (!state.visible) return null
