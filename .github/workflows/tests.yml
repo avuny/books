@@ -652,11 +652,23 @@ jobs:
       - name: Start the test database
         run: docker compose -f apps/server/docker-compose.test.yml up -d --wait
 
-      # The server build imports the built workspace packages (contracts, db, utils, ...).
-      - run: pnpm --filter "@avuny/books-server^..." build
+      # The server build imports the built workspace packages (contracts, db, utils, ...). It runs
+      # through turbo so the packages that did not change are restored from the cache instead of
+      # rebuilt: the build is 1.5 of the 3.1 minutes a shard spends on setup, and every shard
+      # repeats it for the same tree (#1605). A cache miss behaves exactly like the plain build.
+      - name: Cache turbo
+        uses: actions/cache@v4
+        with:
+          # turbo 2 keeps its local cache in .turbo/cache; the second path covers turbo 1.x.
+          path: |
+            .turbo/cache
+            node_modules/.cache/turbo
+          key: turbo-e2e-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
+          restore-keys: |
+            turbo-e2e-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-
+      - run: pnpm turbo build --filter=@avuny/books-server...
 
       # The web app needs the generated API client, which needs the server's OpenAPI document.
-      - run: pnpm --filter @avuny/books-server build
       - run: pnpm --filter @avuny/books-web api:generate
 
       # Cache the browser download (it took 9.7 min on a cold runner, see docs/ops/ci-e2e-performance.md).
