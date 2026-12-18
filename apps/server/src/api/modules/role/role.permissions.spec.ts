@@ -35,6 +35,9 @@ function setup() {
   const repository = {
     findMembership: vi.fn(),
     listStatementsForMember: vi.fn(async () => [read]),
+    // Roles decide whether anything may be inferred for this member (#735): an empty list means
+    // no system-role default, which is the conservative reading.
+    listMemberRoles: vi.fn(async () => [] as { orgId: string | null }[]),
     listAssignedOrgUserIds: vi.fn(async () => ["m1", "m2"]),
   }
   const resolver = createPermissionResolver({
@@ -78,6 +81,37 @@ describe("permission resolver", () => {
     await t.resolver.resolve("org-1", "u1")
     t.repository.findMembership.mockResolvedValueOnce(member({ isActive: false }))
     expect(await t.resolver.resolve("org-1", "u1")).toEqual({ kind: "none" })
+  })
+
+  it("says whether every role behind the statements is a global system role (#735)", async () => {
+    t.repository.findMembership.mockResolvedValue(member())
+    t.repository.listMemberRoles.mockResolvedValueOnce([
+      { orgId: null },
+      { orgId: null },
+    ])
+    expect(await t.resolver.resolve("org-1", "u1")).toMatchObject({
+      kind: "member",
+      onlySystemRoles: true,
+    })
+
+    await t.resolver.invalidateMember("m1")
+    t.repository.listMemberRoles.mockResolvedValueOnce([{ orgId: null }, { orgId: "org-1" }])
+    expect(await t.resolver.resolve("org-1", "u1")).toMatchObject({
+      kind: "member",
+      onlySystemRoles: false,
+    })
+  })
+
+  it("reads a cached record written by the old shape as holding a custom role", async () => {
+    t.repository.findMembership.mockResolvedValue(member())
+    // The previous cache value was the bare statement array. Unknown must not open a mode, so it
+    // is read as "holds a custom role" rather than as "system roles only".
+    await t.cache.set("rbac:statements:m1", [read])
+    expect(await t.resolver.resolve("org-1", "u1")).toMatchObject({
+      kind: "member",
+      onlySystemRoles: false,
+    })
+    expect(t.repository.listStatementsForMember).not.toHaveBeenCalled()
   })
 
   it("invalidateMember and invalidateRole drop the cached statements", async () => {
