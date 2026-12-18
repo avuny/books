@@ -103,8 +103,13 @@ const waitForOtp = async (identifier: string, timeoutMs = 20_000) => {
     if (hit) return hit
     await new Promise((r) => setTimeout(r, 200))
   }
+  const written = await readFile(OUTBOX_FILE, "utf8").catch(() => null)
   throw new Error(
-    `no OTP reached ${identifier} in ${timeoutMs}ms - is the tenant API writing OUTBOX_FILE?`
+    `no OTP reached ${identifier} in ${timeoutMs}ms. send-otp answered 2xx, so the question is where the API wrote it. Reading ${OUTBOX_FILE}: ${
+      written === null
+        ? "the file does not exist"
+        : `${written.split("\n").filter(Boolean).length} line(s), none for this address`
+    }`
   )
 }
 
@@ -127,7 +132,20 @@ const createOrganizationThroughTheApp = async (
     "the customer app's sign-up screen did not render - check that @avuny/books-web api:generate ran in this job"
   ).toBeVisible({ timeout: 60_000 })
   await page.locator('input[name="identifier"]').fill(email)
-  await page.getByRole("button").first().click()
+  // Watch the request the screen actually makes. The second attempt at this step waited twenty
+  // seconds for an OTP that never arrived and could say nothing about why; a failed send and a
+  // successful send written to a file nobody reads look identical from the outbox side.
+  const [sent] = await Promise.all([
+    page.waitForResponse(
+      (response) => response.url().includes("/sign-up/send-otp"),
+      { timeout: 30_000 }
+    ),
+    page.getByRole("button").first().click(),
+  ])
+  if (!sent.ok())
+    throw new Error(
+      `the customer app's send-otp answered ${sent.status()}: ${(await sent.text()).slice(0, 300)}`
+    )
 
   const otp = await waitForOtp(email)
   const code = page
