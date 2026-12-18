@@ -1317,7 +1317,7 @@ async function capturePosSaleCancel(
  */
 async function openMobileDrawer(
   page: import("@playwright/test").Page,
-  viewportName: keyof typeof VIEWPORTS
+  viewportName: string
 ) {
   if (viewportName !== "mobile") return
   await page
