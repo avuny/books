@@ -171,6 +171,25 @@ const subscriptionOf = async (page: Page, orgId: string) => {
 const daysUntil = (iso: string | null | undefined) =>
   iso ? Math.round((Date.parse(iso) - Date.now()) / 86_400_000) : null
 
+/**
+ * The plan codes the screen offers, in the order it offers them. The journey picks its paid plan
+ * from this list rather than naming one, because a hardcoded code is a claim about the seed that
+ * the screen itself can settle - and if the seed ever changes, the failure should say what the
+ * screen actually offered rather than "pro not found".
+ */
+const planCodesOn = async (page: Page) => {
+  const codes = await page
+    .locator("#new-org-default-plan option")
+    .evaluateAll((options) =>
+      options
+        .map((option) => (option as HTMLOptionElement).value)
+        .filter(Boolean)
+    )
+  if (codes.length === 0)
+    throw new Error("the settings screen offered no plan to choose")
+  return codes
+}
+
 /** Sets the three defaults on the admin screen and saves them, the way an admin does. */
 const setDefaults = async (
   page: Page,
@@ -200,7 +219,36 @@ test("an admin sets the defaults and the next organizations land on them (@tenan
   await signInAsAdmin(page)
 
   // Criterion 1 and 2: one screen, the values, and they can be changed and saved.
-  await setDefaults(page, { plan: "pro", trialDays: 30, mode: "inventory" })
+  await page.goto(`${APP_URL}/settings`)
+  await expect(page.getByText(COPY.title).first()).toBeVisible({
+    timeout: STEP_TIMEOUT_MS,
+  })
+  const planCodes = await planCodesOn(page)
+  // A paid plan, because the story's second criterion asks for one; `free` is the hidden fallback
+  // (#1096) and choosing it would prove the opposite of what the criterion says.
+  const paidPlan =
+    planCodes.find((code) => code === "pro") ??
+    planCodes.find((code) => code !== "free")
+  if (!paidPlan)
+    throw new Error(
+      `the settings screen offered no paid plan: ${planCodes.join(", ")}`
+    )
+  await setDefaults(page, { plan: paidPlan, trialDays: 30, mode: "inventory" })
+  // Read it back from the server, not from the form: a reload shows what the document actually
+  // holds, which is the difference between "the button was clickable" and "it saved".
+  await page.reload()
+  await expect(page.getByText(COPY.title).first()).toBeVisible({
+    timeout: STEP_TIMEOUT_MS,
+  })
+  await expect(page.locator("#new-org-default-plan")).toHaveValue(paidPlan, {
+    timeout: STEP_TIMEOUT_MS,
+  })
+  await expect(page.locator("#new-org-default-trial")).toHaveValue("30", {
+    timeout: STEP_TIMEOUT_MS,
+  })
+  await expect(page.locator("#new-org-default-mode")).toHaveValue("inventory", {
+    timeout: STEP_TIMEOUT_MS,
+  })
   const shown = await page.locator("main").innerText()
   await record(
     "set the defaults to the paid plan, a 30-day trial and an app mode, and saved",
@@ -212,7 +260,7 @@ test("an admin sets the defaults and the next organizations land on them (@tenan
   const first = await createOrganizationThroughTheApp(page, "first")
   const firstSub = await subscriptionOf(page, first.orgId)
   const firstDays = daysUntil(firstSub.trialEndsAt)
-  expect(firstSub.planCode).toBe("pro")
+  expect(firstSub.planCode).toBe(paidPlan)
   expect(firstSub.status).toBe("trialing")
   expect(firstDays).toBeGreaterThanOrEqual(29)
   expect(firstDays).toBeLessThanOrEqual(31)
@@ -238,11 +286,11 @@ test("an admin sets the defaults and the next organizations land on them (@tenan
   )
 
   // Criterion 5: change the trial, create a second organization, and it arrives with the new value.
-  await setDefaults(page, { plan: "pro", trialDays: 14, mode: "inventory" })
+  await setDefaults(page, { plan: paidPlan, trialDays: 14, mode: "inventory" })
   const second = await createOrganizationThroughTheApp(page, "second")
   const secondSub = await subscriptionOf(page, second.orgId)
   const secondDays = daysUntil(secondSub.trialEndsAt)
-  expect(secondSub.planCode).toBe("pro")
+  expect(secondSub.planCode).toBe(paidPlan)
   expect(secondSub.status).toBe("trialing")
   expect(secondDays).toBeGreaterThanOrEqual(13)
   expect(secondDays).toBeLessThanOrEqual(15)
