@@ -1374,10 +1374,25 @@ async function captureSidebarStates(
       combo.viewport === "desktop"
         ? EXTRA_CAPTURES.sidebarCollapsed.screen
         : EXTRA_CAPTURES.sidebarMobileDrawer.screen
-    await expect(page.getByTestId("mode-switcher").first()).toBeVisible({
-      timeout: READY_TIMEOUT_MS,
-    })
-    await page.waitForTimeout(300)
+    // The head has to be *populated*, not merely present: the first run photographed the drawer with
+    // an empty organisation pill and a dashboard of skeletons, because the drawer opened before the
+    // organisation list and the workspace had answered. Waiting for the organisation's own name in the
+    // drawer is what makes the picture show the control rather than the gap where it will be (#1804).
+    if (combo.viewport === "desktop") {
+      await expect(page.getByTestId("mode-switcher").first()).toBeVisible({
+        timeout: READY_TIMEOUT_MS,
+      })
+    } else {
+      await expect(page.getByTestId("sidebar-identity")).toContainText(
+        "Zamalek Dental Clinic",
+        { timeout: READY_TIMEOUT_MS }
+      )
+      await expect(page.getByTestId("mode-switcher").first()).toContainText(
+        "General Business",
+        { timeout: READY_TIMEOUT_MS }
+      )
+    }
+    await page.waitForTimeout(600)
     const file = `${combo.locale}-${combo.scheme}-${combo.viewport}-${screen}.png`
     await page.screenshot({ path: resolve(OUT, file) })
     shots.push({
@@ -1532,11 +1547,16 @@ async function captureModePreference(
         const menu = page.getByRole("menu")
         await expect(menu).toBeVisible({ timeout: READY_TIMEOUT_MS })
         await menu.getByRole("menuitem", { name: secondLabel }).click()
-        await expect(trigger).toContainText(secondLabel, {
-          timeout: READY_TIMEOUT_MS,
-        })
+        // Choosing a mode navigates, and on a phone the navigation closes the drawer with it: the
+        // switcher is inside the drawer now, so every read after a navigation opens it again (#1804).
+        await openMobileDrawer(page, viewportName)
+        await expect(page.getByTestId("mode-switcher").first()).toContainText(
+          secondLabel,
+          { timeout: READY_TIMEOUT_MS }
+        )
         await page.goto(workspace, { waitUntil: "load" })
-        await expect(page.getByTestId("mode-switcher")).toContainText(
+        await openMobileDrawer(page, viewportName)
+        await expect(page.getByTestId("mode-switcher").first()).toContainText(
           secondLabel,
           { timeout: READY_TIMEOUT_MS }
         )
@@ -1553,7 +1573,8 @@ async function captureModePreference(
           }
         })
         await page.goto(workspace, { waitUntil: "load" })
-        await expect(page.getByTestId("mode-switcher")).toContainText(
+        await openMobileDrawer(page, viewportName)
+        await expect(page.getByTestId("mode-switcher").first()).toContainText(
           defaultLabel,
           { timeout: READY_TIMEOUT_MS }
         )
