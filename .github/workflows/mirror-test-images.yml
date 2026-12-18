@@ -12,6 +12,12 @@ name: Mirror test images
 # The copy is byte-for-byte. Postgres is pinned by the upstream digest, so the version the tests run
 # against cannot change without this file changing; the two Neon proxies are moving upstream tags,
 # which is why the schedule below re-copies them weekly rather than once.
+#
+# Where the copy reads from matters as much as where it writes to (#1754). Postgres is copied from
+# Docker Hub, not from public ECR: a `docker pull` is a blob download, the quota that failed the suite
+# on 17 Dec is charged on blobs from that egress, so a mirror that refills itself from the exhausted
+# registry cannot refill itself at all. Docker Hub serves the identical index digest, and its window
+# resets every six hours.
 
 on:
   # Called by `tests.yml` before any job that starts the test database, so the images exist before
@@ -36,8 +42,9 @@ permissions:
 env:
   REGISTRY: ghcr.io
   # The same digest `apps/server/docker-compose.test.yml` documents, so the mirror cannot drift from
-  # the version the suite is pinned to.
-  POSTGRES_UPSTREAM: public.ecr.aws/docker/library/postgres@sha256:2c8b5bd9fc09bfde001dd6a6f7cd19294a20be098d555b64c945a1de8a233a49
+  # the version the suite is pinned to. Read from Docker Hub rather than public ECR (#1754): the same
+  # digest, from a registry whose blob quota is not the one that ran out on 17 Dec.
+  POSTGRES_UPSTREAM: docker.io/library/postgres@sha256:2c8b5bd9fc09bfde001dd6a6f7cd19294a20be098d555b64c945a1de8a233a49
   NEON_HTTP_PROXY_UPSTREAM: ghcr.io/timowilhelm/local-neon-http-proxy:main
   NEON_WSPROXY_UPSTREAM: ghcr.io/neondatabase/wsproxy:latest
 
