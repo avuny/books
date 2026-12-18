@@ -251,7 +251,7 @@ test("the no-record failure prints the documented review-record shape (#1174)", 
   assert.equal(out.conclusion, "failure")
   assert.match(out.text, /No review record on head/)
   assert.match(out.text, /Bot-NNN review, #999 at head/)
-  assert.match(out.text, /legacy \*\*avuny-agent-NNN \.\.\. review\*\*/)
+  assert.match(out.text, /counts only on records posted before 2026-12-18T02:00:00Z \(#1416\)/)
 })
 
 test("changes requested on the head fails", async () => {
@@ -318,7 +318,7 @@ test("a draft is left alone, and not evaluated reads neutral, never success (#12
   assert.match(out.text, /draft/)
 })
 
-test("a follow-up re-review in the agent name counts as a record (#1288)", async () => {
+test("a follow-up re-review in the agent name posted before the cutoff counts as a record (#1288, #1416)", async () => {
   const reReview = record({
     user: { login: "avuny-agent-008[bot]" },
     body: `**avuny-agent-008 — re-review of the new head \`${SHORT}\`, replacing my earlier record.**\n\nReview: approved`,
@@ -328,12 +328,35 @@ test("a follow-up re-review in the agent name counts as a record (#1288)", async
   assert.match(out.text, /reviewed by avuny-agent-008\[bot\]/)
 })
 
-test("a legacy header below an opening line still counts (#1288)", async () => {
+test("a legacy header below an opening line posted before the cutoff still counts (#1288, #1416)", async () => {
   const buried = record({
     body: `Re-checking after the push.\n\n**Bot-003 review, #999 at head \`${SHORT}\`.**\n\nReview: approved`,
   })
   const out = await run(pull(), { comments: [buried] })
   assert.equal(out.conclusion, "success")
+})
+
+test("a lenient header posted at or after the cutoff is a comment, not a record (#1416)", async () => {
+  const after = "2026-12-18T02:00:00Z"
+  const lenient = [
+    `**Bot-003 review record \u2014 \`${SHORT}\`**\n\nReview: approved`,
+    `**avuny-agent-003 \u2014 re-review of the new head \`${SHORT}\`.**\n\nReview: approved`,
+    `Re-checking after the push.\n\n**Bot-003 review, #999 at head \`${SHORT}\`.**\n\nReview: approved`,
+    `**Bot-003 review, #998 at head \`${SHORT}\`.**\n\nReview: approved`,
+    `**Bot-003 review, #999 at head \`${SHORT}\`.** extra words\n\nReview: approved`,
+  ]
+  for (const body of lenient) {
+    const out = await run(pull(), { comments: [record({ body, created_at: after })] })
+    assert.equal(out.conclusion, "failure", body)
+    assert.match(out.text, /No review record on head/)
+    assert.match(out.text, /Bot-NNN review, #999 at head/)
+  }
+})
+
+test("the exact documented header counts whenever it was posted (#1416)", async () => {
+  const out = await run(pull(), { comments: [record({ created_at: "2026-12-18T03:00:00Z" })] })
+  assert.equal(out.conclusion, "success")
+  assert.match(out.text, /reviewed by avuny-agent-003\[bot\]/)
 })
 
 test("an agent-name comment that is not a review does not count (#1288)", async () => {

@@ -12,9 +12,12 @@ Either of these, by someone who did not author the pull request:
 
 - **A formal review** whose `commit_id` is the head being merged, in state `APPROVED` or `COMMENTED`.
   A `CHANGES_REQUESTED` review on the head fails the gate until it is re-submitted.
-- **A comment in the house review style** that names the head's short sha, for example
-  `**Bot-011 review, #1044 at head \`d2d1b3b8\`.**`. The house style is a first line matching
-  `**Bot-NNN review`, and the head sha has to appear in the body.
+- **A comment whose first line is exactly** `**Bot-NNN review, #<pr> at head \`<sha8>\`.**` for the
+  pull request and head being judged, for example `**Bot-011 review, #1044 at head \`d2d1b3b8\`.**`
+  (#1416). A looser header — `**Bot-NNN review record**`, the agent-name form, or the exact header
+  below an opening line — counts only on records posted before 2026-12-18T02:00:00Z, so records
+  already accepted keep counting and nothing has to be re-posted. Anything looser posted after that
+  is a comment, not a record.
 
 A review on an older head does not count. That is the rebase rule made mechanical: if the head moves,
 the review is void and has to be redone on the new head. This is the failure that let sixteen merges
