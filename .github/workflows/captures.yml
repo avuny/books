@@ -309,6 +309,19 @@ jobs:
         env:
           JOURNEY_OUT_DIR: journeys/after
 
+      # #1092 criterion 6 is the one acceptance criterion with nothing to show on a screen: the
+      # story names it as its own exception and asks for a read of the rows instead. The journey has
+      # just saved the defaults twice, so the rows are read here, next to the record, and uploaded
+      # with it rather than pasted into a comment from a machine nobody can check.
+      - name: Read the platform settings rows the onboarding journey wrote (#1092)
+        if: always()
+        run: |
+          mkdir -p apps/platform-web/journeys/after
+          docker compose -f apps/server/docker-compose.test.yml exec -T postgres \
+            psql -U postgres -d avuny_test -A -F ' | ' \
+            -c "select key, value::text, updated_at from platform_settings order by key;" \
+            | tee apps/platform-web/journeys/after/platform-settings.txt
+
       - name: Upload the journey record
         if: always()
         uses: actions/upload-artifact@v4
