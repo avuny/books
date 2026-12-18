@@ -187,10 +187,14 @@ const createOrganizationThroughTheApp = async (
   // not open it carries on and lets the form's own validation say whether the screen insists. The
   // fifth run failed here by requiring the list, which made an optional field a hard stop.
   await page.locator("#countryCode").click()
-  const firstCountry = page.getByRole("option").first()
-  if (await firstCountry.isVisible({ timeout: 5_000 }).catch(() => false))
-    await firstCountry.click()
+  const countryList = page.getByRole("listbox")
+  if (await countryList.isVisible({ timeout: 5_000 }).catch(() => false))
+    await page.getByRole("option").first().click()
   else await page.keyboard.press("Escape")
+  // The select renders its list in a modal portal, and while that portal is open it covers the
+  // page: the eighth run's submit click never landed because an inert overlay sat over the button.
+  // Waiting for the list to close is what makes the next click a click on the form.
+  await expect(countryList).toBeHidden({ timeout: 10_000 })
   await page.locator('form button[type="submit"]').first().click()
 
   try {
