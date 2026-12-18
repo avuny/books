@@ -3,8 +3,8 @@
 | | |
 |---|---|
 | Status | Working statement of the model and its boundaries. The canonical object model is [App types, app modes and plans](./APP-TYPES-MODES-PLANS.md); this page adds the middle layer, the use cases that test it, and the boundaries an implementer must not cross |
-| Owner decision | 18 December 2026, relayed to the merge-queue runner at 20:58 and confirmed at 21:13 EET after he objected at 21:12 that the middle layer was redundant and then decided it stands |
-| Agrees with | [Business Applications ADR](../decisions/ADR-2026-12-05-business-applications.md) (BA-D1 to BA-D11), [ADR 2026-12-18](../decisions/ADR-2026-12-18-default-application-for-new-organisations.md), [app types, app modes and plans](./APP-TYPES-MODES-PLANS.md) |
+| Owner decision | 18 December 2026: relayed to the merge-queue runner at 20:58 EET and confirmed at 21:13 after he objected at 21:12 that the middle layer was redundant and then decided it stands. The primary record of that sequence is the decision record in #1800, not this page |
+| Agrees with | [Business Applications ADR](../decisions/ADR-2026-12-05-business-applications.md) (BA-D1 to BA-D11), [app types, app modes and plans](./APP-TYPES-MODES-PLANS.md). The 18 December decision record lives in #1800 (`docs/decisions/ADR-2026-12-18-default-application-for-new-organisations.md`) and is not on this branch, so it is named by PR rather than linked |
 | Builds | #1772 (app type as data, an organisation carrying one), #1785 (a new organisation starts on General Business) |
 
 Read this before changing anything that decides which applications an organisation may be given,
@@ -134,12 +134,22 @@ Enforced by: the plan resolving entitlements (`packages/entitlements`), the modu
 
 ## 4. Open questions
 
-Each is stated with what it would change, so nobody has to guess whether it was decided.
+**What is settled and what is not.** The two layers themselves are settled: an app type holds business
+applications, an application holds modes, the type grants nothing. One question about the shape of that
+model is with the owner and is stated on the canonical page: whether the type and the application stay
+two entities or become one. Everything below holds either way, so none of it waits on that answer, and
+that answer does not wait on any of it.
 
-1. **May an organisation change its type, and what happens to its applications?** Not decided.
-   Changing it could keep the current application (now of the wrong type), remove it, or require the
-   admin to pick a new one in the same action. It changes the migration (whether
-   `organizations.app_type_id` needs a transition audit) and the admin screen.
+Each question below is stated with what it would change, so nobody has to guess whether it was decided.
+
+1. **May an organisation change its type, and what happens to its applications?** Half answered, and
+   the half that is open is deliberate. The owner ruled on 18 December 2026: setting a type on an
+   organisation that carries **no** application assignment works normally, and setting one on an
+   organisation that **already** carries an application is **refused** with an explicit "the rule for
+   this case is not defined yet" - not ignored, not half-applied. The refusal is the signal that the
+   rule is needed. What is still open is the rule itself: keep the current application (now of the
+   wrong type), remove it, or require a new pick in the same action, and whether the transition needs
+   its own audit row.
 2. **Is the type a hard constraint or a filter with an override?** The model says the admin is
    offered only applications of the organisation's type. Whether the API refuses another type's
    application outright, or allows it behind a permission, is not decided. It changes the service
