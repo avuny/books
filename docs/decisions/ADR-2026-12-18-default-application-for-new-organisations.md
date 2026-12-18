@@ -53,8 +53,28 @@ A new organisation starts on **General Business**, by default, with nothing conf
   [DECISIONS-OPEN.md](../modules/business-applications/DECISIONS-OPEN.md), and it still needs the
   platform admin API deployed and an explicit production go.
 
+## The model this sits in
+
+The owner's structure, as he settled it on 18 December 2026: an **app type** is the category (ERP,
+GYM, Dental); a **business application** sits inside a type, holds modes, sections and widgets, and
+is the versioned, assignable thing an organisation is given; a **mode** lists the modules it surfaces
+and never grants them. So the schema is type -> applications -> modes.
+
+Two consequences: the type constrains which applications an organisation may be given, so the admin
+offers only applications of that organisation's type; and the type grants nothing - the plan grants
+modules and the application only decides what appears.
+
 ## Record
 
-Decided by the owner on 18 December 2026 and relayed to the merge-queue runner at 20:56 EET:
-General Business is the default for a new organisation. The wording above is the implementation
-record; the owner posts his own decisions through avuny.
+Decided by the owner on 18 December 2026. The sequence is recorded because the argument is part of
+the decision:
+
+1. **20:56 EET** - he confirmed General Business as the default for a new organisation.
+2. **20:58 EET** - asked how app types and business applications relate, he was given the two-layer
+   answer: a type holds applications, an application holds modes.
+3. **21:12 EET** - he objected that the middle layer is redundant, and the lane was frozen while the
+   model was briefly rewritten as type -> modes -> modules.
+4. **21:13 EET** - he confirmed the two-layer model stands. The middle layer stays, and this record
+   is the one that governs the build.
+
+The wording here is the implementation record; the owner posts his own decisions through avuny.

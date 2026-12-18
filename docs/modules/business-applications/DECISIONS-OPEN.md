@@ -13,7 +13,7 @@ The owner settled BA-D1 to BA-D11 on 2026-12-05 (see [the ADR](../../decisions/A
 
 | ID | Decision | Record |
 |---|---|---|
-| BA-D12 | A new organisation starts on General Business with nothing configured: the shipped default names the application by its stable key, a saved default mode still wins, the assignment grants nothing, and assigning twice writes one row | Owner decision 2026-12-18, relayed 20:56 EET; [ADR-2026-12-18](../decisions/ADR-2026-12-18-default-application-for-new-organisations.md); #1785 |
+| BA-D12 | An app type holds applications and an application holds the modes (the middle layer stays); a new organisation starts on General Business, the ERP application, when nothing is configured: the shipped default names it by its stable key, a saved default mode still wins, the assignment grants nothing, and assigning twice writes one row | Owner decisions 2026-12-18, relayed 20:56 and 21:13 EET after his objection at 21:12; [ADR-2026-12-18](../decisions/ADR-2026-12-18-default-application-for-new-organisations.md); #1772, #1785 |
 
 ## Rules for closing an item
 
