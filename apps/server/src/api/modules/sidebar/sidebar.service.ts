@@ -188,14 +188,15 @@ export function createSidebarService({
         // missing), so it follows the locked rule instead of vanishing (#1392: a member holding
         // only read:hr-goal/read:hr-review lost the whole HR section while the pages rendered).
         // A missing state is no answer at all — a snapshot stored before the module existed —
-        // and `winding_down` is still live, so both fall back to permission-only, like no gate.
+        // so it falls back to permission-only, like no gate. `off` and `winding_down` (switched
+        // off after being live) stay hidden: the module gate refuses those routes.
         if (state === "locked" || state === "blocked_by_dependency") {
           if (!PRODUCT_MODULES[option.product].showLocked) return
           locked = {
             module: option.product,
             plan: planIncluding(option.product),
           }
-        } else if (state === "off") {
+        } else if (state === "off" || state === "winding_down") {
           return
         }
       }
