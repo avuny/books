@@ -2,11 +2,27 @@
 
 | | |
 |---|---|
-| Status | Canonical model statement. No question is open: the last one, the Free plan, was settled on 8 December. Nothing here is an implementation order |
+| Status | Canonical model statement. No question is open: the last one, the Free plan, was settled on 8 December. Nothing here is an implementation order. It now carries the middle layer (18 December 2026) and supersedes the type-and-modes-only description this page used to give |
 | Owner statement | WhatsApp, 2026-12-08 13:19 EET, his verified message |
 | Agrees with | [Business Applications ADR](../decisions/ADR-2026-12-05-business-applications.md), [product suites are independent from sidebar sections](../decisions/ADR-2026-12-06-product-suites-vs-sidebar-sections.md), [modular multi-industry platform](../modules/MODULAR-MULTI-INDUSTRY-PLATFORM.md), [plan module](../modules/plan/SPEC.md) |
 
 **Read this before you change anything that decides which modules an organization can use, what its navigation shows, or what its plan allows.** It does not replace the specifications it links; where they disagree with this page, this page carries the owner's own words and they are the detail. It changes no seeded catalog, no admin configuration and no published version.
+
+## 0. The three layers, and what this page supersedes
+
+The owner settled the full structure on 18 December 2026. There are three layers, not two:
+
+| Layer | What it is | What it decides | Where it is recorded |
+|---|---|---|---|
+| **App type** | The category an organisation is in: ERP, GYM, Dental | Which market a tenant belongs to, and therefore which applications it may be given. Grants nothing | Nothing yet: no table, no contract, no screen. #1772 builds it |
+| **Business application** | The versioned thing inside a type that holds modes, sections and widgets, and that an organisation is assigned: General Business inside ERP | What appears. Grants nothing | **Built and in production**: `business_applications`, its versions, modes, sections and module/widget assignments, and the organisation assignment rows |
+| **Mode** | A named workspace of an application, listing the modules it surfaces | Which navigation shows, never what is entitled | Built: `business_application_modes` and the per-version mode rows |
+
+**This page supersedes the type-and-modes-only description it used to give.** Read the middle layer as
+settled, not as a proposal: it is the layer that already exists in the schema and in production, and
+the work #1772 adds is the type above it. The use cases that make each boundary checkable - what the
+admin does, what the customer sees, and what must not happen - are in
+[APP-TYPES-USE-CASES](./APP-TYPES-USE-CASES.md) (#1801); they are not repeated here.
 
 ## 1. The owner's statement, 8 December 2026
 
