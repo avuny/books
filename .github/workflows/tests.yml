@@ -201,6 +201,23 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
 
+      # Lint, report-only (#1462). Fourteen packages declare a lint script and a root `turbo lint`
+      # has existed for as long as the repo has, and until now no workflow ran any of them: lint
+      # was a check this repo described and never executed. It is not a gate yet on purpose.
+      # `@avuny/books-web` reports 122 rule hits across 85 files, and a red step inside a required
+      # job blocks every merge, so wiring it in as a gate first would turn every open head red for
+      # problems that predate the job. This reports the count, annotates a warning per package
+      # with findings, writes the table to the run summary, and never fails the job. When the
+      # count reaches zero the step loses `continue-on-error` and lint becomes a gate.
+      #
+      # It sits in this job rather than a new one because it needs nothing the unit job does not
+      # already have: dependencies are installed three steps above, and none of the eslint configs
+      # use type-aware rules, so it needs no build and no generated API client. A job of its own
+      # would take a runner slot on every head to do work that costs a couple of minutes here.
+      - name: Lint (report-only, #1462)
+        continue-on-error: true
+        run: node ./scripts/lint-report.mjs
+
       # Error-map parity (#1285). Every `<module>.error-map.ts` declares
       # `satisfies Record<XErrorCode | "EXTRA", ...>`, which the compiler only checks once a full
       # `tsc` reaches that file, minutes into the matrix. This compares the same two sets from
