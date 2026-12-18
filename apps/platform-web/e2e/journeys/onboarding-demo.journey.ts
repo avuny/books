@@ -166,10 +166,34 @@ const createOrganizationThroughTheApp = async (
   await page.locator('input[name="confirmPassword"]').fill(password)
   await page.locator('form button[type="submit"]').first().click()
 
+  // Sign-up creates the account. The organization is created on its own screen, which is what the
+  // story means by "create an organization from the customer app" - waiting here for a workspace
+  // URL was the fourth run's failure, because the app lands on the organization dashboard.
+  await page.waitForURL((url) => !url.pathname.includes("/auth/"), {
+    timeout: 60_000,
+  })
+
+  await page.goto(`${TENANT_URL}/organization/create`)
+  await expect(page.locator('input[name="name"]')).toBeVisible({
+    timeout: 60_000,
+  })
+  await page.locator('input[name="name"]').fill(`Journey ${suffix} org`)
+  // The code is slugged from the name as it is typed; fill it only if the form has not.
+  const codeField = page.locator('input[name="code"]')
+  if ((await codeField.inputValue()) === "")
+    await codeField.fill(`journey-${suffix}-${Date.now().toString(36)}`)
+  // Country is required, and the field is a Radix combobox (`#countryCode` is its trigger), not a
+  // native select, so the option is clicked rather than chosen by value.
+  await page.locator("#countryCode").click()
+  await page.getByRole("option").first().click()
+  await page.locator('form button[type="submit"]').first().click()
+
   await page.waitForURL(/\/organization\/[0-9a-f-]{36}/, { timeout: 60_000 })
   const orgId = /\/organization\/([0-9a-f-]{36})/.exec(page.url())?.[1]
   if (!orgId)
-    throw new Error(`sign-up did not land on an organization: ${page.url()}`)
+    throw new Error(
+      `creating the organization did not land on one: ${page.url()}`
+    )
   return { orgId, email }
 }
 
