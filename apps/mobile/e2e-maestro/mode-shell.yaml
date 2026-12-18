@@ -22,3 +22,18 @@ appId: com.avuny.books
 # Tablet pass (separate device profile): rail instead of tab bar.
 # - assertVisible:
 #     id: "tablet-rail"
+
+# Offline continuity pass (#623 slice 2) — also disabled, same
+# gate: airplane-mode switch keeps the shell (stale-labelled),
+# reconnect refreshes it and clears the label. Queued-write
+# survival is NOT covered here (needs sync wiring).
+# - setAirplaneMode: true
+# - tapOn:
+#     id: "mode-option-sales"
+# - assertVisible:
+#     id: "mode-shell-stale"
+# - assertVisible:
+#     id: "mode-tab-bar"
+# - setAirplaneMode: false
+# - assertNotVisible:
+#     id: "mode-shell-stale"

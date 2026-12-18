@@ -221,6 +221,12 @@ jobs:
         run: pnpm --filter @avuny/books-server seed:test
 
       - run: pnpm --filter @avuny/platform-web api:generate
+      # The onboarding journey (#1092) drives the customer app too, and that web app imports its
+      # generated client (`@/api`). Without this the tenant server serves fine, the journey
+      # navigates to /auth/sign-up, and vite answers "Failed to resolve import @/api" - which is
+      # exactly how the first run of that journey died: fifteen minutes waiting for a sign-in field
+      # on a page that could not compile.
+      - run: pnpm --filter @avuny/books-web api:generate
 
       - name: Cache Playwright browsers
         id: pw-cache
@@ -305,9 +311,34 @@ jobs:
           fi
 
       - name: Run the publish journey (#1147)
-        run: pnpm --filter @avuny/platform-web exec playwright test -c playwright.journey.config.ts
+        # The cross-app journey needs the customer app started beside the admin, so it runs in its
+        # own step below; this one keeps the environment the single-app journeys were written for.
+        run: pnpm --filter @avuny/platform-web exec playwright test -c playwright.journey.config.ts --grep-invert @tenant
         env:
           JOURNEY_OUT_DIR: journeys/after
+
+      # #1092's onboarding story is the one journey that crosses the two apps: the admin saves the
+      # defaults, then the customer app's sign-up creates the organization that consumes them. Its
+      # own step, with JOURNEY_TENANT=1, so the platform-only journeys above are untouched.
+      - name: Run the SaaS onboarding journey (#1092)
+        if: always()
+        run: pnpm --filter @avuny/platform-web exec playwright test -c playwright.journey.config.ts --grep @tenant
+        env:
+          JOURNEY_OUT_DIR: journeys/after
+          JOURNEY_TENANT: "1"
+
+      # #1092 criterion 6 is the one acceptance criterion with nothing to show on a screen: the
+      # story names it as its own exception and asks for a read of the rows instead. The journey has
+      # just saved the defaults twice, so the rows are read here, next to the record, and uploaded
+      # with it rather than pasted into a comment from a machine nobody can check.
+      - name: Read the platform settings rows the onboarding journey wrote (#1092)
+        if: always()
+        run: |
+          mkdir -p apps/platform-web/journeys/after
+          docker compose -f apps/server/docker-compose.test.yml exec -T postgres \
+            psql -U postgres -d avuny_test -A -F ' | ' \
+            -c "select key, value::text, updated_at from platform_settings order by key;" \
+            | tee apps/platform-web/journeys/after/platform-settings.txt
 
       - name: Upload the journey record
         if: always()

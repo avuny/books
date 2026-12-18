@@ -20,6 +20,7 @@ import {
   fetchModeWorkspace,
   parseModeWorkspace,
   shouldRetryWorkspace,
+  workspaceErrorEvictsCache,
   workspacePath,
 } from './workspace-api';
 
@@ -59,6 +60,13 @@ describe('workspace adapter (#623 slice 1)', () => {
   it('rejects a malformed response instead of rendering it', () => {
     expect(() => parseModeWorkspace({ availableModes: 'nope' })).toThrow();
     expect(() => parseModeWorkspace(null)).toThrow();
+  });
+
+  it('403/404 evict the navigation cache, transients keep it', () => {
+    expect(workspaceErrorEvictsCache(new ApiError('GET', '/x', 403))).toBe(true);
+    expect(workspaceErrorEvictsCache(new ApiError('GET', '/x', 404))).toBe(true);
+    expect(workspaceErrorEvictsCache(new ApiError('GET', '/x', 500))).toBe(false);
+    expect(workspaceErrorEvictsCache(new Error('offline'))).toBe(false);
   });
 
   it('never retries 403/404, retries transients twice', () => {

@@ -1,7 +1,7 @@
 import type { AppModeDef } from "../modes/types.js"
 import { PERMISSION_WILDCARD } from "./constants.js"
 import { MODE_ACTION, MODE_RESOURCE } from "./permission-catalog.js"
-import type { PermissionStatement } from "./rbac.js"
+import type { EffectivePermissions, PermissionStatement } from "./rbac.js"
 
 /**
  * Pure helpers for the role editor's Mode Access section (P2-05/P2-07, SPEC 4.6).
@@ -52,6 +52,65 @@ export function modeAccessState(
 /** True when the state grants the mode (scoped allow or an allowing wildcard). */
 export function grantsMode(state: ModeAccessState): boolean {
   return state === "allow" || state === "wildcard-allow"
+}
+
+/** Where a mode-access answer came from, so a caller can explain it rather than guess. */
+export type ModeAccessSource = "explicit" | "system-role-default" | "none"
+
+export interface ModeAccessDecision {
+  allowed: boolean
+  source: ModeAccessSource
+}
+
+/**
+ * May this member open this mode? (#735 slice 1)
+ *
+ * `modeAccessState` says what the member's own statements say. This adds the one inference slice 1
+ * allows, and nothing else:
+ *
+ *  - a deny, scoped or wildcard, always wins — the same order `evaluate` uses;
+ *  - an explicit allow, scoped or wildcard, is unchanged;
+ *  - when the statements say nothing and the member holds **only global system roles**, a mode that
+ *    the organization's own assigned applications publish is opened by default. That is the gap
+ *    this closes: a system role's statements are code (`system-roles.ts`) and can never name a mode
+ *    that exists only in one organization's catalog, so without this a Viewer in such an
+ *    organization could not reach a mode it was assigned at all.
+ *
+ * The default is deliberately narrow. A member holding any custom role gets nothing inferred,
+ * because their organization chose their statements. And it grants no business permission:
+ * `access:mode` stays navigation-only, so a destination still needs its own resource permission
+ * and its entitlement, and an empty mode opens nothing.
+ */
+export function decideModeAccess(
+  statements: readonly PermissionStatement[],
+  modeId: string,
+  context: { catalogModeIds: readonly string[]; onlySystemRoles: boolean }
+): ModeAccessDecision {
+  const state = modeAccessState(statements, modeId)
+  if (state === "deny" || state === "wildcard-deny")
+    return { allowed: false, source: "explicit" }
+  if (state === "allow" || state === "wildcard-allow")
+    return { allowed: true, source: "explicit" }
+  if (context.onlySystemRoles && context.catalogModeIds.includes(modeId))
+    return { allowed: true, source: "system-role-default" }
+  return { allowed: false, source: "none" }
+}
+
+/**
+ * `decideModeAccess` for a resolved member. Owners stay implicit full access and a stranger stays
+ * refused, exactly as `canAccess` answers for every other key.
+ */
+export function canAccessMode(
+  effective: EffectivePermissions,
+  modeId: string,
+  catalogModeIds: readonly string[]
+): boolean {
+  if (effective.kind === "owner") return true
+  if (effective.kind === "none") return false
+  return decideModeAccess(effective.statements, modeId, {
+    catalogModeIds,
+    onlySystemRoles: effective.onlySystemRoles === true,
+  }).allowed
 }
 
 /**

@@ -1,6 +1,7 @@
 import { getEntitlementSnapshot } from "@avuny/entitlements"
 import {
   canAccess,
+  canAccessMode,
   parsePermissionKey,
   resolveModeWorkspace,
   type ModeWorkspaceResponse,
@@ -42,6 +43,15 @@ export interface WorkspacePermissionSession {
   isManagedMember: boolean
   /** Answer every entry in memory against the one resolve this session opened with. */
   allowed(entries: readonly WorkspacePermissionEntry[]): Map<string, boolean>
+  /**
+   * Mode access for the modes this organization actually offers (#735).
+   *
+   * `allowed` answers `access:mode` from the member's statements alone, which cannot name a mode
+   * that exists only in one organization's catalog. This takes the catalog the caller just
+   * assembled, so a member holding only global system roles opens those modes by default while an
+   * explicit deny still wins. No other permission is affected.
+   */
+  allowedModes(modeIds: readonly string[]): Map<string, boolean>
 }
 
 export interface WorkspacePermissionGate {
@@ -83,6 +93,12 @@ export function createPermissionResolverWorkspaceGate(
             const { action, resource } = parsePermissionKey(key)
             granted.set(entry, canAccess(effective, { action, resource, resourceId }))
           }
+          return granted
+        },
+        allowedModes(modeIds) {
+          const granted = new Map<string, boolean>()
+          for (const modeId of modeIds)
+            granted.set(modeId, canAccessMode(effective, modeId, modeIds))
           return granted
         },
       }
@@ -177,6 +193,18 @@ export function createWorkspaceService(deps: WorkspaceServiceDeps = {}) {
       for (const key of global.permissionKeys) needed.set(key, { entry: key, key })
 
     const granted = session.allowed([...needed.values()])
+
+    // Mode access is decided against this organization's own catalog (#735): a global system
+    // role's statements are code and can never name a mode only this organization's applications
+    // publish, so the session answers those from the catalog it was just given.
+    const catalogModeIds = applications.flatMap((application) =>
+      application.modes.map((mode) => mode.modeId)
+    )
+    if (catalogModeIds.length > 0) {
+      const modeGrants = session.allowedModes(catalogModeIds)
+      for (const modeId of catalogModeIds)
+        granted.set(MODE_ACCESS_PREFIX + modeId, modeGrants.get(modeId) ?? false)
+    }
 
     const response = resolveModeWorkspace({
       orgId,

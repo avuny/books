@@ -273,6 +273,29 @@ test("capture the back office", async () => {
 
     const screens = [
       ...SCREENS,
+      // The Admins list and its invite dialog (#1439). The role picker only exists once the dialog
+      // is open, and its name/description alignment is the state a UI change there is about, so
+      // the run opens it and waits for the seeded roles themselves: a dialog photographed before
+      // the roles arrive would show an empty picker and prove nothing about the labels.
+      { slug: "admins", path: "/admins", ready: waitForTableRow },
+      {
+        slug: "admins-invite",
+        path: "/admins",
+        ready: waitForTableRow,
+        action: async (target: Page) => {
+          await target
+            .getByRole("button", { name: "Invite admin", exact: true })
+            .click({ timeout: READY_TIMEOUT_MS })
+          const dialog = target.getByRole("dialog")
+          await dialog
+            .getByText("Invite an admin", { exact: true })
+            .waitFor({ state: "visible", timeout: READY_TIMEOUT_MS })
+          await dialog
+            .locator('label[for^="role-"]')
+            .first()
+            .waitFor({ state: "visible", timeout: READY_TIMEOUT_MS })
+        },
+      },
       {
         slug: "business-application-editor",
         path: `/business-applications/${seededApplicationId}`,
