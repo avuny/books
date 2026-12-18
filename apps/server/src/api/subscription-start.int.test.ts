@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest"
-import { eq, sql } from "drizzle-orm"
+import { and, eq, sql } from "drizzle-orm"
 import { PRODUCT_MODULES, PRODUCT_MODULE_KEYS } from "@avuny/contracts/modules"
 import {
   createDraft,
@@ -97,6 +97,18 @@ describe("subscription start for an organisation with none (real database)", () 
       .update(organizations)
       .set({ trialUsedAt: null })
       .where(eq(organizations.id, id))
+    // Creation also logged the recompute its subscription caused. The suite asserts what a start
+    // writes, so the creation-time row has to go with the subscription it belongs to, or a test
+    // that expects "no subscription_created row yet" reads the creation's own row (#1179).
+    await db
+      .delete(organizationActivityLogs)
+      .where(
+        and(
+          eq(organizationActivityLogs.orgId, id),
+          eq(organizationActivityLogs.action, "entitlement.recomputed"),
+          sql`${organizationActivityLogs.metadata}->>'cause' = 'subscription_created'`
+        )
+      )
     return id
   }
 
@@ -202,7 +214,7 @@ describe("subscription start for an organisation with none (real database)", () 
       "no subscription row means no modules (#1736)"
     ).toBe(false)
     expect(
-      (await port.isModuleEffective(other, "purchasing")).effective
+      (await port.isModuleEffective(other, "hr_core")).effective
     ).toBe(false)
 
     expect(
@@ -217,10 +229,14 @@ describe("subscription start for an organisation with none (real database)", () 
       (await port.isModuleEffective(other, "inventory")).effective,
       "the plan grants inventory"
     ).toBe(true)
+    // A module the plan does not grant stays off: the flip is proven by the plan's modules coming
+    // on, not by everything coming on. (`purchasing` is deliberately not the second probe: it is in
+    // the plan, but this fixture's organisation has its module switch off, so it would fail for a
+    // reason that has nothing to do with the subscription.)
     expect(
-      (await port.isModuleEffective(other, "purchasing")).effective,
-      "the plan grants purchasing"
-    ).toBe(true)
+      (await port.isModuleEffective(other, "hr_core")).effective,
+      "the plan does not grant HR"
+    ).toBe(false)
   })
 
   it("rejects an unpublished or unknown plan", async () => {
