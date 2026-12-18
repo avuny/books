@@ -34,6 +34,11 @@ export const runLeaveAccrualRoute = ({ service, requireAuth }: RouteDeps) => {
     operationId: "runLeaveAccrual",
     tags: ["leave"],
     summary: "Run the idempotent leave accrual job for a period (R6)",
+    // v1 creates no accrual rows (no monthly rate source exists), so the
+    // response's `reasons` tally is the point of the call: it reports why
+    // each employee produced no row instead of a bare skip count (#1571).
+    description:
+      "Validates the period, matches the in-force policies per employee and reports, per employee, why no accrual row was created. v1 creates no rows: no monthly accrual rate exists yet.",
     middleware: [requireAuth] as const,
     request: {
       params: z.object({ orgId: z.string().uuid() }),

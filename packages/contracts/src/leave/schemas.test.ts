@@ -493,8 +493,27 @@ describe("leave schemas", () => {
         processed: 3,
         created: 2,
         skipped: 1,
+        reasons: [],
       }).created,
     ).toBe(2)
+    // #1571: the run must be able to say why it credited nothing.
+    const explained = RunLeaveAccrualResponseSchema.parse({
+      period: "2026-02",
+      processed: 3,
+      created: 0,
+      skipped: 3,
+      reasons: [{ reason: "NO_ACCRUAL_RATE_CONFIGURED", count: 3 }],
+    })
+    expect(explained.reasons[0]?.reason).toBe("NO_ACCRUAL_RATE_CONFIGURED")
+    expect(
+      RunLeaveAccrualResponseSchema.safeParse({
+        period: "2026-02",
+        processed: 1,
+        created: 0,
+        skipped: 1,
+        reasons: [{ reason: "SOMETHING_ELSE", count: 1 }],
+      }).success,
+    ).toBe(false)
   })
 
   it("balance list query requires an employee and accepts a type filter", () => {

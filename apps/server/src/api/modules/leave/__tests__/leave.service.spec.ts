@@ -537,6 +537,12 @@ describe("leave service", () => {
     expect(first.data.processed).toBe(2)
     expect(first.data.created).toBe(0)
     expect(first.data.skipped).toBe(2)
+    // #1571: the run says why it credited nothing instead of returning a
+    // bare skip count. Both employees match the policy and neither has a
+    // row yet, so both are the v1 no-rate scaffold.
+    expect(first.data.reasons).toEqual([
+      { reason: "NO_ACCRUAL_RATE_CONFIGURED", count: 2 },
+    ])
 
     const second = await t.service.runLeaveAccrual(ACTOR, ORG, {
       period: "2026-01",
@@ -565,6 +571,63 @@ describe("leave service", () => {
     expect(
       [...t.repository.ledger.values()].filter((r) => r.kind === "ACCRUAL")
     ).toHaveLength(1)
+    // #1571: "already accrued" and "no rate exists" are different facts
+    // and a re-run must not report them as the same silent skip.
+    expect(run.data.reasons).toEqual([
+      { reason: "ALREADY_ACCRUED", count: 1 },
+      { reason: "NO_ACCRUAL_RATE_CONFIGURED", count: 1 },
+    ])
+  })
+
+  it("#1571: an employee with no applicable policy is reported, not counted as a clean run", async () => {
+    const t = setup({ policies: [] })
+    const run = await t.service.runLeaveAccrual(ACTOR, ORG, {
+      period: "2026-01",
+      limit: 100,
+    })
+    expect(run.success).toBe(true)
+    if (!run.success) throw new Error("accrual failed")
+    expect(run.data.processed).toBe(2)
+    expect(run.data.created).toBe(0)
+    expect(run.data.skipped).toBe(2)
+    expect(run.data.reasons).toEqual([
+      { reason: "NO_MATCHING_POLICY", count: 2 },
+    ])
+  })
+
+  it("#1571: a grade-scoped policy is reported as unsupported scope, not as a clean run", async () => {
+    const t = setup({
+      policies: [makeLeavePolicyRow({ gradeId: "grade-1" })],
+    })
+    const run = await t.service.runLeaveAccrual(ACTOR, ORG, {
+      period: "2026-01",
+      limit: 100,
+    })
+    expect(run.success).toBe(true)
+    if (!run.success) throw new Error("accrual failed")
+    expect(run.data.created).toBe(0)
+    expect(run.data.reasons).toEqual([
+      { reason: "POLICY_SCOPE_UNSUPPORTED", count: 2 },
+    ])
+  })
+
+  it("#1571: an employee id that no longer resolves is reported, and skipped never exceeds processed", async () => {
+    const t = setup()
+    const run = await t.service.runLeaveAccrual(ACTOR, ORG, {
+      period: "2026-01",
+      employeeIds: ["employee-1", "ghost-employee"],
+      limit: 100,
+    })
+    expect(run.success).toBe(true)
+    if (!run.success) throw new Error("accrual failed")
+    expect(run.data.processed).toBe(2)
+    expect(run.data.created).toBe(0)
+    expect(run.data.skipped).toBe(2)
+    expect(run.data.skipped).toBeLessThanOrEqual(run.data.processed)
+    expect(run.data.reasons).toEqual([
+      { reason: "EMPLOYEE_NOT_FOUND", count: 1 },
+      { reason: "NO_ACCRUAL_RATE_CONFIGURED", count: 1 },
+    ])
   })
 
   it("R6: refuses a malformed accrual period (422)", async () => {
