@@ -130,7 +130,7 @@ const createOrganizationThroughTheApp = async (
   await expect(
     page.locator('input[name="identifier"]'),
     "the customer app's sign-up screen did not render - check that @avuny/books-web api:generate ran in this job"
-  ).toBeVisible({ timeout: 60_000 })
+  ).toBeVisible({ timeout: 120_000 })
   await page.locator('input[name="identifier"]').fill(email)
   // Watch the request the screen actually makes. The second attempt at this step waited twenty
   // seconds for an OTP that never arrived and could say nothing about why; a failed send and a
@@ -283,6 +283,13 @@ test("an admin sets the defaults and the next organizations land on them (@tenan
   page,
 }) => {
   await mkdir(OUT, { recursive: true })
+
+  // Warm the customer app's dev server while the admin steps run. Vite optimizes dependencies on
+  // the first request, and a cold first load of the sign-up screen outlasted the wait that follows
+  // it - the tenth run failed on a page that was still compiling. This is a warm-up, not a check:
+  // the real one happens on the screen itself.
+  await page.request.get(`${TENANT_URL}/auth/sign-up`).catch(() => undefined)
+
   await signInAsAdmin(page)
 
   // Criterion 1 and 2: one screen, the values, and they can be changed and saved.
