@@ -16,6 +16,7 @@
     "POS_SALE_TAX_NOT_CONFIGURED": "Tax is not configured for quick sales yet. Sell without a tax rate.",
     "SALES_ORDER_INSUFFICIENT_STOCK": "Not enough stock to complete the sale",
     "POS_SALE_NOT_CANCELLABLE": "This sale cannot be cancelled from the register.",
+    "POS_SALE_ALREADY_CANCELLED": "This sale was cancelled, so it cannot be continued. Start a new sale.",
     "POS_SALE_CANCEL_REVERSAL_FAILED": "The sale could not be reversed, so it was left as it was. Try again."
   },
   "ui": {

@@ -131,7 +131,13 @@ export function requiredChecks() {
       }
       // Jobs the docs tier can legitimately skip. Their absence is only acceptable when the diff
       // is documentation, which the gate decides from the pull request's own file list.
-      const tierGated = job.id !== TIER_JOB && /needs:\s*changes\b/.test(job.body.join('\n'))
+      //
+      // `changes` may be the only dependency or the first of several (`needs: [changes, ...]`, which
+      // is how a job waits for the test images as well as for the tier, #1751). Either form is a
+      // tier dependency; reading only the scalar form silently turned every database job into an
+      // always-required one, which is the drift this file exists to catch.
+      const tierGated =
+        job.id !== TIER_JOB && /needs:\s*(\[[^\]]*\bchanges\b|changes\b)/.test(job.body.join('\n'))
       // `template` is the raw `name:` as written, matrix expressions and all. A skipped job never
       // expands its matrix, so GitHub publishes ONE check under the template name - and on a docs
       // tier every matrix job in this file is skipped. The gate matches a required name exactly, so
