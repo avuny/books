@@ -142,6 +142,23 @@ export async function isModuleEnabled(
   }
 }
 
+/**
+ * The refusal is logged once per refusal with the organisation in it (#1736). An organisation can
+ * only be refused every module when its snapshot resolved with no plan at all, and that is the
+ * state a creation path that failed to attach a subscription produces. Without this line the first
+ * time it bites a real organisation, nobody can say which one it bit; with it, the count that
+ * #1780's script takes afterwards has something to be checked against.
+ */
+export function logModuleRefusal(orgId: string, moduleKeys: readonly string[]): void {
+  console.warn(
+    JSON.stringify({
+      event: "entitlement.module_refused",
+      orgId,
+      moduleKeys,
+    })
+  )
+}
+
 /** The one 403 body for a disabled module, so the gate and the services cannot drift. */
 export function moduleNotEnabled(c: {
   json: (body: unknown, status: 403) => Response
@@ -178,6 +195,7 @@ export function createModuleGate(
     for (const key of modules) {
       if (await isModuleEnabled(orgId, key, port)) return next()
     }
+    logModuleRefusal(orgId, modules)
     return moduleNotEnabled(c)
   }
 }
