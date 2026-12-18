@@ -10,5 +10,8 @@
   "switcherAria": "App mode: {mode}. Switch mode",
   "locked": "Locked",
   "lockedPlan": "Included in {plan}",
-  "widgetsEmpty": "No widgets are available in this mode yet."
+  "widgetsEmpty": "No widgets are available in this mode yet.",
+  "more": "More",
+  "overview": "Overview",
+  "settings": "Settings"
 }

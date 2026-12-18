@@ -1,0 +1,24 @@
+# App Mode shell flow (#623 slice 1) — DISABLED.
+#
+# Does not run until the preview-session hook (#788) lands and a
+# destination passes both slice-0 gates; on dev today the shell is
+# inert by truth (no session, no mobile-ready destination), so
+# every selector below is absent and this flow would fail on the
+# auth/readiness gate, not on a flow bug. Authored now against the
+# pinned testIDs so enabling is a flip, not a build. Run only
+# behind PREVIEW_CAPTURES_ENABLED, like preview-captures.yaml.
+appId: com.avuny.books
+---
+- assertVisible:
+    id: "mode-selector"
+- tapOn:
+    id: "mode-option-inventory"
+- assertVisible:
+    id: "mode-tab-bar"
+- tapOn:
+    id: "mode-tab-more"
+- assertVisible:
+    id: "more-screen"
+# Tablet pass (separate device profile): rail instead of tab bar.
+# - assertVisible:
+#     id: "tablet-rail"
