@@ -79,116 +79,100 @@ export function SyncStatusView({
   const synced = pendingCount === 0 && failedCount === 0;
 
   return (
-    <View className="rounded-2xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-neutral-900">
-      <Text className="text-base font-semibold text-neutral-900 dark:text-neutral-100">
-        {t('status.title', 'Sync status')}
+    <View className="rounded-2xl border border-border bg-card p-4">
+      <Text className="text-base font-semibold text-foreground">
+        {t('status.title')}
       </Text>
 
       {synced ? (
-        <Text className="mt-1 text-sm text-neutral-600 dark:text-neutral-400">
-          {t('status.synced', 'Synced')}
+        <Text className="mt-1 text-sm text-muted-foreground">
+          {t('status.synced')}
           {lastSyncedAt
-            ? ` — ${t('status.lastSynced', 'last synced {{time}}', { time: lastSyncedAt })}`
+            ? ` — ${t('status.lastSynced').replace('{time}', lastSyncedAt)}`
             : ''}
         </Text>
       ) : (
-        <Text className="mt-1 text-sm text-neutral-600 dark:text-neutral-400">
+        <Text className="mt-1 text-sm text-muted-foreground">
           {pendingCount > 0
-            ? t('status.pendingSync', '{{count}} change(s) waiting to sync', {
-                count: pendingCount,
-              })
+            ? t('status.pendingSync').replace('{count}', String(pendingCount))
             : null}
           {pendingPaymentCount > 0
-            ? ` — ${t('status.pendingPayment', '{{count}} pending payment(s) — not paid yet', { count: pendingPaymentCount })}`
+            ? ` — ${t('status.pendingPayment').replace('{count}', String(pendingPaymentCount))}`
             : null}
           {lastSyncedAt
-            ? ` — ${t('status.lastSynced', 'last synced {{time}}', { time: lastSyncedAt })}`
+            ? ` — ${t('status.lastSynced').replace('{time}', lastSyncedAt)}`
             : ''}
         </Text>
       )}
 
       {promotedCount > 0 ? (
-        <Text className="mt-1 text-sm text-green-700 dark:text-green-400">
-          {t('status.promoted', '{{count}} capture(s) posted', { count: promotedCount })}
+        <Text className="mt-1 text-sm text-success">
+          {t('status.promoted').replace('{count}', String(promotedCount))}
         </Text>
       ) : null}
 
       {promotingCount > 0 ? (
-        <Text className="mt-1 text-sm text-neutral-600 dark:text-neutral-400">
-          {t('status.promoting', '{{count}} capture(s) posting…', { count: promotingCount })}
+        <Text className="mt-1 text-sm text-muted-foreground">
+          {t('status.promoting').replace('{count}', String(promotingCount))}
         </Text>
       ) : null}
 
       {stalePromotingCount > 0 ? (
         <View className="mt-2">
-          <Text className="text-sm font-medium text-amber-600 dark:text-amber-400">
-            {t(
-              'status.stalePromoting',
-              '{{count}} promotion(s) stuck — the posting device stopped mid-way',
-              { count: stalePromotingCount },
-            )}
+          <Text className="text-sm font-medium text-warning">
+            {t('status.stalePromoting').replace('{count}', String(stalePromotingCount))}
           </Text>
           {onRecoverStale ? (
             <Text
-              className="mt-1 text-sm font-medium text-blue-600 dark:text-blue-400"
+              className="mt-1 text-sm font-medium text-info"
               onPress={onRecoverStale}
             >
-              {t('status.recoverStale', 'Recover stuck promotion(s)')}
+              {t('status.recoverStale')}
             </Text>
           ) : null}
         </View>
       ) : null}
 
       {unconfirmedAttachmentCount > 0 ? (
-        <Text className="mt-1 text-sm text-amber-600 dark:text-amber-400">
-          {t(
-            'status.unconfirmedAttachments',
-            '{{count}} upload(s) not confirmed — not linked to any document yet',
-            { count: unconfirmedAttachmentCount },
-          )}
+        <Text className="mt-1 text-sm text-warning">
+          {t('status.unconfirmedAttachments').replace('{count}', String(unconfirmedAttachmentCount))}
         </Text>
       ) : null}
 
       {lastReconciliationAt ? (
-        <Text className="mt-1 text-sm text-neutral-600 dark:text-neutral-400">
-          {t('status.lastReconciliation', 'Last drift check {{time}}', { time: lastReconciliationAt })}
+        <Text className="mt-1 text-sm text-muted-foreground">
+          {t('status.lastReconciliation').replace('{time}', lastReconciliationAt)}
         </Text>
       ) : null}
 
       {auditChainOk === false ? (
-        <Text className="mt-1 text-sm font-medium text-red-600 dark:text-red-400">
-          {t('status.auditChainBroken', 'Audit log check failed — needs attention')}
+        <Text className="mt-1 text-sm font-medium text-destructive">
+          {t('status.auditChainBroken')}
         </Text>
       ) : null}
 
       {failedPromotionCount > 0 ? (
-        <Text className="mt-1 text-sm text-red-600 dark:text-red-400">
-          {t(
-            'status.promotionFailed',
-            '{{count}} promotion(s) failed — not posted, see reason',
-            { count: failedPromotionCount },
-          )}
+        <Text className="mt-1 text-sm text-destructive">
+          {t('status.promotionFailed').replace('{count}', String(failedPromotionCount))}
         </Text>
       ) : null}
 
       {failedCount > 0 ? (
         <View className="mt-2">
-          <Text className="text-sm font-medium text-red-600 dark:text-red-400">
-            {t('status.failed', '{{count}} failed — needs attention', {
-              count: failedCount,
-            })}
+          <Text className="text-sm font-medium text-destructive">
+            {t('status.failed').replace('{count}', String(failedCount))}
           </Text>
           {lastFailureReason ? (
-            <Text className="mt-1 text-sm text-neutral-600 dark:text-neutral-400">
+            <Text className="mt-1 text-sm text-muted-foreground">
               {lastFailureReason}
             </Text>
           ) : null}
           {onRetry ? (
             <Text
-              className="mt-2 text-sm font-medium text-blue-600 dark:text-blue-400"
+              className="mt-2 text-sm font-medium text-info"
               onPress={onRetry}
             >
-              {t('status.retry', 'Retry failed sync')}
+              {t('status.retry')}
             </Text>
           ) : null}
         </View>
@@ -196,10 +180,10 @@ export function SyncStatusView({
 
       {pendingCount > 0 && onPromote ? (
         <Text
-          className="mt-2 text-sm font-medium text-blue-600 dark:text-blue-400"
+          className="mt-2 text-sm font-medium text-info"
           onPress={onPromote}
         >
-          {t('status.promote', 'Post pending captures now')}
+          {t('status.promote')}
         </Text>
       ) : null}
     </View>

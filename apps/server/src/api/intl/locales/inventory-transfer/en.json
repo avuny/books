@@ -37,7 +37,8 @@
     "INVENTORY_TRANSFER_CANNOT_REVERSE": "This transfer step cannot be reversed",
     "INVENTORY_TRANSFER_HAS_EVENTS": "The transfer already has receipts, returns or losses",
     "INVENTORY_TRANSFER_POSTING_FAILED": "Stock could not be posted for this transfer",
-    "INVENTORY_TRANSFER_NUMBER_TAKEN": "An inventory transfer with this number already exists"
+    "INVENTORY_TRANSFER_NUMBER_TAKEN": "An inventory transfer with this number already exists",
+    "INVENTORY_TRANSFER_FORBIDDEN": "You do not have permission to create inventory transfers."
   },
   "labels": {
     "status": {

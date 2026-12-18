@@ -86,12 +86,12 @@
     "description": "Create a purchase order to order stock from a supplier."
   },
   "pagination": {
-    "nav": "Purchase orders pagination",
-    "previous": "Previous",
-    "next": "Next",
-    "rowsPerPage": "Rows per page",
     "showing": "Showing {from} to {to} of {total} purchase orders",
     "pageOf": "Page {page} of {pageCount}",
+    "previous": "Previous",
+    "next": "Next",
+    "nav": "Purchase orders pagination",
+    "rowsPerPage": "Rows per page",
     "goTo": "Go to page {page}"
   },
   "actions": {

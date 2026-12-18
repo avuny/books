@@ -62,7 +62,8 @@
       "income": "Income",
       "expenses": "Expenses",
       "sales": "Sales",
-      "purchases": "Purchases"
+      "purchases": "Purchases",
+      "inventory": "Inventory"
     },
     "buckets": {
       "CURRENT": "Not due",
@@ -106,6 +107,10 @@
     "colType": "Type",
     "colDate": "Date",
     "colParty": "Customer",
-    "colAmount": "Amount"
+    "colAmount": "Amount",
+    "widgets": {
+      "recent_activity": "Recent activity",
+      "attention": "Needs attention"
+    }
   }
 }

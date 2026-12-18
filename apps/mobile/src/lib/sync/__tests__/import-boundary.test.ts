@@ -11,7 +11,8 @@ import { describe, expect, it } from 'vitest';
  * Implemented with import.meta.glob(?raw) so the test reads file
  * contents without node:fs (no @types/node in this app).
  */
-// @ts-expect-error — import.meta.glob has no types in this app (vite/client is not resolvable from tsconfig); vitest provides it at runtime.
+// import.meta.glob is typed by the global ImportMeta augmentation in
+// src/i18n/__tests__/keys-resolve.test.ts; vitest provides it at runtime.
 const SOURCES = import.meta.glob('../../../**/*.ts', {
   query: '?raw',
   import: 'default',

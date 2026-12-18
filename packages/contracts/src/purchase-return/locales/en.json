@@ -59,6 +59,11 @@
     "invalidQty": "Enter a quantity greater than zero.",
     "nothingToReturn": "Enter a quantity on at least one line.",
     "reasonRequired": "Enter a reason.",
-    "costNote": "Quantities in the lines are in the receipt unit. Returning billed goods leaves a pending supplier credit until the credit note is posted."
+    "costNote": "Quantities in the lines are in the receipt unit. Returning billed goods leaves a pending supplier credit until the credit note is posted.",
+    "titleNoNumber": "Returns",
+    "back": "Back",
+    "receipt": "Receipt",
+    "notes": "Notes",
+    "lines": "Lines"
   }
 }

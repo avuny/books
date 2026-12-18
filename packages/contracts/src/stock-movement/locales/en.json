@@ -32,7 +32,8 @@
     "quantity": "Quantity",
     "runningBalance": "Running Balance",
     "empty": "No stock movements recorded.",
-    "emptyFiltered": "No stock movements match the selected filters."
+    "emptyFiltered": "No stock movements match the selected filters.",
+    "reversal": "Reversal"
   },
   "types": {
     "opening": "Opening Stock",

@@ -77,63 +77,61 @@ export function ConflictView({ conflict, orgId, onResolved }: ConflictViewProps)
   };
 
   return (
-    <View className="rounded-2xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-neutral-900">
-      <Text className="text-base font-semibold text-neutral-900 dark:text-neutral-100">
-        {t('conflict.title', 'Sync conflict — {{entity}}', { entity: conflict.entity })}
+    <View className="rounded-2xl border border-border bg-card p-4">
+      <Text className="text-base font-semibold text-foreground">
+        {t('conflict.title').replace('{entity}', conflict.entity)}
       </Text>
-      <Text className="mt-1 text-sm text-neutral-600 dark:text-neutral-400">
+      <Text className="mt-1 text-sm text-muted-foreground">
         {conflict.reason}
       </Text>
-      <Text className="mt-2 text-sm text-neutral-600 dark:text-neutral-400">
-        {t(
-          'conflict.versions',
-          'Your version {{base}} — server version {{server}}',
-          { base: conflict.baseVersion ?? 0, server: conflict.serverVersion },
-        )}
+      <Text className="mt-2 text-sm text-muted-foreground">
+        {t('conflict.versions')
+          .replace('{base}', String(conflict.baseVersion ?? 0))
+          .replace('{server}', String(conflict.serverVersion))}
       </Text>
 
       {resolvedAs === 'duplicate' ? (
-        <Text className="mt-2 text-sm font-medium text-green-700 dark:text-green-400">
-          {t('conflict.alreadyResolved', 'Already resolved on the server — nothing more to do')}
+        <Text className="mt-2 text-sm font-medium text-success">
+          {t('conflict.alreadyResolved')}
         </Text>
       ) : null}
 
       {conflict.changedFields.length > 0 ? (
         <View className="mt-2">
-          <Text className="text-sm font-medium text-neutral-900 dark:text-neutral-100">
-            {t('conflict.changedFields', 'Changed fields — pick yours or the server’s per field')}
+          <Text className="text-sm font-medium text-foreground">
+            {t('conflict.changedFields')}
           </Text>
           {conflict.changedFields.map((field) => (
             <View key={field} className="mt-2">
-              <Text className="text-sm font-medium text-neutral-900 dark:text-neutral-100">
+              <Text className="text-sm font-medium text-foreground">
                 {field}
               </Text>
-              <Text className="mt-1 text-sm text-neutral-600 dark:text-neutral-400">
-                {t('conflict.mine', 'Yours')}: {JSON.stringify(conflict.clientPatch?.[field] ?? null)}
+              <Text className="mt-1 text-sm text-muted-foreground">
+                {t('conflict.mine')}: {JSON.stringify(conflict.clientPatch?.[field] ?? null)}
               </Text>
-              <Text className="text-sm text-neutral-600 dark:text-neutral-400">
-                {t('conflict.server', 'Server')}: {JSON.stringify(conflict.serverData[field] ?? null)}
+              <Text className="text-sm text-muted-foreground">
+                {t('conflict.server')}: {JSON.stringify(conflict.serverData[field] ?? null)}
               </Text>
               <View className="mt-1 flex-row">
                 <Text
                   className={
                     pickFor(field) === 'mine'
-                      ? 'text-sm font-medium text-blue-600 dark:text-blue-400'
-                      : 'text-sm text-neutral-500 dark:text-neutral-400'
+                      ? 'text-sm font-medium text-info'
+                      : 'text-sm text-muted-foreground'
                   }
                   onPress={() => setPicks((p) => ({ ...p, [field]: 'mine' }))}
                 >
-                  {t('conflict.keepMineField', 'Keep mine')}
+                  {t('conflict.keepMineField')}
                 </Text>
                 <Text
                   className={
                     pickFor(field) === 'server'
-                      ? 'ml-4 text-sm font-medium text-blue-600 dark:text-blue-400'
-                      : 'ml-4 text-sm text-neutral-500 dark:text-neutral-400'
+                      ? 'ms-4 text-sm font-medium text-info'
+                      : 'ms-4 text-sm text-muted-foreground'
                   }
                   onPress={() => setPicks((p) => ({ ...p, [field]: 'server' }))}
                 >
-                  {t('conflict.keepServerField', 'Take server')}
+                  {t('conflict.keepServerField')}
                 </Text>
               </View>
             </View>
@@ -144,28 +142,28 @@ export function ConflictView({ conflict, orgId, onResolved }: ConflictViewProps)
       {resolvedAs === null ? (
         <View className="mt-3">
           <Text
-            className="text-sm font-medium text-blue-600 dark:text-blue-400"
+            className="text-sm font-medium text-info"
             onPress={() => void resolve('keepMine')}
           >
-            {resolving ? t('conflict.resolving', 'Resolving…') : t('conflict.keepMine', 'Keep mine')}
+            {resolving ? t('conflict.resolving') : t('conflict.keepMine')}
           </Text>
           <Text
-            className="mt-2 text-sm font-medium text-blue-600 dark:text-blue-400"
+            className="mt-2 text-sm font-medium text-info"
             onPress={() => void resolve('keepTheirs')}
           >
-            {t('conflict.keepTheirs', 'Keep server version')}
+            {t('conflict.keepTheirs')}
           </Text>
           <Text
-            className="mt-2 text-sm font-medium text-blue-600 dark:text-blue-400"
+            className="mt-2 text-sm font-medium text-info"
             onPress={() => void resolve('merge')}
           >
-            {t('conflict.mergeApply', 'Apply merge (your picks above)')}
+            {t('conflict.mergeApply')}
           </Text>
         </View>
       ) : null}
 
       {error ? (
-        <Text className="mt-2 text-sm text-red-600 dark:text-red-400">{error}</Text>
+        <Text className="mt-2 text-sm text-destructive">{error}</Text>
       ) : null}
     </View>
   );

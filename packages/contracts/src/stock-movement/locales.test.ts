@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 import en from "./locales/en.json" with { type: "json" }
 import ar from "./locales/ar.json" with { type: "json" }
+import { StockMovementErrorCode } from "./errors.js"
 
 function leafEntries(
   obj: Record<string, unknown>,
@@ -46,5 +47,11 @@ describe("stock-movement locales", () => {
     expect(ar.pagination.previous).not.toBe(en.pagination.previous)
     expect(ar.pagination.next).not.toBe(en.pagination.next)
     expect(ar.pagination.rowsPerPage).not.toBe(en.pagination.rowsPerPage)
+  })
+  it("every StockMovementErrorCode has a translation in errors.<CODE> in both en and ar", () => {
+    for (const code of Object.values(StockMovementErrorCode)) {
+      expect((en.errors as Record<string, string>)[code]).toBeDefined()
+      expect((ar.errors as Record<string, string>)[code]).toBeDefined()
+    }
   })
 })

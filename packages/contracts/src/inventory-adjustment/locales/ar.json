@@ -32,7 +32,8 @@
     "INVENTORY_ADJUSTMENT_RESERVATION_VIOLATION": "ستنتهك التسوية حجوزات المخزون النشطة",
     "INVENTORY_ADJUSTMENT_NUMBER_TAKEN": "يوجد بالفعل تسوية مخزون بهذا الرقم",
     "INVENTORY_ADJUSTMENT_COST_NOT_DETERMINABLE": "تعذر تحديد تكلفة التقييم لتسوية الزيادة",
-    "INVENTORY_ADJUSTMENT_JOURNAL_FAILED": "تعذر ترحيل قيد المحاسبة، لذلك لم يتم تأكيد التسوية"
+    "INVENTORY_ADJUSTMENT_JOURNAL_FAILED": "تعذر ترحيل قيد المحاسبة، لذلك لم يتم تأكيد التسوية",
+    "INVENTORY_ADJUSTMENT_FORBIDDEN": "ليس لديك صلاحية لإنشاء تسويات مخزون."
   },
   "labels": {
     "status": {
@@ -65,13 +66,24 @@
   "list": {
     "title": "تسويات المخزون",
     "description": "مطابقة أرصدة المخزون المسجلة مع الجرد الفعلي.",
-    "newButton": "تسوية جديدة"
+    "newButton": "تسوية جديدة",
+    "search": "ابحث في التسويات",
+    "all": "الكل"
   },
   "create": {
     "title": "تسوية مخزون جديدة",
     "description": "إدخال الجرد الفعلي وترحيل فروق الكميات.",
     "saveDraft": "حفظ كمسودة",
-    "confirm": "تأكيد وترحيل"
+    "confirm": "تأكيد وترحيل",
+    "batchNotSupported": "الأصناف المتبعة بالدفعات تحتاج إلى اختيار دفعة، وهو ما لا يدعمه هذا النموذج بعد. اختر صنفًا آخر.",
+    "directionMismatch": "هذا البند لا يطابق اتجاه السبب.",
+    "noDifference": "الكميات المعدودة وكميات النظام متطابقة — لا يوجد ما يتم تسويته.",
+    "proposedCostHint": "التكلفة المقترحة من آخر استلام.",
+    "snapshotError": "تعذر تحميل كمية النظام. تحقق من الصنف والموقع.",
+    "snapshotLoading": "جارٍ تحميل كمية النظام…",
+    "unitCost": "تكلفة الوحدة",
+    "unitCostHint": "التكلفة لكل وحدة أساسية، بالوحدات الصغرى (مثل السنتات). مطلوبة عندما يكون العد أعلى من كمية النظام.",
+    "zeroCostReason": "لماذا التكلفة صفر؟"
   },
   "update": {
     "title": "تعديل تسوية المخزون",
@@ -110,6 +122,7 @@
     "difference": "الفرق",
     "baseQuantity": "الكمية الأساسية",
     "notes": "ملاحظات",
+    "unitCost": "تكلفة الوحدة",
     "notesPlaceholder": "ملاحظات السطر..."
   },
   "actions": {
@@ -171,11 +184,11 @@
     "noItems": "لا توجد بنود مسجلة في هذه التسوية."
   },
   "pagination": {
+    "showing": "عرض {from} إلى {to} من أصل {total} تسوية",
+    "next": "التالي",
     "nav": "ترقيم صفحات تسويات المخزون",
     "previous": "السابق",
-    "next": "التالي",
     "rowsPerPage": "عدد الصفوف في الصفحة",
-    "showing": "عرض {from} إلى {to} من أصل {total} تسوية",
     "pageOf": "الصفحة {page} من {pageCount}",
     "goTo": "الانتقال إلى الصفحة {page}"
   },

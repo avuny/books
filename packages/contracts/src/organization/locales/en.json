@@ -325,6 +325,7 @@
   "sidebar": {
     "locked": "Not in plan"
   },
+  "noOrg": "No organization selected.",
   "application": {
     "title": "Business application",
     "intro": "The application this organization is assigned, with the modes and the sections it carries.",

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 import en from "./locales/en.json" with { type: "json" }
 import ar from "./locales/ar.json" with { type: "json" }
 import { SYSTEM_INVENTORY_ADJUSTMENT_REASONS } from "./constants.js"
+import { InventoryAdjustmentErrorCode } from "./errors.js"
 
 function leafEntries(
   obj: Record<string, unknown>,
@@ -137,6 +138,12 @@ describe("inventory-adjustment locales", () => {
     for (const reason of SYSTEM_INVENTORY_ADJUSTMENT_REASONS) {
       expect(enReasons[reason.code]).toBe(reason.nameEn)
       expect(arReasons[reason.code]).toBe(reason.nameAr)
+    }
+  })
+  it("every InventoryAdjustmentErrorCode has a translation in errors.<CODE> in both en and ar", () => {
+    for (const code of Object.values(InventoryAdjustmentErrorCode)) {
+      expect((en.errors as Record<string, string>)[code]).toBeDefined()
+      expect((ar.errors as Record<string, string>)[code]).toBeDefined()
     }
   })
 })

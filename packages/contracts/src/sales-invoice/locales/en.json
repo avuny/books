@@ -163,6 +163,7 @@
       "qtyFor": "Quantity for {item}",
       "save": "Save changes"
     },
+    "credited": "Credited",
     "withheld": "Withheld by customer",
     "netDue": "Net due",
     "taxDate": "Tax date",

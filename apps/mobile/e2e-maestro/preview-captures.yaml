@@ -6,58 +6,82 @@
 # app lands on the sign-in scaffold and every step here fails; that
 # failure is the auth gate, not a flow bug.
 #
-# Coverage (phone portrait, #790): five tabs + Create bottom sheet,
-# Home with dashboard widgets, More with the grouped launcher, one
+# Re-authored for the decided navigation (2026-12-15): four tabs - Home,
+# Items, Sales orders, Purchases - with the Create action in the middle slot,
+# and More as a header action on every tab screen instead of a fifth tab. The
+# tab labels did not change; where More lives did, and so did the way the flow
+# proves RTL (there is no More tab left to compare against).
+#
+# Coverage (phone portrait, #790): four tabs + the centred Create action and
+# its sheet, Home with dashboard widgets, More reached from the header, one
 # list + one detail (Items → item detail), one empty/error state (the
-# notifications screen, which honestly reports that no notifications
-# backend exists yet), offline + reconnect — in en/ar, light/dark.
+# notifications screen, which honestly reports that no notifications backend
+# exists yet) — in en/ar, light/dark. Offline is not covered (see below).
 #
 # Selectors verified against the #439 tree (feat/mobile-redesign):
-# - Tab labels (en): Home, Items, Sales orders, Create, Purchases,
-#   More (common:headers.home, item:list.title,
-#   sales-order:list.title, common:actions.create,
-#   dashboard:ui.series.purchases, more.title fallback "More").
-# - Create sheet testID "create-sheet"; actions
-#   "create-action-<id>".
+# - Tab labels (en): Home, Items, Sales orders, Create, Purchases
+#   (common:headers.home, item:list.title, sales-order:list.title,
+#   common:actions.create, dashboard:ui.series.purchases).
+# - Tab labels (ar): الرئيسية, الأصناف, أوامر البيع, المشتريات.
+# - The More header action carries testID "header-more-action" and the
+#   label common:more.title ("More" / "المزيد"); the word itself is drawn, so
+#   a text tap matches it.
+# - Create sheet testID "create-sheet"; actions "create-action-<id>".
 # - Notifications bell testID "home-notifications-button".
 # - Item names come from preview-seed.ts ("Preview Notebook", ...).
 #
-# NOT yet verified — first #439 run must confirm via
-# `maestro hierarchy` and fix in place:
-# - The More theme/language rows render UNTRANSLATED keys until a
-#   contracts `more` namespace lands (more-screen.tsx), so this flow
-#   taps the raw keys ("more.theme.dark", "more.language.arabic",
-#   ...). If the keys change, the taps break loudly, which is intended.
-# - The Create sheet close is a scrim tap (top of screen); the
-#   bottom-sheet component has no verified close-button testID.
-# - The Arabic pass is screenshot-only: no Arabic strings are pinned
-#   in this flow (they were not verified at authoring time), and the
-#   More tab is reached by a point tap because the tab order mirrors
-#   under RTL. The reviewer verifies RTL from the screenshots.
-# - Offline evidence here is: local data still renders while the
-#   emulator is offline, nothing crashes, and the app refreshes on
-#   reconnect. Queued-write evidence (outbox surviving offline) is
-#   NOT covered: the sync engine has zero app call sites, so no write
-#   can be queued from the UI yet — that stays a known gap (see
-#   apps/mobile/docs/emulator-preview.md) until startup wiring lands.
+# Verified by runs (final before the nav change: 48640057759):
+# - The More Appearance and Language rows are selectors: the flow taps the
+#   row value, then the option ("System"/"Dark", "English"/"العربية").
+# - tapOn "Home" also matches the Android system Home button; tabs are tapped
+#   by position.
+# - Arabic frames are named by a measured direction check, because the layout
+#   needs a second cold start after the switch to mirror. Language is not
+#   direction. The check is the tab order: in RTL the Purchases tab
+#   (المشتريات) sits to the LEFT of the Home tab (الرئيسية); in LTR it sits to
+#   the right.
+# - The Create sheet close is a scrim tap (top of screen); the bottom-sheet
+#   component has no verified close-button testID.
+# - Offline is NOT covered. A cold start offline lands on the sign-in scaffold
+#   because the preview session is injected from the dev server at startup
+#   (run 48647740347), and warm offline frames cannot prove the network was
+#   down. Queued-write evidence (outbox surviving offline) is also NOT covered: the sync engine has zero app call sites, so no
+#   write can be queued from the UI yet (see apps/mobile/docs/emulator-preview.md).
 appId: com.avuny.books
 ---
 - launchApp:
     clearState: true
+# The launcher ANRs under first-boot load on this image and its dialog covers the screen. The smoke
+# flow guards against it; this flow did not, and run 48490145795 went on to assert "Home" against a
+# frozen launcher, screenshot it as en-light-01-home and only fail at the next tap (#439).
+- runFlow:
+    when:
+      visible: ".*isn't responding.*"
+    commands:
+      - tapOn: "Wait"
 
 # ---------- English, light ----------
-- assertVisible: ".*Home.*"
+# Assert a tab label that exists nowhere in the system UI. "Home" is satisfied by the launcher's own
+# Home affordance, so a green on it proved nothing; "Sales orders" can only come from this app's tab
+# bar, which is on screen from the first signed-in frame.
+- assertVisible: ".*Sales orders.*"
+# The bar is four tabs with the Create circle in the middle slot; the More
+# action sits in the Home header. Both are on screen in this first frame.
+- assertVisible: ".*More.*"
 - takeScreenshot: en-light-01-home
-- tapOn: "Items"
+- tapOn:
+    id: "tab-items"
 - assertVisible: ".*Items.*"
 - takeScreenshot: en-light-02-items-list
 - tapOn: "Preview Notebook"
 - takeScreenshot: en-light-03-item-detail
 - back
-- tapOn: "Sales orders"
+- tapOn:
+    id: "tab-sales-orders"
 - assertVisible: ".*Sales orders.*"
 - takeScreenshot: en-light-04-sales-orders
-- tapOn: "Purchases"
+- tapOn:
+    id: "tab-purchases"
 - assertVisible: ".*Purchases.*"
 - takeScreenshot: en-light-05-purchases
 - tapOn: "Create"
@@ -67,32 +91,37 @@ appId: com.avuny.books
 # Scrim tap closes the sheet (no verified close-button testID).
 - tapOn:
     point: "50%,8%"
+# More is a header action now: this tap hits the header of the Purchases
+# screen, not a tab.
 - tapOn: "More"
 - assertVisible: ".*More.*"
 - takeScreenshot: en-light-07-more
-# Empty/error state: no notifications backend exists yet.
-- tapOn: "Home"
+# Home tab, then the dashboard bell. The bell is at a fixed place in the
+# dashboard header. Both its testID (resource-id "home-notifications-button")
+# and its label ("Notifications") are in the uiautomator dump, but Maestro's
+# query matched neither right after the tab switch in runs 48576761445 and
+# 48583394798, so the flow taps the header position:
+# bounds [923,163][1038,278] on a 1080x2400 screen.
 - tapOn:
-    id: "home-notifications-button"
+    id: "tab-home"
+- tapOn:
+    point: "91%,9%"
 - takeScreenshot: en-light-08-notifications-empty
 - back
 
-# ---------- Offline, then reconnect (still en/light) ----------
-- tapOn: "Home"
-- toggleAirplaneMode
-- takeScreenshot: en-light-09-home-offline
-- assertVisible: ".*Home.*"
-- tapOn: "Items"
-- assertVisible: ".*Preview Notebook.*"
-- takeScreenshot: en-light-10-items-offline
-- toggleAirplaneMode
-- tapOn: "Home"
-- takeScreenshot: en-light-11-home-reconnected
-
 # ---------- English, dark ----------
 - tapOn: "More"
-- tapOn: "more.theme.dark"
-- tapOn: "Home"
+# The Appearance and Language rows are selectors: tap the row (it shows the
+# current value), then pick the option from the sheet.
+- scrollUntilVisible:
+    element:
+      text: "System"
+    direction: DOWN
+    centerElement: true
+- tapOn: "System"
+- tapOn: "Dark"
+- tapOn:
+    id: "tab-home"
 - takeScreenshot: en-dark-01-home
 - tapOn: "More"
 - takeScreenshot: en-dark-02-more
@@ -103,27 +132,99 @@ appId: com.avuny.books
 - tapOn:
     point: "50%,8%"
 - tapOn: "More"
-- tapOn: "more.theme.light"
+- scrollUntilVisible:
+    element:
+      text: "Dark"
+    direction: DOWN
+    centerElement: true
+- tapOn: "Dark"
+- tapOn: "Light"
 
 # ---------- Arabic (RTL), light ----------
 # Language switch shows a restart notice; the layout direction flips
 # on the next cold start, and the persisted locale makes the relaunch
 # land on Arabic.
-- tapOn: "more.language.arabic"
+- scrollUntilVisible:
+    element:
+      text: "English"
+    direction: DOWN
+    centerElement: true
+- tapOn: "English"
+- tapOn: "العربية"
+- waitForAnimationToEnd
+# Direction is the thing being proven, not the strings. A frame is named for
+# the direction the layout actually has: the check is the tab order (in RTL the
+# Purchases tab sits to the LEFT of the Home tab), not the eye. Two cold starts
+# are captured because forceRTL only applies on a start after the switch.
+- stopApp
 - launchApp
-- takeScreenshot: ar-light-01-home
-# Tab order mirrors under RTL: More is the leftmost tab now.
-# Screenshot-only pass — no Arabic strings pinned in this flow.
-- tapOn:
-    point: "10%,93%"
-- takeScreenshot: ar-light-02-more
-- tapOn:
-    point: "90%,93%"
-- takeScreenshot: ar-light-03-home-rtl
-# Back to English (the option renders as the same raw key).
-- tapOn:
-    point: "10%,93%"
-- tapOn: "more.language.english"
+- extendedWaitUntil:
+    visible: "الذمم المدينة"
+    timeout: 60000
+- waitForAnimationToEnd
+- runFlow:
+    when:
+      visible:
+        text: "المشتريات"
+        leftOf: "الرئيسية"
+    commands:
+      - takeScreenshot: ar-cold1-home-RTL
+- runFlow:
+    when:
+      notVisible:
+        text: "المشتريات"
+        leftOf: "الرئيسية"
+    commands:
+      - takeScreenshot: ar-cold1-home-STILL-LTR
+- stopApp
 - launchApp
-- assertVisible: ".*Home.*"
+- extendedWaitUntil:
+    visible: "الذمم المدينة"
+    timeout: 60000
+- waitForAnimationToEnd
+- runFlow:
+    when:
+      visible:
+        text: "المشتريات"
+        leftOf: "الرئيسية"
+    commands:
+      - takeScreenshot: ar-cold2-home-RTL
+- runFlow:
+    when:
+      notVisible:
+        text: "المشتريات"
+        leftOf: "الرئيسية"
+    commands:
+      - takeScreenshot: ar-cold2-home-STILL-LTR
+# A second Arabic frame with money on it: the bills list totals are what the
+# bidi defect mangled ("$US 0.00"), so the Arabic list is captured as well as
+# the Arabic home.
+# The tab is tapped by its own testID, not by its label: "المشتريات" is also a
+# dashboard card title on Home, so a text tap can land on the card and the
+# assertion below would pass on the label alone. The assertion is the vendor
+# bills title, which exists only on this screen.
+- tapOn:
+    id: "tab-purchases"
+- assertVisible: ".*فواتير الموردين.*"
+- takeScreenshot: ar-purchases
+# More from the header in Arabic.
+- tapOn: "المزيد"
+- extendedWaitUntil:
+    visible: "المؤسسة"
+    timeout: 30000
+- waitForAnimationToEnd
+- takeScreenshot: ar-more
+# Back to English through the Language selector (already on More).
+- scrollUntilVisible:
+    element:
+      text: "العربية"
+    direction: DOWN
+    centerElement: true
+- tapOn: "العربية"
+- tapOn: "English"
+- launchApp
+- extendedWaitUntil:
+    visible: ".*Sales orders.*"
+    timeout: 60000
+- waitForAnimationToEnd
 - takeScreenshot: en-light-12-home-restored

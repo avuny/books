@@ -175,6 +175,9 @@
     "logout": "Log out",
     "invitations": "Invitations"
   },
+  "notifications": {
+    "unavailable": "Notifications are not available yet."
+  },
   "settings": {
     "header": "Settings",
     "sidebarLabel": "Settings navigation",

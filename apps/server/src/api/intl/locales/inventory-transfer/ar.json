@@ -37,7 +37,8 @@
     "INVENTORY_TRANSFER_CANNOT_REVERSE": "لا يمكن عكس هذه الخطوة من التحويل",
     "INVENTORY_TRANSFER_HAS_EVENTS": "للتحويل استلامات أو مرتجعات أو شطب بالفعل",
     "INVENTORY_TRANSFER_POSTING_FAILED": "تعذر ترحيل المخزون لهذا التحويل",
-    "INVENTORY_TRANSFER_NUMBER_TAKEN": "يوجد تحويل مخزون بهذا الرقم بالفعل"
+    "INVENTORY_TRANSFER_NUMBER_TAKEN": "يوجد تحويل مخزون بهذا الرقم بالفعل",
+    "INVENTORY_TRANSFER_FORBIDDEN": "ليس لديك صلاحية لإنشاء تحويلات مخزون."
   },
   "labels": {
     "status": {

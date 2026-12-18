@@ -109,7 +109,11 @@ vi.mock('../../../api/sync', () => ({
     },
   },
 }));
-vi.mock('../checkpoint', () => ({
+// The engine under test is the @avuny/sync class (../engine only
+// re-exports it since #557), so pullSince must be stubbed where
+// that class imports it — the package's checkpoint module — not
+// the app's ../checkpoint, which nothing in this graph imports.
+vi.mock('../../../../../../packages/sync/dist/checkpoint.js', () => ({
   pullSince: async (...args: unknown[]) => {
     holder.pullCalls.push(args);
     if (holder.pullError) throw holder.pullError;
