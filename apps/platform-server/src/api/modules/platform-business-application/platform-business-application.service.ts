@@ -2,6 +2,7 @@ import { and, asc, eq, max, ne } from "@avuny/db"
 import {
   appCatalogSnapshotModules,
   appCatalogSnapshots,
+  appTypes,
   appCatalogSnapshotWidgets,
   businessApplicationModes,
   businessApplicationVersionModes,
@@ -65,6 +66,7 @@ const toApplicationSummary = (
   description: { en: r.descriptionEn, ar: r.descriptionAr },
   icon: r.icon,
   status: r.status,
+  appTypeId: r.appTypeId,
   createdAt: r.createdAt.toISOString(),
   updatedAt: r.updatedAt.toISOString(),
 })
@@ -93,6 +95,30 @@ async function loadApplication(db: DB, applicationId: string) {
     .where(eq(businessApplications.id, applicationId))
     .limit(1)
   return rows[0] ?? null
+}
+
+/**
+ * The app type named on create/update must exist and be active (#1772).
+ * Null/omitted is "not classified yet" and always allowed.
+ */
+async function checkAppType(
+  db: DB,
+  appTypeId: string | null | undefined
+): Promise<R<null>> {
+  if (!appTypeId) return ok({ data: null })
+  const [type] = await db
+    .select({ isActive: appTypes.isActive })
+    .from(appTypes)
+    .where(eq(appTypes.id, appTypeId))
+    .limit(1)
+  if (!type)
+    return fail({ error: Code.APP_TYPE_NOT_FOUND, msg: "App type not found" })
+  if (!type.isActive)
+    return fail({
+      error: Code.APP_TYPE_INACTIVE,
+      msg: "An inactive app type cannot be given to an application",
+    })
+  return ok({ data: null })
 }
 
 async function loadVersion(db: DB, versionId: string) {
@@ -277,6 +303,8 @@ export async function createApplication(
       error: Code.APPLICATION_KEY_TAKEN,
       msg: `An application with key ${input.key} already exists`,
     })
+  const typeCheck = await checkAppType(db, input.appTypeId)
+  if (!typeCheck.success) return typeCheck
 
   const out = await db.transaction(async (tx) => {
     const [app] = await tx
@@ -288,6 +316,7 @@ export async function createApplication(
         descriptionEn: input.description.en,
         descriptionAr: input.description.ar,
         icon: input.icon,
+        appTypeId: input.appTypeId ?? null,
         createdBy: admin.id,
       })
       .returning()
@@ -333,6 +362,8 @@ export async function updateApplication(
       error: Code.APPLICATION_RETIRED,
       msg: "A retired application cannot be edited",
     })
+  const typeCheck = await checkAppType(db, input.appTypeId)
+  if (!typeCheck.success) return typeCheck
   const before = toApplicationSummary(app)
   const [updated] = await db
     .update(businessApplications)
@@ -342,6 +373,8 @@ export async function updateApplication(
       descriptionEn: input.description.en,
       descriptionAr: input.description.ar,
       icon: input.icon,
+      // Omitted leaves the type alone; null clears it (#1772).
+      ...(input.appTypeId !== undefined ? { appTypeId: input.appTypeId } : {}),
     })
     .where(eq(businessApplications.id, applicationId))
     .returning()
@@ -351,8 +384,16 @@ export async function updateApplication(
     action: PLATFORM_AUDIT_ACTIONS.BA_APPLICATION_UPDATED,
     resource: Ctx.resource,
     resourceId: applicationId,
-    before: { label: before.label, icon: before.icon },
-    after: { label: input.label, icon: input.icon },
+    before: {
+      label: before.label,
+      icon: before.icon,
+      appTypeId: before.appTypeId,
+    },
+    after: {
+      label: input.label,
+      icon: input.icon,
+      appTypeId: updated.appTypeId,
+    },
     ipAddress: ctx.ipAddress,
   })
   return ok({ data: { application: toApplicationSummary(updated) } })
