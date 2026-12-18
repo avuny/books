@@ -182,13 +182,29 @@ const createOrganizationThroughTheApp = async (
   const codeField = page.locator('input[name="code"]')
   if ((await codeField.inputValue()) === "")
     await codeField.fill(`journey-${suffix}-${Date.now().toString(36)}`)
-  // Country is required, and the field is a Radix combobox (`#countryCode` is its trigger), not a
-  // native select, so the option is clicked rather than chosen by value.
+  // Country is optional in the contract (`countryCode: nullable().optional()`), so the journey does
+  // not depend on it: if the screen offers a list it takes the first entry, and if the list does
+  // not open it carries on and lets the form's own validation say whether the screen insists. The
+  // fifth run failed here by requiring the list, which made an optional field a hard stop.
   await page.locator("#countryCode").click()
-  await page.getByRole("option").first().click()
+  const firstCountry = page.getByRole("option").first()
+  if (await firstCountry.isVisible({ timeout: 5_000 }).catch(() => false))
+    await firstCountry.click()
+  else await page.keyboard.press("Escape")
   await page.locator('form button[type="submit"]').first().click()
 
-  await page.waitForURL(/\/organization\/[0-9a-f-]{36}/, { timeout: 60_000 })
+  try {
+    await page.waitForURL(/\/organization\/[0-9a-f-]{36}/, { timeout: 60_000 })
+  } catch {
+    // The form's own words are the useful failure: a required field the journey skipped, a code the
+    // API refused, a server error. Dumping the page beats a bare timeout.
+    const said = (await page.locator("body").innerText())
+      .replace(/\s+/g, " ")
+      .trim()
+    throw new Error(
+      `creating the organization did not land on one. The screen says: ${said.slice(0, 600)}`
+    )
+  }
   const orgId = /\/organization\/([0-9a-f-]{36})/.exec(page.url())?.[1]
   if (!orgId)
     throw new Error(
