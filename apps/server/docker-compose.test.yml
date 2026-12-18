@@ -2,13 +2,27 @@
 #   docker compose -f docker-compose.test.yml up -d --wait
 # Postgres plus the community Neon HTTP proxy used in Neon's own local-development guide.
 # Both are throw-away: Postgres keeps its data in memory, so `down` leaves nothing behind.
+#
+# The images come from this repository's own registry namespace (#1751), copied there byte-for-byte
+# by `.github/workflows/mirror-test-images.yml` and pulled in CI with the workflow's own token.
+# Two public mirrors have already run out of anonymous quota on this file - Docker Hub on 16 Dec,
+# public ECR on 17 Dec - and each time every integration shard failed before a test ran. CI logs in
+# before `compose up`, so the quota is ours.
+#
+# Working locally without a registry login: each image has an override, so point it back at the
+# upstream and compose will use that instead.
+#   TEST_POSTGRES_IMAGE=public.ecr.aws/docker/library/postgres@sha256:2c8b5bd9... \
+#   TEST_NEON_HTTP_PROXY_IMAGE=ghcr.io/timowilhelm/local-neon-http-proxy:main \
+#   TEST_NEON_WSPROXY_IMAGE=ghcr.io/neondatabase/wsproxy:latest \
+#     docker compose -f docker-compose.test.yml up -d --wait
 services:
   postgres:
-    # Same bytes as docker.io/library/postgres:17 (identical index digest, verified
-    # 2026-12-17), served from AWS's anonymous public mirror. Docker Hub's anonymous pull
-    # quota took this file down for every suite on 16 Dec; public ECR has its own pool.
-    # Pinned by digest so the image cannot change under the suite without this line changing.
-    image: public.ecr.aws/docker/library/postgres@sha256:2c8b5bd9fc09bfde001dd6a6f7cd19294a20be098d555b64c945a1de8a233a49
+    # The same bytes as docker.io/library/postgres:17, copied from the pinned upstream digest
+    # (public.ecr.aws/docker/library/postgres@sha256:2c8b5bd9fc09bfde001dd6a6f7cd19294a20be098d555b64c945a1de8a233a49)
+    # into our own namespace by `.github/workflows/mirror-test-images.yml`. The upstream digest is
+    # pinned in that workflow, so the version the suite runs against still cannot change without a
+    # commit. `TEST_POSTGRES_IMAGE` overrides it for a local run with no registry login.
+    image: ${TEST_POSTGRES_IMAGE:-ghcr.io/avuny/books-test-postgres:17}
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
@@ -28,7 +42,8 @@ services:
       retries: 30
 
   neon-proxy:
-    image: ghcr.io/timowilhelm/local-neon-http-proxy:main
+    # Mirrored for the same reason as Postgres above; `TEST_NEON_HTTP_PROXY_IMAGE` overrides it.
+    image: ${TEST_NEON_HTTP_PROXY_IMAGE:-ghcr.io/avuny/books-test-neon-http-proxy:main}
     environment:
       PG_CONNECTION_STRING: postgres://postgres:postgres@postgres:5432/avuny_test
     ports:
@@ -40,7 +55,8 @@ services:
   # WebSocket proxy in front of the same Postgres. Only used when LOCAL_NEON_WS_PORT=5433 is set: then
   # db.transaction runs on a real connection (BEGIN, COMMIT, ROLLBACK, row locks) like in production.
   wsproxy:
-    image: ghcr.io/neondatabase/wsproxy:latest
+    # Mirrored for the same reason as Postgres above; `TEST_NEON_WSPROXY_IMAGE` overrides it.
+    image: ${TEST_NEON_WSPROXY_IMAGE:-ghcr.io/avuny/books-test-neon-wsproxy:latest}
     environment:
       APPEND_PORT: "postgres:5432"
       ALLOW_ADDR_REGEX: ".*"
