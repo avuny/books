@@ -50,7 +50,11 @@ export default defineConfig({
   timeout: 15 * 60_000,
   expect: { timeout: 60_000 },
   reporter: [["list"]],
-  use: { baseURL: WEB_URL },
+  // Actions and navigations get their own budgets. Without them Playwright waits for the whole test
+  // timeout on a locator that never resolves, and the failure reads "Test timeout of 900000ms
+  // exceeded" with no line - which is how the sixth run of the onboarding journey spent fifteen
+  // minutes learning nothing.
+  use: { baseURL: WEB_URL, actionTimeout: 30_000, navigationTimeout: 45_000 },
   webServer: [
     {
       // The reference seed first, then the admin: publishing a Business Application needs a
