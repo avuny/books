@@ -171,10 +171,14 @@ for (const v of variants) {
       await expect(page.getByText(seed.componentName).first()).toBeVisible()
       // 4 brackets at 1.10 plus 2 hinges at 0.45 is 5.30 for 2 produced units: 2.65 each. The API
       // sends cost per unit as minor units with 6 decimals, so a wrong reading shows 0.00 here.
+      // #1521: the app renders the bare symbol in Arabic, not Intl's
+      // Latin disambiguator ("US$"), so the expectation does the same.
       const perUnit = new Intl.NumberFormat(v.locale, {
         style: "currency",
         currency: "USD",
-      }).format(2.65)
+      })
+        .format(2.65)
+        .replace("US$", "$")
       await expect(page.getByText(perUnit)).toBeVisible()
       await expectClean(page, v.theme === "dark" ? darkExcludes : [])
       await attach(page, testInfo, `cost-breakdown-${v.name}`)
