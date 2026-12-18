@@ -18,7 +18,9 @@ const money = (value: string) => `${value} EGP`
  */
 function note(status: TaxLineStatus, locale: Locale = "en"): string {
   const ui = (
-    resources[locale]["sales-invoice"] as { ui: Record<string, string> }
+    resources[locale]["sales-invoice"] as unknown as {
+      ui: Record<string, string>
+    }
   ).ui
   return renderToString(
     <TaxStatusNote
