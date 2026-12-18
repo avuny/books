@@ -16,6 +16,7 @@
       "payments": "Payments",
       "audit": "Audit log",
       "businessApplications": "Business applications",
+      "appTypes": "App types",
       "dashboard": "Dashboard",
       "site": "Landing site",
       "publish": "Publish",
@@ -1087,5 +1088,51 @@
     "saving": "Saving…",
     "discard": "Discard changes",
     "loadFailed": "The new organization defaults could not be loaded."
+  },
+  "appTypes": {
+    "title": "App types",
+    "hint": "An app type is the category - ERP, GYM, Dental. A business application sits inside a type. The type grants nothing; the plan grants modules.",
+    "empty": "No app types yet.",
+    "cancel": "Cancel",
+    "noApplications": "No business applications yet",
+    "applicationCount": "{{count}} business applications",
+    "columns": {
+      "key": "Key",
+      "name": "Name",
+      "applications": "Business applications",
+      "status": "Status"
+    },
+    "status": {
+      "active": "Active",
+      "inactive": "Inactive"
+    },
+    "create": {
+      "open": "New app type",
+      "title": "New app type",
+      "submit": "Create app type"
+    },
+    "edit": {
+      "open": "Edit",
+      "title": "Edit app type {{key}}",
+      "submit": "Save app type"
+    },
+    "fields": {
+      "key": "Key",
+      "keyHint": "Keys are lowercase letters, digits and hyphens, start with a letter, and are never reused.",
+      "nameEn": "Name (English)",
+      "nameAr": "Name (Arabic)",
+      "isActive": "Active",
+      "isActiveHint": "Deactivating a type keeps its business applications; it only stops the type being newly chosen."
+    },
+    "application": {
+      "title": "App type",
+      "current": "This business application belongs to {{name}}.",
+      "notClassified": "This business application is not classified into an app type yet.",
+      "notClassifiedOption": "Not classified",
+      "inactiveOption": "{{name}} (inactive)",
+      "selectLabel": "App type",
+      "save": "Save app type",
+      "hint": "An organisation can only be given a business application of its own app type. The type grants nothing; the plan grants modules."
+    }
   }
 }

@@ -33,6 +33,7 @@ import {
   usePlatformBaValidateVersion,
 } from "@/api"
 
+import { ApplicationAppTypeSelect } from "../platform-app-type-module"
 import { useCurrentAdmin } from "../platform-auth-module"
 
 import { toCatalogModules, toCatalogWidgets } from "./catalog"
@@ -320,6 +321,17 @@ export function BusinessApplicationEditor({ applicationId, onBack }: Props) {
           {app.application.description.en}
         </p>
       </div>
+
+      <ApplicationAppTypeSelect
+        applicationId={applicationId}
+        // appTypeId arrives with slice 2b-1's DTO; until the client is
+        // regenerated it is read defensively and defaults to unclassified.
+        appTypeId={
+          (app.application as { appTypeId?: string | null }).appTypeId ?? null
+        }
+        canEdit={canEdit}
+        onChanged={() => void appQuery.refetch()}
+      />
 
       {error && (
         <Alert variant="destructive">
