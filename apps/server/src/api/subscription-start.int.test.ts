@@ -9,7 +9,13 @@ import {
   startSubscription,
   transitionSubscription,
 } from "@avuny/entitlements"
-import { organizations, plans, subscriptions } from "@avuny/db"
+import {
+  organizationActivityLogs,
+  organizationEntitlements,
+  organizations,
+  plans,
+  subscriptions,
+} from "@avuny/db"
 import {
   createOrganization,
   createTestApp,
@@ -25,6 +31,10 @@ const moduleDependsOn = Object.fromEntries(
       .map((d) => `module.${d}`),
   ])
 )
+
+// The non-trial rollback case below asserts a real ROLLBACK, so it needs real transactions: it
+// runs only when LOCAL_NEON_WS_PORT points at the wsproxy service (CI sets it; see docs/TESTING.md).
+const realTx = Boolean(process.env.LOCAL_NEON_WS_PORT)
 
 /** S5-02: one trial per organization (R21) and the plan change preview (R17). */
 describe("subscription start and trials (real database)", () => {
@@ -198,4 +208,95 @@ describe("subscription start and trials (real database)", () => {
       })
     ).toMatchObject({ ok: true, status: "trialing" })
   })
+
+  it.skipIf(!realTx)(
+    "leaves no entitlement snapshot behind when a non-trial start fails halfway on a bare connection (#1179)",
+    async () => {
+      const other = (await createUserWithOrganization(appRef.app)).org.id
+      // Organization creation already wrote a snapshot (R8: an organization always has one), so
+      // the rollback claim here is "unchanged", not "absent": same version, same resolved
+      // snapshot, no subscription_created audit row.
+      const snapshotOf = async () => {
+        const [row] = await db
+          .select()
+          .from(organizationEntitlements)
+          .where(eq(organizationEntitlements.orgId, other))
+        return row
+      }
+      const startAuditRows = async () =>
+        (
+          await db
+            .select()
+            .from(organizationActivityLogs)
+            .where(eq(organizationActivityLogs.orgId, other))
+        ).filter(
+          (r) =>
+            r.action === "entitlement.recomputed" &&
+            r.metadata.cause === "subscription_created"
+        )
+      const before = await snapshotOf()
+      expect(before).toBeDefined()
+      expect(await startAuditRows()).toEqual([])
+
+      const fn = `fail_recompute_${other.replaceAll("-", "")}`
+      // The non-trial branch is the only start path that calls recomputeEntitlements, and the
+      // last table that writes is organization_activity_logs (the entitlement.recomputed audit
+      // row, after the organization_entitlements upsert). Make that insert throw for this
+      // organization only, so the failure lands after the subscription insert and after the
+      // snapshot write, inside the start unit.
+      await db.execute(
+        sql.raw(
+          `CREATE FUNCTION ${fn}() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'forced failure'; END $$`
+        )
+      )
+      await db.execute(
+        sql.raw(
+          `CREATE TRIGGER ${fn} BEFORE INSERT ON organization_activity_logs FOR EACH ROW WHEN (NEW.org_id = '${other}' AND NEW.action = 'entitlement.recomputed') EXECUTE FUNCTION ${fn}()`
+        )
+      )
+      try {
+        await expect(
+          startSubscription(db, {
+            orgId: other,
+            planId: proId,
+            allowTrial: false,
+            now: new Date("2026-11-03T00:00:00Z"),
+          })
+        ).rejects.toThrow()
+      } finally {
+        await db.execute(
+          sql.raw(`DROP TRIGGER ${fn} ON organization_activity_logs`)
+        )
+        await db.execute(sql.raw(`DROP FUNCTION ${fn}()`))
+      }
+      const rows = await db
+        .select()
+        .from(subscriptions)
+        .where(eq(subscriptions.orgId, other))
+      expect(rows).toEqual([])
+      const after = await snapshotOf()
+      expect(after!.version).toBe(before!.version)
+      expect(after!.resolved).toEqual(before!.resolved)
+      expect(after!.computedAt).toEqual(before!.computedAt)
+      expect(await startAuditRows()).toEqual([])
+      const [org] = await db
+        .select()
+        .from(organizations)
+        .where(eq(organizations.id, other))
+      expect(org!.trialUsedAt).toBeNull()
+      // And the organization can still start normally afterwards, on the non-trial branch: the
+      // snapshot version moves and the subscription_created audit row lands, which also proves
+      // the trigger sat on a write this start really makes.
+      expect(
+        await startSubscription(db, {
+          orgId: other,
+          planId: proId,
+          allowTrial: false,
+          now: new Date("2026-11-03T00:00:00Z"),
+        })
+      ).toMatchObject({ ok: true, status: "created", trialEndsAt: null })
+      expect((await snapshotOf())!.version).toBeGreaterThan(before!.version)
+      expect(await startAuditRows()).toHaveLength(1)
+    }
+  )
 })
