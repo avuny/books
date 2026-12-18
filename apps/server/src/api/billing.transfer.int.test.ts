@@ -191,9 +191,12 @@ describe("billing by bank transfer (integration)", () => {
     expect(view.bankTransfer?.bankName).toBe("Test Bank")
   })
 
-  it("lets the buyer cancel at period end and take it back", async () => {
+  it("refuses to cancel the row creation attached, then lets a bought plan cancel at period end and take it back", async () => {
     const { owner, org } = await createUserWithOrganization(t.app)
     const base = `/billing/organizations/${org.id}`
+    // The `created` row is what creation attaches so the organization has something to stand on
+    // (#1736). Cancelling it would be cancelling something nobody bought, and under the flip it
+    // would be a one-click route to a locked organization.
     expectFailure(
       await owner.api.post(`${base}/cancel`),
       404,
