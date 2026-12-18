@@ -31,6 +31,7 @@ import { seedDraftInvoice } from "../support/sales.ts"
 import {
   seedSecondWorkspaceApplication,
   seedWorkspaceApplication,
+  WORKSPACE_MODE_LABELS,
 } from "../support/workspace.ts"
 import {
   expectCaptureSettled,
@@ -763,6 +764,122 @@ async function captureAdjustmentBatchFooter(
 }
 
 /**
+ * #1614: the item page's Batches tab, and the create-batch dialog opened from it.
+ *
+ * The item detail page had no entry in `capture-list.ts` at all, so a change to it could not be
+ * photographed: the review on #1721 recorded approved with no frames of the screen the PR changed,
+ * and avuny refused the waiver for exactly that reason (17:26 EET watch). The seeded catalog item
+ * is batch-tracked and its opening stock already recorded a batch, so the tab lists a real row
+ * rather than the first-run empty state, and the dialog beside it is the same screen's create path.
+ *
+ * Its own group, like the batch footer above: a picker walk and a dialog inside another group is
+ * what ran that group into its budget on the first attempt (#1291).
+ */
+async function captureItemBatches(
+  browser: import("@playwright/test").Browser,
+  base: Base,
+  inventory: Inventory
+) {
+  const { account, organization } = base
+  const { itemId } = inventory.adjustment
+  const step = STEP_TIMEOUT_MS
+  for (const locale of LOCALES) {
+    const itemCopy = copyLocale("item", locale)
+    const batchCopy = copyLocale("batch", locale)
+    for (const scheme of SCHEMES) {
+      for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
+        const where = `${locale} ${scheme} ${viewportName}`
+        const context = await browser.newContext({
+          viewport,
+          colorScheme: scheme,
+          reducedMotion: "reduce",
+          locale: locale === "ar" ? "ar" : "en-US",
+        })
+        await context.addInitScript(
+          ({ token, lng }) => {
+            localStorage.setItem("accessToken", token)
+            localStorage.setItem("i18nextLng", lng)
+          },
+          { token: account.accessToken, lng: locale }
+        )
+        const page = await context.newPage()
+        await page.goto(
+          `${WEB_URL}/organization/${organization.id}/items/${itemId}`,
+          { waitUntil: "load" }
+        )
+
+        // The tab is the proof the page mounted as this item rather than the list.
+        console.log(`item batches ${where}: tab`)
+        const batchesTab = page.getByRole("tab", {
+          name: itemCopy("details.tabs.batches"),
+        })
+        await expect(batchesTab).toBeVisible({ timeout: step })
+        await batchesTab.click({ timeout: step })
+
+        // The tab's own table header, then a body row: an empty state would show neither, and
+        // shooting before the row arrives would photograph the skeleton.
+        await expect(
+          page.getByRole("columnheader", {
+            name: batchCopy("list.columns.number"),
+          })
+        ).toBeVisible({ timeout: step })
+        await expect(page.getByRole("row").nth(1)).toBeVisible({ timeout: step })
+        await page.waitForTimeout(400)
+
+        const file = `${locale}-${scheme}-${viewportName}-${EXTRA_CAPTURES.itemDetailsBatches.screen}.png`
+        await page.screenshot({
+          path: resolve(OUT, file),
+          timeout: step,
+          animations: "disabled",
+        })
+        const { size } = await stat(resolve(OUT, file))
+        shots.push({
+          file,
+          screen: EXTRA_CAPTURES.itemDetailsBatches.screen,
+          locale,
+          scheme,
+          viewport: viewportName,
+          bytes: size,
+        })
+        console.log(`captured ${locale} ${scheme} ${viewportName} item-details-batches (${size} bytes)`)
+
+        // The dialog: the screen's create path, which is the half of #1614 that records the dates.
+        console.log(`item batches ${where}: dialog`)
+        await page
+          .getByRole("button", { name: batchCopy("list.newBatch") })
+          .click({ timeout: step })
+        const dialog = page.getByRole("dialog")
+        await expect(dialog).toBeVisible({ timeout: step })
+        await expect(
+          dialog.getByLabel(batchCopy("fields.number.label"))
+        ).toBeVisible({ timeout: step })
+        await page.waitForTimeout(400)
+
+        const dialogFile = `${locale}-${scheme}-${viewportName}-${EXTRA_CAPTURES.itemDetailsBatchesDialog.screen}.png`
+        await page.screenshot({
+          path: resolve(OUT, dialogFile),
+          timeout: step,
+          animations: "disabled",
+        })
+        const { size: dialogSize } = await stat(resolve(OUT, dialogFile))
+        shots.push({
+          file: dialogFile,
+          screen: EXTRA_CAPTURES.itemDetailsBatchesDialog.screen,
+          locale,
+          scheme,
+          viewport: viewportName,
+          bytes: dialogSize,
+        })
+        console.log(
+          `captured ${locale} ${scheme} ${viewportName} item-details-batches-dialog (${dialogSize} bytes)`
+        )
+        await context.close()
+      }
+    }
+  }
+}
+
+/**
  * The receipt (#1381). It is a dialog behind a sale that exists, so no routed screen can reach it:
  * the capture opens the seeded sale's receipt from the sale history, which renders the same
  * `ReceiptDialog` a cashier sees after a sale. `#pos-receipt` is the element the receipt prints
@@ -1142,6 +1259,200 @@ async function capturePosSaleCancel(
   return lastSaleId
 }
 
+/**
+ * The App Mode switcher, opened and closed (#1711).
+ *
+ * The crash was invisible until the menu opened: the page rendered, the button rendered, and the first click threw
+ * "MenuGroupContext is missing" and handed the page to the error boundary. So the artifact has to show the menu
+ * open, and then the shell still standing after it closes - a fix that moved the failure instead of removing it
+ * would pass the first frame and fail the second.
+ */
+async function captureModeSwitcher(
+  browser: import("@playwright/test").Browser,
+  base: Base
+) {
+  const { account, organization } = base
+  for (const locale of LOCALES) {
+    for (const scheme of SCHEMES) {
+      for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
+        const context = await browser.newContext({
+          viewport,
+          colorScheme: scheme,
+          reducedMotion: "reduce",
+          locale: locale === "ar" ? "ar" : "en-US",
+        })
+        await context.addInitScript(
+          ({ token, lng }) => {
+            localStorage.setItem("accessToken", token)
+            localStorage.setItem("i18nextLng", lng)
+          },
+          { token: account.accessToken, lng: locale }
+        )
+        const page = await context.newPage()
+        await page.goto(`${WEB_URL}/organization/${organization.id}/workspace`, { waitUntil: "load" })
+
+        const trigger = page.getByTestId("mode-switcher")
+        await expect(trigger).toBeVisible({ timeout: READY_TIMEOUT_MS })
+        await trigger.click()
+        const menu = page.getByRole("menu")
+        await expect(menu).toBeVisible({ timeout: READY_TIMEOUT_MS })
+        // The shell's error boundary, if the crash comes back: it replaces the page, so the menu would never show.
+        await expect(page.getByText("Something went wrong!")).toHaveCount(0)
+        const openFile = `${locale}-${scheme}-${viewportName}-${EXTRA_CAPTURES.modeSwitcherOpen.screen}.png`
+        await page.screenshot({ path: resolve(OUT, openFile) })
+        shots.push({
+          file: openFile,
+          screen: EXTRA_CAPTURES.modeSwitcherOpen.screen,
+          locale,
+          scheme,
+          viewport: viewportName,
+          bytes: (await stat(resolve(OUT, openFile))).size,
+        })
+
+        await page.keyboard.press("Escape")
+        await expect(menu).toHaveCount(0, { timeout: READY_TIMEOUT_MS })
+        await expect(page.getByText("Something went wrong!")).toHaveCount(0)
+        const closedFile = `${locale}-${scheme}-${viewportName}-${EXTRA_CAPTURES.modeSwitcherClosed.screen}.png`
+        await page.screenshot({ path: resolve(OUT, closedFile) })
+        shots.push({
+          file: closedFile,
+          screen: EXTRA_CAPTURES.modeSwitcherClosed.screen,
+          locale,
+          scheme,
+          viewport: viewportName,
+          bytes: (await stat(resolve(OUT, closedFile))).size,
+        })
+        console.log(`captured ${locale} ${scheme} ${viewportName} mode-switcher`)
+
+        await context.close()
+      }
+    }
+  }
+}
+
+/**
+ * The saved-mode preference states (#622 slice 4): the canonical workspace URL restoring the
+ * mode the member chose, and the same URL falling back when that mode no longer exists.
+ *
+ * Each combination drives the choice through the switcher UI in its own context - the
+ * preference lives on the device, so seeding the storage key would photograph a state the
+ * app never wrote, and a shared context would leak one combination's choice into the next.
+ * The stale state mutates the value of the entry the app wrote, the way a retired mode
+ * presents. Both frames assert the selected label (and, for the fallback, the notice copy)
+ * before shooting, so a run that restored the default or swallowed the notice fails here
+ * instead of saving a plausible picture of the wrong state.
+ */
+async function captureModePreference(
+  browser: import("@playwright/test").Browser,
+  base: Base
+) {
+  const { api, account } = base
+  // Its own organization: the populated one is shot single-mode by the shell group, and
+  // adding modes to it would change pictures other slices are reviewed against.
+  const organization = await createOrganization(api, account)
+  seedWorkspaceApplication(organization.id, {
+    secondMode: true,
+    posMode: true,
+  })
+  const workspace = `${WEB_URL}/organization/${organization.id}/workspace`
+
+  for (const locale of LOCALES) {
+    const copyFor = copyLocale("navigation", locale)
+    const secondLabel = WORKSPACE_MODE_LABELS.second[locale]
+    const defaultLabel = WORKSPACE_MODE_LABELS.default[locale]
+    const fallbackNotice = copyFor("fallback").replace("{mode}", defaultLabel)
+    for (const scheme of SCHEMES) {
+      for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
+        const context = await browser.newContext({
+          viewport,
+          colorScheme: scheme,
+          reducedMotion: "reduce",
+          locale: locale === "ar" ? "ar" : "en-US",
+        })
+        await context.addInitScript(
+          ({ token, lng }) => {
+            localStorage.setItem("accessToken", token)
+            localStorage.setItem("i18nextLng", lng)
+          },
+          { token: account.accessToken, lng: locale }
+        )
+        const page = await context.newPage()
+        const shoot = async (screen: string) => {
+          await expectCaptureSettled(page, screen, READY_TIMEOUT_MS)
+          await page.waitForTimeout(400)
+          await page.addStyleTag({
+            content: ".sticky { position: static !important; }",
+          })
+          const file = `${locale}-${scheme}-${viewportName}-${screen}.png`
+          await page.screenshot({ path: resolve(OUT, file), fullPage: true })
+          shots.push({
+            file,
+            screen,
+            locale,
+            scheme,
+            viewport: viewportName,
+            bytes: (await stat(resolve(OUT, file))).size,
+          })
+          console.log(`captured ${locale} ${scheme} ${viewportName} ${screen}`)
+        }
+
+        // Choose the non-default mode through the switcher, then open the canonical URL
+        // with no `?mode=`: the second mode showing is the preference restoring.
+        await page.goto(workspace, { waitUntil: "load" })
+        const trigger = page.getByTestId("mode-switcher")
+        await expect(trigger).toBeVisible({ timeout: READY_TIMEOUT_MS })
+        await trigger.click()
+        const menu = page.getByRole("menu")
+        await expect(menu).toBeVisible({ timeout: READY_TIMEOUT_MS })
+        await menu.getByRole("menuitem", { name: secondLabel }).click()
+        await expect(trigger).toContainText(secondLabel, {
+          timeout: READY_TIMEOUT_MS,
+        })
+        await page.goto(workspace, { waitUntil: "load" })
+        await expect(page.getByTestId("mode-switcher")).toContainText(
+          secondLabel,
+          { timeout: READY_TIMEOUT_MS }
+        )
+        await expect(page.getByText(fallbackNotice)).toHaveCount(0)
+        await expect(page.getByText("Something went wrong!")).toHaveCount(0)
+        await shoot(EXTRA_CAPTURES.workspaceSavedModeRestored.screen)
+
+        // The saved mode stops existing: the configured default shows with the fallback
+        // notice, and the preference is cleared rather than overwritten with the fallback.
+        await page.evaluate(() => {
+          for (const key of Object.keys(localStorage)) {
+            if (key.startsWith("avuny:mode-pref:"))
+              localStorage.setItem(key, "retired-mode")
+          }
+        })
+        await page.goto(workspace, { waitUntil: "load" })
+        await expect(page.getByTestId("mode-switcher")).toContainText(
+          defaultLabel,
+          { timeout: READY_TIMEOUT_MS }
+        )
+        await expect(page.getByText(fallbackNotice)).toBeVisible({
+          timeout: READY_TIMEOUT_MS,
+        })
+        await expect(page.getByText("Something went wrong!")).toHaveCount(0)
+        await shoot(EXTRA_CAPTURES.workspaceStaleModeFallback.screen)
+        await expect
+          .poll(
+            () =>
+              page.evaluate(() =>
+                Object.keys(localStorage).filter((key) =>
+                  key.startsWith("avuny:mode-pref:")
+                )
+              ),
+            { timeout: READY_TIMEOUT_MS }
+          )
+          .toEqual([])
+
+        await context.close()
+      }
+    }
+  }
+}
+
 async function captureModulesBlocked(
   browser: import("@playwright/test").Browser,
   base: Base
@@ -1479,6 +1790,19 @@ test("capture the tenant app: adjustment batch footer", async () => {
   const inventory = await arrangeInventory(base)
   const browser = await chromium.launch()
   await captureAdjustmentBatchFooter(browser, base, inventory)
+  await browser.close()
+  await base.api.dispose()
+})
+
+// #1614, its own group for the same budget reason as the footer above: it clicks a tab and opens a
+// dialog per combo, and the item page it lands on is the screen no capture had ever photographed.
+test("capture the tenant app: item batches", async () => {
+  test.setTimeout(GROUP_TIMEOUT_MS)
+  await mkdir(OUT, { recursive: true })
+  const base = await arrangeBase()
+  const inventory = await arrangeInventory(base)
+  const browser = await chromium.launch()
+  await captureItemBatches(browser, base, inventory)
   await browser.close()
   await base.api.dispose()
 })
@@ -1939,6 +2263,28 @@ test("capture the tenant app: POS sale cancelled from the history", async () => 
   const seeded = listed.items.find((i) => i.id === lastSaleId)
   if (seeded?.status !== "CANCELLED")
     throw new Error(`capture: the seeded sale ended ${seeded?.status ?? "missing"}, not CANCELLED`)
+  await base.api.dispose()
+})
+
+test("capture the tenant app: App Mode switcher", async () => {
+  test.setTimeout(GROUP_TIMEOUT_MS)
+  await mkdir(OUT, { recursive: true })
+  const base = await arrangeBase()
+  // The switcher renders only when the organization has a published application to offer modes from.
+  seedWorkspaceApplication(base.organization.id)
+  const browser = await chromium.launch()
+  await captureModeSwitcher(browser, base)
+  await browser.close()
+  await base.api.dispose()
+})
+
+test("capture the tenant app: App Mode saved preference", async () => {
+  test.setTimeout(GROUP_TIMEOUT_MS)
+  await mkdir(OUT, { recursive: true })
+  const base = await arrangeBase()
+  const browser = await chromium.launch()
+  await captureModePreference(browser, base)
+  await browser.close()
   await base.api.dispose()
 })
 

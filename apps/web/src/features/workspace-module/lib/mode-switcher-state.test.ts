@@ -10,12 +10,16 @@ const response = (
   overrides: Partial<ModeWorkspaceResponse> = {}
 ): ModeWorkspaceResponse => ({
   orgId: "org-1",
+  applications: [],
+  globals: [],
   selectedModeId: "sales",
   fallbackApplied: false,
   availableModes: [
     {
       modeId: "sales",
       label: "Sales",
+      icon: "box",
+      layout: "standard",
       applicationKey: "general-business",
       versionId: "v1",
       isDefault: true,
@@ -24,6 +28,8 @@ const response = (
     {
       modeId: "inventory",
       label: "Inventory",
+      icon: "box",
+      layout: "standard",
       applicationKey: "general-business",
       versionId: "v1",
       isDefault: false,
@@ -77,6 +83,38 @@ describe("modeSwitcherState (#622 slice 1)", () => {
       response({ selectedModeId: "retired-mode" })
     )
     expect(state).toMatchObject({ visible: true, selectedModeId: "sales" })
+  })
+
+  it("never invents a POS landing when the selected id is not offered (#622 slice 4)", () => {
+    const pos = {
+      modeId: "pos",
+      label: "Point of sale",
+      icon: "box",
+      layout: "standard",
+      applicationKey: "general-business",
+      versionId: "v1",
+      isDefault: true,
+      sections: [],
+    }
+    const state = modeSwitcherState(
+      response({
+        selectedModeId: "retired-mode",
+        availableModes: [pos, ...response().availableModes],
+      })
+    )
+    expect(state).toMatchObject({ visible: true, selectedModeId: "sales" })
+    // An explicit server POS selection is shown as selected, and POS-only still shows.
+    expect(
+      modeSwitcherState(
+        response({
+          selectedModeId: "pos",
+          availableModes: [pos, ...response().availableModes],
+        })
+      )
+    ).toMatchObject({ visible: true, selectedModeId: "pos" })
+    expect(
+      modeSwitcherState(response({ selectedModeId: "", availableModes: [pos] }))
+    ).toMatchObject({ visible: true, selectedModeId: "pos" })
   })
 })
 

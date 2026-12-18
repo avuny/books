@@ -15,6 +15,9 @@ export const PosSaleErrorCode = {
   POS_SALE_COMPENSATED: "POS_SALE_COMPENSATED",
   /** The sale cannot be cancelled from the register: it is COMPLETED, or it has no posted document to reverse. */
   POS_SALE_NOT_CANCELLABLE: "POS_SALE_NOT_CANCELLABLE",
+  /** The sale was already cancelled, so it cannot be advanced or resumed (#1728). Not the same condition as
+   *  POS_SALE_NOT_CANCELLABLE, which refuses to cancel: this one reports that a cancel already happened. */
+  POS_SALE_ALREADY_CANCELLED: "POS_SALE_ALREADY_CANCELLED",
   /** The reversal did not finish, so the row was left as it was. Retry the cancel. */
   POS_SALE_CANCEL_REVERSAL_FAILED: "POS_SALE_CANCEL_REVERSAL_FAILED",
 } as const

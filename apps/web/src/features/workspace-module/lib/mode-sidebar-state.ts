@@ -1,5 +1,6 @@
 // UI + validation only. No i18n, API, auth or navigation knowledge.
 import type { ModeWorkspaceResponse } from "../types"
+import { POS_MODE_ID } from "./mode-preference"
 
 export type ModeSidebarItem = {
   key: string
@@ -39,8 +40,12 @@ export function modeSidebarState(
 ): ModeSidebarState {
   if (!data || data.availableModes.length === 0) return { source: "legacy" }
 
+  // Server selection wins, explicit POS included. The client-side pick for a selected id
+  // that is not offered never lands in POS while another mode exists (#622 slice 4,
+  // mirroring the server resolver); POS-only still renders its sections.
   const selected =
     data.availableModes.find((mode) => mode.modeId === data.selectedModeId) ??
+    data.availableModes.find((mode) => mode.modeId !== POS_MODE_ID) ??
     data.availableModes[0]
 
   return {

@@ -29,7 +29,7 @@ export type AttendanceSectionProps = {
 // own query (`openRecord`), never from the home (the home carries
 // section keys only).
 export function AttendanceSection({ orgId, present }: AttendanceSectionProps) {
-  const { t } = useTranslation("self-service")
+  const { t, i18n } = useTranslation("self-service")
   const [serverError, setServerError] = useState<string | null>(null)
   const query = useSelfServiceAttendanceQuery(orgId)
   const abilities = useSelfServiceAbilities(orgId)
@@ -154,6 +154,7 @@ export function AttendanceSection({ orgId, present }: AttendanceSectionProps) {
             },
           }}
           records={query.records}
+          locale={i18n.language}
         />
       )}
     </SelfServiceSection>

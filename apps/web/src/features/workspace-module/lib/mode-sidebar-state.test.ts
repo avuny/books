@@ -6,6 +6,7 @@ import { modeSidebarState } from "./mode-sidebar-state"
 const destination = (key: string, route = `/${key}`) => ({
   key,
   label: `${key} label`,
+  icon: "box",
   route,
   permissionKeys: ["read:item"],
 })
@@ -14,12 +15,16 @@ const response = (
   overrides: Partial<ModeWorkspaceResponse> = {}
 ): ModeWorkspaceResponse => ({
   orgId: "org-1",
+  applications: [],
+  globals: [],
   selectedModeId: "sales",
   fallbackApplied: false,
   availableModes: [
     {
       modeId: "sales",
       label: "Sales",
+      icon: "box",
+      layout: "standard",
       applicationKey: "general-business",
       versionId: "v1",
       isDefault: true,
@@ -27,6 +32,7 @@ const response = (
         {
           key: "documents",
           label: "Documents",
+          icon: "box",
           destinations: [
             destination("general.sales-orders", "/sales-orders"),
             destination("general.sales-invoices", "/sales-invoices"),
@@ -35,6 +41,7 @@ const response = (
         {
           key: "money",
           label: "Money",
+          icon: "box",
           destinations: [
             {
               ...destination("general.customer-payments", "/customer-payments"),
@@ -47,6 +54,8 @@ const response = (
     {
       modeId: "inventory",
       label: "Inventory",
+      icon: "box",
+      layout: "standard",
       applicationKey: "general-business",
       versionId: "v1",
       isDefault: false,
@@ -54,6 +63,7 @@ const response = (
         {
           key: "catalog",
           label: "Catalog",
+          icon: "box",
           destinations: [destination("general.items", "/items")],
         },
       ],
@@ -143,6 +153,45 @@ describe("modeSidebarState (#622 slice 2)", () => {
       "general.sales-invoices",
       "general.sales-orders",
     ])
+  })
+
+  it("never invents a POS landing when the selected id is not offered (#622 slice 4)", () => {
+    const pos = {
+      modeId: "pos",
+      label: "Point of sale",
+      icon: "box",
+      layout: "standard",
+      applicationKey: "general-business",
+      versionId: "v1",
+      isDefault: true,
+      sections: [
+        {
+          key: "sell",
+          label: "Sell",
+          icon: "box",
+          destinations: [destination("pos.terminal", "/pos-sales/new")],
+        },
+      ],
+    }
+    const state = modeSidebarState(
+      response({
+        selectedModeId: "retired-mode",
+        availableModes: [pos, ...response().availableModes],
+      })
+    )
+    expect(state).toMatchObject({ source: "mode", selectedModeId: "sales" })
+    // Explicit server POS selection renders POS sections; POS-only does too.
+    expect(
+      modeSidebarState(
+        response({
+          selectedModeId: "pos",
+          availableModes: [pos, ...response().availableModes],
+        })
+      )
+    ).toMatchObject({ source: "mode", selectedModeId: "pos" })
+    expect(
+      modeSidebarState(response({ selectedModeId: "", availableModes: [pos] }))
+    ).toMatchObject({ source: "mode", selectedModeId: "pos" })
   })
 
   it("invents no section the server did not send", () => {

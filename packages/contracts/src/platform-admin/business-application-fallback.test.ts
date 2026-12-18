@@ -100,4 +100,18 @@ describe("resolveBaMode (SPEC section 7 fallback)", () => {
     expect(resolveBaMode([dead(general), dead(gym)])).toEqual({ kind: "none" })
     expect(resolveBaMode([])).toEqual({ kind: "none" })
   })
+
+  it("never falls back to POS while another usable mode exists (#622 slice 4)", () => {
+    const posFirst: BaFallbackAssignment = {
+      applicationKey: "general-business",
+      isPrimary: true,
+      modes: [mode("pos", 1, 3, true), mode("sales", 2, 2)],
+    }
+    expect(resolveBaMode([posFirst])).toMatchObject({ modeKey: "sales" })
+    expect(resolveBaMode([posFirst], { applicationKey: "general-business", modeKey: "gone" })).toMatchObject({ modeKey: "sales" })
+    // Explicit POS selection is honoured; POS-only still resolves.
+    expect(resolveBaMode([posFirst], { applicationKey: "general-business", modeKey: "pos" })).toEqual({ kind: "selected", applicationKey: "general-business", modeKey: "pos" })
+    const posOnly: BaFallbackAssignment = { applicationKey: "till", isPrimary: true, modes: [mode("pos", 1, 3, true)] }
+    expect(resolveBaMode([posOnly])).toMatchObject({ modeKey: "pos" })
+  })
 })

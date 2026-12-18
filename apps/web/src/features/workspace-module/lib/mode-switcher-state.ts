@@ -1,5 +1,6 @@
 // UI + validation only. No i18n, API, auth or navigation knowledge.
 import type { ModeWorkspaceResponse } from "../types"
+import { POS_MODE_ID } from "./mode-preference"
 
 export type ModeSwitcherOption = {
   modeId: string
@@ -30,8 +31,13 @@ export function modeSwitcherState(
 ): ModeSwitcherState {
   if (!data || data.availableModes.length === 0) return { visible: false }
 
+  // The server's selection wins, including an explicit POS selection. Only when the selected
+  // id is not offered at all does the client pick — and then never POS while another mode
+  // exists (#622 slice 4, mirroring the server resolver): a malformed response must not
+  // invent a register landing the server did not make. POS-only still shows, selected.
   const selected =
     data.availableModes.find((mode) => mode.modeId === data.selectedModeId) ??
+    data.availableModes.find((mode) => mode.modeId !== POS_MODE_ID) ??
     data.availableModes[0]
 
   return {

@@ -271,3 +271,90 @@ describe("a destination that declares no permission key", () => {
     expect(resolveModeWorkspace(data).availableModes).toHaveLength(0)
   })
 })
+
+describe("never fall back to POS (#622 slice 4)", () => {
+  const posMode = (overrides: { isDefault?: boolean; sortOrder?: number; layout?: "pos" | "standard"; modeId?: string } = {}) => ({
+    modeId: overrides.modeId ?? "pos",
+    label: "Point of sale",
+    layout: overrides.layout ?? ("pos" as const),
+    isDefault: overrides.isDefault ?? false,
+    sortOrder: overrides.sortOrder ?? 0,
+    sections: [{ key: "sell", label: "Sell", destinations: [destination("pos-terminal")] }],
+    widgets: [],
+  })
+  const salesMode = (isDefault = false) => ({
+    modeId: "sales",
+    label: "Sales",
+    isDefault,
+    sortOrder: 1,
+    sections: [{ key: "main", label: "Main", destinations: [destination("invoices")] }],
+    widgets: [],
+  })
+  const withModes = (modes: ReturnType<typeof posMode | typeof salesMode>[], requestedModeId?: string) =>
+    input({
+      requestedModeId,
+      applications: [
+        {
+          applicationKey: "general-business",
+          versionId: "v1",
+          isPrimary: true,
+          modes,
+        },
+      ],
+    })
+
+  it("diverts a POS primary default to the next available mode and marks the fallback", () => {
+    const result = resolveModeWorkspace(withModes([posMode({ isDefault: true }), salesMode()]))
+    expect(result.selectedModeId).toBe("sales")
+    expect(result.fallbackApplied).toBe(true)
+    // POS stays listed for explicit selection; only fallback landing is refused.
+    expect(result.availableModes.map((m) => m.modeId)).toContain("pos")
+  })
+
+  it("skips POS sorting first when there is no primary default", () => {
+    const result = resolveModeWorkspace(withModes([posMode(), salesMode()]))
+    expect(result.selectedModeId).toBe("sales")
+    expect(result.fallbackApplied).toBe(true)
+  })
+
+  it("diverts a stale requested mode away from a POS default", () => {
+    const result = resolveModeWorkspace(
+      withModes([posMode({ isDefault: true }), salesMode()], "retired-mode")
+    )
+    expect(result.selectedModeId).toBe("sales")
+    expect(result.fallbackApplied).toBe(true)
+  })
+
+  it("honours an explicit POS request without marking a fallback", () => {
+    const result = resolveModeWorkspace(withModes([salesMode(true), posMode()], "pos"))
+    expect(result.selectedModeId).toBe("pos")
+    expect(result.fallbackApplied).toBe(false)
+  })
+
+  it("treats the pos id as a register even when no layout was passed", () => {
+    const bare = posMode({ isDefault: true })
+    delete (bare as { layout?: string }).layout
+    const result = resolveModeWorkspace(withModes([bare, salesMode()]))
+    expect(result.selectedModeId).toBe("sales")
+  })
+
+  it("treats a pos-layout mode under another id as a register", () => {
+    const result = resolveModeWorkspace(
+      withModes([posMode({ isDefault: true, modeId: "till" }), salesMode()])
+    )
+    expect(result.selectedModeId).toBe("sales")
+    expect(result.fallbackApplied).toBe(true)
+  })
+
+  it("still selects POS in a POS-only organization rather than bricking it", () => {
+    const result = resolveModeWorkspace(withModes([posMode({ isDefault: true })]))
+    expect(result.selectedModeId).toBe("pos")
+    expect(result.fallbackApplied).toBe(false)
+  })
+
+  it("marks the fallback when a stale request lands in a POS-only organization", () => {
+    const result = resolveModeWorkspace(withModes([posMode({ isDefault: true })], "gone"))
+    expect(result.selectedModeId).toBe("pos")
+    expect(result.fallbackApplied).toBe(true)
+  })
+})

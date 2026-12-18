@@ -1,4 +1,5 @@
 export * from "./dashboard-page"
+export * from "./dashboard-widget-card"
 export * from "./hr-kpi-card"
 export * from "./kpi-card"
 export * from "./widget-card"

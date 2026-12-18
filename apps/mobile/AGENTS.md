@@ -137,7 +137,8 @@ pnpm --filter @avuny/books-mobile ios        # run on iOS
 pnpm --filter @avuny/books-mobile typecheck  # tsc --noEmit
 pnpm --filter @avuny/books-mobile lint       # eslint
 pnpm --filter @avuny/books-mobile test       # vitest
-pnpm --filter @avuny/books-mobile openapi:generate  # regenerate API client
+# No API-client generator yet: src/api/client.ts is hand-written until Phase 1
+# (docs/modules/mobile/IMPLEMENTATION-PLAN.md). scripts/generate-openapi-client.ts throws on purpose.
 ```
 
 Expo Go does not support the native PowerSync / SQLite adapters.

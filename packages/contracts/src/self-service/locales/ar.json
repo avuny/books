@@ -381,5 +381,14 @@
     "field": "الحقل",
     "proposedValue": "القيمة المقترحة",
     "status": "الحالة"
+  },
+  "validation": {
+    "endDateBeforeStartDate": "يجب أن يكون تاريخ الانتهاء في تاريخ البدء أو بعده",
+    "halfDaySingleDayOnly": "تنطبق علامات نصف اليوم على طلبات اليوم الواحد فقط",
+    "invalidDate": "تاريخ غير صالح",
+    "invalidId": "معرّف غير صالح",
+    "reasonRequired": "السبب مطلوب",
+    "reasonTooLong": "يجب ألا يتجاوز السبب 500 حرف",
+    "singleDayTwoHalfDays": "لا يمكن أن يكون اليوم الواحد نصفَي يوم"
   }
 }

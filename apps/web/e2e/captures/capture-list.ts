@@ -285,6 +285,19 @@ export const EXTRA_CAPTURES = {
     screen: "inventory-adjustment-dialog-batch-required",
     combos: ALL_COMBOS,
   },
+  // #1614: the item page's Batches tab and its create dialog. The item detail page had no entry
+  // in this list at all, so #1721 could not be photographed at all - the review recorded approved
+  // with no frames of the screen the PR changed, and avuny refused the waiver for that reason
+  // (17:26 EET watch). The seeded catalog item is batch-tracked and its opening stock already
+  // recorded a batch, so the tab has a real row to show rather than an empty state.
+  itemDetailsBatches: {
+    screen: "item-details-batches",
+    combos: ALL_COMBOS,
+  },
+  itemDetailsBatchesDialog: {
+    screen: "item-details-batches-dialog",
+    combos: ALL_COMBOS,
+  },
   // #1519 (P4): the shared calculator opened on the adjustment's counted-quantity field, and the
   // same field after Apply. The first picture is the affordance and the expression, the second is
   // the value the calculator actually wrote into the form, so a reviewer sees both the control and
@@ -361,6 +374,24 @@ export const EXTRA_CAPTURES = {
   posSaleCancelAction: { screen: "pos-sale-cancel-action", combos: ALL_COMBOS },
   posSaleCancelConfirm: { screen: "pos-sale-cancel-confirm", combos: ALL_COMBOS },
   posSaleCancelled: { screen: "pos-sale-cancelled", combos: ALL_COMBOS },
+  // #1711: the App Mode switcher crashed the shell when it was opened, and the defect was invisible until someone
+  // clicked it. Two frames per combination: the menu open with its label and options, and the shell intact after
+  // closing it, so a fix that only moved the failure cannot pass.
+  modeSwitcherOpen: { screen: "mode-switcher-open", combos: ALL_COMBOS },
+  modeSwitcherClosed: { screen: "mode-switcher-closed", combos: ALL_COMBOS },
+  // #622 slice 4: the two workspace states only a saved preference reaches. The member chose
+  // the non-default mode, then opened the canonical URL with no `?mode=` and it restored;
+  // and the saved mode no longer exists, so the configured default shows with the fallback
+  // notice. Both are driven through the switcher UI per combination (the preference is
+  // per device), asserted by label and notice copy before shooting.
+  workspaceSavedModeRestored: {
+    screen: "workspace-saved-mode-restored",
+    combos: ALL_COMBOS,
+  },
+  workspaceStaleModeFallback: {
+    screen: "workspace-stale-mode-fallback",
+    combos: ALL_COMBOS,
+  },
   // #1425 (#1477): the draft leave-request and expense-claim details,
   // seeded DRAFT so the header Submit/Cancel actions are in the picture.
   leaveRequestDetailDraft: {
