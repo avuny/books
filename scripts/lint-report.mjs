@@ -66,7 +66,11 @@ export function lintablePackages(root = ROOT) {
  * indented rule lines, then a `✖ N problems (E errors, W warnings)` summary and a rule table
  * whose counts sit in the first column. Anything else at column 0 is a path.
  */
-export function summarize(output) {
+export function summarize(rawOutput) {
+  // eslint colours its output even when a step is not a terminal, and the escape codes sit between
+  // the summary glyph and the counts. Strip them before matching, or a coloured run reads as a
+  // package that "did not run".
+  const output = rawOutput.replace(/\u001b\[[0-9;]*m/g, "")
   const lines = output.split("\n")
   const files = new Set()
   const rules = new Map()
@@ -95,7 +99,10 @@ export function summarize(output) {
       rules.set(rule[2], (rules.get(rule[2]) ?? 0) + count)
       continue
     }
-    if (/^\S/.test(line) && !line.startsWith("✖") && !line.startsWith("✗")) files.add(line.trim())
+    // Only a path counts as a file: stylish prints it at column 0, and it ends in a source
+    // extension. Matching any unindented line over-counts, because multi-line messages and the
+    // "Oops! Something went wrong" preamble are unindented too.
+    if (/^\S/.test(line) && /\.(?:[cm]?[jt]sx?|vue|svelte)$/.test(line.trim())) files.add(line.trim())
   }
 
   const top = [...rules.entries()].sort((a, b) => b[1] - a[1])
@@ -134,6 +141,12 @@ function main() {
     if (!ok) {
       const label = summary.fatal ? `lint did not run: ${summary.fatal}` : `${summary.problems ?? "unknown"} problems`
       console.log(`::warning title=${pkg.name} lint::${label}`)
+      // A package that failed without a summary line is the case worth seeing raw: the parser
+      // learning a new output shape is the difference between a count and a guess.
+      if (summary.problems === null) {
+        console.log(`--- ${pkg.name}: no summary line parsed, last lines of its output follow`)
+        console.log(output.trimEnd().split("\n").slice(-20).join("\n"))
+      }
     }
   }
 
