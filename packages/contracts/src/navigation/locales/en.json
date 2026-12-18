@@ -13,5 +13,6 @@
   "widgetsEmpty": "No widgets are available in this mode yet.",
   "more": "More",
   "overview": "Overview",
-  "settings": "Settings"
+  "settings": "Settings",
+  "staleNavigation": "Showing saved navigation. It will refresh when you reconnect."
 }

@@ -41,6 +41,19 @@ export interface MobileShellMoreSection {
   destinations: MobileShellDestination[];
 }
 
+/**
+ * Where the presentation came from (#623 slice 2). `cache` means
+ * the model was derived from a previously received response (or
+ * the previous query data while a mode switch refetches): it is
+ * presentation only, labelled stale in the UI, and never
+ * authorization.
+ */
+export interface MobileShellPresentation {
+  source: 'live' | 'cache';
+  /** Epoch ms the cached response was received, when known. */
+  fetchedAt?: number;
+}
+
 export type MobileShellModel =
   | { visible: false }
   | {
@@ -54,6 +67,7 @@ export type MobileShellModel =
       /** Global destinations, kept outside modes. */
       globals: MobileShellDestination[];
       fallbackApplied: boolean;
+      presentation: MobileShellPresentation;
     };
 
 /** Strings the pure components render; containers own `t()`. */
@@ -61,4 +75,6 @@ export interface MobileShellCopy {
   selectorLabel: string;
   moreLabel: string;
   lockedLabel: string;
+  /** Shown only over cached (stale) presentation. */
+  staleLabel: string;
 }

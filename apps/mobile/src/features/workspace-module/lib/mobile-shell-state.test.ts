@@ -231,4 +231,88 @@ describe('deriveMobileShellModel (#623 slice 1)', () => {
     if (!model.visible) return;
     expect(model.selectedModeId).toBe('pos');
   });
+  it('offline override derives the chosen mode from one response, labelled cache', () => {
+    const model = deriveMobileShellModel(
+      response({
+        availableModes: [
+          mode('inventory', ['inventory.items']),
+          mode('sales', ['sales.orders']),
+        ],
+        selectedModeId: 'inventory',
+      }),
+      {
+        advertised: ADVERTISED,
+        declaredPrimariesByMode: {},
+        selectedModeIdOverride: 'sales',
+        presentation: { source: 'cache', fetchedAt: 123 },
+      },
+    );
+    expect(model.visible).toBe(true);
+    if (!model.visible) return;
+    expect(model.selectedModeId).toBe('sales');
+    expect(model.presentation).toEqual({ source: 'cache', fetchedAt: 123 });
+    expect(model.globals.map((d) => d.id)).toEqual([
+      'global.overview',
+      'global.settings',
+    ]);
+  });
+
+  it('cache derivation still dual-gates and keeps locked signposts', () => {
+    const model = deriveMobileShellModel(
+      response({
+        availableModes: [
+          mode('inventory', ['inventory.items', 'inventory.secret-scaffold'], {
+            lockedKeys: ['inventory.items'],
+          }),
+        ],
+      }),
+      {
+        advertised: ADVERTISED,
+        declaredPrimariesByMode: { inventory: ['inventory.items'] },
+        selectedModeIdOverride: 'inventory',
+        presentation: { source: 'cache' },
+      },
+    );
+    expect(model.visible).toBe(true);
+    if (!model.visible) return;
+    expect(model.primaries).toEqual([]);
+    const more = model.moreSections.flatMap((section) => section.destinations);
+    expect(more.map((d) => d.id)).toEqual(['inventory.items']);
+    expect(more[0]?.locked).toEqual({ module: 'inventory', plan: 'pro' });
+  });
+
+  it('POS override honoured only when the response offered it', () => {
+    const offered = deriveMobileShellModel(
+      response({
+        availableModes: [
+          mode('inventory', ['inventory.items']),
+          mode('pos', ['sales.orders'], { layout: 'pos' }),
+        ],
+        globals: [],
+      }),
+      {
+        advertised: ADVERTISED,
+        declaredPrimariesByMode: {},
+        selectedModeIdOverride: 'pos',
+        presentation: { source: 'cache' },
+      },
+    );
+    expect(offered.visible && offered.selectedModeId).toBe('pos');
+
+    const unoffered = deriveMobileShellModel(response(), {
+      advertised: ADVERTISED,
+      declaredPrimariesByMode: {},
+      selectedModeIdOverride: 'pos',
+      presentation: { source: 'cache' },
+    });
+    expect(unoffered.visible && unoffered.selectedModeId).toBe('inventory');
+  });
+
+  it('live derivation defaults to live presentation', () => {
+    const model = deriveMobileShellModel(response(), {
+      advertised: ADVERTISED,
+      declaredPrimariesByMode: {},
+    });
+    expect(model.visible && model.presentation).toEqual({ source: 'live' });
+  });
 });

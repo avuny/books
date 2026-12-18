@@ -1,9 +1,10 @@
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import {
   ModeWorkspaceResponseSchema,
   type ModeWorkspaceResponse,
 } from '@avuny/contracts/navigation';
 import { apiClient, ApiError } from '../../api/client';
+import { shouldEvictNavigationCache } from './lib/navigation-cache';
 
 /**
  * The only file in this feature that knows the transport
@@ -47,17 +48,39 @@ export function shouldRetryWorkspace(failureCount: number, error: unknown): bool
 }
 
 /**
+ * Whether a workspace failure evicts the navigation cache
+ * (#623 slice 2): a definitive 403/404 does, a transient or
+ * network failure keeps it. See lib/navigation-cache.ts.
+ */
+export function workspaceErrorEvictsCache(error: unknown): boolean {
+  return shouldEvictNavigationCache(
+    error instanceof ApiError ? error.status : undefined,
+  );
+}
+
+/**
  * `mode` is a request, not an authority: the server answers with
  * the mode it actually selected. Held (`enabled: false`) until the
  * member + saved preference resolve, so the shell never flashes
- * the server default and then the saved mode. Nothing is cached
- * beyond the moment (`staleTime: 0`): the answer is per member
- * and per permission.
+ * the server default and then the saved mode. Nothing is treated
+ * as fresh beyond the moment (`staleTime: 0`): the answer is per
+ * member and per permission.
+ *
+ * Offline continuity (#623 slice 2): a mode switch changes the
+ * query key, so without placeholder data the shell would blank
+ * until the new key resolves — and offline it never would.
+ * `placeholderData` keeps the previous response (which carries
+ * every mode) rendering, labelled stale by the container, or the
+ * persisted navigation cache when the container supplies one.
+ * Reconnect refetches; it never clears.
  */
 export function useModeWorkspace(
   orgId: string | undefined,
   mode: string | undefined,
-  options?: { enabled?: boolean },
+  options?: {
+    enabled?: boolean;
+    placeholderData?: ModeWorkspaceResponse;
+  },
 ) {
   return useQuery({
     queryKey: ['mode-workspace', orgId ?? null, mode ?? null],
@@ -65,5 +88,7 @@ export function useModeWorkspace(
     enabled: !!orgId && (options?.enabled ?? true),
     staleTime: 0,
     retry: shouldRetryWorkspace,
+    placeholderData: options?.placeholderData ?? keepPreviousData,
+    refetchOnReconnect: true,
   });
 }

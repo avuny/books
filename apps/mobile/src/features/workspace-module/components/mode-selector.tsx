@@ -8,16 +8,26 @@ import type { MobileShellCopy, MobileShellModeOption } from '../types';
  */
 export interface ModeSelectorProps {
   copy: Pick<MobileShellCopy, 'selectorLabel'>;
+  /** Present only over cached presentation (#623 slice 2). */
+  staleLabel?: string;
   modes: MobileShellModeOption[];
   onSelectMode: (modeId: string) => void;
 }
 
-export function ModeSelector({ copy, modes, onSelectMode }: ModeSelectorProps) {
+export function ModeSelector({ copy, modes, onSelectMode, staleLabel }: ModeSelectorProps) {
   return (
     <View testID="mode-selector" accessibilityLabel={copy.selectorLabel}>
       <Text className="text-sm font-medium text-neutral-600 dark:text-neutral-400">
         {copy.selectorLabel}
       </Text>
+      {staleLabel ? (
+        <Text
+          testID="mode-shell-stale"
+          className="mt-1 text-xs text-amber-700 dark:text-amber-400"
+        >
+          {staleLabel}
+        </Text>
+      ) : null}
       <View className="mt-1 flex-row flex-wrap">
         {modes.map((mode) => (
           <Pressable

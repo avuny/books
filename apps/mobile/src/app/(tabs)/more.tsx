@@ -12,7 +12,7 @@ import {
  */
 export default function MoreRoute() {
   const router = useRouter();
-  const { model, copy } = useMobileShell();
+  const { model, copy, isStalePresentation } = useMobileShell();
   if (!model.visible) return null;
   const openDestination = (destination: MobileShellDestination) => {
     if (destination.locked) return;
@@ -23,6 +23,7 @@ export default function MoreRoute() {
       copy={copy}
       sections={model.moreSections}
       globals={model.globals}
+      staleLabel={isStalePresentation ? copy.staleLabel : undefined}
       onSelectDestination={openDestination}
     />
   );

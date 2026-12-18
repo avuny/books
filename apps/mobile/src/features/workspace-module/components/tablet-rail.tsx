@@ -19,6 +19,7 @@ export interface TabletRailProps {
   destinations: MobileShellDestination[];
   globals: MobileShellDestination[];
   activeDestinationId?: string;
+  staleLabel?: string;
   onSelectMode: (modeId: string) => void;
   onSelectDestination: (destination: MobileShellDestination) => void;
 }
@@ -61,6 +62,7 @@ export function TabletRail({
   destinations,
   globals,
   activeDestinationId,
+  staleLabel,
   onSelectMode,
   onSelectDestination,
 }: TabletRailProps) {
@@ -69,7 +71,7 @@ export function TabletRail({
       testID="tablet-rail"
       className="w-60 border-e border-neutral-200 bg-white p-3 dark:border-neutral-800 dark:bg-neutral-900"
     >
-      <ModeSelector copy={copy} modes={modes} onSelectMode={onSelectMode} />
+      <ModeSelector copy={copy} modes={modes} onSelectMode={onSelectMode} staleLabel={staleLabel} />
       <View className="mt-3">
         {destinations.map((destination) => (
           <RailDestination
