@@ -1,4 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod"
+import { useMemo } from "react"
 import { useForm } from "react-hook-form"
 
 import {
@@ -12,8 +13,8 @@ import {
 } from "@workspace/ui/blocks/form"
 
 import {
-  ChecklistInstanceFormSchema,
-  UpdateChecklistInstanceFormSchema,
+  createChecklistInstanceFormSchema,
+  createUpdateChecklistInstanceFormSchema,
   type ChecklistInstanceFormInput,
   type ChecklistInstanceFormValues,
   type UpdateChecklistInstanceFormInput,
@@ -48,12 +49,16 @@ export function ChecklistInstanceForm({
   isPending,
   errorMessage,
 }: ChecklistInstanceFormProps) {
+  const schema = useMemo(
+    () => createChecklistInstanceFormSchema(copy.validation),
+    [copy.validation]
+  )
   const form = useForm<
     ChecklistInstanceFormInput,
     unknown,
     ChecklistInstanceFormValues
   >({
-    resolver: zodResolver(ChecklistInstanceFormSchema),
+    resolver: zodResolver(schema),
     defaultValues,
   })
 
@@ -98,7 +103,11 @@ export function ChecklistInstanceForm({
           copy={copy.dueDate}
           disabled={isPending}
         />
-        <SubmitButton loading={isPending} label={copy.submit} loadingLabel={copy.submitting} />
+        <SubmitButton
+          loading={isPending}
+          label={copy.submit}
+          loadingLabel={copy.submitting}
+        />
       </form>
     </FormShell>
   )
@@ -123,12 +132,16 @@ export function UpdateChecklistInstanceForm({
   isPending,
   errorMessage,
 }: UpdateChecklistInstanceFormProps) {
+  const updateSchema = useMemo(
+    () => createUpdateChecklistInstanceFormSchema(copy.validation),
+    [copy.validation]
+  )
   const form = useForm<
     UpdateChecklistInstanceFormInput,
     unknown,
     UpdateChecklistInstanceFormValues
   >({
-    resolver: zodResolver(UpdateChecklistInstanceFormSchema),
+    resolver: zodResolver(updateSchema),
     defaultValues,
   })
 
@@ -156,7 +169,11 @@ export function UpdateChecklistInstanceForm({
           copy={copy.notes}
           disabled={isPending}
         />
-        <SubmitButton loading={isPending} label={copy.submit} loadingLabel={copy.submitting} />
+        <SubmitButton
+          loading={isPending}
+          label={copy.submit}
+          loadingLabel={copy.submitting}
+        />
       </form>
     </FormShell>
   )

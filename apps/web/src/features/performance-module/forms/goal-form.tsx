@@ -1,4 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod"
+import { useMemo } from "react"
 import { Controller, useForm } from "react-hook-form"
 
 import {
@@ -11,25 +12,18 @@ import {
   type AsyncOptionsSource,
   type ComboboxOption,
 } from "@workspace/ui/blocks/form"
-import {
-  Field,
-  FieldError,
-  FieldLabel,
-} from "@workspace/ui/components/field"
+import { Field, FieldError, FieldLabel } from "@workspace/ui/components/field"
 import { Textarea } from "@workspace/ui/components/textarea"
 
 import {
-  GoalFormSchema,
-  UpdateGoalFormSchema,
+  createGoalFormSchema,
+  createUpdateGoalFormSchema,
   type GoalFormInput,
   type GoalFormValues,
   type UpdateGoalFormInput,
   type UpdateGoalFormValues,
 } from "./goal-form-schema.js"
-import type {
-  GoalFormCopy,
-  UpdateGoalFormCopy,
-} from "./goal-form-types.js"
+import type { GoalFormCopy, UpdateGoalFormCopy } from "./goal-form-types.js"
 
 export type GoalFormProps = {
   copy: GoalFormCopy
@@ -59,8 +53,12 @@ export function GoalForm({
   isPending,
   errorMessage,
 }: GoalFormProps) {
+  const schema = useMemo(
+    () => createGoalFormSchema(copy.validation),
+    [copy.validation]
+  )
   const form = useForm<GoalFormInput, unknown, GoalFormValues>({
-    resolver: zodResolver(GoalFormSchema),
+    resolver: zodResolver(schema),
     defaultValues,
   })
 
@@ -141,7 +139,11 @@ export function GoalForm({
           copy={copy.progress}
           disabled={isPending}
         />
-        <SubmitButton loading={isPending} label={copy.submit} loadingLabel={copy.submitting} />
+        <SubmitButton
+          loading={isPending}
+          label={copy.submit}
+          loadingLabel={copy.submitting}
+        />
       </form>
     </FormShell>
   )
@@ -174,8 +176,12 @@ export function UpdateGoalForm({
   isPending,
   errorMessage,
 }: UpdateGoalFormProps) {
+  const updateSchema = useMemo(
+    () => createUpdateGoalFormSchema(copy.validation),
+    [copy.validation]
+  )
   const form = useForm<UpdateGoalFormInput, unknown, UpdateGoalFormValues>({
-    resolver: zodResolver(UpdateGoalFormSchema),
+    resolver: zodResolver(updateSchema),
     defaultValues,
   })
 
@@ -256,7 +262,11 @@ export function UpdateGoalForm({
             disabled={isPending}
           />
         ) : null}
-        <SubmitButton loading={isPending} label={copy.submit} loadingLabel={copy.submitting} />
+        <SubmitButton
+          loading={isPending}
+          label={copy.submit}
+          loadingLabel={copy.submitting}
+        />
       </form>
     </FormShell>
   )

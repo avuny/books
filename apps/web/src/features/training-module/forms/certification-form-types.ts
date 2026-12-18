@@ -1,6 +1,9 @@
+import type { CertificationFormValidation } from "./certification-form-schema.js"
 
 /** Localized strings shared by the create and update certification forms. */
 export type CertificationFormCopy = {
+  /** Already-translated validation messages for the schema factory (#1176). */
+  validation: CertificationFormValidation
   title: string
   description: string
   employee: { label: string; placeholder: string }

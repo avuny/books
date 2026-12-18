@@ -1,8 +1,10 @@
-
 import type { EnrollmentResult, EnrollmentStatus } from "../types.js"
+import type { EnrollmentFormValidation } from "./enrollment-form-schema.js"
 
 /** Localized strings shared by the create and update enrollment forms. */
 export type EnrollmentFormCopy = {
+  /** Already-translated validation messages for the schema factory (#1176). */
+  validation: EnrollmentFormValidation
   title: string
   description: string
   session: { label: string; placeholder: string }

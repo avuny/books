@@ -1,5 +1,5 @@
-
 import { zodResolver } from "@hookform/resolvers/zod"
+import { useMemo } from "react"
 import { Controller, useForm } from "react-hook-form"
 
 import {
@@ -8,22 +8,21 @@ import {
   SelectField,
   SubmitButton,
 } from "@workspace/ui/blocks/form"
-import {
-  Field,
-  FieldError,
-  FieldLabel,
-} from "@workspace/ui/components/field"
+import { Field, FieldError, FieldLabel } from "@workspace/ui/components/field"
 import { Textarea } from "@workspace/ui/components/textarea"
 
 import {
-  CourseFormSchema,
-  UpdateCourseFormSchema,
+  createCourseFormSchema,
+  createUpdateCourseFormSchema,
   type CourseFormInput,
   type CourseFormValues,
   type UpdateCourseFormInput,
   type UpdateCourseFormValues,
 } from "./course-form-schema.js"
-import type { CourseFormCopy, UpdateCourseFormCopy } from "./course-form-types.js"
+import type {
+  CourseFormCopy,
+  UpdateCourseFormCopy,
+} from "./course-form-types.js"
 
 export type CourseFormProps = {
   copy: CourseFormCopy
@@ -153,8 +152,12 @@ export function CourseForm({
   isPending,
   errorMessage,
 }: CourseFormProps) {
+  const schema = useMemo(
+    () => createCourseFormSchema(copy.validation),
+    [copy.validation]
+  )
   const form = useForm<CourseFormInput, unknown, CourseFormValues>({
-    resolver: zodResolver(CourseFormSchema),
+    resolver: zodResolver(schema),
     defaultValues,
   })
 
@@ -170,7 +173,11 @@ export function CourseForm({
         className="space-y-6"
       >
         <CourseFields copy={copy} form={form} isPending={isPending} />
-        <SubmitButton loading={isPending} label={copy.submit} loadingLabel={copy.submitting} />
+        <SubmitButton
+          loading={isPending}
+          label={copy.submit}
+          loadingLabel={copy.submitting}
+        />
       </form>
     </FormShell>
   )
@@ -194,8 +201,12 @@ export function UpdateCourseForm({
   isPending,
   errorMessage,
 }: UpdateCourseFormProps) {
+  const updateSchema = useMemo(
+    () => createUpdateCourseFormSchema(copy.validation),
+    [copy.validation]
+  )
   const form = useForm<UpdateCourseFormInput, unknown, UpdateCourseFormValues>({
-    resolver: zodResolver(UpdateCourseFormSchema),
+    resolver: zodResolver(updateSchema),
     defaultValues,
   })
 
@@ -210,11 +221,7 @@ export function UpdateCourseForm({
         noValidate
         className="space-y-6"
       >
-        <CourseFields
-          copy={copy}
-          form={form as never}
-          isPending={isPending}
-        />
+        <CourseFields copy={copy} form={form as never} isPending={isPending} />
         {copy.statusOptions.length > 0 ? (
           <SelectField
             control={form.control}
@@ -224,7 +231,11 @@ export function UpdateCourseForm({
             disabled={isPending}
           />
         ) : null}
-        <SubmitButton loading={isPending} label={copy.submit} loadingLabel={copy.submitting} />
+        <SubmitButton
+          loading={isPending}
+          label={copy.submit}
+          loadingLabel={copy.submitting}
+        />
       </form>
     </FormShell>
   )

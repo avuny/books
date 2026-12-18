@@ -1,21 +1,14 @@
 import { zodResolver } from "@hookform/resolvers/zod"
+import { useMemo } from "react"
 import { Controller, useFieldArray, useForm } from "react-hook-form"
 
-import {
-  FormShell,
-  InputField,
-  SubmitButton,
-} from "@workspace/ui/blocks/form"
+import { FormShell, InputField, SubmitButton } from "@workspace/ui/blocks/form"
 import { Button } from "@workspace/ui/components/button"
-import {
-  Field,
-  FieldError,
-  FieldLabel,
-} from "@workspace/ui/components/field"
+import { Field, FieldError, FieldLabel } from "@workspace/ui/components/field"
 import { Textarea } from "@workspace/ui/components/textarea"
 
 import {
-  ReviewTemplateFormSchema,
+  createReviewTemplateFormSchema,
   type ReviewTemplateFormInput,
   type ReviewTemplateFormValues,
 } from "./review-template-form-schema.js"
@@ -41,12 +34,16 @@ export function ReviewTemplateForm({
   isPending,
   errorMessage,
 }: ReviewTemplateFormProps) {
+  const schema = useMemo(
+    () => createReviewTemplateFormSchema(copy.validation),
+    [copy.validation]
+  )
   const form = useForm<
     ReviewTemplateFormInput,
     unknown,
     ReviewTemplateFormValues
   >({
-    resolver: zodResolver(ReviewTemplateFormSchema),
+    resolver: zodResolver(schema),
     defaultValues,
   })
 
@@ -256,7 +253,11 @@ export function ReviewTemplateForm({
             </label>
           )}
         />
-        <SubmitButton loading={isPending} label={copy.submit} loadingLabel={copy.submitting} />
+        <SubmitButton
+          loading={isPending}
+          label={copy.submit}
+          loadingLabel={copy.submitting}
+        />
       </form>
     </FormShell>
   )

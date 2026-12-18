@@ -119,7 +119,12 @@ export function toCreateOpportunityInput(
     values.amount,
     currencyDigits(values.currencyCode)
   )
-  if (amountMinor === null) throw new Error("Invalid amount")
+  // Unreachable from the form: createOpportunityFormSchema already reports an
+  // amount that does not parse for its currency (the superRefine above, with
+  // `validation.amountInvalid`), and these mappers only run on validated
+  // values. The message is a machine code, never prose, so if this ever does
+  // fire it cannot put English text in front of an Arabic reader (#1176).
+  if (amountMinor === null) throw new Error("opportunity-amount-invalid")
   return {
     leadId: values.leadId,
     ownerId: values.ownerId,
@@ -141,7 +146,12 @@ export function toUpdateOpportunityInput(
     values.amount,
     currencyDigits(values.currencyCode)
   )
-  if (amountMinor === null) throw new Error("Invalid amount")
+  // Unreachable from the form: createOpportunityFormSchema already reports an
+  // amount that does not parse for its currency (the superRefine above, with
+  // `validation.amountInvalid`), and these mappers only run on validated
+  // values. The message is a machine code, never prose, so if this ever does
+  // fire it cannot put English text in front of an Arabic reader (#1176).
+  if (amountMinor === null) throw new Error("opportunity-amount-invalid")
   return {
     ownerId: values.ownerId,
     title: values.title,

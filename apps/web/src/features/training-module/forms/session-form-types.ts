@@ -1,8 +1,10 @@
-
 import type { TrainingSessionStatus } from "../types.js"
+import type { SessionFormValidation } from "./session-form-schema.js"
 
 /** Localized strings shared by the create and update session forms. */
 export type SessionFormCopy = {
+  /** Already-translated validation messages for the schema factory (#1176). */
+  validation: SessionFormValidation
   title: string
   description: string
   course: { label: string; placeholder: string }
