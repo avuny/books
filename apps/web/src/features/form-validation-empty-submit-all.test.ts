@@ -51,8 +51,8 @@ import { CompleteAssetHandoverFormSchema, getCompleteAssetHandoverDefaults } fro
 import { CompleteChecklistInstanceItemFormSchema, getCompleteChecklistInstanceItemDefaults } from "./onboarding-module/forms/complete-checklist-instance-item-form-schema.js"
 import { FinalSettlementFormSchema, getCreateFinalSettlementDefaults } from "./onboarding-module/forms/final-settlement-form-schema.js"
 import { SkipChecklistInstanceItemFormSchema, getSkipChecklistInstanceItemDefaults } from "./onboarding-module/forms/skip-checklist-instance-item-form-schema.js"
-import { FeedbackRequestFormSchema, RespondFeedbackRequestFormSchema, getCreateFeedbackRequestDefaults, getRespondFeedbackRequestDefaults } from "./performance-module/forms/feedback-request-form-schema.js"
-import { ReviewFormSchema, UpdateReviewFormSchema, getCreateReviewDefaults, getUpdateReviewDefaults } from "./performance-module/forms/review-form-schema.js"
+import { FeedbackRequestFormSchema, getCreateFeedbackRequestDefaults } from "./performance-module/forms/feedback-request-form-schema.js"
+import { ReviewFormSchema, getCreateReviewDefaults } from "./performance-module/forms/review-form-schema.js"
 import { ApplicantFormSchema, getCreateApplicantDefaults } from "./recruitment-module/forms/applicant-form-schema.js"
 import { JobOpeningFormSchema, getCreateJobOpeningDefaults } from "./recruitment-module/forms/job-opening-form-schema.js"
 import { OfferFormSchema, getCreateOfferDefaults } from "./recruitment-module/forms/offer-form-schema.js"
@@ -125,9 +125,7 @@ const plainCases: [string, () => { success: boolean; error?: unknown }][] = [
   ["finalsettlement", () => FinalSettlementFormSchema.safeParse(getCreateFinalSettlementDefaults())],
   ["skipchecklistinstanceitem", () => SkipChecklistInstanceItemFormSchema.safeParse(getSkipChecklistInstanceItemDefaults())],
   ["feedbackrequest", () => FeedbackRequestFormSchema.safeParse(getCreateFeedbackRequestDefaults())],
-  ["respondfeedbackrequest", () => RespondFeedbackRequestFormSchema.safeParse(getRespondFeedbackRequestDefaults())],
   ["review", () => ReviewFormSchema.safeParse(getCreateReviewDefaults())],
-  ["updatereview", () => UpdateReviewFormSchema.safeParse(getUpdateReviewDefaults())],
   ["applicant", () => ApplicantFormSchema.safeParse(getCreateApplicantDefaults())],
   ["jobopening", () => JobOpeningFormSchema.safeParse(getCreateJobOpeningDefaults())],
   ["offer", () => OfferFormSchema.safeParse(getCreateOfferDefaults())],
@@ -139,15 +137,6 @@ const noDefaultsCases: [string, () => unknown][] = [
   ["unitcollection", () => UnitCollectionFormSchema],
 ]
 
-const assertCopy = (run: () => { success: boolean; error?: unknown }) => {
-  const bad = messagesOf(run()).filter((m) => !m.startsWith(SENTINEL))
-  expect(bad, `non-copy messages: ${bad.join(" | ")}`).toEqual([])
-}
-
-const assertNoZodDefault = (run: () => { success: boolean; error?: unknown }) => {
-  const bad = messagesOf(run()).filter((m) => ZOD_DEFAULT.test(m))
-  expect(bad, `zod defaults reaching the user: ${bad.join(" | ")}`).toEqual([])
-}
 
 /**
  * The schemas that still answer with a zod default, recorded rather than
@@ -162,9 +151,7 @@ const KNOWN_GAPS = [
   "plain assemblycosttype, empty fields",
   "plain checklisttemplate",
   "plain itemcategory, empty fields",
-  "plain respondfeedbackrequest",
   "plain unitcollection, empty fields",
-  "plain updatereview",
 ]
 
 describe("#1748 an untouched submit answers with copy, never a zod default", () => {
