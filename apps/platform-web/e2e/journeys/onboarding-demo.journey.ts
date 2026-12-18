@@ -271,14 +271,15 @@ const setDefaults = async (
   await page.locator("#new-org-default-plan").selectOption(values.plan)
   await page.locator("#new-org-default-trial").fill(String(values.trialDays))
   await page.locator("#new-org-default-mode").selectOption(values.mode)
-  await page.getByRole("button", { name: COPY.save, exact: true }).click()
-  // The save replaces the whole document, so waiting for the button to leave its pending state is
-  // the only honest "it landed" signal the screen gives before a reload.
-  await expect(
-    page.getByRole("button", { name: COPY.save, exact: true })
-  ).toBeEnabled({
-    timeout: STEP_TIMEOUT_MS,
-  })
+  const saveButton = page.getByRole("button", { name: COPY.save, exact: true })
+  // Save is enabled only while there are unsaved changes: the component keeps a draft and clears it
+  // on success. So the honest sequence is change -> enabled -> click -> disabled, and the seventh
+  // run failed by waiting for the opposite: after a successful save the button goes *disabled*, and
+  // an assertion for "enabled" can only pass by racing the mutation.
+  if (await saveButton.isEnabled()) await saveButton.click()
+  // Disabled now means either "the save landed and the draft cleared" or "nothing to save because
+  // the document already held these values". The reload below is what tells them apart.
+  await expect(saveButton).toBeDisabled({ timeout: STEP_TIMEOUT_MS })
 }
 
 test("an admin sets the defaults and the next organizations land on them (@tenant)", async ({
