@@ -467,12 +467,15 @@ describe("sidebarService.getForUser, read-only HR member (#1392)", () => {
           isActive: true,
           type: "managed",
         })),
-        listStatementsForMember: vi.fn(async () => [
-          { effect: "allow", resource: "hr_goal", action: "read", resourceId: "*" },
-          { effect: "allow", resource: "hr_goal", action: "list", resourceId: "*" },
-          { effect: "allow", resource: "hr_review", action: "read", resourceId: "*" },
-          { effect: "allow", resource: "hr_review", action: "list", resourceId: "*" },
-        ]),
+        listMemberPermissionBundle: vi.fn(async () => ({
+          statements: [
+            { effect: "allow", resource: "hr_goal", action: "read", resourceId: "*" },
+            { effect: "allow", resource: "hr_goal", action: "list", resourceId: "*" },
+            { effect: "allow", resource: "hr_review", action: "read", resourceId: "*" },
+            { effect: "allow", resource: "hr_review", action: "list", resourceId: "*" },
+          ],
+          onlySystemRoles: false,
+        })),
         listAssignedOrgUserIds: vi.fn(async () => []),
       } as never,
     })
