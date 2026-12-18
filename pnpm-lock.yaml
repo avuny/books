@@ -968,6 +968,9 @@ importers:
       '@avuny/typescript-config':
         specifier: workspace:*
         version: link:../typescript-config
+      eslint:
+        specifier: ^9.28.0
+        version: 9.39.5(jiti@2.7.0)(supports-color@10.2.2)
       typescript:
         specifier: ~5.8.3
         version: 5.8.3
@@ -25303,4 +25306,3 @@ snapshots:
   zod@4.6.5: {}
 
   zwitch@2.0.4: {}
-
