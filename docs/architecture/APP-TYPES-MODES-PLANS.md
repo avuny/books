@@ -24,6 +24,31 @@ the work #1772 adds is the type above it. The use cases that make each boundary 
 admin does, what the customer sees, and what must not happen - are in
 [APP-TYPES-USE-CASES](./APP-TYPES-USE-CASES.md) (#1801); they are not repeated here.
 
+### The merge question, and the fact it hangs on
+
+One entity or two is **open with the owner** as of 18 December 2026, and it is the only thing about
+this model that is not settled. The decision hangs on a measurable fact rather than on vocabulary:
+
+**Today the app type and the business application are one-to-one.** The repository has no second
+application anywhere - not in the seed (General Business under ERP), not in the plans, not in the
+specs, not in the platform admin screens - so an app type would carry no information the application
+does not already carry.
+
+What merging would cost, measured in the repository on 18 December 2026: **9 tables**, **22 route
+paths**, **8 permission keys**, **86 i18n keys** and **81 files**, about **34-43 hours** of one agent
+end to end, of which one piece is not mechanical - permission statements are rows in
+`role_permissions`, so renaming a permission key needs a statement migration, and audit rows keep the
+old resource string as history.
+
+Two consequences worth carrying:
+
+- The merge **stays available** and gets **more expensive with every screen built on top of the
+  split**, so deferring it is a real cost, not a free option.
+- The two-layer model **earns its keep the day a second application ships inside a type** (Gym and
+  Gym Pro, or General Business and a Manufacturing application under ERP). If that day is real, the
+  type is the stable thing and the application is the thing that changes; if it is not, the type is a
+  label with an id.
+
 ## 1. The owner's statement, 8 December 2026
 
 His message opened with the reason this page exists: "I hope this structure could be saved as high priority so it can then build on them because I already said that many time but agents forget".
