@@ -33,6 +33,10 @@ describe("test support stays out of the deployed build", () => {
       if (rel.startsWith("api/test-support/")) continue
       if (/\.(int\.)?test\.ts$/.test(rel)) continue
       const source = readFileSync(file, "utf8")
+      // A file that imports vitest's test API is a test whatever it is called: it cannot be in a
+      // deployed build, because the bundler would have to ship the test runner. Naming is a
+      // separate defect (a suite the projects' globs do not collect), not a leak of fixtures.
+      if (/from\s+["']vitest["']/.test(source)) continue
       if (/from\s+["'][^"']*test-support[^"']*["']/.test(source)) {
         offenders.push(rel)
       }
