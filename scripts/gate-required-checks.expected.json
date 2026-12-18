@@ -38,12 +38,6 @@
       "tierGated": true
     },
     {
-      "name": "Mirror the test images",
-      "template": "Mirror the test images",
-      "workflow": "tests.yml",
-      "tierGated": false
-    },
-    {
       "name": "Platform API integration tests",
       "template": "Platform API integration tests",
       "workflow": "tests.yml",
@@ -123,6 +117,10 @@
     }
   ],
   "excluded": [
+    {
+      "name": "Mirror the test images",
+      "workflow": "tests.yml"
+    },
     {
       "name": "Deploy to Cloudflare",
       "workflow": "deploy.yml"

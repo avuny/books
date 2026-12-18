@@ -136,6 +136,20 @@ export function requiredChecks() {
       // is how a job waits for the test images as well as for the tier, #1751). Either form is a
       // tier dependency; reading only the scalar form silently turned every database job into an
       // always-required one, which is the drift this file exists to catch.
+      // A reusable-workflow call (`uses:`) is a producer the suite depends on, not evidence about
+      // the head. The jobs that consume it declare `needs:` on it, so a failed mirror already
+      // blocks them; requiring its check as well only makes every head cut before the call was
+      // added unmergeable until it merges `dev` in (#1751 follow-up) - a head-versus-list mismatch
+      // of the same kind as #1700, not a safety property.
+      const uses = field(job.body, 'uses')
+      if (uses) {
+        excluded.push({
+          name,
+          workflow: path.split('/').pop(),
+          condition: `reusable workflow call (${uses}); its consumers need it`,
+        })
+        continue
+      }
       const tierGated =
         job.id !== TIER_JOB && /needs:\s*(\[[^\]]*\bchanges\b|changes\b)/.test(job.body.join('\n'))
       // `template` is the raw `name:` as written, matrix expressions and all. A skipped job never
