@@ -31,16 +31,16 @@ export const NewOrgDefaultsSchema = z
     /** App mode a new organization opens in. Null means the organization starts with none. */
     defaultAppMode: z.enum(MODE_IDS).nullable(),
     /**
-     * Application a new organization is assigned when no admin has saved a mode (#1785).
+     * App type a new organization is assigned when no admin has saved a mode (#1785).
      *
-     * A key, not a mode id: the application is data, its composition decides which modes it carries
-     * and which of them is the default, so a new organization follows the application's own identity
-     * rather than a mode string that can drift away from it.
+     * A key, not a mode id: the app type is data (ERP, GYM, Dental), its own composition decides
+     * which modes it carries and which of them is the default, so a new organization follows the
+     * type's stable identity rather than a mode string that can drift away from it.
      *
      * Optional so a document saved before this field existed still parses; absent means "no opinion",
      * which is exactly when the shipped default applies. An explicit null is an admin saying none.
      */
-    defaultApplicationKey: z.string().trim().min(1).max(64).nullable().optional(),
+    defaultAppTypeKey: z.string().trim().min(1).max(64).nullable().optional(),
   })
   .strict()
 
@@ -58,8 +58,8 @@ export const DEFAULT_NEW_ORG_DEFAULTS: NewOrgDefaults = {
   defaultPlanCode: starterPlan?.code ?? null,
   trialDays: starterPlan?.trialDays ?? NEW_ORG_TRIAL_DAYS_MIN,
   defaultAppMode: null,
-  // General Business is the application the tenant seed publishes in every environment (#1229,
-  // #1269). Shipping it here is what makes a brand-new organization come up with a mode and a
-  // switcher instead of an empty shell; the admin's saved mode still wins when one is configured.
-  defaultApplicationKey: BA_GENERAL_BUSINESS_KEY,
+  // General Business is the ERP app type, the one the tenant seed publishes in every environment
+  // (#1229, #1269). Shipping it here is what makes a brand-new organization come up with a mode and
+  // a switcher instead of an empty shell; the admin's saved mode still wins when one is configured.
+  defaultAppTypeKey: BA_GENERAL_BUSINESS_KEY,
 }

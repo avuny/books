@@ -143,12 +143,14 @@ export async function publishedApplicationForMode(
 }
 
 /**
- * The application and published version a given application *key* names, newest version first.
+ * The row and published version a given key names, newest version first.
  *
  * The sibling of `publishedApplicationForMode`, for the shipped default (#1785): the default names
- * an application rather than a mode, so the creation path resolves the application's own published
- * version instead of looking for a mode string. A key that is not published, or whose application is
- * not active, is refused the same way - creation then skips the assignment rather than failing.
+ * an app type rather than a mode, so the creation path resolves that type's own published version
+ * instead of looking for a mode string. The row lives in `business_applications`, which the owner's
+ * model of 18 December names the **app type** - one concept, not two (#1772). A key that is not
+ * published, or whose row is not active, is refused the same way: creation skips the assignment
+ * rather than failing.
  */
 export async function publishedApplicationForKey(
   tx: AssignmentTx,
