@@ -8,9 +8,11 @@ const { db } = await import("../db.js")
 const command = process.argv[2]
 
 if (command === "reset") {
-  // The browser suite runs on this database, so its organizations get the plan that carries every
-  // module (database.ts, pointDefaultPlanAtTopPlan). The integration tests bootstrap without it.
-  await bootstrapDatabase(db, { e2eTopPlan: true })
+  // The browser suite runs on this database, and its organizations are created the way a
+  // customer's are: through the create path, on the shipped default (Free). A spec that needs more
+  // asks for it itself by setting `org.defaults` in its own setup, so nothing is granted silently
+  // and the file says which plans it exercises (#1736).
+  await bootstrapDatabase(db)
   console.log("test database reset: schema + migrations + reference data")
 } else if (command === "drop") {
   await resetSchema(db)
