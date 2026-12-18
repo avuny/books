@@ -354,7 +354,10 @@ describe("date fields name no format the widget cannot show (#1782)", () => {
     it(`${module}: neither locale names a date format`, () => {
       for (const locale of ["en", "ar"] as const) {
         const message = dateMessage(copy[locale])
-        expect(message.length, `${module}.${locale} is not empty`).toBeGreaterThan(0)
+        expect(
+          message.length,
+          `${module}.${locale} is not empty`
+        ).toBeGreaterThan(0)
         // A format token here is the defect: the field cannot show or accept it.
         expect(message, `${module}.${locale} names no format`).not.toMatch(
           /YYYY|MM\/DD|mm\/dd|dd\/mm/
