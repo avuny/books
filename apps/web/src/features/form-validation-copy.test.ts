@@ -14,6 +14,8 @@ import performanceEn from "../../../../packages/contracts/src/performance/locale
 import performanceAr from "../../../../packages/contracts/src/performance/locales/ar.json?raw"
 import onboardingEn from "../../../../packages/contracts/src/onboarding/locales/en.json?raw"
 import onboardingAr from "../../../../packages/contracts/src/onboarding/locales/ar.json?raw"
+import campaignEn from "../../../../packages/contracts/src/campaign/locales/en.json?raw"
+import campaignAr from "../../../../packages/contracts/src/campaign/locales/ar.json?raw"
 
 import { describe, expect, it } from "vitest"
 
@@ -326,5 +328,62 @@ describe("the mapper guards stay unreachable after validation (#1176)", () => {
       effectiveDate: "2026-01-01",
     })
     expect(messagesOf(out)).toContain("SENTINEL_DAYS")
+  })
+})
+
+/**
+ * #1782: these fields are native `<input type="date">`, so the browser draws the
+ * placeholder in its own locale (`mm/dd/yyyy` under en-US) and the element's
+ * value is always ISO - a message telling the user to type `YYYY-MM-DD` names
+ * something the widget neither shows nor lets them type. The message now names
+ * no format at all; the wire value is still ISO, which the second test pins.
+ */
+describe("date fields name no format the widget cannot show (#1782)", () => {
+  const locales: Record<string, { en: string; ar: string }> = {
+    campaign: { en: campaignEn, ar: campaignAr },
+    onboarding: { en: onboardingEn, ar: onboardingAr },
+    performance: { en: performanceEn, ar: performanceAr },
+    training: { en: trainingEn, ar: trainingAr },
+  }
+
+  const dateMessage = (raw: string): string =>
+    (JSON.parse(raw) as { validation: { dateFormat: string } }).validation
+      .dateFormat
+
+  for (const [module, copy] of Object.entries(locales)) {
+    it(`${module}: neither locale names a date format`, () => {
+      for (const locale of ["en", "ar"] as const) {
+        const message = dateMessage(copy[locale])
+        expect(message.length, `${module}.${locale} is not empty`).toBeGreaterThan(0)
+        // A format token here is the defect: the field cannot show or accept it.
+        expect(message, `${module}.${locale} names no format`).not.toMatch(
+          /YYYY|MM\/DD|mm\/dd|dd\/mm/
+        )
+      }
+    })
+  }
+
+  it("the certification form still takes ISO and still refuses a slash date", () => {
+    const dateFormat = dateMessage(trainingEn)
+    const schema = createCertificationFormSchema({
+      dateFormat,
+      courseOrName: "SENTINEL_COURSE",
+      expiryBeforeIssue: "SENTINEL_EXPIRY",
+      employeeRequired: "SENTINEL_EMPLOYEE",
+    })
+    const refused = schema.safeParse({
+      employeeId: EMPLOYEE,
+      courseId: COURSE,
+      issuedOn: "01/12/2026",
+      expiresOn: "",
+    })
+    expect(messagesOf(refused)).toEqual([dateFormat])
+    const accepted = schema.safeParse({
+      employeeId: EMPLOYEE,
+      courseId: COURSE,
+      issuedOn: "2026-12-01",
+      expiresOn: "",
+    })
+    expect(accepted.success).toBe(true)
   })
 })
