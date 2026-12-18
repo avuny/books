@@ -3091,13 +3091,15 @@ async function captureTaxRateSignOffWarning(
           .click({ timeout: step })
         const confirm = page.getByTestId("rate-signoff-confirm-TEST-VAT")
         await expect(confirm).toBeVisible({ timeout: step })
-        // The app scrolls an inner container, not the document, so `fullPage` still photographs one
-        // viewport (run 50164111754: a 390px frame that ended mid-sentence). Scroll the thing being
-        // photographed into view instead, the way the adjustment-dialog capture does.
-        await confirm.scrollIntoViewIfNeeded({ timeout: step })
+        // The panel, not the page. Two attempts at framing this from the viewport failed for the
+        // same reason: the app scrolls an inner container, so `fullPage` photographs one screen
+        // (run 50164111754) and `scrollIntoViewIfNeeded` moves only as far as the element's edge
+        // requires (run 50182431476) - both ended mid-sentence at 390px. An element screenshot is
+        // the thing under review - the rule, the figures and the question - and a fold cannot cut
+        // it at any viewport.
         await page.waitForTimeout(400)
         const file = `${locale}-${scheme}-${viewportName}-${extra.screen}.png`
-        await page.screenshot({ path: resolve(OUT, file) })
+        await rates.screenshot({ path: resolve(OUT, file) })
         const { size } = await stat(resolve(OUT, file))
         shots.push({
           file,
