@@ -2836,11 +2836,7 @@ async function captureSalesOrderTaxStatus(
   base: Base
 ) {
   const { account, organization } = base
-  const seed = await seedConfirmedOrder(
-    base.api,
-    account,
-    organization.id
-  )
+  const seed = await seedConfirmedOrder(base.api, account, organization.id)
   const step = STEP_TIMEOUT_MS
   const extra = EXTRA_CAPTURES.salesOrderDetailTaxStatus
   for (const locale of LOCALES) {
@@ -2869,9 +2865,10 @@ async function captureSalesOrderTaxStatus(
         )
         await expect(page.locator("h1")).toBeVisible({ timeout: step })
         // No figure at all: a zero here is the defect the issue was filed for.
-        await expect(page.getByTestId("order-tax-figure")).toHaveText("\u2014", {
-          timeout: step,
-        })
+        await expect(page.getByTestId("order-tax-figure")).toHaveText(
+          "\u2014",
+          { timeout: step }
+        )
         // And the sentence that says why, in this module's own words.
         await expect(
           page.getByText(copyFor("ui.taxNotConfigured"), { exact: true })
