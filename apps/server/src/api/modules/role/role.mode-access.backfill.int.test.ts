@@ -33,7 +33,7 @@ describe("mode-access backfill (integration)", { timeout: 120_000 }, () => {
 
   beforeAll(async () => {
     t = await createTestApp()
-    const { org } = await createUserWithOrganization(t)
+    const { org } = await createUserWithOrganization(t.app)
     orgId = org.id
 
     const [role] = await db
