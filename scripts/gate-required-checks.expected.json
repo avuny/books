@@ -38,8 +38,8 @@
       "tierGated": true
     },
     {
-      "name": "Mirror the test images",
-      "template": "Mirror the test images",
+      "name": "Mirror the test images / Copy the test images into our namespace",
+      "template": "Mirror the test images / Copy the test images into our namespace",
       "workflow": "tests.yml",
       "tierGated": false
     },

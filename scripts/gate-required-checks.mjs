@@ -123,7 +123,24 @@ export function requiredChecks() {
       // GitHub names a check after the job's `name:` when it has one and after the job id when it
       // does not, so both forms are derived. Skipping an unnamed job would leave it required by
       // nothing and warned about by nothing.
-      const name = field(job.body, 'name') || job.id
+      let name = field(job.body, 'name') || job.id
+      // A reusable workflow publishes `<caller job name> / <called job name>`, and the gate matches
+      // names exactly. Reading only the caller's `name:` produced a check name that never exists on
+      // any head, which is a gate that refuses everything (#1756): it happened the first time this
+      // file met a `uses:` job, so the name is now resolved from the called workflow.
+      const uses = field(job.body, 'uses')
+      if (uses && uses.startsWith('./')) {
+        const calledPath = uses.slice(2)
+        const calledJobs = jobsOf(calledPath)
+        if (calledJobs.length !== 1) {
+          throw new Error(
+            `${calledPath}: ${calledJobs.length} jobs; this parser knows how to name a call to a ` +
+              'workflow with exactly one job. Extend it before calling this one.',
+          )
+        }
+        const called = calledJobs[0]
+        name = `${name} / ${field(called.body, 'name') || called.id}`
+      }
       const condition = field(job.body, 'if') || ''
       if (excludesPullRequests(condition)) {
         excluded.push({ name, workflow: path.split('/').pop(), condition })

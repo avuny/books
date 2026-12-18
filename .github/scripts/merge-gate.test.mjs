@@ -492,7 +492,8 @@ test("a docs-tier head satisfies the matrix names with the skipped template runs
     { name: "Unit tests", status: "completed", conclusion: "success", app: ACTIONS_APP },
     { name: "Typecheck & build", status: "completed", conclusion: "success", app: ACTIONS_APP },
     // Not tier-gated: the test images are mirrored before anything else runs, on every head (#1751).
-    { name: "Mirror the test images", status: "completed", conclusion: "success", app: ACTIONS_APP },
+    // The name is the composite GitHub publishes for a reusable workflow call (#1756).
+    { name: "Mirror the test images / Copy the test images into our namespace", status: "completed", conclusion: "success", app: ACTIONS_APP },
     ...REQUIRED.filter((check) => check.tierGated).map((check) => ({
       name: check.template,
       status: "completed",
