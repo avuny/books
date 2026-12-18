@@ -366,13 +366,22 @@ export const EXTRA_CAPTURES = {
   },
   // #1589: a sale abandoned by a closed tab can be finished from the history. The row has to show the
   // action while the sale is PROCESSING and be the finished sale afterwards, so both states are photographed.
-  posSaleResumeProcessing: { screen: "pos-sale-resume-processing", combos: ONE_COMBO },
-  posSaleResumeFinished: { screen: "pos-sale-resume-finished", combos: ONE_COMBO },
+  posSaleResumeProcessing: {
+    screen: "pos-sale-resume-processing",
+    combos: ONE_COMBO,
+  },
+  posSaleResumeFinished: {
+    screen: "pos-sale-resume-finished",
+    combos: ONE_COMBO,
+  },
   // #1677: the register had no way to cancel a sale, though the route and the hook existed. The row has to
   // offer Cancel while the sale is PROCESSING, the press has to ask first, and the sale has to read Cancelled
   // afterwards with nothing left to press - three states, because the control and its result are different claims.
   posSaleCancelAction: { screen: "pos-sale-cancel-action", combos: ALL_COMBOS },
-  posSaleCancelConfirm: { screen: "pos-sale-cancel-confirm", combos: ALL_COMBOS },
+  posSaleCancelConfirm: {
+    screen: "pos-sale-cancel-confirm",
+    combos: ALL_COMBOS,
+  },
   posSaleCancelled: { screen: "pos-sale-cancelled", combos: ALL_COMBOS },
   // #1711: the App Mode switcher crashed the shell when it was opened, and the defect was invisible until someone
   // clicked it. Two frames per combination: the menu open with its label and options, and the shell intact after
@@ -431,6 +440,25 @@ export const EXTRA_CAPTURES = {
   // input that rejected a real name as Invalid UUID.
   performanceReviewCreateDialog: {
     screen: "performance-review-create-dialog",
+    combos: ALL_COMBOS,
+  },
+  // #1782: the three forms whose date field is a native `<input type="date">`
+  // and whose validation message used to name `YYYY-MM-DD` - a format the
+  // control neither shows nor lets the user type. The message cannot be
+  // photographed (every one of these fields is optional, and a native date
+  // input only ever yields "" or a valid ISO string), so the capture proves the
+  // form the user actually gets: the field, its labels, and no format
+  // instruction anywhere in the dialog.
+  dateFieldChecklistCreate: {
+    screen: "date-field-checklist-create",
+    combos: ALL_COMBOS,
+  },
+  dateFieldGoalCreate: {
+    screen: "date-field-goal-create",
+    combos: ALL_COMBOS,
+  },
+  dateFieldCertificationCreate: {
+    screen: "date-field-certification-create",
     combos: ALL_COMBOS,
   },
   // #1554: the invoice picker opened from each list (posted invoice with money

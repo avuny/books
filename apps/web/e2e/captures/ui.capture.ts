@@ -2716,6 +2716,122 @@ async function capturePerformanceReviewCreateDialog(
   }
 }
 
+/**
+ * #1782: the three forms whose date field is a native `<input type="date">` and
+ * whose validation message used to read "Date must be YYYY-MM-DD" - a format the
+ * control neither shows (the browser draws `mm/dd/yyyy` under en-US) nor lets
+ * the user type (its value is always ISO or empty).
+ *
+ * The message itself cannot be photographed: every one of these date fields is
+ * optional and a native date input only ever yields "" or a valid ISO string,
+ * so no keystroke produces the state that prints it. What the capture can
+ * prove, and does, is the form as the user gets it - the field, its labels, and
+ * no format instruction anywhere in the dialog - in both languages. The
+ * wording is pinned by `form-validation-copy.test.ts` instead.
+ */
+async function captureDateFieldForms(
+  browser: import("@playwright/test").Browser,
+  base: Base
+) {
+  const { account, organization } = base
+  const step = STEP_TIMEOUT_MS
+  // hr_onboarding and hr_training are off by default on a capture org; the
+  // performance seed switches its own dependencies on, these two do not.
+  for (const moduleKey of ["hr_core", "hr_onboarding", "hr_training"]) {
+    await setModule(base.api, account, organization.id, moduleKey, true)
+  }
+  const forms = [
+    {
+      extra: EXTRA_CAPTURES.dateFieldChecklistCreate,
+      path: "hr/checklists",
+      namespace: "onboarding",
+    },
+    {
+      extra: EXTRA_CAPTURES.dateFieldGoalCreate,
+      path: "hr/goals",
+      namespace: "performance",
+    },
+    {
+      extra: EXTRA_CAPTURES.dateFieldCertificationCreate,
+      path: "hr/certifications",
+      namespace: "training",
+    },
+  ] as const
+  for (const form of forms) {
+    for (const locale of LOCALES) {
+      const copyFor = copyLocale(form.namespace, locale)
+      for (const scheme of SCHEMES) {
+        for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
+          const where = `${locale} ${scheme} ${viewportName}`
+          const context = await browser.newContext({
+            viewport,
+            colorScheme: scheme,
+            reducedMotion: "reduce",
+            locale: locale === "ar" ? "ar" : "en-US",
+          })
+          await context.addInitScript(
+            ({ token, lng }) => {
+              localStorage.setItem("accessToken", token)
+              localStorage.setItem("i18nextLng", lng)
+            },
+            { token: account.accessToken, lng: locale }
+          )
+          const page = await context.newPage()
+          console.log(`${where}: ${form.extra.screen}`)
+          await page.goto(
+            `${WEB_URL}/organization/${organization.id}/${form.path}`,
+            { waitUntil: "load" }
+          )
+          await page
+            .getByRole("button", {
+              name: copyFor("actions.create"),
+              exact: true,
+            })
+            .first()
+            .click({ timeout: step })
+          const dialog = page.getByRole("dialog")
+          await expect(dialog).toBeVisible({ timeout: step })
+          // The date field is the subject of the shot: a dialog without one is
+          // the wrong dialog, and failing here beats photographing it.
+          const dateField = dialog.locator('input[type="date"]').first()
+          await expect(dateField).toBeVisible({ timeout: step })
+          // The defect was an instruction the widget cannot honour. A format
+          // token under this form now fails the capture rather than the user.
+          await expect(dialog.getByText(/YYYY-MM-DD/)).toHaveCount(0)
+          await page.waitForTimeout(400)
+          const file = `${locale}-${scheme}-${viewportName}-${form.extra.screen}.png`
+          await page.screenshot({
+            path: resolve(OUT, file),
+            timeout: step,
+            animations: "disabled",
+          })
+          const { size } = await stat(resolve(OUT, file))
+          shots.push({
+            file,
+            screen: form.extra.screen,
+            locale,
+            scheme,
+            viewport: viewportName,
+            bytes: size,
+          })
+          console.log(`captured ${where} ${form.extra.screen} (${size} bytes)`)
+          await context.close()
+        }
+      }
+    }
+  }
+}
+
+test("capture the tenant app: date field forms", async () => {
+  test.setTimeout(GROUP_TIMEOUT_MS)
+  await mkdir(OUT, { recursive: true })
+  const base = await arrangeBase()
+  const browser = await chromium.launch()
+  await captureDateFieldForms(browser, base)
+  await browser.close()
+  await base.api.dispose()
+})
+
 test("capture the tenant app: performance review create dialog", async () => {
   test.setTimeout(GROUP_TIMEOUT_MS)
   await mkdir(OUT, { recursive: true })
