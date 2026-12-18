@@ -40,9 +40,11 @@ import {
 } from "./assert-rendered.ts"
 import { API_URL, REPO_ROOT, WEB_URL, WEB_ROOT } from "../support/env.ts"
 import {
+  DESKTOP_COMBOS,
   EXTRA_CAPTURES,
   GROUP_SCREENS,
   LOCALES,
+  MOBILE_COMBOS,
   SCHEMES,
   SCREENS,
   VIEWPORTS,
@@ -1308,6 +1310,81 @@ async function capturePosSaleCancel(
  * open, and then the shell still standing after it closes - a fix that moved the failure instead of removing it
  * would pass the first frame and fail the second.
  */
+/**
+ * The sidebar head is the same node on both widths (#1804): a column on desktop, a drawer on
+ * mobile. On mobile the drawer is closed until it is opened, so a capture that looks for the head
+ * has to open it first - the control is one tap away, not missing.
+ */
+async function openMobileDrawer(
+  page: import("@playwright/test").Page,
+  viewportName: keyof typeof VIEWPORTS
+) {
+  if (viewportName !== "mobile") return
+  await page
+    .locator('[data-sidebar="trigger"]')
+    .first()
+    .click({ timeout: READY_TIMEOUT_MS })
+}
+
+/**
+ * The two sidebar states the expanded dashboard capture cannot show (#1804): collapsed to the icon
+ * rail on desktop, and the mobile drawer open. Both photograph the same head, so both are asserted
+ * the same way - the mode switcher has to be visible in the state itself, because the pair
+ * (organization above, mode beneath) is the reason the sidebar has a head at all, and a rail that
+ * hides it would be exactly the regression this PR could introduce.
+ */
+async function captureSidebarStates(
+  browser: import("@playwright/test").Browser,
+  base: Base
+) {
+  const { account, populated } = base
+  for (const combo of [...DESKTOP_COMBOS, ...MOBILE_COMBOS]) {
+    const context = await browser.newContext({
+      viewport: VIEWPORTS[combo.viewport],
+      colorScheme: combo.scheme,
+      reducedMotion: "reduce",
+      locale: combo.locale === "ar" ? "ar" : "en-US",
+    })
+    await context.addInitScript(
+      ({ token, lng }) => {
+        localStorage.setItem("accessToken", token)
+        localStorage.setItem("i18nextLng", lng)
+      },
+      { token: account.accessToken, lng: combo.locale }
+    )
+    const page = await context.newPage()
+    await page.goto(`${WEB_URL}/organization/${populated.id}`, { waitUntil: "load" })
+    await page
+      .locator("h1")
+      .first()
+      .waitFor({ state: "visible", timeout: READY_TIMEOUT_MS })
+    // One click does both jobs: it collapses the column on desktop and opens the drawer on mobile.
+    await page
+      .locator('[data-sidebar="trigger"]')
+      .first()
+      .click({ timeout: READY_TIMEOUT_MS })
+    const screen =
+      combo.viewport === "desktop"
+        ? EXTRA_CAPTURES.sidebarCollapsed.screen
+        : EXTRA_CAPTURES.sidebarMobileDrawer.screen
+    await expect(page.getByTestId("mode-switcher").first()).toBeVisible({
+      timeout: READY_TIMEOUT_MS,
+    })
+    await page.waitForTimeout(300)
+    const file = `${combo.locale}-${combo.scheme}-${combo.viewport}-${screen}.png`
+    await page.screenshot({ path: resolve(OUT, file) })
+    shots.push({
+      file,
+      screen,
+      locale: combo.locale,
+      scheme: combo.scheme,
+      viewport: combo.viewport,
+      bytes: (await stat(resolve(OUT, file))).size,
+    })
+    await context.close()
+  }
+}
+
 async function captureModeSwitcher(
   browser: import("@playwright/test").Browser,
   base: Base
@@ -1331,8 +1408,9 @@ async function captureModeSwitcher(
         )
         const page = await context.newPage()
         await page.goto(`${WEB_URL}/organization/${organization.id}/workspace`, { waitUntil: "load" })
+        await openMobileDrawer(page, viewportName)
 
-        const trigger = page.getByTestId("mode-switcher")
+        const trigger = page.getByTestId("mode-switcher").first()
         await expect(trigger).toBeVisible({ timeout: READY_TIMEOUT_MS })
         await trigger.click()
         const menu = page.getByRole("menu")
@@ -1440,7 +1518,8 @@ async function captureModePreference(
         // Choose the non-default mode through the switcher, then open the canonical URL
         // with no `?mode=`: the second mode showing is the preference restoring.
         await page.goto(workspace, { waitUntil: "load" })
-        const trigger = page.getByTestId("mode-switcher")
+        await openMobileDrawer(page, viewportName)
+        const trigger = page.getByTestId("mode-switcher").first()
         await expect(trigger).toBeVisible({ timeout: READY_TIMEOUT_MS })
         await trigger.click()
         const menu = page.getByRole("menu")
@@ -2325,6 +2404,16 @@ test("capture the tenant app: App Mode saved preference", async () => {
   const base = await arrangeBase()
   const browser = await chromium.launch()
   await captureModePreference(browser, base)
+  await browser.close()
+  await base.api.dispose()
+})
+
+test("capture the tenant app: sidebar states", async () => {
+  test.setTimeout(GROUP_TIMEOUT_MS)
+  await mkdir(OUT, { recursive: true })
+  const base = await arrangeBase()
+  const browser = await chromium.launch()
+  await captureSidebarStates(browser, base)
   await browser.close()
   await base.api.dispose()
 })
