@@ -1,3 +1,4 @@
+import { useMemo } from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useForm } from "react-hook-form"
 
@@ -12,7 +13,7 @@ import {
 } from "@workspace/ui/blocks/form"
 
 import {
-  OpportunityFormSchema,
+  createOpportunityFormSchema,
   type OpportunityFormInput,
   type OpportunityFormValues,
 } from "./opportunity-form-schema.js"
@@ -55,8 +56,12 @@ export function OpportunityForm({
   isPending,
   errorMessage,
 }: OpportunityFormProps) {
+  const schema = useMemo(
+    () => createOpportunityFormSchema(copy.validation),
+    [copy.validation]
+  )
   const form = useForm<OpportunityFormInput, unknown, OpportunityFormValues>({
-    resolver: zodResolver(OpportunityFormSchema),
+    resolver: zodResolver(schema),
     defaultValues,
   })
 

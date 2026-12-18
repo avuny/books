@@ -34,6 +34,8 @@ export type SelectFieldProps<
   name: TName
   copy: FieldCopy
   options: SelectOption[]
+  /** Shown as a disabled row when there are no options, so the menu opens and says why (#1530). */
+  emptyLabel?: string
   disabled?: boolean
   className?: string
   placeholder?: string
@@ -48,6 +50,7 @@ export function SelectField<
   name,
   copy,
   options,
+  emptyLabel,
   disabled = false,
   className,
   placeholder,
@@ -94,6 +97,11 @@ export function SelectField<
                 <SelectValue placeholder={placeholder || copy.placeholder} />
               </SelectTrigger>
               <SelectContent className="max-h-60 overflow-y-auto">
+                {options.length === 0 && emptyLabel ? (
+                  <SelectItem value="__empty__" disabled>
+                    {emptyLabel}
+                  </SelectItem>
+                ) : null}
                 {options.map((opt) => (
                   <SelectItem key={opt.value} value={opt.value}>
                     {opt.label}

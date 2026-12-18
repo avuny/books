@@ -27,11 +27,12 @@ import { TransferStatusBadge } from "./status-badge"
 import { TRANSFER_PROGRESS_STEPS, transferProgress } from "./lib"
 import { ReceiveRow } from "./receive-row"
 import { formatQuantity } from "@/lib/format-quantity"
+import { formatDateOnly } from "@/lib/format-date"
 
 type Confirm = "dispatch" | "cancel" | "delete" | "returnRest" | "closeShort" | "reverseDispatch" | { receiptId: string }
 
 export function TransferDetails({ orgId, transferId, onBack }: { orgId: string; transferId: string; onBack: () => void }) {
-  const { t } = useTranslation("inventory-transfer")
+  const { t, i18n } = useTranslation("inventory-transfer")
   const { transfer, isLoading } = useTransfer(orgId, transferId)
   const ab = useTransferAbilities(orgId)
   const [confirm, setConfirm] = useState<Confirm | null>(null)
@@ -124,7 +125,7 @@ export function TransferDetails({ orgId, transferId, onBack }: { orgId: string; 
       <div className="grid grid-cols-1 gap-2 text-sm sm:grid-cols-3">
         <div><span className="text-muted-foreground">{t("ui.details.from")}: </span>{transfer.sourceWarehouseName}</div>
         <div><span className="text-muted-foreground">{t("ui.details.to")}: </span>{transfer.destinationWarehouseName}</div>
-        <div><span className="text-muted-foreground">{t("ui.fields.date")}: </span>{transfer.date}</div>
+        <div><span className="text-muted-foreground">{t("ui.fields.date")}: </span>{formatDateOnly(transfer.date, i18n.language)}</div>
         {transfer.referenceNumber ? <div><span className="text-muted-foreground">{t("ui.fields.reference")}: </span>{transfer.referenceNumber}</div> : null}
         {transfer.description ? <div className="sm:col-span-2">{transfer.description}</div> : null}
       </div>
@@ -142,7 +143,39 @@ export function TransferDetails({ orgId, transferId, onBack }: { orgId: string; 
 
       <section className="space-y-2">
         <h2 className="text-base font-semibold">{t("ui.details.lines")}</h2>
-        <div className="rounded-lg border border-border">
+        {/* Phone width: one card per line, item, both location codes and
+            quantities readable without horizontal scrolling (#1559). */}
+        <div className="flex flex-col gap-2 md:hidden">
+          {transfer.lines.map((l) => {
+            const sum = (k: "receivedBaseQty" | "returnedBaseQty" | "lostBaseQty" | "pendingBaseQty") =>
+              l.allocations.reduce((s, a) => s + Number(a[k]), 0)
+            const qty = (label: string, value: string) => (
+              <span>
+                <span className="text-muted-foreground">{label}: </span>
+                <span className="tabular-nums">{value}</span>
+              </span>
+            )
+            return (
+              <div key={l.id} className="rounded-lg border border-border p-3 text-sm">
+                <p className="font-medium">
+                  {l.lineNo}. {l.itemName}
+                </p>
+                <p className="mt-1">
+                  {l.sourceLocationCode} → {l.destinationLocationCode}
+                </p>
+                <p className="mt-1 flex flex-wrap gap-x-3 gap-y-1">
+                  {qty(t("ui.details.requested"), `${formatQuantity(l.requestedQty)} ${l.unitSymbol}`)}
+                  {qty(t("ui.details.dispatched"), formatQuantity(l.dispatchedBaseQty))}
+                  {qty(t("ui.details.received"), String(sum("receivedBaseQty")))}
+                  {qty(t("ui.details.returned"), String(sum("returnedBaseQty")))}
+                  {qty(t("ui.details.lost"), String(sum("lostBaseQty")))}
+                  {qty(t("ui.details.pending"), String(sum("pendingBaseQty")))}
+                </p>
+              </div>
+            )
+          })}
+        </div>
+        <div className="hidden rounded-lg border border-border md:block">
           <Table>
             <TableHeader>
               <TableRow>

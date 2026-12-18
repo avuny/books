@@ -1,20 +1,21 @@
 import { zodResolver } from "@hookform/resolvers/zod"
+import { useMemo } from "react"
 import { useForm } from "react-hook-form"
 
-import {
-  FormShell,
-  InputField,
-  SubmitButton,
-} from "@workspace/ui/blocks/form"
+import { FormShell, InputField, SubmitButton } from "@workspace/ui/blocks/form"
 
 import {
-  AdjustLeaveBalanceFormSchema,
+  createAdjustLeaveBalanceFormSchema,
   type AdjustLeaveBalanceFormInput,
   type AdjustLeaveBalanceFormValues,
 } from "./adjust-leave-balance-form-schema.js"
 import type { FieldCopy } from "@workspace/ui/blocks/types"
 
+import type { LeaveFormValidationStrings } from "./leave-form-validation.js"
+
 export type AdjustLeaveBalanceFormCopy = {
+  /** Already-translated validation messages; the form builds its schema from these. */
+  validation: LeaveFormValidationStrings
   title: string
   description: string
   halfUnits: FieldCopy
@@ -42,12 +43,16 @@ export function AdjustLeaveBalanceForm({
   isPending,
   errorMessage,
 }: AdjustLeaveBalanceFormProps) {
+  const schema = useMemo(
+    () => createAdjustLeaveBalanceFormSchema(copy.validation),
+    [copy.validation]
+  )
   const form = useForm<
     AdjustLeaveBalanceFormInput,
     unknown,
     AdjustLeaveBalanceFormValues
   >({
-    resolver: zodResolver(AdjustLeaveBalanceFormSchema),
+    resolver: zodResolver(schema),
     defaultValues,
   })
 

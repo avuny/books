@@ -1,5 +1,6 @@
 import { and, eq, inArray } from "drizzle-orm"
 import {
+  appCatalogSnapshots,
   businessApplicationModes,
   businessApplicationVersionModuleAssignments,
   businessApplicationVersionModes,
@@ -34,7 +35,10 @@ export function createWorkspaceRepository({ db }: { db: DB }) {
         applicationKey: businessApplications.key,
         applicationLabelEn: businessApplications.labelEn,
         applicationLabelAr: businessApplications.labelAr,
+        applicationIcon: businessApplications.icon,
         versionId: organizationBusinessApplications.pinnedVersionId,
+        versionNumber: businessApplicationVersions.versionNumber,
+        catalogSnapshotVersion: appCatalogSnapshots.version,
         isPrimary: organizationBusinessApplications.isPrimary,
       })
       .from(organizationBusinessApplications)
@@ -47,6 +51,10 @@ export function createWorkspaceRepository({ db }: { db: DB }) {
       .innerJoin(
         businessApplicationVersions,
         eq(businessApplicationVersions.id, organizationBusinessApplications.pinnedVersionId)
+      )
+      .leftJoin(
+        appCatalogSnapshots,
+        eq(appCatalogSnapshots.id, businessApplicationVersions.catalogSnapshotId)
       )
       .where(
         and(
@@ -69,6 +77,8 @@ export function createWorkspaceRepository({ db }: { db: DB }) {
         modeId: businessApplicationModes.key,
         labelEn: businessApplicationVersionModes.labelEn,
         labelAr: businessApplicationVersionModes.labelAr,
+        icon: businessApplicationVersionModes.icon,
+        layout: businessApplicationVersionModes.layout,
         isDefault: businessApplicationVersionModes.isDefault,
         sortOrder: businessApplicationVersionModes.sortOrder,
       })
@@ -95,6 +105,7 @@ export function createWorkspaceRepository({ db }: { db: DB }) {
         key: businessApplicationVersionSections.key,
         labelEn: businessApplicationVersionSections.labelEn,
         labelAr: businessApplicationVersionSections.labelAr,
+        icon: businessApplicationVersionSections.icon,
         sortOrder: businessApplicationVersionSections.sortOrder,
       })
       .from(businessApplicationVersionSections)

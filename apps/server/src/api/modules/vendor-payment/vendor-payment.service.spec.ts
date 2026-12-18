@@ -11,13 +11,17 @@ const BILL2 = "33333333-3333-4333-8333-333333333333"
 const bill = (id: string, over: Record<string, unknown> = {}, paidAmount = 0): PayableBill =>
   ({ bill: { id, status: "POSTED", partyId: SUPPLIER, totalAmount: 57000, currency: "EGP", ...over }, paidAmount }) as unknown as PayableBill
 
-function setup(opts: { quota?: any; allowed?: boolean; bills?: PayableBill[] } = {}) {
+function setup(opts: { quota?: any; allowed?: boolean; bills?: PayableBill[]; loseLookupOnce?: boolean; preSeed?: any } = {}) {
   const payments = new Map<string, any>()
   const bills = opts.bills ?? [bill(BILL1), bill(BILL2, {}, 7000)]
   const repository = {
     transaction: async (fn: any) => fn({}),
     maxNumberSuffix: async () => payments.size,
     insertAggregate: async (_o: string, values: any, allocs: any[]) => {
+      // The real unique index (org_id, idempotency_key): a key already present is a conflict, not a new row.
+      if (values.idempotencyKey && [...payments.values()].some((p) => p.row.idempotencyKey === values.idempotencyKey)) {
+        return { ok: false, reason: "idempotency_taken" }
+      }
       const row = { id: `pay-${payments.size + 1}`, ...values, createdAt: new Date(), updatedAt: new Date() }
       payments.set(row.id, { row, allocations: allocs.map((a, i) => ({ id: `a-${i}`, vendorPaymentId: row.id, ...a })) })
       return { ok: true, row }
@@ -30,8 +34,18 @@ function setup(opts: { quota?: any; allowed?: boolean; bills?: PayableBill[] } =
       payments.get(id).allocations = allocs.map((a, i) => ({ id: `a-${i}`, vendorPaymentId: id, ...a }))
     },
     deleteById: async (_o: string, id: string) => void payments.delete(id),
+    findByIdempotencyKey: (() => {
+      let calls = 0
+      return async (_o: string, key: string) => {
+        calls++
+        // Simulates losing the race: the first lookup sees nothing, then the winner's row is there.
+        if (opts.loseLookupOnce && calls === 1) return null
+        return [...payments.values()].map((p) => p.row).find((r) => r.idempotencyKey === key) ?? null
+      }
+    })(),
     loadPayableBills: async (_o: string, ids: string[]) => bills.filter((b) => ids.includes(b.bill.id)),
   } as unknown as VendorPaymentRepository
+  if (opts.preSeed) payments.set(opts.preSeed.row.id, opts.preSeed)
   const postBusinessEvent = vi.fn(async () => ({ success: true, data: { id: "je-1" } }))
   const reverseJournalEntry = vi.fn(async () => ({ success: true, data: { id: "je-2" } }))
   const deps: VendorPaymentServiceDeps = {
@@ -42,7 +56,7 @@ function setup(opts: { quota?: any; allowed?: boolean; bills?: PayableBill[] } =
     permissions: { check: async () => opts.allowed ?? true },
     activityLog: { record: async () => undefined },
   }
-  return { service: createVendorPaymentService(deps), postBusinessEvent, reverseJournalEntry }
+  return { service: createVendorPaymentService(deps), postBusinessEvent, reverseJournalEntry, bills, payments }
 }
 
 const input = (allocs: { vendorBillId: string; amountMinor: string }[]) => ({
@@ -134,5 +148,77 @@ describe("vendor payment service", () => {
     expect(!edit.success && edit.error).toBe("VENDOR_PAYMENT_NOT_EDITABLE")
     const del = await service.delete(ACTOR, ORG, created.data.id)
     expect(!del.success && del.error).toBe("VENDOR_PAYMENT_NOT_DELETABLE")
+  })
+
+  // #1649: a repeat submit of the same form must resolve to the payment the first submit made.
+  it("returns the payment it already made for the same idempotency key", async () => {
+    const { service, bills } = setup()
+    const keyed = (amountMinor: string) => ({ ...input([{ vendorBillId: BILL1, amountMinor }]), idempotencyKey: "form-open-1" })
+    const first = await service.create(ACTOR, ORG, keyed("40000"))
+    if (!first.success) throw new Error("setup")
+    // The first submit paid the bill in full; a retry of the same request must still resolve to it, not fail
+    // EXCEEDS_OUTSTANDING and not mint a second payment.
+    bills[0]!.paidAmount = 57000
+    const second = await service.create(ACTOR, ORG, keyed("40000"))
+    expect(second.success && second.data.id).toBe(first.data.id)
+  })
+
+  it("refuses the same idempotency key carrying a different request", async () => {
+    const { service } = setup()
+    const first = await service.create(ACTOR, ORG, { ...input([{ vendorBillId: BILL1, amountMinor: "10000" }]), idempotencyKey: "form-open-2" })
+    expect(first.success).toBe(true)
+    const second = await service.create(ACTOR, ORG, { ...input([{ vendorBillId: BILL1, amountMinor: "20000" }]), idempotencyKey: "form-open-2" })
+    expect(!second.success && second.error).toBe("VENDOR_PAYMENT_IDEMPOTENCY_CONFLICT")
+  })
+
+  it("still creates a second payment for a genuinely new request", async () => {
+    const { service } = setup()
+    const a = await service.create(ACTOR, ORG, { ...input([{ vendorBillId: BILL1, amountMinor: "10000" }]), idempotencyKey: "form-open-3" })
+    const b = await service.create(ACTOR, ORG, { ...input([{ vendorBillId: BILL1, amountMinor: "10000" }]), idempotencyKey: "form-open-4" })
+    expect(a.success && b.success && a.data.id !== b.data.id).toBe(true)
+  })
+
+  it("refuses the same key when the amount matches but the bill does not", async () => {
+    const { service } = setup()
+    const first = await service.create(ACTOR, ORG, { ...input([{ vendorBillId: BILL1, amountMinor: "10000" }]), idempotencyKey: "form-open-5" })
+    expect(first.success).toBe(true)
+    const second = await service.create(ACTOR, ORG, { ...input([{ vendorBillId: BILL2, amountMinor: "10000" }]), idempotencyKey: "form-open-5" })
+    expect(!second.success && second.error).toBe("VENDOR_PAYMENT_IDEMPOTENCY_CONFLICT")
+  })
+
+  it("refuses the same key when the method changed, which is the dialog's retry after a failed post", async () => {
+    const { service } = setup()
+    const first = await service.create(ACTOR, ORG, { ...input([{ vendorBillId: BILL1, amountMinor: "10000" }]), idempotencyKey: "form-open-6" })
+    expect(first.success).toBe(true)
+    const second = await service.create(ACTOR, ORG, {
+      ...input([{ vendorBillId: BILL1, amountMinor: "10000" }]),
+      method: "cash" as const,
+      idempotencyKey: "form-open-6",
+    })
+    expect(!second.success && second.error).toBe("VENDOR_PAYMENT_IDEMPOTENCY_CONFLICT")
+  })
+
+  it("resolves to the winner when the lookup loses the race to a concurrent submit", async () => {
+    const winner = {
+      row: {
+        id: "pay-winner",
+        partyId: SUPPLIER,
+        paymentDate: "2026-11-26",
+        method: "bank",
+        referenceNumber: null,
+        paymentAccountId: null,
+        notes: null,
+        amount: 40000,
+        currency: "EGP",
+        status: "DRAFT",
+        idempotencyKey: "race-1",
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      },
+      allocations: [{ id: "a-w", vendorPaymentId: "pay-winner", vendorBillId: BILL1, allocatedAmount: 40000 }],
+    }
+    const { service } = setup({ loseLookupOnce: true, preSeed: winner })
+    const res = await service.create(ACTOR, ORG, { ...input([{ vendorBillId: BILL1, amountMinor: "40000" }]), idempotencyKey: "race-1" })
+    expect(res.success && res.data.id).toBe("pay-winner")
   })
 })

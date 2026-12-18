@@ -90,6 +90,11 @@
       "UNREADABLE": "The file could not be read",
       "UNSUPPORTED_ENCODING": "This encoding is not supported",
       "UNSAFE_FILE": "This file was refused for safety (very large when unpacked, macros, external links or embedded objects). Save a plain copy and try again",
+      "UNSAFE_FILE_REASONS": {
+        "parts": "This workbook contains a macro, an external link or an embedded object. Save a plain copy without them and try again",
+        "size": "This workbook would be far larger once unpacked than a workbook should be, so it was refused. Save a plain copy and try again",
+        "structure": "This workbook's internal structure is malformed, so it could not be opened safely. Save a plain copy and try again"
+      },
       "UNSUPPORTED_TYPE": "Choose a .csv, .tsv, .txt, .xlsx or .json file"
     },
     "genericError": "Something went wrong. Try again.",

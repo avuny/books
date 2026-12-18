@@ -16,6 +16,7 @@ const item = (o: Partial<Item> = {}): Item => ({
   unitCollectionId: "c-1",
   unitMode: "single",
   categoryId: "cat-1",
+  taxClassId: null,
   canAssembled: false,
   isReturnable: true,
   isInventoryTracked: true,
@@ -47,6 +48,7 @@ const category = (o: Partial<ItemCategory> = {}): ItemCategory => ({
   name: "Cement",
   description: null,
   isActive: true,
+  taxClassId: null,
   createdAt: NOW,
   updatedAt: NOW,
   ...o,
@@ -611,6 +613,39 @@ describe("itemService", () => {
       const res = await t.service.update("u1", "org-1", "item-1", { isBatchTracked: true })
       expect(res).toMatchObject({ success: false, error: "ITEM_LOCKED_FIELD" })
       expect(t.repository.updateItem).not.toHaveBeenCalled()
+    })
+
+    it("with Advanced Inventory off, clearing the batch flag on a stocked batch-tracked item stores false", async () => {
+      const off = setup({ batchModuleEnabled: async () => false })
+      off.repository.findById.mockResolvedValue(item({ isInventoryTracked: true, isBatchTracked: true }))
+      const res = await off.service.update("u1", "org-1", "item-1", { isBatchTracked: false })
+      expect(res).toMatchObject({ success: true })
+      expect(off.repository.updateItem).toHaveBeenCalledWith(
+        "org-1",
+        "item-1",
+        { isBatchTracked: false },
+        expect.anything()
+      )
+    })
+
+    it("with Advanced Inventory on, clearing the batch flag on a stocked item is refused and nothing is written", async () => {
+      const on = setup({ batchModuleEnabled: async () => true })
+      on.repository.findById.mockResolvedValue(item({ isInventoryTracked: true, isBatchTracked: true }))
+      const res = await on.service.update("u1", "org-1", "item-1", { isBatchTracked: false })
+      expect(res).toMatchObject({ success: false, error: "ITEM_BATCH_TRACKING_FOLLOWS_INVENTORY" })
+      expect(on.repository.updateItem).not.toHaveBeenCalled()
+    })
+
+    it("an update sending neither tracking flag writes neither flag", async () => {
+      t.repository.findById.mockResolvedValue(item({ isInventoryTracked: true, isBatchTracked: true }))
+      const res = await t.service.update("u1", "org-1", "item-1", { description: "Grey bag, 50 kg" })
+      expect(res).toMatchObject({ success: true })
+      expect(t.repository.updateItem).toHaveBeenCalledWith(
+        "org-1",
+        "item-1",
+        { description: "Grey bag, 50 kg" },
+        expect.anything()
+      )
     })
 
     it("a harmless edit does not even ask the stock module", async () => {

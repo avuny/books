@@ -29,6 +29,7 @@ import { lengthBetween, pk, quantity, timestamptz, timestamps } from "../_helper
 import { users } from "../user/users.js"
 import { orgRef } from "../organization/organizations.js"
 import { itemCategories } from "./item-category.js"
+import { taxClasses } from "../tax/tax-config.js"
 import { unitCollections, units } from "./unit.js"
 
 /** Cost method for stock leaving the warehouse. DERIVED from @avuny/contracts. */
@@ -86,6 +87,12 @@ export const items = pgTable(
         unitCollectionId: uuid("unit_collection_id").notNull(),
         categoryId: uuid("category_id").notNull(),
         unitMode: text("unit_mode").$type<ItemUnitMode>().notNull(),
+        /**
+         * The item's tax class (#1396). Null means the item declares none and classification falls through to
+         * its category's class, then to the organization default rule. It is a class, never a rate: the rate
+         * comes from the rule the class matches.
+         */
+        taxClassId: uuid("tax_class_id"),
 
         canAssembled: boolean("can_assembled").notNull().default(false),
         isReturnable: boolean("is_returnable").notNull().default(true),
@@ -121,6 +128,11 @@ export const items = pgTable(
             name: "fk_item_category",
             columns: [t.orgId, t.categoryId],
             foreignColumns: [itemCategories.orgId, itemCategories.id],
+        }).onDelete("restrict"),
+        foreignKey({
+            name: "fk_item_tax_class",
+            columns: [t.orgId, t.taxClassId],
+            foreignColumns: [taxClasses.orgId, taxClasses.id],
         }).onDelete("restrict"),
         uniqueIndex("ux_item_org_name").on(t.orgId, sql`lower(${t.name})`),
         uniqueIndex("ux_item_org_sku")

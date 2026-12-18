@@ -380,3 +380,119 @@ test.describe("crm deals (real browser, real API, real database)", () => {
     await expect(memberPage.getByText(title)).toBeVisible()
   })
 })
+
+// #1176: a failed submit on the create-deal form shows the validation
+// messages in the variant's language (expected strings come from the
+// opportunity locale files, so Arabic variants assert the Arabic strings
+// themselves after a real validation failure).
+const VALIDATION_BOOT = { timeout: 30_000 }
+const validationDesktop = { width: 1440, height: 900 }
+const validationMobile = { width: 390, height: 844 }
+
+const validationVariants = [
+  {
+    name: "en-light-desktop",
+    locale: "en",
+    theme: "light",
+    viewport: validationDesktop,
+  },
+  {
+    name: "en-dark-desktop",
+    locale: "en",
+    theme: "dark",
+    viewport: validationDesktop,
+  },
+  {
+    name: "ar-light-desktop",
+    locale: "ar",
+    theme: "light",
+    viewport: validationDesktop,
+  },
+  {
+    name: "ar-dark-desktop",
+    locale: "ar",
+    theme: "dark",
+    viewport: validationDesktop,
+  },
+  {
+    name: "en-light-mobile",
+    locale: "en",
+    theme: "light",
+    viewport: validationMobile,
+  },
+  {
+    name: "en-dark-mobile",
+    locale: "en",
+    theme: "dark",
+    viewport: validationMobile,
+  },
+  {
+    name: "ar-light-mobile",
+    locale: "ar",
+    theme: "light",
+    viewport: validationMobile,
+  },
+  {
+    name: "ar-dark-mobile",
+    locale: "ar",
+    theme: "dark",
+    viewport: validationMobile,
+  },
+] as const
+
+for (const v of validationVariants) {
+  const localeCopy = copyLocale("opportunity", v.locale)
+
+  test.describe(`crm deal validation, ${v.name}`, () => {
+    test.use({ viewport: v.viewport })
+
+    test.beforeEach(async ({ page }) => {
+      await page.addInitScript(
+        ([locale, theme]) => {
+          localStorage.setItem("i18nextLng", locale!)
+          localStorage.setItem("theme", theme!)
+        },
+        [v.locale, v.theme]
+      )
+    })
+
+    test("create deal with a blank title and an invalid amount shows the localized validation messages", async ({
+      signedInPage: page,
+      account,
+      request,
+    }, testInfo) => {
+      const org = await createOrganization(request, account)
+
+      await page.goto(`/organization/${org.id}/crm/opportunities`)
+      await expect(
+        page.getByRole("heading", { name: localeCopy("list.title") })
+      ).toBeVisible(VALIDATION_BOOT)
+      await page
+        .getByRole("button", { name: localeCopy("actions.create") })
+        .click()
+
+      const dialog = page.getByRole("dialog")
+      await expect(dialog).toBeVisible(VALIDATION_BOOT)
+      // Title starts blank and the amount is not a number for the EGP
+      // currency, so a failed submit must surface both localized messages.
+      await dialog
+        .getByLabel(localeCopy("fields.amount.label"))
+        .fill("not-a-number")
+      await dialog.getByLabel(localeCopy("fields.currency.label")).fill("EGP")
+      await dialog
+        .getByRole("button", { name: localeCopy("create.submitLabel") })
+        .click()
+
+      await expect(
+        dialog.getByText(localeCopy("validation.titleRequired")).first()
+      ).toBeVisible(VALIDATION_BOOT)
+      await expect(
+        dialog.getByText(localeCopy("validation.amountInvalid"))
+      ).toBeVisible(VALIDATION_BOOT)
+      await testInfo.attach(`crm-deal-validation-${v.name}`, {
+        body: await page.screenshot({ animations: "disabled" }),
+        contentType: "image/png",
+      })
+    })
+  })
+}

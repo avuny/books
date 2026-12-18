@@ -1,38 +1,57 @@
-import type { ComponentType } from "react"
+import type { ComponentType, MouseEvent } from "react"
 import { useMemo } from "react"
-import { Link, useLocation } from "@tanstack/react-router"
+import { Link, useLocation, useNavigate } from "@tanstack/react-router"
 import { useTranslation } from "react-i18next"
 import {
   ArrowLeftRightIcon,
   BadgeDollarSignIcon,
+  BookOpenIcon,
   BoxesIcon,
+  BriefcaseBusinessIcon,
+  BriefcaseIcon,
   Building2Icon,
+  CalendarClockIcon,
+  CalendarDaysIcon,
+  CalendarXIcon,
   ChartColumnIcon,
   CircleIcon,
+  ClipboardCheckIcon,
   ClipboardListIcon,
+  ClockIcon,
   ContactIcon,
+  CreditCardIcon,
   FileTextIcon,
   HammerIcon,
+  HandCoinsIcon,
+  HistoryIcon,
   LayersIcon,
+  LayoutDashboardIcon,
   ListChecksIcon,
   ListTreeIcon,
   LogOutIcon,
   MailIcon,
   MegaphoneIcon,
+  NetworkIcon,
   PackageIcon,
   PercentIcon,
   ReceiptIcon,
   RulerIcon,
   Settings2Icon,
+  SettingsIcon,
   ShieldCheckIcon,
   ShieldIcon,
   ShoppingBagIcon,
   ShoppingCartIcon,
+  SlidersIcon,
   StarIcon,
   TagsIcon,
   TargetIcon,
+  ToggleRightIcon,
   TruckIcon,
+  Undo2Icon,
   UserIcon,
+  UserPlusIcon,
+  UserSearchIcon,
   UsersIcon,
   UsersRoundIcon,
   WarehouseIcon,
@@ -52,13 +71,51 @@ import { Skeleton } from "@workspace/ui/components/skeleton"
 import { getGetMySidebarQueryKey, useGetMySidebar, useGetMe } from "@/api"
 import { useSignOutHandler } from "@/features/auth/sign-out/use-sign-out-handler"
 import { ROUTES } from "@/features/routes"
+import {
+  bypassesLeaveGuards,
+  modeSidebarState,
+  navigateThroughLeaveGuards,
+} from "@/features/workspace-module/lib"
+import {
+  useClearStaleSavedMode,
+  useRequestedMode,
+} from "@/features/workspace-module/components/use-requested-mode"
+import { useModeWorkspace } from "@/features/workspace-module/workspace-api"
 
-const RouterNavLink: NavLinkComponent = ({ href, children, ...rest }) => (
-  <Link to={href} {...rest}>
-    {children}
-  </Link>
-)
+/**
+ * Sidebar links route through the shell leave guards (#622 slice 2): a screen holding work
+ * leaving would destroy (the #624 POS cart) registers a guard and can refuse or settle it
+ * first. Modified clicks keep plain-link behaviour (new tab/window is not leaving this
+ * screen); with no guard registered navigation is indistinguishable from a plain link.
+ * The href stays a real, inspectable link either way.
+ */
+const RouterNavLink: NavLinkComponent = ({
+  href,
+  children,
+  onClick,
+  ...rest
+}) => {
+  const navigate = useNavigate()
+  const handleClick = (event: MouseEvent<HTMLAnchorElement>) => {
+    onClick?.(event)
+    if (bypassesLeaveGuards(event)) return
+    event.preventDefault()
+    void navigateThroughLeaveGuards(
+      { kind: "sidebar-navigation", target: href },
+      () => navigate({ to: href })
+    )
+  }
+  return (
+    <Link to={href} onClick={handleClick} {...rest}>
+      {children}
+    </Link>
+  )
+}
 
+// Legacy sidebar options carry an icon name; mode-workspace destinations carry only their
+// catalog key (#622 slice 2), so the map is keyed by both vocabularies. The `general.*`
+// entries mirror the icon the mode catalog declares for each destination; a key the map does
+// not know renders the Circle fallback rather than guessing.
 const ICON_MAP: Record<string, ComponentType<{ className?: string }>> = {
   user: UserIcon,
   users: UsersIcon,
@@ -72,6 +129,7 @@ const ICON_MAP: Record<string, ComponentType<{ className?: string }>> = {
   truck: TruckIcon,
   purchaseOrder: ClipboardListIcon,
   "clipboard-list": ClipboardListIcon,
+  "clipboard-check": ClipboardCheckIcon,
   customer: ContactIcon,
   contact: ContactIcon,
   salesOrder: ShoppingBagIcon,
@@ -102,6 +160,77 @@ const ICON_MAP: Record<string, ComponentType<{ className?: string }>> = {
   mail: MailIcon,
   megaphone: MegaphoneIcon,
   organizationInvitation: MailIcon,
+  sliders: SlidersIcon,
+  "undo-2": Undo2Icon,
+  history: HistoryIcon,
+  "book-open": BookOpenIcon,
+  "user-plus": UserPlusIcon,
+  "user-search": UserSearchIcon,
+  "calendar-clock": CalendarClockIcon,
+  "calendar-days": CalendarDaysIcon,
+  "calendar-x": CalendarXIcon,
+  clock: ClockIcon,
+  network: NetworkIcon,
+  briefcase: BriefcaseIcon,
+  "briefcase-business": BriefcaseBusinessIcon,
+  "hand-coins": HandCoinsIcon,
+  "layout-dashboard": LayoutDashboardIcon,
+  settings: SettingsIcon,
+  "credit-card": CreditCardIcon,
+  "toggle-right": ToggleRightIcon,
+  // Mode-workspace destination keys (catalog `general.*`), icon per the mode catalog.
+  "general.items": PackageIcon,
+  "general.item-categories": TagsIcon,
+  "general.units": RulerIcon,
+  "general.unit-collections": LayersIcon,
+  "general.warehouses": WarehouseIcon,
+  "general.stock-movements": ArrowLeftRightIcon,
+  "general.inventory-adjustments": SlidersIcon,
+  "general.inventory-transfers": TruckIcon,
+  "general.boms": ListTreeIcon,
+  "general.assembly-orders": ClipboardListIcon,
+  "general.assembly-cost-types": HammerIcon,
+  "general.customers": ContactIcon,
+  "general.sales-orders": ClipboardCheckIcon,
+  "general.sales-invoices": FileTextIcon,
+  "general.sales-credit-notes": FileTextIcon,
+  "general.customer-payments": BadgeDollarSignIcon,
+  "general.vendors": TruckIcon,
+  "general.purchase-orders": ClipboardListIcon,
+  "general.vendor-bills": FileTextIcon,
+  "general.vendor-payments": BadgeDollarSignIcon,
+  "general.leads": UserPlusIcon,
+  "general.opportunities": TargetIcon,
+  "general.follow-ups": CalendarClockIcon,
+  "general.campaigns": MegaphoneIcon,
+  "general.self-service": UserIcon,
+  "general.employees": UserIcon,
+  "general.departments": NetworkIcon,
+  "general.positions": BriefcaseIcon,
+  "general.recruitment": BriefcaseBusinessIcon,
+  "general.applicants": UserSearchIcon,
+  "general.checklists": ListChecksIcon,
+  "general.settlements": ReceiptIcon,
+  "general.reviews": StarIcon,
+  "general.goals": TargetIcon,
+  "general.training": ClipboardListIcon,
+  "general.certifications": ShieldCheckIcon,
+  "general.reports": ChartColumnIcon,
+  "general.attendance": ClockIcon,
+  "general.shifts": CalendarClockIcon,
+  "general.holidays": CalendarDaysIcon,
+  "general.leave-requests": CalendarXIcon,
+  "general.leave-types": TagsIcon,
+  "general.expense-claims": ReceiptIcon,
+  "general.advances-loans": HandCoinsIcon,
+  "general.overview": LayoutDashboardIcon,
+  "general.settings": SettingsIcon,
+  "general.plan": CreditCardIcon,
+  "general.suite-controls": ToggleRightIcon,
+  "general.members": UsersRoundIcon,
+  "general.roles": ShieldCheckIcon,
+  "general.invitations": MailIcon,
+  "general.tax": PercentIcon,
 }
 
 function renderSidebarIcon(iconKey?: string | null) {
@@ -129,6 +258,20 @@ export function OrgDashboardSidebar({ orgId }: { orgId: string }) {
       queryKey: [...getGetMySidebarQueryKey(orgId), currentLang],
     },
   })
+
+  // The selected mode's sections drive the sidebar when the workspace response offers a mode
+  // (#622 slice 2). Same shared derivation as the ModeSwitcher (#622 slice 4: URL mode >
+  // saved preference > server default), so React Query dedupes to one request per
+  // organization and requested mode, and the member's mode follows them off the workspace
+  // route. Routes stay canonical and mode-independent.
+  const mode = useRequestedMode(orgId)
+  const workspace = useModeWorkspace(orgId, mode.requested.mode, {
+    enabled: mode.ready,
+  })
+  useClearStaleSavedMode(mode, workspace.isError ? undefined : workspace.data)
+  const modeState = modeSidebarState(
+    workspace.isError ? undefined : workspace.data
+  )
 
   // Current user data
   const { data: meResponse, isLoading: isMeLoading } = useGetMe()
@@ -167,8 +310,50 @@ export function OrgDashboardSidebar({ orgId }: { orgId: string }) {
     },
   ]
 
+  // Wait for the workspace query to settle before choosing a source: flashing the legacy
+  // sections and then swapping reads as broken navigation and breaks capture determinism.
+  // On error, or when no mode is available, the legacy sections render unchanged — an
+  // organization without a published assignment keeps working navigation, and no mode is
+  // ever invented client-side. Global destinations (settings, profile, home) stay outside
+  // the mode sections, where they already live in the navbar and user menu.
+  const loading =
+    workspace.isPending || (modeState.source === "legacy" && isLoading)
+
   const sections: readonly NavSection[] = useMemo(() => {
-    if (isLoading) return []
+    if (loading) return []
+
+    if (modeState.source === "mode") {
+      return modeState.sections.map((section) => ({
+        id: `mode-section-${section.key}`,
+        label: section.label,
+        items: section.items.map((item, index) => {
+          // A destination the plan excludes is a signpost, not a page: shown dimmed with
+          // the plan that includes it, leading to the modules screen, exactly like a locked
+          // legacy option. It never opens the destination.
+          if (item.locked) {
+            return {
+              id: `mode-destination-${section.key}-${item.key}-${index}`,
+              label: item.label,
+              icon: renderSidebarIcon(item.key),
+              href: `${ROUTES.app.settings(orgId)}/modules`,
+              muted: true,
+              badge: {
+                text: item.locked.plan ?? t("sidebar.locked"),
+                variant: "secondary" as const,
+              },
+            }
+          }
+          const href = resolveOptionHref(orgId, item.route)
+          return {
+            id: `mode-destination-${section.key}-${item.key}-${index}`,
+            label: item.label,
+            icon: renderSidebarIcon(item.key),
+            href,
+            exact: href === `/organization/${orgId}`,
+          }
+        }),
+      }))
+    }
 
     const headings = sidebarResponse?.data ?? []
     return headings.map((heading) => ({
@@ -201,12 +386,12 @@ export function OrgDashboardSidebar({ orgId }: { orgId: string }) {
         }
       }),
     }))
-  }, [isLoading, sidebarResponse?.data, orgId, t])
+  }, [loading, modeState, sidebarResponse?.data, orgId, t])
 
   return (
     <AppSidebar
       sections={sections}
-      loading={isLoading}
+      loading={loading}
       footer={
         isMeLoading ? (
           <div className="flex items-center gap-2 p-2">

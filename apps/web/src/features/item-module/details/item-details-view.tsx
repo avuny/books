@@ -17,12 +17,15 @@ import { reorderPointText } from "./reorder-point"
 import type { ItemDto } from "../types"
 import { ItemInventoryTab } from "./item-inventory-tab"
 import { ItemStockMovementsTab } from "./item-stock-movements-tab"
+import { ItemBatchesTab } from "@/features/batch-module"
 
 export type ItemDetailsViewCopy = {
   backLabel: string
   tabOverview: string
   tabInventory: string
   tabMovements: string
+  /** Shown only for batch-tracked items. */
+  tabBatches: string
   activeLabel: string
   inactiveLabel: string
   trackedLabel: string
@@ -158,6 +161,9 @@ export function ItemDetailsView({
               <TabsTrigger value="overview">{copy.tabOverview}</TabsTrigger>
               <TabsTrigger value="inventory">{copy.tabInventory}</TabsTrigger>
               <TabsTrigger value="movements">{copy.tabMovements}</TabsTrigger>
+              {item.isBatchTracked ? (
+                <TabsTrigger value="batches">{copy.tabBatches}</TabsTrigger>
+              ) : null}
             </TabsList>
 
             <TabsContent value="overview" className="space-y-6">
@@ -320,6 +326,13 @@ export function ItemDetailsView({
                 baseUnitSymbol={item.baseUnit.symbol}
               />
             </TabsContent>
+
+            {/* Batches exist only for a batch-tracked item (#1614). */}
+            {item.isBatchTracked ? (
+              <TabsContent value="batches" className="pt-2">
+                <ItemBatchesTab orgId={orgId} itemId={item.id} />
+              </TabsContent>
+            ) : null}
           </Tabs>
         </>
       )}

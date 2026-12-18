@@ -1,15 +1,19 @@
-# Three ways this runs, and they are deliberately different:
-#   pull request   the full matrix, which is what the review record rests on.
-#   push to dev    the smoke subset: unit, schema drift, and both integration jobs, which read a
-#                  real database. The six e2e shards are skipped, because the pull request that
-#                  just merged ran them on the same tree. `nightly-dev.yml` runs the full matrix on
-#                  dev once a day, which is the only thing that catches two merges that are each
-#                  fine and wrong together.
-#   push to main   the full matrix, because that is the release proof.
+# The shapes this runs in, and they are deliberately different (#1605):
+#   ready PR       the full matrix, which is what the review record and the merge gate rest on.
+#   draft PR       the affected tier only: unit and typecheck always, plus the expensive jobs the
+#                  diff can plausibly break (one module's integration files on one shard, the
+#                  platform job, or the schema job). Undrafting re-runs the head, so the head
+#                  that merges still carries the full matrix; a draft run is iteration evidence,
+#                  never merge evidence, and the gate does not evaluate a draft.
+#   push to dev    the affected tier from the push diff, no browser shards: the pull request
+#                  that just merged ran the full matrix on the same tree, and a fixed seven-job
+#                  smoke set repeating it only queues ahead of ready pull requests.
+#                  `nightly-dev.yml` runs the full matrix on dev once a day, which is the only
+#                  thing that catches two merges that are each fine and wrong together.
+#   push to main   the full matrix, because that is the release proof. Merge group and dispatch
+#                  are full for the same reason.
 #
-# The six browser shards are the expensive half, so a pull request runs them once it is ready for
-# review rather than on every push to a draft. Undrafting re-runs the head, so the head that merges
-# still carries them; `scripts/ci-tier.mjs` holds the rule and the unit job tests it.
+# `scripts/ci-tier.mjs` holds the rule and the unit job tests it, scenarios and wiring both.
 name: Tests
 
 on:
@@ -33,6 +37,7 @@ concurrency:
 
 permissions:
   contents: read
+  packages: read
 
 env:
   TURBO_TELEMETRY_DISABLED: "1"
@@ -40,11 +45,11 @@ env:
   TEST_DATABASE_URL: postgres://postgres:postgres@db.localtest.me:5432/avuny_test
 
 jobs:
-  # Risk tiering (2026-12-10): a documentation-only pull request does not need the database,
-  # integration or browser suites. Unit tests and Typecheck & build (deploy.yml) still run, so
-  # the head always has real evidence; push and merge_group events always run the full matrix.
-  # Anything that is not docs/** or a Markdown file counts as code, including workflow and
-  # configuration changes, so executable changes can never take the docs tier.
+  # Risk tiering (2026-12-10, affected tier #1605): a documentation-only pull request does not
+  # need the database, integration or browser suites, and a draft or a dev push runs only the
+  # expensive jobs its diff can break. Unit tests and Typecheck & build (deploy.yml) still run,
+  # so the head always has real evidence. A ready pull request, a push to main, a merge group
+  # and a dispatch always run the full matrix, and an unclassified path fails safe to full.
   changes:
     name: Change tier
     runs-on: ubuntu-latest
@@ -56,7 +61,13 @@ jobs:
       contents: read
       checks: write
     outputs:
+      tier: ${{ steps.tier.outputs.tier }}
       expensive: ${{ steps.tier.outputs.expensive }}
+      schema: ${{ steps.tier.outputs.schema }}
+      platform: ${{ steps.tier.outputs.platform }}
+      integration: ${{ steps.tier.outputs.integration }}
+      integration_files: ${{ steps.tier.outputs.integration_files }}
+      integration_shards: ${{ steps.tier.outputs.integration_shards }}
       e2e: ${{ steps.tier.outputs.e2e }}
     steps:
       - uses: actions/checkout@v4
@@ -66,40 +77,53 @@ jobs:
         env:
           EVENT_NAME: ${{ github.event_name }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BEFORE_SHA: ${{ github.event.before }}
           IS_DRAFT: ${{ github.event.pull_request.draft }}
           BASE_REF: ${{ github.event.pull_request.base.ref }}
           REF_NAME: ${{ github.ref_name }}
         run: |
           if [ "$EVENT_NAME" = "pull_request" ]; then
             files=$(git diff --name-only "$BASE_SHA"...HEAD)
-            echo "$files"
+          elif [ "$EVENT_NAME" = "push" ] && [ "$REF_NAME" = "dev" ] \
+            && [ -n "$BEFORE_SHA" ] && git cat-file -e "$BEFORE_SHA^{commit}" 2>/dev/null; then
+            # The dev smoke tier is classified from what the push actually brought in. A
+            # before-sha that does not resolve (force push, first push) leaves the list
+            # empty, and the tier script falls back to the old fixed smoke set.
+            files=$(git diff --name-only "$BEFORE_SHA"...HEAD)
           else
             files=""
           fi
-          # Both decisions live in scripts/ci-tier.mjs so they can be tested by running them;
+          echo "$files"
+          # The decisions live in scripts/ci-tier.mjs so they can be tested by running them;
           # `--check` in the unit job holds the scenarios and this file's own wiring.
           printf '%s\n' "$files" | node scripts/ci-tier.mjs | tee -a "$GITHUB_OUTPUT"
       # Publish the tier for the merge gate. The gate used to recompute docs-only from the pull
       # request's file list, which is the same rule written twice and only equal by coincidence: a
       # widened docs rule here would leave the gate calling a legitimate head incomplete. The gate
-      # reads `tier: docs` or `tier: full` from this check run's output and falls back to its own
-      # computation only if this step did not run.
+      # reads `tier: docs`, `tier: draft`, `tier: dev` or `tier: full` from this check run's
+      # output and falls back to its own computation only if this step did not run. Only `docs`
+      # lets the gate accept a skipped job: a draft tier published as docs would let an undraft
+      # race pass a code head on unit tests alone, so the tiers are named distinctly.
       - if: always()
         uses: actions/github-script@v7
         env:
-          EXPENSIVE: ${{ steps.tier.outputs.expensive }}
+          TIER: ${{ steps.tier.outputs.tier }}
+          INTEGRATION: ${{ steps.tier.outputs.integration }}
           E2E: ${{ steps.tier.outputs.e2e }}
         with:
           script: |
             const { owner, repo } = context.repo
-            // Only the two real values are accepted. A blank output - the tier step failed, or the
+            // Only the real values are accepted. A blank output - the tier step failed, or the
             // step was skipped - must not be published as "docs": that would tell the gate a
             // documentation diff skipped the suite when in fact nothing decided anything.
-            const raw = process.env.EXPENSIVE
-            if (raw !== 'true' && raw !== 'false') {
-              throw new Error(`the Change tier step produced no tier (got "${raw ?? ''}"), nothing to publish`)
+            const tier = process.env.TIER
+            if (!['docs', 'draft', 'dev', 'full'].includes(tier)) {
+              throw new Error(`the Change tier step produced no tier (got "${tier ?? ''}"), nothing to publish`)
             }
-            const expensive = raw === 'true'
+            const integration = process.env.INTEGRATION
+            if (!['full', 'subset', 'none'].includes(integration)) {
+              throw new Error(`the Change tier step produced no integration decision (got "${integration ?? ''}")`)
+            }
             const rawE2e = process.env.E2E
             if (rawE2e !== 'true' && rawE2e !== 'false') {
               throw new Error(`the Change tier step produced no e2e decision (got "${rawE2e ?? ''}")`)
@@ -124,10 +148,20 @@ jobs:
               repo,
               check_run_id: own.id,
               output: {
-                title: expensive ? 'full suite' : 'docs tier',
-                summary: `tier: ${expensive ? 'full' : 'docs'}\nbrowser suite: ${e2e ? 'on' : 'off'}`,
+                title: `${tier} tier`,
+                summary: `tier: ${tier}\nintegration: ${integration}\nbrowser suite: ${e2e ? 'on' : 'off'}`,
               },
             })
+
+  mirror-test-images:
+    name: Mirror the test images
+    # Before any job that starts the database (#1751). The images live in this repository's registry
+    # namespace, so the pull quota is ours; this makes them exist before the first pull, including
+    # on the pull request that introduced the change.
+    uses: ./.github/workflows/mirror-test-images.yml
+    permissions:
+      contents: read
+      packages: write
 
   unit:
     name: Unit tests
@@ -292,12 +326,14 @@ jobs:
       # tested rather than trusted. This reads the workflow file and runs its
       # script against a stubbed client: no network, no token, and no copy of the
       # rules to drift from the real ones (#1076).
-      - run: node --test .github/scripts/merge-gate.test.mjs .github/scripts/web-unit-ci.test.mjs .github/scripts/ci-watchdog.test.mjs .github/scripts/playwright-runner.test.mjs
+      # scripts/gate-required-checks.test.mjs exercises the required-check generator against the
+      # workflow shapes GitHub accepts; a wrong reading there fails closed on every head (#1759).
+      - run: node --test .github/scripts/merge-gate.test.mjs .github/scripts/web-unit-ci.test.mjs .github/scripts/ci-watchdog.test.mjs .github/scripts/playwright-runner.test.mjs scripts/gate-required-checks.test.mjs
 
   schema-drift:
     name: Migrations match the schema
     needs: changes
-    if: needs.changes.outputs.expensive == 'true'
+    if: needs.changes.outputs.schema == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -377,14 +413,18 @@ jobs:
   # exclusive file is in no shard's list.
   integration:
     name: API integration tests (${{ matrix.shard }}/4)
-    needs: changes
-    if: needs.changes.outputs.expensive == 'true'
+    needs: [changes, mirror-test-images]
+    # Full tier: all four shards. Affected tier (draft or dev push): the named modules' files
+    # on shard 1 only, so one runner job carries the iteration evidence instead of four. The
+    # shard list is the tier job's output because the matrix context cannot be read in a
+    # job-level condition.
+    if: needs.changes.outputs.integration != 'none'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: ${{ fromJSON(needs.changes.outputs.integration_shards) }}
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -393,6 +433,12 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+
+      # The test images come from our own registry namespace, and the pull is authenticated with
+      # this workflow's token so the quota is ours rather than a public pool shared with the
+      # internet (#1751). Without this the suite dies in `compose up` before a test runs.
+      - name: Log in to the container registry
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
 
       - name: Start the test database
         run: docker compose -f apps/server/docker-compose.test.yml up -d --wait
@@ -430,8 +476,18 @@ jobs:
         if: matrix.shard == 1
         run: |
           files=$(node scripts/int-shard-plan.mjs --exclusive)
+          if [ "$INTEGRATION_MODE" = "subset" ]; then
+            # Affected tier: an exclusive file runs alone only when the diff actually touched
+            # its module. The rest are full-matrix evidence and wait for the ready head.
+            kept=""
+            while IFS= read -r file; do
+              [ -z "$file" ] && continue
+              case ",$INTEGRATION_FILES," in *",$file,"*) kept=$(printf '%s\n%s' "$kept" "$file") ;; esac
+            done <<< "$files"
+            files="$kept"
+          fi
           if [ -z "$(echo "$files" | tr -d ' ')" ]; then
-            echo "No files are listed as exclusive; nothing to run here."
+            echo "No exclusive files to run here."
             exit 0
           fi
           echo "Alone: $(echo "$files" | wc -w) test file(s), one process each"
@@ -452,16 +508,37 @@ jobs:
           exit $status
         env:
           LOCAL_NEON_WS_PORT: "5433"
+          INTEGRATION_MODE: ${{ needs.changes.outputs.integration }}
+          INTEGRATION_FILES: ${{ needs.changes.outputs.integration_files }}
 
       - name: API integration tests
         run: |
-          files=$(node scripts/int-shard-plan.mjs --files ${{ matrix.shard }} | tr '\n' ' ')
-          echo "Shard ${{ matrix.shard }}: $(echo "$files" | wc -w) test files"
+          if [ "$INTEGRATION_MODE" = "subset" ]; then
+            # Affected tier: only the touched modules' files, minus any exclusive file the
+            # step above already ran alone. An empty remainder means every subset file was
+            # exclusive, which is a completed run, not a missing one.
+            exclusive=$(node scripts/int-shard-plan.mjs --exclusive)
+            files=""
+            for file in $(echo "$INTEGRATION_FILES" | tr ',' ' '); do
+              if ! printf '%s\n' "$exclusive" | grep -qx "$file"; then
+                files="$files $file"
+              fi
+            done
+            if [ -z "$(echo "$files" | tr -d ' ')" ]; then
+              echo "Every affected file ran alone above; nothing left for this step."
+              exit 0
+            fi
+          else
+            files=$(node scripts/int-shard-plan.mjs --files ${{ matrix.shard }} | tr '\n' ' ')
+          fi
+          echo "Shard ${{ matrix.shard }} ($INTEGRATION_MODE): $(echo "$files" | wc -w) test files"
           pnpm --filter @avuny/books-server exec vitest run --project integration $files \
             --reporter=default --reporter=json --outputFile.json=int-report-${{ matrix.shard }}.json
         env:
           # Real BEGIN/COMMIT/ROLLBACK and row locks through the wsproxy service (see docs/TESTING.md).
           LOCAL_NEON_WS_PORT: "5433"
+          INTEGRATION_MODE: ${{ needs.changes.outputs.integration }}
+          INTEGRATION_FILES: ${{ needs.changes.outputs.integration_files }}
 
       # #1440: the shard plan is only as good as the numbers in it, and there was no way to
       # re-measure them - `scripts/int-shard-plan.mjs --write` reads vitest JSON reports and this
@@ -481,8 +558,8 @@ jobs:
 
   platform-integration:
     name: Platform API integration tests
-    needs: changes
-    if: needs.changes.outputs.expensive == 'true'
+    needs: [changes, mirror-test-images]
+    if: needs.changes.outputs.platform == 'true'
     runs-on: ubuntu-latest
     # 30, not 20: the job hit 20 min four times on Nov 30 (issue #284). Mitigation only; the cause is not confirmed.
     timeout-minutes: 30
@@ -494,6 +571,12 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+
+      # The test images come from our own registry namespace, and the pull is authenticated with
+      # this workflow's token so the quota is ours rather than a public pool shared with the
+      # internet (#1751). Without this the suite dies in `compose up` before a test runs.
+      - name: Log in to the container registry
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
 
       - name: Start the test database
         run: docker compose -f apps/server/docker-compose.test.yml up -d --wait
@@ -512,11 +595,15 @@ jobs:
         run: docker compose -f apps/server/docker-compose.test.yml logs
 
   e2e:
-    # Six shards, each on its own runner with its own database and two workers (#644). The suite
-    # used to be a single ~36-minute job; two shards halved it, four halved it again, and the
-    # duration table grew to 73.6 minutes, so six shards of about 12.3 minutes each keep the worst
-    # shard near 10.4 minutes. Workers stay at two: a third one saturates the import staging step
-    # on one runner, which #894 measured.
+    # Ten shards, each on its own runner with its own database and two workers (#644, #1605). The
+    # suite used to be a single ~36-minute job; two shards halved it, four halved it again, and six
+    # left a 107.1-minute duration table, so ten shards of about 10.7 minutes each are what the plan
+    # balances to. Measured on the six-shard layout (18 shard jobs across three runs, 2026-12-16): a
+    # shard job ran 12.7 minutes at the median, 9.7 of them tests and 3.1 the fixed setup every
+    # shard repeats (install, server build, api:generate, browser cache). Ten shards leave about
+    # 5.8 minutes of tests in a job, so that 3.1-minute setup bounds the win and going wider buys
+    # little. Workers stay at two: a third one saturates the import staging step on one runner,
+    # which #894 measured, and four failed the import specs (#700), so sharding is the lever.
     #
     # The shards are assigned by measured duration, not by Playwright's own --shard, because that
     # splits the ordered test list into contiguous chunks of equal test count: the alphabet's first
@@ -524,16 +611,16 @@ jobs:
     # and the run waits for it. Measured on run 47696451100 (62 specs, 68.3 minutes of tests) the
     # four shards held 18.2, 27.2, 10.3 and 12.5 minutes. apps/web/e2e/shard-plan.json holds the
     # per-spec durations and scripts/e2e-shard-plan.mjs hands each shard its own file list,
-    # longest-first into the emptiest shard, which puts every shard at about 16.9 minutes.
+    # longest-first into the emptiest shard, which puts every shard at about 10.7 minutes.
     #
     # A new spec file fails the "Check the e2e shard plan" step until its duration is recorded, so a
     # spec can never silently stop running.
-    name: Web e2e tests (${{ matrix.shard }}/6)
+    name: Web e2e tests (${{ matrix.shard }}/10)
     # Not on a push to dev: that run repeats the shard matrix the pull request just passed on the
-    # same tree, and the shards are what make a dev push expensive. What a dev push keeps is every
-    # job that reads a real database, because that is where a mapping bug lives (#1051). The
-    # nightly full run on dev is `nightly-dev.yml`.
-    needs: changes
+    # same tree, and the shards are what make a dev push expensive. A dev push keeps the affected
+    # database jobs for the diff it brought in (#1605); the nightly full run on dev is
+    # `nightly-dev.yml`.
+    needs: [changes, mirror-test-images]
     # The browser suite runs when the Change tier job says so: a pull request that is ready for
     # review and based on dev or main, a push to main, a merge group, a dispatch. A draft and a
     # push to dev keep the light tier, and the decision is published on the Change tier check so
@@ -548,7 +635,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -558,14 +645,32 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
 
+      # The test images come from our own registry namespace, and the pull is authenticated with
+      # this workflow's token so the quota is ours rather than a public pool shared with the
+      # internet (#1751). Without this the suite dies in `compose up` before a test runs.
+      - name: Log in to the container registry
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
       - name: Start the test database
         run: docker compose -f apps/server/docker-compose.test.yml up -d --wait
 
-      # The server build imports the built workspace packages (contracts, db, utils, ...).
-      - run: pnpm --filter "@avuny/books-server^..." build
+      # The server build imports the built workspace packages (contracts, db, utils, ...). It runs
+      # through turbo so the packages that did not change are restored from the cache instead of
+      # rebuilt: the build is 1.5 of the 3.1 minutes a shard spends on setup, and every shard
+      # repeats it for the same tree (#1605). A cache miss behaves exactly like the plain build.
+      - name: Cache turbo
+        uses: actions/cache@v4
+        with:
+          # turbo 2 keeps its local cache in .turbo/cache; the second path covers turbo 1.x.
+          path: |
+            .turbo/cache
+            node_modules/.cache/turbo
+          key: turbo-e2e-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
+          restore-keys: |
+            turbo-e2e-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-
+      - run: pnpm turbo build --filter=@avuny/books-server...
 
       # The web app needs the generated API client, which needs the server's OpenAPI document.
-      - run: pnpm --filter @avuny/books-server build
       - run: pnpm --filter @avuny/books-web api:generate
 
       # Cache the browser download (it took 9.7 min on a cold runner, see docs/ops/ci-e2e-performance.md).

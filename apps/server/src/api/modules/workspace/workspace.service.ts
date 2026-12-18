@@ -14,7 +14,7 @@ import {
   createWorkspaceRepository,
   type WorkspaceRepository,
 } from "./workspace.repository.js"
-import { assembleAssignedApplications } from "./workspace.assemble.js"
+import { assembleAssignedApplications, assembleGlobalDestinations } from "./workspace.assemble.js"
 
 // ---------- Ports ----------
 
@@ -33,16 +33,24 @@ export interface WorkspacePermissionEntry {
   resourceId?: string
 }
 
+export interface WorkspacePermissionSession {
+  /**
+   * Whether the subject holds a managed (staff) membership. Portal members hold no roles and
+   * resolve to the same "none" as a stranger, so this is deliberately not called membership:
+   * both are refused the staff workspace, with a message true of both.
+   */
+  isManagedMember: boolean
+  /** Answer every entry in memory against the one resolve this session opened with. */
+  allowed(entries: readonly WorkspacePermissionEntry[]): Map<string, boolean>
+}
+
 export interface WorkspacePermissionGate {
   /**
-   * Answer every entry in one pass. The workspace endpoint is called on every screen load and asks
-   * about a key per destination, per widget and per mode, so this is deliberately a batch: one
-   * membership read for the request, then each key evaluated in memory against the same statements.
+   * One resolve per request. The workspace endpoint is called on every screen load and asks
+   * about a key per destination, per widget and per mode; the resolver reads membership fresh
+   * on every call, so the membership answer and every permission derive from this single read.
    */
-  allowed(
-    subject: WorkspaceSubject,
-    entries: readonly WorkspacePermissionEntry[]
-  ): Promise<Map<string, boolean>>
+  open(subject: WorkspaceSubject): Promise<WorkspacePermissionSession>
 }
 
 export interface WorkspaceEntitlementSource {
@@ -65,14 +73,19 @@ export function createPermissionResolverWorkspaceGate(
   resolver: PermissionResolver = permissionResolver
 ): WorkspacePermissionGate {
   return {
-    async allowed({ userId, orgId }, entries) {
+    async open({ userId, orgId }) {
       const effective = await resolver.resolve(orgId, userId)
-      const granted = new Map<string, boolean>()
-      for (const { entry, key, resourceId } of entries) {
-        const { action, resource } = parsePermissionKey(key)
-        granted.set(entry, canAccess(effective, { action, resource, resourceId }))
+      return {
+        isManagedMember: effective.kind !== "none",
+        allowed(entries) {
+          const granted = new Map<string, boolean>()
+          for (const { entry, key, resourceId } of entries) {
+            const { action, resource } = parsePermissionKey(key)
+            granted.set(entry, canAccess(effective, { action, resource, resourceId }))
+          }
+          return granted
+        },
       }
-      return granted
     },
   }
 }
@@ -113,7 +126,17 @@ export function createWorkspaceService(deps: WorkspaceServiceDeps = {}) {
     lang,
     platform,
     requestedModeId,
-  }: GetWorkspaceInput): Promise<ModeWorkspaceResponse> {
+  }: GetWorkspaceInput): Promise<
+    | { success: true; data: ModeWorkspaceResponse }
+    | { success: false; error: "ROLE_PERMISSION_DENIED"; msg: string }
+  > {
+    // Managed membership first, mirroring the dashboard widget endpoint: a stranger (or a
+    // portal member, who holds no roles) gets a refusal, not an empty workspace echoing the
+    // org id and entitlement version back as an oracle.
+    const session = await gate.open({ userId, orgId })
+    if (!session.isManagedMember)
+      return { success: false, error: "ROLE_PERMISSION_DENIED", msg: "No workspace access for this organization" }
+
     const [rows, snapshot] = await Promise.all([
       repository.loadWorkspaceRows(orgId),
       source.snapshot(orgId),
@@ -149,17 +172,22 @@ export function createWorkspaceService(deps: WorkspaceServiceDeps = {}) {
         }
       }
 
-    const granted = await gate.allowed({ userId, orgId }, [...needed.values()])
+    const globals = assembleGlobalDestinations({ lang, platform: platform ?? "web" })
+    for (const global of globals)
+      for (const key of global.permissionKeys) needed.set(key, { entry: key, key })
+
+    const granted = session.allowed([...needed.values()])
 
     const response = resolveModeWorkspace({
       orgId,
       applications,
+      globals,
       requestedModeId,
       version: snapshot.version,
       hasPermission: (key) => granted.get(key) ?? false,
     })
 
-    return response
+    return { success: true, data: response }
   }
 
   return { getForUser }

@@ -18,6 +18,8 @@ export type ExpenseLoanMobileCardCopy = {
   formatMoney: (amountMinor: string, currency: string) => string
   getEmployeeName: (employeeId: string) => string | null
   unknownEmployee: string
+  /** Decided-by text; never the raw user id (#1610). */
+  formatApprover: (decidedBy: string | null) => string
 }
 
 export type ExpenseLoanMobileCardProps = {
@@ -60,7 +62,7 @@ export function ExpenseLoanMobileCard({
         },
         {
           label: copy.decidedByLabel,
-          value: loan.decidedBy ?? "—",
+          value: copy.formatApprover(loan.decidedBy),
         },
         {
           label: copy.createdLabel,

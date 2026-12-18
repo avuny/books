@@ -4,3 +4,4 @@ node_modules/
 coverage/
 pnpm-lock.yaml
 .pnpm-store/
+apps/server/src/api/openapi-document.generated.ts

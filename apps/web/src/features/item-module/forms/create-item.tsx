@@ -8,6 +8,7 @@ import { currencyDigits } from "../lib/money"
 import { normalizeItem, useCreateItemMutation } from "../item-api"
 import type { ItemDto } from "../types"
 import { useAsyncComboboxCopy } from "../../lib/options/use-async-combobox-copy"
+import { AdvancedInventoryOffNotice } from "./advanced-inventory-off-notice"
 import { CreateItemForm, type CreateItemFormValues } from "./create-item-form"
 import { toCreateItemInput } from "./item-form-schema"
 import { toCollectionUnitOptions } from "./collection-units"
@@ -69,6 +70,7 @@ export function CreateItem({ orgId, defaultName, onSuccess }: CreateItemProps) {
     <>
       <CreateItemForm
         copy={copy}
+        trackingNotice={<AdvancedInventoryOffNotice orgId={orgId} copy={copy.advancedInventoryOff} />}
         pickers={pickers}
         valuationOptions={valuationOptions}
         shelfLifeUnitOptions={shelfLifeUnitOptions}

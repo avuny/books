@@ -2,7 +2,7 @@ import type { createRoleRepository } from "./role.repository.js"
 import type { createRoleService } from "./role.service.js"
 import type { createPermissionResolver } from "./role.permissions.js"
 import type { ActivityLog, ActivityLogEntry } from "../activity-log/activity-log.port.js"
-import type { PermissionKey } from "@avuny/contracts"
+import type { EffectivePermissions, PermissionKey } from "@avuny/contracts"
 import type { OrganizationModeCatalogSource } from "../shared/organization-mode-catalog.source.js"
 
 export type { PermissionKey }
@@ -39,6 +39,15 @@ export interface PermissionChecker {
     keyOrKeys: PermissionKey | readonly [PermissionKey, ...PermissionKey[]],
     ctx?: { orgId?: string; resourceId?: string }
   ): Promise<boolean>
+  /**
+   * The caller's effective permissions in one organization, resolved once.
+   *
+   * `check` re-reads the membership on every call (deliberately: a deactivation takes effect at once),
+   * which is the right cost for one question and the wrong cost for a screen that asks thirty-three.
+   * A caller that needs many decisions resolves once here and evaluates them with `canAccess`, so the
+   * answers come from the same inputs the per-key path would have used.
+   */
+  resolveEffective?(orgId: string, userId: string): Promise<EffectivePermissions>
 }
 
 export interface PlanFeatures {

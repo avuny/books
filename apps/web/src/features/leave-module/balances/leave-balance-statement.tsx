@@ -21,6 +21,7 @@ import {
   toAdjustLeaveLedgerInput,
   type AdjustLeaveBalanceFormValues,
 } from "../forms/adjust-leave-balance-form-schema.js"
+import { leaveValidationCopy } from "../forms/leave-form-validation.js"
 import {
   useAdjustLeaveLedgerMutation,
   useLeaveAbilities,
@@ -120,6 +121,7 @@ export function LeaveBalanceStatement({
 
   const adjustCopy: AdjustLeaveBalanceFormCopy = useMemo(
     () => ({
+      validation: leaveValidationCopy(t),
       title: t("adjust.title"),
       description: t("adjust.description"),
       halfUnits: {

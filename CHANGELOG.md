@@ -2,6 +2,25 @@
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-18
+
+### Added
+- Saved App Mode preference (#622 slice 4): the last mode a member explicitly chooses is remembered per member and organization on the device and restored across reloads and non-workspace pages, with an explicit `?mode=` deep link always winning and never rewriting the preference. A saved mode that is no longer available falls back to the primary application's configured default and is cleared. POS is never persisted and fallback never lands in POS while another mode exists; explicitly choosing POS still opens it.
+- Workspace response DTO completeness (#736): the response now carries every assigned application with its pinned version number and catalog snapshot version, global destinations permission-filtered like any destination, and icon/layout on modes, sections and destinations (SPEC section 11).
+- Per-mode dashboard widgets (#622 slice 3): the workspace screen now renders the selected mode's widgets as real dashboard cards in the order the workspace response lists them, sized by their assigned layout size, each fetching through its own widget endpoint; a widget this client does not know shows its label and description, and a mode with no widgets says so in English and Arabic.
+- The organization sidebar now follows the selected App Mode (#622 slice 2): when the workspace response offers a mode, the sidebar shows that mode's sections and destinations in server order, with plan-locked destinations as muted signposts to the modules screen; organizations or members with no available mode (or a failed workspace request) keep the existing sidebar unchanged. Sidebar navigation and organization switching now route through the shell leave guard, so a screen holding unsaved work can refuse or settle it before the member leaves.
+- App Mode is visible in the web shell (#622 slice 1): an "App mode" switcher in the organization navbar lists exactly the modes the workspace response offers for the member, names the selected one, and switches through the workspace route; it renders nothing when no mode is available or the response fails. Locked workspace destinations now render as signposts naming the plan instead of links. The shell also exposes a registrable leave guard that mode switching routes through, for screens holding work leaving would destroy (#624 POS cart).
+
+### Fixed
+- A cancelled quick sale now answers `POS_SALE_ALREADY_CANCELLED` when it is advanced or resumed (#1728), instead of `POS_SALE_NOT_CANCELLABLE`, whose name says the opposite of the condition. `cancel` keeps the old code for the sale that genuinely cannot be cancelled, and the en/ar copy for the new code says the sale was cancelled rather than that it cannot be.
+- The pos-sale routes now name their sale id one way (#1702): `advance` and `receipt` took `{saleId}` while `cancel` took `{posSaleId}`, so the generated client made every call site switch vocabulary mid-flow. All three take `{posSaleId}`, and a test pins the name by `operationId` so a later route that drifts fails it.
+- Sign-in on an unknown identifier now compares against a dummy bcrypt hash at the configured cost (#1641): the constant was cost 12 while the default `BCRYPT_ROUNDS` is 10, so a missing account cost four times a real compare. The dummy now matches the configured cost, with the cost-12 constant kept as the fallback for a configuration outside the table.
+- Self-service form validation messages now render in the user's language (#1176, self-service module only): the 7 messages the /me leave-request form can surface are `validation.*` keys in the self-service locale files, in English and Arabic, instead of English literals and zod defaults. English wording is unchanged.
+- Org-structure form validation messages now render in the user's language (#1176, org-structure module only): the 13 messages the department, position, branch and grade create/update forms can surface are `validation.*` keys in the org-structure locale files, in English and Arabic, instead of English literals and zod defaults. English wording is unchanged.
+- Workspace screen request path (#1684): `scripts/routes.config.json` now carries the workspace module's `/organizations` mount override, so the build-time route generator, the OpenAPI document and the generated web client agree with the committed server mount (`GET /api/organizations/{orgId}/workspace`) instead of intermittently generating `/api/workspace/{orgId}/workspace`, which the committed server answers 404. A mount-drift guard test covers every module.
+- Opportunity form validation messages now render in the user's language (#1176, opportunity module only): the 12 messages the create/update deal, lose and advance forms can surface are `validation.*` keys in the opportunity locale files, in English and Arabic, instead of English literals and zod defaults. English wording is unchanged.
+- Leave form validation messages now render in the user's language (#1176, leave module only): the 16 messages the leave-request, leave-type, balance-adjustment and reject forms can surface are `validation.*` keys in the leave locale files, in English and Arabic, instead of English literals and zod defaults. English wording is unchanged.
+
 ## [0.8.0] - 2026-12-15
 
 ### Added
@@ -12,7 +31,10 @@
 - Release safety: the whole production environment is validated at boot so a missing secret fails before migration (#1535), and the post-deploy smoke test runs when the deploy fails (#1543).
 
 ### Fixed
+
 - Goods-receipt posting for a fresh organization: the chart of accounts is created with the organization and a missing account mapping is named instead of asking for a retry (#1552). Session expiry in forms is announced and typed input is preserved (#1555, #1572). Sales credit-note/payment create paths and the paid-invoice credit reason (#1554); supplier credit-note number aliasing (#1062); expense approvers named on claim detail and list (#1597, #1607); organization initialization failures named instead of a bare 500 (#1593).
+
+- Business Applications P5 (#736) workspace privacy: a nonmember calling the workspace endpoint is now refused with 403 instead of receiving an empty workspace that echoed the organization id and entitlement version; authorization, cross-tenant and invalidation behaviour is covered by integration tests (mode-access-only member, widget data-permission and entitlement filtering, assignment removal reflected on the next read, same-organization members seeing only their own destinations).
 
 - Business Applications P5 (#736) workspace widgets: the workspace response now carries each widget's label, description and assigned size (validated against the catalog) instead of only its key; a widget is listed only when its product entitlement is enabled, joining the same registry rule its data endpoint enforces, so the layout never offers a widget the endpoint would refuse; `extra` permission keys no longer hide a widget, matching the endpoint's optional-parts reading.
 
@@ -26,6 +48,7 @@
 - Campaign form validation messages now render in the user's language (#1176, campaign module only): the 8 messages the create/edit campaign and add-recipient forms can surface are `validation.*` keys in the campaign locale files, in English and Arabic, instead of English literals and zod defaults. English wording is unchanged.
 - Business Applications P5 (#736) workspace resolution: modes resolve by their stable key, so an `access:mode` grant made in the role editor opens the workspace mode (it previously checked the mode row id and only wildcard/owner grants worked); retired modes are never offered; the multi-application union is deterministic (primary first, shared modes and destinations deduplicated); a fallback is reported when the primary default is unavailable even if no mode was requested; destinations and widgets honour catalog status, per-platform readiness (`platform=web|mobile` on `GET /organizations/{orgId}/workspace`) and required features; a plan-locked destination is shown locked with its module and cheapest including plan, mirroring navigation; a pinned version is verified published on read.
 - Expenses form validation messages now render in the user's language (#1176, expenses module only): the 22 messages the advance, category, claim, loan, payout, settle and decide forms can surface are `validation.*` keys in the expenses locale files, in English and Arabic, instead of English literals. English wording is unchanged.
+- Lead form validation messages now render in the user's language (#1176, lead module only): the 8 messages the create/edit lead form can surface are `validation.*` keys in the lead locale files, in English and Arabic, instead of English literals and zod defaults. English wording is unchanged.
 
 ## [0.7.0] - 2026-12-14
 

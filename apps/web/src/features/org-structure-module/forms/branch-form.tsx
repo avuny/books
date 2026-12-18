@@ -1,3 +1,4 @@
+import { useMemo } from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useForm } from "react-hook-form"
 
@@ -9,7 +10,7 @@ import {
 } from "@workspace/ui/blocks/form"
 
 import {
-  UpdateBranchFormSchema,
+  updateBranchFormSchema,
   type BranchFormInput,
   type BranchFormValues,
 } from "./org-structure-form-schema.js"
@@ -32,8 +33,12 @@ export function BranchForm({
   isPending,
   errorMessage,
 }: BranchFormProps) {
+  const schema = useMemo(
+    () => updateBranchFormSchema(copy.validation),
+    [copy.validation]
+  )
   const form = useForm<BranchFormInput, unknown, BranchFormValues>({
-    resolver: zodResolver(UpdateBranchFormSchema),
+    resolver: zodResolver(schema),
     defaultValues,
   })
 

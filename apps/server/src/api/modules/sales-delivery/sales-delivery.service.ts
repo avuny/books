@@ -24,6 +24,7 @@ import {
 } from "@avuny/contracts"
 import type { SalesOrder, SalesOrderLine, Tx } from "@avuny/db"
 import { fail, ok, type Result } from "@avuny/utils"
+import { itemUnitKey, locationKey } from "../sales-order/sales-order.types.js"
 import { toSalesDeliveryDto } from "./sales-delivery.mapper.js"
 import { SALES_DELIVERY_PERMISSIONS as P } from "./sales-delivery.permissions.js"
 import type { Code, NewDeliveryLine, SalesDeliveryServiceDeps } from "./sales-delivery.types.js"
@@ -64,48 +65,85 @@ export function createSalesDeliveryService(deps: SalesDeliveryServiceDeps) {
     return ok({ data: toSalesDeliveryDto(detail.row, detail.lines) })
   }
 
-  /** Turns request lines into draft rows. Shared by create and update. */
+  /**
+   * Turns request lines into draft rows. Shared by create and update.
+   *
+   * Units and locations are answered for the whole document in one round trip each (#1573). Per line they
+   * cost two subrequests, and at twenty lines that was most of the delivery step's budget; the order step
+   * was flattened the same way. Per-line precedence is unchanged: the first failing line in request order
+   * is the one reported, and within a line the unit is checked before the quantity before the location.
+   */
   const buildLines = async (
     orgId: string,
     orderLines: readonly SalesOrderLine[],
     inputs: readonly SalesDeliveryLineInput[]
   ): Promise<Result<NewDeliveryLine[], Code>> => {
     const seen = new Set<string>()
-    const built: NewDeliveryLine[] = []
+    const prepared: {
+      lineNo: number
+      orderLine: SalesOrderLine
+      input: SalesDeliveryLineInput
+      unitId: string
+      locationId: string
+    }[] = []
+
     for (const [i, input] of inputs.entries()) {
       const ol = orderLines.find((l) => l.id === input.salesOrderLineId)
       if (!ol) return failWith(Err.SALES_DELIVERY_LINE_NOT_ON_ORDER)
       if (seen.has(ol.id)) return failWith(Err.SALES_DELIVERY_DUPLICATE_LINES)
       seen.add(ol.id)
       if (!isPositiveQty(input.quantity)) return failWith(Err.SALES_DELIVERY_QUANTITY_NOT_POSITIVE)
+      prepared.push({
+        lineNo: i + 1,
+        orderLine: ol,
+        input,
+        unitId: input.unitId ?? ol.unitId,
+        locationId: input.locationId ?? ol.locationId,
+      })
+    }
 
-      const unitId = input.unitId ?? ol.unitId
+    // A line asked in its order line's own unit needs no lookup, so only the others are requested.
+    const unitRequests = prepared
+      .filter((p) => p.unitId !== p.orderLine.unitId)
+      .map((p) => ({ itemId: p.orderLine.itemId, unitId: p.unitId }))
+    const unitAnswers =
+      unitRequests.length > 0 ? await deps.items.resolveMany(orgId, unitRequests) : new Map()
+    const locationAnswers = await deps.locations.validateMany(
+      orgId,
+      prepared.map((p) => ({ warehouseId: p.orderLine.warehouseId, locationId: p.locationId }))
+    )
+
+    const built: NewDeliveryLine[] = []
+    for (const p of prepared) {
+      const ol = p.orderLine
       let factor = ol.baseUnitFactorSnapshot
-      if (unitId !== ol.unitId) {
-        const unit = await deps.items.resolve(orgId, ol.itemId, unitId)
-        if (!unit.ok) return failWith(Err.SALES_DELIVERY_UNIT_NOT_IN_COLLECTION)
+      if (p.unitId !== ol.unitId) {
+        const unit = unitAnswers.get(itemUnitKey(ol.itemId, p.unitId))
+        if (!unit || !unit.ok) return failWith(Err.SALES_DELIVERY_UNIT_NOT_IN_COLLECTION)
         factor = unit.factor
       }
-      const baseQuantity = mulQty(input.quantity, factor)
+      const baseQuantity = mulQty(p.input.quantity, factor)
       if (cmpQty(baseQuantity, openToDeliverBaseQty(ol)) > 0) return failWith(Err.SALES_DELIVERY_EXCEEDS_OPEN)
 
-      const locationId = input.locationId ?? ol.locationId
-      const location = await deps.locations.validate(orgId, ol.warehouseId, locationId)
+      const location = locationAnswers.get(locationKey(ol.warehouseId, p.locationId)) ?? {
+        ok: false as const,
+        reason: "location_not_found" as const,
+      }
       if (!location.ok) return failWith(Err.SALES_DELIVERY_LOCATION_INVALID)
 
       built.push({
-        lineNo: i + 1,
+        lineNo: p.lineNo,
         salesOrderLineId: ol.id,
         itemId: ol.itemId,
         descriptionSnapshot: ol.descriptionSnapshot ?? null,
         warehouseId: ol.warehouseId,
-        locationId,
-        unitId,
+        locationId: p.locationId,
+        unitId: p.unitId,
         baseUnitFactorSnapshot: factor,
-        quantity: input.quantity,
+        quantity: p.input.quantity,
         baseQuantity,
         costAmount: 0,
-        notes: input.notes ?? null,
+        notes: p.input.notes ?? null,
       })
     }
     return ok({ data: built })
@@ -249,11 +287,17 @@ export function createSalesDeliveryService(deps: SalesDeliveryServiceDeps) {
           }
 
           // Free stock before the reservation is consumed, so the unreserved part cannot eat other reservations.
-          const free = new Map<string, string>()
-          for (const dl of current.lines) {
-            const key = `${dl.itemId}:${dl.locationId}`
-            if (!free.has(key)) free.set(key, await deps.reservations.freeQty(orgId, dl.itemId, dl.locationId, tx))
-          }
+          // One round trip for every distinct item and location in the delivery (#1573); per line this was the
+          // other half of the twenty-line slope.
+          const free = await deps.reservations.freeQtyMany(
+            orgId,
+            [
+              ...new Map(
+                current.lines.map((dl) => [`${dl.itemId}:${dl.locationId}`, { itemId: dl.itemId, locationId: dl.locationId }])
+              ).values(),
+            ],
+            tx
+          )
 
           // Only lines delivered from the location they were reserved at can consume the reservation.
           const reservable = current.lines.filter((dl) => orderLines.get(dl.salesOrderLineId)!.locationId === dl.locationId)

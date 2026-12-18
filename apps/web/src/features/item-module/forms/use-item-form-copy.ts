@@ -86,6 +86,10 @@ export function useItemFormCopy(mode: "create" | "update"): ItemFormCopy {
         label: t("fields.isBatchTracked.label"),
         description: t("fields.isBatchTracked.description"),
       },
+      advancedInventoryOff: {
+        text: t("fields.isBatchTracked.moduleOff"),
+        linkLabel: t("fields.isBatchTracked.moduleOffLink"),
+      },
       isExpiryTracked: {
         label: t("fields.isExpiryTracked.label"),
         description: t("fields.isExpiryTracked.description"),

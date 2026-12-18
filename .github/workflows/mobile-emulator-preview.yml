@@ -23,8 +23,8 @@
 # removed after it failed its step in ~60s on four consecutive runs
 # with the script never running, while every phase it wraps was
 # proven good beforehand. The direct launch keeps the emulator's
-# own stderr in preview-artifacts/emulator.log (uploaded +
-# reported on the PR on failure).
+# own stderr in preview-artifacts/emulator.log (uploaded as
+# an artifact).
 #
 # This job is NOT a required check. Per #790 it stays out of the
 # required checks until it has passed three consecutive runs; the three
@@ -50,6 +50,7 @@ on:
 
 permissions:
   contents: read
+  packages: read
 
 concurrency:
   group: mobile-emulator-preview-${{ github.ref }}
@@ -74,8 +75,6 @@ jobs:
     timeout-minutes: 60
     permissions:
       contents: read
-      # Lets the temporary Gradle-failure report step comment on the PR.
-      pull-requests: write
     env:
       # Full capture set only when explicitly enabled: it needs the
       # preview-only session hook (owner decision pending in #788).
@@ -116,8 +115,8 @@ jobs:
       # runs under pure software emulation and the boot times out
       # (run 47527895901: the emulator process never came up, `adb
       # devices` never listed it). The diagnostics are written to
-      # preview-artifacts/kvm-check.txt (and included in the failure
-      # report below) so the exact cause is visible without the job log.
+      # preview-artifacts/kvm-check.txt so the exact cause is visible
+      # without the job log.
       # The `mkdir` above guarantees preview-artifacts exists.
       #
       # KVM on this image (run 47532340332): /dev/kvm EXISTS
@@ -319,6 +318,12 @@ jobs:
           set -o pipefail
           ./android/gradlew -p android assembleRelease --console=plain --stacktrace 2>&1 | tee "$GITHUB_WORKSPACE/preview-artifacts/gradle-build.log"
 
+      # The test images come from our own registry namespace, and the pull is authenticated with
+      # this workflow's token so the quota is ours rather than a public pool shared with the
+      # internet (#1751). Without this the suite dies in `compose up` before a test runs.
+      - name: Log in to the container registry
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
       - name: Start the test database
         run: docker compose -f apps/server/docker-compose.test.yml up -d --wait
 
@@ -336,7 +341,7 @@ jobs:
       # and business rows through the real API. Writes the manifest
       # (org id, test credentials) to $RUNNER_TEMP only — never logged,
       # never uploaded as an artifact, never committed. Output is
-      # tee'd so a seed failure can be reported (see the report step);
+      # tee'd so a seed failure is diagnosable from the artifact;
       # set pipefail explicitly so a failing seed fails the step
       # (run 47527895901 kept going with the seed failed).
       - name: Seed the deterministic preview org
@@ -353,7 +358,7 @@ jobs:
       # script never running, while every phase it wraps was proven
       # good beforehand — and its launch error lives only in the job
       # log. The direct launch keeps the emulator's own stderr in
-      # preview-artifacts/emulator.log (uploaded + reported).
+      # preview-artifacts/emulator.log (uploaded as an artifact).
       # Invoke via bash explicitly: files pushed through the Git
       # Data API land with mode 100644 (not executable), so a bare
       # path fails instantly with "Permission denied" (run
@@ -378,51 +383,6 @@ jobs:
           [ -x "$AVDMANAGER" ] || AVDMANAGER="avdmanager"
           "$AVDMANAGER" list avd 2>/dev/null | tee preview-artifacts/avd-logs/avd-list.txt || true
           ls -R preview-artifacts/avd-logs/ || true
-
-      # TEMPORARY debugging aid: step output is otherwise only in the
-      # job log. Posts the failure section of whichever log exists as
-      # a comment on this PR so it can be read and fixed; remove once
-      # the job is green.
-      - name: Report the failure on the PR
-        if: failure()
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          BODY="preview-artifacts/failure-report.md"
-          {
-            echo "## CI diagnostics (run ${{ github.run_id }})"
-            echo ""
-            echo "Temporary debugging aid from the emulator-preview job; removed once the job is green."
-            echo ""
-            for LOG in preview-artifacts/kvm-check.txt preview-artifacts/sdk-install.log preview-artifacts/emulator-check.txt preview-artifacts/script-start.txt preview-artifacts/manifest-check.txt preview-artifacts/avd-create.log preview-artifacts/emulator.log preview-artifacts/gradle-build.log preview-artifacts/preview-seed.log preview-artifacts/maestro-smoke.log preview-artifacts/maestro-captures.log preview-artifacts/server.log preview-artifacts/logcat.txt preview-artifacts/visible-texts.txt preview-artifacts/title-node.txt; do
-              if [ -f "$LOG" ]; then
-                echo "### $LOG"
-                echo ""
-                echo '```'
-                grep -A 40 "What went wrong" "$LOG" | head -60 || true
-                echo "--- tail ---"
-                tail -40 "$LOG"
-                echo '```'
-                echo ""
-              fi
-            done
-            echo "### AVD state after the emulator step"
-            echo ""
-            echo '```'
-            export ANDROID_AVD_HOME="$HOME/.android/avd"
-            AVDMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager"
-            [ -x "$AVDMANAGER" ] || AVDMANAGER="avdmanager"
-            "$AVDMANAGER" list avd 2>&1 | head -20 || true
-            echo "--- avd-logs ---"
-            ls -R preview-artifacts/avd-logs/ 2>&1 | head -20 || true
-            for F in preview-artifacts/avd-logs/*.log preview-artifacts/avd-logs/*.txt preview-artifacts/avd-logs/*.ini; do
-              [ -f "$F" ] || continue
-              echo "--- $F ---"
-              tail -30 "$F"
-            done
-            echo '```'
-          } > "$BODY"
-          gh pr comment "${{ github.event.pull_request.number }}" --body-file "$BODY"
 
       - name: Upload preview artifacts
         if: always()

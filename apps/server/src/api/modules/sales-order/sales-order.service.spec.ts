@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest"
+import { beforeEach, describe, expect, it, vi } from "vitest"
 import { SalesOrderErrorCode as Err, RoleErrorCode, TAX_WRITABLE_LINE_STATUSES, type CreateSalesOrderInput } from "@avuny/contracts"
 import { createSalesOrderService } from "./sales-order.service.js"
 import {
@@ -47,7 +47,26 @@ const input = (over: Partial<CreateSalesOrderInput> = {}) =>
 describe("SalesOrderService", () => {
   let repo: InMemorySalesOrderRepository
   let reservations: FakeReservations
-  let overrides: Partial<Parameters<typeof createSalesOrderService>[0]>
+  /**
+   * A fake may answer per document only: `make` derives the per-line answer from it, because these tests are
+   * about the status a line records, not about the class it was read from. A test that cares about per-line
+   * behaviour passes its own `resolveLine`.
+   */
+  type ServiceDeps = Parameters<typeof createSalesOrderService>[0]
+  type Overrides = Omit<Partial<ServiceDeps>, "taxClassification"> & {
+    taxClassification?: {
+      resolve?: ServiceDeps["taxClassification"]["resolve"]
+      resolveLines?: ServiceDeps["taxClassification"]["resolveLines"]
+    }
+  }
+  let overrides: Overrides
+  /** The document answer the fakes use unless a test overrides it. */
+  const resolveDocTax = async (_orgId: string, _taxDate: string) => {
+    const answer = overrides.taxClassification?.resolve
+    return answer === undefined
+      ? { kind: "TAXED" as const, taxCodeId: null }
+      : await answer(_orgId, _taxDate)
+  }
   const make = () =>
     createSalesOrderService({
       repository: repo,
@@ -59,10 +78,21 @@ describe("SalesOrderService", () => {
       reservations,
       permissions: allowAll,
       activityLog: noopActivityLog,
-      // A configured organization by default: the document-level answer is TAXED, so every line records
-      // TAX_RESOLVED. The tests that care about the unconfigured or invalid answer override this.
-      taxClassification: { resolve: async () => ({ kind: "TAXED", taxCodeId: null }) },
       ...overrides,
+      // A fake that answers every line with the document's answer keeps the older tests meaningful: they are
+      // about the status a line records, not about the class it was read from. A test that cares about
+      // per-line behaviour passes its own `resolveLines`.
+      taxClassification: {
+        resolve: resolveDocTax,
+        resolveLines:
+          overrides.taxClassification?.resolveLines ??
+          (async (_orgId: string, _taxDate: string, itemIds: readonly string[]) => {
+            const answer = await resolveDocTax(orgId, "2026-11-26")
+            return new Map<string, Awaited<ReturnType<typeof resolveDocTax>>>(
+              itemIds.map((id) => [id, answer] as const)
+            )
+          }),
+      },
     })
 
   beforeEach(() => {
@@ -180,10 +210,43 @@ describe("SalesOrderService", () => {
     })
 
     it("maps location and item failures to sales order codes", async () => {
-      overrides = { locations: { validate: async () => ({ ok: false, reason: "location_blocked" }) } }
+      // Both the single-line and the batched call have to answer the same way (#1573).
+      const blocked = { ok: false as const, reason: "location_blocked" as const }
+      overrides = {
+        locations: {
+          validate: async () => blocked,
+          validateMany: async (_o, requests) =>
+            new Map(requests.map((r) => [`${r.warehouseId}:${r.locationId}`, blocked])),
+        },
+      }
       expect(await make().create(actorId, orgId, input())).toMatchObject({ error: Err.SALES_ORDER_LOCATION_BLOCKED })
-      overrides = { items: { resolve: async () => ({ ok: false, reason: "item_inactive" }) } }
+      const inactive = { ok: false as const, reason: "item_inactive" as const }
+      overrides = {
+        items: {
+          resolve: async () => inactive,
+          resolveMany: async (_o, requests) => new Map(requests.map((r) => [`${r.itemId}:${r.unitId}`, inactive])),
+        },
+      }
       expect(await make().create(actorId, orgId, input())).toMatchObject({ error: Err.SALES_ORDER_ITEM_INACTIVE })
+    })
+
+    it("answers the whole basket in one call per port, whatever the line count (#1573)", async () => {
+      // The order step cost about six subrequests per line, which is what capped a quick sale at two
+      // lines. One call per port per document is the property that removes that ceiling, so it is pinned
+      // at the basket size the issue asks for rather than at one line.
+      const validateMany = vi.fn(okLocations.validateMany)
+      const resolveMany = vi.fn(okItems.resolveMany)
+      overrides = {
+        locations: { ...okLocations, validateMany },
+        items: { ...okItems, resolveMany },
+      }
+      const lines = Array.from({ length: 20 }, () => line({ orderedQty: "1", unitPrice: "100" }))
+      const res = await make().create(actorId, orgId, input({ lines }))
+      expect(res.success).toBe(true)
+      if (!res.success) return
+      expect(res.data.lines).toHaveLength(20)
+      expect(validateMany).toHaveBeenCalledTimes(1)
+      expect(resolveMany).toHaveBeenCalledTimes(1)
     })
 
     it("rejects an inactive payment term", async () => {
@@ -455,6 +518,55 @@ describe("SalesOrderService", () => {
       overrides = { taxClassification: { resolve: async () => ({ kind: "INVALID", code: "TAX_CLASS_UNRESOLVED" }) } }
       const res = await make().create(actorId, orgId, input())
       expect(!res.success && res.error).toBe("TAX_CLASS_UNRESOLVED")
+    })
+
+    it("asks the classifier once for the whole document, with every line's item (#1396, #1573)", async () => {
+      const calls: string[][] = []
+      overrides = {
+        taxClassification: {
+          resolveLines: async (_orgId: string, _taxDate: string, itemIds: readonly string[]) => {
+            calls.push([...itemIds])
+            return new Map(
+              itemIds.map((id) => [id, { kind: "TAXED" as const, taxCodeId: null }] as const)
+            )
+          },
+        },
+      }
+      const po = await createDraft({ lines: [line(), line({ itemId: itemB })] })
+      // One call for the document, not one per line: that is what keeps the per-line answer free of extra
+      // round trips on the path #1573 exists to shrink.
+      expect(calls).toEqual([[itemA, itemB]])
+      expect(po.lines.map((l) => l.documentTaxStatus)).toEqual(["TAX_RESOLVED", "TAX_RESOLVED"])
+    })
+
+    it("refuses the order when one line is unmapped while the organization is configured", async () => {
+      // The document-level answer would have been TAXED for both lines; the per-line answer is what refuses the
+      // unmapped one, which is the behaviour #1396 exists for.
+      overrides = {
+        taxClassification: {
+          resolveLines: async (_orgId: string, _taxDate: string, itemIds: readonly string[]) =>
+            new Map(
+              itemIds.map((id) => [
+                id,
+                id === itemB
+                  ? { kind: "INVALID" as const, code: "TAX_CLASS_UNRESOLVED" as const }
+                  : { kind: "TAXED" as const, taxCodeId: null },
+              ])
+            ),
+        },
+      }
+      const res = await make().create(actorId, orgId, input({ lines: [line(), line({ itemId: itemB })] }))
+      expect(!res.success && res.error).toBe("TAX_CLASS_UNRESOLVED")
+    })
+
+    it("refuses the order instead of throwing when the classifier omits a line (#1396 review)", async () => {
+      // The port is expected to answer for every item it is given; this pins the failure mode if it ever does
+      // not, so a missing entry is a domain refusal and never a 500 out of create.
+      overrides = {
+        taxClassification: { resolveLines: async () => new Map() },
+      }
+      const res = await make().create(actorId, orgId, input())
+      expect(!res.success && res.error).toBe(Err.SALES_ORDER_TAX_REJECTED)
     })
 
     it("a classification write never produces TAX_UNKNOWN", async () => {

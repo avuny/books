@@ -182,5 +182,15 @@
     "submitLabel": "حفظ التغييرات",
     "submittingLabel": "جارٍ الحفظ...",
     "title": "تعديل العميل المحتمل"
+  },
+  "validation": {
+    "companyNameTooLong": "يجب ألا يتجاوز اسم الشركة 150 حرفًا",
+    "contactNameRequired": "هذا الحقل مطلوب",
+    "contactNameTooLong": "يجب ألا يتجاوز اسم جهة الاتصال 150 حرفًا",
+    "emailInvalid": "عنوان البريد الإلكتروني غير صالح",
+    "emailTooLong": "يجب ألا يتجاوز البريد الإلكتروني 254 حرفًا",
+    "invalidId": "معرّف غير صالح",
+    "phoneInvalid": "رقم الهاتف غير صالح",
+    "phoneTooLong": "يجب ألا يتجاوز رقم الهاتف 32 حرفًا"
   }
 }

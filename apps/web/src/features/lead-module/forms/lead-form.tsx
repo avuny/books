@@ -1,4 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod"
+import { useMemo } from "react"
 import { useForm } from "react-hook-form"
 
 import {
@@ -13,7 +14,7 @@ import {
 } from "@workspace/ui/blocks/form"
 
 import {
-  CreateLeadFormSchema,
+  createLeadFormSchema,
   type LeadFormInput,
   type LeadFormValues,
 } from "./lead-form-schema.js"
@@ -51,8 +52,12 @@ export function LeadForm({
   isPending,
   errorMessage,
 }: LeadFormProps) {
+  const schema = useMemo(
+    () => createLeadFormSchema(copy.validation),
+    [copy.validation]
+  )
   const form = useForm<LeadFormInput, unknown, LeadFormValues>({
-    resolver: zodResolver(CreateLeadFormSchema),
+    resolver: zodResolver(schema),
     defaultValues,
   })
 

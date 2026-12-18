@@ -76,24 +76,40 @@ for (const v of variants) {
         await expect(page.locator("html")).toHaveAttribute("dir", "rtl")
       }
 
-      // The list route cell carries both warehouse names, source first. The cell text is
+      // The list route carries both warehouse names, source first. The route text is
       // asserted whole, so a destination that shadowed the source (or the reverse) fails
-      // here instead of passing on a substring.
-      const row = page.getByRole("row", { name: transfer.transferNumber })
-      await expect(row).toBeVisible()
-      await expect(
-        row.getByRole("cell", {
-          name: `${transfer.sourceWarehouseName} → ${transfer.destinationWarehouseName}`,
+      // here instead of passing on a substring. At phone width (#1559) the list is cards,
+      // not a table, so there is no row role to locate: the card is a button named by
+      // the transfer number, carrying the same route and status text.
+      const isMobile = v.viewport.width < 768
+      const route = `${transfer.sourceWarehouseName} → ${transfer.destinationWarehouseName}`
+      let openDetail: () => Promise<void>
+      if (isMobile) {
+        const card = page.getByRole("button", {
+          name: transfer.transferNumber,
         })
-      ).toBeVisible()
-      await expect(
-        row.getByText(t("labels.status.RECEIVED"))
-      ).toBeVisible()
+        await expect(card).toBeVisible()
+        await expect(card.getByText(route, { exact: true })).toBeVisible()
+        await expect(
+          card.getByText(t("labels.status.RECEIVED"))
+        ).toBeVisible()
+        openDetail = () => card.click()
+      } else {
+        const row = page.getByRole("row", { name: transfer.transferNumber })
+        await expect(row).toBeVisible()
+        await expect(
+          row.getByRole("cell", { name: route })
+        ).toBeVisible()
+        await expect(
+          row.getByText(t("labels.status.RECEIVED"))
+        ).toBeVisible()
+        openDetail = () => row.click()
+      }
       await attach(page, testInfo, `inventory-transfers-list-${v.name}`)
 
       // The detail names each side under its own label: From is the source warehouse, To
       // the destination, and neither prints the other's name.
-      await row.click()
+      await openDetail()
       await expect(
         page.getByRole("heading", { level: 1, name: transfer.transferNumber })
       ).toBeVisible(BOOT)
@@ -108,24 +124,45 @@ for (const v of variants) {
         )
       ).toBeVisible()
 
-      // The line row keeps the two bin codes apart and shows the entered quantity in the
-      // line's own unit (grams), not the item's base unit.
-      const lineRow = page.getByRole("row", {
-        name: transfer.sourceLocationCode,
-      })
-      await expect(lineRow).toBeVisible()
-      await expect(
-        lineRow.getByRole("cell", {
-          name: transfer.destinationLocationCode,
-          exact: true,
+      // The line keeps the two bin codes apart and shows the entered quantity in the
+      // line's own unit (grams), not the item's base unit. At phone width (#1559) lines
+      // are cards: both codes on one route line, quantities labelled, no row/cell roles.
+      if (isMobile) {
+        await expect(
+          page.getByText(
+            `${transfer.sourceLocationCode} → ${transfer.destinationLocationCode}`,
+            { exact: true }
+          )
+        ).toBeVisible()
+        // Scope to the visible rendering: the hidden desktop table carries the
+        // same quantity cell in the DOM, so an unscoped getByText strict-mode
+        // matches both the mobile card and that hidden cell.
+        await expect(
+          page
+            .getByText(
+              `${transfer.requestedQuantity} ${transfer.unitSymbol}`,
+              { exact: true }
+            )
+            .filter({ visible: true })
+        ).toBeVisible()
+      } else {
+        const lineRow = page.getByRole("row", {
+          name: transfer.sourceLocationCode,
         })
-      ).toBeVisible()
-      await expect(
-        lineRow.getByRole("cell", {
-          name: `${transfer.requestedQuantity} ${transfer.unitSymbol}`,
-          exact: true,
-        })
-      ).toBeVisible()
+        await expect(lineRow).toBeVisible()
+        await expect(
+          lineRow.getByRole("cell", {
+            name: transfer.destinationLocationCode,
+            exact: true,
+          })
+        ).toBeVisible()
+        await expect(
+          lineRow.getByRole("cell", {
+            name: `${transfer.requestedQuantity} ${transfer.unitSymbol}`,
+            exact: true,
+          })
+        ).toBeVisible()
+      }
       await attach(page, testInfo, `inventory-transfer-detail-${v.name}`)
     })
   })

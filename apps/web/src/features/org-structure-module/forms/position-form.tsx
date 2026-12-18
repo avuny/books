@@ -1,3 +1,4 @@
+import { useMemo } from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useForm } from "react-hook-form"
 
@@ -13,7 +14,7 @@ import {
 } from "@workspace/ui/blocks/form"
 
 import {
-  UpdatePositionFormSchema,
+  updatePositionFormSchema,
   type PositionFormInput,
   type PositionFormValues,
 } from "./org-structure-form-schema.js"
@@ -50,8 +51,12 @@ export function PositionForm({
   isPending,
   errorMessage,
 }: PositionFormProps) {
+  const schema = useMemo(
+    () => updatePositionFormSchema(copy.validation),
+    [copy.validation]
+  )
   const form = useForm<PositionFormInput, unknown, PositionFormValues>({
-    resolver: zodResolver(UpdatePositionFormSchema),
+    resolver: zodResolver(schema),
     defaultValues,
   })
 

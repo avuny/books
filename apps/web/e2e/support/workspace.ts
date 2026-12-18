@@ -10,7 +10,28 @@ import { REPO_ROOT } from "./env.ts"
  * fixture against the same test database, the way `populateDashboardOrg` seeds its data, which
  * keeps the capture script on one API and one identity.
  */
-export const seedWorkspaceApplication = (organizationId: string) => {
+export type SeedWorkspaceOptions = {
+  /** A second, non-default mode in the primary application (#622 slice 4). */
+  secondMode?: boolean
+  /** The POS register mode (`pos`) in the primary application (#622 slice 4). */
+  posMode?: boolean
+}
+
+/**
+ * The mode labels the fixture writes, per locale. Specs and captures assert on these rather
+ * than on mode keys (the default and second mode keys carry a per-run stamp; only `pos` is
+ * stable). Mirrored in `apps/server/src/api/test-support/workspace-e2e-fixture.ts`.
+ */
+export const WORKSPACE_MODE_LABELS = {
+  default: { en: "General Business", ar: "أعمال عامة" },
+  second: { en: "Stock Control", ar: "مراقبة المخزون" },
+  pos: { en: "Point of Sale", ar: "نقطة البيع" },
+} as const
+
+export const seedWorkspaceApplication = (
+  organizationId: string,
+  options: SeedWorkspaceOptions = {}
+) => {
   execFileSync(
     "pnpm",
     [
@@ -20,6 +41,8 @@ export const seedWorkspaceApplication = (organizationId: string) => {
       "tsx",
       "src/api/test-support/workspace-e2e-fixture.ts",
       organizationId,
+      ...(options.secondMode ? ["--second-mode"] : []),
+      ...(options.posMode ? ["--pos-mode"] : []),
     ],
     { cwd: REPO_ROOT, stdio: "pipe" }
   )

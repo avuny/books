@@ -7,12 +7,39 @@ vi.mock("react-i18next", () => ({
 }))
 
 vi.mock("@tanstack/react-router", () => ({
-  Link: ({ children, className }: { children?: ReactNode; className?: string }) => (
-    <a className={className}>{children}</a>
-  ),
+  useLocation: () => ({
+    pathname: "/organization/org-1/workspace",
+    search: {},
+  }),
+  Link: ({
+    children,
+    className,
+  }: {
+    children?: ReactNode
+    className?: string
+  }) => <a className={className}>{children}</a>,
+}))
+
+vi.mock("@/features/dashboard-module", () => ({
+  DashboardWidgetCard: ({
+    id,
+    className,
+  }: {
+    id: string
+    className?: string
+  }) => <div data-dashboard-widget={id} className={className} />,
+}))
+
+vi.mock("@/features/dashboard-module/lib", () => ({
+  parseDashboardSearch: () => ({ range: "this_month", compare: true }),
 }))
 
 vi.mock("../workspace-api", () => ({
+  useModePreferenceMember: () => ({
+    memberId: "member-1",
+    isPending: false,
+    isError: false,
+  }),
   useModeWorkspace: () => ({
     isPending: false,
     isError: false,
@@ -31,7 +58,19 @@ vi.mock("../workspace-api", () => ({
               key: "main",
               label: "Main",
               destinations: [
-                { key: "sales.invoices", label: "Invoices", route: "/invoices", permissionKeys: [] },
+                {
+                  key: "sales.invoices",
+                  label: "Invoices",
+                  route: "/invoices",
+                  permissionKeys: [],
+                },
+                {
+                  key: "hr.employees",
+                  label: "Employees",
+                  route: "/hr/employees",
+                  permissionKeys: [],
+                  locked: { module: "hr", plan: "Growth" },
+                },
               ],
             },
           ],
@@ -47,6 +86,15 @@ vi.mock("../workspace-api", () => ({
           position: 0,
           access: { mode: "all", keys: ["read:sales-invoice"] },
         },
+        {
+          key: "custom.thing",
+          label: "Custom thing",
+          description: "A widget this client does not know",
+          size: "wide",
+          handler: "custom.thing",
+          position: 1,
+          access: { mode: "all", keys: [] },
+        },
       ],
     },
   }),
@@ -55,10 +103,28 @@ vi.mock("../workspace-api", () => ({
 import { ModeWorkspacePage } from "./mode-workspace-page"
 
 describe("mode workspace widgets (#736 slice 2)", () => {
-  it("renders the widget label, never the raw catalog key", () => {
+  it("binds a known handler to its dashboard card at its assigned size (#622 slice 3)", () => {
     const html = renderToString(<ModeWorkspacePage orgId="org-1" />)
-    expect(html).toContain("Receivables")
-    expect(html).toContain('title="Money customers owe"')
-    expect(html).not.toContain("dashboard.receivables")
+    expect(html).toContain('data-testid="mode-dashboard-grid"')
+    expect(html).toContain('data-dashboard-widget="receivables"')
+    expect(html).toContain("md:col-span-6")
+    expect(html).not.toContain("widgetsPending")
+  })
+
+  it("renders an unknown handler as label and description, in response order", () => {
+    const html = renderToString(<ModeWorkspacePage orgId="org-1" />)
+    expect(html).toContain("Custom thing")
+    expect(html).toContain("A widget this client does not know")
+    expect(html).toContain("xl:col-span-8")
+    expect(html.indexOf('data-dashboard-widget="receivables"')).toBeLessThan(
+      html.indexOf("Custom thing")
+    )
+  })
+
+  it("renders a locked destination as a signpost, not a link (#622 slice 1)", () => {
+    const html = renderToString(<ModeWorkspacePage orgId="org-1" />)
+    expect(html).toContain("Employees")
+    expect(html).toContain('data-locked-module="hr"')
+    expect(html).not.toContain("/organization/org-1/hr/employees")
   })
 })

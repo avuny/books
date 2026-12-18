@@ -1,3 +1,4 @@
+import { useMemo } from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useForm } from "react-hook-form"
 
@@ -14,7 +15,7 @@ import {
 import { Button } from "@workspace/ui/components/button"
 
 import {
-  CreateSelfServiceLeaveRequestFormSchema,
+  createSelfServiceLeaveRequestFormSchema,
   type SelfServiceLeaveRequestFormInput,
   type SelfServiceLeaveRequestFormValues,
 } from "./self-service-leave-request-form-schema.js"
@@ -49,12 +50,16 @@ export function SelfServiceLeaveRequestForm({
   isPending,
   errorMessage,
 }: SelfServiceLeaveRequestFormProps) {
+  const schema = useMemo(
+    () => createSelfServiceLeaveRequestFormSchema(copy.validation),
+    [copy.validation]
+  )
   const form = useForm<
     SelfServiceLeaveRequestFormInput,
     unknown,
     SelfServiceLeaveRequestFormValues
   >({
-    resolver: zodResolver(CreateSelfServiceLeaveRequestFormSchema),
+    resolver: zodResolver(schema),
     defaultValues,
   })
 

@@ -1,3 +1,4 @@
+import { useMemo } from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useForm } from "react-hook-form"
 
@@ -13,7 +14,7 @@ import {
 } from "@workspace/ui/blocks/form"
 
 import {
-  UpdateDepartmentFormSchema,
+  updateDepartmentFormSchema,
   type DepartmentFormInput,
   type DepartmentFormValues,
 } from "./org-structure-form-schema.js"
@@ -50,8 +51,12 @@ export function DepartmentForm({
   isPending,
   errorMessage,
 }: DepartmentFormProps) {
+  const schema = useMemo(
+    () => updateDepartmentFormSchema(copy.validation),
+    [copy.validation]
+  )
   const form = useForm<DepartmentFormInput, unknown, DepartmentFormValues>({
-    resolver: zodResolver(UpdateDepartmentFormSchema),
+    resolver: zodResolver(schema),
     defaultValues,
   })
 

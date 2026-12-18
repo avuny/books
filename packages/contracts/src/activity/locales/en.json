@@ -191,6 +191,6 @@
     "titleTooLong": "Too big: expected string to have <=150 characters",
     "bodyTooLong": "Too big: expected string to have <=2000 characters",
     "outcomeTooLong": "Too big: expected string to have <=1000 characters",
-    "reasonTooLong": "Too big: expected string to have <=1000 characters"
+    "reasonTooLong": "Too big: expected string to have <=500 characters"
   }
 }

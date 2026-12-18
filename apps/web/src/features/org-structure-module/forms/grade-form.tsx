@@ -1,3 +1,4 @@
+import { useMemo } from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useForm } from "react-hook-form"
 
@@ -9,7 +10,7 @@ import {
 } from "@workspace/ui/blocks/form"
 
 import {
-  UpdateGradeFormSchema,
+  updateGradeFormSchema,
   type GradeFormInput,
   type GradeFormValues,
 } from "./org-structure-form-schema.js"
@@ -39,8 +40,12 @@ export function GradeForm({
   sensitiveLocked,
   errorMessage,
 }: GradeFormProps) {
+  const schema = useMemo(
+    () => updateGradeFormSchema(copy.validation),
+    [copy.validation]
+  )
   const form = useForm<GradeFormInput, unknown, GradeFormValues>({
-    resolver: zodResolver(UpdateGradeFormSchema),
+    resolver: zodResolver(schema),
     defaultValues,
   })
 

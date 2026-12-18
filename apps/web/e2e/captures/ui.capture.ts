@@ -11,6 +11,7 @@ import {
 import {
   acceptInvitation,
   createOrganization,
+  createSignedOffActiveTestTaxCode,
   getViewerRoleId,
   inviteMember,
   registerAccount,
@@ -31,6 +32,7 @@ import { seedDraftInvoice } from "../support/sales.ts"
 import {
   seedSecondWorkspaceApplication,
   seedWorkspaceApplication,
+  WORKSPACE_MODE_LABELS,
 } from "../support/workspace.ts"
 import {
   expectCaptureSettled,
@@ -261,6 +263,18 @@ async function arrangeDashboard(base: Base) {
   console.log(
     `seeded an overdue posted invoice (invoiced ${overdueInvoiceDate}, due ${overdueDueDate}) for the To do widget`
   )
+  const { viewer } = await arrangeViewer(base)
+
+  return { viewer }
+}
+
+/**
+ * A viewer of the populated organization: a fresh account invited with the Viewer role and then
+ * accepting (#1704). Split out of `arrangeDashboard` so a group that only needs the viewer does not
+ * also seed the dashboard's overdue invoice.
+ */
+async function arrangeViewer(base: Base) {
+  const { api, account, populated } = base
   const viewerRoleId = await getViewerRoleId(api, account, populated.id)
   const viewerIdentifier = `e2e-viewer-${uniqueId()}@example.com`
   // The invitee has to exist before the invitation: an invitation is targeted at the invitee's
@@ -275,7 +289,6 @@ async function arrangeDashboard(base: Base) {
     viewerRoleId
   )
   await acceptInvitation(api, viewer, invitation.id)
-
   return { viewer }
 }
 
@@ -752,6 +765,122 @@ async function captureAdjustmentBatchFooter(
 }
 
 /**
+ * #1614: the item page's Batches tab, and the create-batch dialog opened from it.
+ *
+ * The item detail page had no entry in `capture-list.ts` at all, so a change to it could not be
+ * photographed: the review on #1721 recorded approved with no frames of the screen the PR changed,
+ * and avuny refused the waiver for exactly that reason (17:26 EET watch). The seeded catalog item
+ * is batch-tracked and its opening stock already recorded a batch, so the tab lists a real row
+ * rather than the first-run empty state, and the dialog beside it is the same screen's create path.
+ *
+ * Its own group, like the batch footer above: a picker walk and a dialog inside another group is
+ * what ran that group into its budget on the first attempt (#1291).
+ */
+async function captureItemBatches(
+  browser: import("@playwright/test").Browser,
+  base: Base,
+  inventory: Inventory
+) {
+  const { account, organization } = base
+  const { itemId } = inventory.adjustment
+  const step = STEP_TIMEOUT_MS
+  for (const locale of LOCALES) {
+    const itemCopy = copyLocale("item", locale)
+    const batchCopy = copyLocale("batch", locale)
+    for (const scheme of SCHEMES) {
+      for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
+        const where = `${locale} ${scheme} ${viewportName}`
+        const context = await browser.newContext({
+          viewport,
+          colorScheme: scheme,
+          reducedMotion: "reduce",
+          locale: locale === "ar" ? "ar" : "en-US",
+        })
+        await context.addInitScript(
+          ({ token, lng }) => {
+            localStorage.setItem("accessToken", token)
+            localStorage.setItem("i18nextLng", lng)
+          },
+          { token: account.accessToken, lng: locale }
+        )
+        const page = await context.newPage()
+        await page.goto(
+          `${WEB_URL}/organization/${organization.id}/items/${itemId}`,
+          { waitUntil: "load" }
+        )
+
+        // The tab is the proof the page mounted as this item rather than the list.
+        console.log(`item batches ${where}: tab`)
+        const batchesTab = page.getByRole("tab", {
+          name: itemCopy("details.tabs.batches"),
+        })
+        await expect(batchesTab).toBeVisible({ timeout: step })
+        await batchesTab.click({ timeout: step })
+
+        // The tab's own table header, then a body row: an empty state would show neither, and
+        // shooting before the row arrives would photograph the skeleton.
+        await expect(
+          page.getByRole("columnheader", {
+            name: batchCopy("list.columns.number"),
+          })
+        ).toBeVisible({ timeout: step })
+        await expect(page.getByRole("row").nth(1)).toBeVisible({ timeout: step })
+        await page.waitForTimeout(400)
+
+        const file = `${locale}-${scheme}-${viewportName}-${EXTRA_CAPTURES.itemDetailsBatches.screen}.png`
+        await page.screenshot({
+          path: resolve(OUT, file),
+          timeout: step,
+          animations: "disabled",
+        })
+        const { size } = await stat(resolve(OUT, file))
+        shots.push({
+          file,
+          screen: EXTRA_CAPTURES.itemDetailsBatches.screen,
+          locale,
+          scheme,
+          viewport: viewportName,
+          bytes: size,
+        })
+        console.log(`captured ${locale} ${scheme} ${viewportName} item-details-batches (${size} bytes)`)
+
+        // The dialog: the screen's create path, which is the half of #1614 that records the dates.
+        console.log(`item batches ${where}: dialog`)
+        await page
+          .getByRole("button", { name: batchCopy("list.newBatch") })
+          .click({ timeout: step })
+        const dialog = page.getByRole("dialog")
+        await expect(dialog).toBeVisible({ timeout: step })
+        await expect(
+          dialog.getByLabel(batchCopy("fields.number.label"))
+        ).toBeVisible({ timeout: step })
+        await page.waitForTimeout(400)
+
+        const dialogFile = `${locale}-${scheme}-${viewportName}-${EXTRA_CAPTURES.itemDetailsBatchesDialog.screen}.png`
+        await page.screenshot({
+          path: resolve(OUT, dialogFile),
+          timeout: step,
+          animations: "disabled",
+        })
+        const { size: dialogSize } = await stat(resolve(OUT, dialogFile))
+        shots.push({
+          file: dialogFile,
+          screen: EXTRA_CAPTURES.itemDetailsBatchesDialog.screen,
+          locale,
+          scheme,
+          viewport: viewportName,
+          bytes: dialogSize,
+        })
+        console.log(
+          `captured ${locale} ${scheme} ${viewportName} item-details-batches-dialog (${dialogSize} bytes)`
+        )
+        await context.close()
+      }
+    }
+  }
+}
+
+/**
  * The receipt (#1381). It is a dialog behind a sale that exists, so no routed screen can reach it:
  * the capture opens the seeded sale's receipt from the sale history, which renders the same
  * `ReceiptDialog` a cashier sees after a sale. `#pos-receipt` is the element the receipt prints
@@ -831,10 +960,32 @@ async function capturePosReceipt(
  *  - abandoned: a second sale with its remaining steps refused, left unfinished. The screen offers to resume it
  *    and the history lists it as PROCESSING rather than as a sale that happened.
  */
+/**
+ * Pick the seed warehouse (and its stockable bin) before ringing up. The screen scopes stock
+ * to its default warehouse, not the one the seed stocked; since #1577 the seeded item reads
+ * as zero-stock there and the add is refused, so the cart never fills and this group times out.
+ * Select by option value (the ids): the selects render only when there is more than one
+ * warehouse/location, and with one the screen already scopes stock to it.
+ */
+async function pickSeedWarehouse(
+  page: import("@playwright/test").Page,
+  seed: { warehouseId: string; locationId: string }
+) {
+  const warehouseOption = page.locator(`option[value="${seed.warehouseId}"]`)
+  if (await warehouseOption.waitFor({ state: "attached", timeout: 30_000 }).then(() => true, () => false)) {
+    await page.locator("select").filter({ has: warehouseOption }).first().selectOption(seed.warehouseId)
+  }
+  const binOption = page.locator(`option[value="${seed.locationId}"]`)
+  if (await binOption.waitFor({ state: "attached", timeout: 3_000 }).then(() => true, () => false)) {
+    const bin = page.locator("select").filter({ has: binOption }).first()
+    if ((await bin.inputValue()) !== seed.locationId) await bin.selectOption(seed.locationId)
+  }
+}
+
 async function capturePosSaleSteps(
   browser: import("@playwright/test").Browser,
   base: Base,
-  sale: { itemName: string }
+  sale: { itemName: string; catalog: { warehouseId: string; locationId: string } }
 ) {
   const { account, organization } = base
   const copyFor = copyLocale("pos-sale", "en")
@@ -855,6 +1006,7 @@ async function capturePosSaleSteps(
   const chargeName = new RegExp(copyFor("ui.charge").split("{")[0]!.trim(), "i")
   const ringUp = async () => {
     await page.goto(`${WEB_URL}/organization/${organization.id}/pos-sales/new`, { waitUntil: "load" })
+    await pickSeedWarehouse(page, sale.catalog)
     const omni = page.getByRole("combobox", { name: copyFor("ui.omniLabel") })
     await omni.fill(sale.itemName)
     await omni.press("ArrowDown")
@@ -903,6 +1055,83 @@ async function capturePosSaleSteps(
   shots.push({ file: historyFile, screen: EXTRA_CAPTURES.posSaleHistory.screen, locale: "en", scheme: "light", viewport: "desktop", bytes: (await stat(resolve(OUT, historyFile))).size })
 
   await context.close()
+}
+
+/**
+ * A charge refused for insufficient stock (#1646), in English and Arabic. Insufficient stock is
+ * terminal, not transient, so the engine compensates and the create/advance routes answer 422 with
+ * the wrapper code `POS_SALE_COMPENSATED` in `code` and the step's own code in `message`
+ * (`SALES_ORDER_INSUFFICIENT_STOCK`), which the screen used to print raw in front of the written
+ * sentence. (A 503 `POS_SALE_STEP_FAILED` is the retryable answer, and the screen correctly reads
+ * any 5xx as an unknown outcome, #1613 — serving that here photographs the wrong message.) The
+ * refusal is served with that exact payload, as the abandoned-sale capture serves its dropped
+ * connection, and the picture must show the written message with no enum anywhere on it.
+ */
+async function capturePosChargeError(
+  browser: import("@playwright/test").Browser,
+  base: Base,
+  sale: { itemName: string; catalog: { warehouseId: string; locationId: string } }
+) {
+  const { account, organization } = base
+  for (const locale of ["en", "ar"] as const) {
+    const copyFor = copyLocale("pos-sale", locale)
+    const context = await browser.newContext({
+      viewport: VIEWPORTS.desktop,
+      colorScheme: "light",
+      reducedMotion: "reduce",
+      locale: locale === "ar" ? "ar-EG" : "en-US",
+    })
+    await context.addInitScript(
+      ({ token, lng }: { token: string; lng: string }) => {
+        localStorage.setItem("accessToken", token)
+        localStorage.setItem("i18nextLng", lng)
+      },
+      { token: account.accessToken, lng: locale }
+    )
+    const page = await context.newPage()
+    await page.goto(`${WEB_URL}/organization/${organization.id}/pos-sales/new`, { waitUntil: "load" })
+    await pickSeedWarehouse(page, sale.catalog)
+    const omni = page.getByRole("combobox", { name: copyFor("ui.omniLabel") })
+    await omni.fill(sale.itemName)
+    await omni.press("ArrowDown")
+    await omni.press("Enter")
+    await expect(page.getByTestId("pos-cart")).toContainText(sale.itemName, { timeout: READY_TIMEOUT_MS })
+    const refuse = (route: import("@playwright/test").Route) =>
+      route.request().method() === "POST"
+        ? route.fulfill({
+            status: 422,
+            contentType: "application/json",
+            body: JSON.stringify({
+              success: false,
+              code: "POS_SALE_COMPENSATED",
+              message: "SALES_ORDER_INSUFFICIENT_STOCK",
+              type: "domain",
+            }),
+          })
+        : route.continue()
+    await page.route("**/pos-sales", refuse)
+    await page.route("**/pos-sales/*/advance", refuse)
+    const chargeName = new RegExp(copyFor("ui.charge").split("{")[0]!.trim(), "i")
+    await page.getByRole("button", { name: chargeName }).click()
+    const alert = page.getByRole("alert")
+    await expect(alert).toHaveText(copyFor("errors.SALES_ORDER_INSUFFICIENT_STOCK"), {
+      timeout: READY_TIMEOUT_MS,
+    })
+    await expect(page.locator("body")).not.toContainText("SALES_ORDER_INSUFFICIENT_STOCK")
+    await alert.scrollIntoViewIfNeeded()
+    await page.waitForTimeout(400)
+    const file = `${locale}-light-desktop-${EXTRA_CAPTURES.posChargeError.screen}.png`
+    await page.screenshot({ path: resolve(OUT, file) })
+    shots.push({
+      file,
+      screen: EXTRA_CAPTURES.posChargeError.screen,
+      locale,
+      scheme: "light",
+      viewport: "desktop",
+      bytes: (await stat(resolve(OUT, file))).size,
+    })
+    await context.close()
+  }
 }
 
 /**
@@ -966,6 +1195,287 @@ async function capturePosSaleResume(
   })
 
   await context.close()
+}
+
+/**
+ * Cancelling a sale from the history (#1677): the row offering the action, the confirmation, and the cancelled
+ * sale afterwards, in every locale, scheme and viewport.
+ *
+ * Three states, because they are three different claims. The first image is the control the issue says does not
+ * exist; the second is the confirmation a cashier has to read before anything is reversed, in both directions,
+ * which is why Arabic is a different picture rather than a translation of the same one; the third is the
+ * cancelled row with nothing left to press. The click is the real one, so an action that does nothing fails the
+ * capture run instead of photographing a button.
+ *
+ * Each combination seeds its own abandoned sale: the first press cancels the sale it was photographed on, so a
+ * second combination would have no PROCESSING row to offer the action.
+ */
+async function capturePosSaleCancel(
+  browser: import("@playwright/test").Browser,
+  base: Base
+) {
+  const { api, account, organization } = base
+  let lastSaleId: string | null = null
+  for (const locale of LOCALES) {
+    const copyFor = copyLocale("pos-sale", locale)
+    for (const scheme of SCHEMES) {
+      for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
+        const seeded = await seedAbandonedPosSale(api, account, organization.id)
+        lastSaleId = seeded.saleId
+        const context = await browser.newContext({
+          viewport,
+          colorScheme: scheme,
+          reducedMotion: "reduce",
+          locale: locale === "ar" ? "ar" : "en-US",
+        })
+        await context.addInitScript(
+          ({ token, lng }) => {
+            localStorage.setItem("accessToken", token)
+            localStorage.setItem("i18nextLng", lng)
+          },
+          { token: account.accessToken, lng: locale }
+        )
+        const page = await context.newPage()
+        await page.goto(`${WEB_URL}/organization/${organization.id}/pos-sales`, { waitUntil: "load" })
+
+        // Below the breakpoint the history is a list of cards, so the same sale is a list item rather than a row.
+        const item = (hasText: string) =>
+          (viewportName === "mobile" ? page.getByRole("listitem") : page.getByRole("row")).filter({ hasText })
+        const processing = item(copyFor("ui.status.PROCESSING"))
+        await expect(processing).toHaveCount(1, { timeout: READY_TIMEOUT_MS })
+        const cancel = processing.getByRole("button", { name: copyFor("ui.history.cancel") })
+        await expect(cancel).toBeVisible({ timeout: READY_TIMEOUT_MS })
+        const shot = async (screen: string) => {
+          const file = `${locale}-${scheme}-${viewportName}-${screen}.png`
+          await page.screenshot({ path: resolve(OUT, file) })
+          const { size } = await stat(resolve(OUT, file))
+          shots.push({ file, screen, locale, scheme, viewport: viewportName, bytes: size })
+          console.log(`captured ${locale} ${scheme} ${viewportName} ${screen} (${size} bytes)`)
+        }
+
+        await shot(EXTRA_CAPTURES.posSaleCancelAction.screen)
+
+        await cancel.click()
+        const dialog = page.getByRole("dialog")
+        await expect(dialog).toContainText(copyFor("ui.cancelSale.body"), { timeout: READY_TIMEOUT_MS })
+        await shot(EXTRA_CAPTURES.posSaleCancelConfirm.screen)
+
+        await page.getByRole("button", { name: copyFor("ui.cancelSale.confirm") }).click()
+        // Every combination seeds its own sale and cancels it, so the earlier ones stay in the history as
+        // Cancelled rows. The row this press produced is the newest, which is the first data row (the header is
+        // row 0); counting Cancelled rows would count the previous combinations too.
+        const cancelled =
+          viewportName === "mobile"
+            ? page.getByRole("listitem").first()
+            : page.getByRole("row").nth(1)
+        await expect(cancelled).toContainText(copyFor("ui.status.CANCELLED"), { timeout: READY_TIMEOUT_MS })
+        await expect(cancelled.getByRole("button", { name: copyFor("ui.history.cancel") })).toHaveCount(0, {
+          timeout: READY_TIMEOUT_MS,
+        })
+        await expect(cancelled.getByRole("button", { name: copyFor("ui.history.finish") })).toHaveCount(0, {
+          timeout: READY_TIMEOUT_MS,
+        })
+        await shot(EXTRA_CAPTURES.posSaleCancelled.screen)
+
+        await context.close()
+      }
+    }
+  }
+  return lastSaleId
+}
+
+/**
+ * The App Mode switcher, opened and closed (#1711).
+ *
+ * The crash was invisible until the menu opened: the page rendered, the button rendered, and the first click threw
+ * "MenuGroupContext is missing" and handed the page to the error boundary. So the artifact has to show the menu
+ * open, and then the shell still standing after it closes - a fix that moved the failure instead of removing it
+ * would pass the first frame and fail the second.
+ */
+async function captureModeSwitcher(
+  browser: import("@playwright/test").Browser,
+  base: Base
+) {
+  const { account, organization } = base
+  for (const locale of LOCALES) {
+    for (const scheme of SCHEMES) {
+      for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
+        const context = await browser.newContext({
+          viewport,
+          colorScheme: scheme,
+          reducedMotion: "reduce",
+          locale: locale === "ar" ? "ar" : "en-US",
+        })
+        await context.addInitScript(
+          ({ token, lng }) => {
+            localStorage.setItem("accessToken", token)
+            localStorage.setItem("i18nextLng", lng)
+          },
+          { token: account.accessToken, lng: locale }
+        )
+        const page = await context.newPage()
+        await page.goto(`${WEB_URL}/organization/${organization.id}/workspace`, { waitUntil: "load" })
+
+        const trigger = page.getByTestId("mode-switcher")
+        await expect(trigger).toBeVisible({ timeout: READY_TIMEOUT_MS })
+        await trigger.click()
+        const menu = page.getByRole("menu")
+        await expect(menu).toBeVisible({ timeout: READY_TIMEOUT_MS })
+        // The shell's error boundary, if the crash comes back: it replaces the page, so the menu would never show.
+        await expect(page.getByText("Something went wrong!")).toHaveCount(0)
+        const openFile = `${locale}-${scheme}-${viewportName}-${EXTRA_CAPTURES.modeSwitcherOpen.screen}.png`
+        await page.screenshot({ path: resolve(OUT, openFile) })
+        shots.push({
+          file: openFile,
+          screen: EXTRA_CAPTURES.modeSwitcherOpen.screen,
+          locale,
+          scheme,
+          viewport: viewportName,
+          bytes: (await stat(resolve(OUT, openFile))).size,
+        })
+
+        await page.keyboard.press("Escape")
+        await expect(menu).toHaveCount(0, { timeout: READY_TIMEOUT_MS })
+        await expect(page.getByText("Something went wrong!")).toHaveCount(0)
+        const closedFile = `${locale}-${scheme}-${viewportName}-${EXTRA_CAPTURES.modeSwitcherClosed.screen}.png`
+        await page.screenshot({ path: resolve(OUT, closedFile) })
+        shots.push({
+          file: closedFile,
+          screen: EXTRA_CAPTURES.modeSwitcherClosed.screen,
+          locale,
+          scheme,
+          viewport: viewportName,
+          bytes: (await stat(resolve(OUT, closedFile))).size,
+        })
+        console.log(`captured ${locale} ${scheme} ${viewportName} mode-switcher`)
+
+        await context.close()
+      }
+    }
+  }
+}
+
+/**
+ * The saved-mode preference states (#622 slice 4): the canonical workspace URL restoring the
+ * mode the member chose, and the same URL falling back when that mode no longer exists.
+ *
+ * Each combination drives the choice through the switcher UI in its own context - the
+ * preference lives on the device, so seeding the storage key would photograph a state the
+ * app never wrote, and a shared context would leak one combination's choice into the next.
+ * The stale state mutates the value of the entry the app wrote, the way a retired mode
+ * presents. Both frames assert the selected label (and, for the fallback, the notice copy)
+ * before shooting, so a run that restored the default or swallowed the notice fails here
+ * instead of saving a plausible picture of the wrong state.
+ */
+async function captureModePreference(
+  browser: import("@playwright/test").Browser,
+  base: Base
+) {
+  const { api, account } = base
+  // Its own organization: the populated one is shot single-mode by the shell group, and
+  // adding modes to it would change pictures other slices are reviewed against.
+  const organization = await createOrganization(api, account)
+  seedWorkspaceApplication(organization.id, {
+    secondMode: true,
+    posMode: true,
+  })
+  const workspace = `${WEB_URL}/organization/${organization.id}/workspace`
+
+  for (const locale of LOCALES) {
+    const copyFor = copyLocale("navigation", locale)
+    const secondLabel = WORKSPACE_MODE_LABELS.second[locale]
+    const defaultLabel = WORKSPACE_MODE_LABELS.default[locale]
+    const fallbackNotice = copyFor("fallback").replace("{mode}", defaultLabel)
+    for (const scheme of SCHEMES) {
+      for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
+        const context = await browser.newContext({
+          viewport,
+          colorScheme: scheme,
+          reducedMotion: "reduce",
+          locale: locale === "ar" ? "ar" : "en-US",
+        })
+        await context.addInitScript(
+          ({ token, lng }) => {
+            localStorage.setItem("accessToken", token)
+            localStorage.setItem("i18nextLng", lng)
+          },
+          { token: account.accessToken, lng: locale }
+        )
+        const page = await context.newPage()
+        const shoot = async (screen: string) => {
+          await expectCaptureSettled(page, screen, READY_TIMEOUT_MS)
+          await page.waitForTimeout(400)
+          await page.addStyleTag({
+            content: ".sticky { position: static !important; }",
+          })
+          const file = `${locale}-${scheme}-${viewportName}-${screen}.png`
+          await page.screenshot({ path: resolve(OUT, file), fullPage: true })
+          shots.push({
+            file,
+            screen,
+            locale,
+            scheme,
+            viewport: viewportName,
+            bytes: (await stat(resolve(OUT, file))).size,
+          })
+          console.log(`captured ${locale} ${scheme} ${viewportName} ${screen}`)
+        }
+
+        // Choose the non-default mode through the switcher, then open the canonical URL
+        // with no `?mode=`: the second mode showing is the preference restoring.
+        await page.goto(workspace, { waitUntil: "load" })
+        const trigger = page.getByTestId("mode-switcher")
+        await expect(trigger).toBeVisible({ timeout: READY_TIMEOUT_MS })
+        await trigger.click()
+        const menu = page.getByRole("menu")
+        await expect(menu).toBeVisible({ timeout: READY_TIMEOUT_MS })
+        await menu.getByRole("menuitem", { name: secondLabel }).click()
+        await expect(trigger).toContainText(secondLabel, {
+          timeout: READY_TIMEOUT_MS,
+        })
+        await page.goto(workspace, { waitUntil: "load" })
+        await expect(page.getByTestId("mode-switcher")).toContainText(
+          secondLabel,
+          { timeout: READY_TIMEOUT_MS }
+        )
+        await expect(page.getByText(fallbackNotice)).toHaveCount(0)
+        await expect(page.getByText("Something went wrong!")).toHaveCount(0)
+        await shoot(EXTRA_CAPTURES.workspaceSavedModeRestored.screen)
+
+        // The saved mode stops existing: the configured default shows with the fallback
+        // notice, and the preference is cleared rather than overwritten with the fallback.
+        await page.evaluate(() => {
+          for (const key of Object.keys(localStorage)) {
+            if (key.startsWith("avuny:mode-pref:"))
+              localStorage.setItem(key, "retired-mode")
+          }
+        })
+        await page.goto(workspace, { waitUntil: "load" })
+        await expect(page.getByTestId("mode-switcher")).toContainText(
+          defaultLabel,
+          { timeout: READY_TIMEOUT_MS }
+        )
+        await expect(page.getByText(fallbackNotice)).toBeVisible({
+          timeout: READY_TIMEOUT_MS,
+        })
+        await expect(page.getByText("Something went wrong!")).toHaveCount(0)
+        await shoot(EXTRA_CAPTURES.workspaceStaleModeFallback.screen)
+        await expect
+          .poll(
+            () =>
+              page.evaluate(() =>
+                Object.keys(localStorage).filter((key) =>
+                  key.startsWith("avuny:mode-pref:")
+                )
+              ),
+            { timeout: READY_TIMEOUT_MS }
+          )
+          .toEqual([])
+
+        await context.close()
+      }
+    }
+  }
 }
 
 async function captureModulesBlocked(
@@ -1101,6 +1611,78 @@ async function captureDashboardRoles(
   }
 }
 
+/**
+ * The two settings screens as a read-only Viewer (#1704). The harness otherwise signs in as the
+ * organization owner, so without this the artifact can only show the writer's view of the screens
+ * whose bug was the Viewer's: a switch that looks live and refuses, or does nothing at all (#1630).
+ *
+ * Desktop only, the same shape as the dashboard's role captures: the point is the disabled control
+ * and the reason beside it, not a second set of viewports.
+ */
+async function captureSettingsAsViewer(
+  browser: import("@playwright/test").Browser,
+  base: Base,
+  viewer: { accessToken: string }
+) {
+  const { populated } = base
+  const screens = [
+    {
+      screen: EXTRA_CAPTURES.modulesViewer.screen,
+      path: `/organization/${populated.id}/settings/modules`,
+    },
+    {
+      screen: EXTRA_CAPTURES.featuresViewer.screen,
+      path: `/organization/${populated.id}/settings/features`,
+    },
+  ] as const
+  for (const locale of LOCALES) {
+    for (const scheme of SCHEMES) {
+      const context = await browser.newContext({
+        viewport: VIEWPORTS.desktop,
+        colorScheme: scheme,
+        reducedMotion: "reduce",
+        locale: locale === "ar" ? "ar" : "en-US",
+      })
+      await context.addInitScript(
+        ({ accessToken, lng }) => {
+          localStorage.setItem("accessToken", accessToken)
+          localStorage.setItem("i18nextLng", lng)
+        },
+        { accessToken: viewer.accessToken, lng: locale }
+      )
+      const page = await context.newPage()
+      for (const { screen, path } of screens) {
+        await page.goto(`${WEB_URL}${path}`, { waitUntil: "load" })
+        await page
+          .locator("h1")
+          .first()
+          .waitFor({ state: "visible", timeout: READY_TIMEOUT_MS })
+        await expectScreenRendered(page, screen, path)
+        await expectCaptureSettled(page, screen, READY_TIMEOUT_MS)
+        await page.waitForTimeout(400)
+        await page.addStyleTag({
+          content: ".sticky { position: static !important; }"
+        })
+        const file = `${locale}-${scheme}-desktop-${screen}.png`
+        await page.screenshot({ path: resolve(OUT, file), fullPage: true })
+        const { size } = await stat(resolve(OUT, file))
+        shots.push({
+          file,
+          screen,
+          locale,
+          scheme,
+          viewport: "desktop",
+          bytes: size,
+        })
+        console.log(
+          `captured ${locale} ${scheme} desktop ${screen} (${size} bytes)`
+        )
+      }
+      await context.close()
+    }
+  }
+}
+
 async function captureModuleLocked(
   browser: import("@playwright/test").Browser,
   base: Base
@@ -1179,6 +1761,7 @@ test("capture the tenant app: module and feature settings", async () => {
   test.setTimeout(GROUP_TIMEOUT_MS)
   await mkdir(OUT, { recursive: true })
   const base = await arrangeBase()
+  const { viewer } = await arrangeViewer(base)
   const browser = await chromium.launch()
   await captureScreens(
     browser,
@@ -1186,6 +1769,7 @@ test("capture the tenant app: module and feature settings", async () => {
     buildScreens(base, null, [...GROUP_SCREENS.settings])
   )
   await captureModulesBlocked(browser, base)
+  await captureSettingsAsViewer(browser, base, viewer)
   await browser.close()
   await base.api.dispose()
 })
@@ -1231,6 +1815,19 @@ test("capture the tenant app: adjustment batch footer", async () => {
   const inventory = await arrangeInventory(base)
   const browser = await chromium.launch()
   await captureAdjustmentBatchFooter(browser, base, inventory)
+  await browser.close()
+  await base.api.dispose()
+})
+
+// #1614, its own group for the same budget reason as the footer above: it clicks a tab and opens a
+// dialog per combo, and the item page it lands on is the screen no capture had ever photographed.
+test("capture the tenant app: item batches", async () => {
+  test.setTimeout(GROUP_TIMEOUT_MS)
+  await mkdir(OUT, { recursive: true })
+  const base = await arrangeBase()
+  const inventory = await arrangeInventory(base)
+  const browser = await chromium.launch()
+  await captureItemBatches(browser, base, inventory)
   await browser.close()
   await base.api.dispose()
 })
@@ -1647,6 +2244,7 @@ test("capture the tenant app: POS sale steps", async () => {
   )
   const browser = await chromium.launch()
   await capturePosSaleSteps(browser, base, sale)
+  await capturePosChargeError(browser, base, sale)
   await browser.close()
   await base.api.dispose()
 })
@@ -1669,6 +2267,49 @@ test("capture the tenant app: POS sale finished from the history", async () => {
   const seeded = listed.items.find((i) => i.id === sale.saleId)
   if (seeded?.status !== "COMPLETED")
     throw new Error(`capture: the seeded sale ended ${seeded?.status ?? "missing"}, not COMPLETED`)
+  await base.api.dispose()
+})
+
+test("capture the tenant app: POS sale cancelled from the history", async () => {
+  test.setTimeout(GROUP_TIMEOUT_MS)
+  await mkdir(OUT, { recursive: true })
+  const base = await arrangeBase()
+  const browser = await chromium.launch()
+  // The capture seeds one abandoned sale per combination and clicks Cancel on each; the last one is checked
+  // below, so a screen that only looks cancelled fails the run.
+  const lastSaleId = await capturePosSaleCancel(browser, base)
+  await browser.close()
+  const listed = await call<{ items: { id: string; status: string }[] }>(
+    base.api,
+    base.account,
+    "GET",
+    `/posSale/organizations/${base.organization.id}/pos-sales`
+  )
+  const seeded = listed.items.find((i) => i.id === lastSaleId)
+  if (seeded?.status !== "CANCELLED")
+    throw new Error(`capture: the seeded sale ended ${seeded?.status ?? "missing"}, not CANCELLED`)
+  await base.api.dispose()
+})
+
+test("capture the tenant app: App Mode switcher", async () => {
+  test.setTimeout(GROUP_TIMEOUT_MS)
+  await mkdir(OUT, { recursive: true })
+  const base = await arrangeBase()
+  // The switcher renders only when the organization has a published application to offer modes from.
+  seedWorkspaceApplication(base.organization.id)
+  const browser = await chromium.launch()
+  await captureModeSwitcher(browser, base)
+  await browser.close()
+  await base.api.dispose()
+})
+
+test("capture the tenant app: App Mode saved preference", async () => {
+  test.setTimeout(GROUP_TIMEOUT_MS)
+  await mkdir(OUT, { recursive: true })
+  const base = await arrangeBase()
+  const browser = await chromium.launch()
+  await captureModePreference(browser, base)
+  await browser.close()
   await base.api.dispose()
 })
 
@@ -1823,7 +2464,12 @@ async function captureDraftSubmitDetails(
   base: Base
 ) {
   const { api, account, organization } = base
-  const seed = await seedDraftLeaveAndExpense(api, account, organization.id)
+  const seed = await seedDraftLeaveAndExpense(
+    api,
+    account,
+    organization.id,
+    account.id
+  )
   const step = STEP_TIMEOUT_MS
   const screens = [
     {
@@ -1895,6 +2541,78 @@ async function captureDraftSubmitDetails(
         await context.close()
       }
     }
+  }
+  // #1499: the open Submit dialog and the My HR leave card, en/ar.
+  // Both printed raw ISO dates; the shot is only taken once the seeded
+  // record is visible and no raw ISO date is on the surface.
+  for (const locale of LOCALES) {
+    const context = await browser.newContext({
+      viewport: VIEWPORTS.desktop,
+      colorScheme: "light",
+      reducedMotion: "reduce",
+      locale: locale === "ar" ? "ar" : "en-US",
+    })
+    await context.addInitScript(
+      ({ token, lng }) => {
+        localStorage.setItem("accessToken", token)
+        localStorage.setItem("i18nextLng", lng)
+      },
+      { token: account.accessToken, lng: locale }
+    )
+    const page = await context.newPage()
+    const leaveCopy = copyLocale("leave", locale)
+    await page.goto(
+      `${WEB_URL}/organization/${organization.id}/hr/leave/${seed.leaveRequestId}`,
+      { waitUntil: "load" }
+    )
+    const submit = page.getByRole("button", {
+      name: leaveCopy("actions.submit"),
+      exact: true,
+    })
+    await expect(submit).toBeVisible({ timeout: step })
+    await submit.click()
+    await expect(
+      page.getByText(leaveCopy("submit.title"), { exact: true })
+    ).toBeVisible({ timeout: step })
+    await expect(page.getByText(/2027-01-0[45]T/)).toHaveCount(0)
+    await page.waitForTimeout(400)
+    const dialogFile = `${locale}-light-desktop-${EXTRA_CAPTURES.leaveRequestSubmitDialog.screen}.png`
+    await page.screenshot({ path: resolve(OUT, dialogFile) })
+    const { size: dialogSize } = await stat(resolve(OUT, dialogFile))
+    shots.push({
+      file: dialogFile,
+      screen: EXTRA_CAPTURES.leaveRequestSubmitDialog.screen,
+      locale,
+      scheme: "light",
+      viewport: "desktop",
+      bytes: dialogSize,
+    })
+    console.log(
+      `captured ${locale} light desktop ${EXTRA_CAPTURES.leaveRequestSubmitDialog.screen} (${dialogSize} bytes)`
+    )
+    await page.goto(`${WEB_URL}/organization/${organization.id}/hr/me`, {
+      waitUntil: "load",
+    })
+    const reason = page.getByText(seed.leaveReason, { exact: false }).first()
+    await expect(reason).toBeVisible({ timeout: step })
+    await expect(page.getByText(/2027-01-0[45]T/)).toHaveCount(0)
+    await reason.scrollIntoViewIfNeeded({ timeout: step })
+    await page.waitForTimeout(400)
+    const cardFile = `${locale}-light-desktop-${EXTRA_CAPTURES.myHrLeaveCard.screen}.png`
+    await page.screenshot({ path: resolve(OUT, cardFile) })
+    const { size: cardSize } = await stat(resolve(OUT, cardFile))
+    shots.push({
+      file: cardFile,
+      screen: EXTRA_CAPTURES.myHrLeaveCard.screen,
+      locale,
+      scheme: "light",
+      viewport: "desktop",
+      bytes: cardSize,
+    })
+    console.log(
+      `captured ${locale} light desktop ${EXTRA_CAPTURES.myHrLeaveCard.screen} (${cardSize} bytes)`
+    )
+    await context.close()
   }
 }
 
@@ -2050,6 +2768,35 @@ async function captureSalesCreditCreatePaths(
   await post(
     `/api/customerPayment/organizations/${orgId}/customer-payments/${payment.id}/post`
   )
+  // #1616: a third posted invoice with a posted credit note for part of
+  // what it is owed, so its detail has a credited amount to show.
+  const credited = await seedDraftInvoice(api, account, orgId)
+  await post(
+    `/api/salesInvoice/organizations/${orgId}/sales-invoices/${credited.invoiceId}/post`
+  )
+  const creditedInvoice = await (
+    await api.get(
+      `${API_URL}/api/salesInvoice/organizations/${orgId}/sales-invoices/${credited.invoiceId}`,
+      { headers }
+    )
+  )
+    .json()
+    .then((body) => body.data)
+  const creditAmount = (
+    BigInt(creditedInvoice.outstandingAmount) / 2n
+  ).toString()
+  const note = await post(
+    `/api/salesCreditNote/organizations/${orgId}/sales-credit-notes`,
+    {
+      salesInvoiceId: credited.invoiceId,
+      creditDate: new Date().toISOString().slice(0, 10),
+      amountMinor: creditAmount,
+      reason: "Capture seed credit",
+    }
+  )
+  await post(
+    `/api/salesCreditNote/organizations/${orgId}/sales-credit-notes/${note.id}/post`
+  )
   const step = STEP_TIMEOUT_MS
   const pickers = [
     {
@@ -2142,6 +2889,42 @@ async function captureSalesCreditCreatePaths(
           })
         ).toBeDisabled({ timeout: step })
         await shoot(EXTRA_CAPTURES.salesInvoiceDetailPaid.screen)
+        const invoiceCopy = copyLocale("sales-invoice", locale)
+        console.log(
+          `sales credit create paths ${where}: ${EXTRA_CAPTURES.salesInvoiceDetailCredited.screen}`
+        )
+        await page.goto(
+          `${WEB_URL}/organization/${orgId}/sales-invoices/${credited.invoiceId}`,
+          { waitUntil: "load" }
+        )
+        // The credited line itself, by its label - a detail that leaves
+        // creditedAmount unrendered fails here instead of being shot.
+        await expect(
+          page.getByText(invoiceCopy("ui.credited"), { exact: true }).first()
+        ).toBeVisible({ timeout: step })
+        await expect(
+          page.getByText(credited.invoiceNumber).first()
+        ).toBeVisible({ timeout: step })
+        await shoot(EXTRA_CAPTURES.salesInvoiceDetailCredited.screen)
+        // #1644: the invoices list itself, on the same seeded org - the
+        // search box, a seeded invoice row and the footer total must all
+        // be on the page, or the parity claim fails here.
+        console.log(
+          `sales credit create paths ${where}: ${EXTRA_CAPTURES.salesInvoicesListParity.screen}`
+        )
+        await page.goto(`${WEB_URL}/organization/${orgId}/sales-invoices`, {
+          waitUntil: "load",
+        })
+        await expect(
+          page.getByPlaceholder(invoiceCopy("ui.searchPlaceholder"))
+        ).toBeVisible({ timeout: step })
+        await expect(page.getByText(owed.invoiceNumber).first()).toBeVisible({
+          timeout: step,
+        })
+        await expect(
+          page.getByText(invoiceCopy("ui.footerTotal"), { exact: false }).first()
+        ).toBeVisible({ timeout: step })
+        await shoot(EXTRA_CAPTURES.salesInvoicesListParity.screen)
         await context.close()
       }
     }
@@ -2245,6 +3028,124 @@ test("capture the tenant app: leave balances employee picker", async () => {
   const base = await arrangeBase()
   const browser = await chromium.launch()
   await captureLeaveBalancesEmployeePicker(browser, base)
+  await browser.close()
+  await base.api.dispose()
+})
+
+/**
+ * #1743: the rates panel on a signed-off ACTIVE code. The code is arranged through the API (a
+ * statutory TEST kind with a rate, a sign-off and ACTIVE), because the state that matters only
+ * exists after a person has signed the code off, and the capture has to show the screen in that
+ * state rather than describe it.
+ *
+ * Two frames per combination: the panel with the rule stated, then the save asking first and
+ * naming what it revokes. The second is the change; the first is why the question is not a
+ * surprise.
+ */
+async function captureTaxRateSignOffWarning(
+  browser: import("@playwright/test").Browser,
+  base: Base
+) {
+  const { api, account, organization } = base
+  const extra = EXTRA_CAPTURES.taxRateSignOffWarning
+  const rule = EXTRA_CAPTURES.taxRateSignOffRule
+  const step = STEP_TIMEOUT_MS
+  await createSignedOffActiveTestTaxCode(api, account, organization.id, "TEST-VAT", 1000)
+  for (const locale of LOCALES) {
+    const copyFor = copyLocale("tax", locale)
+    for (const scheme of SCHEMES) {
+      for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
+        const where = `${locale} ${scheme} ${viewportName}`
+        const context = await browser.newContext({
+          viewport,
+          colorScheme: scheme,
+          reducedMotion: "reduce",
+          locale: locale === "ar" ? "ar" : "en-US",
+        })
+        await context.addInitScript(
+          ({ token, lng }) => {
+            localStorage.setItem("accessToken", token)
+            localStorage.setItem("i18nextLng", lng)
+          },
+          { token: account.accessToken, lng: locale }
+        )
+        const page = await context.newPage()
+        console.log(`tax rate sign-off warning ${where}: ${rule.screen}, ${extra.screen}`)
+        await page.goto(`${WEB_URL}/organization/${organization.id}/tax`, {
+          waitUntil: "load",
+        })
+        await page
+          .getByRole("button", { name: copyFor("codes.rates") })
+          .click({ timeout: step })
+        const rates = page.getByTestId("rates-TEST-VAT")
+        await expect(rates).toBeVisible({ timeout: step })
+        // The rule, by its own copy: a panel that renders without it fails here instead of being
+        // photographed as if it were the warning.
+        await expect(
+          page.getByTestId("rate-signoff-rule-TEST-VAT")
+        ).toHaveText(copyFor("codes.rateSignoffRuleDraft"), { timeout: step })
+        await page.waitForTimeout(400)
+        const ruleFile = `${locale}-${scheme}-${viewportName}-${rule.screen}.png`
+        await page.screenshot({ path: resolve(OUT, ruleFile) })
+        const ruleSize = (await stat(resolve(OUT, ruleFile))).size
+        shots.push({
+          file: ruleFile,
+          screen: rule.screen,
+          locale,
+          scheme,
+          viewport: viewportName,
+          bytes: ruleSize,
+        })
+        console.log(
+          `captured ${where} ${rule.screen} (${ruleSize} bytes)`
+        )
+
+        // The question itself, opened the way a person opens it: Add rate, a figure, Save.
+        await rates
+          .getByRole("button", { name: copyFor("codes.addRate") })
+          .click({ timeout: step })
+        await rates
+          .getByLabel(copyFor("codes.rateBps"))
+          .fill("1200", { timeout: step })
+        await rates
+          .getByLabel(copyFor("codes.effectiveFrom"))
+          .fill("2026-07-01", { timeout: step })
+        await rates
+          .getByRole("button", { name: copyFor("common.save") })
+          .click({ timeout: step })
+        const confirm = page.getByTestId("rate-signoff-confirm-TEST-VAT")
+        await expect(confirm).toBeVisible({ timeout: step })
+        // The panel, not the page. Two attempts at framing this from the viewport failed for the
+        // same reason: the app scrolls an inner container, so `fullPage` photographs one screen
+        // (run 50164111754) and `scrollIntoViewIfNeeded` moves only as far as the element's edge
+        // requires (run 50182431476) - both ended mid-sentence at 390px. An element screenshot is
+        // the thing under review - the rule, the figures and the question - and a fold cannot cut
+        // it at any viewport.
+        await page.waitForTimeout(400)
+        const file = `${locale}-${scheme}-${viewportName}-${extra.screen}.png`
+        await rates.screenshot({ path: resolve(OUT, file) })
+        const { size } = await stat(resolve(OUT, file))
+        shots.push({
+          file,
+          screen: extra.screen,
+          locale,
+          scheme,
+          viewport: viewportName,
+          bytes: size,
+        })
+        console.log(`captured ${where} ${extra.screen} (${size} bytes)`)
+        await context.close()
+      }
+    }
+  }
+}
+
+test("capture the tenant app: tax rate sign-off warning", async () => {
+  test.setTimeout(GROUP_TIMEOUT_MS)
+  await mkdir(OUT, { recursive: true })
+  const base = await arrangeBase()
+  const browser = await chromium.launch()
+  await captureTaxRateSignOffWarning(browser, base)
   await browser.close()
   await base.api.dispose()
 })

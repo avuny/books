@@ -40,10 +40,19 @@ test.describe("data import failures (real browser, real API, real database)", ()
     await chooseFile(page, "empty.csv", "text/csv", "name,symbol,type\n")
 
     await expect(page.getByText(t("import.parseErrors.EMPTY"))).toBeVisible()
-    // The wizard moves on to the format step, but with nothing parsed the upload stays disabled.
+    // #1619: a refused file keeps the wizard on the upload step instead of moving on to the format
+    // step with nothing parsed. Moving on was what left this file's format in state, so the next
+    // file in the same tab was parsed as the wrong kind and failed too, until the page was
+    // abandoned. There is no format step to upload from, so there is no upload button either.
     await expect(
       page.getByRole("button", { name: t("import.upload") })
-    ).toBeDisabled()
+    ).toHaveCount(0)
+
+    // And the next file is read from its own bytes, in the same tab, without a reload.
+    await chooseFile(page, "units.csv", "text/csv", "name,symbol,type\nWidget,wg,count\n")
+    await expect(
+      page.getByText(fill(t("import.rowsFound"), { count: 1 }))
+    ).toBeVisible()
   })
 
   test("a rejected row is skipped and reported, and the valid row is still imported", async ({

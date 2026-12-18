@@ -226,3 +226,37 @@ minutes of wall time for the whole workflow.
 The same run is the confirmation that six shards meet the under-12 target without changing a test:
 11.87, 11.63, 10.53, 9.12, 8.03 and 7.28 minutes across the six shards, against 15.48 for the worst
 shard at four.
+
+## Ten shards, because the table grew past what six hold
+
+The table reached 107.1 minutes of test work for 84 spec files (up from 73.6 for 63), so six shards
+hold 17.9 minutes of tests each: 8.9 at two workers, about 12 minutes of job wall time. Measured
+across 18 shard jobs in three runs on 2026-12-16 (49789274095, 49799485771, 49814991614), a shard
+job ran 12.7 minutes at the median and up to 19.3, of which 9.7 minutes were tests and 3.1 were the
+setup every shard repeats: `pnpm install`, the workspace and server builds, `api:generate` and the
+Playwright browser cache. The slowest job in every run sampled was an e2e shard, so a shard is the
+run's length.
+
+Ten shards hold 10.7 minutes each, about 5.8 at two workers. The single-file floor still applies and
+now sets the worst shard: `primary-hover.e2e.ts` is 7.3 minutes on its own, so the shard that
+carries it cannot go below about 7.3 + 3.1 = 10.4 minutes whatever the packer does.
+
+Measured on a dispatch of the branch (run 49841370628, full tier, every job green): the ten shard
+jobs took 8.4, 8.5, 8.8, 8.8, 8.9, 9.7, 9.7, 9.8, 12.4 and 13.1 minutes - median 9.3, worst 13.1,
+against 12.7 and 19.3 at six. A shard waited 0.4 to 5.6 minutes for a runner, median 3.9, which is
+no worse than the 5.3 the six-shard layout waited. The run took 17.2 minutes end to end.
+
+The floor turned out to be a bound rather than a forecast: two shards ran 12.4 and 13.1 against a
+10.7 plan, and this page does not yet explain either. The next measurement should look at those two
+rather than at the count, because going past ten buys little while the floor and the 3.1-minute
+setup are most of a shard's share.
+
+The setup is the next lever rather than more shards. It is paid once per shard, ten times now, and
+most of it is the server build the browser suite needs but which does not change between shards.
+
+The matrix list and the job name move together, and `scripts/gate-required-checks.mjs` expands the
+required names from the inline matrix list, so the gate needs no code change. Its expectation file
+`scripts/gate-required-checks.expected.json` does change, which is the designed tripwire: the gate's
+idea of "the suite ran" is regenerated deliberately with `--write` rather than drifting away from the
+suite. No test changed, skipped or retimed: `node scripts/e2e-shard-plan.mjs --check` reports 84 specs across ten shards at 10.6 to
+10.7 minutes each.

@@ -1,5 +1,6 @@
 import type { FieldCopy } from "@workspace/ui/blocks/types"
 
+import type { SelfServiceFormValidationStrings } from "./self-service-form-validation.js"
 import type { HalfDayOption } from "./self-service-leave-request-form-schema.js"
 
 /**
@@ -25,4 +26,5 @@ export type SelfServiceLeaveRequestFormCopy = {
   submitLabel: string
   submittingLabel: string
   cancelLabel: string
+  validation: SelfServiceFormValidationStrings
 }

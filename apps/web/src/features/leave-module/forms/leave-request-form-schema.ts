@@ -4,6 +4,7 @@ import {
   LEAVE_REASON_MIN_LENGTH,
 } from "@avuny/contracts/leave"
 
+import type { LeaveFormValidationStrings } from "./leave-form-validation.js"
 import type {
   CreateLeaveRequestInput,
   LeaveRequestDto,
@@ -18,18 +19,6 @@ const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
-/** A date the API requires: blank is a validation error, never null. */
-const requiredDate = z.string().trim().regex(DATE_PATTERN, "Invalid date")
-
-/** A uuid the API requires: blank is a validation error, never null. */
-const requiredUuid = z.string().trim().regex(UUID_PATTERN, "Invalid id")
-
-const requiredReason = z
-  .string()
-  .trim()
-  .min(LEAVE_REASON_MIN_LENGTH)
-  .max(LEAVE_REASON_MAX_LENGTH)
-
 /**
  * Half-day select values. The form offers "full" / "half" per boundary
  * day; the container maps them to the `startHalfDay` / `endHalfDay`
@@ -41,54 +30,76 @@ export type HalfDayOption = (typeof HALF_DAY_OPTIONS)[number]
 
 const halfDayOption = z.enum(HALF_DAY_OPTIONS)
 
-const baseLeaveRequestFormSchema = z
-  .object({
-    leaveTypeId: requiredUuid,
-    employeeId: requiredUuid,
-    startDate: requiredDate,
-    endDate: requiredDate,
-    startHalfDay: halfDayOption,
-    endHalfDay: halfDayOption,
-    reason: requiredReason,
-  })
-  .refine((v) => v.endDate >= v.startDate, {
-    message: "End date must be on or after start date",
-    path: ["endDate"],
-  })
-  .refine(
-    (v) =>
-      v.startDate === v.endDate ||
-      (v.startHalfDay === "full" && v.endHalfDay === "full"),
-    {
-      message: "Half-day flags apply only to a single-day request",
-      path: ["startHalfDay"],
-    },
-  )
-  .refine(
-    (v) =>
-      v.startDate !== v.endDate ||
-      !(v.startHalfDay === "half" && v.endHalfDay === "half"),
-    {
-      message: "A single day cannot be two half days",
-      path: ["endHalfDay"],
-    },
-  )
+/**
+ * Create and update share one schema shape; the form builds it from
+ * `copy.validation` (already-translated strings, see
+ * `leave-form-validation.ts`). Every cross-field refine carries a
+ * field `path`, so its error renders on that field.
+ */
+export function createLeaveRequestFormSchema(
+  validation: LeaveFormValidationStrings
+) {
+  /** A date the API requires: blank is a validation error, never null. */
+  const requiredDate = z
+    .string()
+    .trim()
+    .regex(DATE_PATTERN, validation.invalidDate)
 
-export const CreateLeaveRequestFormSchema = baseLeaveRequestFormSchema
+  /** A uuid the API requires: blank is a validation error, never null. */
+  const requiredUuid = z
+    .string()
+    .trim()
+    .regex(UUID_PATTERN, validation.invalidId)
 
-export const UpdateLeaveRequestFormSchema = baseLeaveRequestFormSchema
+  return z
+    .object({
+      leaveTypeId: requiredUuid,
+      employeeId: requiredUuid,
+      startDate: requiredDate,
+      endDate: requiredDate,
+      startHalfDay: halfDayOption,
+      endHalfDay: halfDayOption,
+      reason: z
+        .string()
+        .trim()
+        .min(LEAVE_REASON_MIN_LENGTH, validation.reasonRequired)
+        .max(LEAVE_REASON_MAX_LENGTH, validation.reasonTooLong),
+    })
+    .refine((v) => v.endDate >= v.startDate, {
+      message: validation.endDateBeforeStartDate,
+      path: ["endDate"],
+    })
+    .refine(
+      (v) =>
+        v.startDate === v.endDate ||
+        (v.startHalfDay === "full" && v.endHalfDay === "full"),
+      {
+        message: validation.halfDaySingleDayOnly,
+        path: ["startHalfDay"],
+      }
+    )
+    .refine(
+      (v) =>
+        v.startDate !== v.endDate ||
+        !(v.startHalfDay === "half" && v.endHalfDay === "half"),
+      {
+        message: validation.singleDayTwoHalfDays,
+        path: ["endHalfDay"],
+      }
+    )
+}
 
 /** What the form holds: text inputs are always strings, "" means "not set". */
 export type LeaveRequestFormInput = z.input<
-  typeof CreateLeaveRequestFormSchema
+  ReturnType<typeof createLeaveRequestFormSchema>
 >
 
 export type LeaveRequestFormValues = z.output<
-  typeof CreateLeaveRequestFormSchema
+  ReturnType<typeof createLeaveRequestFormSchema>
 >
 
 export function toCreateLeaveRequestInput(
-  values: LeaveRequestFormValues,
+  values: LeaveRequestFormValues
 ): CreateLeaveRequestInput {
   return {
     employeeId: values.employeeId,
@@ -102,7 +113,7 @@ export function toCreateLeaveRequestInput(
 }
 
 export function toUpdateLeaveRequestInput(
-  values: LeaveRequestFormValues,
+  values: LeaveRequestFormValues
 ): UpdateLeaveRequestInput {
   return {
     leaveTypeId: values.leaveTypeId,
@@ -127,7 +138,7 @@ export function getCreateLeaveRequestDefaults(): LeaveRequestFormInput {
 }
 
 export function getUpdateLeaveRequestDefaults(
-  request: LeaveRequestDto,
+  request: LeaveRequestDto
 ): LeaveRequestFormInput {
   return {
     leaveTypeId: request.leaveTypeId,

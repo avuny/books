@@ -30,6 +30,8 @@ import {
   usePosLocations,
 } from "./pos-sale-api"
 import { OmniField } from "./omni-field"
+import { afterChargeFailure } from "./charge-outcome"
+import { posSaleErrorMessage } from "./pos-sale-error"
 import { nextStep, type SaleProgress, type SaleStep } from "./pos-sale-steps"
 import { ReceiptDialog } from "./receipt-dialog"
 
@@ -59,6 +61,8 @@ export function NewSale({ orgId, onOpenHistory }: Props) {
   const [method, setMethod] = useState<"CASH" | "CARD">("CASH")
   const [error, setError] = useState<string | null>(null)
   const [retry, setRetry] = useState(false)
+  // A charge whose outcome is unknown: the sale may exist, so the key is frozen until it is resumed.
+  const [unresolved, setUnresolved] = useState(false)
   const [doneSaleId, setDoneSaleId] = useState<string | null>(null)
   const keyRef = useRef(newKey())
   const mutation = useCreatePosSaleMutation(orgId)
@@ -73,6 +77,12 @@ export function NewSale({ orgId, onOpenHistory }: Props) {
 
   const add = useCallback(
     (item: SaleOption, unit: SaleUnit) => {
+      // A changed cart cannot reuse the key of a sale that may exist (the server hashes the body), so the
+      // cart stays as it is until the sale is resolved (#1613).
+      if (unresolved) {
+        toast.error(t("ui.cartLocked"))
+        return
+      }
       const price = unitSellingPrice(item.sellingPrice, unit, digits)
       const lineKey = newKey()
       const existing = cart.find((l) => l.itemId === item.id && l.unitId === unit.unitId)
@@ -97,17 +107,19 @@ export function NewSale({ orgId, onOpenHistory }: Props) {
       setRetry(false)
       setFocusSignal((n) => n + 1)
     },
-    [cart, digits, t]
+    [cart, digits, t, unresolved]
   )
 
   useEffect(() => () => clearTimeout(flashTimer.current), [])
 
   const patch = (key: string, p: Partial<CartLine>) => {
+    if (unresolved) return
     setCart((prev) => prev.map((l) => (l.key === key ? { ...l, ...p } : l)))
     keyRef.current = newKey()
     setRetry(false)
   }
   const remove = (key: string) => {
+    if (unresolved) return
     setCart((prev) => prev.filter((l) => l.key !== key))
     keyRef.current = newKey()
     setRetry(false)
@@ -136,17 +148,32 @@ export function NewSale({ orgId, onOpenHistory }: Props) {
       // One posting lifecycle per request: keep going until the sale reports a finished state.
       while (sale && sale.status === "PROCESSING") {
         setStep(nextStep(sale))
-        res = await advance.mutateAsync({ orgId, saleId: sale.id })
+        res = await advance.mutateAsync({ orgId, posSaleId: sale.id })
         sale = (res as { data?: SaleProgress }).data
       }
       setStep(null)
+      setUnresolved(false)
       setDoneSaleId(sale?.id ?? null)
     } catch (e) {
       setStep(null)
-      const parsed = parseApiError(e)
-      setError(parsed.message || null)
-      // A temporary failure keeps the key: the next press resumes the same sale where it stopped.
-      setRetry(true)
+      // An unknown outcome keeps the key and says so: the next press resumes the same sale and adopts the
+      // documents it already posted, instead of telling the cashier the sale did not happen (#1613).
+      const failure = afterChargeFailure(keyRef.current, e, newKey)
+      keyRef.current = failure.key
+      setUnresolved(failure.unresolved)
+      setRetry(failure.retry)
+      // The routes put the failing step's code in `message` (#1646): log it for
+      // support, show the cashier the written message in their language.
+      console.error("pos sale failed", parseApiError(e))
+      setError(
+        failure.outcome === "UNKNOWN"
+          ? t("ui.outcomeUnknown")
+          : posSaleErrorMessage(
+              e,
+              (code) => (i18n.exists(`pos-sale:errors.${code}`) ? t(`errors.${code}` as never) : undefined),
+              t("errors.POS_SALE_STEP_FAILED")
+            )
+      )
     }
   }
 
@@ -156,6 +183,7 @@ export function NewSale({ orgId, onOpenHistory }: Props) {
     setCart([])
     setError(null)
     setRetry(false)
+    setUnresolved(false)
     keyRef.current = newKey()
     picker.reset({ customerId: "" })
     setFocusSignal((x) => x + 1)
@@ -175,7 +203,7 @@ export function NewSale({ orgId, onOpenHistory }: Props) {
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <div className="flex flex-col gap-4 lg:col-span-2">
-          <OmniField orgId={orgId} warehouseId={activeWarehouse || undefined} locationId={effectiveLocation || undefined} locationLabel={locations.find((l) => l.value === effectiveLocation)?.label} disabled={pending} onPick={add} focusSignal={focusSignal} />
+          <OmniField orgId={orgId} warehouseId={activeWarehouse || undefined} locationId={effectiveLocation || undefined} locationLabel={locations.find((l) => l.value === effectiveLocation)?.label} disabled={pending || unresolved} onPick={add} focusSignal={focusSignal} />
 
           <div className="flex flex-col gap-2" data-testid="pos-cart">
             {cart.length === 0 ? (
@@ -193,7 +221,7 @@ export function NewSale({ orgId, onOpenHistory }: Props) {
                     </div>
                     <label className="col-span-4 text-xs sm:col-span-2">
                       {t("ui.qtyColumn")}
-                      <Input inputMode="decimal" dir="ltr" value={l.qty} onChange={(e) => patch(l.key, { qty: e.target.value })} disabled={pending} aria-label={t("ui.qtyColumn")} />
+                      <Input inputMode="decimal" dir="ltr" value={l.qty} onChange={(e) => patch(l.key, { qty: e.target.value })} disabled={pending || unresolved} aria-label={t("ui.qtyColumn")} />
                     </label>
                     <div className="col-span-4 text-xs sm:col-span-2">
                       {t("ui.priceColumn")}
@@ -201,7 +229,7 @@ export function NewSale({ orgId, onOpenHistory }: Props) {
                     </div>
                     <div className="col-span-8 text-end text-sm font-semibold sm:col-span-2" dir="ltr">{f ? money(f.net) : "-"}</div>
                     <div className="col-span-4 text-end sm:col-span-2">
-                      <Button variant="ghost" size="sm" onClick={() => remove(l.key)} disabled={pending} aria-label={t("ui.remove")}>{t("ui.remove")}</Button>
+                      <Button variant="ghost" size="sm" onClick={() => remove(l.key)} disabled={pending || unresolved} aria-label={t("ui.remove")}>{t("ui.remove")}</Button>
                     </div>
                     {l.price === "" ? <p className="col-span-12 text-xs text-destructive">{t("ui.noPrice")}</p> : null}
                   </div>
@@ -218,7 +246,7 @@ export function NewSale({ orgId, onOpenHistory }: Props) {
             copy={{ label: t("ui.customer"), placeholder: t("ui.customerPlaceholder") }}
             comboboxCopy={comboboxCopy}
             source={customerSource}
-            disabled={pending}
+            disabled={pending || unresolved}
           />
 
           {warehouses.length > 1 || locations.length > 1 ? (
@@ -241,7 +269,7 @@ export function NewSale({ orgId, onOpenHistory }: Props) {
             <div className="mb-1 text-sm font-medium">{t("ui.payment")}</div>
             <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label={t("ui.payment")}>
               {(["CASH", "CARD"] as const).map((m) => (
-                <Button key={m} type="button" role="radio" aria-checked={method === m} variant={method === m ? "default" : "outline"} onClick={() => setMethod(m)} disabled={pending}>
+                <Button key={m} type="button" role="radio" aria-checked={method === m} variant={method === m ? "default" : "outline"} onClick={() => setMethod(m)} disabled={pending || unresolved}>
                   {m === "CASH" ? t("ui.cash") : t("ui.card")}
                 </Button>
               ))}

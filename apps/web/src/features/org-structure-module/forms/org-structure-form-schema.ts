@@ -1,5 +1,6 @@
 import { z } from "@avuny/zod"
 
+import type { OrgStructureFormValidationStrings } from "./org-structure-form-validation.js"
 import type {
   CreateBranchInput,
   CreateDepartmentInput,
@@ -35,88 +36,148 @@ const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 /** Blank → null; a non-blank value must be a uuid. */
-const optionalUuid = z
-  .string()
-  .trim()
-  .transform((value) => (value === "" ? null : value))
-  .pipe(z.string().regex(UUID_PATTERN, "Invalid id").nullable())
+const optionalUuid = (validation: OrgStructureFormValidationStrings) =>
+  z
+    .string()
+    .trim()
+    .transform((value) => (value === "" ? null : value))
+    .pipe(z.string().regex(UUID_PATTERN, validation.invalidId).nullable())
 
 /** Blank → null; a non-blank value must be a non-negative integer. */
-const optionalMinorMoney = z
-  .string()
-  .trim()
-  .transform((value) => (value === "" ? null : Number(value)))
-  .pipe(z.number().int().min(0).nullable())
+const optionalMinorMoney = (validation: OrgStructureFormValidationStrings) =>
+  z
+    .string()
+    .trim()
+    .transform((value) => (value === "" ? null : Number(value)))
+    .pipe(
+      z
+        .number({ error: validation.invalidNumber })
+        .int({ error: validation.notInteger })
+        .min(0, { error: validation.numberTooSmall })
+        .nullable()
+    )
 
 /**
  * A required integer the form holds as text: blank or non-numeric is a
  * validation error, never 0.
  */
-const requiredInt = (min: number, max: number) =>
+const requiredInt = (
+  validation: OrgStructureFormValidationStrings,
+  min: number,
+  max: number,
+  tooSmall: string,
+  tooBig: string
+) =>
   z
     .string()
     .trim()
     .transform((value) => (value === "" ? Number.NaN : Number(value)))
-    .pipe(z.number().int().min(min).max(max))
+    .pipe(
+      z
+        .number({ error: validation.invalidNumber })
+        .int({ error: validation.notInteger })
+        .min(min, { error: tooSmall })
+        .max(max, { error: tooBig })
+    )
 
 /** An optional integer the form holds as text: blank means "not set". */
-const optionalInt = (min: number, max: number) =>
+const optionalInt = (
+  validation: OrgStructureFormValidationStrings,
+  min: number,
+  max: number,
+  tooSmall: string,
+  tooBig: string
+) =>
   z
     .string()
     .trim()
     .transform((value) => (value === "" ? null : Number(value)))
-    .pipe(z.number().int().min(min).max(max).nullable())
+    .pipe(
+      z
+        .number({ error: validation.invalidNumber })
+        .int({ error: validation.notInteger })
+        .min(min, { error: tooSmall })
+        .max(max, { error: tooBig })
+        .nullable()
+    )
 
 /** A status the UI may set: ACTIVE / INACTIVE. Blank means "unchanged". */
-const optionalStatus = z
-  .union([z.enum(["ACTIVE", "INACTIVE"]), z.literal("")])
-  .optional()
-  .transform((value) =>
-    value === "" || value === undefined ? undefined : value,
-  )
+const optionalStatus = (validation: OrgStructureFormValidationStrings) =>
+  z
+    .union([z.enum(["ACTIVE", "INACTIVE"]), z.literal("")], {
+      error: validation.statusInvalid,
+    })
+    .optional()
+    .transform((value) =>
+      value === "" || value === undefined ? undefined : value
+    )
 
 /** Client-supplied code (backend `Create*Schema` requires it). */
-const code = z.string().trim().min(CODE_MIN_LENGTH).max(CODE_MAX_LENGTH)
+const code = (validation: OrgStructureFormValidationStrings) =>
+  z
+    .string()
+    .trim()
+    .min(CODE_MIN_LENGTH, { error: validation.textRequired })
+    .max(CODE_MAX_LENGTH, { error: validation.codeTooLong })
 
-const bilingualName = {
-  nameEn: z.string().trim().min(NAME_MIN_LENGTH).max(NAME_MAX_LENGTH),
-  nameAr: z.string().trim().min(NAME_MIN_LENGTH).max(NAME_MAX_LENGTH),
-}
+const nameText = (validation: OrgStructureFormValidationStrings) =>
+  z
+    .string()
+    .trim()
+    .min(NAME_MIN_LENGTH, { error: validation.textRequired })
+    .max(NAME_MAX_LENGTH, { error: validation.nameTooLong })
 
-const singleName = {
-  name: z.string().trim().min(NAME_MIN_LENGTH).max(NAME_MAX_LENGTH),
-}
+const bilingualName = (validation: OrgStructureFormValidationStrings) => ({
+  nameEn: nameText(validation),
+  nameAr: nameText(validation),
+})
 
-const bilingualTitle = {
-  titleEn: z.string().trim().min(NAME_MIN_LENGTH).max(NAME_MAX_LENGTH),
-  titleAr: z.string().trim().min(NAME_MIN_LENGTH).max(NAME_MAX_LENGTH),
-}
+const singleName = (validation: OrgStructureFormValidationStrings) => ({
+  name: nameText(validation),
+})
+
+const bilingualTitle = (validation: OrgStructureFormValidationStrings) => ({
+  titleEn: nameText(validation),
+  titleAr: nameText(validation),
+})
 
 /* -------------------------------- department ------------------------------- */
 
-export const CreateDepartmentFormSchema = z.object({
-  code,
-  ...bilingualName,
-  parentId: optionalUuid,
-  headEmployeeId: optionalUuid,
-})
+export function createDepartmentFormSchema(
+  validation: OrgStructureFormValidationStrings
+) {
+  return z.object({
+    code: code(validation),
+    ...bilingualName(validation),
+    parentId: optionalUuid(validation),
+    headEmployeeId: optionalUuid(validation),
+  })
+}
 
-export const UpdateDepartmentFormSchema = CreateDepartmentFormSchema.extend({
-  status: optionalStatus,
-})
+export function updateDepartmentFormSchema(
+  validation: OrgStructureFormValidationStrings
+) {
+  return createDepartmentFormSchema(validation).extend({
+    status: optionalStatus(validation),
+  })
+}
 
-export type DepartmentFormInput = z.input<typeof UpdateDepartmentFormSchema>
-export type DepartmentFormValues = z.output<typeof UpdateDepartmentFormSchema>
+export type DepartmentFormInput = z.input<
+  ReturnType<typeof updateDepartmentFormSchema>
+>
+export type DepartmentFormValues = z.output<
+  ReturnType<typeof updateDepartmentFormSchema>
+>
 
 export function toCreateDepartmentInput(
-  values: DepartmentFormValues,
+  values: DepartmentFormValues
 ): CreateDepartmentInput {
   const { status: _status, ...create } = values
   return create
 }
 
 export function toUpdateDepartmentInput(
-  values: DepartmentFormValues,
+  values: DepartmentFormValues
 ): UpdateDepartmentInput {
   return values
 }
@@ -126,7 +187,7 @@ export function getCreateDepartmentDefaults(): DepartmentFormInput {
 }
 
 export function getUpdateDepartmentDefaults(
-  department: DepartmentDto,
+  department: DepartmentDto
 ): DepartmentFormInput {
   return {
     code: department.code,
@@ -140,32 +201,50 @@ export function getUpdateDepartmentDefaults(
 
 /* -------------------------------- position --------------------------------- */
 
-export const CreatePositionFormSchema = z.object({
-  code,
-  ...bilingualTitle,
-  // Backend: departmentId / headcountPlanned are nullish — a position
-  // may have no department and no planned headcount.
-  departmentId: optionalUuid,
-  gradeId: optionalUuid,
-  headcountPlanned: optionalInt(HEADCOUNT_MIN, HEADCOUNT_MAX),
-})
+export function createPositionFormSchema(
+  validation: OrgStructureFormValidationStrings
+) {
+  return z.object({
+    code: code(validation),
+    ...bilingualTitle(validation),
+    // Backend: departmentId / headcountPlanned are nullish — a position
+    // may have no department and no planned headcount.
+    departmentId: optionalUuid(validation),
+    gradeId: optionalUuid(validation),
+    headcountPlanned: optionalInt(
+      validation,
+      HEADCOUNT_MIN,
+      HEADCOUNT_MAX,
+      validation.numberTooSmall,
+      validation.headcountTooBig
+    ),
+  })
+}
 
-export const UpdatePositionFormSchema = CreatePositionFormSchema.extend({
-  status: optionalStatus,
-})
+export function updatePositionFormSchema(
+  validation: OrgStructureFormValidationStrings
+) {
+  return createPositionFormSchema(validation).extend({
+    status: optionalStatus(validation),
+  })
+}
 
-export type PositionFormInput = z.input<typeof UpdatePositionFormSchema>
-export type PositionFormValues = z.output<typeof UpdatePositionFormSchema>
+export type PositionFormInput = z.input<
+  ReturnType<typeof updatePositionFormSchema>
+>
+export type PositionFormValues = z.output<
+  ReturnType<typeof updatePositionFormSchema>
+>
 
 export function toCreatePositionInput(
-  values: PositionFormValues,
+  values: PositionFormValues
 ): CreatePositionInput {
   const { status: _status, ...create } = values
   return create
 }
 
 export function toUpdatePositionInput(
-  values: PositionFormValues,
+  values: PositionFormValues
 ): UpdatePositionInput {
   return values
 }
@@ -182,7 +261,7 @@ export function getCreatePositionDefaults(): PositionFormInput {
 }
 
 export function getUpdatePositionDefaults(
-  position: PositionDto,
+  position: PositionDto
 ): PositionFormInput {
   return {
     code: position.code,
@@ -200,32 +279,42 @@ export function getUpdatePositionDefaults(
 
 /* --------------------------------- branch ---------------------------------- */
 
-export const CreateBranchFormSchema = z.object({
-  code,
-  ...singleName,
-  address: z
-    .string()
-    .trim()
-    .max(ADDRESS_MAX_LENGTH)
-    .transform((value) => (value === "" ? null : value)),
-})
+export function createBranchFormSchema(
+  validation: OrgStructureFormValidationStrings
+) {
+  return z.object({
+    code: code(validation),
+    ...singleName(validation),
+    address: z
+      .string()
+      .trim()
+      .max(ADDRESS_MAX_LENGTH, { error: validation.addressTooLong })
+      .transform((value) => (value === "" ? null : value)),
+  })
+}
 
-export const UpdateBranchFormSchema = CreateBranchFormSchema.extend({
-  status: optionalStatus,
-})
+export function updateBranchFormSchema(
+  validation: OrgStructureFormValidationStrings
+) {
+  return createBranchFormSchema(validation).extend({
+    status: optionalStatus(validation),
+  })
+}
 
-export type BranchFormInput = z.input<typeof UpdateBranchFormSchema>
-export type BranchFormValues = z.output<typeof UpdateBranchFormSchema>
+export type BranchFormInput = z.input<ReturnType<typeof updateBranchFormSchema>>
+export type BranchFormValues = z.output<
+  ReturnType<typeof updateBranchFormSchema>
+>
 
 export function toCreateBranchInput(
-  values: BranchFormValues,
+  values: BranchFormValues
 ): CreateBranchInput {
   const { status: _status, ...create } = values
   return create
 }
 
 export function toUpdateBranchInput(
-  values: BranchFormValues,
+  values: BranchFormValues
 ): UpdateBranchInput {
   return values
 }
@@ -245,33 +334,50 @@ export function getUpdateBranchDefaults(branch: BranchDto): BranchFormInput {
 
 /* ---------------------------------- grade ---------------------------------- */
 
-const gradeBand = z
-  .object({
-    salaryBandMin: optionalMinorMoney,
-    salaryBandMax: optionalMinorMoney,
-  })
-  .refine(
-    (band) =>
-      band.salaryBandMin == null ||
-      band.salaryBandMax == null ||
-      band.salaryBandMax >= band.salaryBandMin,
-    { message: "Invalid salary band" },
+const gradeBand = (validation: OrgStructureFormValidationStrings) =>
+  z
+    .object({
+      salaryBandMin: optionalMinorMoney(validation),
+      salaryBandMax: optionalMinorMoney(validation),
+    })
+    .refine(
+      (band) =>
+        band.salaryBandMin == null ||
+        band.salaryBandMax == null ||
+        band.salaryBandMax >= band.salaryBandMin,
+      // A field path, or the error attaches to the root and renders
+      // nowhere in the form.
+      { message: validation.salaryBandInvalid, path: ["salaryBandMax"] }
+    )
+
+export function createGradeFormSchema(
+  validation: OrgStructureFormValidationStrings
+) {
+  return z
+    .object({
+      code: code(validation),
+      ...singleName(validation),
+      rank: requiredInt(
+        validation,
+        RANK_MIN,
+        RANK_MAX,
+        validation.rankTooSmall,
+        validation.rankTooBig
+      ),
+    })
+    .and(gradeBand(validation))
+}
+
+export function updateGradeFormSchema(
+  validation: OrgStructureFormValidationStrings
+) {
+  return createGradeFormSchema(validation).and(
+    z.object({ status: optionalStatus(validation) })
   )
+}
 
-export const CreateGradeFormSchema = z
-  .object({
-    code,
-    ...singleName,
-    rank: requiredInt(RANK_MIN, RANK_MAX),
-  })
-  .and(gradeBand)
-
-export const UpdateGradeFormSchema = CreateGradeFormSchema.and(
-  z.object({ status: optionalStatus }),
-)
-
-export type GradeFormInput = z.input<typeof UpdateGradeFormSchema>
-export type GradeFormValues = z.output<typeof UpdateGradeFormSchema>
+export type GradeFormInput = z.input<ReturnType<typeof updateGradeFormSchema>>
+export type GradeFormValues = z.output<ReturnType<typeof updateGradeFormSchema>>
 
 export function toCreateGradeInput(values: GradeFormValues): CreateGradeInput {
   const { status: _status, ...create } = values

@@ -1,9 +1,12 @@
 import type { FieldCopy } from "@workspace/ui/blocks/types"
 
 import type { LeadSource } from "../types.js"
+import type { LeadFormValidationStrings } from "./lead-form-schema.js"
 
 /** Localized strings for the lead create/update form. */
 export type LeadFormCopy = {
+  /** Already-translated validation messages; the form builds its schema from these. */
+  validation: LeadFormValidationStrings
   title: string
   description: string
   owner: FieldCopy

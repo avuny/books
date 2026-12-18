@@ -11,6 +11,7 @@ const category = (o: Partial<ItemCategory> = {}): ItemCategory => ({
   name: "Cement",
   description: null,
   isActive: true,
+  taxClassId: null,
   createdAt: NOW,
   updatedAt: NOW,
   ...o,

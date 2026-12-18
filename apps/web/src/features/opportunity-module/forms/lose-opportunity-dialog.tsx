@@ -3,8 +3,6 @@ import { zodResolver } from "@hookform/resolvers/zod"
 import { useForm } from "react-hook-form"
 import { useTranslation } from "react-i18next"
 
-import { LoseOpportunitySchema } from "@avuny/contracts/opportunity"
-
 import { parseApiError } from "@workspace/ui/lib/api-error"
 import { FormShell, InputField, SubmitButton } from "@workspace/ui/blocks/form"
 import {
@@ -21,6 +19,11 @@ import {
   useLoseOpportunityMutation,
 } from "../opportunity-api.js"
 import type { LoseOpportunityInput, OpportunityDto } from "../types.js"
+import { createLoseOpportunityFormSchema } from "./lose-opportunity-form-schema.js"
+import {
+  opportunityValidationCopy,
+  type OpportunityFormValidationStrings,
+} from "./opportunity-form-validation.js"
 
 /** Localized strings for the lose-deal dialog. */
 export type LoseOpportunityFormCopy = {
@@ -29,6 +32,8 @@ export type LoseOpportunityFormCopy = {
   reason: FieldCopy
   submitLabel: string
   submittingLabel: string
+  /** Already-translated validation messages; the form builds its schema from these. */
+  validation: OpportunityFormValidationStrings
 }
 
 export type LoseOpportunityFormProps = {
@@ -47,7 +52,7 @@ export function LoseOpportunityForm({
   errorMessage,
 }: LoseOpportunityFormProps) {
   const form = useForm<LoseOpportunityInput>({
-    resolver: zodResolver(LoseOpportunitySchema),
+    resolver: zodResolver(createLoseOpportunityFormSchema(copy.validation)),
     defaultValues: { reason: "" },
   })
 
@@ -140,6 +145,7 @@ export function LoseOpportunityDialog({
             },
             submitLabel: t("lose.submitLabel"),
             submittingLabel: t("lose.submittingLabel"),
+            validation: opportunityValidationCopy(t),
           }}
           onSubmit={handleSubmit}
           isPending={loseMutation.isPending}

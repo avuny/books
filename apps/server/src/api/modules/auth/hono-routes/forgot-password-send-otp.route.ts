@@ -21,6 +21,7 @@ import {
 } from "../../users/index.js"
 import { writeAuditEvent, computeIdentifierHmac } from "../../audit/index.js"
 import { getMessageSender } from "../../messaging/index.js"
+import { getClientIp } from "../shell/cookie.helper.js"
 
 const router = createOpenAPIRouter()
 
@@ -97,8 +98,7 @@ router.openapi(forgotPasswordSendOtpRoute, async (c) => {
     )
   }
 
-  const ipAddress =
-    c.req.header("x-forwarded-for")?.split(",")[0]?.trim() || undefined
+  const ipAddress = getClientIp(c)
   const userAgent = c.req.header("user-agent") || undefined
   const requestId = (c.var as unknown as { requestId?: string })?.requestId
 

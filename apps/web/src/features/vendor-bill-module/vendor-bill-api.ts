@@ -120,18 +120,32 @@ export function useVendorBillAbilities(orgId: string) {
   }, [snapshot])
 }
 
+/** A payment moves a bill's paid and outstanding figures and its payment status, so refresh the bill list and the bill that was paid. */
 function useInvalidate(orgId: string) {
   const qc = useQueryClient()
-  return async (billId?: string) => {
+  return async (billIds?: string | string[]) => {
+    const ids = billIds === undefined ? [] : Array.isArray(billIds) ? billIds : [billIds]
     await Promise.all([
       qc.invalidateQueries({ queryKey: getListVendorBillsQueryKey(orgId) }),
       qc.invalidateQueries({ queryKey: getListVendorPaymentsQueryKey(orgId) }),
       qc.invalidateQueries({ queryKey: getListPurchaseReceiptsQueryKey(orgId) }),
-      billId
-        ? qc.invalidateQueries({ queryKey: getGetVendorBillQueryKey(orgId, billId) })
-        : Promise.resolve(),
+      // #1651: a payment moves the bill's paid and outstanding figures and its payment status, so the
+      // bill detail has to be refetched by id as well. Invalidating only the lists left an open bill
+      // detail rendering the figures it fetched on mount - Unpaid / 0.00 after a payment that landed -
+      // and the app-wide staleTime of 30s meant revisiting the page did not refetch either.
+      ...ids.map((billId) =>
+        qc.invalidateQueries({ queryKey: getGetVendorBillQueryKey(orgId, billId) })
+      ),
     ])
   }
+}
+
+/**
+ * The same invalidation, for the screens that only learn which bills a payment touched after the
+ * action succeeds (the payment list reads them from the payment's allocations).
+ */
+export function useInvalidateVendorBills(orgId: string) {
+  return useInvalidate(orgId)
 }
 
 export function useCreateBillFromReceiptMutation(orgId: string) {
@@ -154,13 +168,16 @@ export function useDeleteBillMutation(orgId: string) {
   const invalidate = useInvalidate(orgId)
   return useDeleteVendorBill({ mutation: { onSuccess: () => invalidate() } })
 }
-export function useCreatePaymentMutation(orgId: string) {
+// The payment mutations take the bill they affect, so the bill detail on screen is refetched with the
+// rest (#1651). The payment list does not know a bill up front and invalidates from the payment's
+// allocations through useInvalidateVendorBills once the action succeeds.
+export function useCreatePaymentMutation(orgId: string, billId?: string) {
   const invalidate = useInvalidate(orgId)
-  return useCreateVendorPayment({ mutation: { onSuccess: () => invalidate() } })
+  return useCreateVendorPayment({ mutation: { onSuccess: () => invalidate(billId) } })
 }
-export function usePostPaymentMutation(orgId: string) {
+export function usePostPaymentMutation(orgId: string, billId?: string) {
   const invalidate = useInvalidate(orgId)
-  return usePostVendorPayment({ mutation: { onSuccess: () => invalidate() } })
+  return usePostVendorPayment({ mutation: { onSuccess: () => invalidate(billId) } })
 }
 export function useReversePaymentMutation(orgId: string) {
   const invalidate = useInvalidate(orgId)

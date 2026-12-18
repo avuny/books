@@ -1,6 +1,7 @@
 import { z } from "@avuny/zod"
 import {
   ACTIVITY_BODY_MAX_LENGTH,
+  ACTIVITY_CANCEL_REASON_MAX_LENGTH,
   ACTIVITY_OUTCOME_MAX_LENGTH,
   ACTIVITY_TITLE_MAX_LENGTH,
   ACTIVITY_TITLE_MIN_LENGTH,
@@ -316,7 +317,7 @@ export function cancelActivityFormSchema(
     reason: z
       .string()
       .trim()
-      .max(ACTIVITY_OUTCOME_MAX_LENGTH, {
+      .max(ACTIVITY_CANCEL_REASON_MAX_LENGTH, {
         error: validation.reasonTooLong,
       })
       .transform((value) => (value === "" ? null : value)),

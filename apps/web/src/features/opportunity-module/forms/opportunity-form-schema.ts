@@ -7,6 +7,7 @@ import {
   OPPORTUNITY_TITLE_MIN_LENGTH,
 } from "@avuny/contracts/opportunity"
 
+import type { OpportunityFormValidationStrings } from "./opportunity-form-validation.js"
 import type {
   CreateOpportunityInput,
   OpportunityDto,
@@ -32,64 +33,83 @@ function isCalendarDate(value: string): boolean {
   )
 }
 
-export const OpportunityFormSchema = z
-  .object({
-    leadId: z.string().uuid(),
-    ownerId: z.string().uuid(),
-    title: z
-      .string()
-      .trim()
-      .min(OPPORTUNITY_TITLE_MIN_LENGTH)
-      .max(OPPORTUNITY_TITLE_MAX_LENGTH),
-    amount: z.string().trim(),
-    currencyCode: z
-      .string()
-      .trim()
-      .toUpperCase()
-      .length(OPPORTUNITY_CURRENCY_CODE_LENGTH)
-      .regex(OPPORTUNITY_CURRENCY_CODE_REGEX, "Invalid currency code"),
-    expectedCloseDate: z
-      .string()
-      .transform((value) => {
-        const trimmed = value.trim()
-        return trimmed === "" ? null : trimmed
-      })
-      .pipe(
-        z
-          .string()
-          .regex(DATE_PATTERN, "YYYY-MM-DD")
-          .nullable()
-          .refine((value) => value === null || isCalendarDate(value))
-      ),
-  })
-  .superRefine((values, ctx) => {
-    // The amount is only meaningful against the currency's decimal places.
-    if (
-      typeof values.amount === "string" &&
-      typeof values.currencyCode === "string" &&
-      OPPORTUNITY_CURRENCY_CODE_REGEX.test(values.currencyCode)
-    ) {
-      const minor = toMinorUnits(
-        values.amount,
-        currencyDigits(values.currencyCode)
-      )
-      if (
-        minor === null ||
-        minor.length > OPPORTUNITY_MAX_MINOR_AMOUNT_DIGITS
-      ) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ["amount"],
-          message: "Invalid amount",
+/**
+ * Create and update share one schema shape; the form builds it from
+ * `copy.validation` (already-translated strings, see
+ * `opportunity-form-validation.ts`). Every cross-field issue carries a
+ * field `path`, so its error renders on that field.
+ */
+export function createOpportunityFormSchema(
+  validation: OpportunityFormValidationStrings
+) {
+  return z
+    .object({
+      leadId: z.string().uuid(validation.invalidId),
+      ownerId: z.string().uuid(validation.invalidId),
+      title: z
+        .string()
+        .trim()
+        .min(OPPORTUNITY_TITLE_MIN_LENGTH, validation.titleRequired)
+        .max(OPPORTUNITY_TITLE_MAX_LENGTH, validation.titleTooLong),
+      amount: z.string().trim(),
+      currencyCode: z
+        .string()
+        .trim()
+        .toUpperCase()
+        // min+max instead of length() so the too-short and too-long
+        // messages can differ, as zod's length() defaults did.
+        .min(OPPORTUNITY_CURRENCY_CODE_LENGTH, validation.currencyCodeTooShort)
+        .max(OPPORTUNITY_CURRENCY_CODE_LENGTH, validation.currencyCodeTooLong)
+        .regex(OPPORTUNITY_CURRENCY_CODE_REGEX, validation.currencyCodeFormat),
+      expectedCloseDate: z
+        .string()
+        .transform((value) => {
+          const trimmed = value.trim()
+          return trimmed === "" ? null : trimmed
         })
+        .pipe(
+          z
+            .string()
+            .regex(DATE_PATTERN, validation.expectedCloseDateFormat)
+            .nullable()
+            .refine((value) => value === null || isCalendarDate(value), {
+              message: validation.invalidDate,
+            })
+        ),
+    })
+    .superRefine((values, ctx) => {
+      // The amount is only meaningful against the currency's decimal places.
+      if (
+        typeof values.amount === "string" &&
+        typeof values.currencyCode === "string" &&
+        OPPORTUNITY_CURRENCY_CODE_REGEX.test(values.currencyCode)
+      ) {
+        const minor = toMinorUnits(
+          values.amount,
+          currencyDigits(values.currencyCode)
+        )
+        if (
+          minor === null ||
+          minor.length > OPPORTUNITY_MAX_MINOR_AMOUNT_DIGITS
+        ) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ["amount"],
+            message: validation.amountInvalid,
+          })
+        }
       }
-    }
-  })
+    })
+}
 
 /** What the form holds: text inputs are always strings, "" means "not set". */
-export type OpportunityFormInput = z.input<typeof OpportunityFormSchema>
+export type OpportunityFormInput = z.input<
+  ReturnType<typeof createOpportunityFormSchema>
+>
 
-export type OpportunityFormValues = z.output<typeof OpportunityFormSchema>
+export type OpportunityFormValues = z.output<
+  ReturnType<typeof createOpportunityFormSchema>
+>
 
 /** The validated form output as a create input (decimal → minor units). */
 export function toCreateOpportunityInput(

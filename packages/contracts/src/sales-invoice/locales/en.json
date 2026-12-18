@@ -72,6 +72,7 @@
     "taxNotConfigured": "Tax not configured",
     "taxStatusUnknown": "Tax status not recorded",
     "paid": "Paid",
+    "credited": "Credited (credit notes)",
     "outstanding": "Outstanding",
     "status": "Status",
     "payment": "Payment",
@@ -179,6 +180,18 @@
       }
     },
     "create": "Invoice from a sales order",
-    "quickSale": "Quick sale"
+    "quickSale": "Quick sale",
+    "searchPlaceholder": "Search by number, customer or order",
+    "searchClear": "Clear search",
+    "footerTotal": "Total (all matching invoices)"
+  },
+  "pagination": {
+    "nav": "Sales invoices pagination",
+    "previous": "Previous",
+    "next": "Next",
+    "rowsPerPage": "Rows per page",
+    "showing": "Showing {from} to {to} of {total} sales invoices",
+    "pageOf": "Page {page} of {pageCount}",
+    "goTo": "Go to page {page}"
   }
 }

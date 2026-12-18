@@ -19,6 +19,21 @@ describe("formatDateOnly (#1135)", () => {
     expect(formatDateOnly("2026-11-20", "en-GB")).toContain("2026")
   })
 
+  it("follows the interface locale it is given (#1262)", () => {
+    const ar = formatDateOnly("2026-12-10", "ar")
+    const en = formatDateOnly("2026-12-10", "en-US")
+    expect(en).toContain("Dec")
+    // The Arabic rendering is the Intl "ar" medium date, with no English
+    // month name left in it — the defect was "Dec 10, 2026" under Arabic.
+    expect(ar).toBe(
+      new Intl.DateTimeFormat("ar", {
+        timeZone: "UTC",
+        dateStyle: "medium",
+      }).format(new Date(Date.UTC(2026, 11, 10)))
+    )
+    expect(ar).not.toContain("Dec")
+  })
+
   it("says nothing rather than printing null", () => {
     expect(formatDateOnly(null)).toBe("\u2014")
     expect(formatDateOnly(undefined)).toBe("\u2014")

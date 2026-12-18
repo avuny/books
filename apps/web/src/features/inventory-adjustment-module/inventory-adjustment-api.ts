@@ -329,15 +329,33 @@ export const fetchItemUnits = fetchItemDetails
 
 export async function fetchItemBatches(
   orgId: string,
-  itemId: string
+  itemId: string,
+  // When the line's warehouse/location/unit are known, each batch option
+  // carries its quantity at that location (#1530 addendum: the dropdown
+  // opens with available batches, quantities shown). The batch DTO itself
+  // has no quantity, so it comes from the stock snapshot per batch.
+  context?: { warehouseId: string; locationId: string; unitId: string }
 ): Promise<{ value: string; label: string }[]> {
   try {
     const res = await listBatches(orgId, { itemId, pageSize: 50 })
     const items = res.data.items ?? []
-    return items.map((b) => ({
-      value: b.id,
-      label: `${b.batchNumber}${b.expiresOn ? ` (Exp: ${b.expiresOn})` : ""}`,
-    }))
+    return Promise.all(
+      items.map(async (b) => {
+        const base = `${b.batchNumber}${b.expiresOn ? ` (Exp: ${b.expiresOn})` : ""}`
+        if (!context) return { value: b.id, label: base }
+        const snap = await fetchStockSnapshot(orgId, {
+          ...context,
+          itemId,
+          batchId: b.id,
+        })
+        if (!snap) return { value: b.id, label: base }
+        const qty = Number(snap.systemQuantitySelectedUnit)
+        const label = Number.isNaN(qty)
+          ? base
+          : `${base} — ${qty.toFixed(4).replace(/\.?0+$/, "")}`
+        return { value: b.id, label }
+      })
+    )
   } catch {
     return []
   }

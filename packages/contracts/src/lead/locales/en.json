@@ -182,5 +182,15 @@
     "submitLabel": "Save changes",
     "submittingLabel": "Saving...",
     "title": "Edit lead"
+  },
+  "validation": {
+    "companyNameTooLong": "Too big: expected string to have <=150 characters",
+    "contactNameRequired": "Too small: expected string to have >=1 characters",
+    "contactNameTooLong": "Too big: expected string to have <=150 characters",
+    "emailInvalid": "Invalid email address",
+    "emailTooLong": "Too big: expected string to have <=254 characters",
+    "invalidId": "Invalid UUID",
+    "phoneInvalid": "Invalid phone number",
+    "phoneTooLong": "Too big: expected string to have <=32 characters"
   }
 }

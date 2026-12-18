@@ -98,6 +98,7 @@ export function LeaveSection({ orgId, present }: LeaveSectionProps) {
           }}
           requests={query.requests}
           leaveTypeNames={leaveTypeNames}
+          locale={i18n.language}
         />
       )}
       <h3 className="text-sm font-semibold text-foreground">

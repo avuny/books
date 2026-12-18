@@ -110,8 +110,34 @@ export type ItemUnitResolution =
       reason: "item_not_found" | "item_inactive" | "item_not_stocked" | "unit_not_in_collection"
     }
 
+export type LocationResolution =
+  | { ok: true }
+  | {
+      ok: false
+      reason:
+        | "warehouse_not_found"
+        | "warehouse_not_physical"
+        | "location_not_found"
+        | "location_not_in_warehouse"
+        | "location_not_stockable"
+        | "location_blocked"
+    }
+
+/** Batch keys, so a document's lines can be answered from one round trip per port (#1573). */
+export const itemUnitKey = (itemId: string, unitId: string) => `${itemId}:${unitId}`
+export const locationKey = (warehouseId: string, locationId: string) => `${warehouseId}:${locationId}`
+
 export interface ItemUnitPort {
   resolve(orgId: string, itemId: string, unitId: string, tx?: Tx): Promise<ItemUnitResolution>
+  /**
+   * The same answers for every line of a document, in one round trip (#1573). Keyed by `itemUnitKey`;
+   * a request that appears twice is answered once.
+   */
+  resolveMany(
+    orgId: string,
+    requests: readonly { itemId: string; unitId: string }[],
+    tx?: Tx
+  ): Promise<Map<string, ItemUnitResolution>>
 }
 
 export interface LocationPort {
@@ -120,19 +146,13 @@ export interface LocationPort {
     warehouseId: string,
     locationId: string,
     tx?: Tx
-  ): Promise<
-    | { ok: true }
-    | {
-        ok: false
-        reason:
-          | "warehouse_not_found"
-          | "warehouse_not_physical"
-          | "location_not_found"
-          | "location_not_in_warehouse"
-          | "location_not_stockable"
-          | "location_blocked"
-      }
-  >
+  ): Promise<LocationResolution>
+  /** The same answers for every line of a document, in one round trip (#1573). */
+  validateMany(
+    orgId: string,
+    requests: readonly { warehouseId: string; locationId: string }[],
+    tx?: Tx
+  ): Promise<Map<string, LocationResolution>>
 }
 
 export interface CustomerPort {
@@ -179,9 +199,23 @@ export type { TaxPort } from "../tax/tax-port.js"
 import type { TaxPort } from "../tax/tax-port.js"
 import type { DocumentTaxResolution } from "../tax/document-tax.js"
 
-/** The shared document-level classification, so the order does not grow its own copy of the tax rules. */
+/** The shared classification, so the order does not grow its own copy of the tax rules. */
 export interface TaxClassificationPort {
   resolve(orgId: string, taxDate: string): Promise<DocumentTaxResolution>
+  /**
+   * The same classifier asked about every line of the document (#1396): it reads each item's tax class and its
+   * category's, so it can refuse a line that is unmapped while the organization is configured, which the
+   * document-level answer cannot tell apart from a deliberately untaxed line.
+   *
+   * Batched on purpose (#1573): the rules and the "has any active tax code" answer are read once for the
+   * document and the classes for all its items in one query, so the per-line answer costs no extra round
+   * trips. A per-line call would multiply two queries by the line count on the path #1573 exists to shrink.
+   */
+  resolveLines(
+    orgId: string,
+    taxDate: string,
+    itemIds: readonly string[]
+  ): Promise<Map<string, DocumentTaxResolution>>
 }
 
 export interface SalesOrderServiceDeps {

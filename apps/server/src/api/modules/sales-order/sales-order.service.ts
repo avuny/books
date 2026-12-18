@@ -32,6 +32,7 @@ import type { Tx } from "@avuny/db"
 import { fail, ok, type Result } from "@avuny/utils"
 import { toListItemDto, toSalesOrderDto } from "./sales-order.mapper.js"
 import { SALES_ORDER_PERMISSIONS as P } from "./sales-order.permissions.js"
+import { itemUnitKey, locationKey } from "./sales-order.types.js"
 import type {
   Code,
   NewLine,
@@ -114,23 +115,59 @@ export function createSalesOrderService(deps: SalesOrderServiceDeps) {
     tx?: Tx
   ): Promise<Result<{ lines: NewLine[]; subtotal: bigint; discount: bigint; tax: bigint; total: bigint; withheld: bigint }, Code>> => {
     const lines: NewLine[] = []
-    // The classifier answers per document (#1390), so it is asked once and the answer is carried on every line.
-    // A line's own taxability is taxCodeId plus taxRateBps; this column is not a statement about it.
-    const documentTax = await deps.taxClassification.resolve(orgId, taxDate)
-    if (documentTax.kind === "INVALID") return failWith(documentTax.code)
-    const documentTaxStatus =
-      documentTax.kind === "TAXED" ? "TAX_RESOLVED" : "TAX_NOT_CONFIGURED"
+    // The classifier answers per line (#1396): it reads the item's tax class and its category's, so a line
+    // that is unmapped while the organization is configured is refused here instead of being written as an
+    // untaxed line. A line's own taxability is taxCodeId plus taxRateBps; this column is not a statement
+    // about it.
+    //
+    // Asked once for the whole document (#1573): the rules and the "has any active tax code" answer are read
+    // per document and the classes for every item in one query, so this adds no round trips per line.
+    const lineTaxByItem = await deps.taxClassification.resolveLines(
+      orgId,
+      taxDate,
+      inputs.map((l) => l.itemId)
+    )
     const amounts: LineAmounts[] = []
     const coded: { index: number; lineId: string; amountMinor: bigint; taxCodeId: string }[] = []
+    // One round trip per port for the whole document instead of two per line (#1573): the order step of a
+    // quick sale was costing about six subrequests per line, which is what capped a basket at two lines.
+    const warehouseOf = (input: SalesOrderLineInput) => input.warehouseId ?? headerWarehouseId ?? null
+    const locationAnswers = await deps.locations.validateMany(
+      orgId,
+      inputs.flatMap((input) => {
+        const warehouseId = warehouseOf(input)
+        return warehouseId ? [{ warehouseId, locationId: input.locationId }] : []
+      }),
+      tx
+    )
+    const itemAnswers = await deps.items.resolveMany(
+      orgId,
+      inputs.map((input) => ({ itemId: input.itemId, unitId: input.unitId })),
+      tx
+    )
     for (const [i, input] of inputs.entries()) {
-      const warehouseId = input.warehouseId ?? headerWarehouseId
+      const warehouseId = warehouseOf(input)
       if (!warehouseId) return failWith(Err.SALES_ORDER_WAREHOUSE_REQUIRED)
 
-      const loc = await deps.locations.validate(orgId, warehouseId, input.locationId, tx)
+      const loc = locationAnswers.get(locationKey(warehouseId, input.locationId)) ?? {
+        ok: false as const,
+        reason: "location_not_found" as const,
+      }
       if (!loc.ok) return failWith(LOCATION_ERRORS[loc.reason])
 
-      const unit = await deps.items.resolve(orgId, input.itemId, input.unitId, tx)
+      const unit = itemAnswers.get(itemUnitKey(input.itemId, input.unitId)) ?? {
+        ok: false as const,
+        reason: "item_not_found" as const,
+      }
       if (!unit.ok) return failWith(ITEM_ERRORS[unit.reason])
+
+      const lineTax = lineTaxByItem.get(input.itemId)
+      // The port answers for every item it was given; if it ever does not, refuse the order with the tax
+      // refusal rather than let a missing entry become a 500 out of create.
+      if (lineTax === undefined) return failWith(Err.SALES_ORDER_TAX_REJECTED)
+      if (lineTax.kind === "INVALID") return failWith(lineTax.code)
+      const documentTaxStatus =
+        lineTax.kind === "TAXED" ? "TAX_RESOLVED" : "TAX_NOT_CONFIGURED"
 
       const discountRateBps = input.discountRateBps ?? 0
       const taxRateBps = input.taxRateBps ?? 0
@@ -435,10 +472,26 @@ export function createSalesOrderService(deps: SalesOrderServiceDeps) {
       if (customerFailure) return customerFailure
       const term = await resolvePaymentTerm(orgId, current.row.paymentTermId)
       if (!term.success) return term
+      // Batched for the same reason as the draft build (#1573): a confirm used to cost two round trips
+      // per line, and it runs inside the same request that created the document.
+      const locationAnswers = await deps.locations.validateMany(
+        orgId,
+        current.lines.map((line) => ({ warehouseId: line.warehouseId, locationId: line.locationId }))
+      )
+      const itemAnswers = await deps.items.resolveMany(
+        orgId,
+        current.lines.map((line) => ({ itemId: line.itemId, unitId: line.unitId }))
+      )
       for (const line of current.lines) {
-        const loc = await deps.locations.validate(orgId, line.warehouseId, line.locationId)
+        const loc = locationAnswers.get(locationKey(line.warehouseId, line.locationId)) ?? {
+          ok: false as const,
+          reason: "location_not_found" as const,
+        }
         if (!loc.ok) return failWith(LOCATION_ERRORS[loc.reason])
-        const unit = await deps.items.resolve(orgId, line.itemId, line.unitId)
+        const unit = itemAnswers.get(itemUnitKey(line.itemId, line.unitId)) ?? {
+          ok: false as const,
+          reason: "item_not_found" as const,
+        }
         if (!unit.ok) return failWith(ITEM_ERRORS[unit.reason])
       }
       const settings = await deps.orgSettings.get(orgId)

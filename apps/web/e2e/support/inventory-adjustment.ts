@@ -10,6 +10,8 @@ export interface AdjustmentWithDifference {
   adjustmentId: string
   adjustmentNumber: string
   itemName: string
+  /** The item the adjustment is written on, so a capture can open its own page (#1614). */
+  itemId: string
   /** The warehouse and stockable bin the adjustment is written in, by their own names (#1261). */
   warehouseName: string
   locationName: string
@@ -93,6 +95,7 @@ export async function seedAdjustmentWithDifference(
     adjustmentId: created.id,
     adjustmentNumber: created.number,
     itemName: catalog.itemName,
+    itemId: catalog.itemId,
     warehouseName: catalog.warehouseName,
     locationName: catalog.locationName,
     onHandQuantity: "50",

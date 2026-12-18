@@ -27,6 +27,8 @@ export type ExpenseAdvanceDetailsViewCopy = {
   unknownEmployee: string
   getAdvanceStatusLabel: (status: ExpenseAdvanceStatus) => string
   formatMoney: (amountMinor: string, currency: string) => string
+  /** Decided-by text; never the raw user id (#1632). */
+  formatApprover: (decidedBy: string | null) => string
 }
 
 export interface ExpenseAdvanceDetailsViewProps {
@@ -168,7 +170,7 @@ export function ExpenseAdvanceDetailsView({
             </dd>
           </Field>
           <Field label={copy.decidedByLabel}>
-            <TextValue value={advance.decidedBy} />
+            <TextValue value={copy.formatApprover(advance.decidedBy)} />
           </Field>
           <Field label={copy.decidedAtLabel}>
             <TextValue value={decidedAt} />

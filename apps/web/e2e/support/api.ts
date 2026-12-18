@@ -730,6 +730,66 @@ export async function createActiveTestTaxCode(
   return created
 }
 
+/**
+ * Arrange helper: the code #1743 is about - a statutory kind, a rate, a recorded sign-off and
+ * ACTIVE. `createActiveTestTaxCode` above cannot stand in for it: it uses the OTHER kind, which
+ * activation accepts with no sign-off, so there is nothing for a rate to revoke and the panel has
+ * no warning to show. TEST fixtures only, as everywhere in this harness: the rate is 1000 bps and
+ * the code is named TEST-*.
+ */
+export async function createSignedOffActiveTestTaxCode(
+  request: APIRequestContext,
+  account: Account,
+  orgId: string,
+  code: string,
+  rateBps: number
+): Promise<TaxCodeItem> {
+  const created = await post<TaxCodeItem>(
+    request,
+    `/tax/organizations/${orgId}/tax/codes`,
+    {
+      code,
+      nameEn: `TEST ${code}`,
+      nameAr: `اختبار ${code}`,
+      kind: "VAT",
+      direction: "SALES",
+      behavior: "ADDED",
+    },
+    account.accessToken
+  )
+  // The rate goes in before the sign-off, because the sign-off reviews the rate set.
+  await post<unknown>(
+    request,
+    `/tax/organizations/${orgId}/tax/rates`,
+    { taxCodeId: created.id, rateBps, effectiveFrom: "2026-01-01" },
+    account.accessToken
+  )
+  await postNoBody<TaxCodeItem>(
+    request,
+    `/tax/organizations/${orgId}/tax/codes/${created.id}/signoff`,
+    account.accessToken
+  )
+  return postNoBody<TaxCodeItem>(
+    request,
+    `/tax/organizations/${orgId}/tax/codes/${created.id}/activate`,
+    account.accessToken
+  )
+}
+
+/** Reads one tax code back, so a spec can assert the state the UI left behind. */
+export async function getTaxCode(
+  request: APIRequestContext,
+  account: Account,
+  orgId: string,
+  codeId: string
+): Promise<{ id: string; status: string; signedOffAt: string | null }> {
+  return get(
+    request,
+    `/tax/organizations/${orgId}/tax/codes/${codeId}`,
+    account.accessToken
+  )
+}
+
 /* ------------------------- HR 08 Recruitment (#472) ------------------------- */
 
 export interface PositionItem {

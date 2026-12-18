@@ -1,6 +1,12 @@
 /** Quick sale (point of sale): one idempotent request that creates order, delivery, invoice and payment. */
 
-export const POS_SALE_STATUSES = ["PROCESSING", "COMPLETED", "FAILED", "COMPENSATED"] as const
+/**
+ * `CANCELLED` is written only by the POS cancel route (#1613): a cashier abandoned the sale, its posted documents
+ * were reversed, and the row records that a person ended it. It is deliberately not `COMPENSATED`, which means the
+ * system reversed a sale after a terminal step failure: the cashier's history and an auditor's reconstruction need
+ * to tell "abandoned" from "failed".
+ */
+export const POS_SALE_STATUSES = ["PROCESSING", "COMPLETED", "FAILED", "COMPENSATED", "CANCELLED"] as const
 export type PosSaleStatus = (typeof POS_SALE_STATUSES)[number]
 
 /** Steps in processing order. A resumed sale continues at the first step that has no stored document id. */

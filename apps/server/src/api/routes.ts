@@ -1,4 +1,5 @@
 import { swaggerUI } from "@hono/swagger-ui"
+import { OPENAPI_DOCUMENT_BODY } from "./openapi-document.js"
 import { onError } from "./onError.js"
 import { dbTimingLog } from "./db-timing.js"
 
@@ -94,8 +95,8 @@ import {
 import { createAccessGate } from "./access-gate.js"
 import { registerStockMovementUsageProvider } from "./modules/stock-movement/deps.js"
 
-const APP_NAME = "hono-worker-api"
-const APP_VERSION = "1.0.0"
+export const APP_NAME = "hono-worker-api"
+export const APP_VERSION = "1.0.0"
 const API_BASE_PATH = "/api"
 
 // Initialize server i18n once at startup. Must be called before any request
@@ -210,7 +211,11 @@ app.route("/lead", leadRoutes)
 app.route("/organizations", navigationRoutes)
 // The workspace screen calls GET /api/organizations/{orgId}/workspace. That path is this mount
 // plus the route's own "/{orgId}/workspace" (get-workspace.route.ts); nothing is mounted at
-// "/workspace", so /api/workspace/{orgId}/workspace answers 404 (#1142).
+// "/workspace", so /api/workspace/{orgId}/workspace answers 404 (#1142). The mount is not the
+// generator's default for this module, so scripts/routes.config.json carries the override —
+// without it the build-time generator rewrites this mount to /workspace, the OpenAPI document
+// and generated client follow, and a server started from committed source 404s the client
+// (#1684, guarded by routes-mounts.test.ts).
 app.route("/organizations", workspaceRoutes)
 app.route("/leave", leaveRoutes)
 app.route("/onboarding", onboardingRoutes)
@@ -272,9 +277,12 @@ app.notFound((c) =>
 app.onError(onError)
 
 // ── OpenAPI docs ──────────────────────────────────────────────────────────────
-app.doc("/openapi.json", {
-  openapi: "3.0.0",
-  info: { title: APP_NAME, version: APP_VERSION },
-})
+// Served as constant bytes generated at build time, never built in the Worker (#1641): the build
+// walks 530+ paths and cost 444-1,093 ms of CPU against a Free-plan limit of 10 ms per request, so
+// the route answered 503 with Cloudflare 1102 on v0.8.0, and a cold isolate could not be saved by
+// caching. See `openapi-document.ts`.
+app.get("/openapi.json", (c) =>
+  c.body(OPENAPI_DOCUMENT_BODY, 200, { "content-type": "application/json" })
+)
 
 app.get("/docs", swaggerUI({ url: `${API_BASE_PATH}/openapi.json` }))

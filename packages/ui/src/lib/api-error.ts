@@ -1,4 +1,14 @@
-export type ApiError = { code?: string; message?: string }
+export type ApiValidationIssue = {
+  path: (string | number)[]
+  code: string
+  message: string
+}
+
+export type ApiError = {
+  code?: string
+  message?: string
+  issues?: ApiValidationIssue[]
+}
 
 /** API error code -> localized text, plus a required `fallback`. */
 export type ErrorMessageMap = { fallback: string } & Partial<
@@ -20,10 +30,53 @@ export function parseApiError(error: unknown): ApiError {
     error.body ??
     (error instanceof Error ? undefined : error)
   if (!isRecord(body)) return {}
+  const issues = parseValidationIssues(body.errors)
+  const baseMessage =
+    typeof body.message === "string" ? body.message : undefined
   return {
     code: typeof body.code === "string" ? body.code : undefined,
-    message: typeof body.message === "string" ? body.message : undefined,
+    // A validation refusal must name the field and rule (#1650): the API
+    // already sends them in `errors[]`, so surface them in the message
+    // every form alert shows instead of a bare "Invalid request data".
+    message: issues ? describeIssues(baseMessage, issues) : baseMessage,
+    issues,
   }
+}
+
+function parseValidationIssues(
+  value: unknown
+): ApiValidationIssue[] | undefined {
+  if (!Array.isArray(value)) return undefined
+  const issues = value.flatMap((entry) => {
+    if (!isRecord(entry)) return []
+    const path = Array.isArray(entry.path)
+      ? entry.path.filter(
+          (key): key is string | number =>
+            typeof key === "string" || typeof key === "number"
+        )
+      : []
+    return [
+      {
+        path,
+        code: typeof entry.code === "string" ? entry.code : "",
+        message: typeof entry.message === "string" ? entry.message : "",
+      },
+    ]
+  })
+  return issues.length > 0 ? issues : undefined
+}
+
+function describeIssues(
+  baseMessage: string | undefined,
+  issues: ApiValidationIssue[]
+): string {
+  const named = issues
+    .map((issue) => {
+      const field = issue.path.length > 0 ? issue.path.join(".") : "request"
+      return issue.message ? `${field}: ${issue.message}` : field
+    })
+    .join("; ")
+  return baseMessage ? `${baseMessage} (${named})` : named
 }
 
 /**

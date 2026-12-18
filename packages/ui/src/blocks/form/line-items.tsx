@@ -43,6 +43,12 @@ export type LineItemsProps<
   itemFieldName?: string
   itemColSpan?: string
   copy: LineItemsCopy
+  /**
+   * Append a blank row when an item is chosen on the last row (default).
+   * Forms where that blank row reads as a phantom line opt out and rely on
+   * the Add line button (#1530 item 4).
+   */
+  autoAppend?: boolean
   disabled?: boolean
   className?: string
   // Item Combobox integration
@@ -85,6 +91,7 @@ export function LineItems<
   itemComboboxCopy,
   itemPlaceholder,
   onItemChange,
+  autoAppend = true,
   renderFields,
   renderRowFooter,
   headerActions,
@@ -133,6 +140,7 @@ export function LineItems<
 
       // If item was selected on the last row and we haven't already auto-appended for this index
       if (
+        autoAppend &&
         index === currentLines.length - 1 &&
         Boolean(currentItemId) &&
         lastAppendedIndexRef.current < index
@@ -141,7 +149,7 @@ export function LineItems<
         append(blankLineRef.current)
       }
     })
-  }, [linesWatch, itemFieldName, append, onItemChange])
+  }, [linesWatch, itemFieldName, append, onItemChange, autoAppend])
 
   const handleRemove = (index: number) => {
     if (disabled) return

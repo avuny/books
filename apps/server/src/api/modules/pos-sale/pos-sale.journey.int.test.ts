@@ -10,6 +10,7 @@ import {
   salesOrders,
   unitConversions,
 } from "@avuny/db"
+import type { PosSaleTaxStatus } from "@avuny/contracts"
 import { createTestApp, createUserWithOrganization, expectFailure, expectOk, uniqueId, type TestApp } from "../../test-support/index.js"
 
 // #1549: DB_TIMING_LOG makes the request middleware (db-timing.ts) print httpCalls and txCalls for the
@@ -423,12 +424,13 @@ describe("pos-sale journey (integration)", { timeout: 120_000 }, () => {
   })
 
   /**
-   * Baskets of three and five lines, so the per-request counts in the DB_TIMING_LOG output say where the
-   * subrequest budget actually runs out (#1557 review). A quick sale carries one document tax
-   * classification, so lines are the only dimension that grows a step. Nothing is asserted about the counts
-   * here: the middleware prints them and they are read from the job log.
+   * Baskets of three, five and twenty lines, so the per-request counts in the DB_TIMING_LOG output say where
+   * the subrequest budget actually runs out (#1557 review) and whether the batched reads in #1574 removed the
+   * per-line growth (#1573). A quick sale carries one document tax classification, so lines are the only
+   * dimension that grows a step. Nothing is asserted about the counts here: the middleware prints them and
+   * they are read from the job log, which is how the before-table on #1573 was taken.
    */
-  for (const lineCount of [3, 5] as const) {
+  for (const lineCount of [3, 5, 20] as const) {
     it(`completes a ${lineCount}-line sale, so the per-request counts cover a bigger basket (#1557)`, async () => {
       const f = await fixture()
       const lines = Array.from({ length: lineCount }, () => ({
@@ -443,4 +445,190 @@ describe("pos-sale journey (integration)", { timeout: 120_000 }, () => {
       expect(made.status).toBe("COMPLETED")
     })
   }
+
+  it("cancels a sale mid-flight, reverses what it posted, and nothing posts after it (#1613 review)", async () => {
+    const f = await fixture()
+    const db = (await import("../../db.js")).db
+
+    // A sale driven one step in: the create only prices and records the sale, and one advance posts the order, so
+    // the order exists and the delivery/invoice/payment do not. That is the window the cancel route exists for, and
+    // the window a client retry used to keep posting into after a cancel.
+    let sale = expectOk(await f.owner.api.post<Sale>(f.url, { json: f.sale() }), 201)
+    expect(sale.status).toBe("PROCESSING")
+    expect(sale.salesOrderId).toBeNull()
+    sale = expectOk(await f.owner.api.post<Sale>(`${f.url}/${sale.id}/advance`, {}), 200)
+    expect(sale.salesOrderId).toBeTruthy()
+    expect(sale.salesDeliveryId).toBeNull()
+    expect(sale.salesInvoiceId).toBeNull()
+
+    const cancelled = expectOk(await f.owner.api.post<Sale>(`${f.url}/${sale.id}/cancel`, {}), 200)
+    expect(cancelled.status).toBe("CANCELLED")
+
+    // The documents it posted are reversed, not left standing: the order it created is cancelled.
+    const [order] = await db.select().from(salesOrders).where(eq(salesOrders.id, sale.salesOrderId!))
+    expect(order?.status).toBe("CANCELLED")
+
+    // The client's next step is refused, and it is refused as a cancelled sale rather than run and completed.
+    expectFailure(await f.owner.api.post(`${f.url}/${sale.id}/advance`, {}), 409, "POS_SALE_ALREADY_CANCELLED")
+    const [row] = await db.select().from(posSales).where(and(eq(posSales.orgId, f.org.id), eq(posSales.id, sale.id)))
+    expect(row?.status).toBe("CANCELLED")
+    // Nothing posted into the sale after the cancel, so no invoice and no payment exist for it.
+    expect((await db.select().from(salesInvoices).where(eq(salesInvoices.orgId, f.org.id))).length).toBe(0)
+    expect((await db.select().from(customerPayments).where(eq(customerPayments.orgId, f.org.id))).length).toBe(0)
+
+    // A second cancel is the same answer as the first: the cashier sees success, not an error.
+    const again = expectOk(await f.owner.api.post<Sale>(`${f.url}/${sale.id}/cancel`, {}), 200)
+    expect(again.status).toBe("CANCELLED")
+  })
+
+  it("a failed step leaves no lease behind, so the cashier can cancel it at once (#1624 review)", async () => {
+    const f = await fixture()
+    const db = (await import("../../db.js")).db
+    const { createPosSaleStore } = await import("./pos-sale.repository.js")
+
+    // One document posted, then the next step fails the way the engine records it: status FAILED, step and code
+    // written, and - the point of this case - no lease left over from the runner that failed.
+    let sale = expectOk(await f.owner.api.post<Sale>(f.url, { json: f.sale() }), 201)
+    sale = expectOk(await f.owner.api.post<Sale>(`${f.url}/${sale.id}/advance`, {}), 200)
+    expect(sale.salesOrderId).toBeTruthy()
+    const [row] = await db.select().from(posSales).where(and(eq(posSales.orgId, f.org.id), eq(posSales.id, sale.id)))
+    const store = createPosSaleStore({
+      db,
+      partyId: row!.partyId,
+      createdBy: row!.createdBy,
+      taxStatus: row!.taxStatus as PosSaleTaxStatus,
+      resolvedRequest: row!.resolvedRequest!,
+    })
+    // The failure is written by the runner that holds the lease (#1672), so the test takes the lease first, the way
+    // the engine does before it runs a step.
+    const token = await store.claim(f.org.id, sale.id)
+    expect(token).toBeTruthy()
+    await store.markFailed(f.org.id, sale.id, "DELIVERY", "TRANSIENT", token!)
+    const [failed] = await db.select().from(posSales).where(and(eq(posSales.orgId, f.org.id), eq(posSales.id, sale.id)))
+    expect(failed?.status).toBe("FAILED")
+    expect(failed?.claimedUntil).toBeNull()
+
+    // So a cancel takes the sale immediately instead of being told a step is still running for the rest of a
+    // lease nobody holds, and the documents it posted are reversed. Without the cleared lease this call answers 409
+    // POS_SALE_IN_PROGRESS for the remaining seconds of the failed runner's lease.
+    const cancelled = expectOk(await f.owner.api.post<Sale>(`${f.url}/${sale.id}/cancel`, {}), 200)
+    expect(cancelled.status).toBe("CANCELLED")
+  })
+
+  it("a late runner cannot write over a cancellation it outlived (#1624 review)", async () => {
+    const f = await fixture()
+    const db = (await import("../../db.js")).db
+    const { createPosSaleStore } = await import("./pos-sale.repository.js")
+
+    // One document posted, then the row's lease put into the past with a direct update, which is the state a step
+    // slower than the fifteen-second lease leaves behind. No sleep: the clock is what the test moves.
+    let sale = expectOk(await f.owner.api.post<Sale>(f.url, { json: f.sale() }), 201)
+    sale = expectOk(await f.owner.api.post<Sale>(`${f.url}/${sale.id}/advance`, {}), 200)
+    expect(sale.salesOrderId).toBeTruthy()
+    const [row] = await db.select().from(posSales).where(and(eq(posSales.orgId, f.org.id), eq(posSales.id, sale.id)))
+    const store = createPosSaleStore({
+      db,
+      partyId: row!.partyId,
+      createdBy: row!.createdBy,
+      taxStatus: row!.taxStatus as PosSaleTaxStatus,
+      resolvedRequest: row!.resolvedRequest!,
+    })
+    // The runner that posted the order holds the lease, and its lease then runs out under it.
+    const lateToken = await store.claim(f.org.id, sale.id)
+    expect(lateToken).toBeTruthy()
+    await db
+      .update(posSales)
+      .set({ claimedUntil: new Date(Date.now() - 60_000) })
+      .where(and(eq(posSales.orgId, f.org.id), eq(posSales.id, sale.id)))
+
+    const cancelled = expectOk(await f.owner.api.post<Sale>(`${f.url}/${sale.id}/cancel`, {}), 200)
+    expect(cancelled.status).toBe("CANCELLED")
+
+    // The runner that outlived its lease now finishes its step. Every write it makes must be refused, so the row
+    // keeps CANCELLED instead of becoming FAILED (which a retry would then claim and post documents on) or
+    // COMPLETED (which would show a sale the documents of which are reversed).
+    expect(await store.recordStep(f.org.id, sale.id, "INVOICE", randomUUID(), lateToken!)).toBe(false)
+    expect(await store.markFailed(f.org.id, sale.id, "INVOICE", "TRANSIENT", lateToken!)).toBe(false)
+    expect(await store.markCompleted(f.org.id, sale.id, lateToken!)).toBe(false)
+    const [after] = await db.select().from(posSales).where(and(eq(posSales.orgId, f.org.id), eq(posSales.id, sale.id)))
+    expect(after?.status).toBe("CANCELLED")
+    expect(after?.salesInvoiceId).toBeNull()
+  })
+
+  it("a runner whose lease expired cannot clear the lease a cancel took mid-reversal (#1672)", async () => {
+    const f = await fixture()
+    const db = (await import("../../db.js")).db
+    const { createPosSaleStore } = await import("./pos-sale.repository.js")
+
+    // A sale with nothing posted yet: the lease is the whole subject of this case, so no document is left behind
+    // by it. No sleep anywhere - the clock is what the test moves.
+    const sale = expectOk(await f.owner.api.post<Sale>(f.url, { json: f.sale() }), 201)
+    const [row] = await db.select().from(posSales).where(and(eq(posSales.orgId, f.org.id), eq(posSales.id, sale.id)))
+    const store = createPosSaleStore({
+      db,
+      partyId: row!.partyId,
+      createdBy: row!.createdBy,
+      taxStatus: row!.taxStatus as PosSaleTaxStatus,
+      resolvedRequest: row!.resolvedRequest!,
+    })
+
+    // A step request takes the lease and then runs past it: responses of 3.8 to 13.6 seconds were measured on this
+    // Worker on 2026-12-16, so a step slower than the fifteen-second lease is ordinary under load, not exotic.
+    const lateToken = await store.claim(f.org.id, sale.id)
+    expect(lateToken).toBeTruthy()
+    await db
+      .update(posSales)
+      .set({ claimedUntil: new Date(Date.now() - 60_000) })
+      .where(and(eq(posSales.orgId, f.org.id), eq(posSales.id, sale.id)))
+
+    // A cancel takes the now-free lease and begins reversing. This is the lease it holds while the reversal runs.
+    const cancelToken = await store.claimLease(f.org.id, sale.id)
+    expect(cancelToken).toBeTruthy()
+    expect(cancelToken).not.toBe(lateToken)
+
+    // The first runner finishes its step and releases - on the ordinary path, because one request runs one step.
+    // Before #1672 this cleared whatever lease was on the row, the cancel's, and the next advance then posted a
+    // document the reversal had already passed.
+    await store.release(f.org.id, sale.id, lateToken!)
+    const [held] = await db.select().from(posSales).where(and(eq(posSales.orgId, f.org.id), eq(posSales.id, sale.id)))
+    expect(held?.claimedUntil).not.toBeNull()
+    expect(held?.claimToken).toBe(cancelToken)
+
+    // So a second request cannot claim underneath the reversal, and the expired runner cannot record a step it
+    // posted after the reversal read the row.
+    expect(await store.claim(f.org.id, sale.id)).toBeNull()
+    expect(await store.recordStep(f.org.id, sale.id, "ORDER", randomUUID(), lateToken!)).toBe(false)
+
+    // The cancel still holds the lease, so its status write is the one that lands, and the row ends clean: nothing
+    // recorded, no lease, no token.
+    expect(await store.markCancelled(f.org.id, sale.id, cancelToken!)).toBe(true)
+    const [after] = await db.select().from(posSales).where(and(eq(posSales.orgId, f.org.id), eq(posSales.id, sale.id)))
+    expect(after?.status).toBe("CANCELLED")
+    expect(after?.claimedUntil).toBeNull()
+    expect(after?.claimToken).toBeNull()
+    expect(after?.salesOrderId).toBeNull()
+  })
+
+  it("keeps the status another writer set when a cancel loses the race (#1613 review)", async () => {
+    const f = await fixture()
+    const db = (await import("../../db.js")).db
+    const { createPosSaleStore } = await import("./pos-sale.repository.js")
+
+    // A sale that completed after the cancel read its status. The guarded writes are what stop the cancel from
+    // overwriting COMPLETED: both refuse, and the row keeps the status the other writer set.
+    const sale = await runSale(f, f.sale())
+    expect(sale.status).toBe("COMPLETED")
+    const [row] = await db.select().from(posSales).where(and(eq(posSales.orgId, f.org.id), eq(posSales.id, sale.id)))
+    const store = createPosSaleStore({
+      db,
+      partyId: row!.partyId,
+      createdBy: row!.createdBy,
+      taxStatus: row!.taxStatus as PosSaleTaxStatus,
+      resolvedRequest: row!.resolvedRequest!,
+    })
+    expect(await store.claimLease(f.org.id, sale.id)).toBeNull()
+    expect(await store.markCancelled(f.org.id, sale.id, randomUUID())).toBe(false)
+    const [after] = await db.select().from(posSales).where(and(eq(posSales.orgId, f.org.id), eq(posSales.id, sale.id)))
+    expect(after?.status).toBe("COMPLETED")
+  })
 })

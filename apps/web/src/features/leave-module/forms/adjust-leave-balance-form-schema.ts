@@ -5,6 +5,7 @@ import {
 } from "@avuny/contracts/leave"
 
 import { parseHalfUnits } from "../lib/leave-days.js"
+import type { LeaveFormValidationStrings } from "./leave-form-validation.js"
 import type { AdjustLeaveLedgerInput } from "../types.js"
 
 // Adjustment input is whole or half days as text ("2", "2.5", "-1.5").
@@ -14,36 +15,47 @@ import type { AdjustLeaveLedgerInput } from "../types.js"
 // and always carries an effective date (the API requires one).
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/
 
-export const AdjustLeaveBalanceFormSchema = z.object({
-  halfUnitsText: z
-    .string()
-    .trim()
-    .refine((value) => parseHalfUnits(value) !== null, {
-      message: "Enter whole or half days, for example 2 or -1.5",
-    })
-    .refine((value) => parseHalfUnits(value) !== 0, {
-      message: "An adjustment of zero days changes nothing",
-    }),
-  reason: z
-    .string()
-    .trim()
-    .min(LEAVE_ADJUSTMENT_REASON_MIN_LENGTH)
-    .max(LEAVE_ADJUSTMENT_REASON_MAX_LENGTH),
-  effectiveDate: z.string().trim().regex(DATE_PATTERN, "Invalid date"),
-})
+/**
+ * The form builds its schema from `copy.validation`
+ * (already-translated strings, see `leave-form-validation.ts`).
+ */
+export function createAdjustLeaveBalanceFormSchema(
+  validation: LeaveFormValidationStrings
+) {
+  return z.object({
+    halfUnitsText: z
+      .string()
+      .trim()
+      .refine((value) => parseHalfUnits(value) !== null, {
+        message: validation.adjustmentDaysInvalid,
+      })
+      .refine((value) => parseHalfUnits(value) !== 0, {
+        message: validation.adjustmentZero,
+      }),
+    reason: z
+      .string()
+      .trim()
+      .min(LEAVE_ADJUSTMENT_REASON_MIN_LENGTH, validation.reasonRequired)
+      .max(LEAVE_ADJUSTMENT_REASON_MAX_LENGTH, validation.reasonTooLong),
+    effectiveDate: z
+      .string()
+      .trim()
+      .regex(DATE_PATTERN, validation.invalidDate),
+  })
+}
 
 export type AdjustLeaveBalanceFormInput = z.input<
-  typeof AdjustLeaveBalanceFormSchema
+  ReturnType<typeof createAdjustLeaveBalanceFormSchema>
 >
 
 export type AdjustLeaveBalanceFormValues = z.output<
-  typeof AdjustLeaveBalanceFormSchema
+  ReturnType<typeof createAdjustLeaveBalanceFormSchema>
 >
 
 export function toAdjustLeaveLedgerInput(
   employeeId: string,
   leaveTypeId: string,
-  values: AdjustLeaveBalanceFormValues,
+  values: AdjustLeaveBalanceFormValues
 ): AdjustLeaveLedgerInput {
   const halfUnits = parseHalfUnits(values.halfUnitsText)
   if (halfUnits === null) {

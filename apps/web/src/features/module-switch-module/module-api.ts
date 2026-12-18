@@ -2,13 +2,19 @@
  * The only file in this module that knows the generated API client (@/api).
  * It returns plain values and hides the response envelope.
  */
+import { useMemo } from "react"
 import { useQueryClient } from "@tanstack/react-query"
 
 import {
   getListOrganizationModulesQueryKey,
+  useGetMyPermissions,
   useListOrganizationModules,
   useSetOrganizationModule,
 } from "@/api"
+import {
+  canUpdateOrganizationSettings,
+  toPermissionSnapshot,
+} from "@/lib/organization-settings-permissions"
 
 export type ModuleState =
   | "enabled"
@@ -47,6 +53,26 @@ export function useModuleData(orgId: string) {
     isError: q.isError,
     modules: (q.data?.data?.modules ?? []) as ModuleView[],
   }
+}
+
+/**
+ * Whether this caller may change a module switch (#1630). Presentation only: `PUT
+ * /organizations/{orgId}/modules/{key}` requires `update:organization` and refuses the write whatever
+ * this returns. `resolved` stays false while the snapshot loads, so the screen can say "not yours"
+ * only when it knows that rather than flashing a reason at every caller.
+ */
+export function useModuleAbilities(orgId: string) {
+  const q = useGetMyPermissions(orgId)
+  const data = q.data?.data
+  return useMemo(
+    () => ({
+      resolved: data !== undefined,
+      canUpdate: data
+        ? canUpdateOrganizationSettings(toPermissionSnapshot(data))
+        : false,
+    }),
+    [data]
+  )
 }
 
 export function useModuleActions(orgId: string) {

@@ -17,6 +17,8 @@ export type ExpenseAdvanceMobileCardCopy = {
   formatMoney: (amountMinor: string, currency: string) => string
   getEmployeeName: (employeeId: string) => string | null
   unknownEmployee: string
+  /** Decided-by text; never the raw user id (#1610). */
+  formatApprover: (decidedBy: string | null) => string
 }
 
 export type ExpenseAdvanceMobileCardProps = {
@@ -55,7 +57,7 @@ export function ExpenseAdvanceMobileCard({
         },
         {
           label: copy.decidedByLabel,
-          value: advance.decidedBy ?? "—",
+          value: copy.formatApprover(advance.decidedBy),
         },
         {
           label: copy.createdLabel,

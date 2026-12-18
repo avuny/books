@@ -1,4 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod"
+import { useMemo } from "react"
 import { useForm } from "react-hook-form"
 
 import {
@@ -9,7 +10,7 @@ import {
 } from "@workspace/ui/blocks/form"
 
 import {
-  CreateLeaveTypeFormSchema,
+  createLeaveTypeFormSchema,
   type LeaveTypeFormInput,
   type LeaveTypeFormValues,
 } from "./leave-type-form-schema.js"
@@ -32,8 +33,12 @@ export function LeaveTypeForm({
   isPending,
   errorMessage,
 }: LeaveTypeFormProps) {
+  const schema = useMemo(
+    () => createLeaveTypeFormSchema(copy.validation),
+    [copy.validation]
+  )
   const form = useForm<LeaveTypeFormInput, unknown, LeaveTypeFormValues>({
-    resolver: zodResolver(CreateLeaveTypeFormSchema),
+    resolver: zodResolver(schema),
     defaultValues,
   })
 

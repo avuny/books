@@ -1,0 +1,105 @@
+name: Mirror test images
+
+# The images the test database runs on live in this repository's own registry namespace (#1751).
+#
+# Anonymous pulls from a public mirror are a shared quota, and it has taken the suite down twice in
+# two days: Docker Hub on 16 Dec, which is why `docker-compose.test.yml` moved to AWS's public ECR,
+# and public ECR on 17 Dec, which failed `API integration tests (3/4)` on `dev` at 338c0cd4 before a
+# single test ran ("error from registry: Data limit exceeded"). Moving to a third public mirror
+# would move the same shared quota again. Copying the images here and pulling them with the
+# workflow's own token makes the quota ours.
+#
+# The copy is byte-for-byte. Postgres is pinned by the upstream digest, so the version the tests run
+# against cannot change without this file changing; the two Neon proxies are moving upstream tags,
+# which is why the schedule below re-copies them weekly rather than once.
+#
+# Where the copy reads from matters as much as where it writes to (#1754). Postgres is copied from
+# Docker Hub, not from public ECR: a `docker pull` is a blob download, the quota that failed the suite
+# on 17 Dec is charged on blobs from that egress, so a mirror that refills itself from the exhausted
+# registry cannot refill itself at all. Docker Hub serves the identical index digest, and its window
+# resets every six hours.
+
+on:
+  # Called by `tests.yml` before any job that starts the test database, so the images exist before
+  # the first pull. Also runs on its own: on a push to `dev` that touches this file or the compose
+  # file, on a weekly schedule to refresh the two moving proxy tags, and by hand once it is on the
+  # default branch (GitHub only registers a workflow for dispatch from there).
+  workflow_call:
+  workflow_dispatch:
+  schedule:
+    # Monday, 03:17 UTC: the mirror is refreshed before the working week, off the hour.
+    - cron: "17 3 * * 1"
+  push:
+    branches: [dev]
+    paths:
+      - ".github/workflows/mirror-test-images.yml"
+      - "apps/server/docker-compose.test.yml"
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  REGISTRY: ghcr.io
+  # The same digest `apps/server/docker-compose.test.yml` documents, so the mirror cannot drift from
+  # the version the suite is pinned to. Read from Docker Hub rather than public ECR (#1754): the same
+  # digest, from a registry whose blob quota is not the one that ran out on 17 Dec.
+  POSTGRES_UPSTREAM: docker.io/library/postgres@sha256:2c8b5bd9fc09bfde001dd6a6f7cd19294a20be098d555b64c945a1de8a233a49
+  NEON_HTTP_PROXY_UPSTREAM: ghcr.io/timowilhelm/local-neon-http-proxy:main
+  NEON_WSPROXY_UPSTREAM: ghcr.io/neondatabase/wsproxy:latest
+
+jobs:
+  mirror:
+    name: Copy the test images into our namespace
+    runs-on: ubuntu-24.04
+    # Three pulls and three pushes. The Postgres image is the largest at roughly 150 MB.
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      # The workflow's own token: no secret to hold, and the pull quota it buys is this
+      # repository's rather than a pool shared with the internet.
+      - name: Log in to the container registry
+        run: |
+          set -euo pipefail
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login "$REGISTRY" -u "${{ github.actor }}" --password-stdin
+
+      - name: Copy the three test images
+        run: |
+          set -euo pipefail
+          owner="${GITHUB_REPOSITORY_OWNER,,}"
+          copy() {
+            local upstream="$1" target="$2"
+            # A tag that already resolves is left alone. `tests.yml` calls this workflow before every
+            # run that needs a database, and paying for three pulls and three pushes each time would
+            # be minutes of a runner for bytes that are already there. The weekly schedule is what
+            # refreshes the moving tags; this guard is what keeps the common path cheap.
+            if docker manifest inspect "$target" >/dev/null 2>&1; then
+              echo "already mirrored, leaving it: $target"
+              return 0
+            fi
+            echo "copying $upstream -> $target"
+            docker pull "$upstream"
+            docker tag "$upstream" "$target"
+            docker push "$target"
+            # The digest the mirror now serves. Printed so a failing suite can be traced to the
+            # exact bytes it pulled.
+            docker image inspect --format '{{index .RepoDigests 0}}' "$target"
+          }
+          copy "$POSTGRES_UPSTREAM" "$REGISTRY/$owner/books-test-postgres:17"
+          copy "$NEON_HTTP_PROXY_UPSTREAM" "$REGISTRY/$owner/books-test-neon-http-proxy:main"
+          copy "$NEON_WSPROXY_UPSTREAM" "$REGISTRY/$owner/books-test-neon-wsproxy:latest"
+
+      - name: Report the mirror
+        run: |
+          set -euo pipefail
+          owner="${GITHUB_REPOSITORY_OWNER,,}"
+          {
+            echo "## Test image mirror"
+            echo
+            echo "| service | image | upstream |"
+            echo "| --- | --- | --- |"
+            echo "| postgres | \`$REGISTRY/$owner/books-test-postgres:17\` | \`$POSTGRES_UPSTREAM\` |"
+            echo "| neon-proxy | \`$REGISTRY/$owner/books-test-neon-http-proxy:main\` | \`$NEON_HTTP_PROXY_UPSTREAM\` |"
+            echo "| wsproxy | \`$REGISTRY/$owner/books-test-neon-wsproxy:latest\` | \`$NEON_WSPROXY_UPSTREAM\` |"
+          } >> "$GITHUB_STEP_SUMMARY"

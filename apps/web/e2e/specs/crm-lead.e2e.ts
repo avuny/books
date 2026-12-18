@@ -11,7 +11,7 @@ import {
   switchModuleOff,
   uniqueId,
 } from "../support/api.ts"
-import { copy } from "../support/copy.ts"
+import { copy, copyLocale } from "../support/copy.ts"
 
 const t = copy("lead")
 
@@ -206,3 +206,118 @@ test.describe("crm leads (real browser, real API, real database)", () => {
     await expect(memberPage.getByText(lead.contactName)).toBeVisible()
   })
 })
+
+// #1176: a failed submit on the create-lead form shows the validation
+// messages in the variant's language (expected strings come from the lead
+// locale files, so Arabic variants assert the Arabic strings themselves
+// after a real validation failure).
+const VALIDATION_BOOT = { timeout: 30_000 }
+const validationDesktop = { width: 1440, height: 900 }
+const validationMobile = { width: 390, height: 844 }
+
+const validationVariants = [
+  {
+    name: "en-light-desktop",
+    locale: "en",
+    theme: "light",
+    viewport: validationDesktop,
+  },
+  {
+    name: "en-dark-desktop",
+    locale: "en",
+    theme: "dark",
+    viewport: validationDesktop,
+  },
+  {
+    name: "ar-light-desktop",
+    locale: "ar",
+    theme: "light",
+    viewport: validationDesktop,
+  },
+  {
+    name: "ar-dark-desktop",
+    locale: "ar",
+    theme: "dark",
+    viewport: validationDesktop,
+  },
+  {
+    name: "en-light-mobile",
+    locale: "en",
+    theme: "light",
+    viewport: validationMobile,
+  },
+  {
+    name: "en-dark-mobile",
+    locale: "en",
+    theme: "dark",
+    viewport: validationMobile,
+  },
+  {
+    name: "ar-light-mobile",
+    locale: "ar",
+    theme: "light",
+    viewport: validationMobile,
+  },
+  {
+    name: "ar-dark-mobile",
+    locale: "ar",
+    theme: "dark",
+    viewport: validationMobile,
+  },
+] as const
+
+for (const v of validationVariants) {
+  const localeCopy = copyLocale("lead", v.locale)
+
+  test.describe(`crm lead validation, ${v.name}`, () => {
+    test.use({ viewport: v.viewport })
+
+    test.beforeEach(async ({ page }) => {
+      await page.addInitScript(
+        ([locale, theme]) => {
+          localStorage.setItem("i18nextLng", locale!)
+          localStorage.setItem("theme", theme!)
+        },
+        [v.locale, v.theme]
+      )
+    })
+
+    test("create lead with a blank contact name and an invalid email shows the localized validation messages", async ({
+      signedInPage: page,
+      account,
+      request,
+    }, testInfo) => {
+      const org = await createOrganization(request, account)
+
+      await page.goto(`/organization/${org.id}/crm/leads`)
+      await expect(
+        page.getByRole("heading", { name: localeCopy("list.title") })
+      ).toBeVisible(VALIDATION_BOOT)
+      await page
+        .getByRole("button", { name: localeCopy("actions.create") })
+        .click()
+
+      const dialog = page.getByRole("dialog")
+      await expect(dialog).toBeVisible(VALIDATION_BOOT)
+      // Contact name starts blank and the email is invalid, so a failed
+      // submit must surface both localized messages.
+      await dialog
+        .getByLabel(localeCopy("fields.email.label"))
+        .fill("not-an-email")
+      await dialog
+        .getByRole("button", { name: localeCopy("create.submitLabel") })
+        .click()
+
+      await expect(
+        dialog.getByText(localeCopy("validation.contactNameRequired")).first()
+      ).toBeVisible(VALIDATION_BOOT)
+      await expect(
+        dialog.getByText(localeCopy("validation.emailInvalid"))
+      ).toBeVisible(VALIDATION_BOOT)
+      await testInfo.attach(`crm-lead-validation-${v.name}`, {
+        body: await page.screenshot({ animations: "disabled" }),
+        contentType: "image/png",
+      })
+    })
+  })
+}

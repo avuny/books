@@ -285,6 +285,19 @@ export const EXTRA_CAPTURES = {
     screen: "inventory-adjustment-dialog-batch-required",
     combos: ALL_COMBOS,
   },
+  // #1614: the item page's Batches tab and its create dialog. The item detail page had no entry
+  // in this list at all, so #1721 could not be photographed at all - the review recorded approved
+  // with no frames of the screen the PR changed, and avuny refused the waiver for that reason
+  // (17:26 EET watch). The seeded catalog item is batch-tracked and its opening stock already
+  // recorded a batch, so the tab has a real row to show rather than an empty state.
+  itemDetailsBatches: {
+    screen: "item-details-batches",
+    combos: ALL_COMBOS,
+  },
+  itemDetailsBatchesDialog: {
+    screen: "item-details-batches-dialog",
+    combos: ALL_COMBOS,
+  },
   // #1519 (P4): the shared calculator opened on the adjustment's counted-quantity field, and the
   // same field after Apply. The first picture is the affordance and the expression, the second is
   // the value the calculator actually wrote into the form, so a reviewer sees both the control and
@@ -341,15 +354,66 @@ export const EXTRA_CAPTURES = {
   posSaleStep: { screen: "pos-sale-step", combos: ONE_COMBO },
   posSaleAbandoned: { screen: "pos-sale-abandoned", combos: ONE_COMBO },
   posSaleHistory: { screen: "pos-sale-history", combos: ONE_COMBO },
+  // #1646: a charge that fails on insufficient stock. The routes answer with the step code in
+  // `message`; the cashier must read the written message in their language, never the raw enum.
+  // English and Arabic, because the copy itself is the claim.
+  posChargeError: {
+    screen: "pos-charge-error",
+    combos: [
+      { locale: "en", scheme: "light", viewport: "desktop" },
+      { locale: "ar", scheme: "light", viewport: "desktop" },
+    ],
+  },
   // #1589: a sale abandoned by a closed tab can be finished from the history. The row has to show the
   // action while the sale is PROCESSING and be the finished sale afterwards, so both states are photographed.
   posSaleResumeProcessing: { screen: "pos-sale-resume-processing", combos: ONE_COMBO },
   posSaleResumeFinished: { screen: "pos-sale-resume-finished", combos: ONE_COMBO },
+  // #1677: the register had no way to cancel a sale, though the route and the hook existed. The row has to
+  // offer Cancel while the sale is PROCESSING, the press has to ask first, and the sale has to read Cancelled
+  // afterwards with nothing left to press - three states, because the control and its result are different claims.
+  posSaleCancelAction: { screen: "pos-sale-cancel-action", combos: ALL_COMBOS },
+  posSaleCancelConfirm: { screen: "pos-sale-cancel-confirm", combos: ALL_COMBOS },
+  posSaleCancelled: { screen: "pos-sale-cancelled", combos: ALL_COMBOS },
+  // #1711: the App Mode switcher crashed the shell when it was opened, and the defect was invisible until someone
+  // clicked it. Two frames per combination: the menu open with its label and options, and the shell intact after
+  // closing it, so a fix that only moved the failure cannot pass.
+  modeSwitcherOpen: { screen: "mode-switcher-open", combos: ALL_COMBOS },
+  modeSwitcherClosed: { screen: "mode-switcher-closed", combos: ALL_COMBOS },
+  // #622 slice 4: the two workspace states only a saved preference reaches. The member chose
+  // the non-default mode, then opened the canonical URL with no `?mode=` and it restored;
+  // and the saved mode no longer exists, so the configured default shows with the fallback
+  // notice. Both are driven through the switcher UI per combination (the preference is
+  // per device), asserted by label and notice copy before shooting.
+  workspaceSavedModeRestored: {
+    screen: "workspace-saved-mode-restored",
+    combos: ALL_COMBOS,
+  },
+  workspaceStaleModeFallback: {
+    screen: "workspace-stale-mode-fallback",
+    combos: ALL_COMBOS,
+  },
   // #1425 (#1477): the draft leave-request and expense-claim details,
   // seeded DRAFT so the header Submit/Cancel actions are in the picture.
   leaveRequestDetailDraft: {
     screen: "leave-request-detail-draft",
     combos: ALL_COMBOS,
+  },
+  // #1499: the surfaces that printed raw ISO dates - the open Submit
+  // confirm dialog on the draft detail and the My HR leave card.
+  // English and Arabic, because the formatted date itself is the claim.
+  leaveRequestSubmitDialog: {
+    screen: "leave-request-submit-dialog",
+    combos: [
+      { locale: "en", scheme: "light", viewport: "desktop" },
+      { locale: "ar", scheme: "light", viewport: "desktop" },
+    ],
+  },
+  myHrLeaveCard: {
+    screen: "my-hr-leave-card",
+    combos: [
+      { locale: "en", scheme: "light", viewport: "desktop" },
+      { locale: "ar", scheme: "light", viewport: "desktop" },
+    ],
   },
   expenseClaimDetailDraft: {
     screen: "expense-claim-detail-draft",
@@ -384,9 +448,27 @@ export const EXTRA_CAPTURES = {
     screen: "sales-invoice-detail-paid",
     combos: ALL_COMBOS,
   },
+  // #1616: a posted invoice with a posted credit note against it - the
+  // detail must show the credited amount so total/paid/credited/
+  // outstanding reconcile on the screen.
+  salesInvoiceDetailCredited: {
+    screen: "sales-invoice-detail-credited",
+    combos: ALL_COMBOS,
+  },
+  // #1644: the sales-invoices list with seeded posted invoices - search,
+  // pagination footer and footer total visible, at parity with sales orders.
+  salesInvoicesListParity: {
+    screen: "sales-invoices-list-parity",
+    combos: ALL_COMBOS,
+  },
   dashboardOwner: { screen: "dashboard-owner", combos: DESKTOP_COMBOS },
   dashboardViewer: { screen: "dashboard-viewer", combos: DESKTOP_COMBOS },
   modulesBlocked: { screen: "modules-blocked", combos: ONE_COMBO },
+  // #1704: the two settings screens as a read-only Viewer, which is the state #1630 fixed. The
+  // harness signs in as the organization owner everywhere else, so without these the artifact can
+  // only show the writer's view of a screen whose bug was the Viewer's.
+  modulesViewer: { screen: "modules-viewer", combos: DESKTOP_COMBOS },
+  featuresViewer: { screen: "features-viewer", combos: DESKTOP_COMBOS },
   // #1435: the same screen on an organization with nothing assigned, so the message a tenant reads
   // when no application reaches it is a picture rather than a description.
   applicationNotAssigned: {
@@ -396,6 +478,17 @@ export const EXTRA_CAPTURES = {
   moduleLockedDeepLink: {
     screen: "module-locked-deep-link",
     combos: ONE_COMBO,
+  },
+  // #1743: the rates panel on a signed-off ACTIVE code, with the save asking first and naming what
+  // it revokes. The panel's stated rule and its confirmation are the change; a picture of the tax
+  // page alone would show neither, which is why this is an interaction capture and not a screen.
+  taxRateSignOffWarning: {
+    screen: "tax-rate-signoff-warning",
+    combos: ALL_COMBOS,
+  },
+  taxRateSignOffRule: {
+    screen: "tax-rate-signoff-rule",
+    combos: ALL_COMBOS,
   },
 } as const
 

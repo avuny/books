@@ -98,6 +98,12 @@ const formalReview = (over = {}) => ({
  * would then mean green against a suite that no longer exists.
  */
 const REQUIRED = requiredChecks().required
+
+// The e2e shard count is read out of the workflows rather than typed here. It moved from six to ten
+// in #1605 and every fixture that spelled "(n/6)" broke with it, which is the same drift
+// `gate-required-checks.mjs --check` exists to catch.
+const E2E_SHARDS = REQUIRED.filter((check) => check.name.startsWith("Web e2e tests (")).length
+const e2eCheck = (n) => `Web e2e tests (${n}/${E2E_SHARDS})`
 const ACTIONS_APP = { id: 15368, slug: "github-actions" }
 const greenChecks = REQUIRED.map((check) => ({
   name: check.name,
@@ -340,6 +346,49 @@ test("an agent-name comment that is not a review does not count (#1288)", async 
   assert.match(out.text, /No review record on head/)
 })
 
+test("a quoted record template asking for a review is not itself a record (#1461)", async () => {
+  const ask = record({
+    user: { login: "avuny-agent-008[bot]" },
+    body:
+      "The read is there but the approval line is missing. Post it in this shape:\n\n" +
+      "```\n" +
+      `**Bot-003 review, #999 at head \`${SHORT}\`.**\n\nReview: approved\n` +
+      "```",
+  })
+  const out = await run(pull(), { comments: [ask] })
+  assert.equal(out.conclusion, "failure")
+  assert.match(out.text, /No review record on head/)
+})
+
+test("a record quoted with > lines is not a record (#1461)", async () => {
+  const quoted = record({
+    body: `> **Bot-003 review, #999 at head \`${SHORT}\`.**\n>\n> Review: approved`,
+  })
+  const out = await run(pull(), { comments: [quoted] })
+  assert.equal(out.conclusion, "failure")
+  assert.match(out.text, /No review record on head/)
+})
+
+test("the short sha elsewhere in the body does not make a header a record for this head (#1461)", async () => {
+  const elsewhere = record({
+    body: `**Bot-003 review, #999.**\n\nHead \`${SHORT}\` looked fine in the summary I was sent.\n\nReview: approved`,
+  })
+  const out = await run(pull(), { comments: [elsewhere] })
+  assert.equal(out.conclusion, "failure")
+  assert.match(out.text, /No review record on head/)
+})
+
+test("a real record still counts when it quotes the template below it (#1461)", async () => {
+  const real = record({
+    body:
+      `**Bot-003 review, #999 at head \`${SHORT}\`.**\n\nReview: approved\n\n` +
+      "For the next head, the shape is:\n\n```\n- [ ] an ask in the example, not on this record\n```",
+  })
+  const out = await run(pull(), { comments: [real] })
+  assert.equal(out.conclusion, "success")
+  assert.match(out.text, /reviewed by avuny-agent-003\[bot\]/)
+})
+
 test("a pull request based on a feature branch that closes an issue fails", async () => {
   const out = await run(pull({ base: { ref: "feature/x" }, body: "Closes #123" }), { comments: [record()] })
   assert.equal(out.conclusion, "failure")
@@ -349,11 +398,11 @@ test("a pull request based on a feature branch that closes an issue fails", asyn
 test("a head missing a required check fails, and the message names it", async () => {
   const out = await run(pull(), {
     comments: [record()],
-    checkRuns: withCheck("Web e2e tests (3/6)", null),
+    checkRuns: withCheck(e2eCheck(3), null),
   })
   assert.equal(out.conclusion, "failure")
   assert.match(out.text, /The suite is not complete on head/)
-  assert.match(out.text, /Web e2e tests \(3\/6\) - no run on this head/)
+  assert.ok(out.text.includes(`${e2eCheck(3)} - no run on this head`), out.text)
 })
 
 test("a job whose only run was cancelled fails, and says so rather than calling it absent", async () => {
@@ -370,7 +419,7 @@ test("a success followed by a cancelled re-run keeps its success", async () => {
     comments: [record()],
     checkRuns: [
       ...greenChecks,
-      { name: "Web e2e tests (1/6)", status: "completed", conclusion: "cancelled", app: ACTIONS_APP, started_at: "2026-12-11T10:00:00Z" },
+      { name: e2eCheck(1), status: "completed", conclusion: "cancelled", app: ACTIONS_APP, started_at: "2026-12-11T10:00:00Z" },
     ],
   })
   assert.equal(out.conclusion, "success", "a cancellation must not void an earlier success on the same sha")
@@ -414,13 +463,13 @@ test("a code head may not skip the tier-gated jobs", async () => {
   const kept = greenChecks.filter((check) => !REQUIRED.some((r) => r.tierGated && r.name === check.name))
   const out = await run(pull(), { comments: [record()], checkRuns: [...kept, ...skipped] })
   assert.equal(out.conclusion, "failure")
-  assert.match(out.text, /Web e2e tests \(1\/6\) - skipped/)
+  assert.ok(out.text.includes(`${e2eCheck(1)} - skipped`), out.text)
 })
 
 test("queued jobs are told to wait, and missing or cancelled ones are told to dispatch", async () => {
   const waiting = await run(pull(), {
     comments: [record()],
-    checkRuns: withCheck("Web e2e tests (2/6)", { status: "in_progress", conclusion: null }),
+    checkRuns: withCheck(e2eCheck(2), { status: "in_progress", conclusion: null }),
   })
   assert.equal(waiting.conclusion, "failure")
   assert.match(waiting.text, /wait for the run to finish and re-run the gate/)
@@ -428,7 +477,7 @@ test("queued jobs are told to wait, and missing or cancelled ones are told to di
 
   const broken = await run(pull(), {
     comments: [record()],
-    checkRuns: withCheck("Web e2e tests (2/6)", null),
+    checkRuns: withCheck(e2eCheck(2), null),
   })
   assert.equal(broken.conclusion, "failure")
   assert.match(broken.text, /Dispatch the workflow again/)
@@ -442,6 +491,8 @@ test("a docs-tier head satisfies the matrix names with the skipped template runs
     { name: "Change tier", status: "completed", conclusion: "success", app: ACTIONS_APP, output: { summary: "tier: docs" } },
     { name: "Unit tests", status: "completed", conclusion: "success", app: ACTIONS_APP },
     { name: "Typecheck & build", status: "completed", conclusion: "success", app: ACTIONS_APP },
+    // Not tier-gated: the test images are mirrored before anything else runs, on every head (#1751).
+    { name: "Mirror the test images", status: "completed", conclusion: "success", app: ACTIONS_APP },
     ...REQUIRED.filter((check) => check.tierGated).map((check) => ({
       name: check.template,
       status: "completed",
@@ -468,6 +519,37 @@ test("the template runs do not excuse a full tier", async () => {
   ]
   const out = await run(pull(), { comments: [record()], checkRuns: fullTier })
   assert.equal(out.conclusion, "failure", "skipped matrix jobs are only acceptable on a docs tier")
+})
+
+test("a draft tier does not excuse skipped jobs on a ready head", async () => {
+  // #1605: a draft runs the affected tier and publishes `tier: draft`. If the gate evaluates
+  // in the window after undrafting but before the ready run's Change tier check lands, that
+  // draft tier is the newest one on the head. It must read as not-docs, or a code head would
+  // pass on the jobs its draft run skipped.
+  const draftTier = [
+    { name: "Change tier", status: "completed", conclusion: "success", app: ACTIONS_APP, output: { summary: "tier: draft\nintegration: subset\nbrowser suite: off" } },
+    { name: "Unit tests", status: "completed", conclusion: "success", app: ACTIONS_APP },
+    { name: "Typecheck & build", status: "completed", conclusion: "success", app: ACTIONS_APP },
+    ...REQUIRED.filter((check) => check.tierGated).map((check) => ({
+      name: check.template,
+      status: "completed",
+      conclusion: "skipped",
+      app: ACTIONS_APP,
+    })),
+  ]
+  const out = await run(pull(), { comments: [record()], checkRuns: draftTier })
+  assert.equal(out.conclusion, "failure", "a draft tier is iteration evidence, not merge evidence")
+  assert.match(out.published.at(-1).output.text, /docs tier: no \(from the Change tier job\)/)
+})
+
+test("only a comment carrying a review-record header wakes the gate", () => {
+  // #1605: the job condition is the filter, so it is asserted on the workflow text. A fleet
+  // status comment must not start an evaluation; a record header in either house shape must.
+  const yaml = fs.readFileSync(WORKFLOW, "utf8")
+  assert.match(yaml, /contains\(github\.event\.comment\.body, '\*\*Bot-'\)/)
+  assert.match(yaml, /contains\(github\.event\.comment\.body, '\*\*avuny-agent-'\)/)
+  assert.match(yaml, /contains\(github\.event\.comment\.body, 'review'\)/)
+  assert.match(yaml, /github\.event\.label\.name == 'identity-exception'/)
 })
 
 test("a check published by another app does not satisfy the gate, even with the right name", async () => {
@@ -711,4 +793,30 @@ test("the gate job's name names the pull request, so a row cannot read as a verd
     "the name must not be conditional on the event: a pull_request evaluation of a mid-flight head " +
       "lands on dev just the same, and a dispatch-only fix misses it (#1413)"
   )
+})
+
+// The policy ref is the pull request's BASE branch on every event, and it is resolved rather than
+// guessed from `github.ref_name` (#1664). A comment or review event carries no pull request payload,
+// and `github.ref_name` there is the default branch - which on 2026-12-17 was `main` at v0.8.0 with
+// six e2e shards while `dev` ran ten. Every comment-triggered evaluation then demanded
+// `Web e2e tests (1/6)`..`(6/6)` from heads that could only produce `(1/10)`..`(10/10)`, and no head
+// cut from `dev` could pass one (#1574, #1573, #1528). The ref is checked out from a resolved step so
+// that the default branch can never stand in for a base branch again.
+test("the policy ref is the pull request's base branch, never the default branch", () => {
+  const yaml = fs.readFileSync(WORKFLOW, "utf8")
+
+  assert.match(
+    yaml,
+    /- uses: actions\/checkout@v4\n\s+with:\n\s+ref: \$\{\{ steps\.policy\.outputs\.ref \}\}/,
+    "checkout must be pinned to the resolved policy ref",
+  )
+  assert.doesNotMatch(
+    yaml,
+    /ref: \$\{\{ github\.event\.pull_request\.base\.ref \|\| github\.ref_name \}\}/,
+    "the default branch must not stand in for the pull request's base branch",
+  )
+  // The resolver takes the base from the payload where the event carries one...
+  assert.match(yaml, /BASE: \$\{\{ github\.event\.pull_request\.base\.ref \}\}/)
+  // ...and asks the API where it does not, which is the comment and review paths.
+  assert.match(yaml, /gh api "repos\/\$\{\{ github\.repository \}\}\/pulls\/\$\{PR\}" --jq \.base\.ref/)
 })

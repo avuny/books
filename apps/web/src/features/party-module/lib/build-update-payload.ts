@@ -102,9 +102,15 @@ export function buildPartyUpdatePayload(
     hasChanges = true
   }
 
-  // salutation (only for PERSON, null for ORGANIZATION)
+  // salutation (only for PERSON, null for ORGANIZATION). The select
+  // control represents "unset" as "", which is not a salutation enum
+  // value: sending it made every edit of a salutation-less vendor fail
+  // validation with a generic refusal (#1650). Normalize like the
+  // other optional scalars.
   if (initial.partyType === "PERSON") {
-    const currentSalutation = current.salutation ?? null
+    // Keep the enum type: "" (unset) is falsy, every salutation value
+    // is truthy, so this normalizes without widening to string.
+    const currentSalutation = current.salutation ? current.salutation : null
     if (currentSalutation !== (initial.salutation ?? null)) {
       patch.salutation = currentSalutation
       hasChanges = true

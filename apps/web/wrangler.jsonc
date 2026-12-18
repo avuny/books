@@ -1,9 +1,18 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "avuny-books-web",
+  // The Worker that keeps the browser on this origin (#1591): `/api/*` is forwarded to the API
+  // Worker over the service binding below, everything else is the built app.
+  "main": "./src/worker.ts",
   "compatibility_date": "2026-10-15",
   "assets": {
     "directory": "./dist",
     "not_found_handling": "single-page-application",
+    // Only the API path wakes the Worker first; a page request still goes straight to the assets
+    // cache rather than through a script it does not need.
+    "run_worker_first": ["/api/*"],
   },
+  // The API Worker's own name, read from apps/server/wrangler.jsonc rather than copied from a
+  // document. A binding to a Worker that does not exist fails the deploy, so this must stay exact.
+  "services": [{ "binding": "API", "service": "hono-worker-api" }],
 }

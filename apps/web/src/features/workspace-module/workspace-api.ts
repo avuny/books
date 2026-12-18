@@ -1,5 +1,5 @@
 // The only file in this feature that knows the generated client (@/api).
-import { useGetMyWorkspace } from "@/api"
+import { useGetMe, useGetMyWorkspace } from "@/api"
 import { ModeWorkspaceResponseSchema } from "@avuny/contracts/navigation"
 
 /**
@@ -18,9 +18,16 @@ export const normalizeModeWorkspace = (data: unknown) =>
  * says in `fallbackApplied` when it replaced the one asked for. Nothing here caches beyond the
  * moment, because the answer is per member and per permission.
  */
-export function useModeWorkspace(orgId: string, mode?: string) {
+export function useModeWorkspace(
+  orgId: string,
+  mode?: string,
+  options?: { enabled?: boolean }
+) {
   return useGetMyWorkspace(orgId, mode ? { mode } : undefined, {
     query: {
+      // Held back until the saved-mode preference resolves (#622 slice 4), so the shell
+      // never fetches the server default first and then re-fetches the member's mode.
+      enabled: options?.enabled ?? true,
       staleTime: 0,
       refetchOnWindowFocus: true,
       retry: (count, error) => {
@@ -30,4 +37,19 @@ export function useModeWorkspace(orgId: string, mode?: string) {
       select: (response) => normalizeModeWorkspace(response.data),
     },
   })
+}
+
+/**
+ * Who the saved-mode preference belongs to (#622 slice 4). The preference is keyed by
+ * member id, so until this settles the shell must not read or write it — an unkeyed
+ * preference would leak across members on a shared device. An error is not fatal: the
+ * shell proceeds with no preference and the server default answers.
+ */
+export function useModePreferenceMember() {
+  const me = useGetMe()
+  return {
+    memberId: me.data?.data?.id as string | undefined,
+    isPending: me.isPending,
+    isError: me.isError,
+  }
 }

@@ -15,6 +15,7 @@ import {
   useDecideLeaveRequestMutation,
 } from "../leave-api.js"
 import type { LeaveRequestDto } from "../types.js"
+import { leaveValidationCopy } from "./leave-form-validation.js"
 import { RejectLeaveRequestForm } from "./reject-leave-request-form.js"
 import type { RejectLeaveRequestFormCopy } from "./reject-leave-request-form-types.js"
 
@@ -39,10 +40,11 @@ export function RejectLeaveRequestDialog({
   const decideMutation = useDecideLeaveRequestMutation(orgId)
 
   const copy: RejectLeaveRequestFormCopy = {
+    validation: leaveValidationCopy(t),
     title: t("reject.title"),
     description: t("reject.description").replace(
       "{name}",
-      `${request.startDate} – ${request.endDate}`,
+      `${request.startDate} – ${request.endDate}`
     ),
     reason: {
       label: t("fields.reason.label"),

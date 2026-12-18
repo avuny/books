@@ -61,6 +61,7 @@ export const createPosSaleRoute = ({
       409: jsonError("Conflict", [
         Code.POS_SALE_IDEMPOTENCY_CONFLICT,
         Code.POS_SALE_IN_PROGRESS,
+        Code.POS_SALE_ALREADY_CANCELLED,
       ]),
       422: jsonError("The sale could not be made and was reversed", [
         Code.POS_SALE_COMPENSATED,
@@ -101,6 +102,16 @@ export const createPosSaleRoute = ({
           body(
             Code.POS_SALE_IN_PROGRESS,
             "This sale is still being processed",
+            out.sale
+          ),
+          409
+        ) as never
+      case "CANCELLED":
+        // The same key resolves to a sale a cashier cancelled. Its documents are reversed, so nothing is posted.
+        return c.json(
+          body(
+            Code.POS_SALE_ALREADY_CANCELLED,
+            "This sale was cancelled, so it cannot be continued. Start a new sale.",
             out.sale
           ),
           409

@@ -41,6 +41,8 @@ export type ExpenseLoanDetailsViewCopy = {
   getInstallmentStatusLabel: (status: ExpenseLoanInstallmentStatus) => string
   formatDate: (iso: string) => string
   formatMoney: (amountMinor: string, currency: string) => string
+  /** Decided-by text; never the raw user id (#1632). */
+  formatApprover: (decidedBy: string | null) => string
 }
 
 export interface ExpenseLoanDetailsViewProps {
@@ -242,7 +244,7 @@ export function ExpenseLoanDetailsView({
               </dd>
             </Field>
             <Field label={copy.decidedByLabel}>
-              <TextValue value={loan.decidedBy} />
+              <TextValue value={copy.formatApprover(loan.decidedBy)} />
             </Field>
             <Field label={copy.decidedAtLabel}>
               <TextValue value={decidedAt} />
