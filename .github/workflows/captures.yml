@@ -305,9 +305,21 @@ jobs:
           fi
 
       - name: Run the publish journey (#1147)
-        run: pnpm --filter @avuny/platform-web exec playwright test -c playwright.journey.config.ts
+        # The cross-app journey needs the customer app started beside the admin, so it runs in its
+        # own step below; this one keeps the environment the single-app journeys were written for.
+        run: pnpm --filter @avuny/platform-web exec playwright test -c playwright.journey.config.ts --grep-invert @tenant
         env:
           JOURNEY_OUT_DIR: journeys/after
+
+      # #1092's onboarding story is the one journey that crosses the two apps: the admin saves the
+      # defaults, then the customer app's sign-up creates the organization that consumes them. Its
+      # own step, with JOURNEY_TENANT=1, so the platform-only journeys above are untouched.
+      - name: Run the SaaS onboarding journey (#1092)
+        if: always()
+        run: pnpm --filter @avuny/platform-web exec playwright test -c playwright.journey.config.ts --grep @tenant
+        env:
+          JOURNEY_OUT_DIR: journeys/after
+          JOURNEY_TENANT: "1"
 
       # #1092 criterion 6 is the one acceptance criterion with nothing to show on a screen: the
       # story names it as its own exception and asks for a read of the rows instead. The journey has

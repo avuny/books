@@ -94,7 +94,10 @@ const waitForOtp = async (identifier: string, timeoutMs = 20_000) => {
     const hit = text
       .split("\n")
       .filter(Boolean)
-      .map((line) => JSON.parse(line) as { kind: string; to: string; code?: string })
+      .map(
+        (line) =>
+          JSON.parse(line) as { kind: string; to: string; code?: string }
+      )
       .filter((m) => m.kind === "otp" && m.to.toLowerCase() === to)
       .at(-1)?.code
     if (hit) return hit
@@ -120,7 +123,9 @@ const createOrganizationThroughTheApp = async (
   await page.getByRole("button").first().click()
 
   const otp = await waitForOtp(email)
-  const code = page.locator('input[name="code"], input[inputmode="numeric"]').first()
+  const code = page
+    .locator('input[name="code"], input[inputmode="numeric"]')
+    .first()
   await code.waitFor({ state: "visible", timeout: 30_000 })
   await code.fill(otp)
   await page.waitForURL((url) => !url.pathname.includes("verify"), {
@@ -134,15 +139,20 @@ const createOrganizationThroughTheApp = async (
 
   await page.waitForURL(/\/organization\/[0-9a-f-]{36}/, { timeout: 60_000 })
   const orgId = /\/organization\/([0-9a-f-]{36})/.exec(page.url())?.[1]
-  if (!orgId) throw new Error(`sign-up did not land on an organization: ${page.url()}`)
+  if (!orgId)
+    throw new Error(`sign-up did not land on an organization: ${page.url()}`)
   return { orgId, email }
 }
 
 /** The subscription the platform reports for an organization, read off its own endpoint. */
 const subscriptionOf = async (page: Page, orgId: string) => {
-  const res = await page.request.get(`${API_URL}/api/platform-organizations/${orgId}`)
+  const res = await page.request.get(
+    `${API_URL}/api/platform-organizations/${orgId}`
+  )
   if (!res.ok())
-    throw new Error(`organization ${orgId}: ${res.status()} ${await res.text()}`)
+    throw new Error(
+      `organization ${orgId}: ${res.status()} ${await res.text()}`
+    )
   const body = (await res.json()) as {
     data?: {
       subscription?: {
@@ -153,7 +163,8 @@ const subscriptionOf = async (page: Page, orgId: string) => {
     }
   }
   const subscription = body.data?.subscription
-  if (!subscription) throw new Error(`organization ${orgId} came back with no subscription`)
+  if (!subscription)
+    throw new Error(`organization ${orgId} came back with no subscription`)
   return subscription
 }
 
@@ -175,12 +186,14 @@ const setDefaults = async (
   await page.getByRole("button", { name: COPY.save, exact: true }).click()
   // The save replaces the whole document, so waiting for the button to leave its pending state is
   // the only honest "it landed" signal the screen gives before a reload.
-  await expect(page.getByRole("button", { name: COPY.save, exact: true })).toBeEnabled({
+  await expect(
+    page.getByRole("button", { name: COPY.save, exact: true })
+  ).toBeEnabled({
     timeout: STEP_TIMEOUT_MS,
   })
 }
 
-test("an admin sets the defaults and the next organizations land on them", async ({
+test("an admin sets the defaults and the next organizations land on them (@tenant)", async ({
   page,
 }) => {
   await mkdir(OUT, { recursive: true })

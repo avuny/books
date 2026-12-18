@@ -33,6 +33,13 @@ process.env.PLATFORM_WEB_URL = WEB_URL
 process.env.TENANT_WEB_URL = TENANT_WEB_URL
 process.env.OUTBOX_FILE = OUTBOX_FILE
 
+/**
+ * The customer app is opt-in: only the journeys that cross the two surfaces need it, and starting
+ * two more servers for the journeys that do not would change the environment they run in for no
+ * gain. The capture job sets `JOURNEY_TENANT=1` for the onboarding journey alone.
+ */
+const TENANT_ENABLED = process.env.JOURNEY_TENANT === "1"
+
 export default defineConfig({
   testDir: "./e2e/journeys",
   testMatch: "**/*.journey.ts",
@@ -78,34 +85,38 @@ export default defineConfig({
       stderr: "pipe",
       env: { VITE_PLATFORM_API_URL: API_URL },
     },
-    {
-      // The customer app's server. Deliberately without `test:db:reset`: a reset between the
-      // admin's save and the customer's sign-up would wipe the setting the journey just wrote.
-      command: `pnpm --filter @avuny/books-server test:e2e-server`,
-      cwd: resolve(process.cwd(), "../.."),
-      url: `${TENANT_API_URL}/api/health`,
-      timeout: 300_000,
-      reuseExistingServer: false,
-      stdout: "pipe",
-      stderr: "pipe",
-      env: {
-        PORT: String(TENANT_API_PORT),
-        API_MODULE_GATE: "off",
-        CORS_ORIGINS: TENANT_WEB_URL,
-        MESSAGE_OUTBOX_FILE: OUTBOX_FILE,
-        OTP_MAX_SENDS_PER_IP_PER_HOUR: "10000",
-        SIGNIN_MAX_FAILURES_PER_IP: "10000",
-      },
-    },
-    {
-      command: `pnpm --filter @avuny/books-web exec vite --port ${TENANT_WEB_PORT} --strictPort`,
-      cwd: resolve(process.cwd(), "../.."),
-      url: TENANT_WEB_URL,
-      timeout: 120_000,
-      reuseExistingServer: false,
-      stdout: "pipe",
-      stderr: "pipe",
-      env: { VITE_API_URL: TENANT_API_URL },
-    },
+    ...(TENANT_ENABLED
+      ? [
+          {
+            // The customer app's server. Deliberately without `test:db:reset`: a reset between the
+            // admin's save and the customer's sign-up would wipe the setting the journey just wrote.
+            command: `pnpm --filter @avuny/books-server test:e2e-server`,
+            cwd: resolve(process.cwd(), "../.."),
+            url: `${TENANT_API_URL}/api/health`,
+            timeout: 300_000,
+            reuseExistingServer: false,
+            stdout: "pipe",
+            stderr: "pipe",
+            env: {
+              PORT: String(TENANT_API_PORT),
+              API_MODULE_GATE: "off",
+              CORS_ORIGINS: TENANT_WEB_URL,
+              MESSAGE_OUTBOX_FILE: OUTBOX_FILE,
+              OTP_MAX_SENDS_PER_IP_PER_HOUR: "10000",
+              SIGNIN_MAX_FAILURES_PER_IP: "10000",
+            },
+          },
+          {
+            command: `pnpm --filter @avuny/books-web exec vite --port ${TENANT_WEB_PORT} --strictPort`,
+            cwd: resolve(process.cwd(), "../.."),
+            url: TENANT_WEB_URL,
+            timeout: 120_000,
+            reuseExistingServer: false,
+            stdout: "pipe",
+            stderr: "pipe",
+            env: { VITE_API_URL: TENANT_API_URL },
+          },
+        ]
+      : []),
   ],
 })
