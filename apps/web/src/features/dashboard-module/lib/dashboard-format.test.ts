@@ -17,6 +17,15 @@ describe("dashboard exact display values", () => {
     expect(ar).toContain("123.45")
     expect(ar).not.toMatch(/[٠-٩]/)
   })
+  it("renders the bare symbol in Arabic, not the Latin disambiguator", () => {
+    const ar = formatDashboardMoney("42000", "USD", "ar")
+    expect(ar).toContain("420.00")
+    expect(ar).toContain("$")
+    expect(ar).not.toContain("US$")
+    expect(formatDashboardMoney("42000", "GBP", "ar")).not.toContain("UK£")
+    // Arabic-script symbols are Intl's and stay untouched.
+    expect(formatDashboardMoney("42000", "EGP", "ar")).toContain("ج.م.")
+  })
   it("shows no invented percentage for a zero base", () => {
     expect(formatDashboardChange(null)).toBeNull()
     expect(formatDashboardChange("-401")).toBe("-4.01%")

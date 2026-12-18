@@ -24,6 +24,15 @@ describe("formatMinorAmount", () => {
     expect(formatMinorAmount("0", "USD", "en-US")).toBe("$0.00")
   })
 
+  it("renders the bare symbol in Arabic, not the Latin disambiguator", () => {
+    const ar = formatMinorAmount("42000", "USD", "ar")
+    expect(ar).toContain("$")
+    expect(ar).not.toContain("US$")
+    expect(formatMinorAmount("42000", "GBP", "ar")).not.toContain("UK£")
+    // Arabic-script symbols are Intl's and stay untouched.
+    expect(formatMinorAmount("42000", "EGP", "ar")).toContain("ج.م.")
+  })
+
   it("falls back to decimal plus code for an unknown currency", () => {
     expect(formatMinorAmount("42000", "ZZZ", "en-US")).toContain("420.00")
   })

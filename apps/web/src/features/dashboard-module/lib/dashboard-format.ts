@@ -1,4 +1,28 @@
 /** Exact minor-unit formatting. Never coerce money to Number, even above MAX_SAFE_INTEGER. */
+/**
+ * Intl disambiguates some symbols in Arabic (`US$`, `UK£`) where English
+ * renders the bare symbol (`$`, `£`), and the Latin prefix reads reversed
+ * in an RTL paragraph (#1521). `currencyDisplay: "narrowSymbol"` does not
+ * change that output and would regress Arabic EGP (`ج.م.` -> `E£`), so:
+ * when the English symbol is a single bare symbol, use it in every locale;
+ * otherwise keep Intl's locale symbol (Arabic-script symbols included).
+ */
+function currencySymbol(currency: string, localeSymbol: string): string {
+  try {
+    const english = new Intl.NumberFormat("en", {
+      style: "currency",
+      currency,
+    })
+      .formatToParts(0)
+      .find((part) => part.type === "currency")?.value
+    return english && /^[^A-Za-z0-9\s]$/.test(english)
+      ? english
+      : localeSymbol
+  } catch {
+    return localeSymbol
+  }
+}
+
 export function formatDashboardMoney(
   value: string,
   currency: string,
@@ -20,6 +44,8 @@ export function formatDashboardMoney(
   return formatter
     .formatToParts(signed)
     .map((part) => {
+      if (part.type === "currency")
+        return currencySymbol(currency, part.value)
       if (part.type === "fraction") return fraction
       if (part.type === "integer" && major === 0n) return "0"
       return part.value
