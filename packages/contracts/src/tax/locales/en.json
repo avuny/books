@@ -116,7 +116,11 @@
     "rateRevokeConfirmOnly": "Saving this rate clears the sign-off on {code}. The code keeps its status but is no longer signed off.",
     "saveRateAndRevoke": "Save rate and clear sign-off",
     "rateRevokedDraft": "Rate saved. {code} is back to Draft and cannot be used on a new document until it is signed off and activated again.",
-    "rateRevokedOnly": "Rate saved. The sign-off on {code} has been cleared."
+    "rateRevokedOnly": "Rate saved. The sign-off on {code} has been cleared.",
+    "rateNotWhole": "Enter a whole number of basis points, for example 1500 for 15%.",
+    "rateNegative": "A rate cannot be negative.",
+    "rateAboveCeiling": "A rate cannot be more than 10000 basis points (100%).",
+    "rateNeedsDate": "Choose the date this rate takes effect."
   },
   "groups": {
     "title": "Tax groups",

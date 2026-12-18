@@ -99,9 +99,17 @@ function RatesPanel({ orgId, code }: { orgId: string; code: TaxCode }) {
     // Validate before asking. The other order opens the revoke question for an entry that could
     // never be saved, which teaches a person to dismiss the one warning that matters (bot-002 on
     // this PR, 17 Dec).
-    if (!Number.isInteger(rateBps) || rateBps < 0 || rateBps > 10000 || !draft.effectiveFrom) {
-      return setError(t("errors.TAX_CALC_INVALID_RATE"))
+    //
+    // Each failure says what is actually wrong (#1768). One shared message named a constraint the
+    // value had not broken: 20000 basis points was refused as "must be a non-negative number",
+    // which tells someone who typed 20000 instead of 2000 nothing about the ceiling they hit.
+    // `Number("")` is 0, so the empty field is its own case rather than reading as a valid zero.
+    if (draft.rateBps.trim() === "" || !Number.isInteger(rateBps)) {
+      return setError(t("codes.rateNotWhole"))
     }
+    if (rateBps < 0) return setError(t("codes.rateNegative"))
+    if (rateBps > 10000) return setError(t("codes.rateAboveCeiling"))
+    if (!draft.effectiveFrom) return setError(t("codes.rateNeedsDate"))
     // The first press opens the confirmation and writes nothing: a person reads what the save
     // revokes before it is revoked.
     if (signedOff && !confirmingRevoke) return setConfirmingRevoke(true)
