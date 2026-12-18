@@ -561,11 +561,45 @@ export const RunLeaveAccrualSchema = z.object({
 })
 export type RunLeaveAccrualInput = z.infer<typeof RunLeaveAccrualSchema>
 
+/**
+ * Why the accrual run produced no row for an employee (#1571).
+ *
+ * v1 has no monthly accrual rate in the contracts or DB surface, so a
+ * matched employee is reported as `NO_ACCRUAL_RATE_CONFIGURED` instead of
+ * being folded into a bare `skipped` count that says nothing about why.
+ */
+export const RunLeaveAccrualReasonSchema = z.enum([
+  "NO_ACCRUAL_RATE_CONFIGURED",
+  "ALREADY_ACCRUED",
+  "NO_MATCHING_POLICY",
+  "POLICY_SCOPE_UNSUPPORTED",
+  "EMPLOYEE_NOT_FOUND",
+])
+export type RunLeaveAccrualReason = z.infer<
+  typeof RunLeaveAccrualReasonSchema
+>
+
 export const RunLeaveAccrualResponseSchema = z.object({
   period: z.string(),
+  /** Employees this run considered. */
   processed: z.number().int(),
+  /** Accrual rows created. Always 0 in v1: no rate source exists yet. */
   created: z.number().int(),
+  /**
+   * Employees that produced no accrual row. Counted per employee, never
+   * per policy, so it can never exceed `processed`.
+   */
   skipped: z.number().int(),
+  /**
+   * Per-employee tally of why no row was created, largest count first. An
+   * empty array means every considered employee accrued.
+   */
+  reasons: z.array(
+    z.object({
+      reason: RunLeaveAccrualReasonSchema,
+      count: z.number().int(),
+    })
+  ),
 })
 export type RunLeaveAccrualResponse = z.infer<
   typeof RunLeaveAccrualResponseSchema
