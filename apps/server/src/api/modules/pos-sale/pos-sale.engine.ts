@@ -85,16 +85,25 @@ export interface PosSaleStore {
   markCancelled(orgId: string, id: string, token: string): Promise<boolean>
 }
 
+/**
+ * What a step port is told about this attempt (#1689).
+ *
+ * `probe` says whether a document with the step's derived id could already exist, so the port knows whether the
+ * read it does before creating is worth making. It is false only when nothing can be there: this request inserted
+ * the sale row and is attempting its first step, so no earlier attempt can have written that document.
+ */
+export type StepPortOptions = { probe?: boolean }
+
 export interface PosSalePorts {
   /**
    * Each step creates its document with the id it is given, and adopts the document when one already exists
    * with that id (#1549 review). That is what makes a step safe to repeat after an invocation died between
    * the document's commit and the recording of its id.
    */
-  createOrder(sale: PosSaleRecord, documentId: string): Promise<StepOutcome>
-  createDelivery(sale: PosSaleRecord, documentId: string): Promise<StepOutcome>
-  createInvoice(sale: PosSaleRecord, documentId: string): Promise<StepOutcome>
-  recordPayment(sale: PosSaleRecord, documentId: string): Promise<StepOutcome>
+  createOrder(sale: PosSaleRecord, documentId: string, opts?: StepPortOptions): Promise<StepOutcome>
+  createDelivery(sale: PosSaleRecord, documentId: string, opts?: StepPortOptions): Promise<StepOutcome>
+  createInvoice(sale: PosSaleRecord, documentId: string, opts?: StepPortOptions): Promise<StepOutcome>
+  recordPayment(sale: PosSaleRecord, documentId: string, opts?: StepPortOptions): Promise<StepOutcome>
   /**
    * Reverse every posted document of the sale, newest first. Must itself be safe to repeat.
    * A failed reversal is reported, never swallowed: the sale is only COMPENSATED when this succeeds.
@@ -148,7 +157,7 @@ export function createPosSaleEngine(store: PosSaleStore, ports: PosSalePorts) {
       requestHash: string,
       maxSteps: number = STEPS.length
     ): Promise<PosSaleRunResult> {
-      const { sale: found } = await store.insert(orgId, key, requestHash)
+      const { sale: found, created } = await store.insert(orgId, key, requestHash)
       if (found.requestHash !== requestHash) return { kind: "CONFLICT", sale: found }
       if (found.status === "COMPLETED") return { kind: "COMPLETED", sale: found }
       if (found.status === "COMPENSATED") {
@@ -174,13 +183,18 @@ export function createPosSaleEngine(store: PosSaleStore, ports: PosSalePorts) {
           return { kind: "PROGRESS", sale: { ...sale, status: "PROCESSING" } }
         }
         ran += 1
+        // The probe exists for a resume (#1689): a document with this id may be there from an attempt whose
+        // recording was lost. On a sale this request just inserted there is nothing to adopt, and on every step
+        // after the first attempted one there cannot be either - a step only runs once the step before it has
+        // recorded its document. So the read is skipped exactly where it can only come back empty.
+        const probe = !created && ran === 1
         // The document id is derived from the sale and the step, so every attempt at this step asks for the same
         // id with nothing stored in between (#1549 review). A retry after a lost recording therefore adopts the
         // document that exists, and the document's primary key is what refuses a second one.
         const documentId = posSaleDocumentId(sale.id, step)
         let outcome: StepOutcome
         try {
-          outcome = await ports[STEP_PORT[step]](sale, documentId)
+          outcome = await ports[STEP_PORT[step]](sale, documentId, { probe })
         } catch {
           outcome = { ok: false, code: "TRANSIENT" }
         }

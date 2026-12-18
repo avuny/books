@@ -3,6 +3,7 @@ import type {
   PosSalePorts,
   PosSaleRecord,
   StepOutcome,
+  StepPortOptions,
 } from "./pos-sale.engine.js"
 
 type Res<T> = { success: true; data: T } | { success: false; error: string }
@@ -195,10 +196,11 @@ export function createPosSalePorts(
 ): PosSalePorts {
   const { actorId: a, orgId: o } = c
   return {
-    async createOrder(_sale, documentId) {
+    async createOrder(_sale, documentId, opts?: StepPortOptions) {
       // A retry after a lost recording (#1549 review): the order exists with this id, so adopt it - confirming
       // it if the previous attempt died between the create and the confirm - instead of posting a second one.
-      const existing = await s.probe.order(o, documentId)
+      // The engine tells us when that is impossible (#1689), and then the read is not made at all.
+      const existing = opts?.probe === false ? null : await s.probe.order(o, documentId)
       if (existing) {
         if (existing.status === "DRAFT") {
           const confirmed = await s.orders.confirm(a, o, documentId)
@@ -237,9 +239,9 @@ export function createPosSalePorts(
       return { ok: true, id: created.data.id }
     },
 
-    async createDelivery(sale: PosSaleRecord, documentId) {
+    async createDelivery(sale: PosSaleRecord, documentId, opts?: StepPortOptions) {
       if (!sale.salesOrderId) return fail("POS_SALE_ORDER_MISSING")
-      const existing = await s.probe.delivery(o, documentId)
+      const existing = opts?.probe === false ? null : await s.probe.delivery(o, documentId)
       if (existing) {
         if (existing.status === "DRAFT") {
           const posted = await s.deliveries.post(a, o, documentId)
@@ -271,9 +273,9 @@ export function createPosSalePorts(
       return { ok: true, id: created.data.id }
     },
 
-    async createInvoice(sale: PosSaleRecord, documentId) {
+    async createInvoice(sale: PosSaleRecord, documentId, opts?: StepPortOptions) {
       if (!sale.salesDeliveryId) return fail("POS_SALE_DELIVERY_MISSING")
-      const existing = await s.probe.invoice(o, documentId)
+      const existing = opts?.probe === false ? null : await s.probe.invoice(o, documentId)
       if (existing) {
         if (existing.status === "DRAFT") {
           const posted = await s.invoices.post(a, o, documentId)
@@ -301,9 +303,9 @@ export function createPosSalePorts(
       return { ok: true, id: created.data.id }
     },
 
-    async recordPayment(sale: PosSaleRecord, documentId) {
+    async recordPayment(sale: PosSaleRecord, documentId, opts?: StepPortOptions) {
       if (!sale.salesInvoiceId) return fail("POS_SALE_INVOICE_MISSING")
-      const existing = await s.probe.payment(o, documentId)
+      const existing = opts?.probe === false ? null : await s.probe.payment(o, documentId)
       if (existing) {
         if (existing.status !== "POSTED") {
           const posted = await s.payments.post(a, o, documentId)

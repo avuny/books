@@ -2,13 +2,10 @@
 import { useLocation, useNavigate } from "@tanstack/react-router"
 import { useTranslation } from "react-i18next"
 
-import {
-  modeSwitcherState,
-  requestedModeFromLocation,
-  runLeaveGuards,
-} from "../lib"
+import { modeSwitcherState, runLeaveGuards } from "../lib"
 import { useModeWorkspace } from "../workspace-api"
 import { ModeSwitcherView } from "./mode-switcher-view"
+import { useClearStaleSavedMode, useRequestedMode } from "./use-requested-mode"
 
 /**
  * The App Mode switcher in the organization shell (#622 slice 1).
@@ -27,11 +24,13 @@ export function ModeSwitcher({ orgId }: { orgId: string }) {
   const { t } = useTranslation("workspace")
   const location = useLocation()
   const navigate = useNavigate()
-  const requestedMode = requestedModeFromLocation(
-    location.pathname,
-    location.search as Record<string, unknown>
-  )
-  const workspace = useModeWorkspace(orgId, requestedMode)
+  // URL mode > saved preference > server default (#622 slice 4), one shared derivation
+  // with the sidebar, marker and workspace page so their queries dedupe.
+  const mode = useRequestedMode(orgId)
+  const workspace = useModeWorkspace(orgId, mode.requested.mode, {
+    enabled: mode.ready,
+  })
+  useClearStaleSavedMode(mode, workspace.isError ? undefined : workspace.data)
   const state = modeSwitcherState(
     workspace.isError ? undefined : workspace.data
   )
@@ -50,6 +49,9 @@ export function ModeSwitcher({ orgId }: { orgId: string }) {
         target: modeId,
       })
       if (!mayLeave) return
+      // Explicit selection is the only preference write; POS writes nothing and keeps
+      // the previous preference. A guard refusal above writes nothing either.
+      mode.saveMode(modeId)
       await navigate({
         to: "/organization/$orgId/workspace",
         params: { orgId },

@@ -1,8 +1,10 @@
-import { useLocation } from "@tanstack/react-router"
 import { useTranslation } from "react-i18next"
 
 import { getGetMySidebarQueryKey, useGetMe, useGetMySidebar } from "@/api"
-import { requestedModeFromLocation } from "@/features/workspace-module/lib"
+import {
+  useClearStaleSavedMode,
+  useRequestedMode,
+} from "@/features/workspace-module/components/use-requested-mode"
 import { useModeWorkspace } from "@/features/workspace-module/workspace-api"
 
 /**
@@ -20,20 +22,19 @@ import { useModeWorkspace } from "@/features/workspace-module/workspace-api"
  */
 export function OrgSidebarSettledMarker({ orgId }: { orgId: string }) {
   const { i18n } = useTranslation("organization")
-  const location = useLocation()
   const currentLang = i18n.language ?? "en"
   const { isLoading } = useGetMySidebar(orgId, {
     query: {
       queryKey: [...getGetMySidebarQueryKey(orgId), currentLang],
     },
   })
-  const workspace = useModeWorkspace(
-    orgId,
-    requestedModeFromLocation(
-      location.pathname,
-      location.search as Record<string, unknown>
-    )
-  )
+  // Same shared mode derivation as the sidebar/switcher (#622 slice 4), so the marker
+  // waits for the preference-resolved workspace query, not a default-mode flash.
+  const mode = useRequestedMode(orgId)
+  const workspace = useModeWorkspace(orgId, mode.requested.mode, {
+    enabled: mode.ready,
+  })
+  useClearStaleSavedMode(mode, workspace.isError ? undefined : workspace.data)
   const { isLoading: isMeLoading } = useGetMe()
   if (isLoading || workspace.isPending || isMeLoading) return null
   return <span hidden data-testid="org-sidebar-settled" />

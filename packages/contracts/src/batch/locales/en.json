@@ -8,5 +8,79 @@
     "BATCH_TOO_MANY": "Too many batches in one request",
     "BATCH_STATUS_UNCHANGED": "The batch already has this status",
     "BATCH_SHELF_LIFE_INVALID": "The batch shelf life is not valid"
+  },
+  "list": {
+    "searchPlaceholder": "Search batch number",
+    "searchClear": "Clear search",
+    "statusFilterLabel": "Filter by status",
+    "newBatch": "New batch",
+    "empty": {
+      "title": "No batches yet",
+      "description": "Create the first batch to record the lot number and the dates from the label.",
+      "filteredTitle": "No batches match this filter",
+      "filteredDescription": "Clear the search or the status filter to see every batch."
+    },
+    "columns": {
+      "number": "Batch",
+      "status": "Status",
+      "manufacturedOn": "Manufactured",
+      "expiresOn": "Expires",
+      "shelfLife": "Shelf life",
+      "notes": "Notes"
+    },
+    "none": "—",
+    "pagination": {
+      "previous": "Previous",
+      "next": "Next",
+      "summary": "Showing {from}–{to} of {total}",
+      "pageOf": "Page {page} of {pageCount}"
+    }
+  },
+  "create": {
+    "title": "New batch",
+    "description": "Record the batch number and the dates printed on the label.",
+    "submitLabel": "Create batch",
+    "submittingLabel": "Creating…"
+  },
+  "fields": {
+    "number": {
+      "label": "Batch number",
+      "placeholder": "e.g. LOT-2026-014"
+    },
+    "manufacturedOn": {
+      "label": "Manufactured on",
+      "description": "Optional. Leave empty when the label does not say."
+    },
+    "expiresOn": {
+      "label": "Expires on",
+      "description": "Optional. Leave empty when the label does not say."
+    },
+    "shelfLifeValue": {
+      "label": "Shelf life",
+      "placeholder": "e.g. 24"
+    },
+    "shelfLifeUnit": {
+      "label": "Shelf life unit"
+    },
+    "notes": {
+      "label": "Notes",
+      "placeholder": "Anything worth remembering about this batch (optional)"
+    }
+  },
+  "shelfLifeUnits": {
+    "DAY": "Days",
+    "MONTH": "Months",
+    "YEAR": "Years"
+  },
+  "status": {
+    "all": "All",
+    "available": "Available",
+    "quarantined": "Quarantined",
+    "blocked": "Blocked",
+    "recalled": "Recalled"
+  },
+  "validation": {
+    "expiresBeforeManufactured": "The expiry date cannot be before the manufacturing date",
+    "shelfLifePair": "Give both the shelf life value and its unit, or neither"
   }
 }

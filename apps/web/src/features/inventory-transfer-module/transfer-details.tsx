@@ -27,11 +27,12 @@ import { TransferStatusBadge } from "./status-badge"
 import { TRANSFER_PROGRESS_STEPS, transferProgress } from "./lib"
 import { ReceiveRow } from "./receive-row"
 import { formatQuantity } from "@/lib/format-quantity"
+import { formatDateOnly } from "@/lib/format-date"
 
 type Confirm = "dispatch" | "cancel" | "delete" | "returnRest" | "closeShort" | "reverseDispatch" | { receiptId: string }
 
 export function TransferDetails({ orgId, transferId, onBack }: { orgId: string; transferId: string; onBack: () => void }) {
-  const { t } = useTranslation("inventory-transfer")
+  const { t, i18n } = useTranslation("inventory-transfer")
   const { transfer, isLoading } = useTransfer(orgId, transferId)
   const ab = useTransferAbilities(orgId)
   const [confirm, setConfirm] = useState<Confirm | null>(null)
@@ -124,7 +125,7 @@ export function TransferDetails({ orgId, transferId, onBack }: { orgId: string; 
       <div className="grid grid-cols-1 gap-2 text-sm sm:grid-cols-3">
         <div><span className="text-muted-foreground">{t("ui.details.from")}: </span>{transfer.sourceWarehouseName}</div>
         <div><span className="text-muted-foreground">{t("ui.details.to")}: </span>{transfer.destinationWarehouseName}</div>
-        <div><span className="text-muted-foreground">{t("ui.fields.date")}: </span>{transfer.date}</div>
+        <div><span className="text-muted-foreground">{t("ui.fields.date")}: </span>{formatDateOnly(transfer.date, i18n.language)}</div>
         {transfer.referenceNumber ? <div><span className="text-muted-foreground">{t("ui.fields.reference")}: </span>{transfer.referenceNumber}</div> : null}
         {transfer.description ? <div className="sm:col-span-2">{transfer.description}</div> : null}
       </div>

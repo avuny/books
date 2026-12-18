@@ -281,7 +281,8 @@
     "tabs": {
       "overview": "Overview",
       "inventory": "Inventory",
-      "movements": "Stock movements"
+      "movements": "Stock movements",
+      "batches": "Batches"
     },
     "inventory": {
       "title": "Inventory items",

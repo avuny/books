@@ -160,6 +160,26 @@ where it carries one, the API where it does not, `workflow_dispatch` included. T
 out at the base branch of the pull request being judged - never the default branch, and never the head,
 so a pull request still cannot rewrite the script that decides its own merge.
 
+### Until that reaches `main`: a red row from a comment run is not a verdict (#1700)
+
+The paragraph above describes the code on `dev`. A comment or review-triggered evaluation does not run
+that file: GitHub reads the workflow from the **default branch**, which is `main`, still at `v0.8.0`.
+So a record posted as a comment can publish a red `Merge gate` row on a head whose ten e2e shards are
+all green, because `main`'s copy still demands `Web e2e tests (1/6)`..`(6/6)` - names a head cut from
+`dev` cannot produce. The row lands *after* the record, and often after a dispatch made in parallel, so
+it overwrites a correct verdict with a stale one.
+
+Two practices while the gap is open:
+
+1. **Dispatch as the last action on the head**, after the record: `gh workflow run merge-gate.yml --ref
+   <branch> -f pr=<number>` (or `--ref dev`), then read the row that dispatch publishes.
+2. **Tell the two apart in the run log.** `main`'s copy has no `policy ref:` step at all; a dispatch
+   prints `policy ref: dev`. A red row whose run printed no `policy ref:` is about the workflow's own
+   stale policy, not about the head.
+
+This section comes out when the base-ref resolution reaches `main` with the next release. #1681 is the
+fix, merged to `dev`; #1700 is the record of what it cost before that.
+
 ## The settings that make it an enforcement
 
 The check reports the truth on its own, but a check only stops a merge when the branch requires it.

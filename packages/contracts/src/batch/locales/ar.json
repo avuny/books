@@ -8,5 +8,79 @@
     "BATCH_TOO_MANY": "عدد الدفعات في الطلب الواحد كبير جدًا",
     "BATCH_STATUS_UNCHANGED": "الدفعة لها هذه الحالة بالفعل",
     "BATCH_SHELF_LIFE_INVALID": "مدة صلاحية الدفعة غير صالحة"
+  },
+  "list": {
+    "searchPlaceholder": "ابحث برقم الدفعة",
+    "searchClear": "مسح البحث",
+    "statusFilterLabel": "تصفية بالحالة",
+    "newBatch": "دفعة جديدة",
+    "empty": {
+      "title": "لا توجد دفعات بعد",
+      "description": "أنشئ أول دفعة لتسجيل رقمها والتواريخ المدوّنة على الملصق.",
+      "filteredTitle": "لا توجد دفعات مطابقة لهذا التصفية",
+      "filteredDescription": "امسح البحث أو تصفية الحالة لعرض كل الدفعات."
+    },
+    "columns": {
+      "number": "الدفعة",
+      "status": "الحالة",
+      "manufacturedOn": "تاريخ الإنتاج",
+      "expiresOn": "تاريخ الانتهاء",
+      "shelfLife": "مدة الصلاحية",
+      "notes": "ملاحظات"
+    },
+    "none": "—",
+    "pagination": {
+      "previous": "السابق",
+      "next": "التالي",
+      "summary": "عرض {from}–{to} من {total}",
+      "pageOf": "صفحة {page} من {pageCount}"
+    }
+  },
+  "create": {
+    "title": "دفعة جديدة",
+    "description": "سجّل رقم الدفعة والتواريخ المطبوعة على الملصق.",
+    "submitLabel": "إنشاء الدفعة",
+    "submittingLabel": "جارٍ الإنشاء…"
+  },
+  "fields": {
+    "number": {
+      "label": "رقم الدفعة",
+      "placeholder": "مثال: LOT-2026-014"
+    },
+    "manufacturedOn": {
+      "label": "تاريخ الإنتاج",
+      "description": "اختياري. اتركه فارغًا إذا لم يكن مدوّنًا على الملصق."
+    },
+    "expiresOn": {
+      "label": "تاريخ الانتهاء",
+      "description": "اختياري. اتركه فارغًا إذا لم يكن مدوّنًا على الملصق."
+    },
+    "shelfLifeValue": {
+      "label": "مدة الصلاحية",
+      "placeholder": "مثال: 24"
+    },
+    "shelfLifeUnit": {
+      "label": "وحدة مدة الصلاحية"
+    },
+    "notes": {
+      "label": "ملاحظات",
+      "placeholder": "أي شيء يستحق التذكّر عن هذه الدفعة (اختياري)"
+    }
+  },
+  "shelfLifeUnits": {
+    "DAY": "أيام",
+    "MONTH": "أشهر",
+    "YEAR": "سنوات"
+  },
+  "status": {
+    "all": "الكل",
+    "available": "متاحة",
+    "quarantined": "قيد الحجر",
+    "blocked": "موقوفة",
+    "recalled": "مسحوبة"
+  },
+  "validation": {
+    "expiresBeforeManufactured": "لا يمكن أن يسبق تاريخ الانتهاء تاريخ الإنتاج",
+    "shelfLifePair": "أدخل قيمة مدة الصلاحية ووحدتها معًا أو اتركهما فارغين"
   }
 }

@@ -281,7 +281,8 @@
     "tabs": {
       "overview": "نظرة عامة",
       "inventory": "المخزون",
-      "movements": "حركات المخزون"
+      "movements": "حركات المخزون",
+      "batches": "الدفعات"
     },
     "inventory": {
       "title": "عناصر المخزون",

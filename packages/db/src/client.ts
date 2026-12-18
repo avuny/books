@@ -4,6 +4,7 @@ import { neon, neonConfig, Pool } from "@neondatabase/serverless"
 import type { PgDatabase, PgTransaction } from "drizzle-orm/pg-core"
 import * as schema from "./schema/index.js"
 import { dbTimingEnabled, timed } from "./timing.js"
+import { withBoundedFetch } from "./connection-retry.js"
 
 /**
  * Database type backed by Neon's HTTP driver.
@@ -39,6 +40,23 @@ const localWsPort = (): number | undefined => {
   const raw = typeof process !== "undefined" ? process.env?.LOCAL_NEON_WS_PORT : undefined
   const port = raw ? Number(raw) : NaN
   return Number.isInteger(port) && port > 0 ? port : undefined
+}
+
+/**
+ * Ceiling on one database round trip, in milliseconds. The production sign-in that motivated #1734
+ * spent about 2.9 s waiting and still answered 200, so the default sits well above a slow but working
+ * query; `DB_FETCH_TIMEOUT_MS` raises or lowers it per environment and is clamped to a range where it
+ * cannot be set to something useless.
+ */
+export const DB_FETCH_TIMEOUT_MS_DEFAULT = 10_000
+const DB_FETCH_TIMEOUT_MS_MIN = 1_000
+const DB_FETCH_TIMEOUT_MS_MAX = 60_000
+
+export const fetchTimeoutMs = (): number => {
+  const raw = typeof process !== "undefined" ? process.env?.DB_FETCH_TIMEOUT_MS : undefined
+  const parsed = raw === undefined ? NaN : Number(raw)
+  if (!Number.isFinite(parsed)) return DB_FETCH_TIMEOUT_MS_DEFAULT
+  return Math.min(Math.max(Math.round(parsed), DB_FETCH_TIMEOUT_MS_MIN), DB_FETCH_TIMEOUT_MS_MAX)
 }
 
 const isLocalNeonProxy = (connectionString: string): boolean => {
@@ -102,11 +120,13 @@ export const createPoolTransactionRunner =
 export const createDbClient = (connectionString: string): Database => {
   const local = isLocalNeonProxy(connectionString)
   if (local) configureLocalNeonProxy()
-  // Opt-in per-request timing of each Neon HTTP round trip (DB_TIMING_LOG=1, see timing.ts).
-  if (dbTimingEnabled()) {
-    neonConfig.fetchFunction = (...args: Parameters<typeof fetch>) =>
-      timed("http", () => fetch(...args))
-  }
+  // Every Neon HTTP round trip is bounded (#1734): without a signal a hung connect has no ceiling and
+  // consumes the whole request. Composed with the opt-in timing wrapper rather than replacing it.
+  const boundedFetch = withBoundedFetch(fetchTimeoutMs(), fetch)
+  neonConfig.fetchFunction = dbTimingEnabled()
+    ? (...args: Parameters<typeof fetch>) => timed("http", () => boundedFetch(...args))
+    : boundedFetch
+
   const sql = neon(connectionString)
   const db = drizzle(sql, { schema }) as unknown as Database
 
