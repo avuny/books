@@ -6,6 +6,7 @@
 | Date | 2026-12-18 |
 | Owner | Khaled |
 | Related | [Business Applications ADR](./ADR-2026-12-05-business-applications.md); Business Applications SPEC 2.1; #1088, #1089, #1229, #1269, #1785 |
+| Use cases | [App types, business applications and modes](../architecture/APP-TYPES-USE-CASES.md) - the model and the boundaries, including what each layer must never do |
 
 ## Context
 
