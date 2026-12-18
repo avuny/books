@@ -109,11 +109,11 @@ const startDefaultSubscription = async (tx: Tx, orgId: string) => {
  * The organization's first business-application assignment (#1089's third Done-when clause, #1526,
  * #1785).
  *
- * The admin's saved mode wins: when one is configured, the organization gets the app type and
+ * The admin's saved mode wins: when one is configured, the organization gets the application and
  * published version that carry it. When nothing is configured - the shipped state, and the state of
  * every database where the platform admin screen was never opened - the organization gets the
- * shipped default app type (General Business, ERP) instead of nothing, so a brand-new organization
- * comes up with a mode and a switcher rather than an empty shell (#1785).
+ * shipped default application instead of nothing, so a brand-new organization comes up with a mode
+ * and a switcher rather than an empty shell (#1785).
  *
  * **An assignment decides what appears, never what is entitled** (owner's rule, 5 Dec 2026). This
  * writes no entitlement row and grants no module; the plan resolved above is the only thing that
@@ -130,13 +130,13 @@ const startDefaultSubscription = async (tx: Tx, orgId: string) => {
  */
 const assignDefaultAppMode = async (tx: Tx, orgId: string) => {
   const defaults = await loadNewOrgDefaults(tx)
-  // The admin's saved mode wins. Only when nobody has saved one does the shipped default apply, and
-  // it names an app type rather than a mode: the type's own composition decides which modes it
-  // carries and which is the default, so a new organization follows the type's stable identity.
+  // The admin's saved mode wins. Only when nobody has saved one does the shipped default apply,
+  // and it names an application rather than a mode: the application's own composition decides which
+  // modes it carries and which is the default, so a new organization follows its stable identity.
   const target = defaults.defaultAppMode
     ? await publishedApplicationForMode(tx, defaults.defaultAppMode)
-    : defaults.defaultAppTypeKey
-      ? await publishedApplicationForKey(tx, defaults.defaultAppTypeKey)
+    : defaults.defaultApplicationKey
+      ? await publishedApplicationForKey(tx, defaults.defaultApplicationKey)
       : null
   if (!target) return false
   if (!target.ok) return false

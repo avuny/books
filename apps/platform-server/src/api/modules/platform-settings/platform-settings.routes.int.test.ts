@@ -170,7 +170,7 @@ describe("new-organization defaults (#1088)", () => {
       defaultPlanCode: "free",
       trialDays: 14,
       defaultAppMode: "inventory",
-      defaultAppTypeKey: DEFAULT_NEW_ORG_DEFAULTS.defaultAppTypeKey,
+      defaultApplicationKey: DEFAULT_NEW_ORG_DEFAULTS.defaultApplicationKey,
     })
 
     const second = await put<NewOrgDefaults>(
@@ -200,7 +200,7 @@ describe("new-organization defaults (#1088)", () => {
       defaultPlanCode: "free",
       trialDays: 21,
       defaultAppMode: null,
-      defaultAppTypeKey: DEFAULT_NEW_ORG_DEFAULTS.defaultAppTypeKey,
+      defaultApplicationKey: DEFAULT_NEW_ORG_DEFAULTS.defaultApplicationKey,
     })
 
     const audits = await db

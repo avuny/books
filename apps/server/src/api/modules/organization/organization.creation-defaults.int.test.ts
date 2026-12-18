@@ -364,7 +364,7 @@ describe("organization creation consumes the new-organization defaults (integrat
     )
     expect(result).toEqual({ ok: false, reason: "MODE_NOT_PUBLISHED" })
   })
-  it("assigns the shipped default app type when nothing is configured (#1785)", async () => {
+  it("assigns the shipped default application when nothing is configured (#1785)", async () => {
     // The state of every database where the platform admin screen was never opened, and the state a
     // brand-new customer's organization lands in. Without this the organization opens with no modes
     // and no switcher: the shell is there and there is nothing to switch between.
