@@ -27,3 +27,26 @@ export function formatDateOnly(
     return `${year}-${month}-${day}`
   }
 }
+
+/**
+ * `confirmedAt` and the like are true instants rather than date-only fields, so
+ * they render in the reader's own time zone - but still in the interface
+ * language (#1262): `toLocaleString()` with no locale printed them in the
+ * runtime default while the interface was Arabic.
+ */
+export function formatDateTime(
+  value: string | null | undefined,
+  locale?: string
+): string {
+  if (!value) return "\u2014"
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return value
+  try {
+    return new Intl.DateTimeFormat(locale, {
+      dateStyle: "medium",
+      timeStyle: "short",
+    }).format(date)
+  } catch {
+    return value
+  }
+}

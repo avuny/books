@@ -10,13 +10,14 @@ import { formatDateOnly } from "./format-date"
  */
 export function formatStockMovementLabel(
   movement: InventoryAdjustmentDto["stockMovement"],
-  getTypeLabel: (type: string) => string
+  getTypeLabel: (type: string) => string,
+  locale?: string
 ): string | null {
   if (!movement) return null
   return [
     movement.sourceRef,
     getTypeLabel(movement.type),
-    formatDateOnly(movement.postedAt),
+    formatDateOnly(movement.postedAt, locale),
   ]
     .filter((part) => Boolean(part))
     .join(" \u00b7 ")

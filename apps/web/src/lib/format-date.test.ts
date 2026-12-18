@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { formatDateOnly } from "./format-date"
+import { formatDateOnly, formatDateTime } from "./format-date"
 
 describe("formatDateOnly (#1256)", () => {
   it("renders a raw ISO document date in English, not verbatim", () => {
@@ -28,5 +28,15 @@ describe("formatDateOnly (#1256)", () => {
 
   it("returns the input when it is not a date at all", () => {
     expect(formatDateOnly("not a date", "en")).toBe("not a date")
+  })
+
+  it("formats a true instant in the interface locale too (#1262)", () => {
+    const instant = "2026-12-10T09:30:00.000Z"
+    const ar = formatDateTime(instant, "ar")
+    const en = formatDateTime(instant, "en-US")
+    expect(en).toContain("Dec")
+    expect(ar).not.toContain("Dec")
+    expect(formatDateTime(null, "ar")).toBe("\u2014")
+    expect(formatDateTime("not a date", "ar")).toBe("not a date")
   })
 })

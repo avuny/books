@@ -45,6 +45,17 @@ describe("formatStockMovementLabel (#1198)", () => {
     expect(label!.split(" \u00b7 ")[0]).toBe("تسوية جردية")
   })
 
+  it("renders the posted date in the reader's locale (#1262)", () => {
+    const label = formatStockMovementLabel(
+      { type: "adjustment", postedAt: "2026-11-21T09:30:00.000Z", sourceRef: null },
+      ar,
+      "ar"
+    )
+    const datePart = label!.split(" \u00b7 ")[1]
+    expect(datePart).not.toContain("Nov")
+    expect(datePart).toMatch(/2026|٢٠٢٦/)
+  })
+
   it("returns null while nothing has posted", () => {
     expect(formatStockMovementLabel(null, en)).toBeNull()
     expect(formatStockMovementLabel(undefined, en)).toBeNull()
