@@ -21,32 +21,40 @@ import {
  * Organisation record: its app type, and the business application picker
  * constrained by that type (#1772, slice 2b-3).
  *
- * Presentational by design while slices 2b-1/2b-2 land in parallel. Assumed
- * endpoint shapes (prep plan): `GET /platform-app-types` -> `{ items }` of
- * PlatformAppType; `PUT /platform-organizations/{orgId}/app-type` with
- * PlatformOrganizationAppType `{ appTypeId }`, refusing
- * ORGANIZATION_TYPE_CHANGE_UNDEFINED while an assignment exists; the
- * organisation detail DTO gains `appType` (nullable) and the business
- * application summary gains `appTypeId` (nullable). The caller wires those
- * generated hooks into the props below; refusals arrive via `errorKey`.
+ * Presentational: the caller wires the hooks into the props below and
+ * refusals arrive via `errorKey`. Shapes as built in slice 2b-1
+ * (platform-server): `GET /platform-app-types` -> `{ data: { items } }` of
+ * PlatformAppType (incl. applicationCount); the organisation detail DTO
+ * exposes `appTypeId` (nullable), not an appType object, so the current type
+ * is resolved from `appTypes` here; `PUT /platform-organizations/{orgId}/
+ * app-type` with `{ appTypeId }` under permission
+ * `update:platform-app-type`, refusing ORGANIZATION_TYPE_CHANGE_UNDEFINED
+ * while an assignment exists; the business application summary exposes
+ * `appTypeId` (nullable), and assigning one is
+ * `PUT /platform-organizations/{orgId}/business-applications/{applicationId}`
+ * under `update:platform-business-application`.
  */
 export function OrganizationAppType({
-  appType,
+  appTypeId,
   appTypes,
   applications,
   assignedApplicationId,
-  canUpdate,
+  canSetAppType,
+  canAssignApplication,
   saving,
   errorKey,
   onSetAppType,
   onAssignApplication,
 }: {
-  /** The organisation's app type; null = not classified yet. */
-  appType: AppTypeOption | null
+  /** Organisation detail DTO field; null = not classified yet. */
+  appTypeId: string | null
   appTypes: readonly AppTypeOption[]
   applications: readonly ApplicationOption[]
   assignedApplicationId: string | null
-  canUpdate: boolean
+  /** Caller: hasPermission("update:platform-app-type") — the org type setter. */
+  canSetAppType: boolean
+  /** Caller: hasPermission("update:platform-business-application"). */
+  canAssignApplication: boolean
   saving: boolean
   /** Locale key for a server refusal, or null. */
   errorKey: string | null
@@ -54,19 +62,17 @@ export function OrganizationAppType({
   onAssignApplication: (applicationId: string) => void
 }) {
   const { t } = useTranslation("platform-admin")
-  const [nextTypeId, setNextTypeId] = useState<string>(appType?.id ?? "")
+  const [nextTypeId, setNextTypeId] = useState<string>(appTypeId ?? "")
+  const appType = appTypes.find((x) => x.id === appTypeId) ?? null
   const [nextApplicationId, setNextApplicationId] = useState("")
 
   const change = appTypeChangeState({
-    currentAppTypeId: appType?.id ?? null,
+    currentAppTypeId: appTypeId,
     nextAppTypeId: nextTypeId === "" ? null : nextTypeId,
     hasApplicationAssignment: assignedApplicationId !== null,
-    canUpdate,
+    canUpdate: canSetAppType,
   })
-  const { offered, excluded } = partitionApplications(
-    appType?.id ?? null,
-    applications
-  )
+  const { offered, excluded } = partitionApplications(appTypeId, applications)
   const typeName = (id: string | null) =>
     appTypes.find((x) => x.id === id)?.name.en ?? null
 
@@ -103,14 +109,14 @@ export function OrganizationAppType({
           <NativeSelect
             id="org-app-type"
             value={nextTypeId}
-            disabled={!canUpdate || saving}
+            disabled={!canSetAppType || saving}
             onChange={(e) => setNextTypeId(e.target.value)}
           >
             <NativeSelectOption value="">
               {t("organizations.appType.notClassified")}
             </NativeSelectOption>
             {appTypes
-              .filter((x) => x.isActive || x.id === appType?.id)
+              .filter((x) => x.isActive || x.id === appTypeId)
               .map((x) => (
                 <NativeSelectOption key={x.id} value={x.id}>
                   {x.name.en}
@@ -142,7 +148,7 @@ export function OrganizationAppType({
           <NativeSelect
             id="org-business-application"
             value={nextApplicationId}
-            disabled={!canUpdate || saving || offered.length === 0}
+            disabled={!canAssignApplication || saving || offered.length === 0}
             onChange={(e) => setNextApplicationId(e.target.value)}
           >
             <NativeSelectOption value="">
@@ -158,7 +164,9 @@ export function OrganizationAppType({
             ))}
           </NativeSelect>
           <Button
-            disabled={!canUpdate || saving || nextApplicationId === ""}
+            disabled={
+              !canAssignApplication || saving || nextApplicationId === ""
+            }
             onClick={() => onAssignApplication(nextApplicationId)}
           >
             {t("organizations.appType.assign")}

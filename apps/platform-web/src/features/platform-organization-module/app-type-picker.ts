@@ -6,9 +6,17 @@
  * application an organisation may be given and grants nothing. Null type means
  * "not classified yet", never "no type".
  *
- * Pure logic, mirroring the server refusals in slice 2a/2b-1 so the screen can
+ * Pure logic, mirroring the server refusals in slices 2a/2b-1 so the screen can
  * say why before the admin clicks; the server stays the authority.
  */
+
+/** PUT /platform-organizations/{orgId}/app-type (slice 2b-1). */
+export const ORGANIZATION_APP_TYPE_PERMISSION =
+  "update:platform-app-type" as const
+
+/** PUT /platform-organizations/{orgId}/business-applications/{applicationId}. */
+export const ORGANIZATION_APPLICATION_ASSIGN_PERMISSION =
+  "update:platform-business-application" as const
 
 export interface AppTypeOption {
   id: string
@@ -21,7 +29,7 @@ export interface ApplicationOption {
   id: string
   key: string
   label: { en: string; ar: string }
-  /** Null = not classified yet (assumed on the summary DTO, slice 2b-2). */
+  /** Null = not classified yet (summary DTO field, slice 2b-1). */
   appTypeId: string | null
 }
 
@@ -72,8 +80,7 @@ export function partitionApplications(
 }
 
 export type AppTypeChangeState =
-  | { allowed: true; reasonKey: null }
-  | { allowed: false; reasonKey: string }
+  { allowed: true; reasonKey: null } | { allowed: false; reasonKey: string }
 
 /**
  * Setting the type on an organisation with no application assignment is
