@@ -20,6 +20,11 @@ export type ModeSwitcherCopy = {
 }
 
 export type ModeSwitcherViewProps = {
+  /**
+   * Icon-only trigger, for the collapsed sidebar (#1786 follow-up): the mode's name stays in the
+   * accessible label and the tooltip, and the dropdown is unchanged.
+   */
+  compact?: boolean
   copy: ModeSwitcherCopy
   selectedLabel: string
   options: (ModeSwitcherOption & { href: string })[]
@@ -37,6 +42,7 @@ export type ModeSwitcherViewProps = {
  * requested mode on arrival, so a stale or unauthorized option can never grant anything.
  */
 export function ModeSwitcherView({
+  compact = false,
   copy,
   selectedLabel,
   options,
@@ -48,21 +54,26 @@ export function ModeSwitcherView({
         render={
           <Button
             type="button"
-            variant="outline"
-            size="sm"
+            variant={compact ? "ghost" : "outline"}
+            size={compact ? "icon" : "sm"}
             aria-label={copy.ariaLabel}
+            title={compact ? selectedLabel : undefined}
             data-testid="mode-switcher"
-            className="max-w-full min-w-0"
+            className={compact ? "size-9 rounded-lg" : "max-w-full min-w-0"}
           >
             <LayoutGridIcon className="size-4 shrink-0" aria-hidden />
-            <span className="hidden text-muted-foreground sm:inline">
-              {copy.label}
-            </span>
-            <span className="truncate font-medium">{selectedLabel}</span>
-            <ChevronDownIcon
-              className="size-4 shrink-0 text-muted-foreground"
-              aria-hidden
-            />
+            {compact ? null : (
+              <>
+                <span className="hidden text-muted-foreground sm:inline">
+                  {copy.label}
+                </span>
+                <span className="truncate font-medium">{selectedLabel}</span>
+                <ChevronDownIcon
+                  className="size-4 shrink-0 text-muted-foreground"
+                  aria-hidden
+                />
+              </>
+            )}
           </Button>
         }
       />

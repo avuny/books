@@ -57,6 +57,7 @@ import {
   WarehouseIcon,
 } from "lucide-react"
 import { AppSidebar } from "@workspace/ui/blocks/app-sidebar"
+import { OrgSidebarIdentity } from "./org-sidebar-identity"
 import {
   SidebarUserMenu,
   type SidebarUser,
@@ -392,6 +393,7 @@ export function OrgDashboardSidebar({ orgId }: { orgId: string }) {
     <AppSidebar
       sections={sections}
       loading={loading}
+      header={<OrgSidebarIdentity orgId={orgId} />}
       footer={
         isMeLoading ? (
           <div className="flex items-center gap-2 p-2">
