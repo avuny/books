@@ -28,7 +28,7 @@ import { seedPerformanceDialogs } from "../support/performance.ts"
 import { seedRoleForDialog } from "../support/role.ts"
 import { seedAbandonedPosSale, seedCompletedPosSale } from "../support/pos.ts"
 import { call } from "../support/sales.ts"
-import { seedDraftInvoice } from "../support/sales.ts"
+import { seedConfirmedOrder, seedDraftInvoice } from "../support/sales.ts"
 import {
   seedSecondWorkspaceApplication,
   seedWorkspaceApplication,
@@ -2821,6 +2821,93 @@ async function captureDateFieldForms(
     }
   }
 }
+
+/**
+ * #1390: the sales-order detail for an order whose lines were never classified.
+ *
+ * `arrangeBase` creates an organization with no tax configuration and this seed
+ * builds an order in it, so every line is genuinely `TAX_NOT_CONFIGURED` - the
+ * capture is not staged. It asserts the two things the fix is: the tax figure
+ * prints no number rather than a zero, and the sentence under it says which of
+ * the two happened, in the module's own words, in both languages.
+ */
+async function captureSalesOrderTaxStatus(
+  browser: import("@playwright/test").Browser,
+  base: Base
+) {
+  const { account, organization } = base
+  const seed = await seedConfirmedOrder(
+    base.api,
+    account,
+    organization.id
+  )
+  const step = STEP_TIMEOUT_MS
+  const extra = EXTRA_CAPTURES.salesOrderDetailTaxStatus
+  for (const locale of LOCALES) {
+    const copyFor = copyLocale("sales-order", locale)
+    for (const scheme of SCHEMES) {
+      for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
+        const where = `${locale} ${scheme} ${viewportName}`
+        const context = await browser.newContext({
+          viewport,
+          colorScheme: scheme,
+          reducedMotion: "reduce",
+          locale: locale === "ar" ? "ar" : "en-US",
+        })
+        await context.addInitScript(
+          ({ token, lng }) => {
+            localStorage.setItem("accessToken", token)
+            localStorage.setItem("i18nextLng", lng)
+          },
+          { token: account.accessToken, lng: locale }
+        )
+        const page = await context.newPage()
+        console.log(`${where}: ${extra.screen}`)
+        await page.goto(
+          `${WEB_URL}/organization/${organization.id}/sales-orders/${seed.orderId}`,
+          { waitUntil: "load" }
+        )
+        await expect(page.locator("h1")).toBeVisible({ timeout: step })
+        // No figure at all: a zero here is the defect the issue was filed for.
+        await expect(page.getByTestId("order-tax-figure")).toHaveText("\u2014", {
+          timeout: step,
+        })
+        // And the sentence that says why, in this module's own words.
+        await expect(
+          page.getByText(copyFor("ui.taxNotConfigured"), { exact: true })
+        ).toBeVisible({ timeout: step })
+        await page.waitForTimeout(400)
+        const file = `${locale}-${scheme}-${viewportName}-${extra.screen}.png`
+        await page.screenshot({
+          path: resolve(OUT, file),
+          timeout: step,
+          animations: "disabled",
+        })
+        const { size } = await stat(resolve(OUT, file))
+        shots.push({
+          file,
+          screen: extra.screen,
+          locale,
+          scheme,
+          viewport: viewportName,
+          bytes: size,
+        })
+        console.log(`captured ${where} ${extra.screen} (${size} bytes)`)
+        await context.close()
+      }
+    }
+  }
+}
+
+test("capture the tenant app: sales order tax status", async () => {
+  test.setTimeout(GROUP_TIMEOUT_MS)
+  await mkdir(OUT, { recursive: true })
+  const base = await arrangeBase()
+  const browser = await chromium.launch()
+  await captureSalesOrderTaxStatus(browser, base)
+  await browser.close()
+  await base.api.dispose()
+})
 
 test("capture the tenant app: date field forms", async () => {
   test.setTimeout(GROUP_TIMEOUT_MS)
