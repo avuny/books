@@ -127,10 +127,20 @@ const createOrganizationThroughTheApp = async (
   // Fail here with something a reader can act on, not with the test budget expiring: the first run
   // of this journey spent fifteen minutes on this line because the customer app's generated API
   // client had never been built in this job, so the page could not compile and no field existed.
-  await expect(
-    page.locator('input[name="identifier"]'),
-    "the customer app's sign-up screen did not render - check that @avuny/books-web api:generate ran in this job"
-  ).toBeVisible({ timeout: 120_000 })
+  const identifier = page.locator('input[name="identifier"]')
+  try {
+    await expect(identifier).toBeVisible({ timeout: 60_000 })
+  } catch {
+    // Say what the screen actually is, not just that the field was missing: a redirect, an error
+    // page and a blank document all look identical from a locator timeout.
+    const text = (await page.locator("body").innerText())
+      .replace(/\s+/g, " ")
+      .trim()
+    await page.screenshot({ path: resolve(OUT, "00-sign-up-missing.png") })
+    throw new Error(
+      `the customer app's sign-up screen did not render. url=${page.url()} text=${text.slice(0, 500)}`
+    )
+  }
   await page.locator('input[name="identifier"]').fill(email)
   // Watch the request the screen actually makes. The second attempt at this step waited twenty
   // seconds for an OTP that never arrived and could say nothing about why; a failed send and a
