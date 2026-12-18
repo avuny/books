@@ -809,6 +809,10 @@ async function captureItemBatches(
           { waitUntil: "load" }
         )
 
+        // The page's own heading first: `#root > *` resolves as soon as React mounts, and the tab
+        // bar is not on screen until the item has loaded.
+        await expect(page.locator("h1")).toBeVisible({ timeout: step })
+
         // The tab is the proof the page mounted as this item rather than the list.
         console.log(`item batches ${where}: tab`)
         const batchesTab = page.getByRole("tab", {
@@ -817,14 +821,26 @@ async function captureItemBatches(
         await expect(batchesTab).toBeVisible({ timeout: step })
         await batchesTab.click({ timeout: step })
 
-        // The tab's own table header, then a body row: an empty state would show neither, and
-        // shooting before the row arrives would photograph the skeleton.
-        await expect(
-          page.getByRole("columnheader", {
-            name: batchCopy("list.columns.number"),
+        // Below `md` the tab renders a card per batch and no table at all (#1740), so the two
+        // widths are proved by different things: the table's own header on desktop, and a card
+        // label on the phone. Waiting for the desktop header on a 390px viewport would hang on an
+        // element that is deliberately hidden.
+        if (viewportName === "desktop") {
+          await expect(
+            page.getByRole("columnheader", {
+              name: batchCopy("list.columns.number"),
+            })
+          ).toBeVisible({ timeout: step })
+          await expect(page.getByRole("row").nth(1)).toBeVisible({
+            timeout: step,
           })
-        ).toBeVisible({ timeout: step })
-        await expect(page.getByRole("row").nth(1)).toBeVisible({ timeout: step })
+        } else {
+          // The card carries the same labels as the table's headers, so the shelf-life label is
+          // present in both layouts and is the cheapest proof the row rendered.
+          await expect(
+            page.getByText(batchCopy("list.columns.shelfLife")).first()
+          ).toBeVisible({ timeout: step })
+        }
         await page.waitForTimeout(400)
 
         const file = `${locale}-${scheme}-${viewportName}-${EXTRA_CAPTURES.itemDetailsBatches.screen}.png`
