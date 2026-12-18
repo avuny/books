@@ -1,4 +1,4 @@
-import { loadTestEnv } from "./env.js"
+import { assertLocalTestDatabase, loadTestEnv } from "./env.js"
 
 // Test-only script: write the platform's new-organization defaults (#1736).
 //
@@ -14,11 +14,13 @@ import { loadTestEnv } from "./env.js"
 // writes no audit row: the admin service owns that, because it knows who saved the setting and from
 // where. Here there is no actor, and a row saying nobody did it is worse than no row.
 //
-// Safety: loadTestEnv() refuses to run unless TEST_DATABASE_URL points at a local test database
-// (localhost / db.localtest.me, database name containing test/e2e), and `writeNewOrgDefaults` is
-// reachable only from this script, which is not part of any deployed build. Nothing here touches
-// production code.
+// Safety: loadTestEnv() refuses to run unless TEST_DATABASE_URL points at a test database, and the
+// strict check below refuses anything that is not local, whatever the environment says - the
+// loadTestEnv check can be widened with TEST_DB_ALLOW_REMOTE=1 for a dedicated Neon test branch, and
+// this writer's claim is that it never touches anything live, so it must not inherit that hatch.
+// `writeNewOrgDefaults` is reachable only from this script, which is not part of any deployed build.
 loadTestEnv()
+assertLocalTestDatabase(process.env.TEST_DATABASE_URL!)
 
 const { db } = await import("../db.js")
 const { writeNewOrgDefaults } = await import("@avuny/entitlements")

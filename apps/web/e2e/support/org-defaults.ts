@@ -1,4 +1,7 @@
 import { execFile } from "node:child_process"
+import { open, readFile, unlink } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
 import { promisify } from "node:util"
 import { REPO_ROOT } from "./env.ts"
 
@@ -53,12 +56,58 @@ function assertLocalTestDatabase(): void {
  * `enableHrModulesForE2E`. Nothing here is reachable from a deployed build: the script is not
  * imported by the app, and it refuses to run against anything but a local test database.
  */
+/**
+ * One holder at a time (#1736). The row is platform-wide, so two specs overriding it at once would
+ * each get a window the other can observe, and a neighbouring spec could pass by luck. The project
+ * config keeps the override specs apart from everything else and CI runs them on one worker; this
+ * makes a re-parallelised run fail with a sentence instead of racing quietly.
+ */
+const OVERRIDE_LOCK = join(tmpdir(), "avuny-e2e-org-defaults.lock")
+
+const holderIsAlive = (pid: number): boolean => {
+  if (!Number.isInteger(pid) || pid <= 0) return false
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch {
+    return false
+  }
+}
+
+async function acquireOverrideLock(): Promise<void> {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const handle = await open(OVERRIDE_LOCK, "wx")
+      await handle.writeFile(String(process.pid))
+      await handle.close()
+      return
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error
+      const holder = Number(await readFile(OVERRIDE_LOCK, "utf8").catch(() => ""))
+      if (holderIsAlive(holder)) {
+        throw new Error(
+          `Another spec is holding the new-organization defaults override (pid ${holder}). ` +
+            "These specs must run one at a time: `playwright test --project=chromium-org-defaults --workers=1`."
+        )
+      }
+      await unlink(OVERRIDE_LOCK).catch(() => {})
+    }
+  }
+  throw new Error("Could not take the new-organization defaults lock.")
+}
+
+async function releaseOverrideLock(): Promise<void> {
+  const holder = Number(await readFile(OVERRIDE_LOCK, "utf8").catch(() => ""))
+  if (holder === process.pid) await unlink(OVERRIDE_LOCK).catch(() => {})
+}
+
 export async function setNewOrgDefaults(defaults: {
   defaultPlanCode: string
   trialDays?: number
   defaultAppMode?: string | null
 }): Promise<void> {
   assertLocalTestDatabase()
+  await acquireOverrideLock()
   try {
     const { stdout, stderr } = await execFileAsync(
       "pnpm",
@@ -91,5 +140,9 @@ export async function setNewOrgDefaults(defaults: {
 
 /** Put the shipped default back: the plan the catalog flags for new organisations. */
 export async function resetNewOrgDefaults(): Promise<void> {
-  await setNewOrgDefaults({ defaultPlanCode: "free", trialDays: 0 })
+  try {
+    await setNewOrgDefaults({ defaultPlanCode: "free", trialDays: 0 })
+  } finally {
+    await releaseOverrideLock()
+  }
 }
