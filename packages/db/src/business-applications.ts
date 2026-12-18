@@ -38,8 +38,7 @@ export type AssignmentRefusal =
   | "MODE_NOT_PUBLISHED"
 
 export type AssignmentStep<T> =
-  | { ok: true; value: T }
-  | { ok: false; reason: AssignmentRefusal }
+  { ok: true; value: T } | { ok: false; reason: AssignmentRefusal }
 
 type ApplicationRow = typeof businessApplications.$inferSelect
 type VersionRow = typeof businessApplicationVersions.$inferSelect
@@ -104,13 +103,22 @@ export async function publishedVersion(
 export async function publishedApplicationForMode(
   tx: AssignmentTx,
   modeKey: string
-): Promise<AssignmentStep<{ applicationId: string; versionId: string }>> {
+): Promise<
+  AssignmentStep<{
+    applicationId: string
+    versionId: string
+    appTypeId: string | null
+  }>
+> {
   // The configured default is a mode *key* (the contract's ModeId), while a version carries the
   // mode's row id, so the join goes through `business_application_modes` and matches on `key`.
   const [row] = await tx
     .select({
       applicationId: businessApplications.id,
       versionId: businessApplicationVersions.id,
+      // The type comes along so the caller that writes the first assignment can give the
+      // organization the same one without a second read (#1772).
+      appTypeId: businessApplications.appTypeId,
     })
     .from(businessApplicationVersionModes)
     .innerJoin(
@@ -139,6 +147,35 @@ export async function publishedApplicationForMode(
     .limit(1)
   if (!row) return { ok: false, reason: "MODE_NOT_PUBLISHED" }
   return { ok: true, value: row }
+}
+
+/**
+ * Gives the organization the type of the application it was just given (#1772).
+ *
+ * The type is stored on the organization, not derived from its assignment, because it is the
+ * admin's classification of what kind of business this is - it survives removing the application,
+ * and a derived value could not represent "classified, not provisioned yet". What stored state needs
+ * is one guarded write, in one place, because three paths write an assignment without an admin
+ * choosing a type: creation, the General Business backfill, and the preview-organization seed.
+ *
+ * It only ever fills a null. An organization an admin has already classified keeps its type: that is
+ * a decision, and a null is the only gap this may close. An untyped application leaves the
+ * organization untyped, because "not classified yet" is a real state and not an error.
+ */
+export async function adoptApplicationType(
+  tx: AssignmentTx,
+  organizationId: string,
+  appTypeId: string | null
+): Promise<boolean> {
+  if (!appTypeId) return false
+  const written = await tx
+    .update(organizations)
+    .set({ appTypeId })
+    .where(
+      and(eq(organizations.id, organizationId), isNull(organizations.appTypeId))
+    )
+    .returning({ id: organizations.id })
+  return written.length > 0
 }
 
 /**

@@ -4,12 +4,7 @@ import {
   APP_TYPE_SEEDS,
   BA_GENERAL_BUSINESS_KEY,
 } from "@avuny/contracts/platform-admin"
-import {
-  appTypes,
-  businessApplications,
-  type DB,
-  type Tx,
-} from "@avuny/db"
+import { appTypes, businessApplications, type DB, type Tx } from "@avuny/db"
 
 /**
  * The app types a deploy creates: ERP, GYM and Dental (#1772).
@@ -32,7 +27,14 @@ export interface AppTypeSeedSummary {
   classifiedGeneralBusiness: boolean
 }
 
-export async function seedAppTypes(db: DB | Tx): Promise<AppTypeSeedSummary> {
+export async function seedAppTypes(
+  db: DB | Tx,
+  /**
+   * The application to classify as ERP. Defaults to the seeded General Business application; a test
+   * passes its own key so it can prove both orders without touching rows another file owns.
+   */
+  { applicationKey = BA_GENERAL_BUSINESS_KEY }: { applicationKey?: string } = {}
+): Promise<AppTypeSeedSummary> {
   let created = 0
   for (const seed of APP_TYPE_SEEDS) {
     const [existing] = await db
@@ -57,7 +59,7 @@ export async function seedAppTypes(db: DB | Tx): Promise<AppTypeSeedSummary> {
       .set({ appTypeId: erp.id })
       .where(
         and(
-          eq(businessApplications.key, BA_GENERAL_BUSINESS_KEY),
+          eq(businessApplications.key, applicationKey),
           isNull(businessApplications.appTypeId)
         )
       )

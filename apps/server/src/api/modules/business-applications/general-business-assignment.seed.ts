@@ -1,6 +1,7 @@
 import { and, asc, eq } from "drizzle-orm"
 import { BA_GENERAL_BUSINESS_KEY } from "@avuny/contracts/platform-admin"
 import {
+  adoptApplicationType,
   businessApplications,
   businessApplicationVersions,
   organizationBusinessApplications,
@@ -66,6 +67,7 @@ export async function seedGeneralBusinessAssignment({
       .select({
         id: businessApplications.id,
         key: businessApplications.key,
+        appTypeId: businessApplications.appTypeId,
       })
       .from(businessApplications)
       .where(eq(businessApplications.key, BA_GENERAL_BUSINESS_KEY))
@@ -84,9 +86,7 @@ export async function seedGeneralBusinessAssignment({
           status: businessApplicationVersions.status,
         })
         .from(businessApplicationVersions)
-        .where(
-          eq(businessApplicationVersions.applicationId, application.id)
-        )
+        .where(eq(businessApplicationVersions.applicationId, application.id))
         .orderBy(asc(businessApplicationVersions.versionNumber))
     ).filter((row) => row.status === "published")
     const [version] = published.slice(-1)
@@ -141,6 +141,13 @@ export async function seedGeneralBusinessAssignment({
       isPrimary: true,
       source: "backfill",
     })
+
+    // The type travels with the application here too (#1772). Creation, the backfill and this seed
+    // are the three ways an assignment gets written without an admin choosing a type, and an
+    // organization that holds an application and no type is exactly the state the type-change
+    // refusal exists to prevent. Only a null type is filled: an organization an admin has classified
+    // keeps its classification, which is a decision and not a gap.
+    await adoptApplicationType(tx, org.id, application.appTypeId)
 
     return {
       status: "created",
