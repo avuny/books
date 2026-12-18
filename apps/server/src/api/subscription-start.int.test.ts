@@ -71,12 +71,29 @@ describe("subscription start and trials (real database)", () => {
     return p!.id
   }
 
+  /**
+   * Creation now subscribes every organisation on the shipped default (#1736), and one live
+   * subscription per organisation is a database invariant, so a suite that starts its own
+   * subscription must first clear the one creation made - otherwise the start answers
+   * ALREADY_SUBSCRIBED and the test measures nothing. `trialUsedAt` is cleared with it, because
+   * the creation path consumes the organisation's one trial (#204 item 3) and these tests are
+   * about a trial that has not been used yet.
+   */
+  const bareOrg = async (id: string) => {
+    await db.delete(subscriptions).where(eq(subscriptions.orgId, id))
+    await db
+      .update(organizations)
+      .set({ trialUsedAt: null })
+      .where(eq(organizations.id, id))
+    return id
+  }
+
   beforeAll(async () => {
     const app = await createTestApp()
     db = (await import("./db.js")).db
     appRef = app
     const made = await createUserWithOrganization(app.app)
-    orgId = made.org.id
+    orgId = await bareOrg(made.org.id)
     ownerUser = made.owner
     proId = await makePlan("pro", 14, ["module.inventory", "module.purchasing"])
     freeId = await makePlan("free", 0, ["module.inventory"])
@@ -117,14 +134,14 @@ describe("subscription start and trials (real database)", () => {
   })
 
   it("gives no trial to a second organization of the same owner (Q11), but does to another owner", async () => {
-    const second = await createOrganization(ownerUser)
+    const second = { id: await bareOrg((await createOrganization(ownerUser)).id) }
     const r = await startSubscription(db, {
       orgId: second.id,
       planId: proId,
       now: new Date("2026-11-02T00:00:00Z"),
     })
     expect(r).toMatchObject({ ok: true, status: "created", trialEndsAt: null })
-    const other = (await createUserWithOrganization(appRef.app)).org.id
+    const other = await bareOrg((await createUserWithOrganization(appRef.app)).org.id)
     const r2 = await startSubscription(db, {
       orgId: other,
       planId: proId,
@@ -163,7 +180,7 @@ describe("subscription start and trials (real database)", () => {
   })
 
   it("leaves nothing behind when the start fails halfway on a bare connection (#860)", async () => {
-    const other = (await createUserWithOrganization(appRef.app)).org.id
+    const other = await bareOrg((await createUserWithOrganization(appRef.app)).org.id)
     const fn = `fail_trial_${other.replaceAll("-", "")}`
     // The trial transition updates the new subscription row. Make that update throw for this
     // organization only, so the failure lands after the insert and before the commit.
@@ -212,7 +229,7 @@ describe("subscription start and trials (real database)", () => {
   it.skipIf(!realTx)(
     "leaves no entitlement snapshot behind when a non-trial start fails halfway on a bare connection (#1179)",
     async () => {
-      const other = (await createUserWithOrganization(appRef.app)).org.id
+      const other = await bareOrg((await createUserWithOrganization(appRef.app)).org.id)
       // Organization creation already wrote a snapshot (R8: an organization always has one), so
       // the rollback claim here is "unchanged", not "absent": same version, same resolved
       // snapshot, no subscription_created audit row.
