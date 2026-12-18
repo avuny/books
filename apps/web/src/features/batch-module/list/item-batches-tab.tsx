@@ -2,7 +2,6 @@ import { useEffect, useState } from "react"
 import { ChevronLeft, ChevronRight, Plus } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
-import { Badge } from "@workspace/ui/components/badge"
 import { Button } from "@workspace/ui/components/button"
 import { Input } from "@workspace/ui/components/input"
 import {
@@ -26,8 +25,9 @@ import { ApiErrorState } from "@/components/query-error-state"
 import { useBatchAbilities, useBatchList } from "../batch-api"
 import { formatBatchDate, formatShelfLife } from "../batch-view"
 import { CreateBatchDialog } from "../forms/create-batch-dialog"
-import type { BatchListItem, BatchListStatus } from "../types"
+import type { BatchListStatus } from "../types"
 import { useBatchListCopy } from "../use-batch-copy"
+import { BatchCard, BatchStatusBadge } from "./batch-card"
 
 const PAGE_SIZE = 20
 const SEARCH_DEBOUNCE_MS = 300
@@ -35,18 +35,6 @@ const SEARCH_DEBOUNCE_MS = 300
 type ItemBatchesTabProps = {
   orgId: string
   itemId: string
-}
-
-/** The status badge. Colour only distinguishes the states an operator acts on. */
-function BatchStatusBadge({ status }: { status: BatchListItem["status"] }) {
-  const { statusLabel } = useBatchListCopy()
-  const variant =
-    status === "available"
-      ? "secondary"
-      : status === "quarantined"
-        ? "outline"
-        : "destructive"
-  return <Badge variant={variant}>{statusLabel(status)}</Badge>
 }
 
 /**
@@ -151,7 +139,37 @@ export function ItemBatchesTab({ orgId, itemId }: ItemBatchesTabProps) {
           </p>
         </div>
       ) : (
-        <div className="rounded-lg border">
+        <>
+          {/* Phone width: a card per batch, so the dates, the shelf life and the
+              notes are readable instead of sitting past the right edge (#1740). */}
+          <div className="flex flex-col gap-2 md:hidden">
+            {batches.map((batch) => (
+              <BatchCard
+                key={batch.id}
+                batch={batch}
+                statusLabel={copy.statusLabel(batch.status)}
+                manufacturedOn={formatBatchDate(
+                  batch.manufacturedOn,
+                  i18n.language,
+                  copy.none
+                )}
+                expiresOn={formatBatchDate(
+                  batch.expiresOn,
+                  i18n.language,
+                  copy.none
+                )}
+                shelfLife={formatShelfLife(batch, copy.shelfLifeUnitLabels, copy.none)}
+                labels={{
+                  manufacturedOn: copy.columns.manufacturedOn,
+                  expiresOn: copy.columns.expiresOn,
+                  shelfLife: copy.columns.shelfLife,
+                  notes: copy.columns.notes,
+                }}
+              />
+            ))}
+          </div>
+
+          <div className="hidden rounded-lg border md:block">
           <Table>
             <TableHeader>
               <TableRow>
@@ -170,7 +188,10 @@ export function ItemBatchesTab({ orgId, itemId }: ItemBatchesTabProps) {
                     {batch.batchNumber}
                   </TableCell>
                   <TableCell>
-                    <BatchStatusBadge status={batch.status} />
+                    <BatchStatusBadge
+                      status={batch.status}
+                      label={copy.statusLabel(batch.status)}
+                    />
                   </TableCell>
                   <TableCell>
                     {formatBatchDate(
@@ -196,7 +217,8 @@ export function ItemBatchesTab({ orgId, itemId }: ItemBatchesTabProps) {
               ))}
             </TableBody>
           </Table>
-        </div>
+          </div>
+        </>
       )}
 
       {!isError && total > PAGE_SIZE ? (
