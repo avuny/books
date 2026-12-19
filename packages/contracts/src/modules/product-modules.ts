@@ -122,6 +122,11 @@ export const PRODUCT_MODULES = {
         reason:
           "Opening stock and adjustments consult the costing service; full costing unlocks with the module.",
       },
+      {
+        module: "tax",
+        reason:
+          "An item and a category carry a tax class the sales classifier reads (#1654); with Tax off no class is offered and a line resolves as it did before classes existed.",
+      },
     ],
     switchable: true,
     defaultOn: true, // Q7: Inventory is on by default.
