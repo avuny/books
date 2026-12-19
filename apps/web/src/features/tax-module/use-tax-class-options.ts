@@ -12,6 +12,21 @@ import { useTaxClasses } from "./tax-api.js"
  * server, and the label is the class's name in the reader's language with its
  * code, so two classes with the same name stay distinguishable.
  */
+/**
+ * One class as a combobox option: its name in the reader's language with its
+ * code, so two classes that share a name stay distinguishable. Used for the
+ * list and for the already-selected value an edit form opens on.
+ */
+export function formatTaxClassOption(
+  taxClass: { id: string; code: string; nameEn: string; nameAr: string },
+  language: "en" | "ar" = "en"
+): { id: string; name: string } {
+  return {
+    id: taxClass.id,
+    name: `${language === "ar" ? taxClass.nameAr : taxClass.nameEn} (${taxClass.code})`,
+  }
+}
+
 export function useTaxClassOptions(
   orgId: string,
   language: "en" | "ar" = "en"
@@ -23,10 +38,7 @@ export function useTaxClassOptions(
     () =>
       classes
         .filter((taxClass) => taxClass.isActive)
-        .map((taxClass) => ({
-          id: taxClass.id,
-          name: `${language === "ar" ? taxClass.nameAr : taxClass.nameEn} (${taxClass.code})`,
-        })),
+        .map((taxClass) => formatTaxClassOption(taxClass, language)),
     [classes, language]
   )
 

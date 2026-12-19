@@ -137,7 +137,8 @@
       "label": "Track batches",
       "description": "Requires inventory tracking.",
       "moduleOff": "Batch tracking stays off while Advanced Inventory is not enabled for this organization.",
-      "moduleOffLink": "Open Advanced Inventory"    },
+      "moduleOffLink": "Open Advanced Inventory"
+    },
     "isExpiryTracked": {
       "label": "Track expiry",
       "description": "Requires batch tracking and inventory tracking."
@@ -236,6 +237,10 @@
         "label": "Selling price",
         "placeholder": "e.g. 15.00"
       }
+    },
+    "taxClass": {
+      "label": "Tax class",
+      "placeholder": "Select a tax class"
     }
   },
   "actions": {

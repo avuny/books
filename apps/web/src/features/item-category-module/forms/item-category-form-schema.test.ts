@@ -42,6 +42,22 @@ describe("form values -> API input", () => {
     })
   })
 
+  it("maps a cleared tax class to null and keeps a set one (#1654)", () => {
+    expect(
+      toCreateItemCategoryInput(ItemCategoryFormSchema.parse(base)).taxClassId
+    ).toBeNull()
+    const withClass = toUpdateItemCategoryInput(
+      ItemCategoryFormSchema.parse({ ...base, taxClassId: uuid })
+    )
+    expect(withClass.taxClassId).toBe(uuid)
+  })
+
+  it("rejects a malformed tax class id (#1654)", () => {
+    expect(
+      ItemCategoryFormSchema.safeParse({ ...base, taxClassId: "nope" }).success
+    ).toBe(false)
+  })
+
   it("update: sends every editable field, including isActive and a null parent", () => {
     const values = ItemCategoryFormSchema.parse({
       ...base,
