@@ -526,6 +526,19 @@ describe("sidebarService.getForUser, read-only HR member (#1392)", () => {
       true
     )
   })
+
+  it.each(["off", "winding_down"] as const)(
+    "hides Goals and Reviews when hr_performance is %s",
+    async (state) => {
+      const data = unwrap(
+        await serviceWithStates({
+          hr_core: "enabled",
+          hr_performance: state,
+        }).getForUser(input)
+      )
+      expect(data).toEqual([])
+    }
+  )
 })
 
 describe("one permission resolution per sidebar request (#1442)", () => {
