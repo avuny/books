@@ -1,0 +1,13 @@
+{
+  "$comment": "Binding NAMES the API Worker cannot start without in production (#1566). One list, read by scripts/check-worker-bindings.mjs in CI and checked against the code's own env schema by apps/server/src/api/required-bindings.test.ts, so it cannot drift from what the server actually requires. Names only: never put a value here.",
+  "required": [
+    "DATABASE_URL",
+    "ACCESS_TOKEN_SECRET",
+    "VERIFICATION_TOKEN_SECRET",
+    "OTP_SECRET",
+    "RESEND_API_KEY",
+    "EMAIL_FROM",
+    "AUDIT_HMAC_SECRET",
+    "POS_PIN_PEPPER"
+  ]
+}
