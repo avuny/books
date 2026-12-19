@@ -52,6 +52,9 @@ const STEP_FIELDS: Record<CreateItemStep, (keyof CreateItemFormInput)[]> = {
     "defaultShelfLifeUnit",
     "inventoryValuationMethod",
     "reorderPoint",
+    // #1475: single-unit items take their base prices in step 1, because there is no prices step.
+    "costPrice",
+    "sellingPrice",
   ],
   prices: ["costPrice", "sellingPrice", "unitPrices"],
   stock: ["openingStockLines"],
@@ -139,9 +142,18 @@ export function CreateItemForm({
     onCollectionChange((collectionId as string | undefined) || undefined)
   }, [collectionId, onCollectionChange])
 
-  // Opening stock needs inventory tracking, so an untracked item has two steps.
+  // #1475: single-unit items have no per-unit prices to set - the base price fields sit in
+  // step 1 instead - so the prices step only exists for a collection. Opening stock needs
+  // inventory tracking, so an untracked item stops before it.
   const steps = useMemo(
-    () => (isInventoryTracked ? ALL_STEPS : ALL_STEPS.slice(0, 2)),
+    () =>
+      unitMode === "collection"
+        ? isInventoryTracked
+          ? ALL_STEPS
+          : ALL_STEPS.slice(0, 2)
+        : isInventoryTracked
+          ? (["details", "stock"] as const)
+          : (["details"] as const),
     [isInventoryTracked]
   )
   const index = Math.max(0, steps.indexOf(step))
@@ -196,7 +208,7 @@ export function CreateItemForm({
                   valuationOptions={valuationOptions}
                   shelfLifeUnitOptions={shelfLifeUnitOptions}
                   disabled={isPending}
-                  showPrices={false}
+                  showPrices={unitMode === "single"}
                 />
               </div>
             ),
@@ -215,7 +227,7 @@ export function CreateItemForm({
                 copy={copy.openingStock}
                 locationSource={locationSource}
                 comboboxCopy={comboboxCopy}
-                units={collectionUnits}
+                units={unitMode === "collection" ? collectionUnits : []}
                 isExpiryTracked={Boolean(isExpiryTracked)}
                 disabled={isPending}
               />
