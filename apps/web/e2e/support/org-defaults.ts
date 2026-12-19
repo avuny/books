@@ -45,11 +45,11 @@ function assertLocalTestDatabase(): void {
 /**
  * Point the platform's new-organization defaults at a plan for the duration of one spec (#1736).
  *
- * The browser suite creates organisations the way a customer does, on the shipped default (Free:
- * inventory and tax). A spec that genuinely needs a module Free does not carry calls this in its
- * own setup, so the file says which plan it exercises and nothing is granted that the spec did not
- * ask for. Call `resetNewOrgDefaults()` in `afterAll` so the next spec starts from the shipped
- * default again.
+ * The browser suite creates organisations the way a customer does, on the defaults `cli.ts reset`
+ * writes - `E2E_NEW_ORG_DEFAULTS`, the `max` plan, because the journeys arrange data through modules
+ * Free does not carry. A spec that needs to observe a different plan calls this in its own setup, so
+ * the file says which plan it exercises and nothing is granted that the spec did not ask for. Call
+ * `resetNewOrgDefaults()` in `afterAll` so the next spec starts from the suite default again.
  *
  * It spawns the server's test-only script, which writes through `writeNewOrgDefaults` - the same
  * function the platform admin service calls - behind the same localhost guard as
@@ -152,7 +152,26 @@ export async function setNewOrgDefaults(defaults: Defaults): Promise<void> {
 }
 
 /**
- * Put the shipped default back: the plan the catalog flags for new organisations.
+ * The defaults the browser suite runs on, mirrored from `E2E_NEW_ORG_DEFAULTS` in the server's
+ * test-support (`apps/server/src/api/test-support/e2e-defaults.ts`), which `cli.ts reset` writes
+ * before any spec starts. Mirrored rather than imported for the same reason `hr-modules.ts` mirrors
+ * the local-database hosts: the web app's e2e tree does not import the server's test support, and a
+ * cross-app import would be the only one of its kind. `e2e-defaults.test.ts` on the server side is
+ * what pins the value; this comment is what points at it.
+ */
+const SUITE_DEFAULTS = {
+  defaultPlanCode: "max",
+  trialDays: 0,
+  defaultAppMode: null,
+} as const
+
+/**
+ * Put the suite's default back, so the next spec starts where the run started.
+ *
+ * It restores `SUITE_DEFAULTS`, not the shipped default: the whole suite creates organisations
+ * through the real creation path, and the plan it runs on is `max` because the journeys need the
+ * modules `max` carries. Resetting to Free would leave every later spec arranging data against a
+ * plan that does not include the modules it arranges through.
  *
  * It writes without acquiring the lock - this process already holds it from `setNewOrgDefaults`, and
  * asking for it again would see its own pid alive and throw - and releases it on the way out.
@@ -160,7 +179,7 @@ export async function setNewOrgDefaults(defaults: Defaults): Promise<void> {
 export async function resetNewOrgDefaults(): Promise<void> {
   try {
     assertLocalTestDatabase()
-    await writeDefaults({ defaultPlanCode: "free", trialDays: 0 })
+    await writeDefaults(SUITE_DEFAULTS)
   } finally {
     await releaseOverrideLock()
   }

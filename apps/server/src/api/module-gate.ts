@@ -143,10 +143,18 @@ export async function isModuleEnabled(
 }
 
 /**
- * The refusal is logged once per refusal with the organisation in it (#1736). An organisation can
- * only be refused every module when its snapshot resolved with no plan at all, and that is the
- * state a creation path that failed to attach a subscription produces. Without this line the first
- * time it bites a real organisation, nobody can say which one it bit; with it, the count that
+ * The refusal is logged once per refusal with the organisation and the module keys in it (#1736).
+ *
+ * What it fires on, stated exactly because the comment here used to claim more than the code does:
+ * every request where all of a route group's modules are disabled for that organisation. That
+ * includes the state this exists for - a snapshot that resolved with no plan at all, which is what a
+ * creation path that failed to attach a subscription produces - and it also includes an ordinary
+ * organisation whose plan does not carry the module, or whose owner switched it off.
+ *
+ * So it is a per-refusal record, not an alarm, and the expected volume is the rate of refused
+ * requests. The keys are what tell the two cases apart: the no-plan state refuses every key at once
+ * on an organisation that has just been created, while a plan or a switch refuses the keys that
+ * group gates. Without this line nobody can say which organisation a refusal bit; with it, the count
  * #1780's script takes afterwards has something to be checked against.
  */
 export function logModuleRefusal(orgId: string, moduleKeys: readonly string[]): void {
