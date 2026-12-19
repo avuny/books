@@ -283,23 +283,30 @@ describe("organization creation consumes the new-organization defaults (integrat
     expect(await snapshotOf(org.id), "the fallback path still owes the organization a snapshot").toBeDefined()
   })
 
-  it("starts nothing when no admin has saved the setting, so #1039 keeps holding", async () => {
-    // No row at all: this is the state of every environment until an admin saves one, and it has to
-    // stay byte-identical to the behaviour before #1089. `loadNewOrgDefaults` answers with the
-    // starter plan in that case, and consuming that answer would subscribe organizations to a plan
-    // even where no plan carries the default flag.
+  it("subscribes to the shipped default when no admin has saved the setting (#1736, #1785)", async () => {
+    // No row at all: the state of every environment until an admin saves one, and the state of the
+    // clone in #1785. `loadNewOrgDefaults` answers with the shipped default there, and consuming that
+    // answer is now the point rather than the hazard. With #1736 an organization with no subscription
+    // resolves with no modules, so a creation path that declined to subscribe would hand every new
+    // organization an empty product. What #1039 forbids is the *configured* plan being handed out
+    // where no admin chose it, so the assertion is that the organization lands on the shipped default
+    // and never on the plan this file configures.
     await db.delete(platformSettings).where(eq(platformSettings.key, NEW_ORG_DEFAULTS_SETTING_KEY))
     const owner = await createUser(t.app)
     const org = await createOrganization(owner)
 
-    expect(await subscriptionsOf(org.id), "an unsaved setting changes nothing").toHaveLength(0)
+    const subs = await subscriptionsOf(org.id)
+    expect(subs, "a new organization always has a subscription, or it has no modules").toHaveLength(1)
+    expect(subs[0]!.planId, "the shipped default, not the plan a test configured").toBe(await planId("free"))
+    expect(subs[0]!.status).toBe("created")
+    expect(subs[0]!.trialEndsAt, "the shipped default carries no trial").toBeNull()
     expect(await snapshotOf(org.id)).toBeDefined()
   })
 
-  it("starts nothing when the saved row no longer parses (#1039, second branch)", async () => {
-    // A corrupt row is not an admin decision. The accessor falls back to the starter defaults for
-    // display; the creation path must not, or a malformed value would subscribe every new
-    // organization to the starter plan - the same hole as the no-row case, one branch over.
+  it("falls back to the shipped default when the saved row no longer parses (#1039, #1736)", async () => {
+    // A corrupt row is not an admin decision, so it must not hand out the plan it names - that is
+    // #1039's hole, and it stays closed. What it falls back to is the shipped default, because the
+    // alternative under #1736 is an organization with no subscription and therefore no modules.
     await db
       .insert(platformSettings)
       .values({ key: NEW_ORG_DEFAULTS_SETTING_KEY, value: { defaultPlanCode: "pro", trialDays: "fourteen" } })
@@ -310,7 +317,10 @@ describe("organization creation consumes the new-organization defaults (integrat
     const owner = await createUser(t.app)
     const org = await createOrganization(owner)
 
-    expect(await subscriptionsOf(org.id), "a row that does not parse starts nothing").toHaveLength(0)
+    const subs = await subscriptionsOf(org.id)
+    expect(subs, "a corrupt row still leaves the organization on something").toHaveLength(1)
+    expect(subs[0]!.planId, "the shipped default, never the plan the corrupt row names").toBe(await planId("free"))
+    expect(subs[0]!.planId).not.toBe(await planId("pro"))
     expect(await snapshotOf(org.id)).toBeDefined()
   })
 

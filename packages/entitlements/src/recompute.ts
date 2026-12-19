@@ -39,9 +39,17 @@ import { withTrialEntitlements } from "./trial.js"
  */
 
 /**
- * The plan an organization uses when it has no live subscription (R8) is data: the plan whose
- * `metadata.defaultForNewOrgs` is true (set by the admin app, starter seed flags Free). No code
- * names a plan. With none flagged the organization resolves with core only.
+ * The plan an organization uses is the plan on its live subscription, and nothing else (R8).
+ *
+ * **An organization with no live subscription resolves with no plan entitlements at all**, which
+ * the resolver turns into core only. This is the owner's rule, not a coordinator default: the plan
+ * grants the modules, so an organization with no plan is granted none (his verified message of
+ * 2026-12-08). The behaviour it replaces fell back to the plan flagged
+ * `metadata.defaultForNewOrgs`, so a creation path that failed to attach a subscription still
+ * handed out that plan's modules and the organisation looked subscribed (#1736). A creation path
+ * that cannot attach a subscription now produces an organisation with no access, which is visible
+ * and recoverable; before, it produced one that silently worked until something else read the
+ * subscription table.
  */
 
 export interface RecomputeOptions {
@@ -163,16 +171,14 @@ async function recomputeInTransaction(
       )
     )
 
+  // No live subscription means no plan. The default-plan fallback that used to sit here is what
+  // made an organization with no subscription row resolve to a plan's modules (#1736).
   const [plan] = sub
     ? await tx
         .select({ id: plans.id, code: plans.code })
         .from(plans)
         .where(eq(plans.id, sub.planId))
-    : await tx
-        .select({ id: plans.id, code: plans.code })
-        .from(plans)
-        .where(sql`${plans.metadata}->>'defaultForNewOrgs' = 'true'`)
-        .limit(1)
+    : []
 
   // The subscription's pinned version, else the plan's published version (Q20).
   const [version] = plan
