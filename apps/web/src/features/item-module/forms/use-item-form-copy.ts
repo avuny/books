@@ -79,6 +79,8 @@ export function useItemFormCopy(mode: "create" | "update"): ItemFormCopy {
         label: t("fields.unitMode.label"),
         single: t("fields.unitMode.single"),
         collection: t("fields.unitMode.collection"),
+        // Update only: the unit is fixed at create (#1475), so the field shows a value, not a control.
+        locked: t("fields.unitMode.locked"),
       },
       unitCollection: {
         label: t("fields.unitCollection.label"),

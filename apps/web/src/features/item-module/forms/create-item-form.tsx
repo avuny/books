@@ -145,16 +145,16 @@ export function CreateItemForm({
   // #1475: single-unit items have no per-unit prices to set - the base price fields sit in
   // step 1 instead - so the prices step only exists for a collection. Opening stock needs
   // inventory tracking, so an untracked item stops before it.
-  const steps = useMemo(
+  const steps = useMemo<readonly CreateItemStep[]>(
     () =>
       unitMode === "collection"
         ? isInventoryTracked
           ? ALL_STEPS
           : ALL_STEPS.slice(0, 2)
         : isInventoryTracked
-          ? (["details", "stock"] as const)
-          : (["details"] as const),
-    [isInventoryTracked]
+          ? ["details", "stock"]
+          : ["details"],
+    [unitMode, isInventoryTracked]
   )
   const index = Math.max(0, steps.indexOf(step))
   const isFirst = index === 0
