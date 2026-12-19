@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Canonical model statement. One question is open - whether the app type and the business application are one entity or two - and it is stated with its evidence in §0.1; everything else on this page is settled, the Free plan question among them (8 December). Nothing here is an implementation order. It carries the middle layer (18 December 2026) and supersedes the type-and-modes-only description this page used to give |
+| Status | Canonical model statement. One question is open - whether the app type and the business application are one entity or two - and it is stated with its evidence in §0.1. The 8 December statements are settled by his verified message; the 18 December statements are **reported** and sourced in §0. What the middle layer says about the schema and production is settled by the code, which is the strongest evidence on this page. Nothing here is an implementation order. It supersedes the type-and-modes-only description this page used to give |
 | Owner statement | WhatsApp, 2026-12-08 13:19 EET, his verified message |
 | Agrees with | [Business Applications ADR](../decisions/ADR-2026-12-05-business-applications.md), [product suites are independent from sidebar sections](../decisions/ADR-2026-12-06-product-suites-vs-sidebar-sections.md), [modular multi-industry platform](../modules/MODULAR-MULTI-INDUSTRY-PLATFORM.md), [plan module](../modules/plan/SPEC.md) |
 
@@ -10,7 +10,8 @@
 
 ## 0. The three layers, and what this page supersedes
 
-The owner settled the full structure on 18 December 2026. There are three layers, not two:
+The three layers below are the model as reported to us on 18 December 2026 and as the repository
+already implements it - not a signed decision record. There are three layers, not two:
 
 | Layer | What it is | What it decides | Where it is recorded |
 |---|---|---|---|
@@ -19,10 +20,20 @@ The owner settled the full structure on 18 December 2026. There are three layers
 | **Mode** | A named workspace of an application, listing the modules it surfaces | Which navigation shows, never what is entitled | Built: `business_application_modes` and the per-version mode rows |
 
 **This page supersedes the type-and-modes-only description it used to give.** Read the middle layer as
-settled, not as a proposal: it is the layer that already exists in the schema and in production, and
-the work #1772 adds is the type above it. The use cases that make each boundary checkable - what the
-admin does, what the customer sees, and what must not happen - are in
-[APP-TYPES-USE-CASES](./APP-TYPES-USE-CASES.md) (#1801); they are not repeated here.
+built, not as a proposal: it is the layer that already exists in the schema and in production, and the
+work #1772 adds is the type above it. Built is a claim about the code and it is checkable in the
+schema; whether the shape is final is the question in §0.1, and the two claims are separate on purpose.
+
+**How the 18 December statements are sourced.** They were relayed to the merge-queue runner at 20:58
+EET on 18 December and confirmed at 21:13 after he objected that the middle layer was redundant. The
+repository holds no message of his own for that sequence, and the decision record in #1800 records it
+as reported. So this page states them as **reported**: enough to build against, not enough to close a
+question with his authority, which is why §0.1 and the use-cases page keep their questions open. The
+8 December statements are not in this category - those quote his verified message.
+
+The use cases that make each boundary checkable - what the admin does, what the customer sees, and what
+must not happen - are in [APP-TYPES-USE-CASES](./APP-TYPES-USE-CASES.md) (#1801); they are not repeated
+here.
 
 Two lists of questions exist and they do not overlap. **This page asks one**: whether the type and the
 application stay two entities or become one (§0.1 below), which is about the shape of the model and is

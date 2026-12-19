@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Status | Working statement of the model and its boundaries. The canonical object model is [App types, app modes and plans](./APP-TYPES-MODES-PLANS.md); this page adds the middle layer, the use cases that test it, and the boundaries an implementer must not cross |
-| Owner decision | 18 December 2026: relayed to the merge-queue runner at 20:58 EET and confirmed at 21:13 after he objected at 21:12 that the middle layer was redundant and then decided it stands. The primary record of that sequence is the decision record in #1800, not this page |
+| Owner statement, **reported** | 18 December 2026: relayed to the merge-queue runner at 20:58 EET and confirmed at 21:13 after he objected at 21:12 that the middle layer was redundant and then decided it stands. **Read this as reported, not as a primary record.** The repository holds no message of his own for the 18 December sequence: the decision record in #1800 records it as reported too. The 8 December statements on the canonical page are a different case - those quote his verified message |
 | Agrees with | [Business Applications ADR](../decisions/ADR-2026-12-05-business-applications.md) (BA-D1 to BA-D11), [app types, app modes and plans](./APP-TYPES-MODES-PLANS.md). The 18 December decision record lives in #1800 (`docs/decisions/ADR-2026-12-18-default-application-for-new-organisations.md`) and is not on this branch, so it is named by PR rather than linked |
 | Builds | #1772 (app type as data, an organisation carrying one), #1785 (a new organisation starts on General Business) |
 
@@ -143,7 +143,8 @@ that answer does not wait on any of it.
 Each question below is stated with what it would change, so nobody has to guess whether it was decided.
 
 1. **May an organisation change its type, and what happens to its applications?** Half answered, and
-   the half that is open is deliberate. The owner ruled on 18 December 2026: setting a type on an
+   the half that is open is deliberate. He is **reported** to have ruled on 18 December 2026 (the
+   sourcing note at the top of this page applies: reported, not a primary record): setting a type on an
    organisation that carries **no** application assignment works normally, and setting one on an
    organisation that **already** carries an application is **refused** with an explicit "the rule for
    this case is not defined yet" - not ignored, not half-applied. The refusal is the signal that the
