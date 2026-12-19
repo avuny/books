@@ -2,6 +2,7 @@ import { createRoute } from "@hono/zod-openapi"
 import type { MiddlewareHandler } from "hono"
 import { z } from "@avuny/zod"
 import { createOpenAPIRouter, getRequestLocale, handleResult, logHttpRequest } from "@avuny/hono"
+import type { ContentfulStatusCode } from "hono/utils/http-status"
 import { globalErrorResponses } from "@avuny/utils"
 import {
   CreatePurchaseReturnSchema,
@@ -85,7 +86,9 @@ export const createPurchaseReturnRoutes = ({ service, requireAuth, requirePermis
    */
   const run = async (c: any, status: 200 | 201, result: any): Promise<any> => {
     const refusal = result.success ? undefined : (result.meta as { refusal?: unknown } | undefined)?.refusal
-    const mapped = result.success ? undefined : (errorMap as Record<string, { statusCode: any; responseMessage: string }>)[result.error]
+    const mapped = result.success
+      ? undefined
+      : (errorMap as Record<string, { statusCode: ContentfulStatusCode; responseMessage: string }>)[String(result.error)]
     if (refusal && mapped) {
       const message = translate()(`purchase-return:errors.${result.error}`) || mapped.responseMessage || "An error occurred"
       logHttpRequest({ c, level: "info", error: result.error, msg: result.msg, meta: result.meta })
