@@ -1,4 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod"
+import { useMemo } from "react"
 import { useForm } from "react-hook-form"
 
 import { FormShell, InputField, SubmitButton } from "@workspace/ui/blocks/form"
@@ -7,7 +8,7 @@ import { trimDecimal } from "../lib"
 import type { UnitCollectionDto } from "../types"
 import { UnitCollectionExtraUnitsField } from "./unit-collection-extra-units-field"
 import {
-  UnitCollectionFormSchema,
+  createUnitCollectionFormSchema,
   type UnitCollectionFormInput,
   type UnitCollectionFormValues,
 } from "./unit-collection-form-schema"
@@ -49,12 +50,17 @@ export function UpdateUnitCollectionForm({
   isPending,
   errorMessage,
 }: UpdateUnitCollectionFormProps) {
+  const schema = useMemo(
+    () => createUnitCollectionFormSchema(copy.validation),
+    [copy.validation]
+  )
+
   const form = useForm<
     UnitCollectionFormInput,
     unknown,
     UnitCollectionFormValues
   >({
-    resolver: zodResolver(UnitCollectionFormSchema),
+    resolver: zodResolver(schema),
     defaultValues: {
       name: collection.name,
       baseUnitId: collection.baseUnitId,

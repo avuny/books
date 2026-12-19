@@ -14,7 +14,8 @@ import {
   DialogTitle,
 } from "@workspace/ui/components/dialog"
 
-import { SALES_ORDER_DEFAULT_RESERVATION_POLICY, SALES_ORDER_RESERVATION_POLICIES, type SalesOrderReservationPolicy } from "@avuny/contracts"
+import { SALES_ORDER_DEFAULT_RESERVATION_POLICY, SALES_ORDER_RESERVATION_POLICIES, documentTaxStatus, type SalesOrderReservationPolicy } from "@avuny/contracts"
+import { TaxStatusNote, taxFigure } from "@/features/lib/tax-status"
 import { useTaxCodes } from "@/features/tax-module/tax-api"
 import { SalesOrderStatusBadge } from "../components"
 import { DeliveriesPanel } from "../deliveries"
@@ -57,6 +58,10 @@ export function SalesOrderDetails({ orgId, orderId, onBack, onEdit }: Props) {
   const [reason, setReason] = useState("")
   const [policy, setPolicy] = useState<SalesOrderReservationPolicy>(SALES_ORDER_DEFAULT_RESERVATION_POLICY)
   const [error, setError] = useState<string | null>(null)
+  // #1390: what the order's tax classification actually did. The invoice detail
+  // has said this since #1489; the order a user reads before invoicing did not,
+  // so a zero that came from missing tax configuration looked like a zero.
+  const taxStatus = order ? documentTaxStatus(order.lines) : "TAX_RESOLVED"
 
   const confirmMutation = useConfirmSalesOrderMutation(orgId)
   const closeMutation = useCloseSalesOrderMutation(orgId)
@@ -190,7 +195,18 @@ export function SalesOrderDetails({ orgId, orderId, onBack, onEdit }: Props) {
           <dt className="text-muted-foreground">{t("details.discount")}</dt>
           <dd className="text-end tabular-nums">{money(order.discountAmount)}</dd>
           <dt className="text-muted-foreground">{t("details.tax")}</dt>
-          <dd className="text-end tabular-nums">{money(order.taxAmount)}</dd>
+          <dd className="flex flex-col items-end gap-0.5 tabular-nums">
+            <span data-testid="order-tax-figure">
+              {taxFigure(taxStatus, order.taxAmount, money)}
+            </span>
+            <TaxStatusNote
+              status={taxStatus}
+              copy={{
+                notConfigured: t("ui.taxNotConfigured"),
+                unknown: t("ui.taxStatusUnknown"),
+              }}
+            />
+          </dd>
           <dt className="font-medium">{t("details.total")}</dt>
           <dd className="text-end font-medium tabular-nums">{money(order.totalAmount)}</dd>
           {BigInt(order.withheldAmount) > 0n ? (

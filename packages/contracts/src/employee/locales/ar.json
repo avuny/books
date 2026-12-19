@@ -230,5 +230,11 @@
     "submitLabel": "حفظ التغييرات",
     "submittingLabel": "جارٍ الحفظ...",
     "title": "تعديل الموظف"
+  },
+  "validation": {
+    "dateFormat": "تاريخ غير صالح",
+    "firstNameRequired": "أدخل الاسم الأول",
+    "idFormat": "معرّف غير صالح",
+    "lastNameRequired": "أدخل اسم العائلة"
   }
 }

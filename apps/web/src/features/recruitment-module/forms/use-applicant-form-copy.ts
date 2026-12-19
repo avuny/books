@@ -3,9 +3,15 @@ import { useTranslation } from "react-i18next"
 import { APPLICANT_SOURCES } from "../types.js"
 import type { ApplicantFormCopy } from "./applicant-form-types.js"
 
-export function useApplicantFormCopy(mode: "create" | "update"): ApplicantFormCopy {
+export function useApplicantFormCopy(
+  mode: "create" | "update"
+): ApplicantFormCopy {
   const { t } = useTranslation("recruitment")
   return {
+    validation: {
+      emailInvalid: t("validation.emailInvalid"),
+      fullNameRequired: t("validation.fullNameRequired"),
+    },
     title: t(`applicant.${mode}.title`),
     description: t(`applicant.${mode}.description`),
     fullName: {

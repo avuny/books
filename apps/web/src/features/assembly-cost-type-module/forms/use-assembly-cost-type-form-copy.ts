@@ -12,6 +12,9 @@ export function useAssemblyCostTypeFormCopy(
   const { t } = useTranslation("assembly-cost-type")
 
   return {
+    validation: {
+      nameRequired: t("validation.nameRequired"),
+    },
     title: t(`${mode}.title`),
     description: t(`${mode}.description`),
     name: {
@@ -38,7 +41,9 @@ export function useAssemblyCostTypeFormCopy(
       label: t("fields.notes.label"),
       placeholder: t("fields.notes.placeholder"),
     },
-    submitLabel: t(`form.${mode === "create" ? "submitCreate" : "submitUpdate"}`),
+    submitLabel: t(
+      `form.${mode === "create" ? "submitCreate" : "submitUpdate"}`
+    ),
     submittingLabel: t("form.submitting"),
     invalidRate: t("form.invalidRate"),
     kindOptions: ASSEMBLY_COST_KINDS.map((kind) => ({

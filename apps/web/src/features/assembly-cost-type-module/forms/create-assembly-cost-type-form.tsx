@@ -1,4 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod"
+import { useMemo } from "react"
 import { useForm } from "react-hook-form"
 
 import {
@@ -9,7 +10,8 @@ import {
 } from "@workspace/ui/blocks/form"
 
 import {
-  AssemblyCostTypeFormSchema,
+  createAssemblyCostTypeFormSchema,
+  getCreateAssemblyCostTypeDefaults,
   type AssemblyCostTypeFormInput,
   type AssemblyCostTypeFormValues,
 } from "./assembly-cost-type-form-schema"
@@ -32,16 +34,18 @@ export function CreateAssemblyCostTypeForm({
   isPending,
   errorMessage,
 }: CreateAssemblyCostTypeFormProps) {
-  const form = useForm<AssemblyCostTypeFormInput, unknown, AssemblyCostTypeFormValues>({
-    resolver: zodResolver(AssemblyCostTypeFormSchema),
-    defaultValues: {
-      name: "",
-      kind: "LABOR",
-      expenseAccountId: "",
-      rate: "",
-      unitLabel: "",
-      notes: "",
-    },
+  const schema = useMemo(
+    () => createAssemblyCostTypeFormSchema(copy.validation),
+    [copy.validation]
+  )
+
+  const form = useForm<
+    AssemblyCostTypeFormInput,
+    unknown,
+    AssemblyCostTypeFormValues
+  >({
+    resolver: zodResolver(schema),
+    defaultValues: getCreateAssemblyCostTypeDefaults(),
   })
 
   return (

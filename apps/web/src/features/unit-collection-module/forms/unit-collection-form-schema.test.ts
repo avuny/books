@@ -1,10 +1,18 @@
 import { describe, expect, it } from "vitest"
 
 import {
-  UnitCollectionFormSchema,
+  createUnitCollectionFormSchema,
   toCreateUnitCollectionInput,
   toUpdateUnitCollectionInput,
+  type UnitCollectionFormValidation,
 } from "./unit-collection-form-schema"
+
+/** Sentinel copy (#1176, #1788): a message asserted here proves the schema reads the copy. */
+const VALIDATION: UnitCollectionFormValidation = {
+  baseUnitRequired: "SENTINEL_BASE_UNIT",
+  tooManyUnits: "SENTINEL_TOO_MANY",
+}
+const UnitCollectionFormSchema = createUnitCollectionFormSchema(VALIDATION)
 
 const meter = "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a01"
 const cm = "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a02"
