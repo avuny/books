@@ -22,6 +22,12 @@ import bcrypt from "bcryptjs"
  * needsRehash, so the existing best-effort rehash on sign-in migrates each
  * account to PBKDF2 on its first successful sign-in. No password reset and no
  * schema change: the column already stores an opaque hash string.
+ *
+ * Rollback is a forward fix, not a revert (#1845): once an account has
+ * migrated, reverting to bcrypt-only verification locks it out — bcryptjs
+ * returns false for a `pbkdf2-sha256$...` string rather than throwing, so it
+ * is a silent sign-in failure, not an error page. Any rollback after this
+ * ships must keep PBKDF2 verification; see docs/ops/release-readiness.md.
  */
 export const PBKDF2_ITERATIONS = 100_000
 

@@ -27,6 +27,7 @@ import {
 } from "./modules/platform-site/index.js"
 import { platformPlanMarketingRoutes } from "./modules/platform-plan-marketing/index.js"
 import { platformBusinessApplicationRoutes } from "./modules/platform-business-application/index.js"
+import { platformAppTypeRoutes } from "./modules/platform-app-type/index.js"
 import { paymentWebhookRoutes } from "./modules/payment-webhook/index.js"
 import { onError } from "./onError.js"
 
@@ -81,6 +82,7 @@ app.route("/", platformSiteRoutes)
 app.route("/", publicSiteRoutes)
 app.route("/", platformPlanMarketingRoutes)
 app.route("/", platformBusinessApplicationRoutes)
+app.route("/", platformAppTypeRoutes)
 app.route("/", platformRegistryRoutes)
 app.route("/", platformSeedChangeRoutes)
 app.route("/", platformSettingsRoutes)

@@ -1,5 +1,5 @@
 import bcrypt from "bcryptjs"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 import {
   dummyHashFor,
   hashPassword,
@@ -118,6 +118,31 @@ describe("dummy hash (#1641)", () => {
     expect(prefix).toBe("pbkdf2-sha256")
     expect(Number(iterations)).toBe(PBKDF2_ITERATIONS)
     expect(needsRehash(dummyHashFor())).toBe(false)
+  })
+
+  it("parses with a 16-byte salt and 32-byte key and performs a real derive (#1845)", async () => {
+    // Pin the constant itself: if a future edit broke its salt or key,
+    // parsePbkdf2Hash would return null, verifyDummyPassword would return
+    // false instantly, and the unknown-identifier timing equaliser would
+    // disappear with every other test still green (needsRehash is false for
+    // unparseable values too, so it cannot catch this).
+    const [prefix, iterations, salt, derivedKey] = dummyHashFor().split("$")
+    expect(prefix).toBe("pbkdf2-sha256")
+    expect(Number(iterations)).toBe(PBKDF2_ITERATIONS)
+    expect(atob(salt!).length).toBe(16)
+    expect(atob(derivedKey!).length).toBe(32)
+    const deriveBits = vi.spyOn(crypto.subtle, "deriveBits")
+    try {
+      expect(await verifyDummyPassword("not-the-dummy-plaintext")).toBe(false)
+      expect(deriveBits).toHaveBeenCalledTimes(1)
+      expect(deriveBits.mock.calls[0]![0]).toMatchObject({
+        name: "PBKDF2",
+        hash: "SHA-256",
+        iterations: PBKDF2_ITERATIONS,
+      })
+    } finally {
+      deriveBits.mockRestore()
+    }
   })
 
   it("still answers false for any password, so it never signs anyone in", async () => {

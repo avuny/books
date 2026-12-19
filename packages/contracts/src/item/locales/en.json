@@ -242,6 +242,12 @@
     "taxClass": {
       "label": "Tax class",
       "placeholder": "Select a tax class"
+    },
+    "unitMode": {
+      "label": "Unit",
+      "single": "Single unit",
+      "collection": "Unit collection",
+      "locked": "The unit is fixed when the item is created. Changing it needs a unit migration."
     }
   },
   "actions": {
@@ -372,6 +378,7 @@
     "shelfLifeValueNotPositive": "Too small: expected number to be >0",
     "shelfLifeValueNotInteger": "Invalid input: expected int, received number",
     "shelfLifeUnitInvalid": "Invalid option: expected one of \"DAY\"|\"MONTH\"|\"YEAR\"",
-    "valuationMethodInvalid": "Invalid option: expected one of \"fifo\"|\"weighted_average\""
+    "valuationMethodInvalid": "Invalid option: expected one of \"fifo\"|\"weighted_average\"",
+    "chooseBaseUnit": "Choose a unit"
   }
 }

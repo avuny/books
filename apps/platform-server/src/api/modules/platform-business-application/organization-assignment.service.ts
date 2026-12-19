@@ -91,6 +91,7 @@ const refused = (reason: AssignmentRefusal) => {
       return fail({ error: Code.VERSION_NOT_FOUND, msg: "Version not found" })
     case "VERSION_NOT_PUBLISHED":
     case "MODE_NOT_PUBLISHED":
+    case "APPLICATION_NOT_PUBLISHED":
       return fail({ error: Code.VERSION_NOT_PUBLISHED, msg: "Only a published version can be assigned" })
     case "ORGANIZATION_NOT_FOUND":
       return fail({ error: Code.ORGANIZATION_NOT_FOUND, msg: "Organization not found" })

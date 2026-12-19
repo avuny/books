@@ -53,6 +53,10 @@ export const PLATFORM_MODULES = {
     "archive",
     "retire",
   ],
+  // App types (#1772): the category above a business application. Setting an
+  // organisation's type is `update:platform-app-type` - it administers the
+  // type, it does not change the organisation's plan or entitlements.
+  "platform-app-type": ["read", "create", "update"],
 } as const
 
 export type PlatformResource = keyof typeof PLATFORM_MODULES

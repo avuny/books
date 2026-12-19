@@ -123,15 +123,23 @@ test.describe("#1555 session expiry in the item wizard", () => {
     await page.getByRole("option", { name: categoryName }).click()
     await expect(category).toHaveValue(categoryName)
 
-    const unitCollection = dialog.getByPlaceholder(
-      t("fields.unitCollection.placeholder")
-    )
+    // #1475: the dialog defaults to a single unit, so the collection picker only exists in
+    // collection mode. Switching first keeps this journey on its three-step shape.
+    await dialog.locator("#unitMode").click()
+    await page
+      .getByRole("option", { name: t("fields.unitMode.collection"), exact: false })
+      .first()
+      .click()
+
+    const unitCollection = dialog.locator("#unitCollectionId")
     await unitCollection.click()
     await page
       .getByRole("option", { name: collection.name, exact: false })
       .first()
       .click()
-    await expect(unitCollection).toHaveValue(collection.name)
+    // The combobox holds the option label ("Name (symbol)"), so match it by containment: a
+    // RegExp would read the symbol's parentheses as a group and never match.
+    await expect.poll(async () => unitCollection.inputValue()).toContain(collection.name)
 
     await expireSession(page, context)
 
