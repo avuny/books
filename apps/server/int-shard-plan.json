@@ -54,6 +54,7 @@
     "src/api/modules/dashboard/dashboard.roles.int.test.ts": 37.7,
     "src/api/modules/dashboard/dashboard.routes.int.test.ts": 13.7,
     "src/api/modules/dashboard/dashboard.stock.int.test.ts": 4,
+    "src/api/modules/dashboard/m.int.test.ts": 6.5,
     "src/api/modules/data-exchange/data-exchange.int.test.ts": 19.2,
     "src/api/modules/data-exchange/export-large.int.test.ts": 28.1,
     "src/api/modules/data-exchange/import-adjustment-draft.int.test.ts": 8.1,
