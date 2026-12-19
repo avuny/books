@@ -130,6 +130,7 @@ describe("sidebarService.getForUser", () => {
         "read:organization-user",
         "update:organization-user",
         "deactivate:organization-user",
+        "remove:organization-user",
       ],
     ])
   })

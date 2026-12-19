@@ -11,6 +11,7 @@ export function toOrganizationUserDto(
     userId: row.userId,
     username: row.username,
     isActive: row.isActive,
+    removedAt: row.removedAt?.toISOString() ?? null,
     primaryIdentifier,
     lastAccessedAt: row.lastAccessedAt?.toISOString() ?? null,
     createdAt: row.createdAt.toISOString(),

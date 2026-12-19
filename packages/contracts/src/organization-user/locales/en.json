@@ -40,14 +40,16 @@
     "POS_PIN_ENROLLED": "POS PIN enrolled.",
     "POS_PIN_CHANGED": "POS PIN changed.",
     "POS_PIN_RESET": "POS PIN reset. The member must enroll a new PIN.",
-    "POS_PIN_REVOKED": "POS PIN revoked."
+    "POS_PIN_REVOKED": "POS PIN revoked.",
+    "MEMBER_REMOVED": "Member removed."
   },
   "actions": {
     "edit": "Edit username",
     "activate": "Reactivate",
     "deactivate": "Deactivate",
     "transferOwnership": "Transfer ownership",
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "remove": "Remove from organization"
   },
   "list": {
     "title": "Members",
@@ -115,5 +117,10 @@
     "description": "{name} will become the owner and you will no longer be the owner. Type the organization code to confirm.",
     "submitLabel": "Transfer ownership",
     "submittingLabel": "Transferring…"
+  },
+  "remove": {
+    "title": "Remove {name} from this organization?",
+    "description": "Their access ends now: the membership is deactivated and every role is cleared. Their documents, audit history and the membership itself stay.",
+    "confirm": "Remove member"
   }
 }

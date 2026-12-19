@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react"
 import type { PaginationState } from "@tanstack/react-table"
-import { Crown, Pencil, UserCheck, UserX } from "lucide-react"
+import { Crown, Pencil, Trash2, UserCheck, UserX } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
 import {
@@ -19,6 +19,7 @@ import { ApiErrorState } from "@/components/query-error-state"
 import { EditMemberDialog, TransferOwnershipDialog } from "../forms"
 import {
   canEditMember,
+  canRemoveMember,
   canToggleMemberStatus,
   canTransferOwnershipTo,
   useDebouncedValue,
@@ -28,6 +29,7 @@ import {
 import {
   useMemberAbilities,
   useMemberList,
+  useRemoveMemberMutation,
   useSetMemberStatusMutation,
 } from "../organization-user-api"
 import type { MemberStatusFilter, OrganizationUserDto } from "../types"
@@ -58,6 +60,8 @@ export function OrganizationUserList({ orgId }: OrganizationUserListProps) {
     useState<OrganizationUserDto | null>(null)
   const [memberToToggle, setMemberToToggle] =
     useState<OrganizationUserDto | null>(null)
+  const [memberToRemove, setMemberToRemove] =
+    useState<OrganizationUserDto | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
 
   const resetPage = useCallback(
@@ -77,6 +81,7 @@ export function OrganizationUserList({ orgId }: OrganizationUserListProps) {
   const { getStatusLabel } = useMemberLabels()
   const formatDate = useFormatDate()
   const statusMutation = useSetMemberStatusMutation(orgId)
+  const removeMutation = useRemoveMemberMutation(orgId)
 
   // Deactivating the last row of a filtered last page leaves an empty page: step back.
   useEffect(() => {
@@ -116,6 +121,16 @@ export function OrganizationUserList({ orgId }: OrganizationUserListProps) {
           onSelect: () => setMemberToToggle(member),
         })
       }
+      if (abilities.canRemove && canRemoveMember(member)) {
+        actions.push({
+          id: "remove",
+          label: t("actions.remove"),
+          icon: <Trash2 className="size-4" />,
+          variant: "destructive" as const,
+          separatorBefore: actions.length > 0,
+          onSelect: () => setMemberToRemove(member),
+        })
+      }
       if (abilities.canTransferOwnership && canTransferOwnershipTo(member)) {
         actions.push({
           id: "transfer",
@@ -127,7 +142,7 @@ export function OrganizationUserList({ orgId }: OrganizationUserListProps) {
       }
       return actions
     },
-    [t, abilities.canUpdate, abilities.canTransferOwnership]
+    [t, abilities.canUpdate, abilities.canRemove, abilities.canTransferOwnership]
   )
 
   /* --------------------------------- columns ------------------------------- */
@@ -186,6 +201,23 @@ export function OrganizationUserList({ orgId }: OrganizationUserListProps) {
 
   const toggleKind =
     memberToToggle?.isActive === false ? "activate" : "deactivate"
+
+  /* -------------------------------- removal -------------------------------- */
+  const closeRemoveDialog = () => {
+    setMemberToRemove(null)
+    setActionError(null)
+  }
+
+  const handleRemoveConfirm = async () => {
+    if (!memberToRemove) return
+    setActionError(null)
+    try {
+      await removeMutation.mutateAsync({ orgId, memberId: memberToRemove.id })
+      closeRemoveDialog()
+    } catch (e) {
+      setActionError(parseApiError(e).message || null)
+    }
+  }
 
   return (
     <div className="flex flex-col gap-4">
@@ -306,6 +338,19 @@ export function OrganizationUserList({ orgId }: OrganizationUserListProps) {
           if (!open) setMemberToTransfer(null)
         }}
         onSuccess={() => setMemberToTransfer(null)}
+      />
+
+      <ConfirmDialog
+        open={memberToRemove !== null}
+        onOpenChange={(open) => {
+          if (!open) closeRemoveDialog()
+        }}
+        title={t("remove.title", { name: memberToRemove?.username })}
+        description={actionError ?? t("remove.description")}
+        confirmLabel={t("remove.confirm")}
+        cancelLabel={t("actions.cancel")}
+        isLoading={removeMutation.isPending}
+        onConfirm={handleRemoveConfirm}
       />
 
       <ConfirmDialog

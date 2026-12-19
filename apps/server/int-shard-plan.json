@@ -98,6 +98,7 @@
     "src/api/modules/organization-feature/organization-feature.routes.int.test.ts": 0.9,
     "src/api/modules/organization-module/organization-module.routes.int.test.ts": 5.3,
     "src/api/modules/organization-user/pos-pin.routes.int.test.ts": 12.9,
+    "src/api/modules/organization-user/remove-member.int.test.ts": 6.5,
     "src/api/modules/organization/organization.creation-defaults.int.test.ts": 6.5,
     "src/api/modules/organization/organization.routes.int.test.ts": 4,
     "src/api/modules/party/party.routes.int.test.ts": 12.9,
