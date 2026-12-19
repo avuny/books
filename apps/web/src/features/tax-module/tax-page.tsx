@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next"
 
 import { TaxCalculateTab } from "./tax-calculate-tab"
 import { TaxClassesTab } from "./tax-classes-tab"
+import { TaxCoverageNotice } from "./tax-coverage-notice"
 import { TaxCodesTab } from "./tax-codes-tab"
 import { TaxGroupsTab } from "./tax-groups-tab"
 import { TaxPolicyTab } from "./tax-policy-tab"
@@ -22,6 +23,11 @@ export function TaxPage({ orgId }: { orgId: string }) {
         <h1 className="text-xl font-semibold text-foreground">{t("page.title")}</h1>
         <p className="text-sm text-muted-foreground">{t("page.description")}</p>
       </div>
+      <TaxCoverageNotice
+        orgId={orgId}
+        direction="SALES"
+        onReview={() => setTab("rules")}
+      />
       <div className="flex flex-wrap gap-1 border-b" role="tablist" aria-label={t("page.title")}>
         {TABS.map((key) => (
           <button
