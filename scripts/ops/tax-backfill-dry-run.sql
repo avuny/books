@@ -68,11 +68,27 @@ JOIN organizations o ON o.id = m.org_id
 WHERE m.module_key = 'module.tax'
 ORDER BY m.changed_at;
 
--- 7. Organisations whose stored snapshot says tax is off. These are the rows the recompute has to
---    touch; the count is the real blast radius of the change.
-SELECT count(*) AS orgs_with_tax_disabled_in_snapshot
+-- 7. Organisations whose stored snapshot does not have tax enabled. These are the rows the
+--    recompute has to touch; the count is the real blast radius of the change.
+--
+--    The resolver writes three module states (packages/entitlements/src/resolver.ts): 'locked'
+--    when the organisation is not entitled, 'off' when it is entitled but switched off, and
+--    'enabled' when it is entitled, switched on and its dependencies are enabled. There is no
+--    'disabled' state, so a predicate looking for one reports 0 on a database where every
+--    organisation has tax locked, which understates the blast radius to nothing.
+SELECT coalesce(oe.resolved -> 'modules' -> 'tax' ->> 'state', 'absent') AS tax_state,
+       count(*) AS orgs
 FROM organization_entitlements oe
-WHERE oe.resolved -> 'modules' -> 'tax' ->> 'state' = 'disabled';
+GROUP BY 1
+ORDER BY 2 DESC;
+
+-- 7b. The organisations themselves, so the recompute set is named rather than counted. 'off' is
+--     included: tax is entitled there but switched off, and the switch is a separate decision.
+SELECT o.name, oe.resolved -> 'modules' -> 'tax' AS tax_entry
+FROM organization_entitlements oe
+JOIN organizations o ON o.id = oe.org_id
+WHERE oe.resolved -> 'modules' -> 'tax' ->> 'state' IS DISTINCT FROM 'enabled'
+ORDER BY o.name;
 
 -- 8. Tax data that becomes reachable. If any of these are non-zero the organisation already wrote
 --    tax rows while the module was locked, which is its own finding: those rows start being used
