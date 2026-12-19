@@ -66,4 +66,62 @@ describe("workspace permission gate", () => {
     expect(granted.get("access:mode#mode-2")).toBe(false)
     expect(granted.get("read:item")).toBe(false)
   })
+
+  /**
+   * #735 slice 1: `allowed` answers from statements alone, which can never name a mode that only
+   * one organization's applications publish. `allowedModes` takes the catalog the caller assembled,
+   * so a member holding only global system roles reaches those modes while a deny still wins.
+   */
+  it("opens catalog modes for a member holding only global system roles", async () => {
+    const resolve = vi.fn(async () => ({
+      kind: "member" as const,
+      orgUserId: "member-1",
+      statements: [
+        { effect: "allow" as const, resource: "mode" as const, action: "access" as const, resourceId: "inventory" },
+      ],
+      onlySystemRoles: true,
+    }))
+    const gate = createPermissionResolverWorkspaceGate({ resolve } as never)
+
+    const session = await gate.open({ userId: "user-1", orgId: "org-1" })
+    const granted = session.allowedModes(["inventory", "clinic-mode"])
+
+    expect(resolve).toHaveBeenCalledTimes(1)
+    expect(granted.get("inventory")).toBe(true)
+    expect(granted.get("clinic-mode")).toBe(true)
+  })
+
+  it("keeps a deny ahead of the system-role default", async () => {
+    const resolve = vi.fn(async () => ({
+      kind: "member" as const,
+      orgUserId: "member-1",
+      statements: [
+        { effect: "deny" as const, resource: "mode" as const, action: "access" as const, resourceId: "clinic-mode" },
+      ],
+      onlySystemRoles: true,
+    }))
+    const gate = createPermissionResolverWorkspaceGate({ resolve } as never)
+
+    const session = await gate.open({ userId: "user-1", orgId: "org-1" })
+    const granted = session.allowedModes(["inventory", "clinic-mode"])
+
+    expect(granted.get("clinic-mode")).toBe(false)
+    expect(granted.get("inventory")).toBe(true)
+  })
+
+  it("infers nothing for a member holding a custom role", async () => {
+    const resolve = vi.fn(async () => ({
+      kind: "member" as const,
+      orgUserId: "member-1",
+      statements: [],
+      onlySystemRoles: false,
+    }))
+    const gate = createPermissionResolverWorkspaceGate({ resolve } as never)
+
+    const session = await gate.open({ userId: "user-1", orgId: "org-1" })
+    const granted = session.allowedModes(["inventory", "clinic-mode"])
+
+    expect(granted.get("inventory")).toBe(false)
+    expect(granted.get("clinic-mode")).toBe(false)
+  })
 })

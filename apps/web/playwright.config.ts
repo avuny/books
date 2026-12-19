@@ -11,6 +11,9 @@ import {
 
 const server = `pnpm --filter ${SERVER_PACKAGE}`
 
+/** Specs that set the platform-wide new-organization defaults for their own run (#1736). */
+const ORG_DEFAULTS_SPEC = /\.org-defaults\.e2e\.ts$/
+
 export default defineConfig({
   testDir: "./e2e/specs",
   testMatch: "**/*.e2e.ts", // not *.spec.ts: web's vitest would pick those up
@@ -39,10 +42,39 @@ export default defineConfig({
   use: {
     baseURL: WEB_URL,
     locale: "en-US", // specs read English copy from the contracts locale files
+    // Playwright's action and navigation timeouts default to none, so a locator that never resolves
+    // waits for the whole test budget and the report says only "Test timeout of Nms exceeded" with
+    // no line - nine capture runs were spent on exactly that (#1813). Thirty seconds for an action
+    // and forty-five for a navigation turn a hang into a named failure.
+    actionTimeout: 30_000,
+    navigationTimeout: 45_000,
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
   },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  // Specs that override the platform-wide new-organization defaults (#1736) live in their own
+  // project, and the two projects never run at the same time. The row those specs write is global:
+  // while it is set, ANY organisation any concurrently running spec creates gets the overridden
+  // plan, and a spec that never asked for it can pass by luck - the same class as #1217's global
+  // default-plan race. Resetting it in `afterAll` does not help, because the window is the hazard.
+  //
+  // `workers` is a run-wide option, not a per-project one, so CI runs this project as a second
+  // invocation with `--workers=1` (see .github/workflows/tests.yml, "Run the e2e shard"). Run it the
+  // same way locally: `playwright test --project=chromium-org-defaults --workers=1`. Running the
+  // whole suite in one invocation puts two of these files on two workers; the helper then refuses
+  // the second holder instead of racing it, so that mistake fails loudly.
+  projects: [
+    {
+      name: "chromium",
+      testIgnore: ORG_DEFAULTS_SPEC,
+      use: { ...devices["Desktop Chrome"] },
+    },
+    {
+      name: "chromium-org-defaults",
+      testMatch: ORG_DEFAULTS_SPEC,
+      fullyParallel: false,
+      use: { ...devices["Desktop Chrome"] },
+    },
+  ],
 
   webServer: [
     {

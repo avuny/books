@@ -1,5 +1,5 @@
 import { ok, fail, type Result } from "@avuny/utils"
-import type { Database } from "@avuny/db"
+import { retryOnceOnConnectionFailure, type Database } from "@avuny/db"
 import {
   AuthErrorCode,
   OtpErrorCode,
@@ -195,14 +195,20 @@ export async function signIn(
   const now = Date.now()
 
   // 1. Postgres-backed sign-in throttling (D10)
+  // The reads before any write are declared read-only (#1734): a connection dropped under one of
+  // them is retried once, so it is not a failed sign-in. Nothing below that writes is retried -
+  // a SQLSTATE does not prove a write never ran, and a duplicate write is worse than a 500.
   const windowStart = new Date(now - config.SIGNIN_THROTTLE_WINDOW * 1000)
-  const failedByIdentifier = await countFailedSignInsForIdentifier(
-    db,
-    identifierHmac,
-    windowStart
+  const failedByIdentifier = await retryOnceOnConnectionFailure(
+    () => countFailedSignInsForIdentifier(db, identifierHmac, windowStart),
+    { readOnly: true }
   )
-  const failedByIp = input.ipAddress
-    ? await countFailedSignInsForIp(db, input.ipAddress, windowStart)
+  const ipAddress = input.ipAddress
+  const failedByIp = ipAddress
+    ? await retryOnceOnConnectionFailure(
+        () => countFailedSignInsForIp(db, ipAddress, windowStart),
+        { readOnly: true }
+      )
     : 0
 
   if (
@@ -215,8 +221,11 @@ export async function signIn(
     })
   }
 
-  // 2. Find user by identifier
-  const found = await findUserByIdentifier(db, normalized)
+  // 2. Find user by identifier (read-only, retried once on a dropped connection as above)
+  const found = await retryOnceOnConnectionFailure(
+    () => findUserByIdentifier(db, normalized),
+    { readOnly: true }
+  )
   if (!found) {
     await verifyDummyPassword(input.password)
     await writeAuditEvent(db, {
@@ -271,7 +280,7 @@ export async function signIn(
     })
   }
 
-  // 4b. Move an old high-cost hash to the current cost (best effort, never blocks sign-in)
+  // 4b. Migrate a legacy bcrypt hash to PBKDF2 (#1641; best effort, never blocks sign-in)
   if (needsRehash(found.user.passwordHash)) {
     try {
       await updateUserPassword(db, found.user.id, await hashPassword(input.password))
@@ -744,3 +753,4 @@ export async function resetPassword(
     msg: "Password reset successfully",
   })
 }
+

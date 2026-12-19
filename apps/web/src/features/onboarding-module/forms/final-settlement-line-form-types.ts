@@ -2,9 +2,12 @@ import type {
   FinalSettlementLineKind,
   FinalSettlementLineSourceType,
 } from "../types.js"
+import type { FinalSettlementLineFormValidation } from "./final-settlement-line-form-schema.js"
 
 /** Localized strings for the create-settlement-line form. */
 export type FinalSettlementLineFormCopy = {
+  /** Already-translated validation messages for the schema factory (#1176). */
+  validation: FinalSettlementLineFormValidation
   title: string
   description: string
   kind: { label: string; placeholder: string }
@@ -24,6 +27,8 @@ export type FinalSettlementLineFormCopy = {
 
 /** Localized strings for the update-settlement-line form (kind/source never change). */
 export type UpdateFinalSettlementLineFormCopy = {
+  /** Already-translated validation messages for the schema factory (#1176). */
+  validation: FinalSettlementLineFormValidation
   title: string
   description: string
   label: { label: string; placeholder: string }

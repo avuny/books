@@ -1,4 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod"
+import { useMemo } from "react"
 import { useForm } from "react-hook-form"
 
 import {
@@ -13,8 +14,8 @@ import {
 } from "@workspace/ui/blocks/form"
 
 import {
-  ReviewCycleFormSchema,
-  UpdateReviewCycleFormSchema,
+  createReviewCycleFormSchema,
+  createUpdateReviewCycleFormSchema,
   type ReviewCycleFormInput,
   type ReviewCycleFormValues,
   type UpdateReviewCycleFormInput,
@@ -44,8 +45,12 @@ export function ReviewCycleForm({
   isPending,
   errorMessage,
 }: ReviewCycleFormProps) {
+  const schema = useMemo(
+    () => createReviewCycleFormSchema(copy.validation),
+    [copy.validation]
+  )
   const form = useForm<ReviewCycleFormInput, unknown, ReviewCycleFormValues>({
-    resolver: zodResolver(ReviewCycleFormSchema),
+    resolver: zodResolver(schema),
     defaultValues,
   })
 
@@ -80,7 +85,11 @@ export function ReviewCycleForm({
           copy={copy.periodEnd}
           disabled={isPending}
         />
-        <SubmitButton loading={isPending} label={copy.submit} loadingLabel={copy.submitting} />
+        <SubmitButton
+          loading={isPending}
+          label={copy.submit}
+          loadingLabel={copy.submitting}
+        />
       </form>
     </FormShell>
   )
@@ -112,12 +121,16 @@ export function UpdateReviewCycleForm({
   isPending,
   errorMessage,
 }: UpdateReviewCycleFormProps) {
+  const updateSchema = useMemo(
+    () => createUpdateReviewCycleFormSchema(copy.validation),
+    [copy.validation]
+  )
   const form = useForm<
     UpdateReviewCycleFormInput,
     unknown,
     UpdateReviewCycleFormValues
   >({
-    resolver: zodResolver(UpdateReviewCycleFormSchema),
+    resolver: zodResolver(updateSchema),
     defaultValues,
   })
 
@@ -171,7 +184,11 @@ export function UpdateReviewCycleForm({
             disabled={isPending}
           />
         ) : null}
-        <SubmitButton loading={isPending} label={copy.submit} loadingLabel={copy.submitting} />
+        <SubmitButton
+          loading={isPending}
+          label={copy.submit}
+          loadingLabel={copy.submitting}
+        />
       </form>
     </FormShell>
   )

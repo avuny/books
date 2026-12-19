@@ -68,6 +68,19 @@ export function createItemService(deps: ItemServiceDeps) {
   const permissions = deps.permissions ?? new DummyPermissionChecker()
   const unitRepo = deps.unitRepository
   const categoryRepo = deps.categoryRepository
+  const taxClassRepo = deps.taxClassRepository
+
+  /**
+   * #1654: a tax class named on the way in must belong to this organization.
+   * Mirrors the category check, so a bad id answers with a named code instead of
+   * failing the foreign key. No repository means a caller that never sets a
+   * class (the tests that predate it), so nothing is rejected there.
+   */
+  const checkTaxClass = async (orgId: string, taxClassId: string | null | undefined) => {
+    if (!taxClassId || !taxClassRepo) return null
+    const result = rules.requireTaxClass(await taxClassRepo.findClass(orgId, taxClassId))
+    return result.ok ? null : result
+  }
   const stock = deps.stockHistory ?? new DummyStockHistory()
   const bomUsage = deps.bomUsage
   const hasAnyTransaction = (orgId: string, itemId: string, tx?: Tx) =>
@@ -316,6 +329,8 @@ export function createItemService(deps: ItemServiceDeps) {
           // checks first (reads only) ...
           const category = rules.requireCategory(await categoryRepo.findById(orgId, input.categoryId, tx))
           if (!category.ok) return fromViolation(category.violation)
+          const badTaxClass = await checkTaxClass(orgId, input.taxClassId)
+          if (badTaxClass) return fromViolation(badTaxClass.violation)
           if (await repo.nameTaken(orgId, input.name, undefined, tx))
             return failure(Err.ITEM_NAME_TAKEN, MSG.nameTaken)
           if (input.sku && (await repo.skuTaken(orgId, input.sku, undefined, tx)))
@@ -371,6 +386,7 @@ export function createItemService(deps: ItemServiceDeps) {
               sku: input.sku ?? null,
               barcode: input.barcode ?? null,
               categoryId: input.categoryId,
+              taxClassId: input.taxClassId ?? null,
               baseUnitId: unit.baseUnitId,
               unitCollectionId: unit.unitCollectionId,
               unitMode,
@@ -563,6 +579,8 @@ export function createItemService(deps: ItemServiceDeps) {
             const category = rules.requireCategory(await categoryRepo.findById(orgId, input.categoryId, tx))
             if (!category.ok) return fromViolation(category.violation)
           }
+          const badTaxClass = await checkTaxClass(orgId, input.taxClassId)
+          if (badTaxClass) return fromViolation(badTaxClass.violation)
           if (
             input.name !== undefined &&
             input.name !== current.name &&
@@ -630,6 +648,7 @@ export function createItemService(deps: ItemServiceDeps) {
               ...(input.sku !== undefined && { sku: input.sku }),
               ...(input.barcode !== undefined && { barcode: input.barcode }),
               ...(input.categoryId !== undefined && { categoryId: input.categoryId }),
+              ...(input.taxClassId !== undefined && { taxClassId: input.taxClassId }),
               ...(input.canAssembled !== undefined && { canAssembled: input.canAssembled }),
               ...(input.isReturnable !== undefined && { isReturnable: input.isReturnable }),
               ...(input.costPrice !== undefined && { costPrice: input.costPrice }),

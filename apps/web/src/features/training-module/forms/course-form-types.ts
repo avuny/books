@@ -1,8 +1,10 @@
-
 import type { CourseStatus } from "../types.js"
+import type { CourseFormValidation } from "./course-form-schema.js"
 
 /** Localized strings shared by the create and update course forms. */
 export type CourseFormCopy = {
+  /** Already-translated validation messages for the schema factory (#1176). */
+  validation: CourseFormValidation
   title: string
   description: string
   code: { label: string; placeholder: string }

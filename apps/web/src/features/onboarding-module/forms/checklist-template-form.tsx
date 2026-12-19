@@ -1,4 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod"
+import { useMemo } from "react"
 import { Controller, useForm } from "react-hook-form"
 
 import {
@@ -9,7 +10,7 @@ import {
 } from "@workspace/ui/blocks/form"
 
 import {
-  ChecklistTemplateFormSchema,
+  createChecklistTemplateFormSchema,
   type ChecklistTemplateFormInput,
   type ChecklistTemplateFormValues,
 } from "./checklist-template-form-schema.js"
@@ -32,12 +33,17 @@ export function ChecklistTemplateForm({
   isPending,
   errorMessage,
 }: ChecklistTemplateFormProps) {
+  const schema = useMemo(
+    () => createChecklistTemplateFormSchema(copy.validation),
+    [copy.validation]
+  )
+
   const form = useForm<
     ChecklistTemplateFormInput,
     unknown,
     ChecklistTemplateFormValues
   >({
-    resolver: zodResolver(ChecklistTemplateFormSchema),
+    resolver: zodResolver(schema),
     defaultValues,
   })
 
@@ -99,7 +105,11 @@ export function ChecklistTemplateForm({
             </label>
           )}
         />
-        <SubmitButton loading={isPending} label={copy.submit} loadingLabel={copy.submitting} />
+        <SubmitButton
+          loading={isPending}
+          label={copy.submit}
+          loadingLabel={copy.submitting}
+        />
       </form>
     </FormShell>
   )

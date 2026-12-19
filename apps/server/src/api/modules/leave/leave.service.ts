@@ -30,6 +30,7 @@ import {
   type PreviewLeaveDayCountInput,
   type PreviewLeaveDayCountResponse,
   type RunLeaveAccrualInput,
+  type RunLeaveAccrualReason,
   type RunLeaveAccrualResponse,
   type UpdateLeavePolicyInput,
   type UpdateLeaveRequestInput,
@@ -37,6 +38,7 @@ import {
 } from "@avuny/contracts/leave"
 import {
   RoleErrorCode,
+  SELF_SERVICE_PERMISSIONS,
   type ActivityLogAction,
   type PermissionKey,
   type ProductModuleKey,
@@ -244,6 +246,47 @@ export function createLeaveService(deps: LeaveServiceDeps) {
   const canSubmitOrCancelRequest = async (actorId: string, orgId: string) =>
     (await can(actorId, P.REQUEST_UPDATE, orgId)) ||
     (await can(actorId, P.REQUEST_CREATE, orgId))
+
+  /**
+   * #1837: the same own-row equality as #1401, for the rest of the
+   * lifecycle (submit / cancel / clock-out). `request_change:hr-self`
+   * satisfies those checks only when the target row's employeeId is
+   * the actor's own linked employee row. Scope is never consulted,
+   * so `request_change` plus `scope_all` still cannot act on
+   * another employee's row, and a suppressed/unlinked row
+   * (`employeeId: null`) never matches. No grant is widened.
+   */
+  const canActOnOwnRow = async (
+    actorId: string,
+    orgId: string,
+    employeeId: string
+  ): Promise<boolean> => {
+    if (!(await can(actorId, SELF_SERVICE_PERMISSIONS.REQUEST_CHANGE, orgId)))
+      return false
+    const { employeeId: linkedId } = await deps.scope.resolve(actorId, orgId)
+    return linkedId !== null && linkedId === employeeId
+  }
+
+  /**
+   * #1401 option B: `request_change:hr-self` satisfies the create
+   * check only when the target is the actor's own linked employee
+   * row. The equality is load-bearing — scope is never consulted
+   * here, so `request_change` plus `scope_all` still cannot create
+   * on another employee's row. The linked row comes from the scope
+   * resolver directly (not the effective scope, which nulls it
+   * under `read_all:*`), and the resolver looks it up for "all"
+   * actors too, so an admin also holding Employee is not refused
+   * on their own row. No `create:*` grant is widened.
+   */
+  const canCreateForEmployee = async (
+    actorId: string,
+    orgId: string,
+    employeeId: string,
+    createKey: PermissionKey
+  ): Promise<boolean> => {
+    if (await can(actorId, createKey, orgId)) return true
+    return canActOnOwnRow(actorId, orgId, employeeId)
+  }
 
   /**
    * Service-level module gate (attendance precedent). Permission is
@@ -900,7 +943,14 @@ export function createLeaveService(deps: LeaveServiceDeps) {
     orgId: string,
     input: CreateLeaveRequestInput
   ): Promise<Result<LeaveRequestDto, Code>> {
-    if (!(await can(actorId, P.REQUEST_CREATE, orgId)))
+    if (
+      !(await canCreateForEmployee(
+        actorId,
+        orgId,
+        input.employeeId,
+        P.REQUEST_CREATE
+      ))
+    )
       return toFailure(forbidden())
     const gate = await assertModuleEnabled(
       orgId,
@@ -1162,7 +1212,10 @@ export function createLeaveService(deps: LeaveServiceDeps) {
     orgId: string,
     id: string
   ): Promise<Result<LeaveRequestDto, Code>> {
-    if (!(await canSubmitOrCancelRequest(actorId, orgId)))
+    if (
+      !(await canSubmitOrCancelRequest(actorId, orgId)) &&
+      !(await can(actorId, SELF_SERVICE_PERMISSIONS.REQUEST_CHANGE, orgId))
+    )
       return toFailure(forbidden())
     const gate = await assertModuleEnabled(
       orgId,
@@ -1184,6 +1237,12 @@ export function createLeaveService(deps: LeaveServiceDeps) {
         }
         if (!(await isRequestVisible(orgId, current, resolved))) {
           return scopeForbidden()
+        }
+        if (
+          !(await canSubmitOrCancelRequest(actorId, orgId)) &&
+          !(await canActOnOwnRow(actorId, orgId, current.employeeId))
+        ) {
+          return forbidden()
         }
         if (current.status !== "DRAFT") {
           return stop(
@@ -1442,7 +1501,10 @@ export function createLeaveService(deps: LeaveServiceDeps) {
     orgId: string,
     id: string
   ): Promise<Result<LeaveRequestDto, Code>> {
-    if (!(await canSubmitOrCancelRequest(actorId, orgId)))
+    if (
+      !(await canSubmitOrCancelRequest(actorId, orgId)) &&
+      !(await can(actorId, SELF_SERVICE_PERMISSIONS.REQUEST_CHANGE, orgId))
+    )
       return toFailure(forbidden())
     const gate = await assertModuleEnabled(
       orgId,
@@ -1466,6 +1528,12 @@ export function createLeaveService(deps: LeaveServiceDeps) {
         }
         if (!(await isRequestVisible(orgId, current, resolved))) {
           return scopeForbidden()
+        }
+        if (
+          !(await canSubmitOrCancelRequest(actorId, orgId)) &&
+          !(await canActOnOwnRow(actorId, orgId, current.employeeId))
+        ) {
+          return forbidden()
         }
         if (
           current.status !== "DRAFT" &&
@@ -1708,6 +1776,13 @@ export function createLeaveService(deps: LeaveServiceDeps) {
    * employee/type as skipped when an ACCRUAL row for the period
    * already exists or when no rate applies. The monthly rate plugs
    * into the loop below without changing the route or the response.
+   *
+   * #1571: the response now carries a per-employee `reasons` tally, so a
+   * run that credits nothing says why instead of returning a success
+   * shape that looks like work was done. Every count is per employee —
+   * `skipped` is the sum of the tally — so the counters are comparable
+   * and an employee with no applicable policy is reported rather than
+   * counted as a clean run.
    */
   async function runLeaveAccrual(
     actorId: string,
@@ -1744,17 +1819,24 @@ export function createLeaveService(deps: LeaveServiceDeps) {
     // v1 creates no accrual rows (see the header above): `created`
     // stays 0 until a monthly rate source exists.
     const created = 0
-    let skipped = 0
+    // #1571: the run has to say why nothing was credited, and in one
+    // unit. Every tally below is per employee, so `skipped` is the sum
+    // of these counts and can never exceed `processed`.
+    const reasons = new Map<RunLeaveAccrualReason, number>()
+    const tally = (reason: RunLeaveAccrualReason) => {
+      reasons.set(reason, (reasons.get(reason) ?? 0) + 1)
+    }
     for (const employeeId of employeeIds) {
       processed += 1
       const employee = await repo.findEmployeeById(orgId, employeeId)
       if (!employee) {
-        skipped += 1
+        tally("EMPLOYEE_NOT_FOUND")
         continue
       }
       // One policy per type: a branch-scoped policy beats an org-wide
       // one; among equals the latest effective_from wins.
       const byType = new Map<string, HrLeavePolicy>()
+      let sawUnsupportedScope = false
       for (const policy of policies) {
         if (policy.branchId !== null && policy.branchId !== employee.branchId) {
           continue
@@ -1762,6 +1844,7 @@ export function createLeaveService(deps: LeaveServiceDeps) {
         // v1: grade- and contract-type-scoped policies cannot be
         // matched — the employee row carries neither (see the report).
         if (policy.gradeId !== null || policy.contractType !== null) {
+          sawUnsupportedScope = true
           continue
         }
         const current = byType.get(policy.leaveTypeId)
@@ -1774,6 +1857,23 @@ export function createLeaveService(deps: LeaveServiceDeps) {
           byType.set(policy.leaveTypeId, policy)
         }
       }
+      if (byType.size === 0) {
+        // A policy exists for this employee's org but none of them can
+        // apply to them. That is a different fact from "this tenant has
+        // no policy at all", and the run used to report both as a clean
+        // run with nothing to do.
+        tally(
+          sawUnsupportedScope
+            ? "POLICY_SCOPE_UNSUPPORTED"
+            : "NO_MATCHING_POLICY"
+        )
+        continue
+      }
+      // D-LVE-6: a re-run never duplicates an accrual row. If any
+      // matched type still has no row for the period, the run had work
+      // to do and could not do it — that is the v1 scaffold, reported as
+      // such rather than as "already accrued".
+      let allAlreadyAccrued = true
       for (const policy of byType.values()) {
         const key = accrualIdempotencyKey({
           orgId,
@@ -1782,18 +1882,29 @@ export function createLeaveService(deps: LeaveServiceDeps) {
           period: input.period,
         })
         const existing = await repo.findLedgerByIdempotencyKey(orgId, key)
-        if (existing) {
-          // D-LVE-6: a re-run never duplicates an accrual row.
-          skipped += 1
-          continue
+        if (!existing) {
+          allAlreadyAccrued = false
+          break
         }
-        // v1: no monthly accrual rate exists (see the header above),
-        // so no ACCRUAL row is created for this employee/type/period.
-        skipped += 1
       }
+      // v1: no monthly accrual rate exists (see the header above), so no
+      // ACCRUAL row is created for this employee/type/period.
+      tally(
+        allAlreadyAccrued ? "ALREADY_ACCRUED" : "NO_ACCRUAL_RATE_CONFIGURED"
+      )
     }
+    const reasonTally = [...reasons.entries()]
+      .map(([reason, count]) => ({ reason, count }))
+      .sort((a, b) => b.count - a.count || a.reason.localeCompare(b.reason))
+    const skipped = reasonTally.reduce((sum, entry) => sum + entry.count, 0)
     return ok({
-      data: { period: input.period, processed, created, skipped },
+      data: {
+        period: input.period,
+        processed,
+        created,
+        skipped,
+        reasons: reasonTally,
+      },
       msg: "Leave accrual run complete",
     })
   }

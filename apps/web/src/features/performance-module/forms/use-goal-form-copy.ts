@@ -3,23 +3,25 @@ import { useTranslation } from "react-i18next"
 import { goalStatusOptions } from "../lib/performance-transitions.js"
 import { usePerformanceLabels } from "../lib/use-performance-labels.js"
 import type { GoalStatus } from "../types.js"
-import type {
-  GoalFormCopy,
-  UpdateGoalFormCopy,
-} from "./goal-form-types.js"
+import type { GoalFormCopy, UpdateGoalFormCopy } from "./goal-form-types.js"
 
 export function useGoalFormCopy(mode: "create"): GoalFormCopy
 export function useGoalFormCopy(
   mode: "update",
-  status: GoalStatus,
+  status: GoalStatus
 ): UpdateGoalFormCopy
 export function useGoalFormCopy(
   mode: "create" | "update",
-  status?: GoalStatus,
+  status?: GoalStatus
 ): GoalFormCopy | UpdateGoalFormCopy {
   const { t } = useTranslation("performance")
   const { getGoalStatusLabel } = usePerformanceLabels()
   const base = {
+    validation: {
+      dateFormat: t("validation.dateFormat"),
+      employeeRequired: t("validation.employeeRequired"),
+      titleRequired: t("validation.titleRequired"),
+    },
     title: t(`goal.${mode}.title`),
     description: t(`goal.${mode}.description`),
     cycle: {
@@ -60,9 +62,10 @@ export function useGoalFormCopy(
         label: t("fields.status.label"),
         placeholder: t("fields.status.placeholder"),
       },
-      statusOptions: goalStatusOptions(
-        status ?? "DRAFT",
-      ).map((value) => ({ value, label: getGoalStatusLabel(value) })),
+      statusOptions: goalStatusOptions(status ?? "DRAFT").map((value) => ({
+        value,
+        label: getGoalStatusLabel(value),
+      })),
     }
   }
   return base

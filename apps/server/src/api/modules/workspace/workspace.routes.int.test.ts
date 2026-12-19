@@ -42,6 +42,7 @@ import {
 
 interface SeededApplication {
   applicationId: string
+  applicationKey: string
   versionId: string
   modeId: string
   versionModeId: string
@@ -59,12 +60,13 @@ describe("workspace routes (integration)", { timeout: 120_000 }, () => {
   const seedApplication = async (
     label: string,
     moduleKeys: string[] = ["general.items"],
-    widgetKeys: string[] = []
+    widgetKeys: string[] = [],
+    identity: { key?: string; modeKey?: string } = {}
   ): Promise<SeededApplication> => {
     const [application] = await db
       .insert(businessApplications)
       .values({
-        key: `app-${uniqueId()}`,
+        key: identity.key ? `${identity.key}-${uniqueId()}` : `app-${uniqueId()}`,
         labelEn: label,
         labelAr: label,
         descriptionEn: label,
@@ -86,7 +88,7 @@ describe("workspace routes (integration)", { timeout: 120_000 }, () => {
       .values(moduleKeys.map((moduleKey) => ({ versionId: version!.id, moduleKey })))
     const [mode] = await db
       .insert(businessApplicationModes)
-      .values({ applicationId: application!.id, key: `mode-${uniqueId()}` })
+      .values({ applicationId: application!.id, key: identity.modeKey ?? `mode-${uniqueId()}` })
       .returning()
     const [versionMode] = await db
       .insert(businessApplicationVersionModes)
@@ -131,6 +133,7 @@ describe("workspace routes (integration)", { timeout: 120_000 }, () => {
     // resolves access:mode against the key, as the role editor and navigation do.
     return {
       applicationId: application!.id,
+      applicationKey: application!.key,
       versionId: version!.id,
       modeId: mode!.key,
       versionModeId: versionMode!.id,
@@ -454,5 +457,105 @@ describe("workspace routes (integration)", { timeout: 120_000 }, () => {
     const org = await entitledOrg()
     const res = await t.anonymous.get(base(org.id))
     expect(res.status, JSON.stringify(res.body)).toBe(401)
+  })
+  it("General Business + Gym: both configurations, unioned modes, no duplicated routes (#736)", async () => {
+    const org = await entitledOrg()
+    const general = await seedApplication(
+      "General Business",
+      ["general.items", "general.units"],
+      [],
+      { key: "general-business", modeKey: "inventory" }
+    )
+    // Gym is test-only fixture data (BA-D8: no seeded/selectable Gym application); its
+    // unimplemented gym.* keys must stay unavailable (SPEC section 15.2).
+    const gym = await seedApplication(
+      "Gym Management",
+      ["general.items", "gym.members", "gym.classes"],
+      [],
+      { key: "gym-management", modeKey: "front-desk" }
+    )
+    await assign(org.id, general, true)
+    await assign(org.id, gym, false)
+
+    const member = await memberWithRole(org.id, [
+      { key: "access:mode", resourceId: "inventory" },
+      { key: "access:mode", resourceId: "front-desk" },
+      { key: "read:item" },
+      { key: "read:unit" },
+    ])
+    const body = expectOk(await member.api.get<ModeWorkspaceResponse>(base(org.id)), 200)
+
+    expect(body.applications).toHaveLength(2)
+    expect(body.applications[0]!.applicationKey).toBe(general.applicationKey)
+    expect(body.applications[0]!.isPrimary).toBe(true)
+    expect(body.applications[1]!.applicationKey).toBe(gym.applicationKey)
+    expect(body.applications[1]!.isPrimary).toBe(false)
+    expect(body.availableModes.map((mode) => mode.modeId).sort()).toEqual([
+      "front-desk",
+      "inventory",
+    ])
+    expect(body.selectedModeId).toBe("inventory")
+    expect(body.fallbackApplied).toBe(false)
+    // Unimplemented gym.* modules never surface.
+    expect(JSON.stringify(body)).not.toContain("gym.members")
+    expect(JSON.stringify(body)).not.toContain("gym.classes")
+    const gymMode = body.availableModes.find((mode) => mode.modeId === "front-desk")!
+    expect(
+      gymMode.sections.flatMap((section) => section.destinations.map((d) => d.key))
+    ).toEqual(["general.items"])
+    // No duplicated destination route inside any mode.
+    for (const mode of body.availableModes) {
+      const routes = mode.sections.flatMap((section) =>
+        section.destinations.map((d) => d.route)
+      )
+      expect(new Set(routes).size).toBe(routes.length)
+    }
+    const selected = expectOk(
+      await member.api.get<ModeWorkspaceResponse>(`${base(org.id)}?mode=front-desk`),
+      200
+    )
+    expect(selected.selectedModeId).toBe("front-desk")
+
+    // Permission filtering applies inside the union.
+    const itemsOnly = await memberWithRole(org.id, [
+      { key: "access:mode", resourceId: "inventory" },
+      { key: "access:mode", resourceId: "front-desk" },
+      { key: "read:item" },
+    ])
+    const filtered = expectOk(
+      await itemsOnly.api.get<ModeWorkspaceResponse>(base(org.id)),
+      200
+    )
+    expect(JSON.stringify(filtered)).not.toContain("general.units")
+  })
+
+  it("a gym-only organization never receives Dental-only modes or modules (#736)", async () => {
+    const org = await entitledOrg()
+    const gym = await seedApplication("Gym Management", ["general.items"], [], {
+      key: "gym-management",
+      modeKey: "front-desk",
+    })
+    await assign(org.id, gym, true)
+    // Dental exists as fixture data but is not assigned to this organization.
+    await seedApplication("Dental Clinic", ["general.units", "clinic.appointments"], [], {
+      key: "dental-clinic",
+      modeKey: "reception",
+    })
+
+    // Granting the dental mode key proves assignment, not the grant, is the boundary.
+    const member = await memberWithRole(org.id, [
+      { key: "access:mode", resourceId: "front-desk" },
+      { key: "access:mode", resourceId: "reception" },
+      { key: "read:item" },
+      { key: "read:unit" },
+    ])
+    const body = expectOk(await member.api.get<ModeWorkspaceResponse>(base(org.id)), 200)
+    expect(body.applications.map((app) => app.applicationKey)).toEqual([
+      gym.applicationKey,
+    ])
+    expect(body.availableModes.map((mode) => mode.modeId)).toEqual(["front-desk"])
+    expect(JSON.stringify(body)).not.toContain("reception")
+    expect(JSON.stringify(body)).not.toContain("clinic.appointments")
+    expect(JSON.stringify(body)).not.toContain("general.units")
   })
 })

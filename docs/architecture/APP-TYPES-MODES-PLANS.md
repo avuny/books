@@ -2,11 +2,84 @@
 
 | | |
 |---|---|
-| Status | Canonical model statement. No question is open: the last one, the Free plan, was settled on 8 December. Nothing here is an implementation order |
+| Status | Canonical model statement. One question is open - whether the app type and the business application are one entity or two - and it is stated with its evidence in §0.1. The 8 December statements are settled by his verified message; the 18 December statements are **reported** and sourced in §0. What the middle layer says about the schema and production is settled by the code, which is the strongest evidence on this page. Nothing here is an implementation order. It supersedes the type-and-modes-only description this page used to give |
 | Owner statement | WhatsApp, 2026-12-08 13:19 EET, his verified message |
 | Agrees with | [Business Applications ADR](../decisions/ADR-2026-12-05-business-applications.md), [product suites are independent from sidebar sections](../decisions/ADR-2026-12-06-product-suites-vs-sidebar-sections.md), [modular multi-industry platform](../modules/MODULAR-MULTI-INDUSTRY-PLATFORM.md), [plan module](../modules/plan/SPEC.md) |
 
 **Read this before you change anything that decides which modules an organization can use, what its navigation shows, or what its plan allows.** It does not replace the specifications it links; where they disagree with this page, this page carries the owner's own words and they are the detail. It changes no seeded catalog, no admin configuration and no published version.
+
+## 0. The three layers, and what this page supersedes
+
+The three layers below are the model as reported to us on 18 December 2026 and as the repository
+already implements it - not a signed decision record. There are three layers, not two:
+
+| Layer | What it is | What it decides | Where it is recorded |
+|---|---|---|---|
+| **App type** | The category an organisation is in: ERP, GYM, Dental | Which market a tenant belongs to, and therefore which applications it may be given. Grants nothing | Nothing yet: no table, no contract, no screen. #1772 builds it |
+| **Business application** | The versioned thing inside a type that holds modes, sections and widgets, and that an organisation is assigned: General Business inside ERP | What appears. Grants nothing | **Built and in production**: `business_applications`, its versions, modes, sections and module/widget assignments, and the organisation assignment rows |
+| **Mode** | A named workspace of an application, listing the modules it surfaces | Which navigation shows, never what is entitled | Built: `business_application_modes` and the per-version mode rows |
+
+**This page supersedes the type-and-modes-only description it used to give.** Read the middle layer as
+built, not as a proposal: it is the layer that already exists in the schema and in production, and the
+work #1772 adds is the type above it. Built is a claim about the code and it is checkable in the
+schema; whether the shape is final is the question in §0.1, and the two claims are separate on purpose.
+
+**How the 18 December statements are sourced.** They were relayed to the merge-queue runner at 20:58
+EET on 18 December and confirmed at 21:13 after he objected that the middle layer was redundant. The
+repository holds no message of his own for that sequence, and the decision record in #1800 records it
+as reported. So this page states them as **reported**. That is enough to describe what the repository already
+does, and **not** enough to direct anything new: the schema is the implementation reference, and any
+behaviour that would rest on this account alone is provisional until a decision record exists. It is
+also not enough to close a question with his authority, which is why §0.1 and the use-cases page keep
+their questions open. The
+8 December statements are not in this category - those quote his verified message.
+
+The use cases that make each boundary checkable - what the admin does, what the customer sees, and what
+must not happen - are in [APP-TYPES-USE-CASES](./APP-TYPES-USE-CASES.md) (#1801); they are not repeated
+here.
+
+Two lists of questions exist and they do not overlap. **This page asks one**: whether the type and the
+application stay two entities or become one (§0.1 below), which is about the shape of the model and is
+with the owner. **The use-cases page asks four**: what happens when an organisation changes type, how
+hard the type constrains the assignment, whether an application may have no type, and who may move the
+primary ([§4](./APP-TYPES-USE-CASES.md#4-open-questions)). Those four hold whichever way the shape
+question is answered, so nothing waits on the other list.
+
+### The merge question, and the fact it hangs on
+
+One entity or two is **open with the owner** as of 18 December 2026, and it is the only thing about
+this model that is not settled. The decision hangs on a measurable fact rather than on vocabulary:
+
+**Today the app type and the business application are one-to-one.** The repository has no second
+application anywhere - not in the seed (General Business under ERP), not in the plans, not in the
+specs, not in the platform admin screens - so an app type would carry no information the application
+does not already carry.
+
+What merging would cost, measured in the repository on 18 December 2026: **9 tables**, **22 distinct
+paths** (29 method-and-path declarations, counted from
+`apps/platform-server/src/api/modules/platform-business-application/hono-routes/index.ts`), **7
+permission keys** (`read`, `create`, `update`, `clone`, `archive`, `retire`, `publish` - assignment
+routes reuse `update`, there is no separate assign key), **67 translation strings** (the leaves under
+`businessApplications` in `packages/contracts/src/platform-admin/locales/en.json`) and **81 files**,
+about **34-43 hours** of one agent end to end, of which one piece is not mechanical - permission
+statements are rows in `role_permissions`, so renaming a permission key needs a statement migration,
+and audit rows keep the old resource string as history.
+
+**A correction, kept visible rather than quietly edited.** An earlier draft of this section said 8
+permission keys and 86 translation strings "in both languages". Both were wrong, and the second was
+wrong in a way that mattered: the platform admin app is **English only in v1** (decision Q22,
+`packages/contracts/src/platform-admin/locales/index.ts`), so there is no Arabic bundle for that
+namespace to count at all. Counted on 18 December 2026: 7 keys from the permissions file, 67 leaves
+from the English locale file. A translation count for the admin app is a count of one language.
+
+Two consequences worth carrying:
+
+- The merge **stays available** and gets **more expensive with every screen built on top of the
+  split**, so deferring it is a real cost, not a free option.
+- The two-layer model **earns its keep the day a second application ships inside a type** (Gym and
+  Gym Pro, or General Business and a Manufacturing application under ERP). If that day is real, the
+  type is the stable thing and the application is the thing that changes; if it is not, the type is a
+  label with an id.
 
 ## 1. The owner's statement, 8 December 2026
 

@@ -17,9 +17,13 @@
  * visible 500. The sign-in that succeeded on retry proves the next request worked, not that the
  * first one did nothing.
  *
- * A retry belongs here only once it can be limited to operations that are explicitly read-only or
- * idempotent, which means the caller says so rather than the wrapper guessing from an error code.
- * That is #1734's remaining half.
+ * The retry below is that remaining half, in the only shape the objection allows: it runs solely
+ * where the caller declares the operation read-only or idempotent, so the caller - who knows
+ * whether repeating the operation can duplicate anything - says so, rather than the wrapper
+ * guessing from an error code. An operation nobody declared is never retried, whatever it failed
+ * with, and a declared operation is retried at most once and only on a connection-level failure:
+ * a genuine query error is the server's answer, not a dropped socket, and repeating it would only
+ * ask the same question twice.
  */
 
 /**
@@ -39,3 +43,68 @@ export const withBoundedFetch =
         ? AbortSignal.any([init.signal, AbortSignal.timeout(timeoutMs)])
         : AbortSignal.timeout(timeoutMs),
     })
+
+
+/**
+ * SQLSTATEs that name a connection-level failure rather than an answer from the server:
+ * `08000` connection exception, `08003` connection does not exist, `08006` connection failure,
+ * `08P01` protocol violation (the "server shutting down" of the 17:56 sign-in) and `57P01`
+ * admin shutdown. Membership in this set never authorises a retry on its own - see
+ * `retryOnceOnConnectionFailure`.
+ */
+export const CONNECTION_LEVEL_SQLSTATES = [
+  "08000",
+  "08003",
+  "08006",
+  "08P01",
+  "57P01",
+] as const
+
+const connectionLevelSqlstates = new Set<string>(CONNECTION_LEVEL_SQLSTATES)
+
+/**
+ * Whether a failure carries a connection-level SQLSTATE, on the error itself or down its `cause`
+ * chain (drivers wrap). Anything else - a query error, a constraint violation, an abort - is not
+ * a dropped connection and is never retried.
+ */
+export const isConnectionLevelFailure = (error: unknown): boolean => {
+  let current: unknown = error
+  for (let depth = 0; depth < 5; depth += 1) {
+    if (typeof current !== "object" || current === null) return false
+    const { code, cause } = current as { code?: unknown; cause?: unknown }
+    if (typeof code === "string" && connectionLevelSqlstates.has(code)) return true
+    current = cause
+  }
+  return false
+}
+
+/**
+ * The caller's declaration that repeating an operation is safe: it either writes nothing
+ * (`readOnly`) or writing it twice lands where writing it once lands (`idempotent`). There is
+ * deliberately no way to ask for a retry without one of these, because the wrapper cannot infer
+ * either from an error code.
+ */
+export type ConnectionRetryDeclaration = { readOnly: true } | { idempotent: true }
+
+/**
+ * Run an operation, and on a connection-level failure run it exactly once more.
+ *
+ * Only for operations the caller declares read-only or idempotent. The retry is immediate: the
+ * next attempt is a new HTTP round trip on a new connection, which is the whole point, and a
+ * sleep would only add its length to a request that has already waited. A second failure, and
+ * any failure that is not connection-level, reaches the caller unchanged.
+ */
+export const retryOnceOnConnectionFailure = async <T>(
+  operation: () => Promise<T>,
+  declaration: ConnectionRetryDeclaration
+): Promise<T> => {
+  const declared =
+    ("readOnly" in declaration && declaration.readOnly) ||
+    ("idempotent" in declaration && declaration.idempotent)
+  try {
+    return await operation()
+  } catch (error) {
+    if (!declared || !isConnectionLevelFailure(error)) throw error
+    return operation()
+  }
+}

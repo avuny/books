@@ -251,7 +251,7 @@ test("the no-record failure prints the documented review-record shape (#1174)", 
   assert.equal(out.conclusion, "failure")
   assert.match(out.text, /No review record on head/)
   assert.match(out.text, /Bot-NNN review, #999 at head/)
-  assert.match(out.text, /legacy \*\*avuny-agent-NNN \.\.\. review\*\*/)
+  assert.match(out.text, /counts only on records posted before 2026-12-18T02:00:00Z \(#1416\)/)
 })
 
 test("changes requested on the head fails", async () => {
@@ -318,7 +318,7 @@ test("a draft is left alone, and not evaluated reads neutral, never success (#12
   assert.match(out.text, /draft/)
 })
 
-test("a follow-up re-review in the agent name counts as a record (#1288)", async () => {
+test("a follow-up re-review in the agent name posted before the cutoff counts as a record (#1288, #1416)", async () => {
   const reReview = record({
     user: { login: "avuny-agent-008[bot]" },
     body: `**avuny-agent-008 — re-review of the new head \`${SHORT}\`, replacing my earlier record.**\n\nReview: approved`,
@@ -328,12 +328,35 @@ test("a follow-up re-review in the agent name counts as a record (#1288)", async
   assert.match(out.text, /reviewed by avuny-agent-008\[bot\]/)
 })
 
-test("a legacy header below an opening line still counts (#1288)", async () => {
+test("a legacy header below an opening line posted before the cutoff still counts (#1288, #1416)", async () => {
   const buried = record({
     body: `Re-checking after the push.\n\n**Bot-003 review, #999 at head \`${SHORT}\`.**\n\nReview: approved`,
   })
   const out = await run(pull(), { comments: [buried] })
   assert.equal(out.conclusion, "success")
+})
+
+test("a lenient header posted at or after the cutoff is a comment, not a record (#1416)", async () => {
+  const after = "2026-12-18T02:00:00Z"
+  const lenient = [
+    `**Bot-003 review record \u2014 \`${SHORT}\`**\n\nReview: approved`,
+    `**avuny-agent-003 \u2014 re-review of the new head \`${SHORT}\`.**\n\nReview: approved`,
+    `Re-checking after the push.\n\n**Bot-003 review, #999 at head \`${SHORT}\`.**\n\nReview: approved`,
+    `**Bot-003 review, #998 at head \`${SHORT}\`.**\n\nReview: approved`,
+    `**Bot-003 review, #999 at head \`${SHORT}\`.** extra words\n\nReview: approved`,
+  ]
+  for (const body of lenient) {
+    const out = await run(pull(), { comments: [record({ body, created_at: after })] })
+    assert.equal(out.conclusion, "failure", body)
+    assert.match(out.text, /No review record on head/)
+    assert.match(out.text, /Bot-NNN review, #999 at head/)
+  }
+})
+
+test("the exact documented header counts whenever it was posted (#1416)", async () => {
+  const out = await run(pull(), { comments: [record({ created_at: "2026-12-18T03:00:00Z" })] })
+  assert.equal(out.conclusion, "success")
+  assert.match(out.text, /reviewed by avuny-agent-003\[bot\]/)
 })
 
 test("an agent-name comment that is not a review does not count (#1288)", async () => {
@@ -393,6 +416,36 @@ test("a pull request based on a feature branch that closes an issue fails", asyn
   const out = await run(pull({ base: { ref: "feature/x" }, body: "Closes #123" }), { comments: [record()] })
   assert.equal(out.conclusion, "failure")
   assert.match(out.text, /not `dev`/)
+})
+
+// Rule 0 requires the closing keyword to govern its reference on one line (#1419). These two bodies
+// are prose: the first names an issue in the same sentence as the word "fix", the second ends a
+// heading in "closes" and starts the next line with a reference. Neither closes anything on GitHub,
+// so neither may fail the gate - and if the pattern widens again, one of these goes red first.
+test("prose naming a fix and an issue on one line does not fail rule 0 (#1419)", async () => {
+  const out = await run(
+    pull({
+      base: { ref: "feature/x" },
+      body:
+        "It is the smallest test-only fix, on its own isolated branch, and #1397's approved head " +
+        "does not change.",
+    }),
+    { comments: [record()] }
+  )
+  assert.equal(out.conclusion, "success", out.text)
+  assert.doesNotMatch(out.text, /not `dev`/)
+})
+
+test("a heading ending in `closes` with the reference on the next line does not fail rule 0 (#1722)", async () => {
+  const out = await run(
+    pull({
+      base: { ref: "feature/x" },
+      body: "## The gap this closes\n#1696 taught the server that a stored batch is not a row.",
+    }),
+    { comments: [record()] }
+  )
+  assert.equal(out.conclusion, "success", out.text)
+  assert.doesNotMatch(out.text, /not `dev`/)
 })
 
 test("a head missing a required check fails, and the message names it", async () => {

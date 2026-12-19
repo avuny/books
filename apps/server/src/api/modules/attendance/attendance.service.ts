@@ -56,6 +56,7 @@ import {
 } from "@avuny/contracts/attendance"
 import {
   RoleErrorCode,
+  SELF_SERVICE_PERMISSIONS,
   type ActivityLogAction,
   type OptionListResponse,
   type PermissionKey,
@@ -214,6 +215,47 @@ export function createAttendanceService(deps: AttendanceServiceDeps) {
       resourceId: orgId,
       orgId,
     })
+
+  /**
+   * #1837: the same own-row equality as #1401, for the rest of the
+   * lifecycle (submit / cancel / clock-out). `request_change:hr-self`
+   * satisfies those checks only when the target row's employeeId is
+   * the actor's own linked employee row. Scope is never consulted,
+   * so `request_change` plus `scope_all` still cannot act on
+   * another employee's row, and a suppressed/unlinked row
+   * (`employeeId: null`) never matches. No grant is widened.
+   */
+  const canActOnOwnRow = async (
+    actorId: string,
+    orgId: string,
+    employeeId: string
+  ): Promise<boolean> => {
+    if (!(await can(actorId, SELF_SERVICE_PERMISSIONS.REQUEST_CHANGE, orgId)))
+      return false
+    const { employeeId: linkedId } = await deps.scope.resolve(actorId, orgId)
+    return linkedId !== null && linkedId === employeeId
+  }
+
+  /**
+   * #1401 option B: `request_change:hr-self` satisfies the create
+   * check only when the target is the actor's own linked employee
+   * row. The equality is load-bearing — scope is never consulted
+   * here, so `request_change` plus `scope_all` still cannot create
+   * on another employee's row. The linked row comes from the scope
+   * resolver directly (not the effective scope, which nulls it
+   * under `read_all:*`), and the resolver looks it up for "all"
+   * actors too, so an admin also holding Employee is not refused
+   * on their own row. No `create:*` grant is widened.
+   */
+  const canCreateForEmployee = async (
+    actorId: string,
+    orgId: string,
+    employeeId: string,
+    createKey: PermissionKey
+  ): Promise<boolean> => {
+    if (await can(actorId, createKey, orgId)) return true
+    return canActOnOwnRow(actorId, orgId, employeeId)
+  }
 
   /**
    * Service-level module gate (lead precedent). Permission is checked
@@ -860,7 +902,14 @@ export function createAttendanceService(deps: AttendanceServiceDeps) {
   ): Promise<
     Result<AttendanceRecordDto, Code>
   > {
-    if (!(await can(actorId, P.ATTENDANCE_CREATE, orgId)))
+    if (
+      !(await canCreateForEmployee(
+        actorId,
+        orgId,
+        input.employeeId,
+        P.ATTENDANCE_CREATE
+      ))
+    )
       return toFailure(forbidden())
     const gate = await assertModuleEnabled(
       orgId,
@@ -932,7 +981,10 @@ export function createAttendanceService(deps: AttendanceServiceDeps) {
   ): Promise<
     Result<AttendanceRecordDto, Code>
   > {
-    if (!(await can(actorId, P.ATTENDANCE_UPDATE, orgId)))
+    if (
+      !(await can(actorId, P.ATTENDANCE_UPDATE, orgId)) &&
+      !(await can(actorId, SELF_SERVICE_PERMISSIONS.REQUEST_CHANGE, orgId))
+    )
       return toFailure(forbidden())
     const gate = await assertModuleEnabled(
       orgId,
@@ -957,6 +1009,12 @@ export function createAttendanceService(deps: AttendanceServiceDeps) {
             AttendanceErrorCode.HR_ATTENDANCE_RECORD_NOT_FOUND,
             "Attendance record not found"
           )
+        }
+        if (
+          !(await can(actorId, P.ATTENDANCE_UPDATE, orgId)) &&
+          !(await canActOnOwnRow(actorId, orgId, current.employeeId))
+        ) {
+          return forbidden()
         }
         if (current.status === "CLOSED") {
           return stop(

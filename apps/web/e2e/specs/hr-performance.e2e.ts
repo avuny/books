@@ -149,7 +149,7 @@ async function apiPost<T>(
   request: APIRequestContext,
   path: string,
   data: unknown,
-  token: string,
+  token: string
 ): Promise<T> {
   const res = await request.post(`${API_URL}/api${path}`, {
     data,
@@ -158,7 +158,7 @@ async function apiPost<T>(
   const body = (await res.json()) as Envelope<T>
   if (!res.ok() || !body.success) {
     throw new Error(
-      `POST ${path} failed: ${res.status()} ${JSON.stringify(body)}`,
+      `POST ${path} failed: ${res.status()} ${JSON.stringify(body)}`
     )
   }
   return body.data
@@ -168,7 +168,7 @@ async function apiPostExpectError(
   request: APIRequestContext,
   path: string,
   data: unknown,
-  token: string,
+  token: string
 ): Promise<{ status: number; code: string }> {
   const res = await request.post(`${API_URL}/api${path}`, {
     data,
@@ -186,7 +186,7 @@ async function apiPostExpectError(
 async function apiGet<T>(
   request: APIRequestContext,
   path: string,
-  token: string,
+  token: string
 ): Promise<T> {
   const res = await request.get(`${API_URL}/api${path}`, {
     headers: { authorization: `Bearer ${token}` },
@@ -194,7 +194,7 @@ async function apiGet<T>(
   const body = (await res.json()) as Envelope<T>
   if (!res.ok() || !body.success) {
     throw new Error(
-      `GET ${path} failed: ${res.status()} ${JSON.stringify(body)}`,
+      `GET ${path} failed: ${res.status()} ${JSON.stringify(body)}`
     )
   }
   return body.data
@@ -203,7 +203,7 @@ async function apiGet<T>(
 async function apiGetExpectError(
   request: APIRequestContext,
   path: string,
-  token: string,
+  token: string
 ): Promise<{ status: number; code: string }> {
   const res = await request.get(`${API_URL}/api${path}`, {
     headers: { authorization: `Bearer ${token}` },
@@ -219,7 +219,7 @@ async function apiPatch<T>(
   request: APIRequestContext,
   path: string,
   data: unknown,
-  token: string,
+  token: string
 ): Promise<T> {
   const res = await request.patch(`${API_URL}/api${path}`, {
     data,
@@ -228,7 +228,7 @@ async function apiPatch<T>(
   const body = (await res.json()) as Envelope<T>
   if (!res.ok() || !body.success) {
     throw new Error(
-      `PATCH ${path} failed: ${res.status()} ${JSON.stringify(body)}`,
+      `PATCH ${path} failed: ${res.status()} ${JSON.stringify(body)}`
     )
   }
   return body.data
@@ -238,7 +238,7 @@ async function apiPatchExpectError(
   request: APIRequestContext,
   path: string,
   data: unknown,
-  token: string,
+  token: string
 ): Promise<{ status: number; code: string }> {
   const res = await request.patch(`${API_URL}/api${path}`, {
     data,
@@ -254,7 +254,7 @@ async function apiPatchExpectError(
 async function apiDelete(
   request: APIRequestContext,
   path: string,
-  token: string,
+  token: string
 ): Promise<void> {
   const res = await request.delete(`${API_URL}/api${path}`, {
     headers: { authorization: `Bearer ${token}` },
@@ -267,7 +267,7 @@ async function apiDelete(
 async function apiDeleteExpectError(
   request: APIRequestContext,
   path: string,
-  token: string,
+  token: string
 ): Promise<{ status: number; code: string }> {
   const res = await request.delete(`${API_URL}/api${path}`, {
     headers: { authorization: `Bearer ${token}` },
@@ -355,7 +355,7 @@ async function createEmployee(
   request: APIRequestContext,
   account: Account,
   orgId: string,
-  overrides: { userId?: string; managerId?: string } = {},
+  overrides: { userId?: string; managerId?: string } = {}
 ): Promise<Employee> {
   return apiPost<Employee>(
     request,
@@ -368,7 +368,7 @@ async function createEmployee(
       hireDate: "2026-01-05",
       ...overrides,
     },
-    account.accessToken,
+    account.accessToken
   )
 }
 
@@ -376,20 +376,20 @@ async function activateEmployee(
   request: APIRequestContext,
   account: Account,
   orgId: string,
-  employeeId: string,
+  employeeId: string
 ): Promise<Employee> {
   return apiPatch<Employee>(
     request,
     `${EMPLOYEE_BASE(orgId)}/${employeeId}`,
     { status: "ACTIVE" },
-    account.accessToken,
+    account.accessToken
   )
 }
 
 async function createCycle(
   request: APIRequestContext,
   account: Account,
-  orgId: string,
+  orgId: string
 ): Promise<ReviewCycle> {
   return apiPost<ReviewCycle>(
     request,
@@ -399,7 +399,7 @@ async function createCycle(
       periodStart: "2026-01-01",
       periodEnd: "2026-12-31",
     },
-    account.accessToken,
+    account.accessToken
   )
 }
 
@@ -407,13 +407,13 @@ async function openCycle(
   request: APIRequestContext,
   account: Account,
   orgId: string,
-  cycleId: string,
+  cycleId: string
 ): Promise<ReviewCycle> {
   return apiPatch<ReviewCycle>(
     request,
     `${CYCLES_BASE(orgId)}/${cycleId}`,
     { status: "OPEN" },
-    account.accessToken,
+    account.accessToken
   )
 }
 
@@ -421,16 +421,14 @@ async function createTemplate(
   request: APIRequestContext,
   account: Account,
   orgId: string,
-  cycleId: string,
+  cycleId: string
 ): Promise<ReviewTemplate> {
   return apiPost<ReviewTemplate>(
     request,
     TEMPLATES_BASE(orgId, cycleId),
     {
       name: `E2E Template ${uniqueId()}`,
-      sections: [
-        { key: "quality", title: "Quality of work", sortOrder: 1 },
-      ],
+      sections: [{ key: "quality", title: "Quality of work", sortOrder: 1 }],
       ratingScale: {
         min: 1,
         max: 5,
@@ -444,7 +442,7 @@ async function createTemplate(
       },
       isActive: true,
     },
-    account.accessToken,
+    account.accessToken
   )
 }
 
@@ -452,7 +450,7 @@ async function createGoal(
   request: APIRequestContext,
   account: Account,
   orgId: string,
-  data: { employeeId: string; cycleId?: string | null; weightBps: number },
+  data: { employeeId: string; cycleId?: string | null; weightBps: number }
 ): Promise<Goal> {
   return apiPost<Goal>(
     request,
@@ -463,7 +461,7 @@ async function createGoal(
       employeeId: data.employeeId,
       weightBps: data.weightBps,
     },
-    account.accessToken,
+    account.accessToken
   )
 }
 
@@ -472,13 +470,13 @@ async function updateGoalWeight(
   account: Account,
   orgId: string,
   goalId: string,
-  weightBps: number,
+  weightBps: number
 ): Promise<Goal> {
   return apiPatch<Goal>(
     request,
     `${GOALS_BASE(orgId)}/${goalId}`,
     { weightBps },
-    account.accessToken,
+    account.accessToken
   )
 }
 
@@ -486,13 +484,13 @@ async function createReview(
   request: APIRequestContext,
   account: Account,
   orgId: string,
-  data: { cycleId: string; employeeId: string; templateId?: string },
+  data: { cycleId: string; employeeId: string; templateId?: string }
 ): Promise<Review> {
   return apiPost<Review>(
     request,
     REVIEWS_BASE(orgId),
     data,
-    account.accessToken,
+    account.accessToken
   )
 }
 
@@ -500,24 +498,24 @@ async function getReview(
   request: APIRequestContext,
   account: Account,
   orgId: string,
-  reviewId: string,
+  reviewId: string
 ): Promise<Review> {
   return apiGet<Review>(
     request,
     `${REVIEWS_BASE(orgId)}/${reviewId}`,
-    account.accessToken,
+    account.accessToken
   )
 }
 
 async function listReviews(
   request: APIRequestContext,
   account: Account,
-  orgId: string,
+  orgId: string
 ): Promise<OffsetList<Review>> {
   return apiGet<OffsetList<Review>>(
     request,
     REVIEWS_BASE(orgId),
-    account.accessToken,
+    account.accessToken
   )
 }
 
@@ -526,13 +524,13 @@ async function moveReview(
   account: Account,
   orgId: string,
   reviewId: string,
-  status: string,
+  status: string
 ): Promise<Review> {
   return apiPatch<Review>(
     request,
     `${REVIEWS_BASE(orgId)}/${reviewId}`,
     { status },
-    account.accessToken,
+    account.accessToken
   )
 }
 
@@ -541,7 +539,7 @@ async function reviewToReviewed(
   request: APIRequestContext,
   account: Account,
   orgId: string,
-  reviewId: string,
+  reviewId: string
 ): Promise<Review> {
   await moveReview(request, account, orgId, reviewId, "IN_PROGRESS")
   await moveReview(request, account, orgId, reviewId, "SUBMITTED")
@@ -552,13 +550,13 @@ async function closeReview(
   request: APIRequestContext,
   account: Account,
   orgId: string,
-  reviewId: string,
+  reviewId: string
 ): Promise<Review> {
   return apiPost<Review>(
     request,
     `${REVIEWS_BASE(orgId)}/${reviewId}/close`,
     {},
-    account.accessToken,
+    account.accessToken
   )
 }
 
@@ -567,13 +565,13 @@ async function createFeedbackRequest(
   account: Account,
   orgId: string,
   reviewId: string,
-  data: { respondentId: string; isAnonymous: boolean },
+  data: { respondentId: string; isAnonymous: boolean }
 ): Promise<FeedbackRequest> {
   return apiPost<FeedbackRequest>(
     request,
     FEEDBACK_BASE(orgId, reviewId),
     data,
-    account.accessToken,
+    account.accessToken
   )
 }
 
@@ -581,12 +579,12 @@ async function listFeedbackRequests(
   request: APIRequestContext,
   account: Account,
   orgId: string,
-  reviewId: string,
+  reviewId: string
 ): Promise<OffsetList<FeedbackRequest>> {
   return apiGet<OffsetList<FeedbackRequest>>(
     request,
     FEEDBACK_BASE(orgId, reviewId),
-    account.accessToken,
+    account.accessToken
   )
 }
 
@@ -596,13 +594,13 @@ async function respondFeedbackRequest(
   orgId: string,
   reviewId: string,
   requestId: string,
-  response: { rating: number; text: string },
+  response: { rating: number; text: string }
 ): Promise<FeedbackRequest> {
   return apiPatch<FeedbackRequest>(
     request,
     `${FEEDBACK_BASE(orgId, reviewId)}/${requestId}`,
     { status: "SUBMITTED", response },
-    account.accessToken,
+    account.accessToken
   )
 }
 
@@ -610,24 +608,24 @@ async function listRevisions(
   request: APIRequestContext,
   account: Account,
   orgId: string,
-  reviewId: string,
+  reviewId: string
 ): Promise<OffsetList<ReviewRevision>> {
   return apiGet<OffsetList<ReviewRevision>>(
     request,
     REVISIONS_BASE(orgId, reviewId),
-    account.accessToken,
+    account.accessToken
   )
 }
 
 async function listMyGoals(
   request: APIRequestContext,
   account: Account,
-  orgId: string,
+  orgId: string
 ): Promise<OffsetList<Goal>> {
   return apiGet<OffsetList<Goal>>(
     request,
     `${GOALS_BASE(orgId)}/my-goals`,
-    account.accessToken,
+    account.accessToken
   )
 }
 
@@ -636,27 +634,30 @@ async function setPerformanceModule(
   request: APIRequestContext,
   account: Account,
   orgId: string,
-  enabled: boolean,
+  enabled: boolean
 ): Promise<{ status: number; body: ErrorBody }> {
   const res = await request.put(
     `${API_URL}/api${MODULE_SWITCH_BASE(orgId)}/hr_performance`,
     {
       data: { enabled },
       headers: { authorization: `Bearer ${account.accessToken}` },
-    },
+    }
   )
-  return { status: res.status(), body: (await res.json().catch(() => ({}))) as ErrorBody }
+  return {
+    status: res.status(),
+    body: (await res.json().catch(() => ({}))) as ErrorBody,
+  }
 }
 
 async function getModuleState(
   request: APIRequestContext,
   account: Account,
-  orgId: string,
+  orgId: string
 ): Promise<string | undefined> {
   const data = await apiGet<{ modules: { key: string; state: string }[] }>(
     request,
     MODULE_SWITCH_BASE(orgId),
-    account.accessToken,
+    account.accessToken
   )
   return data.modules.find((m) => m.key === "hr_performance")?.state
 }
@@ -672,7 +673,7 @@ async function inviteMemberWithGrants(
   account: Account,
   orgId: string,
   grants: { resource: string; action: string }[],
-  roleName: string,
+  roleName: string
 ): Promise<Account> {
   const role = await apiPost<{ id: string }>(
     request,
@@ -681,7 +682,7 @@ async function inviteMemberWithGrants(
       name: `${roleName} ${uniqueId().slice(0, 8)}`,
       permissions: grants,
     },
-    account.accessToken,
+    account.accessToken
   )
   const identifier = `e2e-${roleName.toLowerCase()}-${uniqueId()}@example.com`
   // Register BEFORE inviting: the invitation service's sign-up auto-link
@@ -696,7 +697,7 @@ async function inviteMemberWithGrants(
     account,
     orgId,
     identifier,
-    role.id,
+    role.id
   )
   await acceptInvitation(request, member, invitation.id)
   return member
@@ -707,7 +708,7 @@ async function inviteViewer(
   request: APIRequestContext,
   account: Account,
   orgId: string,
-  roleName: string,
+  roleName: string
 ): Promise<Account> {
   const roleId = await getViewerRoleId(request, account, orgId)
   const identifier = `e2e-${roleName.toLowerCase()}-${uniqueId()}@example.com`
@@ -717,7 +718,7 @@ async function inviteViewer(
     account,
     orgId,
     identifier,
-    roleId,
+    roleId
   )
   await acceptInvitation(request, member, invitation.id)
   return member
@@ -728,7 +729,7 @@ async function pageAs(page: Page, account: Account): Promise<Page> {
   const memberPage = await page.context().newPage()
   await memberPage.addInitScript(
     (token) => localStorage.setItem("accessToken", token),
-    account.accessToken,
+    account.accessToken
   )
   return memberPage
 }
@@ -765,7 +766,7 @@ test.describe("hr performance (real browser, real API, real database)", () => {
         { resource: "employee", action: "list" },
         { resource: "employee", action: "read" },
       ],
-      "Performance-reviewee",
+      "Performance-reviewee"
     )
     const employee = await createEmployee(request, account, org.id, {
       userId: reviewee.id,
@@ -777,7 +778,7 @@ test.describe("hr performance (real browser, real API, real database)", () => {
       request,
       account,
       org.id,
-      (await createCycle(request, account, org.id)).id,
+      (await createCycle(request, account, org.id)).id
     )
     const template = await createTemplate(request, account, org.id, cycle.id)
     const review = await createReview(request, account, org.id, {
@@ -813,7 +814,7 @@ test.describe("hr performance (real browser, real API, real database)", () => {
       request,
       `${REVIEWS_BASE(org.id)}/${review.id}/close`,
       {},
-      account.accessToken,
+      account.accessToken
     )
     expect(refused.status).toBe(409)
     expect(refused.code).toBe("HR_REVIEW_WEIGHTS_INCOMPLETE")
@@ -823,7 +824,7 @@ test.describe("hr performance (real browser, real API, real database)", () => {
     // page-level alert behind the modal — see the file header).
     await page.goto(`/organization/${org.id}/hr/reviews/${review.id}`)
     await expect(
-      page.getByRole("heading", { name: employeeName }),
+      page.getByRole("heading", { name: employeeName })
     ).toBeVisible()
     await page
       .getByRole("main")
@@ -837,11 +838,9 @@ test.describe("hr performance (real browser, real API, real database)", () => {
       .click()
     await expect(closeDialog).toBeVisible()
     expect((await getReview(request, account, org.id, review.id)).status).toBe(
-      "REVIEWED",
+      "REVIEWED"
     )
-    await closeDialog
-      .getByRole("button", { name: t("actions.cancel") })
-      .click()
+    await closeDialog.getByRole("button", { name: t("actions.cancel") }).click()
 
     // Fix the weights (3000 → 4000) and the close succeeds.
     await updateGoalWeight(request, account, org.id, goalB.id, 4000)
@@ -856,12 +855,13 @@ test.describe("hr performance (real browser, real API, real database)", () => {
       .getByRole("button", { name: t("review.close.submitLabel") })
       .click()
     await expect
-      .poll(async () =>
-        (await getReview(request, account, org.id, review.id)).status,
+      .poll(
+        async () =>
+          (await getReview(request, account, org.id, review.id)).status
       )
       .toBe("CLOSED")
     await expect(
-      page.getByText(t("labels.reviewStatuses.CLOSED")).first(),
+      page.getByText(t("labels.reviewStatuses.CLOSED")).first()
     ).toBeVisible()
 
     // The goals list shows the fixed weights; the reviewee's my-goals
@@ -869,19 +869,19 @@ test.describe("hr performance (real browser, real API, real database)", () => {
     // theirs, even though it counted toward no close).
     await page.goto(`/organization/${org.id}/hr/goals`)
     await expect(
-      page.getByRole("heading", { name: t("list.goals.title") }),
+      page.getByRole("heading", { name: t("list.goals.title") })
     ).toBeVisible()
     await expect(page.getByText(goalA.title)).toBeVisible()
     await expect(page.getByText(goalB.title)).toBeVisible()
     await expect(
       page.locator("tr", { hasText: goalA.title }).getByText("6000", {
         exact: true,
-      }),
+      })
     ).toBeVisible()
     await expect(
       page.locator("tr", { hasText: goalB.title }).getByText("4000", {
         exact: true,
-      }),
+      })
     ).toBeVisible()
     const revieweePage = await pageAs(page, reviewee)
     await revieweePage.goto(`/organization/${org.id}/hr/goals`)
@@ -890,9 +890,7 @@ test.describe("hr performance (real browser, real API, real database)", () => {
       .click()
     await expect(revieweePage.getByText(goalA.title)).toBeVisible()
     await expect(revieweePage.getByText(goalB.title)).toBeVisible()
-    expect(
-      (await listMyGoals(request, reviewee, org.id)).total,
-    ).toBe(3)
+    expect((await listMyGoals(request, reviewee, org.id)).total).toBe(3)
     await snap(revieweePage, testInfo, "performance-my-goals-en-light-desktop")
     await revieweePage.close()
 
@@ -909,23 +907,25 @@ test.describe("hr performance (real browser, real API, real database)", () => {
           localStorage.setItem("i18nextLng", locale)
           localStorage.setItem("theme", "light")
         },
-        [account.accessToken, variant.locale],
+        [account.accessToken, variant.locale]
       )
       await variantPage.goto(`/organization/${org.id}/hr/reviews/${review.id}`)
       await expect(
-        variantPage.getByRole("heading", { name: employeeName }),
+        variantPage.getByRole("heading", { name: employeeName })
       ).toBeVisible()
       await expect(
-        variantPage.getByText(
-          variant.locale === "ar"
-            ? tAr("labels.reviewStatuses.CLOSED")
-            : t("labels.reviewStatuses.CLOSED"),
-        ).first(),
+        variantPage
+          .getByText(
+            variant.locale === "ar"
+              ? tAr("labels.reviewStatuses.CLOSED")
+              : t("labels.reviewStatuses.CLOSED")
+          )
+          .first()
       ).toBeVisible()
       await snap(
         variantPage,
         testInfo,
-        `performance-review-detail-${variant.name}`,
+        `performance-review-detail-${variant.name}`
       )
       await variantPage.close()
     }
@@ -951,7 +951,7 @@ test.describe("hr performance (real browser, real API, real database)", () => {
       request,
       account,
       org.id,
-      (await createCycle(request, account, org.id)).id,
+      (await createCycle(request, account, org.id)).id
     )
     const template = await createTemplate(request, account, org.id, cycle.id)
     const review = await createReview(request, account, org.id, {
@@ -972,7 +972,7 @@ test.describe("hr performance (real browser, real API, real database)", () => {
       request,
       `${CYCLES_BASE(org.id)}/${cycle.id}/close`,
       {},
-      account.accessToken,
+      account.accessToken
     )
     expect(cycleCloseRefused.status).toBe(409)
     expect(cycleCloseRefused.code).toBe("HR_REVIEW_CYCLE_INVALID_STATE")
@@ -983,15 +983,13 @@ test.describe("hr performance (real browser, real API, real database)", () => {
     // row click opens the cycle detail in place → Close dialog.
     await page.goto(`/organization/${org.id}/hr/reviews`)
     await expect(
-      page.getByRole("heading", { name: t("list.reviews.title") }),
+      page.getByRole("heading", { name: t("list.reviews.title") })
     ).toBeVisible()
-    await page
-      .getByRole("tab", { name: t("list.reviewCycles.title") })
-      .click()
+    await page.getByRole("tab", { name: t("list.reviewCycles.title") }).click()
     await expect(page.getByText(cycle.name)).toBeVisible()
     await page.getByText(cycle.name).click()
     await expect(
-      page.getByText(t("labels.reviewCycleStatuses.OPEN")).first(),
+      page.getByText(t("labels.reviewCycleStatuses.OPEN")).first()
     ).toBeVisible()
     await page
       .getByRole("main")
@@ -1004,18 +1002,19 @@ test.describe("hr performance (real browser, real API, real database)", () => {
       .getByRole("button", { name: t("reviewCycle.close.submitLabel") })
       .click()
     await expect
-      .poll(async () =>
-        (
-          await apiGet<ReviewCycle>(
-            request,
-            `${CYCLES_BASE(org.id)}/${cycle.id}`,
-            account.accessToken,
-          )
-        ).status,
+      .poll(
+        async () =>
+          (
+            await apiGet<ReviewCycle>(
+              request,
+              `${CYCLES_BASE(org.id)}/${cycle.id}`,
+              account.accessToken
+            )
+          ).status
       )
       .toBe("CLOSED")
     await expect(
-      page.getByText(t("labels.reviewCycleStatuses.CLOSED")).first(),
+      page.getByText(t("labels.reviewCycleStatuses.CLOSED")).first()
     ).toBeVisible()
 
     // R2: the closed cycle refuses edits — the cycle itself, the
@@ -1024,7 +1023,7 @@ test.describe("hr performance (real browser, real API, real database)", () => {
       request,
       `${CYCLES_BASE(org.id)}/${cycle.id}`,
       { name: `E2E Cycle edited ${uniqueId()}` },
-      account.accessToken,
+      account.accessToken
     )
     expect(cycleEditRefused.status).toBe(409)
     expect(cycleEditRefused.code).toBe("HR_REVIEW_CYCLE_INVALID_STATE")
@@ -1032,14 +1031,14 @@ test.describe("hr performance (real browser, real API, real database)", () => {
       request,
       `${REVIEWS_BASE(org.id)}/${review.id}`,
       { finalRating: 4 },
-      account.accessToken,
+      account.accessToken
     )
     expect(reviewEditRefused.status).toBe(409)
     expect(reviewEditRefused.code).toBe("HR_REVIEW_INVALID_STATE")
     const reviewDeleteRefused = await apiDeleteExpectError(
       request,
       `${REVIEWS_BASE(org.id)}/${review.id}`,
-      account.accessToken,
+      account.accessToken
     )
     expect(reviewDeleteRefused.status).toBe(409)
     expect(reviewDeleteRefused.code).toBe("HR_REVIEW_INVALID_STATE")
@@ -1048,17 +1047,15 @@ test.describe("hr performance (real browser, real API, real database)", () => {
     // is empty — no insert route exists in S1/S2 yet, so no correction
     // can be written from this journey (see the file header).
     expect(
-      (await listRevisions(request, account, org.id, review.id)).total,
+      (await listRevisions(request, account, org.id, review.id)).total
     ).toBe(0)
 
     // The calibration grid (D-PERF-12) reads the closed cycle's
     // reviews over listReviews?cycleId= — the closed review shows
     // with its employee and rating.
-    await page
-      .getByRole("tab", { name: t("calibration.title") })
-      .click()
+    await page.getByRole("tab", { name: t("calibration.title") }).click()
     await expect(
-      page.getByRole("heading", { name: t("calibration.title") }),
+      page.getByRole("heading", { name: t("calibration.title") })
     ).toBeVisible()
     await expect(page.getByText(employeeName)).toBeVisible()
 
@@ -1076,7 +1073,7 @@ test.describe("hr performance (real browser, real API, real database)", () => {
           localStorage.setItem("i18nextLng", locale)
           localStorage.setItem("theme", "light")
         },
-        [account.accessToken, variant.locale],
+        [account.accessToken, variant.locale]
       )
       await variantPage.goto(`/organization/${org.id}/hr/reviews`)
       await variantPage
@@ -1102,13 +1099,13 @@ test.describe("hr performance (real browser, real API, real database)", () => {
             variant.locale === "ar"
               ? tAr("calibration.title")
               : t("calibration.title"),
-        }),
+        })
       ).toBeVisible()
       await expect(variantPage.getByText(employeeName)).toBeVisible()
       await snap(
         variantPage,
         testInfo,
-        `performance-cycle-detail-calibration-${variant.name}`,
+        `performance-cycle-detail-calibration-${variant.name}`
       )
       await variantPage.close()
     }
@@ -1131,7 +1128,7 @@ test.describe("hr performance (real browser, real API, real database)", () => {
       request,
       account,
       org.id,
-      (await createCycle(request, account, org.id)).id,
+      (await createCycle(request, account, org.id)).id
     )
     const template = await createTemplate(request, account, org.id, cycle.id)
     const review = await createReview(request, account, org.id, {
@@ -1149,7 +1146,12 @@ test.describe("hr performance (real browser, real API, real database)", () => {
     const anonymousTextA = `Anonymous response ${uniqueId()}`
     const anonymousTextB = `Anonymous response ${uniqueId()}`
     const namedText = `Named response ${uniqueId()}`
-    const respondents: { member: Account; employee: Employee; anonymous: boolean; text: string }[] = []
+    const respondents: {
+      member: Account
+      employee: Employee
+      anonymous: boolean
+      text: string
+    }[] = []
     for (const [index, anonymous, text] of [
       [0, true, anonymousTextA],
       [1, true, anonymousTextB],
@@ -1159,16 +1161,21 @@ test.describe("hr performance (real browser, real API, real database)", () => {
         request,
         account,
         org.id,
-        `Performance-respondent-${index}`,
+        `Performance-respondent-${index}`
       )
       const respondentEmployee = await createEmployee(
         request,
         account,
         org.id,
-        { userId: member.id },
+        { userId: member.id }
       )
       await activateEmployee(request, account, org.id, respondentEmployee.id)
-      respondents.push({ member, employee: respondentEmployee, anonymous, text })
+      respondents.push({
+        member,
+        employee: respondentEmployee,
+        anonymous,
+        text,
+      })
     }
 
     const requests = []
@@ -1177,7 +1184,7 @@ test.describe("hr performance (real browser, real API, real database)", () => {
         await createFeedbackRequest(request, account, org.id, review.id, {
           respondentId: r.employee.id,
           isAnonymous: r.anonymous,
-        }),
+        })
       )
     }
     expect(requests).toHaveLength(3)
@@ -1191,14 +1198,14 @@ test.describe("hr performance (real browser, real API, real database)", () => {
         org.id,
         review.id,
         requests[index]!.id,
-        { rating: 4, text: r.text },
+        { rating: 4, text: r.text }
       )
     }
     const nonRespondent = await apiPatchExpectError(
       request,
       `${FEEDBACK_BASE(org.id, review.id)}/${requests[0]!.id}`,
       { status: "SUBMITTED", response: { rating: 1, text: "forged" } },
-      account.accessToken,
+      account.accessToken
     )
     expect(nonRespondent.status).toBe(403)
     expect(nonRespondent.code).toBe("HR_FEEDBACK_FORBIDDEN")
@@ -1206,7 +1213,12 @@ test.describe("hr performance (real browser, real API, real database)", () => {
     // AC3: the two anonymous responses are hidden — neither the
     // aggregate (the response) nor the count is shown — while the
     // named response is shown in full.
-    const listed = await listFeedbackRequests(request, account, org.id, review.id)
+    const listed = await listFeedbackRequests(
+      request,
+      account,
+      org.id,
+      review.id
+    )
     expect(listed.total).toBe(3)
     expect(listed.items.every((i) => i.status === "SUBMITTED")).toBe(true)
     const anonymousRows = listed.items.filter((i) => i.isAnonymous)
@@ -1222,10 +1234,10 @@ test.describe("hr performance (real browser, real API, real database)", () => {
     // assertion above is what proves the named response is shown.)
     await page.goto(`/organization/${org.id}/hr/reviews/${review.id}`)
     await expect(
-      page.getByRole("heading", { name: employeeName }),
+      page.getByRole("heading", { name: employeeName })
     ).toBeVisible()
     await expect(
-      page.getByText(t("list.feedbackRequests.title")).first(),
+      page.getByText(t("list.feedbackRequests.title")).first()
     ).toBeVisible()
     await expect(page.getByText(anonymousTextA)).toHaveCount(0)
     await expect(page.getByText(anonymousTextB)).toHaveCount(0)
@@ -1244,25 +1256,25 @@ test.describe("hr performance (real browser, real API, real database)", () => {
           localStorage.setItem("i18nextLng", locale)
           localStorage.setItem("theme", "light")
         },
-        [account.accessToken, variant.locale],
+        [account.accessToken, variant.locale]
       )
       await variantPage.goto(`/organization/${org.id}/hr/reviews/${review.id}`)
       await expect(
-        variantPage.getByRole("heading", { name: employeeName }),
+        variantPage.getByRole("heading", { name: employeeName })
       ).toBeVisible()
       await expect(
         variantPage
           .getByText(
             variant.locale === "ar"
               ? tAr("list.feedbackRequests.title")
-              : t("list.feedbackRequests.title"),
+              : t("list.feedbackRequests.title")
           )
-          .first(),
+          .first()
       ).toBeVisible()
       await snap(
         variantPage,
         testInfo,
-        `performance-feedback-list-${variant.name}`,
+        `performance-feedback-list-${variant.name}`
       )
       await variantPage.close()
     }
@@ -1292,7 +1304,7 @@ test.describe("hr performance (real browser, real API, real database)", () => {
       account,
       org.id,
       [...reviewGrants, { resource: "hr_scope", action: "scope_own" }],
-      "Performance-reviewee",
+      "Performance-reviewee"
     )
     const managerMember = await inviteMemberWithGrants(
       request,
@@ -1302,7 +1314,7 @@ test.describe("hr performance (real browser, real API, real database)", () => {
         ...reviewGrants,
         { resource: "hr_scope", action: "scope_direct_reports" },
       ],
-      "Performance-manager",
+      "Performance-manager"
     )
     // Not the Viewer role: it carries default read grants, so a true
     // no-performance-grant actor needs a custom role (permissions
@@ -1312,7 +1324,7 @@ test.describe("hr performance (real browser, real API, real database)", () => {
       account,
       org.id,
       [{ resource: "employee", action: "list" }],
-      "Performance-nogrant",
+      "Performance-nogrant"
     )
 
     const managerEmployee = await createEmployee(request, account, org.id, {
@@ -1330,7 +1342,7 @@ test.describe("hr performance (real browser, real API, real database)", () => {
       request,
       account,
       org.id,
-      (await createCycle(request, account, org.id)).id,
+      (await createCycle(request, account, org.id)).id
     )
     const template = await createTemplate(request, account, org.id, cycle.id)
     const review = await createReview(request, account, org.id, {
@@ -1342,23 +1354,23 @@ test.describe("hr performance (real browser, real API, real database)", () => {
     // The employee sees their own review; the direct manager sees
     // their report's; HR (the owner, read_all) sees all.
     expect(
-      (await getReview(request, revieweeMember, org.id, review.id)).id,
+      (await getReview(request, revieweeMember, org.id, review.id)).id
     ).toBe(review.id)
     expect(
-      (await getReview(request, managerMember, org.id, review.id)).id,
+      (await getReview(request, managerMember, org.id, review.id)).id
     ).toBe(review.id)
-    expect(
-      (await getReview(request, account, org.id, review.id)).id,
-    ).toBe(review.id)
+    expect((await getReview(request, account, org.id, review.id)).id).toBe(
+      review.id
+    )
     expect(
       (await listReviews(request, revieweeMember, org.id)).items.some(
-        (r) => r.id === review.id,
-      ),
+        (r) => r.id === review.id
+      )
     ).toBe(true)
     expect(
       (await listReviews(request, managerMember, org.id)).items.some(
-        (r) => r.id === review.id,
-      ),
+        (r) => r.id === review.id
+      )
     ).toBe(true)
 
     // Without the grant there is no visibility at all (403, not a 404
@@ -1367,7 +1379,7 @@ test.describe("hr performance (real browser, real API, real database)", () => {
     const noGrant = await apiGetExpectError(
       request,
       `${REVIEWS_BASE(org.id)}/${review.id}`,
-      noGrantMember.accessToken,
+      noGrantMember.accessToken
     )
     expect(noGrant.status).toBe(403)
     expect(noGrant.code).toBe("ROLE_PERMISSION_DENIED")
@@ -1377,13 +1389,13 @@ test.describe("hr performance (real browser, real API, real database)", () => {
     const revieweePage = await pageAs(page, revieweeMember)
     await revieweePage.goto(`/organization/${org.id}/hr/reviews`)
     await expect(
-      revieweePage.getByRole("heading", { name: t("list.reviews.title") }),
+      revieweePage.getByRole("heading", { name: t("list.reviews.title") })
     ).toBeVisible()
     await expect(revieweePage.getByText(employeeName)).toBeVisible()
     const managerPage = await pageAs(page, managerMember)
     await managerPage.goto(`/organization/${org.id}/hr/reviews`)
     await expect(
-      managerPage.getByRole("heading", { name: t("list.reviews.title") }),
+      managerPage.getByRole("heading", { name: t("list.reviews.title") })
     ).toBeVisible()
     await expect(managerPage.getByText(employeeName)).toBeVisible()
 
@@ -1400,7 +1412,7 @@ test.describe("hr performance (real browser, real API, real database)", () => {
           localStorage.setItem("i18nextLng", locale)
           localStorage.setItem("theme", "light")
         },
-        [revieweeMember.accessToken, variant.locale],
+        [revieweeMember.accessToken, variant.locale]
       )
       await variantPage.goto(`/organization/${org.id}/hr/reviews`)
       await expect(
@@ -1409,13 +1421,13 @@ test.describe("hr performance (real browser, real API, real database)", () => {
             variant.locale === "ar"
               ? tAr("list.reviews.title")
               : t("list.reviews.title"),
-        }),
+        })
       ).toBeVisible()
       await expect(variantPage.getByText(employeeName)).toBeVisible()
       await snap(
         variantPage,
         testInfo,
-        `performance-reviews-list-own-${variant.name}`,
+        `performance-reviews-list-own-${variant.name}`
       )
       await variantPage.close()
     }
@@ -1459,7 +1471,7 @@ test.describe("hr performance (real browser, real API, real database)", () => {
       account,
       org.id,
       review.id,
-      { respondentId: respondent.id, isAnonymous: true },
+      { respondentId: respondent.id, isAnonymous: true }
     )
     expect(feedback.status).toBe("INVITED")
 
@@ -1482,49 +1494,50 @@ test.describe("hr performance (real browser, real API, real database)", () => {
     await apiDelete(
       request,
       `${FEEDBACK_BASE(org.id, review.id)}/${feedback.id}`,
-      account.accessToken,
+      account.accessToken
     )
     await apiDelete(
       request,
       `${REVIEWS_BASE(org.id)}/${review.id}`,
-      account.accessToken,
+      account.accessToken
     )
     await apiDelete(
       request,
       `${CYCLES_BASE(org.id)}/${cycle.id}`,
-      account.accessToken,
+      account.accessToken
     )
     await apiDelete(
       request,
       `${GOALS_BASE(org.id)}/${goal.id}`,
-      account.accessToken,
+      account.accessToken
     )
 
     // The module switches off cleanly — a live module winds down
     // before it reads as off (Q6, same as the onboarding disable
     // journey); the data survives the switch and the re-enable.
-    const switchedOff = await setPerformanceModule(request, account, org.id, false)
-    expect(switchedOff.status).toBe(200)
-    expect(await getModuleState(request, account, org.id)).toBe(
-      "winding_down",
+    const switchedOff = await setPerformanceModule(
+      request,
+      account,
+      org.id,
+      false
     )
+    expect(switchedOff.status).toBe(200)
+    expect(await getModuleState(request, account, org.id)).toBe("winding_down")
 
     // Disabled behaviour: reads are not gated (the list renders
     // empty), writes are refused, and the sidebar offers no Goals.
     await page.goto(`/organization/${org.id}/hr/goals`)
     await expect(
-      page.getByRole("heading", { name: t("list.goals.title") }),
+      page.getByRole("heading", { name: t("list.goals.title") })
     ).toBeVisible()
     await page.waitForLoadState("networkidle")
     await expect(
       page.getByRole("link", {
         name: t("list.goals.title"),
         exact: true,
-      }),
+      })
     ).toHaveCount(0)
-    await expect(
-      page.getByText(t("goal.empty.title")).first(),
-    ).toBeVisible()
+    await expect(page.getByText(t("goal.empty.title")).first()).toBeVisible()
     const refused = await apiPostExpectError(
       request,
       GOALS_BASE(org.id),
@@ -1533,7 +1546,7 @@ test.describe("hr performance (real browser, real API, real database)", () => {
         employeeId: employee.id,
         weightBps: 1000,
       },
-      account.accessToken,
+      account.accessToken
     )
     expect(refused.status).toBe(403)
     expect(refused.code).toBe("HR_PERFORMANCE_MODULE_DISABLED")
@@ -1551,7 +1564,7 @@ test.describe("hr performance (real browser, real API, real database)", () => {
           localStorage.setItem("i18nextLng", locale)
           localStorage.setItem("theme", "light")
         },
-        [account.accessToken, variant.locale],
+        [account.accessToken, variant.locale]
       )
       await variantPage.goto(`/organization/${org.id}/hr/goals`)
       await expect(
@@ -1560,19 +1573,24 @@ test.describe("hr performance (real browser, real API, real database)", () => {
             variant.locale === "ar"
               ? tAr("list.goals.title")
               : t("list.goals.title"),
-        }),
+        })
       ).toBeVisible()
       await snap(
         variantPage,
         testInfo,
-        `performance-goals-disabled-${variant.name}`,
+        `performance-goals-disabled-${variant.name}`
       )
       await variantPage.close()
     }
     await page.evaluate(() => localStorage.setItem("i18nextLng", "en"))
 
     // Re-enabling restores the exact prior state: writes work again.
-    const switchedOn = await setPerformanceModule(request, account, org.id, true)
+    const switchedOn = await setPerformanceModule(
+      request,
+      account,
+      org.id,
+      true
+    )
     expect(switchedOn.status).toBe(200)
     expect(await getModuleState(request, account, org.id)).toBe("enabled")
     const restored = await createGoal(request, account, org.id, {
@@ -1585,40 +1603,114 @@ test.describe("hr performance (real browser, real API, real database)", () => {
   // AC4, 404 leg (#464 scoped grants): the outsider holds plain
   // read/list with no scope grant and no linked employee row, so the
   // live resolver resolves own-unlinked and the review is scope→404.
-  test(
-    "AC4: a non-visible actor gets 404",
-    async ({ request, account }) => {
-      const org = await createOrganization(request, account)
-      await enableHrModulesForE2E(org.id)
-      const outsider = await inviteMemberWithGrants(
-        request,
-        account,
-        org.id,
-        [
-          { resource: "hr_review", action: "list" },
-          { resource: "hr_review", action: "read" },
-        ],
-        "Performance-outsider",
-      )
-      const employee = await createEmployee(request, account, org.id)
-      await activateEmployee(request, account, org.id, employee.id)
-      const cycle = await openCycle(
-        request,
-        account,
-        org.id,
-        (await createCycle(request, account, org.id)).id,
-      )
-      const review = await createReview(request, account, org.id, {
-        cycleId: cycle.id,
-        employeeId: employee.id,
-      })
-      const hidden = await apiGetExpectError(
-        request,
-        `${REVIEWS_BASE(org.id)}/${review.id}`,
-        outsider.accessToken,
-      )
-      expect(hidden.status).toBe(404)
-      expect(hidden.code).toBe("HR_REVIEW_NOT_FOUND")
-    },
-  )
+  test("AC4: a non-visible actor gets 404", async ({ request, account }) => {
+    const org = await createOrganization(request, account)
+    await enableHrModulesForE2E(org.id)
+    const outsider = await inviteMemberWithGrants(
+      request,
+      account,
+      org.id,
+      [
+        { resource: "hr_review", action: "list" },
+        { resource: "hr_review", action: "read" },
+      ],
+      "Performance-outsider"
+    )
+    const employee = await createEmployee(request, account, org.id)
+    await activateEmployee(request, account, org.id, employee.id)
+    const cycle = await openCycle(
+      request,
+      account,
+      org.id,
+      (await createCycle(request, account, org.id)).id
+    )
+    // #1349: a review needs a template (its rating scale) or creation
+    // refuses with HR_REVIEW_TEMPLATE_REQUIRED before the 404 leg runs.
+    const template = await createTemplate(request, account, org.id, cycle.id)
+    const review = await createReview(request, account, org.id, {
+      cycleId: cycle.id,
+      employeeId: employee.id,
+      templateId: template.id,
+    })
+    const hidden = await apiGetExpectError(
+      request,
+      `${REVIEWS_BASE(org.id)}/${review.id}`,
+      outsider.accessToken
+    )
+    expect(hidden.status).toBe(404)
+    expect(hidden.code).toBe("HR_REVIEW_NOT_FOUND")
+  })
 })
+
+// #1176: a failed submit shows the module's own copy, so the Arabic UI shows
+// Arabic. The variant submits the form untouched, which is how a user meets
+// these messages: before #1176 those fields answered with zod's English
+// defaults.
+const validationVariants = [
+  {
+    name: "en-light-desktop",
+    locale: "en",
+    theme: "light",
+    viewport: { width: 1280, height: 720 },
+  },
+  {
+    name: "ar-rtl-light-desktop",
+    locale: "ar",
+    theme: "light",
+    viewport: { width: 1280, height: 720 },
+  },
+  {
+    name: "ar-rtl-dark-mobile",
+    locale: "ar",
+    theme: "dark",
+    viewport: { width: 390, height: 844 },
+  },
+] as const
+
+for (const v of validationVariants) {
+  const localeCopy = copyLocale("performance", v.locale)
+
+  test.describe(`hr performance validation, ${v.name}`, () => {
+    test("an empty form shows the localized messages", async ({
+      signedInPage: page,
+      account,
+      request,
+    }, testInfo) => {
+      const org = await createOrganization(request, account)
+      await enableHrPerformance(org.id)
+
+      const variantPage = await page.context().newPage()
+      await variantPage.setViewportSize(v.viewport)
+      await variantPage.addInitScript(
+        ([token, locale, theme]) => {
+          localStorage.setItem("accessToken", token)
+          localStorage.setItem("i18nextLng", locale)
+          localStorage.setItem("theme", theme)
+        },
+        [account.accessToken, v.locale, v.theme]
+      )
+
+      await variantPage.goto(`/organization/${org.id}/hr/goals`)
+      const createButton = variantPage.getByRole("button", {
+        name: localeCopy("actions.create"),
+      })
+      await expect(createButton).toBeVisible()
+      await createButton.click()
+
+      const dialog = variantPage.getByRole("dialog")
+      await expect(dialog).toBeVisible()
+      await dialog
+        .getByRole("button", { name: localeCopy("goal.create.submitLabel") })
+        .click()
+
+      await expect(
+        dialog.getByText(localeCopy("validation.employeeRequired"))
+      ).toBeVisible()
+      await expect(
+        dialog.getByText(localeCopy("validation.titleRequired"))
+      ).toBeVisible()
+      await snap(variantPage, testInfo, `hr-performance-validation-${v.name}`)
+      await variantPage.close()
+    })
+  })
+}

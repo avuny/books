@@ -105,6 +105,7 @@ describe("APP_MODES registry", () => {
       expect(m.ready.mobile).toBe(false)
       for (const d of m.destinations) expect(d.ready.mobile).toBe(false)
     }
+    for (const g of GLOBAL_DESTINATIONS) expect(g.ready.mobile).toBe(false)
     expect(selectableModes("mobile")).toEqual([])
   })
 

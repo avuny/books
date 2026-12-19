@@ -122,7 +122,7 @@ async function apiPost<T>(
   request: APIRequestContext,
   path: string,
   data: unknown,
-  token: string,
+  token: string
 ): Promise<T> {
   const res = await request.post(`${API_URL}/api${path}`, {
     data,
@@ -131,7 +131,7 @@ async function apiPost<T>(
   const body = (await res.json()) as Envelope<T>
   if (!res.ok() || !body.success) {
     throw new Error(
-      `POST ${path} failed: ${res.status()} ${JSON.stringify(body)}`,
+      `POST ${path} failed: ${res.status()} ${JSON.stringify(body)}`
     )
   }
   return body.data
@@ -141,7 +141,7 @@ async function apiPostExpectError(
   request: APIRequestContext,
   path: string,
   data: unknown,
-  token: string,
+  token: string
 ): Promise<{ status: number; code: string }> {
   const res = await request.post(`${API_URL}/api${path}`, {
     data,
@@ -159,7 +159,7 @@ async function apiPostExpectError(
 async function apiGet<T>(
   request: APIRequestContext,
   path: string,
-  token: string,
+  token: string
 ): Promise<T> {
   const res = await request.get(`${API_URL}/api${path}`, {
     headers: { authorization: `Bearer ${token}` },
@@ -167,7 +167,7 @@ async function apiGet<T>(
   const body = (await res.json()) as Envelope<T>
   if (!res.ok() || !body.success) {
     throw new Error(
-      `GET ${path} failed: ${res.status()} ${JSON.stringify(body)}`,
+      `GET ${path} failed: ${res.status()} ${JSON.stringify(body)}`
     )
   }
   return body.data
@@ -176,7 +176,7 @@ async function apiGet<T>(
 async function apiGetExpectError(
   request: APIRequestContext,
   path: string,
-  token: string,
+  token: string
 ): Promise<{ status: number; code: string }> {
   const res = await request.get(`${API_URL}/api${path}`, {
     headers: { authorization: `Bearer ${token}` },
@@ -192,7 +192,7 @@ async function apiPatch<T>(
   request: APIRequestContext,
   path: string,
   data: unknown,
-  token: string,
+  token: string
 ): Promise<T> {
   const res = await request.patch(`${API_URL}/api${path}`, {
     data,
@@ -201,7 +201,7 @@ async function apiPatch<T>(
   const body = (await res.json()) as Envelope<T>
   if (!res.ok() || !body.success) {
     throw new Error(
-      `PATCH ${path} failed: ${res.status()} ${JSON.stringify(body)}`,
+      `PATCH ${path} failed: ${res.status()} ${JSON.stringify(body)}`
     )
   }
   return body.data
@@ -288,7 +288,7 @@ function orgDate(offsetDays: number): string {
   const get = (type: string) =>
     Number(parts.find((part) => part.type === type)?.value)
   const day = new Date(
-    Date.UTC(get("year"), get("month") - 1, get("day") + offsetDays),
+    Date.UTC(get("year"), get("month") - 1, get("day") + offsetDays)
   )
   return day.toISOString().slice(0, 10)
 }
@@ -297,7 +297,7 @@ async function createEmployee(
   request: APIRequestContext,
   account: Account,
   orgId: string,
-  firstNameEn: string,
+  firstNameEn: string
 ): Promise<Employee> {
   const employee = await apiPost<Employee>(
     request,
@@ -309,13 +309,13 @@ async function createEmployee(
       lastNameAr: "اختبار",
       hireDate: "2026-01-05",
     },
-    account.accessToken,
+    account.accessToken
   )
   return apiPatch<Employee>(
     request,
     `${EMPLOYEE_BASE(orgId)}/${employee.id}`,
     { status: "ACTIVE" },
-    account.accessToken,
+    account.accessToken
   )
 }
 
@@ -323,7 +323,7 @@ async function createCourse(
   request: APIRequestContext,
   account: Account,
   orgId: string,
-  name: string,
+  name: string
 ): Promise<Course> {
   return apiPost<Course>(
     request,
@@ -334,7 +334,7 @@ async function createCourse(
       nameAr: name,
       durationMinutes: 60,
     },
-    account.accessToken,
+    account.accessToken
   )
 }
 
@@ -345,7 +345,7 @@ async function createScheduledSession(
   orgId: string,
   courseId: string,
   title: string,
-  capacity: number,
+  capacity: number
 ): Promise<TrainingSession> {
   const startsAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
   const endsAt = new Date(startsAt.getTime() + 2 * 60 * 60 * 1000)
@@ -360,14 +360,14 @@ async function createScheduledSession(
       endsAt: endsAt.toISOString(),
       capacity,
     },
-    account.accessToken,
+    account.accessToken
   )
   expect(session.status).toBe("DRAFT")
   return apiPatch<TrainingSession>(
     request,
     `${SESSIONS_BASE(orgId)}/${session.id}`,
     { status: "SCHEDULED" },
-    account.accessToken,
+    account.accessToken
   )
 }
 
@@ -377,7 +377,7 @@ async function createCertification(
   orgId: string,
   employeeId: string,
   name: string,
-  expiresInDays: number,
+  expiresInDays: number
 ): Promise<Certification> {
   return apiPost<Certification>(
     request,
@@ -389,7 +389,7 @@ async function createCertification(
       issuedOn: orgDate(-365),
       expiresOn: orgDate(expiresInDays),
     },
-    account.accessToken,
+    account.accessToken
   )
 }
 
@@ -397,24 +397,24 @@ async function listEnrollments(
   request: APIRequestContext,
   account: Account,
   orgId: string,
-  sessionId: string,
+  sessionId: string
 ): Promise<OffsetList<Enrollment>> {
   return apiGet<OffsetList<Enrollment>>(
     request,
     `${ENROLLMENTS_BASE(orgId)}?sessionId=${sessionId}`,
-    account.accessToken,
+    account.accessToken
   )
 }
 
 async function listReminders(
   request: APIRequestContext,
   account: Account,
-  orgId: string,
+  orgId: string
 ): Promise<OffsetList<CertificationReminder>> {
   return apiGet<OffsetList<CertificationReminder>>(
     request,
     `${CERTIFICATIONS_BASE(orgId)}/reminders`,
-    account.accessToken,
+    account.accessToken
   )
 }
 
@@ -423,14 +423,14 @@ async function setTrainingModule(
   request: APIRequestContext,
   account: Account,
   orgId: string,
-  enabled: boolean,
+  enabled: boolean
 ): Promise<{ status: number; body: ErrorBody }> {
   const res = await request.put(
     `${API_URL}/api${MODULE_SWITCH_BASE(orgId)}/hr_training`,
     {
       data: { enabled },
       headers: { authorization: `Bearer ${account.accessToken}` },
-    },
+    }
   )
   return {
     status: res.status(),
@@ -441,12 +441,12 @@ async function setTrainingModule(
 async function getModuleState(
   request: APIRequestContext,
   account: Account,
-  orgId: string,
+  orgId: string
 ): Promise<string | undefined> {
   const data = await apiGet<{ modules: { key: string; state: string }[] }>(
     request,
     MODULE_SWITCH_BASE(orgId),
-    account.accessToken,
+    account.accessToken
   )
   return data.modules.find((m) => m.key === "hr_training")?.state
 }
@@ -463,7 +463,7 @@ async function inviteMemberWithGrants(
   account: Account,
   orgId: string,
   grants: { resource: string; action: string }[],
-  roleName: string,
+  roleName: string
 ): Promise<Account> {
   const role = await apiPost<{ id: string }>(
     request,
@@ -472,7 +472,7 @@ async function inviteMemberWithGrants(
       name: `${roleName} ${uniqueId().slice(0, 8)}`,
       permissions: grants,
     },
-    account.accessToken,
+    account.accessToken
   )
   const identifier = `e2e-${roleName.toLowerCase()}-${uniqueId()}@example.com`
   const member = await registerAccount(request, identifier)
@@ -481,7 +481,7 @@ async function inviteMemberWithGrants(
     account,
     orgId,
     identifier,
-    role.id,
+    role.id
   )
   await acceptInvitation(request, member, invitation.id)
   return member
@@ -512,8 +512,8 @@ async function snapVariants(
   prepare: (
     variantPage: Page,
     tt: (key: string) => string,
-    locale: "en" | "ar",
-  ) => Promise<void>,
+    locale: "en" | "ar"
+  ) => Promise<void>
 ) {
   for (const variant of [
     { name: "en-light-desktop", locale: "en" },
@@ -527,17 +527,17 @@ async function snapVariants(
         localStorage.setItem("i18nextLng", locale)
         localStorage.setItem("theme", "light")
       },
-      [account.accessToken, variant.locale],
+      [account.accessToken, variant.locale]
     )
     await prepare(
       variantPage,
       variant.locale === "ar" ? tAr : t,
-      variant.locale,
+      variant.locale
     )
     await snap(
       variantPage,
       testInfo,
-      `training-${slug}-${orgId.slice(0, 8)}-${variant.name}`,
+      `training-${slug}-${orgId.slice(0, 8)}-${variant.name}`
     )
     await variantPage.close()
   }
@@ -567,7 +567,7 @@ test.describe("hr training (real browser, real API, real database)", () => {
       org.id,
       course.id,
       sessionTitle,
-      1,
+      1
     )
     expect(session.capacity).toBe(1)
     expect(session.enrolledCount).toBe(0)
@@ -575,19 +575,19 @@ test.describe("hr training (real browser, real API, real database)", () => {
     // The sessions tab shows the one seat, still free.
     await page.goto(`/organization/${org.id}/hr/training`)
     await expect(
-      page.getByRole("heading", { name: t("list.courses.title") }),
+      page.getByRole("heading", { name: t("list.courses.title") })
     ).toBeVisible()
     await page.getByRole("tab", { name: t("tabs.training.sessions") }).click()
     await expect(
-      page.getByRole("heading", { name: t("list.sessions.title") }),
+      page.getByRole("heading", { name: t("list.sessions.title") })
     ).toBeVisible()
     await expect(page.getByText(sessionTitle)).toBeVisible()
     await expect(
       page.getByText(
         t("session.details.seats")
           .replace("{taken}", "0")
-          .replace("{capacity}", "1"),
-      ),
+          .replace("{capacity}", "1")
+      )
     ).toBeVisible()
 
     // Enrol the first employee through the row action. The session is
@@ -621,15 +621,15 @@ test.describe("hr training (real browser, real API, real database)", () => {
     await expect
       .poll(
         async () =>
-          (await listEnrollments(request, account, org.id, session.id)).total,
+          (await listEnrollments(request, account, org.id, session.id)).total
       )
       .toBe(1)
     await expect(
       page.getByText(
         t("session.details.seats")
           .replace("{taken}", "1")
-          .replace("{capacity}", "1"),
-      ),
+          .replace("{capacity}", "1")
+      )
     ).toBeVisible()
 
     // The second enrolment is refused: the session-full message
@@ -637,13 +637,13 @@ test.describe("hr training (real browser, real API, real database)", () => {
     // enrollment exists afterwards.
     const secondDialog = await enrollViaUi(secondTag)
     await expect(secondDialog.getByRole("alert")).toContainText(
-      t("errors.HR_TRAINING_SESSION_FULL"),
+      t("errors.HR_TRAINING_SESSION_FULL")
     )
     await expect(secondDialog).toBeVisible()
     await page.keyboard.press("Escape")
     await expect(secondDialog).toBeHidden()
     expect(
-      (await listEnrollments(request, account, org.id, session.id)).total,
+      (await listEnrollments(request, account, org.id, session.id)).total
     ).toBe(1)
 
     // The same refusal at the API layer carries the code (the
@@ -652,7 +652,7 @@ test.describe("hr training (real browser, real API, real database)", () => {
       request,
       ENROLLMENTS_BASE(org.id),
       { sessionId: session.id, employeeId: second.id },
-      account.accessToken,
+      account.accessToken
     )
     expect(refused.status).toBe(409)
     expect(refused.code).toBe("HR_TRAINING_SESSION_FULL")
@@ -662,7 +662,7 @@ test.describe("hr training (real browser, real API, real database)", () => {
       .getByRole("tab", { name: t("tabs.training.enrollments") })
       .click()
     await expect(
-      page.getByRole("heading", { name: t("list.enrollments.title") }),
+      page.getByRole("heading", { name: t("list.enrollments.title") })
     ).toBeVisible()
     await expect(page.getByText(new RegExp(firstTag))).toBeVisible()
     await expect(page.getByText(new RegExp(secondTag))).toHaveCount(0)
@@ -683,13 +683,11 @@ test.describe("hr training (real browser, real API, real database)", () => {
         await expect(
           variantPage.getByRole("heading", {
             name: tt("list.enrollments.title"),
-          }),
+          })
         ).toBeVisible()
-        await expect(
-          variantPage.getByText(new RegExp(firstTag)),
-        ).toBeVisible()
+        await expect(variantPage.getByText(new RegExp(firstTag))).toBeVisible()
         await expect(variantPage.locator("tbody tr")).toHaveCount(1)
-      },
+      }
     )
   })
 
@@ -705,7 +703,7 @@ test.describe("hr training (real browser, real API, real database)", () => {
       request,
       account,
       org.id,
-      `Cert${uniqueId()}`,
+      `Cert${uniqueId()}`
     )
 
     // Seed relative to org today (UTC for e2e orgs; the differing-zone
@@ -722,7 +720,7 @@ test.describe("hr training (real browser, real API, real database)", () => {
       org.id,
       employee.id,
       dueName,
-      7,
+      7
     )
     expect(due.validity).toBe("EXPIRING")
     expect(due.expiresOn).toBe(orgDate(7))
@@ -732,7 +730,7 @@ test.describe("hr training (real browser, real API, real database)", () => {
       org.id,
       employee.id,
       boundaryName,
-      30,
+      30
     )
     const far = await createCertification(
       request,
@@ -740,7 +738,7 @@ test.describe("hr training (real browser, real API, real database)", () => {
       org.id,
       employee.id,
       farName,
-      90,
+      90
     )
     expect(far.validity).toBe("VALID")
     const expired = await createCertification(
@@ -749,7 +747,7 @@ test.describe("hr training (real browser, real API, real database)", () => {
       org.id,
       employee.id,
       expiredName,
-      -1,
+      -1
     )
     expect(expired.validity).toBe("EXPIRED")
     const revoked = await createCertification(
@@ -758,13 +756,13 @@ test.describe("hr training (real browser, real API, real database)", () => {
       org.id,
       employee.id,
       revokedName,
-      7,
+      7
     )
     await apiPatch<Certification>(
       request,
       `${CERTIFICATIONS_BASE(org.id)}/${revoked.id}`,
       { revokedAt: new Date().toISOString() },
-      account.accessToken,
+      account.accessToken
     )
 
     // API truth: the default expiring list holds the due and boundary
@@ -772,43 +770,43 @@ test.describe("hr training (real browser, real API, real database)", () => {
     const expiring = await apiGet<OffsetList<Certification>>(
       request,
       `${CERTIFICATIONS_BASE(org.id)}/expiring`,
-      account.accessToken,
+      account.accessToken
     )
     expect(expiring.items.map((item) => item.nameEn).sort()).toEqual(
-      [boundaryName, dueName].sort(),
+      [boundaryName, dueName].sort()
     )
     // Already-expired rows join only when asked, flagged EXPIRED.
     const withExpired = await apiGet<OffsetList<Certification>>(
       request,
       `${CERTIFICATIONS_BASE(org.id)}/expiring?includeExpired=true`,
-      account.accessToken,
+      account.accessToken
     )
     const expiredRow = withExpired.items.find(
-      (item) => item.nameEn === expiredName,
+      (item) => item.nameEn === expiredName
     )
     expect(expiredRow?.validity).toBe("EXPIRED")
-    expect(
-      withExpired.items.some((item) => item.nameEn === revokedName),
-    ).toBe(false)
+    expect(withExpired.items.some((item) => item.nameEn === revokedName)).toBe(
+      false
+    )
 
     // The expiring tab shows the same default list, badged.
     await page.goto(`/organization/${org.id}/hr/certifications`)
     await expect(
-      page.getByRole("heading", { name: t("list.certifications.title") }),
+      page.getByRole("heading", { name: t("list.certifications.title") })
     ).toBeVisible()
     await page
       .getByRole("tablist", { name: t("tabs.certifications.aria") })
       .getByRole("tab", { name: t("tabs.certifications.expiring") })
       .click()
     await expect(
-      page.getByRole("heading", { name: t("list.expiring.title") }),
+      page.getByRole("heading", { name: t("list.expiring.title") })
     ).toBeVisible()
     await expect(page.getByText(dueName)).toBeVisible()
     await expect(page.getByText(boundaryName)).toBeVisible()
     await expect(
       page
         .locator("tr", { hasText: dueName })
-        .getByText(t("labels.validities.EXPIRING")),
+        .getByText(t("labels.validities.EXPIRING"))
     ).toBeVisible()
     await expect(page.getByText(farName)).toHaveCount(0)
     await expect(page.getByText(expiredName)).toHaveCount(0)
@@ -831,11 +829,11 @@ test.describe("hr training (real browser, real API, real database)", () => {
         await expect(
           variantPage.getByRole("heading", {
             name: tt("list.expiring.title"),
-          }),
+          })
         ).toBeVisible()
         await expect(variantPage.getByText(dueName)).toBeVisible()
         await expect(variantPage.getByText(boundaryName)).toBeVisible()
-      },
+      }
     )
   })
 
@@ -851,7 +849,7 @@ test.describe("hr training (real browser, real API, real database)", () => {
       request,
       account,
       org.id,
-      `Remind${uniqueId()}`,
+      `Remind${uniqueId()}`
     )
 
     // Unset lead times are [30, 7] (D-TRN-11): expiring in 7 days is
@@ -866,7 +864,7 @@ test.describe("hr training (real browser, real API, real database)", () => {
       org.id,
       employee.id,
       bothName,
-      7,
+      7
     )
     await createCertification(
       request,
@@ -874,7 +872,7 @@ test.describe("hr training (real browser, real API, real database)", () => {
       org.id,
       employee.id,
       oneName,
-      20,
+      20
     )
     await createCertification(
       request,
@@ -882,7 +880,7 @@ test.describe("hr training (real browser, real API, real database)", () => {
       org.id,
       employee.id,
       expiredName,
-      -1,
+      -1
     )
     expect((await listReminders(request, account, org.id)).total).toBe(0)
 
@@ -890,13 +888,13 @@ test.describe("hr training (real browser, real API, real database)", () => {
     // inside the dialog.
     await page.goto(`/organization/${org.id}/hr/certifications`)
     await expect(
-      page.getByRole("heading", { name: t("list.certifications.title") }),
+      page.getByRole("heading", { name: t("list.certifications.title") })
     ).toBeVisible()
     await page
       .getByRole("tab", { name: t("tabs.certifications.reminders") })
       .click()
     await expect(
-      page.getByRole("heading", { name: t("list.reminders.title") }),
+      page.getByRole("heading", { name: t("list.reminders.title") })
     ).toBeVisible()
     await expect(page.getByText(t("reminder.empty.title"))).toBeVisible()
 
@@ -912,14 +910,9 @@ test.describe("hr training (real browser, real API, real database)", () => {
         .getByRole("button", { name: t("reminder.run.submitLabel") })
         .click()
       await expect(dialog.getByRole("status")).toContainText(
-        t("reminder.run.result").replace(
-          "{count}",
-          String(expectedCreated),
-        ),
+        t("reminder.run.result").replace("{count}", String(expectedCreated))
       )
-      await dialog
-        .getByRole("button", { name: t("actions.cancel") })
-        .click()
+      await dialog.getByRole("button", { name: t("actions.cancel") }).click()
       await expect(dialog).toBeHidden()
     }
 
@@ -935,12 +928,12 @@ test.describe("hr training (real browser, real API, real database)", () => {
       page
         .locator("tr", { hasText: bothName })
         .getByText(t("labels.reminderStatuses.PENDING"))
-        .first(),
+        .first()
     ).toBeVisible()
     const created = await listReminders(request, account, org.id)
     expect(created.total).toBe(3)
     expect(
-      created.items.map((item) => item.leadDays).sort((a, b) => a - b),
+      created.items.map((item) => item.leadDays).sort((a, b) => a - b)
     ).toEqual([7, 30, 30])
     expect(created.items.every((item) => item.status === "PENDING")).toBe(true)
 
@@ -955,7 +948,7 @@ test.describe("hr training (real browser, real API, real database)", () => {
       request,
       `${CERTIFICATIONS_BASE(org.id)}/reminders/run`,
       {},
-      account.accessToken,
+      account.accessToken
     )
     expect(rerun.createdCount).toBe(0)
     expect(rerun.skippedCount).toBe(3)
@@ -976,11 +969,11 @@ test.describe("hr training (real browser, real API, real database)", () => {
         await expect(
           variantPage.getByRole("heading", {
             name: tt("list.reminders.title"),
-          }),
+          })
         ).toBeVisible()
         await expect(variantPage.getByText(bothName).first()).toBeVisible()
         await expect(variantPage.locator("tbody tr")).toHaveCount(3)
-      },
+      }
     )
   })
 
@@ -996,7 +989,7 @@ test.describe("hr training (real browser, real API, real database)", () => {
       request,
       account,
       org.id,
-      `Gate${uniqueId()}`,
+      `Gate${uniqueId()}`
     )
 
     // One of every blocker (D-TRN-12): a future SCHEDULED session, an
@@ -1009,13 +1002,13 @@ test.describe("hr training (real browser, real API, real database)", () => {
       org.id,
       course.id,
       `E2E Gate Session ${uniqueId()}`,
-      5,
+      5
     )
     const enrollment = await apiPost<Enrollment>(
       request,
       ENROLLMENTS_BASE(org.id),
       { sessionId: session.id, employeeId: employee.id },
-      account.accessToken,
+      account.accessToken
     )
     expect(enrollment.status).toBe("ENROLLED")
     const certification = await createCertification(
@@ -1024,13 +1017,13 @@ test.describe("hr training (real browser, real API, real database)", () => {
       org.id,
       employee.id,
       `E2E Gate Cert ${uniqueId()}`,
-      7,
+      7
     )
     const run = await apiPost<ReminderRun>(
       request,
       `${CERTIFICATIONS_BASE(org.id)}/reminders/run`,
       {},
-      account.accessToken,
+      account.accessToken
     )
     expect(run.createdCount).toBe(2)
     expect((await listReminders(request, account, org.id)).total).toBe(2)
@@ -1055,45 +1048,38 @@ test.describe("hr training (real browser, real API, real database)", () => {
       request,
       `${ENROLLMENTS_BASE(org.id)}/${enrollment.id}`,
       { status: "CANCELLED" },
-      account.accessToken,
+      account.accessToken
     )
     await apiPatch<TrainingSession>(
       request,
       `${SESSIONS_BASE(org.id)}/${session.id}`,
       { status: "CANCELLED" },
-      account.accessToken,
+      account.accessToken
     )
     await apiPatch<Certification>(
       request,
       `${CERTIFICATIONS_BASE(org.id)}/${certification.id}`,
       { revokedAt: new Date().toISOString() },
-      account.accessToken,
+      account.accessToken
     )
     const settled = await listReminders(request, account, org.id)
     expect(settled.items.every((item) => item.status === "CANCELLED")).toBe(
-      true,
+      true
     )
 
     // The module switches off cleanly — a live module winds down
     // before it reads as off (same as the performance disable
     // journey); disabling deletes nothing.
-    const switchedOff = await setTrainingModule(
-      request,
-      account,
-      org.id,
-      false,
-    )
+    const switchedOff = await setTrainingModule(request, account, org.id, false)
     expect(switchedOff.status).toBe(200)
-    expect(await getModuleState(request, account, org.id)).toBe(
-      "winding_down",
-    )
+    expect(await getModuleState(request, account, org.id)).toBe("winding_down")
 
     // Disabled behaviour: reads are not gated (the course list still
     // renders its data), writes are refused, and the sidebar offers
     // no Training (the registry sidebar label is the list title).
     await page.goto(`/organization/${org.id}/hr/training`)
     await expect(
-      page.getByRole("heading", { name: t("list.courses.title") }),
+      page.getByRole("heading", { name: t("list.courses.title") })
     ).toBeVisible()
     await expect(page.getByText(courseName)).toBeVisible()
     await page.waitForLoadState("networkidle")
@@ -1101,7 +1087,7 @@ test.describe("hr training (real browser, real API, real database)", () => {
       page.getByRole("link", {
         name: t("list.courses.title"),
         exact: true,
-      }),
+      })
     ).toHaveCount(0)
     const writeRefused = await apiPostExpectError(
       request,
@@ -1112,7 +1098,7 @@ test.describe("hr training (real browser, real API, real database)", () => {
         nameAr: "E2E Disabled Course",
         durationMinutes: 60,
       },
-      account.accessToken,
+      account.accessToken
     )
     expect(writeRefused.status).toBe(403)
     expect(writeRefused.code).toBe("HR_TRAINING_MODULE_DISABLED")
@@ -1121,7 +1107,7 @@ test.describe("hr training (real browser, real API, real database)", () => {
       request,
       `${CERTIFICATIONS_BASE(org.id)}/reminders/run`,
       {},
-      account.accessToken,
+      account.accessToken
     )
     expect(runRefused.status).toBe(403)
     expect(runRefused.code).toBe("HR_TRAINING_MODULE_DISABLED")
@@ -1139,27 +1125,22 @@ test.describe("hr training (real browser, real API, real database)", () => {
         await expect(
           variantPage.getByRole("heading", {
             name: tt("list.courses.title"),
-          }),
+          })
         ).toBeVisible()
         await expect(variantPage.getByText(courseName)).toBeVisible()
-      },
+      }
     )
 
     // Re-enabling restores the exact prior state: writes work again
     // and the sidebar offers Training.
-    const switchedOn = await setTrainingModule(
-      request,
-      account,
-      org.id,
-      true,
-    )
+    const switchedOn = await setTrainingModule(request, account, org.id, true)
     expect(switchedOn.status).toBe(200)
     expect(await getModuleState(request, account, org.id)).toBe("enabled")
     const restored = await createCourse(
       request,
       account,
       org.id,
-      `E2E Restored Course ${uniqueId()}`,
+      `E2E Restored Course ${uniqueId()}`
     )
     expect(restored.status).toBe("ACTIVE")
     await page.reload()
@@ -1167,7 +1148,7 @@ test.describe("hr training (real browser, real API, real database)", () => {
       page.getByRole("link", {
         name: t("list.courses.title"),
         exact: true,
-      }),
+      })
     ).toHaveCount(1)
   })
 
@@ -1176,71 +1157,147 @@ test.describe("hr training (real browser, real API, real database)", () => {
   // row, so the live resolver resolves own-unlinked and both rows
   // are scope→404 (D-TRN-8). The own / direct-reports legs are also
   // fake-covered in the integration test.
-  test(
-    "scope: a non-visible actor gets 404",
-    async ({ request, account }) => {
+  test("scope: a non-visible actor gets 404", async ({ request, account }) => {
+    const org = await createOrganization(request, account)
+    await enableHrTraining(org.id)
+    const outsider = await inviteMemberWithGrants(
+      request,
+      account,
+      org.id,
+      [
+        { resource: "hr_enrollment", action: "list" },
+        { resource: "hr_enrollment", action: "read" },
+        { resource: "hr_certification", action: "list" },
+        { resource: "hr_certification", action: "read" },
+      ],
+      "Training-outsider"
+    )
+    const employee = await createEmployee(
+      request,
+      account,
+      org.id,
+      `Scope${uniqueId()}`
+    )
+    const course = await createCourse(
+      request,
+      account,
+      org.id,
+      `E2E Scope Course ${uniqueId()}`
+    )
+    const session = await createScheduledSession(
+      request,
+      account,
+      org.id,
+      course.id,
+      `E2E Scope Session ${uniqueId()}`,
+      5
+    )
+    const enrollment = await apiPost<Enrollment>(
+      request,
+      ENROLLMENTS_BASE(org.id),
+      { sessionId: session.id, employeeId: employee.id },
+      account.accessToken
+    )
+    const certification = await createCertification(
+      request,
+      account,
+      org.id,
+      employee.id,
+      `E2E Scope Cert ${uniqueId()}`,
+      90
+    )
+    const hiddenEnrollment = await apiGetExpectError(
+      request,
+      `${ENROLLMENTS_BASE(org.id)}/${enrollment.id}`,
+      outsider.accessToken
+    )
+    expect(hiddenEnrollment.status).toBe(404)
+    expect(hiddenEnrollment.code).toBe("HR_ENROLLMENT_NOT_FOUND")
+    const hiddenCertification = await apiGetExpectError(
+      request,
+      `${CERTIFICATIONS_BASE(org.id)}/${certification.id}`,
+      outsider.accessToken
+    )
+    expect(hiddenCertification.status).toBe(404)
+    expect(hiddenCertification.code).toBe("HR_CERTIFICATION_NOT_FOUND")
+  })
+})
+
+// #1176: the validation a failed submit shows comes from the module's locale
+// files, so the Arabic UI shows Arabic. Each variant submits an empty
+// certification form, which is the commonest way a user meets these messages:
+// the two combobox ids are required, and the issued date has to be a date.
+// Before #1176 those fields answered with zod's own English defaults.
+const validationVariants = [
+  {
+    name: "en-light-desktop",
+    locale: "en",
+    theme: "light",
+    viewport: { width: 1280, height: 720 },
+  },
+  {
+    name: "ar-rtl-light-desktop",
+    locale: "ar",
+    theme: "light",
+    viewport: { width: 1280, height: 720 },
+  },
+  {
+    name: "ar-rtl-dark-mobile",
+    locale: "ar",
+    theme: "dark",
+    viewport: { width: 390, height: 844 },
+  },
+] as const
+
+for (const v of validationVariants) {
+  const localeCopy = copyLocale("training", v.locale)
+
+  test.describe(`hr training validation, ${v.name}`, () => {
+    test("an empty certification form shows the localized messages", async ({
+      signedInPage: page,
+      account,
+      request,
+    }, testInfo) => {
       const org = await createOrganization(request, account)
       await enableHrTraining(org.id)
-      const outsider = await inviteMemberWithGrants(
-        request,
-        account,
-        org.id,
-        [
-          { resource: "hr_enrollment", action: "list" },
-          { resource: "hr_enrollment", action: "read" },
-          { resource: "hr_certification", action: "list" },
-          { resource: "hr_certification", action: "read" },
-        ],
-        "Training-outsider",
+
+      const variantPage = await page.context().newPage()
+      await variantPage.setViewportSize(v.viewport)
+      await variantPage.addInitScript(
+        ([token, locale, theme]) => {
+          localStorage.setItem("accessToken", token)
+          localStorage.setItem("i18nextLng", locale)
+          localStorage.setItem("theme", theme)
+        },
+        [account.accessToken, v.locale, v.theme]
       )
-      const employee = await createEmployee(
-        request,
-        account,
-        org.id,
-        `Scope${uniqueId()}`,
-      )
-      const course = await createCourse(
-        request,
-        account,
-        org.id,
-        `E2E Scope Course ${uniqueId()}`,
-      )
-      const session = await createScheduledSession(
-        request,
-        account,
-        org.id,
-        course.id,
-        `E2E Scope Session ${uniqueId()}`,
-        5,
-      )
-      const enrollment = await apiPost<Enrollment>(
-        request,
-        ENROLLMENTS_BASE(org.id),
-        { sessionId: session.id, employeeId: employee.id },
-        account.accessToken,
-      )
-      const certification = await createCertification(
-        request,
-        account,
-        org.id,
-        employee.id,
-        `E2E Scope Cert ${uniqueId()}`,
-        90,
-      )
-      const hiddenEnrollment = await apiGetExpectError(
-        request,
-        `${ENROLLMENTS_BASE(org.id)}/${enrollment.id}`,
-        outsider.accessToken,
-      )
-      expect(hiddenEnrollment.status).toBe(404)
-      expect(hiddenEnrollment.code).toBe("HR_ENROLLMENT_NOT_FOUND")
-      const hiddenCertification = await apiGetExpectError(
-        request,
-        `${CERTIFICATIONS_BASE(org.id)}/${certification.id}`,
-        outsider.accessToken,
-      )
-      expect(hiddenCertification.status).toBe(404)
-      expect(hiddenCertification.code).toBe("HR_CERTIFICATION_NOT_FOUND")
-    },
-  )
-})
+
+      await variantPage.goto(`/organization/${org.id}/hr/certifications`)
+      await expect(
+        variantPage.getByRole("heading", {
+          name: localeCopy("list.certifications.title"),
+        })
+      ).toBeVisible()
+      await variantPage
+        .getByRole("button", { name: localeCopy("actions.create") })
+        .click()
+
+      const dialog = variantPage.getByRole("dialog")
+      await expect(dialog).toBeVisible()
+      await dialog
+        .getByRole("button", {
+          name: localeCopy("certification.create.submitLabel"),
+        })
+        .click()
+
+      await expect(
+        dialog.getByText(localeCopy("validation.employeeRequired"))
+      ).toBeVisible()
+      await expect(
+        dialog.getByText(localeCopy("validation.dateFormat"))
+      ).toBeVisible()
+      await snap(variantPage, testInfo, `hr-training-validation-${v.name}`)
+      await variantPage.close()
+    })
+  })
+}

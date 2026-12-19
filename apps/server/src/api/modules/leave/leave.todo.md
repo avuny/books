@@ -89,9 +89,16 @@ file-for-file. Server slice only; web/docs/PR are later phases.
   registry has no `reject` action / `rejected` event); APPROVED logs
   `hr_leave_request.approved`.
 - Accrual (R6) is a scaffold in v1: the run validates the period and
-  counts processed/skipped, but creates NO rows — no monthly accrual
-  rate exists in the contracts/DB surface. Open question for Bot-001
-  / Khaled; do not invent a rate (e.g. entitlement / 12).
+  creates NO rows — no monthly accrual rate exists in the contracts/DB
+  surface. Open question for Bot-001 / Khaled; do not invent a rate
+  (e.g. entitlement / 12). Since #1571 the response carries a
+  per-employee `reasons` tally (`NO_ACCRUAL_RATE_CONFIGURED`,
+  `ALREADY_ACCRUED`, `NO_MATCHING_POLICY`, `POLICY_SCOPE_UNSUPPORTED`,
+  `EMPLOYEE_NOT_FOUND`), so a run that credits nothing says why instead
+  of returning a bare `skipped` count. All counts are per employee, so
+  `skipped` can never exceed `processed`; when a monthly rate source
+  exists it plugs into the same loop and those employees move from
+  `NO_ACCRUAL_RATE_CONFIGURED` to `created`.
 - Accrual matches branch-scoped or org-wide policies only; grade- and
   contract-type-scoped policies are skipped in v1 (the employee row
   carries neither). One policy per type per employee (branch-scoped

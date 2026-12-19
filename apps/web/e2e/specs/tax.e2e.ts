@@ -137,11 +137,13 @@ for (const v of variants) {
       // shown for a save that was never going to happen is a warning people learn to dismiss.
       await rates.getByLabel(t("codes.rateBps")).fill("20000")
       await rates.getByRole("button", { name: t("common.save") }).click()
-      await expect(page.getByText(t("errors.TAX_CALC_INVALID_RATE"))).toBeVisible()
+      // The message names the ceiling that was hit, not a constraint the value did not break (#1768).
+      await expect(page.getByText(t("codes.rateAboveCeiling"))).toBeVisible()
       await expect(
         page.getByTestId("rate-signoff-confirm-TEST-VAT"),
         "an invalid rate never reaches the revoke question"
       ).toHaveCount(0)
+      await attach(page, testInfo, `tax-rate-invalid-${v.name}`)
       await rates.getByLabel(t("codes.rateBps")).fill("1200")
 
       await rates.getByRole("button", { name: t("common.save") }).click()

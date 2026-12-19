@@ -537,6 +537,12 @@ describe("leave service", () => {
     expect(first.data.processed).toBe(2)
     expect(first.data.created).toBe(0)
     expect(first.data.skipped).toBe(2)
+    // #1571: the run says why it credited nothing instead of returning a
+    // bare skip count. Both employees match the policy and neither has a
+    // row yet, so both are the v1 no-rate scaffold.
+    expect(first.data.reasons).toEqual([
+      { reason: "NO_ACCRUAL_RATE_CONFIGURED", count: 2 },
+    ])
 
     const second = await t.service.runLeaveAccrual(ACTOR, ORG, {
       period: "2026-01",
@@ -565,6 +571,63 @@ describe("leave service", () => {
     expect(
       [...t.repository.ledger.values()].filter((r) => r.kind === "ACCRUAL")
     ).toHaveLength(1)
+    // #1571: "already accrued" and "no rate exists" are different facts
+    // and a re-run must not report them as the same silent skip.
+    expect(run.data.reasons).toEqual([
+      { reason: "ALREADY_ACCRUED", count: 1 },
+      { reason: "NO_ACCRUAL_RATE_CONFIGURED", count: 1 },
+    ])
+  })
+
+  it("#1571: an employee with no applicable policy is reported, not counted as a clean run", async () => {
+    const t = setup({ policies: [] })
+    const run = await t.service.runLeaveAccrual(ACTOR, ORG, {
+      period: "2026-01",
+      limit: 100,
+    })
+    expect(run.success).toBe(true)
+    if (!run.success) throw new Error("accrual failed")
+    expect(run.data.processed).toBe(2)
+    expect(run.data.created).toBe(0)
+    expect(run.data.skipped).toBe(2)
+    expect(run.data.reasons).toEqual([
+      { reason: "NO_MATCHING_POLICY", count: 2 },
+    ])
+  })
+
+  it("#1571: a grade-scoped policy is reported as unsupported scope, not as a clean run", async () => {
+    const t = setup({
+      policies: [makeLeavePolicyRow({ gradeId: "grade-1" })],
+    })
+    const run = await t.service.runLeaveAccrual(ACTOR, ORG, {
+      period: "2026-01",
+      limit: 100,
+    })
+    expect(run.success).toBe(true)
+    if (!run.success) throw new Error("accrual failed")
+    expect(run.data.created).toBe(0)
+    expect(run.data.reasons).toEqual([
+      { reason: "POLICY_SCOPE_UNSUPPORTED", count: 2 },
+    ])
+  })
+
+  it("#1571: an employee id that no longer resolves is reported, and skipped never exceeds processed", async () => {
+    const t = setup()
+    const run = await t.service.runLeaveAccrual(ACTOR, ORG, {
+      period: "2026-01",
+      employeeIds: ["employee-1", "ghost-employee"],
+      limit: 100,
+    })
+    expect(run.success).toBe(true)
+    if (!run.success) throw new Error("accrual failed")
+    expect(run.data.processed).toBe(2)
+    expect(run.data.created).toBe(0)
+    expect(run.data.skipped).toBe(2)
+    expect(run.data.skipped).toBeLessThanOrEqual(run.data.processed)
+    expect(run.data.reasons).toEqual([
+      { reason: "EMPLOYEE_NOT_FOUND", count: 1 },
+      { reason: "NO_ACCRUAL_RATE_CONFIGURED", count: 1 },
+    ])
   })
 
   it("R6: refuses a malformed accrual period (422)", async () => {
@@ -643,5 +706,110 @@ describe("leave service", () => {
       attendanceRecordIds: ["record-1"],
       excusedDates: ["2026-01-05", "2026-01-06"],
     })
+  })
+})
+
+describe("#1401 option B: request_change:hr-self on own row", () => {
+  it("Employee-only actor creates own leave request; another row refused; scope_all does not widen", async () => {
+    const t = setup()
+    t.permissions.deny("create:hr-leave-request")
+    t.permissions.deny("read_all:hr-leave-request")
+    t.scope.setScope("own", "employee-1")
+    const own = await t.service.createLeaveRequest(ACTOR, ORG, createRequestInput)
+    expect(own.success).toBe(true)
+    const other = await t.service.createLeaveRequest(ACTOR, ORG, {
+      ...createRequestInput,
+      employeeId: "employee-2",
+    })
+    expect(other.success).toBe(false)
+    // Edge that makes B safe: request_change + scope_all, still refused.
+    t.scope.setScope("all", "employee-1")
+    const widened = await t.service.createLeaveRequest(ACTOR, ORG, {
+      ...createRequestInput,
+      employeeId: "employee-2",
+    })
+    expect(widened.success).toBe(false)
+    // Manager shape (same statements): own row succeeds.
+    t.scope.setScope("own", "employee-2")
+    const managerOwn = await t.service.createLeaveRequest(MANAGER_USER, ORG, {
+      ...createRequestInput,
+      employeeId: "employee-2",
+    })
+    expect(managerOwn.success).toBe(true)
+  })
+
+  it("without request_change:hr-self the create check still refuses own row", async () => {
+    const t = setup()
+    t.permissions.deny("create:hr-leave-request")
+    t.permissions.deny("request_change:hr-self")
+    t.scope.setScope("own", "employee-1")
+    const result = await t.service.createLeaveRequest(ACTOR, ORG, createRequestInput)
+    expect(result.success).toBe(false)
+  })
+})
+
+describe("#1837: request_change:hr-self submits/cancels own leave request", () => {
+  it("Employee-only actor submits and cancels own request; another row and scope_all widening refused", async () => {
+    const t = setup()
+    await fundBalance(t, 10)
+    const own = await draftRequest(t)
+    const other = await draftRequest(t, {
+      ...createRequestInput,
+      employeeId: "employee-2",
+    })
+    // Shipped Employee shape: request_change only, no create/update.
+    t.permissions.deny("create:hr-leave-request")
+    t.permissions.deny("update:hr-leave-request")
+    t.permissions.deny("read_all:hr-leave-request")
+    t.scope.setScope("own", "employee-1")
+    const submitted = await t.service.submitLeaveRequest(ACTOR, ORG, own.id)
+    expect(submitted.success).toBe(true)
+    if (!submitted.success) throw new Error("submit failed")
+    expect(submitted.data.status).toBe("PENDING")
+    const cancelled = await t.service.cancelLeaveRequest(ACTOR, ORG, own.id)
+    expect(cancelled.success).toBe(true)
+    // Another employee's row: refused even with scope_all, because
+    // the equality, not the scope, is the boundary.
+    t.scope.setScope("all", "employee-1")
+    const otherSubmit = await t.service.submitLeaveRequest(ACTOR, ORG, other.id)
+    expect(otherSubmit.success).toBe(false)
+    const otherCancel = await t.service.cancelLeaveRequest(ACTOR, ORG, other.id)
+    expect(otherCancel.success).toBe(false)
+    expect(t.repository.requests.get(other.id)?.status).toBe("DRAFT")
+  })
+
+  it("without request_change:hr-self submit and cancel of own row are refused", async () => {
+    const t = setup()
+    await fundBalance(t, 10)
+    const own = await draftRequest(t)
+    t.permissions.deny("create:hr-leave-request")
+    t.permissions.deny("update:hr-leave-request")
+    t.permissions.deny("request_change:hr-self")
+    t.scope.setScope("own", "employee-1")
+    const submitted = await t.service.submitLeaveRequest(ACTOR, ORG, own.id)
+    expect(submitted.success).toBe(false)
+    const cancelled = await t.service.cancelLeaveRequest(ACTOR, ORG, own.id)
+    expect(cancelled.success).toBe(false)
+    expect(t.repository.requests.get(own.id)?.status).toBe("DRAFT")
+  })
+
+  it("cancelling an APPROVED own request stays update-only for Employee-only actor", async () => {
+    const t = setup()
+    await fundBalance(t, 10)
+    const own = await draftRequest(t)
+    await t.service.submitLeaveRequest(ACTOR, ORG, own.id)
+    await t.service.decideLeaveRequest(MANAGER_USER, ORG, own.id, {
+      decision: "APPROVED",
+    })
+    const ledgerBefore = t.repository.ledger.size
+    t.permissions.deny("create:hr-leave-request")
+    t.permissions.deny("update:hr-leave-request")
+    t.scope.setScope("own", "employee-1")
+    const refused = await t.service.cancelLeaveRequest(ACTOR, ORG, own.id)
+    expect(refused.success).toBe(false)
+    if (refused.success) throw new Error("expected failure")
+    expect(refused.error).toBe(RoleErrorCode.ROLE_PERMISSION_DENIED)
+    expect(t.repository.ledger.size).toBe(ledgerBefore)
+    expect(t.repository.requests.get(own.id)?.status).toBe("APPROVED")
   })
 })

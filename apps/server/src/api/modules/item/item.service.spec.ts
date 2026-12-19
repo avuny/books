@@ -100,6 +100,11 @@ function setup(overrides: { batchModuleEnabled?: (orgId: string) => Promise<bool
     listCollectionUnits: vi.fn(async () => []),
   }
   const categoryRepository = { findById: vi.fn(async () => category()) }
+  const taxClassRepository = {
+    findClass: vi.fn(async (_orgId: string, id: string) =>
+      id === "tax-known" ? { id, orgId: "org-1" } : null
+    ),
+  }
   const stockHistory = { hasMovements: vi.fn(async () => false), hasAnyTransaction: vi.fn(async () => false) }
   const activityLog = { log: vi.fn(async () => {}) }
   const permissions = { check: vi.fn(async () => true) }
@@ -120,13 +125,14 @@ function setup(overrides: { batchModuleEnabled?: (orgId: string) => Promise<bool
     repository: repository as unknown as ItemRepository,
     unitRepository: unitRepository as unknown as ItemServiceDeps["unitRepository"],
     categoryRepository: categoryRepository as unknown as ItemServiceDeps["categoryRepository"],
+    taxClassRepository: taxClassRepository as unknown as ItemServiceDeps["taxClassRepository"],
     stockHistory,
     activityLog,
     permissions,
     openingStock,
     ...(overrides.batchModuleEnabled ? { batchModuleEnabled: overrides.batchModuleEnabled } : {}),
   })
-  return { repository, unitRepository, categoryRepository, stockHistory, activityLog, permissions, openingStock, service }
+  return { repository, unitRepository, categoryRepository, taxClassRepository, stockHistory, activityLog, permissions, openingStock, service }
 }
 
 const createInput = {
@@ -152,6 +158,21 @@ describe("itemService", () => {
       const res = await t.service.create("u1", "org-1", { ...createInput, inventoryValuationMethod: "weighted_average" })
       expect(res).not.toMatchObject({ error: "ITEM_VALUATION_METHOD_NOT_READY" })
       expect(t.repository.insertItem).toHaveBeenCalled()
+    })
+
+    it("accepts a tax class of this organization and stores it (#1654)", async () => {
+      const res = await t.service.create("u1", "org-1", { ...createInput, taxClassId: "tax-known" })
+      expect(res).toMatchObject({ success: true })
+      expect(t.repository.insertItem).toHaveBeenCalledWith(
+        expect.objectContaining({ taxClassId: "tax-known" }),
+        expect.anything()
+      )
+    })
+
+    it("answers a tax class from another organization with a code, not a foreign-key failure (#1654)", async () => {
+      const res = await t.service.create("u1", "org-1", { ...createInput, taxClassId: "tax-foreign" })
+      expect(res).toMatchObject({ success: false, error: "ITEM_TAX_CLASS_INVALID" })
+      expect(t.repository.insertItem).not.toHaveBeenCalled()
     })
 
     it("rejects caller without permission", async () => {

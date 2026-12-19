@@ -18,6 +18,8 @@ import {
 } from "./rbac.js"
 import { SYSTEM_ROLES } from "./system-roles.js"
 import {
+  canAccessMode,
+  decideModeAccess,
   grantsMode,
   modeAccessRows,
   modeAccessState,
@@ -332,5 +334,114 @@ describe("role editor helpers (P2-05, P2-07)", () => {
     const inherited = setModeAccess(denied, "inventory", "inherit")
     expect(modeAccessState(inherited, "inventory")).toBe("inherit")
     expect(modeAccessState(inherited, "sales")).toBe("allow")
+  })
+})
+
+/**
+ * #735 slice 1: a member holding only global system roles reaches the modes this organization's
+ * applications publish, and nothing else changes. The default is the narrow one — deny still wins,
+ * an explicit allow is untouched, and a member holding any custom role gets nothing inferred.
+ */
+describe("global system-role mode discovery (#735)", () => {
+  const catalog = ["inventory", "sales", "clinic-mode"]
+  const allow = (modeId: string): PermissionStatement => ({
+    effect: "allow",
+    resource: "mode",
+    action: "access",
+    resourceId: modeId,
+  })
+  const deny = (modeId: string): PermissionStatement => ({
+    effect: "deny",
+    resource: "mode",
+    action: "access",
+    resourceId: modeId,
+  })
+
+  it("opens a catalog mode the statements never name, for a system-role-only member", () => {
+    expect(
+      decideModeAccess([allow("inventory")], "clinic-mode", {
+        catalogModeIds: catalog,
+        onlySystemRoles: true,
+      })
+    ).toEqual({ allowed: true, source: "system-role-default" })
+  })
+
+  it("grants nothing for a mode the organization does not offer", () => {
+    expect(
+      decideModeAccess([], "clinic-mode", {
+        catalogModeIds: ["inventory"],
+        onlySystemRoles: true,
+      })
+    ).toEqual({ allowed: false, source: "none" })
+  })
+
+  it("infers nothing for a member holding a custom role", () => {
+    expect(
+      decideModeAccess([], "clinic-mode", {
+        catalogModeIds: catalog,
+        onlySystemRoles: false,
+      })
+    ).toEqual({ allowed: false, source: "none" })
+  })
+
+  it("a scoped deny beats the default, and so does a wildcard deny", () => {
+    expect(
+      decideModeAccess([deny("clinic-mode")], "clinic-mode", {
+        catalogModeIds: catalog,
+        onlySystemRoles: true,
+      })
+    ).toEqual({ allowed: false, source: "explicit" })
+    expect(
+      decideModeAccess([deny(PERMISSION_WILDCARD)], "clinic-mode", {
+        catalogModeIds: catalog,
+        onlySystemRoles: true,
+      })
+    ).toEqual({ allowed: false, source: "explicit" })
+  })
+
+  it("an explicit allow keeps its answer and its source", () => {
+    expect(
+      decideModeAccess([allow("inventory")], "inventory", {
+        catalogModeIds: catalog,
+        onlySystemRoles: false,
+      })
+    ).toEqual({ allowed: true, source: "explicit" })
+  })
+
+  it("owners stay implicit full access, strangers stay refused", () => {
+    expect(canAccessMode({ kind: "owner" }, "clinic-mode", catalog)).toBe(true)
+    expect(canAccessMode({ kind: "none" }, "inventory", catalog)).toBe(false)
+    expect(
+      canAccessMode(
+        { kind: "member", orgUserId: "m1", statements: [], onlySystemRoles: true },
+        "clinic-mode",
+        catalog
+      )
+    ).toBe(true)
+    expect(
+      canAccessMode(
+        { kind: "member", orgUserId: "m1", statements: [] },
+        "clinic-mode",
+        catalog
+      )
+    ).toBe(false)
+  })
+
+  it("the default grants no business permission", () => {
+    // The mode opens; the destination inside it still needs its own resource permission.
+    const statements = [allow("clinic-mode")]
+    const decision = decideModeAccess(statements, "clinic-mode", {
+      catalogModeIds: catalog,
+      onlySystemRoles: true,
+    })
+    expect(decision.allowed).toBe(true)
+    expect(
+      evaluate(statements, {
+        action: "read",
+        resource: "leave_request",
+        resourceId: PERMISSION_WILDCARD,
+      })
+    ).toBe(false)
+    expect(hasPermission({ isOwner: false, statements }, "read:leave-request")).toBe(false)
   })
 })

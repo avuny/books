@@ -2,6 +2,21 @@
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-19
+
+### Added
+- Gym/Dental multi-app fixture proof (#736): integration tests prove a General Business + Gym organization receives both configurations with unioned modes and no duplicated routes, unimplemented gym.* modules stay unavailable, and a gym-only organization never receives Dental-only modes or modules. Fixtures are test-only; no Gym or Dental application is seeded or selectable.
+
+### Fixed
+- Preparation for #1736 (no behaviour change): `scripts/ops/count-no-subscription-orgs.sql` is the read-only count the monitoring seat runs before the fail-closed entitlement flip — organizations with no live subscription, split by access state and enabled switchable modules, the exact backfill candidate list, and the `defaultForNewOrgs` / `org.defaults` configuration facts.
+- Entitlement recompute for an unknown organization (#1514): recomputing entitlements for an organization that does not exist now refuses cleanly before any write instead of failing on the snapshot foreign key, and concurrent first recomputes of a real organization serialize on a per-organization advisory lock so they cannot race the first snapshot insert.
+- The Viewer Features capture now photographs the seeded File attachments row instead of the empty state (#1708): the settings capture group seeds the switchable feature for the populated organization the Viewer screens photograph, as well as the owner's organization. Capture data only; no product screen or permission change.
+- Employee, applicant, checklist-template, assembly-cost-type, item-category and unit-collection form validation messages now render in the user's language (#1788): each schema is a factory taking its module's `validation.*` keys, so an untouched submit answers with copy in English and Arabic instead of zod's `Too small: expected string to have >=1 characters` or `Invalid input: expected string, received undefined`. English wording is unchanged where a literal already existed (`Invalid date`, `Invalid id`, `Invalid email address`); the required-field sentences are new copy. `form-validation-literals.test.ts` now also matches `.regex(re, "literal")`, which is how the employee schema's three literals stayed invisible, and counts every bound that still falls back to a zod default so a new one fails. The untouched-submit probe now covers every schema in the directory, including the two `defaults()` it used to skip, with no recorded gaps left.
+- Sidebar HR section for read-only performance members (#1392): a member holding only `read:hr-goal`/`read:hr-review` lost the whole HR section when the entitlement snapshot had no `hr_performance` state (stored before the module existed) or reported it `blocked_by_dependency`, while the Goals and Reviews pages rendered by URL. A missing state now falls back to permission-only visibility, and `blocked_by_dependency` shows the entry marked locked like `locked`; a module switched `off` or `winding_down` stays hidden.
+- Onboarding, performance and training form validation messages now render in the user's language (#1176): every message the checklist-instance, final-settlement-line, goal, review-cycle, review-template, certification, course, enrollment and session forms can surface is a `validation.*` key in the module's locale files, in English and Arabic, instead of an English literal in the schema. The schemas take already-translated copy, so nothing in a schema names a locale. English wording is unchanged for the nine sentences that were already literals.
+- Required-field messages on those nine forms now read as sentences in English as well as Arabic (#1176): an untouched form used to answer with zod's own defaults, `Invalid UUID` and `Too small: expected string to have >=1 characters`, in both languages. Those fields now carry copy of their own, so the English UI shows `Choose an employee` where it used to show zod's internal phrasing. This is the one user-visible English change in the #1176 work, and it is deliberate.
+- Settings → Features captures (#1708): the capture harness now seeds one switchable feature (`feature.attachments`, an organization entitlement override scoped to the settings capture group) so the screen photographs a feature row instead of its empty state; no product screen, permission or plan data changes.
+
 ## [0.9.0] - 2026-12-18
 
 ### Added

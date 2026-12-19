@@ -54,6 +54,7 @@ import {
   type AccountMappingKey,
   type OptionListResponse,
   RoleErrorCode,
+  SELF_SERVICE_PERMISSIONS,
   type ActivityLogAction,
   type PermissionKey,
   type PostBusinessEventInput,
@@ -321,6 +322,47 @@ export function createExpensesService(deps: ExpensesServiceDeps) {
   const canSubmitOrCancelClaim = async (actorId: string, orgId: string) =>
     (await can(actorId, P.CLAIM_UPDATE, orgId)) ||
     (await can(actorId, P.CLAIM_CREATE, orgId))
+
+  /**
+   * #1837: the same own-row equality as #1401, for the rest of the
+   * lifecycle (submit / cancel / clock-out). `request_change:hr-self`
+   * satisfies those checks only when the target row's employeeId is
+   * the actor's own linked employee row. Scope is never consulted,
+   * so `request_change` plus `scope_all` still cannot act on
+   * another employee's row, and a suppressed/unlinked row
+   * (`employeeId: null`) never matches. No grant is widened.
+   */
+  const canActOnOwnRow = async (
+    actorId: string,
+    orgId: string,
+    employeeId: string
+  ): Promise<boolean> => {
+    if (!(await can(actorId, SELF_SERVICE_PERMISSIONS.REQUEST_CHANGE, orgId)))
+      return false
+    const { employeeId: linkedId } = await deps.scope.resolve(actorId, orgId)
+    return linkedId !== null && linkedId === employeeId
+  }
+
+  /**
+   * #1401 option B: `request_change:hr-self` satisfies the create
+   * check only when the target is the actor's own linked employee
+   * row. The equality is load-bearing — scope is never consulted
+   * here, so `request_change` plus `scope_all` still cannot create
+   * on another employee's row. The linked row comes from the scope
+   * resolver directly (not the effective scope, which nulls it
+   * under `read_all:*`), and the resolver looks it up for "all"
+   * actors too, so an admin also holding Employee is not refused
+   * on their own row. No `create:*` grant is widened.
+   */
+  const canCreateForEmployee = async (
+    actorId: string,
+    orgId: string,
+    employeeId: string,
+    createKey: PermissionKey
+  ): Promise<boolean> => {
+    if (await can(actorId, createKey, orgId)) return true
+    return canActOnOwnRow(actorId, orgId, employeeId)
+  }
 
   /**
    * Service-level module gate (attendance precedent). Permission is
@@ -780,7 +822,14 @@ export function createExpensesService(deps: ExpensesServiceDeps) {
     orgId: string,
     input: CreateExpenseClaimInput
   ): Promise<Result<ExpenseClaimDto, Code>> {
-    if (!(await can(actorId, P.CLAIM_CREATE, orgId)))
+    if (
+      !(await canCreateForEmployee(
+        actorId,
+        orgId,
+        input.employeeId,
+        P.CLAIM_CREATE
+      ))
+    )
       return toFailure(forbidden())
     const gate = await assertModuleEnabled(
       orgId,
@@ -1018,7 +1067,10 @@ export function createExpensesService(deps: ExpensesServiceDeps) {
     orgId: string,
     id: string
   ): Promise<Result<ExpenseClaimDto, Code>> {
-    if (!(await canSubmitOrCancelClaim(actorId, orgId)))
+    if (
+      !(await canSubmitOrCancelClaim(actorId, orgId)) &&
+      !(await can(actorId, SELF_SERVICE_PERMISSIONS.REQUEST_CHANGE, orgId))
+    )
       return toFailure(forbidden())
     const gate = await assertModuleEnabled(
       orgId,
@@ -1044,6 +1096,12 @@ export function createExpensesService(deps: ExpensesServiceDeps) {
         }
         if (!(await isClaimVisible(orgId, current, resolved))) {
           return scopeForbidden(ExpenseErrorCode.HR_EXPENSE_CLAIM_FORBIDDEN)
+        }
+        if (
+          !(await canSubmitOrCancelClaim(actorId, orgId)) &&
+          !(await canActOnOwnRow(actorId, orgId, current.employeeId))
+        ) {
+          return forbidden()
         }
         if (current.status !== "DRAFT") {
           return stop(
@@ -1266,7 +1324,10 @@ export function createExpensesService(deps: ExpensesServiceDeps) {
     id: string,
     input: CancelExpenseClaimInput
   ): Promise<Result<DecideExpenseClaimResponse, Code>> {
-    if (!(await canSubmitOrCancelClaim(actorId, orgId)))
+    if (
+      !(await canSubmitOrCancelClaim(actorId, orgId)) &&
+      !(await can(actorId, SELF_SERVICE_PERMISSIONS.REQUEST_CHANGE, orgId))
+    )
       return toFailure(forbidden())
     const gate = await assertModuleEnabled(
       orgId,
@@ -1292,6 +1353,12 @@ export function createExpensesService(deps: ExpensesServiceDeps) {
         }
         if (!(await isClaimVisible(orgId, current, resolved))) {
           return scopeForbidden(ExpenseErrorCode.HR_EXPENSE_CLAIM_FORBIDDEN)
+        }
+        if (
+          !(await canSubmitOrCancelClaim(actorId, orgId)) &&
+          !(await canActOnOwnRow(actorId, orgId, current.employeeId))
+        ) {
+          return forbidden()
         }
         if (current.status !== "DRAFT" && current.status !== "SUBMITTED") {
           return stop(

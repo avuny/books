@@ -17,7 +17,11 @@ import type {
   PermissionSnapshot,
   PermissionStatement,
 } from "@avuny/contracts"
-import { ORG_CHART_MAX_DEPTH } from "@avuny/contracts/org-structure"
+import { EMPLOYEE_OPTION_MAX_LIMIT } from "@avuny/contracts"
+import {
+  ORG_CHART_MAX_DEPTH,
+  ORG_STRUCTURE_OPTION_MAX_LIMIT,
+} from "@avuny/contracts/org-structure"
 import type {
   AsyncOptionsSource,
   ComboboxOption,
@@ -666,7 +670,6 @@ export function useHrVisible(orgId: string): {
 /* --------------------------- async option sources -------------------------- */
 
 const ORG_OPTIONS_PAGE_SIZE = 20
-const ORG_NAME_PAGE_SIZE = 50
 
 type OptionsPage = {
   items: { id: string; name: string }[]
@@ -829,7 +832,7 @@ export function useDepartmentNames(orgId: string): {
 } {
   const query = useDepartmentOptions(
     orgId,
-    { limit: ORG_NAME_PAGE_SIZE },
+    { limit: ORG_STRUCTURE_OPTION_MAX_LIMIT },
     { query: { placeholderData: keepPreviousData } },
   )
   const byId = useMemo(() => {
@@ -852,7 +855,7 @@ export function usePositionNames(orgId: string): {
 } {
   const query = usePositionOptions(
     orgId,
-    { limit: ORG_NAME_PAGE_SIZE },
+    { limit: ORG_STRUCTURE_OPTION_MAX_LIMIT },
     { query: { placeholderData: keepPreviousData } },
   )
   const byId = useMemo(() => {
@@ -875,7 +878,7 @@ export function useBranchNames(orgId: string): {
 } {
   const query = useBranchOptions(
     orgId,
-    { limit: ORG_NAME_PAGE_SIZE },
+    { limit: ORG_STRUCTURE_OPTION_MAX_LIMIT },
     { query: { placeholderData: keepPreviousData } },
   )
   const byId = useMemo(() => {
@@ -898,7 +901,7 @@ export function useGradeNames(orgId: string): {
 } {
   const query = useGradeOptions(
     orgId,
-    { limit: ORG_NAME_PAGE_SIZE },
+    { limit: ORG_STRUCTURE_OPTION_MAX_LIMIT },
     { query: { placeholderData: keepPreviousData } },
   )
   const byId = useMemo(() => {
@@ -921,7 +924,7 @@ export function useEmployeeNames(orgId: string): {
 } {
   const query = useEmployeeOptions(
     orgId,
-    { limit: ORG_NAME_PAGE_SIZE },
+    { limit: EMPLOYEE_OPTION_MAX_LIMIT },
     { query: { placeholderData: keepPreviousData } },
   )
   const byId = useMemo(() => {

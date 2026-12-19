@@ -1,7 +1,10 @@
 import type { GoalStatus } from "../types.js"
+import type { GoalFormValidation } from "./goal-form-schema.js"
 
 /** Localized strings shared by the create and update goal forms. */
 export type GoalFormCopy = {
+  /** Already-translated validation messages for the schema factory (#1176). */
+  validation: GoalFormValidation
   title: string
   description: string
   cycle: { label: string; placeholder: string }

@@ -94,7 +94,7 @@ for (const v of variants) {
       await expect(dialog).toBeVisible(BOOT)
 
       // Category is required and none exists: the picker offers to create one inline.
-      await dialog.getByPlaceholder(t("fields.category.placeholder")).click()
+      await dialog.getByPlaceholder(t("fields.category.placeholder"), { exact: true }).click()
       await expect(
         page.getByRole("button", { name: t("form.category.createNew") })
       ).toBeVisible(BOOT)
@@ -104,8 +104,15 @@ for (const v of variants) {
       })
       await page.keyboard.press("Escape")
 
-      // Unit collection is optional but has the same affordance.
-      await dialog.getByPlaceholder(t("fields.unitCollection.placeholder")).click()
+      // Unit collection is optional but has the same affordance. It lives behind the unit mode
+      // select now (#1475): the dialog defaults to a single unit, so the collection picker only
+      // exists in collection mode.
+      await dialog.locator("#unitMode").click()
+      await page
+        .getByRole("option", { name: t("fields.unitMode.collection"), exact: false })
+        .first()
+        .click()
+      await dialog.locator("#unitCollectionId").click()
       await expect(
         page.getByRole("button", { name: t("form.unitCollection.createNew") })
       ).toBeVisible(BOOT)
