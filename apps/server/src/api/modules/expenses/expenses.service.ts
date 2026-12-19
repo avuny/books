@@ -54,6 +54,7 @@ import {
   type AccountMappingKey,
   type OptionListResponse,
   RoleErrorCode,
+  SELF_SERVICE_PERMISSIONS,
   type ActivityLogAction,
   type PermissionKey,
   type PostBusinessEventInput,
@@ -79,7 +80,6 @@ import {
   toExpenseLoanInstallmentDto,
 } from "./expenses.mapper.js"
 import { EXPENSES_PERMISSIONS as P } from "./expenses.permissions.js"
-import { SELF_SERVICE_PERMISSIONS } from "../self-service/self-service.permissions.js"
 import {
   advanceBalanceMinor,
   buildInstallmentSchedule,

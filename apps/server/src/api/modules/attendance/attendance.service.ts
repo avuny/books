@@ -56,6 +56,7 @@ import {
 } from "@avuny/contracts/attendance"
 import {
   RoleErrorCode,
+  SELF_SERVICE_PERMISSIONS,
   type ActivityLogAction,
   type OptionListResponse,
   type PermissionKey,
@@ -82,7 +83,6 @@ import {
   toShiftDto,
 } from "./attendance.mapper.js"
 import { ATTENDANCE_PERMISSIONS as P } from "./attendance.permissions.js"
-import { SELF_SERVICE_PERMISSIONS } from "../self-service/self-service.permissions.js"
 import {
   computeAttendanceMinutes,
   validateShiftTimes,

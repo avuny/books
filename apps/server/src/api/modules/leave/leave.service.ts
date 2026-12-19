@@ -38,6 +38,7 @@ import {
 } from "@avuny/contracts/leave"
 import {
   RoleErrorCode,
+  SELF_SERVICE_PERMISSIONS,
   type ActivityLogAction,
   type PermissionKey,
   type ProductModuleKey,
@@ -57,7 +58,6 @@ import {
   toLeaveTypeDto,
 } from "./leave.mapper.js"
 import { LEAVE_PERMISSIONS as P } from "./leave.permissions.js"
-import { SELF_SERVICE_PERMISSIONS } from "../self-service/self-service.permissions.js"
 import {
   accrualIdempotencyKey,
   accrualPeriodRange,
