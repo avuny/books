@@ -105,10 +105,14 @@ const signInSuperAdmin = async (): Promise<string> => {
 }
 
 const mkType = async (suffix: string) => {
+  // Unique per call, not per run: the file signs in again in every beforeEach, and an app type is
+  // never deleted (organizations created here keep pointing at one), so a key built from the run's
+  // tag alone collides on the second test (#1772).
+  const unique = Math.random().toString(36).slice(2, 10)
   const [row] = await db
     .insert(appTypes)
     .values({
-      key: `it-type-${suffix}-${tag}`,
+      key: `it-type-${suffix}-${unique}`,
       nameEn: `IT type ${suffix}`,
       nameAr: `IT type ${suffix}`,
     })
