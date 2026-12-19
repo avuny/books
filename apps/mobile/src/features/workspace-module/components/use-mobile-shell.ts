@@ -41,6 +41,20 @@ import { useRequestedMode } from './use-requested-mode';
  * tokens or sensitive data. Switching modes touches none of
  * this — local data, PowerSync state and outbox entries are
  * outside this hook entirely.
+ *
+ * Identity scoping (slice 4 cure, agent-002 review on PR #1823):
+ * in-memory data is bound to the current member + organisation
+ * BEFORE rendering, not cleared afterwards in an effect. The
+ * cache state is tagged with the identity it was read for, the
+ * workspace query key and its placeholder are identity-bound
+ * (workspace-api.ts), and any response whose org does not match
+ * the current identity is rejected before it reaches the model.
+ * On an identity-changing render the previous identity's cache
+ * and response therefore never render while the incoming
+ * request is pending; a mode switch within the same identity
+ * still keeps the previous presentation. The eviction effect
+ * below only sweeps storage — render safety does not depend on
+ * it having run.
  */
 export function useMobileShell(options?: {
   navigationCacheStorage?: NavigationCacheStorage | null;
@@ -82,23 +96,40 @@ export function useMobileShell(options?: {
     orgId,
   );
 
-  const [cache, setCache] = useState<NavigationCacheEnvelope | undefined>(
-    undefined,
-  );
-  const [cacheReady, setCacheReady] = useState(false);
+  // Cache state tagged with the identity it was read for. On an
+  // identity-changing render the tag no longer matches, so the
+  // previous identity's envelope is invisible to this render —
+  // the effect below re-reads for the incoming identity, but
+  // safety does not wait for it.
+  const [cacheState, setCacheState] = useState<{
+    memberId?: string;
+    orgId?: string;
+    envelope?: NavigationCacheEnvelope;
+    ready: boolean;
+  }>({ ready: false });
+  const cacheStateIsCurrent =
+    cacheState.memberId === memberId && cacheState.orgId === orgId;
+  const cache =
+    cacheStateIsCurrent &&
+    memberId &&
+    orgId &&
+    cacheState.envelope?.memberId === memberId &&
+    cacheState.envelope?.orgId === orgId &&
+    cacheState.envelope.response.orgId === orgId
+      ? cacheState.envelope
+      : undefined;
+  const cacheReady = cacheStateIsCurrent ? cacheState.ready : false;
   useEffect(() => {
     let cancelled = false;
-    setCache(undefined);
-    setCacheReady(false);
+    setCacheState({ memberId, orgId, ready: false });
     if (!cacheStorage || !memberId || !orgId) {
-      setCacheReady(true);
+      setCacheState({ memberId, orgId, ready: true });
       return;
     }
     void readNavigationCache(cacheStorage, memberId, orgId).then(
       (envelope) => {
         if (cancelled) return;
-        setCache(envelope);
-        setCacheReady(true);
+        setCacheState({ memberId, orgId, envelope, ready: true });
       },
     );
     return () => {
@@ -106,13 +137,21 @@ export function useMobileShell(options?: {
     };
   }, [cacheStorage, memberId, orgId]);
 
-  const workspace = useModeWorkspace(orgId, requested.mode, {
+  const workspace = useModeWorkspace(memberId, orgId, requested.mode, {
     enabled: ready && cacheReady,
     placeholderData: cache?.response,
   });
 
-  const data = workspace.data;
-  const isPlaceholder = workspace.isPlaceholderData;
+  // Reject any response that does not belong to the current
+  // organisation before it reaches the model or the cache write.
+  // (Member binding is carried by the query key + placeholder
+  // guard in workspace-api.ts; the response itself has no member
+  // field to check.)
+  const data =
+    workspace.data && orgId && workspace.data.orgId === orgId
+      ? workspace.data
+      : undefined;
+  const isPlaceholder = !!data && workspace.isPlaceholderData;
   const error = workspace.error;
 
   useEffect(() => {
@@ -129,7 +168,11 @@ export function useMobileShell(options?: {
 
   useEffect(() => {
     if (error && workspaceErrorEvictsCache(error)) {
-      setCache(undefined);
+      setCacheState((previous) =>
+        previous.memberId === memberId && previous.orgId === orgId
+          ? { ...previous, envelope: undefined }
+          : previous,
+      );
       void evictNavigationCache(cacheStorage, memberId, orgId);
     }
   }, [error, cacheStorage, memberId, orgId]);
