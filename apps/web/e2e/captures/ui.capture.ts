@@ -1519,11 +1519,12 @@ async function captureSidebarStates(
       await expect(
         page.getByTestId("sidebar-identity").getByRole("combobox").first()
       ).toHaveValue("Zamalek Dental Clinic", { timeout: READY_TIMEOUT_MS })
-      // The mode's label is localized, and this loop runs both languages: the Arabic drawer shows the
-      // Arabic label, so the assertion has to read the label for the combination it is shooting
-      // (#1804). Hardcoding the English one failed the two Arabic mobile states.
+      // The organization root is a shell destination belonging to no mode, so the switcher
+      // reads outside app modes rather than naming the default mode (#1866). That copy is
+      // localized, and this loop runs both languages, so read it for the combination being
+      // shot; hardcoding the English one would fail the Arabic mobile states.
       await expect(page.getByTestId("mode-switcher").first()).toContainText(
-        WORKSPACE_MODE_LABELS.default[combo.locale],
+        copyLocale("navigation", combo.locale)("outsideMode"),
         { timeout: READY_TIMEOUT_MS }
       )
     }
@@ -1614,9 +1615,10 @@ async function captureModeSwitcher(
  * preference lives on the device, so seeding the storage key would photograph a state the
  * app never wrote, and a shared context would leak one combination's choice into the next.
  * The stale state mutates the value of the entry the app wrote, the way a retired mode
- * presents. Both frames assert the selected label (and, for the fallback, the notice copy)
- * before shooting, so a run that restored the default or swallowed the notice fails here
- * instead of saving a plausible picture of the wrong state.
+ * presents. Both frames assert the selected mode's workspace link is current and the
+ * switcher reads outside app modes on the shell route (#1866) — and, for the fallback,
+ * the notice copy — before shooting, so a run that restored the default or swallowed
+ * the notice fails here instead of saving a plausible picture of the wrong state.
  */
 async function captureModePreference(
   browser: import("@playwright/test").Browser,
@@ -1637,6 +1639,7 @@ async function captureModePreference(
     const secondLabel = WORKSPACE_MODE_LABELS.second[locale]
     const defaultLabel = WORKSPACE_MODE_LABELS.default[locale]
     const fallbackNotice = copyFor("fallback").replace("{mode}", defaultLabel)
+    const outsideMode = copyFor("outsideMode")
     for (const scheme of SCHEMES) {
       for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
         const context = await browser.newContext({
@@ -1685,14 +1688,24 @@ async function captureModePreference(
         // Choosing a mode navigates, and on a phone the navigation closes the drawer with it: the
         // switcher is inside the drawer now, so every read after a navigation opens it again (#1804).
         await openMobileDrawer(page, viewportName)
+        await expect(
+          page.getByRole("link", { name: secondLabel, exact: true })
+        ).toHaveAttribute("aria-current", "page", {
+          timeout: READY_TIMEOUT_MS,
+        })
         await expect(page.getByTestId("mode-switcher").first()).toContainText(
-          secondLabel,
+          outsideMode,
           { timeout: READY_TIMEOUT_MS }
         )
         await page.goto(workspace, { waitUntil: "load" })
         await openMobileDrawer(page, viewportName)
+        await expect(
+          page.getByRole("link", { name: secondLabel, exact: true })
+        ).toHaveAttribute("aria-current", "page", {
+          timeout: READY_TIMEOUT_MS,
+        })
         await expect(page.getByTestId("mode-switcher").first()).toContainText(
-          secondLabel,
+          outsideMode,
           { timeout: READY_TIMEOUT_MS }
         )
         await expect(page.getByText(fallbackNotice)).toHaveCount(0)
@@ -1709,8 +1722,13 @@ async function captureModePreference(
         })
         await page.goto(workspace, { waitUntil: "load" })
         await openMobileDrawer(page, viewportName)
+        await expect(
+          page.getByRole("link", { name: defaultLabel, exact: true })
+        ).toHaveAttribute("aria-current", "page", {
+          timeout: READY_TIMEOUT_MS,
+        })
         await expect(page.getByTestId("mode-switcher").first()).toContainText(
-          defaultLabel,
+          outsideMode,
           { timeout: READY_TIMEOUT_MS }
         )
         await expect(page.getByText(fallbackNotice)).toBeVisible({
