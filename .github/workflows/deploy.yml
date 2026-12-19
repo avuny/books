@@ -220,23 +220,36 @@ jobs:
           attempt() {
             pnpm turbo run deploy --filter="${{ env.API_PACKAGE }}" 2>&1 | tee "$log"
           }
-          if attempt; then
-            exit 0
+          status=0
+          if ! attempt; then
+            if grep -q '10021' "$log"; then
+              echo "::warning::Cloudflare refused the API Worker upload with 10021. Retrying this step once (issue #1645)."
+              attempt || status=$?
+            else
+              echo "::error::The API Worker deploy failed for a reason other than 10021. Not retrying."
+              status=1
+            fi
           fi
-          if grep -q '10021' "$log"; then
-            echo "::warning::Cloudflare refused the API Worker upload with 10021. Retrying this step once (issue #1645)."
-            attempt
-            exit $?
-          fi
-          echo "::error::The API Worker deploy failed for a reason other than 10021. Not retrying."
-          exit 1
+          # Record the startup figure and any 10021 refusal on the run itself (#1872). On 2026-12-19 this
+          # step was refused twice and then passed on a job re-run of the same bytes, and nothing on the
+          # run said so: the number that decides whether a release can go out lived only in a job log.
+          # `|| true` is deliberate - this is a history and a warning, never a gate, so it cannot change
+          # the deploy's outcome. `$log` holds the last attempt, which is the one that shipped.
+          node ./scripts/deploy-startup-report.mjs --worker api --log "$log" --commit "$GITHUB_SHA" || true
+          exit $status
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
       # turbo runs the web app's own build first (see turbo.json), then `wrangler deploy`.
       - name: Deploy web app (Worker + static assets)
-        run: pnpm turbo run deploy --filter="${{ env.WEB_PACKAGE }}"
+        run: |
+          set -o pipefail
+          log="$(mktemp)"
+          if pnpm turbo run deploy --filter="${{ env.WEB_PACKAGE }}" 2>&1 | tee "$log"; then status=0; else status=1; fi
+          # Same record as the API Worker (#1872), same rule: never changes the step's outcome.
+          node ./scripts/deploy-startup-report.mjs --worker web --log "$log" --commit "$GITHUB_SHA" || true
+          exit $status
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
