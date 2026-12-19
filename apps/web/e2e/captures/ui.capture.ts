@@ -2245,6 +2245,133 @@ async function captureRoleDialogs(
   await writeApiTraffic()
 }
 
+/**
+ * #1345: the Change roles dialog from a Members row. The seeded member joined
+ * holding the Viewer role, so the picture carries a real checked assignment
+ * beside the roles they do not hold - an empty dialog would prove only that a
+ * dialog opens.
+ */
+async function captureMemberRolesDialog(
+  browser: import("@playwright/test").Browser,
+  base: Base
+) {
+  const { api, account, organization } = base
+  const step = STEP_TIMEOUT_MS
+  const viewerRoleId = await getViewerRoleId(api, account, organization.id)
+  const identifier = `capture-roles-${uniqueId()}@example.com`
+  const invitee = await registerAccount(api, identifier)
+  const invitation = await inviteMember(
+    api,
+    account,
+    organization.id,
+    identifier,
+    viewerRoleId
+  )
+  await acceptInvitation(api, invitee, invitation.id)
+  const members = await call<{
+    items: {
+      username: string
+      primaryIdentifier: { value: string } | null
+    }[]
+  }>(
+    api,
+    account,
+    "GET",
+    `/organization-users/organizations/${organization.id}/members?pageSize=100`
+  )
+  const member = members.items.find(
+    (item) => item.primaryIdentifier?.value === identifier
+  )
+  if (!member) throw new Error(`capture: no member row for ${identifier}`)
+
+  for (const locale of LOCALES) {
+    const copyFor = copyLocale("organization-user", locale)
+    for (const scheme of SCHEMES) {
+      for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
+        const where = `${locale} ${scheme} ${viewportName}`
+        const context = await browser.newContext({
+          viewport,
+          colorScheme: scheme,
+          reducedMotion: "reduce",
+          locale: locale === "ar" ? "ar" : "en-US",
+        })
+        await context.addInitScript(
+          ({ token, lng }) => {
+            localStorage.setItem("accessToken", token)
+            localStorage.setItem("i18nextLng", lng)
+          },
+          { token: account.accessToken, lng: locale }
+        )
+        const page = await context.newPage()
+        console.log(
+          `member roles dialog ${where}: ${EXTRA_CAPTURES.memberRolesDialog.screen}`
+        )
+        await page.goto(`${WEB_URL}/organization/${organization.id}/users`, {
+          waitUntil: "load",
+        })
+        await page
+          .getByRole("button", {
+            name: copyFor("table.actionsFor").replace(
+              "{name}",
+              member.username
+            ),
+            exact: true,
+          })
+          .filter({ visible: true })
+          .first()
+          .click({ timeout: step })
+        await page
+          .getByRole("menuitem", {
+            name: copyFor("actions.changeRoles"),
+            exact: true,
+          })
+          .click({ timeout: step })
+        const dialog = page.getByRole("dialog")
+        await expect(dialog).toBeVisible({ timeout: step })
+        await expect(
+          dialog.getByText(copyFor("roles.title"), { exact: true }).first()
+        ).toBeVisible({ timeout: step })
+        // The seeded assignment itself: Viewer checked, in the picture.
+        await expect(
+          dialog.getByRole("checkbox", { name: /Viewer/ })
+        ).toBeChecked({ timeout: step })
+        await dialog
+          .getByRole("button", {
+            name: copyFor("roles.submitLabel"),
+            exact: true,
+          })
+          .scrollIntoViewIfNeeded({ timeout: step })
+        await page.waitForTimeout(200)
+        const file = `${locale}-${scheme}-${viewportName}-${EXTRA_CAPTURES.memberRolesDialog.screen}.png`
+        await page.screenshot({ path: resolve(OUT, file) })
+        const { size } = await stat(resolve(OUT, file))
+        shots.push({
+          file,
+          screen: EXTRA_CAPTURES.memberRolesDialog.screen,
+          locale,
+          scheme,
+          viewport: viewportName,
+          bytes: size,
+        })
+        console.log(
+          `captured ${locale} ${scheme} ${viewportName} ${EXTRA_CAPTURES.memberRolesDialog.screen} (${size} bytes)`
+        )
+        await context.close()
+      }
+    }
+  }
+}
+
+test("capture the tenant app: member roles dialog", async () => {
+  test.setTimeout(GROUP_TIMEOUT_MS)
+  await mkdir(OUT, { recursive: true })
+  const base = await arrangeBase()
+  const browser = await chromium.launch()
+  await captureMemberRolesDialog(browser, base)
+  await browser.close()
+  await base.api.dispose()
+})
+
 test("capture the tenant app: role editor dialogs", async () => {
   test.setTimeout(GROUP_TIMEOUT_MS)
   await mkdir(OUT, { recursive: true })

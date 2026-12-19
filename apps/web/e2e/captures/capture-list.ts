@@ -342,6 +342,10 @@ export const EXTRA_CAPTURES = {
   // part a picture has to carry, not the permission cards beside it.
   roleCreateDialog: { screen: "role-create-dialog", combos: ALL_COMBOS },
   roleUpdateDialog: { screen: "role-update-dialog", combos: ALL_COMBOS },
+  // #1345: the member-roles dialog opened from the Members row, on a seeded
+  // member holding the Viewer role - the checked box is the claim, so the
+  // picture is taken with a real assignment in it, not an empty form.
+  memberRolesDialog: { screen: "member-roles-dialog", combos: ALL_COMBOS },
   // #1381: the receipt, which no routed screen reaches - it is a dialog behind a sale that exists,
   // and `SCREENS` is a list of paths. Seeded sale, then the sale history's Reprint, in every locale,
   // scheme and viewport: the receipt follows the page direction, so Arabic is a different picture
