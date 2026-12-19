@@ -435,6 +435,13 @@ export const EXTRA_CAPTURES = {
     screen: "leave-balances-employee-picker",
     combos: ALL_COMBOS,
   },
+  // #1791: the accrual run panel on the Balances tab, after a run — the
+  // counts and the per-reason skip tally are the claim, so the shot is
+  // taken on the result, not the idle form.
+  leaveAccrualRun: {
+    screen: "leave-accrual-run",
+    combos: ALL_COMBOS,
+  },
   // #1478: the New review dialog with the Employee picker open on the
   // seeded active employee — before the fix this field was a plain text
   // input that rejected a real name as Invalid UUID.

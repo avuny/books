@@ -33,6 +33,7 @@ import { formatLeaveDays } from "../lib/leave-days.js"
 import { useLeaveLabels } from "../lib/use-leave-labels.js"
 import { useAsyncComboboxCopy } from "../../lib/options/use-async-combobox-copy.js"
 import { useEmployeeOptionsSource } from "../../lib/options/use-employee-options-source.js"
+import { LeaveAccrualRun } from "./leave-accrual-run.js"
 import {
   LeaveBalanceView,
   type LeaveBalanceViewCopy,
@@ -169,7 +170,8 @@ export function LeaveBalanceStatement({
     abilities.canAdjustLedger && selectedEmployeeId !== ""
 
   return (
-    <>
+    <div className="flex flex-col gap-4">
+      {abilities.canAdjustLedger ? <LeaveAccrualRun orgId={orgId} /> : null}
       <LeaveBalanceView
         copy={copy}
         balances={balances.balances}
@@ -227,6 +229,6 @@ export function LeaveBalanceStatement({
           </DialogContent>
         </Dialog>
       ) : null}
-    </>
+    </div>
   )
 }
