@@ -1,12 +1,15 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSession } from '../../../lib/auth/session';
+import { asyncStorage } from '../../../lib/storage/async-storage';
 import { deriveMobileShellModel } from '../lib/mobile-shell-state';
 import {
   evictNavigationCache,
+  evictNavigationCacheOnIdentityChange,
   readNavigationCache,
   writeNavigationCache,
   type NavigationCacheEnvelope,
+  type NavigationCacheIdentity,
   type NavigationCacheStorage,
 } from '../lib/navigation-cache';
 import type { MobileShellCopy, MobileShellModel } from '../types';
@@ -22,15 +25,22 @@ import { useRequestedMode } from './use-requested-mode';
  * the same hook starts answering, and the shell appears only once
  * a destination passes both slice-0 gates.
  *
- * Offline continuity (slice 2): the previous response (or the
- * persisted navigation cache, once a storage adapter is ruled and
- * supplied) keeps rendering — labelled stale — while a mode
- * switch refetches or the device is offline, deriving the
- * explicitly selected mode from the all-modes response. Only a
- * live response may clear a stale saved preference or refresh the
- * cache; a definitive 403/404 evicts the cache, a transient
- * failure keeps it. No storage adapter is wired by default, so
- * today nothing persists across restarts.
+ * Offline continuity (slice 2): the previous response or the
+ * persisted navigation cache keeps rendering — labelled stale —
+ * while a mode switch refetches or the device is offline,
+ * deriving the explicitly selected mode from the all-modes
+ * response. Only a live response may clear a stale saved
+ * preference or refresh the cache; a definitive 403/404 evicts
+ * the cache, a transient failure keeps it.
+ *
+ * Persistence (slice 4, ruling board #1659 comment 7862121890
+ * item 4): the cache persists in AsyncStorage by default (pass
+ * `navigationCacheStorage: null` to disable, or a fake in tests).
+ * Fresh 30s / hard expiry 7 days; logout and organisation switch
+ * evict (identity-change effect below); the envelope holds no
+ * tokens or sensitive data. Switching modes touches none of
+ * this — local data, PowerSync state and outbox entries are
+ * outside this hook entirely.
  */
 export function useMobileShell(options?: {
   navigationCacheStorage?: NavigationCacheStorage | null;
@@ -44,7 +54,29 @@ export function useMobileShell(options?: {
   const { session } = useSession();
   const memberId = session?.userId;
   const orgId = session?.orgId;
-  const cacheStorage = options?.navigationCacheStorage ?? null;
+  const cacheStorage =
+    options?.navigationCacheStorage === undefined
+      ? asyncStorage
+      : options.navigationCacheStorage;
+
+  // Logout / organisation switch eviction: when a known identity
+  // is replaced (by none, or a different member/org), sweep the
+  // previous presentation cache. Declared before the cache-read
+  // effect; the sweep preserves the incoming identity's key.
+  const previousIdentity = useRef<NavigationCacheIdentity | null>(null);
+  useEffect(() => {
+    const next =
+      memberId && orgId ? { memberId, orgId } : null;
+    const previous = previousIdentity.current;
+    previousIdentity.current = next;
+    if (previous) {
+      void evictNavigationCacheOnIdentityChange(
+        cacheStorage,
+        previous,
+        next,
+      );
+    }
+  }, [cacheStorage, memberId, orgId]);
   const { ready, requested, selectMode, clearIfStale } = useRequestedMode(
     memberId,
     orgId,
