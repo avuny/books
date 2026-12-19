@@ -4,6 +4,7 @@ import type {
   PermissionKey,
   PostBusinessEventInput,
   RoleErrorCode,
+  VendorPaymentAllocationInput,
   VendorPaymentErrorCode,
 } from "@avuny/contracts"
 import type {
@@ -52,6 +53,15 @@ export interface VendorPaymentRepository {
   ): Promise<{ ok: true; row: VendorPayment } | { ok: false; reason: "number_taken" | "idempotency_taken" }>
   /** The payment already made under this idempotency key, if any. */
   findByIdempotencyKey(orgId: string, key: string, tx?: Tx): Promise<VendorPayment | null>
+  /**
+   * #1713: the payment already recorded for the same supplier and exactly the same per-bill amounts
+   * inside the duplicate window, if any. Reversed payments are excluded — they are no longer money out.
+   */
+  findDuplicate(
+    orgId: string,
+    input: { partyId: string; allocations: readonly VendorPaymentAllocationInput[]; since: Date },
+    tx?: Tx
+  ): Promise<{ row: VendorPayment; allocations: VendorPaymentAllocation[] } | null>
   findAggregate(orgId: string, id: string, tx?: Tx): Promise<{ row: VendorPayment; allocations: VendorPaymentAllocation[] } | null>
   findDetail(
     orgId: string,

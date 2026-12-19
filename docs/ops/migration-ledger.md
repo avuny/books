@@ -26,6 +26,27 @@ If 0054 is ever bumped, make its SQL idempotent first (`IF NOT EXISTS`).
 
 `packages/contracts/src/migration-journal.test.ts` fails when a new entry's `when` is not above every earlier entry, when idx or tag prefixes are not sequential, when an entry has no SQL file or an SQL file has no entry, or when a frozen entry's `when` changes.
 
+## A migration must stay writable by the previous release (#1762)
+
+`deploy.yml` migrates before it deploys, so a failed deploy leaves production on the previous release's code against the new schema until someone fixes it — about fourteen minutes on 16 Dec. No ordering closes that window; only the migration's shape makes it harmless.
+
+**The rule: a migration must leave the schema able to accept the previous release's writes.** In practice that means a `NOT NULL` column gets a `DEFAULT` first, the code that writes it ships, and the constraint and the default come off in a later release. `packages/contracts/src/migration-compat.test.ts` fails a migration that:
+
+- sets `NOT NULL` on a column with no default,
+- adds a `NOT NULL` column with no default,
+- drops a column,
+- renames a column or a table.
+
+A migration that genuinely cannot wait two releases says so in the file:
+
+```sql
+-- migration-compat: <why this cannot be additive-then-required>
+```
+
+The reason is required and the test fails on an empty one, because the marker is a sentence a reviewer reads, not a keyword someone types. `GRANDFATHERED` in `packages/contracts/src/migration-compat.ts` lists the eight migrations written before the rule; a new migration may not join it, and adding an entry is a reviewed change.
+
+One thing the lint deliberately does not decide: a `CHECK` or `UNIQUE` constraint added to a column the previous release writes can also break it, but whether it does depends on the values that release writes, which a static read cannot know. That stays a reviewer's question.
+
 ## Nothing runs on its own
 
 The migrator applies every pending journal entry in `when` order in one pass, so a single migration cannot be run on production in isolation. Asking for a go on one entry (for example 0061) is asking for a go on every entry still pending above the newest applied row. `deploy.yml` runs `db:migrate` before its applied check and before the Workers deploy, so a deploy that fails that check has already changed the schema.

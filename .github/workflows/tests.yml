@@ -201,6 +201,23 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
 
+      # Lint, report-only (#1462). Fourteen packages declare a lint script and a root `turbo lint`
+      # has existed for as long as the repo has, and until now no workflow ran any of them: lint
+      # was a check this repo described and never executed. It is not a gate yet on purpose.
+      # `@avuny/books-web` reports 122 rule hits across 85 files, and a red step inside a required
+      # job blocks every merge, so wiring it in as a gate first would turn every open head red for
+      # problems that predate the job. This reports the count, annotates a warning per package
+      # with findings, writes the table to the run summary, and never fails the job. When the
+      # count reaches zero the step loses `continue-on-error` and lint becomes a gate.
+      #
+      # It sits in this job rather than a new one because it needs nothing the unit job does not
+      # already have: dependencies are installed three steps above, and none of the eslint configs
+      # use type-aware rules, so it needs no build and no generated API client. A job of its own
+      # would take a runner slot on every head to do work that costs a couple of minutes here.
+      - name: Lint (report-only, #1462)
+        continue-on-error: true
+        run: node ./scripts/lint-report.mjs
+
       # Error-map parity (#1285). Every `<module>.error-map.ts` declares
       # `satisfies Record<XErrorCode | "EXTRA", ...>`, which the compiler only checks once a full
       # `tsc` reaches that file, minutes into the matrix. This compares the same two sets from
@@ -326,7 +343,11 @@ jobs:
       # tested rather than trusted. This reads the workflow file and runs its
       # script against a stubbed client: no network, no token, and no copy of the
       # rules to drift from the real ones (#1076).
-      - run: node --test .github/scripts/merge-gate.test.mjs .github/scripts/web-unit-ci.test.mjs .github/scripts/ci-watchdog.test.mjs .github/scripts/playwright-runner.test.mjs
+      # scripts/gate-required-checks.test.mjs exercises the required-check generator against the
+      # workflow shapes GitHub accepts; a wrong reading there fails closed on every head (#1759).
+      # scripts/check-worker-bindings.test.mjs guards the Worker bindings preflight (#1566): its
+      # fail-closed paths must be exercised on every head, not only when someone remembers them.
+      - run: node --test .github/scripts/merge-gate.test.mjs .github/scripts/web-unit-ci.test.mjs .github/scripts/ci-watchdog.test.mjs .github/scripts/playwright-runner.test.mjs scripts/gate-required-checks.test.mjs scripts/check-worker-bindings.test.mjs
 
   schema-drift:
     name: Migrations match the schema
@@ -652,11 +673,23 @@ jobs:
       - name: Start the test database
         run: docker compose -f apps/server/docker-compose.test.yml up -d --wait
 
-      # The server build imports the built workspace packages (contracts, db, utils, ...).
-      - run: pnpm --filter "@avuny/books-server^..." build
+      # The server build imports the built workspace packages (contracts, db, utils, ...). It runs
+      # through turbo so the packages that did not change are restored from the cache instead of
+      # rebuilt: the build is 1.5 of the 3.1 minutes a shard spends on setup, and every shard
+      # repeats it for the same tree (#1605). A cache miss behaves exactly like the plain build.
+      - name: Cache turbo
+        uses: actions/cache@v4
+        with:
+          # turbo 2 keeps its local cache in .turbo/cache; the second path covers turbo 1.x.
+          path: |
+            .turbo/cache
+            node_modules/.cache/turbo
+          key: turbo-e2e-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
+          restore-keys: |
+            turbo-e2e-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-
+      - run: pnpm turbo build --filter=@avuny/books-server...
 
       # The web app needs the generated API client, which needs the server's OpenAPI document.
-      - run: pnpm --filter @avuny/books-server build
       - run: pnpm --filter @avuny/books-web api:generate
 
       # Cache the browser download (it took 9.7 min on a cold runner, see docs/ops/ci-e2e-performance.md).
@@ -690,13 +723,23 @@ jobs:
         run: |
           files=$(node scripts/e2e-shard-plan.mjs --files ${{ matrix.shard }} | tr '\n' ' ')
           echo "Shard ${{ matrix.shard }}: $(echo "$files" | wc -w) spec files"
-          pnpm --filter @avuny/books-web exec playwright test $files --reporter=html,json
+          pnpm --filter @avuny/books-web exec playwright test $files --project=chromium --reporter=html,json
+          # The org-defaults project runs afterwards, alone (#1736). Those specs set the
+          # platform-wide new-organization defaults row, so nothing else may be creating
+          # organisations while it is set: a neighbouring spec would silently get the overridden
+          # plan and could pass by luck. `workers` is run-wide rather than per-project, so the only
+          # way to hold that is a second invocation on one worker. --pass-with-no-tests because
+          # most shards carry none of these files.
+          PLAYWRIGHT_JSON_OUTPUT_NAME=playwright-report/results-org-defaults.json \
+            pnpm --filter @avuny/books-web exec playwright test $files --project=chromium-org-defaults --workers=1 --pass-with-no-tests --reporter=json
         env:
           PLAYWRIGHT_JSON_OUTPUT_NAME: playwright-report/results.json
 
       - name: Summarise e2e durations
         if: always()
-        run: node scripts/e2e-slowest.mjs apps/web/playwright-report/results.json
+        run: |
+          node scripts/e2e-slowest.mjs apps/web/playwright-report/results.json
+          node scripts/e2e-slowest.mjs apps/web/playwright-report/results-org-defaults.json
 
       - name: Upload Playwright report
         if: always()

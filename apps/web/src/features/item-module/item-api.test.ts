@@ -8,6 +8,7 @@ const raw = {
   name: "Royal Cement",
   categoryId: "c1",
   categoryName: "Cement",
+  taxClassId: null,
   baseUnit: {
     id: "u1",
     orgId: null,

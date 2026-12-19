@@ -112,6 +112,17 @@ Mobile:
 - Rejected outbox operations remain visible, never silently discarded.
 - Arabic RTL/accessibility/supported device sizes pass.
 
+**P7 slice-2 evidence (#623, unit level):** preservation boundary + sentinel
+switch sequence, navigation-cache envelope/classify/eviction, offline
+derivation override (dual gate + locked signposts apply to cache), connectivity
+reducer/monitor debounce, and `drainOutbox` client outcomes are unit-proven in
+`apps/mobile/src/features/workspace-module/**` tests and
+`packages/sync/src/__tests__/mutations.test.ts`. Still owed: device-level
+offline proof (airplane-mode switch, queued write surviving on device),
+en/ar phone+tablet captures (#788 session hook, tablet profile), a ruled
+cache storage adapter, sync startup/drain-trigger wiring, and visible
+destinations (#439). Nothing above claims those.
+
 ## 8. POS tests (P8)
 
 - POS assignable only when catalog entry active and platform-ready.

@@ -1,5 +1,5 @@
-
 import { zodResolver } from "@hookform/resolvers/zod"
+import { useMemo } from "react"
 import { useForm } from "react-hook-form"
 
 import {
@@ -12,8 +12,8 @@ import {
 } from "@workspace/ui/blocks/form"
 
 import {
-  CertificationFormSchema,
-  UpdateCertificationFormSchema,
+  createCertificationFormSchema,
+  createUpdateCertificationFormSchema,
   type CertificationFormInput,
   type CertificationFormValues,
   type UpdateCertificationFormInput,
@@ -49,8 +49,16 @@ export function CertificationForm({
   isPending,
   errorMessage,
 }: CertificationFormProps) {
-  const form = useForm<CertificationFormInput, unknown, CertificationFormValues>({
-    resolver: zodResolver(CertificationFormSchema),
+  const schema = useMemo(
+    () => createCertificationFormSchema(copy.validation),
+    [copy.validation]
+  )
+  const form = useForm<
+    CertificationFormInput,
+    unknown,
+    CertificationFormValues
+  >({
+    resolver: zodResolver(schema),
     defaultValues,
   })
 
@@ -115,7 +123,11 @@ export function CertificationForm({
           copy={copy.expiresOn}
           disabled={isPending}
         />
-        <SubmitButton loading={isPending} label={copy.submit} loadingLabel={copy.submitting} />
+        <SubmitButton
+          loading={isPending}
+          label={copy.submit}
+          loadingLabel={copy.submitting}
+        />
       </form>
     </FormShell>
   )
@@ -139,12 +151,16 @@ export function UpdateCertificationForm({
   isPending,
   errorMessage,
 }: UpdateCertificationFormProps) {
+  const updateSchema = useMemo(
+    () => createUpdateCertificationFormSchema(copy.validation),
+    [copy.validation]
+  )
   const form = useForm<
     UpdateCertificationFormInput,
     unknown,
     UpdateCertificationFormValues
   >({
-    resolver: zodResolver(UpdateCertificationFormSchema),
+    resolver: zodResolver(updateSchema),
     defaultValues,
   })
 
@@ -191,7 +207,11 @@ export function UpdateCertificationForm({
           copy={copy.expiresOn}
           disabled={isPending}
         />
-        <SubmitButton loading={isPending} label={copy.submit} loadingLabel={copy.submitting} />
+        <SubmitButton
+          loading={isPending}
+          label={copy.submit}
+          loadingLabel={copy.submitting}
+        />
       </form>
     </FormShell>
   )

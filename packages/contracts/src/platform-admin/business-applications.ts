@@ -96,6 +96,12 @@ export const PlatformBusinessApplicationErrorCode = {
   PRIMARY_REQUIRED: "PRIMARY_REQUIRED",
   NO_PREVIOUS_PIN: "NO_PREVIOUS_PIN",
   GENERAL_BUSINESS_NOT_PUBLISHED: "GENERAL_BUSINESS_NOT_PUBLISHED",
+  /** The application belongs to another app type than the organisation (#1772). */
+  APPLICATION_TYPE_MISMATCH: "APPLICATION_TYPE_MISMATCH",
+  /** The app type named on create/update does not exist (#1772). */
+  APP_TYPE_NOT_FOUND: "APP_TYPE_NOT_FOUND",
+  /** An inactive app type cannot be given to an application (#1772). */
+  APP_TYPE_INACTIVE: "APP_TYPE_INACTIVE",
 } as const
 export type PlatformBusinessApplicationErrorCode =
   (typeof PlatformBusinessApplicationErrorCode)[keyof typeof PlatformBusinessApplicationErrorCode]
@@ -128,6 +134,11 @@ export const PlatformBaApplicationCreateSchema = z.object({
   label: BaLocalizedLabelSchema,
   description: localized(BA_DESCRIPTION_MAX_LENGTH),
   icon: iconSchema,
+  /**
+   * The app type this application sits inside (#1772). Optional: omitted or
+   * null means "not classified yet", never "belongs to no type".
+   */
+  appTypeId: z.string().uuid().nullable().optional(),
 })
 export type PlatformBaApplicationCreate = z.infer<
   typeof PlatformBaApplicationCreateSchema
@@ -137,6 +148,11 @@ export const PlatformBaApplicationUpdateSchema = z.object({
   label: BaLocalizedLabelSchema,
   description: localized(BA_DESCRIPTION_MAX_LENGTH),
   icon: iconSchema,
+  /**
+   * The app type this application sits inside (#1772). Omitted leaves the
+   * current type alone; null clears it back to "not classified yet".
+   */
+  appTypeId: z.string().uuid().nullable().optional(),
 })
 export type PlatformBaApplicationUpdate = z.infer<
   typeof PlatformBaApplicationUpdateSchema
@@ -212,6 +228,8 @@ export const BaApplicationSummarySchema = z.object({
   description: localized(BA_DESCRIPTION_MAX_LENGTH),
   icon: z.string(),
   status: z.enum(BA_APPLICATION_STATUSES),
+  /** The app type this application sits inside; null is "not classified yet" (#1772). */
+  appTypeId: z.string().uuid().nullable(),
   createdAt: z.string(),
   updatedAt: z.string(),
 })

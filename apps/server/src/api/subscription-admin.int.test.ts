@@ -137,6 +137,10 @@ describe("subscription back office (real database)", () => {
       await extendTrial(db, { orgId, days: 3, reason: "needs more time" })
     ).toMatchObject({ ok: false, code: "NO_TRIAL" })
     const { orgId: other } = await freshOrg()
+    // Creation now subscribes every organisation on the shipped default (#1736), and one live
+    // subscription per organisation is a database invariant, so this test clears the one creation
+    // made before starting its own at a fixed `now`.
+    await db.delete(subscriptions).where(eq(subscriptions.orgId, other))
     const r = await startSubscription(db, {
       orgId: other,
       planId: proId,

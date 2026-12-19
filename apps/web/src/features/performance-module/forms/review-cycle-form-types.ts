@@ -1,7 +1,10 @@
 import type { ReviewCycleStatus } from "../types.js"
+import type { ReviewCycleFormValidation } from "./review-cycle-form-schema.js"
 
 /** Localized strings shared by the create and update cycle forms. */
 export type ReviewCycleFormCopy = {
+  /** Already-translated validation messages for the schema factory (#1176). */
+  validation: ReviewCycleFormValidation
   title: string
   description: string
   name: { label: string; placeholder: string }

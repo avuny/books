@@ -1,5 +1,9 @@
+import type { ReviewTemplateFormValidation } from "./review-template-form-schema.js"
+
 /** Localized strings shared by the create and update template forms. */
 export type ReviewTemplateFormCopy = {
+  /** Already-translated validation messages for the schema factory (#1176). */
+  validation: ReviewTemplateFormValidation
   title: string
   description: string
   name: { label: string; placeholder: string }

@@ -1,10 +1,15 @@
 import { describe, expect, it } from "vitest"
 
 import {
-  ItemCategoryFormSchema,
+  createItemCategoryFormSchema,
   toCreateItemCategoryInput,
   toUpdateItemCategoryInput,
+  type ItemCategoryFormValidation,
 } from "./item-category-form-schema"
+
+/** Sentinel copy (#1176, #1788): a message asserted here proves the schema reads the copy. */
+const VALIDATION: ItemCategoryFormValidation = { nameRequired: "SENTINEL_NAME" }
+const ItemCategoryFormSchema = createItemCategoryFormSchema(VALIDATION)
 
 const uuid = "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a01"
 const base = { name: " Cement ", description: "", parentId: "", isActive: true }
@@ -33,7 +38,24 @@ describe("form values -> API input", () => {
       name: "Cement",
       description: null,
       parentId: uuid,
+      taxClassId: null,
     })
+  })
+
+  it("maps a cleared tax class to null and keeps a set one (#1654)", () => {
+    expect(
+      toCreateItemCategoryInput(ItemCategoryFormSchema.parse(base)).taxClassId
+    ).toBeNull()
+    const withClass = toUpdateItemCategoryInput(
+      ItemCategoryFormSchema.parse({ ...base, taxClassId: uuid })
+    )
+    expect(withClass.taxClassId).toBe(uuid)
+  })
+
+  it("rejects a malformed tax class id (#1654)", () => {
+    expect(
+      ItemCategoryFormSchema.safeParse({ ...base, taxClassId: "nope" }).success
+    ).toBe(false)
   })
 
   it("update: sends every editable field, including isActive and a null parent", () => {
@@ -46,6 +68,7 @@ describe("form values -> API input", () => {
       name: "Cement",
       description: "Bags",
       parentId: null,
+      taxClassId: null,
       isActive: false,
     })
   })

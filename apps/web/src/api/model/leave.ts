@@ -262,11 +262,25 @@ export interface RunLeaveAccrualInput {
   limit?: number
 }
 
+export type RunLeaveAccrualReason =
+  | "NO_ACCRUAL_RATE_CONFIGURED"
+  | "ALREADY_ACCRUED"
+  | "NO_MATCHING_POLICY"
+  | "POLICY_SCOPE_UNSUPPORTED"
+  | "EMPLOYEE_NOT_FOUND"
+
+export interface RunLeaveAccrualReasonCount {
+  reason: RunLeaveAccrualReason
+  count: number
+}
+
 export interface RunLeaveAccrualData {
   period: string
   processed: number
   created: number
   skipped: number
+  /** Per-employee tally of why no accrual row was created (#1571). */
+  reasons: RunLeaveAccrualReasonCount[]
 }
 
 export interface DecideLeaveRequestData {

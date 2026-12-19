@@ -59,7 +59,11 @@ export function toAdjustLeaveLedgerInput(
 ): AdjustLeaveLedgerInput {
   const halfUnits = parseHalfUnits(values.halfUnitsText)
   if (halfUnits === null) {
-    throw new Error("Invalid adjustment days")
+    // Unreachable from the form: createAdjustLeaveBalanceFormSchema already
+    // reports an unparseable value with `validation.adjustmentDaysInvalid`,
+    // and this mapper only runs on validated values. The message is a machine
+    // code, never prose (#1176).
+    throw new Error("leave-adjustment-days-invalid")
   }
   return {
     employeeId,

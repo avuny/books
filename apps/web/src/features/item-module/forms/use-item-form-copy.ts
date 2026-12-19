@@ -25,6 +25,7 @@ export function useItemFormCopy(mode: "create" | "update"): ItemFormCopy {
         expiryRequiresInventory: t("validation.expiryRequiresInventory"),
         shelfLifePair: t("validation.shelfLifePair"),
         chooseUnitCollection: t("validation.chooseUnitCollection"),
+        chooseBaseUnit: t("validation.chooseBaseUnit"),
         openingStockLocationAndQuantity: t(
           "validation.openingStockLocationAndQuantity"
         ),
@@ -60,6 +61,10 @@ export function useItemFormCopy(mode: "create" | "update"): ItemFormCopy {
         label: t("fields.barcode.label"),
         placeholder: t("fields.barcode.placeholder"),
       },
+      taxClass: {
+        label: t("fields.taxClass.label"),
+        placeholder: t("fields.taxClass.placeholder"),
+      },
       category: {
         label: t("fields.category.label"),
         required: true,
@@ -67,8 +72,18 @@ export function useItemFormCopy(mode: "create" | "update"): ItemFormCopy {
       },
       baseUnit: {
         label: t("fields.baseUnit.label"),
+        // #1475: whichever of the two the mode renders is the field the schema requires, so both
+        // carry the mark on create. Update renders neither as a control.
+        required: mode === "create",
         placeholder: t("fields.baseUnit.placeholder"),
         description: t("fields.baseUnit.description"),
+      },
+      unitMode: {
+        label: t("fields.unitMode.label"),
+        single: t("fields.unitMode.single"),
+        collection: t("fields.unitMode.collection"),
+        // Update only: the unit is fixed at create (#1475), so the field shows a value, not a control.
+        locked: t("fields.unitMode.locked"),
       },
       unitCollection: {
         label: t("fields.unitCollection.label"),

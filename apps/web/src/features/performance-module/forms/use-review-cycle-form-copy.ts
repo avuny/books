@@ -11,15 +11,19 @@ import type {
 export function useReviewCycleFormCopy(mode: "create"): ReviewCycleFormCopy
 export function useReviewCycleFormCopy(
   mode: "update",
-  status: ReviewCycleStatus,
+  status: ReviewCycleStatus
 ): UpdateReviewCycleFormCopy
 export function useReviewCycleFormCopy(
   mode: "create" | "update",
-  status?: ReviewCycleStatus,
+  status?: ReviewCycleStatus
 ): ReviewCycleFormCopy | UpdateReviewCycleFormCopy {
   const { t } = useTranslation("performance")
   const { getReviewCycleStatusLabel } = usePerformanceLabels()
   const base = {
+    validation: {
+      dateFormat: t("validation.dateFormat"),
+      nameRequired: t("validation.nameRequired"),
+    },
     title: t(`reviewCycle.${mode}.title`),
     description: t(`reviewCycle.${mode}.description`),
     name: {
@@ -48,9 +52,9 @@ export function useReviewCycleFormCopy(
         label: t("fields.status.label"),
         placeholder: t("fields.status.placeholder"),
       },
-      statusOptions: reviewCycleStatusOptions(
-        status ?? "DRAFT",
-      ).map((value) => ({ value, label: getReviewCycleStatusLabel(value) })),
+      statusOptions: reviewCycleStatusOptions(status ?? "DRAFT").map(
+        (value) => ({ value, label: getReviewCycleStatusLabel(value) })
+      ),
     }
   }
   return base

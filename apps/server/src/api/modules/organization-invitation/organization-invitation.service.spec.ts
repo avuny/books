@@ -36,6 +36,8 @@ const inviter: OrganizationUser = {
   username: "owner",
   isActive: true,
   isPosPinEligible: false,
+  removedAt: null,
+  removedBy: null,
   createdAt: NOW,
   updatedAt: NOW,
   lastAccessedAt: NOW,

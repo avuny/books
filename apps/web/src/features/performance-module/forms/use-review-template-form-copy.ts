@@ -3,10 +3,17 @@ import { useTranslation } from "react-i18next"
 import type { ReviewTemplateFormCopy } from "./review-template-form-types.js"
 
 export function useReviewTemplateFormCopy(
-  mode: "create" | "update",
+  mode: "create" | "update"
 ): ReviewTemplateFormCopy {
   const { t } = useTranslation("performance")
   return {
+    validation: {
+      nameRequired: t("validation.nameRequired"),
+      ratingLabelRequired: t("validation.ratingLabelRequired"),
+      ratingScaleMaxAboveMin: t("validation.ratingScaleMaxAboveMin"),
+      sectionKeyRequired: t("validation.sectionKeyRequired"),
+      sectionTitleRequired: t("validation.sectionTitleRequired"),
+    },
     title: t(`reviewTemplate.${mode}.title`),
     description: t(`reviewTemplate.${mode}.description`),
     name: {

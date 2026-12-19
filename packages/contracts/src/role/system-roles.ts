@@ -67,12 +67,23 @@ export const SYSTEM_ROLES: readonly SystemRoleDefinition[] = [
   {
     name: "Team manager",
     description:
-      "Manages members and invitations; can view roles and the organization.",
+      "Manages members and invitations; can view roles, the organization and direct reports' HR records.",
     statements: [
       allow("organization", "read"),
       allow("organization_user", "*"),
       allow("organization_invitation", "*"),
       allow("role", "read"),
+      // #1433 (avuny ruling, option A): mirror the HR "Manager"
+      // read/list set so a team manager can see their own direct
+      // reports. Read/list only — no approve, write, sensitive or
+      // `read_all` grant; approvals stay with #1183's owner
+      // proposal. `scope_direct_reports` is the only scope grant,
+      // so the HR scope resolver bounds every one of these reads
+      // to direct reports, never organisation-wide.
+      ...hrStatements(
+        (_resource, action) => action === "read" || action === "list"
+      ),
+      allow("hr_scope", "scope_direct_reports"),
     ],
   },
   {

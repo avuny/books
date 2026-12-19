@@ -19,6 +19,7 @@ import {
   uniqueId,
 } from "../support/api.ts"
 import { copyLocale } from "../support/copy.ts"
+import { seedSwitchableFeature } from "../support/features.ts"
 import {
   seedAdjustmentWithDifference,
   seedConfirmedAdjustmentWithDifference,
@@ -28,7 +29,7 @@ import { seedPerformanceDialogs } from "../support/performance.ts"
 import { seedRoleForDialog } from "../support/role.ts"
 import { seedAbandonedPosSale, seedCompletedPosSale } from "../support/pos.ts"
 import { call } from "../support/sales.ts"
-import { seedDraftInvoice } from "../support/sales.ts"
+import { seedConfirmedOrder, seedDraftInvoice } from "../support/sales.ts"
 import {
   seedSecondWorkspaceApplication,
   seedWorkspaceApplication,
@@ -931,6 +932,10 @@ async function captureItemBatches(
           { waitUntil: "load" }
         )
 
+        // The page's own heading first: `#root > *` resolves as soon as React mounts, and the tab
+        // bar is not on screen until the item has loaded.
+        await expect(page.locator("h1")).toBeVisible({ timeout: step })
+
         // The tab is the proof the page mounted as this item rather than the list.
         console.log(`item batches ${where}: tab`)
         const batchesTab = page.getByRole("tab", {
@@ -939,14 +944,26 @@ async function captureItemBatches(
         await expect(batchesTab).toBeVisible({ timeout: step })
         await batchesTab.click({ timeout: step })
 
-        // The tab's own table header, then a body row: an empty state would show neither, and
-        // shooting before the row arrives would photograph the skeleton.
-        await expect(
-          page.getByRole("columnheader", {
-            name: batchCopy("list.columns.number"),
+        // Below `md` the tab renders a card per batch and no table at all (#1740), so the two
+        // widths are proved by different things: the table's own header on desktop, and a card
+        // label on the phone. Waiting for the desktop header on a 390px viewport would hang on an
+        // element that is deliberately hidden.
+        if (viewportName === "desktop") {
+          await expect(
+            page.getByRole("columnheader", {
+              name: batchCopy("list.columns.number"),
+            })
+          ).toBeVisible({ timeout: step })
+          await expect(page.getByRole("row").nth(1)).toBeVisible({
+            timeout: step,
           })
-        ).toBeVisible({ timeout: step })
-        await expect(page.getByRole("row").nth(1)).toBeVisible({ timeout: step })
+        } else {
+          // The card carries the same labels as the table's headers, so the shelf-life label is
+          // present in both layouts and is the cheapest proof the row rendered.
+          await expect(
+            page.getByText(batchCopy("list.columns.shelfLife")).first()
+          ).toBeVisible({ timeout: step })
+        }
         await page.waitForTimeout(400)
 
         const file = `${locale}-${scheme}-${viewportName}-${EXTRA_CAPTURES.itemDetailsBatches.screen}.png`
@@ -1082,10 +1099,32 @@ async function capturePosReceipt(
  *  - abandoned: a second sale with its remaining steps refused, left unfinished. The screen offers to resume it
  *    and the history lists it as PROCESSING rather than as a sale that happened.
  */
+/**
+ * Pick the seed warehouse (and its stockable bin) before ringing up. The screen scopes stock
+ * to its default warehouse, not the one the seed stocked; since #1577 the seeded item reads
+ * as zero-stock there and the add is refused, so the cart never fills and this group times out.
+ * Select by option value (the ids): the selects render only when there is more than one
+ * warehouse/location, and with one the screen already scopes stock to it.
+ */
+async function pickSeedWarehouse(
+  page: import("@playwright/test").Page,
+  seed: { warehouseId: string; locationId: string }
+) {
+  const warehouseOption = page.locator(`option[value="${seed.warehouseId}"]`)
+  if (await warehouseOption.waitFor({ state: "attached", timeout: 30_000 }).then(() => true, () => false)) {
+    await page.locator("select").filter({ has: warehouseOption }).first().selectOption(seed.warehouseId)
+  }
+  const binOption = page.locator(`option[value="${seed.locationId}"]`)
+  if (await binOption.waitFor({ state: "attached", timeout: 3_000 }).then(() => true, () => false)) {
+    const bin = page.locator("select").filter({ has: binOption }).first()
+    if ((await bin.inputValue()) !== seed.locationId) await bin.selectOption(seed.locationId)
+  }
+}
+
 async function capturePosSaleSteps(
   browser: import("@playwright/test").Browser,
   base: Base,
-  sale: { itemName: string }
+  sale: { itemName: string; catalog: { warehouseId: string; locationId: string } }
 ) {
   const { account, organization } = base
   const copyFor = copyLocale("pos-sale", "en")
@@ -1106,6 +1145,7 @@ async function capturePosSaleSteps(
   const chargeName = new RegExp(copyFor("ui.charge").split("{")[0]!.trim(), "i")
   const ringUp = async () => {
     await page.goto(`${WEB_URL}/organization/${organization.id}/pos-sales/new`, { waitUntil: "load" })
+    await pickSeedWarehouse(page, sale.catalog)
     const omni = page.getByRole("combobox", { name: copyFor("ui.omniLabel") })
     await omni.fill(sale.itemName)
     await omni.press("ArrowDown")
@@ -1169,7 +1209,7 @@ async function capturePosSaleSteps(
 async function capturePosChargeError(
   browser: import("@playwright/test").Browser,
   base: Base,
-  sale: { itemName: string }
+  sale: { itemName: string; catalog: { warehouseId: string; locationId: string } }
 ) {
   const { account, organization } = base
   for (const locale of ["en", "ar"] as const) {
@@ -1189,6 +1229,7 @@ async function capturePosChargeError(
     )
     const page = await context.newPage()
     await page.goto(`${WEB_URL}/organization/${organization.id}/pos-sales/new`, { waitUntil: "load" })
+    await pickSeedWarehouse(page, sale.catalog)
     const omni = page.getByRole("combobox", { name: copyFor("ui.omniLabel") })
     await omni.fill(sale.itemName)
     await omni.press("ArrowDown")
@@ -1860,6 +1901,14 @@ test("capture the tenant app: module and feature settings", async () => {
   await mkdir(OUT, { recursive: true })
   const base = await arrangeBase()
   const { viewer } = await arrangeViewer(base)
+  // #1708: without a switchable feature the Features screen photographs its empty state for the
+  // owner and a Viewer alike, so no capture can show the row or the disabled treatment. Seeded
+  // for this group's organizations only; other groups keep the organization they had. Both are
+  // needed: the owner screens photograph base.organization, while captureSettingsAsViewer
+  // photographs base.populated — seeding only the first left the Viewer on the empty state
+  // (run 50359591254, inspected 2026-12-19).
+  seedSwitchableFeature(base.organization.id)
+  seedSwitchableFeature(base.populated.id)
   const browser = await chromium.launch()
   await captureScreens(
     browser,
@@ -2799,6 +2848,206 @@ async function capturePerformanceReviewCreateDialog(
   }
 }
 
+/**
+ * #1782: the three forms whose date field is a native `<input type="date">` and
+ * whose validation message used to read "Date must be YYYY-MM-DD" - a format the
+ * control neither shows (the browser draws `mm/dd/yyyy` under en-US) nor lets
+ * the user type (its value is always ISO or empty).
+ *
+ * The message itself cannot be photographed: every one of these date fields is
+ * optional and a native date input only ever yields "" or a valid ISO string,
+ * so no keystroke produces the state that prints it. What the capture can
+ * prove, and does, is the form as the user gets it - the field, its labels, and
+ * no format instruction anywhere in the dialog - in both languages. The
+ * wording is pinned by `form-validation-copy.test.ts` instead.
+ */
+async function captureDateFieldForms(
+  browser: import("@playwright/test").Browser,
+  base: Base
+) {
+  const { account, organization } = base
+  const step = STEP_TIMEOUT_MS
+  // hr_onboarding and hr_training are off by default on a capture org; the
+  // performance seed switches its own dependencies on, these two do not.
+  for (const moduleKey of ["hr_core", "hr_onboarding", "hr_training"]) {
+    await setModule(base.api, account, organization.id, moduleKey, true)
+  }
+  const forms = [
+    {
+      extra: EXTRA_CAPTURES.dateFieldChecklistCreate,
+      path: "hr/checklists",
+      namespace: "onboarding",
+    },
+    {
+      extra: EXTRA_CAPTURES.dateFieldGoalCreate,
+      path: "hr/goals",
+      namespace: "performance",
+    },
+    {
+      extra: EXTRA_CAPTURES.dateFieldCertificationCreate,
+      path: "hr/certifications",
+      namespace: "training",
+    },
+  ] as const
+  for (const form of forms) {
+    for (const locale of LOCALES) {
+      const copyFor = copyLocale(form.namespace, locale)
+      for (const scheme of SCHEMES) {
+        for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
+          const where = `${locale} ${scheme} ${viewportName}`
+          const context = await browser.newContext({
+            viewport,
+            colorScheme: scheme,
+            reducedMotion: "reduce",
+            locale: locale === "ar" ? "ar" : "en-US",
+          })
+          await context.addInitScript(
+            ({ token, lng }) => {
+              localStorage.setItem("accessToken", token)
+              localStorage.setItem("i18nextLng", lng)
+            },
+            { token: account.accessToken, lng: locale }
+          )
+          const page = await context.newPage()
+          console.log(`${where}: ${form.extra.screen}`)
+          await page.goto(
+            `${WEB_URL}/organization/${organization.id}/${form.path}`,
+            { waitUntil: "load" }
+          )
+          await page
+            .getByRole("button", {
+              name: copyFor("actions.create"),
+              exact: true,
+            })
+            .first()
+            .click({ timeout: step })
+          const dialog = page.getByRole("dialog")
+          await expect(dialog).toBeVisible({ timeout: step })
+          // The date field is the subject of the shot: a dialog without one is
+          // the wrong dialog, and failing here beats photographing it.
+          const dateField = dialog.locator('input[type="date"]').first()
+          await expect(dateField).toBeVisible({ timeout: step })
+          // The defect was an instruction the widget cannot honour. A format
+          // token under this form now fails the capture rather than the user.
+          await expect(dialog.getByText(/YYYY-MM-DD/)).toHaveCount(0)
+          await page.waitForTimeout(400)
+          const file = `${locale}-${scheme}-${viewportName}-${form.extra.screen}.png`
+          await page.screenshot({
+            path: resolve(OUT, file),
+            timeout: step,
+            animations: "disabled",
+          })
+          const { size } = await stat(resolve(OUT, file))
+          shots.push({
+            file,
+            screen: form.extra.screen,
+            locale,
+            scheme,
+            viewport: viewportName,
+            bytes: size,
+          })
+          console.log(`captured ${where} ${form.extra.screen} (${size} bytes)`)
+          await context.close()
+        }
+      }
+    }
+  }
+}
+
+/**
+ * #1390: the sales-order detail for an order whose lines were never classified.
+ *
+ * `arrangeBase` creates an organization with no tax configuration and this seed
+ * builds an order in it, so every line is genuinely `TAX_NOT_CONFIGURED` - the
+ * capture is not staged. It asserts the two things the fix is: the tax figure
+ * prints no number rather than a zero, and the sentence under it says which of
+ * the two happened, in the module's own words, in both languages.
+ */
+async function captureSalesOrderTaxStatus(
+  browser: import("@playwright/test").Browser,
+  base: Base
+) {
+  const { account, organization } = base
+  const seed = await seedConfirmedOrder(base.api, account, organization.id)
+  const step = STEP_TIMEOUT_MS
+  const extra = EXTRA_CAPTURES.salesOrderDetailTaxStatus
+  for (const locale of LOCALES) {
+    const copyFor = copyLocale("sales-order", locale)
+    for (const scheme of SCHEMES) {
+      for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
+        const where = `${locale} ${scheme} ${viewportName}`
+        const context = await browser.newContext({
+          viewport,
+          colorScheme: scheme,
+          reducedMotion: "reduce",
+          locale: locale === "ar" ? "ar" : "en-US",
+        })
+        await context.addInitScript(
+          ({ token, lng }) => {
+            localStorage.setItem("accessToken", token)
+            localStorage.setItem("i18nextLng", lng)
+          },
+          { token: account.accessToken, lng: locale }
+        )
+        const page = await context.newPage()
+        console.log(`${where}: ${extra.screen}`)
+        await page.goto(
+          `${WEB_URL}/organization/${organization.id}/sales-orders/${seed.orderId}`,
+          { waitUntil: "load" }
+        )
+        await expect(page.locator("h1")).toBeVisible({ timeout: step })
+        // No figure at all: a zero here is the defect the issue was filed for.
+        await expect(page.getByTestId("order-tax-figure")).toHaveText(
+          "\u2014",
+          { timeout: step }
+        )
+        // And the sentence that says why, in this module's own words.
+        await expect(
+          page.getByText(copyFor("ui.taxNotConfigured"), { exact: true })
+        ).toBeVisible({ timeout: step })
+        await page.waitForTimeout(400)
+        const file = `${locale}-${scheme}-${viewportName}-${extra.screen}.png`
+        await page.screenshot({
+          path: resolve(OUT, file),
+          timeout: step,
+          animations: "disabled",
+        })
+        const { size } = await stat(resolve(OUT, file))
+        shots.push({
+          file,
+          screen: extra.screen,
+          locale,
+          scheme,
+          viewport: viewportName,
+          bytes: size,
+        })
+        console.log(`captured ${where} ${extra.screen} (${size} bytes)`)
+        await context.close()
+      }
+    }
+  }
+}
+
+test("capture the tenant app: sales order tax status", async () => {
+  test.setTimeout(GROUP_TIMEOUT_MS)
+  await mkdir(OUT, { recursive: true })
+  const base = await arrangeBase()
+  const browser = await chromium.launch()
+  await captureSalesOrderTaxStatus(browser, base)
+  await browser.close()
+  await base.api.dispose()
+})
+
+test("capture the tenant app: date field forms", async () => {
+  test.setTimeout(GROUP_TIMEOUT_MS)
+  await mkdir(OUT, { recursive: true })
+  const base = await arrangeBase()
+  const browser = await chromium.launch()
+  await captureDateFieldForms(browser, base)
+  await browser.close()
+  await base.api.dispose()
+})
+
 test("capture the tenant app: performance review create dialog", async () => {
   test.setTimeout(GROUP_TIMEOUT_MS)
   await mkdir(OUT, { recursive: true })
@@ -3055,6 +3304,7 @@ async function captureLeaveBalancesEmployeePicker(
   const seed = await seedDraftLeaveAndExpense(api, account, organization.id)
   const step = STEP_TIMEOUT_MS
   const extra = EXTRA_CAPTURES.leaveBalancesEmployeePicker
+  const accrual = EXTRA_CAPTURES.leaveAccrualRun
   for (const locale of LOCALES) {
     const copyFor = copyLocale("leave", locale)
     for (const scheme of SCHEMES) {
@@ -3094,6 +3344,37 @@ async function captureLeaveBalancesEmployeePicker(
             exact: true,
           })
         ).toBeVisible({ timeout: step })
+        // #1791: run the accrual from the Balances tab and photograph
+        // the result — counts plus why skipped employees were skipped.
+        // A panel that only showed a bare skip count fails here.
+        await expect(
+          page.getByText(copyFor("accrual.title"), { exact: true })
+        ).toBeVisible({ timeout: step })
+        await page
+          .getByRole("button", { name: copyFor("accrual.runLabel") })
+          .click({ timeout: step })
+        await expect(
+          page.getByText(copyFor("accrual.processedLabel"), { exact: true })
+        ).toBeVisible({ timeout: step })
+        await expect(
+          page
+            .getByText(copyFor("accrual.reasonsTitle"), { exact: true })
+            .or(page.getByText(copyFor("accrual.noReasons"), { exact: true }))
+        ).toBeVisible({ timeout: step })
+        const accrualFile = `${locale}-${scheme}-${viewportName}-${accrual.screen}.png`
+        await page.screenshot({ path: resolve(OUT, accrualFile) })
+        const accrualStat = await stat(resolve(OUT, accrualFile))
+        shots.push({
+          file: accrualFile,
+          screen: accrual.screen,
+          locale,
+          scheme,
+          viewport: viewportName,
+          bytes: accrualStat.size,
+        })
+        console.log(
+          `captured ${locale} ${scheme} ${viewportName} ${accrual.screen} (${accrualStat.size} bytes)`
+        )
         await page
           .locator('[id="leave-balance-employee"]')
           .click({ timeout: step })

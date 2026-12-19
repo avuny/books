@@ -11,6 +11,7 @@ import type {
   LeaveRequestDto,
   LeaveTypeDto,
 } from "@avuny/contracts/leave"
+import { formatDateColumn } from "../shared/date-column.js"
 import { halfUnitsFromDaysString } from "./leave.rules.js"
 
 /**
@@ -19,8 +20,9 @@ import { halfUnitsFromDaysString } from "./leave.rules.js"
  * (1 = half a day, 2 = one day), so days convert here with
  * `halfUnitsFromDaysString` (halfUnits = days * 2, exact at 2dp) —
  * never store a float (attendance.mapper.ts precedent). Drizzle
- * `date()` columns are plain YYYY-MM-DD strings, never Date objects:
- * pass them through, never call toISOString() on them. Leave DTOs
+ * `date()` columns come back from the driver as `Date` objects
+ * despite the string row type, so every date field is formatted to
+ * plain YYYY-MM-DD at this boundary (#1351/#1430). Leave DTOs
  * carry employee ids only — never employee PII (H7): the sensitive-
  * field matrix test asserts no national id or birth date leaks
  * through any leave list.
@@ -83,8 +85,8 @@ export function toLeavePolicyDto(row: HrLeavePolicy): LeavePolicyDto {
     branchId: row.branchId,
     contractType: row.contractType,
     entitlementHalfUnits: halfUnitsFromDaysString(row.entitlementDays),
-    effectiveFrom: row.effectiveFrom,
-    effectiveTo: row.effectiveTo,
+    effectiveFrom: formatDateColumn(row.effectiveFrom),
+    effectiveTo: formatDateColumn(row.effectiveTo),
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
     deletedAt: row.deletedAt ? row.deletedAt.toISOString() : null,
@@ -104,8 +106,8 @@ export function toLeaveRequestDto(row: HrLeaveRequest): LeaveRequestDto {
     orgId: row.orgId,
     employeeId: row.employeeId,
     leaveTypeId: row.leaveTypeId,
-    startDate: row.startDate,
-    endDate: row.endDate,
+    startDate: formatDateColumn(row.startDate),
+    endDate: formatDateColumn(row.endDate),
     startHalfDay: row.halfDayStart,
     endHalfDay: row.halfDayEnd,
     daysHalfUnits: halfUnitsFromDaysString(row.daysComputed),
@@ -133,7 +135,7 @@ export function toLeaveLedgerEntryDto(row: HrLeaveLedger): LeaveLedgerEntryDto {
     entryType: row.kind as LeaveLedgerEntryDto["entryType"],
     quantityHalfUnits: halfUnitsFromDaysString(row.days),
     reason: row.reason,
-    effectiveDate: row.effectiveDate,
+    effectiveDate: formatDateColumn(row.effectiveDate),
     period: row.period,
     idempotencyKey: row.idempotencyKey,
     createdAt: row.createdAt.toISOString(),

@@ -266,6 +266,9 @@ describe("syncSystemPlans (real database)", () => {
     // triggers leaves the audit row this test asserts on.
     const [pro] = await db.select().from(plans).where(eq(plans.code, "pro"))
     for (const org of [twoWarehouses, oneWarehouse]) {
+      // Creation now subscribes every organisation on the shipped default (#1736), and one live
+      // subscription per organisation is a database invariant, so this test replaces it.
+      await db.delete(subscriptions).where(eq(subscriptions.orgId, org.id))
       await db
         .insert(subscriptions)
         .values({ orgId: org.id, planId: pro!.id, status: "active" })
@@ -349,6 +352,9 @@ describe("syncSystemPlans (real database)", () => {
           eq(planVersions.status, "published")
         )
       )
+    // Creation now subscribes every organisation on the shipped default (#1736), and one live
+    // subscription per organisation is a database invariant, so this test replaces it.
+    await db.delete(subscriptions).where(eq(subscriptions.orgId, onPro.id))
     await db
       .insert(subscriptions)
       .values({ orgId: onPro.id, planId: pro!.id, status: "active" })
@@ -364,6 +370,9 @@ describe("syncSystemPlans (real database)", () => {
           eq(planVersions.status, "published")
         )
       )
+    // Creation now subscribes every organisation on the shipped default (#1736), and one live
+    // subscription per organisation is a database invariant, so this test replaces it.
+    await db.delete(subscriptions).where(eq(subscriptions.orgId, onPending.id))
     await db.insert(subscriptions).values({
       orgId: onPending.id,
       planId: free!.id,

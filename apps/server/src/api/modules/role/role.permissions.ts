@@ -21,6 +21,12 @@ export type { Cache, PermissionChecker, PermissionResolver, PermissionResolverDe
 const STATEMENTS_TTL_SECONDS = 60
 const statementsKey = (orgUserId: string) => `rbac:statements:${orgUserId}`
 
+/** What the statements cache holds for one member (#735 added the system-role flag). */
+interface CachedMemberStatements {
+  statements: PermissionStatement[]
+  onlySystemRoles: boolean
+}
+
 /**
  * Membership is ALWAYS read fresh (one indexed query), so deactivating a member or an
  * ownership change takes effect immediately. Only the role statements are cached, and the
@@ -40,12 +46,28 @@ export function createPermissionResolver(deps: PermissionResolverDeps) {
       if (member.type !== "managed") return { kind: "none" } // portal users hold no roles
 
       const key = statementsKey(member.id)
-      let statements = await cache.get<PermissionStatement[]>(key)
-      if (!statements) {
-        statements = await repo.listStatementsForMember(member.id)
-        await cache.set(key, statements, ttl)
+      // One cached record per member: the statements and whether every role behind them is a
+      // global system role (#735). Both come from the same assignment rows, so caching them apart
+      // would let the two disagree after a role change.
+      const cached = await cache.get<CachedMemberStatements>(key)
+      let record: CachedMemberStatements
+      if (cached && Array.isArray(cached)) {
+        // A record written by the previous shape (a bare statement array). Its system-role flag
+        // is unknown, and unknown must not open anything, so it is read as "holds a custom role"
+        // until the TTL replaces it.
+        record = { statements: cached, onlySystemRoles: false }
+      } else if (cached) {
+        record = cached
+      } else {
+        record = await repo.listMemberPermissionBundle(member.id)
+        await cache.set(key, record, ttl)
       }
-      return { kind: "member", orgUserId: member.id, statements }
+      return {
+        kind: "member",
+        orgUserId: member.id,
+        statements: record.statements,
+        onlySystemRoles: record.onlySystemRoles,
+      }
     },
 
     /** Call after a member's role assignments change. */

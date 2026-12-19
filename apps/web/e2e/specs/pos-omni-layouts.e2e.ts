@@ -24,6 +24,25 @@ const variants = [
   { name: "ar-dark-mobile", locale: "ar", theme: "dark", viewport: mobile },
 ] as const
 
+// The screen scopes stock to its default warehouse (warehouseList[0]), not the seed
+// warehouse the fixtures stock. Since #1577 a stocked item reads as zero-stock there and
+// is refused, so pick the seed warehouse (and its stockable bin) before adding.
+async function pickSeedWarehouse(page: Page, seed: { warehouseId: string; locationId: string }) {
+  // Select by option value (the ids), not label: the rendered option text is not the seed
+  // name the label lookup assumed, and selectOption({ label }) timed out waiting for it.
+  // The selects render only when there is more than one warehouse/location; with one, the
+  // screen already scopes stock to it, so a missing option is not a failure.
+  const warehouseOption = page.locator(`option[value="${seed.warehouseId}"]`)
+  if (await warehouseOption.waitFor({ state: "attached", timeout: 30_000 }).then(() => true, () => false)) {
+    await page.locator("select").filter({ has: warehouseOption }).first().selectOption(seed.warehouseId)
+  }
+  const binOption = page.locator(`option[value="${seed.locationId}"]`)
+  if (await binOption.waitFor({ state: "attached", timeout: 3_000 }).then(() => true, () => false)) {
+    const bin = page.locator("select").filter({ has: binOption }).first()
+    if ((await bin.inputValue()) !== seed.locationId) await bin.selectOption(seed.locationId)
+  }
+}
+
 async function expectNoSidewaysScroll(page: Page) {
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth
@@ -80,9 +99,15 @@ for (const v of variants) {
         sellingPrice: "10",
         costPrice: "4",
         barcode,
+        // Stock on hand: a tracked item with none is refused at add time since #1577,
+        // before the unit choice this spec photographs.
+        openingStock: {
+          lines: [{ locationId: seed.locationId, quantity: "10", cost: "4" }],
+        },
       })
 
       await page.goto(`/organization/${org.id}/pos-sales/new`)
+      await pickSeedWarehouse(page, seed)
       const omni = page.getByRole("combobox", { name: t("ui.omniLabel") })
       await expect(omni).toBeVisible()
 

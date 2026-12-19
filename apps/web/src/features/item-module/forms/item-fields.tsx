@@ -29,10 +29,16 @@ type ItemFieldsProps = {
   trackingNotice?: ReactNode
   disabled: boolean
   /**
-   * Show the base-unit cost and selling price inputs. Both forms set this to false: they show prices
-   * (base unit and every other unit of the collection) in `UnitPricesFields` instead.
+   * Show the base-unit cost and selling price inputs. The create form sets this in single-unit mode
+   * (#1475), where there is no per-unit prices step; a collection shows its prices in
+   * `UnitPricesFields` instead.
    */
   showPrices?: boolean
+  /**
+   * #1475: the unit is chosen once, at create. The update form passes this so the mode and the unit
+   * show as values, not as controls - a unit change is rejected by the API and needs a migration.
+   */
+  unitsReadOnly?: boolean
 }
 
 /** The fields shared by the create and update forms. UI only. */
@@ -46,9 +52,63 @@ export function ItemFields({
   trackingNotice,
   disabled,
   showPrices = true,
+  unitsReadOnly = false,
 }: ItemFieldsProps) {
-  const { category, unitCollection } = pickers
+  const { category, unitCollection, baseUnit } = pickers
+  const unitMode =
+    useWatch({ control, name: "unitMode" }) ?? ("single" as const)
   const isExpiryTracked = useWatch({ control, name: "isExpiryTracked" })
+
+  // Read-only mode shows the unit the item was created with; the pickers carry its display name.
+  const lockedUnitValue =
+    unitMode === "collection"
+      ? unitCollection?.initialOption?.name
+      : baseUnit?.initialOption?.name
+
+  const unitControls = (
+    <>
+      <SelectField
+        control={control}
+        name="unitMode"
+        copy={{ label: copy.unitMode.label }}
+        options={[
+          { value: "single", label: copy.unitMode.single },
+          { value: "collection", label: copy.unitMode.collection },
+        ]}
+        disabled={disabled}
+      />
+
+      {unitMode === "single" && baseUnit ? (
+        <AsyncComboboxField
+          control={control}
+          name="baseUnitId"
+          copy={copy.baseUnit}
+          comboboxCopy={baseUnit.copy}
+          source={baseUnit.source}
+          initialOption={baseUnit.initialOption}
+          createAction={baseUnit.createAction}
+          editAction={baseUnit.editAction}
+          disabled={disabled}
+          placeholder={copy.baseUnit.placeholder}
+        />
+      ) : null}
+
+      {unitMode === "collection" && unitCollection ? (
+        <AsyncComboboxField
+          control={control}
+          name="unitCollectionId"
+          copy={copy.unitCollection}
+          comboboxCopy={unitCollection.copy}
+          source={unitCollection.source}
+          initialOption={unitCollection.initialOption}
+          createAction={unitCollection.createAction}
+          editAction={unitCollection.editAction}
+          disabled={disabled}
+          placeholder={copy.unitCollection.placeholder}
+        />
+      ) : null}
+    </>
+  )
 
   return (
     <>
@@ -104,20 +164,41 @@ export function ItemFields({
         placeholder={copy.category.placeholder}
       />
 
-      {unitCollection ? (
-        <AsyncComboboxField
-          control={control}
-          name="unitCollectionId"
-          copy={copy.unitCollection}
-          comboboxCopy={unitCollection.copy}
-          source={unitCollection.source}
-          initialOption={unitCollection.initialOption}
-          createAction={unitCollection.createAction}
-          editAction={unitCollection.editAction}
-          disabled={disabled}
-          placeholder={copy.unitCollection.placeholder}
-        />
-      ) : null}
+      <AsyncComboboxField
+        control={control}
+        name="taxClassId"
+        copy={copy.taxClass}
+        comboboxCopy={pickers.taxClass.copy}
+        source={pickers.taxClass.source}
+        initialOption={pickers.taxClass.initialOption}
+        disabled={disabled}
+        placeholder={copy.taxClass.placeholder}
+      />
+
+      {/*
+        #1475: the mode decides which unit control exists, and only that one is rendered -
+        not both with one disabled. Khaled's 3 Dec rule is that an item uses one or the other.
+        Single unit is the default, so a first item on an organization with global conversion
+        rules needs no collection created first.
+      */}
+      {unitsReadOnly ? (
+        <div className="grid gap-1">
+          <span className="text-sm font-medium text-foreground">
+            {copy.unitMode.label}
+          </span>
+          <p className="text-sm text-foreground">{copy.unitMode[unitMode]}</p>
+          {lockedUnitValue ? (
+            <p className="text-sm text-muted-foreground">{lockedUnitValue}</p>
+          ) : null}
+          {copy.unitMode.locked ? (
+            <p className="text-xs text-muted-foreground">
+              {copy.unitMode.locked}
+            </p>
+          ) : null}
+        </div>
+      ) : (
+        unitControls
+      )}
 
       <div className="grid gap-3 sm:grid-cols-2">
         <CheckboxField

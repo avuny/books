@@ -1,4 +1,3 @@
-
 import { z } from "@avuny/zod"
 import {
   CERTIFICATION_NAME_MAX_LENGTH,
@@ -10,73 +9,102 @@ import type {
   UpdateCertificationInput,
 } from "../types.js"
 
-const IsoDateSchema = z
-  .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/, { message: "Date must be YYYY-MM-DD" })
+/**
+ * Already-translated validation messages for the certification form, built by
+ * the container from the `training` namespace (`validation.*`) and passed into
+ * the schema factory (#1176). The schema takes only strings: no `t()`, no
+ * locale branch, and no code naming any locale. The English values are
+ * byte-identical to the literals this form showed before the change; only the
+ * Arabic values are new.
+ */
+export type CertificationFormValidation = {
+  dateFormat: string
+  courseOrName: string
+  expiryBeforeIssue: string
+  employeeRequired: string
+}
 
-/** An empty date input means "no expiry" (or the course-validity default). */
-const OptionalIsoDateSchema = z.union([IsoDateSchema, z.literal(""), z.null()])
+/**
+ * The fields both forms share. An empty date input means "no expiry" (or the
+ * course-validity default).
+ */
+function certificationFields(validation: CertificationFormValidation) {
+  const isoDate = z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, { message: validation.dateFormat })
+  const optionalIsoDate = z.union([isoDate, z.literal(""), z.null()])
+  return {
+    nameEn: z
+      .string()
+      .trim()
+      .max(CERTIFICATION_NAME_MAX_LENGTH)
+      .nullable()
+      .optional(),
+    nameAr: z
+      .string()
+      .trim()
+      .max(CERTIFICATION_NAME_MAX_LENGTH)
+      .nullable()
+      .optional(),
+    certificateNumber: z
+      .string()
+      .trim()
+      .max(CERTIFICATION_NUMBER_MAX_LENGTH)
+      .nullable()
+      .optional(),
+    issuedOn: isoDate,
+    expiresOn: optionalIsoDate,
+  }
+}
 
 /** An empty combobox value means "no course" (name snapshot only). */
-const CourseIdSchema = z
+const courseIdSchema = z
   .union([z.string().uuid(), z.literal(""), z.null()])
   .optional()
 
-const certificationFields = {
-  nameEn: z
-    .string()
-    .trim()
-    .max(CERTIFICATION_NAME_MAX_LENGTH)
-    .nullable()
-    .optional(),
-  nameAr: z
-    .string()
-    .trim()
-    .max(CERTIFICATION_NAME_MAX_LENGTH)
-    .nullable()
-    .optional(),
-  certificateNumber: z
-    .string()
-    .trim()
-    .max(CERTIFICATION_NUMBER_MAX_LENGTH)
-    .nullable()
-    .optional(),
-  issuedOn: IsoDateSchema,
-  expiresOn: OptionalIsoDateSchema,
+export function createCertificationFormSchema(
+  validation: CertificationFormValidation
+) {
+  return z
+    .object({
+      employeeId: z.string().uuid(validation.employeeRequired),
+      courseId: courseIdSchema,
+      ...certificationFields(validation),
+    })
+    .refine(
+      (v) =>
+        Boolean(v.courseId) ||
+        Boolean(v.nameEn?.trim()) ||
+        Boolean(v.nameAr?.trim()),
+      { message: validation.courseOrName }
+    )
+    .refine((v) => !v.expiresOn || v.expiresOn >= v.issuedOn, {
+      message: validation.expiryBeforeIssue,
+    })
 }
 
-export const CertificationFormSchema = z
-  .object({
-    employeeId: z.string().uuid(),
-    courseId: CourseIdSchema,
-    ...certificationFields,
-  })
-  .refine(
-    (v) =>
-      Boolean(v.courseId) ||
-      Boolean(v.nameEn?.trim()) ||
-      Boolean(v.nameAr?.trim()),
-    { message: "Give a course or a certificate name" },
-  )
-  .refine(
-    (v) => !v.expiresOn || v.expiresOn >= v.issuedOn,
-    { message: "Expiry must not precede the issue date" },
-  )
+export type CertificationFormInput = z.input<
+  ReturnType<typeof createCertificationFormSchema>
+>
+export type CertificationFormValues = z.output<
+  ReturnType<typeof createCertificationFormSchema>
+>
 
-export type CertificationFormInput = z.input<typeof CertificationFormSchema>
-export type CertificationFormValues = z.output<typeof CertificationFormSchema>
-
-export const UpdateCertificationFormSchema = z
-  .object(certificationFields)
-  .refine((v) => !v.expiresOn || v.expiresOn >= v.issuedOn, {
-    message: "Expiry must not precede the issue date",
-  })
+export function createUpdateCertificationFormSchema(
+  validation: CertificationFormValidation
+) {
+  return z
+    .object(certificationFields(validation))
+    .refine((v) => !v.expiresOn || v.expiresOn >= v.issuedOn, {
+      message: validation.expiryBeforeIssue,
+    })
+}
 
 export type UpdateCertificationFormInput = z.input<
-  typeof UpdateCertificationFormSchema
+  ReturnType<typeof createUpdateCertificationFormSchema>
 >
 export type UpdateCertificationFormValues = z.output<
-  typeof UpdateCertificationFormSchema
+  ReturnType<typeof createUpdateCertificationFormSchema>
 >
 
 export function getCreateCertificationDefaults(): CertificationFormInput {
@@ -111,7 +139,7 @@ const emptyToNull = (v: string | null | undefined): string | null =>
   v && v.trim() !== "" ? v : null
 
 export function toCreateCertificationInput(
-  values: CertificationFormValues,
+  values: CertificationFormValues
 ): CreateCertificationInput {
   return {
     employeeId: values.employeeId,
@@ -127,7 +155,7 @@ export function toCreateCertificationInput(
 }
 
 export function toUpdateCertificationInput(
-  values: UpdateCertificationFormValues,
+  values: UpdateCertificationFormValues
 ): UpdateCertificationInput {
   return {
     nameEn: emptyToNull(values.nameEn),

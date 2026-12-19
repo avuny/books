@@ -32,6 +32,7 @@ export type ItemFormValidationStrings = {
   expiryRequiresInventory: string
   shelfLifePair: string
   chooseUnitCollection: string
+  chooseBaseUnit: string
   openingStockLocationAndQuantity: string
   openingStockManufactureDate: string
   nameTooShort: string
@@ -94,6 +95,13 @@ function createItemFormShape(validation: ItemFormValidationStrings) {
       error: validation.barcodeTooLong,
     }),
     categoryId: z.string().uuid({ error: validation.chooseCategory }),
+    /** Blank = no class of its own: the category's class then answers (#1654). */
+    taxClassId: optionalId(validation),
+    // Khaled's 3 Dec rule: an item uses a single unit or a unit collection, never both.
+    // The mode decides which control the form renders and which id it requires; the default
+    // is the single unit, so a first item on an organization with global rules needs no
+    // collection created first - which is the complaint this issue was filed for.
+    unitMode: z.enum(["single", "collection"]).default("single"),
     baseUnitId: optionalId(validation),
     unitCollectionId: optionalId(validation),
     canAssembled: z.boolean(),
@@ -198,55 +206,76 @@ const shelfLifePairCheck = (v: {
 
 /** Create: requires unitCollectionId (or legacy baseUnitId). */
 export function createItemFormSchema(validation: ItemFormValidationStrings) {
-  return createItemFormShape(validation)
-    .refine(batchNeedsTracking, {
-      message: validation.batchRequiresInventory,
-      path: ["isBatchTracked"],
-    })
-    .refine(expiryNeedsBatchAndTracking, {
-      message: validation.expiryRequiresInventory,
-      path: ["isExpiryTracked"],
-    })
-    .refine(shelfLifePairCheck, {
-      message: validation.shelfLifePair,
-      path: ["defaultShelfLifeUnit"],
-    })
-    .refine(
-      (v) =>
-        (v.baseUnitId === undefined) !== (v.unitCollectionId === undefined),
-      {
-        // The create dialog has no base-unit control, so a message on `baseUnitId` renders
-        // nowhere and Next looks broken: attach it to the field the user can see (#1121).
-        message: validation.chooseUnitCollection,
-        path: ["unitCollectionId"],
-      }
-    )
-    .refine(
-      (v) => {
-        if (!v.openingStockLines?.length) return true
-        return v.openingStockLines.every((l) => {
-          if (!l.locationId && !l.quantity) return true
-          return Boolean(l.locationId && l.quantity && l.quantity.trim() !== "")
-        })
-      },
-      {
-        message: validation.openingStockLocationAndQuantity,
-        path: ["openingStockLines"],
-      }
-    )
-    .refine(
-      (v) => {
-        if (!v.isExpiryTracked || !v.openingStockLines?.length) return true
-        return v.openingStockLines.every((l) => {
-          if (!l.locationId && !l.quantity) return true
-          return Boolean(l.manufacturedOn && l.manufacturedOn.trim() !== "")
-        })
-      },
-      {
-        message: validation.openingStockManufactureDate,
-        path: ["openingStockLines"],
-      }
-    )
+  return (
+    createItemFormShape(validation)
+      .refine(batchNeedsTracking, {
+        message: validation.batchRequiresInventory,
+        path: ["isBatchTracked"],
+      })
+      .refine(expiryNeedsBatchAndTracking, {
+        message: validation.expiryRequiresInventory,
+        path: ["isExpiryTracked"],
+      })
+      .refine(shelfLifePairCheck, {
+        message: validation.shelfLifePair,
+        path: ["defaultShelfLifeUnit"],
+      })
+      // #1475: the mode decides which control exists, so each message is attached to the control
+      // that is actually on screen. Before this, the dialog had no base-unit control at all and the
+      // message had to sit on `unitCollectionId` (#1121); now both are rendered, one at a time.
+      .refine((v) => v.unitMode !== "single" || v.baseUnitId !== undefined, {
+        message: validation.chooseBaseUnit,
+        path: ["baseUnitId"],
+      })
+      .refine(
+        (v) => v.unitMode !== "collection" || v.unitCollectionId !== undefined,
+        { message: validation.chooseUnitCollection, path: ["unitCollectionId"] }
+      )
+      // And the pair stays exclusive: the form clears the other value when the mode changes, so
+      // this only fires for a caller that sets both by hand - which is exactly when it should.
+      .refine(
+        (v) => v.unitMode !== "single" || v.unitCollectionId === undefined,
+        {
+          message: validation.chooseUnitCollection,
+          path: ["unitMode"],
+        }
+      )
+      .refine(
+        (v) => v.unitMode !== "collection" || v.baseUnitId === undefined,
+        {
+          message: validation.chooseBaseUnit,
+          path: ["unitMode"],
+        }
+      )
+      .refine(
+        (v) => {
+          if (!v.openingStockLines?.length) return true
+          return v.openingStockLines.every((l) => {
+            if (!l.locationId && !l.quantity) return true
+            return Boolean(
+              l.locationId && l.quantity && l.quantity.trim() !== ""
+            )
+          })
+        },
+        {
+          message: validation.openingStockLocationAndQuantity,
+          path: ["openingStockLines"],
+        }
+      )
+      .refine(
+        (v) => {
+          if (!v.isExpiryTracked || !v.openingStockLines?.length) return true
+          return v.openingStockLines.every((l) => {
+            if (!l.locationId && !l.quantity) return true
+            return Boolean(l.manufacturedOn && l.manufacturedOn.trim() !== "")
+          })
+        },
+        {
+          message: validation.openingStockManufactureDate,
+          path: ["openingStockLines"],
+        }
+      )
+  )
 }
 
 /** Update: the base unit may change; the unit collection is not editable here. */
@@ -298,6 +327,8 @@ export function getCreateItemDefaults(
     sku: "",
     barcode: "",
     categoryId: "",
+    taxClassId: "",
+    unitMode: "single",
     baseUnitId: "",
     unitCollectionId: "",
     canAssembled: false,
@@ -326,6 +357,10 @@ export function getUpdateItemDefaults(item: ItemDto): UpdateItemFormInput {
     sku: item.sku ?? "",
     barcode: item.barcode ?? "",
     categoryId: item.categoryId,
+    taxClassId: item.taxClassId ?? "",
+    // #1475: the mode is fixed at create. Carrying it here keeps the form rendering the item's
+    // real unit, instead of falling back to the "single" default of a collection item.
+    unitMode: item.unitMode,
     baseUnitId: item.baseUnit.id,
     unitCollectionId: item.unitCollectionId ?? "",
     canAssembled: item.canAssembled,
@@ -410,6 +445,7 @@ export function toCreateItemInput(
     sku: values.sku || null,
     barcode: values.barcode || null,
     categoryId: values.categoryId,
+    taxClassId: values.taxClassId ?? null,
     ...(values.unitCollectionId
       ? { unitCollectionId: values.unitCollectionId }
       : {}),
