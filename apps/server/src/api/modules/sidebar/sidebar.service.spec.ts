@@ -449,6 +449,98 @@ describe("sidebarService.getForUser, HR group (#949)", () => {
   })
 })
 
+describe("sidebarService.getForUser, read-only HR member (#1392)", () => {
+  const hrRows = [
+    row("hr", "employee"),
+    row("hr", "hrReview"),
+    row("hr", "hrGoal"),
+  ] as SidebarCatalogRow[]
+
+  /** Real resolver + gate: the member holds only read/list on goals and reviews. */
+  function serviceWithStates(
+    states: Partial<Record<ProductModuleKey, ModuleState>>
+  ) {
+    const resolver = createPermissionResolver({
+      repository: {
+        findMembership: vi.fn(async () => ({
+          id: "m-hr",
+          isActive: true,
+          type: "managed",
+        })),
+        listMemberPermissionBundle: vi.fn(async () => ({
+          statements: [
+            { effect: "allow", resource: "hr_goal", action: "read", resourceId: "*" },
+            { effect: "allow", resource: "hr_goal", action: "list", resourceId: "*" },
+            { effect: "allow", resource: "hr_review", action: "read", resourceId: "*" },
+            { effect: "allow", resource: "hr_review", action: "list", resourceId: "*" },
+          ],
+          onlySystemRoles: false,
+        })),
+        listAssignedOrgUserIds: vi.fn(async () => []),
+      } as never,
+    })
+    const checker: PermissionChecker = { check: vi.fn(async () => false) }
+    return createSidebarService({
+      repository: { listActiveCatalog: vi.fn(async () => hrRows) },
+      gate: createPermissionCheckerGate(checker, resolver),
+      modules: { getModuleStates: vi.fn(async () => states) },
+    })
+  }
+
+  it("shows Goals and Reviews under HR when hr_performance is enabled", async () => {
+    const data = unwrap(
+      await serviceWithStates({
+        hr_core: "enabled",
+        hr_performance: "enabled",
+      }).getForUser(input)
+    )
+    expect(data.map((h) => h.name)).toEqual(["hr"])
+    expect(data.flatMap((h) => h.options.map((o) => o.name))).toEqual([
+      "hrReview",
+      "hrGoal",
+    ])
+  })
+
+  it("still shows Goals and Reviews when the snapshot has no hr_performance state", async () => {
+    const data = unwrap(
+      await serviceWithStates({ hr_core: "enabled" }).getForUser(input)
+    )
+    expect(data.map((h) => h.name)).toEqual(["hr"])
+    expect(data.flatMap((h) => h.options.map((o) => o.name))).toEqual([
+      "hrReview",
+      "hrGoal",
+    ])
+  })
+
+  it("shows Goals and Reviews marked locked when hr_performance is blocked by its dependency", async () => {
+    const data = unwrap(
+      await serviceWithStates({
+        hr_core: "locked",
+        hr_performance: "blocked_by_dependency",
+      }).getForUser(input)
+    )
+    expect(data.map((h) => h.name)).toEqual(["hr"])
+    const options = data.flatMap((h) => h.options)
+    expect(options.map((o) => o.name)).toEqual(["hrReview", "hrGoal"])
+    expect(options.every((o) => o.locked?.module === "hr_performance")).toBe(
+      true
+    )
+  })
+
+  it.each(["off", "winding_down"] as const)(
+    "hides Goals and Reviews when hr_performance is %s",
+    async (state) => {
+      const data = unwrap(
+        await serviceWithStates({
+          hr_core: "enabled",
+          hr_performance: state,
+        }).getForUser(input)
+      )
+      expect(data).toEqual([])
+    }
+  )
+})
+
 describe("one permission resolution per sidebar request (#1442)", () => {
   type Membership = { id: string; isActive: boolean; type: string } | null
 
