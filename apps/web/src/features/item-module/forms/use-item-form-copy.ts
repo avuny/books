@@ -25,6 +25,7 @@ export function useItemFormCopy(mode: "create" | "update"): ItemFormCopy {
         expiryRequiresInventory: t("validation.expiryRequiresInventory"),
         shelfLifePair: t("validation.shelfLifePair"),
         chooseUnitCollection: t("validation.chooseUnitCollection"),
+        chooseBaseUnit: t("validation.chooseBaseUnit"),
         openingStockLocationAndQuantity: t(
           "validation.openingStockLocationAndQuantity"
         ),
@@ -73,6 +74,11 @@ export function useItemFormCopy(mode: "create" | "update"): ItemFormCopy {
         label: t("fields.baseUnit.label"),
         placeholder: t("fields.baseUnit.placeholder"),
         description: t("fields.baseUnit.description"),
+      },
+      unitMode: {
+        label: t("fields.unitMode.label"),
+        single: t("fields.unitMode.single"),
+        collection: t("fields.unitMode.collection"),
       },
       unitCollection: {
         label: t("fields.unitCollection.label"),
