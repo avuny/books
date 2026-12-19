@@ -307,7 +307,7 @@ export function createOrganizationUserService(
         // there fails the foreign-key check, so resolve their membership in THIS organization
         // first. The permission check above already proved they have one.
         const actorMembership = await repo.findByOrgAndUser(orgId, actorId, tx)
-        if (!actorMembership)
+        if (!actorMembership || !actorMembership.isActive)
           return failure(
             Err.ORGANIZATION_USER_FORBIDDEN,
             "You are not allowed to perform this action"

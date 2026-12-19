@@ -1,4 +1,4 @@
-import { and, asc, eq, ilike, or, sql, type SQL } from "drizzle-orm"
+import { and, asc, eq, ilike, isNull, or, sql, type SQL } from "drizzle-orm"
 import {
   POS_PIN_LOCKOUT_MINUTES,
   POS_PIN_MAX_FAILED_ATTEMPTS,
@@ -123,6 +123,15 @@ export function createOrganizationUserRepository({ db }: { db: DB }) {
       return row ?? null
     },
 
+    /**
+     * The LIVE membership of one user in one organization, or null.
+     *
+     * `removed_at is null` is not decoration: the unique indexes on (org, user) and
+     * (org, username) are partial on it (#1629), so a person who was removed and rejoined has a
+     * historical row and a live one. Without the filter this could return the historical row —
+     * `removed_by` attribution, ownership transfer and membership touches would all act on a
+     * membership that no longer exists.
+     */
     async findByOrgAndUser(
       orgId: string,
       userId: string,
@@ -134,7 +143,8 @@ export function createOrganizationUserRepository({ db }: { db: DB }) {
         .where(
           and(
             eq(organizationUsers.orgId, orgId),
-            eq(organizationUsers.userId, userId)
+            eq(organizationUsers.userId, userId),
+            isNull(organizationUsers.removedAt)
           )
         )
         .limit(1)

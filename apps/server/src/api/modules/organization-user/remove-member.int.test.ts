@@ -139,6 +139,44 @@ describe("remove a member from an organization (integration)", () => {
     expect(audit.filter((a) => a.action === ORG_USER_AUDIT_EVENTS.REMOVED)).toHaveLength(1)
   })
 
+  it("attributes a rejoined actor's removal to their CURRENT membership, not the historical one", async () => {
+    const { owner, org } = await createUserWithOrganization(t.app)
+    const rejoin = await memberWithPermissions(org.id, ["read:organization-user"])
+    const victim = await memberWithPermissions(org.id, ["read:organization-user"])
+
+    // Remove the actor's first membership, then bring them back as a second live row: the
+    // partial unique indexes allow exactly this, and it is what makes "which row" a real question.
+    expectOk(await owner.api.delete(`${base(org.id)}/${rejoin.membershipId}`), 200)
+    const [again] = await db
+      .insert(organizationUsers)
+      .values({ orgId: org.id, userId: rejoin.user.id, type: "managed", username: `r${uniqueId()}` })
+      .returning()
+    const [role] = await db.insert(roles).values({ orgId: org.id, name: `Test ${uniqueId()}` }).returning()
+    await db.insert(rolePermissions).values(
+      [{ roleId: role!.id, effect: "allow" as const, ...parsePermissionKey("remove:organization-user") }] as never
+    )
+    await db
+      .insert(organizationUserRoles)
+      .values({ orgId: org.id, orgUserId: again!.id, roleId: role!.id })
+
+    expectOk(await rejoin.user.api.delete(`${base(org.id)}/${victim.membershipId}`), 200)
+
+    const [victimRow] = await db
+      .select()
+      .from(organizationUsers)
+      .where(eq(organizationUsers.id, victim.membershipId))
+    expect(victimRow!.removedBy).toBe(again!.id)
+
+    // The historical row is untouched: still removed, still attributed to whoever removed it.
+    const [historical] = await db
+      .select()
+      .from(organizationUsers)
+      .where(eq(organizationUsers.id, rejoin.membershipId))
+    expect(historical!.removedAt).not.toBeNull()
+    expect(historical!.removedBy).not.toBe(again!.id)
+    expect(historical!.removedBy).not.toBeNull()
+  })
+
   it("lets the same person be added back with the same username after removal", async () => {
     const { owner, org } = await createUserWithOrganization(t.app)
     const target = await memberWithPermissions(org.id, ["read:organization-user"])
