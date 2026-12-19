@@ -43,6 +43,19 @@ function setup(opts: { quota?: any; allowed?: boolean; bills?: PayableBill[]; lo
         return [...payments.values()].map((p) => p.row).find((r) => r.idempotencyKey === key) ?? null
       }
     })(),
+    // #1713: mirrors the SQL - same supplier, same per-bill amounts, created inside the window,
+    // reversed payments excluded.
+    findDuplicate: async (_o: string, query: { partyId: string; allocations: readonly any[]; since: Date }) => {
+      const wanted = new Map(query.allocations.map((a) => [a.vendorBillId, Number(a.amountMinor)]))
+      for (const payment of [...payments.values()]) {
+        if (payment.row.partyId !== query.partyId) continue
+        if (payment.row.status === "REVERSED") continue
+        if (new Date(payment.row.createdAt).getTime() < query.since.getTime()) continue
+        if (payment.allocations.length !== wanted.size) continue
+        if (payment.allocations.every((a: any) => wanted.get(a.vendorBillId) === a.allocatedAmount)) return payment
+      }
+      return null
+    },
     loadPayableBills: async (_o: string, ids: string[]) => bills.filter((b) => ids.includes(b.bill.id)),
   } as unknown as VendorPaymentRepository
   if (opts.preSeed) payments.set(opts.preSeed.row.id, opts.preSeed)
@@ -171,11 +184,43 @@ describe("vendor payment service", () => {
     expect(!second.success && second.error).toBe("VENDOR_PAYMENT_IDEMPOTENCY_CONFLICT")
   })
 
-  it("still creates a second payment for a genuinely new request", async () => {
-    const { service } = setup()
+  // #1713: closing and reopening the dialog mints a new idempotency key, so the key cannot see a
+  // repeat. The same supplier and the same per-bill amounts inside the window is the same payment.
+  it("absorbs a repeat recorded from a reopened dialog inside the window", async () => {
+    const { service, payments } = setup()
     const a = await service.create(ACTOR, ORG, { ...input([{ vendorBillId: BILL1, amountMinor: "10000" }]), idempotencyKey: "form-open-3" })
     const b = await service.create(ACTOR, ORG, { ...input([{ vendorBillId: BILL1, amountMinor: "10000" }]), idempotencyKey: "form-open-4" })
-    expect(a.success && b.success && a.data.id !== b.data.id).toBe(true)
+    expect(a.success && b.success && b.data.id).toBe(a.success ? a.data.id : "")
+    expect(payments.size).toBe(1)
+  })
+
+  it("absorbs the repeat even when the first payment fully paid the bills", async () => {
+    const { service, bills, payments } = setup()
+    const a = await service.create(ACTOR, ORG, { ...input([{ vendorBillId: BILL1, amountMinor: "57000" }]), idempotencyKey: "form-open-5" })
+    if (!a.success) throw new Error("setup")
+    bills[0]!.paidAmount = 57000
+    // Without the absorb this is VENDOR_PAYMENT_EXCEEDS_OUTSTANDING, which is what a user saw and then
+    // worked around by re-entering the payment.
+    const b = await service.create(ACTOR, ORG, { ...input([{ vendorBillId: BILL1, amountMinor: "57000" }]), idempotencyKey: "form-open-6" })
+    expect(b.success && b.data.id).toBe(a.data.id)
+    expect(payments.size).toBe(1)
+  })
+
+  it("creates a second payment for the same amounts once the window has passed", async () => {
+    const { service, payments } = setup()
+    const a = await service.create(ACTOR, ORG, { ...input([{ vendorBillId: BILL1, amountMinor: "10000" }]), idempotencyKey: "form-open-7" })
+    if (!a.success) throw new Error("setup")
+    payments.get(a.data.id).row.createdAt = new Date(Date.now() - 6 * 60 * 1000)
+    const b = await service.create(ACTOR, ORG, { ...input([{ vendorBillId: BILL1, amountMinor: "10000" }]), idempotencyKey: "form-open-8" })
+    expect(b.success && a.data.id !== b.data.id).toBe(true)
+  })
+
+  it("does not absorb the same supplier with different per-bill amounts", async () => {
+    const { service, payments } = setup()
+    const a = await service.create(ACTOR, ORG, { ...input([{ vendorBillId: BILL1, amountMinor: "10000" }]), idempotencyKey: "form-open-9" })
+    const b = await service.create(ACTOR, ORG, { ...input([{ vendorBillId: BILL1, amountMinor: "20000" }]), idempotencyKey: "form-open-10" })
+    expect(b.success && a.success && a.data.id !== b.data.id).toBe(true)
+    expect(payments.size).toBe(2)
   })
 
   it("refuses the same key when the amount matches but the bill does not", async () => {
