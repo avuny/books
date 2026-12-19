@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| Status | Accepted |
+| Status | Reported - provisional until a decision record exists (see Record) |
 | Date | 2026-12-18 |
-| Owner | Khaled |
+| Owner statement | **Reported**, 18 December 2026 - not a primary record; the repository holds no message of his own for that sequence |
 | Related | [Business Applications ADR](./ADR-2026-12-05-business-applications.md); Business Applications SPEC 2.1; #1088, #1089, #1229, #1269, #1785 |
 | Use cases | [App types, business applications and modes](../architecture/APP-TYPES-USE-CASES.md) - the model and the boundaries, including what each layer must never do |
 
@@ -21,9 +21,12 @@ General Business application itself exists there and is complete - 5 modes, 15 s
 - assigned to nobody. A new organisation therefore opened with no modes and no mode switcher: the
 shell was there and there was nothing to switch between.
 
-## Decision
+## Decision as reported
 
-A new organisation starts on **General Business**, by default, with nothing configured.
+A new organisation starts on **General Business**, by default, with nothing configured. This is the
+behaviour #1785 directs; the owner sequence behind it is reported, not a settled decision record
+(see Record), and anything new that would rest on that account alone is provisional until a decision
+record exists.
 
 1. `DEFAULT_NEW_ORG_DEFAULTS` names the application, not a mode: `defaultApplicationKey` is
    `general-business` (the application's stable key, `BA_GENERAL_BUSINESS_KEY`). The application is
@@ -49,14 +52,14 @@ A new organisation starts on **General Business**, by default, with nothing conf
 - The platform admin screen does not expose `defaultApplicationKey` yet. The shipped default is what
   a fresh environment gets; a saved mode overrides it; an opt-out is expressible in the API today
   and is a screen change later.
-- Existing organisations are unchanged by this decision. Bringing them onto General Business is the
+- Existing organisations are unchanged by this change. Bringing them onto General Business is the
   dry-run-first backfill recorded as BA-OPEN-4 in
   [DECISIONS-OPEN.md](../modules/business-applications/DECISIONS-OPEN.md), and it still needs the
   platform admin API deployed and an explicit production go.
 
 ## The model this sits in
 
-The owner's structure, as he settled it on 18 December 2026: an **app type** is the category (ERP,
+The owner's structure, as reported on 18 December 2026: an **app type** is the category (ERP,
 GYM, Dental); a **business application** sits inside a type, holds modes, sections and widgets, and
 is the versioned, assignable thing an organisation is given; a **mode** lists the modules it surfaces
 and never grants them. So the schema is type -> applications -> modes.
@@ -67,15 +70,17 @@ modules and the application only decides what appears.
 
 ## Record
 
-Decided by the owner on 18 December 2026. The sequence is recorded because the argument is part of
-the decision:
+The 18 December 2026 sequence is **reported, not a primary record**: the repository holds no message
+of the owner's own for it, so read this as reported rather than as a settled owner decision - the
+same framing as the canonical page and the use-cases page merged in #1801. Anything new that would
+rest on this account alone is provisional until a decision record exists. The sequence is recorded
+because the argument is part of the account:
 
-1. **20:56 EET** - he confirmed General Business as the default for a new organisation.
+1. **20:56 EET** - reported to have confirmed General Business as the default for a new organisation.
 2. **20:58 EET** - asked how app types and business applications relate, he was given the two-layer
    answer: a type holds applications, an application holds modes.
-3. **21:12 EET** - he objected that the middle layer is redundant, and the lane was frozen while the
-   model was briefly rewritten as type -> modes -> modules.
-4. **21:13 EET** - he confirmed the two-layer model stands. The middle layer stays, and this record
-   is the one that governs the build.
+3. **21:12 EET** - reported to have objected that the middle layer is redundant, and the lane was
+   frozen while the model was briefly rewritten as type -> modes -> modules.
+4. **21:13 EET** - reported to have confirmed the two-layer model stands. The middle layer stays.
 
 The wording here is the implementation record; the owner posts his own decisions through avuny.
