@@ -48,6 +48,18 @@ export const SCREENS: CaptureScreen[] = [
     path: ({ orgId }) => `/organization/${orgId}/workspace`,
     ready: "h1",
   },
+  // #1866: a path under the organization that no route declares belongs to no app mode, and the
+  // catch-all route says so inside the shell instead of dropping to a bare router not-found. The
+  // trailing `$` is the splat segment itself, so this entry names the added route
+  // `/organization/$orgId/$` for the capture-coverage guard; any undeclared segment renders the
+  // same page. Shot in every combination, so the belongs-to-nothing state is on record in en and
+  // ar at desktop and phone widths, beside the outside-app-modes shell state the workspace
+  // capture above already photographs.
+  {
+    slug: "route-no-mode",
+    path: ({ orgId }) => `/organization/${orgId}/$`,
+    ready: "h1",
+  },
   // The sales invoices list is where a user picks between creating an invoice and ringing up a
   // quick sale, so a change to which header action does what has to be visible here (#952).
   {
@@ -245,7 +257,12 @@ export const ONE_COMBO: Combo[] = [
  * combination covers the class; the matrix does not double.
  */
 export const LOCALE_PROBE_COMBOS: Combo[] = [
-  { locale: "ar", scheme: "light", viewport: "desktop", browserLocale: "en-US" },
+  {
+    locale: "ar",
+    scheme: "light",
+    viewport: "desktop",
+    browserLocale: "en-US",
+  },
 ]
 
 /**
@@ -264,7 +281,7 @@ export const LOCALE_PROBE_COMBOS: Combo[] = [
  * `SCREENS` appears exactly once here, and the coverage test fails when that stops being true.
  */
 export const GROUP_SCREENS = {
-  shell: ["dashboard", "items", "workspace", "sales-invoices"],
+  shell: ["dashboard", "items", "workspace", "route-no-mode", "sales-invoices"],
   settings: ["modules", "features", "application"],
   masterData: [
     "units",
