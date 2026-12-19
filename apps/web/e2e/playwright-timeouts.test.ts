@@ -1,5 +1,6 @@
-import { readFileSync } from "node:fs"
-import { dirname, resolve } from "node:path"
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { dirname, join, relative, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 
 import { describe, expect, it } from "vitest"
@@ -31,6 +32,38 @@ const CONFIGS = [
   "apps/platform-web/playwright.captures.config.ts",
   "apps/platform-web/playwright.journey.config.ts",
 ] as const
+
+/** Directories that never hold a config we ship: vendored code, build output, reports, VCS. */
+const SKIP_DIRS = new Set([
+  ".git",
+  ".next",
+  ".turbo",
+  "build",
+  "coverage",
+  "dist",
+  "node_modules",
+  "playwright-report",
+  "test-results",
+])
+
+/** Every `playwright*.config.ts` under `root`, as root-relative POSIX paths, in a stable order. */
+function findPlaywrightConfigs(root: string): string[] {
+  const found: string[] = []
+  const walk = (dir: string): void => {
+    const entries = readdirSync(dir, { withFileTypes: true }).sort((a, b) =>
+      a.name < b.name ? -1 : a.name > b.name ? 1 : 0
+    )
+    for (const entry of entries) {
+      if (entry.isDirectory()) {
+        if (!SKIP_DIRS.has(entry.name)) walk(join(dir, entry.name))
+      } else if (/^playwright.*\.config\.ts$/.test(entry.name)) {
+        found.push(relative(root, join(dir, entry.name)).split("\\").join("/"))
+      }
+    }
+  }
+  walk(root)
+  return found
+}
 
 /** A config's `use` block, or the whole file when `use` is written inline on one line. */
 function useBlock(source: string): string {
@@ -64,15 +97,29 @@ describe("every Playwright config bounds its actions and navigations (#1813)", (
     })
   }
 
-  it("still lists every Playwright config in the repo", () => {
-    // A config added later is not in CONFIGS, so this test would pass without checking it. The list
-    // above is the guard; this assertion is the reminder to extend it.
-    const found = [
-      "apps/web/playwright.config.ts",
-      "apps/web/playwright.captures.config.ts",
-      "apps/platform-web/playwright.captures.config.ts",
-      "apps/platform-web/playwright.journey.config.ts",
-    ]
-    expect(CONFIGS.slice().sort()).toEqual(found.slice().sort())
+  it("walks the repo and finds every Playwright config it checks", () => {
+    // The walk is the guard: a `playwright*.config.ts` added anywhere later is found here and fails
+    // until it is either bounded or explicitly excluded, so the list above cannot quietly go stale.
+    const found = findPlaywrightConfigs(repoRoot).sort()
+    expect(found).toEqual([...CONFIGS].sort())
+  })
+
+  it("finds a config that is added later, so the walk cannot pass on a stale list", () => {
+    // Proves the walk in the direction that matters, on a scratch tree rather than the repo.
+    const scratch = mkdtempSync(join(tmpdir(), "playwright-configs-"))
+    try {
+      mkdirSync(join(scratch, "apps", "web"), { recursive: true })
+      mkdirSync(join(scratch, "node_modules", "ignored"), { recursive: true })
+      writeFileSync(join(scratch, "apps", "web", "playwright.config.ts"), "")
+      writeFileSync(join(scratch, "node_modules", "ignored", "playwright.vendored.config.ts"), "")
+      expect(findPlaywrightConfigs(scratch)).toEqual(["apps/web/playwright.config.ts"])
+      writeFileSync(join(scratch, "apps", "web", "playwright.new.config.ts"), "")
+      expect(findPlaywrightConfigs(scratch).sort()).toEqual([
+        "apps/web/playwright.config.ts",
+        "apps/web/playwright.new.config.ts",
+      ])
+    } finally {
+      rmSync(scratch, { recursive: true, force: true })
+    }
   })
 })
