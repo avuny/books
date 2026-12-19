@@ -362,3 +362,26 @@ export const TaxCalculateResponseSchema = z.object({
   ),
 })
 export type TaxCalculateResponse = z.infer<typeof TaxCalculateResponseSchema>
+
+/**
+ * Whether this organization's tax configuration can resolve anything for a direction (#1816). The state and
+ * the causes are computed on the server from the rows the classifier reads; the words live in the locale
+ * files under `coverage`, so the screen never assembles a sentence of its own.
+ */
+export const TaxRuleCoverageSchema = z.object({
+  direction: TaxDirectionSchema,
+  state: z.enum(["NOT_CONFIGURED", "NO_RULE", "UNREACHABLE", "OK"]),
+  ruleCount: z.number().int().nonnegative(),
+  causes: z.array(
+    z.object({
+      cause: z.enum([
+        "NO_RULE_FOR_DIRECTION",
+        "UNREACHABLE_ITEM_CLASS",
+        "UNREACHABLE_PARTY_CLASS",
+        "NO_EFFECTIVE_RATE",
+      ]),
+      rules: z.number().int().nonnegative(),
+    })
+  ),
+})
+export type TaxRuleCoverageDto = z.infer<typeof TaxRuleCoverageSchema>
