@@ -68,7 +68,7 @@ export function createUpdateFinalSettlementLineFormSchema(
     label: z
       .string()
       .trim()
-      .min(FINAL_SETTLEMENT_LABEL_MIN_LENGTH)
+      .min(FINAL_SETTLEMENT_LABEL_MIN_LENGTH, validation.labelRequired)
       .max(FINAL_SETTLEMENT_LABEL_MAX_LENGTH)
       .optional(),
     amountMinor: MinorUnitsSchema.optional(),
