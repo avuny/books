@@ -6,6 +6,7 @@ import { getAccountingService } from "../accounting/index.js"
 import { activityLogService } from "../activity-log/index.js"
 import { getBatchService } from "../batch/index.js"
 import { getItemCategoryRepository } from "../item-category/deps.js"
+import { getTaxRepository } from "../tax/deps.js"
 import { getInventoryCostingService } from "../inventory-costing/index.js"
 import { permissionChecker } from "../role/index.js"
 import { getStockMovementService } from "../stock-movement/index.js"
@@ -32,6 +33,7 @@ export function getItemService(): ItemService {
       repository: getItemRepository(),
       unitRepository: getUnitCollectionRepository(),
       categoryRepository: getItemCategoryRepository(),
+      taxClassRepository: getTaxRepository(),
       stockHistory: {
         async hasMovements(orgId: string, itemId: string): Promise<boolean> {
           const [found] = await db

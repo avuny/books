@@ -94,7 +94,7 @@ for (const v of variants) {
       await expect(dialog).toBeVisible(BOOT)
 
       // Category is required and none exists: the picker offers to create one inline.
-      await dialog.getByPlaceholder(t("fields.category.placeholder")).click()
+      await dialog.getByPlaceholder(t("fields.category.placeholder"), { exact: true }).click()
       await expect(
         page.getByRole("button", { name: t("form.category.createNew") })
       ).toBeVisible(BOOT)

@@ -162,7 +162,8 @@
       "record_outcome": "تسجيل النتيجة",
       "return": "إرجاع",
       "review": "مراجعة",
-      "withdraw_consent": "سحب الموافقة"
+      "withdraw_consent": "سحب الموافقة",
+      "remove": "إزالة من المنظمة"
     },
     "effects": {
       "allow": "السماح",

@@ -1781,8 +1781,12 @@ test("capture the tenant app: module and feature settings", async () => {
   const { viewer } = await arrangeViewer(base)
   // #1708: without a switchable feature the Features screen photographs its empty state for the
   // owner and a Viewer alike, so no capture can show the row or the disabled treatment. Seeded
-  // for this group's organization only; other groups keep the organization they had.
+  // for this group's organizations only; other groups keep the organization they had. Both are
+  // needed: the owner screens photograph base.organization, while captureSettingsAsViewer
+  // photographs base.populated — seeding only the first left the Viewer on the empty state
+  // (run 50359591254, inspected 2026-12-19).
   seedSwitchableFeature(base.organization.id)
+  seedSwitchableFeature(base.populated.id)
   const browser = await chromium.launch()
   await captureScreens(
     browser,
@@ -3177,6 +3181,7 @@ async function captureLeaveBalancesEmployeePicker(
   const seed = await seedDraftLeaveAndExpense(api, account, organization.id)
   const step = STEP_TIMEOUT_MS
   const extra = EXTRA_CAPTURES.leaveBalancesEmployeePicker
+  const accrual = EXTRA_CAPTURES.leaveAccrualRun
   for (const locale of LOCALES) {
     const copyFor = copyLocale("leave", locale)
     for (const scheme of SCHEMES) {
@@ -3216,6 +3221,37 @@ async function captureLeaveBalancesEmployeePicker(
             exact: true,
           })
         ).toBeVisible({ timeout: step })
+        // #1791: run the accrual from the Balances tab and photograph
+        // the result — counts plus why skipped employees were skipped.
+        // A panel that only showed a bare skip count fails here.
+        await expect(
+          page.getByText(copyFor("accrual.title"), { exact: true })
+        ).toBeVisible({ timeout: step })
+        await page
+          .getByRole("button", { name: copyFor("accrual.runLabel") })
+          .click({ timeout: step })
+        await expect(
+          page.getByText(copyFor("accrual.processedLabel"), { exact: true })
+        ).toBeVisible({ timeout: step })
+        await expect(
+          page
+            .getByText(copyFor("accrual.reasonsTitle"), { exact: true })
+            .or(page.getByText(copyFor("accrual.noReasons"), { exact: true }))
+        ).toBeVisible({ timeout: step })
+        const accrualFile = `${locale}-${scheme}-${viewportName}-${accrual.screen}.png`
+        await page.screenshot({ path: resolve(OUT, accrualFile) })
+        const accrualStat = await stat(resolve(OUT, accrualFile))
+        shots.push({
+          file: accrualFile,
+          screen: accrual.screen,
+          locale,
+          scheme,
+          viewport: viewportName,
+          bytes: accrualStat.size,
+        })
+        console.log(
+          `captured ${locale} ${scheme} ${viewportName} ${accrual.screen} (${accrualStat.size} bytes)`
+        )
         await page
           .locator('[id="leave-balance-employee"]')
           .click({ timeout: step })

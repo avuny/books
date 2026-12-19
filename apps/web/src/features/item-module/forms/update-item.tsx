@@ -17,6 +17,8 @@ import {
   useValuationOptions,
 } from "./use-item-form-copy"
 import { useItemPickers } from "./use-item-pickers"
+import { useTaxClasses } from "../../tax-module/tax-api"
+import { formatTaxClassOption } from "../../tax-module/use-tax-class-options"
 
 type UpdateItemProps = {
   orgId: string
@@ -40,8 +42,13 @@ export function UpdateItem({ orgId, itemId, onSuccess }: UpdateItemProps) {
   const valuationOptions = useValuationOptions()
   const shelfLifeUnitOptions = useShelfLifeUnitOptions()
   // The current category and unit collection show their names before the lists are opened.
+  const { classes: taxClasses } = useTaxClasses(orgId)
+  const currentTaxClass = item?.taxClassId
+    ? taxClasses.find((taxClass) => taxClass.id === item.taxClassId)
+    : undefined
   const { pickers, dialogs } = useItemPickers(orgId, {
     category: item ? { id: item.categoryId, name: item.categoryName } : null,
+    taxClass: currentTaxClass ? formatTaxClassOption(currentTaxClass) : null,
     unitCollection: collection
       ? { id: collection.id, name: collection.name }
       : item?.unitCollectionId

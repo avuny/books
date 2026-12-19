@@ -19,6 +19,8 @@ export type ItemFormCopy = {
   sku: FieldCopy
   barcode: FieldCopy
   category: FieldCopy
+  /** The tax class picker (#1654). */
+  taxClass: FieldCopy
   baseUnit: FieldCopy
   unitCollection: FieldCopy
   /** Shown when both a base unit and a collection are picked. */
@@ -100,6 +102,8 @@ export type ItemCombobox = {
 
 export type ItemPickers = {
   category: ItemCombobox
+  /** Async combobox pieces for the tax-class picker (#1654). No create/edit action. */
+  taxClass: ItemTaxClassPicker
   unitCollection: ItemCombobox
   baseUnit?: ItemCombobox
   openingStockLocation: ItemCombobox
@@ -116,4 +120,11 @@ export type CollectionUnitOption = {
   /** Base units that one of this unit equals ("1" for the base unit). */
   factor: string
   isBase: boolean
+}
+
+/** The tax-class combobox: read-only list of the organization's classes (#1654). */
+export type ItemTaxClassPicker = {
+  copy: AsyncComboboxCopy
+  source: AsyncOptionsSource
+  initialOption?: { id: string; name: string } | null
 }

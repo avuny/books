@@ -95,6 +95,8 @@ export type ItemPatch = {
   sku?: string | null
   barcode?: string | null
   categoryId?: string
+  /** #1654: the tax class this item's lines resolve through. null clears it. */
+  taxClassId?: string | null
   baseUnitId?: string
   unitCollectionId?: string
   /** Only the unit migration writes this: update never changes the mode. */

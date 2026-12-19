@@ -14,6 +14,7 @@ import {
 } from "drizzle-orm/pg-core"
 import { pk, timestamps, timestamptz } from "../_helpers.js"
 import { appCatalogSnapshots } from "../business-applications/catalog.js"
+import { appTypes } from "./app-types.js"
 import { organizations } from "../organization/organizations.js"
 import { platformAdmins } from "./admins.js"
 import type {
@@ -53,11 +54,21 @@ export const businessApplications = pgTable(
     createdBy: uuid("created_by").references(() => platformAdmins.id, {
       onDelete: "set null",
     }),
+    /**
+     * The app type this application belongs to (#1772). Nullable because the type is
+     * added above an entity that already has rows: null means "not classified yet",
+     * never "belongs to no type". The type grants nothing; it constrains which
+     * applications an organisation of that type may be given.
+     */
+    appTypeId: uuid("app_type_id").references(() => appTypes.id, {
+      onDelete: "restrict",
+    }),
     ...timestamps(),
   },
   (t) => [
     unique("ux_business_applications_key").on(t.key),
     index("business_applications_status_idx").on(t.status),
+    index("business_applications_app_type_idx").on(t.appTypeId),
   ]
 )
 export type BusinessApplication = typeof businessApplications.$inferSelect

@@ -3,6 +3,7 @@ import { eq, sql } from "drizzle-orm"
 import {
   accountMappings,
   accounts,
+  appTypes,
   businessApplicationModes,
   businessApplicationVersionModes,
   businessApplicationVersions,
@@ -10,6 +11,7 @@ import {
   assignFirstOrganizationApplication,
   organizationBusinessApplications,
   organizationEntitlements,
+  organizations,
   plans,
   platformSettings,
   publishedApplicationForMode,
@@ -97,7 +99,7 @@ describe("organization creation consumes the new-organization defaults (integrat
    * for a reason that has nothing to do with organization creation. The mode key is a real
    * `MODE_IDS` entry, because that is what the configured default holds.
    */
-  const publishMode = async () => {
+  const publishMode = async (appTypeId: string | null = null) => {
     const suffix = Math.random().toString(36).slice(2, 10)
     const [app] = await db
       .insert(businessApplications)
@@ -109,6 +111,7 @@ describe("organization creation consumes the new-organization defaults (integrat
         descriptionAr: "fixture",
         icon: "box",
         status: "active",
+        appTypeId,
       })
       .returning({ id: businessApplications.id })
     const [mode] = await db
@@ -170,6 +173,19 @@ describe("organization creation consumes the new-organization defaults (integrat
     fixtures.push({ app: app!.id, mode: mode!.id, version: version!.id })
     return { applicationId: app!.id, versionId: version!.id }
   }
+   * An app type for the creation coupling (#1772). One row for the file, never deleted: organizations
+   * created here keep pointing at it and the foreign key is `restrict`, so a cleanup would fail on
+   * rows this file does not own. A leftover type is inert - nothing resolves a type by name.
+   */
+  let appTypeId = ""
+  beforeAll(async () => {
+    const suffix = Math.random().toString(36).slice(2, 10)
+    const [row] = await db
+      .insert(appTypes)
+      .values({ key: `it-type-${suffix}`, nameEn: "IT type", nameAr: "IT type" })
+      .returning({ id: appTypes.id })
+    appTypeId = row!.id
+  })
 
   const planId = async (code: string) => {
     const [plan] = await db.select({ id: plans.id }).from(plans).where(eq(plans.code, code))
@@ -353,6 +369,36 @@ describe("organization creation consumes the new-organization defaults (integrat
     expect(secondRows).toHaveLength(1)
     expect(firstRows[0]!.organizationId).toBe(first.id)
     expect(secondRows[0]!.organizationId).toBe(second.id)
+  })
+
+  it("gives the new organization the type of the application it was assigned (#1772)", async () => {
+    const { modeId } = await publishMode(appTypeId)
+    await setDefaults({ defaultPlanCode: "pro", trialDays: 14, defaultAppMode: modeId })
+    const org = await createOrganization(await createUser(t.app))
+
+    const [row] = await db
+      .select({ appTypeId: organizations.appTypeId })
+      .from(organizations)
+      .where(eq(organizations.id, org.id))
+    expect(
+      row!.appTypeId,
+      "creation copies the application's type, so no organization comes out holding an application and no type"
+    ).toBe(appTypeId)
+  })
+
+  it("leaves the new organization untyped when the application is untyped (#1772)", async () => {
+    const { modeId } = await publishMode(null)
+    await setDefaults({ defaultPlanCode: "pro", trialDays: 14, defaultAppMode: modeId })
+    const org = await createOrganization(await createUser(t.app))
+
+    const [row] = await db
+      .select({ appTypeId: organizations.appTypeId })
+      .from(organizations)
+      .where(eq(organizations.id, org.id))
+    expect(
+      row!.appTypeId,
+      "an unclassified application leaves the organization unclassified: null means not classified yet"
+    ).toBeNull()
   })
 
   it("refuses a mode no published version carries, rather than guessing one", async () => {

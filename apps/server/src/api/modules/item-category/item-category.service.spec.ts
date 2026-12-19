@@ -33,10 +33,18 @@ function setup() {
   }
   const activityLog = { log: vi.fn(async () => {}) }
   const permissions = { check: vi.fn(async () => true) }
+  const taxClassRepository = {
+    findClass: vi.fn(async (_orgId: string, id: string) =>
+      id === "tax-known" ? { id, orgId: "org-1" } : null
+    ),
+  }
   const service = createItemCategoryService({
     repository: repository as unknown as ItemCategoryRepository,
     activityLog,
     permissions,
+    taxClassRepository: taxClassRepository as unknown as {
+      findClass: (orgId: string, id: string) => Promise<unknown | null>
+    },
   })
   return { repository, activityLog, permissions, service }
 }
@@ -48,6 +56,12 @@ describe("itemCategoryService", () => {
   })
 
   describe("create", () => {
+    it("answers a tax class from another organization with a code, not a foreign-key failure (#1654)", async () => {
+      const res = await t.service.create("u1", "org-1", { name: "White", taxClassId: "tax-foreign" })
+      expect(res).toMatchObject({ success: false, error: "ITEM_CATEGORY_TAX_CLASS_INVALID" })
+      expect(t.repository.insertCategory).not.toHaveBeenCalled()
+    })
+
     it("rejects caller without permission", async () => {
       t.permissions.check.mockResolvedValueOnce(false)
       const res = await t.service.create("u1", "org-1", { name: "White" })
