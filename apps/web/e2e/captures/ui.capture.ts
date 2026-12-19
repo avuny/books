@@ -136,6 +136,16 @@ const GROUP_TIMEOUT_MS = 8 * 60_000
 type Base = Awaited<ReturnType<typeof arrangeBase>>
 type Inventory = Awaited<ReturnType<typeof arrangeInventory>>
 
+/**
+ * The browser context locale for a combination (#1756). It follows the interface language
+ * unless the combination names a browser locale of its own - the locale probe runs an Arabic
+ * interface in an English browser, because a context that matches the interface makes a
+ * runtime-locale formatter bug render correctly and the frame prove nothing.
+ */
+function browserContextLocale(locale: string, browserLocale?: string): string {
+  return browserLocale ?? (locale === "ar" ? "ar" : "en-US")
+}
+
 async function arrangeBase() {
   await mkdir(OUT, { recursive: true })
 
@@ -348,7 +358,7 @@ async function captureScreens(
           colorScheme: scheme,
           // Animations off: a capture has to be the same image twice in a row.
           reducedMotion: "reduce",
-          locale: locale === "ar" ? "ar" : "en-US",
+          locale: browserContextLocale(locale),
         })
         // Same key the app's tokenStorage uses (apps/web/src/mutator/auth/token-storage.ts),
         // and the key i18next-browser-languagedetector reads for the language.
@@ -423,7 +433,7 @@ async function captureAdjustmentDialog(
           viewport,
           colorScheme: scheme,
           reducedMotion: "reduce",
-          locale: locale === "ar" ? "ar" : "en-US",
+          locale: browserContextLocale(locale),
         })
         await context.addInitScript(
           ({ token, lng }) => {
@@ -471,6 +481,118 @@ async function captureAdjustmentDialog(
 }
 
 /**
+ * #1756: the locale probe - the adjustments list with an Arabic interface in an English browser.
+ *
+ * Every other Arabic frame runs in an Arabic browser context, so a formatter that omits its
+ * locale argument renders Arabic anyway and the picture passes on unfixed code; #1262's
+ * before/after pair showed the identical date for exactly that reason. This capture keeps the
+ * runtime locale English, asserts that it is English (a probe that silently regressed to an
+ * Arabic context would prove nothing), and asserts the seeded adjustment's date renders in
+ * the interface language and not in the runtime one. The frame is then proof a reviewer can
+ * read, not a picture they have to trust.
+ */
+async function captureLocaleProbe(
+  browser: import("@playwright/test").Browser,
+  base: Base,
+  inventory: Inventory
+) {
+  const { account, organization, api } = base
+  const screen = EXTRA_CAPTURES.inventoryAdjustmentsLocaleProbe.screen
+  // The date the list must render, read back from the API rather than assumed from the seed,
+  // so a run that straddles midnight asserts against the record's own date.
+  const adjustment = await call<{ date: string }>(
+    api,
+    account,
+    "GET",
+    `/inventoryAdjustment/organizations/${organization.id}/inventory-adjustments/${inventory.adjustment.adjustmentId}`
+  )
+  for (const combo of EXTRA_CAPTURES.inventoryAdjustmentsLocaleProbe.combos) {
+    const context = await browser.newContext({
+      viewport: VIEWPORTS[combo.viewport],
+      colorScheme: combo.scheme,
+      reducedMotion: "reduce",
+      locale: browserContextLocale(combo.locale, combo.browserLocale),
+    })
+    await context.addInitScript(
+      ({ token, lng }) => {
+        localStorage.setItem("accessToken", token)
+        localStorage.setItem("i18nextLng", lng)
+      },
+      { token: account.accessToken, lng: combo.locale }
+    )
+    const page = await context.newPage()
+    const target = `/organization/${organization.id}/inventory-adjustments`
+    await page.goto(`${WEB_URL}${target}`, { waitUntil: "load" })
+    await page
+      .locator("h1")
+      .first()
+      .waitFor({ state: "visible", timeout: READY_TIMEOUT_MS })
+    await expectScreenRendered(page, screen, target)
+    await expectCaptureSettled(page, screen, READY_TIMEOUT_MS)
+
+    // The probe's own precondition: the runtime locale really is the browser locale the
+    // combination names, not the interface language. Computed in the page, where the
+    // formatters run, with the same options `formatDateOnly` uses.
+    const { runtimeLocale, interfaceText, runtimeText } = await page.evaluate(
+      (date) => {
+        const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(date)
+        if (!match) throw new Error(`unreadable adjustment date: ${date}`)
+        const [, year, month, day] = match as unknown as [
+          string,
+          string,
+          string,
+          string,
+        ]
+        const instant = new Date(
+          Date.UTC(Number(year), Number(month) - 1, Number(day))
+        )
+        const options: Intl.DateTimeFormatOptions = {
+          timeZone: "UTC",
+          dateStyle: "medium",
+        }
+        return {
+          runtimeLocale: new Intl.DateTimeFormat().resolvedOptions().locale,
+          interfaceText: new Intl.DateTimeFormat("ar", options).format(instant),
+          runtimeText: new Intl.DateTimeFormat("en-US", options).format(instant),
+        }
+      },
+      adjustment.date
+    )
+    expect(runtimeLocale.startsWith("en")).toBe(true)
+    // If the two renderings ever coincide, the probe proves nothing and must say so loudly
+    // rather than photograph a coincidence.
+    expect(interfaceText).not.toBe(runtimeText)
+    // The seeded adjustment's row carries the interface-language date...
+    const row = page.locator("tr", { hasText: interfaceText }).first()
+    await expect(row).toBeVisible({ timeout: READY_TIMEOUT_MS })
+    // ...and no row carries the runtime-locale rendering of the same date.
+    await expect(
+      page.locator("tr", { hasText: runtimeText })
+    ).toHaveCount(0)
+
+    await page.waitForTimeout(400)
+    await page.addStyleTag({
+      content: ".sticky { position: static !important; }",
+    })
+    const file = `${combo.locale}-${combo.scheme}-${combo.viewport}-${screen}.png`
+    await page.screenshot({ path: resolve(OUT, file), fullPage: true })
+    const { size } = await stat(resolve(OUT, file))
+    shots.push({
+      file,
+      screen,
+      locale: combo.locale,
+      scheme: combo.scheme,
+      viewport: combo.viewport,
+      bytes: size,
+    })
+    console.log(
+      `captured ${combo.locale} ${combo.scheme} ${combo.viewport} ${screen} (${size} bytes, runtime locale ${runtimeLocale}, date ${interfaceText})`
+    )
+    await context.close()
+  }
+}
+
+/**
  * #1519 (P4): the shared calculator on the counted-quantity field of the real adjustment form.
  *
  * Two pictures per combo: the calculator open with an expression in it, and the field after Apply.
@@ -507,7 +629,7 @@ async function captureAdjustmentCalculator(
       viewport,
       colorScheme: scheme,
       reducedMotion: "reduce",
-      locale: locale === "ar" ? "ar" : "en-US",
+      locale: browserContextLocale(locale),
     })
     await context.addInitScript(
       ({ token, lng }) => {
@@ -675,7 +797,7 @@ async function captureAdjustmentBatchFooter(
           viewport,
           colorScheme: scheme,
           reducedMotion: "reduce",
-          locale: locale === "ar" ? "ar" : "en-US",
+          locale: browserContextLocale(locale),
         })
         await context.addInitScript(
           ({ token, lng }) => {
@@ -795,7 +917,7 @@ async function captureItemBatches(
           viewport,
           colorScheme: scheme,
           reducedMotion: "reduce",
-          locale: locale === "ar" ? "ar" : "en-US",
+          locale: browserContextLocale(locale),
         })
         await context.addInitScript(
           ({ token, lng }) => {
@@ -917,7 +1039,7 @@ async function capturePosReceipt(
           viewport,
           colorScheme: scheme,
           reducedMotion: "reduce",
-          locale: locale === "ar" ? "ar" : "en-US",
+          locale: browserContextLocale(locale),
         })
         await context.addInitScript(
           ({ token, lng }) => {
@@ -1243,7 +1365,7 @@ async function capturePosSaleCancel(
           viewport,
           colorScheme: scheme,
           reducedMotion: "reduce",
-          locale: locale === "ar" ? "ar" : "en-US",
+          locale: browserContextLocale(locale),
         })
         await context.addInitScript(
           ({ token, lng }) => {
@@ -1321,7 +1443,7 @@ async function captureModeSwitcher(
           viewport,
           colorScheme: scheme,
           reducedMotion: "reduce",
-          locale: locale === "ar" ? "ar" : "en-US",
+          locale: browserContextLocale(locale),
         })
         await context.addInitScript(
           ({ token, lng }) => {
@@ -1409,7 +1531,7 @@ async function captureModePreference(
           viewport,
           colorScheme: scheme,
           reducedMotion: "reduce",
-          locale: locale === "ar" ? "ar" : "en-US",
+          locale: browserContextLocale(locale),
         })
         await context.addInitScript(
           ({ token, lng }) => {
@@ -1582,7 +1704,7 @@ async function captureDashboardRoles(
           viewport: VIEWPORTS.desktop,
           colorScheme: scheme,
           reducedMotion: "reduce",
-          locale: locale === "ar" ? "ar" : "en-US",
+          locale: browserContextLocale(locale),
         })
         await context.addInitScript(
           ({ accessToken, lng }) => {
@@ -1658,7 +1780,7 @@ async function captureSettingsAsViewer(
         viewport: VIEWPORTS.desktop,
         colorScheme: scheme,
         reducedMotion: "reduce",
-        locale: locale === "ar" ? "ar" : "en-US",
+        locale: browserContextLocale(locale),
       })
       await context.addInitScript(
         ({ accessToken, lng }) => {
@@ -1825,6 +1947,7 @@ test("capture the tenant app: inventory operations", async () => {
     buildScreens(base, inventory, [...GROUP_SCREENS.operations])
   )
   await captureAdjustmentDialog(browser, base)
+  await captureLocaleProbe(browser, base, inventory)
   await browser.close()
   await base.api.dispose()
 })
@@ -1997,7 +2120,7 @@ async function capturePerformanceEditDialogs(
           viewport,
           colorScheme: scheme,
           reducedMotion: "reduce",
-          locale: locale === "ar" ? "ar" : "en-US",
+          locale: browserContextLocale(locale),
         })
         await context.addInitScript(
           ({ token, lng }) => {
@@ -2171,7 +2294,7 @@ async function captureRoleDialogs(
           viewport,
           colorScheme: scheme,
           reducedMotion: "reduce",
-          locale: locale === "ar" ? "ar" : "en-US",
+          locale: browserContextLocale(locale),
         })
         await context.addInitScript(
           ({ token, lng }) => {
@@ -2424,7 +2547,7 @@ async function capturePerformanceTransitionActions(
           viewport,
           colorScheme: scheme,
           reducedMotion: "reduce",
-          locale: locale === "ar" ? "ar" : "en-US",
+          locale: browserContextLocale(locale),
         })
         await context.addInitScript(
           ({ token, lng }) => {
@@ -2518,7 +2641,7 @@ async function captureDraftSubmitDetails(
           viewport,
           colorScheme: scheme,
           reducedMotion: "reduce",
-          locale: locale === "ar" ? "ar" : "en-US",
+          locale: browserContextLocale(locale),
         })
         await context.addInitScript(
           ({ token, lng }) => {
@@ -2575,7 +2698,7 @@ async function captureDraftSubmitDetails(
       viewport: VIEWPORTS.desktop,
       colorScheme: "light",
       reducedMotion: "reduce",
-      locale: locale === "ar" ? "ar" : "en-US",
+      locale: browserContextLocale(locale),
     })
     await context.addInitScript(
       ({ token, lng }) => {
@@ -2676,7 +2799,7 @@ async function capturePerformanceReviewCreateDialog(
           viewport,
           colorScheme: scheme,
           reducedMotion: "reduce",
-          locale: locale === "ar" ? "ar" : "en-US",
+          locale: browserContextLocale(locale),
         })
         await context.addInitScript(
           ({ token, lng }) => {
@@ -3043,7 +3166,7 @@ async function captureSalesCreditCreatePaths(
           viewport,
           colorScheme: scheme,
           reducedMotion: "reduce",
-          locale: locale === "ar" ? "ar" : "en-US",
+          locale: browserContextLocale(locale),
         })
         await context.addInitScript(
           ({ token, lng }) => {
@@ -3191,7 +3314,7 @@ async function captureLeaveBalancesEmployeePicker(
           viewport,
           colorScheme: scheme,
           reducedMotion: "reduce",
-          locale: locale === "ar" ? "ar" : "en-US",
+          locale: browserContextLocale(locale),
         })
         await context.addInitScript(
           ({ token, lng }) => {
@@ -3317,7 +3440,7 @@ async function captureTaxRateSignOffWarning(
           viewport,
           colorScheme: scheme,
           reducedMotion: "reduce",
-          locale: locale === "ar" ? "ar" : "en-US",
+          locale: browserContextLocale(locale),
         })
         await context.addInitScript(
           ({ token, lng }) => {
