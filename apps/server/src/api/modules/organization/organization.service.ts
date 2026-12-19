@@ -1,4 +1,5 @@
 import { ok, fail } from "@avuny/utils"
+import { logger } from "@avuny/logger"
 import {
   NEW_ORG_DEFAULTS_SETTING_KEY,
   loadNewOrgDefaults,
@@ -122,6 +123,13 @@ const startDefaultSubscription = async (tx: Tx, orgId: string) => {
  * creation: a misconfigured default must not stop people signing up, and the missing assignment is
  * visible in the organization's own assignments list. Same shape as `startDefaultSubscription`,
  * which returns false on the same conditions.
+ *
+ * The skip is not silent (#1854). An organization created on a stack where General Business was
+ * never published came up with no assignment and no mode switcher, and nothing anywhere said why:
+ * the only evidence was an absent row. So a default that was named - shipped or configured - and
+ * did not resolve logs a structured warning naming the organization, the key/mode and the refusal
+ * reason, while creation still succeeds. An admin who explicitly saved no mode and no application
+ * chose that state, so it logs nothing.
  */
 const assignDefaultAppMode = async (tx: Tx, orgId: string) => {
   const defaults = await loadNewOrgDefaults(tx)
@@ -134,8 +142,32 @@ const assignDefaultAppMode = async (tx: Tx, orgId: string) => {
       ? await publishedApplicationForKey(tx, defaults.defaultApplicationKey)
       : null
   if (!target) return false
-  if (!target.ok) return false
-  if (!(await lockOrganization(tx, orgId))) return false
+  if (!target.ok) {
+    logger.warn(
+      {
+        event: "organization.default_application_unresolved",
+        orgId,
+        defaultAppMode: defaults.defaultAppMode,
+        defaultApplicationKey: defaults.defaultApplicationKey,
+        reason: target.reason,
+      },
+      "new organization got no default application assignment: the shipped/configured default did not resolve"
+    )
+    return false
+  }
+  if (!(await lockOrganization(tx, orgId))) {
+    logger.warn(
+      {
+        event: "organization.default_application_unresolved",
+        orgId,
+        defaultAppMode: defaults.defaultAppMode,
+        defaultApplicationKey: defaults.defaultApplicationKey,
+        reason: "ORGANIZATION_LOCK_FAILED",
+      },
+      "new organization got no default application assignment: the organization row could not be locked"
+    )
+    return false
+  }
   await assignFirstOrganizationApplication(tx, {
     organizationId: orgId,
     applicationId: target.value.applicationId,
