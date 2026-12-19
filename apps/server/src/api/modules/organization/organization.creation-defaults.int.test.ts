@@ -173,6 +173,8 @@ describe("organization creation consumes the new-organization defaults (integrat
     fixtures.push({ app: app!.id, mode: mode!.id, version: version!.id })
     return { applicationId: app!.id, versionId: version!.id }
   }
+
+  /**
    * An app type for the creation coupling (#1772). One row for the file, never deleted: organizations
    * created here keep pointing at it and the foreign key is `restrict`, so a cleanup would fail on
    * rows this file does not own. A leftover type is inert - nothing resolves a type by name.
