@@ -345,7 +345,7 @@ jobs:
       # rules to drift from the real ones (#1076).
       # scripts/gate-required-checks.test.mjs exercises the required-check generator against the
       # workflow shapes GitHub accepts; a wrong reading there fails closed on every head (#1759).
-      - run: node --test .github/scripts/merge-gate.test.mjs .github/scripts/web-unit-ci.test.mjs .github/scripts/ci-watchdog.test.mjs .github/scripts/playwright-runner.test.mjs scripts/gate-required-checks.test.mjs
+      - run: node --test .github/scripts/merge-gate.test.mjs .github/scripts/web-unit-ci.test.mjs .github/scripts/ci-watchdog.test.mjs .github/scripts/playwright-runner.test.mjs .github/scripts/capture-api-clients.test.mjs scripts/gate-required-checks.test.mjs
 
   schema-drift:
     name: Migrations match the schema
