@@ -5,6 +5,7 @@ import {
   appCatalogVersion,
   appModuleProducts,
   appWidgetProducts,
+  deriveAppModuleCatalog,
   validateAppModuleCatalog,
   validateAppWidgetCatalog,
 } from "./catalog.js"
@@ -55,14 +56,18 @@ describe("shipped catalogs", () => {
   })
 
   it("covers the BA-D7 seed list exactly, derived not copied", () => {
-    // ga modes' ready.web destinations plus the global destinations.
+    // ga modes' destinations ready on either platform (#623 criterion 2:
+    // mobile readiness is independent from web), plus the globals ready
+    // on either platform.
     const shipped = [
       ...APP_MODES.filter((m) => m.status === "ga").flatMap((mode) =>
         mode.destinations
-          .filter((d) => d.ready.web)
+          .filter((d) => d.ready.web || d.ready.mobile)
           .map((d) => ({ layout: mode.layout, d }))
       ),
-      ...GLOBAL_DESTINATIONS.map((d) => ({ layout: "standard" as const, d })),
+      ...GLOBAL_DESTINATIONS.filter((d) => d.ready.web || d.ready.mobile).map(
+        (d) => ({ layout: "standard" as const, d })
+      ),
     ]
     expect(APP_MODULE_CATALOG).toHaveLength(shipped.length)
     for (const { layout, d } of shipped) {
@@ -96,9 +101,9 @@ describe("shipped catalogs", () => {
     const excluded = [
       // beta modes (POS) are not part of the initial General Business seed list
       ...APP_MODES.filter((m) => m.status !== "ga").flatMap((mode) => mode.destinations),
-      // planned destinations inside ga modes
+      // destinations inside ga modes ready on neither platform
       ...APP_MODES.filter((m) => m.status === "ga").flatMap((mode) =>
-        mode.destinations.filter((d) => !d.ready.web)
+        mode.destinations.filter((d) => !d.ready.web && !d.ready.mobile)
       ),
     ]
     expect(excluded.length).toBeGreaterThan(0)
@@ -135,6 +140,68 @@ describe("shipped catalogs", () => {
 
   it("has a stable version hash for the same catalog", () => {
     expect(appCatalogVersion()).toBe(appCatalogVersion())
+  })
+})
+
+describe("deriveAppModuleCatalog readiness independence (#623 criterion 2)", () => {
+  // Synthetic destinations cloned from a real one: no real destination is
+  // mobile-ready yet, so both directions are proven with fixtures and the
+  // shipped catalog above stays byte-identical (same entries, same
+  // appCatalogVersion) until a real flip.
+  const baseDest = APP_MODES.find((m) => m.id === "inventory")!.destinations[0]!
+  const source = (id: string, ready: { web: boolean; mobile: boolean }) => ({
+    layout: "standard" as const,
+    dest: { ...baseDest, id, route: `/${id.replace(".", "/")}`, ready },
+  })
+  const details = (id: string) => ({
+    [id]: { key: `general.${id.split(".")[1]}`, description: { en: id, ar: id } },
+  })
+
+  it("admits a mobile-ready/web-not destination, readiness verbatim", () => {
+    const { entries, keyByDestination } = deriveAppModuleCatalog(
+      [source("inventory.mobile-only", { web: false, mobile: true })],
+      details("inventory.mobile-only")
+    )
+    expect(entries).toHaveLength(1)
+    expect(entries[0]!.ready).toEqual({ web: false, mobile: true })
+    expect(keyByDestination).toEqual({
+      "inventory.mobile-only": "general.mobile-only",
+    })
+  })
+
+  it("admits a web-ready/mobile-not destination, readiness verbatim", () => {
+    const { entries } = deriveAppModuleCatalog(
+      [source("inventory.web-only", { web: true, mobile: false })],
+      details("inventory.web-only")
+    )
+    expect(entries).toHaveLength(1)
+    expect(entries[0]!.ready).toEqual({ web: true, mobile: false })
+  })
+
+  it("excludes a destination ready on neither platform", () => {
+    const { entries } = deriveAppModuleCatalog(
+      [source("inventory.planned", { web: false, mobile: false })],
+      {}
+    )
+    expect(entries).toEqual([])
+    // Details for an unshipped destination are still an error, and a
+    // mobile-only destination still needs its details row.
+    expect(() =>
+      deriveAppModuleCatalog(
+        [source("inventory.planned", { web: false, mobile: false })],
+        details("inventory.planned")
+      )
+    ).toThrow(/details for unshipped destination/)
+    expect(() =>
+      deriveAppModuleCatalog(
+        [source("inventory.mobile-only", { web: false, mobile: true })],
+        {}
+      )
+    ).toThrow(/has no catalog details/)
+  })
+
+  it("ships no mobile-ready entry today, so the fix is inert on real data", () => {
+    expect(APP_MODULE_CATALOG.every((e) => !e.ready.mobile)).toBe(true)
   })
 })
 

@@ -1,5 +1,10 @@
 import { MODULES, type Localized } from "../modules/registry.js"
 import { APP_MODES, GLOBAL_DESTINATIONS } from "../modes/registry.js"
+import type { ModeLayout } from "../modes/constants.js"
+import type {
+  GlobalDestinationDef,
+  ModeDestinationDef,
+} from "../modes/types.js"
 import { DASHBOARD_WIDGETS } from "../dashboard/widgets.js"
 import type { DashboardWidgetId } from "../dashboard/constants.js"
 import {
@@ -31,7 +36,7 @@ import type {
 
 /* ---------- catalog-only fields, per destination / widget ---------- */
 
-interface AppModuleDetails {
+export interface AppModuleDetails {
   /** Stable namespaced key. Route-derived where unambiguous; never reused. */
   key: string
   description: Localized
@@ -123,27 +128,56 @@ const APP_WIDGET_DETAILS: Readonly<Record<DashboardWidgetId, { description: Loca
 
 /* ---------- derivation: navigation fields come from the registries ---------- */
 
-/** Destination id -> catalog key, filled while the catalog is derived. Consumers that
- * start from a mode's destinations (the seeded default composition, #1184) join
- * through this instead of re-deriving the key rule. */
-const destinationKeys: Record<string, string> = {}
+/** One destination considered for the catalog, with its mode's layout. */
+export interface AppModuleCatalogSource {
+  layout: ModeLayout
+  dest: ModeDestinationDef | GlobalDestinationDef
+}
 
-function deriveAppModuleCatalog(): AppModuleCatalogEntry[] {
-  const out: AppModuleCatalogEntry[] = []
-  const claimed = new Set<string>()
-  // BA-D7: the `ga` modes' shipped destinations, then the global destinations.
-  // Beta/planned modes (POS, accounting) join when their mode graduates.
-  const sources = [
+export interface DerivedAppModuleCatalog {
+  entries: AppModuleCatalogEntry[]
+  /** Destination id -> catalog key. Consumers that start from a mode's
+   * destinations (the seeded default composition, #1184) join through
+   * this instead of re-deriving the key rule. */
+  keyByDestination: Record<string, string>
+}
+
+/**
+ * Derive the catalog from destination sources and their catalog-only
+ * details. A destination ships when it is ready on EITHER platform
+ * (#623 criterion 2: mobile readiness is independent from web): a
+ * mobile-ready/web-not destination is admitted with its readiness
+ * copied verbatim, exactly like a web-ready/mobile-not one, and the
+ * per-platform gates downstream decide where it resolves. Details are
+ * required either way; details for a destination ready on neither
+ * platform are an error. Sources and details are parameters (defaulting
+ * to the shipped registry) so tests can prove both directions with
+ * synthetic destinations, since no real destination is mobile-ready yet.
+ */
+export function deriveAppModuleCatalog(
+  sources: readonly AppModuleCatalogSource[] = [
+    // BA-D7: the `ga` modes' shipped destinations, then the global
+    // destinations. Beta/planned modes (POS, accounting) join when
+    // their mode graduates.
     ...APP_MODES.filter((m) => m.status === "ga").flatMap((mode) =>
       mode.destinations.map((dest) => ({ layout: mode.layout, dest }))
     ),
-    ...GLOBAL_DESTINATIONS.map((dest) => ({ layout: "standard" as const, dest })),
-  ]
+    ...GLOBAL_DESTINATIONS.map((dest) => ({
+      layout: "standard" as const,
+      dest,
+    })),
+  ],
+  detailsById: Readonly<Record<string, AppModuleDetails>> = APP_MODULE_DETAILS
+): DerivedAppModuleCatalog {
+  const out: AppModuleCatalogEntry[] = []
+  const claimed = new Set<string>()
+  const keyByDestination: Record<string, string> = {}
   for (const { layout, dest } of sources) {
-    const details = APP_MODULE_DETAILS[dest.id]
-    if (!dest.ready.web) {
+    const details = detailsById[dest.id]
+    if (!dest.ready.web && !dest.ready.mobile) {
       // Planned destinations are not selectable (SPEC 4.1). They join the
-      // catalog only when the page, its data and its tests ship.
+      // catalog only when the page, its data and its tests ship on at
+      // least one platform.
       if (details)
         throw new Error(`app-catalog: details for unshipped destination ${dest.id}`)
       continue
@@ -151,7 +185,7 @@ function deriveAppModuleCatalog(): AppModuleCatalogEntry[] {
     if (!details)
       throw new Error(`app-catalog: destination ${dest.id} has no catalog details`)
     claimed.add(dest.id)
-    destinationKeys[dest.id] = details.key
+    keyByDestination[dest.id] = details.key
     out.push({
       key: details.key,
       label: dest.label,
@@ -166,11 +200,11 @@ function deriveAppModuleCatalog(): AppModuleCatalogEntry[] {
       layouts: layout === "pos" ? ["pos"] : undefined,
     })
   }
-  for (const id of Object.keys(APP_MODULE_DETAILS)) {
+  for (const id of Object.keys(detailsById)) {
     if (!claimed.has(id))
       throw new Error(`app-catalog: details name unknown destination ${id}`)
   }
-  return out
+  return { entries: out, keyByDestination }
 }
 
 const kebab = (id: string): string => id.replace(/_/g, "-")
@@ -401,7 +435,8 @@ export function validateAppWidgetCatalog(
  * and only the catalog-only fields (key, description) live in
  * APP_MODULE_DETAILS below. A destination that ships without a details row -
  * or a details row without a shipped destination - fails at load time.
- * The seed list follows BA-D7: `ready.web` destinations of the `ga` modes
+ * The seed list follows BA-D7: destinations of the `ga` modes ready on
+ * either platform (`ready.web || ready.mobile`, #623 criterion 2)
  * plus the global destinations (org overview, settings, members, ...), which
  * are part of the General Business surface. POS is `beta` and accounting is
  * `planned`, so their destinations join when their mode graduates. Keys stay
@@ -411,12 +446,14 @@ export function validateAppWidgetCatalog(
  * The seed synchronizes the database snapshot from this list and never
  * hard-deletes a removed key (SPEC 5.3).
  */
+const derivedAppModuleCatalog = deriveAppModuleCatalog()
+
 export const APP_MODULE_CATALOG: readonly AppModuleCatalogEntry[] =
-  deriveAppModuleCatalog()
+  derivedAppModuleCatalog.entries
 
 /** The catalog key each shipped destination maps to (SPEC 5.1). */
 export const APP_MODULE_KEY_BY_DESTINATION: Readonly<Record<string, string>> =
-  destinationKeys
+  derivedAppModuleCatalog.keyByDestination
 
 /** THE code-owned widget catalog (SPEC 5.2). Same seed and retirement rules. */
 export const APP_WIDGET_CATALOG: readonly AppWidgetCatalogEntry[] =
