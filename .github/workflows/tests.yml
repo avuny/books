@@ -216,7 +216,16 @@ jobs:
       # would take a runner slot on every head to do work that costs a couple of minutes here.
       - name: Lint (report-only, #1462)
         continue-on-error: true
-        run: node ./scripts/lint-report.mjs
+        # The JSON is for the budget step below, which reads it instead of running lint twice.
+        run: node ./scripts/lint-report.mjs --json-out "$RUNNER_TEMP/lint-report.json"
+
+      # The budget ratchet (#1841, option 3 as ruled at 7842602570). This step CAN fail, and only
+      # on a regression: a package over the budget recorded for it, a package with a lint script and
+      # no budget, a lint script that cannot run, or a missing report (which means the step above did
+      # not run). Findings within budget still pass, so the problems that predate the ratchet stay
+      # report-only and a package may only get better.
+      - name: Lint budgets (a package may not get worse, #1841)
+        run: node ./scripts/lint-report.mjs --check-budgets --from "$RUNNER_TEMP/lint-report.json"
 
       # Error-map parity (#1285). Every `<module>.error-map.ts` declares
       # `satisfies Record<XErrorCode | "EXTRA", ...>`, which the compiler only checks once a full
@@ -347,7 +356,7 @@ jobs:
       # workflow shapes GitHub accepts; a wrong reading there fails closed on every head (#1759).
       # scripts/check-worker-bindings.test.mjs guards the Worker bindings preflight (#1566): its
       # fail-closed paths must be exercised on every head, not only when someone remembers them.
-      - run: node --test .github/scripts/merge-gate.test.mjs .github/scripts/web-unit-ci.test.mjs .github/scripts/ci-watchdog.test.mjs .github/scripts/playwright-runner.test.mjs scripts/gate-required-checks.test.mjs scripts/check-worker-bindings.test.mjs
+      - run: node --test .github/scripts/merge-gate.test.mjs .github/scripts/web-unit-ci.test.mjs .github/scripts/ci-watchdog.test.mjs .github/scripts/playwright-runner.test.mjs scripts/gate-required-checks.test.mjs scripts/check-worker-bindings.test.mjs scripts/lint-budgets.test.mjs
 
   schema-drift:
     name: Migrations match the schema
