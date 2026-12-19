@@ -1,7 +1,10 @@
 import type { FieldCopy } from "@workspace/ui/blocks/types"
+import type { AssemblyCostTypeFormValidation } from "./assembly-cost-type-form-schema"
 
 /** Localized strings shared by the create and update forms. */
 export type AssemblyCostTypeFormCopy = {
+  /** Already-translated validation messages for the schema factory (#1176). */
+  validation: AssemblyCostTypeFormValidation
   title: string
   description: string
   name: FieldCopy

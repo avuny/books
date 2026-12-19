@@ -5,11 +5,14 @@ import { CHECKLIST_TEMPLATE_TYPES } from "../types.js"
 import type { ChecklistTemplateFormCopy } from "./checklist-template-form-types.js"
 
 export function useChecklistTemplateFormCopy(
-  mode: "create" | "update",
+  mode: "create" | "update"
 ): ChecklistTemplateFormCopy {
   const { t } = useTranslation("onboarding")
   const { getChecklistTemplateTypeLabel } = useOnboardingLabels()
   return {
+    validation: {
+      nameRequired: t("validation.nameRequired"),
+    },
     title: t(`checklistTemplate.${mode}.title`),
     description: t(`checklistTemplate.${mode}.description`),
     type: {

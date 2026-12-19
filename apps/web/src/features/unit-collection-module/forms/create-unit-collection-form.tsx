@@ -1,4 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod"
+import { useMemo } from "react"
 import { useForm } from "react-hook-form"
 
 import {
@@ -10,7 +11,8 @@ import {
 
 import { UnitCollectionExtraUnitsField } from "./unit-collection-extra-units-field"
 import {
-  UnitCollectionFormSchema,
+  createUnitCollectionFormSchema,
+  getCreateUnitCollectionDefaults,
   type UnitCollectionFormInput,
   type UnitCollectionFormValues,
 } from "./unit-collection-form-schema"
@@ -41,13 +43,18 @@ export function CreateUnitCollectionForm({
   isPending,
   errorMessage,
 }: CreateUnitCollectionFormProps) {
+  const schema = useMemo(
+    () => createUnitCollectionFormSchema(copy.validation),
+    [copy.validation]
+  )
+
   const form = useForm<
     UnitCollectionFormInput,
     unknown,
     UnitCollectionFormValues
   >({
-    resolver: zodResolver(UnitCollectionFormSchema),
-    defaultValues: { name: "", baseUnitId: "", units: [] },
+    resolver: zodResolver(schema),
+    defaultValues: getCreateUnitCollectionDefaults(),
   })
 
   const baseUnitId = form.watch("baseUnitId")

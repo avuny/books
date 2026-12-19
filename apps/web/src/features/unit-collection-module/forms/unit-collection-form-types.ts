@@ -5,6 +5,7 @@ import type {
   ComboboxCreateAction,
   ComboboxEditAction,
 } from "@workspace/ui/blocks/form"
+import type { UnitCollectionFormValidation } from "./unit-collection-form-schema"
 
 /** Values interpolated into the conversion templates ("1 {unit} = {amount} {base}"). */
 export type ConversionLabels = { unit: string; base: string; amount: string }
@@ -40,6 +41,8 @@ export type UnitCollectionExtraUnitsCopy = {
 
 /** Localized strings shared by the create and update forms. */
 export type UnitCollectionFormCopy = {
+  /** Already-translated validation messages for the schema factory (#1176). */
+  validation: UnitCollectionFormValidation
   title: string
   description: string
   name: FieldCopy
