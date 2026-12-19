@@ -708,3 +708,42 @@ describe("leave service", () => {
     })
   })
 })
+
+describe("#1401 option B: request_change:hr-self on own row", () => {
+  it("Employee-only actor creates own leave request; another row refused; scope_all does not widen", async () => {
+    const t = setup()
+    t.permissions.deny("create:hr-leave-request")
+    t.permissions.deny("read_all:hr-leave-request")
+    t.scope.setScope("own", "employee-1")
+    const own = await t.service.createLeaveRequest(ACTOR, ORG, createRequestInput)
+    expect(own.success).toBe(true)
+    const other = await t.service.createLeaveRequest(ACTOR, ORG, {
+      ...createRequestInput,
+      employeeId: "employee-2",
+    })
+    expect(other.success).toBe(false)
+    // Edge that makes B safe: request_change + scope_all, still refused.
+    t.scope.setScope("all", "employee-1")
+    const widened = await t.service.createLeaveRequest(ACTOR, ORG, {
+      ...createRequestInput,
+      employeeId: "employee-2",
+    })
+    expect(widened.success).toBe(false)
+    // Manager shape (same statements): own row succeeds.
+    t.scope.setScope("own", "employee-2")
+    const managerOwn = await t.service.createLeaveRequest(MANAGER_USER, ORG, {
+      ...createRequestInput,
+      employeeId: "employee-2",
+    })
+    expect(managerOwn.success).toBe(true)
+  })
+
+  it("without request_change:hr-self the create check still refuses own row", async () => {
+    const t = setup()
+    t.permissions.deny("create:hr-leave-request")
+    t.permissions.deny("request_change:hr-self")
+    t.scope.setScope("own", "employee-1")
+    const result = await t.service.createLeaveRequest(ACTOR, ORG, createRequestInput)
+    expect(result.success).toBe(false)
+  })
+})

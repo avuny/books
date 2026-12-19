@@ -54,6 +54,7 @@ import {
   type AccountMappingKey,
   type OptionListResponse,
   RoleErrorCode,
+  SELF_SERVICE_PERMISSIONS,
   type ActivityLogAction,
   type PermissionKey,
   type PostBusinessEventInput,
@@ -321,6 +322,30 @@ export function createExpensesService(deps: ExpensesServiceDeps) {
   const canSubmitOrCancelClaim = async (actorId: string, orgId: string) =>
     (await can(actorId, P.CLAIM_UPDATE, orgId)) ||
     (await can(actorId, P.CLAIM_CREATE, orgId))
+
+  /**
+   * #1401 option B: `request_change:hr-self` satisfies the create
+   * check only when the target is the actor's own linked employee
+   * row. The equality is load-bearing — scope is never consulted
+   * here, so `request_change` plus `scope_all` still cannot create
+   * on another employee's row. The linked row comes from the scope
+   * resolver directly (not the effective scope, which nulls it
+   * under `read_all:*`), and the resolver looks it up for "all"
+   * actors too, so an admin also holding Employee is not refused
+   * on their own row. No `create:*` grant is widened.
+   */
+  const canCreateForEmployee = async (
+    actorId: string,
+    orgId: string,
+    employeeId: string,
+    createKey: PermissionKey
+  ): Promise<boolean> => {
+    if (await can(actorId, createKey, orgId)) return true
+    if (!(await can(actorId, SELF_SERVICE_PERMISSIONS.REQUEST_CHANGE, orgId)))
+      return false
+    const { employeeId: linkedId } = await deps.scope.resolve(actorId, orgId)
+    return linkedId !== null && linkedId === employeeId
+  }
 
   /**
    * Service-level module gate (attendance precedent). Permission is
@@ -780,7 +805,14 @@ export function createExpensesService(deps: ExpensesServiceDeps) {
     orgId: string,
     input: CreateExpenseClaimInput
   ): Promise<Result<ExpenseClaimDto, Code>> {
-    if (!(await can(actorId, P.CLAIM_CREATE, orgId)))
+    if (
+      !(await canCreateForEmployee(
+        actorId,
+        orgId,
+        input.employeeId,
+        P.CLAIM_CREATE
+      ))
+    )
       return toFailure(forbidden())
     const gate = await assertModuleEnabled(
       orgId,

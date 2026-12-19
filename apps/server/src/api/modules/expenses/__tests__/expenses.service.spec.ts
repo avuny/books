@@ -1578,3 +1578,25 @@ describe("expenses service", () => {
     })
   })
 })
+
+describe("#1401 option B: request_change:hr-self on own row", () => {
+  it("Employee-only actor files own expense claim; another row and scope_all widening refused", async () => {
+    const t = setup()
+    t.permissions.deny("create:hr-expense-claim")
+    t.permissions.deny("read_all:hr-expense-claim")
+    t.scope.setScope("own", "employee-1")
+    const own = await t.service.createExpenseClaim(ACTOR, ORG, createClaimInput)
+    expect(own.success).toBe(true)
+    const other = await t.service.createExpenseClaim(ACTOR, ORG, {
+      ...createClaimInput,
+      employeeId: "employee-2",
+    })
+    expect(other.success).toBe(false)
+    t.scope.setScope("all", "employee-1")
+    const widened = await t.service.createExpenseClaim(ACTOR, ORG, {
+      ...createClaimInput,
+      employeeId: "employee-2",
+    })
+    expect(widened.success).toBe(false)
+  })
+})
