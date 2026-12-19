@@ -33,6 +33,8 @@ const member = (o: Partial<OrganizationUser> = {}): OrganizationUser => ({
   username: "sara",
   isActive: true,
   isPosPinEligible: false,
+  removedAt: null,
+  removedBy: null,
   lastAccessedAt: null,
   createdAt: NOW,
   updatedAt: NOW,

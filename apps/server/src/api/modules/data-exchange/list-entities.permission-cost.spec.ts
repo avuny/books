@@ -36,9 +36,10 @@ function repository(type: MemberType, counter: { queries: number }) {
       if (type === "none") return null
       return { id: "member-1", type, isActive: true }
     },
-    async listStatementsForMember() {
+    // Statements and role scope in one read (#735), so the query count these cases pin is unchanged.
+    async listMemberPermissionBundle() {
       counter.queries++
-      return [...STATEMENTS]
+      return { statements: [...STATEMENTS], onlySystemRoles: false }
     },
   } as never
 }

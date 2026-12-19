@@ -1,5 +1,6 @@
 import { and, desc, eq, inArray, isNull } from "@avuny/db"
 import {
+  adoptApplicationType,
   businessApplicationVersions,
   businessApplications,
   organizationBusinessApplications,
@@ -131,6 +132,11 @@ export async function backfillGeneralBusiness(
             assignedBy: admin.id,
           })
           .returning()
+        // The same guard as creation (#1772): this is a second way an organization gets an
+        // application without an admin choosing a type, so it is a second way to produce the state
+        // the type-change refusal exists to prevent. It fills a null type and never overwrites a
+        // classification an admin made.
+        await adoptApplicationType(tx, organizationId, target.app.appTypeId)
         await writePlatformAudit(tx, {
           adminId: admin.id,
           action: PLATFORM_AUDIT_ACTIONS.BA_ASSIGNMENT_BACKFILLED,

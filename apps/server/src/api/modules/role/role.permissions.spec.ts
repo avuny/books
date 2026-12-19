@@ -17,6 +17,8 @@ const member = (o: Partial<OrganizationUser> = {}): OrganizationUser => ({
   username: "sara",
   isActive: true,
   isPosPinEligible: false,
+  removedAt: null,
+  removedBy: null,
   lastAccessedAt: null,
   createdAt: new Date(),
   updatedAt: new Date(),
@@ -34,7 +36,12 @@ function setup() {
   } satisfies Cache
   const repository = {
     findMembership: vi.fn(),
-    listStatementsForMember: vi.fn(async () => [read]),
+    // Statements and role scope arrive together (#735); the conservative default is "holds a
+    // custom role", so nothing is inferred unless a case says otherwise.
+    listMemberPermissionBundle: vi.fn(async () => ({
+      statements: [read],
+      onlySystemRoles: false,
+    })),
     listAssignedOrgUserIds: vi.fn(async () => ["m1", "m2"]),
   }
   const resolver = createPermissionResolver({
@@ -53,7 +60,7 @@ describe("permission resolver", () => {
   it("owners have implicit full access and never touch roles", async () => {
     t.repository.findMembership.mockResolvedValue(member({ type: "owner" }))
     expect(await t.resolver.resolve("org-1", "u1")).toEqual({ kind: "owner" })
-    expect(t.repository.listStatementsForMember).not.toHaveBeenCalled()
+    expect(t.repository.listMemberPermissionBundle).not.toHaveBeenCalled()
   })
 
   it("strangers, ex-members and portal users get nothing", async () => {
@@ -69,7 +76,7 @@ describe("permission resolver", () => {
     t.repository.findMembership.mockResolvedValue(member())
     await t.resolver.resolve("org-1", "u1")
     await t.resolver.resolve("org-1", "u1")
-    expect(t.repository.listStatementsForMember).toHaveBeenCalledTimes(1)
+    expect(t.repository.listMemberPermissionBundle).toHaveBeenCalledTimes(1)
     expect(t.repository.findMembership).toHaveBeenCalledTimes(2)
   })
 
@@ -80,12 +87,46 @@ describe("permission resolver", () => {
     expect(await t.resolver.resolve("org-1", "u1")).toEqual({ kind: "none" })
   })
 
+  it("carries whether every role behind the statements is a global system role (#735)", async () => {
+    t.repository.findMembership.mockResolvedValue(member())
+    t.repository.listMemberPermissionBundle.mockResolvedValueOnce({
+      statements: [read],
+      onlySystemRoles: true,
+    })
+    expect(await t.resolver.resolve("org-1", "u1")).toMatchObject({
+      kind: "member",
+      onlySystemRoles: true,
+    })
+
+    await t.resolver.invalidateMember("m1")
+    t.repository.listMemberPermissionBundle.mockResolvedValueOnce({
+      statements: [read],
+      onlySystemRoles: false,
+    })
+    expect(await t.resolver.resolve("org-1", "u1")).toMatchObject({
+      kind: "member",
+      onlySystemRoles: false,
+    })
+  })
+
+  it("reads a cached record written by the old shape as holding a custom role", async () => {
+    t.repository.findMembership.mockResolvedValue(member())
+    // The previous cache value was the bare statement array. Unknown must not open a mode, so it
+    // is read as "holds a custom role" rather than as "system roles only".
+    await t.cache.set("rbac:statements:m1", [read])
+    expect(await t.resolver.resolve("org-1", "u1")).toMatchObject({
+      kind: "member",
+      onlySystemRoles: false,
+    })
+    expect(t.repository.listMemberPermissionBundle).not.toHaveBeenCalled()
+  })
+
   it("invalidateMember and invalidateRole drop the cached statements", async () => {
     t.repository.findMembership.mockResolvedValue(member())
     await t.resolver.resolve("org-1", "u1")
     await t.resolver.invalidateMember("m1")
     await t.resolver.resolve("org-1", "u1")
-    expect(t.repository.listStatementsForMember).toHaveBeenCalledTimes(2)
+    expect(t.repository.listMemberPermissionBundle).toHaveBeenCalledTimes(2)
 
     await t.resolver.invalidateRole("role-1")
     expect(t.cache.del).toHaveBeenCalledWith("rbac:statements:m1")

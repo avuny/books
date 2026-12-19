@@ -1,4 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod"
+import { useMemo } from "react"
 import { useForm } from "react-hook-form"
 
 import { FormShell, SubmitButton } from "@workspace/ui/blocks/form"
@@ -6,13 +7,14 @@ import { FormShell, SubmitButton } from "@workspace/ui/blocks/form"
 import type { ItemCategoryDto } from "../types"
 import { ItemCategoryFields } from "./item-category-fields"
 import {
-  ItemCategoryFormSchema,
+  createItemCategoryFormSchema,
   type ItemCategoryFormInput,
   type ItemCategoryFormValues,
 } from "./item-category-form-schema"
 import type {
   ItemCategoryFormCopy,
   ItemCategoryParentPicker,
+  ItemCategoryTaxClassPicker,
 } from "./item-category-form-types"
 
 export type UpdateItemCategoryFormValues = ItemCategoryFormValues
@@ -20,6 +22,7 @@ export type UpdateItemCategoryFormValues = ItemCategoryFormValues
 type UpdateItemCategoryFormProps = {
   copy: ItemCategoryFormCopy
   parent: ItemCategoryParentPicker
+  taxClass: ItemCategoryTaxClassPicker
   /** The category being edited; its values pre-fill the form. */
   category: ItemCategoryDto
   onSubmit: (values: UpdateItemCategoryFormValues) => void
@@ -32,17 +35,24 @@ type UpdateItemCategoryFormProps = {
 export function UpdateItemCategoryForm({
   copy,
   parent,
+  taxClass,
   category,
   onSubmit,
   isPending,
   errorMessage,
 }: UpdateItemCategoryFormProps) {
+  const schema = useMemo(
+    () => createItemCategoryFormSchema(copy.validation),
+    [copy.validation]
+  )
+
   const form = useForm<ItemCategoryFormInput, unknown, ItemCategoryFormValues>({
-    resolver: zodResolver(ItemCategoryFormSchema),
+    resolver: zodResolver(schema),
     defaultValues: {
       name: category.name,
       description: category.description ?? "",
       parentId: category.parentId ?? "",
+      taxClassId: category.taxClassId ?? "",
       isActive: category.isActive,
     },
   })
@@ -62,6 +72,7 @@ export function UpdateItemCategoryForm({
           control={form.control}
           copy={copy}
           parent={parent}
+          taxClass={taxClass}
           showIsActive
           disabled={isPending}
         />

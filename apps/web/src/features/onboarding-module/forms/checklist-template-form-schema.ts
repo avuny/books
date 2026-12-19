@@ -11,38 +11,52 @@ import type {
   UpdateChecklistTemplateInput,
 } from "../types.js"
 
-export const ChecklistTemplateFormSchema = z.object({
-  type: z.enum(CHECKLIST_TEMPLATE_TYPES),
-  nameEn: z
-    .string()
-    .trim()
-    .min(CHECKLIST_TEMPLATE_NAME_MIN_LENGTH)
-    .max(CHECKLIST_TEMPLATE_NAME_MAX_LENGTH),
-  nameAr: z
-    .string()
-    .trim()
-    .min(CHECKLIST_TEMPLATE_NAME_MIN_LENGTH)
-    .max(CHECKLIST_TEMPLATE_NAME_MAX_LENGTH),
-  descriptionEn: z
-    .string()
-    .trim()
-    .max(CHECKLIST_TEMPLATE_DESCRIPTION_MAX_LENGTH)
-    .nullable()
-    .optional(),
-  descriptionAr: z
-    .string()
-    .trim()
-    .max(CHECKLIST_TEMPLATE_DESCRIPTION_MAX_LENGTH)
-    .nullable()
-    .optional(),
-  isActive: z.boolean().optional(),
-})
+/**
+ * Already-translated validation messages for the checklist-template form,
+ * built by the container from the `onboarding` namespace (`validation.*`) and
+ * passed into the schema factory (#1176, #1788). The schema takes only
+ * strings: no `t()`, no locale branch, and no code naming any locale.
+ */
+export type ChecklistTemplateFormValidation = {
+  nameRequired: string
+}
+
+export function createChecklistTemplateFormSchema(
+  validation: ChecklistTemplateFormValidation
+) {
+  return z.object({
+    type: z.enum(CHECKLIST_TEMPLATE_TYPES),
+    nameEn: z
+      .string()
+      .trim()
+      .min(CHECKLIST_TEMPLATE_NAME_MIN_LENGTH, validation.nameRequired)
+      .max(CHECKLIST_TEMPLATE_NAME_MAX_LENGTH),
+    nameAr: z
+      .string()
+      .trim()
+      .min(CHECKLIST_TEMPLATE_NAME_MIN_LENGTH, validation.nameRequired)
+      .max(CHECKLIST_TEMPLATE_NAME_MAX_LENGTH),
+    descriptionEn: z
+      .string()
+      .trim()
+      .max(CHECKLIST_TEMPLATE_DESCRIPTION_MAX_LENGTH)
+      .nullable()
+      .optional(),
+    descriptionAr: z
+      .string()
+      .trim()
+      .max(CHECKLIST_TEMPLATE_DESCRIPTION_MAX_LENGTH)
+      .nullable()
+      .optional(),
+    isActive: z.boolean().optional(),
+  })
+}
 
 export type ChecklistTemplateFormInput = z.input<
-  typeof ChecklistTemplateFormSchema
+  ReturnType<typeof createChecklistTemplateFormSchema>
 >
 export type ChecklistTemplateFormValues = z.output<
-  typeof ChecklistTemplateFormSchema
+  ReturnType<typeof createChecklistTemplateFormSchema>
 >
 
 export function getCreateChecklistTemplateDefaults(): ChecklistTemplateFormInput {
@@ -75,7 +89,7 @@ export function getUpdateChecklistTemplateDefaults(input: {
 }
 
 export function toCreateChecklistTemplateInput(
-  values: ChecklistTemplateFormValues,
+  values: ChecklistTemplateFormValues
 ): CreateChecklistTemplateInput {
   return {
     type: values.type,
@@ -88,7 +102,7 @@ export function toCreateChecklistTemplateInput(
 }
 
 export function toUpdateChecklistTemplateInput(
-  values: ChecklistTemplateFormValues,
+  values: ChecklistTemplateFormValues
 ): UpdateChecklistTemplateInput {
   return {
     nameEn: values.nameEn,

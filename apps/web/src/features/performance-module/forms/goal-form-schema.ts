@@ -68,7 +68,7 @@ export function createUpdateGoalFormSchema(validation: GoalFormValidation) {
     title: z
       .string()
       .trim()
-      .min(GOAL_TITLE_MIN_LENGTH)
+      .min(GOAL_TITLE_MIN_LENGTH, validation.titleRequired)
       .max(GOAL_TITLE_MAX_LENGTH)
       .optional(),
     target: z.string().trim().max(GOAL_TARGET_MAX_LENGTH).nullable().optional(),

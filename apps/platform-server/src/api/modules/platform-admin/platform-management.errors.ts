@@ -13,6 +13,7 @@ import {
   PlatformSidebarOverrideErrorCode,
   PlatformModuleOverrideErrorCode,
   PlatformBusinessApplicationErrorCode,
+  PlatformAppTypeErrorCode,
   SiteErrorCode as SiteCode,
 } from "@avuny/contracts/platform-admin"
 
@@ -493,6 +494,46 @@ export const platformBusinessApplicationErrorsHttpMap = {
   [PlatformBusinessApplicationErrorCode.PUBLISH_VALIDATION_FAILED]: {
     statusCode: 422,
     responseMessage: "Publish validation failed",
+  },
+  // #1772: a refusal, not a fault. Without this entry `handleResult` finds no mapping and answers
+  // 500 with a domain code in the body, which tells the admin app to retry something that will
+  // never succeed. The map is typed Partial, so nothing else here would have failed.
+  [PlatformBusinessApplicationErrorCode.APPLICATION_TYPE_MISMATCH]: {
+    statusCode: 409,
+    responseMessage:
+      "The application belongs to another app type than the organization",
+  },
+} as const
+
+/**
+ * HTTP mapping for app types (#1772).
+ *
+ * Declared before the routes that use it exist, so slice 2b's route cannot ship the same gap this
+ * slice had: a code the route returns and the map cannot answer. Both are 409 - each names a state
+ * the admin has to change first, and neither is a server fault.
+ */
+export const platformAppTypeErrorsHttpMap = {
+  [PlatformAppTypeErrorCode.APP_TYPE_NOT_FOUND]: {
+    statusCode: 404,
+    responseMessage: "App type not found",
+  },
+  [PlatformAppTypeErrorCode.APP_TYPE_CODE_TAKEN]: {
+    statusCode: 409,
+    responseMessage: "An app type with this key already exists",
+  },
+  [PlatformAppTypeErrorCode.APP_TYPE_INACTIVE]: {
+    statusCode: 409,
+    responseMessage: "That app type is inactive",
+  },
+  [PlatformAppTypeErrorCode.APPLICATION_TYPE_MISMATCH]: {
+    statusCode: 409,
+    responseMessage:
+      "The application belongs to another app type than the organization",
+  },
+  [PlatformAppTypeErrorCode.ORGANIZATION_TYPE_CHANGE_UNDEFINED]: {
+    statusCode: 409,
+    responseMessage:
+      "This organization carries an application, and changing its type in that state is not defined yet",
   },
 } as const
 

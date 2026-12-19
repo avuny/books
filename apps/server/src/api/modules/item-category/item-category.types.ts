@@ -10,6 +10,11 @@ export type ItemCategoryService = ReturnType<typeof createItemCategoryService>
 export type { ActivityLog, ActivityLogEntry }
 
 export interface ItemCategoryServiceDeps {
+  /**
+   * Only what a category needs from the tax module: the class its items resolve
+   * through when they carry none (#1654). Absent where nothing sets a class.
+   */
+  taxClassRepository?: { findClass: (orgId: string, id: string) => Promise<unknown | null> }
   repository: ItemCategoryRepository
   permissions?: PermissionChecker
   activityLog?: ActivityLog

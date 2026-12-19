@@ -182,6 +182,16 @@ function main() {
     if (dead.length > 0) {
       console.log(`lint-report: ${dead.length} package(s) declare a lint script that cannot run — see the tails above`)
     }
+    // A total with no owner is not actionable. The packages that exit 0 with warnings are exactly
+    // the ones nobody can name from a summary line, so the worst few are listed by name.
+    const loudest = results
+      .filter((r) => r.state === "warnings")
+      .sort((a, b) => (b.problems ?? 0) - (a.problems ?? 0))
+      .slice(0, 5)
+    for (const r of loudest) {
+      const rules = r.rules.slice(0, 3).map(([name, count]) => `${count} ${name}`).join(", ")
+      console.log(`  ${r.name.padEnd(28)} ${String(r.problems).padStart(4)} warnings in ${r.files} files${rules ? ` — ${rules}` : ""}`)
+    }
   }
 
   if (process.env.GITHUB_STEP_SUMMARY) {

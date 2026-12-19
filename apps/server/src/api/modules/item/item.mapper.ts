@@ -26,6 +26,7 @@ export function toItemDto(row: ItemRow): ItemDto {
     barcode: item.barcode,
     categoryId: item.categoryId,
     categoryName: row.categoryName,
+    taxClassId: item.taxClassId ?? null,
     baseUnit: toUnit(row.unit),
     unitCollectionId: item.unitCollectionId,
     unitMode: item.unitMode,

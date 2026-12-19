@@ -8,6 +8,7 @@ import type {
   MobileShellDestination,
   MobileShellModel,
   MobileShellMoreSection,
+  MobileShellPresentation,
 } from '../types';
 import { POS_MODE_ID } from './mode-preference';
 
@@ -47,6 +48,18 @@ export interface MobileShellDerivationOptions {
   advertised?: readonly MobileDestinationRoute[];
   /** Declared primaries per mode; defaults to the catalog registry. */
   declaredPrimariesByMode?: Readonly<Record<string, readonly string[]>>;
+  /**
+   * Explicit selection to derive from this response (#623 slice 2
+   * offline switching): the response carries every mode, so an
+   * offline switch derives the chosen mode locally. Honoured only
+   * when the response actually offers that mode — including POS,
+   * which is then presentation of a server-offered mode, never an
+   * invention. An unoffered override falls back to the normal
+   * server-selection rules below.
+   */
+  selectedModeIdOverride?: string;
+  /** Defaults to live; cache derivations label themselves stale. */
+  presentation?: MobileShellPresentation;
 }
 
 function catalogDeclaredPrimaries(): Record<string, readonly string[]> {
@@ -66,6 +79,11 @@ export function deriveMobileShellModel(
   if (!data || data.availableModes.length === 0) return { visible: false };
 
   const selected =
+    (options.selectedModeIdOverride
+      ? data.availableModes.find(
+          (mode) => mode.modeId === options.selectedModeIdOverride,
+        )
+      : undefined) ??
     data.availableModes.find((mode) => mode.modeId === data.selectedModeId) ??
     data.availableModes.find((mode) => !isPosMode(mode));
   if (!selected) return { visible: false };
@@ -163,5 +181,6 @@ export function deriveMobileShellModel(
     moreSections,
     globals,
     fallbackApplied: data.fallbackApplied,
+    presentation: options.presentation ?? { source: 'live' },
   };
 }

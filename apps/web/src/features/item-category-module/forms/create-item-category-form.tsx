@@ -1,17 +1,20 @@
 import { zodResolver } from "@hookform/resolvers/zod"
+import { useMemo } from "react"
 import { useForm } from "react-hook-form"
 
 import { FormShell, SubmitButton } from "@workspace/ui/blocks/form"
 
 import { ItemCategoryFields } from "./item-category-fields"
 import {
-  ItemCategoryFormSchema,
+  createItemCategoryFormSchema,
+  getCreateItemCategoryDefaults,
   type ItemCategoryFormInput,
   type ItemCategoryFormValues,
 } from "./item-category-form-schema"
 import type {
   ItemCategoryFormCopy,
   ItemCategoryParentPicker,
+  ItemCategoryTaxClassPicker,
 } from "./item-category-form-types"
 
 export type CreateItemCategoryFormValues = ItemCategoryFormValues
@@ -19,6 +22,7 @@ export type CreateItemCategoryFormValues = ItemCategoryFormValues
 type CreateItemCategoryFormProps = {
   copy: ItemCategoryFormCopy
   parent: ItemCategoryParentPicker
+  taxClass: ItemCategoryTaxClassPicker
   defaultName?: string
   onSubmit: (values: CreateItemCategoryFormValues) => void
   isPending: boolean
@@ -30,18 +34,22 @@ type CreateItemCategoryFormProps = {
 export function CreateItemCategoryForm({
   copy,
   parent,
+  taxClass,
   defaultName,
   onSubmit,
   isPending,
   errorMessage,
 }: CreateItemCategoryFormProps) {
+  const schema = useMemo(
+    () => createItemCategoryFormSchema(copy.validation),
+    [copy.validation]
+  )
+
   const form = useForm<ItemCategoryFormInput, unknown, ItemCategoryFormValues>({
-    resolver: zodResolver(ItemCategoryFormSchema),
+    resolver: zodResolver(schema),
     defaultValues: {
+      ...getCreateItemCategoryDefaults(),
       name: defaultName ?? "",
-      description: "",
-      parentId: "",
-      isActive: true,
     },
   })
 
@@ -60,6 +68,7 @@ export function CreateItemCategoryForm({
           control={form.control}
           copy={copy}
           parent={parent}
+        taxClass={taxClass}
           disabled={isPending}
         />
 

@@ -192,5 +192,9 @@
     "status": "الحالة",
     "actions": "الإجراءات",
     "actionsFor": "إجراءات {number}"
+  },
+  "ui": {
+    "taxNotConfigured": "الضريبة غير مُعدَّة",
+    "taxStatusUnknown": "حالة الضريبة غير مسجّلة"
   }
 }

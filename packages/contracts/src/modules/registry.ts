@@ -142,6 +142,7 @@ export const MODULES = {
       read: { permission: true },
       update: { permission: true },
       deactivate: { permission: true, event: "deactivated" },
+      remove: { permission: true, event: "removed" },
       reactivate: { event: "reactivated" },
       join: { event: "joined" },
       change_username: { event: "username_changed" },

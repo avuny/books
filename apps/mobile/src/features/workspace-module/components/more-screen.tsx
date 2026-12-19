@@ -17,6 +17,8 @@ export interface MoreScreenProps {
   sections: MobileShellMoreSection[];
   globals: MobileShellDestination[];
   syncStatus?: ReactNode;
+  /** Present only over cached presentation (#623 slice 2). */
+  staleLabel?: string;
   onSelectDestination: (destination: MobileShellDestination) => void;
 }
 
@@ -55,6 +57,7 @@ export function MoreScreen({
   sections,
   globals,
   syncStatus,
+  staleLabel,
   onSelectDestination,
 }: MoreScreenProps) {
   return (
@@ -62,6 +65,14 @@ export function MoreScreen({
       <Text className="px-4 pt-4 text-lg font-semibold text-neutral-900 dark:text-neutral-100">
         {copy.moreLabel}
       </Text>
+      {staleLabel ? (
+        <Text
+          testID="mode-shell-stale"
+          className="px-4 pt-1 text-xs text-amber-700 dark:text-amber-400"
+        >
+          {staleLabel}
+        </Text>
+      ) : null}
       {sections.map((section) => (
         <View key={section.key} testID={`more-section-${section.key}`}>
           {section.label ? (

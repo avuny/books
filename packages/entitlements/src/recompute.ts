@@ -12,6 +12,7 @@ import {
   organizationEntitlements,
   organizationFeatures,
   organizationModules,
+  organizations,
   planEntitlements,
   planVersions,
   plans,
@@ -70,6 +71,17 @@ export interface RecomputeOptions {
   dryRun?: boolean
 }
 
+/** The organization does not exist: refuse before any write (#1514). Callers that read
+ * entitlements for an unknown org (the module gate) already treat a failed read as
+ * "leave it to the route's own checks"; this keeps that answer without a database error. */
+export class EntitlementOrganizationNotFoundError extends Error {
+  readonly code = "ENTITLEMENT_ORGANIZATION_NOT_FOUND"
+  constructor(orgId: string) {
+    super(`Organization ${orgId} does not exist`)
+    this.name = "EntitlementOrganizationNotFoundError"
+  }
+}
+
 export interface RecomputeResult {
   snapshot: EntitlementSnapshot
   /** False when the stored snapshot already matched (no write, no version bump). */
@@ -101,13 +113,41 @@ const canonical = (v: unknown): string =>
   )
 
 export async function recomputeEntitlements(
-  tx: DB | Tx,
+  dbOrTx: DB | Tx,
+  orgId: string,
+  options: RecomputeOptions
+): Promise<RecomputeResult> {
+  // One transaction (a savepoint when the caller already holds one) so the advisory
+  // lock below is held for the whole recompute, not one statement.
+  return dbOrTx.transaction((tx) =>
+    recomputeInTransaction(tx as Tx, orgId, options)
+  )
+}
+
+async function recomputeInTransaction(
+  tx: Tx,
   orgId: string,
   options: RecomputeOptions
 ): Promise<RecomputeResult> {
   const now = options.now ?? new Date()
 
-  // Serialize concurrent recomputes of one organization: the row lock also guards the version.
+  // Serialize concurrent recomputes of one organization, including the first: an
+  // advisory lock on the org id, because the snapshot row lock below locks nothing
+  // when no row exists yet and two first recomputes would race the insert (#1514).
+  await tx.execute(
+    sql`select pg_advisory_xact_lock(hashtextextended(${`entitlement_recompute:${orgId}`}, 0))`
+  )
+
+  // Refuse an organization that does not exist before computing or writing: the
+  // foreign key must not be the refusal, on a path a stranger can reach by naming
+  // a uuid (#1514).
+  const [org] = await tx
+    .select({ id: organizations.id })
+    .from(organizations)
+    .where(eq(organizations.id, orgId))
+  if (!org) throw new EntitlementOrganizationNotFoundError(orgId)
+
+  // The row lock also guards the version.
   const [prev] = await tx
     .select()
     .from(organizationEntitlements)

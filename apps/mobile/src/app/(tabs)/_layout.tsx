@@ -25,62 +25,72 @@ export default function TabsLayout() {
   const { t } = useTranslation();
   const router = useRouter();
   const { width } = useWindowDimensions();
-  const { model, copy, selectMode } = useMobileShell();
-
-  const tabs = (
-    <Tabs screenOptions={{ headerShown: false }}>
-      <Tabs.Screen name="index" options={{ title: t('dashboard:title') }} />
-      <Tabs.Screen name="items" options={{ title: t('item:list.title') }} />
-      <Tabs.Screen name="sales-orders" options={{ title: t('salesOrder:list.title') }} />
-      <Tabs.Screen name="settings" options={{ title: t('settings:title') }} />
-      <Tabs.Screen
-        name="more"
-        options={{
-          title: copy.moreLabel,
-          href: model.visible ? undefined : null,
-        }}
-      />
-    </Tabs>
-  );
-
-  if (!model.visible) return tabs;
+  const { model, copy, selectMode, isStalePresentation } = useMobileShell();
+  const staleLabel = isStalePresentation ? copy.staleLabel : undefined;
 
   const openDestination = (destination: MobileShellDestination) => {
     if (destination.locked) return;
     router.push(destination.expoRoute as never);
   };
 
-  if (layoutForWidth(width) === 'tablet') {
-    return (
-      <View className="flex-1 flex-row">
-        <TabletRail
-          copy={copy}
-          modes={model.modes}
-          destinations={[
-            ...model.primaries,
-            ...model.moreSections.flatMap((section) => section.destinations),
-          ]}
-          globals={model.globals}
-          onSelectMode={selectMode}
-          onSelectDestination={openDestination}
-        />
-        <View className="flex-1">{tabs}</View>
-      </View>
-    );
-  }
+  const tablet = model.visible && layoutForWidth(width) === 'tablet';
 
+  // Same wrapper tree whether the shell is visible or not
+  // (#623 slice 2): chrome is conditional INSIDE the tree and the
+  // tab navigator always sits in the same child position, so a
+  // visible<->invisible flip (first fetch, shell emptying) does
+  // not remount <Tabs> and lose route state. A phone<->tablet
+  // resize still changes the chrome shape — a named residual.
   return (
-    <View className="flex-1">
-      <View className="px-4 pt-4">
-        <ModeSelector copy={copy} modes={model.modes} onSelectMode={selectMode} />
+    <View className={tablet ? 'flex-1 flex-row' : 'flex-1'}>
+      {model.visible ? (
+        tablet ? (
+          <TabletRail
+            copy={copy}
+            modes={model.modes}
+            destinations={[
+              ...model.primaries,
+              ...model.moreSections.flatMap((section) => section.destinations),
+            ]}
+            globals={model.globals}
+            staleLabel={staleLabel}
+            onSelectMode={selectMode}
+            onSelectDestination={openDestination}
+          />
+        ) : (
+          <View className="px-4 pt-4">
+            <ModeSelector
+              copy={copy}
+              modes={model.modes}
+              onSelectMode={selectMode}
+              staleLabel={staleLabel}
+            />
+          </View>
+        )
+      ) : null}
+      <View className="flex-1">
+        <Tabs screenOptions={{ headerShown: false }}>
+          <Tabs.Screen name="index" options={{ title: t('dashboard:title') }} />
+          <Tabs.Screen name="items" options={{ title: t('item:list.title') }} />
+          <Tabs.Screen name="sales-orders" options={{ title: t('salesOrder:list.title') }} />
+          <Tabs.Screen name="settings" options={{ title: t('settings:title') }} />
+          <Tabs.Screen
+            name="more"
+            options={{
+              title: copy.moreLabel,
+              href: model.visible ? undefined : null,
+            }}
+          />
+        </Tabs>
       </View>
-      <View className="flex-1">{tabs}</View>
-      <ModeTabBar
-        copy={copy}
-        primaries={model.primaries}
-        onSelectDestination={openDestination}
-        onSelectMore={() => router.push('/(tabs)/more' as never)}
-      />
+      {model.visible && !tablet ? (
+        <ModeTabBar
+          copy={copy}
+          primaries={model.primaries}
+          onSelectDestination={openDestination}
+          onSelectMore={() => router.push('/(tabs)/more' as never)}
+        />
+      ) : null}
     </View>
   );
 }

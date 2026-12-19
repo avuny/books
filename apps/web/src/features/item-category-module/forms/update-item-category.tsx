@@ -17,6 +17,7 @@ import { toUpdateItemCategoryInput } from "./item-category-form-schema"
 import {
   useItemCategoryFormCopy,
   useItemCategoryParentPicker,
+  useItemCategoryTaxClassPicker,
 } from "./use-item-category-form-copy"
 
 type UpdateItemCategoryProps = {
@@ -46,6 +47,7 @@ export function UpdateItemCategory({
     orgId,
     parent ? { id: parent.id, name: parent.name } : null
   )
+  const taxClassPicker = useItemCategoryTaxClassPicker(orgId)
 
   // Called only when Zod validation passes (react-hook-form guards the fields).
   const handleSubmit = async (values: UpdateItemCategoryFormValues) => {
@@ -85,6 +87,7 @@ export function UpdateItemCategory({
     <UpdateItemCategoryForm
       copy={copy}
       parent={parentPicker}
+      taxClass={taxClassPicker}
       category={category}
       onSubmit={handleSubmit}
       isPending={updateMutation.isPending}

@@ -15,11 +15,12 @@ import { defineConfig } from 'vitest/config';
  * maps tag → SQL string).
  */
 export default defineConfig({
-  // #1457: two native packages cannot be loaded headless. `@powersync/react-native` imports a file
+  // #1457: native packages cannot be loaded headless. `@powersync/react-native` imports a file
   // without an extension, which vitest's resolver refuses (inlining the package instead makes
   // rolldown fail to parse it), and `expo-secure-store` pulls in `react-native`, whose source is
-  // Flow and which vitest will not parse. Both are replaced by test-only stubs; every test that
-  // exercises either behaviour mocks the app's own module above them, so nothing asserted changes.
+  // Flow and which vitest will not parse. `@react-native-async-storage/async-storage` (#623
+  // slice 4) has the same react-native problem. All are replaced by test-only stubs; every test
+  // that exercises either behaviour mocks the app's own module above them, so nothing asserted changes.
   // Exact keys, not a prefix, so a future subpath import fails loudly instead of silently stubbing.
   resolve: {
     alias: {
@@ -28,6 +29,9 @@ export default defineConfig({
       ),
       'expo-secure-store': fileURLToPath(
         new URL('./src/lib/sync/__tests__/expo-secure-store.stub.ts', import.meta.url),
+      ),
+      '@react-native-async-storage/async-storage': fileURLToPath(
+        new URL('./src/lib/storage/__tests__/async-storage.stub.ts', import.meta.url),
       ),
     },
   },

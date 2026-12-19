@@ -42,6 +42,12 @@ export default defineConfig({
   use: {
     baseURL: WEB_URL,
     locale: "en-US", // specs read English copy from the contracts locale files
+    // Playwright's action and navigation timeouts default to none, so a locator that never resolves
+    // waits for the whole test budget and the report says only "Test timeout of Nms exceeded" with
+    // no line - nine capture runs were spent on exactly that (#1813). Thirty seconds for an action
+    // and forty-five for a navigation turn a hang into a named failure.
+    actionTimeout: 30_000,
+    navigationTimeout: 45_000,
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
   },

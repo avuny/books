@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest"
 import { and, eq } from "drizzle-orm"
 import {
+  EntitlementOrganizationNotFoundError,
   getEntitlementSnapshot,
   recomputeEntitlements,
 } from "@avuny/entitlements"
@@ -195,4 +196,60 @@ describe("recomputeEntitlements (real database)", () => {
     })
     expect(unpinned.snapshot.modules.accounting.entitled).toBe(false)
   })
+
+  it("refuses an organization that does not exist, writing nothing (#1514)", async () => {
+    const unknown = "00000000-0000-0000-0000-000000000000"
+    await expect(
+      recomputeEntitlements(db, unknown, { cause: "test_unknown_org" })
+    ).rejects.toBeInstanceOf(EntitlementOrganizationNotFoundError)
+    const rows = await db
+      .select()
+      .from(organizationEntitlements)
+      .where(eq(organizationEntitlements.orgId, unknown))
+    expect(rows).toEqual([])
+  })
+
+  // Locking proof: needs real transactions (docs/TESTING.md), which CI sets up.
+  it.skipIf(!process.env.LOCAL_NEON_WS_PORT)(
+    "serializes concurrent first recomputes: both succeed, one row, one audit (#1514)",
+    async () => {
+      const app = await createTestApp()
+      const created = await createUserWithOrganization(app.app)
+      const freshOrgId = created.org.id
+      await db
+        .delete(organizationEntitlements)
+        .where(eq(organizationEntitlements.orgId, freshOrgId))
+
+      const results = await Promise.all([
+        recomputeEntitlements(db, freshOrgId, { cause: "test_concurrent" }),
+        recomputeEntitlements(db, freshOrgId, { cause: "test_concurrent" }),
+      ])
+      expect(results.map((r) => r.snapshot.version)).toEqual([1, 1])
+      expect(results.filter((r) => r.changed)).toHaveLength(1)
+
+      const rows = await db
+        .select()
+        .from(organizationEntitlements)
+        .where(eq(organizationEntitlements.orgId, freshOrgId))
+      expect(rows).toHaveLength(1)
+      const audits = await db
+        .select()
+        .from(organizationActivityLogs)
+        .where(
+          and(
+            eq(organizationActivityLogs.orgId, freshOrgId),
+            eq(
+              organizationActivityLogs.action,
+              "entitlement.recomputed" as never
+            )
+          )
+        )
+      expect(
+        audits.filter(
+          (l) =>
+            (l.metadata as { cause: string }).cause === "test_concurrent"
+        )
+      ).toHaveLength(1)
+    }
+  )
 })

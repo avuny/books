@@ -3,6 +3,7 @@ import { getEntitlementSnapshot } from "@avuny/entitlements"
 import {
   APP_MODES,
   GLOBAL_DESTINATIONS,
+  canAccessMode,
   resolveNavigation,
   type AppModeDef,
   type FeatureState,
@@ -40,6 +41,14 @@ export interface NavigationPermissionGate {
     key: PermissionKey,
     resourceId?: string
   ): Promise<boolean>
+  /**
+   * Mode access for the modes this organization offers (#735). Optional so an existing test double
+   * keeps working; when it is absent, mode keys fall back to `check` and nothing is inferred.
+   */
+  allowedModes?(
+    subject: NavigationSubject,
+    modeIds: readonly string[]
+  ): Promise<Map<string, boolean>>
 }
 
 export interface NavigationSnapshot {
@@ -67,6 +76,23 @@ export function createPermissionCheckerNavGate(
   return {
     check: ({ userId, orgId }, key, resourceId) =>
       checker.check({ userId }, key, { orgId, resourceId }),
+    async allowedModes({ userId, orgId }, modeIds) {
+      const granted = new Map<string, boolean>()
+      const effective = await checker.resolveEffective?.(orgId, userId)
+      for (const modeId of modeIds) {
+        // No resolver wired: fall back to the per-key path, which infers nothing.
+        granted.set(
+          modeId,
+          effective
+            ? canAccessMode(effective, modeId, modeIds)
+            : await checker.check({ userId }, "access:mode", {
+                orgId,
+                resourceId: modeId,
+              })
+        )
+      }
+      return granted
+    },
   }
 }
 
@@ -168,6 +194,19 @@ export function createNavigationService(deps: NavigationServiceDeps = {}) {
         )
       })
     )
+
+    // Mode access is decided against the organization's own catalog (#735), so a member holding
+    // only global system roles reaches a mode only this organization's applications publish.
+    const catalogModeIds = modes.map((m) => m.id)
+    if (catalogModeIds.length > 0) {
+      const modeGrants = gate.allowedModes
+        ? await gate.allowedModes({ userId, orgId }, catalogModeIds)
+        : undefined
+      for (const modeId of catalogModeIds) {
+        const key = keyId("access:mode", modeId)
+        if (modeGrants) granted.set(key, modeGrants.get(modeId) ?? false)
+      }
+    }
 
     const moduleStates = Object.fromEntries(
       Object.entries(snapshot.modules).map(([k, v]) => [k, v.state])

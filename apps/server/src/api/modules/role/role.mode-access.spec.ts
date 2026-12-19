@@ -104,6 +104,56 @@ describe("custom-role mode-access backfill plan (SPEC 4.8)", () => {
     expect(formatModeAccessPlan(plan)).toMatch(/BLOCKED/)
   })
 
+  /**
+   * #735 criterion 7, the boundary itself: the cap is on the statements the role would END UP with,
+   * so landing exactly on it is allowed and one over is refused — and a refused role comes back with
+   * no additions at all, so a half-migrated role cannot happen.
+   */
+  it("allows a role that lands exactly on ROLE_MAX_STATEMENTS and refuses one statement more", () => {
+    const filler = (n: number): PermissionStatement[] =>
+      Array.from({ length: n }, (_, i) => ({
+        effect: "allow" as const,
+        resource: "item" as const,
+        action: "read" as const,
+        resourceId: `item-${i}`,
+      }))
+    // One statement short of the cap, with exactly one mode to add: the result lands on the cap.
+    const atCap = role("AtCap", [...filler(ROLE_MAX_STATEMENTS - 2), readItem])
+    expect(atCap.statements).toHaveLength(ROLE_MAX_STATEMENTS - 1)
+    const atPlan = planModeAccessBackfill([atCap])
+    expect(atPlan.roles[0]!.additions).toHaveLength(1)
+    expect(atCap.statements.length + atPlan.roles[0]!.additions.length).toBe(
+      ROLE_MAX_STATEMENTS
+    )
+    expect(atPlan.roles[0]!.capExceeded).toBe(false)
+    expect(atPlan.capExceeded).toBe(false)
+
+    // Already at the cap: the same single addition would go over it, so nothing is planned.
+    const overPlan = planModeAccessBackfill([
+      role("Over", [...filler(ROLE_MAX_STATEMENTS - 1), readItem]),
+    ])
+    expect(overPlan.roles[0]!.additions).toEqual([])
+    expect(overPlan.roles[0]!.capExceeded).toBe(true)
+    expect(overPlan.capExceeded).toBe(true)
+  })
+
+  /**
+   * #735 criterion 7, idempotency without a database: applying the plan's own additions and planning
+   * again must find nothing to do. That is the property a second run of the backfill relies on.
+   */
+  it("is idempotent: re-planning the applied result adds nothing", () => {
+    const start = [readItem, st("mode", "access", "sales")]
+    const first = planModeAccessBackfill([role("Custom", start)])
+    expect(first.roles[0]!.additions.length).toBeGreaterThan(0)
+
+    const applied = [...start, ...first.roles[0]!.additions]
+    const second = planModeAccessBackfill([role("Custom", applied)])
+    expect(second.roles[0]!.additions).toEqual([])
+    expect(second.rolesChanged).toBe(0)
+    expect(second.totalAdditions).toBe(0)
+    expect(second.capExceeded).toBe(false)
+  })
+
   it("keeps every existing statement as it was and only appends", () => {
     const existing = [readItem, st("mode", "access", "sales")]
     const plan = planModeAccessBackfill([role("Mixed", existing)])
