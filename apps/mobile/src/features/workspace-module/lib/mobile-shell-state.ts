@@ -29,7 +29,9 @@ import { POS_MODE_ID } from './mode-preference';
  *   stays invisible rather than deriving the register.
  * - Primaries are the catalog's declared `mobilePrimaryDestinationIds`
  *   for the selected mode, intersected with advertised destinations
- *   present in the response, capped at MODE_MOBILE_PRIMARY_MAX.
+ *   present in the response, deduplicated, capped at
+ *   MODE_MOBILE_PRIMARY_MAX (#623 slice 6, criterion 1: no more
+ *   than five real primaries per mode, the remainder in More).
  *   Never invent primaries by slicing the first destinations: none
  *   declared means primaries is empty and everything sits in More.
  * - Locked destinations are carried as signposts in More, never as
@@ -147,7 +149,7 @@ export function deriveMobileShellModel(
     catalogDeclaredPrimaries()[selected.modeId] ??
     [];
   const byId = new Map(modeDestinations.map((d) => [d.id, d]));
-  const primaries = declared
+  const primaries = [...new Set(declared)]
     .map((id) => byId.get(id))
     .filter(
       (d): d is MobileShellDestination => !!d && !d.locked,

@@ -27,6 +27,16 @@ export function toItemDto(row: ItemRow): ItemDto {
     categoryId: item.categoryId,
     categoryName: row.categoryName,
     taxClassId: item.taxClassId ?? null,
+    // #1839: the class behind taxClassId, so the detail page can show the classification. The read is
+    // a left join, so an item with no class comes back as a row of nulls; that is "not set", not a class.
+    taxClass: row.taxClass?.id
+      ? {
+          id: row.taxClass.id,
+          code: row.taxClass.code ?? "",
+          nameEn: row.taxClass.nameEn ?? "",
+          nameAr: row.taxClass.nameAr ?? "",
+        }
+      : null,
     baseUnit: toUnit(row.unit),
     unitCollectionId: item.unitCollectionId,
     unitMode: item.unitMode,

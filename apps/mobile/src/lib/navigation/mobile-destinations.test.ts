@@ -175,4 +175,17 @@ describe('mobile readiness truth (#623 slice 0)', () => {
       );
     }
   });
+  it('one primary surface: legacy tab bar hides while the shell is visible (#623 slice 6)', () => {
+    // Criterion 1 at the composed surface: with the shell visible
+    // the mode tab bar (<=5 primaries + More) / tablet rail is the
+    // only primary navigation. If the legacy Expo tab bar also
+    // showed, an advertised primary (and More) would appear twice.
+    const layout = sourceOf('app/(tabs)/_layout.tsx');
+    expect(layout).toBeDefined();
+    expect(layout).toContain(
+      'const showTabBar = !model.visible && advertised.length > 0;',
+    );
+    expect(layout).not.toContain('model.visible || advertised.length > 0');
+  });
+
 });

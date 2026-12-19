@@ -31,6 +31,16 @@ import {
  * registered; only the tab-bar advertising is removed. The More
  * route stays hidden (`href: null`) until the shell is visible,
  * and the tab bar itself hides while nothing may be advertised.
+ *
+ * One primary surface (#623 slice 6, criterion 1): while the shell
+ * model is visible, the mode tab bar (phone: at most five real
+ * primaries plus More) or the tablet rail is THE primary
+ * navigation, so the legacy Expo tab bar hides — otherwise an
+ * advertised primary would appear twice (legacy tab + mode tab,
+ * More twice) and the phone surface would not be the single
+ * <=5-plus-More bar the criterion names. Legacy tabs show only
+ * when the shell is invisible but a destination is advertised.
+ * Routes stay registered either way; the shell navigates by push.
  */
 export default function TabsLayout() {
   const { t } = useTranslation();
@@ -46,7 +56,7 @@ export default function TabsLayout() {
 
   const tablet = model.visible && layoutForWidth(width) === 'tablet';
   const advertised = advertisedMobileDestinations();
-  const showTabBar = model.visible || advertised.length > 0;
+  const showTabBar = !model.visible && advertised.length > 0;
 
   // Same wrapper tree whether the shell is visible or not
   // (#623 slice 2): chrome is conditional INSIDE the tree and the
