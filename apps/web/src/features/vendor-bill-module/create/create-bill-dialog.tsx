@@ -14,7 +14,7 @@ import { buildCreateBill, type CreateBillLineInput } from "./build-create-bill"
 type Props = { orgId: string; onClose: () => void; onCreated: (billId: string) => void }
 
 const today = () => new Date().toISOString().slice(0, 10)
-const EMPTY: CreateBillLineInput = { quantity: "", netAmount: "" }
+const EMPTY: CreateBillLineInput = { quantity: "", netAmount: "", taxRate: "" }
 const select = "h-9 w-full rounded-md border bg-background px-2 text-sm"
 
 /**
@@ -66,7 +66,9 @@ export function CreateBillDialog({ orgId, onClose, onCreated }: Props) {
             ? t("ui.create.invalidQty")
             : built.reason === "amount"
               ? t("ui.create.invalidAmount")
-              : t("ui.create.nothingToBill")
+              : built.reason === "tax"
+                ? t("ui.create.invalidTax")
+                : t("ui.create.nothingToBill")
       )
     }
     try {
@@ -165,7 +167,7 @@ export function CreateBillDialog({ orgId, onClose, onCreated }: Props) {
             <table className="w-full text-sm">
               <thead className="bg-muted/50 text-xs text-muted-foreground">
                 <tr>
-                  {[t("ui.create.item"), t("ui.create.accepted"), t("ui.create.receiptValue"), t("ui.create.billedQty"), t("ui.create.netAmount")].map((h) => (
+                  {[t("ui.create.item"), t("ui.create.accepted"), t("ui.create.receiptValue"), t("ui.create.billedQty"), t("ui.create.netAmount"), t("ui.create.taxRate")].map((h) => (
                     <th key={h} className="px-3 py-2 text-start font-medium">{h}</th>
                   ))}
                 </tr>
@@ -183,6 +185,9 @@ export function CreateBillDialog({ orgId, onClose, onCreated }: Props) {
                       </td>
                       <td className="px-3 py-2">
                         <Input value={row.netAmount} inputMode="decimal" onChange={(e) => setRow(line.id, { netAmount: e.target.value })} aria-label={t("ui.create.netAmount")} className="w-32" />
+                      </td>
+                      <td className="px-3 py-2">
+                        <Input value={row.taxRate} inputMode="decimal" onChange={(e) => setRow(line.id, { taxRate: e.target.value })} aria-label={t("ui.create.taxRate")} className="w-20" />
                       </td>
                     </tr>
                   )

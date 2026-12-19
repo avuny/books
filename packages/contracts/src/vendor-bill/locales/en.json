@@ -239,7 +239,9 @@
       "invalidDate": "Enter the invoice date.",
       "invalidQty": "A billed quantity must be greater than zero and no more than the receipt accepted.",
       "invalidAmount": "Enter the net amount as a value in this currency.",
-      "nothingToBill": "Enter a quantity on at least one line."
+      "nothingToBill": "Enter a quantity on at least one line.",
+      "taxRate": "Tax %",
+      "invalidTax": "Enter the tax rate as a percentage, or leave it blank for no tax."
     }
   }
 }
