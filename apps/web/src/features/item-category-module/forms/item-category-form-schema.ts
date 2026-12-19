@@ -37,6 +37,8 @@ export function createItemCategoryFormSchema(
       .max(ITEM_CATEGORY_NAME_MAX_LENGTH),
     description: z.string().trim().max(ITEM_CATEGORY_DESCRIPTION_MAX_LENGTH),
     parentId: z.preprocess(blankToNull, z.string().uuid().nullable()),
+    /** The class a sale resolves through when the item carries none (#1654). */
+    taxClassId: z.preprocess(blankToNull, z.string().uuid().nullable()),
     isActive: z.boolean(),
   })
 }
@@ -49,7 +51,13 @@ export type ItemCategoryFormValues = z.output<
 >
 
 export function getCreateItemCategoryDefaults(): ItemCategoryFormInput {
-  return { name: "", description: "", parentId: "", isActive: true }
+  return {
+    name: "",
+    description: "",
+    parentId: "",
+    taxClassId: "",
+    isActive: true,
+  }
 }
 
 export function toCreateItemCategoryInput(
@@ -59,6 +67,7 @@ export function toCreateItemCategoryInput(
     name: values.name,
     description: values.description || null,
     parentId: values.parentId,
+    taxClassId: values.taxClassId,
   }
 }
 
@@ -69,6 +78,7 @@ export function toUpdateItemCategoryInput(
     name: values.name,
     description: values.description || null,
     parentId: values.parentId,
+    taxClassId: values.taxClassId,
     isActive: values.isActive,
   }
 }

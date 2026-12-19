@@ -92,9 +92,11 @@ async function fillDetails(
 ) {
   const t = copyLocale("item", locale)
   await dialog.getByLabel(t("fields.name.label")).fill("Unit guard item")
-  await dialog.getByPlaceholder(t("fields.category.placeholder")).click()
+  await dialog.getByPlaceholder(t("fields.category.placeholder"), { exact: true }).click()
   await page.getByRole("option", { name: categoryName, exact: false }).first().click()
-  await expect(dialog.getByPlaceholder(t("fields.category.placeholder"))).toHaveValue(
+  await expect(
+    dialog.getByPlaceholder(t("fields.category.placeholder"), { exact: true })
+  ).toHaveValue(
     categoryName
   )
 }
