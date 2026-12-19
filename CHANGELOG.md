@@ -13,6 +13,7 @@
 
 ### Fixed
 - Preparation for #1736 (no behaviour change): `scripts/ops/count-no-subscription-orgs.sql` is the read-only count the monitoring seat runs before the fail-closed entitlement flip — organizations with no live subscription, split by access state and enabled switchable modules, the exact backfill candidate list, and the `defaultForNewOrgs` / `org.defaults` configuration facts.
+- Role edit refusals (#1402): editing a system role now answers that system roles are read-only before any permission statement is judged, instead of a 422 about a statement; and a role save validates only the statements being added or changed, so stored mode grants sent back unchanged on an organization with no application assigned no longer trap the save or have to be dropped, while a newly added or changed statement still faces the full catalog check.
 - Entitlement recompute for an unknown organization (#1514): recomputing entitlements for an organization that does not exist now refuses cleanly before any write instead of failing on the snapshot foreign key, and concurrent first recomputes of a real organization serialize on a per-organization advisory lock so they cannot race the first snapshot insert.
 
 - The Viewer Features capture now photographs the seeded File attachments row instead of the empty state (#1708): the settings capture group seeds the switchable feature for the populated organization the Viewer screens photograph, as well as the owner's organization. Capture data only; no product screen or permission change.
