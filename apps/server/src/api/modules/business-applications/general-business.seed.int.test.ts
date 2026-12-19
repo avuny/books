@@ -12,6 +12,7 @@ import {
   businessApplicationVersionSections,
   businessApplicationVersions,
   businessApplications,
+  organizationBusinessApplications,
 } from "@avuny/db"
 import { db } from "../../db.js"
 import {
@@ -84,6 +85,12 @@ afterAll(async () => {
     await db
       .delete(businessApplicationVersionModes)
       .where(inArray(businessApplicationVersionModes.versionId, versionIds))
+    // Organizations created by a case in this file now get an assignment at creation (#1785), and
+    // that row pins the version with a restrict foreign key, so it has to go before the version can
+    // (#1736 tier, API integration 3/4). Deleting the pin does not touch the organization.
+    await db
+      .delete(organizationBusinessApplications)
+      .where(inArray(organizationBusinessApplications.applicationId, ids))
     await db
       .delete(businessApplicationVersions)
       .where(inArray(businessApplicationVersions.applicationId, ids))
