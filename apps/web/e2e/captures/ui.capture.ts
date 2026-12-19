@@ -1396,8 +1396,11 @@ async function captureSidebarStates(
       await expect(
         page.getByTestId("sidebar-identity").getByRole("combobox").first()
       ).toHaveValue("Zamalek Dental Clinic", { timeout: READY_TIMEOUT_MS })
+      // The mode's label is localized, and this loop runs both languages: the Arabic drawer shows the
+      // Arabic label, so the assertion has to read the label for the combination it is shooting
+      // (#1804). Hardcoding the English one failed the two Arabic mobile states.
       await expect(page.getByTestId("mode-switcher").first()).toContainText(
-        "General Business",
+        WORKSPACE_MODE_LABELS.default[combo.locale],
         { timeout: READY_TIMEOUT_MS }
       )
     }
