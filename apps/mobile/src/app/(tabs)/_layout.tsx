@@ -9,6 +9,10 @@ import {
   useMobileShell,
   type MobileShellDestination,
 } from '../../features/workspace-module';
+import {
+  advertisedMobileDestinations,
+  tabHrefForDestination,
+} from '../../lib/navigation/mobile-destinations';
 
 /**
  * Tab bar. Web has a sidebar (packages/ui sidebar); mobile has tabs.
@@ -17,9 +21,16 @@ import {
  * App Mode shell (#623 slice 1): renders only when the normalised
  * model is visible — a destination passing both slice-0 gates in
  * a server-selected mode. Today no destination is mobile-ready
- * and there is no session on dev, so the model is invisible and
- * the legacy four tabs below render exactly as before. The More
- * route stays hidden (`href: null`) until the shell is visible.
+ * and there is no session on dev, so the model is invisible.
+ *
+ * No scaffold tab is advertised (#623 slice 5, criterion 7): each
+ * legacy tab's `href` is gated on the same dual-gate advertised
+ * set as the shell, so the four scaffold tabs (overview, items,
+ * sales orders, settings) stay hidden until their screen is real
+ * AND the catalog flips `ready.mobile`. Their routes stay
+ * registered; only the tab-bar advertising is removed. The More
+ * route stays hidden (`href: null`) until the shell is visible,
+ * and the tab bar itself hides while nothing may be advertised.
  */
 export default function TabsLayout() {
   const { t } = useTranslation();
@@ -34,6 +45,8 @@ export default function TabsLayout() {
   };
 
   const tablet = model.visible && layoutForWidth(width) === 'tablet';
+  const advertised = advertisedMobileDestinations();
+  const showTabBar = model.visible || advertised.length > 0;
 
   // Same wrapper tree whether the shell is visible or not
   // (#623 slice 2): chrome is conditional INSIDE the tree and the
@@ -69,11 +82,40 @@ export default function TabsLayout() {
         )
       ) : null}
       <View className="flex-1">
-        <Tabs screenOptions={{ headerShown: false }}>
-          <Tabs.Screen name="index" options={{ title: t('dashboard:title') }} />
-          <Tabs.Screen name="items" options={{ title: t('item:list.title') }} />
-          <Tabs.Screen name="sales-orders" options={{ title: t('salesOrder:list.title') }} />
-          <Tabs.Screen name="settings" options={{ title: t('settings:title') }} />
+        <Tabs
+          screenOptions={{
+            headerShown: false,
+            ...(showTabBar ? {} : { tabBarStyle: { display: 'none' } }),
+          }}
+        >
+          <Tabs.Screen
+            name="index"
+            options={{
+              title: t('dashboard:title'),
+              href: tabHrefForDestination('global.overview', advertised),
+            }}
+          />
+          <Tabs.Screen
+            name="items"
+            options={{
+              title: t('item:list.title'),
+              href: tabHrefForDestination('inventory.items', advertised),
+            }}
+          />
+          <Tabs.Screen
+            name="sales-orders"
+            options={{
+              title: t('salesOrder:list.title'),
+              href: tabHrefForDestination('sales.orders', advertised),
+            }}
+          />
+          <Tabs.Screen
+            name="settings"
+            options={{
+              title: t('settings:title'),
+              href: tabHrefForDestination('global.settings', advertised),
+            }}
+          />
           <Tabs.Screen
             name="more"
             options={{

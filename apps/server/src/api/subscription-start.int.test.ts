@@ -1,8 +1,9 @@
 import { beforeAll, describe, expect, it } from "vitest"
-import { eq, sql } from "drizzle-orm"
+import { and, eq, sql } from "drizzle-orm"
 import { PRODUCT_MODULES, PRODUCT_MODULE_KEYS } from "@avuny/contracts/modules"
 import {
   createDraft,
+  createEntitlementPort,
   previewPlanChange,
   publishDraft,
   setDraftEntries,
@@ -36,8 +37,18 @@ const moduleDependsOn = Object.fromEntries(
 // runs only when LOCAL_NEON_WS_PORT points at the wsproxy service (CI sets it; see docs/TESTING.md).
 const realTx = Boolean(process.env.LOCAL_NEON_WS_PORT)
 
-/** S5-02: one trial per organization (R21) and the plan change preview (R17). */
-describe("subscription start and trials (real database)", () => {
+/**
+ * S5-02: one trial per organization (R21) and the plan change preview (R17), for an organisation
+ * that has **no subscription row**.
+ *
+ * That state is no longer what creation produces - since #1736 a new organisation is subscribed on
+ * the shipped default as it is created - but it is still a real state, and the one this suite
+ * exists for: the organisations that existed before that change, a backfilled organisation, or one
+ * whose subscription row was lost. Under the fail-closed rule it is also the state an organisation
+ * is locked in, so subscribing it by hand is the recovery path that turns a locked organisation back
+ * into a working one. The suite builds that state explicitly with `bareOrg` instead of assuming it.
+ */
+describe("subscription start for an organisation with none (real database)", () => {
   let db: typeof import("./db.js").db
   let orgId: string
   let ownerUser: TestUser
@@ -71,12 +82,42 @@ describe("subscription start and trials (real database)", () => {
     return p!.id
   }
 
+  /**
+   * The state this suite needs - an organisation with no subscription row - is no longer what
+   * creation produces (#1736 subscribes every new organisation on the shipped default), but it is
+   * still the state of the organisations that predate that change and of one whose subscription row
+   * was lost. Creation also made one live subscription, and one live subscription per organisation
+   * is a database invariant, so it has to be cleared or the start answers ALREADY_SUBSCRIBED and the
+   * test measures nothing. `trialUsedAt` is cleared with it, because the creation path consumes the
+   * organisation's one trial (#204 item 3) and these tests are about a trial not yet used.
+   */
+  const bareOrg = async (id: string) => {
+    await db.delete(subscriptions).where(eq(subscriptions.orgId, id))
+    await db
+      .update(organizations)
+      .set({ trialUsedAt: null })
+      .where(eq(organizations.id, id))
+    // Creation also logged the recompute its subscription caused. The suite asserts what a start
+    // writes, so the creation-time row has to go with the subscription it belongs to, or a test
+    // that expects "no subscription_created row yet" reads the creation's own row (#1179).
+    await db
+      .delete(organizationActivityLogs)
+      .where(
+        and(
+          eq(organizationActivityLogs.orgId, id),
+          eq(organizationActivityLogs.action, "entitlement.recomputed"),
+          sql`${organizationActivityLogs.metadata}->>'cause' = 'subscription_created'`
+        )
+      )
+    return id
+  }
+
   beforeAll(async () => {
     const app = await createTestApp()
     db = (await import("./db.js")).db
     appRef = app
     const made = await createUserWithOrganization(app.app)
-    orgId = made.org.id
+    orgId = await bareOrg(made.org.id)
     ownerUser = made.owner
     proId = await makePlan("pro", 14, ["module.inventory", "module.purchasing"])
     freeId = await makePlan("free", 0, ["module.inventory"])
@@ -117,14 +158,14 @@ describe("subscription start and trials (real database)", () => {
   })
 
   it("gives no trial to a second organization of the same owner (Q11), but does to another owner", async () => {
-    const second = await createOrganization(ownerUser)
+    const second = { id: await bareOrg((await createOrganization(ownerUser)).id) }
     const r = await startSubscription(db, {
       orgId: second.id,
       planId: proId,
       now: new Date("2026-11-02T00:00:00Z"),
     })
     expect(r).toMatchObject({ ok: true, status: "created", trialEndsAt: null })
-    const other = (await createUserWithOrganization(appRef.app)).org.id
+    const other = await bareOrg((await createUserWithOrganization(appRef.app)).org.id)
     const r2 = await startSubscription(db, {
       orgId: other,
       planId: proId,
@@ -153,6 +194,52 @@ describe("subscription start and trials (real database)", () => {
     return (rows.find((r) => r.status === "created") ?? s)!.id
   }
 
+  it("takes an organisation from no modules to the plan's modules when it is subscribed (#1736)", async () => {
+    // The sequence a backfill or a recovery runs, on the customer side rather than the creation
+    // side: fail-closed first (no subscription row, no modules), then subscribed by hand, then the
+    // plan's modules are effective. Asserted through the same port the module gate uses, so this is
+    // the answer a request would get rather than a row count.
+    const other = await bareOrg(
+      (await createUserWithOrganization(appRef.app)).org.id
+    )
+    // Creation also wrote an entitlement snapshot for the plan it assigned, and a stored snapshot is
+    // served as-is. Delete it so the next read recomputes from the state that is actually left - no
+    // subscription - which is what an organisation that never had one would resolve from.
+    await db
+      .delete(organizationEntitlements)
+      .where(eq(organizationEntitlements.orgId, other))
+    const port = createEntitlementPort(db)
+    expect(
+      (await port.isModuleEffective(other, "inventory")).effective,
+      "no subscription row means no modules (#1736)"
+    ).toBe(false)
+    expect(
+      (await port.isModuleEffective(other, "accounting")).effective
+    ).toBe(false)
+
+    expect(
+      await startSubscription(db, {
+        orgId: other,
+        planId: proId,
+        now: new Date("2026-11-04T00:00:00Z"),
+      })
+    ).toMatchObject({ ok: true, status: "trialing" })
+
+    expect(
+      (await port.isModuleEffective(other, "inventory")).effective,
+      "the plan grants inventory"
+    ).toBe(true)
+    // A module the plan does not grant stays off: the flip is proven by the plan's modules coming
+    // on, not by everything coming on. `accounting` is the probe because it is `defaultOn: false`
+    // and switchable, so it can only come on if something granted it. (`purchasing` and `hr_core`
+    // were both wrong probes: the first is in the plan with its switch off, the second is on by
+    // default, and each failed for a reason that had nothing to do with the subscription.)
+    expect(
+      (await port.isModuleEffective(other, "accounting")).effective,
+      "the plan does not grant accounting"
+    ).toBe(false)
+  })
+
   it("rejects an unpublished or unknown plan", async () => {
     expect(
       await startSubscription(db, {
@@ -163,7 +250,7 @@ describe("subscription start and trials (real database)", () => {
   })
 
   it("leaves nothing behind when the start fails halfway on a bare connection (#860)", async () => {
-    const other = (await createUserWithOrganization(appRef.app)).org.id
+    const other = await bareOrg((await createUserWithOrganization(appRef.app)).org.id)
     const fn = `fail_trial_${other.replaceAll("-", "")}`
     // The trial transition updates the new subscription row. Make that update throw for this
     // organization only, so the failure lands after the insert and before the commit.
@@ -212,7 +299,7 @@ describe("subscription start and trials (real database)", () => {
   it.skipIf(!realTx)(
     "leaves no entitlement snapshot behind when a non-trial start fails halfway on a bare connection (#1179)",
     async () => {
-      const other = (await createUserWithOrganization(appRef.app)).org.id
+      const other = await bareOrg((await createUserWithOrganization(appRef.app)).org.id)
       // Organization creation already wrote a snapshot (R8: an organization always has one), so
       // the rollback claim here is "unchanged", not "absent": same version, same resolved
       // snapshot, no subscription_created audit row.

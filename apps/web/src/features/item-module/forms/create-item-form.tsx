@@ -42,6 +42,7 @@ const STEP_FIELDS: Record<CreateItemStep, (keyof CreateItemFormInput)[]> = {
     "sku",
     "barcode",
     "categoryId",
+    "unitMode",
     "baseUnitId",
     "unitCollectionId",
     "isInventoryTracked",
@@ -51,6 +52,9 @@ const STEP_FIELDS: Record<CreateItemStep, (keyof CreateItemFormInput)[]> = {
     "defaultShelfLifeUnit",
     "inventoryValuationMethod",
     "reorderPoint",
+    // #1475: single-unit items take their base prices in step 1, because there is no prices step.
+    "costPrice",
+    "sellingPrice",
   ],
   prices: ["costPrice", "sellingPrice", "unitPrices"],
   stock: ["openingStockLines"],
@@ -109,6 +113,18 @@ export function CreateItemForm({
   })
   const [step, setStep] = useState<CreateItemStep>("details")
 
+  const unitMode = useWatch({
+    control: form.control,
+    name: "unitMode",
+  })
+  // #1475: an item uses a single unit or a unit collection, never both. Only one picker is
+  // rendered, so the other value is cleared here rather than left behind by a mode switch -
+  // a stale id would otherwise be submitted with a mode that cannot carry it.
+  const { setValue } = form
+  useEffect(() => {
+    if (unitMode === "single") setValue("unitCollectionId", "")
+    else setValue("baseUnitId", "")
+  }, [unitMode, setValue])
   const collectionId = useWatch({
     control: form.control,
     name: "unitCollectionId",
@@ -126,10 +142,19 @@ export function CreateItemForm({
     onCollectionChange((collectionId as string | undefined) || undefined)
   }, [collectionId, onCollectionChange])
 
-  // Opening stock needs inventory tracking, so an untracked item has two steps.
-  const steps = useMemo(
-    () => (isInventoryTracked ? ALL_STEPS : ALL_STEPS.slice(0, 2)),
-    [isInventoryTracked]
+  // #1475: single-unit items have no per-unit prices to set - the base price fields sit in
+  // step 1 instead - so the prices step only exists for a collection. Opening stock needs
+  // inventory tracking, so an untracked item stops before it.
+  const steps = useMemo<readonly CreateItemStep[]>(
+    () =>
+      unitMode === "collection"
+        ? isInventoryTracked
+          ? ALL_STEPS
+          : ALL_STEPS.slice(0, 2)
+        : isInventoryTracked
+          ? ["details", "stock"]
+          : ["details"],
+    [unitMode, isInventoryTracked]
   )
   const index = Math.max(0, steps.indexOf(step))
   const isFirst = index === 0
@@ -183,7 +208,7 @@ export function CreateItemForm({
                   valuationOptions={valuationOptions}
                   shelfLifeUnitOptions={shelfLifeUnitOptions}
                   disabled={isPending}
-                  showPrices={false}
+                  showPrices={unitMode === "single"}
                 />
               </div>
             ),
@@ -202,7 +227,7 @@ export function CreateItemForm({
                 copy={copy.openingStock}
                 locationSource={locationSource}
                 comboboxCopy={comboboxCopy}
-                units={collectionUnits}
+                units={unitMode === "collection" ? collectionUnits : []}
                 isExpiryTracked={Boolean(isExpiryTracked)}
                 disabled={isPending}
               />

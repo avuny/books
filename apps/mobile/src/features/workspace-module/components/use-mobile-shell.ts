@@ -20,9 +20,9 @@ import { useRequestedMode } from './use-requested-mode';
  * Container hook for the mobile App Mode shell (#623 slices 1-2):
  * session -> saved preference -> workspace query -> normalised
  * model. On `dev` today `useSession()` returns null (no org, no
- * member), so no query fires and the model is invisible — the
- * legacy tabs render unchanged. When session wiring lands (#439)
- * the same hook starts answering, and the shell appears only once
+ * member), so no query fires and the model is invisible — and
+ * since slice 5 the scaffold legacy tabs stay hidden too. When
+ * session wiring lands (#439) the same hook starts answering, and the shell appears only once
  * a destination passes both slice-0 gates.
  *
  * Offline continuity (slice 2): the previous response or the

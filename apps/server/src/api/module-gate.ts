@@ -142,6 +142,31 @@ export async function isModuleEnabled(
   }
 }
 
+/**
+ * The refusal is logged once per refusal with the organisation and the module keys in it (#1736).
+ *
+ * What it fires on, stated exactly because the comment here used to claim more than the code does:
+ * every request where all of a route group's modules are disabled for that organisation. That
+ * includes the state this exists for - a snapshot that resolved with no plan at all, which is what a
+ * creation path that failed to attach a subscription produces - and it also includes an ordinary
+ * organisation whose plan does not carry the module, or whose owner switched it off.
+ *
+ * So it is a per-refusal record, not an alarm, and the expected volume is the rate of refused
+ * requests. The keys are what tell the two cases apart: the no-plan state refuses every key at once
+ * on an organisation that has just been created, while a plan or a switch refuses the keys that
+ * group gates. Without this line nobody can say which organisation a refusal bit; with it, the count
+ * #1780's script takes afterwards has something to be checked against.
+ */
+export function logModuleRefusal(orgId: string, moduleKeys: readonly string[]): void {
+  console.warn(
+    JSON.stringify({
+      event: "entitlement.module_refused",
+      orgId,
+      moduleKeys,
+    })
+  )
+}
+
 /** The one 403 body for a disabled module, so the gate and the services cannot drift. */
 export function moduleNotEnabled(c: {
   json: (body: unknown, status: 403) => Response
@@ -178,6 +203,7 @@ export function createModuleGate(
     for (const key of modules) {
       if (await isModuleEnabled(orgId, key, port)) return next()
     }
+    logModuleRefusal(orgId, modules)
     return moduleNotEnabled(c)
   }
 }

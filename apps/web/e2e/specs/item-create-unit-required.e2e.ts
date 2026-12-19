@@ -6,27 +6,31 @@ import { copyLocale } from "../support/copy.ts"
 import { call } from "../support/sales.ts"
 
 /**
- * Item create, step 1: the unit collection is required and the dialog says so (#1121).
+ * Item create, step 1: the unit the item needs is required, and the dialog says so on a field the
+ * user can see (#1121, #1475).
  *
- * The create schema needs either a unit collection or the legacy base unit, and the create dialog
- * has no base-unit control. The failure used to be attached to `baseUnitId`, which the dialog does
- * not render, so Next did nothing at all: no message, no focus change, no advance. Now the failure
- * lands on the field the user can see, and the field is marked required.
+ * Until #1475 the dialog only offered a unit collection, so a missing unit always reported
+ * `validation.chooseUnitCollection`. The dialog now defaults to a single unit and shows a base-unit
+ * picker, so the default failure is `validation.chooseBaseUnit`; switching to a unit collection
+ * brings back the collection message. Both failures have to land on the control that is rendered:
+ * the old bug was a failure attached to `baseUnitId` while no such control existed, so Next did
+ * nothing at all - no message, no focus change, no advance.
  *
- * The first describe photographs the error state in English and Arabic, light and dark, desktop and
- * phone width, because the asterisk and the message are a visual change. The other two tests pin the
- * behaviour: the step advances once a collection is picked, and the guard holds in the two-step
- * shape an untracked item gets.
+ * The first describe photographs the default (single-unit) error state in English and Arabic, light
+ * and dark, desktop and phone width. The others pin the behaviour of both modes and the step counts
+ * each shape gets.
  */
 const desktop = { width: 1440, height: 900 }
 const mobile = { width: 390, height: 844 }
 const BOOT = { timeout: 30_000 }
 
 /**
- * The message from the item locale files, so the spec never hard-codes a string (#1176):
- * the schema renders `validation.chooseUnitCollection` in the user's language.
+ * The messages from the item locale files, so the spec never hard-codes a string (#1176):
+ * the schema renders the mode's message in the user's language.
  */
 const unitRequiredMessage = (locale: "en" | "ar") =>
+  copyLocale("item", locale)("validation.chooseBaseUnit")
+const collectionRequiredMessage = (locale: "en" | "ar") =>
   copyLocale("item", locale)("validation.chooseUnitCollection")
 
 const variants = [
@@ -59,28 +63,21 @@ async function seedCategory(
   return { id: category.id, name: category.name ?? name }
 }
 
-/** A unit collection with one base unit, created the way the inline picker creates it. */
-async function seedCollection(
+/** A unit, created the way the inline picker creates it: the whole of a single-unit item. */
+async function seedUnit(
   request: APIRequestContext,
   account: Account,
   orgId: string
 ): Promise<{ id: string; name: string }> {
   const tag = stamp()
-  const unit = await call<{ id: string }>(
+  const unit = await call<{ id: string; name: string }>(
     request,
     account,
     "POST",
     `/unit/organizations/${orgId}/units`,
     { name: `Kilogram ${tag}`, symbol: `kg${tag}`.slice(0, 8), type: "count" }
   )
-  const collection = await call<{ id: string; name: string }>(
-    request,
-    account,
-    "POST",
-    `/unitCollection/organizations/${orgId}/unit-collections`,
-    { baseUnitId: unit.id }
-  )
-  return { id: collection.id, name: collection.name }
+  return { id: unit.id, name: unit.name ?? `Kilogram ${tag}` }
 }
 
 /** Fills the step-1 fields the dialog requires before Next can move: a name and a category. */
@@ -99,6 +96,21 @@ async function fillDetails(
   ).toHaveValue(
     categoryName
   )
+}
+
+/** Switches the form to the unit collection, the non-default mode (#1475). */
+async function chooseCollectionMode(
+  page: import("@playwright/test").Page,
+  dialog: import("@playwright/test").Locator,
+  locale: "en" | "ar"
+) {
+  const t = copyLocale("item", locale)
+  // The trigger carries the field id; the label also targets it, so the id keeps strict mode happy.
+  await dialog.locator("#unitMode").click()
+  await page
+    .getByRole("option", { name: t("fields.unitMode.collection"), exact: false })
+    .first()
+    .click()
 }
 
 /** Opens Items in a fresh org and the create dialog from the first-run state. */
@@ -140,7 +152,7 @@ for (const v of variants) {
       )
     })
 
-    test("step 1 says why Next will not advance and marks the field required", async ({
+    test("step 1 says why Next will not advance and marks the unit required", async ({
       signedInPage: page,
       account,
       request,
@@ -149,21 +161,32 @@ for (const v of variants) {
       const category = await seedCategory(request, account, org.id)
 
       const dialog = await openCreate(page, v.locale, org.id)
+
+      // The default mode is the single unit: its picker is the one on screen, and the collection
+      // picker is absent rather than disabled (#1475).
+      await expect(
+        dialog.locator("#baseUnitId")
+      ).toBeVisible(BOOT)
+      await expect(
+        dialog.locator("#unitCollectionId")
+      ).toHaveCount(0)
+
       await fillDetails(page, dialog, v.locale, category.name)
 
       // The field is marked required before anything is pressed.
       await expect(
-        dialog.locator("label", { hasText: t("fields.unitCollection.label") })
+        dialog.locator("label", { hasText: t("fields.baseUnit.label") })
       ).toContainText("*")
 
       await dialog.getByRole("button", { name: t("create.steps.next") }).click()
 
-      // It stays on step 1, and it now says why, under the control the user can see.
-      await expect(dialog.getByText(stepLabel(v.locale, 1, 3))).toBeVisible(BOOT)
+      // It stays on step 1, and it now says why, under the control the user can see. A tracked item
+      // in single-unit mode has two steps: details, then opening stock.
+      await expect(dialog.getByText(stepLabel(v.locale, 1, 2))).toBeVisible(BOOT)
       await expect(dialog.getByText(unitRequiredMessage(v.locale))).toBeVisible(
         BOOT
       )
-      await expect(dialog.getByText(stepLabel(v.locale, 2, 3))).toHaveCount(0)
+      await expect(dialog.getByText(stepLabel(v.locale, 2, 2))).toHaveCount(0)
 
       await testInfo.attach(`item-create-unit-required-${v.name}`, {
         body: await page.screenshot({ animations: "disabled" }),
@@ -174,7 +197,7 @@ for (const v of variants) {
 }
 
 test.describe("item create unit guard, behaviour", () => {
-  test("Next advances once a unit collection is picked", async ({
+  test("the default single unit advances once a base unit is picked", async ({
     signedInPage: page,
     account,
     request,
@@ -182,25 +205,28 @@ test.describe("item create unit guard, behaviour", () => {
     const t = copyLocale("item", "en")
     const org = await createOrganization(request, account)
     const category = await seedCategory(request, account, org.id)
-    const collection = await seedCollection(request, account, org.id)
+    const unit = await seedUnit(request, account, org.id)
 
     const dialog = await openCreate(page, "en", org.id)
     await fillDetails(page, dialog, "en", category.name)
 
-    await dialog.getByPlaceholder(t("fields.unitCollection.placeholder")).click()
-    await page.getByRole("option", { name: collection.name, exact: false }).first().click()
-    await expect(dialog.getByPlaceholder(t("fields.unitCollection.placeholder"))).toHaveValue(
-      collection.name
-    )
+    await dialog.locator("#baseUnitId").click()
+    await page.getByRole("option", { name: unit.name, exact: false }).first().click()
+    // The combobox shows the option label, which is the unit's name plus its symbol, so match by
+    // containment rather than equality.
+    await expect
+      .poll(async () => dialog.locator("#baseUnitId").inputValue())
+      .toContain(unit.name)
 
     await dialog.getByRole("button", { name: t("create.steps.next") }).click()
 
-    await expect(dialog.getByText(stepLabel("en", 2, 3))).toBeVisible(BOOT)
-    await expect(dialog.getByText(t("create.steps.descriptionPrices"))).toBeVisible(BOOT)
+    // Step 2 of a tracked single-unit item is opening stock: there are no per-unit prices to set.
+    await expect(dialog.getByText(stepLabel("en", 2, 2))).toBeVisible(BOOT)
+    await expect(dialog.getByText(t("create.steps.descriptionStock"))).toBeVisible(BOOT)
     await expect(dialog.getByText(unitRequiredMessage("en"))).toHaveCount(0)
   })
 
-  test("the same guard holds in the two-step shape an untracked item gets", async ({
+  test("a unit collection needs the collection instead, and has three steps", async ({
     signedInPage: page,
     account,
     request,
@@ -210,6 +236,33 @@ test.describe("item create unit guard, behaviour", () => {
     const category = await seedCategory(request, account, org.id)
 
     const dialog = await openCreate(page, "en", org.id)
+    await chooseCollectionMode(page, dialog, "en")
+
+    // The collection picker replaces the base-unit picker; only one is ever rendered.
+    await expect(
+      dialog.locator("#unitCollectionId")
+    ).toBeVisible(BOOT)
+    await expect(dialog.locator("#baseUnitId")).toHaveCount(0)
+
+    await fillDetails(page, dialog, "en", category.name)
+    await dialog.getByRole("button", { name: t("create.steps.next") }).click()
+
+    await expect(dialog.getByText(stepLabel("en", 1, 3))).toBeVisible(BOOT)
+    await expect(dialog.getByText(collectionRequiredMessage("en"))).toBeVisible(BOOT)
+    await expect(dialog.getByText(stepLabel("en", 2, 3))).toHaveCount(0)
+  })
+
+  test("the same guard holds in the two-step shape a collection with tracking off gets", async ({
+    signedInPage: page,
+    account,
+    request,
+  }) => {
+    const t = copyLocale("item", "en")
+    const org = await createOrganization(request, account)
+    const category = await seedCategory(request, account, org.id)
+
+    const dialog = await openCreate(page, "en", org.id)
+    await chooseCollectionMode(page, dialog, "en")
     // Inventory tracking off drops the opening-stock step: two steps, same required field.
     // Role, not label: the checkbox renders a base-ui control plus a hidden input, so a label
     // query resolves to both of them and strict mode refuses it.
@@ -221,7 +274,7 @@ test.describe("item create unit guard, behaviour", () => {
     await dialog.getByRole("button", { name: t("create.steps.next") }).click()
 
     await expect(dialog.getByText(stepLabel("en", 1, 2))).toBeVisible(BOOT)
-    await expect(dialog.getByText(unitRequiredMessage("en"))).toBeVisible(BOOT)
+    await expect(dialog.getByText(collectionRequiredMessage("en"))).toBeVisible(BOOT)
     await expect(dialog.getByText(stepLabel("en", 2, 2))).toHaveCount(0)
   })
 })
