@@ -65,6 +65,9 @@ describe("access gate (real database)", () => {
         isPurchasable: false,
       })
       .returning()
+    // Creation now subscribes every organisation on the shipped default (#1736), and one live
+    // subscription per organisation is a database invariant, so this test replaces it.
+    await db.delete(subscriptions).where(eq(subscriptions.orgId, org.id))
     await db.insert(subscriptions).values({
       orgId: org.id,
       planId: plan!.id,

@@ -64,6 +64,9 @@ describe("recomputeEntitlements (real database)", () => {
 
   it("moves to a new plan: bumps the version and audits before and after (R5, R22)", async () => {
     const [pro] = await db.select().from(plans).where(eq(plans.code, "pro"))
+    // Creation now subscribes every organisation on the shipped default (#1736), and one live
+    // subscription per organisation is a database invariant, so this test replaces it.
+    await db.delete(subscriptions).where(eq(subscriptions.orgId, orgId))
     await db
       .insert(subscriptions)
       .values({ orgId, planId: pro!.id, status: "active" })

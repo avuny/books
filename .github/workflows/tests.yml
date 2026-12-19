@@ -732,13 +732,23 @@ jobs:
         run: |
           files=$(node scripts/e2e-shard-plan.mjs --files ${{ matrix.shard }} | tr '\n' ' ')
           echo "Shard ${{ matrix.shard }}: $(echo "$files" | wc -w) spec files"
-          pnpm --filter @avuny/books-web exec playwright test $files --reporter=html,json
+          pnpm --filter @avuny/books-web exec playwright test $files --project=chromium --reporter=html,json
+          # The org-defaults project runs afterwards, alone (#1736). Those specs set the
+          # platform-wide new-organization defaults row, so nothing else may be creating
+          # organisations while it is set: a neighbouring spec would silently get the overridden
+          # plan and could pass by luck. `workers` is run-wide rather than per-project, so the only
+          # way to hold that is a second invocation on one worker. --pass-with-no-tests because
+          # most shards carry none of these files.
+          PLAYWRIGHT_JSON_OUTPUT_NAME=playwright-report/results-org-defaults.json \
+            pnpm --filter @avuny/books-web exec playwright test $files --project=chromium-org-defaults --workers=1 --pass-with-no-tests --reporter=json
         env:
           PLAYWRIGHT_JSON_OUTPUT_NAME: playwright-report/results.json
 
       - name: Summarise e2e durations
         if: always()
-        run: node scripts/e2e-slowest.mjs apps/web/playwright-report/results.json
+        run: |
+          node scripts/e2e-slowest.mjs apps/web/playwright-report/results.json
+          node scripts/e2e-slowest.mjs apps/web/playwright-report/results-org-defaults.json
 
       - name: Upload Playwright report
         if: always()

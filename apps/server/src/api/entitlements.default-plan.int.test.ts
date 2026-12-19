@@ -64,27 +64,25 @@ describe("a new organization's plan (real database)", () => {
     expect(modules!.accounting?.state).not.toBe("enabled")
   })
 
-  it("is locked out of every switchable module when no plan carries the flag (#1039)", async () => {
+  it("comes up on the shipped default even when no plan carries the flag in the database (#1785)", async () => {
+    // #1039 asserted the opposite: with no flagged plan a new organisation was locked out of every
+    // switchable module. Since #1736 an organisation with no subscription resolves with no modules
+    // at all, so a creation path that declined to subscribe would produce an organisation with
+    // nothing. The creation path now consumes the shipped default instead (owner's rule of
+    // 2026-12-08 that the plan grants the modules), and this is the criterion that pins it: a clone
+    // whose platform_settings has no org.defaults row still creates usable organisations.
     await clearDefaultFlag()
     let orgId: string
     try {
       orgId = (await createOrganization(owner)).id
     } finally {
-      // Put the flag back at once: every other file in this suite creates organizations too, and
-      // this is the only window in which one of them could come out with nothing enabled.
       await backfillDefaultPlan(db)
     }
     const modules = await snapshotModules(orgId!)
-    expect(
-      modules,
-      "a row with every module refused, not a missing row: a missing row is a different bug"
-    ).toBeTruthy()
-    // `core` cannot be switched off (SPEC 2.4), so it stays on and is not part of the refusal.
-    expect(modules!.core?.state).toBe("enabled")
-    const switchable = Object.entries(modules!).filter(
-      ([key]) => key !== "core"
-    )
-    expect(switchable.length).toBeGreaterThan(0)
-    expect(switchable.filter(([, m]) => m.state === "enabled")).toEqual([])
+    expect(modules, "the creation path must write a snapshot row").toBeTruthy()
+    for (const key of FREE_MODULES) {
+      expect(modules![key]?.state, key).toBe("enabled")
+    }
+    expect(modules!.accounting?.state).not.toBe("enabled")
   })
 })
