@@ -26,6 +26,11 @@ export const CreateItemCategorySchema = z.object({
   description: description.nullish(),
   /** Omit or null for a top-level category. */
   parentId: id.nullish(),
+  /**
+   * The tax class a sale resolves through for items in this category, when the
+   * item carries none of its own (#1654). Omit or null for none.
+   */
+  taxClassId: id.nullish(),
 })
 export type CreateItemCategoryInput = z.infer<typeof CreateItemCategorySchema>
 
@@ -35,6 +40,8 @@ export const UpdateItemCategorySchema = z
     description: description.nullable().optional(),
     /** null moves the category to the top level. */
     parentId: id.nullable().optional(),
+    /** null clears the category's tax class (#1654). */
+    taxClassId: id.nullable().optional(),
     isActive: z.boolean().optional(),
   })
   .refine((v) => Object.values(v).some((x) => x !== undefined), {
@@ -48,6 +55,8 @@ export const ItemCategoryDtoSchema = z.object({
   id,
   orgId: id,
   parentId: id.nullable(),
+  /** The category's own tax class, or null when it has none (#1654). */
+  taxClassId: id.nullable(),
   name: z.string(),
   description: z.string().nullable(),
   isActive: z.boolean(),

@@ -20,6 +20,7 @@ export const PerformanceErrorCode = {
   HR_REVIEW_INVALID_STATE: "HR_REVIEW_INVALID_STATE",
   HR_REVIEW_EMPLOYEE_NOT_FOUND: "HR_REVIEW_EMPLOYEE_NOT_FOUND",
   HR_REVIEW_WEIGHTS_INCOMPLETE: "HR_REVIEW_WEIGHTS_INCOMPLETE",
+  HR_REVIEW_TEMPLATE_REQUIRED: "HR_REVIEW_TEMPLATE_REQUIRED",
   HR_FEEDBACK_NOT_FOUND: "HR_FEEDBACK_NOT_FOUND",
   HR_FEEDBACK_FORBIDDEN: "HR_FEEDBACK_FORBIDDEN",
   HR_FEEDBACK_MODULE_DISABLED: "HR_FEEDBACK_MODULE_DISABLED",
@@ -62,6 +63,7 @@ export type PerformanceErrorCode =
 //     HR_REVIEW_TEMPLATE_INVALID_STATE,
 //     HR_REVIEW_INVALID_STATE,
 //     HR_REVIEW_WEIGHTS_INCOMPLETE,
+//     HR_REVIEW_TEMPLATE_REQUIRED,
 //     HR_FEEDBACK_INVALID_STATE
 // (ROLE_PERMISSION_DENIED stays separate: the permission layer's own code.)
 // One *_MODULE_DISABLED per registry resource (org-structure precedent):
@@ -73,6 +75,10 @@ export type PerformanceErrorCode =
 // the hr_performance product module is off. The *_FORBIDDEN codes are the
 // module-level scope denials (e.g. acting on a row outside the caller's
 // scope); ordinary permission denial is ROLE_PERMISSION_DENIED.
+// HR_REVIEW_TEMPLATE_REQUIRED (409, #1349) is the create-time refusal
+// when the cycle has no active template: a review without a template
+// has no rating scale and can never be rated, so creation is refused
+// with the remedy named instead of failing at the first rating save.
 // HR_REVIEW_WEIGHTS_INCOMPLETE (409, D-PERF-13) is the R1 close-time
 // refusal: the employee's goals in the cycle do not sum to 10000 bps.
 // HR_REVIEW_CYCLE_REFERENCED (409) is the delete refusal while reviews

@@ -109,5 +109,8 @@
     "submitUpdate": "Save",
     "submitting": "Saving…",
     "invalidRate": "Enter a valid non-negative amount."
+  },
+  "validation": {
+    "nameRequired": "Enter the name"
   }
 }

@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm"
+import { and, eq, isNull } from "drizzle-orm"
 import {
   parsePermissionKey,
   PERMISSION_WILDCARD,
@@ -31,13 +31,18 @@ export class PermissionChecker {
   ): Promise<boolean> {
     // ASSUMPTION: organizationUsers has `type` ("owner" | "managed" | "portal").
     // Adjust to your real columns (e.g. an isOwner flag or a status check).
+    // `removed_at is null`: the partial unique indexes (#1629) let a removed member and a
+    // re-added member hold a row each, and only the live row's roles count. Without this the
+    // first row could be the removed one, whose roles were cleared on removal — every permission
+    // for a rejoined member would silently deny.
     const [member] = await this.db
       .select({ id: organizationUsers.id, type: organizationUsers.type })
       .from(organizationUsers)
       .where(
         and(
           eq(organizationUsers.orgId, actor.orgId),
-          eq(organizationUsers.userId, actor.userId)
+          eq(organizationUsers.userId, actor.userId),
+          isNull(organizationUsers.removedAt)
         )
       )
       .limit(1)

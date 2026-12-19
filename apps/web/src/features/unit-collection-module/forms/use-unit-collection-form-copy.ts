@@ -15,6 +15,10 @@ export function useUnitCollectionFormCopy(
   const { t } = useTranslation("unit-collection")
 
   return {
+    validation: {
+      baseUnitRequired: t("validation.baseUnitRequired"),
+      tooManyUnits: t("validation.tooManyUnits"),
+    },
     title: t(`${mode}.title`),
     description: t(`${mode}.description`),
     name: {

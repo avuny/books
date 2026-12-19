@@ -64,6 +64,7 @@ const item: ItemDto = {
   barcode: null,
   categoryId: uuid(1),
   categoryName: "Cement",
+  taxClassId: null,
   baseUnit: {
     id: uuid(2),
     orgId: null,

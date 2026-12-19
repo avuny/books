@@ -60,6 +60,10 @@ export function useItemFormCopy(mode: "create" | "update"): ItemFormCopy {
         label: t("fields.barcode.label"),
         placeholder: t("fields.barcode.placeholder"),
       },
+      taxClass: {
+        label: t("fields.taxClass.label"),
+        placeholder: t("fields.taxClass.placeholder"),
+      },
       category: {
         label: t("fields.category.label"),
         required: true,

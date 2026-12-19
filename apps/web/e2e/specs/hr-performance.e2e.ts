@@ -1624,9 +1624,13 @@ test.describe("hr performance (real browser, real API, real database)", () => {
       org.id,
       (await createCycle(request, account, org.id)).id
     )
+    // #1349: a review needs a template (its rating scale) or creation
+    // refuses with HR_REVIEW_TEMPLATE_REQUIRED before the 404 leg runs.
+    const template = await createTemplate(request, account, org.id, cycle.id)
     const review = await createReview(request, account, org.id, {
       cycleId: cycle.id,
       employeeId: employee.id,
+      templateId: template.id,
     })
     const hidden = await apiGetExpectError(
       request,

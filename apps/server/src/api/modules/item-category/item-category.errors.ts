@@ -13,6 +13,10 @@ export const itemCategoryErrorsHttpMap = {
     statusCode: 422,
     responseMessage: "The parent category does not exist",
   },
+  ITEM_CATEGORY_TAX_CLASS_INVALID: {
+    statusCode: 422,
+    responseMessage: "Choose a tax class from this organization",
+  },
   ITEM_CATEGORY_NAME_TAKEN: {
     statusCode: 409,
     responseMessage: "A category with this name already exists at this level",
