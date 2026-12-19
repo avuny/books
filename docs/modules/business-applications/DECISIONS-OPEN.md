@@ -9,6 +9,12 @@ The owner settled BA-D1 to BA-D11 on 2026-12-05 (see [the ADR](../../decisions/A
 | BA-OPEN-3 | P0 repository audit acceptance (#618) | The audit document exists; acceptance is not recorded against a named reviewer and date | Precondition for implementation |
 | BA-OPEN-4 | Existing-organization backfill execution | Owner approved the backfill design, not a production run. Needs the dry-run report, a rehearsed rollback and an explicit production go | BA-D1 |
 
+## Reported after 2026-12-05
+
+| ID | Decision as reported | Record |
+|---|---|---|
+| BA-D12 | An app type holds applications and an application holds the modes (the middle layer stays); a new organisation starts on General Business, the ERP application, when nothing is configured: the shipped default names it by its stable key, a saved default mode still wins, the assignment grants nothing, and assigning twice writes one row | Owner statement **reported** 2026-12-18, relayed 20:56 and 21:13 EET after his reported objection at 21:12 - not a primary record, provisional until a decision record exists; [ADR-2026-12-18](../../decisions/ADR-2026-12-18-default-application-for-new-organisations.md); #1772, #1785 |
+
 ## Rules for closing an item
 
 1. Record the evidence in the same comment or commit that closes it: the test name, the audit row, or the dry-run output.
