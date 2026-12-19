@@ -17,11 +17,13 @@ import { describe, expect, it } from "vitest"
  * shape of the files is what a unit test can check, the same way `locale-threading.test.ts` checks
  * call sites the capture harness cannot see.
  *
- * The files sit in other apps, outside this one's root, so they are read with `node:fs` rather than
- * Vite's `?raw`: `?raw` is the better tool for a file inside the app and the wrong one across apps.
+ * It lives in `e2e/` because that tsconfig carries `node` types: a test that reads files by path
+ * needs them, and `src/` deliberately does not have them. The configs sit in other apps, so they are
+ * read with `node:fs` rather than Vite's `?raw`, which is the right tool only for a file inside the
+ * app being built.
  */
 const here = dirname(fileURLToPath(import.meta.url))
-const repoRoot = resolve(here, "../../../..")
+const repoRoot = resolve(here, "../../..")
 
 const CONFIGS = [
   "apps/web/playwright.config.ts",
