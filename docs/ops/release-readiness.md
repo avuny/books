@@ -13,6 +13,8 @@ Written 2026-12-02 by Bot-002 from the code on dev (head c4025441) and the workf
 
 So the merge itself is the production release. There is no manual step in between except the `production` environment.
 
+**Rollback after the PBKDF2 password migration (#1641, PR #1833) is a forward fix, not a revert.** Sign-in migrates each account's stored hash from bcrypt to `pbkdf2-sha256$...` on its first successful sign-in. Once an account has migrated, reverting to bcrypt-only verification locks it out: bcryptjs returns false for a PBKDF2 string rather than throwing, so it is a silent sign-in failure for every migrated account, not an error page. Any rollback of a release carrying #1641 must keep PBKDF2 verification in place and fix forward (#1845).
+
 Size of the jump, measured on 2026-12-02: main is 736 commits behind dev. The main journal has 37 migrations, dev has 77, so 40 migrations would run. Main has no module gate and no plan seed, so the whole plans, entitlements and billing layer arrives at once. Migration 0039 gives every existing organization a `legacy` subscription (all modules on), so existing organizations keep what they have.
 
 Before promoting, the owner (or a bot he names, read-only) should compare the real production database with `docs/ops/migration-ledger.md`:
