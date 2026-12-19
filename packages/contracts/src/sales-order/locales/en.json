@@ -192,5 +192,9 @@
     "status": "Status",
     "actions": "Actions",
     "actionsFor": "Actions for {number}"
+  },
+  "ui": {
+    "taxNotConfigured": "Tax not configured",
+    "taxStatusUnknown": "Tax status not recorded"
   }
 }

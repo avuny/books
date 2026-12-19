@@ -461,6 +461,13 @@ export const EXTRA_CAPTURES = {
     screen: "date-field-certification-create",
     combos: ALL_COMBOS,
   },
+  // #1390: the sales-order detail with lines that were never classified. #1489
+  // gave the invoice detail this sentence; the order a user reads before
+  // invoicing printed a bare zero and no explanation.
+  salesOrderDetailTaxStatus: {
+    screen: "sales-order-detail-tax-status",
+    combos: ALL_COMBOS,
+  },
   // #1554: the invoice picker opened from each list (posted invoice with money
   // owed visible, fully paid one not offered) and the paid invoice detail with
   // its disabled credit action and stated reason.
