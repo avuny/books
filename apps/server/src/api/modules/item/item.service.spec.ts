@@ -312,7 +312,8 @@ describe("itemService", () => {
       t.repository.collectionBacksSingleItem.mockResolvedValue(true)
       const { baseUnitId: _drop, ...rest } = createInput
       const res = await t.service.create("u1", "org-1", { ...rest, unitCollectionId: "c-hidden" })
-      expect(res).toMatchObject({ success: false, error: "ITEM_UNIT_COLLECTION_INVALID" })
+      // #1843: it exists, so the answer says why it is refused rather than claiming it is missing.
+      expect(res).toMatchObject({ success: false, error: "ITEM_UNIT_COLLECTION_SINGLE_ITEM" })
       expect(t.repository.insertItem).not.toHaveBeenCalled()
     })
 
