@@ -13,6 +13,11 @@ import {
   useTaxRules,
 } from "./tax-api"
 import { useTaxLabels } from "./labels"
+import {
+  ruleDirectionChoices,
+  ruleDirectionPayload,
+  ruleDirectionValue,
+} from "./tax-rule-direction"
 import type { TaxRule } from "./types"
 
 type Draft = {
@@ -26,12 +31,11 @@ type Draft = {
   resultId: string
 }
 
-const DIRECTIONS = ["SALES", "PURCHASES", "BOTH", "PAYROLL"] as const
 const EMPTY: Draft = {
   id: null,
   priority: "10",
   effectiveFrom: "",
-  direction: "SALES",
+  direction: "",
   itemClassId: "",
   partyClassId: "",
   resultType: "code",
@@ -73,7 +77,7 @@ export function TaxRulesTab({ orgId }: { orgId: string }) {
     const body = {
       priority,
       effectiveFrom: draft.effectiveFrom,
-      direction: draft.direction as (typeof DIRECTIONS)[number],
+      direction: ruleDirectionPayload(draft.direction as Parameters<typeof ruleDirectionPayload>[0]),
       itemClassId: draft.itemClassId || null,
       partyClassId: draft.partyClassId || null,
       resultTaxCodeId: draft.resultType === "code" ? draft.resultId : null,
@@ -93,7 +97,7 @@ export function TaxRulesTab({ orgId }: { orgId: string }) {
       id: r.id,
       priority: String(r.priority),
       effectiveFrom: r.effectiveFrom,
-      direction: r.direction ?? "SALES",
+      direction: ruleDirectionValue(r.direction),
       itemClassId: r.itemClassId ?? "",
       partyClassId: r.partyClassId ?? "",
       resultType: r.resultTaxGroupId ? "group" : "code",
@@ -120,7 +124,11 @@ export function TaxRulesTab({ orgId }: { orgId: string }) {
             onChange={(e) => setDraft({ ...draft, effectiveFrom: e.target.value })} aria-label={t("rules.effectiveFrom")} />
           <select className={selectCls} value={draft.direction} onChange={(e) => setDraft({ ...draft, direction: e.target.value })}
             aria-label={t("rules.direction")}>
-            {DIRECTIONS.map((d) => <option key={d} value={d}>{labels.directions[d]}</option>)}
+            {ruleDirectionChoices(draft.id ? draft.direction : null).map((d) => (
+              <option key={d || "all"} value={d}>
+                {d === "" ? t("rules.allDirections") : d === "BOTH" ? t("rules.bothInert") : labels.directions[d]}
+              </option>
+            ))}
           </select>
           <select className={selectCls} value={draft.itemClassId} onChange={(e) => setDraft({ ...draft, itemClassId: e.target.value })}
             aria-label={t("rules.itemClass")}>
@@ -156,7 +164,13 @@ export function TaxRulesTab({ orgId }: { orgId: string }) {
             <li key={r.id} className="flex flex-wrap items-center gap-3 rounded-md border p-3" data-testid={`tax-rule-${r.id}`}>
               <span className="font-mono text-sm">#{r.priority}</span>
               <span className="text-sm">{r.effectiveFrom}</span>
-              <span className="text-xs text-muted-foreground">{r.direction ? labels.directions[r.direction] : "-"}</span>
+              <span className="text-xs text-muted-foreground">
+                {r.direction === null
+                  ? t("rules.allDirections")
+                  : r.direction === "BOTH"
+                    ? t("rules.bothInert")
+                    : labels.directions[r.direction]}
+              </span>
               <span className="text-xs text-muted-foreground">
                 {className(r.itemClassId)} / {className(r.partyClassId)}
               </span>
