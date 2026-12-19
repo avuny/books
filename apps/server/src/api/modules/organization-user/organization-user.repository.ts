@@ -8,6 +8,7 @@ import {
 import {
   organizationPosPinThrottles,
   organizationUserPosCredentials,
+  organizationUserRoles,
   organizationUsers,
   organizations,
   userIdentifiers,
@@ -341,6 +342,46 @@ export function createOrganizationUserRepository({ db }: { db: DB }) {
           return { ok: false, reason: "username_taken" }
         throw err
       }
+    },
+
+    /**
+     * Ends a membership (#1629). The row stays — documents, audit rows and role history keep
+     * pointing at it — and access stops here: `is_active = false` also makes the POS pin
+     * unusable, because pos-pin.service refuses an inactive membership.
+     */
+    async markRemoved(
+      orgId: string,
+      id: string,
+      removedAt: Date,
+      removedBy: string | null,
+      tx?: Tx
+    ): Promise<OrganizationUser | null> {
+      const [row] = await exec(tx)
+        .update(organizationUsers)
+        .set({ removedAt, removedBy, isActive: false, isPosPinEligible: false })
+        .where(
+          and(eq(organizationUsers.orgId, orgId), eq(organizationUsers.id, id))
+        )
+        .returning()
+      return row ?? null
+    },
+
+    /** Drops every role assignment of a member and returns the role ids that were held. */
+    async clearRoles(
+      orgId: string,
+      memberId: string,
+      tx?: Tx
+    ): Promise<string[]> {
+      const rows = await exec(tx)
+        .delete(organizationUserRoles)
+        .where(
+          and(
+            eq(organizationUserRoles.orgId, orgId),
+            eq(organizationUserRoles.orgUserId, memberId)
+          )
+        )
+        .returning({ roleId: organizationUserRoles.roleId })
+      return rows.map((r) => r.roleId)
     },
 
     async touch(

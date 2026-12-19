@@ -897,6 +897,13 @@
       "when": 1797479023359,
       "tag": "0127_item_tax_class",
       "breakpoints": true
+    },
+    {
+      "idx": 128,
+      "version": "7",
+      "when": 1797643141612,
+      "tag": "0128_handy_retro_girl",
+      "breakpoints": true
     }
   ]
 }

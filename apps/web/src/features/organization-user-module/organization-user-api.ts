@@ -19,6 +19,7 @@ import {
   getListOrganizationUsersQueryKey,
   useGetMyPermissions,
   useListOrganizationUsers,
+  useRemoveOrganizationUser,
   useSetOrganizationUserStatus,
   useTransferOrganizationOwnership,
   useUpdateOrganizationUser,
@@ -75,6 +76,7 @@ export function useMemberList(
 const PERMISSION_KEYS = {
   read: "read:organization-user",
   update: "update:organization-user",
+  remove: "remove:organization-user",
 } as const
 
 export function useMemberAbilities(orgId: string) {
@@ -83,7 +85,12 @@ export function useMemberAbilities(orgId: string) {
 
   return useMemo(() => {
     if (!snapshot) {
-      return { canRead: false, canUpdate: false, canTransferOwnership: false }
+      return {
+        canRead: false,
+        canUpdate: false,
+        canRemove: false,
+        canTransferOwnership: false,
+      }
     }
     // The generated type marks `effect` and `resourceId` optional (zod defaults).
     const permissions: PermissionSnapshot = {
@@ -98,6 +105,7 @@ export function useMemberAbilities(orgId: string) {
     return {
       canRead: hasPermission(permissions, PERMISSION_KEYS.read),
       canUpdate: hasPermission(permissions, PERMISSION_KEYS.update),
+      canRemove: hasPermission(permissions, PERMISSION_KEYS.remove),
       canTransferOwnership: snapshot.isOwner,
     }
   }, [snapshot])
@@ -126,6 +134,14 @@ export function useUpdateMemberMutation(orgId: string) {
 export function useSetMemberStatusMutation(orgId: string) {
   const invalidate = useInvalidateMembers(orgId)
   return useSetOrganizationUserStatus({
+    mutation: { onSuccess: () => invalidate() },
+  })
+}
+
+/** `mutateAsync({ orgId, memberId })` — ends the membership, keeps the history. */
+export function useRemoveMemberMutation(orgId: string) {
+  const invalidate = useInvalidateMembers(orgId)
+  return useRemoveOrganizationUser({
     mutation: { onSuccess: () => invalidate() },
   })
 }

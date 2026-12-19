@@ -270,6 +270,61 @@ export function createOrganizationUserService(
     },
 
     /**
+     * Ends a membership without deleting anything (#1629; owner decision: soft removal, keep
+     * history). Access stops immediately — the member is deactivated, every role assignment is
+     * cleared, and the POS pin stops working because pos-pin.service refuses an inactive
+     * membership — while the row stays, so authored documents, audit rows and role history
+     * still resolve to the same member.
+     */
+    async removeMember(
+      actorId: string,
+      orgId: string,
+      memberId: string
+    ): Promise<Result<OrganizationUserDto, Code>> {
+      if (!(await can(actorId, "remove:organization-user", orgId)))
+        return forbidden()
+
+      const outcome = await repo.transaction(async (tx) => {
+        await repo.lockOrgMembership(orgId, tx)
+        const member = await repo.findById(orgId, memberId, tx)
+        if (!member)
+          return failure(Err.ORGANIZATION_USER_NOT_FOUND, "Member not found")
+        // Idempotent: a second removal changes nothing and writes no second audit row.
+        if (member.removedAt)
+          return { row: member, changed: false, roleIds: [] as string[] }
+        if (member.type === "owner")
+          return failure(
+            Err.ORGANIZATION_USER_OWNER_PROTECTED,
+            "The owner cannot be removed"
+          )
+        if (member.userId === actorId)
+          return failure(
+            Err.ORGANIZATION_USER_SELF_ACTION_NOT_ALLOWED,
+            "You cannot remove your own membership"
+          )
+        const roleIds = await repo.clearRoles(orgId, memberId, tx)
+        const row = await repo.markRemoved(orgId, memberId, clock(), actorId, tx)
+        if (!row)
+          return failure(Err.ORGANIZATION_USER_NOT_FOUND, "Member not found")
+        return { row, changed: true, roleIds }
+      })
+      if (isFailure(outcome)) return toFail(outcome)
+
+      if (outcome.changed)
+        await activityLog.log({
+          action: ActivityLogAction.ORGANIZATION_USER_REMOVED,
+          actorId,
+          orgId,
+          resourceId: memberId,
+          metadata: { removedRoleIds: outcome.roleIds },
+        })
+      return ok({
+        data: toOrganizationUserDto(outcome.row),
+        msg: outcome.changed ? "Member removed" : "Member was already removed",
+      })
+    },
+
+    /**
      * Strict ownership transfer: only the current owner, the owner must retype the
      * organization code, and the target must be an active managed member.
      * Returns the new owner.
