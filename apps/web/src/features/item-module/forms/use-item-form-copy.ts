@@ -72,6 +72,9 @@ export function useItemFormCopy(mode: "create" | "update"): ItemFormCopy {
       },
       baseUnit: {
         label: t("fields.baseUnit.label"),
+        // #1475: whichever of the two the mode renders is the field the schema requires, so both
+        // carry the mark on create. Update renders neither as a control.
+        required: mode === "create",
         placeholder: t("fields.baseUnit.placeholder"),
         description: t("fields.baseUnit.description"),
       },
