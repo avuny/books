@@ -61,6 +61,7 @@ export function NewSale({ orgId, onOpenHistory }: Props) {
   const [method, setMethod] = useState<"CASH" | "CARD">("CASH")
   const [error, setError] = useState<string | null>(null)
   const [retry, setRetry] = useState(false)
+  const [terminal, setTerminal] = useState(false)
   // A charge whose outcome is unknown: the sale may exist, so the key is frozen until it is resumed.
   const [unresolved, setUnresolved] = useState(false)
   const [doneSaleId, setDoneSaleId] = useState<string | null>(null)
@@ -105,6 +106,7 @@ export function NewSale({ orgId, onOpenHistory }: Props) {
       // A different cart is a different sale: the old key must not be reused for changed contents.
       keyRef.current = newKey()
       setRetry(false)
+      setTerminal(false)
       setFocusSignal((n) => n + 1)
     },
     [cart, digits, t, unresolved]
@@ -117,12 +119,14 @@ export function NewSale({ orgId, onOpenHistory }: Props) {
     setCart((prev) => prev.map((l) => (l.key === key ? { ...l, ...p } : l)))
     keyRef.current = newKey()
     setRetry(false)
+    setTerminal(false)
   }
   const remove = (key: string) => {
     if (unresolved) return
     setCart((prev) => prev.filter((l) => l.key !== key))
     keyRef.current = newKey()
     setRetry(false)
+    setTerminal(false)
   }
 
   const totals = cartTotals(cart, digits)
@@ -162,6 +166,7 @@ export function NewSale({ orgId, onOpenHistory }: Props) {
       keyRef.current = failure.key
       setUnresolved(failure.unresolved)
       setRetry(failure.retry)
+      setTerminal(failure.terminal)
       // The routes put the failing step's code in `message` (#1646): log it for
       // support, show the cashier the written message in their language.
       console.error("pos sale failed", parseApiError(e))
@@ -183,6 +188,7 @@ export function NewSale({ orgId, onOpenHistory }: Props) {
     setCart([])
     setError(null)
     setRetry(false)
+    setTerminal(false)
     setUnresolved(false)
     keyRef.current = newKey()
     picker.reset({ customerId: "" })
@@ -283,8 +289,13 @@ export function NewSale({ orgId, onOpenHistory }: Props) {
           </div>
 
           {error ? <p className="text-sm text-destructive" role="alert">{error}</p> : null}
-          {retry && !error ? <p className="text-sm text-muted-foreground">{t("ui.retryHint")}</p> : null}
-          {retry && error ? <p className="text-xs text-muted-foreground">{t("ui.retryHint")}</p> : null}
+          {terminal ? (
+            <p className="text-xs text-muted-foreground">{t("ui.terminalHint")}</p>
+          ) : retry && !error ? (
+            <p className="text-sm text-muted-foreground">{t("ui.retryHint")}</p>
+          ) : retry && error ? (
+            <p className="text-xs text-muted-foreground">{t("ui.retryHint")}</p>
+          ) : null}
 
           <Button size="lg" onClick={submit} disabled={!canCharge} loading={pending}>
             {pending
