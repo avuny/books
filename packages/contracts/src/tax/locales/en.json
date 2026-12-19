@@ -173,7 +173,9 @@
       "SUPPLIER_CREDIT_NOTE": "Supplier credit note",
       "EXPENSE": "Expense"
     },
-    "invalid": "Fill priority, start date and a result"
+    "invalid": "Fill priority, start date and a result",
+    "allDirections": "All directions",
+    "bothInert": "Both (matches neither direction)"
   },
   "profiles": {
     "title": "Party profiles",
