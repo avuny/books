@@ -19,6 +19,7 @@ import {
   uniqueId,
 } from "../support/api.ts"
 import { copyLocale } from "../support/copy.ts"
+import { seedSwitchableFeature } from "../support/features.ts"
 import {
   seedAdjustmentWithDifference,
   seedConfirmedAdjustmentWithDifference,
@@ -1778,6 +1779,10 @@ test("capture the tenant app: module and feature settings", async () => {
   await mkdir(OUT, { recursive: true })
   const base = await arrangeBase()
   const { viewer } = await arrangeViewer(base)
+  // #1708: without a switchable feature the Features screen photographs its empty state for the
+  // owner and a Viewer alike, so no capture can show the row or the disabled treatment. Seeded
+  // for this group's organization only; other groups keep the organization they had.
+  seedSwitchableFeature(base.organization.id)
   const browser = await chromium.launch()
   await captureScreens(
     browser,
