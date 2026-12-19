@@ -1,5 +1,3 @@
-import { OPENAPI_DOCUMENT_JSON } from "./openapi-document.generated.js"
-
 /**
  * The OpenAPI document as the exact bytes `/api/openapi.json` serves (#1641).
  *
@@ -21,5 +19,20 @@ import { OPENAPI_DOCUMENT_JSON } from "./openapi-document.generated.js"
  *
  * A route added without regenerating leaves these bytes stale; `openapi-document.spec.ts` fails on
  * the difference. Regenerate with `pnpm --filter @avuny/books-server openapi:generate`.
+ *
+ * The generated module is loaded on demand rather than imported at the top of this file: a static
+ * import makes every isolate parse its 2.9 MB before the first request, including the isolates that
+ * never serve this route. `loadOpenApiDocumentBody` keeps the bytes identical and moves that parse
+ * onto the request that asks for them.
  */
-export const OPENAPI_DOCUMENT_BODY: string = OPENAPI_DOCUMENT_JSON
+export async function loadOpenApiDocumentBody(): Promise<string> {
+  // Deferred on purpose (#1641 startup CPU): the generated module is 2.9 MB of source, and a static
+  // import makes every isolate parse it before the first request, including isolates that never
+  // serve `/api/openapi.json`. A dynamic import is evaluated on the request that needs it and then
+  // cached by the module graph, so the bytes served are the same and the startup cost moves off the
+  // cold path.
+  const { OPENAPI_DOCUMENT_JSON } = await import(
+    "./openapi-document.generated.js"
+  )
+  return OPENAPI_DOCUMENT_JSON
+}

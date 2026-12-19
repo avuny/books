@@ -1,5 +1,5 @@
 import { swaggerUI } from "@hono/swagger-ui"
-import { OPENAPI_DOCUMENT_BODY } from "./openapi-document.js"
+import { loadOpenApiDocumentBody } from "./openapi-document.js"
 import { onError } from "./onError.js"
 import { dbTimingLog } from "./db-timing.js"
 
@@ -277,12 +277,14 @@ app.notFound((c) =>
 app.onError(onError)
 
 // ── OpenAPI docs ──────────────────────────────────────────────────────────────
-// Served as constant bytes generated at build time, never built in the Worker (#1641): the build
-// walks 530+ paths and cost 444-1,093 ms of CPU against a Free-plan limit of 10 ms per request, so
-// the route answered 503 with Cloudflare 1102 on v0.8.0, and a cold isolate could not be saved by
-// caching. See `openapi-document.ts`.
-app.get("/openapi.json", (c) =>
-  c.body(OPENAPI_DOCUMENT_BODY, 200, { "content-type": "application/json" })
+// Served as constant bytes generated at build time and loaded on first request, never built in the
+// Worker (#1641): the build walks 530+ paths and cost 444-1,093 ms of CPU against a Free-plan limit
+// of 10 ms per request, so the route answered 503 with Cloudflare 1102 on v0.8.0, and a cold
+// isolate could not be saved by caching. See `openapi-document.ts`.
+app.get("/openapi.json", async (c) =>
+  c.body(await loadOpenApiDocumentBody(), 200, {
+    "content-type": "application/json",
+  })
 )
 
 app.get("/docs", swaggerUI({ url: `${API_BASE_PATH}/openapi.json` }))

@@ -1,8 +1,10 @@
 import { describe, expect, it, vi } from "vitest"
 
 import { app } from "../index.js"
-import { OPENAPI_DOCUMENT_BODY } from "./openapi-document.js"
+import { loadOpenApiDocumentBody } from "./openapi-document.js"
 import { APP_NAME, APP_VERSION } from "./routes.js"
+
+const OPENAPI_DOCUMENT_BODY = await loadOpenApiDocumentBody()
 
 describe("the OpenAPI document route", () => {
   it("serves the document on a first request without building it", async () => {
