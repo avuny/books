@@ -42,6 +42,7 @@ const STEP_FIELDS: Record<CreateItemStep, (keyof CreateItemFormInput)[]> = {
     "sku",
     "barcode",
     "categoryId",
+    "unitMode",
     "baseUnitId",
     "unitCollectionId",
     "isInventoryTracked",
@@ -109,6 +110,18 @@ export function CreateItemForm({
   })
   const [step, setStep] = useState<CreateItemStep>("details")
 
+  const unitMode = useWatch({
+    control: form.control,
+    name: "unitMode",
+  })
+  // #1475: an item uses a single unit or a unit collection, never both. Only one picker is
+  // rendered, so the other value is cleared here rather than left behind by a mode switch -
+  // a stale id would otherwise be submitted with a mode that cannot carry it.
+  const { setValue } = form
+  useEffect(() => {
+    if (unitMode === "single") setValue("unitCollectionId", "")
+    else setValue("baseUnitId", "")
+  }, [unitMode, setValue])
   const collectionId = useWatch({
     control: form.control,
     name: "unitCollectionId",

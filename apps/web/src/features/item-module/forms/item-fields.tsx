@@ -47,7 +47,9 @@ export function ItemFields({
   disabled,
   showPrices = true,
 }: ItemFieldsProps) {
-  const { category, unitCollection } = pickers
+  const { category, unitCollection, baseUnit } = pickers
+  const unitMode =
+    useWatch({ control, name: "unitMode" }) ?? ("single" as const)
   const isExpiryTracked = useWatch({ control, name: "isExpiryTracked" })
 
   return (
@@ -115,7 +117,39 @@ export function ItemFields({
         placeholder={copy.taxClass.placeholder}
       />
 
-      {unitCollection ? (
+      {/*
+        #1475: the mode decides which unit control exists, and only that one is rendered -
+        not both with one disabled. Khaled's 3 Dec rule is that an item uses one or the other.
+        Single unit is the default, so a first item on an organization with global conversion
+        rules needs no collection created first.
+      */}
+      <SelectField
+        control={control}
+        name="unitMode"
+        copy={{ label: copy.unitMode.label }}
+        options={[
+          { value: "single", label: copy.unitMode.single },
+          { value: "collection", label: copy.unitMode.collection },
+        ]}
+        disabled={disabled}
+      />
+
+      {unitMode === "single" && baseUnit ? (
+        <AsyncComboboxField
+          control={control}
+          name="baseUnitId"
+          copy={copy.baseUnit}
+          comboboxCopy={baseUnit.copy}
+          source={baseUnit.source}
+          initialOption={baseUnit.initialOption}
+          createAction={baseUnit.createAction}
+          editAction={baseUnit.editAction}
+          disabled={disabled}
+          placeholder={copy.baseUnit.placeholder}
+        />
+      ) : null}
+
+      {unitMode === "collection" && unitCollection ? (
         <AsyncComboboxField
           control={control}
           name="unitCollectionId"
