@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-19
+
 ### Added
 - Gym/Dental multi-app fixture proof (#736): integration tests prove a General Business + Gym organization receives both configurations with unioned modes and no duplicated routes, unimplemented gym.* modules stay unavailable, and a gym-only organization never receives Dental-only modes or modules. Fixtures are test-only; no Gym or Dental application is seeded or selectable.
 
