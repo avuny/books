@@ -17,6 +17,7 @@ describe("purchase return (integration)", { timeout: 120_000 }, () => {
   let receipts: typeof import("../purchase-receipt/index.js").purchaseReceiptService
   let accounting: ReturnType<typeof import("../accounting/index.js").getAccountingService>
   let seedDefaults: typeof import("../warehouse/warehouse.defaults.js").seedInventoryDefaults
+  let bills: typeof import("../vendor-bill/index.js").vendorBillService
 
   beforeAll(async () => {
     t = await createTestApp()
@@ -25,6 +26,7 @@ describe("purchase return (integration)", { timeout: 120_000 }, () => {
     receipts = (await import("../purchase-receipt/index.js")).purchaseReceiptService
     accounting = (await import("../accounting/index.js")).getAccountingService()
     seedDefaults = (await import("../warehouse/warehouse.defaults.js")).seedInventoryDefaults
+    bills = (await import("../vendor-bill/index.js")).vendorBillService
   })
 
   afterEach(() => {
@@ -166,6 +168,35 @@ describe("purchase return (integration)", { timeout: 120_000 }, () => {
     expect(res).toMatchObject({ success: false, error: "PURCHASE_RETURN_EXCEEDS_RETURNABLE" })
     const returnable = await returns.returnable(a.owner.id, a.org.id, a.receiptId)
     expect(returnable.success && returnable.data.lines[0]).toMatchObject({ unbilledReturnableBaseQty: "10", billedReturnableBaseQty: "0" })
+  })
+
+  // #1652: the reported case. 10 received and accepted, all 10 billed on a posted vendor bill,
+  // then a return of 2 against the billed bucket. The issue says this is refused with
+  // PURCHASE_RETURN_EXCEEDS_RETURNABLE; this test asserts what the code actually does, so the
+  // failure names the branch rather than leaving it to a reading of the service.
+  it("returns 2 of 10 billed against the billed bucket (#1652)", async () => {
+    const a = await arrange("fifo")
+    const bill = expectOk(
+      await a.owner.api.post<{ id: string; lines: { billedBaseQty: string }[] }>(
+        `/vendorBill/organizations/${a.org.id}/vendor-bills/from-receipt`,
+        { json: { purchaseReceiptId: a.receiptId, invoiceDate: "2026-11-12", supplierInvoiceNumber: "INV-1652" } }
+      ),
+      201
+    )
+    expect(Number(bill.lines[0]!.billedBaseQty)).toBe(10)
+    const billed = await bills.post(a.owner.id, a.org.id, bill.id)
+    expect(billed.success, JSON.stringify(billed)).toBe(true)
+
+    const returnable = await returns.returnable(a.owner.id, a.org.id, a.receiptId)
+    expect(returnable.success && returnable.data.lines[0]).toMatchObject({
+      unbilledReturnableBaseQty: "0",
+      billedReturnableBaseQty: "10",
+    })
+
+    const res = await returns.post(a.owner.id, a.org.id, await a.draftReturn("2", "BILLED"))
+    expect(res.success, JSON.stringify(res)).toBe(true)
+    if (res.success) expect(res.data.lines[0]!.baseQuantity).toBe("2")
+    expect(await a.onHand()).toBe(8)
   })
 
   it("a vendor bill cannot bill returned goods", async () => {
