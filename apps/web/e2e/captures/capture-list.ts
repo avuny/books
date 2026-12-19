@@ -220,6 +220,10 @@ export const ALL_COMBOS: Combo[] = LOCALES.flatMap((locale) =>
 export const DESKTOP_COMBOS = ALL_COMBOS.filter(
   (combo) => combo.viewport === "desktop"
 )
+/** The mobile drawer is shot at phone width only. */
+export const MOBILE_COMBOS = ALL_COMBOS.filter(
+  (combo) => combo.viewport === "mobile"
+)
 /** The two module states are one deliberate picture each, not a matrix. */
 export const ONE_COMBO: Combo[] = [
   { locale: "en", scheme: "light", viewport: "desktop" },
@@ -517,6 +521,18 @@ export const EXTRA_CAPTURES = {
   taxRateSignOffRule: {
     screen: "tax-rate-signoff-rule",
     combos: ALL_COMBOS,
+  },
+  // #1804: the organization and the app mode moved into the head of the sidebar. The expanded
+  // desktop shell is the ordinary dashboard capture; these are the two states it cannot show, and
+  // the pair has to stay reachable in both - the collapsed rail keeps an org avatar with the mode
+  // icon under it, and the mobile drawer opens with the pair as its first element.
+  sidebarCollapsed: {
+    screen: "sidebar-collapsed",
+    combos: DESKTOP_COMBOS,
+  },
+  sidebarMobileDrawer: {
+    screen: "sidebar-mobile-drawer",
+    combos: MOBILE_COMBOS,
   },
 } as const
 
