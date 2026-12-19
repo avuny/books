@@ -1,10 +1,15 @@
 import { describe, expect, it } from "vitest"
 
 import {
-  ItemCategoryFormSchema,
+  createItemCategoryFormSchema,
   toCreateItemCategoryInput,
   toUpdateItemCategoryInput,
+  type ItemCategoryFormValidation,
 } from "./item-category-form-schema"
+
+/** Sentinel copy (#1176, #1788): a message asserted here proves the schema reads the copy. */
+const VALIDATION: ItemCategoryFormValidation = { nameRequired: "SENTINEL_NAME" }
+const ItemCategoryFormSchema = createItemCategoryFormSchema(VALIDATION)
 
 const uuid = "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a01"
 const base = { name: " Cement ", description: "", parentId: "", isActive: true }

@@ -104,5 +104,8 @@
     "summary": "{from}–{to} من {total}",
     "pageOf": "الصفحة {page} من {pageCount}",
     "goTo": "الانتقال إلى الصفحة {page}"
+  },
+  "validation": {
+    "nameRequired": "أدخل الاسم"
   }
 }

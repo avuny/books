@@ -230,5 +230,11 @@
     "submitLabel": "Save changes",
     "submittingLabel": "Saving...",
     "title": "Edit employee"
+  },
+  "validation": {
+    "dateFormat": "Invalid date",
+    "firstNameRequired": "Enter the first name",
+    "idFormat": "Invalid id",
+    "lastNameRequired": "Enter the last name"
   }
 }
