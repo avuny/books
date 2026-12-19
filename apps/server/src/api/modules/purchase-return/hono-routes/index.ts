@@ -1,13 +1,14 @@
 import { createRoute } from "@hono/zod-openapi"
 import type { MiddlewareHandler } from "hono"
 import { z } from "@avuny/zod"
-import { createOpenAPIRouter, getRequestLocale, handleResult } from "@avuny/hono"
+import { createOpenAPIRouter, getRequestLocale, handleResult, logHttpRequest } from "@avuny/hono"
 import { globalErrorResponses } from "@avuny/utils"
 import {
   CreatePurchaseReturnSchema,
   PurchaseReturnDtoSchema,
   PurchaseReturnErrorCode as Code,
   PurchaseReturnListResponseSchema,
+  PurchaseReturnRefusalSchema,
   ReturnableResponseSchema,
   ReversePurchaseReturnSchema,
   RoleErrorCode,
@@ -71,8 +72,46 @@ export const createPurchaseReturnRoutes = ({ service, requireAuth, requirePermis
     422: jsonError("Invalid request", INVALID),
     ...globalErrorResponses,
   }
-  const run = async (c: any, status: 200 | 201, result: any): Promise<any> =>
-    handleResult({ c, result, successStatus: status, errorMap, errorTrans: trans({ lang: getRequestLocale() }), moduleName: "purchase-return" })
+  const translate = () => trans({ lang: getRequestLocale() })
+
+  /**
+   * The one failure shape that carries figures (#1652).
+   *
+   * `handleResult` answers every failure with the code's translated message and drops `result.meta`. Making it
+   * prefer the service's message would change every module's failures and put an English sentence over the
+   * Arabic one, so a refusal that leaves a quantity is answered here instead: the same body `handleResult`
+   * builds, plus one additive optional field carrying the figures the decision was made with. Every other
+   * failure, and every refusal without figures, still goes through `handleResult`.
+   */
+  const run = async (c: any, status: 200 | 201, result: any): Promise<any> => {
+    const refusal = result.success ? undefined : (result.meta as { refusal?: unknown } | undefined)?.refusal
+    const mapped = result.success ? undefined : (errorMap as Record<string, { statusCode: any; responseMessage: string }>)[result.error]
+    if (refusal && mapped) {
+      const message = translate()(`purchase-return:errors.${result.error}`) || mapped.responseMessage || "An error occurred"
+      logHttpRequest({ c, level: "info", error: result.error, msg: result.msg, meta: result.meta })
+      return c.json({ success: false, code: result.error, message, type: "domain", meta: { refusal } }, mapped.statusCode)
+    }
+    return handleResult({ c, result, successStatus: status, errorMap, errorTrans: translate(), moduleName: "purchase-return" })
+  }
+
+  /**
+   * The 409 body for the route that can refuse with figures: the same domain-error shape `jsonError` declares,
+   * plus the optional `meta.refusal` the screen renders. Additive, so a client that ignores it reads the
+   * message alone and nothing it already handles changes.
+   */
+  const conflictWithRefusal = () => {
+    const base = jsonError("Conflict", CONFLICT)
+    return {
+      description: base.description,
+      content: {
+        "application/json": {
+          schema: base.content["application/json"].schema.extend({
+            meta: z.object({ refusal: PurchaseReturnRefusalSchema }).optional(),
+          }),
+        },
+      },
+    }
+  }
 
   const create = createRoute({
     ...base("create:purchase-return", "post", "/organizations/{orgId}/purchase-receipts/{id}/returns", "createPurchaseReturn", "Create a draft return against a posted receipt"),
@@ -110,7 +149,7 @@ export const createPurchaseReturnRoutes = ({ service, requireAuth, requirePermis
   const post = createRoute({
     ...base("post:purchase-return", "post", "/organizations/{orgId}/purchase-returns/{id}/post", "postPurchaseReturn", "Post a draft return"),
     request: { params: ids },
-    responses: { 200: jsonOk("Return posted", PurchaseReturnDtoSchema), ...common },
+    responses: { 200: jsonOk("Return posted", PurchaseReturnDtoSchema), ...common, 409: conflictWithRefusal() },
   })
   router.use(honoPath(post.path), requireAuth)
   router.openapi(post, async (c) => {

@@ -1,7 +1,16 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 import { and, eq, isNull } from "drizzle-orm"
 import { inventoryItems, items, journalEntryLines, units, warehouseLocations } from "@avuny/db"
-import { createTestApp, createUserWithOrganization, expectOk, type TestApp } from "../../test-support/index.js"
+import { createTestApp, createUserWithOrganization, expectFailure, expectOk, type TestApp } from "../../test-support/index.js"
+
+/** The figures a refusal carries (#1652), as they arrive on `meta.refusal`. */
+type Refusal = {
+  purchaseReceiptLineId: string
+  against: "BILLED" | "UNBILLED"
+  requestedBaseQty: string
+  billedRemainingBaseQty: string
+  unbilledRemainingBaseQty: string
+}
 
 /**
  * Purchase return on a real database (spec PR11 to PR24): own-layer FIFO costing, WAC pool costing, bucket limits,
@@ -162,18 +171,36 @@ describe("purchase return (integration)", { timeout: 120_000 }, () => {
     expect(await a.onHand()).toBe(3)
   })
 
-  // #1652 criterion (b): when the refusal is genuine it should name what remains. The service builds
-  // that message, but `handleResult` answers with the translated code message and discards
-  // `result.msg`, so the figure does not reach the client over HTTP today. This test pins the service
-  // side, which is where the number is known, and the HTTP gap is named in the PR rather than papered
-  // over here.
+  // #1652 criterion (b): when the refusal is genuine it should say what remains. The message stays the
+  // translated one and carries no number, so the figures travel in `meta.refusal`, which is what the screen
+  // renders: the quantities the server counted in the same locked read the refusal was decided on.
   it("knows what remains when the return genuinely exceeds it (#1652)", async () => {
     const a = await arrange("fifo")
     expect((await returns.post(a.owner.id, a.org.id, await a.draftReturn("7"))).success).toBe(true)
     const over = await returns.post(a.owner.id, a.org.id, await a.draftReturn("4"))
     expect(over).toMatchObject({ success: false, error: "PURCHASE_RETURN_EXCEEDS_RETURNABLE" })
-    if (!over.success) expect(over.msg).toContain("3.000000 can still be returned")
+    if (!over.success) {
+      const refusal = over.meta?.refusal as Refusal
+      expect(refusal.against).toBe("UNBILLED")
+      expect(Number(refusal.requestedBaseQty)).toBe(4)
+      expect(Number(refusal.unbilledRemainingBaseQty)).toBe(3)
+      expect(Number(refusal.billedRemainingBaseQty)).toBe(0)
+    }
     expect(await a.onHand()).toBe(3)
+  })
+
+  // #1652 criterion (b) over HTTP: the refusal answers with the figures it decided on, and the message stays
+  // the translated one, so a screen in either language shows the same sentence and the same number.
+  it("answers a refused return with the figures it decided on (#1652)", async () => {
+    const a = await arrange("fifo")
+    expectOk(await a.owner.api.post(`/purchaseReturn/organizations/${a.org.id}/purchase-returns/${await a.draftReturn("7")}/post`), 200)
+    const res = await a.owner.api.post(`/purchaseReturn/organizations/${a.org.id}/purchase-returns/${await a.draftReturn("4")}/post`)
+    const body = expectFailure(res, 409, "PURCHASE_RETURN_EXCEEDS_RETURNABLE")
+    expect(body.message).toBe("The returned quantity is more than what can still be returned for this line")
+    const refusal = (body.meta as { refusal: Refusal }).refusal
+    expect(refusal.against).toBe("UNBILLED")
+    expect(Number(refusal.requestedBaseQty)).toBe(4)
+    expect(Number(refusal.unbilledRemainingBaseQty)).toBe(3)
   })
 
   it("refuses a billed line when nothing is billed, and the unbilled bucket shrinks with returns", async () => {
@@ -244,8 +271,12 @@ describe("purchase return (integration)", { timeout: 120_000 }, () => {
     // quantity is there, the bill is not posted - and the message says which, with the figure that is
     // actually available, so nobody has to read the code to act on it.
     expect(res).toMatchObject({ success: false, error: "PURCHASE_RETURN_BILLED_NOT_POSTED" })
-    if (!res.success) expect(res.msg).toContain("Post the vendor bill first")
-    if (!res.success) expect(res.msg).toContain("10.000000 can still be returned unbilled")
+    if (!res.success) {
+      const refusal = res.meta?.refusal as Refusal
+      expect(refusal.against).toBe("BILLED")
+      expect(Number(refusal.billedRemainingBaseQty)).toBe(0)
+      expect(Number(refusal.unbilledRemainingBaseQty)).toBe(10)
+    }
     expect(await a.onHand()).toBe(10)
   })
 
