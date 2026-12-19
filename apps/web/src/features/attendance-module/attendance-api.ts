@@ -17,7 +17,12 @@ import type {
   PermissionSnapshot,
   PermissionStatement,
 } from "@avuny/contracts"
-import { ATTENDANCE_MAX_PAGE_SIZE } from "@avuny/contracts/attendance"
+import { EMPLOYEE_OPTION_MAX_LIMIT } from "@avuny/contracts"
+import {
+  ATTENDANCE_MAX_PAGE_SIZE,
+  ATTENDANCE_OPTION_MAX_LIMIT,
+} from "@avuny/contracts/attendance"
+import { ORG_STRUCTURE_OPTION_MAX_LIMIT } from "@avuny/contracts/org-structure"
 import type {
   AsyncOptionsSource,
   ComboboxOption,
@@ -1028,7 +1033,6 @@ export function useAttendanceAbilities(orgId: string): AttendanceAbilities {
 /* --------------------------- async option sources -------------------------- */
 
 const ATTENDANCE_OPTIONS_PAGE_SIZE = 20
-const ATTENDANCE_NAME_PAGE_SIZE = 50
 
 type OptionsPage = {
   items: { id: string; name: string }[]
@@ -1188,7 +1192,7 @@ export function useShiftNames(orgId: string): {
 } {
   const query = useShiftOptions(
     orgId,
-    { limit: ATTENDANCE_NAME_PAGE_SIZE },
+    { limit: ATTENDANCE_OPTION_MAX_LIMIT },
     { query: { placeholderData: keepPreviousData } },
   )
   const byId = useMemo(() => {
@@ -1211,7 +1215,7 @@ export function useHolidayCalendarNames(orgId: string): {
 } {
   const query = useHolidayCalendarOptions(
     orgId,
-    { limit: ATTENDANCE_NAME_PAGE_SIZE },
+    { limit: ATTENDANCE_OPTION_MAX_LIMIT },
     { query: { placeholderData: keepPreviousData } },
   )
   const byId = useMemo(() => {
@@ -1234,7 +1238,7 @@ export function useAttendanceEmployeeNames(orgId: string): {
 } {
   const query = useEmployeeOptions(
     orgId,
-    { limit: ATTENDANCE_NAME_PAGE_SIZE },
+    { limit: EMPLOYEE_OPTION_MAX_LIMIT },
     { query: { placeholderData: keepPreviousData } },
   )
   const byId = useMemo(() => {
@@ -1257,7 +1261,7 @@ export function useBranchNames(orgId: string): {
 } {
   const query = useBranchOptions(
     orgId,
-    { limit: ATTENDANCE_NAME_PAGE_SIZE },
+    { limit: ORG_STRUCTURE_OPTION_MAX_LIMIT },
     { query: { placeholderData: keepPreviousData } },
   )
   const byId = useMemo(() => {

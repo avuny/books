@@ -177,6 +177,8 @@ function makeMember(overrides: Partial<OrganizationUser> = {}): OrganizationUser
     username: "cashier1",
     isActive: true,
     isPosPinEligible: false,
+    removedAt: null,
+    removedBy: null,
     lastAccessedAt: null,
     createdAt: now,
     updatedAt: now,

@@ -184,9 +184,21 @@ export function createSidebarService({
         // A module the plan does not include is shown locked when the catalog asks for it (Q9), so
         // an owner can see the suite exists and what would unlock it. An entitled module the owner
         // switched off is a choice, not an advert, so it stays hidden.
-        if (state !== "locked" || !PRODUCT_MODULES[option.product].showLocked)
+        // `blocked_by_dependency` is the same not-included-yet shape (its dependency is what is
+        // missing), so it follows the locked rule instead of vanishing (#1392: a member holding
+        // only read:hr-goal/read:hr-review lost the whole HR section while the pages rendered).
+        // A missing state is no answer at all — a snapshot stored before the module existed —
+        // so it falls back to permission-only, like no gate. `off` and `winding_down` (switched
+        // off after being live) stay hidden: the module gate refuses those routes.
+        if (state === "locked" || state === "blocked_by_dependency") {
+          if (!PRODUCT_MODULES[option.product].showLocked) return
+          locked = {
+            module: option.product,
+            plan: planIncluding(option.product),
+          }
+        } else if (state === "off" || state === "winding_down") {
           return
-        locked = { module: option.product, plan: planIncluding(option.product) }
+        }
       }
 
       let item = items.get(row.headingId)

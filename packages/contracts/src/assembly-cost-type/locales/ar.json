@@ -109,5 +109,8 @@
     "submitUpdate": "حفظ",
     "submitting": "جارٍ الحفظ…",
     "invalidRate": "أدخل مبلغًا صالحًا غير سالب."
+  },
+  "validation": {
+    "nameRequired": "أدخل الاسم"
   }
 }

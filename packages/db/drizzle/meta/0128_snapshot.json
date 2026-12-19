@@ -1,5 +1,5 @@
 {
-  "id": "47ad99a1-3f11-48d9-a959-de9d24e4c273",
+  "id": "316d7de9-ddf5-4545-89c4-8c8b75b45902",
   "prevId": "5bbef767-4eb7-4ad8-9cc8-a13c9cda3f13",
   "version": "7",
   "dialect": "postgresql",
@@ -30333,6 +30333,18 @@
           "notNull": true,
           "default": false
         },
+        "removed_at": {
+          "name": "removed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "removed_by": {
+          "name": "removed_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "last_accessed_at": {
           "name": "last_accessed_at",
           "type": "timestamp with time zone",
@@ -30372,6 +30384,7 @@
             }
           ],
           "isUnique": true,
+          "where": "\"organization_users\".\"removed_at\" is null",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -30393,6 +30406,7 @@
             }
           ],
           "isUnique": true,
+          "where": "\"organization_users\".\"removed_at\" is null",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -30460,6 +30474,19 @@
             "id"
           ],
           "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "organization_users_removed_by_organization_users_id_fk": {
+          "name": "organization_users_removed_by_organization_users_id_fk",
+          "tableFrom": "organization_users",
+          "tableTo": "organization_users",
+          "columnsFrom": [
+            "removed_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
           "onUpdate": "no action"
         }
       },
@@ -30555,12 +30582,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "app_type_id": {
-          "name": "app_type_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -30594,21 +30615,6 @@
             }
           ],
           "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "ix_org_app_type": {
-          "name": "ix_org_app_type",
-          "columns": [
-            {
-              "expression": "app_type_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -30652,19 +30658,6 @@
             "name"
           ],
           "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "organizations_app_type_id_app_types_id_fk": {
-          "name": "organizations_app_type_id_app_types_id_fk",
-          "tableFrom": "organizations",
-          "tableTo": "app_types",
-          "columnsFrom": [
-            "app_type_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
           "onUpdate": "no action"
         },
         "fk_org_state": {
@@ -33211,78 +33204,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.app_types": {
-      "name": "app_types",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "key": {
-          "name": "key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "name_en": {
-          "name": "name_en",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "name_ar": {
-          "name": "name_ar",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "is_active": {
-          "name": "is_active",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "ux_app_types_key": {
-          "name": "ux_app_types_key",
-          "nullsNotDistinct": false,
-          "columns": [
-            "key"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "ck_app_types_key_format": {
-          "name": "ck_app_types_key_format",
-          "value": "\"app_types\".\"key\" ~ '^[a-z][a-z0-9-]*$'"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.business_application_modes": {
       "name": "business_application_modes",
       "schema": "",
@@ -34140,12 +34061,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "app_type_id": {
-          "name": "app_type_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -34176,21 +34091,6 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
-        },
-        "business_applications_app_type_idx": {
-          "name": "business_applications_app_type_idx",
-          "columns": [
-            {
-              "expression": "app_type_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
         }
       },
       "foreignKeys": {
@@ -34205,19 +34105,6 @@
             "id"
           ],
           "onDelete": "set null",
-          "onUpdate": "no action"
-        },
-        "business_applications_app_type_id_app_types_id_fk": {
-          "name": "business_applications_app_type_id_app_types_id_fk",
-          "tableFrom": "business_applications",
-          "tableTo": "app_types",
-          "columnsFrom": [
-            "app_type_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
           "onUpdate": "no action"
         }
       },

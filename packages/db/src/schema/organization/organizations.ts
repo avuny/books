@@ -165,12 +165,27 @@ export const organizationUsers = pgTable(
     username: text("username").notNull(), // lowercase sign-in handle, unique inside the org
     isActive: boolean("is_active").notNull().default(true),
     isPosPinEligible: boolean("is_pos_pin_eligible").notNull().default(false),
+    /** Set when the membership ends (#1629). The row is never deleted: documents, audit rows
+     * and role history keep pointing at it. Access stops through `is_active = false`. */
+    removedAt: timestamptz("removed_at"),
+    /** organization_users.id of whoever removed them; null for a system action. */
+    removedBy: uuid("removed_by").references(
+      (): AnyPgColumn => organizationUsers.id,
+      { onDelete: "set null" }
+    ),
     lastAccessedAt: timestamptz("last_accessed_at"), // switcher ordering / default org
     ...timestamps(),
   },
   (t) => [
-    uniqueIndex("ux_org_user_member").on(t.orgId, t.userId), // one membership per person per org
-    uniqueIndex("ux_org_user_username").on(t.orgId, t.username),
+    // One LIVE membership per person per org, and one live username. Both are partial on
+    // `removed_at is null` so a removed member's row can stay as history while the same
+    // person is invited back later (#1629).
+    uniqueIndex("ux_org_user_member")
+      .on(t.orgId, t.userId)
+      .where(sql`${t.removedAt} is null`),
+    uniqueIndex("ux_org_user_username")
+      .on(t.orgId, t.username)
+      .where(sql`${t.removedAt} is null`),
     uniqueIndex("ux_org_one_owner")
       .on(t.orgId)
       .where(sql`${t.type} = 'owner'`),

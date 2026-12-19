@@ -435,6 +435,13 @@ export const EXTRA_CAPTURES = {
     screen: "leave-balances-employee-picker",
     combos: ALL_COMBOS,
   },
+  // #1791: the accrual run panel on the Balances tab, after a run — the
+  // counts and the per-reason skip tally are the claim, so the shot is
+  // taken on the result, not the idle form.
+  leaveAccrualRun: {
+    screen: "leave-accrual-run",
+    combos: ALL_COMBOS,
+  },
   // #1478: the New review dialog with the Employee picker open on the
   // seeded active employee — before the fix this field was a plain text
   // input that rejected a real name as Invalid UUID.
@@ -459,6 +466,13 @@ export const EXTRA_CAPTURES = {
   },
   dateFieldCertificationCreate: {
     screen: "date-field-certification-create",
+    combos: ALL_COMBOS,
+  },
+  // #1390: the sales-order detail with lines that were never classified. #1489
+  // gave the invoice detail this sentence; the order a user reads before
+  // invoicing printed a bare zero and no explanation.
+  salesOrderDetailTaxStatus: {
+    screen: "sales-order-detail-tax-status",
     combos: ALL_COMBOS,
   },
   // #1554: the invoice picker opened from each list (posted invoice with money

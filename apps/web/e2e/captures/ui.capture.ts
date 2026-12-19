@@ -19,6 +19,7 @@ import {
   uniqueId,
 } from "../support/api.ts"
 import { copyLocale } from "../support/copy.ts"
+import { seedSwitchableFeature } from "../support/features.ts"
 import {
   seedAdjustmentWithDifference,
   seedConfirmedAdjustmentWithDifference,
@@ -28,7 +29,7 @@ import { seedPerformanceDialogs } from "../support/performance.ts"
 import { seedRoleForDialog } from "../support/role.ts"
 import { seedAbandonedPosSale, seedCompletedPosSale } from "../support/pos.ts"
 import { call } from "../support/sales.ts"
-import { seedDraftInvoice } from "../support/sales.ts"
+import { seedConfirmedOrder, seedDraftInvoice } from "../support/sales.ts"
 import {
   seedSecondWorkspaceApplication,
   seedWorkspaceApplication,
@@ -1778,6 +1779,14 @@ test("capture the tenant app: module and feature settings", async () => {
   await mkdir(OUT, { recursive: true })
   const base = await arrangeBase()
   const { viewer } = await arrangeViewer(base)
+  // #1708: without a switchable feature the Features screen photographs its empty state for the
+  // owner and a Viewer alike, so no capture can show the row or the disabled treatment. Seeded
+  // for this group's organizations only; other groups keep the organization they had. Both are
+  // needed: the owner screens photograph base.organization, while captureSettingsAsViewer
+  // photographs base.populated — seeding only the first left the Viewer on the empty state
+  // (run 50359591254, inspected 2026-12-19).
+  seedSwitchableFeature(base.organization.id)
+  seedSwitchableFeature(base.populated.id)
   const browser = await chromium.launch()
   await captureScreens(
     browser,
@@ -2822,6 +2831,90 @@ async function captureDateFieldForms(
   }
 }
 
+/**
+ * #1390: the sales-order detail for an order whose lines were never classified.
+ *
+ * `arrangeBase` creates an organization with no tax configuration and this seed
+ * builds an order in it, so every line is genuinely `TAX_NOT_CONFIGURED` - the
+ * capture is not staged. It asserts the two things the fix is: the tax figure
+ * prints no number rather than a zero, and the sentence under it says which of
+ * the two happened, in the module's own words, in both languages.
+ */
+async function captureSalesOrderTaxStatus(
+  browser: import("@playwright/test").Browser,
+  base: Base
+) {
+  const { account, organization } = base
+  const seed = await seedConfirmedOrder(base.api, account, organization.id)
+  const step = STEP_TIMEOUT_MS
+  const extra = EXTRA_CAPTURES.salesOrderDetailTaxStatus
+  for (const locale of LOCALES) {
+    const copyFor = copyLocale("sales-order", locale)
+    for (const scheme of SCHEMES) {
+      for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
+        const where = `${locale} ${scheme} ${viewportName}`
+        const context = await browser.newContext({
+          viewport,
+          colorScheme: scheme,
+          reducedMotion: "reduce",
+          locale: locale === "ar" ? "ar" : "en-US",
+        })
+        await context.addInitScript(
+          ({ token, lng }) => {
+            localStorage.setItem("accessToken", token)
+            localStorage.setItem("i18nextLng", lng)
+          },
+          { token: account.accessToken, lng: locale }
+        )
+        const page = await context.newPage()
+        console.log(`${where}: ${extra.screen}`)
+        await page.goto(
+          `${WEB_URL}/organization/${organization.id}/sales-orders/${seed.orderId}`,
+          { waitUntil: "load" }
+        )
+        await expect(page.locator("h1")).toBeVisible({ timeout: step })
+        // No figure at all: a zero here is the defect the issue was filed for.
+        await expect(page.getByTestId("order-tax-figure")).toHaveText(
+          "\u2014",
+          { timeout: step }
+        )
+        // And the sentence that says why, in this module's own words.
+        await expect(
+          page.getByText(copyFor("ui.taxNotConfigured"), { exact: true })
+        ).toBeVisible({ timeout: step })
+        await page.waitForTimeout(400)
+        const file = `${locale}-${scheme}-${viewportName}-${extra.screen}.png`
+        await page.screenshot({
+          path: resolve(OUT, file),
+          timeout: step,
+          animations: "disabled",
+        })
+        const { size } = await stat(resolve(OUT, file))
+        shots.push({
+          file,
+          screen: extra.screen,
+          locale,
+          scheme,
+          viewport: viewportName,
+          bytes: size,
+        })
+        console.log(`captured ${where} ${extra.screen} (${size} bytes)`)
+        await context.close()
+      }
+    }
+  }
+}
+
+test("capture the tenant app: sales order tax status", async () => {
+  test.setTimeout(GROUP_TIMEOUT_MS)
+  await mkdir(OUT, { recursive: true })
+  const base = await arrangeBase()
+  const browser = await chromium.launch()
+  await captureSalesOrderTaxStatus(browser, base)
+  await browser.close()
+  await base.api.dispose()
+})
+
 test("capture the tenant app: date field forms", async () => {
   test.setTimeout(GROUP_TIMEOUT_MS)
   await mkdir(OUT, { recursive: true })
@@ -3088,6 +3181,7 @@ async function captureLeaveBalancesEmployeePicker(
   const seed = await seedDraftLeaveAndExpense(api, account, organization.id)
   const step = STEP_TIMEOUT_MS
   const extra = EXTRA_CAPTURES.leaveBalancesEmployeePicker
+  const accrual = EXTRA_CAPTURES.leaveAccrualRun
   for (const locale of LOCALES) {
     const copyFor = copyLocale("leave", locale)
     for (const scheme of SCHEMES) {
@@ -3127,6 +3221,37 @@ async function captureLeaveBalancesEmployeePicker(
             exact: true,
           })
         ).toBeVisible({ timeout: step })
+        // #1791: run the accrual from the Balances tab and photograph
+        // the result — counts plus why skipped employees were skipped.
+        // A panel that only showed a bare skip count fails here.
+        await expect(
+          page.getByText(copyFor("accrual.title"), { exact: true })
+        ).toBeVisible({ timeout: step })
+        await page
+          .getByRole("button", { name: copyFor("accrual.runLabel") })
+          .click({ timeout: step })
+        await expect(
+          page.getByText(copyFor("accrual.processedLabel"), { exact: true })
+        ).toBeVisible({ timeout: step })
+        await expect(
+          page
+            .getByText(copyFor("accrual.reasonsTitle"), { exact: true })
+            .or(page.getByText(copyFor("accrual.noReasons"), { exact: true }))
+        ).toBeVisible({ timeout: step })
+        const accrualFile = `${locale}-${scheme}-${viewportName}-${accrual.screen}.png`
+        await page.screenshot({ path: resolve(OUT, accrualFile) })
+        const accrualStat = await stat(resolve(OUT, accrualFile))
+        shots.push({
+          file: accrualFile,
+          screen: accrual.screen,
+          locale,
+          scheme,
+          viewport: viewportName,
+          bytes: accrualStat.size,
+        })
+        console.log(
+          `captured ${locale} ${scheme} ${viewportName} ${accrual.screen} (${accrualStat.size} bytes)`
+        )
         await page
           .locator('[id="leave-balance-employee"]')
           .click({ timeout: step })

@@ -8,6 +8,7 @@ import { organizationUserListRoute } from "../hono-routes/organization-user-list
 import { touchOrganizationMembershipRoute } from "../hono-routes/touch-organization-membership.route.js"
 import { updateOrganizationUserRoute } from "../hono-routes/update-organization-user.route.js"
 import { setOrganizationUserStatusRoute } from "../hono-routes/set-organization-user-status.route.js"
+import { removeOrganizationUserRoute } from "../hono-routes/remove-organization-user.route.js"
 import { transferOrganizationOwnershipRoute } from "../hono-routes/transfer-organization-ownership.route.js"
 
 describe("organization-user routes", () => {
@@ -27,6 +28,7 @@ describe("organization-user routes", () => {
     type: "managed" as const,
     username: "john_doe",
     isActive: true,
+    removedAt: null,
     primaryIdentifier: {
       type: "email" as const,
       value: "john@example.com",
@@ -260,5 +262,100 @@ describe("organization-user routes", () => {
       expect(json.data.type).toBe("owner")
     })
   })
-})
+  describe("removeOrganizationUserRoute", () => {
+    it("returns 200 and the member with removedAt set", async () => {
+      const removedAt = new Date().toISOString()
+      const mockService: any = {
+        removeMember: vi.fn().mockResolvedValue(
+          ok({
+            data: { ...sampleMemberDto, isActive: false, removedAt },
+            msg: "Member removed",
+          })
+        ),
+      }
 
+      const app = createOpenAPIRouter()
+      app.route(
+        "/",
+        removeOrganizationUserRoute({
+          service: mockService,
+          requireAuth: mockRequireAuth,
+        })
+      )
+
+      const res = await app.request(`/organizations/${orgId}/members/${memberId}`, {
+        method: "DELETE",
+      })
+      expect(res.status).toBe(200)
+      const json: any = await res.json()
+      expect(json.data.isActive).toBe(false)
+      expect(json.data.removedAt).toBe(removedAt)
+      expect(mockService.removeMember).toHaveBeenCalledWith(mockUser.id, orgId, memberId)
+    })
+
+    it("returns 403 when the actor may not remove members", async () => {
+      const mockService: any = {
+        removeMember: vi
+          .fn()
+          .mockResolvedValue(
+            fail({ error: OrganizationUserErrorCode.ORGANIZATION_USER_FORBIDDEN, msg: "no" })
+          ),
+      }
+
+      const app = createOpenAPIRouter()
+      app.route(
+        "/",
+        removeOrganizationUserRoute({ service: mockService, requireAuth: mockRequireAuth })
+      )
+
+      const res = await app.request(`/organizations/${orgId}/members/${memberId}`, {
+        method: "DELETE",
+      })
+      expect(res.status).toBe(403)
+    })
+
+    it("returns 409 when the member is the owner", async () => {
+      const mockService: any = {
+        removeMember: vi.fn().mockResolvedValue(
+          fail({
+            error: OrganizationUserErrorCode.ORGANIZATION_USER_OWNER_PROTECTED,
+            msg: "The owner cannot be removed",
+          })
+        ),
+      }
+
+      const app = createOpenAPIRouter()
+      app.route(
+        "/",
+        removeOrganizationUserRoute({ service: mockService, requireAuth: mockRequireAuth })
+      )
+
+      const res = await app.request(`/organizations/${orgId}/members/${memberId}`, {
+        method: "DELETE",
+      })
+      expect(res.status).toBe(409)
+    })
+
+    it("returns 404 when the member does not exist", async () => {
+      const mockService: any = {
+        removeMember: vi.fn().mockResolvedValue(
+          fail({
+            error: OrganizationUserErrorCode.ORGANIZATION_USER_NOT_FOUND,
+            msg: "Member not found",
+          })
+        ),
+      }
+
+      const app = createOpenAPIRouter()
+      app.route(
+        "/",
+        removeOrganizationUserRoute({ service: mockService, requireAuth: mockRequireAuth })
+      )
+
+      const res = await app.request(`/organizations/${orgId}/members/${memberId}`, {
+        method: "DELETE",
+      })
+      expect(res.status).toBe(404)
+    })
+  })
+})

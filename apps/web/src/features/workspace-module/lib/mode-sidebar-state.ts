@@ -36,14 +36,19 @@ export type ModeSidebarState =
  * carries the explanatory copy.
  */
 export function modeSidebarState(
-  data: ModeWorkspaceResponse | undefined
+  data: ModeWorkspaceResponse | undefined,
+  routeModeId?: string
 ): ModeSidebarState {
   if (!data || data.availableModes.length === 0) return { source: "legacy" }
 
   // Server selection wins, explicit POS included. The client-side pick for a selected id
   // that is not offered never lands in POS while another mode exists (#622 slice 4,
   // mirroring the server resolver); POS-only still renders its sections.
+  // Same route-ownership override as the switcher (#1809): a deep link into another
+  // mode's page shows that mode's sections, so the page is findable in the sidebar
+  // being shown. One derivation, so control and sidebar cannot disagree.
   const selected =
+    data.availableModes.find((mode) => mode.modeId === routeModeId) ??
     data.availableModes.find((mode) => mode.modeId === data.selectedModeId) ??
     data.availableModes.find((mode) => mode.modeId !== POS_MODE_ID) ??
     data.availableModes[0]

@@ -31,7 +31,7 @@ import {
 import { formatQuantity } from "@/lib/format-quantity"
 
 import { AttachmentsPanel } from "../../attachment-module"
-import { InvoiceTaxStatusNote, taxFigure } from "./tax-status"
+import { TaxStatusNote, taxFigure } from "@/features/lib/tax-status"
 
 type Props = { orgId: string; invoiceId: string; onBack: () => void }
 
@@ -152,7 +152,13 @@ export function SalesInvoiceDetails({ orgId, invoiceId, onBack }: Props) {
           value={
             <span className="flex flex-col gap-0.5">
               <span>{taxFigure(taxStatus, invoice.taxAmount, money)}</span>
-              <InvoiceTaxStatusNote status={taxStatus} />
+              <TaxStatusNote
+                status={taxStatus}
+                copy={{
+                  notConfigured: t("ui.taxNotConfigured"),
+                  unknown: t("ui.taxStatusUnknown"),
+                }}
+              />
             </span>
           }
         />

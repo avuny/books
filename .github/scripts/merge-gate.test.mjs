@@ -418,6 +418,36 @@ test("a pull request based on a feature branch that closes an issue fails", asyn
   assert.match(out.text, /not `dev`/)
 })
 
+// Rule 0 requires the closing keyword to govern its reference on one line (#1419). These two bodies
+// are prose: the first names an issue in the same sentence as the word "fix", the second ends a
+// heading in "closes" and starts the next line with a reference. Neither closes anything on GitHub,
+// so neither may fail the gate - and if the pattern widens again, one of these goes red first.
+test("prose naming a fix and an issue on one line does not fail rule 0 (#1419)", async () => {
+  const out = await run(
+    pull({
+      base: { ref: "feature/x" },
+      body:
+        "It is the smallest test-only fix, on its own isolated branch, and #1397's approved head " +
+        "does not change.",
+    }),
+    { comments: [record()] }
+  )
+  assert.equal(out.conclusion, "success", out.text)
+  assert.doesNotMatch(out.text, /not `dev`/)
+})
+
+test("a heading ending in `closes` with the reference on the next line does not fail rule 0 (#1722)", async () => {
+  const out = await run(
+    pull({
+      base: { ref: "feature/x" },
+      body: "## The gap this closes\n#1696 taught the server that a stored batch is not a row.",
+    }),
+    { comments: [record()] }
+  )
+  assert.equal(out.conclusion, "success", out.text)
+  assert.doesNotMatch(out.text, /not `dev`/)
+})
+
 test("a head missing a required check fails, and the message names it", async () => {
   const out = await run(pull(), {
     comments: [record()],

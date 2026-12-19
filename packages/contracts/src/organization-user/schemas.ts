@@ -43,6 +43,8 @@ export const OrganizationUserDtoSchema = z.object({
   userId: z.string().uuid(),
   username: z.string(),
   isActive: z.boolean(),
+  /** Set once the membership has been ended; the row and its history stay. */
+  removedAt: z.string().datetime().nullable(),
   primaryIdentifier: PrimaryIdentifierDtoSchema.nullable(),
   lastAccessedAt: z.string().datetime().nullable(),
   createdAt: z.string().datetime(),

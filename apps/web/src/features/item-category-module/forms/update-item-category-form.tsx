@@ -1,4 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod"
+import { useMemo } from "react"
 import { useForm } from "react-hook-form"
 
 import { FormShell, SubmitButton } from "@workspace/ui/blocks/form"
@@ -6,7 +7,7 @@ import { FormShell, SubmitButton } from "@workspace/ui/blocks/form"
 import type { ItemCategoryDto } from "../types"
 import { ItemCategoryFields } from "./item-category-fields"
 import {
-  ItemCategoryFormSchema,
+  createItemCategoryFormSchema,
   type ItemCategoryFormInput,
   type ItemCategoryFormValues,
 } from "./item-category-form-schema"
@@ -37,8 +38,13 @@ export function UpdateItemCategoryForm({
   isPending,
   errorMessage,
 }: UpdateItemCategoryFormProps) {
+  const schema = useMemo(
+    () => createItemCategoryFormSchema(copy.validation),
+    [copy.validation]
+  )
+
   const form = useForm<ItemCategoryFormInput, unknown, ItemCategoryFormValues>({
-    resolver: zodResolver(ItemCategoryFormSchema),
+    resolver: zodResolver(schema),
     defaultValues: {
       name: category.name,
       description: category.description ?? "",

@@ -73,7 +73,9 @@ import { useSignOutHandler } from "@/features/auth/sign-out/use-sign-out-handler
 import { ROUTES } from "@/features/routes"
 import {
   bypassesLeaveGuards,
+  modeIdForRoute,
   modeSidebarState,
+  orgRelativePath,
   navigateThroughLeaveGuards,
 } from "@/features/workspace-module/lib"
 import {
@@ -269,8 +271,15 @@ export function OrgDashboardSidebar({ orgId }: { orgId: string }) {
     enabled: mode.ready,
   })
   useClearStaleSavedMode(mode, workspace.isError ? undefined : workspace.data)
+  const workspaceData = workspace.isError ? undefined : workspace.data
+  // Deep link into another mode's route: show that mode's sections (#1809), the
+  // same route-ownership derivation the switcher uses so they cannot disagree.
   const modeState = modeSidebarState(
-    workspace.isError ? undefined : workspace.data
+    workspaceData,
+    modeIdForRoute(
+      workspaceData,
+      orgRelativePath(location.pathname, orgId) ?? ""
+    )
   )
 
   // Current user data

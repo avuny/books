@@ -1,4 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod"
+import { useMemo } from "react"
 import { useForm } from "react-hook-form"
 
 import {
@@ -13,7 +14,7 @@ import {
 } from "@workspace/ui/blocks/form"
 
 import {
-  UpdateEmployeeFormSchema,
+  createUpdateEmployeeFormSchema,
   type EmployeeFormInput,
   type EmployeeFormValues,
 } from "./employee-form-schema.js"
@@ -51,8 +52,12 @@ export function EmployeeForm({
   sensitiveLocked,
   errorMessage,
 }: EmployeeFormProps) {
+  const schema = useMemo(
+    () => createUpdateEmployeeFormSchema(copy.validation),
+    [copy.validation]
+  )
   const form = useForm<EmployeeFormInput, unknown, EmployeeFormValues>({
-    resolver: zodResolver(UpdateEmployeeFormSchema),
+    resolver: zodResolver(schema),
     defaultValues,
   })
 

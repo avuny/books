@@ -14,6 +14,9 @@ export function useItemCategoryFormCopy(
   const { t } = useTranslation("item-category")
 
   return {
+    validation: {
+      nameRequired: t("validation.nameRequired"),
+    },
     title: t(`${mode}.title`),
     description: t(`${mode}.description`),
     name: {
