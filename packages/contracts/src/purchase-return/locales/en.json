@@ -14,6 +14,7 @@
     "PURCHASE_RETURN_EXCEEDS_RETURNABLE": "The returned quantity is more than what can still be returned for this line",
     "PURCHASE_RETURN_BILLED_NOT_AVAILABLE": "Returning billed goods is not available yet. It needs the supplier credit note workflow, which is not released",
     "PURCHASE_RETURN_LINE_PARTLY_BILLED": "This quantity is partly billed and partly not. Add two lines, one for the billed part and one for the unbilled part",
+    "PURCHASE_RETURN_BILLED_NOT_POSTED": "Nothing billed is posted for this line yet. Post the vendor bill first, then return against the billed quantity",
     "PURCHASE_RETURN_DATE_BEFORE_RECEIPT": "The return date cannot be before the receipt date",
     "PURCHASE_RETURN_LOCATION_INVALID": "Choose a stockable location to take the goods from",
     "PURCHASE_RETURN_STOCK_NOT_AVAILABLE": "There is not enough stock at the chosen location to return",

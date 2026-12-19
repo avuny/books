@@ -162,10 +162,24 @@ describe("purchase return (integration)", { timeout: 120_000 }, () => {
     expect(await a.onHand()).toBe(3)
   })
 
+  // #1652 criterion (b): when the refusal is genuine, it names what remains so the user can check it
+  // rather than guess at it.
+  it("names what remains when the return genuinely exceeds it (#1652)", async () => {
+    const a = await arrange("fifo")
+    expect((await returns.post(a.owner.id, a.org.id, await a.draftReturn("7"))).success).toBe(true)
+    const over = await returns.post(a.owner.id, a.org.id, await a.draftReturn("4"))
+    expect(over).toMatchObject({ success: false, error: "PURCHASE_RETURN_EXCEEDS_RETURNABLE" })
+    if (!over.success) expect(over.msg).toContain("3.000000 can still be returned")
+    expect(await a.onHand()).toBe(3)
+  })
+
   it("refuses a billed line when nothing is billed, and the unbilled bucket shrinks with returns", async () => {
     const a = await arrange("fifo")
     const res = await returns.post(a.owner.id, a.org.id, await a.draftReturn("2", "BILLED"))
-    expect(res).toMatchObject({ success: false, error: "PURCHASE_RETURN_EXCEEDS_RETURNABLE" })
+    // #1652: this used to answer EXCEEDS_RETURNABLE, which told the user their quantity was wrong when
+    // the truth was that nothing billed is posted. The refusal is now its own code, so this assertion
+    // moved with it.
+    expect(res).toMatchObject({ success: false, error: "PURCHASE_RETURN_BILLED_NOT_POSTED" })
     const returnable = await returns.returnable(a.owner.id, a.org.id, a.receiptId)
     expect(returnable.success && returnable.data.lines[0]).toMatchObject({ unbilledReturnableBaseQty: "10", billedReturnableBaseQty: "0" })
   })
@@ -221,7 +235,12 @@ describe("purchase return (integration)", { timeout: 120_000 }, () => {
     })
 
     const res = await returns.post(a.owner.id, a.org.id, await a.draftReturn("2", "BILLED"))
-    expect(res).toMatchObject({ success: false, error: "PURCHASE_RETURN_EXCEEDS_RETURNABLE" })
+    // #1652: a draft bill is its own refusal. It is not "you asked for more than remains" - the
+    // quantity is there, the bill is not posted - and the message says which, with the figure that is
+    // actually available, so nobody has to read the code to act on it.
+    expect(res).toMatchObject({ success: false, error: "PURCHASE_RETURN_BILLED_NOT_POSTED" })
+    if (!res.success) expect(res.msg).toContain("Post the vendor bill first")
+    if (!res.success) expect(res.msg).toContain("10.000000 can still be returned unbilled")
     expect(await a.onHand()).toBe(10)
   })
 

@@ -14,6 +14,7 @@
     "PURCHASE_RETURN_EXCEEDS_RETURNABLE": "الكمية المرتجعة أكبر من الكمية التي يمكن إرجاعها لهذا البند",
     "PURCHASE_RETURN_BILLED_NOT_AVAILABLE": "إرجاع البضاعة المفوترة غير متاح بعد. يحتاج إلى مسار إشعار الدائن من المورد الذي لم يُطلق بعد",
     "PURCHASE_RETURN_LINE_PARTLY_BILLED": "هذه الكمية مفوترة جزئياً. أضف بندين، أحدهما للجزء المفوتر والآخر للجزء غير المفوتر",
+    "PURCHASE_RETURN_BILLED_NOT_POSTED": "لا توجد كمية مفوترة مرحّلة لهذا البند بعد. رحّل فاتورة المورد أولاً ثم أرجِع من الكمية المفوترة",
     "PURCHASE_RETURN_DATE_BEFORE_RECEIPT": "لا يمكن أن يسبق تاريخ الإرجاع تاريخ الاستلام",
     "PURCHASE_RETURN_LOCATION_INVALID": "اختر موقعاً قابلاً للتخزين لسحب البضاعة منه",
     "PURCHASE_RETURN_STOCK_NOT_AVAILABLE": "لا يوجد مخزون كافٍ في الموقع المختار للإرجاع",

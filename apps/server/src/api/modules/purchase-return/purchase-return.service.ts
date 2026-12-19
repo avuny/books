@@ -27,11 +27,11 @@ import { PURCHASE_RETURN_PERMISSIONS as P } from "./purchase-return.permissions.
 import type { Code, NewReturnLine, PurchaseReturnServiceDeps, ReceiptLineQuantities } from "./purchase-return.types.js"
 
 const message = (code: Err) => purchaseReturnTranslationsEn.errors[code]
-const failWith = (code: Err) => fail({ error: code, msg: message(code) })
+const failWith = (code: Err, detail?: string) => fail({ error: code, msg: detail ?? message(code) })
 
 /** Thrown inside a posting transaction to roll everything back and report one code. */
 class PostingAbort extends Error {
-  constructor(readonly code: Err) {
+  constructor(readonly code: Err, readonly detail?: string) {
     super(code)
   }
 }
@@ -250,8 +250,27 @@ export function createPurchaseReturnService(deps: PurchaseReturnServiceDeps) {
             const bucket = l.against === "BILLED" ? buckets.billed : buckets.unbilled
             if (cmpQty(l.baseQuantity, bucket) > 0) {
               const total = addQty(buckets.billed, buckets.unbilled)
+              /**
+               * #1652: three different problems used to share two codes, and the one that fired was the
+               * one that named nothing. A line asked to return against BILLED while nothing is billed
+               * *and posted* is not the user's arithmetic: the bill exists but has not been posted, and
+               * the billed bucket counts only posted bills. Say so, and name what is actually available.
+               */
+              if (l.against === "BILLED" && cmpQty(buckets.billed, "0") === 0 && cmpQty(l.baseQuantity, total) <= 0) {
+                throw new PostingAbort(
+                  Err.PURCHASE_RETURN_BILLED_NOT_POSTED,
+                  `${message(Err.PURCHASE_RETURN_BILLED_NOT_POSTED)} (${total} can still be returned unbilled)`
+                )
+              }
+              if (cmpQty(bucket, "0") > 0 && cmpQty(l.baseQuantity, total) <= 0) {
+                throw new PostingAbort(
+                  Err.PURCHASE_RETURN_LINE_PARTLY_BILLED,
+                  `${message(Err.PURCHASE_RETURN_LINE_PARTLY_BILLED)} (${buckets.billed} billed and ${buckets.unbilled} unbilled can still be returned)`
+                )
+              }
               throw new PostingAbort(
-                cmpQty(bucket, "0") > 0 && cmpQty(l.baseQuantity, total) <= 0 ? Err.PURCHASE_RETURN_LINE_PARTLY_BILLED : Err.PURCHASE_RETURN_EXCEEDS_RETURNABLE
+                Err.PURCHASE_RETURN_EXCEEDS_RETURNABLE,
+                `${message(Err.PURCHASE_RETURN_EXCEEDS_RETURNABLE)}: ${bucket} can still be returned`
               )
             }
           }
@@ -345,7 +364,7 @@ export function createPurchaseReturnService(deps: PurchaseReturnServiceDeps) {
           )
         })
       } catch (err) {
-        if (err instanceof PostingAbort) return failWith(err.code)
+        if (err instanceof PostingAbort) return failWith(err.code, err.detail)
         throw err
       }
       await audit(orgId, actorId, PURCHASE_RETURN_AUDIT_EVENTS.POSTED, id)
@@ -402,7 +421,7 @@ export function createPurchaseReturnService(deps: PurchaseReturnServiceDeps) {
           )
         })
       } catch (err) {
-        if (err instanceof PostingAbort) return failWith(err.code)
+        if (err instanceof PostingAbort) return failWith(err.code, err.detail)
         throw err
       }
       await audit(orgId, actorId, PURCHASE_RETURN_AUDIT_EVENTS.REVERSED, id, { reason: input.reason })
