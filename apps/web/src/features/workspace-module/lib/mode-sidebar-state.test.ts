@@ -201,3 +201,64 @@ describe("modeSidebarState (#622 slice 2)", () => {
     expect(state.sections[0].items).toHaveLength(1)
   })
 })
+
+describe("modeSidebarState route state (#1866)", () => {
+  const withGlobals = () =>
+    response({
+      globals: [
+        destination("global.overview", "/"),
+        destination("global.settings", "/settings"),
+        {
+          ...destination("global.tax", "/tax"),
+          locked: { module: "tax", plan: "Growth" },
+        },
+      ],
+    })
+
+  it("shows the route-owning mode's sections over the server selection", () => {
+    const state = modeSidebarState(response(), {
+      kind: "mode",
+      modeId: "inventory",
+    })
+    expect(state).toMatchObject({ source: "mode", selectedModeId: "inventory" })
+    if (state.source !== "mode") return
+    expect(state.sections.map((section) => section.key)).toEqual(["catalog"])
+  })
+
+  it("on a shell route shows the globals in response order, locked carried", () => {
+    expect(modeSidebarState(withGlobals(), { kind: "shell" })).toEqual({
+      source: "shell",
+      items: [
+        { key: "global.overview", label: "global.overview label", route: "/" },
+        {
+          key: "global.settings",
+          label: "global.settings label",
+          route: "/settings",
+        },
+        {
+          key: "global.tax",
+          label: "global.tax label",
+          route: "/tax",
+          locked: { module: "tax", plan: "Growth" },
+        },
+      ],
+    })
+  })
+
+  it("on a route in no mode shows nothing mode-shaped", () => {
+    expect(modeSidebarState(withGlobals(), { kind: "none" })).toEqual({
+      source: "none",
+    })
+  })
+
+  it("still falls back to legacy with no response or no mode, whatever the route state", () => {
+    expect(modeSidebarState(undefined, { kind: "shell" })).toEqual({
+      source: "legacy",
+    })
+    expect(
+      modeSidebarState(response({ availableModes: [], selectedModeId: "" }), {
+        kind: "none",
+      })
+    ).toEqual({ source: "legacy" })
+  })
+})
