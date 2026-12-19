@@ -58,7 +58,7 @@ describe("itemCategoryService", () => {
   describe("create", () => {
     it("answers a tax class from another organization with a code, not a foreign-key failure (#1654)", async () => {
       const res = await t.service.create("u1", "org-1", { name: "White", taxClassId: "tax-foreign" })
-      expect(res).toMatchObject({ failed: true, error: "ITEM_CATEGORY_TAX_CLASS_INVALID" })
+      expect(res).toMatchObject({ success: false, error: "ITEM_CATEGORY_TAX_CLASS_INVALID" })
       expect(t.repository.insertCategory).not.toHaveBeenCalled()
     })
 

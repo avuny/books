@@ -17,10 +17,8 @@ import {
   useValuationOptions,
 } from "./use-item-form-copy"
 import { useItemPickers } from "./use-item-pickers"
-import {
-  formatTaxClassOption,
-  useTaxClasses,
-} from "../../tax-module/use-tax-class-options"
+import { useTaxClasses } from "../../tax-module/tax-api"
+import { formatTaxClassOption } from "../../tax-module/use-tax-class-options"
 
 type UpdateItemProps = {
   orgId: string

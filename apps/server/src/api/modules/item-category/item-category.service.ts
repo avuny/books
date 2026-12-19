@@ -137,7 +137,10 @@ export function createItemCategoryService(deps: ItemCategoryServiceDeps) {
       if (!(await can(actorId, "create:item-category", orgId))) return forbidden()
       const parentId = input.parentId ?? null
       if (await taxClassIsForeign(orgId, input.taxClassId))
-        return failure(Err.ITEM_CATEGORY_TAX_CLASS_INVALID, "Choose a tax class from this organization")
+        return fail({
+          error: Err.ITEM_CATEGORY_TAX_CLASS_INVALID,
+          msg: "Choose a tax class from this organization",
+        })
 
       const outcome = await repo.transaction(async (tx) => {
         await repo.lockOrgCategories(orgId, tx)
