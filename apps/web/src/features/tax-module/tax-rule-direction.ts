@@ -11,8 +11,10 @@
  * make (#1835).
  */
 
+import type { TaxDirection } from "@avuny/contracts"
+
 /** The empty string is "all directions", which the API takes as a null direction. */
-export type RuleDirectionValue = "" | "SALES" | "PURCHASES" | "PAYROLL" | "BOTH"
+export type RuleDirectionValue = "" | TaxDirection
 
 export const RULE_DIRECTION_OPTIONS: readonly RuleDirectionValue[] = [
   "",
@@ -22,7 +24,7 @@ export const RULE_DIRECTION_OPTIONS: readonly RuleDirectionValue[] = [
 ]
 
 /** What the form sends: "" becomes null, everything else passes through untouched. */
-export function ruleDirectionPayload(value: RuleDirectionValue): string | null {
+export function ruleDirectionPayload(value: RuleDirectionValue): TaxDirection | null {
   return value === "" ? null : value
 }
 

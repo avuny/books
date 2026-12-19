@@ -17,6 +17,7 @@ import {
   ruleDirectionChoices,
   ruleDirectionPayload,
   ruleDirectionValue,
+  type RuleDirectionValue,
 } from "./tax-rule-direction"
 import type { TaxRule } from "./types"
 
@@ -24,7 +25,7 @@ type Draft = {
   id: string | null
   priority: string
   effectiveFrom: string
-  direction: string
+  direction: RuleDirectionValue
   itemClassId: string
   partyClassId: string
   resultType: "code" | "group"
@@ -77,7 +78,7 @@ export function TaxRulesTab({ orgId }: { orgId: string }) {
     const body = {
       priority,
       effectiveFrom: draft.effectiveFrom,
-      direction: ruleDirectionPayload(draft.direction as Parameters<typeof ruleDirectionPayload>[0]),
+      direction: ruleDirectionPayload(draft.direction),
       itemClassId: draft.itemClassId || null,
       partyClassId: draft.partyClassId || null,
       resultTaxCodeId: draft.resultType === "code" ? draft.resultId : null,
@@ -122,7 +123,7 @@ export function TaxRulesTab({ orgId }: { orgId: string }) {
             placeholder={t("rules.priority")} aria-label={t("rules.priority")} inputMode="numeric" />
           <Input className="w-40" type="date" value={draft.effectiveFrom}
             onChange={(e) => setDraft({ ...draft, effectiveFrom: e.target.value })} aria-label={t("rules.effectiveFrom")} />
-          <select className={selectCls} value={draft.direction} onChange={(e) => setDraft({ ...draft, direction: e.target.value })}
+          <select className={selectCls} value={draft.direction} onChange={(e) => setDraft({ ...draft, direction: e.target.value as RuleDirectionValue })}
             aria-label={t("rules.direction")}>
             {ruleDirectionChoices(draft.id ? draft.direction : null).map((d) => (
               <option key={d || "all"} value={d}>
