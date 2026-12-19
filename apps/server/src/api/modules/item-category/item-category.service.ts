@@ -48,6 +48,17 @@ export function createItemCategoryService(deps: ItemCategoryServiceDeps) {
   const permissions = deps.permissions ?? new DummyPermissionChecker()
   const activityLog = deps.activityLog ?? new DummyItemCategoryActivityLog()
   const rules = deps.rules ?? itemCategoryRules
+  const taxClassRepo = deps.taxClassRepository
+
+  /**
+   * #1654: a tax class named on the way in must belong to this organization.
+   * Same shape as the item side, so a bad id is a named code and not a
+   * foreign-key failure. No repository means a caller that never sets a class.
+   */
+  const taxClassIsForeign = async (orgId: string, taxClassId: string | null | undefined) => {
+    if (!taxClassId || !taxClassRepo) return false
+    return (await taxClassRepo.findClass(orgId, taxClassId)) === null
+  }
 
   const can = (
     actorId: string,
@@ -125,6 +136,8 @@ export function createItemCategoryService(deps: ItemCategoryServiceDeps) {
     ): Promise<Result<ItemCategoryDto, Code>> {
       if (!(await can(actorId, "create:item-category", orgId))) return forbidden()
       const parentId = input.parentId ?? null
+      if (await taxClassIsForeign(orgId, input.taxClassId))
+        return failure(Err.ITEM_CATEGORY_TAX_CLASS_INVALID, "Choose a tax class from this organization")
 
       const outcome = await repo.transaction(async (tx) => {
         await repo.lockOrgCategories(orgId, tx)
@@ -172,6 +185,9 @@ export function createItemCategoryService(deps: ItemCategoryServiceDeps) {
         await repo.lockOrgCategories(orgId, tx)
         const current = await repo.findById(orgId, id, tx)
         if (!current) return failure(Err.ITEM_CATEGORY_NOT_FOUND, MSG.notFound)
+
+        if (await taxClassIsForeign(orgId, input.taxClassId))
+          return failure(Err.ITEM_CATEGORY_TAX_CLASS_INVALID, "Choose a tax class from this organization")
 
         const parentChanged = input.parentId !== undefined && input.parentId !== current.parentId
         if (parentChanged) {

@@ -156,6 +156,16 @@ export function requireCategory<T extends { isActive: boolean }>(
     : reject(Err.ITEM_CATEGORY_INVALID, "Choose an active category from this organization")
 }
 
+/**
+ * The tax class must belong to this organization (#1654). Mirrors requireCategory:
+ * a class that is not there answers with a named code, not a foreign-key error.
+ */
+export function requireTaxClass<T>(taxClass: T | null | undefined): RuleResult<T, Code> {
+  return taxClass
+    ? pass(taxClass)
+    : reject(Err.ITEM_TAX_CLASS_INVALID, "Choose a tax class from this organization")
+}
+
 /** The base unit must exist in the global catalog and be active. */
 export function requireBaseUnit<T extends { isActive: boolean }>(
   unit: T | null | undefined
@@ -236,6 +246,7 @@ export const itemRules = {
   checkUnitUpdate,
   modeOfSource,
   requireCategory,
+  requireTaxClass,
   requireBaseUnit,
   autoCollectionName,
   changedLockedFields,
