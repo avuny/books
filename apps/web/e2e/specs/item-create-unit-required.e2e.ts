@@ -212,8 +212,11 @@ test.describe("item create unit guard, behaviour", () => {
 
     await dialog.locator("#baseUnitId").click()
     await page.getByRole("option", { name: unit.name, exact: false }).first().click()
-    // The combobox shows the option label, which is the unit's name plus its symbol.
-    await expect(dialog.locator("#baseUnitId")).toHaveValue(new RegExp(unit.name))
+    // The combobox shows the option label, which is the unit's name plus its symbol, so match by
+    // containment rather than equality.
+    await expect
+      .poll(async () => dialog.locator("#baseUnitId").inputValue())
+      .toContain(unit.name)
 
     await dialog.getByRole("button", { name: t("create.steps.next") }).click()
 

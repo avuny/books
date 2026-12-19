@@ -137,7 +137,9 @@ test.describe("#1555 session expiry in the item wizard", () => {
       .getByRole("option", { name: collection.name, exact: false })
       .first()
       .click()
-    await expect(unitCollection).toHaveValue(new RegExp(collection.name))
+    // The combobox holds the option label ("Name (symbol)"), so match it by containment: a
+    // RegExp would read the symbol's parentheses as a group and never match.
+    await expect.poll(async () => unitCollection.inputValue()).toContain(collection.name)
 
     await expireSession(page, context)
 
