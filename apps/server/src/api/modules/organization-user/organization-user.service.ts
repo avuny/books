@@ -302,8 +302,24 @@ export function createOrganizationUserService(
             Err.ORGANIZATION_USER_SELF_ACTION_NOT_ALLOWED,
             "You cannot remove your own membership"
           )
+        // `organization_users.removed_by` is a foreign key to a MEMBERSHIP id, not a user id
+        // (packages/db/src/schema/organization/organizations.ts). Writing the actor's users.id
+        // there fails the foreign-key check, so resolve their membership in THIS organization
+        // first. The permission check above already proved they have one.
+        const actorMembership = await repo.findByOrgAndUser(orgId, actorId, tx)
+        if (!actorMembership)
+          return failure(
+            Err.ORGANIZATION_USER_FORBIDDEN,
+            "You are not allowed to perform this action"
+          )
         const roleIds = await repo.clearRoles(orgId, memberId, tx)
-        const row = await repo.markRemoved(orgId, memberId, clock(), actorId, tx)
+        const row = await repo.markRemoved(
+          orgId,
+          memberId,
+          clock(),
+          actorMembership.id,
+          tx
+        )
         if (!row)
           return failure(Err.ORGANIZATION_USER_NOT_FOUND, "Member not found")
         return { row, changed: true, roleIds }
