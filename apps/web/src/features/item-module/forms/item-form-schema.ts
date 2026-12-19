@@ -457,6 +457,8 @@ export function toUpdateItemInput(
     sku: values.sku || null,
     barcode: values.barcode || null,
     categoryId: values.categoryId,
+    // Always sent: a cleared picker parses to undefined and must clear the class (#1838).
+    taxClassId: values.taxClassId ?? null,
     ...(values.unitCollectionId &&
     values.unitCollectionId !== current.unitCollectionId
       ? { unitCollectionId: values.unitCollectionId }
