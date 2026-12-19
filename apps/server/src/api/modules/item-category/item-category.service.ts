@@ -135,7 +135,13 @@ export function createItemCategoryService(deps: ItemCategoryServiceDeps) {
           return failure(Err.ITEM_CATEGORY_NAME_TAKEN, MSG.nameTaken)
 
         const res = await repo.insertCategory(
-          { orgId, parentId, name: input.name, description: input.description ?? null },
+          {
+            orgId,
+            parentId,
+            name: input.name,
+            description: input.description ?? null,
+            taxClassId: input.taxClassId ?? null,
+          },
           tx
         )
         return res.ok ? res.row : writeFailure(res.reason)
@@ -189,6 +195,7 @@ export function createItemCategoryService(deps: ItemCategoryServiceDeps) {
             ...(input.name !== undefined && { name: input.name }),
             ...(input.description !== undefined && { description: input.description }),
             ...(input.parentId !== undefined && { parentId: input.parentId }),
+            ...(input.taxClassId !== undefined && { taxClassId: input.taxClassId }),
             ...(input.isActive !== undefined && { isActive: input.isActive }),
           },
           tx
