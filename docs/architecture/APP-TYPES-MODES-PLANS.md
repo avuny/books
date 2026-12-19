@@ -27,8 +27,11 @@ schema; whether the shape is final is the question in §0.1, and the two claims 
 **How the 18 December statements are sourced.** They were relayed to the merge-queue runner at 20:58
 EET on 18 December and confirmed at 21:13 after he objected that the middle layer was redundant. The
 repository holds no message of his own for that sequence, and the decision record in #1800 records it
-as reported. So this page states them as **reported**: enough to build against, not enough to close a
-question with his authority, which is why §0.1 and the use-cases page keep their questions open. The
+as reported. So this page states them as **reported**. That is enough to describe what the repository already
+does, and **not** enough to direct anything new: the schema is the implementation reference, and any
+behaviour that would rest on this account alone is provisional until a decision record exists. It is
+also not enough to close a question with his authority, which is why §0.1 and the use-cases page keep
+their questions open. The
 8 December statements are not in this category - those quote his verified message.
 
 The use cases that make each boundary checkable - what the admin does, what the customer sees, and what
