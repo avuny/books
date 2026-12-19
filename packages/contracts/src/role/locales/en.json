@@ -162,7 +162,8 @@
       "record_outcome": "Record outcome",
       "return": "Return",
       "review": "Review",
-      "withdraw_consent": "Withdraw consent"
+      "withdraw_consent": "Withdraw consent",
+      "remove": "Remove from organization"
     },
     "effects": {
       "allow": "Allow",
