@@ -16,6 +16,10 @@ import { APP_MODES, GLOBAL_DESTINATIONS } from '@avuny/contracts/modes';
  * `scaffold`, no destination is `ready.mobile`, and nothing is
  * advertised. That emptiness is the deliverable: the selector slices
  * that follow must not offer a destination until both gates open.
+ * Slice 5 closes the last advertising surface: the legacy Expo tab
+ * bar gates every tab's `href` on this same advertised set
+ * (`tabHrefForDestination`), so a scaffold tab is not presented as
+ * available while it waits for both gates.
  *
  * A destination is advertised only when BOTH hold:
  *   1. the catalog says `ready.mobile === true`, and
@@ -118,4 +122,22 @@ export function advertisedMobileDestinations(
   return routes.filter(
     (r) => r.status === 'ready' && readyIds.has(r.destinationId),
   );
+}
+
+/**
+ * Tab-bar `href` for a legacy tab destination (#623 slice 5,
+ * criterion 7): `undefined` (Expo Router's default href, tab shown)
+ * only when the destination is in the dual-gate advertised set;
+ * `null` (tab hidden, route still registered) otherwise. A scaffold
+ * screen therefore never appears in the tab bar as available, and
+ * the tab returns on its own once catalog `ready.mobile` and a
+ * `ready` route both land — no layout edit needed at flip time.
+ */
+export function tabHrefForDestination(
+  destinationId: string,
+  advertised: readonly MobileDestinationRoute[] = advertisedMobileDestinations(),
+): undefined | null {
+  return advertised.some((r) => r.destinationId === destinationId)
+    ? undefined
+    : null;
 }
