@@ -8,6 +8,7 @@ import type {
   PermissionSnapshot,
   PermissionStatement,
 } from "@avuny/contracts"
+import { EMPLOYEE_OPTION_MAX_LIMIT } from "@avuny/contracts"
 
 import {
   getEmployeeListQueryKey,
@@ -235,8 +236,6 @@ export function useHrVisible(orgId: string): {
   return { hrVisible, isLoading: query.isLoading }
 }
 
-const EMPLOYEE_NAME_PAGE_SIZE = 50
-
 /**
  * Employees as an async combobox source. The shared picker source lives
  * in lib/options (#1478); re-exported here under both names so the
@@ -254,7 +253,7 @@ export function useEmployeeNames(orgId: string): {
 } {
   const query = useEmployeeOptions(
     orgId,
-    { limit: EMPLOYEE_NAME_PAGE_SIZE },
+    { limit: EMPLOYEE_OPTION_MAX_LIMIT },
     { query: { placeholderData: keepPreviousData } },
   )
   const byId = useMemo(() => {
