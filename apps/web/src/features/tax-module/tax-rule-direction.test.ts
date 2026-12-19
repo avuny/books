@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import {
+  RULE_DIRECTION_DEFAULT,
   RULE_DIRECTION_OPTIONS,
   ruleDirectionChoices,
   ruleDirectionPayload,
@@ -11,6 +12,14 @@ describe("rule direction options (#1835)", () => {
   it("offers all directions first and never offers BOTH for a new rule", () => {
     expect(RULE_DIRECTION_OPTIONS).toEqual(["", "SALES", "PURCHASES", "PAYROLL"])
     expect(RULE_DIRECTION_OPTIONS).not.toContain("BOTH")
+  })
+
+  it("starts a new rule on sales, not on all directions", () => {
+    // Widening a rule's scope by default is a money-affecting decision; adding the option is not a reason to
+    // make it the default (agent-022's review of #1836).
+    expect(RULE_DIRECTION_DEFAULT).toBe("SALES")
+    expect(RULE_DIRECTION_OPTIONS).toContain(RULE_DIRECTION_DEFAULT)
+    expect(RULE_DIRECTION_OPTIONS[0]).toBe("")
   })
 
   it("sends null for all directions", () => {

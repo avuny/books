@@ -14,6 +14,7 @@ import {
 } from "./tax-api"
 import { useTaxLabels } from "./labels"
 import {
+  RULE_DIRECTION_DEFAULT,
   ruleDirectionChoices,
   ruleDirectionPayload,
   ruleDirectionValue,
@@ -36,7 +37,7 @@ const EMPTY: Draft = {
   id: null,
   priority: "10",
   effectiveFrom: "",
-  direction: "",
+  direction: RULE_DIRECTION_DEFAULT,
   itemClassId: "",
   partyClassId: "",
   resultType: "code",

@@ -23,6 +23,13 @@ export const RULE_DIRECTION_OPTIONS: readonly RuleDirectionValue[] = [
   "PAYROLL",
 ]
 
+/**
+ * What a new rule starts on. **Sales, not All directions** (agent-022's review of #1836, 7868082037): widening a
+ * tax rule's scope by default is a money-affecting decision, and adding the all-directions option is not a reason
+ * to make it the default. The option is offered first and is one click away; the default stays what it was.
+ */
+export const RULE_DIRECTION_DEFAULT: RuleDirectionValue = "SALES"
+
 /** What the form sends: "" becomes null, everything else passes through untouched. */
 export function ruleDirectionPayload(value: RuleDirectionValue): TaxDirection | null {
   return value === "" ? null : value
