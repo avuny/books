@@ -358,6 +358,9 @@ export function getUpdateItemDefaults(item: ItemDto): UpdateItemFormInput {
     barcode: item.barcode ?? "",
     categoryId: item.categoryId,
     taxClassId: item.taxClassId ?? "",
+    // #1475: the mode is fixed at create. Carrying it here keeps the form rendering the item's
+    // real unit, instead of falling back to the "single" default of a collection item.
+    unitMode: item.unitMode,
     baseUnitId: item.baseUnit.id,
     unitCollectionId: item.unitCollectionId ?? "",
     canAssembled: item.canAssembled,
