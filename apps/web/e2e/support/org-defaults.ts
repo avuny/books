@@ -101,13 +101,20 @@ async function releaseOverrideLock(): Promise<void> {
   if (holder === process.pid) await unlink(OVERRIDE_LOCK).catch(() => {})
 }
 
-export async function setNewOrgDefaults(defaults: {
+type Defaults = {
   defaultPlanCode: string
   trialDays?: number
   defaultAppMode?: string | null
-}): Promise<void> {
-  assertLocalTestDatabase()
-  await acquireOverrideLock()
+}
+
+/**
+ * Writes the row through the server's test-only script. The caller owns the override lock.
+ *
+ * Split out because `resetNewOrgDefaults` must write without taking the lock: it runs in the same
+ * process that took it, so a second `acquireOverrideLock()` would find a live holder - its own pid -
+ * and refuse (#1736 review).
+ */
+async function writeDefaults(defaults: Defaults): Promise<void> {
   try {
     const { stdout, stderr } = await execFileAsync(
       "pnpm",
@@ -138,10 +145,22 @@ export async function setNewOrgDefaults(defaults: {
   }
 }
 
-/** Put the shipped default back: the plan the catalog flags for new organisations. */
+export async function setNewOrgDefaults(defaults: Defaults): Promise<void> {
+  assertLocalTestDatabase()
+  await acquireOverrideLock()
+  await writeDefaults(defaults)
+}
+
+/**
+ * Put the shipped default back: the plan the catalog flags for new organisations.
+ *
+ * It writes without acquiring the lock - this process already holds it from `setNewOrgDefaults`, and
+ * asking for it again would see its own pid alive and throw - and releases it on the way out.
+ */
 export async function resetNewOrgDefaults(): Promise<void> {
   try {
-    await setNewOrgDefaults({ defaultPlanCode: "free", trialDays: 0 })
+    assertLocalTestDatabase()
+    await writeDefaults({ defaultPlanCode: "free", trialDays: 0 })
   } finally {
     await releaseOverrideLock()
   }
