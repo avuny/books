@@ -242,6 +242,12 @@
     "taxClass": {
       "label": "فئة الضريبة",
       "placeholder": "اختر فئة ضريبية"
+    },
+    "unitMode": {
+      "label": "الوحدة",
+      "single": "وحدة واحدة",
+      "collection": "مجموعة وحدات",
+      "locked": "الوحدة ثابتة بعد إنشاء الصنف. تغييرها يتطلب ترحيل وحدة."
     }
   },
   "actions": {
@@ -372,6 +378,7 @@
     "shelfLifeValueNotPositive": "يجب أن تكون مدة الصلاحية أكبر من صفر",
     "shelfLifeValueNotInteger": "يجب أن تكون مدة الصلاحية عددًا صحيحًا",
     "shelfLifeUnitInvalid": "وحدة مدة الصلاحية غير صالحة",
-    "valuationMethodInvalid": "طريقة التقييم غير صالحة"
+    "valuationMethodInvalid": "طريقة التقييم غير صالحة",
+    "chooseBaseUnit": "اختر وحدة"
   }
 }
