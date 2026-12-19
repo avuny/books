@@ -59,6 +59,10 @@
     "isActive": {
       "label": "نشطة",
       "description": "لا يمكن اختيار الفئات غير النشطة للأصناف الجديدة."
+    },
+    "taxClass": {
+      "label": "فئة الضريبة",
+      "placeholder": "اختر فئة ضريبية"
     }
   },
   "actions": {

@@ -59,6 +59,10 @@
     "isActive": {
       "label": "Active",
       "description": "Inactive categories cannot be chosen for new items."
+    },
+    "taxClass": {
+      "label": "Tax class",
+      "placeholder": "Select a tax class"
     }
   },
   "actions": {

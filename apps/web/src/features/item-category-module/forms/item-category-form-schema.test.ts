@@ -38,6 +38,7 @@ describe("form values -> API input", () => {
       name: "Cement",
       description: null,
       parentId: uuid,
+      taxClassId: null,
     })
   })
 
@@ -51,6 +52,7 @@ describe("form values -> API input", () => {
       name: "Cement",
       description: "Bags",
       parentId: null,
+      taxClassId: null,
       isActive: false,
     })
   })
