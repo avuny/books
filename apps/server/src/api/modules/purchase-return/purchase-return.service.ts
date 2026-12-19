@@ -282,7 +282,13 @@ export function createPurchaseReturnService(deps: PurchaseReturnServiceDeps) {
                 billedRemainingBaseQty: buckets.billed,
                 unbilledRemainingBaseQty: buckets.unbilled,
               }
-              if (l.against === "BILLED" && cmpQty(buckets.billed, "0") === 0 && cmpQty(l.baseQuantity, total) <= 0) {
+              /**
+               * #1652 review: "post the vendor bill first" is only true when nothing is billed at all. A line whose
+               * billed quantity is already used up by returns also leaves the billed bucket at zero, and telling that
+               * person to post a bill that is already posted sends them to look for a bill that exists. That case falls
+               * through to the ordinary refusal, whose figures say what is actually left.
+               */
+              if (l.against === "BILLED" && cmpQty(qty.billed, "0") === 0 && cmpQty(l.baseQuantity, total) <= 0) {
                 throw new PostingAbort(Err.PURCHASE_RETURN_BILLED_NOT_POSTED, refusal)
               }
               if (cmpQty(bucket, "0") > 0 && cmpQty(l.baseQuantity, total) <= 0) {

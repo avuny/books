@@ -130,7 +130,7 @@ describe("purchase return (integration)", { timeout: 120_000 }, () => {
       if (!created.success) throw new Error(`create failed: ${JSON.stringify(created)}`)
       return created.data.id
     }
-    return { owner, org, receiptId: draft.id, receiptLineId, onHand, journalLines, draftReturn, binId: bin!.id }
+    return { owner, org, partyId: party.id, receiptId: draft.id, receiptLineId, onHand, journalLines, draftReturn, binId: bin!.id }
   }
 
   it("FIFO: takes the returned goods from the receipt's own layer at its cost, then reverses cleanly", async () => {
@@ -278,6 +278,53 @@ describe("purchase return (integration)", { timeout: 120_000 }, () => {
       expect(Number(refusal.unbilledRemainingBaseQty)).toBe(10)
     }
     expect(await a.onHand()).toBe(10)
+  })
+
+  // #1652 review (agent-022, 7876149156): the new code resolved to its raw key over HTTP because the server keeps its
+  // own locale copy, and the HTTP test pinned the message only for the code that already existed. Both languages are
+  // pinned here so a missing copy fails this test instead of reaching a person as `errors.PURCHASE_RETURN_...`.
+  it("answers the billed-not-posted refusal with a translated message in both languages", async () => {
+    const a = await arrange("fifo")
+    const created = await a.owner.api.post<{ id: string }>(`/purchaseReturn/organizations/${a.org.id}/purchase-receipts/${a.receiptId}/returns`, {
+      json: { returnDate: "2026-11-10", reason: "Damaged", lines: [{ purchaseReceiptLineId: a.receiptLineId, locationId: a.binId, quantity: "2", against: "BILLED" }] },
+    })
+    const draftId = expectOk(created, 201).id
+    const en = await a.owner.api.post(`/purchaseReturn/organizations/${a.org.id}/purchase-returns/${draftId}/post`)
+    const enBody = expectFailure(en, 409, "PURCHASE_RETURN_BILLED_NOT_POSTED")
+    expect(enBody.message).toBe("Nothing billed is posted for this line yet. Post the vendor bill first, then return against the billed quantity")
+    const ar = await a.owner.api.withLang("ar").post(`/purchaseReturn/organizations/${a.org.id}/purchase-returns/${draftId}/post`)
+    const arBody = expectFailure(ar, 409, "PURCHASE_RETURN_BILLED_NOT_POSTED")
+    expect(arBody.message).not.toContain("errors.")
+    expect(arBody.message).not.toBe(enBody.message)
+  })
+
+  // #1652 review: a bill that IS posted and whose billed quantity is used up also leaves the billed bucket at zero.
+  // That person must not be told to post a bill they already posted; the ordinary refusal names what is left instead.
+  it("does not tell a line with a posted, used-up bill to post the bill (#1652)", async () => {
+    const a = await arrange("fifo")
+    // Bill only 4 of the 10 accepted, so 6 stay unbilled and the billed bucket can be exhausted by a return.
+    const bill = expectOk(
+      await a.owner.api.post<{ id: string; lines: { billedBaseQty: string }[] }>(`/vendorBill/organizations/${a.org.id}/vendor-bills`, {
+        json: {
+          partyId: a.partyId,
+          invoiceDate: "2026-11-12",
+          supplierInvoiceNumber: "INV-1652-EXHAUSTED",
+          lines: [{ purchaseReceiptLineId: a.receiptLineId, billedQty: "4", netAmountMinor: "40000", taxRateBps: 0 }],
+        },
+      }),
+      201
+    )
+    expect(Number(bill.lines[0]!.billedBaseQty)).toBe(4)
+    expect((await bills.post(a.owner.id, a.org.id, bill.id)).success).toBe(true)
+    // Return the whole billed quantity: the billed bucket is now used up while 6 remain unbilled.
+    expect((await returns.post(a.owner.id, a.org.id, await a.draftReturn("4", "BILLED"))).success).toBe(true)
+    const res = await a.owner.api.post(`/purchaseReturn/organizations/${a.org.id}/purchase-returns/${await a.draftReturn("2", "BILLED")}/post`)
+    const body = expectFailure(res, 409)
+    expect(body.code).not.toBe("PURCHASE_RETURN_BILLED_NOT_POSTED")
+    expect(body.code).toBe("PURCHASE_RETURN_EXCEEDS_RETURNABLE")
+    const refusal = (body.meta as { refusal: Refusal }).refusal
+    expect(Number(refusal.billedRemainingBaseQty)).toBe(0)
+    expect(Number(refusal.unbilledRemainingBaseQty)).toBe(6)
   })
 
   it("a vendor bill cannot bill returned goods", async () => {
