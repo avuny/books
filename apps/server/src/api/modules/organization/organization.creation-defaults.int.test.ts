@@ -8,6 +8,7 @@ import {
   businessApplicationVersionModes,
   businessApplicationVersions,
   businessApplications,
+  assignFirstOrganizationApplication,
   organizationBusinessApplications,
   organizationEntitlements,
   organizations,
@@ -18,6 +19,7 @@ import {
   type AssignmentTx,
 } from "@avuny/db"
 import { MODE_IDS } from "@avuny/contracts"
+import { BA_GENERAL_BUSINESS_KEY } from "@avuny/contracts/platform-admin"
 import { NEW_ORG_DEFAULTS_SETTING_KEY } from "@avuny/entitlements"
 import {
   createOrganization,
@@ -133,6 +135,44 @@ describe("organization creation consumes the new-organization defaults (integrat
   }
 
   /**
+   * A published application under a chosen key, with one real mode. The integration database seeds
+   * no business-application catalog, so a test that read the shipped General Business application
+   * would fail for a reason that has nothing to do with organization creation; this publishes one
+   * under the key the shipped default names (#1785).
+   */
+  const publishApplication = async (key: string) => {
+    const [app] = await db
+      .insert(businessApplications)
+      .values({
+        key,
+        labelEn: "IT application",
+        labelAr: "IT application",
+        descriptionEn: "fixture",
+        descriptionAr: "fixture",
+        icon: "box",
+        status: "active",
+      })
+      .returning({ id: businessApplications.id })
+    const [mode] = await db
+      .insert(businessApplicationModes)
+      .values({ applicationId: app!.id, key: MODE_IDS[0] })
+      .returning({ id: businessApplicationModes.id })
+    const [version] = await db
+      .insert(businessApplicationVersions)
+      .values({ applicationId: app!.id, versionNumber: 1, status: "published" })
+      .returning({ id: businessApplicationVersions.id })
+    await db.insert(businessApplicationVersionModes).values({
+      versionId: version!.id,
+      modeId: mode!.id,
+      labelEn: "Mode",
+      labelAr: "Mode",
+      icon: "box",
+      sortOrder: 1,
+      isDefault: true,
+    })
+    fixtures.push({ app: app!.id, mode: mode!.id, version: version!.id })
+    return { applicationId: app!.id, versionId: version!.id }
+  }
    * An app type for the creation coupling (#1772). One row for the file, never deleted: organizations
    * created here keep pointing at it and the foreign key is `restrict`, so a cleanup would fail on
    * rows this file does not own. A leftover type is inert - nothing resolves a type by name.
@@ -369,5 +409,50 @@ describe("organization creation consumes the new-organization defaults (integrat
       "no-mode-carries-this-key"
     )
     expect(result).toEqual({ ok: false, reason: "MODE_NOT_PUBLISHED" })
+  })
+  it("assigns the shipped default application when nothing is configured (#1785)", async () => {
+    // The state of every database where the platform admin screen was never opened, and the state a
+    // brand-new customer's organization lands in. Without this the organization opens with no modes
+    // and no switcher: the shell is there and there is nothing to switch between.
+    const { applicationId, versionId } = await publishApplication(BA_GENERAL_BUSINESS_KEY)
+    await db.delete(platformSettings).where(eq(platformSettings.key, NEW_ORG_DEFAULTS_SETTING_KEY))
+    const owner = await createUser(t.app)
+    const org = await createOrganization(owner)
+
+    const rows = await assignmentsOf(org.id)
+    expect(rows, "a brand-new organization has something to open").toHaveLength(1)
+    expect(rows[0]).toMatchObject({
+      applicationId,
+      pinnedVersionId: versionId,
+      status: "active",
+      isPrimary: true,
+      source: "creation",
+    })
+
+    // The switcher lists the modes the pinned version carries, so the assignment is only worth
+    // anything if that version has one.
+    const modes = await db
+      .select({ id: businessApplicationVersionModes.id })
+      .from(businessApplicationVersionModes)
+      .where(eq(businessApplicationVersionModes.versionId, versionId))
+    expect(modes.length, "the assigned version carries a mode").toBeGreaterThan(0)
+
+    // An assignment decides what appears, never what is entitled (owner's rule, 5 Dec 2026): the
+    // snapshot is still the plan's, and nothing was granted by assigning an application.
+    expect(await snapshotOf(org.id), "the snapshot still comes from the plan").toBeDefined()
+  })
+
+  it("does not double-assign when the same organization is assigned again (#1785)", async () => {
+    const { applicationId, versionId } = await publishApplication(BA_GENERAL_BUSINESS_KEY)
+    await db.delete(platformSettings).where(eq(platformSettings.key, NEW_ORG_DEFAULTS_SETTING_KEY))
+    const owner = await createUser(t.app)
+    const org = await createOrganization(owner)
+    const [first] = await assignmentsOf(org.id)
+
+    const again = await db.transaction((tx) =>
+      assignFirstOrganizationApplication(tx, { organizationId: org.id, applicationId, versionId })
+    )
+    expect(again.id, "the existing row, not a second one").toBe(first!.id)
+    expect(await assignmentsOf(org.id)).toHaveLength(1)
   })
 })
