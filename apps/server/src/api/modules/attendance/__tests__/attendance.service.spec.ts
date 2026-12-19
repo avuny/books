@@ -1125,3 +1125,58 @@ describe("#1401 option B: request_change:hr-self on own row", () => {
     expect(widened.success).toBe(false)
   })
 })
+
+describe("#1837: request_change:hr-self clocks out own record", () => {
+  it("Employee-only actor clocks out own record; another row and scope_all widening refused", async () => {
+    const t = setup()
+    const own = await t.service.clockIn(ACTOR, ORG, clockInInput)
+    expect(own.success).toBe(true)
+    if (!own.success) throw new Error("clock-in failed")
+    const other = await t.service.clockIn(ACTOR, ORG, {
+      ...clockInInput,
+      employeeId: "employee-2",
+    })
+    expect(other.success).toBe(true)
+    if (!other.success) throw new Error("clock-in failed")
+    // Shipped Employee shape: request_change only, no update.
+    t.permissions.deny("update:hr-attendance")
+    t.permissions.deny("read_all:hr-attendance")
+    t.scope.setScope("all", "employee-1")
+    const otherOut = await t.service.clockOut(
+      ACTOR,
+      ORG,
+      other.data.id,
+      clockOutInput
+    )
+    expect(otherOut.success).toBe(false)
+    expect(t.repository.records.get(other.data.id)?.status).toBe("OPEN")
+    t.scope.setScope("own", "employee-1")
+    const ownOut = await t.service.clockOut(
+      ACTOR,
+      ORG,
+      own.data.id,
+      clockOutInput
+    )
+    expect(ownOut.success).toBe(true)
+    if (!ownOut.success) throw new Error("clock-out failed")
+    expect(ownOut.data.status).toBe("CLOSED")
+  })
+
+  it("without request_change:hr-self clock-out of own record is refused", async () => {
+    const t = setup()
+    const own = await t.service.clockIn(ACTOR, ORG, clockInInput)
+    expect(own.success).toBe(true)
+    if (!own.success) throw new Error("clock-in failed")
+    t.permissions.deny("update:hr-attendance")
+    t.permissions.deny("request_change:hr-self")
+    t.scope.setScope("own", "employee-1")
+    const refused = await t.service.clockOut(
+      ACTOR,
+      ORG,
+      own.data.id,
+      clockOutInput
+    )
+    expect(refused.success).toBe(false)
+    expect(t.repository.records.get(own.data.id)?.status).toBe("OPEN")
+  })
+})
