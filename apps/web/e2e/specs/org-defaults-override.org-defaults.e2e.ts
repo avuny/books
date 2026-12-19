@@ -2,8 +2,10 @@ import { expect, test } from "@playwright/test"
 
 import {
   holdsOrgDefaultsOverride,
+  readNewOrgDefaults,
   resetNewOrgDefaults,
   setNewOrgDefaults,
+  SUITE_DEFAULTS,
 } from "../support/org-defaults.ts"
 
 /**
@@ -16,10 +18,9 @@ import {
  * have noticed because the `chromium-org-defaults` project matched no files at all.
  *
  * This spec is deliberately the smallest thing that closes that: set, reset, set again. It asserts
- * the lock lifecycle and the write path. It does not assert the restored plan value, because reading
- * the row back needs a platform admin session with TOTP - a bigger harness than the smallest spec -
- * and the value is covered on the server side by `e2e-defaults.test.ts` and by `cli.ts reset`'s own
- * read-back through the accessor the creation path uses.
+ * the lock lifecycle and the write path, and since #1859 the restored value too: the test-only
+ * script gained a read mode through the accessor the creation path uses, so no platform admin
+ * session is needed to prove the row is back on the suite default after a reset.
  */
 
 test.describe.configure({ mode: "serial" })
@@ -38,9 +39,19 @@ test("the defaults override can be set, reset and set again", async () => {
   ).toBe("ok")
 
   expect(
+    await readNewOrgDefaults(),
+    "the override is really stored, so the read-back below is not vacuous"
+  ).toMatchObject({ defaultPlanCode: "free", trialDays: 0 })
+
+  expect(
     await outcome(() => resetNewOrgDefaults()),
     "reset writes and releases without asking for the lock it already holds"
   ).toBe("ok")
+
+  expect(
+    await readNewOrgDefaults(),
+    "the row is back on the suite default after reset (#1859)"
+  ).toEqual(SUITE_DEFAULTS)
 
   expect(
     await outcome(() => setNewOrgDefaults({ defaultPlanCode: "free", trialDays: 0 })),

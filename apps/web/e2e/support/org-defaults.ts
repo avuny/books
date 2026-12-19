@@ -176,7 +176,7 @@ export async function setNewOrgDefaults(defaults: Defaults): Promise<void> {
  * cross-app import would be the only one of its kind. `e2e-defaults.test.ts` on the server side is
  * what pins the value; this comment is what points at it.
  */
-const SUITE_DEFAULTS = {
+export const SUITE_DEFAULTS = {
   defaultPlanCode: "max",
   trialDays: 0,
   defaultAppMode: null,
@@ -209,5 +209,37 @@ export async function resetNewOrgDefaults(): Promise<void> {
     await writeDefaults(SUITE_DEFAULTS)
   } finally {
     await releaseOverrideLock()
+  }
+}
+
+/**
+ * Read the stored defaults row back through the test-only script's read mode (#1859), which
+ * loads it via the accessor the creation path uses. This is what lets a spec assert a reset
+ * actually restored the suite default: before it, a wrong `SUITE_DEFAULTS` or a reset that
+ * silently no-oped passed every spec while the database sat on a plan nobody intended.
+ */
+export async function readNewOrgDefaults(): Promise<{
+  defaultPlanCode: string
+  trialDays: number
+  defaultAppMode: string | null
+}> {
+  assertLocalTestDatabase()
+  const { stdout } = await execFileAsync(
+    "pnpm",
+    [
+      "--filter",
+      "@avuny/books-server",
+      "exec",
+      "tsx",
+      "src/api/test-support/set-new-org-defaults.ts",
+      "--read",
+    ],
+    { cwd: REPO_ROOT, timeout: 120_000 },
+  )
+  const line = stdout.trim().split("\n").at(-1) ?? ""
+  return JSON.parse(line) as {
+    defaultPlanCode: string
+    trialDays: number
+    defaultAppMode: string | null
   }
 }
