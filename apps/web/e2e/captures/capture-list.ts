@@ -252,7 +252,13 @@ export const ONE_COMBO: Combo[] = [
  * `SCREENS` appears exactly once here, and the coverage test fails when that stops being true.
  */
 export const GROUP_SCREENS = {
-  shell: ["dashboard", "dashboard-populated", "items", "workspace", "sales-invoices"],
+  shell: [
+    "dashboard",
+    "dashboard-populated",
+    "items",
+    "workspace",
+    "sales-invoices",
+  ],
   settings: ["modules", "features", "application"],
   masterData: [
     "units",
