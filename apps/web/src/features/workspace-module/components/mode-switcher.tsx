@@ -25,7 +25,17 @@ import { useClearStaleSavedMode, useRequestedMode } from "./use-requested-mode"
  * preserve/park/cancel dialog before any navigation happens. With no guard registered the leave
  * proceeds immediately, exactly as a plain link would.
  */
-export function ModeSwitcher({ orgId }: { orgId: string }) {
+export function ModeSwitcher({
+  orgId,
+  compact = false,
+  quiet = false,
+}: {
+  orgId: string
+  /** Icon-only rendering for the collapsed sidebar (#1786 follow-up). */
+  compact?: boolean
+  /** Quieter rendering for the sidebar head (#1804); see ModeSwitcherView. */
+  quiet?: boolean
+}) {
   const { t } = useTranslation("workspace")
   const location = useLocation()
   const navigate = useNavigate()
@@ -72,6 +82,8 @@ export function ModeSwitcher({ orgId }: { orgId: string }) {
 
   return (
     <ModeSwitcherView
+      compact={compact}
+      quiet={quiet}
       copy={{
         label: t("switcherLabel"),
         ariaLabel: state.outsideMode

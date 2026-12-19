@@ -131,10 +131,72 @@ describe("roleService", () => {
   })
 
   describe("update", () => {
+    const modeAllow = (modeId: string): PermissionStatement => ({
+      effect: "allow",
+      resource: "mode" as PermissionStatement["resource"],
+      action: "access" as PermissionStatement["action"],
+      resourceId: modeId,
+    })
+
     it("system roles are read-only", async () => {
       t.repository.findVisibleById.mockResolvedValue(role({ orgId: null }))
       const res = await t.service.update("u-owner", "org-1", "role-1", { name: "Hacked" })
       expect(res).toMatchObject({ success: false, error: "ROLE_SYSTEM_READONLY" })
+    })
+
+    it("a system role refuses as read-only before any statement is judged (#1402)", async () => {
+      // The mode grant would fail validation on this organization (no catalog wired, so the
+      // catalog is empty); the answer must still be that the role is read-only, not 422.
+      t.repository.findVisibleById.mockResolvedValue(role({ orgId: null }))
+      const res = await t.service.update("u-owner", "org-1", "role-1", {
+        name: "Hacked",
+        permissions: [modeAllow("inventory")],
+      })
+      expect(res).toMatchObject({ success: false, error: "ROLE_SYSTEM_READONLY" })
+      expect(t.repository.updateRole).not.toHaveBeenCalled()
+      expect(t.repository.replaceStatements).not.toHaveBeenCalled()
+    })
+
+    it("round-trips stored mode grants on an unassigned organization (#1402)", async () => {
+      // No catalog source wired is the no-application case: an empty catalog. The stored mode
+      // grant is sent back unchanged alongside a rename and must neither trap the save nor be
+      // dropped.
+      const stored = [allow("role", "read"), modeAllow("inventory")]
+      t.repository.findVisibleById.mockResolvedValue(role())
+      t.repository.listStatements.mockResolvedValue(stored)
+      t.repository.updateRole.mockResolvedValue({ ok: true, row: role({ name: "Till" }) })
+      const res = await t.service.update("u-owner", "org-1", "role-1", {
+        name: "Till",
+        permissions: stored.map((s) => ({ ...s })),
+      })
+      expect(res).toMatchObject({ success: true })
+      expect(t.repository.replaceStatements).toHaveBeenCalledWith(
+        "role-1",
+        stored,
+        expect.anything()
+      )
+    })
+
+    it("still rejects a newly added mode the organization does not own (#1402)", async () => {
+      t.repository.findVisibleById.mockResolvedValue(role())
+      t.repository.listStatements.mockResolvedValue([allow("role", "read")])
+      const res = await t.service.update("u-owner", "org-1", "role-1", {
+        permissions: [allow("role", "read"), modeAllow("inventory")],
+      })
+      expect(res).toMatchObject({ success: false, error: "ROLE_INVALID_PERMISSION" })
+      expect(JSON.stringify(res)).toContain("unknown_mode")
+      expect(t.repository.updateRole).not.toHaveBeenCalled()
+      expect(t.repository.replaceStatements).not.toHaveBeenCalled()
+    })
+
+    it("still rejects a changed statement, even one naming a stored mode (#1402)", async () => {
+      t.repository.findVisibleById.mockResolvedValue(role())
+      t.repository.listStatements.mockResolvedValue([modeAllow("inventory")])
+      const res = await t.service.update("u-owner", "org-1", "role-1", {
+        permissions: [{ ...modeAllow("inventory"), effect: "deny" as const }],
+      })
+      expect(res).toMatchObject({ success: false, error: "ROLE_INVALID_PERMISSION" })
+      expect(t.repository.replaceStatements).not.toHaveBeenCalled()
     })
 
     it("replacing permissions invalidates every holder's cached statements", async () => {

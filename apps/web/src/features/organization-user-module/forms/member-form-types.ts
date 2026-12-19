@@ -7,6 +7,14 @@ export type EditMemberFormCopy = {
   submittingLabel: string
 }
 
+/** Localized strings for the member-roles form. */
+export type MemberRolesFormCopy = {
+  legend: string
+  empty: string
+  submitLabel: string
+  submittingLabel: string
+}
+
 /** Localized strings for the transfer-ownership form. */
 export type TransferOwnershipFormCopy = {
   confirmCode: FieldCopy

@@ -205,6 +205,14 @@ export type Combo = {
   locale: (typeof LOCALES)[number]
   scheme: (typeof SCHEMES)[number]
   viewport: keyof typeof VIEWPORTS
+  /**
+   * The browser context's locale, when it must differ from the interface language (#1756).
+   * Omitted, the context follows the interface language - which is exactly what makes a
+   * runtime-locale formatter bug invisible: with an Arabic browser, a formatter that omits
+   * its locale argument renders Arabic anyway and the frame passes. The probe combination
+   * below sets this to `en-US` under an Arabic interface, the user in #1262's report.
+   */
+  browserLocale?: string
 }
 
 export const ALL_COMBOS: Combo[] = LOCALES.flatMap((locale) =>
@@ -220,9 +228,24 @@ export const ALL_COMBOS: Combo[] = LOCALES.flatMap((locale) =>
 export const DESKTOP_COMBOS = ALL_COMBOS.filter(
   (combo) => combo.viewport === "desktop"
 )
+/** The mobile drawer is shot at phone width only. */
+export const MOBILE_COMBOS = ALL_COMBOS.filter(
+  (combo) => combo.viewport === "mobile"
+)
 /** The two module states are one deliberate picture each, not a matrix. */
 export const ONE_COMBO: Combo[] = [
   { locale: "en", scheme: "light", viewport: "desktop" },
+]
+/**
+ * #1756: the one combination that can prove a locale fix. Every other Arabic frame runs in an
+ * Arabic browser context, so a formatter that falls back to the runtime locale renders Arabic
+ * anyway and the picture is green on unfixed code (#1262's before/after pair showed the same
+ * date). This combination keeps the interface Arabic and the browser English, so a formatter
+ * that ignores the interface language visibly renders English in an Arabic screen. One
+ * combination covers the class; the matrix does not double.
+ */
+export const LOCALE_PROBE_COMBOS: Combo[] = [
+  { locale: "ar", scheme: "light", viewport: "desktop", browserLocale: "en-US" },
 ]
 
 /**
@@ -276,6 +299,14 @@ export const EXTRA_CAPTURES = {
   inventoryAdjustmentDialog: {
     screen: "inventory-adjustment-dialog",
     combos: ALL_COMBOS,
+  },
+  // #1756: the adjustments list under the locale probe - Arabic interface, English browser.
+  // The list's date column is the #1262 surface: the seeded adjustment's date must render in
+  // the interface language while the runtime locale is English, and the capture asserts both
+  // halves, so the frame is proof rather than a picture a reviewer has to trust.
+  inventoryAdjustmentsLocaleProbe: {
+    screen: "inventory-adjustments-locale-probe",
+    combos: LOCALE_PROBE_COMBOS,
   },
   // #1261: the same dialog with a batch-tracked item, a location and no batch chosen, so the row
   // footer's "System quantity (location total)" label and its "Batch required" hint have pixels.
@@ -342,6 +373,10 @@ export const EXTRA_CAPTURES = {
   // part a picture has to carry, not the permission cards beside it.
   roleCreateDialog: { screen: "role-create-dialog", combos: ALL_COMBOS },
   roleUpdateDialog: { screen: "role-update-dialog", combos: ALL_COMBOS },
+  // #1345: the member-roles dialog opened from the Members row, on a seeded
+  // member holding the Viewer role - the checked box is the claim, so the
+  // picture is taken with a real assignment in it, not an empty form.
+  memberRolesDialog: { screen: "member-roles-dialog", combos: ALL_COMBOS },
   // #1381: the receipt, which no routed screen reaches - it is a dialog behind a sale that exists,
   // and `SCREENS` is a list of paths. Seeded sale, then the sale history's Reprint, in every locale,
   // scheme and viewport: the receipt follows the page direction, so Arabic is a different picture
@@ -531,6 +566,18 @@ export const EXTRA_CAPTURES = {
   taxRateSignOffRule: {
     screen: "tax-rate-signoff-rule",
     combos: ALL_COMBOS,
+  },
+  // #1804: the organization and the app mode moved into the head of the sidebar. The expanded
+  // desktop shell is the ordinary dashboard capture; these are the two states it cannot show, and
+  // the pair has to stay reachable in both - the collapsed rail keeps an org avatar with the mode
+  // icon under it, and the mobile drawer opens with the pair as its first element.
+  sidebarCollapsed: {
+    screen: "sidebar-collapsed",
+    combos: DESKTOP_COMBOS,
+  },
+  sidebarMobileDrawer: {
+    screen: "sidebar-mobile-drawer",
+    combos: MOBILE_COMBOS,
   },
 } as const
 

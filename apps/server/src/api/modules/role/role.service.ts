@@ -76,14 +76,14 @@ const dedupe = <T extends { effect: string; resource: string; action: string; re
 function invalidPermission(
   list: readonly { resource: string; action: string; resourceId: string }[],
   knownModeIds?: Iterable<string>
-) {
+): Failure | null {
   const bad = findInvalidStatement(list, knownModeIds ? { knownModeIds } : {})
   if (!bad) return null
   const s = list[bad.index]!
-  return fail({
-    error: Err.ROLE_INVALID_PERMISSION,
-    msg: `Invalid permission "${s.action}:${s.resource}" (${bad.reason})`,
-  })
+  return failure(
+    Err.ROLE_INVALID_PERMISSION,
+    `Invalid permission "${s.action}:${s.resource}" (${bad.reason})`
+  )
 }
 
 /**
@@ -109,7 +109,8 @@ export function createRoleService(deps: RoleServiceDeps) {
    * so it has no mode a statement may name and the set is empty. That is deliberate. A grant that
    * named a mode this build knows but the organization does not own would pass here and go live
    * silently the day the application is assigned, which is exactly what unassigning is meant to
-   * prevent.
+   * prevent. On update this judges only added or changed statements; a stored statement sent back
+   * unchanged is left untouched rather than re-judged (#1402).
    *
    * A failed read is the other case, and it is handled separately: when `catalog()` rejects, the
    * known set falls back to this build's registry with a warning rather than refusing every save
@@ -277,7 +278,7 @@ export function createRoleService(deps: RoleServiceDeps) {
         })
       const rawStatements = dedupe(input.permissions)
       const invalid = invalidPermission(rawStatements, await knownModeIdsFor(orgId))
-      if (invalid) return invalid
+      if (invalid) return toFail(invalid)
       const statements = rawStatements as PermissionStatement[]
 
       const outcome = await repo.transaction(async (tx) => {
@@ -316,17 +317,32 @@ export function createRoleService(deps: RoleServiceDeps) {
           msg: "Custom roles are not available on your plan",
         })
       const rawStatements = input.permissions ? dedupe(input.permissions) : undefined
-      if (rawStatements) {
-        const invalid = invalidPermission(rawStatements, await knownModeIdsFor(orgId))
-        if (invalid) return invalid
-      }
+      // The catalog read stays outside the transaction; the check itself runs inside, after the
+      // read-only refusal and against the stored statements (#1402).
+      const knownModeIds = rawStatements ? await knownModeIdsFor(orgId) : undefined
       const statements = rawStatements as PermissionStatement[] | undefined
 
       const outcome = await repo.transaction(async (tx) => {
         await repo.lockOrgRoles(orgId, tx)
         const role = await repo.findVisibleById(orgId, roleId, tx)
         if (!role) return failure(Err.ROLE_NOT_FOUND, MSG.notFound)
+        // A system role says what it means before any statement is judged (#1402): validating
+        // first answered 422 about a permission when the real answer is that the role is
+        // read-only, and a round-trip of its own mode grants can fail that check on an
+        // organization with no application assigned.
         if (role.orgId === null) return failure(Err.ROLE_SYSTEM_READONLY, MSG.systemReadonly)
+
+        if (rawStatements) {
+          // Only statements being added or changed are validated (#1402). A statement identical
+          // to a stored one passes untouched: stored mode grants name modes from the catalog as
+          // it was when they were granted, and re-judging them against today's catalog traps
+          // the save (an unassigned organization has an empty catalog) or forces dropping a
+          // grant nobody touched. New or changed statements still face the full check.
+          const storedKeys = new Set((await repo.listStatements(roleId, tx)).map(keyOf))
+          const changed = rawStatements.filter((s) => !storedKeys.has(keyOf(s)))
+          const invalid = invalidPermission(changed, knownModeIds)
+          if (invalid) return invalid
+        }
 
         if (
           input.name !== undefined &&
