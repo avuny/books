@@ -10,6 +10,7 @@ import {
   advertisedMobileDestinations,
   catalogDestinations,
   mobileRouteForDestination,
+  tabHrefForDestination,
   type MobileDestinationRoute,
 } from './mobile-destinations';
 
@@ -111,5 +112,67 @@ describe('mobile readiness truth (#623 slice 0)', () => {
         (r) => r.destinationId,
       ),
     ).toEqual(['inventory.items']);
+  });
+
+  it('no scaffold tab is advertised in the tab bar today (#623 slice 5)', () => {
+    // Criterion 7 at the last advertising surface: every legacy tab
+    // destination resolves to href null against the real advertised
+    // set, so the tab bar presents none of them as available.
+    for (const route of MOBILE_DESTINATION_ROUTES) {
+      expect(
+        tabHrefForDestination(route.destinationId),
+        route.destinationId,
+      ).toBeNull();
+    }
+  });
+
+  it('a catalog flip alone does not surface a scaffold tab', () => {
+    const flipped = catalogDestinations().map((d) => ({
+      ...d,
+      ready: { mobile: true },
+    }));
+    const advertised = advertisedMobileDestinations(flipped);
+    for (const route of MOBILE_DESTINATION_ROUTES) {
+      expect(
+        tabHrefForDestination(route.destinationId, advertised),
+        route.destinationId,
+      ).toBeNull();
+    }
+  });
+
+  it('a tab surfaces only when catalog and route are both ready', () => {
+    const destinations = catalogDestinations().map((d) => ({
+      ...d,
+      ready: { mobile: d.id === 'inventory.items' },
+    }));
+    const routes: MobileDestinationRoute[] = MOBILE_DESTINATION_ROUTES.map(
+      (r) =>
+        r.destinationId === 'inventory.items'
+          ? { ...r, status: 'ready' as const }
+          : r,
+    );
+    const advertised = advertisedMobileDestinations(destinations, routes);
+    expect(
+      tabHrefForDestination('inventory.items', advertised),
+    ).toBeUndefined();
+    expect(tabHrefForDestination('sales.orders', advertised)).toBeNull();
+    expect(tabHrefForDestination('global.overview', advertised)).toBeNull();
+    expect(tabHrefForDestination('global.settings', advertised)).toBeNull();
+    // An unmapped destination never gets a tab.
+    expect(tabHrefForDestination('inventory.warehouses', advertised)).toBeNull();
+  });
+
+  it('the tab layout gates every legacy tab on the advertised set', () => {
+    // Source pin (same pattern as the route/screen audit above): the
+    // layout must ask tabHrefForDestination for each scaffold tab
+    // destination, so a future edit cannot silently re-advertise one
+    // by dropping the href gate.
+    const layout = sourceOf('app/(tabs)/_layout.tsx');
+    expect(layout).toBeDefined();
+    for (const route of MOBILE_DESTINATION_ROUTES) {
+      expect(layout, route.destinationId).toContain(
+        `tabHrefForDestination('${route.destinationId}', advertised)`,
+      );
+    }
   });
 });
