@@ -195,8 +195,34 @@ describe("purchase return (integration)", { timeout: 120_000 }, () => {
 
     const res = await returns.post(a.owner.id, a.org.id, await a.draftReturn("2", "BILLED"))
     expect(res.success, JSON.stringify(res)).toBe(true)
-    if (res.success) expect(res.data.lines[0]!.baseQuantity).toBe("2")
+    if (res.success) expect(Number(res.data.lines[0]!.baseQuantity)).toBe(2)
     expect(await a.onHand()).toBe(8)
+  })
+
+  // #1652: the other route to the same refusal. The billed bucket counts only POSTED bills, so a bill
+  // that exists but is still a draft makes a fully billed line report nothing returnable against
+  // BILLED, and the refusal is the same static message the issue quotes. This test records that
+  // behaviour as it is today; the fix that follows has to make the refusal say why.
+  it("a draft bill leaves nothing in the billed bucket, and the refusal does not say why (#1652)", async () => {
+    const a = await arrange("fifo")
+    const bill = expectOk(
+      await a.owner.api.post<{ id: string; status: string; lines: { billedBaseQty: string }[] }>(
+        `/vendorBill/organizations/${a.org.id}/vendor-bills/from-receipt`,
+        { json: { purchaseReceiptId: a.receiptId, invoiceDate: "2026-11-12", supplierInvoiceNumber: "INV-1652-DRAFT" } }
+      ),
+      201
+    )
+    expect(bill.status).toBe("DRAFT")
+
+    const returnable = await returns.returnable(a.owner.id, a.org.id, a.receiptId)
+    expect(returnable.success && returnable.data.lines[0]).toMatchObject({
+      unbilledReturnableBaseQty: "0",
+      billedReturnableBaseQty: "0",
+    })
+
+    const res = await returns.post(a.owner.id, a.org.id, await a.draftReturn("2", "BILLED"))
+    expect(res).toMatchObject({ success: false, error: "PURCHASE_RETURN_EXCEEDS_RETURNABLE" })
+    expect(await a.onHand()).toBe(10)
   })
 
   it("a vendor bill cannot bill returned goods", async () => {
