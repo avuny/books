@@ -34,6 +34,7 @@ import {
   type SalesInvoiceLineInput,
   type SalesInvoiceListResponse,
   type UpdateSalesInvoiceInput,
+  type PermissionKey,
 } from "@avuny/contracts"
 import type { Tx } from "@avuny/db"
 import { fail, ok, type Result } from "@avuny/utils"
@@ -87,8 +88,15 @@ export function createSalesInvoiceService(deps: SalesInvoiceServiceDeps) {
   const can = (actorId: string, action: (typeof P)[keyof typeof P], orgId: string) =>
     deps.permissions.check({ userId: actorId }, action, { resourceId: orgId, orgId })
 
-  const forbidden = () =>
-    fail({ error: RoleErrorCode.ROLE_PERMISSION_DENIED, msg: "You do not have permission to perform this action" })
+  /**
+   * Names the permission that was refused (#1855). A cashier's quick sale fails deep inside a step, and the caller
+   * only ever saw ROLE_PERMISSION_DENIED; the action is known here, so it goes in the message the POS route surfaces.
+   */
+  const forbidden = (action: PermissionKey) =>
+    fail({
+      error: RoleErrorCode.ROLE_PERMISSION_DENIED,
+      msg: `You do not have permission to perform this action (missing ${action})`,
+    })
 
   const audit = (orgId: string, actorId: string, action: string, resourceId: string, metadata?: Record<string, unknown>) =>
     deps.activityLog.record({ orgId, actorId, action: action as ActivityLogAction, resourceId, metadata })
@@ -315,7 +323,7 @@ export function createSalesInvoiceService(deps: SalesInvoiceServiceDeps) {
 
   return {
     async create(actorId: string, orgId: string, input: CreateSalesInvoiceInput): Promise<Result<SalesInvoiceDto, Code>> {
-      if (!(await can(actorId, P.CREATE, orgId))) return forbidden()
+      if (!(await can(actorId, P.CREATE, orgId))) return forbidden(P.CREATE)
       return createFor(actorId, orgId, input.salesOrderId, input, input.lines)
     },
 
@@ -328,7 +336,7 @@ export function createSalesInvoiceService(deps: SalesInvoiceServiceDeps) {
       orgId: string,
       salesOrderId: string
     ): Promise<Result<InvoiceableOrderLinesDto, Code>> {
-      if (!(await can(actorId, P.CREATE, orgId))) return forbidden()
+      if (!(await can(actorId, P.CREATE, orgId))) return forbidden(P.CREATE)
       const order = await repo.findOrder(orgId, salesOrderId)
       if (!order) return failWith(Err.SALES_INVOICE_SALES_ORDER_NOT_FOUND)
       const rows = await repo.loadOrderForInvoicing(orgId, salesOrderId)
@@ -361,7 +369,7 @@ export function createSalesInvoiceService(deps: SalesInvoiceServiceDeps) {
       input: CreateSalesInvoiceFromDeliveryInput,
       opts: Opts = {}
     ): Promise<Result<SalesInvoiceDto, Code>> {
-      if (!(await can(actorId, P.CREATE, orgId))) return forbidden()
+      if (!(await can(actorId, P.CREATE, orgId))) return forbidden(P.CREATE)
       const rows = await repo.loadDeliveryForInvoicing(orgId, deliveryId)
       const first = rows[0]
       if (!first) return failWith(Err.SALES_INVOICE_DELIVERY_NOT_FOUND)
@@ -430,13 +438,13 @@ export function createSalesInvoiceService(deps: SalesInvoiceServiceDeps) {
     },
 
     async list(actorId: string, orgId: string, filter: SalesInvoiceListFilter): Promise<Result<SalesInvoiceListResponse, Code>> {
-      if (!(await can(actorId, P.READ, orgId))) return forbidden()
+      if (!(await can(actorId, P.READ, orgId))) return forbidden(P.READ)
       const rows = await repo.list(orgId, filter)
       return ok({ data: { items: rows.map((r) => toSalesInvoiceDto(r.row, r.lines)) } })
     },
 
     async arAging(actorId: string, orgId: string): Promise<Result<ArAgingResponse, Code>> {
-      if (!(await can(actorId, P.READ, orgId))) return forbidden()
+      if (!(await can(actorId, P.READ, orgId))) return forbidden(P.READ)
       const invoices = await repo.postedInvoicesWithPaid(orgId)
       const asOf = new Date().toISOString().slice(0, 10)
       return ok({
@@ -448,7 +456,7 @@ export function createSalesInvoiceService(deps: SalesInvoiceServiceDeps) {
     },
 
     async customerStatement(actorId: string, orgId: string, q: { partyId: string; from?: string; to?: string }): Promise<Result<CustomerStatementResponse, Code>> {
-      if (!(await can(actorId, P.READ, orgId))) return forbidden()
+      if (!(await can(actorId, P.READ, orgId))) return forbidden(P.READ)
       const src = await repo.statementSource(orgId, q.partyId)
       if (!src) return failWith(Err.SALES_INVOICE_CUSTOMER_NOT_FOUND)
       const inRange = src.rows.filter((r) => !q.to || r.date <= q.to)
@@ -462,19 +470,19 @@ export function createSalesInvoiceService(deps: SalesInvoiceServiceDeps) {
     },
 
     async arReconciliation(actorId: string, orgId: string): Promise<Result<ArReconciliationResponse, Code>> {
-      if (!(await can(actorId, P.READ, orgId))) return forbidden()
+      if (!(await can(actorId, P.READ, orgId))) return forbidden(P.READ)
       const [ledger, invoices] = await Promise.all([repo.ledgerDebitBalance(orgId, "ACCOUNTS_RECEIVABLE"), repo.postedInvoicesWithPaid(orgId)])
       const sub = invoices.reduce((sum, i) => sum + BigInt(i.total) - BigInt(i.paid), 0n)
       return ok({ data: { accountsReceivable: reconcileReceivable(ledger, String(sub)) } })
     },
 
     async get(actorId: string, orgId: string, id: string): Promise<Result<SalesInvoiceDto, Code>> {
-      if (!(await can(actorId, P.READ, orgId))) return forbidden()
+      if (!(await can(actorId, P.READ, orgId))) return forbidden(P.READ)
       return loadDto(orgId, id)
     },
 
     async update(actorId: string, orgId: string, id: string, input: UpdateSalesInvoiceInput): Promise<Result<SalesInvoiceDto, Code>> {
-      if (!(await can(actorId, P.UPDATE, orgId))) return forbidden()
+      if (!(await can(actorId, P.UPDATE, orgId))) return forbidden(P.UPDATE)
       const current = await repo.findAggregate(orgId, id)
       if (!current) return failWith(Err.SALES_INVOICE_NOT_FOUND)
       if (current.row.status !== "DRAFT") return failWith(Err.SALES_INVOICE_NOT_EDITABLE)
@@ -514,7 +522,7 @@ export function createSalesInvoiceService(deps: SalesInvoiceServiceDeps) {
     },
 
     async delete(actorId: string, orgId: string, id: string): Promise<Result<{ id: string }, Code>> {
-      if (!(await can(actorId, P.DELETE, orgId))) return forbidden()
+      if (!(await can(actorId, P.DELETE, orgId))) return forbidden(P.DELETE)
       const current = await repo.findAggregate(orgId, id)
       if (!current) return failWith(Err.SALES_INVOICE_NOT_FOUND)
       if (current.row.status !== "DRAFT") return failWith(Err.SALES_INVOICE_NOT_DELETABLE)
@@ -529,7 +537,7 @@ export function createSalesInvoiceService(deps: SalesInvoiceServiceDeps) {
      * order lines' invoiced counters move.
      */
     async post(actorId: string, orgId: string, id: string): Promise<Result<SalesInvoiceDto, Code>> {
-      if (!(await can(actorId, P.POST, orgId))) return forbidden()
+      if (!(await can(actorId, P.POST, orgId))) return forbidden(P.POST)
       try {
         await repo.transaction(async (tx) => {
           const current = await repo.findAggregate(orgId, id, tx)
@@ -607,7 +615,7 @@ export function createSalesInvoiceService(deps: SalesInvoiceServiceDeps) {
 
     /** POSTED -> REVERSED: the journal is reversed and the quantities become invoiceable again. */
     async reverse(actorId: string, orgId: string, id: string, input: ReverseSalesInvoiceInput): Promise<Result<SalesInvoiceDto, Code>> {
-      if (!(await can(actorId, P.REVERSE, orgId))) return forbidden()
+      if (!(await can(actorId, P.REVERSE, orgId))) return forbidden(P.REVERSE)
       try {
         await repo.transaction(async (tx) => {
           const current = await repo.findAggregate(orgId, id, tx)
