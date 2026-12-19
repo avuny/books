@@ -342,7 +342,8 @@
       "costPrice": "Cost price",
       "sellingPrice": "Selling price",
       "empty": "No prices set"
-    }
+    },
+    "taxClass": "Tax class"
   },
   "pagination": {
     "nav": "Items pagination",

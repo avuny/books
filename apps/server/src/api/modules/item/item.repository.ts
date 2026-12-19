@@ -10,6 +10,7 @@ import {
   itemUnitMigrations,
   itemUnitPrices,
   items,
+  taxClasses,
   unitConversions,
   unitCollectionUnits,
   units,
@@ -53,6 +54,11 @@ export type ItemRow = {
   settings: ItemInventorySettings | null
   expirySettings: ItemExpirySettings | null
   categoryName: string
+  /**
+   * #1839: the item's tax class. Every field is null when the item carries none — the read is a left
+   * join, so "no class" arrives as a row of nulls, not as a missing row.
+   */
+  taxClass?: { id: string | null; code: string | null; nameEn: string | null; nameAr: string | null } | null
   unit: Unit
   availableQuantity?: string | null
   /** Prices of non-base units. Filled by findDetail only. */
@@ -138,6 +144,12 @@ export function createItemRepository({ db }: { db: DB }) {
         expirySettings: itemExpirySettings,
         categoryName: itemCategories.name,
         unit: units,
+        taxClass: {
+          id: taxClasses.id,
+          code: taxClasses.code,
+          nameEn: taxClasses.nameEn,
+          nameAr: taxClasses.nameAr,
+        },
       })
       .from(items)
       .innerJoin(
@@ -153,6 +165,8 @@ export function createItemRepository({ db }: { db: DB }) {
         itemExpirySettings,
         and(eq(itemExpirySettings.orgId, items.orgId), eq(itemExpirySettings.itemId, items.id))
       )
+      // #1839: the detail page shows the class, so the read carries its name in both locales.
+      .leftJoin(taxClasses, and(eq(taxClasses.orgId, items.orgId), eq(taxClasses.id, items.taxClassId)))
 
   return {
     transaction<T>(fn: (tx: Tx) => Promise<T>): Promise<T> {
