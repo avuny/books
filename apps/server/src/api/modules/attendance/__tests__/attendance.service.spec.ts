@@ -1102,3 +1102,26 @@ describe("attendance service", () => {
     expect(result.data.overtimeMinutes).toBe(30)
   })
 })
+
+describe("#1401 option B: request_change:hr-self on own row", () => {
+  it("Employee-only actor clocks in for own record; another row and scope_all widening refused", async () => {
+    const t = setup()
+    t.permissions.deny("create:hr-attendance")
+    t.permissions.deny("read_all:hr-attendance")
+    t.scope.setScope("own", "employee-1")
+    const own = await t.service.clockIn(ACTOR, ORG, clockInInput)
+    expect(own.success).toBe(true)
+    const other = await t.service.clockIn(ACTOR, ORG, {
+      ...clockInInput,
+      employeeId: "employee-2",
+    })
+    expect(other.success).toBe(false)
+    t.scope.setScope("all", "employee-1")
+    const widened = await t.service.clockIn(ACTOR, ORG, {
+      ...clockInInput,
+      employeeId: "employee-2",
+      checkInAt: "2026-01-06T09:20:00Z",
+    })
+    expect(widened.success).toBe(false)
+  })
+})

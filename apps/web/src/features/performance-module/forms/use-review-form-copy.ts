@@ -28,6 +28,7 @@ export function useReviewFormCopy(
       sectionText: { placeholder: t("fields.sectionText.placeholder") },
       sectionRating: { label: t("fields.ratingValue.label") },
       finalRating: { label: t("fields.finalRating.label") },
+      noRatingScale: t("review.noRatingScale"),
       status: {
         label: t("fields.status.label"),
         placeholder: t("fields.status.placeholder"),

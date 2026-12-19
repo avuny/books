@@ -14,9 +14,19 @@ export type ItemCategoryFormCopy = {
   name: FieldCopy
   categoryDescription: FieldCopy
   parent: FieldCopy
+  /** The tax class picker (#1654). */
+  taxClass: FieldCopy
   isActive: FieldCopy
   submitLabel: string
   submittingLabel: string
+}
+
+/** Everything the tax-class combobox needs, injected by the composition component (#1654). */
+export type ItemCategoryTaxClassPicker = {
+  copy: AsyncComboboxCopy
+  source: AsyncOptionsSource
+  /** Edit forms: the current class, so its name shows before the list loads. */
+  initialOption?: { id: string; name: string } | null
 }
 
 /** Everything the parent-category combobox needs, injected by the composition component. */

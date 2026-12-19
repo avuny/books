@@ -104,6 +104,17 @@ export function ItemFields({
         placeholder={copy.category.placeholder}
       />
 
+      <AsyncComboboxField
+        control={control}
+        name="taxClassId"
+        copy={copy.taxClass}
+        comboboxCopy={pickers.taxClass.copy}
+        source={pickers.taxClass.source}
+        initialOption={pickers.taxClass.initialOption}
+        disabled={disabled}
+        placeholder={copy.taxClass.placeholder}
+      />
+
       {unitCollection ? (
         <AsyncComboboxField
           control={control}

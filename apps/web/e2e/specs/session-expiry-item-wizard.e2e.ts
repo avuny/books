@@ -116,7 +116,9 @@ test.describe("#1555 session expiry in the item wizard", () => {
     // Every picker is proved to have landed before the session goes away: two earlier attempts
     // clicked an option without checking, the form stayed on step 1 for want of a required field,
     // and the journey then failed looking for a control that was never rendered.
-    const category = dialog.getByPlaceholder(t("fields.category.placeholder"))
+    const category = dialog.getByPlaceholder(t("fields.category.placeholder"), {
+      exact: true,
+    })
     await category.click()
     await page.getByRole("option", { name: categoryName }).click()
     await expect(category).toHaveValue(categoryName)

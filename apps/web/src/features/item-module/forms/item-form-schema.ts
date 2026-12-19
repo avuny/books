@@ -94,6 +94,8 @@ function createItemFormShape(validation: ItemFormValidationStrings) {
       error: validation.barcodeTooLong,
     }),
     categoryId: z.string().uuid({ error: validation.chooseCategory }),
+    /** Blank = no class of its own: the category's class then answers (#1654). */
+    taxClassId: optionalId(validation),
     baseUnitId: optionalId(validation),
     unitCollectionId: optionalId(validation),
     canAssembled: z.boolean(),
@@ -298,6 +300,7 @@ export function getCreateItemDefaults(
     sku: "",
     barcode: "",
     categoryId: "",
+    taxClassId: "",
     baseUnitId: "",
     unitCollectionId: "",
     canAssembled: false,
@@ -326,6 +329,7 @@ export function getUpdateItemDefaults(item: ItemDto): UpdateItemFormInput {
     sku: item.sku ?? "",
     barcode: item.barcode ?? "",
     categoryId: item.categoryId,
+    taxClassId: item.taxClassId ?? "",
     baseUnitId: item.baseUnit.id,
     unitCollectionId: item.unitCollectionId ?? "",
     canAssembled: item.canAssembled,
@@ -410,6 +414,7 @@ export function toCreateItemInput(
     sku: values.sku || null,
     barcode: values.barcode || null,
     categoryId: values.categoryId,
+    taxClassId: values.taxClassId ?? null,
     ...(values.unitCollectionId
       ? { unitCollectionId: values.unitCollectionId }
       : {}),

@@ -15,6 +15,7 @@ import { toCreateItemCategoryInput } from "./item-category-form-schema"
 import {
   useItemCategoryFormCopy,
   useItemCategoryParentPicker,
+  useItemCategoryTaxClassPicker,
 } from "./use-item-category-form-copy"
 
 type CreateItemCategoryProps = {
@@ -35,6 +36,7 @@ export function CreateItemCategory({
   const createMutation = useCreateItemCategoryMutation(orgId)
   const copy = useItemCategoryFormCopy("create")
   const parent = useItemCategoryParentPicker(orgId)
+  const taxClass = useItemCategoryTaxClassPicker(orgId)
 
   // Called only when Zod validation passes (react-hook-form guards the fields).
   const handleSubmit = async (values: CreateItemCategoryFormValues) => {
@@ -54,6 +56,7 @@ export function CreateItemCategory({
     <CreateItemCategoryForm
       copy={copy}
       parent={parent}
+      taxClass={taxClass}
       defaultName={defaultName}
       onSubmit={handleSubmit}
       isPending={createMutation.isPending}

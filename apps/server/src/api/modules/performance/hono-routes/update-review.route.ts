@@ -19,6 +19,7 @@ const rawErrorMap = {
   HR_PERFORMANCE_MODULE_DISABLED: errors.HR_PERFORMANCE_MODULE_DISABLED,
   HR_REVIEW_NOT_FOUND: errors.HR_REVIEW_NOT_FOUND,
   HR_REVIEW_INVALID_STATE: errors.HR_REVIEW_INVALID_STATE,
+  HR_REVIEW_TEMPLATE_REQUIRED: errors.HR_REVIEW_TEMPLATE_REQUIRED,
 } as const
 
 const errorMap = rawErrorMap as Record<
@@ -51,6 +52,7 @@ export const updateReviewRoute = ({ reviews, requireAuth }: RouteDeps) => {
       ]),
       409: jsonError("Conflict", [
         Code.HR_REVIEW_INVALID_STATE,
+        Code.HR_REVIEW_TEMPLATE_REQUIRED,
       ]),
       ...globalErrorResponses,
     },

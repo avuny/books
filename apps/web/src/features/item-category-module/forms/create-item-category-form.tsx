@@ -14,6 +14,7 @@ import {
 import type {
   ItemCategoryFormCopy,
   ItemCategoryParentPicker,
+  ItemCategoryTaxClassPicker,
 } from "./item-category-form-types"
 
 export type CreateItemCategoryFormValues = ItemCategoryFormValues
@@ -21,6 +22,7 @@ export type CreateItemCategoryFormValues = ItemCategoryFormValues
 type CreateItemCategoryFormProps = {
   copy: ItemCategoryFormCopy
   parent: ItemCategoryParentPicker
+  taxClass: ItemCategoryTaxClassPicker
   defaultName?: string
   onSubmit: (values: CreateItemCategoryFormValues) => void
   isPending: boolean
@@ -32,6 +34,7 @@ type CreateItemCategoryFormProps = {
 export function CreateItemCategoryForm({
   copy,
   parent,
+  taxClass,
   defaultName,
   onSubmit,
   isPending,
@@ -65,6 +68,7 @@ export function CreateItemCategoryForm({
           control={form.control}
           copy={copy}
           parent={parent}
+        taxClass={taxClass}
           disabled={isPending}
         />
 
