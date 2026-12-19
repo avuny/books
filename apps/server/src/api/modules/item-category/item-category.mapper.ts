@@ -10,6 +10,7 @@ export function toItemCategoryDto(
     id: row.id,
     orgId: row.orgId,
     parentId: row.parentId,
+    taxClassId: row.taxClassId ?? null,
     name: row.name,
     description: row.description,
     isActive: row.isActive,

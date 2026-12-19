@@ -29,6 +29,7 @@ const SENTINEL: ItemFormValidationStrings = {
   expiryRequiresInventory: "SENTINEL_EXPIRY_REQUIRES_INVENTORY",
   shelfLifePair: "SENTINEL_SHELF_LIFE_PAIR",
   chooseUnitCollection: "SENTINEL_CHOOSE_UNIT_COLLECTION",
+  chooseBaseUnit: "SENTINEL_CHOOSE_BASE_UNIT",
   openingStockLocationAndQuantity:
     "SENTINEL_OPENING_STOCK_LOCATION_AND_QUANTITY",
   openingStockManufactureDate: "SENTINEL_OPENING_STOCK_MANUFACTURE_DATE",
@@ -64,6 +65,7 @@ const item: ItemDto = {
   barcode: null,
   categoryId: uuid(1),
   categoryName: "Cement",
+  taxClassId: null,
   baseUnit: {
     id: uuid(2),
     orgId: null,
@@ -110,32 +112,59 @@ describe("CreateItemFormSchema category (audit B8)", () => {
 })
 
 describe("CreateItemFormSchema", () => {
-  it("needs exactly one of base unit / unit collection (blank counts as not picked)", () => {
+  // #1475: the mode decides which unit the item uses, and the pair stays exclusive.
+  it("the mode decides which unit is required, and never both", () => {
+    // Default mode is the single unit, so a first item needs no collection.
     expect(CreateItemFormSchema.safeParse(filled).success).toBe(false)
     expect(
       CreateItemFormSchema.safeParse({ ...filled, baseUnitId: uuid(2) }).success
     ).toBe(true)
     expect(
-      CreateItemFormSchema.safeParse({ ...filled, unitCollectionId: uuid(3) })
-        .success
+      CreateItemFormSchema.safeParse({
+        ...filled,
+        unitMode: "collection",
+        unitCollectionId: uuid(3),
+      }).success
     ).toBe(true)
+    // Single mode with a collection and no base unit: the base unit is what is missing.
     expect(
       CreateItemFormSchema.safeParse({
         ...filled,
-        baseUnitId: uuid(2),
+        unitMode: "single",
         unitCollectionId: uuid(3),
+      }).success
+    ).toBe(false)
+    // Collection mode with a base unit: refused, an item uses one or the other.
+    expect(
+      CreateItemFormSchema.safeParse({
+        ...filled,
+        unitMode: "collection",
+        unitCollectionId: uuid(3),
+        baseUnitId: uuid(2),
       }).success
     ).toBe(false)
   })
 
-  it("attaches the missing-unit failure to the field the create dialog renders (#1121)", () => {
-    const result = CreateItemFormSchema.safeParse(filled)
-    expect(result.success).toBe(false)
-    if (!result.success) {
-      const issue = result.error.issues.find(
+  it("attaches the missing-unit failure to the control the dialog renders (#1121, #1475)", () => {
+    // Single unit is the default mode, so the base-unit control is the one on screen and the
+    // message belongs on it. In collection mode the collection control is the one rendered.
+    const single = CreateItemFormSchema.safeParse(filled)
+    expect(single.success).toBe(false)
+    if (!single.success) {
+      const issue = single.error.issues.find(
+        (i) => i.message === EN.chooseBaseUnit
+      )
+      expect(issue?.path).toEqual(["baseUnitId"])
+    }
+    const collection = CreateItemFormSchema.safeParse({
+      ...filled,
+      unitMode: "collection",
+    })
+    expect(collection.success).toBe(false)
+    if (!collection.success) {
+      const issue = collection.error.issues.find(
         (i) => i.message === EN.chooseUnitCollection
       )
-      // `baseUnitId` has no control in the create dialog, so a message on it renders nowhere.
       expect(issue?.path).toEqual(["unitCollectionId"])
     }
   })
@@ -202,7 +231,11 @@ describe("form values -> API input", () => {
     expect(input).not.toHaveProperty("unitCollectionId")
 
     const viaCollection = toCreateItemInput(
-      CreateItemFormSchema.parse({ ...filled, unitCollectionId: uuid(3) }),
+      CreateItemFormSchema.parse({
+        ...filled,
+        unitMode: "collection",
+        unitCollectionId: uuid(3),
+      }),
       { currencyDigits: 2 }
     )
     expect(viaCollection).toMatchObject({ unitCollectionId: uuid(3) })
@@ -685,6 +718,7 @@ describe("item form validation messages (#1176)", () => {
       shelfLifePair:
         "Haltbarkeitswert und Einheit müssen beide angegeben oder beide leer sein",
       chooseUnitCollection: "Wählen Sie eine Einheitensammlung",
+      chooseBaseUnit: "Wählen Sie eine Einheit",
       openingStockLocationAndQuantity:
         "Ort und Menge sind für jede Zeile erforderlich",
       openingStockManufactureDate:

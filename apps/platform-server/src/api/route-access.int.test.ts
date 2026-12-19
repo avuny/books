@@ -46,6 +46,7 @@ import { PLATFORM_PLAN_MARKETING_ROUTE_ACCESS } from "./modules/platform-plan-ma
 import { PLATFORM_SITE_PUBLIC_ROUTE_ACCESS } from "./modules/platform-site/platform-site.public.permissions.js"
 import { PLATFORM_BUSINESS_APPLICATION_ROUTE_ACCESS } from "./modules/platform-business-application/platform-business-application.permissions.js"
 import { PLATFORM_ROLE_ROUTE_ACCESS } from "./modules/platform-role/platform-role.permissions.js"
+import { PLATFORM_APP_TYPE_ROUTE_ACCESS } from "./modules/platform-app-type/platform-app-type.permissions.js"
 
 /**
  * A1-06: generated route access and audit coverage (PAC4, PAC11).
@@ -213,6 +214,7 @@ const ROUTE_ACCESS: Record<string, PlatformRouteAccess> = {
   ...PLATFORM_PAYMENT_ROUTE_ACCESS,
   ...PLATFORM_AUDIT_ROUTE_ACCESS,
   ...PLATFORM_DASHBOARD_ROUTE_ACCESS,
+  ...PLATFORM_APP_TYPE_ROUTE_ACCESS,
 }
 
 const ADMIN_ID = "11111111-1111-4111-8111-111111111111"
@@ -479,6 +481,25 @@ const REQUESTS: Record<
   "GET /platform-organizations": {
     method: "GET",
     path: "/platform-organizations",
+  },
+  "GET /platform-app-types": {
+    method: "GET",
+    path: "/platform-app-types",
+  },
+  "POST /platform-app-types": {
+    method: "POST",
+    path: "/platform-app-types",
+    body: { key: "denied", name: { en: "Denied", ar: "Denied" } },
+  },
+  "PATCH /platform-app-types/{appTypeId}": {
+    method: "PATCH",
+    path: `/platform-app-types/${ROLE_ID}`,
+    body: { name: { en: "Denied", ar: "Denied" }, isActive: false },
+  },
+  "PUT /platform-organizations/{orgId}/app-type": {
+    method: "PUT",
+    path: `/platform-organizations/${ROLE_ID}/app-type`,
+    body: { appTypeId: null },
   },
   "GET /platform-organizations/{orgId}": {
     method: "GET",

@@ -178,7 +178,13 @@ export function createItemCategoryRepository({ db }: { db: DB }) {
     },
 
     async insertCategory(
-      values: { orgId: string; parentId: string | null; name: string; description: string | null },
+      values: {
+        orgId: string
+        parentId: string | null
+        name: string
+        description: string | null
+        taxClassId?: string | null
+      },
       tx?: Tx
     ): Promise<CategoryWriteResult> {
       try {

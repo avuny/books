@@ -29,7 +29,13 @@ export default defineConfig({
   // after runs together, and the base run keeps its own budget from the base branch.
   timeout: 20 * 60_000,
   reporter: [["list"]],
-  use: { baseURL: WEB_URL },
+  use: {
+    baseURL: WEB_URL,
+    // A capture run asserts nothing, so a stuck action used to consume its budget in silence
+    // (#1813): thirty seconds for an action and forty-five for a navigation put a name on it.
+    actionTimeout: 30_000,
+    navigationTimeout: 45_000,
+  },
   webServer: [
     {
       command: `${server} test:db:reset && ${server} test:e2e-server`,

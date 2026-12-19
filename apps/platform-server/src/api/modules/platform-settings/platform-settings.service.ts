@@ -1,5 +1,4 @@
-import { eq } from "@avuny/db"
-import { plans, platformSettings, type DB, type PlatformAdmin } from "@avuny/db"
+import { type DB, type PlatformAdmin } from "@avuny/db"
 import {
   PLATFORM_AUDIT_ACTIONS,
   PlatformSettingsErrorCode as Code,
@@ -8,6 +7,7 @@ import { type NewOrgDefaults } from "@avuny/contracts/entitlement"
 import {
   NEW_ORG_DEFAULTS_SETTING_KEY,
   loadNewOrgDefaults,
+  writeNewOrgDefaults,
 } from "@avuny/entitlements"
 import { fail, ok, type Result } from "@avuny/utils"
 
@@ -35,38 +35,14 @@ export async function putNewOrgDefaults(
   next: NewOrgDefaults,
   ctx: RequestContext
 ): Promise<R<NewOrgDefaults>> {
-  // The shape and the bounds are the route's body schema (NewOrgDefaultsSchema), so a body that
-  // breaks one is refused by the validator before this runs, with the field named. This function
-  // only checks what the schema cannot: that the plan code points at a plan.
-
-  // A plan code that no plan carries would make the creation path start nothing, so it is refused
-  // here rather than at the first organization created afterwards.
-  if (next.defaultPlanCode !== null) {
-    const [plan] = await db
-      .select({ code: plans.code })
-      .from(plans)
-      .where(eq(plans.code, next.defaultPlanCode))
-    if (!plan) {
-      return fail({
-        error: Code.PLAN_NOT_FOUND,
-        msg: `No plan with the code "${next.defaultPlanCode}"`,
-      })
-    }
-  }
-
+  // The shape, the bounds and the plan-exists check live in `writeNewOrgDefaults`, the one writer
+  // that this service and the creation path's tests share (#1736). This function owns what that
+  // layer cannot: the audit row, because it is the layer that knows who saved the setting and from
+  // where.
   const before = await loadNewOrgDefaults(db)
-  await db.transaction(async (tx) => {
-    await tx
-      .insert(platformSettings)
-      .values({
-        key: NEW_ORG_DEFAULTS_SETTING_KEY,
-        value: next,
-        updatedBy: admin.id,
-      })
-      .onConflictDoUpdate({
-        target: platformSettings.key,
-        set: { value: next, updatedBy: admin.id, updatedAt: new Date() },
-      })
+  const written = await db.transaction(async (tx) => {
+    const result = await writeNewOrgDefaults(tx, next, { updatedBy: admin.id })
+    if (!result.ok) return result
     await writePlatformAudit(tx, {
       adminId: admin.id,
       action: PLATFORM_AUDIT_ACTIONS.NEW_ORG_DEFAULTS_UPDATED,
@@ -76,6 +52,18 @@ export async function putNewOrgDefaults(
       after: { ...next },
       ipAddress: ctx.ipAddress,
     })
+    return result
   })
+  if (!written.ok) {
+    if (written.error === "PLAN_NOT_FOUND") {
+      return fail({
+        error: Code.PLAN_NOT_FOUND,
+        msg: `No plan with the code "${next.defaultPlanCode}"`,
+      })
+    }
+    // The route's body schema refuses a bad shape before this runs, so reaching here is a
+    // programming error rather than a request the caller could have made.
+    throw new Error("new-organization defaults failed their own schema after validation")
+  }
   return ok({ data: next })
 }

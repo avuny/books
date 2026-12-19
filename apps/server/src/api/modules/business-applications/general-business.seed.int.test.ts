@@ -12,6 +12,7 @@ import {
   businessApplicationVersionSections,
   businessApplicationVersions,
   businessApplications,
+  organizationBusinessApplications,
 } from "@avuny/db"
 import { db } from "../../db.js"
 import {
@@ -29,7 +30,12 @@ import { syncAppCatalogSnapshots } from "./app-catalog.seed.js"
 const tag = Date.now().toString(36)
 const keyFor = (suffix: string) => `gb-seed-${suffix}-${tag}`
 
-const cleanupKeys = [keyFor("create"), keyFor("edit"), BA_GENERAL_BUSINESS_KEY]
+// Only the two applications this file creates. The shipped General Business application is left in
+// place: since #1785 every organization created anywhere in the suite is assigned it at creation, so
+// deleting it here races a parallel shard's organization creation - the assignment row pins the
+// version with a restrict key and the delete fails (#1736 tier, API integration 3/4). The last case
+// seeds it idempotently and asserts it exists, which holds whether or not it was already there.
+const cleanupKeys = [keyFor("create"), keyFor("edit")]
 
 afterAll(async () => {
   const apps = await db
@@ -84,6 +90,12 @@ afterAll(async () => {
     await db
       .delete(businessApplicationVersionModes)
       .where(inArray(businessApplicationVersionModes.versionId, versionIds))
+    // Organizations created by a case in this file now get an assignment at creation (#1785), and
+    // that row pins the version with a restrict foreign key, so it has to go before the version can
+    // (#1736 tier, API integration 3/4). Deleting the pin does not touch the organization.
+    await db
+      .delete(organizationBusinessApplications)
+      .where(inArray(organizationBusinessApplications.applicationId, ids))
     await db
       .delete(businessApplicationVersions)
       .where(inArray(businessApplicationVersions.applicationId, ids))

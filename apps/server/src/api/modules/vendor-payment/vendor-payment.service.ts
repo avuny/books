@@ -30,6 +30,12 @@ class PostingAbort extends Error {
   }
 }
 
+/**
+ * #1713: how long a repeat of the same payment still counts as the same payment.
+ * The dialog mints a new idempotency key every time it opens, so the key cannot see a re-entry.
+ */
+export const VENDOR_PAYMENT_DUPLICATE_WINDOW_MS = 5 * 60 * 1000
+
 export const formatVendorPaymentNumber = (seq: number) =>
   `${VENDOR_PAYMENT_NUMBER_PREFIX}${String(seq).padStart(VENDOR_PAYMENT_NUMBER_PAD, "0")}`
 
@@ -130,6 +136,18 @@ export function createVendorPaymentService(deps: VendorPaymentServiceDeps) {
         const existing = await repo.findByIdempotencyKey(orgId, input.idempotencyKey)
         if (existing) return replay(orgId, input, existing)
       }
+      // #1713: the dialog mints a new idempotency key each time it opens, so a payment recorded again
+      // from a reopened dialog cannot be recognised by the key. Absorb an exact repeat - same supplier,
+      // same per-bill amounts, inside the window - into the payment already recorded instead of posting
+      // a second one. Deliberately before the allocation check: the first payment may have fully paid the
+      // bills, and a repeat must resolve to that payment rather than fail on the outstanding amount.
+      // Owner decision, relayed 18 Dec 2026 19:42 EET via the coordinator (absorb, not refuse).
+      const duplicate = await repo.findDuplicate(orgId, {
+        partyId: input.partyId,
+        allocations: input.allocations,
+        since: new Date(Date.now() - VENDOR_PAYMENT_DUPLICATE_WINDOW_MS),
+      })
+      if (duplicate) return ok({ data: toVendorPaymentDto(duplicate.row, duplicate.allocations) })
       const supplier = await deps.suppliers.assertActiveVendor(orgId, input.partyId)
       if (!supplier.ok) return failWith(supplierErrors[supplier.reason])
       const built = await buildAllocations(orgId, input.partyId, input.allocations, {})

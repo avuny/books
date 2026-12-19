@@ -1,6 +1,7 @@
 import { db } from "../../db.js"
 import { activityLogService } from "../activity-log/index.js"
 import { permissionChecker } from "../role/index.js"
+import { getTaxRepository } from "../tax/deps.js"
 import { createItemCategoryRepository } from "./item-category.repository.js"
 import { createItemCategoryService } from "./item-category.service.js"
 import type { ItemCategoryRepository, ItemCategoryService } from "./item-category.types.js"
@@ -19,6 +20,7 @@ export function getItemCategoryService(): ItemCategoryService {
       repository: getItemCategoryRepository(),
       activityLog: activityLogService,
       permissions: permissionChecker,
+      taxClassRepository: getTaxRepository(),
     })
   }
   return _serviceInstance

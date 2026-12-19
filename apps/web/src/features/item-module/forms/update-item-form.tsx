@@ -78,7 +78,7 @@ export function UpdateItemForm({
       >
         <ItemFields
           trackingNotice={trackingNotice}
-          // Create and update inputs have the same shape (the collection field is just never shown).
+          // Create and update inputs have the same shape.
           control={
             form.control as unknown as Control<CreateItemFormInput, any, any>
           }
@@ -87,18 +87,24 @@ export function UpdateItemForm({
           valuationOptions={valuationOptions}
           shelfLifeUnitOptions={shelfLifeUnitOptions}
           showIsActive
-          showPrices={false}
+          // #1475: a single-unit item has no collection to price per unit, so its base prices are
+          // the ordinary cost/selling fields. A collection prices every unit in its own section.
+          showPrices={item.unitMode === "single"}
+          // The unit is fixed at create: a change is rejected by the API and needs a migration.
+          unitsReadOnly
           disabled={isPending}
         />
 
-        <UnitPricesFields
-          control={
-            form.control as unknown as Control<CreateItemFormInput, any, any>
-          }
-          copy={copy.unitPrices}
-          units={collectionUnits}
-          disabled={isPending}
-        />
+        {item.unitMode === "collection" ? (
+          <UnitPricesFields
+            control={
+              form.control as unknown as Control<CreateItemFormInput, any, any>
+            }
+            copy={copy.unitPrices}
+            units={collectionUnits}
+            disabled={isPending}
+          />
+        ) : null}
 
         <SubmitButton
           className="w-full"

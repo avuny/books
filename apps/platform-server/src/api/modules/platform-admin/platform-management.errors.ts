@@ -13,6 +13,7 @@ import {
   PlatformSidebarOverrideErrorCode,
   PlatformModuleOverrideErrorCode,
   PlatformBusinessApplicationErrorCode,
+  PlatformAppTypeErrorCode,
   SiteErrorCode as SiteCode,
 } from "@avuny/contracts/platform-admin"
 
@@ -493,6 +494,57 @@ export const platformBusinessApplicationErrorsHttpMap = {
   [PlatformBusinessApplicationErrorCode.PUBLISH_VALIDATION_FAILED]: {
     statusCode: 422,
     responseMessage: "Publish validation failed",
+  },
+  // #1772: a refusal, not a fault. Without this entry `handleResult` finds no mapping and answers
+  // 500 with a domain code in the body, which tells the admin app to retry something that will
+  // never succeed. The map is typed Partial, so nothing else here would have failed.
+  [PlatformBusinessApplicationErrorCode.APPLICATION_TYPE_MISMATCH]: {
+    statusCode: 409,
+    responseMessage:
+      "The application belongs to another app type than the organisation",
+  },
+  [PlatformBusinessApplicationErrorCode.APP_TYPE_NOT_FOUND]: {
+    statusCode: 404,
+    responseMessage: "App type not found",
+  },
+  [PlatformBusinessApplicationErrorCode.APP_TYPE_INACTIVE]: {
+    statusCode: 409,
+    responseMessage: "An inactive app type cannot be given to an application",
+  },
+} as const
+
+/**
+ * HTTP mapping for app types (#1772).
+ *
+ * The 409s each name a state the admin has to change first, and none is a server fault: without
+ * an entry here `handleResult` would answer 500 with a domain code in the body.
+ */
+export const platformAppTypeErrorsHttpMap = {
+  [PlatformAppTypeErrorCode.APP_TYPE_NOT_FOUND]: {
+    statusCode: 404,
+    responseMessage: "App type not found",
+  },
+  [PlatformAppTypeErrorCode.APP_TYPE_CODE_TAKEN]: {
+    statusCode: 409,
+    responseMessage: "An app type with this key already exists",
+  },
+  [PlatformAppTypeErrorCode.APP_TYPE_INACTIVE]: {
+    statusCode: 409,
+    responseMessage: "An inactive app type cannot be given to an organisation",
+  },
+  [PlatformAppTypeErrorCode.APPLICATION_TYPE_MISMATCH]: {
+    statusCode: 409,
+    responseMessage:
+      "The application belongs to another app type than the organisation",
+  },
+  [PlatformAppTypeErrorCode.ORGANIZATION_TYPE_CHANGE_UNDEFINED]: {
+    statusCode: 409,
+    responseMessage:
+      "This organisation already carries a business application, and changing its app type is not defined yet",
+  },
+  [PlatformAppTypeErrorCode.ORGANIZATION_NOT_FOUND]: {
+    statusCode: 404,
+    responseMessage: "Organization not found",
   },
 } as const
 

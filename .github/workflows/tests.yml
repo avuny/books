@@ -345,7 +345,9 @@ jobs:
       # rules to drift from the real ones (#1076).
       # scripts/gate-required-checks.test.mjs exercises the required-check generator against the
       # workflow shapes GitHub accepts; a wrong reading there fails closed on every head (#1759).
-      - run: node --test .github/scripts/merge-gate.test.mjs .github/scripts/web-unit-ci.test.mjs .github/scripts/ci-watchdog.test.mjs .github/scripts/playwright-runner.test.mjs .github/scripts/capture-api-clients.test.mjs scripts/gate-required-checks.test.mjs
+      # scripts/check-worker-bindings.test.mjs guards the Worker bindings preflight (#1566): its
+      # fail-closed paths must be exercised on every head, not only when someone remembers them.
+      - run: node --test .github/scripts/merge-gate.test.mjs .github/scripts/web-unit-ci.test.mjs .github/scripts/ci-watchdog.test.mjs .github/scripts/playwright-runner.test.mjs .github/scripts/capture-api-clients.test.mjs scripts/gate-required-checks.test.mjs scripts/check-worker-bindings.test.mjs
 
   schema-drift:
     name: Migrations match the schema
@@ -721,13 +723,23 @@ jobs:
         run: |
           files=$(node scripts/e2e-shard-plan.mjs --files ${{ matrix.shard }} | tr '\n' ' ')
           echo "Shard ${{ matrix.shard }}: $(echo "$files" | wc -w) spec files"
-          pnpm --filter @avuny/books-web exec playwright test $files --reporter=html,json
+          pnpm --filter @avuny/books-web exec playwright test $files --project=chromium --reporter=html,json
+          # The org-defaults project runs afterwards, alone (#1736). Those specs set the
+          # platform-wide new-organization defaults row, so nothing else may be creating
+          # organisations while it is set: a neighbouring spec would silently get the overridden
+          # plan and could pass by luck. `workers` is run-wide rather than per-project, so the only
+          # way to hold that is a second invocation on one worker. --pass-with-no-tests because
+          # most shards carry none of these files.
+          PLAYWRIGHT_JSON_OUTPUT_NAME=playwright-report/results-org-defaults.json \
+            pnpm --filter @avuny/books-web exec playwright test $files --project=chromium-org-defaults --workers=1 --pass-with-no-tests --reporter=json
         env:
           PLAYWRIGHT_JSON_OUTPUT_NAME: playwright-report/results.json
 
       - name: Summarise e2e durations
         if: always()
-        run: node scripts/e2e-slowest.mjs apps/web/playwright-report/results.json
+        run: |
+          node scripts/e2e-slowest.mjs apps/web/playwright-report/results.json
+          node scripts/e2e-slowest.mjs apps/web/playwright-report/results-org-defaults.json
 
       - name: Upload Playwright report
         if: always()
