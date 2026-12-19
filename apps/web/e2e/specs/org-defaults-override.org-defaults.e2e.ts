@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test"
 
 import {
+  holdsOrgDefaultsOverride,
   resetNewOrgDefaults,
   setNewOrgDefaults,
 } from "../support/org-defaults.ts"
@@ -49,6 +50,8 @@ test("the defaults override can be set, reset and set again", async () => {
 
 test.afterAll(async () => {
   // Leave the run on the suite default rather than on `free`, so a later file that creates an
-  // organisation gets the plan the rest of the suite arranges data through.
-  await resetNewOrgDefaults()
+  // organisation gets the plan the rest of the suite arranges data through. Guarded: the test above
+  // already reset and released, and a reset without the lock now refuses rather than writing blind
+  // over a window another worker holds (#1736 review, agent-002).
+  if (holdsOrgDefaultsOverride()) await resetNewOrgDefaults()
 })

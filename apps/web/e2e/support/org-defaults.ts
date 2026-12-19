@@ -74,12 +74,20 @@ const holderIsAlive = (pid: number): boolean => {
   }
 }
 
+/**
+ * Whether this process took the lock (#1736 review, agent-002). The lock file is the truth for other
+ * processes; this flag is the truth for this one, so a teardown that never acquired cannot write the
+ * platform-wide row on the strength of a comment that says it holds it.
+ */
+let heldByThisProcess = false
+
 async function acquireOverrideLock(): Promise<void> {
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
       const handle = await open(OVERRIDE_LOCK, "wx")
       await handle.writeFile(String(process.pid))
       await handle.close()
+      heldByThisProcess = true
       return
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error
@@ -97,8 +105,17 @@ async function acquireOverrideLock(): Promise<void> {
 }
 
 async function releaseOverrideLock(): Promise<void> {
+  // Only the process that took the lock removes it, and only once: the flag is what makes a second
+  // release a no-op instead of an unlink of someone else's file.
+  if (!heldByThisProcess) return
   const holder = Number(await readFile(OVERRIDE_LOCK, "utf8").catch(() => ""))
   if (holder === process.pid) await unlink(OVERRIDE_LOCK).catch(() => {})
+  heldByThisProcess = false
+}
+
+/** True while this process holds the override. A teardown checks it before resetting (#1736). */
+export function holdsOrgDefaultsOverride(): boolean {
+  return heldByThisProcess
 }
 
 type Defaults = {
@@ -178,6 +195,16 @@ const SUITE_DEFAULTS = {
  */
 export async function resetNewOrgDefaults(): Promise<void> {
   try {
+    // Refuse rather than write blind (#1736 review, agent-002): a process that does not hold the
+    // lock may be a worker whose teardown ran while another worker's override is live, and writing
+    // the suite defaults there would overwrite that window - the exact thing the lock exists to
+    // stop. A spec that resets without having set is a bug in the spec, so it fails loudly.
+    if (!heldByThisProcess)
+      throw new Error(
+        "Refusing to reset the new-organization defaults: this process does not hold the override " +
+          "lock, so writing here could overwrite another spec's live override. Call " +
+          "setNewOrgDefaults() first, and guard a teardown with holdsOrgDefaultsOverride().",
+      )
     assertLocalTestDatabase()
     await writeDefaults(SUITE_DEFAULTS)
   } finally {
