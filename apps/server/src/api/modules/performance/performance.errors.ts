@@ -137,13 +137,19 @@ export const reviewErrorsHttpMap = {
     responseMessage:
       "The employee's goals in this cycle do not total 10000 basis points yet",
   },
+  HR_REVIEW_TEMPLATE_REQUIRED: {
+    statusCode: 409,
+    responseMessage:
+      "This review cycle has no template yet, so a review in it would have no rating scale. Add a template to the cycle and set it as the cycle's template, then start the review.",
+  },
 } as const satisfies Record<
   | "HR_REVIEW_NOT_FOUND"
   | "HR_REVIEW_FORBIDDEN"
   | "HR_REVIEW_MODULE_DISABLED"
   | "HR_REVIEW_INVALID_STATE"
   | "HR_REVIEW_EMPLOYEE_NOT_FOUND"
-  | "HR_REVIEW_WEIGHTS_INCOMPLETE",
+  | "HR_REVIEW_WEIGHTS_INCOMPLETE"
+  | "HR_REVIEW_TEMPLATE_REQUIRED",
   ErrorMeta
 >
 

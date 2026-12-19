@@ -22,14 +22,16 @@ import type {
   ReviewTemplateDto,
   ReviewTemplateSection,
 } from "@avuny/contracts/performance"
+import { formatDateColumn } from "../shared/date-column.js"
 
 const iso = (d: Date | null): string | null => (d ? d.toISOString() : null)
 
 /**
  * Schema notes:
  * - `hr_goals.due_date` and `hr_review_cycles.period_start` /
- *   `period_end` are `date` columns: drizzle returns them as
- *   "YYYY-MM-DD" strings already.
+ *   `period_end` are `date` columns: the driver returns `Date`
+ *   objects despite the string row type, so they are formatted to
+ *   plain "YYYY-MM-DD" at this boundary (#1351).
  * - `hr_reviews.submitted_at` / `reviewed_at` / `closed_at` and
  *   `hr_feedback_requests.submitted_at` are timestamptz: Date|null.
  * - `hr_review_templates.sections` / `rating_scale`,
@@ -54,7 +56,7 @@ export function toGoalDto(row: HrGoal, employeeName: string | null): GoalDto {
     title: row.title,
     target: row.target,
     weightBps: row.weightBps,
-    dueDate: row.dueDate,
+    dueDate: formatDateColumn(row.dueDate),
     progress: row.progress,
     status: row.status as GoalStatus,
     createdBy: row.createdBy,
@@ -73,8 +75,8 @@ export function toReviewCycleDto(
     id: row.id,
     orgId: row.orgId,
     name: row.name,
-    periodStart: row.periodStart,
-    periodEnd: row.periodEnd,
+    periodStart: formatDateColumn(row.periodStart),
+    periodEnd: formatDateColumn(row.periodEnd),
     status: row.status as ReviewCycleStatus,
     templateId: row.templateId,
     reviewCount,
