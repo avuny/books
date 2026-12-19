@@ -280,7 +280,7 @@ export async function signIn(
     })
   }
 
-  // 4b. Move an old high-cost hash to the current cost (best effort, never blocks sign-in)
+  // 4b. Migrate a legacy bcrypt hash to PBKDF2 (#1641; best effort, never blocks sign-in)
   if (needsRehash(found.user.passwordHash)) {
     try {
       await updateUserPassword(db, found.user.id, await hashPassword(input.password))
