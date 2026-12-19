@@ -501,16 +501,23 @@ export const platformBusinessApplicationErrorsHttpMap = {
   [PlatformBusinessApplicationErrorCode.APPLICATION_TYPE_MISMATCH]: {
     statusCode: 409,
     responseMessage:
-      "The application belongs to another app type than the organization",
+      "The application belongs to another app type than the organisation",
+  },
+  [PlatformBusinessApplicationErrorCode.APP_TYPE_NOT_FOUND]: {
+    statusCode: 404,
+    responseMessage: "App type not found",
+  },
+  [PlatformBusinessApplicationErrorCode.APP_TYPE_INACTIVE]: {
+    statusCode: 409,
+    responseMessage: "An inactive app type cannot be given to an application",
   },
 } as const
 
 /**
  * HTTP mapping for app types (#1772).
  *
- * Declared before the routes that use it exist, so slice 2b's route cannot ship the same gap this
- * slice had: a code the route returns and the map cannot answer. Both are 409 - each names a state
- * the admin has to change first, and neither is a server fault.
+ * The 409s each name a state the admin has to change first, and none is a server fault: without
+ * an entry here `handleResult` would answer 500 with a domain code in the body.
  */
 export const platformAppTypeErrorsHttpMap = {
   [PlatformAppTypeErrorCode.APP_TYPE_NOT_FOUND]: {
@@ -523,17 +530,21 @@ export const platformAppTypeErrorsHttpMap = {
   },
   [PlatformAppTypeErrorCode.APP_TYPE_INACTIVE]: {
     statusCode: 409,
-    responseMessage: "That app type is inactive",
+    responseMessage: "An inactive app type cannot be given to an organisation",
   },
   [PlatformAppTypeErrorCode.APPLICATION_TYPE_MISMATCH]: {
     statusCode: 409,
     responseMessage:
-      "The application belongs to another app type than the organization",
+      "The application belongs to another app type than the organisation",
   },
   [PlatformAppTypeErrorCode.ORGANIZATION_TYPE_CHANGE_UNDEFINED]: {
     statusCode: 409,
     responseMessage:
-      "This organization carries an application, and changing its type in that state is not defined yet",
+      "This organisation already carries a business application, and changing its app type is not defined yet",
+  },
+  [PlatformAppTypeErrorCode.ORGANIZATION_NOT_FOUND]: {
+    statusCode: 404,
+    responseMessage: "Organization not found",
   },
 } as const
 
