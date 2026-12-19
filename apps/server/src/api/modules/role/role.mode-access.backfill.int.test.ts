@@ -63,16 +63,32 @@ describe("mode-access backfill (integration)", { timeout: 120_000 }, () => {
     expect(mine!.additions.map((a) => a.resourceId)).toEqual(["inventory"])
 
     const dry = await applyModeAccessBackfill(db, { apply: false })
-    expect(dry.blocked).toBe(false)
-    expect(dry.rolesChanged).toBe(0)
-    expect(dry.statementsAdded).toBe(0)
-    // The property that matters: the dry run left the table exactly as it was.
+    // Scoped to this role on purpose, for the same reason the second case is: the backfill plans
+    // over every custom role in the database and vitest runs files in parallel against one shard
+    // database, so a global `blocked`/`rolesChanged`/`statementsAdded` would be asserting about
+    // other tests' roles and could fail for a reason that has nothing to do with the dry run.
+    // (`rolesChanged`/`statementsAdded` are 0 by construction on a dry run, so the table checks
+    // below are what actually prove nothing was written.)
+    const mineDry = dry.plan.roles.find((r) => r.roleId === roleId)
+    expect(mineDry!.capExceeded).toBe(false)
+    expect(mineDry!.additions.map((a) => a.resourceId)).toEqual(["inventory"])
     expect(await statementCount()).toBe(before)
+    const modeRows = await db
+      .select({ id: rolePermissions.id })
+      .from(rolePermissions)
+      .where(
+        and(
+          eq(rolePermissions.roleId, roleId),
+          eq(rolePermissions.resource, "mode"),
+          eq(rolePermissions.action, "access")
+        )
+      )
+    expect(modeRows).toEqual([])
   })
 
   it("applies once, and a second run finds nothing to add", async () => {
     const first = await applyModeAccessBackfill(db, { apply: true })
-    expect(first.blocked).toBe(false)
+    expect(first.plan.roles.find((r) => r.roleId === roleId)!.capExceeded).toBe(false)
     expect(first.statementsAdded).toBeGreaterThan(0)
     expect(await statementCount()).toBe(2)
 
@@ -98,7 +114,7 @@ describe("mode-access backfill (integration)", { timeout: 120_000 }, () => {
     expect(mineAgain!.capExceeded).toBe(false)
 
     const second = await applyModeAccessBackfill(db, { apply: true })
-    expect(second.blocked).toBe(false)
+    expect(second.plan.roles.find((r) => r.roleId === roleId)!.capExceeded).toBe(false)
     expect(await statementCount()).toBe(2)
   })
 })
