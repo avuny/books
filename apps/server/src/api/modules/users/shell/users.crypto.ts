@@ -52,7 +52,7 @@ function bytesToBase64(bytes: Uint8Array): string {
   return btoa(binary)
 }
 
-function base64ToBytes(value: string): Uint8Array | null {
+function base64ToBytes(value: string): Uint8Array<ArrayBuffer> | null {
   try {
     const binary = atob(value)
     const bytes = new Uint8Array(binary.length)
@@ -65,7 +65,7 @@ function base64ToBytes(value: string): Uint8Array | null {
 
 async function deriveKey(
   password: string,
-  salt: Uint8Array,
+  salt: Uint8Array<ArrayBuffer>,
   iterations: number
 ): Promise<Uint8Array> {
   const keyMaterial = await crypto.subtle.importKey(
@@ -93,7 +93,7 @@ function timingSafeEqual(a: Uint8Array, b: Uint8Array): boolean {
 
 interface ParsedPbkdf2Hash {
   iterations: number
-  salt: Uint8Array
+  salt: Uint8Array<ArrayBuffer>
   derivedKey: Uint8Array
 }
 
