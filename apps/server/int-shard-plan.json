@@ -1,9 +1,10 @@
 {
   "shards": 4,
-  "note": "Per-file integration durations in seconds, from the vitest run on run 48152045116 (job 147781431241, 105 files, 2,296 s of test time). Refresh with scripts/int-shard-plan.mjs --write. Files added after that run carry the median as a placeholder until the next refresh. `src/api/test-support/costing-rehearsal.int.test.ts` is exclusive because it resets the schema mid-run (#1406): it stages the database before a migration, so it cannot share one with another file. `src/api/modules/organization/organization.creation-defaults.int.test.ts` is exclusive because it writes the platform-wide new-organization defaults row (#1089): a concurrently running file that creates an organization would get a subscription it does not expect.",
+  "note": "Per-file integration durations in seconds, from the vitest run on run 48152045116 (job 147781431241, 105 files, 2,296 s of test time). Refresh with scripts/int-shard-plan.mjs --write. Files added after that run carry the median as a placeholder until the next refresh. `src/api/test-support/costing-rehearsal.int.test.ts` is exclusive because it resets the schema mid-run (#1406): it stages the database before a migration, so it cannot share one with another file. `src/api/modules/organization/organization.creation-defaults.int.test.ts` is exclusive because it writes the platform-wide new-organization defaults row (#1089): a concurrently running file that creates an organization would get a subscription it does not expect. `src/api/modules/business-applications/app-types.seed.int.test.ts` is exclusive for the same class of reason (#1772): it runs the General Business composition seed and the app-type seed, so it creates the seeded application, publishes a version of it and classifies it, and a file creating an organization inside that window would resolve a different default application.",
   "exclusive": [
     "src/api/entitlements.default-plan.int.test.ts",
     "src/api/modules/business-applications/app-catalog.seed.int.test.ts",
+    "src/api/modules/business-applications/app-types.seed.int.test.ts",
     "src/api/modules/organization/organization.creation-defaults.int.test.ts",
     "src/api/test-support/costing-rehearsal.int.test.ts"
   ],
@@ -146,6 +147,7 @@
     "src/api/subscription-start.int.test.ts": 5.1,
     "src/api/subscription-sweep.int.test.ts": 3.4,
     "src/api/test-support/costing-rehearsal.int.test.ts": 4.2,
-    "src/api/usage.int.test.ts": 0.5
+    "src/api/usage.int.test.ts": 0.5,
+    "src/api/modules/business-applications/app-types.seed.int.test.ts": 6.5
   }
 }
