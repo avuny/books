@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest"
-import { eq } from "drizzle-orm"
+import { and, eq } from "drizzle-orm"
 import type {
   BillingInvoice,
   BillingOverview,
@@ -151,12 +151,14 @@ describe("billing by gateway (integration)", () => {
       .where(eq(payments.invoiceId, res.invoice.id))
     expect(pay).toMatchObject({ provider: "fake", status: "pending" })
 
-    // No access until the gateway confirms (Q25b).
+    // No access until the gateway confirms (Q25b). The organization already carries the
+    // subscription creation gives it on the shipped default (#1736), so the assertion is that no
+    // subscription on the plan being bought exists - not that the org has none at all.
     expect(
       await db
         .select()
         .from(subscriptions)
-        .where(eq(subscriptions.orgId, org.id))
+        .where(and(eq(subscriptions.orgId, org.id), eq(subscriptions.planId, planId)))
     ).toHaveLength(0)
 
     const ev = {
@@ -224,7 +226,8 @@ describe("billing by gateway (integration)", () => {
       await db
         .select()
         .from(subscriptions)
-        .where(eq(subscriptions.orgId, org.id))
+        .where(and(eq(subscriptions.orgId, org.id), eq(subscriptions.planId, planId))),
+      "a failed payment never activates the plan it was buying"
     ).toHaveLength(0)
 
     expectFailure(

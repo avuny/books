@@ -46,6 +46,27 @@ export function assertSafeTestDatabase(connectionString: string): void {
   }
 }
 
+/**
+ * The strict form of the host check: a local database and nothing else, with no environment
+ * variable that can widen it (#1736). `TEST_DB_ALLOW_REMOTE=1` exists so an integration run can
+ * point at a dedicated Neon test branch; a writer whose whole safety claim is "this never touches
+ * anything live" must not inherit that escape hatch, or the claim is only as strong as the
+ * environment it happens to run in.
+ */
+export function assertLocalTestDatabase(connectionString: string): void {
+  let url: URL
+  try {
+    url = new URL(connectionString)
+  } catch {
+    throw new Error("TEST_DATABASE_URL is not a valid URL")
+  }
+  if (LOCAL_HOSTS.has(url.hostname) || url.hostname.endsWith(".localtest.me"))
+    return
+  throw new Error(
+    `Refusing to write test fixtures: TEST_DATABASE_URL points at "${url.hostname}", which is not a local test database. TEST_DB_ALLOW_REMOTE does not apply to this writer.`
+  )
+}
+
 let loaded = false
 
 /**

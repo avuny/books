@@ -66,6 +66,10 @@ describe("plan change propagation (real database)", () => {
       { key: "module.purchasing", value: true },
     ])
     await publishDraft(db, planId, { moduleDependsOn })
+    // The creation path now subscribes every new organisation on the shipped default (#1736), so
+    // this test replaces that subscription rather than adding a second live one: one live
+    // subscription per organisation is a database invariant (subscriptions_org_live_uidx).
+    await db.delete(subscriptions).where(eq(subscriptions.orgId, orgId))
     const [s] = await db
       .insert(subscriptions)
       .values({ orgId, planId, status: "active" })

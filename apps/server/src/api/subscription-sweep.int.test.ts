@@ -44,6 +44,9 @@ describe("lifecycle sweep (real database)", () => {
 
   it("ends due trials and cancellations, restricts after grace, and repeats safely", async () => {
     const trialOrg = await org()
+    // Creation now subscribes every organisation on the shipped default (#1736), and one live
+    // subscription per organisation is a database invariant, so this test replaces it.
+    await db.delete(subscriptions).where(eq(subscriptions.orgId, trialOrg))
     const [trial] = await db
       .insert(subscriptions)
       .values({
@@ -54,6 +57,9 @@ describe("lifecycle sweep (real database)", () => {
       })
       .returning()
     const cancelOrg = await org()
+    // Creation now subscribes every organisation on the shipped default (#1736), and one live
+    // subscription per organisation is a database invariant, so this test replaces it.
+    await db.delete(subscriptions).where(eq(subscriptions.orgId, cancelOrg))
     const [cancel] = await db
       .insert(subscriptions)
       .values({
@@ -66,6 +72,9 @@ describe("lifecycle sweep (real database)", () => {
       })
       .returning()
     const dueOrg = await org()
+    // Creation now subscribes every organisation on the shipped default (#1736), and one live
+    // subscription per organisation is a database invariant, so this test replaces it.
+    await db.delete(subscriptions).where(eq(subscriptions.orgId, dueOrg))
     const [due] = await db
       .insert(subscriptions)
       .values({
@@ -83,6 +92,9 @@ describe("lifecycle sweep (real database)", () => {
       { policy: { graceDays: 7 } }
     )
     const futureOrg = await org()
+    // Creation now subscribes every organisation on the shipped default (#1736), and one live
+    // subscription per organisation is a database invariant, so this test replaces it.
+    await db.delete(subscriptions).where(eq(subscriptions.orgId, futureOrg))
     const [future] = await db
       .insert(subscriptions)
       .values({

@@ -187,6 +187,18 @@ export async function getBillingReceipt(
 }
 
 /**
+ * The statuses a buyer may cancel from. `created` is excluded on purpose (#1736): it is the row
+ * creation attaches so an organisation has something to stand on, not a subscription anybody
+ * bought. Offering a cancel verb for it would describe something the buyer never had, and under
+ * the flip - an organisation with no live subscription resolves with no modules - it would be a
+ * one-click route to a locked organisation with no way back. A buyer who wants out wants
+ * organisation deletion, which does not exist yet; that gap is recorded against #1736.
+ */
+const CANCELLABLE_SUBSCRIPTION_STATUSES = SUBSCRIPTION_LIVE_STATUSES.filter(
+  (status) => status !== "created"
+)
+
+/**
  * The buyer cancels at the end of the paid period (access stays until then) or takes it back.
  * Nothing is refunded or cut off early here; the lifecycle machine decides what is allowed.
  */
@@ -202,7 +214,7 @@ export async function changeCancellation(
       .where(
         and(
           eq(subscriptions.orgId, orgId),
-          inArray(subscriptions.status, [...SUBSCRIPTION_LIVE_STATUSES])
+          inArray(subscriptions.status, [...CANCELLABLE_SUBSCRIPTION_STATUSES])
         )
       )
       .orderBy(desc(subscriptions.createdAt))
