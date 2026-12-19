@@ -275,8 +275,8 @@ export function createReviewService(deps: PerformanceServiceDeps) {
     }
 
     // Resolve the template: an explicitly supplied template must exist
-    // in this cycle; the cycle's own pointer may dangle (soft refs
-    // tolerate dangling links) and then the review starts template-less.
+    // in this cycle; otherwise the review inherits the cycle's own
+    // template (the template belongs on the cycle, #1349).
     let template = null as Awaited<
       ReturnType<typeof templates.findByIdAnyCycle>
     >
@@ -297,23 +297,30 @@ export function createReviewService(deps: PerformanceServiceDeps) {
         msg: "An inactive template cannot start new reviews",
       })
     }
+    // #1349: a review with no template has no rating scale and can
+    // never be rated, so refuse creation here — with the remedy
+    // named — instead of letting the first rating save fail with a
+    // state error that explains nothing. This also covers a cycle
+    // whose template pointer dangles (soft reference to a deleted
+    // template): the remedy is the same.
+    if (!template) {
+      return fail({
+        error: PerformanceErrorCode.HR_REVIEW_TEMPLATE_REQUIRED,
+        msg: "This review cycle has no template yet, so a review in it would have no rating scale. Add a template to the cycle and set it as the cycle's template, then start the review.",
+      })
+    }
 
     // Snapshot the template's sections and rating scale into the review
     // row, so later template edits never rewrite a running review
-    // (design-package note). A template-less review starts with empty
-    // sections and no scale.
-    const sections = template
-      ? (template.sections as ReviewTemplateSection[])
-      : []
+    // (design-package note).
+    const sections = template.sections as ReviewTemplateSection[]
     const snapshotSections: ReviewSectionResponse[] = sections.map((s) => ({
       key: s.key,
       title: s.title,
       text: null,
       rating: null,
     }))
-    const ratingScale = template
-      ? (template.ratingScale as ReviewRatingScale)
-      : null
+    const ratingScale = template.ratingScale as ReviewRatingScale
 
     const row = await reviews.transaction(async (tx) => {
       return reviews.insert(
@@ -321,7 +328,7 @@ export function createReviewService(deps: PerformanceServiceDeps) {
         {
           cycleId: input.cycleId,
           employeeId: input.employeeId,
-          templateId: template ? template.id : null,
+          templateId: template.id,
           status: "DRAFT",
           selfSections: snapshotSections,
           managerSections: snapshotSections,
@@ -447,6 +454,15 @@ export function createReviewService(deps: PerformanceServiceDeps) {
       if (cycle && isCycleClosed(cycle.status)) return "closed" as const
 
       const scale = existing.ratingScale as ReviewRatingScale | null
+      // #1349 legacy rows: a review created before template-required
+      // creation may have no scale. A rating against it refuses with
+      // the cause named, not a bare state error.
+      const wantsRating =
+        (input.finalRating !== undefined && input.finalRating !== null) ||
+        [...(input.selfSections ?? []), ...(input.managerSections ?? [])].some(
+          (s) => s.rating !== null && s.rating !== undefined
+        )
+      if (wantsRating && scale === null) return "no-scale" as const
       const patch: ReviewPatch = {}
       if (input.selfSections !== undefined) {
         const snapshotKeys = (
@@ -500,6 +516,12 @@ export function createReviewService(deps: PerformanceServiceDeps) {
     })
     if (row === null) return toFailure(reviewNotFound())
     if (row === "hidden") return toFailure(reviewNotFound())
+    if (row === "no-scale") {
+      return fail({
+        error: PerformanceErrorCode.HR_REVIEW_TEMPLATE_REQUIRED,
+        msg: "This review has no rating scale because its cycle had no template when it was created, so ratings cannot be saved. Start a new review once the cycle has a template.",
+      })
+    }
     if (
       row === "closed" ||
       row === "bad-transition" ||

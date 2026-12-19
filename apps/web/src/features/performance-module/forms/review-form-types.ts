@@ -19,6 +19,8 @@ export type UpdateReviewFormCopy = {
   sectionText: { placeholder: string }
   sectionRating: { label: string }
   finalRating: { label: string }
+  /** Shown when the review has no rating scale (#1349 legacy rows). */
+  noRatingScale: string
   status: { label: string; placeholder: string }
   statusOptions: { value: ReviewStatus; label: string }[]
   submit: string
