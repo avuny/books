@@ -165,10 +165,10 @@ for (const v of variants) {
       // The default mode is the single unit: its picker is the one on screen, and the collection
       // picker is absent rather than disabled (#1475).
       await expect(
-        dialog.getByPlaceholder(t("fields.baseUnit.placeholder"))
+        dialog.locator("#baseUnitId")
       ).toBeVisible(BOOT)
       await expect(
-        dialog.getByPlaceholder(t("fields.unitCollection.placeholder"))
+        dialog.locator("#unitCollectionId")
       ).toHaveCount(0)
 
       await fillDetails(page, dialog, v.locale, category.name)
@@ -210,11 +210,10 @@ test.describe("item create unit guard, behaviour", () => {
     const dialog = await openCreate(page, "en", org.id)
     await fillDetails(page, dialog, "en", category.name)
 
-    await dialog.getByPlaceholder(t("fields.baseUnit.placeholder")).click()
+    await dialog.locator("#baseUnitId").click()
     await page.getByRole("option", { name: unit.name, exact: false }).first().click()
-    await expect(dialog.getByPlaceholder(t("fields.baseUnit.placeholder"))).toHaveValue(
-      unit.name
-    )
+    // The combobox shows the option label, which is the unit's name plus its symbol.
+    await expect(dialog.locator("#baseUnitId")).toHaveValue(new RegExp(unit.name))
 
     await dialog.getByRole("button", { name: t("create.steps.next") }).click()
 
@@ -238,9 +237,9 @@ test.describe("item create unit guard, behaviour", () => {
 
     // The collection picker replaces the base-unit picker; only one is ever rendered.
     await expect(
-      dialog.getByPlaceholder(t("fields.unitCollection.placeholder"))
+      dialog.locator("#unitCollectionId")
     ).toBeVisible(BOOT)
-    await expect(dialog.getByPlaceholder(t("fields.baseUnit.placeholder"))).toHaveCount(0)
+    await expect(dialog.locator("#baseUnitId")).toHaveCount(0)
 
     await fillDetails(page, dialog, "en", category.name)
     await dialog.getByRole("button", { name: t("create.steps.next") }).click()
