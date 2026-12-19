@@ -1781,8 +1781,12 @@ test("capture the tenant app: module and feature settings", async () => {
   const { viewer } = await arrangeViewer(base)
   // #1708: without a switchable feature the Features screen photographs its empty state for the
   // owner and a Viewer alike, so no capture can show the row or the disabled treatment. Seeded
-  // for this group's organization only; other groups keep the organization they had.
+  // for this group's organizations only; other groups keep the organization they had. Both are
+  // needed: the owner screens photograph base.organization, while captureSettingsAsViewer
+  // photographs base.populated — seeding only the first left the Viewer on the empty state
+  // (run 50359591254, inspected 2026-12-19).
   seedSwitchableFeature(base.organization.id)
+  seedSwitchableFeature(base.populated.id)
   const browser = await chromium.launch()
   await captureScreens(
     browser,
