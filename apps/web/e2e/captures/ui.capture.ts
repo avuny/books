@@ -1755,8 +1755,9 @@ async function capturePosFrame(
   const { api, account } = base
   // Its own organization, like the saved-preference capture: adding modes
   // to the shared one would change pictures other slices are reviewed
-  // against. The fixture's POS mode arrives with layout "pos" through the
-  // catalog fallback, so no fixture change is needed.
+  // against. The fixture stores layout "pos" on the POS version mode:
+  // stored layout is authoritative in workspace assembly, and the column
+  // default "standard" would override the catalog layout fallback.
   const organization = await createOrganization(api, account)
   seedWorkspaceApplication(organization.id, {
     secondMode: true,
