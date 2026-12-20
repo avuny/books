@@ -39,6 +39,23 @@ class Fake {
   async listRules(o: string) {
     return this.rules.filter((r) => r.orgId === o)
   }
+  async listActiveRules(o: string, date: string) {
+    return this.rules.filter(
+      (r) => r.orgId === o && r.isActive !== false && r.effectiveFrom <= date && (r.effectiveTo == null || date < r.effectiveTo)
+    )
+  }
+  async listAllRates(o: string) {
+    return this.rates.filter((r) => r.orgId === o)
+  }
+  /** Class ids carried by an item or a category, as { orgId, id } rows so the org filter is real. */
+  itemClassIds: Row[] = []
+  partyClassIds: Row[] = []
+  async listItemClassIdsInUse(o: string) {
+    return this.itemClassIds.filter((c) => c.orgId === o).map((c) => c.id as string)
+  }
+  async listPartyClassIdsInUse(o: string) {
+    return this.partyClassIds.filter((c) => c.orgId === o).map((c) => c.id as string)
+  }
   async insertRule(o: string, v: Row) {
     if (this.rules.some((r) => r.orgId === o && r.priority === v.priority)) return { ok: false as const, reason: "priority_taken" as const }
     const row = { id: this.id(), orgId: o, isActive: true, ...v }
@@ -495,5 +512,105 @@ describe("tax service: country pack seed (T6)", () => {
     const vat = fake.codes.find((c) => c.systemKey === "EG_VAT_STANDARD_OUT")!
     expect((await svc.activateCode(BOT, ORG, vat.id)).success).toBe(false)
     expect((await svc.signOffCode(BOT, ORG, vat.id)).success).toBe(false)
+  })
+})
+
+describe("ruleCoverage (#1816)", () => {
+  let fake: Fake
+  let svc: ReturnType<typeof createTaxService>
+  const PERMISSIVE = async () => true
+
+  const code = (id: string, status: string) => ({ id, orgId: ORG, code: id, status, direction: "SALES" })
+  const rule = (over: Row = {}) => ({
+    id: `rule-${Math.random().toString(16).slice(2)}`,
+    orgId: ORG,
+    priority: 10,
+    direction: "SALES",
+    effectiveFrom: "2026-01-01",
+    effectiveTo: null,
+    itemClassId: null,
+    partyClassId: null,
+    resultTaxCodeId: "code-vat",
+    resultTaxGroupId: null,
+    isActive: true,
+    ...over,
+  })
+  const rate = (taxCodeId: string) => ({
+    id: `rate-${taxCodeId}`,
+    orgId: ORG,
+    taxCodeId,
+    rateBps: TEST_RATE_10,
+    effectiveFrom: "2026-01-01",
+    effectiveTo: null,
+  })
+
+  beforeEach(() => {
+    fake = new Fake()
+    svc = createTaxService({
+      repository: fake as unknown as TaxRepository,
+      transaction: (fn) => fn(tx),
+      authorize: PERMISSIVE,
+      activityLog: { record: async () => undefined },
+    })
+  })
+
+  it("is quiet for an organization with no active code", async () => {
+    const r = await svc.ruleCoverage(PERSON, ORG, "SALES", "2026-06-01")
+    expect(r.success && r.data.state).toBe("NOT_CONFIGURED")
+  })
+
+  it("is quiet for a catch-all rule with an active code and rate", async () => {
+    fake.codes.push(code("code-vat", "ACTIVE"))
+    fake.rates.push(rate("code-vat"))
+    fake.rules.push(rule())
+    const r = await svc.ruleCoverage(PERSON, ORG, "SALES", "2026-06-01")
+    expect(r.success && r.data.state).toBe("OK")
+    expect(r.success && r.data.ruleCount).toBe(1)
+  })
+
+  it("names an item class no item carries as the reason nothing can match", async () => {
+    fake.codes.push(code("code-vat", "ACTIVE"))
+    fake.rates.push(rate("code-vat"))
+    fake.rules.push(rule({ itemClassId: "00000000-0000-4000-a000-0000000000ff" }))
+    const r = await svc.ruleCoverage(PERSON, ORG, "SALES", "2026-06-01")
+    expect(r.success && r.data.state).toBe("UNREACHABLE")
+    expect(r.success && r.data.causes).toEqual([{ cause: "UNREACHABLE_ITEM_CLASS", rules: 1 }])
+  })
+
+  it("is quiet once an item carries the class", async () => {
+    fake.codes.push(code("code-vat", "ACTIVE"))
+    fake.rates.push(rate("code-vat"))
+    fake.rules.push(rule({ itemClassId: "class-item" }))
+    fake.itemClassIds.push({ orgId: ORG, id: "class-item" })
+    const r = await svc.ruleCoverage(PERSON, ORG, "SALES", "2026-06-01")
+    expect(r.success && r.data.state).toBe("OK")
+  })
+
+  it("does not count a BOTH rule for a SALES line, because the classifier compares direction as a string", async () => {
+    fake.codes.push(code("code-vat", "ACTIVE"))
+    fake.rates.push(rate("code-vat"))
+    fake.rules.push(rule({ direction: "BOTH" }))
+    const r = await svc.ruleCoverage(PERSON, ORG, "SALES", "2026-06-01")
+    expect(r.success && r.data.state).toBe("NO_RULE")
+    expect(r.success && r.data.causes).toEqual([{ cause: "NO_RULE_FOR_DIRECTION", rules: 0 }])
+  })
+
+  it("counts an active rule whose code has no rate in effect today", async () => {
+    fake.codes.push(code("code-vat", "ACTIVE"))
+    fake.rules.push(rule())
+    const r = await svc.ruleCoverage(PERSON, ORG, "SALES", "2026-06-01")
+    expect(r.success && r.data.state).toBe("UNREACHABLE")
+    expect(r.success && r.data.causes).toEqual([{ cause: "NO_EFFECTIVE_RATE", rules: 1 }])
+  })
+
+  it("refuses an actor without list:tax-rule", async () => {
+    svc = createTaxService({
+      repository: fake as unknown as TaxRepository,
+      transaction: (fn) => fn(tx),
+      authorize: async () => false,
+      activityLog: { record: async () => undefined },
+    })
+    const r = await svc.ruleCoverage(PERSON, ORG, "SALES", "2026-06-01")
+    expect(r.success).toBe(false)
   })
 })

@@ -1,6 +1,6 @@
 import { createRoute } from "@hono/zod-openapi"
 import { z } from "@avuny/zod"
-import { createOpenAPIRouter } from "@avuny/hono"
+import { createOpenAPIRouter, getRequestLocale } from "@avuny/hono"
 import { globalErrorResponses } from "@avuny/utils"
 import { requirePermission as defaultRequirePermission } from "../../role/role.middleware.js"
 import { honoPath, jsonError, jsonOk } from "../../shared/route-helpers.js"
@@ -43,7 +43,7 @@ export const unitOptionsRoute = ({
     const { orgId } = c.req.valid("param")
     const query = c.req.valid("query")
 
-    const result = await service.listUnitOptions(orgId, query, user?.id)
+    const result = await service.listUnitOptions(orgId, query, user?.id, getRequestLocale())
     if (!result.success) throw new Error("listUnitOptions cannot fail")
     return c.json({ success: true, data: result.data }, 200)
   })

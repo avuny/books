@@ -1,13 +1,16 @@
-import { afterEach, beforeAll, describe, expect, it } from "vitest"
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 import { eq, sql } from "drizzle-orm"
 import {
   accountMappings,
   accounts,
   appTypes,
   businessApplicationModes,
+  businessApplicationVersionModuleAssignments,
   businessApplicationVersionModes,
+  businessApplicationVersionSections,
   businessApplicationVersions,
   businessApplications,
+  assignFirstOrganizationApplication,
   organizationBusinessApplications,
   organizationEntitlements,
   organizations,
@@ -17,12 +20,15 @@ import {
   subscriptions,
   type AssignmentTx,
 } from "@avuny/db"
-import { MODE_IDS } from "@avuny/contracts"
+import { MODE_IDS, type ModeWorkspaceResponse } from "@avuny/contracts"
+import { logger } from "@avuny/logger"
+import { BA_GENERAL_BUSINESS_KEY } from "@avuny/contracts/platform-admin"
 import { NEW_ORG_DEFAULTS_SETTING_KEY } from "@avuny/entitlements"
 import {
   createOrganization,
   createTestApp,
   createUser,
+  expectOk,
   type TestApp,
 } from "../../test-support/index.js"
 
@@ -50,7 +56,7 @@ describe("organization creation consumes the new-organization defaults (integrat
    * test. Leftovers would matter: `publishedApplicationForMode` picks the newest published version
    * carrying a mode, so a stale fixture would make the assertion on the application id flaky.
    */
-  const fixtures: { app: string; mode: string; version: string }[] = []
+  const fixtures: { app: string; mode: string; version: string; section?: string }[] = []
 
   beforeAll(async () => {
     t = await createTestApp()
@@ -63,6 +69,14 @@ describe("organization creation consumes the new-organization defaults (integrat
       await db
         .delete(organizationBusinessApplications)
         .where(eq(organizationBusinessApplications.applicationId, f.app))
+      if (f.section) {
+        await db
+          .delete(businessApplicationVersionModuleAssignments)
+          .where(eq(businessApplicationVersionModuleAssignments.versionSectionId, f.section))
+        await db
+          .delete(businessApplicationVersionSections)
+          .where(eq(businessApplicationVersionSections.id, f.section))
+      }
       await db
         .delete(businessApplicationVersionModes)
         .where(eq(businessApplicationVersionModes.versionId, f.version))
@@ -130,6 +144,69 @@ describe("organization creation consumes the new-organization defaults (integrat
     })
     fixtures.push({ app: app!.id, mode: mode!.id, version: version!.id })
     return { modeId: MODE_IDS[0] as string, applicationId: app!.id, versionId: version!.id }
+  }
+
+  /**
+   * A published application under a chosen key, with one real mode. The integration database seeds
+   * no business-application catalog, so a test that read the shipped General Business application
+   * would fail for a reason that has nothing to do with organization creation; this publishes one
+   * under the key the shipped default names (#1785).
+   */
+  const publishApplication = async (key: string) => {
+    const [app] = await db
+      .insert(businessApplications)
+      .values({
+        key,
+        labelEn: "IT application",
+        labelAr: "IT application",
+        descriptionEn: "fixture",
+        descriptionAr: "fixture",
+        icon: "box",
+        status: "active",
+      })
+      .returning({ id: businessApplications.id })
+    const [mode] = await db
+      .insert(businessApplicationModes)
+      .values({ applicationId: app!.id, key: MODE_IDS[0] })
+      .returning({ id: businessApplicationModes.id })
+    const [version] = await db
+      .insert(businessApplicationVersions)
+      .values({ applicationId: app!.id, versionNumber: 1, status: "published" })
+      .returning({ id: businessApplicationVersions.id })
+    const [versionMode] = await db
+      .insert(businessApplicationVersionModes)
+      .values({
+        versionId: version!.id,
+        modeId: mode!.id,
+        labelEn: "Mode",
+        labelAr: "Mode",
+        icon: "box",
+        sortOrder: 1,
+        isDefault: true,
+      })
+      .returning({ id: businessApplicationVersionModes.id })
+    // A section with one destination the shipped starter plan entitles (`general.items` is an
+    // inventory destination and the starter plan includes inventory), so the workspace response
+    // the mode switcher reads can offer this mode. A mode with no surviving section is filtered
+    // out of `availableModes` however correct the assignment row is (#1854).
+    const [section] = await db
+      .insert(businessApplicationVersionSections)
+      .values({
+        versionModeId: versionMode!.id,
+        key: "catalog",
+        labelEn: "Catalog",
+        labelAr: "Catalog",
+        icon: "box",
+        sortOrder: 1,
+      })
+      .returning({ id: businessApplicationVersionSections.id })
+    await db.insert(businessApplicationVersionModuleAssignments).values({
+      versionSectionId: section!.id,
+      moduleKey: "general.items",
+      sortOrder: 1,
+    })
+    fixtures.push({ app: app!.id, mode: mode!.id, version: version!.id, section: section!.id })
+    return { applicationId: app!.id, versionId: version!.id }
   }
 
   /**
@@ -241,23 +318,30 @@ describe("organization creation consumes the new-organization defaults (integrat
     expect(await snapshotOf(org.id), "the fallback path still owes the organization a snapshot").toBeDefined()
   })
 
-  it("starts nothing when no admin has saved the setting, so #1039 keeps holding", async () => {
-    // No row at all: this is the state of every environment until an admin saves one, and it has to
-    // stay byte-identical to the behaviour before #1089. `loadNewOrgDefaults` answers with the
-    // starter plan in that case, and consuming that answer would subscribe organizations to a plan
-    // even where no plan carries the default flag.
+  it("subscribes to the shipped default when no admin has saved the setting (#1736, #1785)", async () => {
+    // No row at all: the state of every environment until an admin saves one, and the state of the
+    // clone in #1785. `loadNewOrgDefaults` answers with the shipped default there, and consuming that
+    // answer is now the point rather than the hazard. With #1736 an organization with no subscription
+    // resolves with no modules, so a creation path that declined to subscribe would hand every new
+    // organization an empty product. What #1039 forbids is the *configured* plan being handed out
+    // where no admin chose it, so the assertion is that the organization lands on the shipped default
+    // and never on the plan this file configures.
     await db.delete(platformSettings).where(eq(platformSettings.key, NEW_ORG_DEFAULTS_SETTING_KEY))
     const owner = await createUser(t.app)
     const org = await createOrganization(owner)
 
-    expect(await subscriptionsOf(org.id), "an unsaved setting changes nothing").toHaveLength(0)
+    const subs = await subscriptionsOf(org.id)
+    expect(subs, "a new organization always has a subscription, or it has no modules").toHaveLength(1)
+    expect(subs[0]!.planId, "the shipped default, not the plan a test configured").toBe(await planId("free"))
+    expect(subs[0]!.status).toBe("created")
+    expect(subs[0]!.trialEndsAt, "the shipped default carries no trial").toBeNull()
     expect(await snapshotOf(org.id)).toBeDefined()
   })
 
-  it("starts nothing when the saved row no longer parses (#1039, second branch)", async () => {
-    // A corrupt row is not an admin decision. The accessor falls back to the starter defaults for
-    // display; the creation path must not, or a malformed value would subscribe every new
-    // organization to the starter plan - the same hole as the no-row case, one branch over.
+  it("falls back to the shipped default when the saved row no longer parses (#1039, #1736)", async () => {
+    // A corrupt row is not an admin decision, so it must not hand out the plan it names - that is
+    // #1039's hole, and it stays closed. What it falls back to is the shipped default, because the
+    // alternative under #1736 is an organization with no subscription and therefore no modules.
     await db
       .insert(platformSettings)
       .values({ key: NEW_ORG_DEFAULTS_SETTING_KEY, value: { defaultPlanCode: "pro", trialDays: "fourteen" } })
@@ -268,7 +352,10 @@ describe("organization creation consumes the new-organization defaults (integrat
     const owner = await createUser(t.app)
     const org = await createOrganization(owner)
 
-    expect(await subscriptionsOf(org.id), "a row that does not parse starts nothing").toHaveLength(0)
+    const subs = await subscriptionsOf(org.id)
+    expect(subs, "a corrupt row still leaves the organization on something").toHaveLength(1)
+    expect(subs[0]!.planId, "the shipped default, never the plan the corrupt row names").toBe(await planId("free"))
+    expect(subs[0]!.planId).not.toBe(await planId("pro"))
     expect(await snapshotOf(org.id)).toBeDefined()
   })
 
@@ -369,5 +456,121 @@ describe("organization creation consumes the new-organization defaults (integrat
       "no-mode-carries-this-key"
     )
     expect(result).toEqual({ ok: false, reason: "MODE_NOT_PUBLISHED" })
+  })
+  it("assigns the shipped default application when nothing is configured (#1785)", async () => {
+    // The state of every database where the platform admin screen was never opened, and the state a
+    // brand-new customer's organization lands in. Without this the organization opens with no modes
+    // and no switcher: the shell is there and there is nothing to switch between.
+    const { applicationId, versionId } = await publishApplication(BA_GENERAL_BUSINESS_KEY)
+    await db.delete(platformSettings).where(eq(platformSettings.key, NEW_ORG_DEFAULTS_SETTING_KEY))
+    const owner = await createUser(t.app)
+    const org = await createOrganization(owner)
+
+    const rows = await assignmentsOf(org.id)
+    expect(rows, "a brand-new organization has something to open").toHaveLength(1)
+    expect(rows[0]).toMatchObject({
+      applicationId,
+      pinnedVersionId: versionId,
+      status: "active",
+      isPrimary: true,
+      source: "creation",
+    })
+
+    // The switcher lists the modes the pinned version carries, so the assignment is only worth
+    // anything if that version has one.
+    const modes = await db
+      .select({ id: businessApplicationVersionModes.id })
+      .from(businessApplicationVersionModes)
+      .where(eq(businessApplicationVersionModes.versionId, versionId))
+    expect(modes.length, "the assigned version carries a mode").toBeGreaterThan(0)
+
+    // An assignment decides what appears, never what is entitled (owner's rule, 5 Dec 2026): the
+    // snapshot is still the plan's, and nothing was granted by assigning an application.
+    expect(await snapshotOf(org.id), "the snapshot still comes from the plan").toBeDefined()
+  })
+
+  it("does not double-assign when the same organization is assigned again (#1785)", async () => {
+    const { applicationId, versionId } = await publishApplication(BA_GENERAL_BUSINESS_KEY)
+    await db.delete(platformSettings).where(eq(platformSettings.key, NEW_ORG_DEFAULTS_SETTING_KEY))
+    const owner = await createUser(t.app)
+    const org = await createOrganization(owner)
+    const [first] = await assignmentsOf(org.id)
+
+    const again = await db.transaction((tx) =>
+      assignFirstOrganizationApplication(tx, { organizationId: org.id, applicationId, versionId })
+    )
+    expect(again.id, "the existing row, not a second one").toBe(first!.id)
+    expect(await assignmentsOf(org.id)).toHaveLength(1)
+  })
+
+  it("comes up on the default mode through the workspace the switcher reads (#1854)", async () => {
+    // The done-when in one pass, on the real route with no `org.defaults` row: the same
+    // `POST /organizations` a direct API caller makes (the form sends no mode field either) must
+    // produce the assignment row, the shipped starter subscription, and a workspace response whose
+    // `availableModes` - the only thing the mode switcher renders from - offers the default mode.
+    // Asserting the assignment row alone is what let an organization with a row but no switcher,
+    // or no row at all, pass unnoticed.
+    const { applicationId, versionId } = await publishApplication(BA_GENERAL_BUSINESS_KEY)
+    await db.delete(platformSettings).where(eq(platformSettings.key, NEW_ORG_DEFAULTS_SETTING_KEY))
+    const owner = await createUser(t.app)
+    const org = await createOrganization(owner)
+
+    const rows = await assignmentsOf(org.id)
+    expect(rows, "exactly one assignment, written at creation").toHaveLength(1)
+    expect(rows[0]).toMatchObject({
+      applicationId,
+      pinnedVersionId: versionId,
+      status: "active",
+      isPrimary: true,
+      source: "creation",
+    })
+
+    const subs = await subscriptionsOf(org.id)
+    expect(subs, "the shipped starter subscription, same as the form path").toHaveLength(1)
+    expect(subs[0]!.planId).toBe(await planId("free"))
+    expect(subs[0]!.status).toBe("created")
+
+    const workspace = expectOk(
+      await owner.api.get<ModeWorkspaceResponse>(`/organizations/${org.id}/workspace`),
+      200
+    )
+    expect(
+      workspace.availableModes.length,
+      "the switcher renders only when availableModes is non-empty"
+    ).toBeGreaterThan(0)
+    const defaultMode = workspace.availableModes.find((mode) => mode.isDefault)
+    expect(defaultMode?.modeId, "the default mode is offered").toBe(MODE_IDS[0])
+    expect(workspace.selectedModeId, "and it is the mode the organization opens on").toBe(
+      MODE_IDS[0]
+    )
+  })
+
+  it("warns, and still creates, when the shipped default application does not resolve (#1854)", async () => {
+    // The unseeded-stack state behind #1854: no `org.defaults` row and no published General
+    // Business. Creation must not fail on a misconfigured default, but the skip must not be
+    // silent either - the warning is the only trace that distinguishes this state from an
+    // organization that was assigned and then filtered out of the workspace.
+    await db.delete(platformSettings).where(eq(platformSettings.key, NEW_ORG_DEFAULTS_SETTING_KEY))
+    const warn = vi.spyOn(logger, "warn")
+    try {
+      const owner = await createUser(t.app)
+      const org = await createOrganization(owner)
+
+      expect(await assignmentsOf(org.id), "nothing to assign, so no row").toHaveLength(0)
+      const subs = await subscriptionsOf(org.id)
+      expect(subs, "creation still succeeds and subscribes").toHaveLength(1)
+      expect(subs[0]!.status).toBe("created")
+      expect(warn).toHaveBeenCalledWith(
+        expect.objectContaining({
+          event: "organization.default_application_unresolved",
+          orgId: org.id,
+          defaultApplicationKey: BA_GENERAL_BUSINESS_KEY,
+          reason: "APPLICATION_NOT_PUBLISHED",
+        }),
+        expect.any(String)
+      )
+    } finally {
+      warn.mockRestore()
+    }
   })
 })

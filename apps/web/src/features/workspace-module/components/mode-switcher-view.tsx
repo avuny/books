@@ -20,6 +20,19 @@ export type ModeSwitcherCopy = {
 }
 
 export type ModeSwitcherViewProps = {
+  /**
+   * Icon-only trigger, for the collapsed sidebar (#1786 follow-up): the mode's name stays in the
+   * accessible label and the tooltip, and the dropdown is unchanged.
+   */
+  compact?: boolean
+  /**
+   * Quieter rendering for the sidebar head (#1804): no border and no background until hover, and no
+   * visible "App mode" prefix, because the organization above it is the primary control and the
+   * mode is a secondary selector. The prefix stays in the accessible label, and the selected name
+   * stays visible with its full value in the tooltip, so the control loses weight without losing
+   * what it is or what it says.
+   */
+  quiet?: boolean
   copy: ModeSwitcherCopy
   selectedLabel: string
   options: (ModeSwitcherOption & { href: string })[]
@@ -37,6 +50,8 @@ export type ModeSwitcherViewProps = {
  * requested mode on arrival, so a stale or unauthorized option can never grant anything.
  */
 export function ModeSwitcherView({
+  compact = false,
+  quiet = false,
   copy,
   selectedLabel,
   options,
@@ -48,21 +63,34 @@ export function ModeSwitcherView({
         render={
           <Button
             type="button"
-            variant="outline"
-            size="sm"
+            variant={compact || quiet ? "ghost" : "outline"}
+            size={compact ? "icon" : "sm"}
             aria-label={copy.ariaLabel}
+            title={selectedLabel}
             data-testid="mode-switcher"
-            className="max-w-full min-w-0"
+            className={
+              compact
+                ? "size-9 rounded-lg"
+                : quiet
+                  ? "w-full min-w-0 justify-start text-muted-foreground hover:text-foreground"
+                  : "max-w-full min-w-0"
+            }
           >
             <LayoutGridIcon className="size-4 shrink-0" aria-hidden />
-            <span className="hidden text-muted-foreground sm:inline">
-              {copy.label}
-            </span>
-            <span className="truncate font-medium">{selectedLabel}</span>
-            <ChevronDownIcon
-              className="size-4 shrink-0 text-muted-foreground"
-              aria-hidden
-            />
+            {compact ? null : (
+              <>
+                {quiet ? null : (
+                  <span className="hidden text-muted-foreground sm:inline">
+                    {copy.label}
+                  </span>
+                )}
+                <span className="truncate font-medium">{selectedLabel}</span>
+                <ChevronDownIcon
+                  className="size-4 shrink-0 text-muted-foreground"
+                  aria-hidden
+                />
+              </>
+            )}
           </Button>
         }
       />

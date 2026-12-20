@@ -258,6 +258,12 @@ export const CreateItemSchema = z
     barcode: barcode.nullish(),
     categoryId: id,
     /**
+     * The tax class this item's sales lines resolve through (#1654). Null or
+     * omitted means no class: the line then falls to the category's class, then
+     * to the organization's default rule, as classification.ts records.
+     */
+    taxClassId: id.nullish(),
+    /**
      * Provide EXACTLY ONE of the two:
      *  - baseUnitId: the service creates a collection holding just this unit;
      *  - unitCollectionId: reuse an existing collection (its base unit becomes the item's).
@@ -319,6 +325,8 @@ export const UpdateItemSchema = z
     sku: sku.nullable().optional(),
     barcode: barcode.nullable().optional(),
     categoryId: id.optional(),
+    /** null clears the item's tax class (#1654). */
+    taxClassId: id.nullable().optional(),
     /** Unit fields never change on update (mode, base unit, collection are locked). Sending a different value is rejected. */
     baseUnitId: id.optional(),
     unitCollectionId: id.optional(),
@@ -361,6 +369,15 @@ export const ItemDtoSchema = z.object({
   barcode: z.string().nullable(),
   categoryId: id,
   categoryName: z.string(),
+  /** The item's own tax class, or null when it has none (#1654). */
+  taxClassId: id.nullable(),
+  /**
+   * #1839: the class behind `taxClassId`, so the detail page can show the classification a user set
+   * without a second request. Null when the item carries none, which the page renders as "Not set".
+   */
+  taxClass: z
+    .object({ id, code: z.string(), nameEn: z.string(), nameAr: z.string() })
+    .nullable(),
   baseUnit: UnitDtoSchema,
   unitCollectionId: id,
   /** Chosen at create, never changes (U0). */

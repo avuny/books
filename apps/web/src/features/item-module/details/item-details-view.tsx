@@ -33,6 +33,8 @@ export type ItemDetailsViewCopy = {
   batchLabel: string
   expiryLabel: string
   categoryLabel: string
+  /** #1839: the tax class row, always shown. */
+  taxClassLabel: string
   skuLabel: string
   barcodeLabel: string
   baseUnitLabel: string
@@ -68,6 +70,8 @@ export interface ItemDetailsViewProps {
   copy: ItemDetailsViewCopy
   /** Already localized: "Kilogram (kg)". */
   baseUnitText: string
+  /** Already localized: "Standard goods (STD)", or the "not set" label when the item has none. */
+  taxClassText: string
   /** Already localized: "First in, first out (FIFO)". */
   valuationText: string
   /** Already formatted for the current locale. */
@@ -85,6 +89,7 @@ export function ItemDetailsView({
   errorMessage,
   copy,
   baseUnitText,
+  taxClassText,
   valuationText,
   createdAt,
   updatedAt,
@@ -189,6 +194,12 @@ export function ItemDetailsView({
                     {copy.categoryLabel}
                   </dt>
                   <dd className="text-foreground">{item.categoryName}</dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-muted-foreground">
+                    {copy.taxClassLabel}
+                  </dt>
+                  <dd className="text-foreground">{taxClassText}</dd>
                 </div>
                 <div>
                   <dt className="text-xs text-muted-foreground">

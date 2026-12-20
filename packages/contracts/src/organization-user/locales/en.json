@@ -49,7 +49,8 @@
     "deactivate": "Deactivate",
     "transferOwnership": "Transfer ownership",
     "cancel": "Cancel",
-    "remove": "Remove from organization"
+    "remove": "Remove from organization",
+    "changeRoles": "Change roles"
   },
   "list": {
     "title": "Members",
@@ -122,5 +123,13 @@
     "title": "Remove {name} from this organization?",
     "description": "Their access ends now: the membership is deactivated and every role is cleared. Their documents, audit history and the membership itself stay.",
     "confirm": "Remove member"
+  },
+  "roles": {
+    "title": "Change roles",
+    "description": "Choose the roles {name} holds in this organization. Saving replaces their current roles.",
+    "legend": "Roles",
+    "empty": "No roles are available to assign.",
+    "submitLabel": "Save roles",
+    "submittingLabel": "Saving…"
   }
 }

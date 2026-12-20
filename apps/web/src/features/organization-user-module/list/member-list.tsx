@@ -1,6 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from "react"
 import type { PaginationState } from "@tanstack/react-table"
-import { Crown, Pencil, Trash2, UserCheck, UserX } from "lucide-react"
+import {
+  Crown,
+  Pencil,
+  ShieldCheck,
+  Trash2,
+  UserCheck,
+  UserX,
+} from "lucide-react"
 import { useTranslation } from "react-i18next"
 
 import {
@@ -16,8 +23,13 @@ import { Input } from "@workspace/ui/components/input"
 import { parseApiError } from "@workspace/ui/lib/api-error"
 import { ApiErrorState } from "@/components/query-error-state"
 
-import { EditMemberDialog, TransferOwnershipDialog } from "../forms"
 import {
+  EditMemberDialog,
+  MemberRolesDialog,
+  TransferOwnershipDialog,
+} from "../forms"
+import {
+  canChangeMemberRoles,
   canEditMember,
   canRemoveMember,
   canToggleMemberStatus,
@@ -57,6 +69,8 @@ export function OrganizationUserList({ orgId }: OrganizationUserListProps) {
     null
   )
   const [memberToTransfer, setMemberToTransfer] =
+    useState<OrganizationUserDto | null>(null)
+  const [memberToChangeRoles, setMemberToChangeRoles] =
     useState<OrganizationUserDto | null>(null)
   const [memberToToggle, setMemberToToggle] =
     useState<OrganizationUserDto | null>(null)
@@ -107,6 +121,14 @@ export function OrganizationUserList({ orgId }: OrganizationUserListProps) {
           onSelect: () => setMemberToEdit(member),
         })
       }
+      if (abilities.canChangeRoles && canChangeMemberRoles(member)) {
+        actions.push({
+          id: "change-roles",
+          label: t("actions.changeRoles"),
+          icon: <ShieldCheck className="size-4" />,
+          onSelect: () => setMemberToChangeRoles(member),
+        })
+      }
       if (abilities.canUpdate && canToggleMemberStatus(member)) {
         const deactivating = member.isActive
         actions.push({
@@ -142,7 +164,13 @@ export function OrganizationUserList({ orgId }: OrganizationUserListProps) {
       }
       return actions
     },
-    [t, abilities.canUpdate, abilities.canRemove, abilities.canTransferOwnership]
+    [
+      t,
+      abilities.canUpdate,
+      abilities.canRemove,
+      abilities.canTransferOwnership,
+      abilities.canChangeRoles,
+    ]
   )
 
   /* --------------------------------- columns ------------------------------- */
@@ -329,6 +357,15 @@ export function OrganizationUserList({ orgId }: OrganizationUserListProps) {
           if (!open) setMemberToEdit(null)
         }}
         onSuccess={() => setMemberToEdit(null)}
+      />
+
+      <MemberRolesDialog
+        orgId={orgId}
+        member={memberToChangeRoles}
+        onOpenChange={(open) => {
+          if (!open) setMemberToChangeRoles(null)
+        }}
+        onSuccess={() => setMemberToChangeRoles(null)}
       />
 
       <TransferOwnershipDialog

@@ -44,4 +44,5 @@ export const salesOrderErrorsHttpMap = {
   TAX_CLASS_UNRESOLVED: { statusCode: 422, responseMessage: "No tax class is mapped for this line, and the organization has tax configuration" },
   TAX_RULE_UNRESOLVED: { statusCode: 422, responseMessage: "No tax rule matches this document for the order date" },
   TAX_RULE_INVALID: { statusCode: 422, responseMessage: "The tax rules for this document are not consistent" },
+  TAX_JURISDICTION_REQUIRED: { statusCode: 422, responseMessage: "A tax rule applies only to a region, and this document has no jurisdiction to compare it against" },
 } as const satisfies Record<SalesOrderErrorCode | TaxClassificationCode, ErrorMeta>

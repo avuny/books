@@ -1578,3 +1578,93 @@ describe("expenses service", () => {
     })
   })
 })
+
+describe("#1401 option B: request_change:hr-self on own row", () => {
+  it("Employee-only actor files own expense claim; another row and scope_all widening refused", async () => {
+    const t = setup()
+    t.permissions.deny("create:hr-expense-claim")
+    t.permissions.deny("read_all:hr-expense-claim")
+    t.scope.setScope("own", "employee-1")
+    const own = await t.service.createExpenseClaim(ACTOR, ORG, createClaimInput)
+    expect(own.success).toBe(true)
+    const other = await t.service.createExpenseClaim(ACTOR, ORG, {
+      ...createClaimInput,
+      employeeId: "employee-2",
+    })
+    expect(other.success).toBe(false)
+    t.scope.setScope("all", "employee-1")
+    const widened = await t.service.createExpenseClaim(ACTOR, ORG, {
+      ...createClaimInput,
+      employeeId: "employee-2",
+    })
+    expect(widened.success).toBe(false)
+  })
+})
+
+describe("#1837: request_change:hr-self submits/cancels own expense claim", () => {
+  it("Employee-only actor submits and cancels own claim; another row and scope_all widening refused", async () => {
+    const t = setup()
+    const own = await t.service.createExpenseClaim(ACTOR, ORG, createClaimInput)
+    expect(own.success).toBe(true)
+    if (!own.success) throw new Error("create failed")
+    const other = await t.service.createExpenseClaim(ACTOR, ORG, {
+      ...createClaimInput,
+      employeeId: "employee-2",
+    })
+    expect(other.success).toBe(true)
+    if (!other.success) throw new Error("create failed")
+    // Shipped Employee shape: request_change only, no create/update.
+    t.permissions.deny("create:hr-expense-claim")
+    t.permissions.deny("update:hr-expense-claim")
+    t.permissions.deny("read_all:hr-expense-claim")
+    t.scope.setScope("own", "employee-1")
+    const submitted = await t.service.submitExpenseClaim(ACTOR, ORG, own.data.id)
+    expect(submitted.success).toBe(true)
+    if (!submitted.success) throw new Error("submit failed")
+    expect(submitted.data.status).toBe("SUBMITTED")
+    const cancelled = await t.service.cancelExpenseClaim(
+      ACTOR,
+      ORG,
+      own.data.id,
+      {}
+    )
+    expect(cancelled.success).toBe(true)
+    // Another employee's row: refused even with scope_all.
+    t.scope.setScope("all", "employee-1")
+    const otherSubmit = await t.service.submitExpenseClaim(
+      ACTOR,
+      ORG,
+      other.data.id
+    )
+    expect(otherSubmit.success).toBe(false)
+    const otherCancel = await t.service.cancelExpenseClaim(
+      ACTOR,
+      ORG,
+      other.data.id,
+      {}
+    )
+    expect(otherCancel.success).toBe(false)
+    expect(t.repository.claims.get(other.data.id)?.status).toBe("DRAFT")
+  })
+
+  it("without request_change:hr-self submit and cancel of own claim are refused", async () => {
+    const t = setup()
+    const own = await t.service.createExpenseClaim(ACTOR, ORG, createClaimInput)
+    expect(own.success).toBe(true)
+    if (!own.success) throw new Error("create failed")
+    t.permissions.deny("create:hr-expense-claim")
+    t.permissions.deny("update:hr-expense-claim")
+    t.permissions.deny("request_change:hr-self")
+    t.scope.setScope("own", "employee-1")
+    const submitted = await t.service.submitExpenseClaim(ACTOR, ORG, own.data.id)
+    expect(submitted.success).toBe(false)
+    const cancelled = await t.service.cancelExpenseClaim(
+      ACTOR,
+      ORG,
+      own.data.id,
+      {}
+    )
+    expect(cancelled.success).toBe(false)
+    expect(t.repository.claims.get(own.data.id)?.status).toBe("DRAFT")
+  })
+})

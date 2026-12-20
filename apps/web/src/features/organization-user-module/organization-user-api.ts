@@ -15,19 +15,30 @@ import {
 } from "@avuny/contracts"
 
 import {
+  getGetMemberRolesQueryKey,
   getGetMyPermissionsQueryKey,
   getListOrganizationUsersQueryKey,
+  getListRolesQueryKey,
+  useGetMemberRoles,
   useGetMyPermissions,
   useListOrganizationUsers,
+  useListRoles,
   useRemoveOrganizationUser,
+  useSetMemberRoles,
   useSetOrganizationUserStatus,
   useTransferOrganizationOwnership,
   useUpdateOrganizationUser,
 } from "@/api"
 
-import type { MemberStatusFilter, OrganizationUserDto } from "./types"
+import type {
+  MemberRoleOption,
+  MemberStatusFilter,
+  OrganizationUserDto,
+} from "./types"
 
 const NO_MEMBERS: OrganizationUserDto[] = []
+const NO_ROLE_OPTIONS: MemberRoleOption[] = []
+const NO_ROLE_IDS: string[] = []
 
 /* --------------------------------- queries -------------------------------- */
 
@@ -77,6 +88,11 @@ const PERMISSION_KEYS = {
   read: "read:organization-user",
   update: "update:organization-user",
   remove: "remove:organization-user",
+  // The role routes gate on these, not on the member keys above: reading the
+  // current roles and the role list needs `read:role`, replacing them needs
+  // `assign:role`. The dialog needs both, so the action follows both.
+  readRole: "read:role",
+  assignRole: "assign:role",
 } as const
 
 export function useMemberAbilities(orgId: string) {
@@ -90,6 +106,7 @@ export function useMemberAbilities(orgId: string) {
         canUpdate: false,
         canRemove: false,
         canTransferOwnership: false,
+        canChangeRoles: false,
       }
     }
     // The generated type marks `effect` and `resourceId` optional (zod defaults).
@@ -107,8 +124,53 @@ export function useMemberAbilities(orgId: string) {
       canUpdate: hasPermission(permissions, PERMISSION_KEYS.update),
       canRemove: hasPermission(permissions, PERMISSION_KEYS.remove),
       canTransferOwnership: snapshot.isOwner,
+      canChangeRoles:
+        hasPermission(permissions, PERMISSION_KEYS.readRole) &&
+        hasPermission(permissions, PERMISSION_KEYS.assignRole),
     }
   }, [snapshot])
+}
+
+/* ------------------------------ member roles ------------------------------ */
+
+/** Every role this organization can assign, system and custom alike. */
+export function useAssignableRoles(orgId: string, enabled: boolean) {
+  const query = useListRoles(orgId, { pageSize: 100 }, { query: { enabled } })
+  const roles = useMemo<MemberRoleOption[]>(
+    () =>
+      query.data?.data.items.map((role) => ({
+        id: role.id,
+        name: role.name,
+        description: role.description ?? null,
+        isSystem: role.isSystem,
+      })) ?? NO_ROLE_OPTIONS,
+    [query.data]
+  )
+
+  return {
+    roles,
+    isLoading: query.isLoading,
+    error: query.error,
+    refetch: query.refetch,
+  }
+}
+
+/** The roles one member currently holds; idle until a member is chosen. */
+export function useMemberRoleIds(orgId: string, memberId: string | null) {
+  const query = useGetMemberRoles(orgId, memberId ?? "", {
+    query: { enabled: memberId !== null },
+  })
+  const roleIds = useMemo<string[]>(
+    () => query.data?.data.roles.map((role) => role.id) ?? NO_ROLE_IDS,
+    [query.data]
+  )
+
+  return {
+    roleIds,
+    isLoading: query.isLoading,
+    error: query.error,
+    refetch: query.refetch,
+  }
 }
 
 /* -------------------------------- mutations ------------------------------- */
@@ -159,6 +221,25 @@ export function useTransferOwnershipMutation(orgId: string) {
           invalidateMembers(),
           queryClient.invalidateQueries({
             queryKey: getGetMyPermissionsQueryKey(orgId),
+          }),
+        ]),
+    },
+  })
+}
+
+/** `mutateAsync({ orgId, memberId, data: { roleIds } })` — replaces the set. */
+export function useSetMemberRolesMutation(orgId: string) {
+  const queryClient = useQueryClient()
+  return useSetMemberRoles({
+    mutation: {
+      onSuccess: (_data, variables) =>
+        Promise.all([
+          queryClient.invalidateQueries({
+            queryKey: getGetMemberRolesQueryKey(orgId, variables.memberId),
+          }),
+          // Role member counts move with the assignment.
+          queryClient.invalidateQueries({
+            queryKey: getListRolesQueryKey(orgId),
           }),
         ]),
     },

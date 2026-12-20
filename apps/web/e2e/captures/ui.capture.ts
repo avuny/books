@@ -41,9 +41,11 @@ import {
 } from "./assert-rendered.ts"
 import { API_URL, REPO_ROOT, WEB_URL, WEB_ROOT } from "../support/env.ts"
 import {
+  DESKTOP_COMBOS,
   EXTRA_CAPTURES,
   GROUP_SCREENS,
   LOCALES,
+  MOBILE_COMBOS,
   SCHEMES,
   SCREENS,
   VIEWPORTS,
@@ -87,6 +89,11 @@ const STEP_TIMEOUT_MS = 30_000
  * request adds one, so a new screen announces itself instead of hiding behind images of other pages.
  */
 export const NOT_CAPTURED: { prefix: string; reason: string }[] = [
+  {
+    prefix: "/organization/$orgId/$",
+    reason:
+      "The #1866 catch-all splat is photographed by the route-no-mode screen in capture-list.ts, which navigates to the real undeclared segment /not-a-mode: a literal $ percent-encodes to %24 and cannot be navigated to, and the coverage guard matches concrete capture paths against route patterns exactly, so the splat pattern needs this entry to account for a picture that does exist.",
+  },
   {
     prefix: "/organization/$orgId/hr/training",
     reason:
@@ -135,6 +142,16 @@ const GROUP_TIMEOUT_MS = 8 * 60_000
 
 type Base = Awaited<ReturnType<typeof arrangeBase>>
 type Inventory = Awaited<ReturnType<typeof arrangeInventory>>
+
+/**
+ * The browser context locale for a combination (#1756). It follows the interface language
+ * unless the combination names a browser locale of its own - the locale probe runs an Arabic
+ * interface in an English browser, because a context that matches the interface makes a
+ * runtime-locale formatter bug render correctly and the frame prove nothing.
+ */
+function browserContextLocale(locale: string, browserLocale?: string): string {
+  return browserLocale ?? (locale === "ar" ? "ar" : "en-US")
+}
 
 async function arrangeBase() {
   await mkdir(OUT, { recursive: true })
@@ -348,7 +365,7 @@ async function captureScreens(
           colorScheme: scheme,
           // Animations off: a capture has to be the same image twice in a row.
           reducedMotion: "reduce",
-          locale: locale === "ar" ? "ar" : "en-US",
+          locale: browserContextLocale(locale),
         })
         // Same key the app's tokenStorage uses (apps/web/src/mutator/auth/token-storage.ts),
         // and the key i18next-browser-languagedetector reads for the language.
@@ -423,7 +440,7 @@ async function captureAdjustmentDialog(
           viewport,
           colorScheme: scheme,
           reducedMotion: "reduce",
-          locale: locale === "ar" ? "ar" : "en-US",
+          locale: browserContextLocale(locale),
         })
         await context.addInitScript(
           ({ token, lng }) => {
@@ -471,6 +488,118 @@ async function captureAdjustmentDialog(
 }
 
 /**
+ * #1756: the locale probe - the adjustments list with an Arabic interface in an English browser.
+ *
+ * Every other Arabic frame runs in an Arabic browser context, so a formatter that omits its
+ * locale argument renders Arabic anyway and the picture passes on unfixed code; #1262's
+ * before/after pair showed the identical date for exactly that reason. This capture keeps the
+ * runtime locale English, asserts that it is English (a probe that silently regressed to an
+ * Arabic context would prove nothing), and asserts the seeded adjustment's date renders in
+ * the interface language and not in the runtime one. The frame is then proof a reviewer can
+ * read, not a picture they have to trust.
+ */
+async function captureLocaleProbe(
+  browser: import("@playwright/test").Browser,
+  base: Base,
+  inventory: Inventory
+) {
+  const { account, organization, api } = base
+  const screen = EXTRA_CAPTURES.inventoryAdjustmentsLocaleProbe.screen
+  // The date the list must render, read back from the API rather than assumed from the seed,
+  // so a run that straddles midnight asserts against the record's own date.
+  const adjustment = await call<{ date: string }>(
+    api,
+    account,
+    "GET",
+    `/inventoryAdjustment/organizations/${organization.id}/inventory-adjustments/${inventory.adjustment.adjustmentId}`
+  )
+  for (const combo of EXTRA_CAPTURES.inventoryAdjustmentsLocaleProbe.combos) {
+    const context = await browser.newContext({
+      viewport: VIEWPORTS[combo.viewport],
+      colorScheme: combo.scheme,
+      reducedMotion: "reduce",
+      locale: browserContextLocale(combo.locale, combo.browserLocale),
+    })
+    await context.addInitScript(
+      ({ token, lng }) => {
+        localStorage.setItem("accessToken", token)
+        localStorage.setItem("i18nextLng", lng)
+      },
+      { token: account.accessToken, lng: combo.locale }
+    )
+    const page = await context.newPage()
+    const target = `/organization/${organization.id}/inventory-adjustments`
+    await page.goto(`${WEB_URL}${target}`, { waitUntil: "load" })
+    await page
+      .locator("h1")
+      .first()
+      .waitFor({ state: "visible", timeout: READY_TIMEOUT_MS })
+    await expectScreenRendered(page, screen, target)
+    await expectCaptureSettled(page, screen, READY_TIMEOUT_MS)
+
+    // The probe's own precondition: the runtime locale really is the browser locale the
+    // combination names, not the interface language. Computed in the page, where the
+    // formatters run, with the same options `formatDateOnly` uses.
+    const { runtimeLocale, interfaceText, runtimeText } = await page.evaluate(
+      (date) => {
+        const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(date)
+        if (!match) throw new Error(`unreadable adjustment date: ${date}`)
+        const [, year, month, day] = match as unknown as [
+          string,
+          string,
+          string,
+          string,
+        ]
+        const instant = new Date(
+          Date.UTC(Number(year), Number(month) - 1, Number(day))
+        )
+        const options: Intl.DateTimeFormatOptions = {
+          timeZone: "UTC",
+          dateStyle: "medium",
+        }
+        return {
+          runtimeLocale: new Intl.DateTimeFormat().resolvedOptions().locale,
+          interfaceText: new Intl.DateTimeFormat("ar", options).format(instant),
+          runtimeText: new Intl.DateTimeFormat("en-US", options).format(instant),
+        }
+      },
+      adjustment.date
+    )
+    expect(runtimeLocale.startsWith("en")).toBe(true)
+    // If the two renderings ever coincide, the probe proves nothing and must say so loudly
+    // rather than photograph a coincidence.
+    expect(interfaceText).not.toBe(runtimeText)
+    // The seeded adjustment's row carries the interface-language date...
+    const row = page.locator("tr", { hasText: interfaceText }).first()
+    await expect(row).toBeVisible({ timeout: READY_TIMEOUT_MS })
+    // ...and no row carries the runtime-locale rendering of the same date.
+    await expect(
+      page.locator("tr", { hasText: runtimeText })
+    ).toHaveCount(0)
+
+    await page.waitForTimeout(400)
+    await page.addStyleTag({
+      content: ".sticky { position: static !important; }",
+    })
+    const file = `${combo.locale}-${combo.scheme}-${combo.viewport}-${screen}.png`
+    await page.screenshot({ path: resolve(OUT, file), fullPage: true })
+    const { size } = await stat(resolve(OUT, file))
+    shots.push({
+      file,
+      screen,
+      locale: combo.locale,
+      scheme: combo.scheme,
+      viewport: combo.viewport,
+      bytes: size,
+    })
+    console.log(
+      `captured ${combo.locale} ${combo.scheme} ${combo.viewport} ${screen} (${size} bytes, runtime locale ${runtimeLocale}, date ${interfaceText})`
+    )
+    await context.close()
+  }
+}
+
+/**
  * #1519 (P4): the shared calculator on the counted-quantity field of the real adjustment form.
  *
  * Two pictures per combo: the calculator open with an expression in it, and the field after Apply.
@@ -507,7 +636,7 @@ async function captureAdjustmentCalculator(
       viewport,
       colorScheme: scheme,
       reducedMotion: "reduce",
-      locale: locale === "ar" ? "ar" : "en-US",
+      locale: browserContextLocale(locale),
     })
     await context.addInitScript(
       ({ token, lng }) => {
@@ -675,7 +804,7 @@ async function captureAdjustmentBatchFooter(
           viewport,
           colorScheme: scheme,
           reducedMotion: "reduce",
-          locale: locale === "ar" ? "ar" : "en-US",
+          locale: browserContextLocale(locale),
         })
         await context.addInitScript(
           ({ token, lng }) => {
@@ -795,7 +924,7 @@ async function captureItemBatches(
           viewport,
           colorScheme: scheme,
           reducedMotion: "reduce",
-          locale: locale === "ar" ? "ar" : "en-US",
+          locale: browserContextLocale(locale),
         })
         await context.addInitScript(
           ({ token, lng }) => {
@@ -917,7 +1046,7 @@ async function capturePosReceipt(
           viewport,
           colorScheme: scheme,
           reducedMotion: "reduce",
-          locale: locale === "ar" ? "ar" : "en-US",
+          locale: browserContextLocale(locale),
         })
         await context.addInitScript(
           ({ token, lng }) => {
@@ -1243,7 +1372,7 @@ async function capturePosSaleCancel(
           viewport,
           colorScheme: scheme,
           reducedMotion: "reduce",
-          locale: locale === "ar" ? "ar" : "en-US",
+          locale: browserContextLocale(locale),
         })
         await context.addInitScript(
           ({ token, lng }) => {
@@ -1309,6 +1438,116 @@ async function capturePosSaleCancel(
  * open, and then the shell still standing after it closes - a fix that moved the failure instead of removing it
  * would pass the first frame and fail the second.
  */
+/**
+ * The sidebar head is the same node on both widths (#1804): a column on desktop, a drawer on
+ * mobile. On mobile the drawer is closed until it is opened, so a capture that looks for the head
+ * has to open it first - the control is one tap away, not missing.
+ */
+async function openMobileDrawer(
+  page: import("@playwright/test").Page,
+  viewportName: string
+) {
+  if (viewportName !== "mobile") return
+  const identity = page.getByTestId("sidebar-identity").first()
+  // Opening the drawer is not a toggle. A client-side navigation keeps the shell - and the drawer's
+  // open state - alive, so after a mode change the drawer is still open and the trigger sits behind
+  // the drawer's own overlay: the click lands on the overlay, never on the trigger, and the capture
+  // times out waiting for a drawer that was already there (#1804). Open it only when it is shut.
+  if (await identity.isVisible().catch(() => false)) return
+  await page
+    .locator('[data-sidebar="trigger"]')
+    .first()
+    .click({ timeout: READY_TIMEOUT_MS })
+  await identity.waitFor({ state: "visible", timeout: READY_TIMEOUT_MS })
+}
+
+/**
+ * The two sidebar states the expanded dashboard capture cannot show (#1804): collapsed to the icon
+ * rail on desktop, and the mobile drawer open. Both photograph the same head, so both are asserted
+ * the same way - the mode switcher has to be visible in the state itself, because the pair
+ * (organization above, mode beneath) is the reason the sidebar has a head at all, and a rail that
+ * hides it would be exactly the regression this PR could introduce.
+ */
+async function captureSidebarStates(
+  browser: import("@playwright/test").Browser,
+  base: Base
+) {
+  const { account } = base
+  // A name shaped like a customer's, not `E2E Org <hash>`: the question this capture answers is
+  // whether a real organisation name and a real mode name fit the sidebar head, and generated test
+  // data cannot answer it (#1804).
+  const populated = await createOrganization(base.api, account, {
+    name: "Zamalek Dental Clinic",
+  })
+  seedWorkspaceApplication(populated.id)
+  for (const combo of [...DESKTOP_COMBOS, ...MOBILE_COMBOS]) {
+    const context = await browser.newContext({
+      viewport: VIEWPORTS[combo.viewport],
+      colorScheme: combo.scheme,
+      reducedMotion: "reduce",
+      locale: combo.locale === "ar" ? "ar" : "en-US",
+    })
+    await context.addInitScript(
+      ({ token, lng }) => {
+        localStorage.setItem("accessToken", token)
+        localStorage.setItem("i18nextLng", lng)
+      },
+      { token: account.accessToken, lng: combo.locale }
+    )
+    const page = await context.newPage()
+    await page.goto(`${WEB_URL}/organization/${populated.id}`, { waitUntil: "load" })
+    await page
+      .locator("h1")
+      .first()
+      .waitFor({ state: "visible", timeout: READY_TIMEOUT_MS })
+    // One click does both jobs: it collapses the column on desktop and opens the drawer on mobile.
+    await page
+      .locator('[data-sidebar="trigger"]')
+      .first()
+      .click({ timeout: READY_TIMEOUT_MS })
+    const screen =
+      combo.viewport === "desktop"
+        ? EXTRA_CAPTURES.sidebarCollapsed.screen
+        : EXTRA_CAPTURES.sidebarMobileDrawer.screen
+    // The head has to be *populated*, not merely present: the first run photographed the drawer with
+    // an empty organisation pill and a dashboard of skeletons, because the drawer opened before the
+    // organisation list and the workspace had answered. Waiting for the organisation's own name in the
+    // drawer is what makes the picture show the control rather than the gap where it will be (#1804).
+    if (combo.viewport === "desktop") {
+      await expect(page.getByTestId("mode-switcher").first()).toBeVisible({
+        timeout: READY_TIMEOUT_MS,
+      })
+    } else {
+      // The organization's name lives in the switcher's input, not in a text node: the head is a
+      // search field carrying the current organization's name as its value (#1804). Asserting text
+      // here found the mode's label and called the capture wrong.
+      await expect(
+        page.getByTestId("sidebar-identity").getByRole("combobox").first()
+      ).toHaveValue("Zamalek Dental Clinic", { timeout: READY_TIMEOUT_MS })
+      // The organization root is a shell destination belonging to no mode, so the switcher
+      // reads outside app modes rather than naming the default mode (#1866). That copy is
+      // localized, and this loop runs both languages, so read it for the combination being
+      // shot; hardcoding the English one would fail the Arabic mobile states.
+      await expect(page.getByTestId("mode-switcher").first()).toContainText(
+        copyLocale("navigation", combo.locale)("outsideMode"),
+        { timeout: READY_TIMEOUT_MS }
+      )
+    }
+    await page.waitForTimeout(600)
+    const file = `${combo.locale}-${combo.scheme}-${combo.viewport}-${screen}.png`
+    await page.screenshot({ path: resolve(OUT, file) })
+    shots.push({
+      file,
+      screen,
+      locale: combo.locale,
+      scheme: combo.scheme,
+      viewport: combo.viewport,
+      bytes: (await stat(resolve(OUT, file))).size,
+    })
+    await context.close()
+  }
+}
+
 async function captureModeSwitcher(
   browser: import("@playwright/test").Browser,
   base: Base
@@ -1321,7 +1560,7 @@ async function captureModeSwitcher(
           viewport,
           colorScheme: scheme,
           reducedMotion: "reduce",
-          locale: locale === "ar" ? "ar" : "en-US",
+          locale: browserContextLocale(locale),
         })
         await context.addInitScript(
           ({ token, lng }) => {
@@ -1332,8 +1571,9 @@ async function captureModeSwitcher(
         )
         const page = await context.newPage()
         await page.goto(`${WEB_URL}/organization/${organization.id}/workspace`, { waitUntil: "load" })
+        await openMobileDrawer(page, viewportName)
 
-        const trigger = page.getByTestId("mode-switcher")
+        const trigger = page.getByTestId("mode-switcher").first()
         await expect(trigger).toBeVisible({ timeout: READY_TIMEOUT_MS })
         await trigger.click()
         const menu = page.getByRole("menu")
@@ -1380,9 +1620,17 @@ async function captureModeSwitcher(
  * preference lives on the device, so seeding the storage key would photograph a state the
  * app never wrote, and a shared context would leak one combination's choice into the next.
  * The stale state mutates the value of the entry the app wrote, the way a retired mode
- * presents. Both frames assert the selected label (and, for the fallback, the notice copy)
- * before shooting, so a run that restored the default or swallowed the notice fails here
- * instead of saving a plausible picture of the wrong state.
+ * presents. Both frames assert the shell state the workspace route actually renders
+ * since #1866 — the sidebar's shell destinations and a switcher reading outside app
+ * modes, not a mode's sections; the fallback frame also asserts the notice copy.
+ * Which mode the preference restored is proved after each shot, not on the shell
+ * route (no mode link or section is current there, and the switcher's options are
+ * all inactive outside a mode): the capture navigates to `/items`, a destination
+ * both fixture modes own, where the server-selected mode wins the shared route
+ * (#1809) and the switcher names it. A run that restored the default or swallowed
+ * the notice fails here instead of saving a plausible picture of the wrong state.
+ * The pictures stay on the canonical workspace URL; the mode-owned route is visited
+ * only to assert, never photographed.
  */
 async function captureModePreference(
   browser: import("@playwright/test").Browser,
@@ -1403,13 +1651,50 @@ async function captureModePreference(
     const secondLabel = WORKSPACE_MODE_LABELS.second[locale]
     const defaultLabel = WORKSPACE_MODE_LABELS.default[locale]
     const fallbackNotice = copyFor("fallback").replace("{mode}", defaultLabel)
+    const outsideMode = copyFor("outsideMode")
+    const shellSection = copyFor("shellSection")
+    const expectWorkspaceShell = async (
+      page: import("@playwright/test").Page
+    ) => {
+      // The sidebar shows the shell destinations under their own section heading, and
+      // the switcher names no mode: /workspace belongs to no app mode (#1866). The
+      // heading is attached rather than visible because the sidebar also renders a
+      // hidden copy for the other form factor.
+      await expect(
+        page.getByText(shellSection, { exact: true }).first()
+      ).toBeAttached({ timeout: READY_TIMEOUT_MS })
+      await expect(page.getByTestId("mode-switcher").first()).toContainText(
+        outsideMode,
+        { timeout: READY_TIMEOUT_MS }
+      )
+    }
+    // Proof of which mode was restored, on a route a mode owns: `/items` is a
+    // destination of both fixture modes, so the server-selected mode stays selected
+    // on the shared route and the switcher names it there. On /workspace itself no
+    // mode is current (#1866), so asserting a mode link there can never pass.
+    const expectRestoredMode = async (
+      page: import("@playwright/test").Page,
+      viewportName: string,
+      modeLabel: string
+    ) => {
+      await page.goto(`${WEB_URL}/organization/${organization.id}/items`, {
+        waitUntil: "load",
+      })
+      await openMobileDrawer(page, viewportName)
+      const trigger = page.getByTestId("mode-switcher").first()
+      await expect(trigger).toContainText(modeLabel, {
+        timeout: READY_TIMEOUT_MS,
+      })
+      await expect(trigger).not.toContainText(outsideMode)
+      await expect(page.getByText("Something went wrong!")).toHaveCount(0)
+    }
     for (const scheme of SCHEMES) {
       for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
         const context = await browser.newContext({
           viewport,
           colorScheme: scheme,
           reducedMotion: "reduce",
-          locale: locale === "ar" ? "ar" : "en-US",
+          locale: browserContextLocale(locale),
         })
         await context.addInitScript(
           ({ token, lng }) => {
@@ -1441,23 +1726,25 @@ async function captureModePreference(
         // Choose the non-default mode through the switcher, then open the canonical URL
         // with no `?mode=`: the second mode showing is the preference restoring.
         await page.goto(workspace, { waitUntil: "load" })
-        const trigger = page.getByTestId("mode-switcher")
+        await openMobileDrawer(page, viewportName)
+        const trigger = page.getByTestId("mode-switcher").first()
         await expect(trigger).toBeVisible({ timeout: READY_TIMEOUT_MS })
         await trigger.click()
         const menu = page.getByRole("menu")
         await expect(menu).toBeVisible({ timeout: READY_TIMEOUT_MS })
         await menu.getByRole("menuitem", { name: secondLabel }).click()
-        await expect(trigger).toContainText(secondLabel, {
-          timeout: READY_TIMEOUT_MS,
-        })
+        // Choosing a mode navigates, and on a phone the navigation closes the drawer with it: the
+        // switcher is inside the drawer now, so every read after a navigation opens it again (#1804).
+        await openMobileDrawer(page, viewportName)
+        await expectWorkspaceShell(page)
         await page.goto(workspace, { waitUntil: "load" })
-        await expect(page.getByTestId("mode-switcher")).toContainText(
-          secondLabel,
-          { timeout: READY_TIMEOUT_MS }
-        )
+        await openMobileDrawer(page, viewportName)
+        await expectWorkspaceShell(page)
         await expect(page.getByText(fallbackNotice)).toHaveCount(0)
         await expect(page.getByText("Something went wrong!")).toHaveCount(0)
         await shoot(EXTRA_CAPTURES.workspaceSavedModeRestored.screen)
+        await expectRestoredMode(page, viewportName, secondLabel)
+        await page.goto(workspace, { waitUntil: "load" })
 
         // The saved mode stops existing: the configured default shows with the fallback
         // notice, and the preference is cleared rather than overwritten with the fallback.
@@ -1468,15 +1755,14 @@ async function captureModePreference(
           }
         })
         await page.goto(workspace, { waitUntil: "load" })
-        await expect(page.getByTestId("mode-switcher")).toContainText(
-          defaultLabel,
-          { timeout: READY_TIMEOUT_MS }
-        )
+        await openMobileDrawer(page, viewportName)
+        await expectWorkspaceShell(page)
         await expect(page.getByText(fallbackNotice)).toBeVisible({
           timeout: READY_TIMEOUT_MS,
         })
         await expect(page.getByText("Something went wrong!")).toHaveCount(0)
         await shoot(EXTRA_CAPTURES.workspaceStaleModeFallback.screen)
+        await expectRestoredMode(page, viewportName, defaultLabel)
         await expect
           .poll(
             () =>
@@ -1488,6 +1774,112 @@ async function captureModePreference(
             { timeout: READY_TIMEOUT_MS }
           )
           .toEqual([])
+
+        await context.close()
+      }
+    }
+  }
+}
+
+/**
+ * The specialised POS layout frame (#624 shell slice 1): entering the
+ * pos-layout mode replaces the standard sidebar with the minimal register
+ * frame. Each combination first proves the same organization in its
+ * standard mode shows the sidebar and no frame, then enters POS through
+ * the workspace URL and asserts the frame, the exit switcher naming POS,
+ * the online status and the absent sidebar trigger before shooting — a
+ * run that photographed the standard shell, or a frame with no way out,
+ * fails here instead of saving a plausible picture of the wrong state.
+ * On mobile there is no drawer to open: the frame has no sidebar, so the
+ * exit switcher must be visible directly.
+ */
+async function capturePosFrame(
+  browser: import("@playwright/test").Browser,
+  base: Base
+) {
+  const { api, account } = base
+  // Its own organization, like the saved-preference capture: adding modes
+  // to the shared one would change pictures other slices are reviewed
+  // against. The fixture stores layout "pos" on the POS version mode:
+  // stored layout is authoritative in workspace assembly, and the column
+  // default "standard" would override the catalog layout fallback.
+  const organization = await createOrganization(api, account)
+  seedWorkspaceApplication(organization.id, {
+    secondMode: true,
+    posMode: true,
+  })
+  const workspace = `${WEB_URL}/organization/${organization.id}/workspace`
+
+  for (const locale of LOCALES) {
+    const copyFor = copyLocale("navigation", locale)
+    const posLabel = WORKSPACE_MODE_LABELS.pos[locale]
+    for (const scheme of SCHEMES) {
+      for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
+        const context = await browser.newContext({
+          viewport,
+          colorScheme: scheme,
+          reducedMotion: "reduce",
+          locale: browserContextLocale(locale),
+        })
+        await context.addInitScript(
+          ({ token, lng }) => {
+            localStorage.setItem("accessToken", token)
+            localStorage.setItem("i18nextLng", lng)
+          },
+          { token: account.accessToken, lng: locale }
+        )
+        const page = await context.newPage()
+
+        // Standard mode on the same organization: sidebar, no frame.
+        await page.goto(workspace, { waitUntil: "load" })
+        await expectCaptureSettled(
+          page,
+          EXTRA_CAPTURES.posFrame.screen,
+          READY_TIMEOUT_MS
+        )
+        await expect(page.getByTestId("pos-frame")).toHaveCount(0)
+        await expect(page.locator('[data-sidebar="trigger"]')).toHaveCount(1)
+
+        // Enter the register: the frame replaces the sidebar entirely.
+        await page.goto(`${workspace}?mode=pos`, { waitUntil: "load" })
+        await expect(page.getByTestId("pos-frame")).toBeVisible({
+          timeout: READY_TIMEOUT_MS,
+        })
+        await expectCaptureSettled(
+          page,
+          EXTRA_CAPTURES.posFrame.screen,
+          READY_TIMEOUT_MS
+        )
+        await expect(page.locator('[data-sidebar="trigger"]')).toHaveCount(0)
+        await expect(page.getByTestId("mode-switcher").first()).toBeVisible({
+          timeout: READY_TIMEOUT_MS,
+        })
+        await expect(page.getByTestId("mode-switcher").first()).toContainText(
+          posLabel,
+          { timeout: READY_TIMEOUT_MS }
+        )
+        await expect(
+          page.getByTestId("pos-frame").getByText(copyFor("posFrameOnline"))
+        ).toBeVisible({ timeout: READY_TIMEOUT_MS })
+        await expect(page.getByText("Something went wrong!")).toHaveCount(0)
+
+        await page.waitForTimeout(400)
+        await page.addStyleTag({
+          content: ".sticky { position: static !important; }",
+        })
+        const file = `${locale}-${scheme}-${viewportName}-${EXTRA_CAPTURES.posFrame.screen}.png`
+        await page.screenshot({ path: resolve(OUT, file), fullPage: true })
+        shots.push({
+          file,
+          screen: EXTRA_CAPTURES.posFrame.screen,
+          locale,
+          scheme,
+          viewport: viewportName,
+          bytes: (await stat(resolve(OUT, file))).size,
+        })
+        console.log(
+          `captured ${locale} ${scheme} ${viewportName} ${EXTRA_CAPTURES.posFrame.screen}`
+        )
 
         await context.close()
       }
@@ -1582,7 +1974,7 @@ async function captureDashboardRoles(
           viewport: VIEWPORTS.desktop,
           colorScheme: scheme,
           reducedMotion: "reduce",
-          locale: locale === "ar" ? "ar" : "en-US",
+          locale: browserContextLocale(locale),
         })
         await context.addInitScript(
           ({ accessToken, lng }) => {
@@ -1658,7 +2050,7 @@ async function captureSettingsAsViewer(
         viewport: VIEWPORTS.desktop,
         colorScheme: scheme,
         reducedMotion: "reduce",
-        locale: locale === "ar" ? "ar" : "en-US",
+        locale: browserContextLocale(locale),
       })
       await context.addInitScript(
         ({ accessToken, lng }) => {
@@ -1825,6 +2217,7 @@ test("capture the tenant app: inventory operations", async () => {
     buildScreens(base, inventory, [...GROUP_SCREENS.operations])
   )
   await captureAdjustmentDialog(browser, base)
+  await captureLocaleProbe(browser, base, inventory)
   await browser.close()
   await base.api.dispose()
 })
@@ -1997,7 +2390,7 @@ async function capturePerformanceEditDialogs(
           viewport,
           colorScheme: scheme,
           reducedMotion: "reduce",
-          locale: locale === "ar" ? "ar" : "en-US",
+          locale: browserContextLocale(locale),
         })
         await context.addInitScript(
           ({ token, lng }) => {
@@ -2171,7 +2564,7 @@ async function captureRoleDialogs(
           viewport,
           colorScheme: scheme,
           reducedMotion: "reduce",
-          locale: locale === "ar" ? "ar" : "en-US",
+          locale: browserContextLocale(locale),
         })
         await context.addInitScript(
           ({ token, lng }) => {
@@ -2244,6 +2637,133 @@ async function captureRoleDialogs(
   }
   await writeApiTraffic()
 }
+
+/**
+ * #1345: the Change roles dialog from a Members row. The seeded member joined
+ * holding the Viewer role, so the picture carries a real checked assignment
+ * beside the roles they do not hold - an empty dialog would prove only that a
+ * dialog opens.
+ */
+async function captureMemberRolesDialog(
+  browser: import("@playwright/test").Browser,
+  base: Base
+) {
+  const { api, account, organization } = base
+  const step = STEP_TIMEOUT_MS
+  const viewerRoleId = await getViewerRoleId(api, account, organization.id)
+  const identifier = `capture-roles-${uniqueId()}@example.com`
+  const invitee = await registerAccount(api, identifier)
+  const invitation = await inviteMember(
+    api,
+    account,
+    organization.id,
+    identifier,
+    viewerRoleId
+  )
+  await acceptInvitation(api, invitee, invitation.id)
+  const members = await call<{
+    items: {
+      username: string
+      primaryIdentifier: { value: string } | null
+    }[]
+  }>(
+    api,
+    account,
+    "GET",
+    `/organization-users/organizations/${organization.id}/members?pageSize=100`
+  )
+  const member = members.items.find(
+    (item) => item.primaryIdentifier?.value === identifier
+  )
+  if (!member) throw new Error(`capture: no member row for ${identifier}`)
+
+  for (const locale of LOCALES) {
+    const copyFor = copyLocale("organization-user", locale)
+    for (const scheme of SCHEMES) {
+      for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
+        const where = `${locale} ${scheme} ${viewportName}`
+        const context = await browser.newContext({
+          viewport,
+          colorScheme: scheme,
+          reducedMotion: "reduce",
+          locale: locale === "ar" ? "ar" : "en-US",
+        })
+        await context.addInitScript(
+          ({ token, lng }) => {
+            localStorage.setItem("accessToken", token)
+            localStorage.setItem("i18nextLng", lng)
+          },
+          { token: account.accessToken, lng: locale }
+        )
+        const page = await context.newPage()
+        console.log(
+          `member roles dialog ${where}: ${EXTRA_CAPTURES.memberRolesDialog.screen}`
+        )
+        await page.goto(`${WEB_URL}/organization/${organization.id}/users`, {
+          waitUntil: "load",
+        })
+        await page
+          .getByRole("button", {
+            name: copyFor("table.actionsFor").replace(
+              "{name}",
+              member.username
+            ),
+            exact: true,
+          })
+          .filter({ visible: true })
+          .first()
+          .click({ timeout: step })
+        await page
+          .getByRole("menuitem", {
+            name: copyFor("actions.changeRoles"),
+            exact: true,
+          })
+          .click({ timeout: step })
+        const dialog = page.getByRole("dialog")
+        await expect(dialog).toBeVisible({ timeout: step })
+        await expect(
+          dialog.getByText(copyFor("roles.title"), { exact: true }).first()
+        ).toBeVisible({ timeout: step })
+        // The seeded assignment itself: Viewer checked, in the picture.
+        await expect(
+          dialog.getByRole("checkbox", { name: /Viewer/ })
+        ).toBeChecked({ timeout: step })
+        await dialog
+          .getByRole("button", {
+            name: copyFor("roles.submitLabel"),
+            exact: true,
+          })
+          .scrollIntoViewIfNeeded({ timeout: step })
+        await page.waitForTimeout(200)
+        const file = `${locale}-${scheme}-${viewportName}-${EXTRA_CAPTURES.memberRolesDialog.screen}.png`
+        await page.screenshot({ path: resolve(OUT, file) })
+        const { size } = await stat(resolve(OUT, file))
+        shots.push({
+          file,
+          screen: EXTRA_CAPTURES.memberRolesDialog.screen,
+          locale,
+          scheme,
+          viewport: viewportName,
+          bytes: size,
+        })
+        console.log(
+          `captured ${locale} ${scheme} ${viewportName} ${EXTRA_CAPTURES.memberRolesDialog.screen} (${size} bytes)`
+        )
+        await context.close()
+      }
+    }
+  }
+}
+
+test("capture the tenant app: member roles dialog", async () => {
+  test.setTimeout(GROUP_TIMEOUT_MS)
+  await mkdir(OUT, { recursive: true })
+  const base = await arrangeBase()
+  const browser = await chromium.launch()
+  await captureMemberRolesDialog(browser, base)
+  await browser.close()
+  await base.api.dispose()
+})
 
 test("capture the tenant app: role editor dialogs", async () => {
   test.setTimeout(GROUP_TIMEOUT_MS)
@@ -2338,6 +2858,26 @@ test("capture the tenant app: App Mode saved preference", async () => {
   await base.api.dispose()
 })
 
+test("capture the tenant app: POS layout frame", async () => {
+  test.setTimeout(GROUP_TIMEOUT_MS)
+  await mkdir(OUT, { recursive: true })
+  const base = await arrangeBase()
+  const browser = await chromium.launch()
+  await capturePosFrame(browser, base)
+  await browser.close()
+  await base.api.dispose()
+})
+
+test("capture the tenant app: sidebar states", async () => {
+  test.setTimeout(GROUP_TIMEOUT_MS)
+  await mkdir(OUT, { recursive: true })
+  const base = await arrangeBase()
+  const browser = await chromium.launch()
+  await captureSidebarStates(browser, base)
+  await browser.close()
+  await base.api.dispose()
+})
+
 test("capture the tenant app: POS receipt", async () => {
   test.setTimeout(GROUP_TIMEOUT_MS)
   await mkdir(OUT, { recursive: true })
@@ -2351,6 +2891,98 @@ test("capture the tenant app: POS receipt", async () => {
   )
   const browser = await chromium.launch()
   await capturePosReceipt(browser, base, sale)
+  await browser.close()
+  await base.api.dispose()
+})
+
+/**
+ * #1617: the printable invoice. It is the document behind the Print action on an invoice detail, so
+ * no routed screen reaches it: the capture opens that action on a posted invoice and waits for
+ * `#sales-invoice-document`, the element the document prints itself from. It asserts the document's
+ * own title and the invoice number inside that element, so a document that rendered a heading and
+ * nothing else fails here instead of being photographed as complete.
+ */
+async function captureSalesInvoicePrint(
+  browser: import("@playwright/test").Browser,
+  base: Base
+) {
+  const { api, account, organization } = base
+  const orgId = organization.id
+  const headers = { authorization: `Bearer ${account.accessToken}` }
+  const invoice = await seedDraftInvoice(api, account, orgId)
+  const posted = await api.post(
+    `${API_URL}/api/salesInvoice/organizations/${orgId}/sales-invoices/${invoice.invoiceId}/post`,
+    { headers, data: {} }
+  )
+  if (!posted.ok())
+    throw new Error(
+      `capture seed invoice post: ${posted.status()} ${await posted.text()}`
+    )
+  for (const locale of LOCALES) {
+    const copyFor = copyLocale("sales-invoice", locale)
+    for (const scheme of SCHEMES) {
+      for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
+        const context = await browser.newContext({
+          viewport,
+          colorScheme: scheme,
+          reducedMotion: "reduce",
+          locale: browserContextLocale(locale),
+        })
+        await context.addInitScript(
+          ({ token, lng }) => {
+            localStorage.setItem("accessToken", token)
+            localStorage.setItem("i18nextLng", lng)
+          },
+          { token: account.accessToken, lng: locale }
+        )
+        const page = await context.newPage()
+        await page.goto(
+          `${WEB_URL}/organization/${orgId}/sales-invoices/${invoice.invoiceId}`,
+          { waitUntil: "load" }
+        )
+        await page
+          .getByRole("button", {
+            name: copyFor("ui.print.action"),
+            exact: true,
+          })
+          .first()
+          .click({ timeout: STEP_TIMEOUT_MS })
+        const document = page.locator("#sales-invoice-document")
+        await expect(document).toBeVisible({ timeout: READY_TIMEOUT_MS })
+        await expect(
+          document.getByText(copyFor("ui.print.documentTitle"), { exact: true })
+        ).toBeVisible({ timeout: READY_TIMEOUT_MS })
+        await expect(
+          document.getByText(invoice.invoiceNumber, { exact: false }).first()
+        ).toBeVisible({ timeout: READY_TIMEOUT_MS })
+        await document.scrollIntoViewIfNeeded()
+        await page.waitForTimeout(400)
+        const file = `${locale}-${scheme}-${viewportName}-${EXTRA_CAPTURES.salesInvoicePrint.screen}.png`
+        await page.screenshot({ path: resolve(OUT, file) })
+        const { size } = await stat(resolve(OUT, file))
+        shots.push({
+          file,
+          screen: EXTRA_CAPTURES.salesInvoicePrint.screen,
+          locale,
+          scheme,
+          viewport: viewportName,
+          bytes: size,
+        })
+        console.log(
+          `captured ${locale} ${scheme} ${viewportName} sales-invoice-print (${size} bytes)`
+        )
+        await context.close()
+      }
+    }
+  }
+}
+
+test("capture the tenant app: sales invoice print document", async () => {
+  test.setTimeout(GROUP_TIMEOUT_MS)
+  await mkdir(OUT, { recursive: true })
+  const base = await arrangeBase()
+  const browser = await chromium.launch()
+  await captureSalesInvoicePrint(browser, base)
   await browser.close()
   await base.api.dispose()
 })
@@ -2424,7 +3056,7 @@ async function capturePerformanceTransitionActions(
           viewport,
           colorScheme: scheme,
           reducedMotion: "reduce",
-          locale: locale === "ar" ? "ar" : "en-US",
+          locale: browserContextLocale(locale),
         })
         await context.addInitScript(
           ({ token, lng }) => {
@@ -2518,7 +3150,7 @@ async function captureDraftSubmitDetails(
           viewport,
           colorScheme: scheme,
           reducedMotion: "reduce",
-          locale: locale === "ar" ? "ar" : "en-US",
+          locale: browserContextLocale(locale),
         })
         await context.addInitScript(
           ({ token, lng }) => {
@@ -2575,7 +3207,7 @@ async function captureDraftSubmitDetails(
       viewport: VIEWPORTS.desktop,
       colorScheme: "light",
       reducedMotion: "reduce",
-      locale: locale === "ar" ? "ar" : "en-US",
+      locale: browserContextLocale(locale),
     })
     await context.addInitScript(
       ({ token, lng }) => {
@@ -2676,7 +3308,7 @@ async function capturePerformanceReviewCreateDialog(
           viewport,
           colorScheme: scheme,
           reducedMotion: "reduce",
-          locale: locale === "ar" ? "ar" : "en-US",
+          locale: browserContextLocale(locale),
         })
         await context.addInitScript(
           ({ token, lng }) => {
@@ -3043,7 +3675,7 @@ async function captureSalesCreditCreatePaths(
           viewport,
           colorScheme: scheme,
           reducedMotion: "reduce",
-          locale: locale === "ar" ? "ar" : "en-US",
+          locale: browserContextLocale(locale),
         })
         await context.addInitScript(
           ({ token, lng }) => {
@@ -3191,7 +3823,7 @@ async function captureLeaveBalancesEmployeePicker(
           viewport,
           colorScheme: scheme,
           reducedMotion: "reduce",
-          locale: locale === "ar" ? "ar" : "en-US",
+          locale: browserContextLocale(locale),
         })
         await context.addInitScript(
           ({ token, lng }) => {
@@ -3317,7 +3949,7 @@ async function captureTaxRateSignOffWarning(
           viewport,
           colorScheme: scheme,
           reducedMotion: "reduce",
-          locale: locale === "ar" ? "ar" : "en-US",
+          locale: browserContextLocale(locale),
         })
         await context.addInitScript(
           ({ token, lng }) => {

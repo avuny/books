@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, sql } from "drizzle-orm"
+import { and, asc, desc, eq, gte, inArray, ne, sql } from "drizzle-orm"
 import { parties, supplierCreditNoteAllocations, supplierCreditNotes, vendorBills, vendorPaymentAllocations, vendorPayments, type DB, type Tx } from "@avuny/db"
 import { isUniqueViolation } from "../shared/pg-errors.js"
 import type { PayableBill, VendorPaymentRepository } from "./vendor-payment.types.js"
@@ -70,6 +70,42 @@ export function createVendorPaymentRepository({ db }: { db: DB }): VendorPayment
         .from(vendorPayments)
         .where(and(eq(vendorPayments.orgId, orgId), eq(vendorPayments.idempotencyKey, key)))
       return row ?? null
+    },
+
+    async findDuplicate(orgId, input, tx) {
+      const exec = ex(tx)
+      const candidates = await exec
+        .select()
+        .from(vendorPayments)
+        .where(
+          and(
+            eq(vendorPayments.orgId, orgId),
+            eq(vendorPayments.partyId, input.partyId),
+            ne(vendorPayments.status, "REVERSED"),
+            gte(vendorPayments.createdAt, input.since)
+          )
+        )
+        .orderBy(desc(vendorPayments.createdAt))
+        .limit(20)
+      if (candidates.length === 0) return null
+      const allocations = await exec
+        .select()
+        .from(vendorPaymentAllocations)
+        .where(
+          and(
+            eq(vendorPaymentAllocations.orgId, orgId),
+            inArray(vendorPaymentAllocations.vendorPaymentId, candidates.map((c) => c.id))
+          )
+        )
+      const wanted = new Map(input.allocations.map((a) => [a.vendorBillId, Number(a.amountMinor)]))
+      for (const candidate of candidates) {
+        const mine = allocations.filter((a) => a.vendorPaymentId === candidate.id)
+        if (mine.length !== wanted.size) continue
+        if (mine.every((a) => wanted.get(a.vendorBillId) === a.allocatedAmount)) {
+          return { row: candidate, allocations: mine }
+        }
+      }
+      return null
     },
 
     async findAggregate(orgId, id, tx) {

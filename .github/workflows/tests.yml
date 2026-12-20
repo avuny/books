@@ -216,7 +216,16 @@ jobs:
       # would take a runner slot on every head to do work that costs a couple of minutes here.
       - name: Lint (report-only, #1462)
         continue-on-error: true
-        run: node ./scripts/lint-report.mjs
+        # The JSON is for the budget step below, which reads it instead of running lint twice.
+        run: node ./scripts/lint-report.mjs --json-out "$RUNNER_TEMP/lint-report.json"
+
+      # The budget ratchet (#1841, option 3 as ruled at 7842602570). This step CAN fail, and only
+      # on a regression: a package over the budget recorded for it, a package with a lint script and
+      # no budget, a lint script that cannot run, or a missing report (which means the step above did
+      # not run). Findings within budget still pass, so the problems that predate the ratchet stay
+      # report-only and a package may only get better.
+      - name: Lint budgets (a package may not get worse, #1841)
+        run: node ./scripts/lint-report.mjs --check-budgets --from "$RUNNER_TEMP/lint-report.json"
 
       # Error-map parity (#1285). Every `<module>.error-map.ts` declares
       # `satisfies Record<XErrorCode | "EXTRA", ...>`, which the compiler only checks once a full
@@ -345,7 +354,11 @@ jobs:
       # rules to drift from the real ones (#1076).
       # scripts/gate-required-checks.test.mjs exercises the required-check generator against the
       # workflow shapes GitHub accepts; a wrong reading there fails closed on every head (#1759).
-      - run: node --test .github/scripts/merge-gate.test.mjs .github/scripts/web-unit-ci.test.mjs .github/scripts/ci-watchdog.test.mjs .github/scripts/playwright-runner.test.mjs scripts/gate-required-checks.test.mjs
+      # scripts/check-worker-bindings.test.mjs guards the Worker bindings preflight (#1566): its
+      # fail-closed paths must be exercised on every head, not only when someone remembers them.
+      # scripts/check-migration-ledger.test.mjs guards the deploy ledger membership check
+      # (#1778) against fixture ledgers: extra, missing, swapped and duplicate rows.
+      - run: node --test .github/scripts/merge-gate.test.mjs .github/scripts/web-unit-ci.test.mjs .github/scripts/ci-watchdog.test.mjs .github/scripts/playwright-runner.test.mjs .github/scripts/capture-api-clients.test.mjs scripts/gate-required-checks.test.mjs scripts/check-worker-bindings.test.mjs scripts/lint-budgets.test.mjs scripts/deploy-startup-report.test.mjs scripts/check-migration-ledger.test.mjs
 
   schema-drift:
     name: Migrations match the schema
@@ -645,9 +658,15 @@ jobs:
     if: needs.changes.outputs.e2e == 'true'
     # Pinned (#1260): ubuntu-26.04 archives lack the font packages playwright install-deps needs.
     runs-on: ubuntu-24.04
-    # Back to 30: with the two shards the slowest e2e job measured 15.1 minutes (12.5 of tests), so
-    # the 45-minute stopgap from #641 is no longer needed. Six shards take the worst job to about
-    # 10.4 minutes. #644 tracks the remaining stopgap, the 90-second test timeout from #643.
+    # 30 is an alarm with room behind it, not a budget the normal run spends (#1084). The issue
+    # was filed on the six-shard layout, where a 12-minute setup on a slow runner plus a
+    # 13.7-minute shard plan could reach this cap and read as a failing test. The ten-shard
+    # plan above is the fix the issue preferred (less work per job, not a longer cap): sampled
+    # 2026-12-20, the slowest recent shard job was 14.5 minutes wall clock including setup,
+    # about half this cap, with no cap cancellation in the sample. Raising the cap would only
+    # move the cliff and let a hung shard burn longer; if a shard again lands within a few
+    # minutes of 30, re-balance or widen the shard plan instead. #644 tracks the remaining
+    # stopgap, the 90-second test timeout from #643.
     timeout-minutes: 30
     strategy:
       fail-fast: false
@@ -721,13 +740,23 @@ jobs:
         run: |
           files=$(node scripts/e2e-shard-plan.mjs --files ${{ matrix.shard }} | tr '\n' ' ')
           echo "Shard ${{ matrix.shard }}: $(echo "$files" | wc -w) spec files"
-          pnpm --filter @avuny/books-web exec playwright test $files --reporter=html,json
+          pnpm --filter @avuny/books-web exec playwright test $files --project=chromium --reporter=html,json
+          # The org-defaults project runs afterwards, alone (#1736). Those specs set the
+          # platform-wide new-organization defaults row, so nothing else may be creating
+          # organisations while it is set: a neighbouring spec would silently get the overridden
+          # plan and could pass by luck. `workers` is run-wide rather than per-project, so the only
+          # way to hold that is a second invocation on one worker. --pass-with-no-tests because
+          # most shards carry none of these files.
+          PLAYWRIGHT_JSON_OUTPUT_NAME=playwright-report/results-org-defaults.json \
+            pnpm --filter @avuny/books-web exec playwright test $files --project=chromium-org-defaults --workers=1 --pass-with-no-tests --reporter=json
         env:
           PLAYWRIGHT_JSON_OUTPUT_NAME: playwright-report/results.json
 
       - name: Summarise e2e durations
         if: always()
-        run: node scripts/e2e-slowest.mjs apps/web/playwright-report/results.json
+        run: |
+          node scripts/e2e-slowest.mjs apps/web/playwright-report/results.json
+          node scripts/e2e-slowest.mjs apps/web/playwright-report/results-org-defaults.json
 
       - name: Upload Playwright report
         if: always()

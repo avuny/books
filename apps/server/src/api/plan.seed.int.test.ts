@@ -31,6 +31,7 @@ import {
   backfillDefaultPlan,
   backfillStarterFeatures,
   backfillStarterModules,
+  organizationsOnPlanVersions,
   syncSystemPlans,
 } from "./plan.seed.js"
 
@@ -266,6 +267,9 @@ describe("syncSystemPlans (real database)", () => {
     // triggers leaves the audit row this test asserts on.
     const [pro] = await db.select().from(plans).where(eq(plans.code, "pro"))
     for (const org of [twoWarehouses, oneWarehouse]) {
+      // Creation now subscribes every organisation on the shipped default (#1736), and one live
+      // subscription per organisation is a database invariant, so this test replaces it.
+      await db.delete(subscriptions).where(eq(subscriptions.orgId, org.id))
       await db
         .insert(subscriptions)
         .values({ orgId: org.id, planId: pro!.id, status: "active" })
@@ -326,8 +330,7 @@ describe("syncSystemPlans (real database)", () => {
 
   // #1053: the module and limit backfills swept every organization in the database, so a starter key
   // added to one plan took a row lock on every organization inside a deploy. The sweep now follows
-  // the plan versions that received rows: the organizations on those plans, plus the organizations
-  // with no live subscription when the default plan is the one that changed.
+  // the plan versions that received rows: the organizations on those plans, and only those.
   it("recomputes only the organizations on the plan a starter key was added to (#1053)", async () => {
     await seedStage("syncSystemPlans", () => syncSystemPlans(db))
     // Settle every plan first, so the call under test has work for exactly one of them.
@@ -349,6 +352,9 @@ describe("syncSystemPlans (real database)", () => {
           eq(planVersions.status, "published")
         )
       )
+    // Creation now subscribes every organisation on the shipped default (#1736), and one live
+    // subscription per organisation is a database invariant, so this test replaces it.
+    await db.delete(subscriptions).where(eq(subscriptions.orgId, onPro.id))
     await db
       .insert(subscriptions)
       .values({ orgId: onPro.id, planId: pro!.id, status: "active" })
@@ -364,6 +370,9 @@ describe("syncSystemPlans (real database)", () => {
           eq(planVersions.status, "published")
         )
       )
+    // Creation now subscribes every organisation on the shipped default (#1736), and one live
+    // subscription per organisation is a database invariant, so this test replaces it.
+    await db.delete(subscriptions).where(eq(subscriptions.orgId, onPending.id))
     await db.insert(subscriptions).values({
       orgId: onPending.id,
       planId: free!.id,
@@ -427,6 +436,54 @@ describe("syncSystemPlans (real database)", () => {
     expect(await recomputesOf(onPro.id)).toHaveLength(1)
     expect(await recomputesOf(onPending.id)).toHaveLength(1)
     expect(await recomputesOf(onFree.id)).toEqual([])
+  })
+
+  // #1869: the helper used to add every organization with no live subscription whenever the
+  // default plan's published version was in the set, on the pre-#1736 rule that such an
+  // organization resolves through the default plan. The resolver no longer does that — no live
+  // subscription means no plan entitlements, core only — so the helper must leave those
+  // organizations out, or a backfill touching the default plan recomputes exactly the
+  // organizations it grants nothing to and strips their snapshots to core. This pins the pair:
+  // the set the helper returns for the default plan's published version, and the resolution a
+  // recompute produces for an organization outside it.
+  it("does not reach organizations with no live subscription when the default plan changes (#1869)", async () => {
+    await seedStage("syncSystemPlans", () => syncSystemPlans(db))
+    const { org: subscribed } = await createUserWithOrganization(app)
+    const { org: noSubscription } = await createUserWithOrganization(app)
+    const { org: canceled } = await createUserWithOrganization(app)
+    const free = await modulesOf("free")
+    if (!free.plan || !free.version) throw new Error("free plan not seeded")
+    // Creation subscribes every organisation on the shipped default (#1736), and one live
+    // subscription per organisation is a database invariant, so each case replaces it: an
+    // unpinned live subscription on free (the positive control), no subscription row at all,
+    // and a subscription row that exists but is not live.
+    await db.delete(subscriptions).where(eq(subscriptions.orgId, subscribed.id))
+    await db
+      .insert(subscriptions)
+      .values({ orgId: subscribed.id, planId: free.plan.id, status: "active" })
+    await db
+      .delete(subscriptions)
+      .where(eq(subscriptions.orgId, noSubscription.id))
+    await db.delete(subscriptions).where(eq(subscriptions.orgId, canceled.id))
+    await db.insert(subscriptions).values({
+      orgId: canceled.id,
+      planId: free.plan.id,
+      status: "canceled",
+    })
+
+    const affected = await organizationsOnPlanVersions(db, [free.version.id])
+    expect(affected).toContain(subscribed.id)
+    expect(affected).not.toContain(noSubscription.id)
+    expect(affected).not.toContain(canceled.id)
+
+    // The other half of the pair: recomputing the excluded organization resolves core only —
+    // the Free plan's modules (inventory, tax) are not enabled — which is why including it in
+    // a default-plan backfill set would strip it rather than grant it anything.
+    const result = await recomputeEntitlements(db, noSubscription.id, {
+      cause: "test_1869",
+    })
+    expect(result.snapshot.modules.inventory?.state).not.toBe("enabled")
+    expect(result.snapshot.modules.tax?.state).not.toBe("enabled")
   })
 
   it("restores the default plan flag when no plan carries it (#1039)", async () => {

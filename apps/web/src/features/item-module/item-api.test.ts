@@ -8,10 +8,12 @@ const raw = {
   name: "Royal Cement",
   categoryId: "c1",
   categoryName: "Cement",
+  taxClassId: null,
   baseUnit: {
     id: "u1",
     orgId: null,
     name: "Kilogram",
+    nameAr: "كيلوغرام",
     symbol: "kg",
     type: "weight" as const,
     isActive: true,

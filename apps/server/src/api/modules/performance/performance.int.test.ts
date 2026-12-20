@@ -674,6 +674,10 @@ describe("performance routes (integration)", { timeout: 120_000 }, () => {
         templateId: null,
         reviewCount: 0,
       })
+      // #1351: date columns come back as plain YYYY-MM-DD strings,
+      // never ISO timestamps the edit form cannot display.
+      expect(created.periodStart).toBe("2026-01-01")
+      expect(created.periodEnd).toBe("2026-06-30")
 
       expectFailure(await t.api.post(cyclesBase(t.orgId), { json: {} }), 422)
       expectFailure(
@@ -704,7 +708,20 @@ describe("performance routes (integration)", { timeout: 120_000 }, () => {
     it("lists, gets and updates a seeded cycle, and 404s an unknown one", async () => {
       const cycleId = randomUUID()
       const t = buildHarness({
-        cycles: [makeReviewCycleRow({ id: cycleId, name: "Seeded cycle" })],
+        cycles: [
+          makeReviewCycleRow({
+            id: cycleId,
+            name: "Seeded cycle",
+            // #1351: the driver returns Date objects for date()
+            // columns despite the string row type.
+            periodStart: new Date(
+              "2026-01-01T00:00:00.000Z"
+            ) as unknown as string,
+            periodEnd: new Date(
+              "2026-06-30T00:00:00.000Z"
+            ) as unknown as string,
+          }),
+        ],
       })
       own(t)
 
@@ -720,6 +737,8 @@ describe("performance routes (integration)", { timeout: 120_000 }, () => {
         200
       )
       expect(fetched.name).toBe("Seeded cycle")
+      expect(fetched.periodStart).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+      expect(fetched.periodEnd).toMatch(/^\d{4}-\d{2}-\d{2}$/)
 
       const opened = await expectOk(
         await t.api.patch<ReviewCycleDto>(cycleBase(t.orgId, cycleId), {
@@ -1098,6 +1117,52 @@ describe("performance routes (integration)", { timeout: 120_000 }, () => {
         409,
         PerformanceErrorCode.HR_REVIEW_INVALID_STATE
       )
+      // #1349: the cycle has templates but none set as its own, and
+      // none was supplied — creation refuses with the remedy named
+      // instead of producing an unrateable review.
+      expectFailure(
+        await t.api.post(reviewsBase(t.orgId), {
+          json: { cycleId, employeeId },
+        }),
+        409,
+        PerformanceErrorCode.HR_REVIEW_TEMPLATE_REQUIRED
+      )
+    })
+
+    it("refuses a rating on a legacy scale-less review naming the missing template (#1349)", async () => {
+      const cycleId = randomUUID()
+      const reviewId = randomUUID()
+      const employeeId = randomUUID()
+      const t = buildHarness({
+        cycles: [makeReviewCycleRow({ id: cycleId, status: "OPEN" })],
+        reviews: [
+          makeReviewRow({
+            id: reviewId,
+            cycleId,
+            employeeId,
+            status: "DRAFT",
+            ratingScale: null,
+          }),
+        ],
+      })
+      own(t)
+      addEmployee(t, employeeId)
+
+      expectFailure(
+        await t.api.patch(reviewBase(t.orgId, reviewId), {
+          json: { finalRating: 4, status: "IN_PROGRESS" },
+        }),
+        409,
+        PerformanceErrorCode.HR_REVIEW_TEMPLATE_REQUIRED
+      )
+      // The same status move without a rating still succeeds.
+      const moved = await expectOk(
+        await t.api.patch<ReviewDto>(reviewBase(t.orgId, reviewId), {
+          json: { status: "IN_PROGRESS" },
+        }),
+        200
+      )
+      expect(moved.status).toBe("IN_PROGRESS")
     })
 
     it("lists, gets and updates a seeded review, and 404s an unknown one", async () => {

@@ -118,9 +118,31 @@ export async function seedPerformanceDialogs(
     throw new Error(`seeded goal is ${activeGoal.status}, not ACTIVE`)
   }
 
+  // #1349: a review needs a template (its rating scale), so seed one
+  // under the cycle and name it on creation; without it the create
+  // refuses with HR_REVIEW_TEMPLATE_REQUIRED and the performance
+  // capture group fails before any frame is taken.
+  const template = await call<{ id: string }>(
+    request,
+    account,
+    "POST",
+    `${cycles}/${cycle.id}/templates`,
+    {
+      name: `Capture Template ${uniqueId()}`,
+      sections: [
+        { key: "impact", title: "Impact", description: null, sortOrder: 0 },
+      ],
+      ratingScale: {
+        min: 1,
+        max: 5,
+        labels: [{ value: 1, label: "Needs improvement" }],
+      },
+    }
+  )
   const review = await call<{ id: string }>(request, account, "POST", reviews, {
     cycleId: cycle.id,
     employeeId: employee.id,
+    templateId: template.id,
   })
   await call(request, account, "PATCH", `${reviews}/${review.id}`, {
     status: "IN_PROGRESS",

@@ -1,34 +1,37 @@
 {
   "errors": {
-    "ITEM_NOT_FOUND": "Item not found.",
-    "ITEM_FORBIDDEN": "You do not have access to this item.",
-    "ITEM_NAME_TAKEN": "An item with this name already exists.",
-    "ITEM_SKU_EXISTS": "An item with this SKU already exists.",
     "ITEM_BARCODE_EXISTS": "An item with this barcode already exists.",
-    "ITEM_CATEGORY_INVALID": "Choose an active category from this organization.",
-    "ITEM_UNIT_INVALID": "Choose an active base unit.",
-    "ITEM_UNIT_COLLECTION_INVALID": "The selected unit collection does not exist.",
+    "ITEM_BASE_UNIT_LOCKED": "The base unit cannot change because the item has transactions.",
     "ITEM_BATCH_REQUIRES_TRACKING": "Batch tracking requires inventory tracking.",
     "ITEM_BATCH_TRACKING_FOLLOWS_INVENTORY": "Batch tracking always follows inventory tracking for stocked items. To create a non-batch item, send isInventoryTracked: false.",
+    "ITEM_CATEGORY_INVALID": "Choose an active category from this organization.",
+    "ITEM_EXPIRY_DATE_REQUIRED": "Expiry date is required for expiry-tracked items.",
     "ITEM_EXPIRY_REQUIRES_BATCH_AND_TRACKING": "Expiry tracking requires both inventory tracking and batch tracking.",
-    "ITEM_OPENING_STOCK_NOT_TRACKED": "Opening stock needs an inventory-tracked item.",
-    "ITEM_OPENING_STOCK_BATCH_REQUIRED": "Opening stock requires a batch for batch-tracked items.",
+    "ITEM_FORBIDDEN": "You do not have access to this item.",
+    "ITEM_HAS_ACTIVE_BOM": "This item is used by an active bill of materials. Deactivate that BOM first.",
+    "ITEM_HAS_HISTORY": "This item has stock history. Deactivate it instead of deleting it.",
+    "ITEM_LOCKED_FIELD": "These settings cannot change after the item has stock movements.",
+    "ITEM_NAME_TAKEN": "An item with this name already exists.",
+    "ITEM_NOT_FOUND": "Item not found.",
     "ITEM_OPENING_STOCK_BATCH_NOT_TRACKED": "Opening stock cannot have a batch for non-batch-tracked items.",
-    "ITEM_UNIT_PRICE_UNIT_INVALID": "Unit prices can only be set for other units of the item’s unit collection.",
-    "ITEM_OPENING_STOCK_UNIT_INVALID": "The opening stock unit must belong to the item’s unit collection.",
+    "ITEM_OPENING_STOCK_BATCH_REQUIRED": "Opening stock requires a batch for batch-tracked items.",
     "ITEM_OPENING_STOCK_FAILED": "Failed to record opening stock.",
     "ITEM_OPENING_STOCK_LOCATION_HAS_MOVEMENTS": "The item already has stock movements at this location, so opening stock cannot be added there.",
-    "ITEM_EXPIRY_DATE_REQUIRED": "Expiry date is required for expiry-tracked items.",
-    "ITEM_LOCKED_FIELD": "These settings cannot change after the item has stock movements.",
-    "ITEM_UNIT_MODE_LOCKED": "This item's unit mode and unit cannot change. Use a unit migration instead.",
-    "ITEM_BASE_UNIT_LOCKED": "The base unit cannot change because the item has transactions.",
-    "ITEM_VALUATION_METHOD_NOT_READY": "Weighted average costing is not available yet. Use FIFO.",
-    "ITEM_HAS_HISTORY": "This item has stock history. Deactivate it instead of deleting it.",
-    "ITEM_HAS_ACTIVE_BOM": "This item is used by an active bill of materials. Deactivate that BOM first.",
+    "ITEM_OPENING_STOCK_NOT_TRACKED": "Opening stock needs an inventory-tracked item.",
+    "ITEM_OPENING_STOCK_UNIT_INVALID": "The opening stock unit must belong to the item’s unit collection.",
+    "ITEM_SKU_EXISTS": "An item with this SKU already exists.",
+    "ITEM_TAX_CLASS_INVALID": "Choose a tax class from this organization",
+    "ITEM_UNIT_COLLECTION_INVALID": "The selected unit collection does not exist.",
+
+    "ITEM_UNIT_COLLECTION_SINGLE_ITEM": "That unit collection belongs to a single-unit item. Pick the item's unit instead.",
+    "ITEM_UNIT_INVALID": "Choose an active base unit.",
     "ITEM_UNIT_MIGRATION_BLOCKED": "This item cannot be migrated yet. The blockers are listed on the preview.",
-    "ITEM_UNIT_MIGRATION_PREVIEW_STALE": "The item changed after the preview. Run the preview again and confirm the new numbers.",
+    "ITEM_UNIT_MIGRATION_FACTOR_LOCKED": "That unit already has a conversion factor in the target collection. Remove it from the request and preview again.",
     "ITEM_UNIT_MIGRATION_PREVIEW_INVALID": "This preview is no longer valid. Run the preview again.",
-    "ITEM_UNIT_MIGRATION_FACTOR_LOCKED": "That unit already has a conversion factor in the target collection. Remove it from the request and preview again."
+    "ITEM_UNIT_MIGRATION_PREVIEW_STALE": "The item changed after the preview. Run the preview again and confirm the new numbers.",
+    "ITEM_UNIT_MODE_LOCKED": "This item's unit mode and unit cannot change. Use a unit migration instead.",
+    "ITEM_UNIT_PRICE_UNIT_INVALID": "Unit prices can only be set for other units of the item’s unit collection.",
+    "ITEM_VALUATION_METHOD_NOT_READY": "Weighted average costing is not available yet. Use FIFO."
   },
   "labels": {
     "valuation": {
@@ -137,7 +140,8 @@
       "label": "Track batches",
       "description": "Requires inventory tracking.",
       "moduleOff": "Batch tracking stays off while Advanced Inventory is not enabled for this organization.",
-      "moduleOffLink": "Open Advanced Inventory"    },
+      "moduleOffLink": "Open Advanced Inventory"
+    },
     "isExpiryTracked": {
       "label": "Track expiry",
       "description": "Requires batch tracking and inventory tracking."
@@ -236,6 +240,16 @@
         "label": "Selling price",
         "placeholder": "e.g. 15.00"
       }
+    },
+    "taxClass": {
+      "label": "Tax class",
+      "placeholder": "Select a tax class"
+    },
+    "unitMode": {
+      "label": "Unit",
+      "single": "Single unit",
+      "collection": "Unit collection",
+      "locked": "The unit is fixed when the item is created. Changing it needs a unit migration."
     }
   },
   "actions": {
@@ -336,7 +350,8 @@
       "costPrice": "Cost price",
       "sellingPrice": "Selling price",
       "empty": "No prices set"
-    }
+    },
+    "taxClass": "Tax class"
   },
   "pagination": {
     "nav": "Items pagination",
@@ -366,6 +381,7 @@
     "shelfLifeValueNotPositive": "Too small: expected number to be >0",
     "shelfLifeValueNotInteger": "Invalid input: expected int, received number",
     "shelfLifeUnitInvalid": "Invalid option: expected one of \"DAY\"|\"MONTH\"|\"YEAR\"",
-    "valuationMethodInvalid": "Invalid option: expected one of \"fifo\"|\"weighted_average\""
+    "valuationMethodInvalid": "Invalid option: expected one of \"fifo\"|\"weighted_average\"",
+    "chooseBaseUnit": "Choose a unit"
   }
 }

@@ -49,6 +49,8 @@ export const PlatformAppTypeErrorCode = {
    * deliberate: it names the gap instead of half-applying a change.
    */
   ORGANIZATION_TYPE_CHANGE_UNDEFINED: "ORGANIZATION_TYPE_CHANGE_UNDEFINED",
+  /** The organisation whose type is being set does not exist. */
+  ORGANIZATION_NOT_FOUND: "ORGANIZATION_NOT_FOUND",
 } as const
 export type PlatformAppTypeErrorCode =
   (typeof PlatformAppTypeErrorCode)[keyof typeof PlatformAppTypeErrorCode]
@@ -111,3 +113,20 @@ export const PlatformAppTypeListSchema = z.object({
   items: z.array(PlatformAppTypeSchema),
 })
 export type PlatformAppTypeList = z.infer<typeof PlatformAppTypeListSchema>
+
+export const PlatformAppTypeParamsSchema = z.object({
+  appTypeId: z.string().uuid(),
+})
+export type PlatformAppTypeParams = z.infer<typeof PlatformAppTypeParamsSchema>
+
+/**
+ * The organisation's type after a set/clear. `appTypeId: null` is "not
+ * classified yet", the same state a fresh organisation starts in.
+ */
+export const PlatformOrganizationAppTypeResultSchema = z.object({
+  organizationId: z.string().uuid(),
+  appTypeId: z.string().uuid().nullable(),
+})
+export type PlatformOrganizationAppTypeResult = z.infer<
+  typeof PlatformOrganizationAppTypeResultSchema
+>

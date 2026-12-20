@@ -5,6 +5,7 @@ import {
   TaxErrorCode as Err,
   RoleErrorCode,
   calculateTax,
+  diagnoseRuleCoverage,
   reverseTaxSnapshot,
   reverseLineTax,
   type TaxBehavior,
@@ -15,6 +16,7 @@ import {
   buildWithholdingReport,
   type TaxLinesReport,
   type TaxReconciliationReport,
+  type RuleCoverage,
   type TaxRoundingMode,
   type VatSummaryReport,
   type WithholdingReport,
@@ -471,6 +473,42 @@ export function createTaxService(deps: TaxServiceDeps) {
     return done(true)
   }
 
+  /**
+   * Whether this organization's tax configuration can resolve anything for a direction (#1816), and if not,
+   * why. Reads the same rows the classifier reads: the active rules that apply to the direction, whether an
+   * active code exists at all, which classes an item, a category or a party actually carries, and which codes
+   * have a rate in effect on the date. The decision itself is pure and lives in the contracts package.
+   */
+  async function ruleCoverage(
+    actorId: string,
+    orgId: string,
+    direction: TaxDirection,
+    taxDate: string
+  ): Promise<Result<RuleCoverage, Code>> {
+    if (!(await can(actorId, orgId, "list:tax-rule"))) return forbidden()
+    const [codes, activeRules, rates, itemClassIds, partyClassIds] = await Promise.all([
+      repo.listCodes(orgId),
+      repo.listActiveRules(orgId, taxDate),
+      repo.listAllRates(orgId),
+      repo.listItemClassIdsInUse(orgId),
+      repo.listPartyClassIdsInUse(orgId),
+    ])
+    const codesWithEffectiveRate = new Set(
+      codes.filter((code) => pickEffectiveRate(rates.filter((r) => r.taxCodeId === code.id), taxDate) !== null).map((code) => code.id)
+    )
+    return done(
+      diagnoseRuleCoverage({
+        direction,
+        hasActiveCode: codes.some((code) => code.status === "ACTIVE"),
+        // The classifier compares direction as a string, so a rule applies when its direction is null or equal.
+        rules: activeRules.filter((rule) => rule.direction === null || rule.direction === direction),
+        itemClassIdsInUse: new Set(itemClassIds),
+        partyClassIdsInUse: new Set(partyClassIds),
+        codesWithEffectiveRate,
+      })
+    )
+  }
+
   /** Default tax code or group for a line from the rules, by the line's tax date. Null when no rule matches. */
   async function resolveDefault(orgId: string, taxDate: string, ctx: RuleContext): Promise<{ taxCodeId: string | null; taxGroupId: string | null } | null> {
     const rules = await repo.listActiveRules(orgId, taxDate)
@@ -906,6 +944,7 @@ export function createTaxService(deps: TaxServiceDeps) {
     listGroups: (orgId: string) => repo.listGroups(orgId),
     listClasses: (orgId: string) => repo.listClasses(orgId),
     listRules: (orgId: string) => repo.listRules(orgId),
+    ruleCoverage,
     listPartyProfiles: (orgId: string) => repo.listPartyProfiles(orgId),
     getPartyProfile: (orgId: string, id: string) => repo.findPartyProfileById(orgId, id),
     listTaxLines: (orgId: string, documentType: TaxDocumentType, documentId: string) => repo.listTaxLines(orgId, documentType, documentId),

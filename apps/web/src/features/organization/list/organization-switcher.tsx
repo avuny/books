@@ -1,6 +1,17 @@
 import { useNavigate, useLocation } from "@tanstack/react-router"
 import { useTranslation } from "react-i18next"
+import { Building2Icon, CheckIcon, PlusCircleIcon } from "lucide-react"
 import type { OrganizationDto } from "@avuny/contracts/organization"
+
+import { Button } from "@workspace/ui/components/button"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuTrigger,
+} from "@workspace/ui/components/dropdown-menu"
 
 import { useListOrganizations } from "@/api"
 import { navigateThroughLeaveGuards } from "@/features/workspace-module/lib"
@@ -14,12 +25,28 @@ type OrganizationSwitcherProps = {
   currentOrgId?: string
   className?: string
   onSelectOrganization?: (orgId: string) => void
+  /**
+   * Render the organization as an avatar instead of a search field, for the collapsed sidebar
+   * (#1786 follow-up). The initials are the organization's identity at icon width, the name stays in
+   * the accessible label and the tooltip, and the menu holds the same switch and create actions as
+   * the expanded combobox - one implementation of switching, two shapes.
+   */
+  compact?: boolean
+}
+
+/** Up to two initials, so an icon-sized control still says which organization it is. */
+const initialsOf = (name: string): string => {
+  const words = name.trim().split(/\s+/).filter(Boolean)
+  if (words.length === 0) return "•"
+  const letters = words.slice(0, 2).map((word) => word[0] ?? "")
+  return letters.join("").toUpperCase()
 }
 
 export function OrganizationSwitcher({
   currentOrgId,
   className,
   onSelectOrganization,
+  compact = false,
 }: OrganizationSwitcherProps) {
   const { t } = useTranslation("organization")
   const navigate = useNavigate()
@@ -71,6 +98,53 @@ export function OrganizationSwitcher({
     void navigateThroughLeaveGuards(
       { kind: "org-switch", target: "/organization/create" },
       () => navigate({ to: "/organization/create" })
+    )
+  }
+
+  if (compact) {
+    const current = organizations.find((org) => org.id === currentOrgId)
+    const label = current?.name ?? copy.placeholder
+    return (
+      <div className={className}>
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            render={
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="size-9 rounded-lg bg-muted/60 text-xs font-semibold"
+                aria-label={label}
+                title={label}
+                data-testid="org-switcher-compact"
+              >
+                {initialsOf(label)}
+              </Button>
+            }
+          />
+          <DropdownMenuContent align="start" className="min-w-56">
+            <DropdownMenuLabel>{copy.placeholder}</DropdownMenuLabel>
+            <DropdownMenuGroup>
+              {organizations.map((org) => (
+                <DropdownMenuItem
+                  key={org.id}
+                  onClick={() => handleSelect(org.id)}
+                >
+                  <Building2Icon className="size-4 shrink-0 text-muted-foreground" />
+                  <span className="truncate">{org.name}</span>
+                  {org.id === currentOrgId ? (
+                    <CheckIcon className="ms-auto size-4 shrink-0" />
+                  ) : null}
+                </DropdownMenuItem>
+              ))}
+              <DropdownMenuItem onClick={handleCreate}>
+                <PlusCircleIcon className="size-4 shrink-0 text-primary" />
+                <span className="truncate">{copy.createAction}</span>
+              </DropdownMenuItem>
+            </DropdownMenuGroup>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
     )
   }
 

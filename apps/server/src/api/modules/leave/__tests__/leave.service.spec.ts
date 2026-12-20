@@ -708,3 +708,108 @@ describe("leave service", () => {
     })
   })
 })
+
+describe("#1401 option B: request_change:hr-self on own row", () => {
+  it("Employee-only actor creates own leave request; another row refused; scope_all does not widen", async () => {
+    const t = setup()
+    t.permissions.deny("create:hr-leave-request")
+    t.permissions.deny("read_all:hr-leave-request")
+    t.scope.setScope("own", "employee-1")
+    const own = await t.service.createLeaveRequest(ACTOR, ORG, createRequestInput)
+    expect(own.success).toBe(true)
+    const other = await t.service.createLeaveRequest(ACTOR, ORG, {
+      ...createRequestInput,
+      employeeId: "employee-2",
+    })
+    expect(other.success).toBe(false)
+    // Edge that makes B safe: request_change + scope_all, still refused.
+    t.scope.setScope("all", "employee-1")
+    const widened = await t.service.createLeaveRequest(ACTOR, ORG, {
+      ...createRequestInput,
+      employeeId: "employee-2",
+    })
+    expect(widened.success).toBe(false)
+    // Manager shape (same statements): own row succeeds.
+    t.scope.setScope("own", "employee-2")
+    const managerOwn = await t.service.createLeaveRequest(MANAGER_USER, ORG, {
+      ...createRequestInput,
+      employeeId: "employee-2",
+    })
+    expect(managerOwn.success).toBe(true)
+  })
+
+  it("without request_change:hr-self the create check still refuses own row", async () => {
+    const t = setup()
+    t.permissions.deny("create:hr-leave-request")
+    t.permissions.deny("request_change:hr-self")
+    t.scope.setScope("own", "employee-1")
+    const result = await t.service.createLeaveRequest(ACTOR, ORG, createRequestInput)
+    expect(result.success).toBe(false)
+  })
+})
+
+describe("#1837: request_change:hr-self submits/cancels own leave request", () => {
+  it("Employee-only actor submits and cancels own request; another row and scope_all widening refused", async () => {
+    const t = setup()
+    await fundBalance(t, 10)
+    const own = await draftRequest(t)
+    const other = await draftRequest(t, {
+      ...createRequestInput,
+      employeeId: "employee-2",
+    })
+    // Shipped Employee shape: request_change only, no create/update.
+    t.permissions.deny("create:hr-leave-request")
+    t.permissions.deny("update:hr-leave-request")
+    t.permissions.deny("read_all:hr-leave-request")
+    t.scope.setScope("own", "employee-1")
+    const submitted = await t.service.submitLeaveRequest(ACTOR, ORG, own.id)
+    expect(submitted.success).toBe(true)
+    if (!submitted.success) throw new Error("submit failed")
+    expect(submitted.data.status).toBe("PENDING")
+    const cancelled = await t.service.cancelLeaveRequest(ACTOR, ORG, own.id)
+    expect(cancelled.success).toBe(true)
+    // Another employee's row: refused even with scope_all, because
+    // the equality, not the scope, is the boundary.
+    t.scope.setScope("all", "employee-1")
+    const otherSubmit = await t.service.submitLeaveRequest(ACTOR, ORG, other.id)
+    expect(otherSubmit.success).toBe(false)
+    const otherCancel = await t.service.cancelLeaveRequest(ACTOR, ORG, other.id)
+    expect(otherCancel.success).toBe(false)
+    expect(t.repository.requests.get(other.id)?.status).toBe("DRAFT")
+  })
+
+  it("without request_change:hr-self submit and cancel of own row are refused", async () => {
+    const t = setup()
+    await fundBalance(t, 10)
+    const own = await draftRequest(t)
+    t.permissions.deny("create:hr-leave-request")
+    t.permissions.deny("update:hr-leave-request")
+    t.permissions.deny("request_change:hr-self")
+    t.scope.setScope("own", "employee-1")
+    const submitted = await t.service.submitLeaveRequest(ACTOR, ORG, own.id)
+    expect(submitted.success).toBe(false)
+    const cancelled = await t.service.cancelLeaveRequest(ACTOR, ORG, own.id)
+    expect(cancelled.success).toBe(false)
+    expect(t.repository.requests.get(own.id)?.status).toBe("DRAFT")
+  })
+
+  it("cancelling an APPROVED own request stays update-only for Employee-only actor", async () => {
+    const t = setup()
+    await fundBalance(t, 10)
+    const own = await draftRequest(t)
+    await t.service.submitLeaveRequest(ACTOR, ORG, own.id)
+    await t.service.decideLeaveRequest(MANAGER_USER, ORG, own.id, {
+      decision: "APPROVED",
+    })
+    const ledgerBefore = t.repository.ledger.size
+    t.permissions.deny("create:hr-leave-request")
+    t.permissions.deny("update:hr-leave-request")
+    t.scope.setScope("own", "employee-1")
+    const refused = await t.service.cancelLeaveRequest(ACTOR, ORG, own.id)
+    expect(refused.success).toBe(false)
+    if (refused.success) throw new Error("expected failure")
+    expect(refused.error).toBe(RoleErrorCode.ROLE_PERMISSION_DENIED)
+    expect(t.repository.ledger.size).toBe(ledgerBefore)
+    expect(t.repository.requests.get(own.id)?.status).toBe("APPROVED")
+  })
+})

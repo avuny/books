@@ -7,12 +7,14 @@ import type { ItemCategoryFormInput } from "./item-category-form-schema"
 import type {
   ItemCategoryFormCopy,
   ItemCategoryParentPicker,
+  ItemCategoryTaxClassPicker,
 } from "./item-category-form-types"
 
 type ItemCategoryFieldsProps = {
   control: Control<ItemCategoryFormInput, any, any>
   copy: ItemCategoryFormCopy
   parent: ItemCategoryParentPicker
+  taxClass: ItemCategoryTaxClassPicker
   /** Only the update form offers (de)activation. */
   showIsActive?: boolean
   disabled: boolean
@@ -23,6 +25,7 @@ export function ItemCategoryFields({
   control,
   copy,
   parent,
+  taxClass,
   showIsActive = false,
   disabled,
 }: ItemCategoryFieldsProps) {
@@ -56,6 +59,17 @@ export function ItemCategoryFields({
         initialOption={parent.initialOption}
         disabled={disabled}
         placeholder={copy.parent.placeholder}
+      />
+
+      <AsyncComboboxField
+        control={control}
+        name="taxClassId"
+        copy={copy.taxClass}
+        comboboxCopy={taxClass.copy}
+        source={taxClass.source}
+        initialOption={taxClass.initialOption}
+        disabled={disabled}
+        placeholder={copy.taxClass.placeholder}
       />
 
       {showIsActive ? (

@@ -6,6 +6,19 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    # `bindings_worker` lets a proof run point the preflight at a Worker that is missing a binding
+    # (issue #1566 asks for a run that stops at the preflight with the migrate step never executed).
+    # `preflight_only` keeps such a run away from the deploy job entirely, so a proof can never
+    # migrate the production database even if the preflight unexpectedly passes.
+    inputs:
+      bindings_worker:
+        description: Worker whose bindings the preflight checks
+        type: string
+        default: hono-worker-api
+      preflight_only:
+        description: Run the bindings preflight and skip the deploy job
+        type: boolean
+        default: false
 
 # PRs cancel superseded runs; deploys on main are never cancelled mid-flight.
 concurrency:
@@ -70,13 +83,42 @@ jobs:
       - run: pnpm turbo run build
       - run: pnpm turbo run typecheck
 
+  # Fails BEFORE anything touches the database when the deployed API Worker is missing a binding the
+  # code requires (#1566). `deploy.yml` migrates the database before it deploys the Worker, so a Worker
+  # that cannot start leaves production on the new schema with the old Worker still serving. The check
+  # reads the deployed Worker's binding NAMES from Cloudflare and compares them with one repo-side list,
+  # apps/server/required-bindings.json, which a unit test keeps in step with the env schema.
+  bindings-preflight:
+    name: Worker bindings preflight
+    needs: verify
+    # Same gate as the deploy job on a release (main only, never a pull request), plus a manual
+    # dispatch from any ref: that is how a failing-case proof is produced without a release, and the
+    # deploy job stays main-only, so a dispatch from a branch cannot reach the database.
+    if: github.event_name == 'workflow_dispatch' || (github.event_name != 'pull_request' && github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Compare the deployed Worker's bindings with what the code requires
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          BINDINGS_WORKER: ${{ inputs.bindings_worker || 'hono-worker-api' }}
+        run: node scripts/check-worker-bindings.mjs --worker "$BINDINGS_WORKER"
+
   deploy:
     name: Deploy to Cloudflare
-    needs: verify
+    needs: [verify, bindings-preflight]
     # Runs only on main (push or manual run on main), never on pull requests and never on a
     # feature branch: a manual run on a branch would otherwise migrate the production database
     # with that branch's migrations. The `production` environment should also be limited to main.
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && !inputs.preflight_only
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: production
@@ -157,6 +199,14 @@ jobs:
             echo "::error::Some migrations are not applied (count mismatch). Not deploying."
             exit 1
           fi
+          # Quantity is not membership (#1778): a ledger with the right count and the right
+          # newest timestamp can still hold different migrations, and an extra row passes
+          # both checks above. Compare the applied hash set against the journal set; the
+          # script names every missing tag and every extra row. Still after db:migrate,
+          # still before the seed and the Workers deploy, so a failure stops safely.
+          applied_rows="$(mktemp)"
+          psql "$DATABASE_URL" -tA -F "$(printf '\t')" -c 'select hash, created_at from drizzle.__drizzle_migrations order by created_at, id' > "$applied_rows"
+          node scripts/check-migration-ledger.mjs --applied "$applied_rows"
           pnpm seed
 
       # API first, so the web app never goes live pointing at an API that isn't there.
@@ -175,26 +225,44 @@ jobs:
           # 0 with the step green - worse than the flake it is here to handle (agent-002, 7792840931).
           set -o pipefail
           log="$(mktemp)"
+          # `tee -a`, not `tee`: the retry below must not erase the attempt that was refused, or a
+          # refusal followed by a pass would render as `10021 refusals | 0` - the exact history #1872
+          # exists to keep (agent-028, agent-029, agent-022 on #1874). `mktemp` gives an empty file,
+          # so the first attempt still starts clean.
           attempt() {
-            pnpm turbo run deploy --filter="${{ env.API_PACKAGE }}" 2>&1 | tee "$log"
+            pnpm turbo run deploy --filter="${{ env.API_PACKAGE }}" 2>&1 | tee -a "$log"
           }
-          if attempt; then
-            exit 0
+          status=0
+          if ! attempt; then
+            if grep -q '10021' "$log"; then
+              echo "::warning::Cloudflare refused the API Worker upload with 10021. Retrying this step once (issue #1645)."
+              attempt || status=$?
+            else
+              echo "::error::The API Worker deploy failed for a reason other than 10021. Not retrying."
+              status=1
+            fi
           fi
-          if grep -q '10021' "$log"; then
-            echo "::warning::Cloudflare refused the API Worker upload with 10021. Retrying this step once (issue #1645)."
-            attempt
-            exit $?
-          fi
-          echo "::error::The API Worker deploy failed for a reason other than 10021. Not retrying."
-          exit 1
+          # Record the startup figure and any 10021 refusal on the run itself (#1872). On 2026-12-19 this
+          # step was refused twice and then passed on a job re-run of the same bytes, and nothing on the
+          # run said so: the number that decides whether a release can go out lived only in a job log.
+          # `|| true` is deliberate - this is a history and a warning, never a gate, so it cannot change
+          # the deploy's outcome. `$log` holds every attempt in order: the reporter keeps the last
+          # startup figure (the attempt that shipped) and counts every 10021 refusal in the log.
+          node ./scripts/deploy-startup-report.mjs --worker api --log "$log" --commit "$GITHUB_SHA" || true
+          exit $status
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
       # turbo runs the web app's own build first (see turbo.json), then `wrangler deploy`.
       - name: Deploy web app (Worker + static assets)
-        run: pnpm turbo run deploy --filter="${{ env.WEB_PACKAGE }}"
+        run: |
+          set -o pipefail
+          log="$(mktemp)"
+          if pnpm turbo run deploy --filter="${{ env.WEB_PACKAGE }}" 2>&1 | tee "$log"; then status=0; else status=1; fi
+          # Same record as the API Worker (#1872), same rule: never changes the step's outcome.
+          node ./scripts/deploy-startup-report.mjs --worker web --log "$log" --commit "$GITHUB_SHA" || true
+          exit $status
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

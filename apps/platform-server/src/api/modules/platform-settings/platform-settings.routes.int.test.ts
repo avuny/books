@@ -163,11 +163,14 @@ describe("new-organization defaults (#1088)", () => {
       defaultAppMode: "inventory",
     })
 
-    // The creation path reads this function, not the route.
+    // The creation path reads this function, not the route. A saved document that does not mention
+    // the default application resolves to the shipped one (#1785): absence is "no opinion", not
+    // "none", and the admin's saved mode still wins over it.
     expect(await loadNewOrgDefaults(db)).toEqual({
       defaultPlanCode: "free",
       trialDays: 14,
       defaultAppMode: "inventory",
+      defaultApplicationKey: DEFAULT_NEW_ORG_DEFAULTS.defaultApplicationKey,
     })
 
     const second = await put<NewOrgDefaults>(
@@ -197,6 +200,7 @@ describe("new-organization defaults (#1088)", () => {
       defaultPlanCode: "free",
       trialDays: 21,
       defaultAppMode: null,
+      defaultApplicationKey: DEFAULT_NEW_ORG_DEFAULTS.defaultApplicationKey,
     })
 
     const audits = await db

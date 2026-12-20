@@ -26,6 +26,7 @@ import { Route as OrganizationCreateRouteImport } from './routes/organization/cr
 import { Route as UserIndexRouteImport } from './routes/user/index'
 import { Route as UserSettingsRouteImport } from './routes/user/settings'
 import { Route as OrganizationOrgIdIndexRouteImport } from './routes/organization/$orgId/index'
+import { Route as OrganizationOrgIdSplatRouteImport } from './routes/organization/$orgId/$'
 import { Route as OrganizationOrgIdDetailsRouteImport } from './routes/organization/$orgId/details'
 import { Route as OrganizationOrgIdPaymentTermsRouteImport } from './routes/organization/$orgId/payment-terms'
 import { Route as OrganizationOrgIdRoleRouteImport } from './routes/organization/$orgId/role'
@@ -238,6 +239,11 @@ const UserSettingsRoute = UserSettingsRouteImport.update({
 const OrganizationOrgIdIndexRoute = OrganizationOrgIdIndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => OrganizationOrgIdRouteRoute,
+} as any)
+const OrganizationOrgIdSplatRoute = OrganizationOrgIdSplatRouteImport.update({
+  id: '/$',
+  path: '/$',
   getParentRoute: () => OrganizationOrgIdRouteRoute,
 } as any)
 const OrganizationOrgIdDetailsRoute =
@@ -1028,6 +1034,7 @@ export interface FileRoutesByFullPath {
   '/organization/': typeof OrganizationIndexRoute
   '/user/': typeof UserIndexRoute
   '/organization/$orgId/settings': typeof OrganizationOrgIdSettingsRouteRouteWithChildren
+  '/organization/$orgId/$': typeof OrganizationOrgIdSplatRoute
   '/organization/$orgId/details': typeof OrganizationOrgIdDetailsRoute
   '/organization/$orgId/payment-terms': typeof OrganizationOrgIdPaymentTermsRoute
   '/organization/$orgId/role': typeof OrganizationOrgIdRoleRoute
@@ -1169,6 +1176,7 @@ export interface FileRoutesByTo {
   '/invitations': typeof InvitationsIndexRoute
   '/organization': typeof OrganizationIndexRoute
   '/user': typeof UserIndexRoute
+  '/organization/$orgId/$': typeof OrganizationOrgIdSplatRoute
   '/organization/$orgId/details': typeof OrganizationOrgIdDetailsRoute
   '/organization/$orgId/payment-terms': typeof OrganizationOrgIdPaymentTermsRoute
   '/organization/$orgId/role': typeof OrganizationOrgIdRoleRoute
@@ -1317,6 +1325,7 @@ export interface FileRoutesById {
   '/organization/': typeof OrganizationIndexRoute
   '/user/': typeof UserIndexRoute
   '/organization/$orgId/settings': typeof OrganizationOrgIdSettingsRouteRouteWithChildren
+  '/organization/$orgId/$': typeof OrganizationOrgIdSplatRoute
   '/organization/$orgId/details': typeof OrganizationOrgIdDetailsRoute
   '/organization/$orgId/payment-terms': typeof OrganizationOrgIdPaymentTermsRoute
   '/organization/$orgId/role': typeof OrganizationOrgIdRoleRoute
@@ -1466,6 +1475,7 @@ export interface FileRouteTypes {
     | '/organization/'
     | '/user/'
     | '/organization/$orgId/settings'
+    | '/organization/$orgId/$'
     | '/organization/$orgId/details'
     | '/organization/$orgId/payment-terms'
     | '/organization/$orgId/role'
@@ -1607,6 +1617,7 @@ export interface FileRouteTypes {
     | '/invitations'
     | '/organization'
     | '/user'
+    | '/organization/$orgId/$'
     | '/organization/$orgId/details'
     | '/organization/$orgId/payment-terms'
     | '/organization/$orgId/role'
@@ -1754,6 +1765,7 @@ export interface FileRouteTypes {
     | '/organization/'
     | '/user/'
     | '/organization/$orgId/settings'
+    | '/organization/$orgId/$'
     | '/organization/$orgId/details'
     | '/organization/$orgId/payment-terms'
     | '/organization/$orgId/role'
@@ -2011,6 +2023,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/organization/$orgId/'
       preLoaderRoute: typeof OrganizationOrgIdIndexRouteImport
+      parentRoute: typeof OrganizationOrgIdRouteRoute
+    }
+    '/organization/$orgId/$': {
+      id: '/organization/$orgId/$'
+      path: '/$'
+      fullPath: '/organization/$orgId/$'
+      preLoaderRoute: typeof OrganizationOrgIdSplatRouteImport
       parentRoute: typeof OrganizationOrgIdRouteRoute
     }
     '/organization/$orgId/details': {
@@ -2971,6 +2990,7 @@ const OrganizationOrgIdSettingsRouteRouteWithChildren =
 
 interface OrganizationOrgIdRouteRouteChildren {
   OrganizationOrgIdSettingsRouteRoute: typeof OrganizationOrgIdSettingsRouteRouteWithChildren
+  OrganizationOrgIdSplatRoute: typeof OrganizationOrgIdSplatRoute
   OrganizationOrgIdDetailsRoute: typeof OrganizationOrgIdDetailsRoute
   OrganizationOrgIdPaymentTermsRoute: typeof OrganizationOrgIdPaymentTermsRoute
   OrganizationOrgIdRoleRoute: typeof OrganizationOrgIdRoleRoute
@@ -3100,6 +3120,7 @@ const OrganizationOrgIdRouteRouteChildren: OrganizationOrgIdRouteRouteChildren =
   {
     OrganizationOrgIdSettingsRouteRoute:
       OrganizationOrgIdSettingsRouteRouteWithChildren,
+    OrganizationOrgIdSplatRoute: OrganizationOrgIdSplatRoute,
     OrganizationOrgIdDetailsRoute: OrganizationOrgIdDetailsRoute,
     OrganizationOrgIdPaymentTermsRoute: OrganizationOrgIdPaymentTermsRoute,
     OrganizationOrgIdRoleRoute: OrganizationOrgIdRoleRoute,

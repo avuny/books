@@ -49,6 +49,11 @@ export interface ItemServiceDeps {
   >
   /** Only what the item needs from the category module. */
   categoryRepository: Pick<ItemCategoryRepository, "findById">
+  /**
+   * Only what the item needs from the tax module: the class a line resolves
+   * through (#1654). Absent in tests that never set a class.
+   */
+  taxClassRepository?: { findClass: (orgId: string, id: string) => Promise<unknown | null> }
   stockHistory?: ItemStockHistory
   /** Absent in tests that do not touch assembly: treated as "no active BOM". */
   bomUsage?: ItemBomUsage

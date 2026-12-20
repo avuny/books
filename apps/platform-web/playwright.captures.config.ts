@@ -19,7 +19,13 @@ export default defineConfig({
   workers: 1,
   timeout: 10 * 60_000,
   reporter: [["list"]],
-  use: { baseURL: WEB_URL },
+  use: {
+    baseURL: WEB_URL,
+    // A capture run asserts nothing, so a stuck action used to consume its budget in silence
+    // (#1813): thirty seconds for an action and forty-five for a navigation put a name on it.
+    actionTimeout: 30_000,
+    navigationTimeout: 45_000,
+  },
   webServer: [
     {
       // Seed first: the API starts with an empty admin table, and the capture needs an account.

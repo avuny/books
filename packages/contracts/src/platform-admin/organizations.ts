@@ -138,6 +138,12 @@ export const PlatformOrganizationDetailSchema =
      */
     timeline: z.array(PlatformOrganizationTimelineEntrySchema),
     entitlementsVersion: z.number().int().nullable(),
+    /**
+     * The app type this organisation carries (#1772). Null is "not classified
+     * yet". The type constrains which business application it may be given;
+     * it grants nothing.
+     */
+    appTypeId: z.string().uuid().nullable(),
   })
 export type PlatformOrganizationDetail = z.infer<
   typeof PlatformOrganizationDetailSchema

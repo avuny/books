@@ -2,7 +2,6 @@ import { expect, test } from "../fixtures.ts"
 import type { Page, TestInfo } from "@playwright/test"
 import {
   createApplicant,
-  createApplication,
   createJobOpening,
   createOrganization,
   createPosition,
@@ -65,11 +64,6 @@ test.describe("hr recruitment (real browser, real API, real database)", () => {
       fullName: applicantName,
       email: `e2e-${uniqueId()}@example.com`,
     })
-    const application = await createApplication(request, account, org.id, {
-      applicantId: applicant.id,
-      openingId: opening.id,
-      consentGiven: true,
-    })
 
     // Openings list shows the opening with its position title.
     await page.goto(`/organization/${org.id}/hr/recruitment`)
@@ -78,10 +72,34 @@ test.describe("hr recruitment (real browser, real API, real database)", () => {
     ).toBeVisible()
     await expect(page.getByText(position.titleEn)).toBeVisible()
 
+    // Add the application through the opening's own entry point (#1434):
+    // pick the applicant, capture consent, submit.
+    await page.goto(`/organization/${org.id}/hr/recruitment/${opening.id}`)
+    await page
+      .getByRole("button", { name: t("actions.addApplication") })
+      .click()
+    const addDialog = page.getByRole("dialog")
+    await addDialog
+      .getByRole("combobox", { name: t("fields.applicant.label") })
+      .click()
+    await page.getByRole("option", { name: applicantName }).click()
+    await addDialog
+      .getByRole("checkbox", { name: t("fields.consentGiven.label") })
+      .check()
+    await addDialog
+      .getByRole("button", { name: t("application.create.submitLabel") })
+      .click()
+    await expect(addDialog).toBeHidden()
+
+    const application = (
+      await listApplications(request, account, org.id, opening.id)
+    ).items.find((item) => item.applicantId === applicant.id)
+    expect(application).toBeTruthy()
+    if (!application) throw new Error("application was not created via the UI")
+
     // Pipeline board shows the application in APPLIED. The stage label
     // also renders as a filter tab above the board, so scope the
     // assertion to the application's own row.
-    await page.goto(`/organization/${org.id}/hr/recruitment/${opening.id}`)
     await expect(page.getByText(applicantName)).toBeVisible()
     await expect(
       page

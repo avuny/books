@@ -10,6 +10,7 @@ import type { UnitDto, UnitType } from "../types"
 
 export type UnitColumnsCopy = {
   name: string
+  displayName: (unit: UnitDto) => string
   symbol: string
   type: string
   scope: string
@@ -42,7 +43,9 @@ export function createUnitColumns({
       header: copy.name,
       enableSorting: false,
       cell: ({ row }) => (
-        <div className="font-medium text-foreground">{row.original.name}</div>
+        <div className="font-medium text-foreground">
+          {copy.displayName(row.original)}
+        </div>
       ),
     },
     {
@@ -97,7 +100,7 @@ export function createUnitColumns({
     },
     createActionsColumn<UnitDto>({
       headerLabel: copy.actions,
-      triggerLabel: (unit) => copy.actionsFor(unit.name),
+      triggerLabel: (unit) => copy.actionsFor(copy.displayName(unit)),
       getActions,
     }),
   ]

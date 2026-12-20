@@ -92,6 +92,12 @@ export interface TaxRepository {
 
   listActiveRules(orgId: string, taxDate: string, tx?: Tx): Promise<TaxRule[]>
   listRules(orgId: string, tx?: Tx): Promise<TaxRule[]>
+  /** Classes carried by at least one item or item category (#1816). */
+  listItemClassIdsInUse(orgId: string, tx?: Tx): Promise<string[]>
+  /** Classes carried by at least one party profile (#1816). */
+  listPartyClassIdsInUse(orgId: string, tx?: Tx): Promise<string[]>
+  /** Every rate row for the organization, so coverage can tell which codes have one in effect on a date. */
+  listAllRates(orgId: string, tx?: Tx): Promise<TaxRate[]>
   updateRule(
     orgId: string,
     id: string,

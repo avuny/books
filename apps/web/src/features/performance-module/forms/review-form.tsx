@@ -193,7 +193,7 @@ function SectionFields({
             type="number"
             inputMode="numeric"
             copy={{ label: sectionRatingLabel }}
-            disabled={isPending}
+            disabled={isPending || ratingScale === null}
           />
         </div>
       ))}
@@ -249,13 +249,18 @@ export function UpdateReviewForm({
             isPending={isPending}
           />
         </div>
+        {ratingScale === null ? (
+          <p className="text-sm text-muted-foreground" role="note">
+            {copy.noRatingScale}
+          </p>
+        ) : null}
         <InputField
           control={form.control}
           name="finalRating"
           type="number"
           inputMode="numeric"
           copy={copy.finalRating}
-          disabled={isPending}
+          disabled={isPending || ratingScale === null}
         />
         {copy.statusOptions.length > 0 ? (
           <SelectField
