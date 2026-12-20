@@ -1519,6 +1519,17 @@ async function captureSidebarOrgCombobox(
     await expect(
       page.getByRole("option", { name: /Zamalek Dental Clinic/ }).first()
     ).toBeVisible({ timeout: READY_TIMEOUT_MS })
+    // And it must not contradict itself: the no-results row renders only when the filtered
+    // list is genuinely empty, never above the organisations it claims not to have found.
+    // The option assertion above cannot see that co-render — only this absence can, in the
+    // locale this combo photographs (organization `list.noResults`, en + ar).
+    const noResults =
+      combo.locale === "ar"
+        ? "لم يتم العثور على أي مؤسسة."
+        : "No organization found."
+    await expect(page.getByText(noResults, { exact: true })).toBeHidden({
+      timeout: READY_TIMEOUT_MS,
+    })
     const popup = await listbox.boundingBox()
     const viewport = page.viewportSize()
     expect(popup).not.toBeNull()

@@ -4,6 +4,7 @@ import type { OrganizationDto } from "@avuny/contracts/organization"
 
 import {
   Combobox,
+  ComboboxCollection,
   ComboboxContent,
   ComboboxEmpty,
   ComboboxInput,
@@ -71,6 +72,13 @@ export function OrganizationCombobox({
     // overflowed the sidebar. Call sites that want a fixed width say so on the wrapper.
     <div className={cn("min-w-0", className)}>
       <Combobox
+        // The root filters this collection and `ComboboxEmpty` reads it, so the ids must be
+        // declared here and rendered through `ComboboxCollection` below: items mapped by hand
+        // bypass the filter, the filtered collection stays empty, and the no-results row
+        // renders above the organisations it claims not to have found (#1920 captures). The
+        // create action is not in the collection, so it stays offered while searching and
+        // the empty row means no organisation matched, nothing else.
+        items={organizations.map((org) => org.id)}
         value={selectedOrgId ?? null}
         onValueChange={handleValueChange}
         // The root owns the filter query, so it has to be told the text is the organisation's
@@ -99,26 +107,35 @@ export function OrganizationCombobox({
           align="start"
           className="w-(--anchor-width) max-w-(--available-width)"
         >
-          <ComboboxList>
-            <ComboboxEmpty>{copy.noResults}</ComboboxEmpty>
+          <ComboboxEmpty>{copy.noResults}</ComboboxEmpty>
 
-            {organizations.map((org) => (
-              <ComboboxItem
-                key={org.id}
-                value={org.id}
-                className="flex items-center justify-between gap-2 py-2"
-              >
-                <div className="flex min-w-0 flex-1 items-center gap-2">
-                  <Building2Icon className="size-4 shrink-0 text-muted-foreground" />
-                  <span className="truncate font-medium text-foreground">
-                    {org.name}
-                  </span>
-                </div>
-                <span className="shrink-0 font-mono text-xs text-muted-foreground">
-                  {org.code}
-                </span>
-              </ComboboxItem>
-            ))}
+          <ComboboxList>
+            <ComboboxCollection>
+              {(orgId: string) => {
+                const org = organizations.find((o) => o.id === orgId)
+                if (!org) return null
+                return (
+                  <ComboboxItem
+                    key={org.id}
+                    value={org.id}
+                    className="flex items-center justify-between gap-2 py-2"
+                  >
+                    <div className="flex min-w-0 flex-1 items-center gap-2">
+                      <Building2Icon className="size-4 shrink-0 text-muted-foreground" />
+                      <span className="truncate font-medium text-foreground">
+                        {org.name}
+                      </span>
+                    </div>
+                    {/* The code truncates before the name does: pinned at full width, a long
+                        code leaves the name — the thing a user picks by — one letter wide
+                        at sidebar width (#1920 captures). */}
+                    <span className="max-w-[45%] min-w-0 truncate font-mono text-xs text-muted-foreground">
+                      {org.code}
+                    </span>
+                  </ComboboxItem>
+                )
+              }}
+            </ComboboxCollection>
 
             <ComboboxSeparator />
 
