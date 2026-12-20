@@ -1614,11 +1614,30 @@ async function captureSidebarStates(
       )
     }
     // #1920: neither the collapsed rail nor the mobile drawer head may scroll sideways.
-    const headScrolls = await page
+    // Polled, not one-shot: the rail and the drawer animate their width for 200ms after the
+    // click above, and a single evaluate lands mid-transition. The settled widths are the
+    // assertion; a head that still scrolls once settled fails with its measured widths.
+    await expect
+      .poll(
+        async () =>
+          page
+            .getByTestId("sidebar-identity")
+            .first()
+            .evaluate((el) => el.scrollWidth > el.clientWidth + 1),
+        { timeout: READY_TIMEOUT_MS }
+      )
+      .toBe(false)
+    const head = await page
       .getByTestId("sidebar-identity")
       .first()
-      .evaluate((el) => el.scrollWidth > el.clientWidth + 1)
-    expect(headScrolls).toBe(false)
+      .evaluate((el) => ({
+        scrollWidth: el.scrollWidth,
+        clientWidth: el.clientWidth,
+      }))
+    expect(
+      head.scrollWidth,
+      `sidebar head scrolls sideways: scrollWidth ${head.scrollWidth} > clientWidth ${head.clientWidth}`
+    ).toBeLessThanOrEqual(head.clientWidth + 1)
     await page.waitForTimeout(600)
     const file = `${combo.locale}-${combo.scheme}-${combo.viewport}-${screen}.png`
     await page.screenshot({ path: resolve(OUT, file) })
