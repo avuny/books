@@ -15,6 +15,7 @@ import {
   type CreatePurchaseReturnInput,
   type PurchaseReturnDto,
   type PurchaseReturnLineInput,
+  type PurchaseReturnRefusal,
   type PurchaseReturnListResponse,
   type ReturnableResponse,
   type ReversePurchaseReturnInput,
@@ -27,11 +28,29 @@ import { PURCHASE_RETURN_PERMISSIONS as P } from "./purchase-return.permissions.
 import type { Code, NewReturnLine, PurchaseReturnServiceDeps, ReceiptLineQuantities } from "./purchase-return.types.js"
 
 const message = (code: Err) => purchaseReturnTranslationsEn.errors[code]
-const failWith = (code: Err) => fail({ error: code, msg: message(code) })
+
+/**
+ * The figures a refusal was decided on, as the server counted them (#1652).
+ *
+ * The message the client shows is the translated code message and carries no number, so the number travels
+ * beside it: the screen renders what the server enforced, from the same locked read, instead of asking the
+ * returnable endpoint again a moment later and showing a different figure. The request log keeps the
+ * sentence, because that is what a person reading logs is looking for.
+ */
+const refusalLogLine = (code: Err, r: PurchaseReturnRefusal) =>
+  `${message(code)} [${r.against} line ${r.purchaseReceiptLineId}: requested ${r.requestedBaseQty}; ` +
+  `billed ${r.billedRemainingBaseQty} and unbilled ${r.unbilledRemainingBaseQty} remain]`
+
+const failWith = (code: Err, refusal?: PurchaseReturnRefusal) =>
+  fail({
+    error: code,
+    msg: refusal ? refusalLogLine(code, refusal) : message(code),
+    meta: refusal ? { refusal } : undefined,
+  })
 
 /** Thrown inside a posting transaction to roll everything back and report one code. */
 class PostingAbort extends Error {
-  constructor(readonly code: Err) {
+  constructor(readonly code: Err, readonly refusal?: PurchaseReturnRefusal) {
     super(code)
   }
 }
@@ -250,9 +269,32 @@ export function createPurchaseReturnService(deps: PurchaseReturnServiceDeps) {
             const bucket = l.against === "BILLED" ? buckets.billed : buckets.unbilled
             if (cmpQty(l.baseQuantity, bucket) > 0) {
               const total = addQty(buckets.billed, buckets.unbilled)
-              throw new PostingAbort(
-                cmpQty(bucket, "0") > 0 && cmpQty(l.baseQuantity, total) <= 0 ? Err.PURCHASE_RETURN_LINE_PARTLY_BILLED : Err.PURCHASE_RETURN_EXCEEDS_RETURNABLE
-              )
+              /**
+               * #1652: three different problems used to share two codes, and the one that fired was the
+               * one that named nothing. A line asked to return against BILLED while nothing is billed
+               * *and posted* is not the user's arithmetic: the bill exists but has not been posted, and
+               * the billed bucket counts only posted bills. Say so, and name what is actually available.
+               */
+              const refusal: PurchaseReturnRefusal = {
+                purchaseReceiptLineId: l.purchaseReceiptLineId,
+                against: l.against,
+                requestedBaseQty: l.baseQuantity,
+                billedRemainingBaseQty: buckets.billed,
+                unbilledRemainingBaseQty: buckets.unbilled,
+              }
+              /**
+               * #1652 review: "post the vendor bill first" is only true when nothing is billed at all. A line whose
+               * billed quantity is already used up by returns also leaves the billed bucket at zero, and telling that
+               * person to post a bill that is already posted sends them to look for a bill that exists. That case falls
+               * through to the ordinary refusal, whose figures say what is actually left.
+               */
+              if (l.against === "BILLED" && cmpQty(qty.billed, "0") === 0 && cmpQty(l.baseQuantity, total) <= 0) {
+                throw new PostingAbort(Err.PURCHASE_RETURN_BILLED_NOT_POSTED, refusal)
+              }
+              if (cmpQty(bucket, "0") > 0 && cmpQty(l.baseQuantity, total) <= 0) {
+                throw new PostingAbort(Err.PURCHASE_RETURN_LINE_PARTLY_BILLED, refusal)
+              }
+              throw new PostingAbort(Err.PURCHASE_RETURN_EXCEEDS_RETURNABLE, refusal)
             }
           }
 
@@ -345,7 +387,7 @@ export function createPurchaseReturnService(deps: PurchaseReturnServiceDeps) {
           )
         })
       } catch (err) {
-        if (err instanceof PostingAbort) return failWith(err.code)
+        if (err instanceof PostingAbort) return failWith(err.code, err.refusal)
         throw err
       }
       await audit(orgId, actorId, PURCHASE_RETURN_AUDIT_EVENTS.POSTED, id)
@@ -402,7 +444,7 @@ export function createPurchaseReturnService(deps: PurchaseReturnServiceDeps) {
           )
         })
       } catch (err) {
-        if (err instanceof PostingAbort) return failWith(err.code)
+        if (err instanceof PostingAbort) return failWith(err.code, err.refusal)
         throw err
       }
       await audit(orgId, actorId, PURCHASE_RETURN_AUDIT_EVENTS.REVERSED, id, { reason: input.reason })

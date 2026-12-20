@@ -132,3 +132,19 @@ export const ReturnableLineSchema = z.object({
 export type ReturnableLine = z.infer<typeof ReturnableLineSchema>
 export const ReturnableResponseSchema = z.object({ lines: z.array(ReturnableLineSchema) })
 export type ReturnableResponse = z.infer<typeof ReturnableResponseSchema>
+
+/**
+ * What a refused return line leaves behind (#1652).
+ *
+ * The refusal message is translated and names the problem, not a number. A screen that shows the figure
+ * reads it here instead: the quantities the server counted, in the same locked read the refusal was decided
+ * on, so what the person reads is what was enforced. Additive and optional on the error body.
+ */
+export const PurchaseReturnRefusalSchema = z.object({
+  purchaseReceiptLineId: id,
+  against: PurchaseReturnAgainstSchema,
+  requestedBaseQty: z.string(),
+  billedRemainingBaseQty: z.string(),
+  unbilledRemainingBaseQty: z.string(),
+})
+export type PurchaseReturnRefusal = z.infer<typeof PurchaseReturnRefusalSchema>

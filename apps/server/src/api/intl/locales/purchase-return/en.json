@@ -21,7 +21,8 @@
     "PURCHASE_RETURN_POSTING_FAILED": "Posting the return failed. Nothing was changed. Please try again",
     "PURCHASE_RETURN_HAS_DOWNSTREAM": "A supplier credit note or a vendor bill depends on this return. Reverse that first",
     "PURCHASE_RETURN_STOCK_ALREADY_USED": "The returned stock was used after the return, so it cannot be reversed",
-    "PURCHASE_RETURN_NUMBER_TAKEN": "Could not allocate a return number. Please try again"
+    "PURCHASE_RETURN_NUMBER_TAKEN": "Could not allocate a return number. Please try again",
+    "PURCHASE_RETURN_BILLED_NOT_POSTED": "Nothing billed is posted for this line yet. Post the vendor bill first, then return against the billed quantity"
   },
   "labels": {
     "status": {

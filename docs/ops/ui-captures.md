@@ -201,6 +201,16 @@ pnpm --filter @avuny/platform-web api:generate
 pnpm --filter @avuny/platform-web e2e:journeys
 ```
 
+A job that starts a second app has to generate that app's client too. Every `webServer` entry in a
+Playwright config names the web package it starts, and the job running that config must run the
+package's `api:generate` before its first Playwright run: the back-office job drives the customer
+app for the onboarding journey, and when it generated only the platform client the tenant web could
+not compile (`Failed to resolve import "@/api/index"`), so the journey sat on a blank sign-up
+screen until its budget expired (#1812). `.github/scripts/capture-api-clients.test.mjs` enforces
+this for the capture jobs, so a config that starts a new app fails a unit test naming the missing
+step instead of a fifteen-minute journey timeout. The same applies locally: a journey run with
+`JOURNEY_TENANT=1` needs `pnpm --filter @avuny/books-web api:generate` beside the platform one.
+
 The record lands in `apps/platform-web/journeys/`, which is git-ignored. In CI the workflow sets
 `JOURNEY_OUT_DIR=journeys/after`, so the artifact holds `after/index.md` beside its images.
 
