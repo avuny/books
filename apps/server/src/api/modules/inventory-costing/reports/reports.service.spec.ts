@@ -13,7 +13,7 @@ const groupedOk = (over: Partial<Record<string, string[]>> = {}) =>
     ["I1", "I2", "I3", "I4", "I5", "I6", "I7"].map((id) => [id, { status: "fulfilled", orgIds: over[id] ?? [] }])
   )
 
-function fakeReconciliation(over: Partial<Record<"i1" | "i2" | "i3" | "i4" | "i5" | "i6", typeof clean>> = {}, money = { account: 1500n, pools: 1000n, layers: 500n }, orgs = ["org-1"]) {
+function fakeReconciliation(over: Partial<Record<"i1" | "i2" | "i3" | "i4" | "i5" | "i6", typeof clean>> = {}, money = { account: 1500n, pools: 1000n, layers: 500n, hasLedger: true }, orgs = ["org-1"]) {
   const r = (v: typeof clean | undefined) => async () => v ?? clean
   return {
     i1: r(over.i1),
@@ -47,15 +47,27 @@ const service = (rec: ReconciliationRepository, allowed = true) =>
 
 describe("ledgerInvariant (I7, SPEC 9.2)", () => {
   it("passes when the Inventory account equals pools plus FIFO layers", () => {
-    const r = ledgerInvariant({ account: 1500n, pools: 1000n, layers: 500n })
+    const r = ledgerInvariant({ account: 1500n, pools: 1000n, layers: 500n, hasLedger: true })
     expect(r.result.count).toBe(0)
     expect(r.ledger).toEqual({ inventoryAccountMinor: "1500", poolValueMinor: "1000", layerValueMinor: "500", differenceMinor: "0" })
   })
   it("fails with the signed difference (account minus stock value)", () => {
-    const over = ledgerInvariant({ account: 1600n, pools: 1000n, layers: 500n })
+    const over = ledgerInvariant({ account: 1600n, pools: 1000n, layers: 500n, hasLedger: true })
     expect(over.result.count).toBe(1)
     expect(over.result.offenders[0]!.detail.differenceMinor).toBe("100")
-    expect(ledgerInvariant({ account: 0n, pools: 1000n, layers: 0n }).ledger.differenceMinor).toBe("-1000")
+    expect(ledgerInvariant({ account: 0n, pools: 1000n, layers: 0n, hasLedger: true }).ledger.differenceMinor).toBe("-1000")
+  })
+  it("skips, counted, for an organization that keeps no ledger (#1900), keeping the difference visible", () => {
+    const r = ledgerInvariant({ account: 0n, pools: 0n, layers: 1000n, hasLedger: false })
+    expect(r.result).toEqual({ count: 0, skipped: 1, offenders: [] })
+    expect(r.ledger).toEqual({ inventoryAccountMinor: "0", poolValueMinor: "0", layerValueMinor: "1000", differenceMinor: "-1000" })
+  })
+  it("a no-ledger organization with no stock value passes without a skip", () => {
+    expect(ledgerInvariant({ account: 0n, pools: 0n, layers: 0n, hasLedger: false }).result).toEqual({
+      count: 0,
+      skipped: 0,
+      offenders: [],
+    })
   })
 })
 
@@ -77,7 +89,7 @@ describe("inventory costing reports service", () => {
   })
 
   it("an unbalanced ledger fails I7 only", async () => {
-    const res = await service(fakeReconciliation({}, { account: 1n, pools: 1000n, layers: 0n })).reconciliation("u", "org-1")
+    const res = await service(fakeReconciliation({}, { account: 1n, pools: 1000n, layers: 0n, hasLedger: true })).reconciliation("u", "org-1")
     expect(res.success && res.data.invariants.filter((i) => i.status === "fail").map((i) => i.id)).toEqual(["I7"])
   })
 
@@ -99,7 +111,7 @@ describe("inventory costing reports service", () => {
   })
 
   it("the scheduled check lists failing organizations with their invariant ids", async () => {
-    const rec = fakeReconciliation({}, { account: 1500n, pools: 1000n, layers: 500n }, ["org-1", "org-2"])
+    const rec = fakeReconciliation({}, { account: 1500n, pools: 1000n, layers: 500n, hasLedger: true }, ["org-1", "org-2"])
     const grouped = {
       ...rec,
       failingOrganizationsByInvariant: async () =>
@@ -164,7 +176,7 @@ describe("inventory costing reports service", () => {
   })
 
   it("one failed invariant query is partial: checked and remaining both stated, findings kept (#1640)", async () => {
-    const rec = fakeReconciliation({}, { account: 1500n, pools: 1000n, layers: 500n }, ["org-1", "org-2", "org-3"])
+    const rec = fakeReconciliation({}, { account: 1500n, pools: 1000n, layers: 500n, hasLedger: true }, ["org-1", "org-2", "org-3"])
     const grouped = {
       ...rec,
       failingOrganizationsByInvariant: async () => ({
@@ -186,7 +198,7 @@ describe("inventory costing reports service", () => {
   })
 
   it("every invariant query failing is failed with the reason, not partial (#1640)", async () => {
-    const rec = fakeReconciliation({}, { account: 1500n, pools: 1000n, layers: 500n }, ["org-1", "org-2"])
+    const rec = fakeReconciliation({}, { account: 1500n, pools: 1000n, layers: 500n, hasLedger: true }, ["org-1", "org-2"])
     const grouped = {
       ...rec,
       failingOrganizationsByInvariant: async () =>

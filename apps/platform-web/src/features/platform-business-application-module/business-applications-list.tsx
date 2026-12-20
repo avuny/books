@@ -25,6 +25,7 @@ import {
   usePlatformBaList,
 } from "@/api"
 
+import { useAppTypes } from "../platform-app-type-module"
 import { useCurrentAdmin } from "../platform-auth-module"
 
 import { isValidKey } from "./composition"
@@ -122,6 +123,7 @@ export function BusinessApplicationsList() {
   const { hasPermission } = useCurrentAdmin()
   const canCreate = hasPermission("create:platform-business-application")
   const query = usePlatformBaList()
+  const { appTypes } = useAppTypes()
   const [creating, setCreating] = useState(false)
   const apps = query.data?.data.applications ?? []
 
@@ -158,6 +160,7 @@ export function BusinessApplicationsList() {
               <TableRow>
                 <TableHead>{t("businessApplications.columns.key")}</TableHead>
                 <TableHead>{t("businessApplications.columns.name")}</TableHead>
+                <TableHead>{t("appTypes.application.title")}</TableHead>
                 <TableHead>
                   {t("businessApplications.columns.status")}
                 </TableHead>
@@ -169,6 +172,13 @@ export function BusinessApplicationsList() {
                 <TableRow key={app.id}>
                   <TableCell className="font-mono text-xs">{app.key}</TableCell>
                   <TableCell>{app.label.en}</TableCell>
+                  <TableCell>
+                    {appTypes.find(
+                      (a) =>
+                        a.id ===
+                        (app as { appTypeId?: string | null }).appTypeId
+                    )?.name.en ?? t("appTypes.application.notClassifiedOption")}
+                  </TableCell>
                   <TableCell>
                     <Badge
                       variant={

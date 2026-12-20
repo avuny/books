@@ -8,6 +8,8 @@ export const UPDATABLE: Record<string, readonly string[]> = {
   payment_term: ["name", "method", "days"],
   accounting: ["code", "name", "description", "parentId", "allowPosting"],
   warehouse: ["code", "name", "description", "addressLine", "city", "region", "postalCode", "countryCode"],
+  // The two units of a rule never change (the module refuses it): delete the rule and create another.
+  unit_conversion: ["factor", "isActive"],
 }
 
 const isBlank = (v: unknown) => v === null || (typeof v === "string" && v.trim() === "")

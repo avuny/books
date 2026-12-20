@@ -98,8 +98,10 @@ test.describe("export history entity labels (real browser, real API)", () => {
       localStorage.setItem("i18nextLng", "ar")
     })
     await page.goto(`/organization/${org.id}/data/export/history`)
+    // Exact match: "تحويلات الوحدات" (unit conversions, #571) also contains "الوحدات", so a
+    // substring match finds two options and says nothing about which entity is labelled in Arabic.
     await expect(
-      page.locator("#export-hist-entity option", { hasText: "الوحدات" })
+      page.locator("#export-hist-entity option", { hasText: /^الوحدات$/ })
     ).toHaveCount(1, { timeout: 15_000 })
     await expect(
       page.locator("#export-hist-entity option", { hasText: "Units" })

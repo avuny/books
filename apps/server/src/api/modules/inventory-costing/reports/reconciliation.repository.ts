@@ -232,9 +232,15 @@ export function createReconciliationRepository({ db }: { db: DB }) {
         select ref, detail, count(*) over ()::text as total from bad order by ref limit ${LIMIT}`)
     },
 
-    /** I7 inputs: the Inventory account balance (debit minus credit, posted and reversed entries) and stock value. */
-    async ledgerAndStockValue(orgId: string): Promise<{ account: bigint; pools: bigint; layers: bigint }> {
-      const rows = rowsOf<{ account: string; pools: string; layers: string }>(
+    /**
+     * I7 inputs: the Inventory account balance (debit minus credit, posted and reversed entries), stock
+     * value, and whether the organization keeps a ledger at all (#1900: any journal entry in its
+     * history, whatever its status — an organization that only ever drafted journals still keeps one).
+     */
+    async ledgerAndStockValue(
+      orgId: string
+    ): Promise<{ account: bigint; pools: bigint; layers: bigint; hasLedger: boolean }> {
+      const rows = rowsOf<{ account: string; pools: string; layers: string; has_ledger: boolean }>(
         await db.execute(sql`
           select
             (select coalesce(sum(jl.debit) - sum(jl.credit), 0) from journal_entry_lines jl
@@ -242,10 +248,16 @@ export function createReconciliationRepository({ db }: { db: DB }) {
                join accounts ac on ac.org_id = jl.org_id and ac.id = jl.account_id and ac.system_key = 'INVENTORY_ASSET'
               where jl.org_id = ${orgId})::text as account,
             (select coalesce(sum(total_value), 0) from inventory_cost_pools where org_id = ${orgId})::text as pools,
-            (select coalesce(sum(remaining_value), 0) from inventory_cost_layers where org_id = ${orgId})::text as layers`)
+            (select coalesce(sum(remaining_value), 0) from inventory_cost_layers where org_id = ${orgId})::text as layers,
+            exists (select 1 from journal_entries je where je.org_id = ${orgId}) as has_ledger`)
       )
       const r = rows[0]
-      return { account: BigInt(r?.account ?? "0"), pools: BigInt(r?.pools ?? "0"), layers: BigInt(r?.layers ?? "0") }
+      return {
+        account: BigInt(r?.account ?? "0"),
+        pools: BigInt(r?.pools ?? "0"),
+        layers: BigInt(r?.layers ?? "0"),
+        hasLedger: r?.has_ledger ?? false,
+      }
     },
 
     /**
@@ -395,7 +407,11 @@ export function createReconciliationRepository({ db }: { db: DB }) {
           left join account a on a.org_id = o.org_id
           left join pools p on p.org_id = o.org_id
           left join layers l on l.org_id = o.org_id
-          where coalesce(a.v, 0) <> coalesce(p.v, 0) + coalesce(l.v, 0)`),
+          -- #1900: no journal entries in the organization's history means it keeps no ledger, so I7
+          -- does not apply to it (same scope as the per-organization check). Any journal history at
+          -- all keeps the organization in scope, accounting module on or off.
+          where coalesce(a.v, 0) <> coalesce(p.v, 0) + coalesce(l.v, 0)
+            and exists (select 1 from journal_entries je where je.org_id = o.org_id)`),
       ])
       const settled = (r: PromiseSettledResult<string[]>): GroupedInvariantResult =>
         r.status === "fulfilled"

@@ -63,19 +63,28 @@ const toResult = (id: ReconciliationInvariantId, r: InvariantRows): Reconciliati
 /**
  * I7 as a pure rule (SPEC 9.2): the Inventory account balance equals the pool values plus the FIFO layer remaining values.
  * The difference is account minus stock value.
+ *
+ * Scope (#1900): an organization with no journal entries in its entire history keeps no ledger, so
+ * there is no Inventory account balance to compare stock value against and I7 does not apply. The
+ * check is skipped and counted (`skipped: 1`, the I4 legacy-skip shape), never silently passed, and
+ * the ledger detail still states the account, stock value and signed difference so the unjournalled
+ * stock value stays visible. Scope is read from the data, not the accounting module switch: the
+ * switch gates screens only and manual journals keep posting with it off (#1151), so an organization
+ * that once kept a ledger still fails I7 on a real imbalance after switching accounting off.
  */
-export function ledgerInvariant(input: { account: bigint; pools: bigint; layers: bigint }): {
+export function ledgerInvariant(input: { account: bigint; pools: bigint; layers: bigint; hasLedger: boolean }): {
   result: InvariantRows
   ledger: InventoryReconciliationResponse["ledger"]
 } {
   const stock = input.pools + input.layers
   const diff = input.account - stock
+  const outOfScope = !input.hasLedger && diff !== 0n
   return {
     result: {
-      count: diff === 0n ? 0 : 1,
-      skipped: 0,
+      count: diff === 0n || outOfScope ? 0 : 1,
+      skipped: outOfScope ? 1 : 0,
       offenders:
-        diff === 0n
+        diff === 0n || outOfScope
           ? []
           : [
               {

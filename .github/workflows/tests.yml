@@ -356,7 +356,9 @@ jobs:
       # workflow shapes GitHub accepts; a wrong reading there fails closed on every head (#1759).
       # scripts/check-worker-bindings.test.mjs guards the Worker bindings preflight (#1566): its
       # fail-closed paths must be exercised on every head, not only when someone remembers them.
-      - run: node --test .github/scripts/merge-gate.test.mjs .github/scripts/web-unit-ci.test.mjs .github/scripts/ci-watchdog.test.mjs .github/scripts/playwright-runner.test.mjs .github/scripts/capture-api-clients.test.mjs scripts/gate-required-checks.test.mjs scripts/check-worker-bindings.test.mjs scripts/lint-budgets.test.mjs scripts/deploy-startup-report.test.mjs
+      # scripts/check-migration-ledger.test.mjs guards the deploy ledger membership check
+      # (#1778) against fixture ledgers: extra, missing, swapped and duplicate rows.
+      - run: node --test .github/scripts/merge-gate.test.mjs .github/scripts/web-unit-ci.test.mjs .github/scripts/ci-watchdog.test.mjs .github/scripts/playwright-runner.test.mjs .github/scripts/capture-api-clients.test.mjs scripts/gate-required-checks.test.mjs scripts/check-worker-bindings.test.mjs scripts/lint-budgets.test.mjs scripts/deploy-startup-report.test.mjs scripts/check-migration-ledger.test.mjs
 
   schema-drift:
     name: Migrations match the schema
@@ -656,9 +658,15 @@ jobs:
     if: needs.changes.outputs.e2e == 'true'
     # Pinned (#1260): ubuntu-26.04 archives lack the font packages playwright install-deps needs.
     runs-on: ubuntu-24.04
-    # Back to 30: with the two shards the slowest e2e job measured 15.1 minutes (12.5 of tests), so
-    # the 45-minute stopgap from #641 is no longer needed. Six shards take the worst job to about
-    # 10.4 minutes. #644 tracks the remaining stopgap, the 90-second test timeout from #643.
+    # 30 is an alarm with room behind it, not a budget the normal run spends (#1084). The issue
+    # was filed on the six-shard layout, where a 12-minute setup on a slow runner plus a
+    # 13.7-minute shard plan could reach this cap and read as a failing test. The ten-shard
+    # plan above is the fix the issue preferred (less work per job, not a longer cap): sampled
+    # 2026-12-20, the slowest recent shard job was 14.5 minutes wall clock including setup,
+    # about half this cap, with no cap cancellation in the sample. Raising the cap would only
+    # move the cliff and let a hung shard burn longer; if a shard again lands within a few
+    # minutes of 30, re-balance or widen the shard plan instead. #644 tracks the remaining
+    # stopgap, the 90-second test timeout from #643.
     timeout-minutes: 30
     strategy:
       fail-fast: false
