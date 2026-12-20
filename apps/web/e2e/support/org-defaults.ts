@@ -246,5 +246,6 @@ export async function readNewOrgDefaults(): Promise<{
     defaultPlanCode: string
     trialDays: number
     defaultAppMode: string | null
+    defaultApplicationKey: string | null
   }
 }
