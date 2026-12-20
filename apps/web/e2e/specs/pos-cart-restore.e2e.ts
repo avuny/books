@@ -18,10 +18,12 @@ const t = copy("pos-sale")
  * So the assertion is a real browser reload against the real API and database, with the cart read
  * back off the screen. A unit test with a fake storage cannot fail the way this can.
  *
- * Not covered here, stated rather than implied: the deferred-location-response case needs the
- * exact options URL for the location list, and `src/api` is generated and absent in the sandbox
- * this was written in, so routing it would be a guess. That case is pinned as far as it can be by
- * restoreOutcome's three readiness states in the unit tests; its browser half is owed.
+ * The third test is the pending case: the location-options response is held for two seconds, so
+ * the reload finishes with the list still in flight. That is the state where the old code either
+ * decided on an empty list or never decided at all, and it is why readiness is three states rather
+ * than one. The route pattern is the real endpoint
+ * (`warehouse-location/organizations/{orgId}/location-options`, from location-options.route.ts),
+ * so the hold is on the request the screen actually makes.
  */
 
 async function pickSeedWarehouse(page: Page, seed: { warehouseId: string; locationId: string }) {
@@ -67,6 +69,35 @@ test.describe("quick sale cart survives a reload (#624)", () => {
     await page.reload()
     await expect(cart).toContainText(seed.itemName, { timeout: 30_000 })
     await expect(cart.getByRole("textbox", { name: t("ui.qtyColumn") })).toHaveValue("1")
+  })
+
+  test("a cart is restored even when the location list is slow to arrive", async ({
+    signedInPage: page,
+    account,
+    request,
+  }) => {
+    const org = await createOrganization(request, account)
+    const seed = await seedCatalog(request, account, org.id)
+
+    await page.goto(`/organization/${org.id}/pos-sales/new`)
+    await pickSeedWarehouse(page, seed)
+    const omni = page.getByRole("combobox", { name: t("ui.omniLabel") })
+    await omni.fill(seed.itemName)
+    await page.getByTestId("pos-omni-option").first().click()
+    const cart = page.getByTestId("pos-cart")
+    await expect(cart).toContainText(seed.itemName)
+
+    // Hold the location list for two seconds, then let it through. The reload therefore finishes
+    // with the list in flight: the screen must wait rather than decide, and must still restore once
+    // the answer arrives. A pending list read as empty would drop the cart here.
+    await page.route("**/location-options**", async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 2_000))
+      await route.continue()
+    })
+    await page.reload()
+
+    await expect(page.getByTestId("pos-cart")).toContainText(seed.itemName, { timeout: 30_000 })
+    await expect(page.getByTestId("pos-restore-notice")).toContainText(t("ui.cartRestored"))
   })
 
   test("an emptied cart leaves nothing to restore", async ({ signedInPage: page, account, request }) => {
