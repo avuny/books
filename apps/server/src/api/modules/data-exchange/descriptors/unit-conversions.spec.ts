@@ -12,6 +12,11 @@ describe("unit conversions descriptor", () => {
     expect(d.validate({ toUnitId: to, factor: "1000" }).ok).toBe(false)
     expect(d.validate({ fromUnitId: from, toUnitId: to, factor: "0" }).ok).toBe(false)
   })
+  it("validates a mapped row that still carries the units as symbols", () => {
+    // The importer validates the mapped row before the writer sees it, so the rename has to happen
+    // inside the validator too — this is the shape that arrives from the file.
+    expect(d.validate({ fromUnit: "kg", toUnit: "g", factor: "1000" }).ok).toBe(true)
+  })
   it("renames the resolved reference cells onto the create input", () => {
     const out = d.prepare!({ fromUnit: from, toUnit: to, factor: "1000" })
     expect(out).toEqual({ fromUnitId: from, toUnitId: to, factor: "1000" })

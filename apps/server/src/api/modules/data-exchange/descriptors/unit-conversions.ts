@@ -4,6 +4,20 @@ import type { EntityDescriptor } from "./types.js"
 const s = (v: unknown) => (typeof v === "string" ? v.trim() : "")
 
 /**
+ * The module's create schema takes unit ids; the mapping carries the units as the cells the person
+ * typed (symbol or name) and the reference step resolves them in place. Both the validator and the
+ * writer go through this rename, because the importer validates the mapped row before it writes it.
+ */
+const toCreateInput = (row: Record<string, unknown>): Record<string, unknown> => {
+  const out: Record<string, unknown> = { ...row }
+  if (row.fromUnit !== undefined) out.fromUnitId = row.fromUnit
+  if (row.toUnit !== undefined) out.toUnitId = row.toUnit
+  delete out.fromUnit
+  delete out.toUnit
+  return out
+}
+
+/**
  * Unit conversions (#571, U5): one row reads "1 from-unit = factor to-units", the same shape the
  * module's create schema takes. The two units are carried by symbol or name and resolved through
  * the unit descriptor, exactly as an item import resolves its base unit.
@@ -28,18 +42,9 @@ export const unitConversionsDescriptor: EntityDescriptor = {
     { field: "fromUnit", entity: "unit" },
     { field: "toUnit", entity: "unit" },
   ],
-  // The module's create schema takes unit ids; the resolved reference cells land in `fromUnit` and
-  // `toUnit`, so the two are renamed here rather than asking a customer for uuids.
-  prepare: (row) => {
-    const out: Record<string, unknown> = { ...row }
-    if (row.fromUnit !== undefined) out.fromUnitId = row.fromUnit
-    if (row.toUnit !== undefined) out.toUnitId = row.toUnit
-    delete out.fromUnit
-    delete out.toUnit
-    return out
-  },
+  prepare: toCreateInput,
   validate(row) {
-    const parsed = CreateUnitConversionSchema.safeParse(row)
+    const parsed = CreateUnitConversionSchema.safeParse(toCreateInput(row))
     if (parsed.success) return { ok: true, value: parsed.data }
     return {
       ok: false,
@@ -47,7 +52,7 @@ export const unitConversionsDescriptor: EntityDescriptor = {
     }
   },
   validateUpdate(row) {
-    const parsed = UpdateUnitConversionSchema.safeParse(row)
+    const parsed = UpdateUnitConversionSchema.safeParse(toCreateInput(row))
     if (parsed.success) return { ok: true, value: parsed.data }
     return {
       ok: false,
