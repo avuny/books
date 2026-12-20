@@ -46,6 +46,7 @@
       "net": "Net",
       "tax": "Tax",
       "withheld": "Withheld",
+      "total": "Total",
       "notes": "Notes",
       "generatedAt": "Generated {date}"
     },
