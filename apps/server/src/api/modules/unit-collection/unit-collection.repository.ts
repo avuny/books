@@ -81,7 +81,19 @@ export function createUnitCollectionRepository({ db }: { db: DB }) {
       f: { search?: string; after: { name: string; id: string } | null; limit: number },
       tx?: Tx
     ): Promise<{ id: string; name: string }[]> {
-      const conditions: SQL[] = [eq(unitCollections.orgId, orgId)]
+      const conditions: SQL[] = [
+        eq(unitCollections.orgId, orgId),
+        // #1843: a single-unit item's one-unit collection is not a choice anyone can make - the
+        // create and update services refuse it. Offering it here meant the picker listed exactly
+        // the set the server rejects, so filter it at the source. The services keep their guard
+        // for direct API calls and for a row that becomes hidden between page load and submit.
+        sql`NOT EXISTS (
+          SELECT 1 FROM ${items}
+          WHERE ${items.orgId} = ${unitCollections.orgId}
+            AND ${items.unitCollectionId} = ${unitCollections.id}
+            AND ${items.unitMode} = 'single'
+        )`,
+      ]
       if (f.search) conditions.push(ilike(unitCollections.name, `%${escapeLike(f.search)}%`))
       if (f.after)
         conditions.push(
