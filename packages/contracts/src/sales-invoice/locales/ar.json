@@ -85,7 +85,7 @@
       "documentTitle": "فاتورة مبيعات",
       "seller": "البائع",
       "lineNo": "م",
-      "generatedAt": "أُنشئت في {{date}}"
+      "generatedAt": "أُنشئت في {date}"
     },
     "post": "ترحيل",
     "postTitle": "ترحيل هذه الفاتورة؟",

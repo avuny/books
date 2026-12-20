@@ -33,7 +33,7 @@ import { formatQuantity } from "@/lib/format-quantity"
 
 import { AttachmentsPanel } from "../../attachment-module"
 import { TaxStatusNote, taxFigure } from "@/features/lib/tax-status"
-import { InvoiceDocumentView } from "./invoice-document"
+import { InvoiceDocumentView } from "./invoice-document-view"
 
 type Props = { orgId: string; invoiceId: string; onBack: () => void }
 

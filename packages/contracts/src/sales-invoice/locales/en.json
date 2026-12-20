@@ -85,7 +85,7 @@
       "documentTitle": "Sales invoice",
       "seller": "Seller",
       "lineNo": "No.",
-      "generatedAt": "Generated {{date}}"
+      "generatedAt": "Generated {date}"
     },
     "post": "Post",
     "postTitle": "Post this invoice?",
