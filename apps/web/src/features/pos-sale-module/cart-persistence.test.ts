@@ -162,7 +162,7 @@ describe("restore decision (#624 criterion 4)", () => {
   })
 
   it("restores a cart whose location still exists", () => {
-    expect(restoreOutcome(stored(), ["loc-1"])).toEqual({
+    expect(restoreOutcome(stored(), ["loc-1"], "ready")).toEqual({
       action: "restore",
       cart: [line()],
       warehouseId: "wh-1",
@@ -172,17 +172,34 @@ describe("restore decision (#624 criterion 4)", () => {
   })
 
   it("drops a cart whose location is gone, rather than landing in another one", () => {
-    expect(restoreOutcome(stored(), ["loc-2"])).toEqual({ action: "drop", dropped: 0 })
+    expect(restoreOutcome(stored(), ["loc-2"], "ready")).toEqual({ action: "drop", dropped: 0 })
   })
 
   it("drops a saved cart that had no usable line", () => {
-    expect(restoreOutcome(stored({ cart: [], dropped: 2 }), ["loc-1"])).toEqual({
+    expect(restoreOutcome(stored({ cart: [], dropped: 2 }), ["loc-1"], "ready")).toEqual({
       action: "drop",
       dropped: 2,
     })
   })
 
   it("does nothing when nothing was saved", () => {
-    expect(restoreOutcome(null, ["loc-1"])).toEqual({ action: "none" })
+    expect(restoreOutcome(null, ["loc-1"], "ready")).toEqual({ action: "none" })
+  })
+
+  // The three-state rule, which is the point of the readiness argument: a list that has not
+  // arrived and a list that failed are not a list that is empty. Treating either as empty drops
+  // a good cart, and an empty answer also stops the screen deciding at all, which is how a
+  // parked cart is lost while the screen sits waiting.
+  it("waits while the location list is still loading, touching nothing", () => {
+    expect(restoreOutcome(stored(), [], "pending")).toEqual({ action: "wait" })
+    expect(restoreOutcome(stored(), ["loc-1"], "pending")).toEqual({ action: "wait" })
+  })
+
+  it("waits when the location list failed, instead of reading the failure as empty", () => {
+    expect(restoreOutcome(stored(), [], "failed")).toEqual({ action: "wait" })
+  })
+
+  it("drops only when the list loaded and is genuinely empty", () => {
+    expect(restoreOutcome(stored(), [], "ready")).toEqual({ action: "drop", dropped: 0 })
   })
 })

@@ -5,6 +5,8 @@ import { useMemo } from "react"
 import { useQueryClient } from "@tanstack/react-query"
 import type { PosSaleList, PosSaleReceipt } from "@avuny/contracts"
 
+import type { LocationReadiness } from "./cart-persistence"
+
 import {
   getItem,
   listItemSaleOptions,
@@ -99,7 +101,24 @@ export function usePosLocations(orgId: string, warehouseId?: string) {
       })),
     [locations.data]
   )
-  return { warehouses: warehouseList, activeWarehouse, locations: locationList }
+  /**
+   * Whether the location list can be trusted (#624 criterion 4). Three states, because a pending
+   * list and a failed one are not the same answer as a loaded one that is genuinely empty: the
+   * first two mean "we do not know", and treating either as empty is how a restore drops a good
+   * cart. `ready` with no warehouses at all is the only genuine "nowhere to post this sale".
+   */
+  const readiness: LocationReadiness =
+    warehouses.isError || locations.isError
+      ? "failed"
+      : warehouses.isPending
+        ? "pending"
+        : !activeWarehouse
+          ? "ready"
+          : locations.isPending
+            ? "pending"
+            : "ready"
+
+  return { warehouses: warehouseList, activeWarehouse, locations: locationList, readiness }
 }
 
 /** Unit, selling price and unit label of an item, for adding it to the cart. Price is a major-unit decimal string. */

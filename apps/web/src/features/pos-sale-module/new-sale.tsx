@@ -64,7 +64,7 @@ export function NewSale({ orgId, onOpenHistory }: Props) {
   const { currency } = usePosDefaults(orgId)
   const digits = useMemo(() => currencyDigits(currency ?? "USD"), [currency])
   const [warehouseId, setWarehouseId] = useState("")
-  const { warehouses, activeWarehouse, locations } = usePosLocations(orgId, warehouseId)
+  const { warehouses, activeWarehouse, locations, readiness } = usePosLocations(orgId, warehouseId)
   const [locationId, setLocationId] = useState("")
   const effectiveLocation = locationId && locations.some((l) => l.value === locationId) ? locationId : (locations[0]?.value ?? "")
 
@@ -145,27 +145,42 @@ export function NewSale({ orgId, onOpenHistory }: Props) {
   const restoredRef = useRef(false)
   const savedRef = useRef<StoredCart | null>(null)
   const [checkRestored, setCheckRestored] = useState(false)
+  /**
+   * False until the saved cart has been read and decided on. The write effect is gated on it:
+   * writing before the read resolves means writing the initial empty cart, and `writeCart`
+   * clears the key for an empty cart, which destroys the parked cart the read was about to
+   * restore. That is not a race in theory - on mount the write effect runs with cart = []
+   * before any restore has happened.
+   */
+  const [restoreResolved, setRestoreResolved] = useState(false)
   useEffect(() => {
     if (restoredRef.current || !memberId || !storage) return
     restoredRef.current = true
     // One read of this device's storage on mount; the decision about what to do with it waits
     // for the location list, because a cart is only restored into a location that still exists.
     savedRef.current = readCart(storage, memberId, orgId, digits)
-    if (!savedRef.current) return
+    if (!savedRef.current) {
+      // Nothing parked: the write effect may run from the first render.
+      setRestoreResolved(true)
+      return
+    }
     setCheckRestored(true)
   }, [memberId, storage, orgId, digits])
 
   useEffect(() => {
-    if (!checkRestored || locations.length === 0) return
-    // One decision, made once, when the location list has loaded. Nothing here is derivable
-    // from render state: the read happens before the list exists, and the answer decides
-    // whether the saved cart survives at all.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setCheckRestored(false)
+    if (!checkRestored) return
+    // One decision, made when the location list is trustworthy. Nothing here is derivable from
+    // render state: the read happens before the list exists, and the answer decides whether the
+    // saved cart survives at all. A pending or failed list is not an answer - it waits, touching
+    // neither the cart nor the saved copy, because treating it as empty would drop a good cart.
     const outcome = restoreOutcome(
       savedRef.current,
-      locations.map((l) => l.value)
+      locations.map((l) => l.value),
+      readiness
     )
+    if (outcome.action === "wait") return
+    setCheckRestored(false)
+    setRestoreResolved(true)
     savedRef.current = null
     if (outcome.action === "none") return
     if (outcome.action === "drop") {
@@ -183,13 +198,15 @@ export function NewSale({ orgId, onOpenHistory }: Props) {
         ? t("ui.cartRestoredPartial", { count: outcome.dropped })
         : t("ui.cartRestored")
     )
-  }, [checkRestored, locations, storage, memberId, orgId, t])
+  }, [checkRestored, locations, readiness, storage, memberId, orgId, t])
 
-  // Keep the device copy in step with the cart. An empty cart clears it (writeCart does that).
+  // Keep the device copy in step with the cart, but never before the restore has resolved: an
+  // early write carries the initial empty cart, and writeCart clears the key for an empty cart,
+  // which would delete the parked cart this screen is about to restore.
   useEffect(() => {
-    if (!storage || !memberId) return
+    if (!storage || !memberId || !restoreResolved) return
     writeCart(storage, memberId, orgId, cart, warehouseId, effectiveLocation)
-  }, [storage, memberId, orgId, cart, warehouseId, effectiveLocation])
+  }, [storage, memberId, orgId, cart, warehouseId, effectiveLocation, restoreResolved])
 
   /**
    * Criterion 3: a non-empty cart is never left silently. The shell asks this guard before a

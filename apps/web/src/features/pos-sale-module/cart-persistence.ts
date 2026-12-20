@@ -190,8 +190,20 @@ export function restoredCartFitsContext(
  * component. `none` means there was nothing saved; `drop` means something was saved and cannot
  * be posted in this context, which the caller must say out loud.
  */
+/**
+ * Whether the location list can be trusted yet. Three states, because two of them are not the
+ * same answer: `pending` and `failed` both mean "we do not know", while `ready` means the list
+ * is the organization's real answer, so an empty one is a genuine "nowhere to post this sale".
+ *
+ * Collapsing them is how a restore destroys a good cart: treating a pending list as empty drops
+ * it, and treating a failed list as empty does the same on a bad connection.
+ */
+export type LocationReadiness = "pending" | "failed" | "ready"
+
 export type RestoreOutcome =
   | { action: "none" }
+  /** The list is not trustworthy yet: touch nothing, decide later. */
+  | { action: "wait" }
   | {
       action: "restore"
       cart: CartLine[]
@@ -204,9 +216,11 @@ export type RestoreOutcome =
 
 export function restoreOutcome(
   stored: StoredCart | null,
-  availableLocationIds: readonly string[]
+  availableLocationIds: readonly string[],
+  readiness: LocationReadiness
 ): RestoreOutcome {
   if (!stored) return { action: "none" }
+  if (readiness !== "ready") return { action: "wait" }
   if (stored.cart.length === 0) return { action: "drop", dropped: stored.dropped }
   if (!restoredCartFitsContext(stored, availableLocationIds))
     return { action: "drop", dropped: stored.dropped }
