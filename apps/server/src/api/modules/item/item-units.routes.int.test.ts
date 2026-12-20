@@ -120,7 +120,7 @@ describe("item units lookup (integration)", { timeout: 120_000 }, () => {
     const res = await lookup(item.id)
     expect(res.units.map((u) => [u.unitId, u.factor, u.source, u.sellingPrice])).toEqual([
       [unitA, "1", "base", "0.120000"],
-      [unitB, "24", "collection", "2.88"],
+      [unitB, "24", "collection", "2.880000"],
     ])
   })
 })
