@@ -181,7 +181,8 @@ describe("unit conversions travel by symbol (integration)", () => {
     do {
       step = expectOk(await owner.api.post<AdvanceImportResponse>(`${base}/${job.id}/advance`, { json: {} }), 200)
     } while (step.remaining > 0)
-    expect(step.job.status).toBe("COMPLETED")
+    // Two rows are refused on purpose, so the job finishes with errors rather than clean.
+    expect(step.job.status).toBe("COMPLETED_WITH_ERRORS")
 
     // The good row is written; the two the module refuses are reported, not silently dropped.
     const rejected = expectOk(await owner.api.get<ImportRejectedReport>(`${base}/${job.id}/rejected`), 200)
