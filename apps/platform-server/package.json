@@ -20,6 +20,7 @@
     "openapi:generate": "tsx ./scripts/generate-openapi.ts",
     "seed:platform-roles": "tsx src/cli/seed-platform-roles.ts",
     "bootstrap:admin": "tsx src/cli/bootstrap-admin.ts",
+    "backfill:general-business": "tsx src/cli/backfill-general-business.ts",
     "clean:build": "rm -rf dist tsconfig.build.tsbuildinfo .turbo"
   },
   "dependencies": {
