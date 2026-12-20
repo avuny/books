@@ -29,6 +29,15 @@ pnpm dev                                # runs server and web through turbo
 
 The web app needs `VITE_API_URL` set to the API base URL.
 
+The platform console (`apps/platform-web`, talking to `apps/platform-server`) runs with
+`pnpm dev:platform`, which starts both apps through turbo so workspace dependencies are
+built and the platform OpenAPI spec and generated client (`src/api/`, gitignored) are
+produced before Vite starts. Running `pnpm --filter @avuny/platform-web dev` directly
+also works once workspace dependencies are built: its `dev`/`build`/`typecheck` scripts
+generate the spec and client first, so no manual generation step is needed. (`lint` stays
+plain `eslint` — it ignores the generated client, and the lint-budget check runs it without
+building dependencies.)
+
 `pnpm seed` does **not** load geo reference data, and nothing else does it for you locally. Without
 `seed:geo`, `countries`, `currencies` and `timezones` stay empty, and the create-organisation form
 cannot be submitted: its Country combobox opens with no options and State stays disabled until a
@@ -40,6 +49,7 @@ by default because it is about 150k rows.
 | Command | What it does |
 | --- | --- |
 | `pnpm build` | Build everything |
+| `pnpm dev:platform` | Run the platform API (:8788) and platform console (:5174), generating the API client first |
 | `pnpm lint` / `pnpm typecheck` / `pnpm format` | Lint, type-check, format |
 | `pnpm openapi:generate` then `pnpm api:generate` | Regenerate the OpenAPI spec, then the web API client |
 | `pnpm intl:generate` | Regenerate server locale files |

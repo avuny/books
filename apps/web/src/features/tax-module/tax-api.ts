@@ -4,7 +4,7 @@
  */
 import { useMemo } from "react"
 import { useQueryClient } from "@tanstack/react-query"
-import { hasPermission, type PermissionSnapshot } from "@avuny/contracts"
+import { hasPermission, type PermissionSnapshot, type TaxDirection } from "@avuny/contracts"
 
 import {
   getGetTaxCodeQueryKey,
@@ -32,6 +32,7 @@ import {
   useGetMyPermissions,
   useGetTaxCode,
   useGetTaxPolicy,
+  useGetTaxRuleCoverage,
   useListTaxClasses,
   useListTaxCodes,
   useListTaxGroups,
@@ -196,6 +197,16 @@ export function useTaxClassMutations(orgId: string) {
 export function useTaxRules(orgId: string) {
   const query = useListTaxRules(orgId)
   return { rules: query.data?.data.items ?? NO_RULES, query }
+}
+
+/**
+ * Whether the configuration can resolve anything for a direction (#1816). Server-computed, because the answer
+ * depends on rows this screen does not load: every item's class, every party's class, and which codes have a
+ * rate in effect.
+ */
+export function useTaxRuleCoverage(orgId: string, direction: TaxDirection) {
+  const query = useGetTaxRuleCoverage(orgId, { direction })
+  return { coverage: query.data?.data ?? null, query }
 }
 
 export function useTaxRuleMutations(orgId: string) {
