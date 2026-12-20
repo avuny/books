@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest"
 import {
   APP_MODULE_CATALOG,
   APP_WIDGET_CATALOG,
+  deriveAppModuleCatalog,
 } from "../app-catalog/catalog.js"
+import { APP_MODES } from "../modes/registry.js"
 import type {
   AppModuleCatalogEntry,
   AppWidgetCatalogEntry,
@@ -255,5 +257,79 @@ describe("specialized layouts at publish (#624 criterion 1)", () => {
     // Stored drafts and hand-built compositions predate the layout input; the
     // column is NOT NULL with a standard default, so absent means standard.
     expect(validateBaVersionComposition(valid())).toEqual([])
+  })
+})
+
+describe("the pos layout through the real derivation (#624 criterion 1)", () => {
+  // The shipped catalog cannot reach the `layouts: ["pos"]` branch:
+  // deriveAppModuleCatalog admits only `status === "ga"` modes and POS is
+  // `beta`. Passing sources and details is the function's own seam for exactly
+  // this, so the branch runs through the real code over the real POS
+  // destinations rather than over a hand-built entry that only a test can
+  // produce. No shipped catalog data changes.
+  const posMode = APP_MODES.find((m) => m.id === "pos")!
+  const posSources = posMode.destinations.map((dest) => ({
+    layout: posMode.layout,
+    dest,
+  }))
+  const posDetails = Object.fromEntries(
+    posMode.destinations.map((dest) => [
+      dest.id,
+      {
+        key: dest.id,
+        description: { en: dest.label.en, ar: dest.label.ar },
+      },
+    ])
+  )
+  const derived = deriveAppModuleCatalog(posSources, posDetails)
+  const posEntry = derived.entries[0]!
+
+  it("derives the pos destinations with a pos layout", () => {
+    expect(derived.entries.length).toBe(posMode.destinations.length)
+    for (const entry of derived.entries) expect(entry.layouts).toEqual(["pos"])
+  })
+
+  it("refuses the derived entry in a standard mode", () => {
+    const c: BaVersionComposition = {
+      moduleKeys: [posEntry.key],
+      modes: [{ key: "main", isDefault: true, retired: false }],
+      sections: [{ modeKey: "main", key: "core" }],
+      moduleAssignments: [
+        { modeKey: "main", sectionKey: "core", moduleKey: posEntry.key },
+      ],
+      widgetAssignments: [],
+    }
+    expect(
+      validateBaVersionComposition(c, derived.entries, []).map((p) => p.problem)
+    ).toContain(
+      "the catalog entry supports the pos layout but the mode's layout is standard"
+    )
+  })
+
+  it("publishes the derived entry in a pos mode", () => {
+    const standardEntry = APP_MODULE_CATALOG[0]!
+    const c: BaVersionComposition = {
+      moduleKeys: [standardEntry.key, posEntry.key],
+      modes: [
+        { key: "main", isDefault: true, retired: false, layout: "standard" },
+        { key: "register", isDefault: false, retired: false, layout: "pos" },
+      ],
+      sections: [
+        { modeKey: "main", key: "core" },
+        { modeKey: "register", key: "till" },
+      ],
+      moduleAssignments: [
+        { modeKey: "main", sectionKey: "core", moduleKey: standardEntry.key },
+        { modeKey: "register", sectionKey: "till", moduleKey: posEntry.key },
+      ],
+      widgetAssignments: [],
+    }
+    expect(
+      validateBaVersionComposition(
+        c,
+        [...APP_MODULE_CATALOG, ...derived.entries],
+        []
+      )
+    ).toEqual([])
   })
 })
