@@ -1,6 +1,7 @@
 import { useState } from "react"
-import { ArrowLeft } from "lucide-react"
+import { ArrowLeft, Printer } from "lucide-react"
 import { useTranslation } from "react-i18next"
+import { useGetOrganization } from "@/api"
 import { parseApiError } from "@workspace/ui/lib/api-error"
 import { Button } from "@workspace/ui/components/button"
 import { Textarea } from "@workspace/ui/components/textarea"
@@ -32,6 +33,7 @@ import { formatQuantity } from "@/lib/format-quantity"
 
 import { AttachmentsPanel } from "../../attachment-module"
 import { TaxStatusNote, taxFigure } from "@/features/lib/tax-status"
+import { InvoiceDocumentView } from "./invoice-document"
 
 type Props = { orgId: string; invoiceId: string; onBack: () => void }
 
@@ -55,7 +57,8 @@ export function SalesInvoiceDetails({ orgId, invoiceId, onBack }: Props) {
   const deleteMutation = useDeleteInvoiceMutation(orgId)
   const paymentAbilities = useCustomerPaymentAbilities(orgId)
   const noteAbilities = useSalesCreditNoteAbilities(orgId)
-  const [dialog, setDialog] = useState<"edit" | "post" | "reverse" | "delete" | "pay" | "credit" | null>(null)
+  const org = useGetOrganization(orgId)
+  const [dialog, setDialog] = useState<"edit" | "post" | "reverse" | "delete" | "pay" | "credit" | "print" | null>(null)
   const [reason, setReason] = useState("")
   const [error, setError] = useState<string | null>(null)
 
@@ -110,6 +113,12 @@ export function SalesInvoiceDetails({ orgId, invoiceId, onBack }: Props) {
           ) : null}
         </div>
         <div className="flex gap-2">
+          {/* #1617: the document is printable at any status, because a draft invoice is still a document
+              someone has to check before it is posted. */}
+          <Button variant="outline" onClick={() => setDialog("print")}>
+            <Printer className="size-4" />
+            {t("ui.print.action")}
+          </Button>
           {invoice.status === "DRAFT" && abilities.canUpdateInvoice ? (
             <Button variant="outline" onClick={() => setDialog("edit")}>{t("ui.edit.open")}</Button>
           ) : null}
@@ -211,6 +220,23 @@ export function SalesInvoiceDetails({ orgId, invoiceId, onBack }: Props) {
       </section>
 
       <AttachmentsPanel orgId={orgId} targetType="sales_invoice" targetId={invoice.id} />
+
+      <Dialog open={dialog === "print"} onOpenChange={(o) => !o && setDialog(null)}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
+          <DialogHeader>
+            <DialogTitle>{t("ui.print.title")}</DialogTitle>
+            <DialogDescription>{t("ui.print.description")}</DialogDescription>
+          </DialogHeader>
+          <InvoiceDocumentView invoice={invoice} organizationName={org.data?.data?.name} />
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDialog(null)}>{t("ui.cancel")}</Button>
+            <Button onClick={() => window.print()}>
+              <Printer className="size-4" />
+              {t("ui.print.action")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {dialog === "edit" ? <EditInvoiceDialog orgId={orgId} invoice={invoice} onClose={() => setDialog(null)} /> : null}
       {dialog === "credit" ? <InvoiceCreditNoteDialog orgId={orgId} invoice={invoice} onClose={() => setDialog(null)} /> : null}
