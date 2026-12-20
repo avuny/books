@@ -72,13 +72,23 @@ export type RouteModeState =
  *   boundary, except a global `/`, which matches only exactly `/`) are shell
  *   routes; anything else is in no mode at all (`none`). Neither keeps the
  *   remembered mode selected (#1866).
+ * - One exception (#624 shell slice 1): entering a pos-layout mode through
+ *   its workspace URL (`/workspace?mode=<id>`, the switcher's own entry
+ *   route) is entering the register, not a shell landing, so the frame and
+ *   its exit switcher must name it. Only an explicit URL request the server
+ *   actually honoured counts — `explicitModeId` is the `?mode=` request
+ *   alone, never a saved preference or the server default, and the selected
+ *   mode must be that mode with layout exactly `pos`. A remembered or
+ *   fallback selection on `/workspace`, and an explicit standard mode, stay
+ *   shell (#1866).
  *
  * Undefined when there is no response, no available mode, or the path is not
  * org-relative: the shell then keeps the server selection, as before.
  */
 export function routeModeState(
   data: ModeWorkspaceResponse | undefined,
-  orgRelativePath: string
+  orgRelativePath: string,
+  explicitModeId?: string
 ): RouteModeState | undefined {
   if (!data || data.availableModes.length === 0) return undefined
   const path = normalizeRoutePath(orgRelativePath)
@@ -86,6 +96,16 @@ export function routeModeState(
 
   const modeId = modeIdOwningRoute(data, path)
   if (modeId) return { kind: "mode", modeId }
+
+  if (
+    path === "/workspace" &&
+    explicitModeId &&
+    !data.fallbackApplied &&
+    data.selectedModeId === explicitModeId &&
+    data.availableModes.find((mode) => mode.modeId === explicitModeId)
+      ?.layout === "pos"
+  )
+    return { kind: "mode", modeId: explicitModeId }
 
   if (path === "/" || path === "/workspace") return { kind: "shell" }
   const isGlobal = data.globals.some((destination) => {

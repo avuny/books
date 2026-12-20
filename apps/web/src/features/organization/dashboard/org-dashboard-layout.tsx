@@ -80,7 +80,16 @@ export function OrgDashboardLayout({
   })
   const data = workspace.isError ? undefined : workspace.data
   const relPath = orgRelativePath(location.pathname, orgId) ?? ""
-  const frame = modeFrameState(data, routeModeState(data, relPath))
+  const frame = modeFrameState(
+    data,
+    routeModeState(
+      data,
+      relPath,
+      // Only an explicit ?mode= entry counts (#624): a saved or server-default
+      // POS selection on a shell route stays standard (#1866).
+      mode.requested.source === "url" ? mode.requested.mode : undefined
+    )
+  )
 
   if (frame.frame === "pos") {
     const items = frame.sections.flatMap((section) =>
