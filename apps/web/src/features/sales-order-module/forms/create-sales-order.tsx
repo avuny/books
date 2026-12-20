@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { Controller, useForm, useWatch } from "react-hook-form"
 import { useTranslation } from "react-i18next"
 import { parseApiError } from "@workspace/ui/lib/api-error"
@@ -164,20 +164,25 @@ export function CreateSalesOrder({ orgId, order, onCreated, onCancel }: Props) {
   // When the unit of a line changes, the price follows the new unit (#1612): the unit's own
   // selling price, else base selling price x factor - unless the user typed their own price.
   // Without this, 1 box of 12 kept the piece price and confirmation reserved 12 pieces at it.
+  // Watched as a value, not through `form.watch(callback)`: that subscription API is what
+  // `react-hooks/incompatible-library` flags in this repo, and watching the lines value plus a
+  // previous-unit ref gives the same "only on a real unit change" behaviour (#1612).
+  const watchedLines = useWatch({ control: form.control, name: "lines" })
+  const lastUnitByLine = useRef<Record<number, string | undefined>>({})
   useEffect(() => {
-    const sub = form.watch((values, { name }) => {
-      const m = /^lines\.(\d+)\.unitId$/.exec(name ?? "")
-      if (!m) return
-      const line = values.lines?.[Number(m[1])]
-      if (!line?.itemId || !line.unitId) return
+    watchedLines?.forEach((line, index) => {
+      const unitId = line?.unitId
+      const previous = lastUnitByLine.current[index]
+      lastUnitByLine.current[index] = unitId
+      if (!unitId || previous === undefined || previous === unitId) return
+      if (!line?.itemId) return
       const prices = priceMap[line.itemId]
-      const next = pickUnitSellingPrice(prices, line.unitId)
+      const next = pickUnitSellingPrice(prices, unitId)
       if (next && isAutoSellingPrice(prices, line.unitPrice)) {
-        form.setValue(`lines.${Number(m[1])}.unitPrice`, next)
+        form.setValue(`lines.${index}.unitPrice`, next)
       }
     })
-    return () => sub.unsubscribe()
-  }, [form, priceMap])
+  }, [watchedLines, form, priceMap])
 
   // Fields that default from the server/org (today, first warehouse) are applied at submit if left blank.
   const submit = (confirm: boolean) =>
