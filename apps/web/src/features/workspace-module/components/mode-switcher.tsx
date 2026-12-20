@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from "@tanstack/react-router"
 import { useTranslation } from "react-i18next"
 
 import {
-  modeIdForRoute,
+  routeModeState,
   modeSwitcherState,
   orgRelativePath,
   runLeaveGuards,
@@ -47,10 +47,12 @@ export function ModeSwitcher({
   })
   useClearStaleSavedMode(mode, workspace.isError ? undefined : workspace.data)
   const data = workspace.isError ? undefined : workspace.data
-  // Deep link into another mode's route: show the route-owning mode (#1809).
+  // Deep link into another mode's route: show the route-owning mode (#1809). A shell
+  // destination or a route in no mode reads as outside app modes (#1866), never the
+  // last mode; choosing a mode still switches to its workspace as before.
   const state = modeSwitcherState(
     data,
-    modeIdForRoute(data, orgRelativePath(location.pathname, orgId) ?? "")
+    routeModeState(data, orgRelativePath(location.pathname, orgId) ?? "")
   )
 
   if (!state.visible) return null
@@ -84,9 +86,11 @@ export function ModeSwitcher({
       quiet={quiet}
       copy={{
         label: t("switcherLabel"),
-        ariaLabel: t("switcherAria").replace("{mode}", state.selectedLabel),
+        ariaLabel: state.outsideMode
+          ? t("outsideModeAria")
+          : t("switcherAria").replace("{mode}", state.selectedLabel ?? ""),
       }}
-      selectedLabel={state.selectedLabel}
+      selectedLabel={state.selectedLabel ?? t("outsideMode")}
       options={state.options.map((option) => ({
         ...option,
         href: `/organization/${orgId}/workspace?mode=${encodeURIComponent(option.modeId)}`,
