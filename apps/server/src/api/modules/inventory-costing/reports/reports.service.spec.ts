@@ -8,6 +8,11 @@ import type { ReportsRepository } from "./reports.repository.js"
 
 const clean = { count: 0, skipped: 0, offenders: [] as { ref: string; detail: Record<string, string | null> }[] }
 
+const groupedOk = (over: Partial<Record<string, string[]>> = {}) =>
+  Object.fromEntries(
+    ["I1", "I2", "I3", "I4", "I5", "I6", "I7"].map((id) => [id, { status: "fulfilled", orgIds: over[id] ?? [] }])
+  )
+
 function fakeReconciliation(over: Partial<Record<"i1" | "i2" | "i3" | "i4" | "i5" | "i6", typeof clean>> = {}, money = { account: 1500n, pools: 1000n, layers: 500n }, orgs = ["org-1"]) {
   const r = (v: typeof clean | undefined) => async () => v ?? clean
   return {
@@ -19,7 +24,7 @@ function fakeReconciliation(over: Partial<Record<"i1" | "i2" | "i3" | "i4" | "i5
     i6: r(over.i6),
     ledgerAndStockValue: async () => money,
     organizationsWithCostRecords: async () => orgs,
-    failingOrganizationsByInvariant: async () => ({ I1: [], I2: [], I3: [], I4: [], I5: [], I6: [], I7: [] }),
+    failingOrganizationsByInvariant: async () => groupedOk(),
   } as unknown as ReconciliationRepository
 }
 
@@ -97,24 +102,20 @@ describe("inventory costing reports service", () => {
     const rec = fakeReconciliation({}, { account: 1500n, pools: 1000n, layers: 500n }, ["org-1", "org-2"])
     const grouped = {
       ...rec,
-      failingOrganizationsByInvariant: async () => ({
-        I1: [],
-        I2: ["org-2"],
-        I3: ["org-2", "org-without-cost-records"],
-        I4: [],
-        I5: [],
-        I6: [],
-        I7: ["org-1"],
-      }),
+      failingOrganizationsByInvariant: async () =>
+        groupedOk({ I2: ["org-2"], I3: ["org-2", "org-without-cost-records"], I7: ["org-1"] }),
     } as unknown as ReconciliationRepository
     const out = await service(grouped).checkAllOrganizations()
     // Organizations without cost records are not checked, however the grouped queries flag them.
     expect(out).toEqual({
+      state: "all-checked",
       checked: 2,
+      remaining: 0,
       failing: [
         { orgId: "org-1", invariants: ["I7"] },
         { orgId: "org-2", invariants: ["I2", "I3"] },
       ],
+      failedInvariants: [],
     })
   })
 
@@ -144,16 +145,79 @@ describe("inventory costing reports service", () => {
       },
       failingOrganizationsByInvariant: async () => {
         groupedCalls += 1
-        return { I1: [], I2: [], I3: ["org-199"], I4: [], I5: [], I6: [], I7: [] }
+        return groupedOk({ I3: ["org-199"] })
       },
     } as unknown as ReconciliationRepository
     const out = await service(rec).checkAllOrganizations()
-    expect(out).toEqual({ checked: 200, failing: [{ orgId: "org-199", invariants: ["I3"] }] })
+    expect(out).toEqual({
+      state: "all-checked",
+      checked: 200,
+      remaining: 0,
+      failing: [{ orgId: "org-199", invariants: ["I3"] }],
+      failedInvariants: [],
+    })
     // One organization-list query plus one grouped call (seven invariant queries inside it): eight
     // subrequests total at 200 organizations, the same as at two. No per-organization fan-out.
     expect(orgListCalls).toBe(1)
     expect(groupedCalls).toBe(1)
     expect(perOrgCalls).toBe(0)
+  })
+
+  it("one failed invariant query is partial: checked and remaining both stated, findings kept (#1640)", async () => {
+    const rec = fakeReconciliation({}, { account: 1500n, pools: 1000n, layers: 500n }, ["org-1", "org-2", "org-3"])
+    const grouped = {
+      ...rec,
+      failingOrganizationsByInvariant: async () => ({
+        ...groupedOk({ I2: ["org-2"] }),
+        I5: { status: "rejected", reason: "Too many subrequests by single Worker invocation." },
+      }),
+    } as unknown as ReconciliationRepository
+    const out = await service(grouped).checkAllOrganizations()
+    // No organization is fully checked while I5 did not run, so remaining is the whole eligible set;
+    // the I2 finding from an invariant that did run is still reported.
+    expect(out).toEqual({
+      state: "partial",
+      checked: 0,
+      remaining: 3,
+      failing: [{ orgId: "org-2", invariants: ["I2"] }],
+      failedInvariants: [{ id: "I5", reason: "Too many subrequests by single Worker invocation." }],
+      reason: "I5: Too many subrequests by single Worker invocation.",
+    })
+  })
+
+  it("every invariant query failing is failed with the reason, not partial (#1640)", async () => {
+    const rec = fakeReconciliation({}, { account: 1500n, pools: 1000n, layers: 500n }, ["org-1", "org-2"])
+    const grouped = {
+      ...rec,
+      failingOrganizationsByInvariant: async () =>
+        Object.fromEntries(
+          ["I1", "I2", "I3", "I4", "I5", "I6", "I7"].map((id) => [id, { status: "rejected", reason: "database unavailable" }])
+        ),
+    } as unknown as ReconciliationRepository
+    const out = await service(grouped).checkAllOrganizations()
+    expect(out.state).toBe("failed")
+    expect(out.checked).toBe(0)
+    expect(out.remaining).toBe(2)
+    expect(out.failedInvariants).toHaveLength(7)
+    expect(out.reason).toContain("I1: database unavailable")
+  })
+
+  it("failing to enumerate eligible organizations is failed with remaining unknown (#1640)", async () => {
+    const rec = {
+      ...fakeReconciliation(),
+      organizationsWithCostRecords: async () => {
+        throw new Error("Too many subrequests by single Worker invocation.")
+      },
+    } as unknown as ReconciliationRepository
+    const out = await service(rec).checkAllOrganizations()
+    expect(out).toEqual({
+      state: "failed",
+      checked: 0,
+      remaining: null,
+      failing: [],
+      failedInvariants: [],
+      reason: "Too many subrequests by single Worker invocation.",
+    })
   })
 })
 
