@@ -1,6 +1,6 @@
 // UI + validation only. No i18n, API, auth or navigation knowledge.
 import type { ModeWorkspaceResponse } from "../types"
-import { POS_MODE_ID } from "./mode-preference"
+import { activeMode } from "./mode-route"
 
 export type ModeSwitcherOption = {
   modeId: string
@@ -32,18 +32,11 @@ export function modeSwitcherState(
 ): ModeSwitcherState {
   if (!data || data.availableModes.length === 0) return { visible: false }
 
-  // The server's selection wins, including an explicit POS selection. Only when the selected
-  // id is not offered at all does the client pick — and then never POS while another mode
-  // exists (#622 slice 4, mirroring the server resolver): a malformed response must not
-  // invent a register landing the server did not make. POS-only still shows, selected.
-  // A deep link into another mode's route shows that mode (#1809): the route-owning
-  // mode derived from this same response wins over the remembered selection, so the
-  // control never names a mode that does not contain the page on screen.
-  const selected =
-    data.availableModes.find((mode) => mode.modeId === routeModeId) ??
-    data.availableModes.find((mode) => mode.modeId === data.selectedModeId) ??
-    data.availableModes.find((mode) => mode.modeId !== POS_MODE_ID) ??
-    data.availableModes[0]
+  // One shared pick with the sidebar and the layout frame (`activeMode`):
+  // route-owning mode (#1809), then the server selection, then the never-POS
+  // client pick, so the control never names a mode the shell is not showing.
+  const selected = activeMode(data, routeModeId)
+  if (!selected) return { visible: false }
 
   return {
     visible: true,

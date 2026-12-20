@@ -1,5 +1,7 @@
 export * from "./mode-switcher"
 export * from "./mode-switcher-view"
 export * from "./mode-workspace-page"
+export * from "./pos-frame-view"
 export * from "./use-leave-guard"
+export * from "./use-online-status"
 export * from "./use-requested-mode"

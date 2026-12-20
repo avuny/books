@@ -1,6 +1,6 @@
 // UI + validation only. No i18n, API, auth or navigation knowledge.
 import type { ModeWorkspaceResponse } from "../types"
-import { POS_MODE_ID } from "./mode-preference"
+import { activeMode } from "./mode-route"
 
 export type ModeSidebarItem = {
   key: string
@@ -41,17 +41,11 @@ export function modeSidebarState(
 ): ModeSidebarState {
   if (!data || data.availableModes.length === 0) return { source: "legacy" }
 
-  // Server selection wins, explicit POS included. The client-side pick for a selected id
-  // that is not offered never lands in POS while another mode exists (#622 slice 4,
-  // mirroring the server resolver); POS-only still renders its sections.
-  // Same route-ownership override as the switcher (#1809): a deep link into another
-  // mode's page shows that mode's sections, so the page is findable in the sidebar
-  // being shown. One derivation, so control and sidebar cannot disagree.
-  const selected =
-    data.availableModes.find((mode) => mode.modeId === routeModeId) ??
-    data.availableModes.find((mode) => mode.modeId === data.selectedModeId) ??
-    data.availableModes.find((mode) => mode.modeId !== POS_MODE_ID) ??
-    data.availableModes[0]
+  // One shared pick with the switcher and the layout frame (`activeMode`):
+  // route-owning mode (#1809), then the server selection, then the never-POS
+  // client pick, so the page is findable in the sidebar being shown.
+  const selected = activeMode(data, routeModeId)
+  if (!selected) return { source: "legacy" }
 
   return {
     source: "mode",

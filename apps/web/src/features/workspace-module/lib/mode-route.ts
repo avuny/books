@@ -1,5 +1,32 @@
 // UI + validation only. No i18n, API, auth or navigation knowledge.
-import type { ModeWorkspaceResponse } from "../types"
+import type { ModeWorkspaceResponse, WorkspaceMode } from "../types"
+import { POS_MODE_ID } from "./mode-preference"
+
+/**
+ * The mode the shell is showing, from the server's workspace response alone.
+ *
+ * One derivation for the switcher, the sidebar and the layout frame (#624
+ * shell slice 1), so the three can never name different modes. Precedence:
+ * the route-owning mode (`modeIdForRoute`, #1809) wins, so a deep link into
+ * another mode's page shows that mode; then the server's selection, explicit
+ * POS included. Only when the selected id is not offered at all does the
+ * client pick — and then never POS while another mode exists (#622 slice 4,
+ * mirroring the server resolver): a malformed response must not invent a
+ * register landing the server did not make. POS-only still shows, selected.
+ * No response, or a response with no available mode, has no active mode.
+ */
+export function activeMode(
+  data: ModeWorkspaceResponse | undefined,
+  routeModeId?: string
+): WorkspaceMode | undefined {
+  if (!data || data.availableModes.length === 0) return undefined
+  return (
+    data.availableModes.find((mode) => mode.modeId === routeModeId) ??
+    data.availableModes.find((mode) => mode.modeId === data.selectedModeId) ??
+    data.availableModes.find((mode) => mode.modeId !== POS_MODE_ID) ??
+    data.availableModes[0]
+  )
+}
 
 /**
  * Which mode owns the current route (#1809).
