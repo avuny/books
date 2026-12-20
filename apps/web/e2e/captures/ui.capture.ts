@@ -1622,14 +1622,15 @@ async function captureModeSwitcher(
  * The stale state mutates the value of the entry the app wrote, the way a retired mode
  * presents. Both frames assert the shell state the workspace route actually renders
  * since #1866 — the sidebar's shell destinations and a switcher reading outside app
- * modes, not a mode's sections — together with the workspace page's own mode link
- * marked current, which is what proves which mode the preference restored (the same
- * proof mode-preference.e2e.ts asserts; a mode's section heading is not rendered on
- * this shell route); the fallback frame also asserts the notice copy. A run that
- * restored the default or swallowed the notice fails here instead of saving a
- * plausible picture of the wrong state. The picture stays on the canonical workspace URL: navigating to a mode-owned
- * route to find mode sections would photograph a different state from the one this
- * capture exists to prove.
+ * modes, not a mode's sections; the fallback frame also asserts the notice copy.
+ * Which mode the preference restored is proved after each shot, not on the shell
+ * route (no mode link or section is current there, and the switcher's options are
+ * all inactive outside a mode): the capture navigates to `/items`, a destination
+ * both fixture modes own, where the server-selected mode wins the shared route
+ * (#1809) and the switcher names it. A run that restored the default or swallowed
+ * the notice fails here instead of saving a plausible picture of the wrong state.
+ * The pictures stay on the canonical workspace URL; the mode-owned route is visited
+ * only to assert, never photographed.
  */
 async function captureModePreference(
   browser: import("@playwright/test").Browser,
@@ -1653,17 +1654,8 @@ async function captureModePreference(
     const outsideMode = copyFor("outsideMode")
     const shellSection = copyFor("shellSection")
     const expectWorkspaceShell = async (
-      page: import("@playwright/test").Page,
-      modeLabel: string
+      page: import("@playwright/test").Page
     ) => {
-      // The workspace page marks the server-selected mode's link current: that, not the
-      // switcher (which reads outside app modes on this shell route), is the rendered
-      // proof of which mode the preference restored.
-      await expect(
-        page.getByRole("link", { name: modeLabel, exact: true })
-      ).toHaveAttribute("aria-current", "page", {
-        timeout: READY_TIMEOUT_MS,
-      })
       // The sidebar shows the shell destinations under their own section heading, and
       // the switcher names no mode: /workspace belongs to no app mode (#1866). The
       // heading is attached rather than visible because the sidebar also renders a
@@ -1675,6 +1667,26 @@ async function captureModePreference(
         outsideMode,
         { timeout: READY_TIMEOUT_MS }
       )
+    }
+    // Proof of which mode was restored, on a route a mode owns: `/items` is a
+    // destination of both fixture modes, so the server-selected mode stays selected
+    // on the shared route and the switcher names it there. On /workspace itself no
+    // mode is current (#1866), so asserting a mode link there can never pass.
+    const expectRestoredMode = async (
+      page: import("@playwright/test").Page,
+      viewportName: string,
+      modeLabel: string
+    ) => {
+      await page.goto(`${WEB_URL}/organization/${organization.id}/items`, {
+        waitUntil: "load",
+      })
+      await openMobileDrawer(page, viewportName)
+      const trigger = page.getByTestId("mode-switcher").first()
+      await expect(trigger).toContainText(modeLabel, {
+        timeout: READY_TIMEOUT_MS,
+      })
+      await expect(trigger).not.toContainText(outsideMode)
+      await expect(page.getByText("Something went wrong!")).toHaveCount(0)
     }
     for (const scheme of SCHEMES) {
       for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
@@ -1724,13 +1736,15 @@ async function captureModePreference(
         // Choosing a mode navigates, and on a phone the navigation closes the drawer with it: the
         // switcher is inside the drawer now, so every read after a navigation opens it again (#1804).
         await openMobileDrawer(page, viewportName)
-        await expectWorkspaceShell(page, secondLabel)
+        await expectWorkspaceShell(page)
         await page.goto(workspace, { waitUntil: "load" })
         await openMobileDrawer(page, viewportName)
-        await expectWorkspaceShell(page, secondLabel)
+        await expectWorkspaceShell(page)
         await expect(page.getByText(fallbackNotice)).toHaveCount(0)
         await expect(page.getByText("Something went wrong!")).toHaveCount(0)
         await shoot(EXTRA_CAPTURES.workspaceSavedModeRestored.screen)
+        await expectRestoredMode(page, viewportName, secondLabel)
+        await page.goto(workspace, { waitUntil: "load" })
 
         // The saved mode stops existing: the configured default shows with the fallback
         // notice, and the preference is cleared rather than overwritten with the fallback.
@@ -1742,12 +1756,13 @@ async function captureModePreference(
         })
         await page.goto(workspace, { waitUntil: "load" })
         await openMobileDrawer(page, viewportName)
-        await expectWorkspaceShell(page, defaultLabel)
+        await expectWorkspaceShell(page)
         await expect(page.getByText(fallbackNotice)).toBeVisible({
           timeout: READY_TIMEOUT_MS,
         })
         await expect(page.getByText("Something went wrong!")).toHaveCount(0)
         await shoot(EXTRA_CAPTURES.workspaceStaleModeFallback.screen)
+        await expectRestoredMode(page, viewportName, defaultLabel)
         await expect
           .poll(
             () =>
