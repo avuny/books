@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest"
 
 import type { ModeWorkspaceResponse } from "../types"
-import { modeIdForRoute, orgRelativePath, routeModeState } from "./mode-route"
+import {
+  defaultLandingMode,
+  modeIdForRoute,
+  orgRelativePath,
+  routeModeState,
+} from "./mode-route"
 import { modeSidebarState } from "./mode-sidebar-state"
 import { modeSwitcherState } from "./mode-switcher-state"
 
@@ -218,9 +223,40 @@ describe("routeModeState (#1866)", () => {
     })
   })
 
-  it("keeps the workspace shell for an explicit standard mode", () => {
+  it("names an explicit standard mode the server honoured (#1917)", () => {
     const data = withPos({ selectedModeId: "inventory" })
     expect(routeModeState(data, "/workspace", "inventory")).toEqual({
+      kind: "mode",
+      modeId: "inventory",
+    })
+    // The sidebar then shows that mode's sections (catalog included) and the
+    // switcher names it, instead of the shell globals / outside-mode state.
+    const sidebar = modeSidebarState(
+      data,
+      routeModeState(data, "/workspace", "inventory")
+    )
+    expect(sidebar.source).toBe("mode")
+    if (sidebar.source === "mode") {
+      expect(sidebar.selectedModeId).toBe("inventory")
+      expect(
+        sidebar.sections.flatMap((section) =>
+          section.items.map((item) => item.route)
+        )
+      ).toContain("/items")
+    }
+    const switcher = modeSwitcherState(
+      data,
+      routeModeState(data, "/workspace", "inventory")
+    )
+    expect(switcher.visible && switcher.outsideMode).toBe(false)
+    expect(switcher.visible && switcher.selectedModeId).toBe("inventory")
+  })
+
+  it("keeps bare shell routes shell even when a mode is selected (#1866)", () => {
+    const data = withPos({ selectedModeId: "inventory" })
+    expect(routeModeState(data, "/workspace")).toEqual({ kind: "shell" })
+    expect(routeModeState(data, "/")).toEqual({ kind: "shell" })
+    expect(routeModeState(data, "/settings", "inventory")).toEqual({
       kind: "shell",
     })
   })
@@ -248,7 +284,7 @@ describe("routeModeState (#1866)", () => {
     expect(routeModeState(withPos(), "/", "pos")).toEqual({ kind: "shell" })
   })
 
-  it("keys explicit entry on layout, not the pos mode id", () => {
+  it("names an explicit pos-layout mode by entry, whatever its id", () => {
     const data = response({
       selectedModeId: "till",
       availableModes: [
@@ -276,6 +312,35 @@ describe("routeModeState (#1866)", () => {
     ).toBeUndefined()
     expect(routeModeState(response(), "customers")).toBeUndefined()
     expect(routeModeState(response(), "")).toBeUndefined()
+  })
+})
+
+describe("defaultLandingMode (#1917)", () => {
+  it("routes the creation landing into the server-selected default mode", () => {
+    expect(defaultLandingMode(response(), true, undefined)).toBe("inventory")
+  })
+
+  it("answers only for the landing arrival naming no mode", () => {
+    expect(defaultLandingMode(response(), false, undefined)).toBeUndefined()
+    expect(defaultLandingMode(response(), true, "sales")).toBeUndefined()
+    expect(defaultLandingMode(undefined, true, undefined)).toBeUndefined()
+  })
+
+  it("invents no mode when the server selected none available", () => {
+    expect(
+      defaultLandingMode(
+        response({ availableModes: [], selectedModeId: "" }),
+        true,
+        undefined
+      )
+    ).toBeUndefined()
+    expect(
+      defaultLandingMode(
+        response({ selectedModeId: "retired" }),
+        true,
+        undefined
+      )
+    ).toBeUndefined()
   })
 })
 

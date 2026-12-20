@@ -72,15 +72,16 @@ export type RouteModeState =
  *   boundary, except a global `/`, which matches only exactly `/`) are shell
  *   routes; anything else is in no mode at all (`none`). Neither keeps the
  *   remembered mode selected (#1866).
- * - One exception (#624 shell slice 1): entering a pos-layout mode through
- *   its workspace URL (`/workspace?mode=<id>`, the switcher's own entry
- *   route) is entering the register, not a shell landing, so the frame and
- *   its exit switcher must name it. Only an explicit URL request the server
- *   actually honoured counts — `explicitModeId` is the `?mode=` request
- *   alone, never a saved preference or the server default, and the selected
- *   mode must be that mode with layout exactly `pos`. A remembered or
- *   fallback selection on `/workspace`, and an explicit standard mode, stay
- *   shell (#1866).
+ * - One exception (#624 shell slice 1, extended by #1917): entering a mode
+ *   through its workspace URL (`/workspace?mode=<id>`, the switcher's own
+ *   entry route and the post-creation landing) is entering that mode, not a
+ *   shell landing, so the sidebar, switcher and frame must name it — the
+ *   register frame for a pos-layout mode, the mode's sections otherwise.
+ *   Only an explicit URL request the server actually honoured counts —
+ *   `explicitModeId` is the `?mode=` request alone, never a saved
+ *   preference or the server default, and the selected mode must be that
+ *   mode. A remembered or fallback selection on bare `/workspace`, the
+ *   organization root and global destinations stay shell (#1866).
  *
  * Undefined when there is no response, no available mode, or the path is not
  * org-relative: the shell then keeps the server selection, as before.
@@ -102,8 +103,7 @@ export function routeModeState(
     explicitModeId &&
     !data.fallbackApplied &&
     data.selectedModeId === explicitModeId &&
-    data.availableModes.find((mode) => mode.modeId === explicitModeId)
-      ?.layout === "pos"
+    data.availableModes.some((mode) => mode.modeId === explicitModeId)
   )
     return { kind: "mode", modeId: explicitModeId }
 
@@ -159,6 +159,28 @@ function modeIdOwningRoute(
   if (best.some((match) => match.modeId === data.selectedModeId))
     return data.selectedModeId
   return best[0]?.modeId
+}
+
+/**
+ * The mode a post-creation landing enters (#1917, ruling option (a)): the
+ * landing arrives at `/workspace?landing=default` naming no mode, the server
+ * answers with its selected default, and the landing then routes into that
+ * mode explicitly (`?mode=<selected>`) so the shell names it and its
+ * sections — catalog included — are present with no by-hand switch. Bare
+ * shell routes keep #1866 semantics; this helper only answers for the
+ * landing arrival. Undefined when not landing, when a mode was already
+ * requested, or when the server selected no available mode (the workspace
+ * empty state then stands, no mode invented client-side).
+ */
+export function defaultLandingMode(
+  data: ModeWorkspaceResponse | undefined,
+  landing: boolean,
+  requestedMode: string | undefined
+): string | undefined {
+  if (!landing || requestedMode || !data) return undefined
+  return data.availableModes.some((mode) => mode.modeId === data.selectedModeId)
+    ? data.selectedModeId
+    : undefined
 }
 
 /** The org-relative path for a shell pathname, or undefined outside the org shell. */
