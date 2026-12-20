@@ -28,6 +28,7 @@ import { seedDraftLeaveAndExpense } from "../support/hr-submit.ts"
 import { seedPerformanceDialogs } from "../support/performance.ts"
 import { seedRoleForDialog } from "../support/role.ts"
 import { seedAbandonedPosSale, seedCompletedPosSale } from "../support/pos.ts"
+import { seedPostedReceipt, type PostedReceiptSeed } from "../support/purchase.ts"
 import { call } from "../support/sales.ts"
 import { seedConfirmedOrder, seedDraftInvoice } from "../support/sales.ts"
 import {
@@ -1085,6 +1086,81 @@ async function capturePosReceipt(
         })
         console.log(
           `captured ${locale} ${scheme} ${viewportName} pos-receipt (${size} bytes)`
+        )
+        await context.close()
+      }
+    }
+  }
+}
+
+/**
+ * The standalone vendor bill dialog (#1652). No route reaches it: it is a dialog behind the New bill
+ * action on the list, and its line table stays empty until a posted receipt exists for the chosen
+ * supplier. That is why the screen landed with a stated reason instead of a frame (7879987998) and
+ * why `support/purchase.ts` exists: without a purchasing seeder there was nothing to photograph.
+ *
+ * The capture drives the three pickers the way a person would - supplier, then their order, then the
+ * posted receipt - and then asserts the receipt's line is in the table, so a frame that rendered empty
+ * fails here instead of looking complete in the artifact.
+ */
+async function captureVendorBillCreateDialog(
+  browser: import("@playwright/test").Browser,
+  base: Base,
+  seed: PostedReceiptSeed
+) {
+  const { account, organization } = base
+  for (const locale of LOCALES) {
+    const copyFor = copyLocale("vendor-bill", locale)
+    for (const scheme of SCHEMES) {
+      for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
+        const context = await browser.newContext({
+          viewport,
+          colorScheme: scheme,
+          reducedMotion: "reduce",
+          locale: browserContextLocale(locale),
+        })
+        await context.addInitScript(
+          ({ token, lng }) => {
+            localStorage.setItem("accessToken", token)
+            localStorage.setItem("i18nextLng", lng)
+          },
+          { token: account.accessToken, lng: locale }
+        )
+        const page = await context.newPage()
+        await page.goto(
+          `${WEB_URL}/organization/${organization.id}/vendor-bills`,
+          { waitUntil: "load" }
+        )
+        await page
+          .getByRole("button", { name: copyFor("ui.create.new") })
+          .first()
+          .click()
+        const dialog = page.getByRole("dialog")
+        await expect(dialog).toBeVisible({ timeout: READY_TIMEOUT_MS })
+        // Select by id, not by visible label: the three pickers cascade (order is disabled until a
+        // supplier is chosen, receipt until an order), so each option only appears once the one
+        // before it has settled. `selectOption` waits for the option itself.
+        await dialog.locator("#bill-supplier").selectOption(seed.partyId)
+        await dialog.locator("#bill-order").selectOption(seed.orderId)
+        await dialog.locator("#bill-receipt").selectOption(seed.receiptId)
+        // The receipt's own line: an empty table would otherwise be a picture of a form.
+        await expect(
+          dialog.getByText(seed.itemName, { exact: false }).first()
+        ).toBeVisible({ timeout: READY_TIMEOUT_MS })
+        await page.waitForTimeout(400)
+        const file = `${locale}-${scheme}-${viewportName}-${EXTRA_CAPTURES.vendorBillCreateDialog.screen}.png`
+        await page.screenshot({ path: resolve(OUT, file) })
+        const { size } = await stat(resolve(OUT, file))
+        shots.push({
+          file,
+          screen: EXTRA_CAPTURES.vendorBillCreateDialog.screen,
+          locale,
+          scheme,
+          viewport: viewportName,
+          bytes: size,
+        })
+        console.log(
+          `captured ${locale} ${scheme} ${viewportName} vendor-bill-create-dialog (${size} bytes)`
         )
         await context.close()
       }
@@ -2730,6 +2806,22 @@ test("capture the tenant app: POS receipt", async () => {
   )
   const browser = await chromium.launch()
   await capturePosReceipt(browser, base, sale)
+  await browser.close()
+  await base.api.dispose()
+})
+
+test("capture the tenant app: vendor bill create dialog", async () => {
+  test.setTimeout(GROUP_TIMEOUT_MS)
+  await mkdir(OUT, { recursive: true })
+  const base = await arrangeBase()
+  // A vendor, a confirmed order and a posted receipt: the dialog's line table needs the receipt, not a bill.
+  const seed = await seedPostedReceipt(
+    base.api,
+    base.account,
+    base.organization.id
+  )
+  const browser = await chromium.launch()
+  await captureVendorBillCreateDialog(browser, base, seed)
   await browser.close()
   await base.api.dispose()
 })
