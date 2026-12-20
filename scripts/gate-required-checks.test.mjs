@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 
-import { requiredChecks } from './gate-required-checks.mjs'
+import { manifestSource, requiredChecks } from './gate-required-checks.mjs'
 
 /**
  * The generator's reading of workflow structure, exercised against the shapes GitHub actually accepts.
@@ -176,5 +176,75 @@ test('two jobs producing the same check name is an error', () => {
         '    steps: []',
       ]),
     /two jobs produce the check name/,
+  )
+})
+
+/**
+ * The release deadlock (#1781), pinned. The base manifest names two shards, the candidate renamed
+ * them to three; judged against the base, the candidate is required to produce names it never will.
+ * A release-shaped head descending from the base is judged against its own manifest, and everything
+ * else - a feature branch, a release-shaped head that does not descend - stays on the base's.
+ */
+const shardWorkflow = (total) => [
+  '  e2e:',
+  `    name: Web e2e tests (\${{ matrix.shard }}/${total})`,
+  '    runs-on: ubuntu-latest',
+  '    strategy:',
+  '      matrix:',
+  `        shard: [${Array.from({ length: total }, (_, i) => i + 1).join(', ')}]`,
+  '    steps: []',
+]
+
+function manifestFile(total) {
+  const dir = mkdtempSync(join(tmpdir(), 'gate-manifest-'))
+  const path = join(dir, 'tests.yml')
+  writeFileSync(path, workflow(shardWorkflow(total)), 'utf8')
+  return path
+}
+
+test('a release head that renames a check is judged against the candidate manifest', () => {
+  const base = manifestFile(2)
+  const candidate = manifestFile(3)
+  const decision = manifestSource({
+    baseRef: 'main',
+    headRef: 'release/v0.11.0',
+    headDescendsFromBase: true,
+  })
+  assert.equal(decision.source, 'candidate')
+  const judged = requiredChecks([decision.source === 'candidate' ? candidate : base])
+  assert.deepEqual(
+    judged.required.map((r) => r.name),
+    ['Web e2e tests (1/3)', 'Web e2e tests (2/3)', 'Web e2e tests (3/3)'],
+  )
+})
+
+test('a feature branch is still judged against the base manifest', () => {
+  for (const shape of [
+    { baseRef: 'dev', headRef: 'bot-013/1781-release-gate-manifest', headDescendsFromBase: true },
+    { baseRef: 'main', headRef: 'bot-013/fix', headDescendsFromBase: true },
+    { baseRef: 'dev', headRef: 'release/v0.11.0', headDescendsFromBase: true },
+  ]) {
+    assert.equal(manifestSource(shape).source, 'base', JSON.stringify(shape))
+  }
+})
+
+test('a release-shaped head that does not descend from the base gets no exception', () => {
+  const decision = manifestSource({
+    baseRef: 'main',
+    headRef: 'release/v0.11.0',
+    headDescendsFromBase: false,
+  })
+  assert.equal(decision.source, 'base')
+  assert.match(decision.reason, /does not descend/)
+})
+
+test('an empty release suffix is not a release branch', () => {
+  assert.equal(
+    manifestSource({ baseRef: 'main', headRef: 'release/', headDescendsFromBase: true }).source,
+    'base',
+  )
+  assert.equal(
+    manifestSource({ baseRef: 'main', headRef: 'release', headDescendsFromBase: true }).source,
+    'base',
   )
 })

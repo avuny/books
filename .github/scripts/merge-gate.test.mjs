@@ -868,8 +868,40 @@ test("the policy ref is the pull request's base branch, never the default branch
     /ref: \$\{\{ github\.event\.pull_request\.base\.ref \|\| github\.ref_name \}\}/,
     "the default branch must not stand in for the pull request's base branch",
   )
-  // The resolver takes the base from the payload where the event carries one...
-  assert.match(yaml, /BASE: \$\{\{ github\.event\.pull_request\.base\.ref \}\}/)
-  // ...and asks the API where it does not, which is the comment and review paths.
-  assert.match(yaml, /gh api "repos\/\$\{\{ github\.repository \}\}\/pulls\/\$\{PR\}" --jq \.base\.ref/)
+  // The resolver asks the API on every event (#1781 needs the head as well as the base, and a
+  // comment or review payload carries neither), so no event shape can guess a ref.
+  assert.match(yaml, /gh api \\\n\s+"repos\/\$\{\{ github\.repository \}\}\/pulls\/\$\{PR\}"/)
+  assert.match(yaml, /\[.base\.ref, .base\.sha, .head\.ref, .head\.sha\]/)
+})
+
+// The release exception (#1781) is wiring as much as rule: the decision runs from the base
+// checkout, only the candidate's workflow files are fetched, and the generator reads them through
+// `--root`. A step that quietly read the base workflows for a release head would restore the
+// deadlock while every unit test of the decision stayed green.
+test("a release candidate manifest is fetched sparse and read through --root", () => {
+  const yaml = fs.readFileSync(WORKFLOW, "utf8")
+  assert.match(yaml, /gate-required-checks\.mjs --manifest-source/)
+  assert.match(yaml, /if: steps\.manifest\.outputs\.source == 'candidate'/)
+  assert.match(yaml, /sparse-checkout: \.github\/workflows/)
+  assert.match(yaml, /gate-required-checks\.mjs --root \.gate-head/)
+  // The descendant check is what keeps the exception honest, and it fails closed to the base
+  // manifest when the compare cannot be read.
+  assert.match(yaml, /compare\/\$\{base_sha\}\.\.\.\$\{head_sha\}/)
+  assert.match(yaml, /ahead\|identical\) descendant=true/)
+})
+
+test("the gate row names the manifest that decided", async () => {
+  process.env.MANIFEST_SOURCE = "candidate"
+  process.env.MANIFEST_REASON =
+    "release pull request (release/v0.11.0 into main) whose head descends from the base"
+  try {
+    const out = await run(pull({ base: { ref: "main" } }), { comments: [record()] })
+    assert.equal(out.conclusion, "success")
+    assert.match(out.text, /evaluated against the candidate's manifest \(\d+ checks\)/)
+  } finally {
+    delete process.env.MANIFEST_SOURCE
+    delete process.env.MANIFEST_REASON
+  }
+  const base = await run(pull(), { comments: [record()] })
+  assert.match(base.text, /evaluated against the base manifest \(\d+ checks\)/)
 })

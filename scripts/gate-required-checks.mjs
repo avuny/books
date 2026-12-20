@@ -21,8 +21,15 @@
 // YAML dependency cannot be installed in the gate job, which runs `actions/checkout` and nothing
 // else. Anything this cannot read it throws on rather than guessing: a job whose name uses a
 // matrix key with no inline list, for instance, fails loudly instead of producing a wrong name.
+//
+// Which copy of the workflows is read is `manifestSource` below (#1781). The gate runs this script
+// from the base branch either way - the policy code never comes from the head - but for a release
+// pull request the workflow files it reads may come from the candidate, because the candidate is
+// what is about to become the base and a release that renames a check otherwise deadlocks against
+// names it can never produce.
 
 import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 
 const WORKFLOWS = ['.github/workflows/tests.yml', '.github/workflows/deploy.yml']
 const EXPECTED_PATH = 'scripts/gate-required-checks.expected.json'
@@ -226,8 +233,61 @@ export function requiredChecks(paths = WORKFLOWS) {
   return { required: required.sort((a, b) => a.name.localeCompare(b.name)), excluded }
 }
 
+/**
+ * Which manifest a pull request is judged against (#1781).
+ *
+ * The rule stays the base branch's manifest (#1681): a branch must not certify itself. The one
+ * exception is a release pull request, recognised by shape alone - base `main`, head a `release/*`
+ * branch - whose head descends from the base, so nothing is certified that the base did not already
+ * contain. That class is judged against the candidate's workflows, because the candidate is about to
+ * become the base: judged against the base it deadlocks the moment the release renames a check or
+ * changes a shard count, requiring names the candidate can never produce. A release-shaped head
+ * that does not descend from the base gets no exception, and neither does anything else, whatever
+ * its branch is called.
+ */
+export function manifestSource({ baseRef, headRef, headDescendsFromBase }) {
+  const releaseShape = baseRef === 'main' && /^release\/.+/.test(headRef || '')
+  if (releaseShape && headDescendsFromBase) {
+    return {
+      source: 'candidate',
+      reason: `release pull request (${headRef} into main) whose head descends from the base`,
+    }
+  }
+  if (releaseShape) {
+    return {
+      source: 'base',
+      reason: `release-shaped head ${headRef} does not descend from main, so no exception applies`,
+    }
+  }
+  return { source: 'base', reason: `not a release pull request (${headRef} into ${baseRef})` }
+}
+
+function argValue(argv, flag) {
+  const at = argv.indexOf(flag)
+  if (at === -1) return null
+  const value = argv[at + 1]
+  if (!value || value.startsWith('--')) throw new Error(`${flag} needs a value`)
+  return value
+}
+
 if (process.argv[1] && process.argv[1].endsWith('gate-required-checks.mjs')) {
-  const { required, excluded } = requiredChecks()
+  const argv = process.argv.slice(2)
+  if (argv.includes('--manifest-source')) {
+    // Printed as `key=value` lines so the gate workflow can append them to $GITHUB_OUTPUT.
+    const { source, reason } = manifestSource({
+      baseRef: argValue(argv, '--base-ref'),
+      headRef: argValue(argv, '--head-ref'),
+      headDescendsFromBase: argValue(argv, '--descendant') === 'true',
+    })
+    console.log(`source=${source}`)
+    console.log(`reason=${reason}`)
+  } else {
+  // `--root` reads the workflows under another checkout (the release candidate's, #1781). The
+  // generator itself always runs from the base branch; only the workflow files move.
+  const root = argValue(argv, '--root')
+  const { required, excluded } = requiredChecks(
+    root ? WORKFLOWS.map((path) => join(root, path)) : WORKFLOWS,
+  )
   const exclusionLines = excluded.map(
     (e) => `  not required on a pull request: ${e.name} (${e.workflow}: ${e.condition})`,
   )
@@ -260,5 +320,6 @@ if (process.argv[1] && process.argv[1].endsWith('gate-required-checks.mjs')) {
     process.stdout.write(`${JSON.stringify(body, null, 2)}\n`)
   } else {
     process.stdout.write(`${JSON.stringify({ required, excluded })}\n`)
+  }
   }
 }

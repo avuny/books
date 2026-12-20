@@ -38,8 +38,13 @@ name: Merge gate
 # them out of `tests.yml` and `deploy.yml`, so renaming a job cannot quietly drop it from what the
 # gate demands. That script, the snapshot it is compared against and the `--check` step that keeps
 # them honest ship in #1357 and are consumed here from the base branch; this file adds no guard of
-# its own. The shared owner account is not bound to any agent, so it cannot satisfy the gate: an
-# owner decision arrives through the bot he tells, and the bot records it.
+# its own. The one exception to reading the base branch's workflows is a release pull request
+# (`release/*` into `main`) whose head descends from the base: it is judged against the
+# candidate's manifest, because the candidate is about to become the base and against the base it
+# deadlocks on any check the release renamed (#1781). The policy code still comes from the base;
+# only the workflow files move, and the gate row names which manifest decided. The shared owner
+# account is not bound to any agent, so it cannot satisfy the gate: an owner decision arrives
+# through the bot he tells, and the bot records it.
 #
 # This file is on `main` now, so the `issue_comment` trigger below fires - measured 2026-12-15,
 # it was 323 of the newest 500 workflow runs, most of them fleet status comments that cannot
@@ -127,34 +132,83 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ inputs.pr || github.event.pull_request.number || github.event.issue.number }}
-          BASE: ${{ github.event.pull_request.base.ref }}
         run: |
-          ref="$BASE"
-          if [ -z "$ref" ]; then
-            ref=$(gh api "repos/${{ github.repository }}/pulls/${PR}" --jq .base.ref)
-          fi
-          if [ -z "$ref" ] || [ "$ref" = "null" ]; then
-            echo "::error::Could not resolve the base branch of pull request ${PR}, so there is no policy to evaluate against."
+          # One read for every event shape: a comment, review or dispatch payload carries neither
+          # the base nor the head, and `github.ref_name` there is the default branch (#1574).
+          read -r base_ref base_sha head_ref head_sha <<< "$(gh api \
+            "repos/${{ github.repository }}/pulls/${PR}" \
+            --jq '[.base.ref, .base.sha, .head.ref, .head.sha] | @tsv')"
+          if [ -z "$base_ref" ] || [ "$base_ref" = "null" ] || [ -z "$head_sha" ]; then
+            echo "::error::Could not resolve the base and head of pull request ${PR}, so there is no policy to evaluate against."
             exit 1
           fi
-          echo "policy ref: $ref"
-          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+          # The release exception (#1781) needs the head to descend from the base, so nothing is
+          # certified that the base did not already contain. Only a release-shaped pull request
+          # pays for the compare, and a compare that cannot be read answers no - the base
+          # manifest, which deadlocks rather than bypasses.
+          descendant=false
+          if [ "$base_ref" = "main" ]; then
+            case "$head_ref" in
+              release/?*)
+                status=$(gh api "repos/${{ github.repository }}/compare/${base_sha}...${head_sha}" \
+                  --jq .status 2>/dev/null || echo unknown)
+                case "$status" in ahead|identical) descendant=true ;; esac
+                ;;
+            esac
+          fi
+          echo "policy ref: $base_ref, head: $head_ref, descendant: $descendant"
+          {
+            echo "ref=$base_ref"
+            echo "head_ref=$head_ref"
+            echo "head_sha=$head_sha"
+            echo "descendant=$descendant"
+          } >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
         with:
           ref: ${{ steps.policy.outputs.ref }}
+      # Which manifest decides (#1781): the base branch's, except a release pull request whose
+      # head descends from the base, which is judged against the candidate's workflows - the
+      # candidate is about to become the base, and against the base it deadlocks on any check it
+      # renamed. The decision rule runs from the base checkout above, and so does the generator
+      # below; only the workflow files it reads come from the candidate, never policy code.
+      - id: manifest
+        env:
+          BASE_REF: ${{ steps.policy.outputs.ref }}
+          HEAD_REF: ${{ steps.policy.outputs.head_ref }}
+          DESCENDANT: ${{ steps.policy.outputs.descendant }}
+        run: |
+          node ./scripts/gate-required-checks.mjs --manifest-source \
+            --base-ref "$BASE_REF" --head-ref "$HEAD_REF" --descendant "$DESCENDANT" \
+            >> "$GITHUB_OUTPUT"
+      - if: steps.manifest.outputs.source == 'candidate'
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.policy.outputs.head_sha }}
+          path: .gate-head
+          sparse-checkout: .github/workflows
       # The list is passed through the environment rather than a file. The gate's own test harness
       # runs this script through `new AsyncFunction`, where `require` does not exist, and a rule that
       # can only run inside actions/github-script cannot be exercised by the test that proves it.
       - id: required
+        env:
+          MANIFEST_SOURCE: ${{ steps.manifest.outputs.source }}
         run: |
           # Hard failure, no fallback: the policy is on the base branch before this workflow starts
           # consuming it (#1357), so a missing script means someone deleted, renamed or moved it. A
           # gate that reports "not evaluated" in that case reads as present while enforcing nothing.
-          echo "list=$(node ./scripts/gate-required-checks.mjs)" >> "$GITHUB_OUTPUT"
+          # The candidate's workflows get the same treatment: unreadable means the step fails,
+          # never a quiet fall back to a manifest the release cannot satisfy.
+          if [ "$MANIFEST_SOURCE" = "candidate" ]; then
+            echo "list=$(node ./scripts/gate-required-checks.mjs --root .gate-head)" >> "$GITHUB_OUTPUT"
+          else
+            echo "list=$(node ./scripts/gate-required-checks.mjs)" >> "$GITHUB_OUTPUT"
+          fi
       - name: Evaluate the head and publish the gate check
         uses: actions/github-script@v7
         env:
           REQUIRED_CHECKS: ${{ steps.required.outputs.list }}
+          MANIFEST_SOURCE: ${{ steps.manifest.outputs.source }}
+          MANIFEST_REASON: ${{ steps.manifest.outputs.reason }}
         with:
           script: |
             const { owner, repo } = context.repo
@@ -311,6 +365,14 @@ jobs:
               return
             }
             const { required } = JSON.parse(rawRequired)
+            // The policy in force is named in the row (#1781), so a reader never has to work out
+            // which copy of the workflows decided - the base branch's, or, for a release head
+            // descending from it, the candidate's.
+            notes.push(
+              process.env.MANIFEST_SOURCE === 'candidate'
+                ? `evaluated against the candidate's manifest (${required.length} checks): ${process.env.MANIFEST_REASON}`
+                : `evaluated against the base manifest (${required.length} checks): ${process.env.MANIFEST_REASON || 'base branch policy'}`
+            )
             // Newest run per name: a re-run adds a check run rather than replacing the old one, and
             // the newest completed run is the one that describes the head.
             //
