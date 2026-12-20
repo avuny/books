@@ -78,6 +78,15 @@
     "payment": "Payment",
     "notes": "Notes",
     "back": "Back",
+    "print": {
+      "action": "Print",
+      "title": "Print invoice",
+      "description": "The preview is the document. Printing sends only this page to the printer.",
+      "documentTitle": "Sales invoice",
+      "seller": "Seller",
+      "lineNo": "No.",
+      "generatedAt": "Generated {date}"
+    },
     "post": "Post",
     "postTitle": "Post this invoice?",
     "postDescription": "This books receivable, revenue and output VAT. You can reverse it later if nothing is paid.",
