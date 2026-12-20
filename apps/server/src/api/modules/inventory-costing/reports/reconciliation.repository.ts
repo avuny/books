@@ -432,7 +432,9 @@ export function createReconciliationRepository({ db }: { db: DB }) {
     async skippedOrganizations(): Promise<{ orgId: string; invariant: "I7"; reason: string }[]> {
       const rows = rowsOf<{ org_id: string }>(
         await db.execute(sql`
-          with account as (
+          with orgs as (
+            select org_id from inventory_cost_pools union select org_id from inventory_cost_layers
+          ), account as (
             select jl.org_id, sum(jl.debit) - sum(jl.credit) as v
             from journal_entry_lines jl
             join journal_entries je on je.org_id = jl.org_id and je.id = jl.journal_entry_id
