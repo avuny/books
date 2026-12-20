@@ -1341,6 +1341,7 @@ const toComposition = (detail: BaVersionDetail): BaVersionComposition => ({
     key: m.key,
     isDefault: m.isDefault,
     retired: m.retired,
+    layout: m.layout,
   })),
   sections: detail.sections,
   moduleAssignments: detail.moduleAssignments,
