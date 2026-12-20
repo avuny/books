@@ -211,6 +211,20 @@ describe("resolveRule (moved here from the server, behaviour unchanged)", () => 
     ).toBe("r5")
   })
 
+  it("matches a BOTH rule in both directions (#1835)", () => {
+    const rules = [rule("both", 1, { direction: "BOTH", documentType: null })]
+    expect(
+      resolveRule(rules, { direction: "SALES", documentType: "SALES_INVOICE" })
+        ?.id
+    ).toBe("both")
+    expect(
+      resolveRule(rules, {
+        direction: "PURCHASES",
+        documentType: "VENDOR_BILL",
+      })?.id
+    ).toBe("both")
+  })
+
   it("never matches a condition the context does not carry", () => {
     const rules = [rule("p", 1, { partyClassId: "p" })]
     expect(

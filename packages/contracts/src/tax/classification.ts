@@ -34,7 +34,9 @@ export type RuleContext = {
 
 /**
  * First match wins, by ascending priority. A null condition matches anything. A condition that is set must
- * equal the context value, and a context with no value for it does not match.
+ * equal the context value, and a context with no value for it does not match. Direction `BOTH` is a wildcard
+ * too (#1835): it means both directions everywhere else in this module, so a rule stored as `BOTH` applies
+ * to sales and purchases alike rather than to neither.
  */
 export function resolveRule<T extends RuleCandidate>(
   rules: readonly T[],
@@ -42,7 +44,7 @@ export function resolveRule<T extends RuleCandidate>(
 ): T | null {
   const sorted = [...rules].sort((a, b) => a.priority - b.priority)
   for (const r of sorted) {
-    if (r.direction !== null && r.direction !== ctx.direction) continue
+    if (r.direction !== null && r.direction !== "BOTH" && r.direction !== ctx.direction) continue
     if (r.documentType !== null && r.documentType !== ctx.documentType) continue
     if (r.region !== null && r.region !== (ctx.region ?? null)) continue
     if (r.itemClassId !== null && r.itemClassId !== (ctx.itemClassId ?? null))

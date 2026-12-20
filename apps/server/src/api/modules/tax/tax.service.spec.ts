@@ -586,13 +586,12 @@ describe("ruleCoverage (#1816)", () => {
     expect(r.success && r.data.state).toBe("OK")
   })
 
-  it("does not count a BOTH rule for a SALES line, because the classifier compares direction as a string", async () => {
+  it("counts a BOTH rule for a SALES line, because BOTH is a wildcard (#1835)", async () => {
     fake.codes.push(code("code-vat", "ACTIVE"))
     fake.rates.push(rate("code-vat"))
     fake.rules.push(rule({ direction: "BOTH" }))
     const r = await svc.ruleCoverage(PERSON, ORG, "SALES", "2026-06-01")
-    expect(r.success && r.data.state).toBe("NO_RULE")
-    expect(r.success && r.data.causes).toEqual([{ cause: "NO_RULE_FOR_DIRECTION", rules: 0 }])
+    expect(r.success && r.data.state).toBe("OK")
   })
 
   it("counts an active rule whose code has no rate in effect today", async () => {

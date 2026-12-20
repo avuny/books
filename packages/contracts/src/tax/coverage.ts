@@ -13,8 +13,7 @@ import type { TaxDirection } from "./constants.js"
  * other is per organization and runs when someone is looking at the configuration.
  *
  * It mirrors the classifier's own matching rules rather than approximating them:
- * - a rule applies to a direction when its `direction` is null or equals it. `BOTH` is a stored value, not a
- *   wildcard: `resolveRule` compares strings, so a `BOTH` rule does not match a `SALES` line.
+ * - a rule applies to a direction when its `direction` is null, `BOTH`, or equals it (#1835).
  * - a null condition matches anything; a set condition must equal the line's value, so a condition no record
  *   carries can never be satisfied.
  */
@@ -32,7 +31,7 @@ export type RuleCoverageInput = {
   direction: TaxDirection
   /** At least one tax code is ACTIVE: the organization has a tax configuration at all. */
   hasActiveCode: boolean
-  /** Active rules that can apply to this direction: `direction` null or equal to it. */
+  /** Active rules that can apply to this direction: `direction` null, `BOTH`, or equal to it. */
   rules: readonly CoverageRule[]
   /** Classes carried by at least one item or item category. */
   itemClassIdsInUse: ReadonlySet<string>

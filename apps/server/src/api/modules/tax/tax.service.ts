@@ -500,8 +500,8 @@ export function createTaxService(deps: TaxServiceDeps) {
       diagnoseRuleCoverage({
         direction,
         hasActiveCode: codes.some((code) => code.status === "ACTIVE"),
-        // The classifier compares direction as a string, so a rule applies when its direction is null or equal.
-        rules: activeRules.filter((rule) => rule.direction === null || rule.direction === direction),
+        // A rule applies when its direction is null, BOTH (#1835), or equal to the asked direction.
+        rules: activeRules.filter((rule) => rule.direction === null || rule.direction === "BOTH" || rule.direction === direction),
         itemClassIdsInUse: new Set(itemClassIds),
         partyClassIdsInUse: new Set(partyClassIds),
         codesWithEffectiveRate,
