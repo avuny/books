@@ -64,7 +64,7 @@ Rule for later migrations: a new platform or catalog table must be added to the 
 ## General Business backfill (#1867, BA-OPEN-4)
 Assigns the published General Business application as primary to every live organisation that has no assignment at all. Idempotent, reversible, and it never overwrites an existing assignment. **No production run without the owner's explicit go for that named run** — the dry run and the apply are separate owner-approved steps, and the dry-run output is posted on #734 as the evidence before any apply. Nothing runs this automatically: no route, cron, seed or deploy call.
 
-Run it from a checkout with `DATABASE_URL` set for the target database (the platform role above is enough; it is the only variable the command needs). It never prints the connection string or host.
+Run it from a checkout with `DATABASE_URL` set for the target database (the platform role above is enough; it is the only variable the command needs). It never prints the connection string or host. Before anything runs, every invocation first prints one identity line naming the target database — `database: <name>`, the database name only, no host, user, password or port — so check that line is the database you meant before reading the report; if no name can be read from `DATABASE_URL` the line says so explicitly, which is itself the warning to stop and fix the variable. Under `--json` the line goes to stderr so stdout stays the single JSON document.
 
 ```sh
 # 1. Dry run (the default): computes the report, writes nothing.

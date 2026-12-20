@@ -7,6 +7,7 @@ import type {
 } from "@avuny/contracts/platform-admin"
 import { fail, ok } from "@avuny/utils"
 import {
+  databaseIdentityLine,
   runBackfillCli,
   type BackfillCliDeps,
 } from "./backfill-general-business.js"
@@ -53,6 +54,8 @@ function makeDeps(overrides: Partial<BackfillCliDeps> = {}) {
   const stdout: string[] = []
   const stderr: string[] = []
   const deps: BackfillCliDeps = {
+    databaseUrl:
+      "postgres://operator:s3cret@db.internal.example:5432/avuny?sslmode=require",
     findAdmin: vi.fn(async () => admin("active")),
     backfill: vi.fn(async (_admin, input) =>
       ok({ data: { ...backfillReport(20), dryRun: input.dryRun, assigned: input.dryRun ? 0 : 20 } })
@@ -240,6 +243,79 @@ describe("backfill-general-business CLI guards (unit)", () => {
     expect(vi.mocked(deps.backfill).mock.calls[0]?.[1]).toMatchObject({
       organizationIds: [org, org],
     })
+  })
+
+  it("names the target database first, name only, in dry run and apply (#1926)", async () => {
+    const dry = makeDeps()
+    await expect(runBackfillCli([], dry.deps)).resolves.toBe(0)
+    expect(dry.stdout[0]).toBe("database: avuny")
+
+    const apply = makeDeps()
+    await expect(
+      runBackfillCli(
+        ["--apply", "--confirm-eligible", "20", "--admin-email", "admin@example.com"],
+        apply.deps
+      )
+    ).resolves.toBe(0)
+    expect(apply.stdout[0]).toBe("database: avuny")
+
+    const rollback = makeDeps()
+    await expect(runBackfillCli(["--rollback"], rollback.deps)).resolves.toBe(0)
+    expect(rollback.stdout[0]).toBe("database: avuny")
+  })
+
+  it("never prints the host, user, password or port from DATABASE_URL (#1926)", async () => {
+    const { deps, stdout, stderr } = makeDeps()
+    await expect(runBackfillCli([], deps)).resolves.toBe(0)
+    const output = [...stdout, ...stderr].join("\n")
+    expect(output).toContain("database: avuny")
+    expect(output).not.toContain("db.internal.example")
+    expect(output).not.toContain("operator")
+    expect(output).not.toContain("s3cret")
+    expect(output).not.toContain("5432")
+    expect(output).not.toContain("postgres://")
+  })
+
+  it("says so explicitly when no database name can be read (#1926)", async () => {
+    for (const databaseUrl of [
+      "not a url",
+      "postgres://operator:s3cret@db.internal.example:5432",
+      "postgres://operator:s3cret@db.internal.example:5432/",
+      "",
+    ]) {
+      expect(databaseIdentityLine(databaseUrl)).toBe(
+        "database: could not read a database name from DATABASE_URL"
+      )
+      const { deps, stdout } = makeDeps({ databaseUrl })
+      await expect(runBackfillCli([], deps)).resolves.toBe(0)
+      expect(stdout[0]).toBe(
+        "database: could not read a database name from DATABASE_URL"
+      )
+    }
+  })
+
+  it("decodes a percent-encoded database name and cannot forge lines (#1926)", () => {
+    expect(
+      databaseIdentityLine("postgres://u:p@host:5432/avuny%2Dprod")
+    ).toBe("database: avuny-prod")
+    expect(
+      databaseIdentityLine("postgres://u:p@host:5432/avuny%0Aforged%3A%20line")
+    ).toBe("database: avuny?forged: line")
+  })
+
+  it("--json keeps stdout to one document and puts the identity line on stderr (#1926)", async () => {
+    const { deps, stdout, stderr } = makeDeps()
+    await expect(runBackfillCli(["--json"], deps)).resolves.toBe(0)
+    expect(stdout).toHaveLength(1)
+    expect(JSON.parse(stdout[0]!)).toMatchObject({ dryRun: true })
+    expect(stderr[0]).toBe("database: avuny")
+  })
+
+  it("names the database even when a guard refuses the run (#1926)", async () => {
+    const { deps, stderr } = makeDeps()
+    await expect(runBackfillCli(["--apply"], deps)).resolves.toBe(2)
+    expect(stderr[0]).toBe("database: avuny")
+    expect(deps.backfill).not.toHaveBeenCalled()
   })
 
   it("the Worker entry point does not import the CLI", () => {

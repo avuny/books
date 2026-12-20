@@ -1867,6 +1867,112 @@ async function captureModePreference(
   }
 }
 
+/**
+ * The specialised POS layout frame (#624 shell slice 1): entering the
+ * pos-layout mode replaces the standard sidebar with the minimal register
+ * frame. Each combination first proves the same organization in its
+ * standard mode shows the sidebar and no frame, then enters POS through
+ * the workspace URL and asserts the frame, the exit switcher naming POS,
+ * the online status and the absent sidebar trigger before shooting — a
+ * run that photographed the standard shell, or a frame with no way out,
+ * fails here instead of saving a plausible picture of the wrong state.
+ * On mobile there is no drawer to open: the frame has no sidebar, so the
+ * exit switcher must be visible directly.
+ */
+async function capturePosFrame(
+  browser: import("@playwright/test").Browser,
+  base: Base
+) {
+  const { api, account } = base
+  // Its own organization, like the saved-preference capture: adding modes
+  // to the shared one would change pictures other slices are reviewed
+  // against. The fixture stores layout "pos" on the POS version mode:
+  // stored layout is authoritative in workspace assembly, and the column
+  // default "standard" would override the catalog layout fallback.
+  const organization = await createOrganization(api, account)
+  seedWorkspaceApplication(organization.id, {
+    secondMode: true,
+    posMode: true,
+  })
+  const workspace = `${WEB_URL}/organization/${organization.id}/workspace`
+
+  for (const locale of LOCALES) {
+    const copyFor = copyLocale("navigation", locale)
+    const posLabel = WORKSPACE_MODE_LABELS.pos[locale]
+    for (const scheme of SCHEMES) {
+      for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
+        const context = await browser.newContext({
+          viewport,
+          colorScheme: scheme,
+          reducedMotion: "reduce",
+          locale: browserContextLocale(locale),
+        })
+        await context.addInitScript(
+          ({ token, lng }) => {
+            localStorage.setItem("accessToken", token)
+            localStorage.setItem("i18nextLng", lng)
+          },
+          { token: account.accessToken, lng: locale }
+        )
+        const page = await context.newPage()
+
+        // Standard mode on the same organization: sidebar, no frame.
+        await page.goto(workspace, { waitUntil: "load" })
+        await expectCaptureSettled(
+          page,
+          EXTRA_CAPTURES.posFrame.screen,
+          READY_TIMEOUT_MS
+        )
+        await expect(page.getByTestId("pos-frame")).toHaveCount(0)
+        await expect(page.locator('[data-sidebar="trigger"]')).toHaveCount(1)
+
+        // Enter the register: the frame replaces the sidebar entirely.
+        await page.goto(`${workspace}?mode=pos`, { waitUntil: "load" })
+        await expect(page.getByTestId("pos-frame")).toBeVisible({
+          timeout: READY_TIMEOUT_MS,
+        })
+        await expectCaptureSettled(
+          page,
+          EXTRA_CAPTURES.posFrame.screen,
+          READY_TIMEOUT_MS
+        )
+        await expect(page.locator('[data-sidebar="trigger"]')).toHaveCount(0)
+        await expect(page.getByTestId("mode-switcher").first()).toBeVisible({
+          timeout: READY_TIMEOUT_MS,
+        })
+        await expect(page.getByTestId("mode-switcher").first()).toContainText(
+          posLabel,
+          { timeout: READY_TIMEOUT_MS }
+        )
+        await expect(
+          page.getByTestId("pos-frame").getByText(copyFor("posFrameOnline"))
+        ).toBeVisible({ timeout: READY_TIMEOUT_MS })
+        await expect(page.getByText("Something went wrong!")).toHaveCount(0)
+
+        await page.waitForTimeout(400)
+        await page.addStyleTag({
+          content: ".sticky { position: static !important; }",
+        })
+        const file = `${locale}-${scheme}-${viewportName}-${EXTRA_CAPTURES.posFrame.screen}.png`
+        await page.screenshot({ path: resolve(OUT, file), fullPage: true })
+        shots.push({
+          file,
+          screen: EXTRA_CAPTURES.posFrame.screen,
+          locale,
+          scheme,
+          viewport: viewportName,
+          bytes: (await stat(resolve(OUT, file))).size,
+        })
+        console.log(
+          `captured ${locale} ${scheme} ${viewportName} ${EXTRA_CAPTURES.posFrame.screen}`
+        )
+
+        await context.close()
+      }
+    }
+  }
+}
+
 async function captureModulesBlocked(
   browser: import("@playwright/test").Browser,
   base: Base
@@ -2838,6 +2944,16 @@ test("capture the tenant app: App Mode saved preference", async () => {
   await base.api.dispose()
 })
 
+test("capture the tenant app: POS layout frame", async () => {
+  test.setTimeout(GROUP_TIMEOUT_MS)
+  await mkdir(OUT, { recursive: true })
+  const base = await arrangeBase()
+  const browser = await chromium.launch()
+  await capturePosFrame(browser, base)
+  await browser.close()
+  await base.api.dispose()
+})
+
 test("capture the tenant app: sidebar states", async () => {
   test.setTimeout(GROUP_TIMEOUT_MS)
   await mkdir(OUT, { recursive: true })
@@ -2871,6 +2987,98 @@ test("capture the tenant app: POS receipt", async () => {
   )
   const browser = await chromium.launch()
   await capturePosReceipt(browser, base, sale)
+  await browser.close()
+  await base.api.dispose()
+})
+
+/**
+ * #1617: the printable invoice. It is the document behind the Print action on an invoice detail, so
+ * no routed screen reaches it: the capture opens that action on a posted invoice and waits for
+ * `#sales-invoice-document`, the element the document prints itself from. It asserts the document's
+ * own title and the invoice number inside that element, so a document that rendered a heading and
+ * nothing else fails here instead of being photographed as complete.
+ */
+async function captureSalesInvoicePrint(
+  browser: import("@playwright/test").Browser,
+  base: Base
+) {
+  const { api, account, organization } = base
+  const orgId = organization.id
+  const headers = { authorization: `Bearer ${account.accessToken}` }
+  const invoice = await seedDraftInvoice(api, account, orgId)
+  const posted = await api.post(
+    `${API_URL}/api/salesInvoice/organizations/${orgId}/sales-invoices/${invoice.invoiceId}/post`,
+    { headers, data: {} }
+  )
+  if (!posted.ok())
+    throw new Error(
+      `capture seed invoice post: ${posted.status()} ${await posted.text()}`
+    )
+  for (const locale of LOCALES) {
+    const copyFor = copyLocale("sales-invoice", locale)
+    for (const scheme of SCHEMES) {
+      for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
+        const context = await browser.newContext({
+          viewport,
+          colorScheme: scheme,
+          reducedMotion: "reduce",
+          locale: browserContextLocale(locale),
+        })
+        await context.addInitScript(
+          ({ token, lng }) => {
+            localStorage.setItem("accessToken", token)
+            localStorage.setItem("i18nextLng", lng)
+          },
+          { token: account.accessToken, lng: locale }
+        )
+        const page = await context.newPage()
+        await page.goto(
+          `${WEB_URL}/organization/${orgId}/sales-invoices/${invoice.invoiceId}`,
+          { waitUntil: "load" }
+        )
+        await page
+          .getByRole("button", {
+            name: copyFor("ui.print.action"),
+            exact: true,
+          })
+          .first()
+          .click({ timeout: STEP_TIMEOUT_MS })
+        const document = page.locator("#sales-invoice-document")
+        await expect(document).toBeVisible({ timeout: READY_TIMEOUT_MS })
+        await expect(
+          document.getByText(copyFor("ui.print.documentTitle"), { exact: true })
+        ).toBeVisible({ timeout: READY_TIMEOUT_MS })
+        await expect(
+          document.getByText(invoice.invoiceNumber, { exact: false }).first()
+        ).toBeVisible({ timeout: READY_TIMEOUT_MS })
+        await document.scrollIntoViewIfNeeded()
+        await page.waitForTimeout(400)
+        const file = `${locale}-${scheme}-${viewportName}-${EXTRA_CAPTURES.salesInvoicePrint.screen}.png`
+        await page.screenshot({ path: resolve(OUT, file) })
+        const { size } = await stat(resolve(OUT, file))
+        shots.push({
+          file,
+          screen: EXTRA_CAPTURES.salesInvoicePrint.screen,
+          locale,
+          scheme,
+          viewport: viewportName,
+          bytes: size,
+        })
+        console.log(
+          `captured ${locale} ${scheme} ${viewportName} sales-invoice-print (${size} bytes)`
+        )
+        await context.close()
+      }
+    }
+  }
+}
+
+test("capture the tenant app: sales invoice print document", async () => {
+  test.setTimeout(GROUP_TIMEOUT_MS)
+  await mkdir(OUT, { recursive: true })
+  const base = await arrangeBase()
+  const browser = await chromium.launch()
+  await captureSalesInvoicePrint(browser, base)
   await browser.close()
   await base.api.dispose()
 })

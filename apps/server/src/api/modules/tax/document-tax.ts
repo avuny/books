@@ -26,7 +26,11 @@ export type DocumentTaxResolution =
   | { kind: "NOT_CONFIGURED" }
   | {
       kind: "INVALID"
-      code: "TAX_CLASS_UNRESOLVED" | "TAX_RULE_UNRESOLVED" | "TAX_RULE_INVALID"
+      code:
+        | "TAX_CLASS_UNRESOLVED"
+        | "TAX_RULE_UNRESOLVED"
+        | "TAX_RULE_INVALID"
+        | "TAX_JURISDICTION_REQUIRED"
     }
 
 export function documentTaxFromClassification(
@@ -43,6 +47,10 @@ export function documentTaxFromClassification(
       return { kind: "INVALID", code: "TAX_RULE_UNRESOLVED" }
     case "RULE_INVALID":
       return { kind: "INVALID", code: "TAX_RULE_INVALID" }
+    case "JURISDICTION_UNKNOWN":
+      // A regional rule could answer and the document carries no jurisdiction (#1904). Refused rather than
+      // priced by a catch-all: the caller must supply the jurisdiction before this line can be taxed.
+      return { kind: "INVALID", code: "TAX_JURISDICTION_REQUIRED" }
     default: {
       const unreachable: never = outcome
       throw new Error(

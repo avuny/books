@@ -35,6 +35,7 @@ export const taxErrorsHttpMap = {
   TAX_RULE_NOT_FOUND: { statusCode: 404, responseMessage: "Tax rule not found" },
   TAX_CLASS_UNRESOLVED: { statusCode: 422, responseMessage: "No tax classification applies to this line" },
   TAX_RULE_UNRESOLVED: { statusCode: 422, responseMessage: "No tax rule matches this line's classification" },
+  TAX_JURISDICTION_REQUIRED: { statusCode: 422, responseMessage: "A tax rule applies only to a region, and this document has no jurisdiction to compare it against" },
   TAX_PARTY_PROFILE_NOT_FOUND: { statusCode: 404, responseMessage: "Tax party profile not found" },
   TAX_LINE_SNAPSHOT_EXISTS: { statusCode: 409, responseMessage: "A tax snapshot already exists for this document line" },
   TAX_CALC_NO_LINES: { statusCode: 422, responseMessage: "There are no lines to calculate" },

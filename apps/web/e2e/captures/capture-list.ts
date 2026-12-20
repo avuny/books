@@ -403,6 +403,11 @@ export const EXTRA_CAPTURES = {
   // scheme and viewport: the receipt follows the page direction, so Arabic is a different picture
   // rather than a translated one.
   posReceipt: { screen: "pos-receipt", combos: ALL_COMBOS },
+  // #1617: the printable invoice. No routed screen reaches it - it is the document behind the Print
+  // action on an invoice detail - so the capture opens that action and waits for
+  // `#sales-invoice-document`, the element the document prints itself from. Shot in every
+  // combination: the document follows the page direction, so Arabic is a different picture.
+  salesInvoicePrint: { screen: "sales-invoice-print", combos: ALL_COMBOS },
   // #1549: the quick sale is now driven one document per request, so the cashier sees the document being
   // posted and can leave a sale unfinished. These are what a green e2e run cannot show: the charge button
   // naming the step mid-loop, the finished sale, and an abandoned sale still listed as PROCESSING with the
@@ -457,6 +462,12 @@ export const EXTRA_CAPTURES = {
     screen: "workspace-stale-mode-fallback",
     combos: ALL_COMBOS,
   },
+  // #624 shell slice 1: the specialised POS layout frame. Entering the
+  // pos-layout mode replaces the sidebar with the minimal register frame
+  // (mode name, destinations, connectivity, exit switcher); the capture
+  // asserts the frame and the absent sidebar before shooting, in every
+  // locale/scheme/viewport because the frame is the whole shell.
+  posFrame: { screen: "pos-frame", combos: ALL_COMBOS },
   // #1425 (#1477): the draft leave-request and expense-claim details,
   // seeded DRAFT so the header Submit/Cancel actions are in the picture.
   leaveRequestDetailDraft: {

@@ -21,7 +21,12 @@ import {
  *  - choosing a non-default mode, then opening the canonical workspace URL with no `?mode=`
  *    (and reloading it), restores the chosen mode rather than the server default;
  *  - an explicit deep link wins for that view but writes nothing: `?mode=pos` shows the
- *    register, and the canonical URL afterwards still restores the saved mode;
+ *    register, and the canonical URL afterwards still restores the saved mode. Explicit
+ *    entry into the pos-layout mode also names POS in the switcher (#624): the register
+ *    frame, switcher and sidebar agree on the mode the member explicitly entered. That
+ *    is the one exception to the workspace shell reading as outside app modes (#1866) —
+ *    remembered, fallback and standard-mode selections on the shell route still read
+ *    outside, and only an explicit POS entry is asserted as naming its mode here;
  *  - a stale deep link falls back to the configured default with the fallback notice, no
  *    error state, and the saved preference untouched;
  *  - choosing POS through the UI never persists it: the previous preference survives and
@@ -35,28 +40,50 @@ import {
 const t = copyLocale("navigation", "en")
 const labels = WORKSPACE_MODE_LABELS
 
-async function selectMode(page: Page, label: string) {
+async function selectMode(
+  page: Page,
+  label: string,
+  options: { explicitPosEntry?: boolean } = {}
+) {
   const trigger = page.getByTestId("mode-switcher")
   await expect(trigger).toBeVisible({ timeout: 30_000 })
   await trigger.click()
   const menu = page.getByRole("menu")
   await expect(menu).toBeVisible({ timeout: 30_000 })
   await menu.getByRole("menuitem", { name: label }).click()
-  await expectSelected(page, label)
+  await expectSelected(page, label, options)
 }
 
-async function expectSelected(page: Page, label: string) {
+async function expectSelected(
+  page: Page,
+  label: string,
+  options: { explicitPosEntry?: boolean } = {}
+) {
   // The workspace page marks its mode link current: that is the server-selected mode, not
   // the requested one. The switcher trigger must not name it here — the workspace itself
   // is a shell destination belonging to no mode, so the control reads outside app modes
-  // (#1866) while staying operable for choosing a mode.
+  // (#1866) while staying operable for choosing a mode. The one exception is explicit
+  // entry into the pos-layout mode (#624): `?mode=pos`, reached by deep link or by
+  // choosing POS in the switcher, names POS in the switcher alongside the register
+  // frame and sidebar. Callers state that entry explicitly rather than this helper
+  // inferring it from the label, so a remembered or fallback POS selection would still
+  // be asserted as outside app modes.
   await expect(
     page.getByRole("link", { name: label, exact: true })
   ).toHaveAttribute("aria-current", "page", { timeout: 30_000 })
   const trigger = page.getByTestId("mode-switcher")
-  await expect(trigger).toContainText(t("outsideMode"), { timeout: 30_000 })
-  await expect(trigger).not.toContainText(label)
-  await expect(trigger).toHaveAttribute("aria-label", t("outsideModeAria"))
+  if (options.explicitPosEntry) {
+    await expect(trigger).toContainText(label, { timeout: 30_000 })
+    await expect(trigger).not.toContainText(t("outsideMode"))
+    await expect(trigger).toHaveAttribute(
+      "aria-label",
+      t("switcherAria").replace("{mode}", label)
+    )
+  } else {
+    await expect(trigger).toContainText(t("outsideMode"), { timeout: 30_000 })
+    await expect(trigger).not.toContainText(label)
+    await expect(trigger).toHaveAttribute("aria-label", t("outsideModeAria"))
+  }
   await expect(page.getByText("Something went wrong!")).toHaveCount(0)
 }
 
@@ -98,9 +125,10 @@ test.describe("app mode saved preference", () => {
     await expectSelected(page, labels.second.en)
     await attach(page, testInfo, "mode-preference-restored")
 
-    // A deep link wins for that view and writes nothing.
+    // A deep link wins for that view and writes nothing. Explicit POS entry names POS
+    // in the switcher (#624), unlike the shell selections asserted above (#1866).
     await page.goto(`${workspace}?mode=pos`)
-    await expectSelected(page, labels.pos.en)
+    await expectSelected(page, labels.pos.en, { explicitPosEntry: true })
     await page.goto(workspace)
     await expectSelected(page, labels.second.en)
 
@@ -116,7 +144,7 @@ test.describe("app mode saved preference", () => {
 
     // Choosing POS through the UI navigates to the register but persists nothing: the
     // stored preference is still the second mode, and the canonical URL restores it.
-    await selectMode(page, labels.pos.en)
+    await selectMode(page, labels.pos.en, { explicitPosEntry: true })
     const entries = await preferenceEntries(page)
     expect(entries).toHaveLength(1)
     expect(entries[0]?.[1]).not.toBe("pos")

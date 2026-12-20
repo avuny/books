@@ -16,7 +16,9 @@ import { resolveServeLocalEnv } from "../src/lib/serve-local-env.js"
  * For a local run against a database that is not a disposable Postgres test database — e.g. the
  * local PGlite shim (`packages/db/scripts/local-pglite-http.mjs`) — set
  * `SERVE_LOCAL_USE_DATABASE_URL=1` with `DATABASE_URL` (and the auth secrets) supplied directly:
- * `loadTestEnv` is then skipped entirely and nothing is reset. See `src/lib/serve-local-env.ts`.
+ * `loadTestEnv` is then skipped entirely and nothing is reset. A non-local `DATABASE_URL` host is
+ * refused in that mode unless `SERVE_LOCAL_ALLOW_REMOTE_DATABASE=1` is also set (#1914). See
+ * `src/lib/serve-local-env.ts`.
  */
 const serveLocalEnv = resolveServeLocalEnv(process.env)
 if (serveLocalEnv.mode === "test") {
