@@ -16,6 +16,12 @@ export type ChargeOutcome = "UNKNOWN" | "REJECTED"
 /** A refusal that still means the sale exists and must be resumed with the same key. */
 const RESUME_CODES: ReadonlySet<string> = new Set(["POS_SALE_IN_PROGRESS"])
 
+/**
+ * A refusal that ends the sale: the server reversed what it had posted, so there is nothing left to retry
+ * (#1855). "Press the button again" is not a way out of this state - the next press is a new sale.
+ */
+const TERMINAL_CODES: ReadonlySet<string> = new Set(["POS_SALE_COMPENSATED"])
+
 const record = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null
 
@@ -45,6 +51,8 @@ export type ChargeFailure = {
   unresolved: boolean
   /** Whether to show the "press again to resume" hint. */
   retry: boolean
+  /** The sale is over and was reversed: the screen offers a new sale instead of a retry (#1855). */
+  terminal: boolean
 }
 
 /**
@@ -57,7 +65,11 @@ export function afterChargeFailure(
   makeKey: () => string
 ): ChargeFailure {
   const outcome = chargeOutcome(error)
+  const { code } = parseApiError(error)
+  const terminal = Boolean(code && TERMINAL_CODES.has(code))
   if (outcome === "UNKNOWN")
-    return { key: currentKey, outcome, unresolved: true, retry: true }
-  return { key: makeKey(), outcome, unresolved: false, retry: true }
+    return { key: currentKey, outcome, unresolved: true, retry: true, terminal: false }
+  // A terminal refusal is still a refusal: the key is spent and the next press is a new sale. What changes is the
+  // hint - telling the cashier to press again for a sale the server already reversed is the wrong instruction.
+  return { key: makeKey(), outcome, unresolved: false, retry: !terminal, terminal }
 }
