@@ -1,5 +1,7 @@
 import { useState } from "react"
+import { Printer } from "lucide-react"
 import { useTranslation } from "react-i18next"
+import { useGetOrganization } from "@/api"
 import { parseApiError } from "@workspace/ui/lib/api-error"
 import { Button } from "@workspace/ui/components/button"
 import { Textarea } from "@workspace/ui/components/textarea"
@@ -24,6 +26,7 @@ import { InvoiceCreditNoteDialog } from "../dialog"
 import { InvoicePickerDialog } from "../../sales-invoice-module/list/invoice-picker-dialog"
 import type { SalesInvoiceDto } from "../../sales-invoice-module/types"
 import type { SalesCreditNoteDto } from "../types"
+import { CreditNoteDocumentView } from "../document"
 
 type Props = { orgId: string }
 
@@ -31,6 +34,9 @@ export function SalesCreditNoteList({ orgId }: Props) {
   const { t, i18n } = useTranslation("sales-credit-note")
   const abilities = useSalesCreditNoteAbilities(orgId)
   const { notes, isLoading } = useSalesCreditNotes(orgId)
+  const org = useGetOrganization(orgId)
+  // #1936: the note has no detail screen, so its document opens from the row that already holds it.
+  const [printing, setPrinting] = useState<SalesCreditNoteDto | null>(null)
   const postMutation = usePostNoteMutation(orgId)
   const reverseMutation = useReverseNoteMutation(orgId)
   const deleteMutation = useDeleteNoteMutation(orgId)
@@ -99,6 +105,10 @@ export function SalesCreditNoteList({ orgId }: Props) {
                   <td className="px-3 py-2">{formatMinorAmount(p.total, p.currency, i18n.language)}</td>
                   <td className="px-3 py-2">{t(`labels.status.${p.status}`)}</td>
                   <td className="flex gap-2 px-3 py-2">
+                    <Button size="sm" variant="outline" onClick={() => setPrinting(p)}>
+                      <Printer className="size-4" />
+                      {t("ui.print.action")}
+                    </Button>
                     {p.status === "DRAFT" && abilities.canPostNote ? (
                       <Button loading={postMutation.isPending} size="sm" variant="outline" disabled={postMutation.isPending} onClick={() => run(() => postMutation.mutateAsync({ orgId, id: p.id }))}>
                         {t("ui.post")}
@@ -138,6 +148,23 @@ export function SalesCreditNoteList({ orgId }: Props) {
       {creatingFor ? (
         <InvoiceCreditNoteDialog orgId={orgId} invoice={creatingFor} onClose={() => setCreatingFor(null)} />
       ) : null}
+      <Dialog open={Boolean(printing)} onOpenChange={(o) => !o && setPrinting(null)}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
+          <DialogHeader>
+            <DialogTitle>{t("ui.print.title")}</DialogTitle>
+            <DialogDescription>{t("ui.print.description")}</DialogDescription>
+          </DialogHeader>
+          {printing ? <CreditNoteDocumentView note={printing} organizationName={org.data?.data?.name} /> : null}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setPrinting(null)}>{t("ui.cancel")}</Button>
+            <Button onClick={() => window.print()}>
+              <Printer className="size-4" />
+              {t("ui.print.action")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       <Dialog open={Boolean(reversing)} onOpenChange={(o) => !o && setReversing(null)}>
         <DialogContent>
           <DialogHeader>
