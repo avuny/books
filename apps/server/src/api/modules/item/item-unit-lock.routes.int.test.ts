@@ -66,10 +66,13 @@ describe("item unit lock (integration)", { timeout: 120_000 }, () => {
   it("the hidden collection of a single-unit item is not offered as a collection choice", async () => {
     const { create } = await arrange()
     const single = expectOk(await create({ baseUnitId: unitId }), 201)
-    expectFailure(
+    const failure = expectFailure(
       await create({ name: "Other", unitCollectionId: single.unitCollectionId }),
       422,
       ItemErrorCode.ITEM_UNIT_COLLECTION_SINGLE_ITEM
+    )
+    expect(failure.message).toBe(
+      "That unit collection belongs to a single-unit item. Pick the item's unit instead."
     )
   })
 
