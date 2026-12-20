@@ -134,6 +134,8 @@ destinations (#439). Nothing above claims those.
 
 ## 9. Migration and release tests (P9)
 
+Criterion-by-criterion evidence map: [REGRESSION-CHECKLIST.md](./REGRESSION-CHECKLIST.md) (#625 slice 1).
+
 - Current and prior catalog snapshot resolution.
 - Old static mode grants/preferences map or fall back safely.
 - Legacy sidebar adapter matches canonical routes until consumers migrate.
