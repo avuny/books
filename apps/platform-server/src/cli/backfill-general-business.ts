@@ -290,14 +290,16 @@ export async function runBackfillCli(
   // operator always sees which database this invocation was pointed at.
   // Under `--json` it goes to stderr: stdout stays the single JSON document.
   const identity = databaseIdentityLine(deps.databaseUrl)
-  if (parsed.ok && !parsed.options.json) deps.log(identity)
+  const refusal = parsed.ok ? guardRefusal(parsed.options) : null
+  // A refused run reports on stderr, so the identity line leads there too;
+  // a run that proceeds keeps it at the head of the stdout report.
+  if (parsed.ok && !parsed.options.json && !refusal) deps.log(identity)
   else deps.errorLog(identity)
   if (!parsed.ok) {
     deps.errorLog(`Refused: ${parsed.message}`)
     return 2
   }
   const options = parsed.options
-  const refusal = guardRefusal(options)
   if (refusal) {
     deps.errorLog(`Refused: ${refusal}`)
     return 2
