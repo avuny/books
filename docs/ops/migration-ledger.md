@@ -53,4 +53,6 @@ The migrator applies every pending journal entry in `when` order in one pass, so
 
 ## Release check before deploy
 
-The deploy workflow compares the journal entry count to the applied row count. The count can differ legitimately (a skipped entry, or an old ledger row from a renumbered migration), so read both numbers and the missing tags before a release.
+The deploy workflow checks the ledger three ways after `db:migrate` and before the Workers deploy: the newest journal timestamp against the newest applied row, the journal entry count against the applied row count, and then membership — `scripts/check-migration-ledger.mjs` compares the applied hash set against the journal set and fails, naming every missing tag and every extra row, on any difference (#1778). Quantity alone passed a ledger that differed in membership, and an extra row passed both quantity checks.
+
+Membership is strict, so a database carrying a knowingly skipped entry (0036 above, restored as 0084 under different bytes) or an old row from a renumbered migration stops the deploy with those rows named. That stop is the guard working: reconcile the ledger, or record the decision to, before the deploy goes green — do not weaken the check to pass it.
