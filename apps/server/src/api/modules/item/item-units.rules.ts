@@ -76,7 +76,9 @@ export function buildItemUnits(input: {
         unitId: row.unit.id,
         name: row.unit.name,
         symbol: row.unit.symbol,
-        factor: row.factor,
+        // Stored factors come back at the column's scale ("12.000000000000"); the lookup
+        // answers with the canonical decimal, same as the inverted global factor.
+        factor: normalizeDecimal(row.factor),
         isBase: false,
         source: "collection",
         derivedFrom: null,
@@ -112,16 +114,17 @@ export function buildItemUnits(input: {
       })
     } else if (rule.toUnitId === input.baseUnit.id) {
       if (byUnit.has(rule.fromUnitId)) continue
+      const factor = normalizeDecimal(rule.factor)
       byUnit.set(rule.fromUnitId, {
         unitId: rule.fromUnitId,
         name: rule.fromUnit.name,
         symbol: rule.fromUnit.symbol,
-        factor: rule.factor,
+        factor,
         isBase: false,
         source: "global",
         derivedFrom: { fromUnitId: rule.fromUnitId, toUnitId: rule.toUnitId },
         inverse: false,
-        sellingPrice: priceDefault(input.baseSellingPrice, rule.factor),
+        sellingPrice: priceDefault(input.baseSellingPrice, factor),
       })
     }
   }

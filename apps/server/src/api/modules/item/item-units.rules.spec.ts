@@ -130,6 +130,32 @@ describe("item units lookup (#568)", () => {
     expect(units.map((u) => u.sellingPrice)).toEqual([null, null])
   })
 
+  it("answers with canonical factors, not the stored column scale", () => {
+    // numeric columns hand factors back at full scale ("12.000000000000"); the lookup
+    // must not leak that scale to a client snapshotting the factor.
+    const collection = buildItemUnits({
+      baseUnit: kg,
+      baseSellingPrice: null,
+      unitMode: "collection",
+      collectionUnits: [
+        { unit: kg, factor: "1.000000000000" },
+        { unit: box, factor: "24.000000000000" },
+      ],
+      globalConversions: [],
+    })
+    expect(collection.map((u) => u.factor)).toEqual(["1", "24"])
+    const single = buildItemUnits({
+      baseUnit: kg,
+      baseSellingPrice: null,
+      unitMode: "single",
+      collectionUnits: null,
+      globalConversions: [
+        { fromUnitId: "u-box", toUnitId: "u-kg", factor: "12.000000000000", fromUnit: box, toUnit: kg },
+      ],
+    })
+    expect(single[1]).toMatchObject({ unitId: "u-box", factor: "12" })
+  })
+
   it("collection entries carry their stored price, or null when none is set", () => {
     const units = buildItemUnits({
       baseUnit: kg,
