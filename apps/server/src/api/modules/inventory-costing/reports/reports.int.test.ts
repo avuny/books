@@ -360,17 +360,31 @@ describe("inventory costing reports (integration)", { timeout: 120_000 }, () => 
     expect(r.invariants.find((i) => i.id === "I5")).toMatchObject({ status: "pass", offenderCount: 0 })
   })
 
-  it("the scheduled check finds the organization that fails and not the clean one", async () => {
+  it("the scheduled check states all-checked over a varied multi-org fixture (#1640)", async () => {
     const { getInventoryCostingReports } = await import("./deps.js")
+    // Varied disposable fixture: a clean organization with journalled WAC and FIFO receipts (every
+    // invariant has work and passes), a broken organization whose pool total no longer equals its
+    // entries (I2), and an organization with no cost records, which is not eligible at all.
     const clean = await arrange()
+    await clean.receiveWithJournal(clean.wacId, "10", "1000")
+    await clean.receiveWithJournal(clean.fifoId, "5", "2000")
     const broken = await scenario()
     await db
       .update(inventoryCostPools)
       .set({ totalValue: sql`${inventoryCostPools.totalValue} + 1` })
       .where(and(eq(inventoryCostPools.orgId, broken.org.id), eq(inventoryCostPools.itemId, broken.wacId)))
+    const noCostRecords = await arrange()
     const out = await getInventoryCostingReports().checkAllOrganizations()
+    // The test database is shared, so the exact eligible count belongs to the whole suite; the state
+    // and the remaining count are this run's own, and both fixture organizations with cost records
+    // are inside the checked count.
+    expect(out.state).toBe("all-checked")
+    expect(out.remaining).toBe(0)
+    expect(out.checked).toBeGreaterThanOrEqual(2)
+    expect(out.failedInvariants).toEqual([])
     const mine = out.failing.find((f) => f.orgId === broken.org.id)
     expect(mine?.invariants).toContain("I2")
     expect(out.failing.some((f) => f.orgId === clean.org.id)).toBe(false)
+    expect(out.failing.some((f) => f.orgId === noCostRecords.org.id)).toBe(false)
   })
 })

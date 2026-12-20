@@ -12,6 +12,15 @@ export type InvariantRows = {
   offenders: { ref: string; detail: Record<string, string | null> }[]
 }
 
+/**
+ * One grouped invariant query's outcome for the scheduled check (#1640). A rejected query is
+ * reported, not thrown, so the caller can state a partial or failed run instead of losing the
+ * whole pass to the first failure.
+ */
+export type GroupedInvariantResult =
+  | { status: "fulfilled"; orgIds: string[] }
+  | { status: "rejected"; reason: string }
+
 type Raw = { ref: string; detail: Record<string, string | null>; total: string }
 
 /**
@@ -248,10 +257,12 @@ export function createReconciliationRepository({ db }: { db: DB }) {
      * instead of filtered on. Callers intersect with organizationsWithCostRecords(), because the
      * scheduled check only covers organizations that have cost records.
      */
-    async failingOrganizationsByInvariant(): Promise<Record<"I1" | "I2" | "I3" | "I4" | "I5" | "I6" | "I7", string[]>> {
+    async failingOrganizationsByInvariant(): Promise<
+      Record<"I1" | "I2" | "I3" | "I4" | "I5" | "I6" | "I7", GroupedInvariantResult>
+    > {
       const orgsOf = async (query: SQL): Promise<string[]> =>
         rowsOf<{ org_id: string }>(await db.execute(query)).map((r) => r.org_id)
-      const [i1, i2, i3, i4, i5, i6, i7] = await Promise.all([
+      const [i1, i2, i3, i4, i5, i6, i7] = await Promise.allSettled([
         orgsOf(sql`
           with stock as (
             select org_id, item_id, sum(on_hand_qty) as qty from inventory_items group by org_id, item_id
@@ -386,7 +397,11 @@ export function createReconciliationRepository({ db }: { db: DB }) {
           left join layers l on l.org_id = o.org_id
           where coalesce(a.v, 0) <> coalesce(p.v, 0) + coalesce(l.v, 0)`),
       ])
-      return { I1: i1, I2: i2, I3: i3, I4: i4, I5: i5, I6: i6, I7: i7 }
+      const settled = (r: PromiseSettledResult<string[]>): GroupedInvariantResult =>
+        r.status === "fulfilled"
+          ? { status: "fulfilled", orgIds: r.value }
+          : { status: "rejected", reason: r.reason instanceof Error ? r.reason.message : String(r.reason) }
+      return { I1: settled(i1), I2: settled(i2), I3: settled(i3), I4: settled(i4), I5: settled(i5), I6: settled(i6), I7: settled(i7) }
     },
 
     /** Organizations that have any cost record, for the scheduled check. */
