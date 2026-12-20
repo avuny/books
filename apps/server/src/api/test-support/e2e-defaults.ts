@@ -24,4 +24,6 @@ export const E2E_NEW_ORG_DEFAULTS: NewOrgDefaults = {
   trialDays: 0,
   // The shipped default. A spec that needs a mode asserts it for itself, like the plan.
   defaultAppMode: null,
+  // The shipped default application (#1785), explicit so the written row reads back as written.
+  defaultApplicationKey: "general-business",
 }
