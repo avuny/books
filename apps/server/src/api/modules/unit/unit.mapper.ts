@@ -6,6 +6,7 @@ export function toUnitDto(unit: Unit): UnitDto {
     id: unit.id,
     orgId: unit.orgId ?? null,
     name: unit.name,
+    nameAr: unit.nameAr ?? null,
     symbol: unit.symbol,
     type: unit.type,
     isActive: unit.isActive,

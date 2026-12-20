@@ -71,6 +71,7 @@ const item: ItemDto = {
     id: uuid(2),
     orgId: null,
     name: "Kilogram",
+    nameAr: "كيلوغرام",
     symbol: "kg",
     type: "weight",
     isActive: true,
@@ -497,6 +498,39 @@ describe("form values -> API input", () => {
       baseUnitId: uuid(4),
       reorderPoint: "20",
     })
+  })
+
+  it("update: taxClassId is sent when set, changed and cleared (#1838)", () => {
+    // Set on an item with no class of its own.
+    const set = UpdateItemFormSchema.parse({
+      ...getUpdateItemDefaults(item),
+      taxClassId: uuid(5),
+    })
+    expect(toUpdateItemInput(set, item)).toMatchObject({
+      taxClassId: uuid(5),
+    })
+
+    // Changed from one class to another.
+    const withClass = { ...item, taxClassId: uuid(5) }
+    expect(getUpdateItemDefaults(withClass)).toMatchObject({
+      taxClassId: uuid(5),
+    })
+    const changed = UpdateItemFormSchema.parse({
+      ...getUpdateItemDefaults(withClass),
+      taxClassId: uuid(6),
+    })
+    expect(toUpdateItemInput(changed, withClass)).toMatchObject({
+      taxClassId: uuid(6),
+    })
+
+    // Cleared: the field is present and null, not omitted.
+    const cleared = UpdateItemFormSchema.parse({
+      ...getUpdateItemDefaults(withClass),
+      taxClassId: "",
+    })
+    const input = toUpdateItemInput(cleared, withClass)
+    expect(input).toHaveProperty("taxClassId")
+    expect(input.taxClassId).toBeNull()
   })
 
   it("update: clearing the reorder point sends null (not undefined)", () => {

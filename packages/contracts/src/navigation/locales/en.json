@@ -8,11 +8,21 @@
   "widgetsTitle": "Widgets",
   "switcherLabel": "App mode",
   "switcherAria": "App mode: {mode}. Switch mode",
+  "posFrameNav": "{mode} destinations",
+  "posFrameOnline": "Online",
+  "posFrameOffline": "Offline — sales need a connection",
   "locked": "Locked",
   "lockedPlan": "Included in {plan}",
   "widgetsEmpty": "No widgets are available in this mode yet.",
   "more": "More",
   "overview": "Overview",
   "settings": "Settings",
-  "staleNavigation": "Showing saved navigation. It will refresh when you reconnect."
+  "staleNavigation": "Showing saved navigation. It will refresh when you reconnect.",
+  "outsideMode": "Not in an app mode",
+  "outsideModeAria": "App mode: none. This page is not in an app mode. Switch mode",
+  "shellSection": "Organization",
+  "noModeSection": "This page is not part of any app mode available to you.",
+  "noModeTitle": "This page is not in an app mode",
+  "noModeBody": "The page you opened does not belong to any app mode available to you. Choose a mode to continue, or go to your workspace.",
+  "noModeBack": "Go to workspace"
 }

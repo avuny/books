@@ -13,6 +13,9 @@
  * surface lives at `/api/sync/organizations/{orgId}/sync/...`.
  * A base URL without `/api` gets 404s on every call.
  */
+import { resolveLocale } from '@avuny/i18n';
+import i18n from '../i18n';
+
 const baseUrl = process.env.EXPO_PUBLIC_API_URL;
 
 if (!baseUrl) {
@@ -46,6 +49,12 @@ export class ApiError extends Error {
 function headers(extra: Record<string, string> = {}): Record<string, string> {
   return {
     Accept: 'application/json',
+    // The server localises what it owns — error messages and the
+    // workspace destination labels behind the More rows (#1286) —
+    // from Accept-Language, exactly as web sends it. Without this
+    // header an Arabic session still gets English labels back.
+    // Read per request so a language switch applies immediately.
+    'Accept-Language': resolveLocale(i18n.language),
     ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
     ...extra,
   };
