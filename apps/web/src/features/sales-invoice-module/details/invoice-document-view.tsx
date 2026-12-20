@@ -56,7 +56,11 @@ export function InvoiceDocumentView({
           <DocumentField label={t("ui.paymentTerm")} value={invoice.paymentTermName} />
         </dl>
 
-        <table className="w-full border-collapse text-xs">
+        {/* A4 is wide enough for seven columns, a 390px phone is not: the table keeps a minimum
+            width and scrolls inside the dialog rather than crushing its columns into each other
+            (the mobile capture on #1913 showed the item name running into the unit symbol). */}
+        <div className="overflow-x-auto">
+        <table className="w-full min-w-[640px] border-collapse text-xs">
           <thead>
             <tr className="border-b border-black">
               <th className="w-8 py-1 text-start font-semibold">{t("ui.print.lineNo")}</th>
@@ -78,17 +82,18 @@ export function InvoiceDocumentView({
                     <div className="text-[11px] text-black/70">{line.description}</div>
                   ) : null}
                 </td>
-                <td className="py-1 text-center">
+                <td className="whitespace-nowrap py-1 text-center">
                   {formatQuantity(line.quantity)} {line.unitSymbol ?? ""}
                 </td>
-                <td className="py-1 text-end">{money(line.unitPrice)}</td>
-                <td className="py-1 text-end">{money(line.netAmount)}</td>
-                <td className="py-1 text-end">{taxFigure(line.documentTaxStatus, line.taxAmount, money)}</td>
-                <td className="py-1 text-end font-semibold">{money(line.lineTotal)}</td>
+                <td className="whitespace-nowrap py-1 text-end">{money(line.unitPrice)}</td>
+                <td className="whitespace-nowrap py-1 text-end">{money(line.netAmount)}</td>
+                <td className="whitespace-nowrap py-1 text-end">{taxFigure(line.documentTaxStatus, line.taxAmount, money)}</td>
+                <td className="whitespace-nowrap py-1 text-end font-semibold">{money(line.lineTotal)}</td>
               </tr>
             ))}
           </tbody>
         </table>
+        </div>
 
         <div className="flex justify-end">
           <dl className="w-full max-w-xs space-y-1 text-xs">
