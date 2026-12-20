@@ -221,19 +221,31 @@ export function restoreTargetWarehouse(stored: Pick<StoredCart, "warehouseId"> |
 }
 
 /**
- * Whether the fit check can decide yet.
+ * What the restore knows about the cart's warehouse, before it may decide anything about the cart.
  *
- * The location list on screen belongs to whichever warehouse is selected, and on a fresh load that is
- * the organization's first one, not necessarily the warehouse the cart was parked in. Until the screen
- * is pointing at the cart's own warehouse, the list in hand is another warehouse's answer - a "not yet",
- * not a verdict on this cart. Collapsing those two is how a good cart gets dropped on reload.
+ * Three answers, because two of them are not the same (#1912). `wait` means the screen has not caught
+ * up yet - the list is still loading, or the saved warehouse is in the list but not yet selected - so
+ * the location list in hand is another warehouse's answer. `drop` means the cart's warehouse is not in
+ * the organization's list at all: the screen will never catch up, so waiting is not patience, it is a
+ * cart that is never restored, never dropped and never announced.
+ *
+ * Before this existed, a cart parked in a warehouse that had since been archived left the register
+ * empty with no notice, on every load, and its payload in storage forever.
  */
-export function restoreCheckReadiness(
+export type WarehouseGate = "decide" | "wait" | "drop"
+
+export function restoreWarehouseGate(
   stored: Pick<StoredCart, "warehouseId"> | null,
-  activeWarehouse: string
-): "decide" | "wait" {
+  activeWarehouse: string,
+  availableWarehouseIds: readonly string[],
+  warehouseReadiness: LocationReadiness
+): WarehouseGate {
   const target = restoreTargetWarehouse(stored)
-  return target === null || target === activeWarehouse ? "decide" : "wait"
+  if (target === null) return "decide"
+  // A list that is loading or failed says nothing about whether this warehouse still exists.
+  if (warehouseReadiness !== "ready") return "wait"
+  if (target === activeWarehouse) return "decide"
+  return availableWarehouseIds.includes(target) ? "wait" : "drop"
 }
 
 export function restoreOutcome(

@@ -34,9 +34,9 @@ import { ChargeFailure } from "./charge-failure"
 import {
   clearCart as clearSavedCart,
   readCart,
-  restoreCheckReadiness,
   restoreOutcome,
   restoreTargetWarehouse,
+  restoreWarehouseGate,
   type StoredCart,
   writeCart,
   type CartStorage,
@@ -67,7 +67,7 @@ export function NewSale({ orgId, onOpenHistory }: Props) {
   const { currency } = usePosDefaults(orgId)
   const digits = useMemo(() => currencyDigits(currency ?? "USD"), [currency])
   const [warehouseId, setWarehouseId] = useState("")
-  const { warehouses, activeWarehouse, locations, readiness } = usePosLocations(orgId, warehouseId)
+  const { warehouses, activeWarehouse, locations, readiness, warehouseReadiness } = usePosLocations(orgId, warehouseId)
   const [locationId, setLocationId] = useState("")
   const effectiveLocation = locationId && locations.some((l) => l.value === locationId) ? locationId : (locations[0]?.value ?? "")
 
@@ -181,9 +181,23 @@ export function NewSale({ orgId, onOpenHistory }: Props) {
 
   useEffect(() => {
     if (!checkRestored) return
-    // Still pointing at the wrong warehouse: the selection above has not taken effect yet, so the list
-    // in hand is another warehouse's answer. That is not a "no" about this cart, it is "not yet".
-    if (restoreCheckReadiness(savedRef.current, activeWarehouse) === "wait") return
+    // The cart's own warehouse decides what the list in hand is worth: another warehouse's answer is
+    // "not yet", and a warehouse the organization no longer has is a decision, not patience (#1912).
+    const gate = restoreWarehouseGate(
+      savedRef.current,
+      activeWarehouse,
+      warehouses.map((w) => w.value),
+      warehouseReadiness
+    )
+    if (gate === "wait") return
+    if (gate === "drop") {
+      setCheckRestored(false)
+      setRestoreResolved(true)
+      savedRef.current = null
+      if (storage && memberId) clearSavedCart(storage, memberId, orgId)
+      setRestoreNotice(t("ui.cartRestoreDropped"))
+      return
+    }
     // One decision, made when the location list is trustworthy. Nothing here is derivable from
     // render state: the read happens before the list exists, and the answer decides whether the
     // saved cart survives at all. A pending or failed list is not an answer - it waits, touching
@@ -213,7 +227,7 @@ export function NewSale({ orgId, onOpenHistory }: Props) {
         ? t("ui.cartRestoredPartial", { count: outcome.dropped })
         : t("ui.cartRestored")
     )
-  }, [checkRestored, activeWarehouse, locations, readiness, storage, memberId, orgId, t])
+  }, [checkRestored, activeWarehouse, warehouses, warehouseReadiness, locations, readiness, storage, memberId, orgId, t])
 
   // Keep the device copy in step with the cart, but never before the restore has resolved: an
   // early write carries the initial empty cart, and writeCart clears the key for an empty cart,

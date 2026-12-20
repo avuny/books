@@ -6,7 +6,7 @@ import {
   clearCart,
   readCart,
   readStoredLine,
-  restoreCheckReadiness,
+  restoreWarehouseGate,
   restoreOutcome,
   restoreTargetWarehouse,
   restoredCartFitsContext,
@@ -206,7 +206,7 @@ describe("restore decision (#624 criterion 4)", () => {
   })
 })
 
-describe("which warehouse the restore is checked against (#624 criterion 4)", () => {
+describe("which warehouse the restore is checked against (#624 criterion 4, #1912)", () => {
   // The bug this covers, caught by the first ready-tier e2e run: the cart was saved in one warehouse
   // and the screen, freshly loaded, lists the organization's first warehouse. The check compared the
   // saved bin against another warehouse's bins and dropped a good cart on every reload.
@@ -220,12 +220,26 @@ describe("which warehouse the restore is checked against (#624 criterion 4)", ()
   })
 
   it("decides only once the screen points at the cart's own warehouse", () => {
-    expect(restoreCheckReadiness({ warehouseId: "wh-2" }, "wh-2")).toBe("decide")
-    expect(restoreCheckReadiness({ warehouseId: "wh-2" }, "wh-1")).toBe("wait")
+    expect(restoreWarehouseGate({ warehouseId: "wh-2" }, "wh-2", ["wh-1", "wh-2"], "ready")).toBe("decide")
+    expect(restoreWarehouseGate({ warehouseId: "wh-2" }, "wh-1", ["wh-1", "wh-2"], "ready")).toBe("wait")
   })
 
   it("decides straight away when the payload named no warehouse", () => {
-    expect(restoreCheckReadiness({ warehouseId: "" }, "wh-1")).toBe("decide")
-    expect(restoreCheckReadiness(null, "")).toBe("decide")
+    expect(restoreWarehouseGate({ warehouseId: "" }, "wh-1", ["wh-1"], "ready")).toBe("decide")
+    expect(restoreWarehouseGate(null, "", [], "ready")).toBe("decide")
+  })
+
+  // #1912: the cart's warehouse is gone. Waiting here is not patience - the screen can never point at a
+  // warehouse the organization no longer has, so the cart would sit in storage forever behind an empty
+  // register with nothing said. This is the case the register used to hang on.
+  it("drops when the cart's warehouse is not among the organization's warehouses", () => {
+    expect(restoreWarehouseGate({ warehouseId: "wh-gone" }, "wh-1", ["wh-1", "wh-2"], "ready")).toBe("drop")
+    expect(restoreWarehouseGate({ warehouseId: "wh-gone" }, "", [], "ready")).toBe("drop")
+  })
+
+  it("waits rather than dropping while the warehouse list is still loading or has failed", () => {
+    // An empty list that has not arrived looks exactly like an organization with no warehouses at all.
+    expect(restoreWarehouseGate({ warehouseId: "wh-2" }, "wh-1", [], "pending")).toBe("wait")
+    expect(restoreWarehouseGate({ warehouseId: "wh-2" }, "wh-1", [], "failed")).toBe("wait")
   })
 })
