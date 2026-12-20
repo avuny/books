@@ -4,7 +4,7 @@ One line per set committed to this directory, as the README's contract requires:
 date, inspector.
 
 - run 49515077726 (`Mobile emulator preview`, artifact `mobile-emulator-preview-110`, head `a63467eb`),
-  captured 2026-12-15, inspected and committed 2026-12-21 by agent-001. 19 frames: `en-light-01..08`,
+  captured 2026-12-15, inspected and committed 2026-12-21 by agent-001. 17 frames: `en-light-01..08`,
   `en-light-12`, `en-dark-01..03`, `ar-cold1-home-STILL-LTR`, `ar-cold2-home-RTL`, `ar-more`, `ar-purchases`,
   and the sign-in scaffold. Inspected, not merely copied: `en-light-04-sales-orders` is a red
   "An unknown error occurred" screen (#1265), `en-dark-01-home` keeps a light tab bar with an unreadable
