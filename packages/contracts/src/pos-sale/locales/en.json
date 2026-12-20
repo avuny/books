@@ -129,6 +129,14 @@
       "body": "Every document this sale already posted is reversed, then the sale is marked Cancelled. A cancelled sale cannot be finished.",
       "confirm": "Cancel the sale",
       "dismiss": "Keep it"
-    }
+    },
+    "parkTitle": "This sale has items",
+    "parkDescription": "Leaving keeps the cart on this device so you can come back to it.",
+    "parkPreserve": "Keep the cart and leave",
+    "parkDiscard": "Discard the cart and leave",
+    "parkStay": "Stay on this screen",
+    "cartRestored": "Your saved sale was restored.",
+    "cartRestoredPartial": "{count} line(s) could not be restored and were dropped.",
+    "cartRestoreDropped": "Your saved sale was discarded because its stock location is no longer available."
   }
 }

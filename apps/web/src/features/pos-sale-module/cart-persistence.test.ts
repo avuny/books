@@ -1,0 +1,152 @@
+import { describe, expect, it } from "vitest"
+
+import type { CartLine } from "./cart"
+import {
+  cartStorageKey,
+  clearCart,
+  readCart,
+  readStoredLine,
+  restoredCartFitsContext,
+  writeCart,
+  type CartStorage,
+} from "./cart-persistence"
+
+const memoryStorage = (initial: Record<string, string> = {}): CartStorage & {
+  data: Record<string, string>
+} => {
+  const data = { ...initial }
+  return {
+    data,
+    getItem: (k) => data[k] ?? null,
+    setItem: (k, v) => {
+      data[k] = v
+    },
+    removeItem: (k) => {
+      delete data[k]
+    },
+  }
+}
+
+const line = (over: Partial<CartLine> = {}): CartLine => ({
+  key: "l1",
+  itemId: "item-1",
+  name: "Tea",
+  unitId: "unit-1",
+  unitLabel: "pc",
+  qty: "2",
+  price: "12.50",
+  discount: "0",
+  ...over,
+})
+
+const MEMBER = "member-1"
+const ORG = "org-1"
+
+describe("preserved POS cart (#624 criteria 3 and 4)", () => {
+  it("round-trips a cart with its stock location", () => {
+    const s = memoryStorage()
+    expect(writeCart(s, MEMBER, ORG, [line()], "wh-1", "loc-1")).toBe(true)
+    const back = readCart(s, MEMBER, ORG, 2)
+    expect(back?.cart).toEqual([line()])
+    expect(back?.warehouseId).toBe("wh-1")
+    expect(back?.locationId).toBe("loc-1")
+    expect(back?.dropped).toBe(0)
+  })
+
+  it("keys by member and organization, so a shared terminal never shows another cashier's cart", () => {
+    const s = memoryStorage()
+    writeCart(s, MEMBER, ORG, [line()], "wh-1", "loc-1")
+    expect(readCart(s, "member-2", ORG, 2)).toBeNull()
+    expect(readCart(s, MEMBER, "org-2", 2)).toBeNull()
+    expect(cartStorageKey(MEMBER, ORG)).not.toBe(cartStorageKey(MEMBER, "org-2"))
+  })
+
+  it("writes and reads nothing without a member id", () => {
+    const s = memoryStorage()
+    expect(writeCart(s, undefined, ORG, [line()], "wh-1", "loc-1")).toBe(false)
+    expect(readCart(s, undefined, ORG, 2)).toBeNull()
+    expect(Object.keys(s.data)).toEqual([])
+  })
+
+  it("clears instead of storing an empty cart", () => {
+    const s = memoryStorage()
+    writeCart(s, MEMBER, ORG, [line()], "wh-1", "loc-1")
+    expect(writeCart(s, MEMBER, ORG, [], "wh-1", "loc-1")).toBe(false)
+    expect(readCart(s, MEMBER, ORG, 2)).toBeNull()
+    expect(s.data[cartStorageKey(MEMBER, ORG)]).toBeUndefined()
+  })
+
+  it("clearCart removes the entry", () => {
+    const s = memoryStorage()
+    writeCart(s, MEMBER, ORG, [line()], "wh-1", "loc-1")
+    clearCart(s, MEMBER, ORG)
+    expect(readCart(s, MEMBER, ORG, 2)).toBeNull()
+  })
+
+  it("drops a line it cannot trust instead of repairing it", () => {
+    const s = memoryStorage()
+    writeCart(s, MEMBER, ORG, [line(), line({ key: "l2" })], "wh-1", "loc-1")
+    const key = cartStorageKey(MEMBER, ORG)
+    const payload = JSON.parse(s.data[key]!)
+    payload.cart[1] = { ...payload.cart[1], qty: "-1" }
+    s.data[key] = JSON.stringify(payload)
+
+    const back = readCart(s, MEMBER, ORG, 2)
+    expect(back?.cart.map((l) => l.key)).toEqual(["l1"])
+    expect(back?.dropped).toBe(1)
+  })
+
+  it("keeps the live empty-price line, which is a state and not corruption", () => {
+    expect(readStoredLine({ ...line(), price: "" }, 2)).not.toBeNull()
+  })
+
+  it("refuses a price with more decimals than the currency", () => {
+    expect(readStoredLine({ ...line(), price: "12.505" }, 2)).toBeNull()
+    expect(readStoredLine({ ...line(), price: "12.505" }, 3)).not.toBeNull()
+  })
+
+  it("discards a payload from another version rather than guessing at it", () => {
+    const s = memoryStorage()
+    s.data[cartStorageKey(MEMBER, ORG)] = JSON.stringify({ version: 99, cart: [line()] })
+    expect(readCart(s, MEMBER, ORG, 2)).toBeNull()
+  })
+
+  it("survives a corrupt or hostile payload without throwing", () => {
+    const s = memoryStorage()
+    s.data[cartStorageKey(MEMBER, ORG)] = "not json"
+    expect(readCart(s, MEMBER, ORG, 2)).toBeNull()
+    s.data[cartStorageKey(MEMBER, ORG)] = JSON.stringify({ version: 1, cart: "nope" })
+    expect(readCart(s, MEMBER, ORG, 2)).toBeNull()
+    s.data[cartStorageKey(MEMBER, ORG)] = JSON.stringify({ version: 1, cart: [null, 42, "x"] })
+    expect(readCart(s, MEMBER, ORG, 2)).toEqual({
+      cart: [],
+      warehouseId: "",
+      locationId: "",
+      dropped: 3,
+    })
+  })
+
+  it("swallows a storage that throws, in both directions", () => {
+    const broken: CartStorage = {
+      getItem: () => {
+        throw new Error("quota")
+      },
+      setItem: () => {
+        throw new Error("quota")
+      },
+      removeItem: () => {
+        throw new Error("quota")
+      },
+    }
+    expect(readCart(broken, MEMBER, ORG, 2)).toBeNull()
+    expect(writeCart(broken, MEMBER, ORG, [line()], "wh-1", "loc-1")).toBe(false)
+    expect(() => clearCart(broken, MEMBER, ORG)).not.toThrow()
+  })
+
+  it("restores only into a stock location that still exists", () => {
+    expect(restoredCartFitsContext({ locationId: "loc-1" }, ["loc-1", "loc-2"])).toBe(true)
+    expect(restoredCartFitsContext({ locationId: "loc-1" }, ["loc-2"])).toBe(false)
+    // No saved location is not a fit either: the cart could not be charged from anywhere.
+    expect(restoredCartFitsContext({ locationId: "" }, ["loc-1"])).toBe(false)
+  })
+})

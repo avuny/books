@@ -30,6 +30,16 @@ import {
   usePosLocations,
 } from "./pos-sale-api"
 import { OmniField } from "./omni-field"
+import {
+  clearCart as clearSavedCart,
+  readCart,
+  restoredCartFitsContext,
+  writeCart,
+  type CartStorage,
+} from "./cart-persistence"
+import { ParkDialog, type ParkChoice } from "./park-dialog"
+import { useLeaveGuard } from "@/features/workspace-module/lib"
+import { useModePreferenceMember } from "@/features/workspace-module/workspace-api"
 import { afterChargeFailure } from "./charge-outcome"
 import { posSaleErrorMessage } from "./pos-sale-error"
 import { nextStep, type SaleProgress, type SaleStep } from "./pos-sale-steps"
@@ -57,7 +67,18 @@ export function NewSale({ orgId, onOpenHistory }: Props) {
   const [locationId, setLocationId] = useState("")
   const effectiveLocation = locationId && locations.some((l) => l.value === locationId) ? locationId : (locations[0]?.value ?? "")
 
+  const { memberId } = useModePreferenceMember()
+  const storage = useMemo<CartStorage | null>(() => {
+    try {
+      return typeof window === "undefined" ? null : window.localStorage
+    } catch {
+      return null
+    }
+  }, [])
   const [cart, setCart] = useState<CartLine[]>([])
+  const [restoreNotice, setRestoreNotice] = useState<string | null>(null)
+  const [parkOpen, setParkOpen] = useState(false)
+  const leaveResolver = useRef<((ok: boolean) => void) | null>(null)
   const [method, setMethod] = useState<"CASH" | "CARD">("CASH")
   const [error, setError] = useState<string | null>(null)
   const [retry, setRetry] = useState(false)
@@ -114,6 +135,84 @@ export function NewSale({ orgId, onOpenHistory }: Props) {
 
   useEffect(() => () => clearTimeout(flashTimer.current), [])
 
+  /**
+   * Restore a preserved cart once per mount, keyed by member + organization, and only then
+   * check it still fits this context. The two halves are deliberately separate: the restore can
+   * happen before the location list has loaded, and the check must not run against an empty
+   * list and throw away a good cart (#624 criterion 4).
+   */
+  const restoredRef = useRef(false)
+  const [checkRestored, setCheckRestored] = useState(false)
+  useEffect(() => {
+    if (restoredRef.current || !memberId || !storage) return
+    restoredRef.current = true
+    const saved = readCart(storage, memberId, orgId, digits)
+    if (!saved) return
+    // One read of an external system (this device's storage) on mount, then state from it.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setCart(saved.cart)
+    setWarehouseId(saved.warehouseId)
+    setLocationId(saved.locationId)
+    setCheckRestored(true)
+    setRestoreNotice(
+      saved.dropped > 0
+        ? t("ui.cartRestoredPartial", { count: saved.dropped })
+        : t("ui.cartRestored")
+    )
+  }, [memberId, storage, orgId, digits, t])
+
+  useEffect(() => {
+    if (!checkRestored || locations.length === 0) return
+    // The flag and the drop below are one decision made once, when the location list has
+    // loaded. Nothing here is derivable from render state: the restore happens before the list
+    // exists, and the answer decides whether the restored cart survives at all.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setCheckRestored(false)
+    if (cart.length === 0) return
+    if (restoredCartFitsContext({ locationId }, locations.map((l) => l.value))) return
+    // The context that would post this sale is gone: drop it out loud rather than restore it
+    // into whatever location happens to be first, and rather than discarding it without a word.
+    setCart([])
+    setWarehouseId("")
+    setLocationId("")
+    if (storage && memberId) clearSavedCart(storage, memberId, orgId)
+    setRestoreNotice(t("ui.cartRestoreDropped"))
+  }, [checkRestored, locations, cart.length, locationId, storage, memberId, orgId, t])
+
+  // Keep the device copy in step with the cart. An empty cart clears it (writeCart does that).
+  useEffect(() => {
+    if (!storage || !memberId) return
+    writeCart(storage, memberId, orgId, cart, warehouseId, effectiveLocation)
+  }, [storage, memberId, orgId, cart, warehouseId, effectiveLocation])
+
+  /**
+   * Criterion 3: a non-empty cart is never left silently. The shell asks this guard before a
+   * mode switch, an organization switch or sidebar navigation, and the guard answers with the
+   * cashier's choice. An empty cart answers immediately and shows nothing.
+   */
+  const guard = useCallback(
+    () => {
+      if (cart.length === 0) return true
+      return new Promise<boolean>((resolve) => {
+        leaveResolver.current = resolve
+        setParkOpen(true)
+      })
+    },
+    [cart.length]
+  )
+  useLeaveGuard(guard)
+
+  const choosePark = (choice: ParkChoice) => {
+    const resolve = leaveResolver.current
+    leaveResolver.current = null
+    setParkOpen(false)
+    if (choice === "discard") {
+      setCart([])
+      if (storage && memberId) clearSavedCart(storage, memberId, orgId)
+    }
+    resolve?.(choice !== "stay")
+  }
+
   const patch = (key: string, p: Partial<CartLine>) => {
     if (unresolved) return
     setCart((prev) => prev.map((l) => (l.key === key ? { ...l, ...p } : l)))
@@ -158,6 +257,8 @@ export function NewSale({ orgId, onOpenHistory }: Props) {
       setStep(null)
       setUnresolved(false)
       setDoneSaleId(sale?.id ?? null)
+      // The sale is posted; a reload must not bring its cart back as if it were still pending.
+      if (storage && memberId) clearSavedCart(storage, memberId, orgId)
     } catch (e) {
       setStep(null)
       // An unknown outcome keeps the key and says so: the next press resumes the same sale and adopts the
@@ -312,6 +413,17 @@ export function NewSale({ orgId, onOpenHistory }: Props) {
           </Button>
         </div>
       </div>
+
+      {restoreNotice ? (
+        <div className="flex items-start justify-between gap-2 rounded-md border bg-muted px-3 py-2 text-sm" data-testid="pos-restore-notice">
+          <span>{restoreNotice}</span>
+          <Button variant="ghost" size="sm" onClick={() => setRestoreNotice(null)} aria-label={t("ui.close")}>
+            {t("ui.close")}
+          </Button>
+        </div>
+      ) : null}
+
+      <ParkDialog open={parkOpen} onChoose={choosePark} />
 
       <ReceiptDialog orgId={orgId} saleId={doneSaleId} completed onClose={startNew} onNewSale={startNew} />
     </div>
