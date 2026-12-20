@@ -5,6 +5,8 @@ import { globalErrorResponses } from "@avuny/utils"
 import {
   CreateTaxRuleSchema,
   TaxErrorCode as Code,
+  TaxDirectionSchema,
+  TaxRuleCoverageSchema,
   TaxRuleDtoSchema,
   TaxRuleListResponseSchema,
   RoleErrorCode,
@@ -50,6 +52,45 @@ export const taxRuleRoutes = ({
     return handleResult({
       c,
       result: { success: true, data: { items: rows.map(toTaxRuleDto) } },
+      successStatus: 200,
+      errorMap: pickTaxErrors(),
+      errorTrans,
+      moduleName: "tax",
+    })
+  })
+
+  const coverageRoute = createRoute({
+    method: "get",
+    path: "/organizations/{orgId}/tax/rules/coverage",
+    operationId: "getTaxRuleCoverage",
+    tags: ["tax"],
+    summary: "Whether any rule can match a line for a direction, and why not (#1816)",
+    middleware: [requireAuth, requirePermission(P.RULE_LIST)] as const,
+    request: {
+      params: orgParam,
+      query: z.object({
+        direction: TaxDirectionSchema,
+        // The date the classifier would use. Defaults to today on the server; a screen asks about today.
+        taxDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+      }),
+    },
+    responses: {
+      200: jsonOk("Rule coverage computed", TaxRuleCoverageSchema),
+      403: jsonError("Forbidden", [RoleErrorCode.ROLE_PERMISSION_DENIED]),
+      ...globalErrorResponses,
+    },
+  })
+  router.use(honoPath(coverageRoute.path), requireAuth)
+  router.openapi(coverageRoute, async (c) => {
+    const errorTrans = trans({ lang: getRequestLocale() })
+    const user = c.get("user")
+    const { orgId } = c.req.valid("param")
+    const { direction, taxDate } = c.req.valid("query")
+    const on = taxDate ?? new Date().toISOString().slice(0, 10)
+    const result = await service.ruleCoverage(user.id, orgId, direction, on)
+    return handleResult({
+      c,
+      result,
       successStatus: 200,
       errorMap: pickTaxErrors(),
       errorTrans,

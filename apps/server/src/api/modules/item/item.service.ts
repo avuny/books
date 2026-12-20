@@ -49,6 +49,8 @@ const MSG = {
   barcodeExists: "An item with this barcode already exists",
   unitRequired: "Provide a base unit or a unit collection",
   collectionInvalid: "The selected unit collection does not exist",
+  collectionSingleItem:
+    "That unit collection belongs to a single-unit item. Pick the item's unit instead",
   unitPriceInvalid: "Unit prices can only be set for other units of the item's unit collection",
 } as const
 
@@ -348,7 +350,9 @@ export function createItemService(deps: ItemServiceDeps) {
           if (source.kind === "collection") {
             // The hidden one-unit collection of a single-unit item is never a user choice.
             if (await repo.collectionBacksSingleItem(orgId, source.collectionId, tx))
-              return failure(Err.ITEM_UNIT_COLLECTION_INVALID, MSG.collectionInvalid)
+              // It exists; it is simply not a legal choice. Saying "does not exist" about a
+              // collection the user can see is what #1843 reported.
+              return failure(Err.ITEM_UNIT_COLLECTION_SINGLE_ITEM, MSG.collectionSingleItem)
             const collection = await unitRepo.findCollection(orgId, source.collectionId, tx)
             if (collection) {
               baseUnitId = collection.baseUnitId

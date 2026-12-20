@@ -15,6 +15,12 @@ export interface PosSaleRouteDeps {
   requirePermission?: (permission: PermissionKey) => MiddlewareHandler
 }
 
+/**
+ * The compensated 422 carries the refusing service's own message when there is one (#1855): a missing permission is
+ * the one failure an admin can fix in a minute, and "ROLE_PERMISSION_DENIED" alone does not say which permission.
+ */
+const compensatedMessage = (code: string, detail?: string) => (detail ? `${code}: ${detail}` : code)
+
 const body = (code: string, msg: string, sale?: unknown) => ({
   success: false as const,
   code,
@@ -96,7 +102,7 @@ export const advancePosSaleRoute = ({
       case "INVALID":
         return c.json(body(out.code, out.code), out.code === Code.POS_SALE_NOT_FOUND ? 404 : 422) as never
       default:
-        return c.json(body(Code.POS_SALE_COMPENSATED, out.code, out.sale), 422) as never
+        return c.json(body(Code.POS_SALE_COMPENSATED, compensatedMessage(out.code, out.detail), out.sale), 422) as never
     }
   })
 

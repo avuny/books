@@ -194,7 +194,7 @@ export type PosSaleOutcome =
   /** Steps remain. The cashier's client sends the next request; the sale is resumable until it completes. */
   | { kind: "PROGRESS"; sale: PosSale }
   | { kind: "RETRYABLE"; sale: PosSale; code: string }
-  | { kind: "COMPENSATED"; sale: PosSale; code: string }
+  | { kind: "COMPENSATED"; sale: PosSale; code: string; detail?: string }
   | { kind: "IN_PROGRESS"; sale: PosSale }
   /** A cashier cancelled this sale: its documents are reversed and no step will run again. */
   | { kind: "CANCELLED"; sale: PosSale }
@@ -290,7 +290,8 @@ export function createPosSaleService({
       case "CONFLICT":
         return { kind: "CONFLICT" }
       default:
-        return { kind: "COMPENSATED", sale, code: run.code }
+        // The failing step's own message travels with the code (#1855), so the route can name the permission.
+        return { kind: "COMPENSATED", sale, code: run.code, ...(run.detail ? { detail: run.detail } : {}) }
     }
   }
 
