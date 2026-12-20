@@ -488,7 +488,12 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: mobile-emulator-preview-${{ github.run_number }}
-          path: preview-artifacts/
+          # The release APK too (#800, Khaled 21 Dec): the build step produces it and, until now,
+          # nothing carried it off the runner, so the one installable artifact this job makes was
+          # thrown away with the workspace. Additive only - the preview artifacts keep their paths.
+          path: |
+            preview-artifacts/
+            apps/mobile/android/app/build/outputs/apk/release/*.apk
           retention-days: 30
 
       - name: Database logs
