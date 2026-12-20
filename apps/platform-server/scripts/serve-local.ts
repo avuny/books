@@ -1,6 +1,7 @@
 import { createServer } from "node:http"
 
 import { loadTestEnv } from "../src/api/test-support/env.js"
+import { resolveServeLocalEnv } from "../src/lib/serve-local-env.js"
 
 /**
  * Runs the platform Worker's Hono app on a plain Node HTTP server, for the UI capture job
@@ -11,8 +12,22 @@ import { loadTestEnv } from "../src/api/test-support/env.js"
  * `loadTestEnv` is the same entry the integration suites use: it points DATABASE_URL at the
  * throw-away test database, fixes the auth secrets and lowers the bcrypt cost. The capture admin
  * is seeded through the same function, so the TOTP secret it writes is one this server can decrypt.
+ *
+ * For a local run against a database that is not a disposable Postgres test database — e.g. the
+ * local PGlite shim (`packages/db/scripts/local-pglite-http.mjs`) — set
+ * `SERVE_LOCAL_USE_DATABASE_URL=1` with `DATABASE_URL` (and the auth secrets) supplied directly:
+ * `loadTestEnv` is then skipped entirely and nothing is reset. See `src/lib/serve-local-env.ts`.
  */
-loadTestEnv()
+const serveLocalEnv = resolveServeLocalEnv(process.env)
+if (serveLocalEnv.mode === "test") {
+  loadTestEnv()
+} else {
+  process.env.DATABASE_URL = serveLocalEnv.databaseUrl
+  console.log(
+    "serve-local: SERVE_LOCAL_USE_DATABASE_URL=1, taking DATABASE_URL as given; " +
+      "loadTestEnv skipped, no reset"
+  )
+}
 
 const { app } = await import("../src/index.js")
 
