@@ -73,11 +73,21 @@ export function OrganizationCombobox({
       <Combobox
         value={selectedOrgId ?? null}
         onValueChange={handleValueChange}
+        // The root owns the filter query, so it has to be told the text is the organisation's
+        // name: left to derive it, it starts from the selected id (the list has not loaded on
+        // first render, so no label resolves) and the open popup filters every organisation
+        // out by that id. Naming the label per id makes the query the name the input shows,
+        // which the root recognises as the selection and does not filter by.
+        inputValue={inputValue}
+        onInputValueChange={(value) => setInputValue(value)}
+        itemToStringLabel={(orgId) =>
+          orgId === "__create__"
+            ? copy.createAction
+            : (organizations.find((o) => o.id === orgId)?.name ?? orgId)
+        }
         disabled={disabled}
       >
         <ComboboxInput
-          value={inputValue}
-          onChange={(e) => setInputValue(e.target.value)}
           placeholder={copy.searchPlaceholder || copy.placeholder}
           showTrigger
           triggerLabel={copy.placeholder}

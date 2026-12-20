@@ -1462,27 +1462,22 @@ async function openMobileDrawer(
 }
 
 /**
- * The two sidebar states the expanded dashboard capture cannot show (#1804): collapsed to the icon
- * rail on desktop, and the mobile drawer open. Both photograph the same head, so both are asserted
- * the same way - the mode switcher has to be visible in the state itself, because the pair
- * (organization above, mode beneath) is the reason the sidebar has a head at all, and a rail that
- * hides it would be exactly the regression this PR could introduce.
+ * #1920: the expanded sidebar with the organisation combobox open. Its own group, not four more
+ * contexts inside the sidebar-states budget: that group already photographs eight contexts, and
+ * adding these pushed it past its eight minutes, so the Tenant job failed deterministically
+ * while every other group landed. The fit is asserted, not only photographed: the identity
+ * head must not scroll horizontally, the combobox must end inside the sidebar, and the open
+ * popup must end inside the viewport.
  */
-async function captureSidebarStates(
+async function captureSidebarOrgCombobox(
   browser: import("@playwright/test").Browser,
   base: Base
 ) {
   const { account } = base
-  // A name shaped like a customer's, not `E2E Org <hash>`: the question this capture answers is
-  // whether a real organisation name and a real mode name fit the sidebar head, and generated test
-  // data cannot answer it (#1804).
   const populated = await createOrganization(base.api, account, {
     name: "Zamalek Dental Clinic",
   })
   seedWorkspaceApplication(populated.id)
-  // #1920: expanded sidebar, combobox closed then open. The fit is asserted, not only
-  // photographed: the identity head must not scroll horizontally, the combobox must end
-  // inside the sidebar, and the open popup must end inside the viewport.
   for (const combo of DESKTOP_COMBOS) {
     const context = await browser.newContext({
       viewport: VIEWPORTS[combo.viewport],
@@ -1515,9 +1510,15 @@ async function captureSidebarStates(
       }
     })
     expect(fit).toEqual({ scrolls: false, inputInside: true })
-    await combobox.click()
+    await combobox.click({ timeout: STEP_TIMEOUT_MS })
     const listbox = page.getByRole("listbox").first()
     await expect(listbox).toBeVisible({ timeout: READY_TIMEOUT_MS })
+    // The open popup has to offer the organisations, not an empty list: the input carries the
+    // current organisation's name, and a popup filtered by anything else (the organisation id
+    // the root derives before the list loads) shows no options at all.
+    await expect(
+      page.getByRole("option", { name: /Zamalek Dental Clinic/ }).first()
+    ).toBeVisible({ timeout: READY_TIMEOUT_MS })
     const popup = await listbox.boundingBox()
     const viewport = page.viewportSize()
     expect(popup).not.toBeNull()
@@ -1538,6 +1539,27 @@ async function captureSidebarStates(
     })
     await context.close()
   }
+}
+
+/**
+ * The two sidebar states the expanded dashboard capture cannot show (#1804): collapsed to the icon
+ * rail on desktop, and the mobile drawer open. Both photograph the same head, so both are asserted
+ * the same way - the mode switcher has to be visible in the state itself, because the pair
+ * (organization above, mode beneath) is the reason the sidebar has a head at all, and a rail that
+ * hides it would be exactly the regression this PR could introduce.
+ */
+async function captureSidebarStates(
+  browser: import("@playwright/test").Browser,
+  base: Base
+) {
+  const { account } = base
+  // A name shaped like a customer's, not `E2E Org <hash>`: the question this capture answers is
+  // whether a real organisation name and a real mode name fit the sidebar head, and generated test
+  // data cannot answer it (#1804).
+  const populated = await createOrganization(base.api, account, {
+    name: "Zamalek Dental Clinic",
+  })
+  seedWorkspaceApplication(populated.id)
   for (const combo of [...DESKTOP_COMBOS, ...MOBILE_COMBOS]) {
     const context = await browser.newContext({
       viewport: VIEWPORTS[combo.viewport],
@@ -2822,6 +2844,16 @@ test("capture the tenant app: sidebar states", async () => {
   const base = await arrangeBase()
   const browser = await chromium.launch()
   await captureSidebarStates(browser, base)
+  await browser.close()
+  await base.api.dispose()
+})
+
+test("capture the tenant app: sidebar organisation combobox", async () => {
+  test.setTimeout(GROUP_TIMEOUT_MS)
+  await mkdir(OUT, { recursive: true })
+  const base = await arrangeBase()
+  const browser = await chromium.launch()
+  await captureSidebarOrgCombobox(browser, base)
   await browser.close()
   await base.api.dispose()
 })
