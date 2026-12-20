@@ -247,6 +247,50 @@ describe("resolveNavigation", () => {
     expect(r.globals.map((g) => g.id)).toEqual(["global.settings"])
   })
 
+  it("resolves a mobile-only mode on mobile and hides it on web, and vice versa (#623 criterion 2)", () => {
+    const modes: AppModeDef[] = [
+      mode({
+        id: "inventory",
+        ready: { web: false, mobile: true },
+        home: "inventory.items",
+        destinations: [
+          dest({
+            id: "inventory.items",
+            ready: { web: false, mobile: true },
+          }),
+        ],
+        mobilePrimaryDestinationIds: ["inventory.items"],
+      }),
+      mode({
+        id: "accounting",
+        order: 40,
+        ready: { web: true, mobile: false },
+        home: "accounting.accounts",
+        destinations: [
+          dest({
+            id: "accounting.accounts",
+            module: "accounting",
+            route: "/accounting",
+            permissionKeys: ["read:accounting"],
+            ready: { web: true, mobile: false },
+          }),
+        ],
+      }),
+    ]
+    const mobile = run({ platform: "mobile" }, modes, [])
+    expect(mobile.modes.map((m) => m.id)).toEqual(["inventory"])
+    expect(
+      mobile.modes[0]?.sections[0]?.destinations.map((d) => d.id)
+    ).toEqual(["inventory.items"])
+    expect(mobile.modes[0]?.home).toBe("inventory.items")
+
+    const web = run({ platform: "web" }, modes, [])
+    expect(web.modes.map((m) => m.id)).toEqual(["accounting"])
+    expect(web.modes[0]?.sections[0]?.destinations.map((d) => d.id)).toEqual([
+      "accounting.accounts",
+    ])
+  })
+
   it("never resolves planned modes or unreleased destinations", () => {
     const r = run({
       hasPermission: allow(

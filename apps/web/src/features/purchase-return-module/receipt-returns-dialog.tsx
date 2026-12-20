@@ -17,7 +17,8 @@ import {
   useReverseReturnMutation,
 } from "./purchase-return-api"
 import { buildReturnPayload, type ReturnLineInput } from "./build-return-payload"
-import type { PurchaseReturnDto } from "./types"
+import { refusalFigures } from "./refusal-figures"
+import type { PurchaseReturnDto, PurchaseReturnRefusal } from "./types"
 
 type ReceiptLike = {
   id: string
@@ -50,17 +51,31 @@ export function ReceiptReturnsDialog({ orgId, receipt, onClose }: Props) {
   const [reversing, setReversing] = useState<PurchaseReturnDto | null>(null)
   const [reverseReason, setReverseReason] = useState("")
   const [error, setError] = useState<string | null>(null)
+  // The figures a refusal was decided on (#1652). The message says what is wrong; this says how much is left,
+  // and it comes from the refusal itself rather than from the returnable call, which can be a moment older.
+  const [refusal, setRefusal] = useState<{ refusal: PurchaseReturnRefusal; code?: string } | null>(null)
 
   const setRow = (id: string, patch: Partial<ReturnLineInput>) => setRows((m) => ({ ...m, [id]: { ...(m[id] ?? EMPTY), ...patch } }))
   const run = async (fn: () => Promise<unknown>) => {
     setError(null)
+    setRefusal(null)
     try {
       await fn()
       return true
     } catch (e) {
-      setError(parseApiError(e).message || null)
+      const parsed = parseApiError(e)
+      const figures = (parsed.meta as { refusal?: PurchaseReturnRefusal } | undefined)?.refusal
+      if (figures) setRefusal({ refusal: figures, code: parsed.code })
+      setError(parsed.message || null)
       return false
     }
+  }
+
+  const refusalText = ({ refusal: r, code }: { refusal: PurchaseReturnRefusal; code?: string }) => {
+    const f = refusalFigures(r, code)
+    if (f.kind === "both") return t("ui.remainingBoth", { billed: formatQuantity(f.billed), unbilled: formatQuantity(f.unbilled) })
+    if (f.kind === "unbilledOnly") return t("ui.remainingUnbilled", { unbilled: formatQuantity(f.unbilled) })
+    return t("ui.remainingAgainst", { remaining: formatQuantity(f.remaining) })
   }
 
   const submitCreate = async () => {
@@ -89,6 +104,10 @@ export function ReceiptReturnsDialog({ orgId, receipt, onClose }: Props) {
           <DialogTitle>{t("ui.title", { number: receipt.number })}</DialogTitle>
           <DialogDescription>{error ?? t("ui.description")}</DialogDescription>
         </DialogHeader>
+
+        {refusal ? (
+          <p className="text-sm font-medium text-destructive" data-testid="return-refusal-figures">{refusalText(refusal)}</p>
+        ) : null}
 
         {reversing ? (
           <div className="flex flex-col gap-3">

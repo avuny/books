@@ -114,6 +114,52 @@ describe('mobile readiness truth (#623 slice 0)', () => {
     ).toEqual(['inventory.items']);
   });
 
+  it('advertises a mobile-ready destination whether or not it is web-ready (#623 criterion 2)', () => {
+    // The advertised set's input type carries only ready.mobile, so the
+    // web flag is structurally invisible; these fixtures carry it anyway
+    // to prove its value cannot change the outcome either way.
+    type WithWeb = { id: string; ready: { web: boolean; mobile: boolean } };
+    const routes: MobileDestinationRoute[] = MOBILE_DESTINATION_ROUTES.map(
+      (r) =>
+        r.destinationId === 'inventory.items'
+          ? { ...r, status: 'ready' as const }
+          : r,
+    );
+    const mobileOnly: WithWeb[] = [
+      { id: 'inventory.items', ready: { web: false, mobile: true } },
+    ];
+    const bothReady: WithWeb[] = [
+      { id: 'inventory.items', ready: { web: true, mobile: true } },
+    ];
+    expect(
+      advertisedMobileDestinations(mobileOnly, routes).map(
+        (r) => r.destinationId,
+      ),
+    ).toEqual(['inventory.items']);
+    expect(
+      advertisedMobileDestinations(bothReady, routes).map(
+        (r) => r.destinationId,
+      ),
+    ).toEqual(['inventory.items']);
+  });
+
+  it('never advertises a web-only destination, even with a ready route (#623 criterion 2)', () => {
+    type WithWeb = { id: string; ready: { web: boolean; mobile: boolean } };
+    const routes: MobileDestinationRoute[] = MOBILE_DESTINATION_ROUTES.map(
+      (r) => ({ ...r, status: 'ready' as const }),
+    );
+    const webOnly: WithWeb[] = MOBILE_DESTINATION_ROUTES.map((r) => ({
+      id: r.destinationId,
+      ready: { web: true, mobile: false },
+    }));
+    const neither: WithWeb[] = MOBILE_DESTINATION_ROUTES.map((r) => ({
+      id: r.destinationId,
+      ready: { web: false, mobile: false },
+    }));
+    expect(advertisedMobileDestinations(webOnly, routes)).toEqual([]);
+    expect(advertisedMobileDestinations(neither, routes)).toEqual([]);
+  });
+
   it('no scaffold tab is advertised in the tab bar today (#623 slice 5)', () => {
     // Criterion 7 at the last advertising surface: every legacy tab
     // destination resolves to href null against the real advertised
