@@ -8,12 +8,14 @@ import { inventoryAdjustmentsDescriptor } from "./inventory-adjustments.js"
 import { journalEntriesDescriptor } from "./journals.js"
 import { purchaseOrdersDescriptor, salesOrdersDescriptor } from "./orders.js"
 import { openingStockDescriptor } from "./opening-stock.js"
+import { unitConversionsDescriptor } from "./unit-conversions.js"
 import { unitsDescriptor } from "./units.js"
 
 /** Keys match the permission registry module keys (import:<resource>). */
 /** Warehouse locations are not registered yet: they need a warehouse reference (phase 6). */
 export const DESCRIPTORS: readonly EntityDescriptor[] = [
   unitsDescriptor,
+  unitConversionsDescriptor,
   categoriesDescriptor,
   paymentTermsDescriptor,
   accountsDescriptor,
