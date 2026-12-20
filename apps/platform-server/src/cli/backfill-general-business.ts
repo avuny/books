@@ -37,6 +37,14 @@ import {
  * exactly the object the service returns, one JSON document, nothing else on
  * stdout. The connection string, host and any secret are never printed.
  *
+ * Before anything runs, in dry run, apply and rollback alike, the CLI prints
+ * one non-secret identity line naming the target database (`database: avuny`,
+ * the database name only, parsed from `DATABASE_URL` — no host, user,
+ * password or port), so an operator can catch a `DATABASE_URL` pointed at
+ * the wrong database at a glance (#1926). If no database name can be parsed
+ * the line says so explicitly rather than printing nothing. Under `--json`
+ * the line goes to stderr, keeping stdout to the single JSON document.
+ *
  * Exit codes: 0 success (including nothing to do); 2 refused by the CLI's own
  * guard (missing or mismatched confirmation, missing admin, admin not found
  * or not active, contradictory or unknown flags); 3 the service returned an
@@ -58,6 +66,12 @@ export interface BackfillCliOptions {
 }
 
 export interface BackfillCliDeps {
+  /**
+   * The connection string the run will use. Only the database name parsed
+   * from it is ever printed (#1926); the string itself, its host and its
+   * credentials never reach any output.
+   */
+  databaseUrl: string
   /** Resolve a platform admin by normalised email, or null. */
   findAdmin: (email: string) => Promise<PlatformAdmin | null>
   backfill: (
@@ -78,6 +92,30 @@ export interface BackfillCliDeps {
 
 const UUID =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+/**
+ * The one identity line printed before anything runs (#1926): the database
+ * name only, parsed from the connection string, so an operator can catch a
+ * `DATABASE_URL` pointed at the wrong database before a bulk write. The
+ * host, user, password and port are never included. A name that cannot be
+ * read is stated explicitly — silence would look like the line was never
+ * meant to be there, and the warning is the point.
+ */
+export function databaseIdentityLine(databaseUrl: string): string {
+  let name = ""
+  try {
+    name = decodeURIComponent(new URL(databaseUrl).pathname)
+      .replace(/^\//, "")
+      .trim()
+  } catch {
+    name = ""
+  }
+  if (!name) {
+    return "database: could not read a database name from DATABASE_URL"
+  }
+  // A percent-encoded control character must not forge extra output lines.
+  return `database: ${name.replace(/[\u0000-\u001f\u007f]/g, "?")}`
+}
 
 /**
  * The service signature requires an admin even for a dry run, though it only
@@ -247,6 +285,13 @@ export async function runBackfillCli(
   deps: BackfillCliDeps
 ): Promise<number> {
   const parsed = parseBackfillArgs(argv)
+  // Name the target database before anything runs — before the guards, the
+  // admin lookup and the first service call, and on a refusal too, so the
+  // operator always sees which database this invocation was pointed at.
+  // Under `--json` it goes to stderr: stdout stays the single JSON document.
+  const identity = databaseIdentityLine(deps.databaseUrl)
+  if (parsed.ok && !parsed.options.json) deps.log(identity)
+  else deps.errorLog(identity)
   if (!parsed.ok) {
     deps.errorLog(`Refused: ${parsed.message}`)
     return 2
@@ -365,6 +410,7 @@ async function main(): Promise<number> {
   // A CLI run has no request; the audit rows record a null IP, honestly.
   const ctx = { ipAddress: null, userAgent: null }
   return runBackfillCli(process.argv.slice(2), {
+    databaseUrl: url,
     findAdmin: async (email) => {
       const [admin] = await db
         .select()
