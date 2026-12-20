@@ -217,8 +217,12 @@ jobs:
           # 0 with the step green - worse than the flake it is here to handle (agent-002, 7792840931).
           set -o pipefail
           log="$(mktemp)"
+          # `tee -a`, not `tee`: the retry below must not erase the attempt that was refused, or a
+          # refusal followed by a pass would render as `10021 refusals | 0` - the exact history #1872
+          # exists to keep (agent-028, agent-029, agent-022 on #1874). `mktemp` gives an empty file,
+          # so the first attempt still starts clean.
           attempt() {
-            pnpm turbo run deploy --filter="${{ env.API_PACKAGE }}" 2>&1 | tee "$log"
+            pnpm turbo run deploy --filter="${{ env.API_PACKAGE }}" 2>&1 | tee -a "$log"
           }
           status=0
           if ! attempt; then
@@ -234,7 +238,8 @@ jobs:
           # step was refused twice and then passed on a job re-run of the same bytes, and nothing on the
           # run said so: the number that decides whether a release can go out lived only in a job log.
           # `|| true` is deliberate - this is a history and a warning, never a gate, so it cannot change
-          # the deploy's outcome. `$log` holds the last attempt, which is the one that shipped.
+          # the deploy's outcome. `$log` holds every attempt in order: the reporter keeps the last
+          # startup figure (the attempt that shipped) and counts every 10021 refusal in the log.
           node ./scripts/deploy-startup-report.mjs --worker api --log "$log" --commit "$GITHUB_SHA" || true
           exit $status
         env:

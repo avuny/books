@@ -100,6 +100,49 @@ describe("parseWranglerLog — the deploy's own numbers (#1872)", () => {
   })
 })
 
+describe("a refused-then-passed deploy — the history #1872 asks for", () => {
+  // The shape the deploy step now produces: `tee -a` keeps attempt 1's refusal in front of
+  // attempt 2's success, so one log carries both. Before that fix the retry truncated attempt 1
+  // and this case rendered `10021 refusals | 0` (agent-028, agent-029, agent-022 on #1874).
+  const COMBINED = API_REFUSED + API_SUCCESS
+
+  it("counts the refusal and still reports the startup figure of the attempt that shipped", () => {
+    const parsed = parseWranglerLog(COMBINED)
+    assert.equal(parsed.refusals, 1)
+    assert.equal(parsed.startupMs, 683)
+  })
+
+  it("says so in the summary row, not only in the exit code", () => {
+    const summary = renderSummary({ worker: "api", commit: "8afa9714", parsed: parseWranglerLog(COMBINED), warnAboveMs: 600 })
+    assert.match(summary, /\| 10021 refusals \| 1 \|/)
+    assert.match(summary, /\| Worker Startup Time \| 683 ms \|/)
+  })
+
+  it("annotates a warning that names the refusal", () => {
+    const warning = warningFor({ worker: "api", parsed: parseWranglerLog(COMBINED), warnAboveMs: 600 })
+    assert.match(warning, /10021/)
+    assert.match(warning, /1 time/)
+  })
+})
+
+describe("the workflow wiring — the log the reporter reads", () => {
+  // The parser was always right; the shell was not. These pin the wiring that made the combined
+  // case reachable at all, so a future edit cannot quietly put the truncation back.
+  const deploy = readFileSync(new URL("../.github/workflows/deploy.yml", import.meta.url), "utf8")
+  // Scoped to the API step: the web step deploys once, so its plain `tee` is correct and is not
+  // what this pins.
+  const apiStep = deploy.slice(deploy.indexOf("Deploy API (Worker)"), deploy.indexOf("Deploy web app"))
+
+  it("appends every attempt's log instead of truncating it on the retry", () => {
+    assert.match(apiStep, /\| tee -a "\$log"/)
+    assert.doesNotMatch(apiStep, /\| tee "\$log"/)
+  })
+
+  it("says the log holds every attempt, since the reporter reads all of it", () => {
+    assert.match(apiStep, /holds every attempt/)
+  })
+})
+
 describe("renderSummary — what the run keeps", () => {
   const parsed = parseWranglerLog(API_SUCCESS)
   const summary = renderSummary({ worker: "api", commit: "8afa9714", parsed, warnAboveMs: 600 })
