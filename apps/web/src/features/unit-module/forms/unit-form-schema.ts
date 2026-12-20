@@ -1,5 +1,9 @@
 import { z } from "@avuny/zod"
-import { CreateUnitSchema, UpdateUnitSchema } from "@avuny/contracts"
+import {
+  CreateUnitSchema,
+  UNIT_NAME_MAX_LENGTH,
+  UpdateUnitSchema,
+} from "@avuny/contracts"
 import type {
   CreateUnitFormValues,
   UpdateUnitFormValues,
@@ -8,7 +12,7 @@ import type {
 // The Arabic name is optional in the form: a blank field means "not set"
 // (create) or "clear it" (update), so the form schema accepts "" where the
 // API contract requires a non-empty string or null (#1223).
-const formNameAr = z.string().trim().max(60).optional()
+const formNameAr = z.string().trim().max(UNIT_NAME_MAX_LENGTH).optional()
 
 export const createUnitFormSchema = CreateUnitSchema.extend({
   nameAr: formNameAr,
