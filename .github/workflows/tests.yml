@@ -360,7 +360,9 @@ jobs:
       # (#1778) against fixture ledgers: extra, missing, swapped and duplicate rows.
       # scripts/deploy-rollout-result.test.mjs guards the expected-vs-active rollout result
       # (#1907): retry-supersedes, split deployments, bounded poll, fail on mismatch.
-      - run: node --test .github/scripts/merge-gate.test.mjs .github/scripts/web-unit-ci.test.mjs .github/scripts/ci-watchdog.test.mjs .github/scripts/playwright-runner.test.mjs .github/scripts/capture-api-clients.test.mjs scripts/gate-required-checks.test.mjs scripts/check-worker-bindings.test.mjs scripts/lint-budgets.test.mjs scripts/deploy-startup-report.test.mjs scripts/check-migration-ledger.test.mjs scripts/deploy-rollout-result.test.mjs
+      # scripts/deploy-boot-guard.test.mjs guards the deploy boot guard (#1543): rollback only
+      # when the promoted version fails health, never blind, restore re-verified.
+      - run: node --test .github/scripts/merge-gate.test.mjs .github/scripts/web-unit-ci.test.mjs .github/scripts/ci-watchdog.test.mjs .github/scripts/playwright-runner.test.mjs .github/scripts/capture-api-clients.test.mjs scripts/gate-required-checks.test.mjs scripts/check-worker-bindings.test.mjs scripts/lint-budgets.test.mjs scripts/deploy-startup-report.test.mjs scripts/check-migration-ledger.test.mjs scripts/deploy-rollout-result.test.mjs scripts/deploy-boot-guard.test.mjs
 
   schema-drift:
     name: Migrations match the schema
