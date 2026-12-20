@@ -144,4 +144,55 @@ test.describe("quick sale cart survives a reload (#624)", () => {
     await expect(page.getByTestId("pos-cart")).toContainText(t("ui.emptyCart"), { timeout: 30_000 })
     await expect(page.getByTestId("pos-restore-notice")).toHaveCount(0)
   })
+
+  /**
+   * #1912: the cart's warehouse is gone.
+   *
+   * The screen can only ever point at a warehouse the organization still has, so a cart parked in an
+   * archived one could never be checked: the restore waited for a warehouse that would never arrive,
+   * and the cashier got an empty register with nothing said and the payload left in storage for good.
+   * The stored warehouse is rewritten here rather than archiving through the API, because that is
+   * exactly what the screen sees afterwards - a name it cannot resolve - and it keeps the test about
+   * the restore decision rather than about the archive endpoint.
+   */
+  test("a cart whose warehouse is gone is dropped with a notice, not left waiting", async ({
+    signedInPage: page,
+    account,
+    request,
+  }) => {
+    const org = await createOrganization(request, account)
+    const seed = await seedCatalog(request, account, org.id)
+
+    await page.goto(`/organization/${org.id}/pos-sales/new`)
+    await pickSeedWarehouse(page, seed)
+    const omni = page.getByRole("combobox", { name: t("ui.omniLabel") })
+    await omni.fill(seed.itemName)
+    await page.getByTestId("pos-omni-option").first().click()
+
+    const cart = page.getByTestId("pos-cart")
+    await expect(cart).toContainText(seed.itemName)
+    await expect.poll(() => savedCarts(page), { timeout: 15_000 }).toContain(seed.itemName)
+
+    const rewritten = await page.evaluate(() => {
+      let changed = 0
+      for (let i = 0; i < localStorage.length; i += 1) {
+        const key = localStorage.key(i)
+        if (!key || !key.startsWith("avuny:pos-cart:")) continue
+        const payload = JSON.parse(localStorage.getItem(key) ?? "{}")
+        payload.warehouseId = "00000000-0000-4000-8000-000000000000"
+        localStorage.setItem(key, JSON.stringify(payload))
+        changed += 1
+      }
+      return changed
+    })
+    expect(rewritten).toBe(1)
+
+    await page.reload()
+
+    // Dropped out loud, in the notice the drop path already uses for a location that is gone...
+    await expect(page.getByTestId("pos-restore-notice")).toContainText(t("ui.cartRestoreDropped"), { timeout: 30_000 })
+    await expect(cart).toContainText(t("ui.emptyCart"))
+    // ...and the payload is cleared, so the same dead cart is not met again on the next load.
+    await expect.poll(() => savedCarts(page), { timeout: 15_000 }).toBe("")
+  })
 })
