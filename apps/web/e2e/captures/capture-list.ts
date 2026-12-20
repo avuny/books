@@ -457,6 +457,12 @@ export const EXTRA_CAPTURES = {
     screen: "workspace-stale-mode-fallback",
     combos: ALL_COMBOS,
   },
+  // #624 shell slice 1: the specialised POS layout frame. Entering the
+  // pos-layout mode replaces the sidebar with the minimal register frame
+  // (mode name, destinations, connectivity, exit switcher); the capture
+  // asserts the frame and the absent sidebar before shooting, in every
+  // locale/scheme/viewport because the frame is the whole shell.
+  posFrame: { screen: "pos-frame", combos: ALL_COMBOS },
   // #1425 (#1477): the draft leave-request and expense-claim details,
   // seeded DRAFT so the header Submit/Cancel actions are in the picture.
   leaveRequestDetailDraft: {

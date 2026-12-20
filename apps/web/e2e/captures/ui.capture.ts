@@ -1781,6 +1781,112 @@ async function captureModePreference(
   }
 }
 
+/**
+ * The specialised POS layout frame (#624 shell slice 1): entering the
+ * pos-layout mode replaces the standard sidebar with the minimal register
+ * frame. Each combination first proves the same organization in its
+ * standard mode shows the sidebar and no frame, then enters POS through
+ * the workspace URL and asserts the frame, the exit switcher naming POS,
+ * the online status and the absent sidebar trigger before shooting — a
+ * run that photographed the standard shell, or a frame with no way out,
+ * fails here instead of saving a plausible picture of the wrong state.
+ * On mobile there is no drawer to open: the frame has no sidebar, so the
+ * exit switcher must be visible directly.
+ */
+async function capturePosFrame(
+  browser: import("@playwright/test").Browser,
+  base: Base
+) {
+  const { api, account } = base
+  // Its own organization, like the saved-preference capture: adding modes
+  // to the shared one would change pictures other slices are reviewed
+  // against. The fixture stores layout "pos" on the POS version mode:
+  // stored layout is authoritative in workspace assembly, and the column
+  // default "standard" would override the catalog layout fallback.
+  const organization = await createOrganization(api, account)
+  seedWorkspaceApplication(organization.id, {
+    secondMode: true,
+    posMode: true,
+  })
+  const workspace = `${WEB_URL}/organization/${organization.id}/workspace`
+
+  for (const locale of LOCALES) {
+    const copyFor = copyLocale("navigation", locale)
+    const posLabel = WORKSPACE_MODE_LABELS.pos[locale]
+    for (const scheme of SCHEMES) {
+      for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
+        const context = await browser.newContext({
+          viewport,
+          colorScheme: scheme,
+          reducedMotion: "reduce",
+          locale: browserContextLocale(locale),
+        })
+        await context.addInitScript(
+          ({ token, lng }) => {
+            localStorage.setItem("accessToken", token)
+            localStorage.setItem("i18nextLng", lng)
+          },
+          { token: account.accessToken, lng: locale }
+        )
+        const page = await context.newPage()
+
+        // Standard mode on the same organization: sidebar, no frame.
+        await page.goto(workspace, { waitUntil: "load" })
+        await expectCaptureSettled(
+          page,
+          EXTRA_CAPTURES.posFrame.screen,
+          READY_TIMEOUT_MS
+        )
+        await expect(page.getByTestId("pos-frame")).toHaveCount(0)
+        await expect(page.locator('[data-sidebar="trigger"]')).toHaveCount(1)
+
+        // Enter the register: the frame replaces the sidebar entirely.
+        await page.goto(`${workspace}?mode=pos`, { waitUntil: "load" })
+        await expect(page.getByTestId("pos-frame")).toBeVisible({
+          timeout: READY_TIMEOUT_MS,
+        })
+        await expectCaptureSettled(
+          page,
+          EXTRA_CAPTURES.posFrame.screen,
+          READY_TIMEOUT_MS
+        )
+        await expect(page.locator('[data-sidebar="trigger"]')).toHaveCount(0)
+        await expect(page.getByTestId("mode-switcher").first()).toBeVisible({
+          timeout: READY_TIMEOUT_MS,
+        })
+        await expect(page.getByTestId("mode-switcher").first()).toContainText(
+          posLabel,
+          { timeout: READY_TIMEOUT_MS }
+        )
+        await expect(
+          page.getByTestId("pos-frame").getByText(copyFor("posFrameOnline"))
+        ).toBeVisible({ timeout: READY_TIMEOUT_MS })
+        await expect(page.getByText("Something went wrong!")).toHaveCount(0)
+
+        await page.waitForTimeout(400)
+        await page.addStyleTag({
+          content: ".sticky { position: static !important; }",
+        })
+        const file = `${locale}-${scheme}-${viewportName}-${EXTRA_CAPTURES.posFrame.screen}.png`
+        await page.screenshot({ path: resolve(OUT, file), fullPage: true })
+        shots.push({
+          file,
+          screen: EXTRA_CAPTURES.posFrame.screen,
+          locale,
+          scheme,
+          viewport: viewportName,
+          bytes: (await stat(resolve(OUT, file))).size,
+        })
+        console.log(
+          `captured ${locale} ${scheme} ${viewportName} ${EXTRA_CAPTURES.posFrame.screen}`
+        )
+
+        await context.close()
+      }
+    }
+  }
+}
+
 async function captureModulesBlocked(
   browser: import("@playwright/test").Browser,
   base: Base
@@ -2748,6 +2854,16 @@ test("capture the tenant app: App Mode saved preference", async () => {
   const base = await arrangeBase()
   const browser = await chromium.launch()
   await captureModePreference(browser, base)
+  await browser.close()
+  await base.api.dispose()
+})
+
+test("capture the tenant app: POS layout frame", async () => {
+  test.setTimeout(GROUP_TIMEOUT_MS)
+  await mkdir(OUT, { recursive: true })
+  const base = await arrangeBase()
+  const browser = await chromium.launch()
+  await capturePosFrame(browser, base)
   await browser.close()
   await base.api.dispose()
 })
