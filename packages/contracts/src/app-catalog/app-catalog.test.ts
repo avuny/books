@@ -113,6 +113,68 @@ describe("shipped catalogs", () => {
         `destination ${d.id} must not be selectable yet`
       ).toBe(false)
     }
+    // #624 criterion 1, negative leg, named: while POS is beta, neither
+    // POS destination is a catalog entry a Business Application can
+    // publish, and no shipped entry carries the pos layout.
+    for (const id of ["pos.terminal", "pos.sale-history"]) {
+      const dest = APP_MODES.find((m) => m.id === "pos")!.destinations.find(
+        (d) => d.id === id
+      )!
+      expect(
+        APP_MODULE_CATALOG.some((e) => e.route === dest.route),
+        `${id} must not be in the shipped catalog while POS is beta`
+      ).toBe(false)
+    }
+    expect(
+      APP_MODULE_CATALOG.some((e) => e.layouts?.includes("pos")),
+      "no shipped catalog entry may carry layouts:[pos] while POS is beta"
+    ).toBe(false)
+  })
+
+  it("admits POS destinations only on graduation to ga (#624 slice 0)", () => {
+    // Synthetic fixture: the shipped registry keeps POS beta, so the
+    // graduation path is proven on a ga copy. Admission needs both the
+    // ga flip (the default derivation only sources ga modes) and a
+    // catalog-details row per destination, which POS does not have yet.
+    const pos = APP_MODES.find((m) => m.id === "pos")!
+    const details = Object.fromEntries(
+      pos.destinations.map((d) => [
+        d.id,
+        {
+          key: `general.${d.id.replace(".", "-")}`,
+          description: { en: d.id, ar: d.id },
+        },
+      ])
+    )
+    const sourcesFor = (status: typeof pos.status) =>
+      [{ ...pos, status }]
+        .filter((m) => m.status === "ga")
+        .flatMap((mode) =>
+          mode.destinations.map((dest) => ({ layout: mode.layout, dest }))
+        )
+
+    // A details row alone cannot admit a beta destination either: the
+    // beta sources are empty, so the details name unknown destinations.
+    expect(() => deriveAppModuleCatalog(sourcesFor("beta"), details)).toThrow(
+      /details name unknown destination pos\.terminal/
+    )
+
+    const { entries, keyByDestination } = deriveAppModuleCatalog(
+      sourcesFor("ga"),
+      details
+    )
+    expect(entries.map((e) => e.route).sort()).toEqual(
+      pos.destinations.map((d) => d.route).sort()
+    )
+    for (const entry of entries) {
+      expect(entry.layouts).toEqual(["pos"])
+      expect(entry.ready).toEqual({ web: true, mobile: false })
+      expect(entry.status).toBe("released")
+    }
+    expect(Object.keys(keyByDestination).sort()).toEqual([
+      "pos.sale-history",
+      "pos.terminal",
+    ])
   })
 
   it("stays general.* until a real industry domain ships (AUDIT-P0 section 4)", () => {
