@@ -17,6 +17,7 @@ export type TaxClassificationCode =
   | "TAX_CLASS_UNRESOLVED"
   | "TAX_RULE_UNRESOLVED"
   | "TAX_RULE_INVALID"
+  | "TAX_JURISDICTION_REQUIRED"
 
 export type Code = SalesOrderErrorCode | RoleErrorCode | TaxClassificationCode
 

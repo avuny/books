@@ -5,14 +5,23 @@ import {
   TaxClassSource,
   type RuleCandidate,
 } from "./classification.js"
+import { TaxErrorCode } from "./errors.js"
 
 /**
- * Pins a live defect (#1904) as a test that fails until the code catches up.
+ * Region-scoped tax rules (#1904).
  *
- * This file is RED on purpose. `scripts/check-test-assertions.mjs` forbids `it.fails` (#1510) because it
- * inverts what green means and can stay green while asserting the opposite of the spec, so the case below is
- * a normal `it` that states the behaviour we want and fails today. It therefore cannot merge on its own: it
- * merges with the fix, which is the point - the red run is the defect, and the green run is the fix.
+ * Two cases, and they are deliberately different in kind:
+ *
+ * - The first is green and is the fix: when a rule applies only to a region and the document carries no
+ *   jurisdiction, the line fails with a named code instead of being priced by whatever catch-all sits below
+ *   the regional rule. `classification.ts` already promised "a named outcome instead of null, so a caller
+ *   cannot turn 'nothing configured' into a zero by accident"; the silent skip was the one place it broke
+ *   that promise.
+ *
+ * - The second is RED until the jurisdiction source is wired. It states that once the caller supplies the
+ *   document's jurisdiction, the regional rule answers. It is a normal `it` rather than `it.fails` because
+ *   `scripts/check-test-assertions.mjs` forbids inverting what green means (#1510), so this file is red by
+ *   design until the source lands, and it merges with that change rather than before it.
  */
 
 const rule = (
@@ -46,7 +55,7 @@ const generalRule = rule("general-vat", 10, {
 })
 
 /**
- * The context the only two production call sites build:
+ * The context the only two production call sites build today:
  * apps/server/src/api/modules/tax/document-tax.ts:75 and :177 pass `{ direction, documentType }`.
  */
 const productionContext = {
@@ -55,7 +64,7 @@ const productionContext = {
 }
 
 describe("region-scoped tax rules (#1904)", () => {
-  it("an Egyptian line is priced by the Egypt rule, not the general one", () => {
+  it("a regional rule with no jurisdiction available fails with a named code, not the catch-all", () => {
     const outcome = resolveLineTaxClassification(
       {
         itemClassId: "vat-standard",
@@ -66,8 +75,26 @@ describe("region-scoped tax rules (#1904)", () => {
       [egyptRule, generalRule]
     )
 
-    // What the merchant configured and what the document is: the Egypt rule answers. This is what the code
-    // must do once a jurisdiction reaches the resolver; today it answers `general-vat`, and this fails.
+    // The answer exists and cannot be evaluated: that is an error, not a licence to price at `general-vat`.
+    expect(outcome).toEqual({
+      kind: "JURISDICTION_UNKNOWN",
+      code: TaxErrorCode.TAX_JURISDICTION_REQUIRED,
+      ruleIds: ["egypt-vat"],
+    })
+  })
+
+  it("once a jurisdiction is supplied, the Egypt rule answers the Egyptian line", () => {
+    const outcome = resolveLineTaxClassification(
+      {
+        itemClassId: "vat-standard",
+        categoryClassId: null,
+        organizationHasTaxConfiguration: true,
+        // What the fix supplies: the document's jurisdiction, from whichever source the owner chose.
+        context: { ...productionContext, region: "EG" },
+      },
+      [egyptRule, generalRule]
+    )
+
     expect(outcome).toMatchObject({
       kind: "RESOLVED",
       source: TaxClassSource.ITEM,
@@ -76,7 +103,7 @@ describe("region-scoped tax rules (#1904)", () => {
     })
   })
 
-  it("the resolver honours a region when a caller supplies one", () => {
+  it("the resolver itself is not at fault: with a region it prefers the regional rule", () => {
     const hit = resolveRule([egyptRule, generalRule], {
       ...productionContext,
       // `resolveLineTaxClassification` injects the class it is answering for into the context; a direct
@@ -85,8 +112,6 @@ describe("region-scoped tax rules (#1904)", () => {
       region: "EG",
     })
 
-    // The resolver is not at fault: with a region in the context the Egypt rule wins. The gap is that no
-    // production caller passes one, so this branch is dead until #1904 is fixed.
     expect(hit?.id).toBe("egypt-vat")
   })
 })
