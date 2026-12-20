@@ -9,7 +9,7 @@ export default defineConfig({
       {
         test: {
           name: "unit",
-          include: ["src/**/*.{test,spec}.ts"],
+          include: ["src/**/*.{test,spec}.ts", "scripts/**/*.test.ts"],
           exclude: ["src/**/*.int.test.ts", "**/node_modules/**"],
           // The app's config schema requires these names to exist even when a test never opens a
           // connection, so the whole project can run in the Unit tests job (#479). The values are
