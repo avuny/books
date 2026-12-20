@@ -12,10 +12,11 @@ describe("unit conversions descriptor", () => {
     expect(d.validate({ toUnitId: to, factor: "1000" }).ok).toBe(false)
     expect(d.validate({ fromUnitId: from, toUnitId: to, factor: "0" }).ok).toBe(false)
   })
-  it("validates a mapped row that still carries the units as symbols", () => {
-    // The importer validates the mapped row before the writer sees it, so the rename has to happen
-    // inside the validator too — this is the shape that arrives from the file.
-    expect(d.validate({ fromUnit: "kg", toUnit: "g", factor: "1000" }).ok).toBe(true)
+  it("validates the row the importer actually holds: units resolved into fromUnit/toUnit", () => {
+    // The reference step replaces the symbol with the unit id in place, so validation sees
+    // fromUnit/toUnit holding ids. The validator has to rename them before the create schema runs,
+    // which is the bug that rejected every imported row with IMPORT_FIELD_INVALID on fromUnitId.
+    expect(d.validate({ fromUnit: from, toUnit: to, factor: "1000" }).ok).toBe(true)
   })
   it("renames the resolved reference cells onto the create input", () => {
     const out = d.prepare!({ fromUnit: from, toUnit: to, factor: "1000" })
