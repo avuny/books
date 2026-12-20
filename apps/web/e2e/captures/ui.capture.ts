@@ -90,6 +90,11 @@ const STEP_TIMEOUT_MS = 30_000
  */
 export const NOT_CAPTURED: { prefix: string; reason: string }[] = [
   {
+    prefix: "/organization/$orgId/$",
+    reason:
+      "The #1866 catch-all splat is photographed by the route-no-mode screen in capture-list.ts, which navigates to the real undeclared segment /not-a-mode: a literal $ percent-encodes to %24 and cannot be navigated to, and the coverage guard matches concrete capture paths against route patterns exactly, so the splat pattern needs this entry to account for a picture that does exist.",
+  },
+  {
     prefix: "/organization/$orgId/hr/training",
     reason:
       "HR training screens are photographed by the hr-training e2e journeys (en + ar screenshot pair per acceptance criterion in the Playwright artifact, performance precedent); the course detail route also needs a seeded course this harness does not create (#475).",
@@ -1615,10 +1620,15 @@ async function captureModeSwitcher(
  * preference lives on the device, so seeding the storage key would photograph a state the
  * app never wrote, and a shared context would leak one combination's choice into the next.
  * The stale state mutates the value of the entry the app wrote, the way a retired mode
- * presents. Both frames assert the selected mode's workspace link is current and the
- * switcher reads outside app modes on the shell route (#1866) — and, for the fallback,
- * the notice copy — before shooting, so a run that restored the default or swallowed
- * the notice fails here instead of saving a plausible picture of the wrong state.
+ * presents. Both frames assert the shell state the workspace route actually renders
+ * since #1866 — the sidebar's shell destinations and a switcher reading outside app
+ * modes, not a mode's sections — together with the selected mode's section heading in
+ * the workspace page body, which is what proves which mode the preference restored;
+ * the fallback frame also asserts the notice copy. A run that restored the default or
+ * swallowed the notice fails here instead of saving a plausible picture of the wrong
+ * state. The picture stays on the canonical workspace URL: navigating to a mode-owned
+ * route to find mode sections would photograph a different state from the one this
+ * capture exists to prove.
  */
 async function captureModePreference(
   browser: import("@playwright/test").Browser,
@@ -1640,6 +1650,31 @@ async function captureModePreference(
     const defaultLabel = WORKSPACE_MODE_LABELS.default[locale]
     const fallbackNotice = copyFor("fallback").replace("{mode}", defaultLabel)
     const outsideMode = copyFor("outsideMode")
+    const shellSection = copyFor("shellSection")
+    // The fixture's section labels per mode (workspace-e2e-fixture.ts): the workspace page
+    // body heads the selected mode's destinations with its section label, so this heading
+    // is the rendered proof of which mode was selected on the shell route.
+    const secondSection = locale === "ar" ? "المخزون" : "Stock"
+    const defaultSection = locale === "ar" ? "الكتالوج" : "Catalog"
+    const expectWorkspaceShell = async (
+      page: import("@playwright/test").Page,
+      sectionLabel: string
+    ) => {
+      await expect(
+        page.getByRole("heading", { name: sectionLabel, exact: true })
+      ).toBeVisible({ timeout: READY_TIMEOUT_MS })
+      // The sidebar shows the shell destinations under their own section heading, and
+      // the switcher names no mode: /workspace belongs to no app mode (#1866). The
+      // heading is attached rather than visible because the sidebar also renders a
+      // hidden copy for the other form factor.
+      await expect(
+        page.getByText(shellSection, { exact: true }).first()
+      ).toBeAttached({ timeout: READY_TIMEOUT_MS })
+      await expect(page.getByTestId("mode-switcher").first()).toContainText(
+        outsideMode,
+        { timeout: READY_TIMEOUT_MS }
+      )
+    }
     for (const scheme of SCHEMES) {
       for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
         const context = await browser.newContext({
@@ -1688,26 +1723,10 @@ async function captureModePreference(
         // Choosing a mode navigates, and on a phone the navigation closes the drawer with it: the
         // switcher is inside the drawer now, so every read after a navigation opens it again (#1804).
         await openMobileDrawer(page, viewportName)
-        await expect(
-          page.getByRole("link", { name: secondLabel, exact: true })
-        ).toHaveAttribute("aria-current", "page", {
-          timeout: READY_TIMEOUT_MS,
-        })
-        await expect(page.getByTestId("mode-switcher").first()).toContainText(
-          outsideMode,
-          { timeout: READY_TIMEOUT_MS }
-        )
+        await expectWorkspaceShell(page, secondSection)
         await page.goto(workspace, { waitUntil: "load" })
         await openMobileDrawer(page, viewportName)
-        await expect(
-          page.getByRole("link", { name: secondLabel, exact: true })
-        ).toHaveAttribute("aria-current", "page", {
-          timeout: READY_TIMEOUT_MS,
-        })
-        await expect(page.getByTestId("mode-switcher").first()).toContainText(
-          outsideMode,
-          { timeout: READY_TIMEOUT_MS }
-        )
+        await expectWorkspaceShell(page, secondSection)
         await expect(page.getByText(fallbackNotice)).toHaveCount(0)
         await expect(page.getByText("Something went wrong!")).toHaveCount(0)
         await shoot(EXTRA_CAPTURES.workspaceSavedModeRestored.screen)
@@ -1722,15 +1741,7 @@ async function captureModePreference(
         })
         await page.goto(workspace, { waitUntil: "load" })
         await openMobileDrawer(page, viewportName)
-        await expect(
-          page.getByRole("link", { name: defaultLabel, exact: true })
-        ).toHaveAttribute("aria-current", "page", {
-          timeout: READY_TIMEOUT_MS,
-        })
-        await expect(page.getByTestId("mode-switcher").first()).toContainText(
-          outsideMode,
-          { timeout: READY_TIMEOUT_MS }
-        )
+        await expectWorkspaceShell(page, defaultSection)
         await expect(page.getByText(fallbackNotice)).toBeVisible({
           timeout: READY_TIMEOUT_MS,
         })

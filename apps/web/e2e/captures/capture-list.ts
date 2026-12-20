@@ -50,14 +50,18 @@ export const SCREENS: CaptureScreen[] = [
   },
   // #1866: a path under the organization that no route declares belongs to no app mode, and the
   // catch-all route says so inside the shell instead of dropping to a bare router not-found. The
-  // trailing `$` is the splat segment itself, so this entry names the added route
-  // `/organization/$orgId/$` for the capture-coverage guard; any undeclared segment renders the
-  // same page. Shot in every combination, so the belongs-to-nothing state is on record in en and
-  // ar at desktop and phone widths, beside the outside-app-modes shell state the workspace
-  // capture above already photographs.
+  // capture path is a real undeclared segment: the route pattern it exercises is
+  // `/organization/$orgId/$`, but a literal `$` cannot be navigated to - the browser
+  // percent-encodes it to `%24`, so the landed URL never equals the declared path and the
+  // rendered-screen check fails the shot. The splat pattern itself is accounted for in
+  // `NOT_CAPTURED` in ui.capture.ts, because the capture-coverage guard matches capture paths
+  // against route patterns exactly and no concrete path equals the splat. Shot in every
+  // combination, so the belongs-to-nothing state is on record in en and ar at desktop and
+  // phone widths, beside the outside-app-modes shell state the workspace capture above already
+  // photographs.
   {
     slug: "route-no-mode",
-    path: ({ orgId }) => `/organization/${orgId}/$`,
+    path: ({ orgId }) => `/organization/${orgId}/not-a-mode`,
     ready: "h1",
   },
   // The sales invoices list is where a user picks between creating an invoice and ringing up a
