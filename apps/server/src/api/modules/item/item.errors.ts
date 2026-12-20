@@ -28,6 +28,11 @@ export const itemErrorsHttpMap = {
     statusCode: 422,
     responseMessage: "The selected unit collection does not exist",
   },
+  ITEM_UNIT_COLLECTION_SINGLE_ITEM: {
+    statusCode: 422,
+    responseMessage:
+      "That unit collection belongs to a single-unit item. Pick the item's unit instead",
+  },
   ITEM_BATCH_REQUIRES_TRACKING: {
     statusCode: 422,
     responseMessage: "Batch tracking requires inventory tracking",

@@ -21,6 +21,7 @@ import {
   type SalesDeliveryLineInput,
   type SalesDeliveryListResponse,
   type UpdateSalesDeliveryInput,
+  type PermissionKey,
 } from "@avuny/contracts"
 import type { SalesOrder, SalesOrderLine, Tx } from "@avuny/db"
 import { fail, ok, type Result } from "@avuny/utils"
@@ -53,8 +54,15 @@ export function createSalesDeliveryService(deps: SalesDeliveryServiceDeps) {
   const can = (actorId: string, action: (typeof P)[keyof typeof P], orgId: string) =>
     deps.permissions.check({ userId: actorId }, action, { resourceId: orgId, orgId })
 
-  const forbidden = () =>
-    fail({ error: RoleErrorCode.ROLE_PERMISSION_DENIED, msg: "You do not have permission to perform this action" })
+  /**
+   * Names the permission that was refused (#1855). A cashier's quick sale fails deep inside a step, and the caller
+   * only ever saw ROLE_PERMISSION_DENIED; the action is known here, so it goes in the message the POS route surfaces.
+   */
+  const forbidden = (action: PermissionKey) =>
+    fail({
+      error: RoleErrorCode.ROLE_PERMISSION_DENIED,
+      msg: `You do not have permission to perform this action (missing ${action})`,
+    })
 
   const audit = (orgId: string, actorId: string, action: string, resourceId: string, metadata?: Record<string, unknown>) =>
     deps.activityLog.record({ orgId, actorId, action: action as ActivityLogAction, resourceId, metadata })
@@ -157,7 +165,7 @@ export function createSalesDeliveryService(deps: SalesDeliveryServiceDeps) {
       input: CreateSalesDeliveryInput,
       opts?: { id?: string }
     ): Promise<Result<SalesDeliveryDto, Code>> {
-      if (!(await can(actorId, P.CREATE, orgId))) return forbidden()
+      if (!(await can(actorId, P.CREATE, orgId))) return forbidden(P.CREATE)
       const order = await deps.orders.findAggregate(orgId, salesOrderId)
       if (!order) return failWith(Err.SALES_DELIVERY_SALES_ORDER_NOT_FOUND)
       if (!isOpen(order.row.status)) return failWith(Err.SALES_DELIVERY_SALES_ORDER_NOT_OPEN)
@@ -197,7 +205,7 @@ export function createSalesDeliveryService(deps: SalesDeliveryServiceDeps) {
       orgId: string,
       salesOrderId: string
     ): Promise<Result<SalesDeliveryListResponse, Code>> {
-      if (!(await can(actorId, P.READ, orgId))) return forbidden()
+      if (!(await can(actorId, P.READ, orgId))) return forbidden(P.READ)
       if (!(await deps.orders.findAggregate(orgId, salesOrderId))) {
         return failWith(Err.SALES_DELIVERY_SALES_ORDER_NOT_FOUND)
       }
@@ -206,7 +214,7 @@ export function createSalesDeliveryService(deps: SalesDeliveryServiceDeps) {
     },
 
     async get(actorId: string, orgId: string, id: string): Promise<Result<SalesDeliveryDto, Code>> {
-      if (!(await can(actorId, P.READ, orgId))) return forbidden()
+      if (!(await can(actorId, P.READ, orgId))) return forbidden(P.READ)
       return loadDto(orgId, id)
     },
 
@@ -216,7 +224,7 @@ export function createSalesDeliveryService(deps: SalesDeliveryServiceDeps) {
       id: string,
       input: UpdateSalesDeliveryInput
     ): Promise<Result<SalesDeliveryDto, Code>> {
-      if (!(await can(actorId, P.UPDATE, orgId))) return forbidden()
+      if (!(await can(actorId, P.UPDATE, orgId))) return forbidden(P.UPDATE)
       const current = await repo.findAggregate(orgId, id)
       if (!current) return failWith(Err.SALES_DELIVERY_NOT_FOUND)
       if (current.row.status !== "DRAFT") return failWith(Err.SALES_DELIVERY_NOT_EDITABLE)
@@ -245,7 +253,7 @@ export function createSalesDeliveryService(deps: SalesDeliveryServiceDeps) {
     },
 
     async delete(actorId: string, orgId: string, id: string): Promise<Result<{ id: string }, Code>> {
-      if (!(await can(actorId, P.DELETE, orgId))) return forbidden()
+      if (!(await can(actorId, P.DELETE, orgId))) return forbidden(P.DELETE)
       const current = await repo.findAggregate(orgId, id)
       if (!current) return failWith(Err.SALES_DELIVERY_NOT_FOUND)
       if (current.row.status !== "DRAFT") return failWith(Err.SALES_DELIVERY_NOT_DELETABLE)
@@ -261,7 +269,7 @@ export function createSalesDeliveryService(deps: SalesDeliveryServiceDeps) {
      * is delivered only from free stock, so another order's reservation is never taken.
      */
     async post(actorId: string, orgId: string, id: string): Promise<Result<SalesDeliveryDto, Code>> {
-      if (!(await can(actorId, P.POST, orgId))) return forbidden()
+      if (!(await can(actorId, P.POST, orgId))) return forbidden(P.POST)
 
       try {
         await repo.transaction(async (tx) => {
@@ -447,7 +455,7 @@ export function createSalesDeliveryService(deps: SalesDeliveryServiceDeps) {
       id: string,
       input: ReverseSalesDeliveryInput
     ): Promise<Result<SalesDeliveryDto, Code>> {
-      if (!(await can(actorId, P.REVERSE, orgId))) return forbidden()
+      if (!(await can(actorId, P.REVERSE, orgId))) return forbidden(P.REVERSE)
 
       try {
         await repo.transaction(async (tx) => {

@@ -49,6 +49,7 @@ Items: what the organization buys, sells, stores and assembles. Each item has on
 | `ITEM_CATEGORY_INVALID` | 422 | Category missing, inactive or foreign |
 | `ITEM_UNIT_INVALID` | 422 | Base unit missing or inactive |
 | `ITEM_UNIT_COLLECTION_INVALID` | 422 | Collection missing or foreign |
+| `ITEM_UNIT_COLLECTION_SINGLE_ITEM` | 422 | The collection exists but backs a single-unit item, so it is not a legal choice (#1843) |
 | `ITEM_BATCH_REQUIRES_TRACKING` | 422 | Batch tracking without inventory tracking |
 | `ITEM_UNIT_PRICE_UNIT_INVALID` | 422 | A per-unit price names the base unit or a unit outside the item's collection |
 | `ITEM_OPENING_STOCK_UNIT_INVALID` | 422 | An opening stock line names a unit outside the item's collection |

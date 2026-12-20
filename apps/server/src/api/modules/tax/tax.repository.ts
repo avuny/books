@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNull, gt, gte, or, lte, sql } from "drizzle-orm"
+import { and, asc, eq, inArray, isNotNull, isNull, gt, gte, or, lte, sql } from "drizzle-orm"
 import {
   taxClasses,
   taxCodes,
@@ -15,6 +15,8 @@ import {
   supplierCreditNotes,
   journalEntryLines,
   accountMappings,
+  items,
+  itemCategories,
   type DB,
   type Tx,
 } from "@avuny/db"
@@ -414,6 +416,36 @@ export function createTaxRepository({ db }: { db: DB }): TaxRepository {
 
     async listRules(orgId, tx) {
       return ex(tx).select().from(taxRules).where(eq(taxRules.orgId, orgId)).orderBy(asc(taxRules.priority))
+    },
+
+    /* ---------- coverage (#1816): the rows that decide whether any line can reach a rule ---------- */
+
+    async listItemClassIdsInUse(orgId, tx) {
+      const itemRows = await ex(tx)
+        .selectDistinct({ id: items.taxClassId })
+        .from(items)
+        .where(and(eq(items.orgId, orgId), isNotNull(items.taxClassId)))
+      const categoryRows = await ex(tx)
+        .selectDistinct({ id: itemCategories.taxClassId })
+        .from(itemCategories)
+        .where(and(eq(itemCategories.orgId, orgId), isNotNull(itemCategories.taxClassId)))
+      const ids = new Set<string>()
+      for (const row of [...itemRows, ...categoryRows]) if (row.id !== null) ids.add(row.id)
+      return [...ids]
+    },
+
+    async listPartyClassIdsInUse(orgId, tx) {
+      const rows = await ex(tx)
+        .selectDistinct({ id: taxPartyProfiles.partyClassId })
+        .from(taxPartyProfiles)
+        .where(and(eq(taxPartyProfiles.orgId, orgId), isNotNull(taxPartyProfiles.partyClassId)))
+      const ids = new Set<string>()
+      for (const row of rows) if (row.id !== null) ids.add(row.id)
+      return [...ids]
+    },
+
+    async listAllRates(orgId, tx) {
+      return ex(tx).select().from(taxRates).where(eq(taxRates.orgId, orgId))
     },
     async updateRule(orgId, id, patch, tx) {
       try {

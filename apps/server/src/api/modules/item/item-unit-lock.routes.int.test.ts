@@ -66,11 +66,37 @@ describe("item unit lock (integration)", { timeout: 120_000 }, () => {
   it("the hidden collection of a single-unit item is not offered as a collection choice", async () => {
     const { create } = await arrange()
     const single = expectOk(await create({ baseUnitId: unitId }), 201)
-    expectFailure(
+    const failure = expectFailure(
       await create({ name: "Other", unitCollectionId: single.unitCollectionId }),
       422,
-      ItemErrorCode.ITEM_UNIT_COLLECTION_INVALID
+      ItemErrorCode.ITEM_UNIT_COLLECTION_SINGLE_ITEM
     )
+    expect(failure.message).toBe(
+      "That unit collection belongs to a single-unit item. Pick the item's unit instead."
+    )
+  })
+
+  it("the options endpoint never offers a collection that backs a single-unit item (#1843)", async () => {
+    const { owner, org, create } = await arrange()
+    const single = expectOk(await create({ baseUnitId: unitId }), 201)
+    const normal = expectOk(
+      await owner.api.post<{ id: string }>(`/unitCollection/organizations/${org.id}/unit-collections`, {
+        json: { baseUnitId: unitId, name: "Weights" },
+      }),
+      201
+    )
+
+    const page = expectOk(
+      await owner.api.get<{ items: { id: string; name: string }[] }>(
+        `/unitCollection/organizations/${org.id}/unit-collection-options?limit=50`
+      ),
+      200
+    )
+    const ids = page.items.map((row) => row.id)
+    // The hidden collection exists and backs the item, so it must not be a choice...
+    expect(ids).not.toContain(single.unitCollectionId)
+    // ...while an ordinary collection of the same organization is still offered.
+    expect(ids).toContain(normal.id)
   })
 
   it("sending both baseUnitId and unitCollectionId is a 422", async () => {

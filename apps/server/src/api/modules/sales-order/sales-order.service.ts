@@ -25,6 +25,7 @@ import {
   type SalesOrderOffsetListQuery,
   type SalesOrderOffsetListResponse,
   type UpdateSalesOrderInput,
+  type PermissionKey,
 } from "@avuny/contracts"
 
 type LineAmounts = ReturnType<typeof computeLineAmounts>
@@ -87,8 +88,15 @@ export function createSalesOrderService(deps: SalesOrderServiceDeps) {
   const can = (actorId: string, action: (typeof P)[keyof typeof P], orgId: string) =>
     deps.permissions.check({ userId: actorId }, action, { resourceId: orgId, orgId })
 
-  const forbidden = () =>
-    fail({ error: RoleErrorCode.ROLE_PERMISSION_DENIED, msg: "You do not have permission to perform this action" })
+  /**
+   * Names the permission that was refused (#1855). A cashier's quick sale fails deep inside a step, and the caller
+   * only ever saw ROLE_PERMISSION_DENIED; the action is known here, so it goes in the message the POS route surfaces.
+   */
+  const forbidden = (action: PermissionKey) =>
+    fail({
+      error: RoleErrorCode.ROLE_PERMISSION_DENIED,
+      msg: `You do not have permission to perform this action (missing ${action})`,
+    })
 
   const audit = (orgId: string, actorId: string, action: string, resourceId: string, metadata?: Record<string, unknown>) =>
     deps.activityLog.record({ orgId, actorId, action: action as ActivityLogAction, resourceId, metadata })
@@ -270,7 +278,7 @@ export function createSalesOrderService(deps: SalesOrderServiceDeps) {
 
   return {
     async numberPreview(actorId: string, orgId: string): Promise<Result<SalesOrderNumberPreviewDto, Code>> {
-      if (!(await can(actorId, P.READ, orgId))) return forbidden()
+      if (!(await can(actorId, P.READ, orgId))) return forbidden(P.READ)
       const settings = await deps.orgSettings.get(orgId)
       const next = (await repo.maxNumberSuffix(orgId)) + 1
       return ok({
@@ -287,13 +295,13 @@ export function createSalesOrderService(deps: SalesOrderServiceDeps) {
       orgId: string,
       query: SalesOrderOffsetListQuery
     ): Promise<Result<SalesOrderOffsetListResponse, Code>> {
-      if (!(await can(actorId, P.READ, orgId))) return forbidden()
+      if (!(await can(actorId, P.READ, orgId))) return forbidden(P.READ)
       const { rows, total } = await repo.list(orgId, query)
       return ok({ data: { items: rows.map(toListItemDto), page: query.page, pageSize: query.pageSize, total } })
     },
 
     async get(actorId: string, orgId: string, id: string): Promise<Result<SalesOrderDto, Code>> {
-      if (!(await can(actorId, P.READ, orgId))) return forbidden()
+      if (!(await can(actorId, P.READ, orgId))) return forbidden(P.READ)
       return loadDto(orgId, id)
     },
 
@@ -318,7 +326,7 @@ export function createSalesOrderService(deps: SalesOrderServiceDeps) {
       opts?: { tx?: Tx; skipQuota?: boolean; id?: string }
     ): Promise<Result<SalesOrderDto, Code>> {
       const tx = opts?.tx
-      if (!(await can(actorId, P.CREATE, orgId))) return forbidden()
+      if (!(await can(actorId, P.CREATE, orgId))) return forbidden(P.CREATE)
       if (input.lines.length === 0) return failWith(Err.SALES_ORDER_NO_LINES)
 
       const customerFailure = await assertCustomer(orgId, input.partyId, tx)
@@ -400,7 +408,7 @@ export function createSalesOrderService(deps: SalesOrderServiceDeps) {
       id: string,
       input: UpdateSalesOrderInput
     ): Promise<Result<SalesOrderDto, Code>> {
-      if (!(await can(actorId, P.UPDATE, orgId))) return forbidden()
+      if (!(await can(actorId, P.UPDATE, orgId))) return forbidden(P.UPDATE)
       const current = await repo.findAggregate(orgId, id)
       if (!current) return failWith(Err.SALES_ORDER_NOT_FOUND)
       if (current.row.status !== "DRAFT") return failWith(Err.SALES_ORDER_NOT_EDITABLE)
@@ -446,7 +454,7 @@ export function createSalesOrderService(deps: SalesOrderServiceDeps) {
     },
 
     async delete(actorId: string, orgId: string, id: string): Promise<Result<{ id: string }, Code>> {
-      if (!(await can(actorId, P.DELETE, orgId))) return forbidden()
+      if (!(await can(actorId, P.DELETE, orgId))) return forbidden(P.DELETE)
       const current = await repo.findAggregate(orgId, id)
       if (!current) return failWith(Err.SALES_ORDER_NOT_FOUND)
       if (current.row.status !== "DRAFT") return failWith(Err.SALES_ORDER_NOT_DELETABLE)
@@ -461,7 +469,7 @@ export function createSalesOrderService(deps: SalesOrderServiceDeps) {
       id: string,
       input: ConfirmSalesOrderInput = { policy: SALES_ORDER_DEFAULT_RESERVATION_POLICY }
     ): Promise<Result<SalesOrderDto, Code>> {
-      if (!(await can(actorId, P.CONFIRM, orgId))) return forbidden()
+      if (!(await can(actorId, P.CONFIRM, orgId))) return forbidden(P.CONFIRM)
       const current = await repo.findAggregate(orgId, id)
       if (!current) return failWith(Err.SALES_ORDER_NOT_FOUND)
       if (current.row.status !== "DRAFT") return failWith(statusError(current.row.status))
@@ -576,7 +584,7 @@ export function createSalesOrderService(deps: SalesOrderServiceDeps) {
       id: string,
       input: CloseSalesOrderInput
     ): Promise<Result<SalesOrderDto, Code>> {
-      if (!(await can(actorId, P.CLOSE, orgId))) return forbidden()
+      if (!(await can(actorId, P.CLOSE, orgId))) return forbidden(P.CLOSE)
       const current = await repo.findAggregate(orgId, id)
       if (!current) return failWith(Err.SALES_ORDER_NOT_FOUND)
       const { status } = current.row
@@ -616,7 +624,7 @@ export function createSalesOrderService(deps: SalesOrderServiceDeps) {
       id: string,
       input: CancelSalesOrderInput
     ): Promise<Result<SalesOrderDto, Code>> {
-      if (!(await can(actorId, P.CANCEL, orgId))) return forbidden()
+      if (!(await can(actorId, P.CANCEL, orgId))) return forbidden(P.CANCEL)
       const current = await repo.findAggregate(orgId, id)
       if (!current) return failWith(Err.SALES_ORDER_NOT_FOUND)
       const { status } = current.row
