@@ -180,6 +180,10 @@ export const SUITE_DEFAULTS = {
   defaultPlanCode: "max",
   trialDays: 0,
   defaultAppMode: null,
+  // The shipped default application (#1785). Written explicitly: the accessor resolves an
+  // absent key to this value on read, so omitting it here would make the read-back assertion
+  // (#1859) compare against a shape the row never reads as.
+  defaultApplicationKey: "general-business",
 } as const
 
 /**
@@ -222,6 +226,7 @@ export async function readNewOrgDefaults(): Promise<{
   defaultPlanCode: string
   trialDays: number
   defaultAppMode: string | null
+  defaultApplicationKey: string | null
 }> {
   assertLocalTestDatabase()
   const { stdout } = await execFileAsync(
