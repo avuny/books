@@ -60,14 +60,16 @@ export function planNotice(sub: SubscriptionNoticeInput, now: number): PlanNotic
   return null
 }
 
-const COPY: Record<PlanNotice["key"], string> = {
+// Literal types, not `string`: `t()` is typed against the resource keys, and a widened map makes the
+// call `unknown` and the sentence unrenderable.
+const COPY = {
   pastDue: "billing.banner.pastDue",
   pastDueUntil: "billing.banner.pastDueUntil",
   canceling: "billing.banner.canceling",
   trialEnds: "billing.banner.trialEnds",
   trialEnded: "billing.banner.trialEnded",
   planEnded: "billing.banner.planEnded",
-}
+} as const satisfies Record<PlanNotice["key"], string>
 
 /**
  * A one-line notice above the page when the plan needs attention: a failed payment, a trial that is
