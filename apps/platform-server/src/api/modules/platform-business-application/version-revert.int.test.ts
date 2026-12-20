@@ -235,14 +235,18 @@ describe("business application version revert (integration)", () => {
     expect(await moduleKeysOf(reverted.data.version.id)).toEqual(
       await moduleKeysOf(v1.data.version.id)
     )
-    // The audit names the revert and the version it came from.
+    // The audit names the revert and the version it came from. Audit rows are
+    // append-only and accumulate across the run, so scope by resource id.
     const audits = await db
       .select()
       .from(platformAuditEvents)
       .where(
-        eq(
-          platformAuditEvents.action,
-          PLATFORM_AUDIT_ACTIONS.BA_VERSION_REVERTED
+        and(
+          eq(
+            platformAuditEvents.action,
+            PLATFORM_AUDIT_ACTIONS.BA_VERSION_REVERTED
+          ),
+          eq(platformAuditEvents.resourceId, reverted.data.version.id)
         )
       )
     expect(audits).toHaveLength(1)
@@ -419,13 +423,19 @@ describe("business application version revert (integration)", () => {
     expect(await compositionOf(applicationId, v2.data.version.id)).toEqual(
       v2Composition
     )
+    // Audit rows are append-only and accumulate across the run (the earlier
+    // revert case in this file already wrote one), so scope by resource id:
+    // exactly one revert audit for this revert, not one in the whole table.
     const audits = await db
       .select()
       .from(platformAuditEvents)
       .where(
-        eq(
-          platformAuditEvents.action,
-          PLATFORM_AUDIT_ACTIONS.BA_VERSION_REVERTED
+        and(
+          eq(
+            platformAuditEvents.action,
+            PLATFORM_AUDIT_ACTIONS.BA_VERSION_REVERTED
+          ),
+          eq(platformAuditEvents.resourceId, reverted.data.version.id)
         )
       )
     expect(audits).toHaveLength(1)
