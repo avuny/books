@@ -6,6 +6,7 @@ import {
   clearCart,
   readCart,
   readStoredLine,
+  restoreOutcome,
   restoredCartFitsContext,
   writeCart,
   type CartStorage,
@@ -148,5 +149,40 @@ describe("preserved POS cart (#624 criteria 3 and 4)", () => {
     expect(restoredCartFitsContext({ locationId: "loc-1" }, ["loc-2"])).toBe(false)
     // No saved location is not a fit either: the cart could not be charged from anywhere.
     expect(restoredCartFitsContext({ locationId: "" }, ["loc-1"])).toBe(false)
+  })
+})
+
+describe("restore decision (#624 criterion 4)", () => {
+  const stored = (over: Partial<Parameters<typeof restoreOutcome>[0]> = {}) => ({
+    cart: [line()],
+    warehouseId: "wh-1",
+    locationId: "loc-1",
+    dropped: 0,
+    ...over,
+  })
+
+  it("restores a cart whose location still exists", () => {
+    expect(restoreOutcome(stored(), ["loc-1"])).toEqual({
+      action: "restore",
+      cart: [line()],
+      warehouseId: "wh-1",
+      locationId: "loc-1",
+      dropped: 0,
+    })
+  })
+
+  it("drops a cart whose location is gone, rather than landing in another one", () => {
+    expect(restoreOutcome(stored(), ["loc-2"])).toEqual({ action: "drop", dropped: 0 })
+  })
+
+  it("drops a saved cart that had no usable line", () => {
+    expect(restoreOutcome(stored({ cart: [], dropped: 2 }), ["loc-1"])).toEqual({
+      action: "drop",
+      dropped: 2,
+    })
+  })
+
+  it("does nothing when nothing was saved", () => {
+    expect(restoreOutcome(null, ["loc-1"])).toEqual({ action: "none" })
   })
 })

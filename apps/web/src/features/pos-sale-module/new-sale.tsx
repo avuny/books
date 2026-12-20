@@ -33,7 +33,8 @@ import { OmniField } from "./omni-field"
 import {
   clearCart as clearSavedCart,
   readCart,
-  restoredCartFitsContext,
+  restoreOutcome,
+  type StoredCart,
   writeCart,
   type CartStorage,
 } from "./cart-persistence"
@@ -142,42 +143,47 @@ export function NewSale({ orgId, onOpenHistory }: Props) {
    * list and throw away a good cart (#624 criterion 4).
    */
   const restoredRef = useRef(false)
+  const savedRef = useRef<StoredCart | null>(null)
   const [checkRestored, setCheckRestored] = useState(false)
   useEffect(() => {
     if (restoredRef.current || !memberId || !storage) return
     restoredRef.current = true
-    const saved = readCart(storage, memberId, orgId, digits)
-    if (!saved) return
-    // One read of an external system (this device's storage) on mount, then state from it.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setCart(saved.cart)
-    setWarehouseId(saved.warehouseId)
-    setLocationId(saved.locationId)
+    // One read of this device's storage on mount; the decision about what to do with it waits
+    // for the location list, because a cart is only restored into a location that still exists.
+    savedRef.current = readCart(storage, memberId, orgId, digits)
+    if (!savedRef.current) return
     setCheckRestored(true)
-    setRestoreNotice(
-      saved.dropped > 0
-        ? t("ui.cartRestoredPartial", { count: saved.dropped })
-        : t("ui.cartRestored")
-    )
-  }, [memberId, storage, orgId, digits, t])
+  }, [memberId, storage, orgId, digits])
 
   useEffect(() => {
     if (!checkRestored || locations.length === 0) return
-    // The flag and the drop below are one decision made once, when the location list has
-    // loaded. Nothing here is derivable from render state: the restore happens before the list
-    // exists, and the answer decides whether the restored cart survives at all.
+    // One decision, made once, when the location list has loaded. Nothing here is derivable
+    // from render state: the read happens before the list exists, and the answer decides
+    // whether the saved cart survives at all.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setCheckRestored(false)
-    if (cart.length === 0) return
-    if (restoredCartFitsContext({ locationId }, locations.map((l) => l.value))) return
-    // The context that would post this sale is gone: drop it out loud rather than restore it
-    // into whatever location happens to be first, and rather than discarding it without a word.
-    setCart([])
-    setWarehouseId("")
-    setLocationId("")
-    if (storage && memberId) clearSavedCart(storage, memberId, orgId)
-    setRestoreNotice(t("ui.cartRestoreDropped"))
-  }, [checkRestored, locations, cart.length, locationId, storage, memberId, orgId, t])
+    const outcome = restoreOutcome(
+      savedRef.current,
+      locations.map((l) => l.value)
+    )
+    savedRef.current = null
+    if (outcome.action === "none") return
+    if (outcome.action === "drop") {
+      // The context that would post this sale is gone: say so rather than restore the cart into
+      // whatever location happens to be first, and rather than discarding it without a word.
+      if (storage && memberId) clearSavedCart(storage, memberId, orgId)
+      setRestoreNotice(t("ui.cartRestoreDropped"))
+      return
+    }
+    setCart(outcome.cart)
+    setWarehouseId(outcome.warehouseId)
+    setLocationId(outcome.locationId)
+    setRestoreNotice(
+      outcome.dropped > 0
+        ? t("ui.cartRestoredPartial", { count: outcome.dropped })
+        : t("ui.cartRestored")
+    )
+  }, [checkRestored, locations, storage, memberId, orgId, t])
 
   // Keep the device copy in step with the cart. An empty cart clears it (writeCart does that).
   useEffect(() => {

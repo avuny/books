@@ -181,3 +181,40 @@ export function restoredCartFitsContext(
   if (!stored.locationId) return false
   return availableLocationIds.includes(stored.locationId)
 }
+
+/**
+ * What a saved cart should become once the organization's current locations are known.
+ *
+ * This is the decision the screen must not improvise at the point it is about to charge: keep
+ * it here, pure, so the restore-then-drop path is proven by a test rather than by reading the
+ * component. `none` means there was nothing saved; `drop` means something was saved and cannot
+ * be posted in this context, which the caller must say out loud.
+ */
+export type RestoreOutcome =
+  | { action: "none" }
+  | {
+      action: "restore"
+      cart: CartLine[]
+      warehouseId: string
+      locationId: string
+      /** Lines the saved payload had and the reader refused. */
+      dropped: number
+    }
+  | { action: "drop"; dropped: number }
+
+export function restoreOutcome(
+  stored: StoredCart | null,
+  availableLocationIds: readonly string[]
+): RestoreOutcome {
+  if (!stored) return { action: "none" }
+  if (stored.cart.length === 0) return { action: "drop", dropped: stored.dropped }
+  if (!restoredCartFitsContext(stored, availableLocationIds))
+    return { action: "drop", dropped: stored.dropped }
+  return {
+    action: "restore",
+    cart: stored.cart,
+    warehouseId: stored.warehouseId,
+    locationId: stored.locationId,
+    dropped: stored.dropped,
+  }
+}
