@@ -4,7 +4,13 @@ import { fileURLToPath } from "node:url"
 
 import { describe, expect, it } from "vitest"
 
-import { capturesFrom, normalizeRoute } from "../src/lib/capture-coverage.ts"
+import {
+  capturesFrom,
+  coversFrom,
+  normalizeRoute,
+  uncoveredSurfaces,
+  unphotographedFrom,
+} from "../src/lib/capture-coverage.ts"
 import {
   EXTRA_CAPTURES,
   GROUP_SCREENS,
@@ -124,5 +130,55 @@ describe("the capture list as it is written today", () => {
       "ar-light-desktop-inventory-adjustments-locale-probe.png",
     ])
     expect(new Set(expectedFiles).size).toBe(expectedFiles.length)
+  })
+})
+
+/**
+ * #1385, against the file as it is written today: the POS module declares `covers:` globs, so a
+ * change to one of its screens is judged and a new unphotographed screen in it fails. This is the
+ * case the issue is about - #1899 changed `charge-failure.tsx` and the artifact never saw it.
+ */
+describe("the surfaces the real capture list maps", () => {
+  const covers = coversFrom(list)
+  const exempt = unphotographedFrom(captureFile)
+
+  it("maps the POS screens to the files that render them", () => {
+    expect(covers).toContain("features/pos-sale-module/charge-failure.tsx")
+    expect(covers).toContain("features/pos-sale-module/new-sale.tsx")
+    expect(covers).toContain("features/pos-sale-module/sale-history.tsx")
+    expect(covers).toContain("features/pos-sale-module/receipt.tsx")
+  })
+
+  it("passes the change #1899 made, now that the panel is mapped", () => {
+    expect(
+      uncoveredSurfaces({
+        added: ["features/pos-sale-module/charge-failure.tsx"],
+        modified: [],
+        covers,
+        exempt,
+      })
+    ).toEqual([])
+  })
+
+  it("fails a new screen added to a module that is already mapped", () => {
+    expect(
+      uncoveredSurfaces({
+        added: ["features/pos-sale-module/refund-panel.tsx"],
+        modified: [],
+        covers,
+        exempt,
+      })
+    ).toEqual(["features/pos-sale-module/refund-panel.tsx"])
+  })
+
+  it("leaves a module nobody has mapped as backlog, not a red run", () => {
+    expect(
+      uncoveredSurfaces({
+        added: [],
+        modified: ["features/unmapped-module/screen.tsx"],
+        covers,
+        exempt,
+      })
+    ).toEqual([])
   })
 })

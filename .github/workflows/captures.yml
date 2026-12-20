@@ -35,6 +35,29 @@ permissions:
   packages: read
 
 jobs:
+  # #1385: the coverage step inside the capture jobs below judges the routes a pull request *adds*,
+  # so a change to a screen that already existed and was never photographed passes it - the shape of
+  # every case in that issue, including #1899. This job judges the rendered surfaces the diff
+  # touches instead. It needs no database, no build and no browser: node and git answer in seconds,
+  # which is why it is its own job rather than a step behind fifteen minutes of setup.
+  surfaces:
+    name: Changed surfaces have a capture or a reason
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    if: >-
+      github.event_name == 'pull_request' &&
+      (github.event.action != 'labeled' || github.event.label.name == 'ui-captures')
+    steps:
+      # Full history: the check compares this pull request's files against its base commit.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Every changed surface has a capture entry or a written exemption
+        run: node --experimental-strip-types apps/web/scripts/capture-coverage.ts --surfaces --base "origin/${{ github.base_ref }}"
+
   tenant-app:
     name: Tenant app screenshots
     # The same gate as the other job: the label on a ready pull request, a labelled draft going
