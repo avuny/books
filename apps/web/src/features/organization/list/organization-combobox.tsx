@@ -11,6 +11,7 @@ import {
   ComboboxList,
   ComboboxSeparator,
 } from "@workspace/ui/components/combobox"
+import { cn } from "@workspace/ui/lib/utils"
 
 export type OrganizationComboboxCopy = {
   placeholder: string
@@ -65,7 +66,10 @@ export function OrganizationCombobox({
   }
 
   return (
-    <div className={className}>
+    // The combobox fills the width its container gives it and never more (#1920): the sidebar
+    // head is narrower than the 16rem this control used to demand at `sm`, so a fixed width
+    // overflowed the sidebar. Call sites that want a fixed width say so on the wrapper.
+    <div className={cn("min-w-0", className)}>
       <Combobox
         value={selectedOrgId ?? null}
         onValueChange={handleValueChange}
@@ -78,10 +82,13 @@ export function OrganizationCombobox({
           showTrigger
           triggerLabel={copy.placeholder}
           disabled={disabled}
-          className="w-full sm:w-64"
+          className="w-full min-w-0"
         />
 
-        <ComboboxContent align="start" className="w-(--anchor-width) min-w-64">
+        <ComboboxContent
+          align="start"
+          className="w-(--anchor-width) max-w-(--available-width)"
+        >
           <ComboboxList>
             <ComboboxEmpty>{copy.noResults}</ComboboxEmpty>
 
@@ -91,13 +98,13 @@ export function OrganizationCombobox({
                 value={org.id}
                 className="flex items-center justify-between gap-2 py-2"
               >
-                <div className="flex items-center gap-2 truncate">
+                <div className="flex min-w-0 flex-1 items-center gap-2">
                   <Building2Icon className="size-4 shrink-0 text-muted-foreground" />
                   <span className="truncate font-medium text-foreground">
                     {org.name}
                   </span>
                 </div>
-                <span className="font-mono text-xs text-muted-foreground">
+                <span className="shrink-0 font-mono text-xs text-muted-foreground">
                   {org.code}
                 </span>
               </ComboboxItem>
@@ -110,7 +117,7 @@ export function OrganizationCombobox({
               className="flex cursor-pointer items-center gap-2 py-2 font-medium text-primary hover:text-primary"
             >
               <PlusCircleIcon className="size-4 shrink-0 text-primary" />
-              <span>{copy.createAction}</span>
+              <span className="truncate">{copy.createAction}</span>
             </ComboboxItem>
           </ComboboxList>
         </ComboboxContent>

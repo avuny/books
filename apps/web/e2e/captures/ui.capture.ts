@@ -1480,6 +1480,64 @@ async function captureSidebarStates(
     name: "Zamalek Dental Clinic",
   })
   seedWorkspaceApplication(populated.id)
+  // #1920: expanded sidebar, combobox closed then open. The fit is asserted, not only
+  // photographed: the identity head must not scroll horizontally, the combobox must end
+  // inside the sidebar, and the open popup must end inside the viewport.
+  for (const combo of DESKTOP_COMBOS) {
+    const context = await browser.newContext({
+      viewport: VIEWPORTS[combo.viewport],
+      colorScheme: combo.scheme,
+      reducedMotion: "reduce",
+      locale: combo.locale === "ar" ? "ar" : "en-US",
+    })
+    await context.addInitScript(
+      ({ token, lng }) => {
+        localStorage.setItem("accessToken", token)
+        localStorage.setItem("i18nextLng", lng)
+      },
+      { token: account.accessToken, lng: combo.locale }
+    )
+    const page = await context.newPage()
+    await page.goto(`${WEB_URL}/organization/${populated.id}`, { waitUntil: "load" })
+    const identity = page.getByTestId("sidebar-identity").first()
+    const combobox = identity.getByRole("combobox").first()
+    await expect(combobox).toHaveValue("Zamalek Dental Clinic", {
+      timeout: READY_TIMEOUT_MS,
+    })
+    const fit = await identity.evaluate((el) => {
+      const head = el.getBoundingClientRect()
+      const input = el.querySelector('[role="combobox"]')
+      const box = input?.getBoundingClientRect()
+      return {
+        scrolls: el.scrollWidth > el.clientWidth + 1,
+        inputInside:
+          !!box && box.left >= head.left - 1 && box.right <= head.right + 1,
+      }
+    })
+    expect(fit).toEqual({ scrolls: false, inputInside: true })
+    await combobox.click()
+    const listbox = page.getByRole("listbox").first()
+    await expect(listbox).toBeVisible({ timeout: READY_TIMEOUT_MS })
+    const popup = await listbox.boundingBox()
+    const viewport = page.viewportSize()
+    expect(popup).not.toBeNull()
+    expect(viewport).not.toBeNull()
+    expect(popup!.x).toBeGreaterThanOrEqual(0)
+    expect(popup!.x + popup!.width).toBeLessThanOrEqual(viewport!.width + 1)
+    await page.waitForTimeout(600)
+    const screen = EXTRA_CAPTURES.sidebarOrgComboboxOpen.screen
+    const file = `${combo.locale}-${combo.scheme}-${combo.viewport}-${screen}.png`
+    await page.screenshot({ path: resolve(OUT, file) })
+    shots.push({
+      file,
+      screen,
+      locale: combo.locale,
+      scheme: combo.scheme,
+      viewport: combo.viewport,
+      bytes: (await stat(resolve(OUT, file))).size,
+    })
+    await context.close()
+  }
   for (const combo of [...DESKTOP_COMBOS, ...MOBILE_COMBOS]) {
     const context = await browser.newContext({
       viewport: VIEWPORTS[combo.viewport],
@@ -1533,6 +1591,12 @@ async function captureSidebarStates(
         { timeout: READY_TIMEOUT_MS }
       )
     }
+    // #1920: neither the collapsed rail nor the mobile drawer head may scroll sideways.
+    const headScrolls = await page
+      .getByTestId("sidebar-identity")
+      .first()
+      .evaluate((el) => el.scrollWidth > el.clientWidth + 1)
+    expect(headScrolls).toBe(false)
     await page.waitForTimeout(600)
     const file = `${combo.locale}-${combo.scheme}-${combo.viewport}-${screen}.png`
     await page.screenshot({ path: resolve(OUT, file) })
