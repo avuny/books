@@ -21,8 +21,8 @@ import {
  * Organisation record: its app type, and the business application picker
  * constrained by that type (#1772, slice 2b-3).
  *
- * Presentational: the caller wires the hooks into the props below and
- * refusals arrive via `errorKey`. Shapes as built in slice 2b-1
+ * Presentational: OrganizationAppTypeSection wires the hooks into the
+ * props below and refusals arrive via `errorKey`. Shapes as built in slice 2b-1
  * (platform-server): `GET /platform-app-types` -> `{ data: { items } }` of
  * PlatformAppType (incl. applicationCount); the organisation detail DTO
  * exposes `appTypeId` (nullable), not an appType object, so the current type
@@ -39,6 +39,7 @@ export function OrganizationAppType({
   appTypes,
   applications,
   assignedApplicationId,
+  hasApplicationAssignment,
   canSetAppType,
   canAssignApplication,
   saving,
@@ -51,6 +52,8 @@ export function OrganizationAppType({
   appTypes: readonly AppTypeOption[]
   applications: readonly ApplicationOption[]
   assignedApplicationId: string | null
+  /** Any active assignment, not just the primary: the type-change guard. */
+  hasApplicationAssignment?: boolean
   /** Caller: hasPermission("update:platform-app-type") — the org type setter. */
   canSetAppType: boolean
   /** Caller: hasPermission("update:platform-business-application"). */
@@ -63,13 +66,21 @@ export function OrganizationAppType({
 }) {
   const { t } = useTranslation("platform-admin")
   const [nextTypeId, setNextTypeId] = useState<string>(appTypeId ?? "")
+  // The record refetches after a save; the select must follow the saved type
+  // rather than keep offering the value it was first mounted with.
+  const [seenAppTypeId, setSeenAppTypeId] = useState(appTypeId)
+  if (seenAppTypeId !== appTypeId) {
+    setSeenAppTypeId(appTypeId)
+    setNextTypeId(appTypeId ?? "")
+  }
   const appType = appTypes.find((x) => x.id === appTypeId) ?? null
   const [nextApplicationId, setNextApplicationId] = useState("")
 
   const change = appTypeChangeState({
     currentAppTypeId: appTypeId,
     nextAppTypeId: nextTypeId === "" ? null : nextTypeId,
-    hasApplicationAssignment: assignedApplicationId !== null,
+    hasApplicationAssignment:
+      hasApplicationAssignment ?? assignedApplicationId !== null,
     canUpdate: canSetAppType,
   })
   const { offered, excluded } = partitionApplications(appTypeId, applications)

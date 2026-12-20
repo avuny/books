@@ -3,7 +3,10 @@ import { describe, expect, it } from "vitest"
 import {
   appTypeChangeState,
   appTypeErrorKey,
+  hasActiveAssignment,
+  latestPublishedVersionId,
   partitionApplications,
+  primaryAssignedApplicationId,
   type ApplicationOption,
 } from "./app-type-picker"
 
@@ -118,5 +121,53 @@ describe("appTypeErrorKey", () => {
       "organizations.appType.failed"
     )
     expect(appTypeErrorKey(null)).toBe("organizations.appType.failed")
+  })
+})
+
+describe("assignment summaries", () => {
+  const assignments = [
+    { applicationId: "old", status: "removed", isPrimary: true },
+    { applicationId: "second", status: "active", isPrimary: false },
+    { applicationId: "main", status: "active", isPrimary: true },
+  ]
+
+  it("counts only active assignments for the type-change guard", () => {
+    expect(hasActiveAssignment(assignments)).toBe(true)
+    expect(hasActiveAssignment([assignments[0]!])).toBe(false)
+    expect(hasActiveAssignment([])).toBe(false)
+  })
+
+  it("names the primary active application, ignoring removed history", () => {
+    expect(primaryAssignedApplicationId(assignments)).toBe("main")
+    expect(primaryAssignedApplicationId([assignments[1]!])).toBe("second")
+    expect(primaryAssignedApplicationId([assignments[0]!])).toBeNull()
+  })
+})
+
+describe("latestPublishedVersionId", () => {
+  it("pins the highest published version, never a draft or retired one", () => {
+    expect(
+      latestPublishedVersionId([
+        { id: "v1", status: "published", versionNumber: 1 },
+        { id: "v3-draft", status: "draft", versionNumber: null },
+        { id: "v2", status: "published", versionNumber: 2 },
+        { id: "v9-retired", status: "retired", versionNumber: 9 },
+      ])
+    ).toBe("v2")
+  })
+
+  it("is null when nothing is published yet", () => {
+    expect(
+      latestPublishedVersionId([
+        { id: "draft", status: "draft", versionNumber: null },
+      ])
+    ).toBeNull()
+    expect(latestPublishedVersionId([])).toBeNull()
+  })
+
+  it("maps the unpublished refusal to words", () => {
+    expect(appTypeErrorKey("VERSION_NOT_PUBLISHED")).toBe(
+      "organizations.appType.noPublishedVersion"
+    )
   })
 })

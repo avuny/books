@@ -112,6 +112,50 @@ export function appTypeChangeState(input: {
   return { allowed: true, reasonKey: null }
 }
 
+/** The assignment fields this screen reads (BaOrgAssignmentSummary). */
+export interface AssignmentSummary {
+  applicationId: string
+  status: string
+  isPrimary: boolean
+}
+
+/**
+ * Removed assignments are history, not a current carrying: the server's
+ * type-change guard counts active assignments only, so the screen does too.
+ */
+export function hasActiveAssignment(
+  assignments: readonly AssignmentSummary[]
+): boolean {
+  return assignments.some((a) => a.status === "active")
+}
+
+/** The primary active assignment's application, else the first active one. */
+export function primaryAssignedApplicationId(
+  assignments: readonly AssignmentSummary[]
+): string | null {
+  const active = assignments.filter((a) => a.status === "active")
+  return (active.find((a) => a.isPrimary) ?? active[0])?.applicationId ?? null
+}
+
+/**
+ * Assigning pins a published version; "assign this application" pins the
+ * latest published one. Null when nothing is published yet (drafts and
+ * retired versions are refused by the server).
+ */
+export function latestPublishedVersionId(
+  versions: readonly {
+    id: string
+    status: string
+    versionNumber: number | null
+  }[]
+): string | null {
+  const published = versions.filter((v) => v.status === "published")
+  if (published.length === 0) return null
+  return [...published].sort(
+    (a, b) => (b.versionNumber ?? 0) - (a.versionNumber ?? 0)
+  )[0]!.id
+}
+
 /** Server error code -> locale key, so refusals surface as words, not codes. */
 export function appTypeErrorKey(code: string | null | undefined): string {
   switch (code) {
@@ -123,6 +167,8 @@ export function appTypeErrorKey(code: string | null | undefined): string {
       return "organizations.appType.notFound"
     case "APP_TYPE_INACTIVE":
       return "organizations.appType.inactive"
+    case "VERSION_NOT_PUBLISHED":
+      return "organizations.appType.noPublishedVersion"
     default:
       return "organizations.appType.failed"
   }

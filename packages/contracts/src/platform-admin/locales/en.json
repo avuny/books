@@ -580,7 +580,10 @@
       "applicationMismatch": "That business application belongs to a different app type than this organization, so it cannot be assigned.",
       "notFound": "That app type no longer exists.",
       "inactive": "That app type is inactive.",
-      "failed": "The app type change failed."
+      "failed": "The app type change failed.",
+      "loadFailed": "The app type section could not be loaded.",
+      "retry": "Retry",
+      "noPublishedVersion": "That business application has no published version yet, so it cannot be assigned."
     }
   },
   "users": {

@@ -10,6 +10,7 @@ import { totpCode } from "./totp.ts"
 import {
   CAPTURE_API_URL,
   seedDocument,
+  seedOrganizationAppType,
   seedPublishedBusinessApplication,
 } from "./seeds.ts"
 
@@ -45,6 +46,23 @@ const waitForTableRow = async (page: Page) => {
     .locator("table tbody tr")
     .first()
     .waitFor({ state: "attached", timeout: READY_TIMEOUT_MS })
+}
+
+/**
+ * The organisation record's app-type section (#1772) is anchored on its
+ * selects: the heading renders while its queries are still in flight, so
+ * only the two selects prove the wired section loaded real data.
+ */
+const waitForAppTypeSection = async (page: Page) => {
+  await page
+    .getByRole("heading", { name: "App type and business application" })
+    .waitFor({ state: "visible", timeout: READY_TIMEOUT_MS })
+  await page
+    .locator("#org-app-type")
+    .waitFor({ state: "visible", timeout: READY_TIMEOUT_MS })
+  await page
+    .locator("#org-business-application")
+    .waitFor({ state: "visible", timeout: READY_TIMEOUT_MS })
 }
 
 /**
@@ -270,6 +288,11 @@ test("capture the back office", async () => {
     // the id it seeded rather than guessing one.
     const { applicationId: seededApplicationId } =
       await seedPublishedBusinessApplication(page.request)
+    // The organisation record with its wired app-type section (#1772): seed
+    // the type, the classified application and the typed organisation, then
+    // photograph that record rather than the list it does not appear on.
+    const { organizationId: seededOrganizationId } =
+      await seedOrganizationAppType(page.request, seededApplicationId)
 
     const screens = [
       ...SCREENS,
@@ -300,6 +323,11 @@ test("capture the back office", async () => {
         slug: "business-application-editor",
         path: `/business-applications/${seededApplicationId}`,
         ready: waitForVersionsList,
+      },
+      {
+        slug: "organization-detail",
+        path: `/organizations/${seededOrganizationId}`,
+        ready: waitForAppTypeSection,
       },
       { slug: "plan-editor", path: planEditorHref },
       { slug: "site-editor", path: `/site/${seededPageId}` },
