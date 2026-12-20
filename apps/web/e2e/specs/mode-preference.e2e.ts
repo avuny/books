@@ -46,14 +46,17 @@ async function selectMode(page: Page, label: string) {
 }
 
 async function expectSelected(page: Page, label: string) {
-  // The switcher trigger names the selected mode, and the workspace page marks its mode
-  // link current: both are the server-selected mode, not the requested one.
-  await expect(page.getByTestId("mode-switcher")).toContainText(label, {
-    timeout: 30_000,
-  })
+  // The workspace page marks its mode link current: that is the server-selected mode, not
+  // the requested one. The switcher trigger must not name it here — the workspace itself
+  // is a shell destination belonging to no mode, so the control reads outside app modes
+  // (#1866) while staying operable for choosing a mode.
   await expect(
     page.getByRole("link", { name: label, exact: true })
   ).toHaveAttribute("aria-current", "page", { timeout: 30_000 })
+  const trigger = page.getByTestId("mode-switcher")
+  await expect(trigger).toContainText(t("outsideMode"), { timeout: 30_000 })
+  await expect(trigger).not.toContainText(label)
+  await expect(trigger).toHaveAttribute("aria-label", t("outsideModeAria"))
   await expect(page.getByText("Something went wrong!")).toHaveCount(0)
 }
 

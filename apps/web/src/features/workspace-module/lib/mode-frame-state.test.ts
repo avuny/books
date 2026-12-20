@@ -127,14 +127,29 @@ describe("modeFrameState (#624 shell slice 1)", () => {
 
   it("follows the route-owning mode over the selection, agreeing with the switcher (#1809)", () => {
     // Deep link into the register while a standard mode is selected.
-    expect(modeFrameState(response(), "pos")).toMatchObject({
+    expect(
+      modeFrameState(response(), { kind: "mode", modeId: "pos" })
+    ).toMatchObject({
       frame: "pos",
       modeId: "pos",
     })
     // Deep link out of the register to a standard page restores the shell.
     expect(
-      modeFrameState(response({ selectedModeId: "pos" }), "sales")
+      modeFrameState(response({ selectedModeId: "pos" }), {
+        kind: "mode",
+        modeId: "sales",
+      })
     ).toEqual({ frame: "standard" })
+  })
+
+  it("keeps the standard frame on shell and no-mode routes even when POS is selected (#1866)", () => {
+    // The page belongs to no mode, so the register frame must not claim it
+    // just because POS is the remembered selection.
+    for (const routeState of [{ kind: "shell" }, { kind: "none" }] as const) {
+      expect(
+        modeFrameState(response({ selectedModeId: "pos" }), routeState)
+      ).toEqual({ frame: "standard" })
+    }
   })
 
   it("never invents a POS landing when the selected id is not offered (#622 slice 4)", () => {

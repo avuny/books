@@ -23,7 +23,7 @@ import { ROUTES } from "@/features/routes"
 import {
   bypassesLeaveGuards,
   modeFrameState,
-  modeIdForRoute,
+  routeModeState,
   navigateThroughLeaveGuards,
   orgRelativePath,
 } from "@/features/workspace-module/lib"
@@ -80,7 +80,7 @@ export function OrgDashboardLayout({
   })
   const data = workspace.isError ? undefined : workspace.data
   const relPath = orgRelativePath(location.pathname, orgId) ?? ""
-  const frame = modeFrameState(data, modeIdForRoute(data, relPath))
+  const frame = modeFrameState(data, routeModeState(data, relPath))
 
   if (frame.frame === "pos") {
     const items = frame.sections.flatMap((section) =>

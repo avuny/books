@@ -22,6 +22,7 @@ export const UnitDtoSchema = z.object({
   id,
   orgId: id.nullable(),
   name: z.string(),
+  nameAr: z.string().nullable(),
   symbol: z.string(),
   type: UnitTypeSchema,
   isActive: z.boolean(),
@@ -34,6 +35,12 @@ export type UnitListItemDto = UnitDto
 
 export const CreateUnitSchema = z.object({
   name: z.string().trim().min(UNIT_NAME_MIN_LENGTH).max(UNIT_NAME_MAX_LENGTH),
+  nameAr: z
+    .string()
+    .trim()
+    .min(UNIT_NAME_MIN_LENGTH)
+    .max(UNIT_NAME_MAX_LENGTH)
+    .optional(),
   symbol: z.string().trim().min(UNIT_SYMBOL_MIN_LENGTH).max(UNIT_SYMBOL_MAX_LENGTH),
   type: UnitTypeSchema,
 })
@@ -42,6 +49,13 @@ export type CreateUnitInput = z.infer<typeof CreateUnitSchema>
 export const UpdateUnitSchema = z
   .object({
     name: z.string().trim().min(UNIT_NAME_MIN_LENGTH).max(UNIT_NAME_MAX_LENGTH).optional(),
+    nameAr: z
+      .string()
+      .trim()
+      .min(UNIT_NAME_MIN_LENGTH)
+      .max(UNIT_NAME_MAX_LENGTH)
+      .nullable()
+      .optional(),
     symbol: z.string().trim().min(UNIT_SYMBOL_MIN_LENGTH).max(UNIT_SYMBOL_MAX_LENGTH).optional(),
     isActive: z.boolean().optional(),
   })

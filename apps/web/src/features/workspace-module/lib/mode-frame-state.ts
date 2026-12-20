@@ -1,6 +1,7 @@
 // UI + validation only. No i18n, API, auth or navigation knowledge.
 import type { ModeWorkspaceResponse } from "../types"
 import { activeMode } from "./mode-route"
+import type { RouteModeState } from "./mode-route"
 import type { ModeSidebarSection } from "./mode-sidebar-state"
 
 export type ModeFrameState =
@@ -22,7 +23,9 @@ export type ModeFrameState =
  * (`activeMode`: route-owning mode, then the server selection, then the
  * never-POS client pick), so the frame can never disagree with the control
  * that names the mode — a deep link into a POS page gets the register frame,
- * and a deep link out of POS to a standard page restores the standard shell.
+ * a deep link out of POS to a standard page restores the standard shell, and
+ * a shell or no-mode route (#1866) is standard even when POS is the
+ * remembered selection, because that page belongs to no mode.
  *
  * `frame: "pos"` only when the active mode's layout is exactly `"pos"`. The
  * layout travels as a plain string, so a missing or unknown value (an older
@@ -37,9 +40,9 @@ export type ModeFrameState =
  */
 export function modeFrameState(
   data: ModeWorkspaceResponse | undefined,
-  routeModeId?: string
+  routeState?: RouteModeState
 ): ModeFrameState {
-  const selected = activeMode(data, routeModeId)
+  const selected = activeMode(data, routeState)
   if (!selected || selected.layout !== "pos") return { frame: "standard" }
 
   return {

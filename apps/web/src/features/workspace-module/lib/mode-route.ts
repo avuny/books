@@ -7,19 +7,24 @@ import { POS_MODE_ID } from "./mode-preference"
  *
  * One derivation for the switcher, the sidebar and the layout frame (#624
  * shell slice 1), so the three can never name different modes. Precedence:
- * the route-owning mode (`modeIdForRoute`, #1809) wins, so a deep link into
+ * the route-owning mode (`routeModeState`, #1809) wins, so a deep link into
  * another mode's page shows that mode; then the server's selection, explicit
  * POS included. Only when the selected id is not offered at all does the
  * client pick — and then never POS while another mode exists (#622 slice 4,
  * mirroring the server resolver): a malformed response must not invent a
  * register landing the server did not make. POS-only still shows, selected.
- * No response, or a response with no available mode, has no active mode.
+ * A shell or no-mode route (#1866) has no active mode at all: the page
+ * belongs to no mode, so neither the switcher nor the frame may name the
+ * remembered one. No response, or a response with no available mode, has no
+ * active mode either; no route state keeps the server selection.
  */
 export function activeMode(
   data: ModeWorkspaceResponse | undefined,
-  routeModeId?: string
+  routeState?: RouteModeState
 ): WorkspaceMode | undefined {
   if (!data || data.availableModes.length === 0) return undefined
+  if (routeState && routeState.kind !== "mode") return undefined
+  const routeModeId = routeState?.modeId
   return (
     data.availableModes.find((mode) => mode.modeId === routeModeId) ??
     data.availableModes.find((mode) => mode.modeId === data.selectedModeId) ??
@@ -29,7 +34,20 @@ export function activeMode(
 }
 
 /**
- * Which mode owns the current route (#1809).
+ * Where the current route sits relative to the modes (#1866).
+ *
+ * - `mode`: a mode owns the route, so the shell names that mode.
+ * - `shell`: the route belongs to the organization shell itself — the
+ *   workspace, the organization root, or a global destination (settings and
+ *   the like) — so no mode is selected and the sidebar shows the globals.
+ * - `none`: the route is in no mode and is no global either, so no mode is
+ *   selected and the sidebar shows nothing mode-shaped.
+ */
+export type RouteModeState =
+  { kind: "mode"; modeId: string } | { kind: "shell" } | { kind: "none" }
+
+/**
+ * Which mode owns the current route, if any (#1809, #1866).
  *
  * The shell remembers the last mode the member chose, so a deep link into another
  * mode's page left the mode control and the sidebar naming the previous mode while
@@ -47,17 +65,53 @@ export function activeMode(
  *   shared by two modes must not flip the shell away from the member's mode.
  * - A locked destination is a signpost, not a page, so it never claims ownership
  *   over an unlocked one; it only counts when nothing unlocked matches.
- * - A route in no mode (settings, profile, the workspace itself) returns
- *   undefined and the shell keeps the server selection.
+ * - A mode that owns the route wins over a global destination on the same
+ *   route: the page is findable in that mode's sidebar.
+ * - Otherwise the organization root (`/`), the workspace itself
+ *   (`/workspace`), and any global destination route (matched on a segment
+ *   boundary, except a global `/`, which matches only exactly `/`) are shell
+ *   routes; anything else is in no mode at all (`none`). Neither keeps the
+ *   remembered mode selected (#1866).
+ *
+ * Undefined when there is no response, no available mode, or the path is not
+ * org-relative: the shell then keeps the server selection, as before.
  */
+export function routeModeState(
+  data: ModeWorkspaceResponse | undefined,
+  orgRelativePath: string
+): RouteModeState | undefined {
+  if (!data || data.availableModes.length === 0) return undefined
+  const path = normalizeRoutePath(orgRelativePath)
+  if (!path) return undefined
+
+  const modeId = modeIdOwningRoute(data, path)
+  if (modeId) return { kind: "mode", modeId }
+
+  if (path === "/" || path === "/workspace") return { kind: "shell" }
+  const isGlobal = data.globals.some((destination) => {
+    const route = normalizeRoutePath(destination.route)
+    if (!route) return false
+    // A global `/` is the organization root only; it must not claim every
+    // route under it the way a segment-boundary prefix match would.
+    if (route === "/") return path === "/"
+    return path === route || path.startsWith(`${route}/`)
+  })
+  return isGlobal ? { kind: "shell" } : { kind: "none" }
+}
+
+/** The mode owning the route, or undefined when no mode does. */
 export function modeIdForRoute(
   data: ModeWorkspaceResponse | undefined,
   orgRelativePath: string
 ): string | undefined {
-  if (!data || data.availableModes.length === 0) return undefined
-  const path = normalizePath(orgRelativePath)
-  if (!path) return undefined
+  const state = routeModeState(data, orgRelativePath)
+  return state?.kind === "mode" ? state.modeId : undefined
+}
 
+function modeIdOwningRoute(
+  data: ModeWorkspaceResponse,
+  path: string
+): string | undefined {
   type Match = { modeId: string; routeLength: number; locked: boolean }
   const matches: Match[] = []
   for (const mode of data.availableModes) {
@@ -98,8 +152,15 @@ export function orgRelativePath(
   return undefined
 }
 
-function normalizePath(path: string): string | undefined {
+/** A path with trailing slashes trimmed, keeping `/` itself. */
+function normalizeRoutePath(path: string): string | undefined {
   if (!path.startsWith("/")) return undefined
   const trimmed = path.length > 1 ? path.replace(/\/+$/, "") : path
-  return trimmed === "/" ? undefined : trimmed
+  return trimmed === "" ? "/" : trimmed
+}
+
+/** As above, but `/` names no destination, so it normalizes away. */
+function normalizePath(path: string): string | undefined {
+  const normalized = normalizeRoutePath(path)
+  return normalized === "/" ? undefined : normalized
 }
