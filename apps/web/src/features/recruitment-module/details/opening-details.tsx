@@ -18,6 +18,7 @@ import {
 import { APPLICATION_STAGES } from "../types.js"
 import type { ApplicationStage } from "../types.js"
 import {
+  CreateApplicationDialog,
   HireApplicationDialog,
   MoveApplicationDialog,
 } from "../forms/index.js"
@@ -43,6 +44,7 @@ export function OpeningDetails({
   const [stageFilter, setStageFilter] = useState<ApplicationStage | "all">("all")
   const [applicationToMove, setApplicationToMove] = useState<string | null>(null)
   const [applicationToHire, setApplicationToHire] = useState<string | null>(null)
+  const [addingApplication, setAddingApplication] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
 
   const { opening, isLoading, isError } = useJobOpening(orgId, jobOpeningId)
@@ -82,15 +84,22 @@ export function OpeningDetails({
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="min-w-0">
-        <h1 className="text-xl font-semibold text-foreground">
-          {getPositionName(opening.positionId) ?? opening.positionId}
-        </h1>
-        <p className="text-sm text-muted-foreground">
-          {t("jobOpening.details.headcount")
-            .replace("{hired}", String(opening.hiredCount))
-            .replace("{headcount}", String(opening.headcount ?? "—"))}
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="text-xl font-semibold text-foreground">
+            {getPositionName(opening.positionId) ?? opening.positionId}
+          </h1>
+          <p className="text-sm text-muted-foreground">
+            {t("jobOpening.details.headcount")
+              .replace("{hired}", String(opening.hiredCount))
+              .replace("{headcount}", String(opening.headcount ?? "—"))}
+          </p>
+        </div>
+        {abilities.canCreateApplication ? (
+          <Button type="button" onClick={() => setAddingApplication(true)}>
+            {t("actions.addApplication")}
+          </Button>
+        ) : null}
       </div>
 
       <div role="tablist" aria-label={t("jobOpening.details.board.aria")} className="flex flex-wrap gap-1">
@@ -180,6 +189,14 @@ export function OpeningDetails({
         ))}
       </ul>
 
+      {addingApplication ? (
+        <CreateApplicationDialog
+          orgId={orgId}
+          openingId={jobOpeningId}
+          open
+          onOpenChange={setAddingApplication}
+        />
+      ) : null}
       {moveApplication ? (
         <MoveApplicationDialog
           orgId={orgId}

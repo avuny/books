@@ -71,10 +71,12 @@ export function createUnitService(deps: UnitServiceDeps) {
     async listUnitOptions(
       orgId: string,
       query: UnitOptionListQuery,
-      actorId?: string
+      actorId?: string,
+      locale?: string
     ): Promise<Result<OptionListResponse, Code>> {
       if (actorId && !(await can(actorId, "read:unit", orgId))) return forbidden()
       const rows = await repo.listUnitOptions(orgId, {
+        locale,
         search: query.search,
         sameTypeAs: query.sameTypeAs,
         type: query.type,
@@ -123,6 +125,7 @@ export function createUnitService(deps: UnitServiceDeps) {
       const created = await repo.insertUnit({
         orgId,
         name: input.name.trim(),
+        nameAr: input.nameAr?.trim() || null,
         symbol: input.symbol.trim(),
         type: input.type,
       })
@@ -170,6 +173,7 @@ export function createUnitService(deps: UnitServiceDeps) {
 
       const updated = await repo.updateUnit(unit.id, {
         name: input.name?.trim(),
+        nameAr: input.nameAr === undefined ? undefined : input.nameAr?.trim() || null,
         symbol: input.symbol?.trim(),
         isActive: input.isActive,
       })

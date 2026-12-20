@@ -17,6 +17,7 @@ export async function syncSystemUnits(
     .values(
       definitions.map((d) => ({
         name: d.name,
+        nameAr: d.nameAr,
         symbol: d.symbol,
         type: d.type,
         orgId: null,
@@ -27,6 +28,7 @@ export async function syncSystemUnits(
       targetWhere: sql`${units.orgId} IS NULL`,
       set: {
         name: sql`excluded.name`,
+        nameAr: sql`excluded.name_ar`,
         type: sql`excluded.type`,
         updatedAt: new Date(),
       },

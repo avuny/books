@@ -23,6 +23,7 @@ const captured: {
 const linkCapture: { onClick?: (event: unknown) => void; to?: string } = {}
 const navigateMock = vi.hoisted(() => vi.fn())
 const queryState = vi.hoisted(() => ({
+  pathname: "/organization/org-1",
   sidebarLoading: false,
   meLoading: false,
   workspace: {
@@ -81,6 +82,7 @@ const modeResponse = {
       ],
     },
   ],
+  globals: [],
   widgets: [],
   version: 1,
 }
@@ -99,7 +101,7 @@ vi.mock("@tanstack/react-router", () => ({
     linkCapture.onClick = onClick
     return <a href={to}>{children}</a>
   },
-  useLocation: () => ({ pathname: "/organization/org-1", search: {} }),
+  useLocation: () => ({ pathname: queryState.pathname, search: {} }),
   useNavigate: () => navigateMock,
 }))
 
@@ -188,6 +190,9 @@ describe("OrgDashboardSidebar", () => {
   })
 
   it("renders the selected mode's sections instead of the legacy sidebar (#622 slice 2)", () => {
+    // A route the selected mode owns; the organization root is a shell
+    // route since #1866 and shows the shell destinations instead.
+    queryState.pathname = "/organization/org-1/sales-invoices"
     queryState.workspace = {
       isPending: false,
       isError: false,
@@ -207,6 +212,41 @@ describe("OrgDashboardSidebar", () => {
     ])
     expect(captured.sections?.[0].items[1].muted).toBe(true)
     expect(captured.sections?.[0].items[1].badge?.text).toBe("Growth")
+  })
+
+  it("shows the shell destinations, not a mode's sections, on a shell route (#1866)", () => {
+    queryState.pathname = "/organization/org-1"
+    queryState.workspace = {
+      isPending: false,
+      isError: false,
+      data: {
+        ...modeResponse,
+        globals: [
+          {
+            key: "global.overview",
+            label: "Overview",
+            route: "/",
+            permissionKeys: [],
+          },
+          {
+            key: "global.settings",
+            label: "Settings",
+            route: "/settings",
+            permissionKeys: [],
+          },
+        ],
+      },
+    }
+    renderToString(<OrgDashboardSidebar orgId="org-1" />)
+    expect(captured.sections?.map((section) => section.label)).toEqual([
+      "shellSection",
+    ])
+    expect(
+      captured.sections?.[0].items.map((item) => [item.label, item.href])
+    ).toEqual([
+      ["Overview", "/organization/org-1"],
+      ["Settings", "/organization/org-1/settings"],
+    ])
   })
 
   it("falls back to the legacy sections when the workspace request fails (#622 slice 2)", () => {

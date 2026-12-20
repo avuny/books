@@ -71,6 +71,7 @@ const item: ItemDto = {
     id: uuid(2),
     orgId: null,
     name: "Kilogram",
+    nameAr: "كيلوغرام",
     symbol: "kg",
     type: "weight",
     isActive: true,

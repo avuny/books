@@ -32,6 +32,7 @@ export function normalizeUnit(data: {
   id: string
   orgId: string | null
   name: string
+  nameAr?: string | null
   symbol: string
   type: UnitType
   isActive: boolean
@@ -43,6 +44,7 @@ export function normalizeUnit(data: {
     id: data.id,
     orgId: data.orgId ?? null,
     name: data.name,
+    nameAr: data.nameAr ?? null,
     symbol: data.symbol,
     type: data.type,
     isActive: data.isActive,
@@ -177,4 +179,4 @@ export function useUnitOptions(
   })
 }
 
-export { unitLabel } from "./lib/unit-label"
+export { unitDisplayName, unitLabel } from "./lib/unit-label"

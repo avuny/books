@@ -52,6 +52,7 @@ export function normalizeUnitCollection(data: {
       id: u.id,
       orgId: u.orgId,
       name: u.name,
+      nameAr: u.nameAr ?? null,
       symbol: u.symbol,
       type: u.type,
       isActive: u.isActive,

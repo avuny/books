@@ -2,6 +2,7 @@ import type { UnitType } from "./constants.js"
 
 export interface SystemUnitDefinition {
     name: string
+    nameAr: string
     symbol: string
     type: UnitType
 }
@@ -9,8 +10,9 @@ export interface SystemUnitDefinition {
 const unit = (
     type: UnitType,
     name: string,
+    nameAr: string,
     symbol: string
-): SystemUnitDefinition => ({ name, symbol, type })
+): SystemUnitDefinition => ({ name, nameAr, symbol, type })
 
 /**
  * Global units, synced by a `seed:units` script (upsert by `symbol`).
@@ -20,37 +22,37 @@ const unit = (
  */
 export const SYSTEM_UNITS: readonly SystemUnitDefinition[] = [
     // count
-    unit("count", "Piece", "pc"),
-    unit("count", "Pair", "pr"),
-    unit("count", "Dozen", "doz"),
-    unit("count", "Box", "box"),
-    unit("count", "Pack", "pack"),
-    unit("count", "Carton", "ctn"),
-    unit("count", "Bag", "bag"),
-    unit("count", "Roll", "roll"),
-    unit("count", "Set", "set"),
+    unit("count", "Piece", "قطعة", "pc"),
+    unit("count", "Pair", "زوج", "pr"),
+    unit("count", "Dozen", "دستة", "doz"),
+    unit("count", "Box", "صندوق", "box"),
+    unit("count", "Pack", "عبوة", "pack"),
+    unit("count", "Carton", "كرتون", "ctn"),
+    unit("count", "Bag", "كيس", "bag"),
+    unit("count", "Roll", "لفة", "roll"),
+    unit("count", "Set", "مجموعة", "set"),
     // weight
-    unit("weight", "Kilogram", "kg"),
-    unit("weight", "Gram", "g"),
-    unit("weight", "Milligram", "mg"),
-    unit("weight", "Ton", "t"), // metric ton
-    unit("weight", "Pound", "lb"),
-    unit("weight", "Ounce", "oz"),
+    unit("weight", "Kilogram", "كيلوغرام", "kg"),
+    unit("weight", "Gram", "غرام", "g"),
+    unit("weight", "Milligram", "ملليغرام", "mg"),
+    unit("weight", "Ton", "طن", "t"), // metric ton
+    unit("weight", "Pound", "رطل", "lb"),
+    unit("weight", "Ounce", "أونصة", "oz"),
     // length
-    unit("length", "Meter", "m"),
-    unit("length", "Centimeter", "cm"),
-    unit("length", "Millimeter", "mm"),
-    unit("length", "Kilometer", "km"),
-    unit("length", "Inch", "in"),
-    unit("length", "Foot", "ft"),
-    unit("length", "Yard", "yd"),
+    unit("length", "Meter", "متر", "m"),
+    unit("length", "Centimeter", "سنتيمتر", "cm"),
+    unit("length", "Millimeter", "ملليمتر", "mm"),
+    unit("length", "Kilometer", "كيلومتر", "km"),
+    unit("length", "Inch", "بوصة", "in"),
+    unit("length", "Foot", "قدم", "ft"),
+    unit("length", "Yard", "ياردة", "yd"),
     // area
-    unit("area", "Square meter", "m²"),
-    unit("area", "Square centimeter", "cm²"),
-    unit("area", "Square foot", "ft²"),
+    unit("area", "Square meter", "متر مربع", "m²"),
+    unit("area", "Square centimeter", "سنتيمتر مربع", "cm²"),
+    unit("area", "Square foot", "قدم مربع", "ft²"),
     // volume
-    unit("volume", "Liter", "L"),
-    unit("volume", "Milliliter", "mL"),
-    unit("volume", "Cubic meter", "m³"),
-    unit("volume", "Gallon", "gal"),
+    unit("volume", "Liter", "لتر", "L"),
+    unit("volume", "Milliliter", "ملليلتر", "mL"),
+    unit("volume", "Cubic meter", "متر مكعب", "m³"),
+    unit("volume", "Gallon", "غالون", "gal"),
 ]

@@ -30,7 +30,9 @@ export function createUnitRepository({ db }: { db: DB }) {
       if (f.type) conditions.push(eq(units.type, f.type))
       if (f.search) {
         const pattern = `%${escapeLike(f.search)}%`
-        conditions.push(or(ilike(units.name, pattern), ilike(units.symbol, pattern))!)
+        conditions.push(
+          or(ilike(units.name, pattern), ilike(units.nameAr, pattern), ilike(units.symbol, pattern))!
+        )
       }
       const where = and(...conditions)
 
@@ -105,17 +107,29 @@ export function createUnitRepository({ db }: { db: DB }) {
         search?: string
         sameTypeAs?: string
         type?: UnitType
+        locale?: string
         after: { name: string; id: string } | null
         limit: number
       },
       tx?: Tx
     ): Promise<{ id: string; name: string }[]> {
-      const label = sql<string>`(${units.name} || ' (' || ${units.symbol} || ')')`
+      // Arabic readers see the Arabic name where one is stored (#1223);
+      // custom units without one fall back to the single stored name.
+      const displayName =
+        f.locale === "ar" ? sql`coalesce(${units.nameAr}, ${units.name})` : sql`${units.name}`
+      const label = sql<string>`(${displayName} || ' (' || ${units.symbol} || ')')`
       const conditions: SQL[] = [
         or(isNull(units.orgId), eq(units.orgId, orgId))!,
         eq(units.isActive, true),
       ]
-      if (f.search) conditions.push(sql`${label} ilike ${`%${escapeLike(f.search)}%`}`)
+      if (f.search)
+        conditions.push(
+          or(
+            sql`${label} ilike ${`%${escapeLike(f.search)}%`}`,
+            ilike(units.name, `%${escapeLike(f.search)}%`),
+            ilike(units.nameAr, `%${escapeLike(f.search)}%`)
+          )!
+        )
       if (f.type) conditions.push(eq(units.type, f.type))
       if (f.sameTypeAs)
         conditions.push(
@@ -133,7 +147,7 @@ export function createUnitRepository({ db }: { db: DB }) {
     },
 
     async insertUnit(
-      values: { orgId: string; name: string; symbol: string; type: UnitType },
+      values: { orgId: string; name: string; nameAr?: string | null; symbol: string; type: UnitType },
       tx?: Tx
     ): Promise<Unit> {
       const [row] = await exec(tx).insert(units).values(values).returning()
@@ -143,7 +157,7 @@ export function createUnitRepository({ db }: { db: DB }) {
 
     async updateUnit(
       id: string,
-      patch: { name?: string; symbol?: string; isActive?: boolean },
+      patch: { name?: string; nameAr?: string | null; symbol?: string; isActive?: boolean },
       tx?: Tx
     ): Promise<Unit | null> {
       const [row] = await exec(tx)
