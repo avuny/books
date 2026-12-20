@@ -25,7 +25,7 @@
     "test:db:reset": "tsx src/api/test-support/cli.ts reset",
     "seed:test": "tsx src/api/test-support/seed.ts",
     "test:db:drop": "tsx src/api/test-support/cli.ts drop",
-    "test:e2e-server": "tsx src/api/test-support/e2e-server.ts",
+    "test:e2e-server": "pnpm openapi:generate && tsx src/api/test-support/e2e-server.ts",
     "test:ui": "vitest --ui",
     "test:coverage": "vitest run --coverage",
     "api:extract": "api-extractor run --local",
