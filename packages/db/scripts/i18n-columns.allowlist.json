@@ -1,0 +1,307 @@
+[
+  {
+    "table": "app_types",
+    "column": "name_ar",
+    "file": "packages/db/src/schema/platform/app-types.ts"
+  },
+  {
+    "table": "app_types",
+    "column": "name_en",
+    "file": "packages/db/src/schema/platform/app-types.ts"
+  },
+  {
+    "table": "business_application_version_modes",
+    "column": "label_ar",
+    "file": "packages/db/src/schema/platform/business-applications.ts"
+  },
+  {
+    "table": "business_application_version_modes",
+    "column": "label_en",
+    "file": "packages/db/src/schema/platform/business-applications.ts"
+  },
+  {
+    "table": "business_application_version_sections",
+    "column": "label_ar",
+    "file": "packages/db/src/schema/platform/business-applications.ts"
+  },
+  {
+    "table": "business_application_version_sections",
+    "column": "label_en",
+    "file": "packages/db/src/schema/platform/business-applications.ts"
+  },
+  {
+    "table": "business_applications",
+    "column": "description_ar",
+    "file": "packages/db/src/schema/platform/business-applications.ts"
+  },
+  {
+    "table": "business_applications",
+    "column": "description_en",
+    "file": "packages/db/src/schema/platform/business-applications.ts"
+  },
+  {
+    "table": "business_applications",
+    "column": "label_ar",
+    "file": "packages/db/src/schema/platform/business-applications.ts"
+  },
+  {
+    "table": "business_applications",
+    "column": "label_en",
+    "file": "packages/db/src/schema/platform/business-applications.ts"
+  },
+  {
+    "table": "hr_certifications",
+    "column": "name_ar",
+    "file": "packages/db/src/schema/hr/hr-certifications.ts"
+  },
+  {
+    "table": "hr_certifications",
+    "column": "name_en",
+    "file": "packages/db/src/schema/hr/hr-certifications.ts"
+  },
+  {
+    "table": "hr_checklist_instance_items",
+    "column": "title_ar",
+    "file": "packages/db/src/schema/hr/hr-checklist-instance-items.ts"
+  },
+  {
+    "table": "hr_checklist_instance_items",
+    "column": "title_en",
+    "file": "packages/db/src/schema/hr/hr-checklist-instance-items.ts"
+  },
+  {
+    "table": "hr_checklist_template_items",
+    "column": "title_ar",
+    "file": "packages/db/src/schema/hr/hr-checklist-template-items.ts"
+  },
+  {
+    "table": "hr_checklist_template_items",
+    "column": "title_en",
+    "file": "packages/db/src/schema/hr/hr-checklist-template-items.ts"
+  },
+  {
+    "table": "hr_checklist_templates",
+    "column": "description_ar",
+    "file": "packages/db/src/schema/hr/hr-checklist-templates.ts"
+  },
+  {
+    "table": "hr_checklist_templates",
+    "column": "description_en",
+    "file": "packages/db/src/schema/hr/hr-checklist-templates.ts"
+  },
+  {
+    "table": "hr_checklist_templates",
+    "column": "name_ar",
+    "file": "packages/db/src/schema/hr/hr-checklist-templates.ts"
+  },
+  {
+    "table": "hr_checklist_templates",
+    "column": "name_en",
+    "file": "packages/db/src/schema/hr/hr-checklist-templates.ts"
+  },
+  {
+    "table": "hr_courses",
+    "column": "description_ar",
+    "file": "packages/db/src/schema/hr/hr-courses.ts"
+  },
+  {
+    "table": "hr_courses",
+    "column": "description_en",
+    "file": "packages/db/src/schema/hr/hr-courses.ts"
+  },
+  {
+    "table": "hr_courses",
+    "column": "name_ar",
+    "file": "packages/db/src/schema/hr/hr-courses.ts"
+  },
+  {
+    "table": "hr_courses",
+    "column": "name_en",
+    "file": "packages/db/src/schema/hr/hr-courses.ts"
+  },
+  {
+    "table": "hr_departments",
+    "column": "name_ar",
+    "file": "packages/db/src/schema/hr/hr-departments.ts"
+  },
+  {
+    "table": "hr_departments",
+    "column": "name_en",
+    "file": "packages/db/src/schema/hr/hr-departments.ts"
+  },
+  {
+    "table": "hr_employees",
+    "column": "first_name_ar",
+    "file": "packages/db/src/schema/hr/hr-employees.ts"
+  },
+  {
+    "table": "hr_employees",
+    "column": "first_name_en",
+    "file": "packages/db/src/schema/hr/hr-employees.ts"
+  },
+  {
+    "table": "hr_employees",
+    "column": "last_name_ar",
+    "file": "packages/db/src/schema/hr/hr-employees.ts"
+  },
+  {
+    "table": "hr_employees",
+    "column": "last_name_en",
+    "file": "packages/db/src/schema/hr/hr-employees.ts"
+  },
+  {
+    "table": "hr_expense_categories",
+    "column": "description_ar",
+    "file": "packages/db/src/schema/hr/hr-expense-categories.ts"
+  },
+  {
+    "table": "hr_expense_categories",
+    "column": "description_en",
+    "file": "packages/db/src/schema/hr/hr-expense-categories.ts"
+  },
+  {
+    "table": "hr_expense_categories",
+    "column": "name_ar",
+    "file": "packages/db/src/schema/hr/hr-expense-categories.ts"
+  },
+  {
+    "table": "hr_expense_categories",
+    "column": "name_en",
+    "file": "packages/db/src/schema/hr/hr-expense-categories.ts"
+  },
+  {
+    "table": "hr_holiday_calendars",
+    "column": "name_ar",
+    "file": "packages/db/src/schema/hr/hr-holiday-calendars.ts"
+  },
+  {
+    "table": "hr_holiday_calendars",
+    "column": "name_en",
+    "file": "packages/db/src/schema/hr/hr-holiday-calendars.ts"
+  },
+  {
+    "table": "hr_holidays",
+    "column": "name_ar",
+    "file": "packages/db/src/schema/hr/hr-holidays.ts"
+  },
+  {
+    "table": "hr_holidays",
+    "column": "name_en",
+    "file": "packages/db/src/schema/hr/hr-holidays.ts"
+  },
+  {
+    "table": "hr_job_openings",
+    "column": "description_ar",
+    "file": "packages/db/src/schema/hr/hr-job-openings.ts"
+  },
+  {
+    "table": "hr_job_openings",
+    "column": "description_en",
+    "file": "packages/db/src/schema/hr/hr-job-openings.ts"
+  },
+  {
+    "table": "hr_leave_types",
+    "column": "name_ar",
+    "file": "packages/db/src/schema/hr/hr-leave-types.ts"
+  },
+  {
+    "table": "hr_leave_types",
+    "column": "name_en",
+    "file": "packages/db/src/schema/hr/hr-leave-types.ts"
+  },
+  {
+    "table": "hr_positions",
+    "column": "title_ar",
+    "file": "packages/db/src/schema/hr/hr-positions.ts"
+  },
+  {
+    "table": "hr_positions",
+    "column": "title_en",
+    "file": "packages/db/src/schema/hr/hr-positions.ts"
+  },
+  {
+    "table": "hr_shifts",
+    "column": "name_ar",
+    "file": "packages/db/src/schema/hr/hr-shifts.ts"
+  },
+  {
+    "table": "hr_shifts",
+    "column": "name_en",
+    "file": "packages/db/src/schema/hr/hr-shifts.ts"
+  },
+  {
+    "table": "hr_training_sessions",
+    "column": "title_ar",
+    "file": "packages/db/src/schema/hr/hr-training-sessions.ts"
+  },
+  {
+    "table": "hr_training_sessions",
+    "column": "title_en",
+    "file": "packages/db/src/schema/hr/hr-training-sessions.ts"
+  },
+  {
+    "table": "module_overrides",
+    "column": "descriptionAr",
+    "file": "packages/db/src/schema/platform/module-overrides.ts"
+  },
+  {
+    "table": "module_overrides",
+    "column": "descriptionEn",
+    "file": "packages/db/src/schema/platform/module-overrides.ts"
+  },
+  {
+    "table": "module_overrides",
+    "column": "nameAr",
+    "file": "packages/db/src/schema/platform/module-overrides.ts"
+  },
+  {
+    "table": "module_overrides",
+    "column": "nameEn",
+    "file": "packages/db/src/schema/platform/module-overrides.ts"
+  },
+  {
+    "table": "sidebar_overrides",
+    "column": "labelAr",
+    "file": "packages/db/src/schema/sidebar/sidebar.ts"
+  },
+  {
+    "table": "sidebar_overrides",
+    "column": "labelEn",
+    "file": "packages/db/src/schema/sidebar/sidebar.ts"
+  },
+  {
+    "table": "tax_classes",
+    "column": "name_ar",
+    "file": "packages/db/src/schema/tax/tax-config.ts"
+  },
+  {
+    "table": "tax_classes",
+    "column": "name_en",
+    "file": "packages/db/src/schema/tax/tax-config.ts"
+  },
+  {
+    "table": "tax_codes",
+    "column": "name_ar",
+    "file": "packages/db/src/schema/tax/tax-codes.ts"
+  },
+  {
+    "table": "tax_codes",
+    "column": "name_en",
+    "file": "packages/db/src/schema/tax/tax-codes.ts"
+  },
+  {
+    "table": "tax_groups",
+    "column": "name_ar",
+    "file": "packages/db/src/schema/tax/tax-config.ts"
+  },
+  {
+    "table": "tax_groups",
+    "column": "name_en",
+    "file": "packages/db/src/schema/tax/tax-config.ts"
+  },
+  {
+    "table": "units",
+    "column": "name_ar",
+    "file": "packages/db/src/schema/item/unit.ts"
+  }
+]
