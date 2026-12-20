@@ -19,7 +19,10 @@ import { posSaleDocumentId } from "./pos-sale.document-id.js"
  *    may post another step on it, and no later write may overwrite the status.
  */
 
-export type StepOutcome = { ok: true; id: string } | { ok: false; code: string }
+export type StepOutcome =
+  | { ok: true; id: string }
+  /** `detail` is the refusing service's own message, e.g. which permission was missing (#1855). */
+  | { ok: false; code: string; detail?: string }
 
 export interface PosSaleRecord {
   id: string
@@ -126,7 +129,8 @@ export type PosSaleRunResult =
   /** Steps remain: the client sends the next request and the sale continues at the first step with no document. */
   | { kind: "PROGRESS"; sale: PosSaleRecord }
   | { kind: "RETRYABLE"; sale: PosSaleRecord; step: PosSaleStep; code: string }
-  | { kind: "COMPENSATED"; sale: PosSaleRecord; code: string }
+  /** `detail`, when present, is the refusing service's message from the attempt that failed (#1855). */
+  | { kind: "COMPENSATED"; sale: PosSaleRecord; code: string; detail?: string }
   | { kind: "IN_PROGRESS"; sale: PosSaleRecord }
   /** A cashier cancelled this sale and its documents are reversed. Nothing is run, ever. */
   | { kind: "CANCELLED"; sale: PosSaleRecord }
@@ -251,7 +255,12 @@ export function createPosSaleEngine(store: PosSaleStore, ports: PosSalePorts) {
         if (!(await store.markCompensated(orgId, sale.id, outcome.code, token))) {
           return { kind: "CANCELLED", sale: { ...sale, status: "CANCELLED" } }
         }
-        return { kind: "COMPENSATED", sale: { ...sale, status: "COMPENSATED", errorCode: outcome.code }, code: outcome.code }
+        return {
+          kind: "COMPENSATED",
+          sale: { ...sale, status: "COMPENSATED", errorCode: outcome.code },
+          code: outcome.code,
+          ...(outcome.detail ? { detail: outcome.detail } : {}),
+        }
       }
       if (!(await store.markCompleted(orgId, sale.id, token))) {
         // Every step posted, and the sale was cancelled while the last one ran: the row keeps CANCELLED, and the
