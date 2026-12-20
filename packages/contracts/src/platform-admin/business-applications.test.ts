@@ -172,3 +172,88 @@ describe("catalog snapshot pinning (#785)", () => {
     expect(out.some((p) => p.path.startsWith("allow-list:"))).toBe(false)
   })
 })
+
+describe("specialized layouts at publish (#624 criterion 1)", () => {
+  // A POS assignment may publish only when the catalog entry supports the
+  // mode's layout. Until now the validator had no layout input at all, so a
+  // register entry could be dropped into a standard mode (and a standard page
+  // into a register) and publish clean.
+  const posEntry = {
+    ...APP_MODULE_CATALOG[0]!,
+    key: "pos.register",
+    route: "/pos/register",
+    layouts: ["pos"],
+  } as AppModuleCatalogEntry
+  // No `layouts` is the catalog's "standard only" default.
+  const standardEntry = {
+    ...APP_MODULE_CATALOG[0]!,
+    key: "general.items",
+  } as AppModuleCatalogEntry
+
+  const twoModes = (): BaVersionComposition => ({
+    moduleKeys: [standardEntry.key, posEntry.key],
+    modes: [
+      { key: "main", isDefault: true, retired: false, layout: "standard" },
+      { key: "register", isDefault: false, retired: false, layout: "pos" },
+    ],
+    sections: [
+      { modeKey: "main", key: "core" },
+      { modeKey: "register", key: "till" },
+    ],
+    moduleAssignments: [
+      { modeKey: "main", sectionKey: "core", moduleKey: standardEntry.key },
+      { modeKey: "register", sectionKey: "till", moduleKey: posEntry.key },
+    ],
+    widgetAssignments: [],
+  })
+  const both = [standardEntry, posEntry]
+
+  it("publishes a register that composes a pos-capable entry into a pos mode", () => {
+    expect(validateBaVersionComposition(twoModes(), both, [])).toEqual([])
+  })
+
+  it("refuses a pos-capable entry composed into a standard mode", () => {
+    const c = twoModes()
+    c.moduleKeys = [posEntry.key]
+    c.moduleAssignments = [
+      { modeKey: "main", sectionKey: "core", moduleKey: posEntry.key },
+      { modeKey: "register", sectionKey: "till", moduleKey: posEntry.key },
+    ]
+    expect(
+      validateBaVersionComposition(c, both, []).map((p) => p.problem)
+    ).toContain(
+      "the catalog entry supports the pos layout but the mode's layout is standard"
+    )
+  })
+
+  it("refuses a standard-only entry composed into a pos mode", () => {
+    const c = twoModes()
+    c.moduleKeys = [standardEntry.key]
+    c.moduleAssignments = [
+      { modeKey: "main", sectionKey: "core", moduleKey: standardEntry.key },
+      { modeKey: "register", sectionKey: "till", moduleKey: standardEntry.key },
+    ]
+    expect(
+      validateBaVersionComposition(c, both, []).map((p) => p.problem)
+    ).toContain(
+      "the catalog entry supports the standard layout but the mode's layout is pos"
+    )
+  })
+
+  it("a pos mode is never the version's fallback", () => {
+    const c = twoModes()
+    c.modes = [
+      { key: "main", isDefault: false, retired: false, layout: "standard" },
+      { key: "register", isDefault: true, retired: false, layout: "pos" },
+    ]
+    expect(
+      validateBaVersionComposition(c, both, []).map((p) => p.problem)
+    ).toContain("a pos mode cannot be the fallback")
+  })
+
+  it("a composition with no layout still reads as standard and publishes", () => {
+    // Stored drafts and hand-built compositions predate the layout input; the
+    // column is NOT NULL with a standard default, so absent means standard.
+    expect(validateBaVersionComposition(valid())).toEqual([])
+  })
+})
