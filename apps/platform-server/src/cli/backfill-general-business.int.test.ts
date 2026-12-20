@@ -60,6 +60,7 @@ function makeDeps() {
   const stdout: string[] = []
   const stderr: string[] = []
   const deps: BackfillCliDeps = {
+    databaseUrl: process.env.DATABASE_URL ?? "",
     findAdmin: async (email) => {
       const [found] = await db
         .select()
