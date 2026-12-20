@@ -35,7 +35,7 @@ export function InvoiceDocumentView({
   return (
     <>
       <style>{INVOICE_DOCUMENT_PRINT_CSS}</style>
-      <div id={INVOICE_DOCUMENT_ID} className="mx-auto w-full space-y-4 bg-white p-4 text-sm text-black">
+      <div id={INVOICE_DOCUMENT_ID} className="mx-auto w-full min-w-0 max-w-full space-y-4 bg-white p-4 text-sm text-black">
         <header className="flex flex-wrap items-start justify-between gap-3 border-b border-black pb-3">
           <div className="space-y-0.5">
             {organizationName ? <div className="text-base font-bold">{organizationName}</div> : null}
@@ -58,8 +58,10 @@ export function InvoiceDocumentView({
 
         {/* A4 is wide enough for seven columns, a 390px phone is not: the table keeps a minimum
             width and scrolls inside the dialog rather than crushing its columns into each other
-            (the mobile capture on #1913 showed the item name running into the unit symbol). */}
-        <div className="overflow-x-auto">
+            (the mobile capture on #1913 showed the item name running into the unit symbol).
+            `min-w-0` is load-bearing: without it the table's min-content width stretches every
+            ancestor, the dialog grows past the viewport, and the totals block gets clipped too. */}
+        <div className="w-full min-w-0 overflow-x-auto">
         <table className="w-full min-w-[640px] border-collapse text-xs">
           <thead>
             <tr className="border-b border-black">
