@@ -385,6 +385,11 @@ describe("inventory costing reports (integration)", { timeout: 120_000 }, () => 
       .set({ totalValue: sql`${inventoryCostPools.totalValue} + 1` })
       .where(and(eq(inventoryCostPools.orgId, broken.org.id), eq(inventoryCostPools.itemId, broken.wacId)))
     const noCostRecords = await arrange()
+    // #1918: an organization that holds stock value but has never posted a journal. I7 cannot compare
+    // it against anything, so it is out of scope - and the run has to say so, with the reason, rather
+    // than leaving it absent and letting a reader read the absence as clean.
+    const noLedger = await arrange()
+    await noLedger.receive(noLedger.wacId, "3", "900")
     const out = await getInventoryCostingReports().checkAllOrganizations()
     // The test database is shared, so the exact eligible count belongs to the whole suite; the state
     // and the remaining count are this run's own, and both fixture organizations with cost records
@@ -397,5 +402,9 @@ describe("inventory costing reports (integration)", { timeout: 120_000 }, () => 
     expect(mine?.invariants).toContain("I2")
     expect(out.failing.some((f) => f.orgId === clean.org.id)).toBe(false)
     expect(out.failing.some((f) => f.orgId === noCostRecords.org.id)).toBe(false)
+    const skipped = out.skipped.find((sk) => sk.orgId === noLedger.org.id)
+    expect(skipped?.invariant).toBe("I7")
+    expect(skipped?.reason).toContain("no journal entries")
+    expect(out.skipped.some((sk) => sk.orgId === clean.org.id)).toBe(false)
   })
 })

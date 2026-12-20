@@ -25,6 +25,7 @@ function fakeReconciliation(over: Partial<Record<"i1" | "i2" | "i3" | "i4" | "i5
     ledgerAndStockValue: async () => money,
     organizationsWithCostRecords: async () => orgs,
     failingOrganizationsByInvariant: async () => groupedOk(),
+    skippedOrganizations: async () => [],
   } as unknown as ReconciliationRepository
 }
 
@@ -128,6 +129,7 @@ describe("inventory costing reports service", () => {
         { orgId: "org-2", invariants: ["I2", "I3"] },
       ],
       failedInvariants: [],
+      skipped: [],
     })
   })
 
@@ -136,6 +138,7 @@ describe("inventory costing reports service", () => {
     let orgListCalls = 0
     let groupedCalls = 0
     let perOrgCalls = 0
+    let skipCalls = 0
     const perOrg = async () => {
       perOrgCalls += 1
       return clean
@@ -159,6 +162,10 @@ describe("inventory costing reports service", () => {
         groupedCalls += 1
         return groupedOk({ I3: ["org-199"] })
       },
+      skippedOrganizations: async () => {
+        skipCalls += 1
+        return []
+      },
     } as unknown as ReconciliationRepository
     const out = await service(rec).checkAllOrganizations()
     expect(out).toEqual({
@@ -167,11 +174,14 @@ describe("inventory costing reports service", () => {
       remaining: 0,
       failing: [{ orgId: "org-199", invariants: ["I3"] }],
       failedInvariants: [],
+      skipped: [],
     })
     // One organization-list query plus one grouped call (seven invariant queries inside it): eight
     // subrequests total at 200 organizations, the same as at two. No per-organization fan-out.
     expect(orgListCalls).toBe(1)
     expect(groupedCalls).toBe(1)
+    // The skip list is one more constant query (#1918), not a per-organization fan-out.
+    expect(skipCalls).toBe(1)
     expect(perOrgCalls).toBe(0)
   })
 
@@ -193,6 +203,7 @@ describe("inventory costing reports service", () => {
       remaining: 3,
       failing: [{ orgId: "org-2", invariants: ["I2"] }],
       failedInvariants: [{ id: "I5", reason: "Too many subrequests by single Worker invocation." }],
+      skipped: [],
       reason: "I5: Too many subrequests by single Worker invocation.",
     })
   })
@@ -228,8 +239,43 @@ describe("inventory costing reports service", () => {
       remaining: null,
       failing: [],
       failedInvariants: [],
+      skipped: [],
       reason: "Too many subrequests by single Worker invocation.",
     })
+  })
+
+  it("states the organizations it skipped, and why, instead of leaving them out (#1918)", async () => {
+    const rec = fakeReconciliation({}, { account: 1500n, pools: 1000n, layers: 500n, hasLedger: true }, ["org-1", "org-2"])
+    const withSkips = {
+      ...rec,
+      // org-2 has stock value and no journal history, so I7 never compared it; org-outside has no cost
+      // records at all and must not appear, because it was never in the eligible set.
+      skippedOrganizations: async () => [
+        { orgId: "org-2", invariant: "I7" as const, reason: "no journal entries in the organization's history" },
+        { orgId: "org-outside", invariant: "I7" as const, reason: "no journal entries in the organization's history" },
+      ],
+    } as unknown as ReconciliationRepository
+    const out = await service(withSkips).checkAllOrganizations()
+    expect(out.state).toBe("all-checked")
+    expect(out.skipped).toEqual([
+      { orgId: "org-2", invariant: "I7", reason: "no journal entries in the organization's history" },
+    ])
+    expect(out.skippedUnavailable).toBeUndefined()
+  })
+
+  it("says the skip list was unavailable rather than implying nothing was skipped (#1918)", async () => {
+    const rec = fakeReconciliation({}, { account: 1500n, pools: 1000n, layers: 500n, hasLedger: true }, ["org-1"])
+    const noSkips = {
+      ...rec,
+      skippedOrganizations: async () => {
+        throw new Error("database unavailable")
+      },
+    } as unknown as ReconciliationRepository
+    const out = await service(noSkips).checkAllOrganizations()
+    expect(out.skipped).toEqual([])
+    expect(out.skippedUnavailable).toBe("database unavailable")
+    // The invariant verdicts themselves still ran, so the state is not failed on that account.
+    expect(out.state).toBe("all-checked")
   })
 })
 
