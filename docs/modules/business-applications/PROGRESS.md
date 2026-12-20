@@ -55,7 +55,7 @@ Legend: [ ] todo · [~] in progress · [x] done · [blocked] blocked · [-] not 
 | P5 API            |     9 | Secure union and widget layout work            | [~] Slices 1+2+3+DTO merged; Gym/Dental fixture proof in progress |
 | P6 Web            |     5 | Shell consumes API; canonical routes preserved | [ ]                                                                      |
 | P7 Mobile         |     5 | Real screens, RTL and offline continuity pass  | [ ]                                                                      |
-| P8 POS            |     5 | Transaction and register/branch gates pass     | [ ]                                                                      |
+| P8 POS            |     5 | Transaction and register/branch gates pass     | [~] Graduation checklist + criterion 7 shell-leg revert proof in progress (#624): [POS-GRADUATION.md](./POS-GRADUATION.md) gates the beta→ga flip on shell + POS-half evidence; `version-revert.int.test.ts` POS-shaped case proves revert away from a pos-layout mode (no catalog assignments pre-graduation) restores the full pre-POS composition. Durable-transaction leg and criterion 1 positive leg not claimed; P8 not done |
 | P9 Release        |     5 | V1 acceptance criteria evidenced               | [ ]                                                                      |
 
 ## Historical foundation to reuse

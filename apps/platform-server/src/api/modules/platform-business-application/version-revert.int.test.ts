@@ -18,10 +18,15 @@ import {
 import { db } from "../../db.js"
 import { resetPlatformTables } from "../../test-support/database.js"
 import {
+  assignDraftModule,
+  assignDraftWidget,
   createApplication,
+  getVersionDetail,
   publishVersion,
   revertVersion,
+  setDraftModules,
   upsertDraftMode,
+  upsertDraftSection,
 } from "./platform-business-application.service.js"
 
 /**
@@ -95,7 +100,11 @@ const makeApp = async (admin: PlatformAdmin, key: string) => {
   return created.data
 }
 
-const addMode = async (admin: PlatformAdmin, applicationId: string, en: string) => {
+const addMode = async (
+  admin: PlatformAdmin,
+  applicationId: string,
+  en: string
+) => {
   const r = await upsertDraftMode(
     db,
     admin,
@@ -135,6 +144,20 @@ const moduleKeysOf = async (versionId: string) =>
   )
     .map((r) => r.moduleKey)
     .sort()
+
+/** Full composition of a version, normalised for equality across versions. */
+const compositionOf = async (applicationId: string, versionId: string) => {
+  const detail = await getVersionDetail(db, applicationId, versionId)
+  if (!detail.success) throw new Error("getVersionDetail failed")
+  const v = detail.data.version
+  return {
+    moduleKeys: [...v.moduleKeys].sort(),
+    modes: v.modes,
+    sections: v.sections,
+    moduleAssignments: v.moduleAssignments,
+    widgetAssignments: v.widgetAssignments,
+  }
+}
 
 describe("business application version revert (integration)", () => {
   let previousCurrent: string | undefined
@@ -217,7 +240,10 @@ describe("business application version revert (integration)", () => {
       .select()
       .from(platformAuditEvents)
       .where(
-        eq(platformAuditEvents.action, PLATFORM_AUDIT_ACTIONS.BA_VERSION_REVERTED)
+        eq(
+          platformAuditEvents.action,
+          PLATFORM_AUDIT_ACTIONS.BA_VERSION_REVERTED
+        )
       )
     expect(audits).toHaveLength(1)
     expect(audits[0]?.resourceId).toBe(reverted.data.version.id)
@@ -239,6 +265,171 @@ describe("business application version revert (integration)", () => {
     expect(
       (await publishedVersions(app.application.id)).map((v) => v.versionNumber)
     ).toEqual([1, 2, 3])
+  })
+
+  /**
+   * Issue #624 criterion 7, shell leg only (POS-GRADUATION.md §B/§E): the
+   * mode-config revert restores a pre-POS composition exactly. The pos-layout
+   * mode carries no catalog assignments — before graduation the catalog has
+   * no POS entry, and the publish layout guard (#1890) refuses standard
+   * entries in a pos mode — so an actual POS-assignment revert is only
+   * provable after graduation. The durable-transaction leg of criterion 7
+   * is the POS half's; this fixture seeds no tenant tables and the revert
+   * write set is Business Application tables only by construction.
+   */
+  it("reverts away from a pos-layout mode, restoring the full pre-POS composition", async () => {
+    const admin = await makeAdmin()
+    const app = await makeApp(admin, `revert-pos-${run}`)
+    const applicationId = app.application.id
+    const module = APP_MODULE_CATALOG.find((m) => m.status !== "retired")
+    const widget = APP_WIDGET_CATALOG.find((w) => w.status !== "retired")
+    if (!module || !widget) throw new Error("catalog fixture missing")
+
+    // v1: standard-only composition — default mode, section, assignment, widget.
+    await addMode(admin, applicationId, "Main")
+    const allowed = await setDraftModules(
+      db,
+      admin,
+      applicationId,
+      [module.key],
+      ctx
+    )
+    if (!allowed.success) throw new Error("setDraftModules failed")
+    const section = await upsertDraftSection(
+      db,
+      admin,
+      applicationId,
+      "main",
+      "sell",
+      {
+        label: { en: "Sell", ar: "بيع" },
+        icon: "section-sell",
+        order: 0,
+      },
+      ctx
+    )
+    if (!section.success) throw new Error("upsertDraftSection failed")
+    const assigned = await assignDraftModule(
+      db,
+      admin,
+      applicationId,
+      "main",
+      "sell",
+      module.key,
+      0,
+      ctx
+    )
+    if (!assigned.success) throw new Error("assignDraftModule failed")
+    const widgetAssigned = await assignDraftWidget(
+      db,
+      admin,
+      applicationId,
+      "main",
+      widget.key,
+      { order: 0, size: widget.sizes[0]! },
+      ctx
+    )
+    if (!widgetAssigned.success) throw new Error("assignDraftWidget failed")
+    const v1 = await publishVersion(
+      db,
+      admin,
+      applicationId,
+      widgetAssigned.data.version.id,
+      { reason: "v1 pre-POS" },
+      ctx
+    )
+    if (!v1.success) throw new Error(`publish v1 failed: ${v1.msg}`)
+    expect(v1.data.version.versionNumber).toBe(1)
+    const v1Composition = await compositionOf(applicationId, v1.data.version.id)
+    expect(v1Composition.modes).toHaveLength(1)
+    expect(v1Composition.modes[0]?.layout).toBe("standard")
+
+    // v2: the cloned draft gains a pos-layout mode (no assignments, not the
+    // fallback) and is published. The standard mode is renamed so equality
+    // with v1 cannot pass by accident.
+    await addMode(admin, applicationId, "Main renamed")
+    const posMode = await upsertDraftMode(
+      db,
+      admin,
+      applicationId,
+      "pos",
+      {
+        label: { en: "Point of sale", ar: "نقطة البيع" },
+        icon: "shopping-cart",
+        order: 1,
+        layout: "pos",
+        isDefault: false,
+      },
+      ctx
+    )
+    if (!posMode.success) throw new Error("upsertDraftMode pos failed")
+    const v2 = await publishVersion(
+      db,
+      admin,
+      applicationId,
+      posMode.data.version.id,
+      { reason: "v2 pos-layout mode" },
+      ctx
+    )
+    if (!v2.success) throw new Error(`publish v2 failed: ${v2.msg}`)
+    expect(v2.data.version.versionNumber).toBe(2)
+    const v2Composition = await compositionOf(applicationId, v2.data.version.id)
+    expect(
+      v2Composition.modes.map((m) => [m.key, m.layout, m.isDefault])
+    ).toEqual([
+      ["main", "standard", true],
+      ["pos", "pos", false],
+    ])
+
+    // Revert to v1, then publish through the ordinary path as v3.
+    const reverted = await revertVersion(
+      db,
+      admin,
+      applicationId,
+      v1.data.version.id,
+      { reason: "back to pre-POS" },
+      ctx
+    )
+    if (!reverted.success) throw new Error(`revert failed: ${reverted.msg}`)
+    expect(reverted.data.version.status).toBe("draft")
+    expect(
+      await compositionOf(applicationId, reverted.data.version.id)
+    ).toEqual(v1Composition)
+    const v3 = await publishVersion(
+      db,
+      admin,
+      applicationId,
+      reverted.data.version.id,
+      { reason: "back to pre-POS" },
+      ctx
+    )
+    if (!v3.success) throw new Error(`publish v3 failed: ${v3.msg}`)
+    expect(v3.data.version.versionNumber).toBe(3)
+
+    // Full composition equality with v1 — modes incl. layout, sections,
+    // assignments, widgets — and no pos-layout mode survives the revert.
+    const v3Composition = await compositionOf(applicationId, v3.data.version.id)
+    expect(v3Composition).toEqual(v1Composition)
+    expect(v3Composition.modes.some((m) => m.layout === "pos")).toBe(false)
+
+    // History untouched: v2 still published with its exact composition.
+    expect(
+      (await publishedVersions(applicationId)).map((v) => v.versionNumber)
+    ).toEqual([1, 2, 3])
+    expect(await compositionOf(applicationId, v2.data.version.id)).toEqual(
+      v2Composition
+    )
+    const audits = await db
+      .select()
+      .from(platformAuditEvents)
+      .where(
+        eq(
+          platformAuditEvents.action,
+          PLATFORM_AUDIT_ACTIONS.BA_VERSION_REVERTED
+        )
+      )
+    expect(audits).toHaveLength(1)
+    expect(audits[0]?.resourceId).toBe(reverted.data.version.id)
   })
 
   it("refuses a source that is not published", async () => {

@@ -135,6 +135,10 @@ P6/P7 may proceed in parallel after P5. P8 remains independently deferred until 
 **Gate:** no scaffold screens advertised; offline work preserved.
 
 ### P8 — POS (#624)
+Gate checklist: [POS-GRADUATION.md](./POS-GRADUATION.md) operationalises these
+five checkboxes (code flip set, shell evidence, POS-half evidence,
+revert/rollback runbook, explicit non-claims). The beta→ga flip is a separate
+coordinator/owner-gated PR once every box there is evidenced.
 - [ ] Add POS catalog/mode only when the real POS flow is ready.
 - [ ] Reuse existing resumable sale workflow.
 - [ ] Preserve/park/cancel cart safely.
