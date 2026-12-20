@@ -273,10 +273,12 @@ test("capture the back office", async () => {
     await seedDocument(page.request, "newOrgDefaults")
 
     // A screen that never finishes loading would otherwise be captured as a spinner and read as
-    // "this is what the page looks like". Collect the API failures so a red run names the endpoint.
+    // "this is what the page looks like". Collect the failures so a red run names the endpoint:
+    // every failed response, not only /api/ ones — a hand-written call missing the /api prefix
+    // 404s outside /api/ and must not read as "failed API calls: none" (#1830).
     const failedRequests: string[] = []
     page.on("response", (response) => {
-      if (response.url().includes("/api/") && response.status() >= 400) {
+      if (response.status() >= 400) {
         failedRequests.push(
           `${response.status()} ${response.request().method()} ${new URL(response.url()).pathname}`
         )

@@ -47,7 +47,7 @@ export function useBusinessApplications() {
     queryFn: async () => {
       const body = await customInstance<{
         data: { applications: BaApplicationSummary[] }
-      }>({ url: "/platform-business-applications", method: "GET" })
+      }>({ url: "/api/platform-business-applications", method: "GET" })
       return body.data.applications
     },
   })
@@ -59,7 +59,7 @@ export function useOrganizationAssignments(organizationId: string) {
     queryKey: organizationAssignmentsQueryKey(organizationId),
     queryFn: async () => {
       const body = await customInstance<{ data: BaOrgAssignmentList }>({
-        url: `/platform-organizations/${organizationId}/business-applications`,
+        url: `/api/platform-organizations/${organizationId}/business-applications`,
         method: "GET",
       })
       return body.data.assignments
@@ -91,7 +91,7 @@ export function useSetOrganizationAppType(organizationId: string) {
   return useMutation({
     mutationFn: (data: PlatformOrganizationAppType) =>
       customInstance<unknown>({
-        url: `/platform-organizations/${organizationId}/app-type`,
+        url: `/api/platform-organizations/${organizationId}/app-type`,
         method: "PUT",
         data,
       }),
@@ -110,13 +110,13 @@ export function useAssignApplicationToOrganization(organizationId: string) {
       const detail = await customInstance<{
         data: { versions: BaVersionSummary[] }
       }>({
-        url: `/platform-business-applications/${applicationId}`,
+        url: `/api/platform-business-applications/${applicationId}`,
         method: "GET",
       })
       const versionId = latestPublishedVersionId(detail.data.versions)
       if (!versionId) throw { code: "VERSION_NOT_PUBLISHED" }
       return customInstance<unknown>({
-        url: `/platform-organizations/${organizationId}/business-applications/${applicationId}`,
+        url: `/api/platform-organizations/${organizationId}/business-applications/${applicationId}`,
         method: "PUT",
         data: { versionId },
       })
