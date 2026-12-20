@@ -39,7 +39,7 @@ import {
   type CartStorage,
 } from "./cart-persistence"
 import { ParkDialog, type ParkChoice } from "./park-dialog"
-import { useLeaveGuard } from "@/features/workspace-module/lib"
+import { useLeaveGuard } from "@/features/workspace-module/components/use-leave-guard"
 import { useModePreferenceMember } from "@/features/workspace-module/workspace-api"
 import { afterChargeFailure } from "./charge-outcome"
 import { posSaleErrorMessage } from "./pos-sale-error"
