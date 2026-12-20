@@ -199,6 +199,14 @@ jobs:
             echo "::error::Some migrations are not applied (count mismatch). Not deploying."
             exit 1
           fi
+          # Quantity is not membership (#1778): a ledger with the right count and the right
+          # newest timestamp can still hold different migrations, and an extra row passes
+          # both checks above. Compare the applied hash set against the journal set; the
+          # script names every missing tag and every extra row. Still after db:migrate,
+          # still before the seed and the Workers deploy, so a failure stops safely.
+          applied_rows="$(mktemp)"
+          psql "$DATABASE_URL" -tA -F "$(printf '\t')" -c 'select hash, created_at from drizzle.__drizzle_migrations order by created_at, id' > "$applied_rows"
+          node scripts/check-migration-ledger.mjs --applied "$applied_rows"
           pnpm seed
 
       # API first, so the web app never goes live pointing at an API that isn't there.

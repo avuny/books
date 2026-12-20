@@ -56,6 +56,10 @@
     "isActive": {
       "label": "Active",
       "description": "Inactive units cannot be chosen for new items or collections."
+    },
+    "nameAr": {
+      "label": "Name (Arabic)",
+      "placeholder": "e.g. كيلوغرام"
     }
   },
   "actions": {
@@ -106,7 +110,8 @@
     "scope": "Scope",
     "createdAt": "Created",
     "updatedAt": "Last updated",
-    "systemNotice": "This is a system-provided standard unit. It cannot be edited or removed."
+    "systemNotice": "This is a system-provided standard unit. It cannot be edited or removed.",
+    "nameAr": "Name (Arabic)"
   },
   "pagination": {
     "nav": "Units pagination",

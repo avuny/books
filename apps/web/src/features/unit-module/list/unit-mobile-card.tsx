@@ -28,7 +28,9 @@ export function UnitMobileCard({ unit, copy, onSelect }: UnitMobileCardProps) {
     >
       <CardHeader className="flex flex-row items-start justify-between space-y-0 pb-2">
         <div>
-          <CardTitle className="text-base font-semibold">{unit.name}</CardTitle>
+          <CardTitle className="text-base font-semibold">
+            {copy.displayName(unit)}
+          </CardTitle>
           <CardDescription>
             <code className="rounded bg-muted px-1.5 py-0.5 text-xs font-semibold">
               {unit.symbol}

@@ -296,6 +296,12 @@ export interface BaVersionComposition {
     key: string
     isDefault: boolean
     retired: boolean
+    /**
+     * The mode's layout (#624 criterion 1). Absent reads as `standard`: the
+     * column is NOT NULL with a standard default, so only a composition built
+     * by hand or stored before layouts were validated can omit it.
+     */
+    layout?: BaModeLayout
   }[]
   sections: readonly { modeKey: string; key: string }[]
   moduleAssignments: readonly {
@@ -351,6 +357,9 @@ export function validateBaVersionComposition(
     out.push({ path: "modes", problem: "a version needs at least one mode" })
 
   const activeModes = composition.modes.filter((m) => !m.retired)
+  const modeLayoutByKey = new Map<string, BaModeLayout>(
+    composition.modes.map((m) => [m.key, m.layout ?? "standard"])
+  )
   const modeKeys = new Set<string>()
   for (const mode of composition.modes) {
     if (modeKeys.has(mode.key))
@@ -365,12 +374,23 @@ export function validateBaVersionComposition(
       path: "modes",
       problem: `more than one default mode (${defaults.map((m) => m.key).join(", ")})`,
     })
-  for (const d of defaults)
+  for (const d of defaults) {
     if (d.retired)
       out.push({
         path: `mode:${d.key}`,
         problem: "a retired mode cannot be the fallback",
       })
+    // A specialized layout is entered deliberately, never inferred (#624
+    // criterion 1). The workspace resolver already refuses to fall back into a
+    // POS register (#622 slice 4); refusing the composition at publish is what
+    // keeps a version from depending on that correction at request time.
+    const layout = modeLayoutByKey.get(d.key) ?? "standard"
+    if (layout !== "standard")
+      out.push({
+        path: `mode:${d.key}`,
+        problem: `a ${layout} mode cannot be the fallback`,
+      })
+  }
 
   const sectionsByMode = new Map<string, Set<string>>()
   const sectionHasAssignment = new Set<string>()
@@ -412,6 +432,20 @@ export function validateBaVersionComposition(
       out.push({
         path,
         problem: "module is outside the application allow-list",
+      })
+    // The entry must support the layout of the mode it is composed into
+    // (#624 criterion 1: a POS assignment cannot publish unless the catalog
+    // entry supports it). An entry with no `layouts` supports standard only, so
+    // a standard page cannot be dropped into a register and a register page
+    // cannot be dropped into a standard mode.
+    const modeLayout = modeLayoutByKey.get(a.modeKey) ?? "standard"
+    const supportedLayouts = entry.layouts ?? ["standard"]
+    if (!supportedLayouts.includes(modeLayout))
+      out.push({
+        path,
+        problem: `the catalog entry supports the ${supportedLayouts.join(
+          ", "
+        )} layout but the mode's layout is ${modeLayout}`,
       })
     const inMode = assignedInMode.get(a.modeKey) ?? new Set<string>()
     if (inMode.has(a.moduleKey))

@@ -30,6 +30,7 @@ import {
   usePosLocations,
 } from "./pos-sale-api"
 import { OmniField } from "./omni-field"
+import { ChargeFailure } from "./charge-failure"
 import {
   clearCart as clearSavedCart,
   readCart,
@@ -42,7 +43,7 @@ import { ParkDialog, type ParkChoice } from "./park-dialog"
 import { useLeaveGuard } from "@/features/workspace-module/components/use-leave-guard"
 import { useModePreferenceMember } from "@/features/workspace-module/workspace-api"
 import { afterChargeFailure } from "./charge-outcome"
-import { posSaleErrorMessage } from "./pos-sale-error"
+import { posSaleErrorMessage, posSaleMissingPermission } from "./pos-sale-error"
 import { nextStep, type SaleProgress, type SaleStep } from "./pos-sale-steps"
 import { ReceiptDialog } from "./receipt-dialog"
 
@@ -84,6 +85,8 @@ export function NewSale({ orgId, onOpenHistory }: Props) {
   const [error, setError] = useState<string | null>(null)
   const [retry, setRetry] = useState(false)
   const [terminal, setTerminal] = useState(false)
+  // The permission a refused step said the role is missing (#1888): the one part an admin can fix.
+  const [missingPermission, setMissingPermission] = useState<string | null>(null)
   // A charge whose outcome is unknown: the sale may exist, so the key is frozen until it is resumed.
   const [unresolved, setUnresolved] = useState(false)
   const [doneSaleId, setDoneSaleId] = useState<string | null>(null)
@@ -279,6 +282,7 @@ export function NewSale({ orgId, onOpenHistory }: Props) {
       }
       setStep(null)
       setUnresolved(false)
+      setMissingPermission(null)
       setDoneSaleId(sale?.id ?? null)
       // The sale is posted; a reload must not bring its cart back as if it were still pending.
       if (storage && memberId) clearSavedCart(storage, memberId, orgId)
@@ -291,6 +295,9 @@ export function NewSale({ orgId, onOpenHistory }: Props) {
       setUnresolved(failure.unresolved)
       setRetry(failure.retry)
       setTerminal(failure.terminal)
+      // A compensated step refused for a missing permission names it in the wrapper's message (#1855);
+      // show which one, or the cashier is told to read a reason that is not on the screen (#1888).
+      setMissingPermission(failure.outcome === "UNKNOWN" ? null : (posSaleMissingPermission(e) ?? null))
       // The routes put the failing step's code in `message` (#1646): log it for
       // support, show the cashier the written message in their language.
       console.error("pos sale failed", parseApiError(e))
@@ -313,6 +320,7 @@ export function NewSale({ orgId, onOpenHistory }: Props) {
     setError(null)
     setRetry(false)
     setTerminal(false)
+    setMissingPermission(null)
     setUnresolved(false)
     keyRef.current = newKey()
     picker.reset({ customerId: "" })
@@ -412,14 +420,12 @@ export function NewSale({ orgId, onOpenHistory }: Props) {
             <div className="flex justify-between text-lg font-bold"><span>{t("ui.total")}</span><span dir="ltr">{money(totals.total)} {currency ?? ""}</span></div>
           </div>
 
-          {error ? <p className="text-sm text-destructive" role="alert">{error}</p> : null}
-          {terminal ? (
-            <p className="text-xs text-muted-foreground">{t("ui.terminalHint")}</p>
-          ) : retry && !error ? (
-            <p className="text-sm text-muted-foreground">{t("ui.retryHint")}</p>
-          ) : retry && error ? (
-            <p className="text-xs text-muted-foreground">{t("ui.retryHint")}</p>
-          ) : null}
+          <ChargeFailure
+            error={error}
+            missingPermission={missingPermission}
+            terminal={terminal}
+            retry={retry}
+          />
 
           <Button size="lg" onClick={submit} disabled={!canCharge} loading={pending}>
             {pending

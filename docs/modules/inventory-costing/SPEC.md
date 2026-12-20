@@ -346,7 +346,7 @@ Posting and reversal are idempotent by the unique source of the stock movement a
 
 ### 9.2 Reconciliation to the ledger
 
-`Inventory account balance = sum(pool.total_value) + sum(FIFO layer remaining_value)` for stock items. Under per category accounts (W6) the same equation holds per account. A mismatch is a defect and shows on the reconciliation endpoint.
+`Inventory account balance = sum(pool.total_value) + sum(FIFO layer remaining_value)` for stock items. Under per category accounts (W6) the same equation holds per account. A mismatch is a defect and shows on the reconciliation endpoint. Scope (#1900): an organization with no journal entries in its entire history keeps no ledger, so I7 does not apply to it — the check is skipped and counted (`skippedCount`), the ledger detail still states the stock value and difference, and the scheduled sweep does not list it. Scope follows journal history, not the accounting module switch (which gates screens only, #1151): any journal history keeps the organization in scope.
 
 ### 9.3 Q4 interaction
 

@@ -3,7 +3,13 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-import { holdsOrgDefaultsOverride, resetNewOrgDefaults, setNewOrgDefaults } from "./org-defaults.ts"
+import {
+  holdsOrgDefaultsOverride,
+  readNewOrgDefaults,
+  resetNewOrgDefaults,
+  setNewOrgDefaults,
+  SUITE_DEFAULTS,
+} from "./org-defaults.ts"
 
 // The helper shells out to the server's test-only script to write the row. Nothing here touches a
 // database: what these cases pin is the lock, so the write is a mock that records whether it ran.
@@ -70,5 +76,22 @@ describe("the new-organization defaults override lock (#1736 review)", () => {
     await expect(resetNewOrgDefaults()).rejects.toThrow(/does not hold the override lock/)
 
     expect(execFileMock).not.toHaveBeenCalled()
+  })
+
+  it("reads the stored row back through the script read mode (#1859)", async () => {
+    execFileMock.mockImplementation(
+      (
+        _command: unknown,
+        _args: unknown,
+        _options: unknown,
+        callback: (error: null, output: { stdout: string; stderr: string }) => void
+      ) =>
+        callback(null, {
+          stdout: `noise\n${JSON.stringify(SUITE_DEFAULTS)}\n`,
+          stderr: "",
+        })
+    )
+    await expect(readNewOrgDefaults()).resolves.toEqual(SUITE_DEFAULTS)
+    expect(execFileMock.mock.calls[0][1]).toContain("--read")
   })
 })
