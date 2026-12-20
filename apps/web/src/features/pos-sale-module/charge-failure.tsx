@@ -18,17 +18,19 @@ type Props = {
  */
 export function ChargeFailure({ error, missingPermission, terminal, retry }: Props) {
   const { t } = useTranslation("pos-sale")
-  if (!error && !terminal && !retry) return null
+  // The named permission is the reason, so it replaces the generic line instead of sitting under it:
+  // "you do not have permission" twice tells the cashier nothing the second time.
+  const reason = missingPermission
+    ? t("ui.permissionDenied", { permission: missingPermission })
+    : error
+  if (!reason && !terminal && !retry) return null
   return (
     <>
-      {error ? <p className="text-sm text-destructive" role="alert">{error}</p> : null}
-      {missingPermission ? (
-        <p className="text-sm text-destructive">{t("ui.permissionDenied", { permission: missingPermission })}</p>
-      ) : null}
+      {reason ? <p className="text-sm text-destructive" role="alert">{reason}</p> : null}
       {terminal ? (
         <p className="text-xs text-muted-foreground">{t("ui.terminalHint")}</p>
       ) : retry ? (
-        <p className={error ? "text-xs text-muted-foreground" : "text-sm text-muted-foreground"}>{t("ui.retryHint")}</p>
+        <p className={reason ? "text-xs text-muted-foreground" : "text-sm text-muted-foreground"}>{t("ui.retryHint")}</p>
       ) : null}
     </>
   )

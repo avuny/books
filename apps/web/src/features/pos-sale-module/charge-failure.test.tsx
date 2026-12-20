@@ -37,9 +37,10 @@ describe("charge failure panel", () => {
         retry={false}
       />
     )
-    expect(html).toContain("confirm:sales-order")
     expect(html).toContain(t("ui.permissionDenied").replace("{permission}", "confirm:sales-order"))
     expect(html).toContain(t("ui.terminalHint"))
+    // The named permission is the reason: the generic "you do not have permission" line is not drawn under it.
+    expect(html).not.toContain(t("errors.ROLE_PERMISSION_DENIED"))
     // The old copy pointed at a reason that was not there; nothing above it may be promised again.
     expect(html).not.toMatch(/reason above/i)
   })
