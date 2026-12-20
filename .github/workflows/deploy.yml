@@ -157,6 +157,22 @@ jobs:
           fi
           exit $fail
 
+      # Boot guard snapshot (#1543): record each Worker's active version id BEFORE anything
+      # deploys, so the guard step below can restore exactly that version if the new one
+      # fails its health check. Fails closed before migrations: a deploy with no recorded
+      # rollback target is how 2026-12-14 served a broken version for hours.
+      - name: Record previous Worker versions (boot guard snapshot)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          PLATFORM_DEPLOY_ENABLED: ${{ vars.PLATFORM_DEPLOY_ENABLED }}
+        run: |
+          args=(--worker hono-worker-api --worker avuny-books-web)
+          if [ "$PLATFORM_DEPLOY_ENABLED" = "true" ]; then
+            args+=(--worker avuny-platform-api --worker avuny-platform-web)
+          fi
+          node ./scripts/deploy-boot-guard.mjs snapshot --out "$RUNNER_TEMP/deploy-previous-versions.json" "${args[@]}"
+
       # Schema first, so the new API never runs against old tables. Fails closed: without the
       # PRODUCTION_DATABASE_URL secret (production environment) the deploy stops here instead of shipping
       # code that needs tables that do not exist. The seed is a deploy-time sync of system data only:
@@ -293,6 +309,39 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           VITE_PLATFORM_API_URL: ${{ vars.VITE_PLATFORM_API_URL }}
+
+      # Boot guard (#1543 criterion 1, the Actions path): health-check each Worker inside the
+      # deploy job, where the previous ids (snapshot above), the new ids (deploy logs) and the
+      # health URLs are all known, and roll back to the recorded previous version when the
+      # version this run promoted fails its health check. `always()` for the same reason as
+      # the smoke job: a deploy step that fails after promoting is exactly when this must run.
+      # It rolls back only when the new id is the one serving at 100% and differs from the
+      # recorded previous id; every other unhealthy shape fails loud with both ids and rolls
+      # nothing back blind. A rollback (or a failed one) exits non-zero, so the run says
+      # production was put back instead of rendering as a clean deploy. The dashboard-secret
+      # path runs no workflow and is not covered here (criterion 2, owner's decision).
+      - name: Boot guard (health check, roll back a failing version)
+        if: always()
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          PLATFORM_DEPLOY_ENABLED: ${{ vars.PLATFORM_DEPLOY_ENABLED }}
+          API_URL: ${{ vars.SMOKE_API_URL || 'https://hono-worker-api.khaledeveloper.workers.dev' }}
+          WEB_URL: ${{ vars.SMOKE_WEB_URL || 'https://avuny-books-web.khaledeveloper.workers.dev' }}
+          PLATFORM_API_URL: ${{ vars.SMOKE_PLATFORM_API_URL || 'https://avuny-platform-api.khaledeveloper.workers.dev' }}
+          PLATFORM_WEB_URL: ${{ vars.SMOKE_PLATFORM_WEB_URL || 'https://avuny-platform-web.khaledeveloper.workers.dev' }}
+        run: |
+          args=(
+            --worker hono-worker-api --log "$RUNNER_TEMP/deploy-api.log" --health-url "$API_URL/api/health"
+            --worker avuny-books-web --log "$RUNNER_TEMP/deploy-web.log" --health-url "$WEB_URL/"
+          )
+          if [ "$PLATFORM_DEPLOY_ENABLED" = "true" ]; then
+            args+=(
+              --worker avuny-platform-api --log "$RUNNER_TEMP/deploy-platform-api.log" --health-url "$PLATFORM_API_URL/api/health"
+              --worker avuny-platform-web --log "$RUNNER_TEMP/deploy-platform-web.log" --health-url "$PLATFORM_WEB_URL/"
+            )
+          fi
+          node ./scripts/deploy-boot-guard.mjs guard --snapshot "$RUNNER_TEMP/deploy-previous-versions.json" "${args[@]}"
 
       # Rollout result (#1907): expected version id from each deploy log above versus the version
       # Cloudflare is actually serving at 100%, printed with the last migration journal entry in
