@@ -8,6 +8,8 @@ export type ApiError = {
   code?: string
   message?: string
   issues?: ApiValidationIssue[]
+  /** Data the refusal carries for the screen to render, such as the quantities left (#1652). */
+  meta?: Record<string, unknown>
 }
 
 /** API error code -> localized text, plus a required `fallback`. */
@@ -35,6 +37,7 @@ export function parseApiError(error: unknown): ApiError {
     typeof body.message === "string" ? body.message : undefined
   return {
     code: typeof body.code === "string" ? body.code : undefined,
+    meta: isRecord(body.meta) ? body.meta : undefined,
     // A validation refusal must name the field and rule (#1650): the API
     // already sends them in `errors[]`, so surface them in the message
     // every form alert shows instead of a bare "Invalid request data".

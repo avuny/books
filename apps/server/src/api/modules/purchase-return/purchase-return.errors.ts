@@ -16,6 +16,7 @@ export const purchaseReturnErrorsHttpMap = {
   PURCHASE_RETURN_EXCEEDS_RETURNABLE: { statusCode: 409, responseMessage: "The returned quantity is more than what can still be returned" },
   PURCHASE_RETURN_BILLED_NOT_AVAILABLE: { statusCode: 409, responseMessage: "Returning billed goods is not available yet. It needs the supplier credit note workflow, which is not released" },
   PURCHASE_RETURN_LINE_PARTLY_BILLED: { statusCode: 409, responseMessage: "This quantity is partly billed. Add two lines" },
+  PURCHASE_RETURN_BILLED_NOT_POSTED: { statusCode: 409, responseMessage: "Nothing billed is posted for this line yet. Post the vendor bill first, then return against the billed quantity" },
   PURCHASE_RETURN_DATE_BEFORE_RECEIPT: { statusCode: 422, responseMessage: "The return date cannot be before the receipt date" },
   PURCHASE_RETURN_LOCATION_INVALID: { statusCode: 422, responseMessage: "A valid stockable location is required" },
   PURCHASE_RETURN_STOCK_NOT_AVAILABLE: { statusCode: 409, responseMessage: "There is not enough stock at the chosen location" },

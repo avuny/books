@@ -21,7 +21,8 @@
     "PURCHASE_RETURN_POSTING_FAILED": "فشل ترحيل المرتجع. لم يتغير شيء. حاول مرة أخرى",
     "PURCHASE_RETURN_HAS_DOWNSTREAM": "إشعار دائن أو فاتورة مورد تعتمد على هذا المرتجع. اعكسها أولاً",
     "PURCHASE_RETURN_STOCK_ALREADY_USED": "استُخدم المخزون المرتجع بعد الإرجاع، لذلك لا يمكن عكسه",
-    "PURCHASE_RETURN_NUMBER_TAKEN": "تعذر تخصيص رقم للمرتجع. حاول مرة أخرى"
+    "PURCHASE_RETURN_NUMBER_TAKEN": "تعذر تخصيص رقم للمرتجع. حاول مرة أخرى",
+    "PURCHASE_RETURN_BILLED_NOT_POSTED": "لا توجد كمية مفوترة مرحّلة لهذا البند بعد. رحّل فاتورة المورد أولاً ثم أرجِع من الكمية المفوترة"
   },
   "labels": {
     "status": {
