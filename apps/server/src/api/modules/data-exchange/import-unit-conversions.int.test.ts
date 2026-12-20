@@ -2,6 +2,7 @@ import { createHash } from "node:crypto"
 import { and, inArray, isNull } from "drizzle-orm"
 import { units } from "@avuny/db"
 import { beforeAll, describe, expect, it } from "vitest"
+import { UnitConversionErrorCode } from "@avuny/contracts/unit-conversion"
 import type {
   AdvanceExportResponse,
   AdvanceImportResponse,
@@ -9,6 +10,7 @@ import type {
   ImportJobActionResponse,
   ImportJobDto,
   ImportPreviewResponse,
+  ImportRejectedReport,
 } from "@avuny/contracts"
 import { createTestApp, createUserWithOrganization, expectOk, type TestApp } from "../../test-support/index.js"
 import { normalizeDecimal } from "../unit-conversion/unit-conversion.rules.js"
@@ -124,5 +126,67 @@ describe("unit conversions travel by symbol (integration)", () => {
     )
     expect(normalizeDecimal(String(lookup.factor))).toBe("0.45359237")
     expect(lookup.inverse).toBe(false)
+  })
+
+  it("refuses a cross-type pair and the reverse of a rule that already exists", async () => {
+    const { owner, org } = await createUserWithOrganization(t.app)
+    const base = `/dataExchange/organizations/${org.id}/data-exchange/imports`
+    // kg -> g is one of the seeded rules, so its reverse and a cross-type pair are the two ways a
+    // file can ask for something the module refuses; lb -> g is same-type with no rule yet.
+    const headers = ["fromUnit", "toUnit", "factor"]
+    const rows = [
+      ["g", "kg", "0.001"],
+      ["kg", "L", "1"],
+      ["lb", "g", "453.59237"],
+    ]
+    const csv = [headers.join(","), ...rows.map((r) => r.join(","))].join("\n")
+    const job = expectOk(
+      await owner.api.post<ImportJobDto>(base, {
+        json: {
+          entity: "unit_conversion",
+          fileName: "bad-conversions.csv",
+          fileSize: csv.length,
+          fileSha256: createHash("sha256").update(csv).digest("hex"),
+          parseSettings: { format: "csv" },
+          mode: "UPSERT",
+        },
+      }),
+      201
+    )
+    expectOk(
+      await owner.api.post(`${base}/${job.id}/rows`, { json: { headers, rows, startRowNo: 1, done: true } }),
+      200
+    )
+    expectOk(
+      await owner.api.put(`${base}/${job.id}/mapping`, {
+        json: {
+          version: 1,
+          entity: "unit_conversion",
+          source: { system: "generic" },
+          format: {},
+          rules: headers.map((h) => ({ target: h, from: { column: h }, steps: [] })),
+        },
+      }),
+      200
+    )
+    let validation
+    do {
+      validation = expectOk(await owner.api.post(`${base}/${job.id}/validate`, { json: {} }), 200)
+    } while ((validation as { done?: boolean }).done === false)
+
+    expectOk(await owner.api.post<ImportJobActionResponse>(`${base}/${job.id}/start`, { json: {} }), 200)
+    let step: AdvanceImportResponse
+    do {
+      step = expectOk(await owner.api.post<AdvanceImportResponse>(`${base}/${job.id}/advance`, { json: {} }), 200)
+    } while (step.remaining > 0)
+    expect(step.job.status).toBe("COMPLETED")
+
+    // The good row is written; the two the module refuses are reported, not silently dropped.
+    expect(step.job.createdCount).toBe(1)
+    expect(step.job.failedCount).toBe(2)
+    const rejected = expectOk(await owner.api.get<ImportRejectedReport>(`${base}/${job.id}/rejected`), 200)
+    expect(rejected.rowCount).toBe(2)
+    expect(rejected.csv).toContain(UnitConversionErrorCode.UNIT_CONVERSION_DUPLICATE)
+    expect(rejected.csv).toContain(UnitConversionErrorCode.UNIT_CONVERSION_TYPE_MISMATCH)
   })
 })
