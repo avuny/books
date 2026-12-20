@@ -15,6 +15,7 @@ import {
   getListVendorBillsQueryKey,
   getListVendorPaymentsQueryKey,
   getListPurchaseReceiptsQueryKey,
+  useCreateVendorBill,
   useCreateVendorBillFromReceipt,
   useCreateVendorPayment,
   useDeleteVendorBill,
@@ -24,6 +25,9 @@ import {
   useGetMyPermissions,
   useGetSupplierStatement,
   useGetVendorBill,
+  useListParties,
+  useListPurchaseOrders,
+  useListPurchaseReceipts,
   useListVendorBills,
   useListVendorPayments,
   usePostVendorBill,
@@ -211,4 +215,68 @@ export function useSupplierStatement(
   )
   const statement = (query.data?.data ?? null) as SupplierStatementResponse | null
   return { statement, isLoading: query.isLoading && Boolean(params), error: query.error }
+}
+
+/** A supplier, as the picker needs it. */
+export type SupplierOption = { id: string; displayName: string }
+/** A purchase order of that supplier. */
+export type OrderOption = { id: string; number: string }
+/** A posted receipt of that order, with the lines a bill may invoice. */
+export type ReceiptOption = {
+  id: string
+  number: string
+  currency: string
+  lines: { id: string; itemName?: string | null; unitSymbol?: string | null; acceptedQty: string; receiptValue: string }[]
+}
+
+/** Creating a standalone bill changes the list and, once posted, the supplier statement. */
+export function useCreateBillMutation(orgId: string) {
+  const qc = useQueryClient()
+  return useCreateVendorBill({
+    mutation: {
+      onSuccess: async () => {
+        await qc.invalidateQueries({ queryKey: getListVendorBillsQueryKey(orgId) })
+      },
+    },
+  })
+}
+
+export function useVendorSuppliers(orgId: string, search: string) {
+  const query = useListParties(orgId, { role: "VENDOR", pageSize: 50, ...(search.trim() ? { search: search.trim() } : {}) })
+  const suppliers = useMemo<SupplierOption[]>(
+    () => ((query.data?.data?.items ?? []) as { id: string; displayName: string }[]).map((p) => ({ id: p.id, displayName: p.displayName })),
+    [query.data]
+  )
+  return { suppliers, isLoading: query.isLoading }
+}
+
+export function useSupplierOrders(orgId: string, partyId: string | null) {
+  const query = useListPurchaseOrders(orgId, { partyId: partyId ?? undefined, pageSize: 50 }, { query: { enabled: Boolean(partyId) } })
+  const orders = useMemo<OrderOption[]>(
+    () => ((query.data?.data?.items ?? []) as { id: string; number: string }[]).map((o) => ({ id: o.id, number: o.number })),
+    [query.data]
+  )
+  return { orders, isLoading: query.isLoading }
+}
+
+/**
+ * Only posted receipts can be billed. The list is per purchase order, which is the only shape the API has, so the
+ * form asks for the supplier's order first rather than pretending it can search every receipt.
+ */
+export function useOrderReceipts(orgId: string, orderId: string | null) {
+  const query = useListPurchaseReceipts(orgId, orderId ?? "", { query: { enabled: Boolean(orderId) } })
+  const receipts = useMemo<ReceiptOption[]>(
+    () =>
+      ((query.data?.data?.items ?? []) as {
+        id: string
+        number: string
+        currency: string
+        status: string
+        lines: { id: string; itemName?: string | null; unitSymbol?: string | null; acceptedQty: string; receiptValue: string }[]
+      }[])
+        .filter((r) => r.status === "POSTED")
+        .map((r) => ({ id: r.id, number: r.number, currency: r.currency, lines: r.lines })),
+    [query.data]
+  )
+  return { receipts, isLoading: query.isLoading }
 }

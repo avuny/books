@@ -212,6 +212,36 @@
     "withheld": "Withheld from supplier",
     "netDue": "Net due",
     "taxDate": "Tax date",
-    "taxCode": "Tax code"
+    "taxCode": "Tax code",
+    "create": {
+      "new": "New bill",
+      "title": "New vendor bill",
+      "description": "Type the supplier's invoice against a posted receipt. The quantities and values are yours to enter; the server checks them against what is still billable.",
+      "supplier": "Supplier",
+      "searchSupplier": "Search suppliers",
+      "pickSupplier": "Choose a supplier",
+      "order": "Purchase order",
+      "pickOrder": "Choose the order",
+      "receipt": "Posted receipt",
+      "pickReceipt": "Choose a posted receipt",
+      "loading": "Loading…",
+      "invoiceNumber": "Supplier invoice no.",
+      "invoiceDate": "Invoice date",
+      "dueDate": "Due date",
+      "notes": "Notes",
+      "item": "Item",
+      "accepted": "Accepted",
+      "receiptValue": "Receipt value",
+      "billedQty": "Billed quantity",
+      "netAmount": "Net amount",
+      "save": "Save draft",
+      "creating": "Saving…",
+      "invalidDate": "Enter the invoice date.",
+      "invalidQty": "A billed quantity must be greater than zero and no more than the receipt accepted.",
+      "invalidAmount": "Enter the net amount as a value in this currency.",
+      "nothingToBill": "Enter a quantity on at least one line.",
+      "taxRate": "Tax %",
+      "invalidTax": "Enter the tax rate as a percentage, or leave it blank for no tax."
+    }
   }
 }
