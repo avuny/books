@@ -77,10 +77,26 @@ describe('workspace adapter (#623 slice 1)', () => {
       'member-1',
       'org-1',
       'sales',
+      null,
     ]);
     // A different member in the same org is a different query.
     expect(modeWorkspaceQueryKey('member-2', 'org-1', 'sales')).not.toEqual(
       modeWorkspaceQueryKey('member-1', 'org-1', 'sales'),
+    );
+  });
+
+  it('binds the query key to locale so a language switch refetches labels (#1286)', () => {
+    // Server-localised destination labels differ per locale, so the
+    // Arabic query must never be served the English cache entry.
+    expect(modeWorkspaceQueryKey('member-1', 'org-1', 'sales', 'ar')).toEqual([
+      'mode-workspace',
+      'member-1',
+      'org-1',
+      'sales',
+      'ar',
+    ]);
+    expect(modeWorkspaceQueryKey('member-1', 'org-1', 'sales', 'ar')).not.toEqual(
+      modeWorkspaceQueryKey('member-1', 'org-1', 'sales', 'en'),
     );
   });
 
