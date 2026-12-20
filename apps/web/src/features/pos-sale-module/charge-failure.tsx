@@ -1,0 +1,35 @@
+import { useTranslation } from "react-i18next"
+
+type Props = {
+  /** The reason the charge failed, already localized. */
+  error: string | null
+  /** The permission a refused step named as missing (#1888). */
+  missingPermission: string | null
+  /** The sale was reversed and cannot be retried. */
+  terminal: boolean
+  /** The next press resumes the same sale instead of making a new one. */
+  retry: boolean
+}
+
+/**
+ * What the register says under the total after a failed charge. Kept out of the register so every state it
+ * can be in is rendered and read directly (#1888): the terminal copy used to tell the cashier to read the
+ * reason above while nothing was drawn above it, so the permission the API names never reached the screen.
+ */
+export function ChargeFailure({ error, missingPermission, terminal, retry }: Props) {
+  const { t } = useTranslation("pos-sale")
+  if (!error && !terminal && !retry) return null
+  return (
+    <>
+      {error ? <p className="text-sm text-destructive" role="alert">{error}</p> : null}
+      {missingPermission ? (
+        <p className="text-sm text-destructive">{t("ui.permissionDenied", { permission: missingPermission })}</p>
+      ) : null}
+      {terminal ? (
+        <p className="text-xs text-muted-foreground">{t("ui.terminalHint")}</p>
+      ) : retry ? (
+        <p className={error ? "text-xs text-muted-foreground" : "text-sm text-muted-foreground"}>{t("ui.retryHint")}</p>
+      ) : null}
+    </>
+  )
+}
