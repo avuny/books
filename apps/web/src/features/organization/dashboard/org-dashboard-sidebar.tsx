@@ -280,7 +280,9 @@ export function OrgDashboardSidebar({ orgId }: { orgId: string }) {
     workspaceData,
     routeModeState(
       workspaceData,
-      orgRelativePath(location.pathname, orgId) ?? ""
+      orgRelativePath(location.pathname, orgId) ?? "",
+      // Same explicit-entry rule as the switcher and frame (#624/#1866).
+      mode.requested.source === "url" ? mode.requested.mode : undefined
     )
   )
 

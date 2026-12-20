@@ -185,6 +185,87 @@ describe("routeModeState (#1866)", () => {
     })
   })
 
+  // #624 shell slice 1: entering a pos-layout mode through its workspace URL
+  // is entering the register; every other shell landing stays shell (#1866).
+  const withPos = (overrides: Partial<ModeWorkspaceResponse> = {}) =>
+    response({
+      selectedModeId: "pos",
+      availableModes: [
+        mode("inventory", "Inventory", [
+          destination("general.items", "/items"),
+        ]),
+        {
+          ...mode("pos", "Point of Sale", [
+            destination("pos.terminal", "/pos-sales/new"),
+          ]),
+          layout: "pos" as const,
+        },
+      ],
+      ...overrides,
+    })
+
+  it("names the pos-layout mode on explicit workspace entry the server honoured", () => {
+    expect(routeModeState(withPos(), "/workspace", "pos")).toEqual({
+      kind: "mode",
+      modeId: "pos",
+    })
+  })
+
+  it("keeps the workspace shell without an explicit entry, POS selected or not", () => {
+    expect(routeModeState(withPos(), "/workspace")).toEqual({ kind: "shell" })
+    expect(routeModeState(withPos(), "/workspace", undefined)).toEqual({
+      kind: "shell",
+    })
+  })
+
+  it("keeps the workspace shell for an explicit standard mode", () => {
+    const data = withPos({ selectedModeId: "inventory" })
+    expect(routeModeState(data, "/workspace", "inventory")).toEqual({
+      kind: "shell",
+    })
+  })
+
+  it("keeps the workspace shell when the server did not honour the explicit POS request", () => {
+    expect(
+      routeModeState(
+        withPos({ selectedModeId: "inventory", fallbackApplied: true }),
+        "/workspace",
+        "pos"
+      )
+    ).toEqual({ kind: "shell" })
+    expect(
+      routeModeState(withPos({ fallbackApplied: true }), "/workspace", "pos")
+    ).toEqual({ kind: "shell" })
+  })
+
+  it("never lets an explicit POS request claim a shell or no-mode route", () => {
+    expect(routeModeState(withPos(), "/settings", "pos")).toEqual({
+      kind: "shell",
+    })
+    expect(routeModeState(withPos(), "/no-such-page", "pos")).toEqual({
+      kind: "none",
+    })
+    expect(routeModeState(withPos(), "/", "pos")).toEqual({ kind: "shell" })
+  })
+
+  it("keys explicit entry on layout, not the pos mode id", () => {
+    const data = response({
+      selectedModeId: "till",
+      availableModes: [
+        {
+          ...mode("till", "Till", [
+            destination("pos.terminal", "/pos-sales/new"),
+          ]),
+          layout: "pos" as const,
+        },
+      ],
+    })
+    expect(routeModeState(data, "/workspace", "till")).toEqual({
+      kind: "mode",
+      modeId: "till",
+    })
+  })
+
   it("is undefined with no response, no available mode, or a non-org-relative path", () => {
     expect(routeModeState(undefined, "/customers")).toBeUndefined()
     expect(

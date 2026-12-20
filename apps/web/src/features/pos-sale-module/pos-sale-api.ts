@@ -118,7 +118,18 @@ export function usePosLocations(orgId: string, warehouseId?: string) {
             ? "pending"
             : "ready"
 
-  return { warehouses: warehouseList, activeWarehouse, locations: locationList, readiness }
+  /**
+   * Whether the warehouse list itself can be trusted, separately from the locations (#1912). A restore
+   * has to know that a cart's warehouse is genuinely absent before it drops the cart, and an empty list
+   * that is still loading looks exactly like an organization with no warehouses at all.
+   */
+  const warehouseReadiness: LocationReadiness = warehouses.isError
+    ? "failed"
+    : warehouses.isPending
+      ? "pending"
+      : "ready"
+
+  return { warehouses: warehouseList, activeWarehouse, locations: locationList, readiness, warehouseReadiness }
 }
 
 /** Unit, selling price and unit label of an item, for adding it to the cart. Price is a major-unit decimal string. */

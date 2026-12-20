@@ -19,6 +19,12 @@ export const TaxErrorCode = {
   TAX_RULE_NOT_FOUND: "TAX_RULE_NOT_FOUND",
   TAX_CLASS_UNRESOLVED: "TAX_CLASS_UNRESOLVED",
   TAX_RULE_UNRESOLVED: "TAX_RULE_UNRESOLVED",
+  /**
+   * A rule that applies only to a region would have answered, and the document carries no jurisdiction to
+   * compare it against (#1904). Named rather than silent: the line must not be priced by whatever catch-all
+   * happens to sit below the regional rule.
+   */
+  TAX_JURISDICTION_REQUIRED: "TAX_JURISDICTION_REQUIRED",
   TAX_PARTY_PROFILE_NOT_FOUND: "TAX_PARTY_PROFILE_NOT_FOUND",
   TAX_LINE_SNAPSHOT_EXISTS: "TAX_LINE_SNAPSHOT_EXISTS",
   TAX_CALC_NO_LINES: "TAX_CALC_NO_LINES",
