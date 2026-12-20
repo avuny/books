@@ -114,8 +114,10 @@ describe("unit conversions travel by symbol (integration)", () => {
       step = expectOk(await b.owner.api.post<AdvanceImportResponse>(`${base}/${job.id}/advance`, { json: {} }), 200)
     } while (step.remaining > 0)
     expect(step.job.status).toBe("COMPLETED")
-    expect(step.job.createdCount).toBe(1)
-    expect(step.job.failedCount).toBe(0)
+    // Carry the rejected rows in the failure message: a bare count tells nobody which rule refused.
+    const rejected1 = expectOk(await b.owner.api.get<ImportRejectedReport>(`${base}/${job.id}/rejected`), 200)
+    expect(step.job.failedCount, rejected1.csv).toBe(0)
+    expect(step.job.createdCount, rejected1.csv).toBe(1)
 
     // The rule is in the target organisation, with the factor the file carried.
     const lookup = expectOk(
@@ -182,9 +184,9 @@ describe("unit conversions travel by symbol (integration)", () => {
     expect(step.job.status).toBe("COMPLETED")
 
     // The good row is written; the two the module refuses are reported, not silently dropped.
-    expect(step.job.createdCount).toBe(1)
-    expect(step.job.failedCount).toBe(2)
     const rejected = expectOk(await owner.api.get<ImportRejectedReport>(`${base}/${job.id}/rejected`), 200)
+    expect(step.job.createdCount, rejected.csv).toBe(1)
+    expect(step.job.failedCount, rejected.csv).toBe(2)
     expect(rejected.rowCount).toBe(2)
     expect(rejected.csv).toContain(UnitConversionErrorCode.UNIT_CONVERSION_DUPLICATE)
     expect(rejected.csv).toContain(UnitConversionErrorCode.UNIT_CONVERSION_TYPE_MISMATCH)
