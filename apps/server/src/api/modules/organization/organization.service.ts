@@ -1,4 +1,5 @@
 import { ok, fail } from "@avuny/utils"
+import { logger } from "@avuny/logger"
 import {
   NEW_ORG_DEFAULTS_SETTING_KEY,
   loadNewOrgDefaults,
@@ -63,13 +64,14 @@ const clamp = (n: number, min: number, max: number) =>
  * what creation did before this change: resolve whatever plan is flagged
  * `metadata.defaultForNewOrgs`.
  *
- * **The fallback is also the answer when no admin has saved the setting, or saved one that no longer
- * parses.** `loadNewOrgDefaults` answers with `DEFAULT_NEW_ORG_DEFAULTS` - the starter plan,
- * mirroring today's behaviour - in both cases, so consuming it unconditionally would subscribe
- * every organization to the starter plan even in an environment where no plan carries the flag, and
- * #1039's invariant (no flagged plan means a new organization is locked out of every switchable
- * module) would silently stop holding. The stored value is parsed here for that reason: a document
- * that fails the schema is not an admin's decision, it is a corrupt row, and it falls back.
+ * **The fallback is the shipped default, and it is now consumed unconditionally.** `loadNewOrgDefaults`
+ * answers with `DEFAULT_NEW_ORG_DEFAULTS` - the starter plan and its trial length - when no admin
+ * has saved the setting or the saved document no longer parses. That used to be refused here,
+ * because falling back would have contradicted #1039's invariant; with #1736 landed the invariant
+ * runs the other way: an organization with no subscription resolves with no modules, so a creation
+ * path that declines to subscribe produces an organization with nothing at all. Subscribing to the
+ * shipped default is therefore the only behaviour that leaves a new organization usable on a
+ * database where nobody has saved the row, which is exactly the clone in #1785.
  *
  * **A configured trial that cannot be granted starts nothing.** `requireTrial` refuses a subscription
  * with no trial, so an owner who already used theirs (Q11) falls back to the pre-#1089 behaviour
@@ -82,14 +84,7 @@ const clamp = (n: number, min: number, max: number) =>
  * a snapshot written first would describe the fallback plan, not the subscription.
  */
 const startDefaultSubscription = async (tx: Tx, orgId: string) => {
-  const [configured] = await tx
-    .select({ value: platformSettings.value })
-    .from(platformSettings)
-    .where(eq(platformSettings.key, NEW_ORG_DEFAULTS_SETTING_KEY))
-  if (!configured) return false
-  const parsed = NewOrgDefaultsSchema.safeParse(configured.value)
-  if (!parsed.success) return false
-  const defaults = parsed.data
+  const defaults = await loadNewOrgDefaults(tx)
   if (!defaults.defaultPlanCode) return false
   const [plan] = await tx
     .select({ id: plans.id })
@@ -128,6 +123,13 @@ const startDefaultSubscription = async (tx: Tx, orgId: string) => {
  * creation: a misconfigured default must not stop people signing up, and the missing assignment is
  * visible in the organization's own assignments list. Same shape as `startDefaultSubscription`,
  * which returns false on the same conditions.
+ *
+ * The skip is not silent (#1854). An organization created on a stack where General Business was
+ * never published came up with no assignment and no mode switcher, and nothing anywhere said why:
+ * the only evidence was an absent row. So a default that was named - shipped or configured - and
+ * did not resolve logs a structured warning naming the organization, the key/mode and the refusal
+ * reason, while creation still succeeds. An admin who explicitly saved no mode and no application
+ * chose that state, so it logs nothing.
  */
 const assignDefaultAppMode = async (tx: Tx, orgId: string) => {
   const defaults = await loadNewOrgDefaults(tx)
@@ -140,8 +142,32 @@ const assignDefaultAppMode = async (tx: Tx, orgId: string) => {
       ? await publishedApplicationForKey(tx, defaults.defaultApplicationKey)
       : null
   if (!target) return false
-  if (!target.ok) return false
-  if (!(await lockOrganization(tx, orgId))) return false
+  if (!target.ok) {
+    logger.warn(
+      {
+        event: "organization.default_application_unresolved",
+        orgId,
+        defaultAppMode: defaults.defaultAppMode,
+        defaultApplicationKey: defaults.defaultApplicationKey,
+        reason: target.reason,
+      },
+      "new organization got no default application assignment: the shipped/configured default did not resolve"
+    )
+    return false
+  }
+  if (!(await lockOrganization(tx, orgId))) {
+    logger.warn(
+      {
+        event: "organization.default_application_unresolved",
+        orgId,
+        defaultAppMode: defaults.defaultAppMode,
+        defaultApplicationKey: defaults.defaultApplicationKey,
+        reason: "ORGANIZATION_LOCK_FAILED",
+      },
+      "new organization got no default application assignment: the organization row could not be locked"
+    )
+    return false
+  }
   await assignFirstOrganizationApplication(tx, {
     organizationId: orgId,
     applicationId: target.value.applicationId,

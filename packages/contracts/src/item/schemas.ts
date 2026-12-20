@@ -371,6 +371,13 @@ export const ItemDtoSchema = z.object({
   categoryName: z.string(),
   /** The item's own tax class, or null when it has none (#1654). */
   taxClassId: id.nullable(),
+  /**
+   * #1839: the class behind `taxClassId`, so the detail page can show the classification a user set
+   * without a second request. Null when the item carries none, which the page renders as "Not set".
+   */
+  taxClass: z
+    .object({ id, code: z.string(), nameEn: z.string(), nameAr: z.string() })
+    .nullable(),
   baseUnit: UnitDtoSchema,
   unitCollectionId: id,
   /** Chosen at create, never changes (U0). */

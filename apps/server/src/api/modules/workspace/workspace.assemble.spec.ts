@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest"
 import {
   APP_MODULE_CATALOG,
+  GLOBAL_DESTINATIONS,
   type AppModuleCatalogEntry,
   type AppWidgetCatalogEntry,
   type PermissionKey,
 } from "@avuny/contracts"
 import {
   assembleAssignedApplications,
+  assembleGlobalDestinations,
   type AssembleWorkspaceInput,
 } from "./workspace.assemble.js"
 
@@ -237,6 +239,78 @@ describe("assemble the per-mode workspace input (P5, #736)", () => {
     expect(
       mobile!.modes[0]!.sections[0]!.destinations.every((d) => !d.catalogReady)
     ).toBe(true)
+  })
+
+  it("resolves a mobile-only destination on mobile and not on web, and a web-only one the other way (#623 criterion 2)", () => {
+    // Same composition, same catalog, only the platform changes:
+    // inventory.items + dashboard.receivables are mobile-only,
+    // inventory.units + dashboard.payables are web-only.
+    const composition = {
+      modules: [
+        { versionSectionId: "s-row-1", moduleKey: "inventory.items", sortOrder: 0 },
+        { versionSectionId: "s-row-1", moduleKey: "inventory.units", sortOrder: 1 },
+      ],
+      moduleCatalog: [
+        moduleEntry("inventory.items", { ready: { web: false, mobile: true } }),
+        moduleEntry("inventory.units", { ready: { web: true, mobile: false } }),
+      ],
+      widgets: [
+        { versionModeId: "m-row-1", widgetKey: "dashboard.receivables", size: "half", sortOrder: 0 },
+        { versionModeId: "m-row-1", widgetKey: "dashboard.payables", size: "half", sortOrder: 1 },
+      ],
+      widgetCatalog: [
+        widgetEntry("dashboard.receivables", { ready: { web: false, mobile: true } }),
+        widgetEntry("dashboard.payables", { ready: { web: true, mobile: false } }),
+      ],
+    }
+    const byKey = (platform: "web" | "mobile") => {
+      const [application] = assembleAssignedApplications(
+        input({ ...composition, platform })
+      )
+      const mode = application!.modes[0]!
+      return {
+        destinations: Object.fromEntries(
+          mode.sections[0]!.destinations.map((d) => [
+            d.key,
+            { catalogReady: d.catalogReady, entitled: d.entitled },
+          ])
+        ),
+        widgets: Object.fromEntries(
+          mode.widgets.map((w) => [w.key, w.catalogReady])
+        ),
+      }
+    }
+    expect(byKey("mobile")).toEqual({
+      destinations: {
+        "inventory.items": { catalogReady: true, entitled: true },
+        "inventory.units": { catalogReady: false, entitled: false },
+      },
+      widgets: { "dashboard.receivables": true, "dashboard.payables": false },
+    })
+    expect(byKey("web")).toEqual({
+      destinations: {
+        "inventory.items": { catalogReady: false, entitled: false },
+        "inventory.units": { catalogReady: true, entitled: true },
+      },
+      widgets: { "dashboard.receivables": false, "dashboard.payables": true },
+    })
+  })
+
+  it("assembleGlobalDestinations gates globals per platform (#623 criterion 2)", () => {
+    // Real globals are web-only today: all resolve on web, none on
+    // mobile. A mobile-only global has no injectable seam here, so
+    // that direction stays unproven at this layer (see PR bounds).
+    expect(
+      assembleGlobalDestinations({ lang: "en", platform: "web" }).map(
+        (g) => g.key
+      )
+    ).toEqual(GLOBAL_DESTINATIONS.map((g) => g.id))
+    expect(assembleGlobalDestinations({ lang: "en", platform: "mobile" })).toEqual(
+      []
+    )
+    expect(
+      assembleGlobalDestinations({ lang: "en" }).map((g) => g.key)
+    ).toEqual(GLOBAL_DESTINATIONS.map((g) => g.id))
   })
 
   it("marks a destination unentitled when a required feature is off", () => {

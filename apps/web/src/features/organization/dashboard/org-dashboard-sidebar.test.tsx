@@ -162,12 +162,18 @@ import { OrgDashboardSidebar } from "./org-dashboard-sidebar"
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
 
 describe("OrgDashboardSidebar", () => {
-  it("renders no organization switcher in the sidebar header (#1066)", () => {
+  it("puts the organization and mode switchers in the sidebar header (#1804, supersedes #1066)", () => {
     queryState.workspace = { isPending: false, isError: false, data: undefined }
     renderToString(<OrgDashboardSidebar orgId="org-1" />)
-    // The navbar OrganizationSwitcher is the single org switcher; the
-    // sidebar header must not render a second one.
-    expect(captured.header).toBeUndefined()
+    // The owner moved the pair out of the top bar and into the head of the sidebar on 18 December
+    // 2026: the sidebar is now the one place an organisation and a mode are chosen, and the top bar
+    // carries search, language, theme and the user only. That reverses #1066, whose rule was "no
+    // organization switcher in the sidebar header", so this assertion is inverted rather than
+    // deleted - the placement is still asserted, in the direction that now holds.
+    expect(captured.header).toBeDefined()
+    expect((captured.header as { type?: { name?: string } }).type?.name).toBe(
+      "OrgSidebarIdentity"
+    )
   })
 
   it("does not render the settled marker inside the sidebar (#1157)", () => {

@@ -95,6 +95,7 @@ const item = (mode: ItemDto["unitMode"]): ItemDto => ({
   },
   unitCollectionId: uuid(3),
   taxClassId: null,
+  taxClass: null,
   unitMode: mode,
   canAssembled: false,
   isReturnable: true,

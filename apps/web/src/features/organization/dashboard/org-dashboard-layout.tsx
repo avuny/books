@@ -16,9 +16,7 @@ import DashboardButton from "@/components/buttons/dashboard-button"
 import { HomeButton } from "@/components/buttons/home-button"
 import { LanguageSwitcherButton } from "@/components/buttons/language-button"
 import { UserButtonContainer } from "@/components/buttons/user-button"
-import { OrganizationSwitcher } from "../list/organization-switcher"
 import { BillingBanner } from "@/features/billing-module"
-import { ModeSwitcher } from "@/features/workspace-module"
 import { OrgDashboardSidebar } from "./org-dashboard-sidebar"
 import { OrgSidebarSettledMarker } from "../org-sidebar-settled-marker"
 
@@ -47,11 +45,6 @@ export function OrgDashboardLayout({
           }
           end={
             <div className="flex max-w-full min-w-0 flex-wrap items-center gap-2">
-              <ModeSwitcher orgId={orgId} />
-              <OrganizationSwitcher
-                currentOrgId={orgId}
-                className="max-w-full min-w-0"
-              />
               <Link
                 to="/organization/$orgId/settings"
                 params={{ orgId }}
