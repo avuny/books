@@ -43,8 +43,8 @@ export function createExportReader(db: DB): ExportReader {
             isActive: unitConversions.isActive,
           })
           .from(unitConversions)
-          .innerJoin(fromUnit, and(eq(fromUnit.orgId, unitConversions.orgId), eq(fromUnit.id, unitConversions.fromUnitId)))
-          .innerJoin(toUnit, and(eq(toUnit.orgId, unitConversions.orgId), eq(toUnit.id, unitConversions.toUnitId)))
+          .innerJoin(fromUnit, eq(fromUnit.id, unitConversions.fromUnitId))
+          .innerJoin(toUnit, eq(toUnit.id, unitConversions.toUnitId))
           .where(
             and(
               eq(unitConversions.orgId, orgId),

@@ -25,8 +25,8 @@ async function conversionRows(db: DB, orgId: string) {
       isActive: unitConversions.isActive,
     })
     .from(unitConversions)
-    .innerJoin(fromUnit, and(eq(fromUnit.orgId, unitConversions.orgId), eq(fromUnit.id, unitConversions.fromUnitId)))
-    .innerJoin(toUnit, and(eq(toUnit.orgId, unitConversions.orgId), eq(toUnit.id, unitConversions.toUnitId)))
+    .innerJoin(fromUnit, eq(fromUnit.id, unitConversions.fromUnitId))
+    .innerJoin(toUnit, eq(toUnit.id, unitConversions.toUnitId))
     .where(eq(unitConversions.orgId, orgId))
 }
 
