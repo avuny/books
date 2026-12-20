@@ -7,12 +7,12 @@ import {
 } from "./classification.js"
 
 /**
- * Pins a live defect (#1904). This file asserts the behaviour we want, in a form that is green today and
- * red the moment the defect is fixed: the first case is `it.fails`, so it passes only while a region-scoped
- * rule is still unreachable from a document. When a jurisdiction reaches the resolver, that case starts
- * passing, `it.fails` turns the suite red, and the flip to a plain `it` is the fix's own evidence.
+ * Pins a live defect (#1904) as a test that fails until the code catches up.
  *
- * Read a green run as "the defect is still there", never as "the catch-all pricing is approved".
+ * This file is RED on purpose. `scripts/check-test-assertions.mjs` forbids `it.fails` (#1510) because it
+ * inverts what green means and can stay green while asserting the opposite of the spec, so the case below is
+ * a normal `it` that states the behaviour we want and fails today. It therefore cannot merge on its own: it
+ * merges with the fix, which is the point - the red run is the defect, and the green run is the fix.
  */
 
 const rule = (
@@ -55,28 +55,26 @@ const productionContext = {
 }
 
 describe("region-scoped tax rules (#1904)", () => {
-  it.fails(
-    "an Egyptian line is priced by the Egypt rule, not the general one",
-    () => {
-      const outcome = resolveLineTaxClassification(
-        {
-          itemClassId: "vat-standard",
-          categoryClassId: null,
-          organizationHasTaxConfiguration: true,
-          context: productionContext,
-        },
-        [egyptRule, generalRule]
-      )
+  it("an Egyptian line is priced by the Egypt rule, not the general one", () => {
+    const outcome = resolveLineTaxClassification(
+      {
+        itemClassId: "vat-standard",
+        categoryClassId: null,
+        organizationHasTaxConfiguration: true,
+        context: productionContext,
+      },
+      [egyptRule, generalRule]
+    )
 
-      // What the merchant configured and what the document is: the Egypt rule answers.
-      expect(outcome).toMatchObject({
-        kind: "RESOLVED",
-        source: TaxClassSource.ITEM,
-        ruleId: "egypt-vat",
-        taxCodeId: "code-egypt-vat",
-      })
-    }
-  )
+    // What the merchant configured and what the document is: the Egypt rule answers. This is what the code
+    // must do once a jurisdiction reaches the resolver; today it answers `general-vat`, and this fails.
+    expect(outcome).toMatchObject({
+      kind: "RESOLVED",
+      source: TaxClassSource.ITEM,
+      ruleId: "egypt-vat",
+      taxCodeId: "code-egypt-vat",
+    })
+  })
 
   it("the resolver honours a region when a caller supplies one", () => {
     const hit = resolveRule([egyptRule, generalRule], {
