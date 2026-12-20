@@ -21,6 +21,12 @@ export interface PosSaleRouteDeps {
   requirePermission?: (permission: PermissionKey) => MiddlewareHandler
 }
 
+/**
+ * The compensated 422 carries the refusing service's own message when there is one (#1855): a missing permission is
+ * the one failure an admin can fix in a minute, and "ROLE_PERMISSION_DENIED" alone does not say which permission.
+ */
+const compensatedMessage = (code: string, detail?: string) => (detail ? `${code}: ${detail}` : code)
+
 const body = (code: string, msg: string, sale?: unknown) => ({
   success: false as const,
   code,
@@ -33,6 +39,14 @@ const body = (code: string, msg: string, sale?: unknown) => ({
  * Quick sale: one call makes the order, delivery, invoice and payment. The cashier's own permissions apply to every
  * document, and the route itself needs the right to create sales orders, so a user without it never touches setup.
  * Retry with the same idempotencyKey: a finished sale is returned as is, an interrupted one resumes.
+ *
+ * The middleware gate below is only the first of the permissions a sale needs. Each document step runs as the cashier
+ * against its own service, so the whole set is: `create:sales-order` (this route), `confirm:sales-order`,
+ * `create:sales-delivery` + `post:sales-delivery`, `create:sales-invoice` + `post:sales-invoice`,
+ * `create:customer-payment` + `post:customer-payment`, and `read:sales-order` for the delivery step's order read.
+ * A role built for the register needs all of them; #1855 measured this and a cashier missing any one of them sees a
+ * compensated sale. The compensation path additionally needs `delete:*` on the four documents and
+ * `cancel:sales-order` / reverse rights on each, which is tracked separately.
  */
 export const createPosSaleRoute = ({
   service,
@@ -68,6 +82,7 @@ export const createPosSaleRoute = ({
         TaxErrorCode.TAX_CLASS_UNRESOLVED,
         TaxErrorCode.TAX_RULE_UNRESOLVED,
         TaxErrorCode.TAX_RULE_INVALID,
+        TaxErrorCode.TAX_JURISDICTION_REQUIRED,
       ]),
       503: jsonError("Temporary failure, retry with the same key", [
         Code.POS_SALE_STEP_FAILED,
@@ -125,7 +140,7 @@ export const createPosSaleRoute = ({
         return c.json(body(out.code, out.code), 422) as never
       default:
         return c.json(
-          body(Code.POS_SALE_COMPENSATED, out.code, out.sale),
+          body(Code.POS_SALE_COMPENSATED, compensatedMessage(out.code, out.detail), out.sale),
           422
         ) as never
     }

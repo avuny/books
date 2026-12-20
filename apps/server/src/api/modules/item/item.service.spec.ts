@@ -34,6 +34,7 @@ const unit = (o: Partial<Unit> = {}): Unit => ({
   id: "u-kg",
   orgId: null,
   name: "Kilogram",
+  nameAr: "كيلوغرام",
   symbol: "kg",
   type: "weight",
   isActive: true,
@@ -312,7 +313,8 @@ describe("itemService", () => {
       t.repository.collectionBacksSingleItem.mockResolvedValue(true)
       const { baseUnitId: _drop, ...rest } = createInput
       const res = await t.service.create("u1", "org-1", { ...rest, unitCollectionId: "c-hidden" })
-      expect(res).toMatchObject({ success: false, error: "ITEM_UNIT_COLLECTION_INVALID" })
+      // #1843: it exists, so the answer says why it is refused rather than claiming it is missing.
+      expect(res).toMatchObject({ success: false, error: "ITEM_UNIT_COLLECTION_SINGLE_ITEM" })
       expect(t.repository.insertItem).not.toHaveBeenCalled()
     })
 
@@ -742,6 +744,34 @@ describe("itemService", () => {
     it("unknown item", async () => {
       t.repository.findById.mockResolvedValue(null)
       expect(await t.service.update("u1", "org-1", "x", { isActive: false })).toMatchObject({ error: "ITEM_NOT_FOUND" })
+    })
+  })
+
+  // #1839: the detail page shows the class, so the read has to carry it — the row cannot be built
+  // from the id alone without a second request the page does not make.
+  describe("getById tax class (#1839)", () => {
+    it("carries the item's class, code and both names", async () => {
+      t.repository.findDetail.mockResolvedValue({
+        ...detail(),
+        taxClass: { id: "tc-1", code: "STD", nameEn: "Standard goods", nameAr: "بضائع قياسية" },
+      } as never)
+      expect(await t.service.getById("org-1", "i-1")).toMatchObject({
+        success: true,
+        data: { taxClass: { id: "tc-1", code: "STD", nameEn: "Standard goods", nameAr: "بضائع قياسية" } },
+      })
+    })
+
+    it("is null when the item carries none, which the page renders as not set", async () => {
+      t.repository.findDetail.mockResolvedValue(detail() as never)
+      expect(await t.service.getById("org-1", "i-1")).toMatchObject({ success: true, data: { taxClass: null } })
+    })
+
+    it("treats the left-join row of nulls as no class, not as a class with empty names", async () => {
+      t.repository.findDetail.mockResolvedValue({
+        ...detail(),
+        taxClass: { id: null, code: null, nameEn: null, nameAr: null },
+      } as never)
+      expect(await t.service.getById("org-1", "i-1")).toMatchObject({ success: true, data: { taxClass: null } })
     })
   })
 

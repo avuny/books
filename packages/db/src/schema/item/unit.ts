@@ -43,6 +43,9 @@ export const units = pgTable(
         id: pk(),
         orgId: uuid("org_id").references((): AnyPgColumn => organizations.id, { onDelete: "cascade" }),
         name: text("name").notNull(),
+        // Arabic display name (#1223). Seeded for system units; optional for
+        // custom units, whose Arabic readers fall back to `name` until set.
+        nameAr: text("name_ar"),
         symbol: text("symbol").notNull(),
         type: unitTypeEnum("type").notNull(),
         isActive: boolean("is_active").notNull().default(true),
@@ -65,6 +68,10 @@ export const units = pgTable(
         check(
             "ck_unit_name_len",
             lengthBetween(t.name, UNIT_NAME_MIN_LENGTH, UNIT_NAME_MAX_LENGTH)
+        ),
+        check(
+            "ck_unit_name_ar_len",
+            sql`${t.nameAr} IS NULL OR ${lengthBetween(t.nameAr, UNIT_NAME_MIN_LENGTH, UNIT_NAME_MAX_LENGTH)}`
         ),
         check(
             "ck_unit_symbol_len",

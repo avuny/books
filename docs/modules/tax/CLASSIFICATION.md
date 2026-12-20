@@ -40,6 +40,15 @@ Resolve per line, on the server, by the transaction date:
 The resolved class then goes through the existing `tax_rules` with the line's direction (`SALES`), document type,
 region and party class, to a tax code or a group. Effective dating is unchanged.
 
+**Region is a condition the classifier honours and, until now, no caller supplied (#1904).** A rule that names a
+region matches only a context carrying that same region, and both production call sites in
+`apps/server/src/api/modules/tax/document-tax.ts` passed direction and document type only — so a regional rule
+could never match, and a catch-all below it priced the line instead, silently. The classifier now reports that case
+as `TAX_JURISDICTION_REQUIRED` rather than skipping the rule: the answer exists and cannot be evaluated, which is an
+error, not a licence to price on a guess. What is still missing is the source of the document's jurisdiction; when
+it is chosen and wired at those call sites, a regional rule will match normally and this document will describe the
+source next to the condition.
+
 The steps are applied in order and a step that finds a class does not fall through to the next one: if the item's
 class matches no rule, the line fails with `TAX_RULE_UNRESOLVED` rather than quietly inheriting the category's
 class or the organization default. A rule that names no item class is the organization default and belongs to

@@ -123,7 +123,14 @@ beforeAll(async () => {
       identifier: `live${tag}@m.example`,
       invitedBy: ownerOrgUserId,
       tokenHash: `t-live-${tag}`,
-      expiresAt: new Date("2026-12-20T00:00:00Z"),
+      // Both dates are relative to this file's fixed clock, never to the wall clock (#1879).
+      // The expiry used to be the literal `new Date("2026-12-20T00:00:00Z")`, which was in the
+      // future when it was written and went into the past at 00:00 UTC on 2026-12-20: from then
+      // on `createdAt` (left to its default of now) was later than `expiresAt`, so the row broke
+      // `ck_org_invitation_expiry` before the test could run. An hour past NOW is live for the
+      // assertion and cannot rot.
+      createdAt: PAST,
+      expiresAt: new Date(NOW.getTime() + 3_600_000),
     },
   ])
 

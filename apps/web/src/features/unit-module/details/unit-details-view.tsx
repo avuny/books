@@ -15,6 +15,8 @@ import type { UnitDto, UnitType } from "../types"
 export type UnitDetailsCopy = {
   back: string
   name: string
+  nameAr: string
+  displayName: string
   symbol: string
   type: string
   status: string
@@ -62,7 +64,7 @@ export function UnitDetailsView({
           )}
           <div>
             <h1 className="text-2xl font-bold tracking-tight text-foreground">
-              {unit.name}
+              {copy.displayName}
             </h1>
             <p className="text-sm text-muted-foreground">
               <code className="rounded bg-muted px-1.5 py-0.5 font-semibold">
@@ -83,7 +85,7 @@ export function UnitDetailsView({
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-lg">{unit.name}</CardTitle>
+          <CardTitle className="text-lg">{copy.displayName}</CardTitle>
           <CardDescription>
             {copy.types[unit.type] ?? unit.type}
           </CardDescription>
@@ -95,6 +97,15 @@ export function UnitDetailsView({
                 {copy.name}
               </dt>
               <dd className="mt-1 text-sm text-foreground">{unit.name}</dd>
+            </div>
+
+            <div>
+              <dt className="text-sm font-medium text-muted-foreground">
+                {copy.nameAr}
+              </dt>
+              <dd className="mt-1 text-sm text-foreground">
+                {unit.nameAr ?? "—"}
+              </dd>
             </div>
 
             <div>

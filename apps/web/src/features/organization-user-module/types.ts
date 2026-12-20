@@ -12,6 +12,14 @@ export type {
   UpdateOrganizationUserInput,
 }
 
+/** One role the member-roles dialog can offer. */
+export type MemberRoleOption = {
+  id: string
+  name: string
+  description: string | null
+  isSystem: boolean
+}
+
 /** Derived from `isActive`. */
 export type MemberStatus = "active" | "inactive"
 

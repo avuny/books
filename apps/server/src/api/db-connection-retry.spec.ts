@@ -5,6 +5,8 @@ import {
   DB_FETCH_TIMEOUT_MS_DEFAULT,
   fetchTimeoutMs,
   isConnectionLevelFailure,
+  LOCAL_NEON_PROXY_PORT_DEFAULT,
+  localNeonProxyPort,
   retryOnceOnConnectionFailure,
   withBoundedFetch,
 } from "@avuny/db"
@@ -152,5 +154,25 @@ describe("the one connection-level retry", () => {
     ).toBe(false)
     expect(isConnectionLevelFailure(new Error("plain"))).toBe(false)
     expect(isConnectionLevelFailure(undefined)).toBe(false)
+  })
+})
+
+describe("the local Neon proxy port (#1437)", () => {
+  it("defaults to 4444, so the existing single-database setup is unchanged", () => {
+    expect(LOCAL_NEON_PROXY_PORT_DEFAULT).toBe(4444)
+    expect(localNeonProxyPort()).toBe(4444)
+    expect(localNeonProxyPort(undefined)).toBe(4444)
+    expect(localNeonProxyPort("")).toBe(4444)
+  })
+
+  it("honours LOCAL_NEON_PROXY_PORT, so a second local database is reachable", () => {
+    expect(localNeonProxyPort("4445")).toBe(4445)
+  })
+
+  it("falls through to the default on an invalid value instead of breaking the client", () => {
+    expect(localNeonProxyPort("not-a-port")).toBe(4444)
+    expect(localNeonProxyPort("70000")).toBe(4444)
+    expect(localNeonProxyPort("0")).toBe(4444)
+    expect(localNeonProxyPort("4445.5")).toBe(4444)
   })
 })

@@ -22,6 +22,8 @@
     "ITEM_SKU_EXISTS": "An item with this SKU already exists.",
     "ITEM_TAX_CLASS_INVALID": "Choose a tax class from this organization",
     "ITEM_UNIT_COLLECTION_INVALID": "The selected unit collection does not exist.",
+
+    "ITEM_UNIT_COLLECTION_SINGLE_ITEM": "That unit collection belongs to a single-unit item. Pick the item's unit instead.",
     "ITEM_UNIT_INVALID": "Choose an active base unit.",
     "ITEM_UNIT_MIGRATION_BLOCKED": "This item cannot be migrated yet. The blockers are listed on the preview.",
     "ITEM_UNIT_MIGRATION_FACTOR_LOCKED": "That unit already has a conversion factor in the target collection. Remove it from the request and preview again.",
@@ -348,7 +350,8 @@
       "costPrice": "Cost price",
       "sellingPrice": "Selling price",
       "empty": "No prices set"
-    }
+    },
+    "taxClass": "Tax class"
   },
   "pagination": {
     "nav": "Items pagination",

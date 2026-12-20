@@ -2,6 +2,49 @@
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-20
+
+### Added
+
+- App types in the platform console (#1829): the app-types list and editor, and the type select on the business application, so an administrator classifies an application as ERP, GYM or Dental from the console rather than by seed. The type constrains which applications an organisation may hold and grants nothing by itself.
+- Organisation and app mode at the head of the sidebar (#1804): the shell names the organisation the member is working in and the mode it is showing, above the mode's own sections.
+- POS shell and cart (#624): a specialised POS layout frame for `pos-layout` modes (#1895); a non-empty cart is preserved and never left silently (#1891); a parked cart whose warehouse no longer exists is dropped instead of waiting for a sale that can never complete (#1912, #1915); and a POS assignment the catalog does not support is refused rather than served (#1890).
+- A standalone vendor bill screen (#1652, #1876), after the 2-of-10 billed-return case was reproduced first (#1873).
+- Printable sales invoice (#1617, #1913): the invoice document is printable from the sales invoice screen.
+- Unit conversions in the data-exchange export profile (#571, #1884): an export profile carries unit conversions, so an import into another organisation keeps the units it was given.
+- Arabic unit names (#1223): units carry an optional Arabic name (`name_ar`, following the tax-code shape); the 29 seeded system units are backfilled with Arabic names by migration and kept current by the seed sync, custom units can set or clear theirs in the create/edit form, and the units list, details and unit pickers show the Arabic name to Arabic readers, falling back to the stored name where none is set. Search matches either name.
+- Item tax class (#1654): an item and an item category carry a tax class (#1817), the item detail page shows it (#1839, #1847), and the edit form sends it, so a saved change is not silently dropped (#1838, #1848).
+- Item units on create (#1475, #1821): the create form offers a single unit or a unit collection, and the collection picker stops offering what the service refuses (#1843, #1852).
+- An application entry point on a job opening (#1434, #1896): a candidate can be started from the opening itself rather than only from the applications list.
+- Mobile readiness independent from web (#623 slice 7, #1865), and one primary surface with at most five primaries plus More (#623 slice 6, #1856), so a scaffold tab is no longer advertised as a destination.
+- A guarded CLI entry point for the General Business backfill (#1867, #1911) that names its target database before anything runs (#1926, #1928), and `serve-local` refuses a remote `DATABASE_URL` host without a second explicit opt-in (#1438, #1908; #1914, #1916).
+
+### Fixed
+
+- Route generator keeps every router a module exports (#1921): `generate-routes.ts` registered one `*Routes` export per module, so regenerating dropped inventory-costing's report router mount and its four OpenAPI paths while the document-versus-routes check stayed green. It now registers every router instance in declaration order, the workspace `/organizations` mount explanation lives in `routes.config.json` and is emitted above the mount so regeneration cannot eat it, and guard tests assert every exported router is mounted and pin the collection rule on a two-router fixture.
+- Dashboard entitlement integration suite (#1799): `apps/server/src/api/modules/dashboard/m.ts` is renamed to `m.int.test.ts`, so the integration project collects it instead of neither project matching it, and it is listed in the integration shard plan. Test-only; no product behaviour change.
+- E2e org-defaults reset is now asserted, not trusted (#1859): the test-only defaults script gained a read mode through the creation-path accessor, and the override spec reads the row back after reset and asserts it carries the suite default, so a wrong suite default or a silently no-op reset fails instead of drifting the harness.
+- Role edit refusals (#1402): editing a system role now answers that system roles are read-only before any permission statement is judged, instead of a 422 about a statement; and a role save validates only the statements being added or changed, so stored mode grants sent back unchanged on an organization with no application assigned no longer trap the save or have to be dropped, while a newly added or changed statement still faces the full catalog check.
+- Tax: the screens now say why tax cannot resolve (#1816, #1834), and a regional rule with no jurisdiction fails with a named code instead of a generic refusal (#1904, #1905).
+- Sales orders: a line re-derives its price when the unit changes, so a line no longer keeps a price computed for the old unit (#1612, #1889).
+- Inventory costing: the scheduled run states its outcome in three states rather than reporting a run that logged failures as plain success (#1640, #1882), and I7 no longer applies to organisations that keep no ledger (#1900, #1902).
+- POS: a refused sale step names the permission that refused it, in the sale and in the screen (#1855, #1857; #1888, #1899).
+- My HR write actions are gated on `request_change:hr-self`, so a member who may request a change on their own row can submit, cancel and clock out without holding the module-wide write permission (#1431, #1861).
+- A member's roles change from the Members row, without opening the member record (#1345, #1860).
+- Mobile: the app sends `Accept-Language`, so the More screen's module rows localise instead of staying English in an Arabic interface (#1286, #1903).
+- Web: a route opened with no app mode says so instead of keeping the last mode and rendering under the wrong one (#1866, #1868).
+- Entitlements: the default-plan backfill set excludes organisations with no live subscription (#1869, #1875), and a new organisation logs a named warning when the configured default application does not resolve at creation (#1854, #1862).
+- Platform console: the API client is generated before dev and build, so the console runs from a fresh checkout instead of failing on a missing generated client (#1436, #1877).
+
+### Tooling and CI
+
+- Deploy: the run records Worker startup time and 10021 refusals (#1872, #1874), compares the expected and active Worker versions as a rollout result (#1907, #1927), and compares the migration ledger by membership rather than by count (#1778, #1883).
+- E2e: the job records ten-shard cap headroom, so the shard count can be raised on evidence (#1084, #1906).
+- Lint: per-package warning budgets, so a package cannot get worse without failing (#1841, #1842).
+- Tests: capture jobs generate every started app's API client (#1812, #1831); an Arabic-interface English-browser locale probe (#1756, #1766); the live-invitation fixture is relative to the test clock instead of a fixed date (#1880).
+- Local development: the local Neon proxy port is configurable (#1437, #1885).
+- Ops: a costing run can report ok and still log failed, documented on the run's outcome page (#1901); and a read-only count of DRAFT sales orders no quick sale references (#1858, #1878).
+
 ## [0.10.0] - 2026-12-19
 
 ### Added

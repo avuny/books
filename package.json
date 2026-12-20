@@ -1,10 +1,11 @@
 {
   "name": "avuny-books",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "private": true,
   "scripts": {
     "build": "turbo build",
     "dev": "turbo dev --concurrency=20",
+    "dev:platform": "turbo dev --filter=@avuny/platform-server --filter=@avuny/platform-web --concurrency=20",
     "lint": "turbo lint",
     "format": "turbo format",
     "typecheck": "turbo typecheck",

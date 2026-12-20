@@ -17,6 +17,7 @@ import { Route as AuthedDashboardRouteImport } from './routes/_authed/dashboard'
 import { Route as AuthedSettingsRouteImport } from './routes/_authed/settings'
 import { Route as AuthedAdminsIndexRouteImport } from './routes/_authed/admins/index'
 import { Route as AuthedAdminsAdminIdRouteImport } from './routes/_authed/admins/$adminId'
+import { Route as AuthedAppTypesIndexRouteImport } from './routes/_authed/app-types/index'
 import { Route as AuthedAuditIndexRouteImport } from './routes/_authed/audit/index'
 import { Route as AuthedBusinessApplicationsIndexRouteImport } from './routes/_authed/business-applications/index'
 import { Route as AuthedBusinessApplicationsApplicationIdRouteImport } from './routes/_authed/business-applications/$applicationId'
@@ -79,6 +80,11 @@ const AuthedAdminsIndexRoute = AuthedAdminsIndexRouteImport.update({
 const AuthedAdminsAdminIdRoute = AuthedAdminsAdminIdRouteImport.update({
   id: '/admins/$adminId',
   path: '/admins/$adminId',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedAppTypesIndexRoute = AuthedAppTypesIndexRouteImport.update({
+  id: '/app-types/',
+  path: '/app-types/',
   getParentRoute: () => AuthedRoute,
 } as any)
 const AuthedAuditIndexRoute = AuthedAuditIndexRouteImport.update({
@@ -225,6 +231,7 @@ export interface FileRoutesByFullPath {
   '/site/versions': typeof AuthedSiteVersionsRoute
   '/users/$userId': typeof AuthedUsersUserIdRoute
   '/admins/': typeof AuthedAdminsIndexRoute
+  '/app-types/': typeof AuthedAppTypesIndexRoute
   '/audit/': typeof AuthedAuditIndexRoute
   '/business-applications/': typeof AuthedBusinessApplicationsIndexRoute
   '/gateways/': typeof AuthedGatewaysIndexRoute
@@ -258,6 +265,7 @@ export interface FileRoutesByTo {
   '/site/versions': typeof AuthedSiteVersionsRoute
   '/users/$userId': typeof AuthedUsersUserIdRoute
   '/admins': typeof AuthedAdminsIndexRoute
+  '/app-types': typeof AuthedAppTypesIndexRoute
   '/audit': typeof AuthedAuditIndexRoute
   '/business-applications': typeof AuthedBusinessApplicationsIndexRoute
   '/gateways': typeof AuthedGatewaysIndexRoute
@@ -293,6 +301,7 @@ export interface FileRoutesById {
   '/_authed/site/versions': typeof AuthedSiteVersionsRoute
   '/_authed/users/$userId': typeof AuthedUsersUserIdRoute
   '/_authed/admins/': typeof AuthedAdminsIndexRoute
+  '/_authed/app-types/': typeof AuthedAppTypesIndexRoute
   '/_authed/audit/': typeof AuthedAuditIndexRoute
   '/_authed/business-applications/': typeof AuthedBusinessApplicationsIndexRoute
   '/_authed/gateways/': typeof AuthedGatewaysIndexRoute
@@ -328,6 +337,7 @@ export interface FileRouteTypes {
     | '/site/versions'
     | '/users/$userId'
     | '/admins/'
+    | '/app-types/'
     | '/audit/'
     | '/business-applications/'
     | '/gateways/'
@@ -361,6 +371,7 @@ export interface FileRouteTypes {
     | '/site/versions'
     | '/users/$userId'
     | '/admins'
+    | '/app-types'
     | '/audit'
     | '/business-applications'
     | '/gateways'
@@ -395,6 +406,7 @@ export interface FileRouteTypes {
     | '/_authed/site/versions'
     | '/_authed/users/$userId'
     | '/_authed/admins/'
+    | '/_authed/app-types/'
     | '/_authed/audit/'
     | '/_authed/business-applications/'
     | '/_authed/gateways/'
@@ -474,6 +486,13 @@ declare module '@tanstack/react-router' {
       path: '/admins/$adminId'
       fullPath: '/admins/$adminId'
       preLoaderRoute: typeof AuthedAdminsAdminIdRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/app-types/': {
+      id: '/_authed/app-types/'
+      path: '/app-types'
+      fullPath: '/app-types/'
+      preLoaderRoute: typeof AuthedAppTypesIndexRouteImport
       parentRoute: typeof AuthedRoute
     }
     '/_authed/audit/': {
@@ -662,6 +681,7 @@ interface AuthedRouteChildren {
   AuthedSiteVersionsRoute: typeof AuthedSiteVersionsRoute
   AuthedUsersUserIdRoute: typeof AuthedUsersUserIdRoute
   AuthedAdminsIndexRoute: typeof AuthedAdminsIndexRoute
+  AuthedAppTypesIndexRoute: typeof AuthedAppTypesIndexRoute
   AuthedAuditIndexRoute: typeof AuthedAuditIndexRoute
   AuthedBusinessApplicationsIndexRoute: typeof AuthedBusinessApplicationsIndexRoute
   AuthedGatewaysIndexRoute: typeof AuthedGatewaysIndexRoute
@@ -694,6 +714,7 @@ const AuthedRouteChildren: AuthedRouteChildren = {
   AuthedSiteVersionsRoute: AuthedSiteVersionsRoute,
   AuthedUsersUserIdRoute: AuthedUsersUserIdRoute,
   AuthedAdminsIndexRoute: AuthedAdminsIndexRoute,
+  AuthedAppTypesIndexRoute: AuthedAppTypesIndexRoute,
   AuthedAuditIndexRoute: AuthedAuditIndexRoute,
   AuthedBusinessApplicationsIndexRoute: AuthedBusinessApplicationsIndexRoute,
   AuthedGatewaysIndexRoute: AuthedGatewaysIndexRoute,

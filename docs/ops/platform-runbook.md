@@ -61,6 +61,33 @@ Rule for later migrations: a new platform or catalog table must be added to the 
   If an active admin exists but nobody can sign in, this needs a code change (a reset path). Open an issue; do not edit TOTP columns by hand.
 - Invite links expire after 24 hours. If a link expired before use and no admin row exists, run the bootstrap command again.
 
+## General Business backfill (#1867, BA-OPEN-4)
+Assigns the published General Business application as primary to every live organisation that has no assignment at all. Idempotent, reversible, and it never overwrites an existing assignment. **No production run without the owner's explicit go for that named run** — the dry run and the apply are separate owner-approved steps, and the dry-run output is posted on #734 as the evidence before any apply. Nothing runs this automatically: no route, cron, seed or deploy call.
+
+Run it from a checkout with `DATABASE_URL` set for the target database (the platform role above is enough; it is the only variable the command needs). It never prints the connection string or host. Before anything runs, every invocation first prints one identity line naming the target database — `database: <name>`, the database name only, no host, user, password or port — so check that line is the database you meant before reading the report; if no name can be read from `DATABASE_URL` the line says so explicitly, which is itself the warning to stop and fix the variable. Under `--json` the line goes to stderr so stdout stays the single JSON document.
+
+```sh
+# 1. Dry run (the default): computes the report, writes nothing.
+pnpm --filter @avuny/platform-server backfill:general-business -- --json
+
+# 2. Apply, only after the owner has seen that report and said go.
+#    <n> must equal the eligible count from the dry run; the command
+#    recomputes it and refuses (exit 2, both numbers printed) if it differs,
+#    so a set different from the one reviewed can never be written.
+pnpm --filter @avuny/platform-server backfill:general-business -- \
+  --apply --confirm-eligible <n> --admin-email <active platform admin>
+
+# 3. Rollback dry run: reports what would be removed, removes nothing.
+pnpm --filter @avuny/platform-server backfill:general-business -- --rollback --json
+
+# 4. Rollback: removes only backfill rows still exactly as written;
+#    a row an admin re-pinned since is kept and counted.
+pnpm --filter @avuny/platform-server backfill:general-business -- \
+  --rollback --apply --confirm-removable <n> --admin-email <active platform admin>
+```
+
+`--organization <uuid>` (repeatable) limits any of the four to those organisations, for a pilot run. `--admin-email` must resolve to a `platform_admins` row with status `active`; it supplies `assigned_by` and every audit row's admin. Exit codes: 0 success (including nothing to do), 2 refused by the command's own guard (missing or mismatched confirmation, missing/inactive admin, contradictory or unknown flags), 3 the service returned an error (code and message printed, nothing written by that call — for example `GENERAL_BUSINESS_NOT_PUBLISHED` when no General Business version is published yet).
+
 ## Known gaps
 - No key versioning for `PLATFORM_TOTP_ENC_KEY`. Worth building before the key ever needs rotating.
 - No network allow-list for the admin app (Q17 chose none at first). `platform-network-guard.md` sets out what each mechanism needs and what the owner has to decide; it changes nothing on its own.

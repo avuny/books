@@ -8,7 +8,9 @@ import { capturesFrom, normalizeRoute } from "../src/lib/capture-coverage.ts"
 import {
   EXTRA_CAPTURES,
   GROUP_SCREENS,
+  LOCALE_PROBE_COMBOS,
   SCREENS,
+  expectedFiles,
 } from "../e2e/captures/capture-list.ts"
 
 /**
@@ -101,5 +103,26 @@ describe("the capture list as it is written today", () => {
     expect(new Set(grouped).size, "a screen is captured by two groups").toBe(
       grouped.length
     )
+  })
+
+  it("keeps the locale probe able to prove a locale fix (#1756)", () => {
+    // The probe is the one combination whose browser locale differs from its interface
+    // language; if that ever stops being true the frame is green on unfixed code again,
+    // which is the defect #1756 exists to close. The expected set must also carry the
+    // probe's file exactly once, under a name no matrix combination can collide with.
+    expect(LOCALE_PROBE_COMBOS.length).toBeGreaterThan(0)
+    for (const combo of LOCALE_PROBE_COMBOS) {
+      expect(combo.browserLocale).toBeDefined()
+      const derived = combo.locale === "ar" ? "ar" : "en-US"
+      expect(combo.browserLocale).not.toBe(derived)
+      expect(combo.browserLocale!.startsWith(combo.locale)).toBe(false)
+    }
+    const probeFiles = expectedFiles.filter((file) =>
+      file.includes(EXTRA_CAPTURES.inventoryAdjustmentsLocaleProbe.screen)
+    )
+    expect(probeFiles).toEqual([
+      "ar-light-desktop-inventory-adjustments-locale-probe.png",
+    ])
+    expect(new Set(expectedFiles).size).toBe(expectedFiles.length)
   })
 })

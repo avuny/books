@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next"
 
 import type {
   EditMemberFormCopy,
+  MemberRolesFormCopy,
   TransferOwnershipFormCopy,
 } from "./member-form-types"
 
@@ -30,5 +31,17 @@ export function useTransferOwnershipFormCopy(): TransferOwnershipFormCopy {
     },
     submitLabel: t("transfer.submitLabel"),
     submittingLabel: t("transfer.submittingLabel"),
+  }
+}
+
+/** Builds the localized strings for the member-roles form. */
+export function useMemberRolesFormCopy(): MemberRolesFormCopy {
+  const { t } = useTranslation("organization-user")
+
+  return {
+    legend: t("roles.legend"),
+    empty: t("roles.empty"),
+    submitLabel: t("roles.submitLabel"),
+    submittingLabel: t("roles.submittingLabel"),
   }
 }

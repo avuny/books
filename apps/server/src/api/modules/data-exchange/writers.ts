@@ -2,6 +2,7 @@ import { accountingService } from "../accounting/index.js"
 import { itemCategoryService } from "../item-category/index.js"
 import { paymentTermService } from "../payment-term/index.js"
 import { unitService } from "../unit/index.js"
+import { unitConversionService } from "../unit-conversion/index.js"
 import { warehouseService } from "../warehouse/index.js"
 import { getDescriptor } from "./descriptors/index.js"
 import { createFindExistingId, createMatchIds } from "./existing-keys.js"
@@ -80,6 +81,13 @@ export function createEntityWriters(): Record<string, EntityWriter> {
   return {
     ...createDocumentWriters(db),
     unit: make("unit", (a, o, i) => unitService.createUnit(a, o, i), (a, o, id, i) => unitService.updateUnit(a, o, id, i)),
+    // The two units arrive as symbols or names and are resolved to ids before this runs; the service
+    // keeps the same-type, duplicate and factor rules, so an import cannot create a rule it would refuse.
+    unit_conversion: make(
+      "unit_conversion",
+      (a, o, i) => unitConversionService.create(a, o, prepared("unit_conversion", i)),
+      (a, o, id, i) => unitConversionService.update(a, o, id, i)
+    ),
     item_category: make("item_category", (a, o, i) => itemCategoryService.create(a, o, i), (a, o, id, i) => itemCategoryService.update(a, o, id, i)),
     payment_term: make("payment_term", (a, o, i) => paymentTermService.create(a, o, withSchemaDefaults("payment_term", i)), (a, o, id, i) => paymentTermService.update(a, o, id, i)),
     accounting: make("accounting", (a, o, i) => accountingService.createAccount(a, o, i), (a, o, id, i) => accountingService.updateAccount(a, o, id, i)),

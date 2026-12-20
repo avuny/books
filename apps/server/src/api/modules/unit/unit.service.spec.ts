@@ -8,6 +8,7 @@ const unit = (o: Partial<Unit> = {}): Unit => ({
   id: "u-1",
   orgId: "org-1",
   name: "Box",
+  nameAr: "صندوق",
   symbol: "bx",
   type: "count",
   isActive: true,
@@ -71,6 +72,7 @@ describe("unitService", () => {
     expect(t.repository.insertUnit).toHaveBeenCalledWith({
       orgId: "org-1",
       name: "Box",
+      nameAr: null,
       symbol: "bx",
       type: "count",
     })
