@@ -1,10 +1,36 @@
 import { and, eq, isNull, or } from "drizzle-orm"
-import { accounts, itemCategories, items, parties, partyRoles, paymentTerms, units, warehouses, type DB } from "@avuny/db"
+import { alias } from "drizzle-orm/pg-core"
+import { accounts, itemCategories, items, parties, partyRoles, paymentTerms, unitConversions, units, warehouses, type DB } from "@avuny/db"
 
 import { AMBIGUOUS_MATCH } from "./match-keys.js"
 import { UPDATABLE } from "./update-fields.js"
 
 const low = (v: unknown) => (typeof v === "string" ? v.trim().toLowerCase() : v == null ? "" : String(v).toLowerCase())
+
+/**
+ * Unit conversions keyed two ways: by the pair of unit ids the reference step resolves to, and by the
+ * pair of unit symbols a person sees in the file. Both formats are the same rule (#571).
+ */
+async function conversionRows(db: DB, orgId: string) {
+  const fromUnit = alias(units, "from_unit")
+  const toUnit = alias(units, "to_unit")
+  return db
+    .select({
+      id: unitConversions.id,
+      fromUnitId: unitConversions.fromUnitId,
+      toUnitId: unitConversions.toUnitId,
+      fromSymbol: fromUnit.symbol,
+      toSymbol: toUnit.symbol,
+      factor: unitConversions.factor,
+      isActive: unitConversions.isActive,
+    })
+    .from(unitConversions)
+    .innerJoin(fromUnit, and(eq(fromUnit.orgId, unitConversions.orgId), eq(fromUnit.id, unitConversions.fromUnitId)))
+    .innerJoin(toUnit, and(eq(toUnit.orgId, unitConversions.orgId), eq(toUnit.id, unitConversions.toUnitId)))
+    .where(eq(unitConversions.orgId, orgId))
+}
+
+
 
 /**
  * Read-only lookup of the natural keys that exist in an organization, in the same format as
@@ -37,6 +63,10 @@ export function createExistingKeys(db: DB) {
       case "item_category": {
         const rows = await db.select().from(itemCategories).where(and(eq(itemCategories.orgId, orgId)))
         return new Set(rows.map((r) => `${low(r.parentId)}|${low(r.name)}`))
+      }
+      case "unit_conversion": {
+        const rows = await conversionRows(db, orgId)
+        return new Set(rows.flatMap((r) => [`${low(r.fromUnitId)}|${low(r.toUnitId)}`, `${low(r.fromSymbol)}|${low(r.toSymbol)}`]))
       }
       default:
         return new Set()
@@ -103,6 +133,15 @@ export function createExistingUpdatableValues(db: DB) {
         }
         return map
       }
+      case "unit_conversion": {
+        const rows = await conversionRows(db, orgId)
+        for (const r of rows) {
+          const v = pick(r as unknown as Record<string, unknown>)
+          map.set(`${low(r.fromUnitId)}|${low(r.toUnitId)}`, v)
+          map.set(`${low(r.fromSymbol)}|${low(r.toSymbol)}`, v)
+        }
+        return map
+      }
       case "customer":
       case "vendor": {
         const role = entity === "customer" ? "CUSTOMER" : "VENDOR"
@@ -147,6 +186,12 @@ export function createFindExistingId(db: DB) {
       case "item_category": {
         const rows = await db.select().from(itemCategories).where(eq(itemCategories.orgId, orgId))
         return rows.find((r) => `${low(r.parentId)}|${low(r.name)}` === key)?.id ?? null
+      }
+      case "unit_conversion": {
+        const rows = await conversionRows(db, orgId)
+        return (
+          rows.find((r) => `${low(r.fromUnitId)}|${low(r.toUnitId)}` === key || `${low(r.fromSymbol)}|${low(r.toSymbol)}` === key)?.id ?? null
+        )
       }
       default:
         return null
