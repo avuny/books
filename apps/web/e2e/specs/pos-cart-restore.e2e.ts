@@ -26,6 +26,24 @@ const t = copy("pos-sale")
  * so the hold is on the request the screen actually makes.
  */
 
+/**
+ * What this browser has parked in the device copy, keyed by member and organization.
+ *
+ * Read back before every reload, because "the cart is empty after the reload" has two very different
+ * causes: the screen never wrote it, or the screen wrote it and then refused to restore it. The first
+ * ready-tier run of this spec failed with an empty cart and could not tell them apart from the outside.
+ */
+async function savedCarts(page: Page): Promise<string> {
+  return page.evaluate(() => {
+    const rows: string[] = []
+    for (let i = 0; i < localStorage.length; i += 1) {
+      const key = localStorage.key(i)
+      if (key && key.startsWith("avuny:pos-cart:")) rows.push(`${key}=${localStorage.getItem(key) ?? ""}`)
+    }
+    return rows.join("\n")
+  })
+}
+
 async function pickSeedWarehouse(page: Page, seed: { warehouseId: string; locationId: string }) {
   const warehouseOption = page.locator(`option[value="${seed.warehouseId}"]`)
   if (await warehouseOption.waitFor({ state: "attached", timeout: 30_000 }).then(() => true, () => false)) {
@@ -57,6 +75,10 @@ test.describe("quick sale cart survives a reload (#624)", () => {
     await expect(cart).toContainText(seed.itemName)
     await expect(cart.getByRole("textbox", { name: t("ui.qtyColumn") })).toHaveValue("1")
 
+    // The write has to land before the reload means anything: an empty cart after a reload is either a
+    // lost write or a refused restore, and this names which.
+    await expect.poll(() => savedCarts(page), { timeout: 15_000 }).toContain(seed.itemName)
+
     // The reload is the test. Everything above could pass with nothing written to the device.
     await page.reload()
 
@@ -86,6 +108,8 @@ test.describe("quick sale cart survives a reload (#624)", () => {
     await page.getByTestId("pos-omni-option").first().click()
     const cart = page.getByTestId("pos-cart")
     await expect(cart).toContainText(seed.itemName)
+
+    await expect.poll(() => savedCarts(page), { timeout: 15_000 }).toContain(seed.itemName)
 
     // Hold the location list for two seconds, then let it through. The reload therefore finishes
     // with the list in flight: the screen must wait rather than decide, and must still restore once

@@ -6,7 +6,9 @@ import {
   clearCart,
   readCart,
   readStoredLine,
+  restoreCheckReadiness,
   restoreOutcome,
+  restoreTargetWarehouse,
   restoredCartFitsContext,
   writeCart,
   type CartStorage,
@@ -201,5 +203,29 @@ describe("restore decision (#624 criterion 4)", () => {
 
   it("drops only when the list loaded and is genuinely empty", () => {
     expect(restoreOutcome(stored(), [], "ready")).toEqual({ action: "drop", dropped: 0 })
+  })
+})
+
+describe("which warehouse the restore is checked against (#624 criterion 4)", () => {
+  // The bug this covers, caught by the first ready-tier e2e run: the cart was saved in one warehouse
+  // and the screen, freshly loaded, lists the organization's first warehouse. The check compared the
+  // saved bin against another warehouse's bins and dropped a good cart on every reload.
+  it("names the warehouse the cart was parked in", () => {
+    expect(restoreTargetWarehouse({ warehouseId: "wh-2" })).toBe("wh-2")
+  })
+
+  it("names none when the payload carried none, so the screen keeps its own selection", () => {
+    expect(restoreTargetWarehouse({ warehouseId: "" })).toBeNull()
+    expect(restoreTargetWarehouse(null)).toBeNull()
+  })
+
+  it("decides only once the screen points at the cart's own warehouse", () => {
+    expect(restoreCheckReadiness({ warehouseId: "wh-2" }, "wh-2")).toBe("decide")
+    expect(restoreCheckReadiness({ warehouseId: "wh-2" }, "wh-1")).toBe("wait")
+  })
+
+  it("decides straight away when the payload named no warehouse", () => {
+    expect(restoreCheckReadiness({ warehouseId: "" }, "wh-1")).toBe("decide")
+    expect(restoreCheckReadiness(null, "")).toBe("decide")
   })
 })

@@ -34,7 +34,9 @@ import { ChargeFailure } from "./charge-failure"
 import {
   clearCart as clearSavedCart,
   readCart,
+  restoreCheckReadiness,
   restoreOutcome,
+  restoreTargetWarehouse,
   type StoredCart,
   writeCart,
   type CartStorage,
@@ -167,11 +169,21 @@ export function NewSale({ orgId, onOpenHistory }: Props) {
       setRestoreResolved(true)
       return
     }
+    // The saved cart was parked in one stock location, and the location list on screen belongs to the
+    // warehouse currently selected - on a fresh load the organization's first one, which need not be the
+    // warehouse the cart came from. Select the saved warehouse first, so the list the check reads is the
+    // list the cart would actually be charged from. Without this the check compares a good cart against
+    // another warehouse's bins and drops it (#624 criterion 4).
+    const target = restoreTargetWarehouse(savedRef.current)
+    if (target) setWarehouseId(target)
     setCheckRestored(true)
   }, [memberId, storage, orgId, digits])
 
   useEffect(() => {
     if (!checkRestored) return
+    // Still pointing at the wrong warehouse: the selection above has not taken effect yet, so the list
+    // in hand is another warehouse's answer. That is not a "no" about this cart, it is "not yet".
+    if (restoreCheckReadiness(savedRef.current, activeWarehouse) === "wait") return
     // One decision, made when the location list is trustworthy. Nothing here is derivable from
     // render state: the read happens before the list exists, and the answer decides whether the
     // saved cart survives at all. A pending or failed list is not an answer - it waits, touching
@@ -194,22 +206,22 @@ export function NewSale({ orgId, onOpenHistory }: Props) {
       return
     }
     setCart(outcome.cart)
-    setWarehouseId(outcome.warehouseId)
+    if (outcome.warehouseId) setWarehouseId(outcome.warehouseId)
     setLocationId(outcome.locationId)
     setRestoreNotice(
       outcome.dropped > 0
         ? t("ui.cartRestoredPartial", { count: outcome.dropped })
         : t("ui.cartRestored")
     )
-  }, [checkRestored, locations, readiness, storage, memberId, orgId, t])
+  }, [checkRestored, activeWarehouse, locations, readiness, storage, memberId, orgId, t])
 
   // Keep the device copy in step with the cart, but never before the restore has resolved: an
   // early write carries the initial empty cart, and writeCart clears the key for an empty cart,
   // which would delete the parked cart this screen is about to restore.
   useEffect(() => {
     if (!storage || !memberId || !restoreResolved) return
-    writeCart(storage, memberId, orgId, cart, warehouseId, effectiveLocation)
-  }, [storage, memberId, orgId, cart, warehouseId, effectiveLocation, restoreResolved])
+    writeCart(storage, memberId, orgId, cart, activeWarehouse, effectiveLocation)
+  }, [storage, memberId, orgId, cart, activeWarehouse, effectiveLocation, restoreResolved])
 
   /**
    * Criterion 3: a non-empty cart is never left silently. The shell asks this guard before a

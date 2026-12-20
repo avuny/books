@@ -214,6 +214,28 @@ export type RestoreOutcome =
     }
   | { action: "drop"; dropped: number }
 
+/** The warehouse a saved cart has to be checked against, or null when the payload named none. */
+export function restoreTargetWarehouse(stored: Pick<StoredCart, "warehouseId"> | null): string | null {
+  if (!stored || !stored.warehouseId) return null
+  return stored.warehouseId
+}
+
+/**
+ * Whether the fit check can decide yet.
+ *
+ * The location list on screen belongs to whichever warehouse is selected, and on a fresh load that is
+ * the organization's first one, not necessarily the warehouse the cart was parked in. Until the screen
+ * is pointing at the cart's own warehouse, the list in hand is another warehouse's answer - a "not yet",
+ * not a verdict on this cart. Collapsing those two is how a good cart gets dropped on reload.
+ */
+export function restoreCheckReadiness(
+  stored: Pick<StoredCart, "warehouseId"> | null,
+  activeWarehouse: string
+): "decide" | "wait" {
+  const target = restoreTargetWarehouse(stored)
+  return target === null || target === activeWarehouse ? "decide" : "wait"
+}
+
 export function restoreOutcome(
   stored: StoredCart | null,
   availableLocationIds: readonly string[],
