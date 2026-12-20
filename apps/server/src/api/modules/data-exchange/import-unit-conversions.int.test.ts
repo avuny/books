@@ -11,6 +11,7 @@ import type {
   ImportPreviewResponse,
 } from "@avuny/contracts"
 import { createTestApp, createUserWithOrganization, expectOk, type TestApp } from "../../test-support/index.js"
+import { normalizeDecimal } from "../unit-conversion/unit-conversion.rules.js"
 
 // #571 (U5): a conversion rule leaves one organisation as CSV and enters another, by unit symbol.
 // The pair is the natural key, so a rule that the target organisation does not have is a CREATE, and
@@ -62,7 +63,8 @@ describe("unit conversions travel by symbol (integration)", () => {
     expect(headers).toContain("toUnit")
     const lbRow = rows.find((r) => r[headers.indexOf("fromUnit")] === "lb")!
     expect(lbRow[headers.indexOf("toUnit")]).toBe("kg")
-    expect(lbRow[headers.indexOf("factor")]).toBe("0.45359237")
+    // numeric(24,12) pads the stored factor to twelve decimals; compare the value, not the padding.
+    expect(normalizeDecimal(lbRow[headers.indexOf("factor")]!)).toBe("0.45359237")
 
     const base = `/dataExchange/organizations/${b.org.id}/data-exchange/imports`
     const job = expectOk(
@@ -120,6 +122,7 @@ describe("unit conversions travel by symbol (integration)", () => {
       ),
       200
     )
-    expect(lookup).toMatchObject({ factor: "0.45359237", inverse: false })
+    expect(normalizeDecimal(String(lookup.factor))).toBe("0.45359237")
+    expect(lookup.inverse).toBe(false)
   })
 })
