@@ -76,7 +76,12 @@ const CREDENTIAL_LIKE_KEY = /(secret|token|passw|credential|private|apikey|api_k
 export const isCredentialLikeKey = (key: string): boolean => CREDENTIAL_LIKE_KEY.test(key)
 
 const MASK = "***"
-/** Replaces the value of every credential-like key at any depth. Used on read and in audit snapshots. */
+/**
+ * Replaces the value of every credential-like key at any depth, and any credential-shaped
+ * string value whatever key it sits under (#1487: a row written before the write rule
+ * existed must not come back with a secret under an innocuous key). Used on read and in
+ * audit snapshots.
+ */
 export function maskGatewayConfig(value: unknown, depth = 0): unknown {
   if (depth > GATEWAY_CONFIG_MAX_DEPTH + 2) return MASK
   if (Array.isArray(value)) return value.map((item) => maskGatewayConfig(item, depth + 1))
@@ -88,6 +93,7 @@ export function maskGatewayConfig(value: unknown, depth = 0): unknown {
       ])
     )
   }
+  if (typeof value === "string") return isCredentialLikeValue(value) ? MASK : value
   return value
 }
 
