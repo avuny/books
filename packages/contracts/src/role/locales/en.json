@@ -207,7 +207,11 @@
     "title": "Create role",
     "description": "Name the role and choose what it can do.",
     "submitLabel": "Create role",
-    "submittingLabel": "Creating…"
+    "submittingLabel": "Creating…",
+    "planUnavailable": {
+      "title": "Custom roles are not on this plan",
+      "description": "This organization's plan does not include custom roles, so there is nothing to name here. Your system roles still work as they are."
+    }
   },
   "update": {
     "title": "Edit role",
