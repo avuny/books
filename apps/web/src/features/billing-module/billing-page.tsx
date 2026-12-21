@@ -47,9 +47,20 @@ export function BillingPage({ orgId }: { orgId: string }) {
   const currencies = [
     ...new Set(plans.flatMap((p) => p.prices.map((x) => x.currency))),
   ]
-  const currency = currencyPick || currencies[0] || ""
-  const redirect = overview.providers.filter((p) => p.kind === "redirect")
-  const transfer = overview.providers.find((p) => p.kind === "manual_transfer")
+  // The billing currency is chosen from the priced currencies a provider
+  // accepts, never forced to the organisation's own currency (#1546): an
+  // organisation whose currency has no plan prices upgrades paying in
+  // another currency. Default to the first priced currency that is payable.
+  const accepts = (p: (typeof overview.providers)[number], c: string) =>
+    p.currencies.length === 0 || p.currencies.includes(c)
+  const currency =
+    currencyPick ||
+    currencies.find((c) => overview.providers.some((p) => accepts(p, c))) ||
+    currencies[0] ||
+    ""
+  const payable = overview.providers.filter((p) => accepts(p, currency))
+  const redirect = payable.filter((p) => p.kind === "redirect")
+  const transfer = payable.find((p) => p.kind === "manual_transfer")
   const paidFlag =
     typeof window !== "undefined" &&
     new URLSearchParams(window.location.search).get("paid") === "1"
@@ -160,7 +171,7 @@ export function BillingPage({ orgId }: { orgId: string }) {
             </NativeSelectOption>
           </NativeSelect>
         </label>
-        {currencies.length > 1 && (
+        {currencies.length > 0 && (
           <label className="flex flex-col gap-1 text-sm">
             {t("billing.currency")}
             <NativeSelect
@@ -177,7 +188,7 @@ export function BillingPage({ orgId }: { orgId: string }) {
         )}
       </div>
 
-      {overview.providers.length === 0 && (
+      {payable.length === 0 && (
         <p className="text-sm text-muted-foreground">
           {t("billing.noMethods")}
         </p>
@@ -202,7 +213,7 @@ export function BillingPage({ orgId }: { orgId: string }) {
                     : t("billing.noPrice")}
                 </CardDescription>
               </CardHeader>
-              {price && overview.providers.length > 0 && (
+              {price && payable.length > 0 && (
                 <CardContent className="flex flex-col gap-2">
                   {redirect.map((p) => (
                     <Button

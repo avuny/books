@@ -72,9 +72,17 @@ export type SaleOptionRow = {
 }
 /** What the units lookup needs: the item's mode, its base unit, its collection and its global rules. */
 export type ItemUnitFacts = {
-  item: { id: string; baseUnitId: string; unitCollectionId: string | null; unitMode: string }
+  item: {
+    id: string
+    baseUnitId: string
+    unitCollectionId: string | null
+    unitMode: string
+    sellingPrice: string | null
+  }
   baseUnit: Unit
   collectionUnits: { unit: Unit; factor: string }[] | null
+  /** Stored per-unit selling prices, the base row included when one exists (bug #995). */
+  unitPrices: { unitId: string; sellingPrice: string | null }[]
   globalConversions: { fromUnitId: string; toUnitId: string; factor: string; fromUnit: Unit; toUnit: Unit }[]
 }
 
@@ -277,10 +285,12 @@ export function createItemRepository({ db }: { db: DB }) {
             .innerJoin(units, eq(units.id, unitCollectionUnits.unitId))
             .where(eq(unitCollectionUnits.unitCollectionId, row.item.unitCollectionId))
         : null
-      // A collection item never consults global rules, so the read is skipped for it.
+      // A collection item never consults global rules, so the read is skipped for it. The mode
+      // decides, not unitCollectionId: a single-unit item carries a hidden one-unit collection,
+      // so gating on the collection id would skip the global read for every item there is.
       const fromUnits = alias(units, "from_unit")
       const toUnits = alias(units, "to_unit")
-      const globalConversions = row.item.unitCollectionId
+      const globalConversions = row.item.unitMode === "collection"
         ? []
         : await exec(tx)
             .select({
@@ -303,15 +313,21 @@ export function createItemRepository({ db }: { db: DB }) {
                 )
               )
             )
+      const unitPrices = await exec(tx)
+        .select({ unitId: itemUnitPrices.unitId, sellingPrice: itemUnitPrices.sellingPrice })
+        .from(itemUnitPrices)
+        .where(and(eq(itemUnitPrices.orgId, orgId), eq(itemUnitPrices.itemId, itemId)))
       return {
         item: {
           id: row.item.id,
           baseUnitId: row.item.baseUnitId,
           unitCollectionId: row.item.unitCollectionId ?? null,
           unitMode: row.item.unitMode,
+          sellingPrice: row.item.sellingPrice ?? null,
         },
         baseUnit: row.unit,
         collectionUnits,
+        unitPrices,
         globalConversions,
       }
     },

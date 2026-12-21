@@ -287,9 +287,19 @@ export async function listBuyerProviders(
       continue
     if (r.code === "manual_transfer") {
       if (bank)
-        out.push({ code: r.code, name: r.name, kind: "manual_transfer" })
+        out.push({
+          code: r.code,
+          name: r.name,
+          kind: "manual_transfer",
+          currencies: r.currencies,
+        })
     } else if (gatewayFactories[r.code]) {
-      out.push({ code: r.code, name: r.name, kind: "redirect" })
+      out.push({
+        code: r.code,
+        name: r.name,
+        kind: "redirect",
+        currencies: r.currencies,
+      })
     }
   }
   return out

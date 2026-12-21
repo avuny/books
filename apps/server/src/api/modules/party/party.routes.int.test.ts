@@ -300,6 +300,41 @@ describe("party routes (integration)", () => {
         PartyErrorCode.PARTY_CONTACT_NOT_FOUND
       )
     })
+
+    it("refuses an empty create submit naming the field in errors[] (#1955)", async () => {
+      const { owner, org } = await createUserWithOrganization(t.app)
+      const base = `/party/organizations/${org.id}/parties`
+
+      // The exact payload the customers/vendors create form sends on an
+      // empty submit. The refusal must carry field detail, not only the
+      // bare "Invalid request data" the screen showed in production QA.
+      const failure = expectFailure(
+        await owner.api.post(base, {
+          json: {
+            partyType: "PERSON",
+            salutation: null,
+            displayName: "",
+            legalName: null,
+            taxNumber: null,
+            website: null,
+            notes: null,
+            roles: ["CUSTOMER"],
+            emails: [],
+            phones: [],
+            addresses: [],
+          },
+        }),
+        422,
+        "VALIDATION_ERROR"
+      )
+      expect(failure.type).toBe("validation")
+      expect(failure.errors).toContainEqual(
+        expect.objectContaining({
+          path: ["displayName"],
+          message: "Display name is required",
+        })
+      )
+    })
   })
 
   /* ------------------------------------------------------------------ Tenant Isolation */

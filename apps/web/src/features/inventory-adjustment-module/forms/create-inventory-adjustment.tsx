@@ -260,7 +260,7 @@ export function CreateInventoryAdjustment({
       })
       onSuccess?.(normalizeInventoryAdjustment(response.data))
     } catch (e) {
-      setServerError(parseApiError(e).message || null)
+      setServerError(parseApiError(e).message || copy.saveFailed)
     }
   }
 
@@ -339,7 +339,7 @@ export function CreateInventoryAdjustment({
       setPendingConfirmValues(null)
       onSuccess?.(draft)
     } catch (e) {
-      setConfirmError(parseApiError(e).message || null)
+      setConfirmError(parseApiError(e).message || copy.saveFailed)
     }
   }
 

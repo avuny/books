@@ -12,7 +12,7 @@ export type ReceiptLineInput = { received: string; rejected: string; reason: str
 
 export type BuildReceiptResult =
   | { ok: true; data: CreatePurchaseReceiptInput }
-  | { ok: false; reason: "quantity" | "rejectionReason" | "invalid"; message: string }
+  | { ok: false; reason: "quantity" | "rejectionReason" | "invalid"; message: string; code?: string }
 
 const DECIMAL = /^\d+(\.\d+)?$/
 
@@ -57,6 +57,6 @@ export function buildReceiptPayload(
     notes: header.notes.trim() || null,
     lines,
   })
-  if (!parsed.success) return { ok: false, reason: "invalid", message: parsed.error.issues[0]?.message ?? "invalid" }
+  if (!parsed.success) return { ok: false, reason: "invalid", message: parsed.error.issues[0]?.message ?? "invalid", code: parsed.error.issues[0]?.code ?? "custom" }
   return { ok: true, data: parsed.data }
 }

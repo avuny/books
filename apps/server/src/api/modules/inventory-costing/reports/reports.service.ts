@@ -29,6 +29,14 @@ export type CostingCheckResult = {
   remaining: number | null
   failing: { orgId: string; invariants: ReconciliationInvariantId[] }[]
   failedInvariants: { id: ReconciliationInvariantId; reason: string }[]
+  /**
+   * Organizations that were in the eligible set but out of scope for an invariant, each with the reason
+   * (#1918). Always present, empty when nothing was skipped, so a run can never leave a reader guessing
+   * whether an absent organization was clean or never compared.
+   */
+  skipped: { orgId: string; invariant: ReconciliationInvariantId; reason: string }[]
+  /** Set when the skip list itself could not be read: the run then says so instead of implying none. */
+  skippedUnavailable?: string
   reason?: string
 }
 
@@ -174,14 +182,24 @@ export function createInventoryCostingReports(deps: InventoryCostingReportsDeps)
       // Grouped per invariant across organizations (#1640): a constant eight queries however many
       // organizations exist, instead of ~1 + 8 x organizations subrequests in one Worker invocation.
       // Both branches settle independently so one failure states a result instead of losing the pass.
-      const [orgs, grouped] = await Promise.allSettled([
+      const [orgs, grouped, skips] = await Promise.allSettled([
         deps.reconciliation.organizationsWithCostRecords(),
         deps.reconciliation.failingOrganizationsByInvariant(),
+        deps.reconciliation.skippedOrganizations(),
       ])
       const reasonOf = (r: PromiseRejectedResult) => (r.reason instanceof Error ? r.reason.message : String(r.reason))
       if (orgs.status === "rejected") {
         // The eligible set is unknown, so remaining cannot be stated as a number.
-        return { state: "failed", checked: 0, remaining: null, failing: [], failedInvariants: [], reason: reasonOf(orgs) }
+        return {
+          state: "failed",
+          checked: 0,
+          remaining: null,
+          failing: [],
+          failedInvariants: [],
+          skipped: [],
+          ...(skips.status === "rejected" ? { skippedUnavailable: reasonOf(skips) } : {}),
+          reason: reasonOf(orgs),
+        }
       }
       const orgIds = orgs.value
       if (grouped.status === "rejected") {
@@ -191,10 +209,14 @@ export function createInventoryCostingReports(deps: InventoryCostingReportsDeps)
           remaining: orgIds.length,
           failing: [],
           failedInvariants: [],
+          skipped: [],
+          ...(skips.status === "rejected" ? { skippedUnavailable: reasonOf(skips) } : {}),
           reason: reasonOf(grouped),
         }
       }
       const eligible = new Set(orgIds)
+      const skipped = skips.status === "fulfilled" ? skips.value.filter((s) => eligible.has(s.orgId)) : []
+      const skippedUnavailable = skips.status === "rejected" ? { skippedUnavailable: reasonOf(skips) } : {}
       const invariantsByOrg = new Map<string, ReconciliationInvariantId[]>()
       const failedInvariants: CostingCheckResult["failedInvariants"] = []
       for (const id of Object.keys(TITLES) as ReconciliationInvariantId[]) {
@@ -214,7 +236,7 @@ export function createInventoryCostingReports(deps: InventoryCostingReportsDeps)
         .filter((orgId) => invariantsByOrg.has(orgId))
         .map((orgId) => ({ orgId, invariants: invariantsByOrg.get(orgId)! }))
       if (failedInvariants.length === 0) {
-        return { state: "all-checked", checked: orgIds.length, remaining: 0, failing, failedInvariants }
+        return { state: "all-checked", checked: orgIds.length, remaining: 0, failing, failedInvariants, skipped, ...skippedUnavailable }
       }
       // A failed invariant query leaves every eligible organization not fully checked, however many
       // invariants did run: checked stays 0 and remaining states the whole eligible set, with the
@@ -222,9 +244,9 @@ export function createInventoryCostingReports(deps: InventoryCostingReportsDeps)
       // invariant failed, or none was eligible — is failed, not partial.
       const reason = failedInvariants.map((f) => `${f.id}: ${f.reason}`).join("; ")
       if (failedInvariants.length === Object.keys(TITLES).length || orgIds.length === 0) {
-        return { state: "failed", checked: 0, remaining: orgIds.length, failing, failedInvariants, reason }
+        return { state: "failed", checked: 0, remaining: orgIds.length, failing, failedInvariants, skipped, ...skippedUnavailable, reason }
       }
-      return { state: "partial", checked: 0, remaining: orgIds.length, failing, failedInvariants, reason }
+      return { state: "partial", checked: 0, remaining: orgIds.length, failing, failedInvariants, skipped, ...skippedUnavailable, reason }
     },
   }
 }

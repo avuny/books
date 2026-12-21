@@ -32,18 +32,22 @@ export function createCostingScheduled(checkAll: CheckAll = () => getInventoryCo
       log("inventory-costing.reconciliation.crashed", { state: "failed", checked: 0, remaining: null, reason })
       throw err
     }
-    const counts = { state: out.state, checked: out.checked, remaining: out.remaining }
+    // `skipped` rides on every line (#1918): an organization that was out of scope is stated with its
+    // reason, so a run never reads as "checked everything, found nothing" while quietly leaving some out.
+    const counts = { state: out.state, checked: out.checked, remaining: out.remaining, skipped: out.skipped }
+    const skippedUnavailable = out.skippedUnavailable ? { skippedUnavailable: out.skippedUnavailable } : {}
     if (out.state === "all-checked") {
       if (out.failing.length > 0) {
-        log("inventory-costing.reconciliation.failed", { ...counts, failing: out.failing })
+        log("inventory-costing.reconciliation.failed", { ...counts, ...skippedUnavailable, failing: out.failing })
       } else {
-        log("inventory-costing.reconciliation.ok", counts)
+        log("inventory-costing.reconciliation.ok", { ...counts, ...skippedUnavailable })
       }
       return true
     }
     if (out.state === "partial") {
       log("inventory-costing.reconciliation.partial", {
         ...counts,
+        ...skippedUnavailable,
         failing: out.failing,
         failedInvariants: out.failedInvariants,
         reason: out.reason,
@@ -54,6 +58,7 @@ export function createCostingScheduled(checkAll: CheckAll = () => getInventoryCo
     }
     log("inventory-costing.reconciliation.crashed", {
       ...counts,
+      ...skippedUnavailable,
       failing: out.failing,
       failedInvariants: out.failedInvariants,
       reason: out.reason,
