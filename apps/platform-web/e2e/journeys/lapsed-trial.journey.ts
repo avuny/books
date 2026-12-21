@@ -353,7 +353,10 @@ test("a lapsed trial keeps its data readable and refuses writes (@tenant @lapsed
 
   // ── Setup: an organization on a running trial, with one record in it ────────────────────────
   await signInAsAdmin(page)
-  await setDefaults(page, { plan: "pro", trialDays: 1, mode: "inventory" })
+  // sales, not inventory: the criteria are read off the customer list, and a customers page opened
+  // in inventory mode answers "Not in an app mode ... Sales is switched off" (the second run's
+  // failure, quoted by the diagnostic below). The mode has to carry the Sales module.
+  await setDefaults(page, { plan: "pro", trialDays: 1, mode: "sales" })
 
   const browser = page.context().browser()
   if (!browser) throw new Error("no browser to open a customer session in")
