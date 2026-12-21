@@ -12,6 +12,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@workspace/ui/components/dialog"
+import { useValidationMessages } from "@/features/lib/forms/use-validation-messages"
+import { validationMessage } from "@/features/lib/forms/validation-messages"
 
 import {
   bpsToPercent,
@@ -26,6 +28,7 @@ type Props = { orgId: string; bill: VendorBillDto; onClose: () => void }
 
 /** Edits a DRAFT bill to match the supplier invoice: number, dates, notes, and per line quantity, net amount and tax rate. */
 export function EditBillDialog({ orgId, bill, onClose }: Props) {
+  const validationMessages = useValidationMessages()
   const { t } = useTranslation("vendor-bill")
   const mutation = useUpdateBillMutation(orgId)
   const digits = currencyDigits(bill.currency)
@@ -60,7 +63,7 @@ export function EditBillDialog({ orgId, bill, onClose }: Props) {
       setError(
         built.message === "invalid-money" || built.message === "invalid-rate"
           ? t(`ui.edit.${built.message}`)
-          : built.message
+          : validationMessage({ code: built.code }, validationMessages)
       )
       return
     }

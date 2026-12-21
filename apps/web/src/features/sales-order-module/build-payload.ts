@@ -34,7 +34,7 @@ export type SalesOrderFormValues = {
 
 export type BuildResult =
   | { ok: true; data: CreateSalesOrderInput }
-  | { ok: false; message: "invalid-money" | "invalid-rate" | "rate-conflict" | "tax-conflict" | string }
+  | { ok: false; message: "invalid-money" | "invalid-rate" | "rate-conflict" | "tax-conflict" | string; code?: string }
 
 /** Turn form values into the API payload: drop blank lines, convert money, validate with the contract schema. */
 export function buildSalesOrderPayload(
@@ -85,7 +85,7 @@ export function buildSalesOrderPayload(
     lines: converted,
   })
   if (!parsed.success) {
-    return { ok: false, message: parsed.error.issues[0]?.message ?? "invalid" }
+    return { ok: false, message: parsed.error.issues[0]?.message ?? "invalid", code: parsed.error.issues[0]?.code ?? "custom" }
   }
   return { ok: true, data: parsed.data }
 }
