@@ -68,6 +68,8 @@ export interface WorkspaceEntitlementSource {
     version: number
     modules: Partial<Record<ProductModuleKey, { state: ModuleState }>>
     featureStates?: Record<string, FeatureState>
+    /** `full` or `restricted`; a restricted organization keeps its readable modules reachable. */
+    accessState?: string
   }>
 }
 
@@ -166,6 +168,7 @@ export function createWorkspaceService(deps: WorkspaceServiceDeps = {}) {
       ...rows,
       moduleStates,
       featureStates: snapshot.featureStates ?? {},
+      accessState: snapshot.accessState,
       platform: platform ?? "web",
       lang,
     })
