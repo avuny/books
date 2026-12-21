@@ -2,7 +2,13 @@ import { execFileSync } from "node:child_process"
 import { mkdir, readFile, writeFile } from "node:fs/promises"
 import { resolve } from "node:path"
 
-import { expect, test, type Browser, type Page } from "@playwright/test"
+import {
+  expect,
+  test,
+  type Browser,
+  type Page,
+  type Response,
+} from "@playwright/test"
 
 import { CAPTURE_ADMIN } from "../captures/credentials.ts"
 import { totpCode } from "../captures/totp.ts"
@@ -128,6 +134,79 @@ const openCustomerDetail = async (
       fullPage: true,
     })
   return { nameShown, modeLine, bodyText }
+}
+
+/**
+ * Record the member's workspace response as the screens received it (#1986).
+ *
+ * The sidebar, the switcher and the layout frame all read this one response, so what it still
+ * offers after the trial ends decides whether the shell can name an app mode at all. Captured off
+ * the page's own request rather than re-requested, so the recorded shape is the one the screens
+ * rendered from, and flattened to one line because the manifest is a list of observations.
+ */
+const captureWorkspaceShape = async (
+  page: Page,
+  act: () => Promise<unknown>
+) => {
+  let detach = () => {}
+  const seen = new Promise<string>((settle) => {
+    const onResponse = async (response: Response) => {
+      if (!/\/workspace(\?|$)/.test(response.url())) return
+      if (response.status() !== 200) return
+      try {
+        const body = (await response.json()) as {
+          data?: {
+            selectedModeId?: string
+            fallbackApplied?: boolean
+            availableModes?: {
+              modeId?: string
+              sections?: {
+                key?: string
+                destinations?: { route?: string; locked?: unknown }[]
+              }[]
+            }[]
+          }
+        }
+        const data = body.data ?? {}
+        const modes = data.availableModes ?? []
+        detach()
+        settle(
+          `selectedModeId=${data.selectedModeId ?? "none"} fallbackApplied=${String(
+            data.fallbackApplied
+          )} availableModes=${modes.length}` +
+            modes
+              .map(
+                (mode) =>
+                  ` | ${mode.modeId}: ` +
+                  (mode.sections ?? [])
+                    .map(
+                      (section) =>
+                        `[${section.key}] ` +
+                        (section.destinations ?? [])
+                          .map((d) => `${d.route}${d.locked ? "(locked)" : ""}`)
+                          .join(", ")
+                    )
+                    .join(" ")
+              )
+              .join("")
+        )
+      } catch {
+        // A body that is not JSON is not the workspace response this is looking for.
+      }
+    }
+    page.on("response", onResponse)
+    detach = () => page.off("response", onResponse)
+  })
+
+  await act()
+  const shape = await Promise.race([
+    seen,
+    new Promise<string>((settle) =>
+      setTimeout(() => settle("no /workspace response seen within 20s"), 20_000)
+    ),
+  ])
+  detach()
+  return shape
 }
 
 const signInAsAdmin = async (page: Page) => {
@@ -524,6 +603,18 @@ test("a lapsed trial keeps its data readable and refuses writes (@tenant @lapsed
     "the sweep ran and the organization is no longer on a trial",
     `subscription ${JSON.stringify(after.subscription)}`,
     { page, name: "sweep-run-record" }
+  )
+
+  // Why the shell falls out of its app modes once the organization is restricted (#1986): the
+  // sidebar, the switcher and the frame all read the member's workspace response, so record what
+  // that response still offers now. Measured, not guessed, the same way #1973 was.
+  const workspaceShape = await captureWorkspaceShape(org.tenantPage, () =>
+    org.tenantPage.goto(`${TENANT_URL}/organization/${org.orgId}/customers`)
+  )
+  await record(
+    "after the lapse: what the member's workspace response still offers",
+    workspaceShape,
+    { page: org.tenantPage, name: "criterion-2-workspace-response" }
   )
 
   // ── Criteria 2, 3, 4 and 5 on the lapsed organization, in both languages and themes ────────
