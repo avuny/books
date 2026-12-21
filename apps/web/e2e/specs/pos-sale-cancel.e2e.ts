@@ -64,6 +64,11 @@ test.describe("quick sale: cancel from the register", () => {
     await expect(cancelled.getByRole("button", { name: t("ui.history.finish") })).toHaveCount(0)
     await expect(cancelled.getByRole("button", { name: t("ui.history.reprint") })).toHaveCount(0)
 
+    // #1625 ruling: the label says the documents were reversed (the row filter above reads it from the locale),
+    // and the total is muted and struck - history, not a live figure.
+    await expect(cancelled.getByRole("cell").nth(3)).toHaveClass(/line-through/)
+    await expect(cancelled.getByRole("cell").nth(3)).toHaveClass(/text-muted-foreground/)
+
     // And the sale really is cancelled on the server, not just on the screen.
     const after = await call<{ items: { id: string; status: string }[] }>(
       request,
