@@ -345,6 +345,28 @@ const createCustomer = async (
   return dialog
 }
 
+/** Turns a module on from Settings > Modules, the way an owner does, and says so if it cannot. */
+const enableModule = async (page: Page, orgId: string, name: string) => {
+  await page.goto(`${TENANT_URL}/organization/${orgId}/settings/modules`)
+  await page.waitForLoadState("networkidle")
+  const toggle = page.getByRole("switch", { name: new RegExp(name, "i") }).first()
+  if ((await toggle.count()) === 0) {
+    const said = (await page.locator("body").innerText())
+      .replace(/\s+/g, " ")
+      .trim()
+    await page.screenshot({ path: resolve(OUT, "98-modules-page.png") })
+    throw new Error(
+      `Settings > Modules offered no "${name}" switch. url=${page.url()} text=${said.slice(0, 600)}`
+    )
+  }
+  if ((await toggle.getAttribute("aria-checked")) !== "true") {
+    await toggle.click()
+    await expect(toggle).toHaveAttribute("aria-checked", "true", {
+      timeout: STEP_TIMEOUT_MS,
+    })
+  }
+}
+
 test("a lapsed trial keeps its data readable and refuses writes (@tenant @lapsed)", async ({
   page,
 }) => {
@@ -363,6 +385,12 @@ test("a lapsed trial keeps its data readable and refuses writes (@tenant @lapsed
   const org = await createOrganizationThroughTheApp(browser, "trial")
   const before = await subscriptionOf(page, org.orgId)
   expect(before.subscription?.status).toBe("trialing")
+
+  // A new organization opens with the Sales module switched off, and the customers page is part of
+  // it: the second and third runs both landed on "Not in an app mode ... Sales is switched off"
+  // instead of a customer list. Switching it on is an owner's own setup step in the product, done
+  // here the way an owner does it, before anything the story asks about.
+  await enableModule(org.tenantPage, org.orgId, "Sales")
 
   // Criterion 5's "before": a customer created through the form while the trial is still running.
   const created = await createCustomer(
