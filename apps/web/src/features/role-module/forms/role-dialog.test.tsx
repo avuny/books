@@ -31,7 +31,22 @@ vi.mock("@workspace/ui/components/dialog", () => ({
   ),
 }))
 
-vi.mock("../lib", () => ({ useRolePlan: () => state.plan }))
+vi.mock("../lib", () => ({
+  useRolePlan: () => state.plan,
+  groupStatementsByResource: (statements: unknown[]) => [{ resource: "role", entries: statements }],
+  usePermissionLabels: () => ({
+    getResourceLabel: (r: string) => r,
+    getActionLabel: (a: string) => a,
+    getEffectLabel: (e: string) => e,
+  }),
+}))
+vi.mock("../role-api", () => ({
+  useRole: () => ({
+    role: { id: "role-1", permissions: [{ id: "s1", effect: "allow", resource: "role", action: "read", resourceId: "*" }] },
+    isLoading: false,
+    error: null,
+  }),
+}))
 vi.mock("./create-role", () => ({
   CreateRole: () => <div data-testid="matrix">matrix</div>,
 }))
@@ -77,11 +92,21 @@ describe("RoleDialog create branch and the plan's entitlement (#1956)", () => {
     expect(html).not.toContain("create.planUnavailable.title")
   })
 
-  it("leaves the update branch alone (#1959 owns that surface)", () => {
+  it("shows an existing role read-only instead of an editable matrix (#1959)", () => {
     state.plan = { known: true, allowed: false, pending: false }
     const html = renderToString(
       (<RoleDialog orgId="org-1" roleId="role-1" open onOpenChange={() => {}} />) as ReactNode
     )
+    expect(html).toContain("update.planLocked.title")
+    expect(html).not.toContain("matrix")
+  })
+
+  it("still draws the editable update form when the plan has custom roles", () => {
+    state.plan = { known: true, allowed: true, pending: false }
+    const html = renderToString(
+      (<RoleDialog orgId="org-1" roleId="role-1" open onOpenChange={() => {}} />) as ReactNode
+    )
     expect(html).toContain("matrix")
+    expect(html).not.toContain("update.planLocked.title")
   })
 })
