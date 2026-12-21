@@ -61,7 +61,7 @@ export function CustomerStatementScreen({ orgId }: { orgId: string }) {
             <option value="">—</option>
             {parties.map((party) => (
               <option key={party.id} value={party.id}>
-                {party.name}
+                {party.displayName}
               </option>
             ))}
           </select>

@@ -315,6 +315,7 @@ export const GROUP_SCREENS = {
   documents: [
     "purchase-orders",
     "sales-orders",
+    "customer-statement",
     "sales-credit-notes",
     "customer-payments",
     "boms",
