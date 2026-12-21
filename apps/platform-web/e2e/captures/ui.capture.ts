@@ -69,14 +69,24 @@ const waitForAppTypeSection = async (page: Page) => {
  * The app-types list (#1772 criteria 2, 6, 7) is anchored on the seeded rows
  * themselves: the populated Capture ERP type and the empty type's "No
  * business applications yet" row, so the capture cannot pass while the list
- * is still loading or the empty state renders as an error.
+ * is still loading or the empty state renders as an error. The populated row
+ * anchors on its key cell, not its name: the name cell renders the English
+ * name and the Arabic name in one cell ("Capture ERP · …"), so no element's
+ * text is exactly "Capture ERP" and an exact-text anchor on the name can
+ * never match (the red on #1949 at c6abd361). The key cell holds only the
+ * key, and the empty-state text is the whole of its cell.
  */
 const waitForAppTypesList = async (page: Page) => {
   await page
-    .getByText("Capture ERP", { exact: true })
+    .getByText("capture-erp", { exact: true })
     .first()
     .waitFor({ state: "visible", timeout: READY_TIMEOUT_MS })
+  // Scoped to the seeded empty row itself: the deploy-seeded gym/dental
+  // types are empty too, so an unscoped empty-state anchor would not prove
+  // the capture-empty row reads as empty.
   await page
+    .locator("table tbody tr")
+    .filter({ hasText: "capture-empty" })
     .getByText("No business applications yet", { exact: true })
     .first()
     .waitFor({ state: "visible", timeout: READY_TIMEOUT_MS })
