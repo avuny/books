@@ -60,31 +60,39 @@ export function SalesOrderDocumentView({
           <DocumentField label={t("details.customerReference")} value={order.customerReference} />
         </dl>
 
-        <table className="w-full text-xs">
+        {/* Fixed layout with declared widths, so a long item name or SKU wraps inside its own column
+            instead of pushing the quantity and the amounts into each other at phone width. The number
+            columns never wrap; the item column does, at any character. */}
+        <table className="w-full table-fixed text-xs">
+          <colgroup>
+            <col className="w-8" />
+            <col />
+            <col className="w-16" />
+            <col className="w-[5.5rem]" />
+            <col className="w-[5.5rem]" />
+          </colgroup>
           <thead className="border-b border-black/40">
             <tr>
-              {[t("ui.print.lineNo"), t("lineFields.item"), t("lineFields.ordered"), t("lineFields.unitPrice"), t("details.lineTotal")].map(
-                (label) => (
-                  <th key={label} className="py-1 text-start font-semibold">
-                    {label}
-                  </th>
-                )
-              )}
+              <th className="py-1 pe-1 text-start font-semibold">{t("ui.print.lineNo")}</th>
+              <th className="py-1 pe-1 text-start font-semibold">{t("lineFields.item")}</th>
+              <th className="py-1 pe-1 text-start font-semibold">{t("lineFields.ordered")}</th>
+              <th className="py-1 pe-1 text-start font-semibold">{t("lineFields.unitPrice")}</th>
+              <th className="py-1 text-end font-semibold">{t("details.lineTotal")}</th>
             </tr>
           </thead>
           <tbody>
             {order.lines.map((line) => (
               <tr key={line.id} className="border-b border-black/10">
-                <td className="py-1 tabular-nums">{line.lineNo}</td>
-                <td className="py-1">
+                <td className="py-1 pe-1 align-top tabular-nums">{line.lineNo}</td>
+                <td className="py-1 pe-1 align-top [overflow-wrap:anywhere]">
                   {salesOrderDocumentLineLabel(line)}
-                  {line.itemSku ? <span className="text-black/60"> · {line.itemSku}</span> : null}
+                  {line.itemSku ? <span className="block text-black/60">{line.itemSku}</span> : null}
                 </td>
-                <td className="py-1 tabular-nums">
+                <td className="py-1 pe-1 align-top whitespace-nowrap tabular-nums">
                   {formatQuantity(line.orderedQty)} {line.unitSymbol ?? ""}
                 </td>
-                <td className="py-1 whitespace-nowrap tabular-nums">{money(line.unitPrice)}</td>
-                <td className="py-1 whitespace-nowrap text-end tabular-nums">{money(line.lineTotalAmount)}</td>
+                <td className="py-1 pe-1 align-top whitespace-nowrap tabular-nums">{money(line.unitPrice)}</td>
+                <td className="py-1 align-top whitespace-nowrap text-end tabular-nums">{money(line.lineTotalAmount)}</td>
               </tr>
             ))}
           </tbody>
