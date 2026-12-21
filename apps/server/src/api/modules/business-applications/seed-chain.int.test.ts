@@ -300,7 +300,8 @@ describe("the BA seed chain never overwrites admin configuration (#625 criterion
     const seeded = await seedGeneralBusiness(db)
     const applicationId = seeded.applicationId!
 
-    const code = `preview-org-seed-chain-pin-${tag}`
+    // Org codes cap at 31 characters; keep the prefix short enough for the tag.
+    const code = `preview-org-pin-${tag}`
     const org = await createOrganization(owner, { code })
     await seedGeneralBusinessAssignment({ db, organizationCode: code })
 
