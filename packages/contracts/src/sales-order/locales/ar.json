@@ -196,6 +196,22 @@
   },
   "ui": {
     "taxNotConfigured": "الضريبة غير مُعدَّة",
-    "taxStatusUnknown": "حالة الضريبة غير مسجّلة"
+    "taxStatusUnknown": "حالة الضريبة غير مسجّلة",
+    "print": {
+      "action": "طباعة",
+      "title": "طباعة أمر البيع",
+      "description": "المعاينة هي المستند. عند الطباعة تصل هذه الصفحة وحدها إلى الطابعة.",
+      "documentTitle": "أمر بيع",
+      "seller": "البائع",
+      "lineNo": "م",
+      "subtotal": "المجموع الفرعي",
+      "discount": "الخصم",
+      "tax": "الضريبة",
+      "total": "الإجمالي",
+      "withheld": "المستقطع من العميل",
+      "netDue": "الصافي المستحق",
+      "notes": "ملاحظات",
+      "generatedAt": "أُنشئت في {date}"
+    }
   }
 }
