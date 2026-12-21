@@ -76,6 +76,14 @@ describe("buildItemUnitOptions", () => {
     expect(result.sellingPriceByUnit).toEqual({ u3: "5000.5" })
   })
 
+  it("omits the marker when the caller passes no label", () => {
+    const result = buildItemUnitOptions(
+      [unit({ unitId: "u2", name: "Dozen", symbol: "dz", isBase: false, source: "global" })],
+      ""
+    )
+    expect(result.options[0]?.label).toBe("Dozen (dz)")
+  })
+
   it("handles an empty lookup without inventing a base unit", () => {
     expect(buildItemUnitOptions([], "via global rule")).toEqual({
       baseUnitId: "",

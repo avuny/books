@@ -65,7 +65,7 @@ export function CreateTransferDialog({
   onOpenChange: (open: boolean) => void
   onCreated?: (id: string) => void
 }) {
-  const { t } = useTranslation("inventory-transfer")
+  const { t } = useTranslation(["inventory-transfer", "item"])
   const [date, setDate] = useState(today())
   const [reference, setReference] = useState("")
   const [description, setDescription] = useState("")
@@ -91,7 +91,7 @@ export function CreateTransferDialog({
   const pickItem = async (i: number, itemId: string) => {
     setLine(i, { itemId, unitId: "" })
     if (!itemId) return
-    const opts = units[itemId] ?? (await fetchItemUnits(orgId, itemId))
+    const opts = units[itemId] ?? (await fetchItemUnits(orgId, itemId, t("item:form.unitViaGlobalRule")))
     setUnits((u) => ({ ...u, [itemId]: opts }))
     setLine(i, { itemId, unitId: opts[0]?.value ?? "" })
   }

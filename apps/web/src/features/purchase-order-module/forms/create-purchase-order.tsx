@@ -89,13 +89,19 @@ function orderToFormValues(order: PurchaseOrderDto): PurchaseOrderFormValues {
   }
 }
 
-function toPrices(d: { baseUnitId: string; costPrice: string | null; unitCostPrices: Record<string, string> }): ItemUnitPrices {
-  return { baseUnitId: d.baseUnitId, costPrice: d.costPrice, byUnit: d.unitCostPrices }
+function toPrices(d: {
+  baseUnitId: string
+  costPrice: string | null
+  unitCostPrices: Record<string, string>
+  factorByUnit: Record<string, string>
+}): ItemUnitPrices {
+  return { baseUnitId: d.baseUnitId, costPrice: d.costPrice, byUnit: d.unitCostPrices, factorByUnit: d.factorByUnit }
 }
 
 export function CreatePurchaseOrder({ orgId, order, onCreated, onCancel }: Props) {
   const validationMessages = useValidationMessages()
-  const { t } = useTranslation("purchase-order")
+  const { t } = useTranslation(["purchase-order", "item"])
+  const viaGlobalRuleLabel = t("item:form.unitViaGlobalRule")
   const comboboxCopy = useAsyncComboboxCopy()
   const supplierSource = usePartyOptions(orgId, "VENDOR")
   const itemSource = useItemSource(orgId)
@@ -142,11 +148,11 @@ export function CreatePurchaseOrder({ orgId, order, onCreated, onCancel }: Props
   useEffect(() => {
     if (!order) return
     const ids = [...new Set(order.lines.map((l) => l.itemId))]
-    void Promise.all(ids.map((id) => fetchItemUnits(orgId, id).then((d) => [id, d] as const))).then((pairs) => {
+    void Promise.all(ids.map((id) => fetchItemUnits(orgId, id, viaGlobalRuleLabel).then((d) => [id, d] as const))).then((pairs) => {
       setUnitMap(Object.fromEntries(pairs.map(([id, d]) => [id, d.units])))
       setPriceMap(Object.fromEntries(pairs.map(([id, d]) => [id, toPrices(d)])))
     })
-  }, [order, orgId])
+  }, [order, orgId, viaGlobalRuleLabel])
 
   // When the unit of a line changes, follow the item's price for that unit
   // (unless the user typed their own price).
@@ -210,7 +216,7 @@ export function CreatePurchaseOrder({ orgId, order, onCreated, onCancel }: Props
 
   const onItemChange = async (index: number, itemId: string) => {
     if (!itemId) return
-    const details = await fetchItemUnits(orgId, itemId)
+    const details = await fetchItemUnits(orgId, itemId, viaGlobalRuleLabel)
     setUnitMap((m) => ({ ...m, [itemId]: details.units }))
     setPriceMap((m) => ({ ...m, [itemId]: toPrices(details) }))
     // Default the unit price from the item's cost price, unless the user already typed one.

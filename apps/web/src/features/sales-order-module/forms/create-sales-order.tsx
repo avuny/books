@@ -111,7 +111,8 @@ function toPrices(d: {
 
 export function CreateSalesOrder({ orgId, order, onCreated, onCancel }: Props) {
   const validationMessages = useValidationMessages()
-  const { t } = useTranslation("sales-order")
+  const { t } = useTranslation(["sales-order", "item"])
+  const viaGlobalRuleLabel = t("item:form.unitViaGlobalRule")
   const comboboxCopy = useAsyncComboboxCopy()
   const customerSource = usePartyOptions(orgId, "CUSTOMER")
   const itemSource = useItemSource(orgId)
@@ -158,11 +159,11 @@ export function CreateSalesOrder({ orgId, order, onCreated, onCancel }: Props) {
   useEffect(() => {
     if (!order) return
     const ids = [...new Set(order.lines.map((l) => l.itemId))]
-    void Promise.all(ids.map((id) => fetchItemUnits(orgId, id).then((d) => [id, d] as const))).then((pairs) => {
+    void Promise.all(ids.map((id) => fetchItemUnits(orgId, id, viaGlobalRuleLabel).then((d) => [id, d] as const))).then((pairs) => {
       setUnitMap(Object.fromEntries(pairs.map(([id, d]) => [id, d.units])))
       setPriceMap(Object.fromEntries(pairs.map(([id, d]) => [id, toPrices(d)])))
     })
-  }, [order, orgId])
+  }, [order, orgId, viaGlobalRuleLabel])
 
   // When the unit of a line changes, the price follows the new unit (#1612): the unit's own
   // selling price, else base selling price x factor - unless the user typed their own price.
@@ -232,7 +233,7 @@ export function CreateSalesOrder({ orgId, order, onCreated, onCancel }: Props) {
 
   const onItemChange = async (index: number, itemId: string) => {
     if (!itemId) return
-    const details = await fetchItemUnits(orgId, itemId)
+    const details = await fetchItemUnits(orgId, itemId, viaGlobalRuleLabel)
     setUnitMap((m) => ({ ...m, [itemId]: details.units }))
     setPriceMap((m) => ({ ...m, [itemId]: toPrices(details) }))
     // Default the unit price from the item's selling price, never its cost (#1547). A sale priced
