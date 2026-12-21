@@ -8,7 +8,9 @@ import {
   DialogTitle,
 } from "@workspace/ui/components/dialog"
 
+import { useRolePlan } from "../lib"
 import { CreateRole } from "./create-role"
+import { RolePlanUnavailable } from "./role-plan-unavailable"
 import { UpdateRole } from "./update-role"
 
 type RoleDialogProps = {
@@ -32,6 +34,9 @@ export function RoleDialog({
   const { t } = useTranslation("role")
   const mode = roleId ? "update" : "create"
   const close = () => onOpenChange(false)
+  // The plan's entitlement is read before the editor renders (#1956). Editing an existing role on a
+  // downgraded plan is a separate surface with its own cure (#1959) and is untouched here.
+  const plan = useRolePlan(orgId)
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -49,6 +54,9 @@ export function RoleDialog({
             roleId={roleId}
             onSuccess={close}
           />
+        ) : plan.pending ? null : plan.known && !plan.allowed ? (
+          // Nothing to fill in: the plan has no custom roles, and the server would refuse the save.
+          <RolePlanUnavailable />
         ) : (
           <CreateRole orgId={orgId} onSuccess={close} />
         )}
