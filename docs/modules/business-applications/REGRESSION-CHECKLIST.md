@@ -23,8 +23,8 @@ started here and is not claimed.
 
 | Slice | Criteria | Scope |
 | ----- | -------- | ----- |
-| 1 (this PR) | 9 first; 1 map started | This checklist; POS deferral record (§9) |
-| 2 | 2, 3 | Catalog/seed/entitlement scope: no config bypass of entitlement/resource/readiness; seed never overwrites drafts/published |
+| 1 (merged, PR #1941) | 9 first; 1 map started | This checklist; POS deferral record (§9) |
+| 2 (this PR) | 2, 3 | Catalog/seed/entitlement scope: no config bypass of entitlement/resource/readiness; seed never overwrites drafts/published |
 | 3 | 4, 5 | Organization assignments isolated/versioned/reversible; global system roles global, role migration safe |
 | 4 | 6, 7 | No fixed App Mode list as competing truth; canonical routes, old data, pending offline writes preserved |
 | 5 | 1, 8 | V1 Definition of Done evidence sweep; full CI run listed with exact commands (§8); release/rollback notes |
@@ -52,10 +52,38 @@ permission; fallback cannot escalate). Test files present on `dev` include
 `packages/contracts/src/navigation/resolver.test.ts`. PROGRESS.md records the
 #622 slice-4 never-POS fallback and server-side re-filtering as merged.
 
-Still owed: a P9 regression run over the merged tree proving the negative
-cases end to end (configured-but-not-entitled, entitled-but-not-included,
-unready module composed into a published version), quoted from CI at the
-exact head. Owned by slice 2.
+Slice 2 (this PR) adds the P9 negative matrix and closes the gaps the
+2026-12-20 audit found on this path:
+
+- Global destinations no longer hard-code `entitled: true`:
+  `assembleGlobalDestinations` takes the entitlement snapshot's module
+  states, core globals stay entitled, and `global.tax` (owned by the `tax`
+  product) is offered only when tax is enabled, mirroring the legacy
+  navigation resolver. Unit proof in `workspace.assemble.spec.ts`
+  ("a non-core global is entitled only when its product module is
+  enabled"); route proof in `workspace.routes.int.test.ts` ("the tax
+  global follows tax entitlement, core globals do not").
+- The publish validator refuses a module or widget assignment whose
+  catalog entry is ready on neither platform (TEST-PLAN §3); web-only and
+  mobile-only entries still publish. Proof in
+  `packages/contracts/src/platform-admin/business-applications.test.ts`
+  ("readiness at publish").
+- The assigned-application read verifies its pin like the workspace
+  repository: active application, published pinned version, retired mode
+  identities excluded. Proof in `assigned-application.int.test.ts`.
+- Negative-matrix route cases in `workspace.routes.int.test.ts`:
+  entitled + permitted but not included in the assigned published version
+  stays absent; a composed destination and widget unready on mobile are
+  absent at `platform=mobile` and present on web.
+
+Named bounds, not hidden: the legacy navigation endpoint still offers
+entitled + permitted destinations outside the assigned composition
+(inclusion fallback) — that removal is slice 4 / #735, and criterion 2
+closes on the workspace path with this bound named (coordinator default,
+2026-12-20). The module gate's deliberate fail-open when the entitlement
+read itself throws, and the deliberately ungated `sync` route group,
+stand as recorded in the audit. Criteria tick only after this slice
+merges and the evidence is re-verified on the merged tree.
 
 ## 3. No seed overwrites Business Application drafts or published configurations.
 
@@ -69,9 +97,22 @@ Seed/snapshot tests present on `dev` include
 criteria evidenced, with seed-safety against admin-owned composition the
 then-unproven seventh.
 
-Still owed: the explicit seed-after-draft/publish regression proof at P9
-scope (seed run leaves draft and published rows byte-identical), quoted from
-a run on the merged tree. Owned by slice 2.
+Slice 2 (this PR) adds the whole-chain proof:
+`seed-chain.int.test.ts` runs the four BA seeds in `seed.ts` order
+(catalog snapshot with a changed catalog, so the writing path runs;
+General Business composition; app types; preview assignment) against an
+admin-edited published version with an open draft beside it and an
+organization assignment, twice, asserting every admin-owned row
+byte-identical after each run, plus the assignment seed's
+different-version-pinned `skipped` case. The catalog-only leg already
+existed on `dev` (`app-catalog.seed.int.test.ts`, "never updates or
+deletes admin-owned application data across changed-catalog runs");
+PROGRESS's P1 criterion-6 "unproven" text predates it and is corrected
+there. Named bound: the preview-org assignment seed re-creates a primary
+assignment an admin removed for that one preview organization —
+accepted preview-only (coordinator default, 2026-12-20); production has
+no preview organization. Criterion ticks only after merge +
+re-verification on the merged tree.
 
 ## 4. Organization assignments are isolated, versioned and reversible.
 
@@ -210,6 +251,7 @@ this checklist records the deferral default and does not decide it.
 
 ## Status
 
-Slice 1 prep only. 0/9 criteria claimed. Next: slice 2 (criteria 2–3) once
-the Ready-slot order allows; drafts #1892/#1897 stay drafts until their own
-turn.
+Slice 1 merged (PR #1941, merge `2c37cec5`); criterion 9 ticked, 1/9.
+Slice 2 (criteria 2–3) is this PR, draft until a Ready slot is named;
+criteria 2–3 tick only on merge + re-verification. Drafts #1892/#1897
+stay drafts until their own turn.

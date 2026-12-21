@@ -201,7 +201,7 @@ export function createDashboardService({
     const granted = await grantedKeys(userId, orgId, widget)
     if (!granted) return denied()
 
-    // 3. Entitlement. The module's own API may still answer (route gating is not built yet).
+    // 3. Entitlement, re-checked here even though the module route group is gated too.
     const states = await repository.getModuleStates(orgId)
     if (
       states[widget.product] !== "enabled" ||

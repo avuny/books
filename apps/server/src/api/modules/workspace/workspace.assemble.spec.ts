@@ -300,17 +300,39 @@ describe("assemble the per-mode workspace input (P5, #736)", () => {
     // Real globals are web-only today: all resolve on web, none on
     // mobile. A mobile-only global has no injectable seam here, so
     // that direction stays unproven at this layer (see PR bounds).
+    const moduleStates = { tax: "enabled" } as const
     expect(
-      assembleGlobalDestinations({ lang: "en", platform: "web" }).map(
+      assembleGlobalDestinations({ lang: "en", platform: "web", moduleStates }).map(
         (g) => g.key
       )
     ).toEqual(GLOBAL_DESTINATIONS.map((g) => g.id))
-    expect(assembleGlobalDestinations({ lang: "en", platform: "mobile" })).toEqual(
-      []
-    )
     expect(
-      assembleGlobalDestinations({ lang: "en" }).map((g) => g.key)
+      assembleGlobalDestinations({ lang: "en", platform: "mobile", moduleStates })
+    ).toEqual([])
+    expect(
+      assembleGlobalDestinations({ lang: "en", moduleStates }).map((g) => g.key)
     ).toEqual(GLOBAL_DESTINATIONS.map((g) => g.id))
+  })
+
+  it("a non-core global is entitled only when its product module is enabled (#625 criterion 2)", () => {
+    // global.tax is owned by the tax product; every other global is core.
+    // A tax-off (or tax-absent) snapshot must not offer it as entitled, and
+    // core globals stay entitled whatever the snapshot says.
+    const byKey = (moduleStates: Parameters<typeof assembleGlobalDestinations>[0]["moduleStates"]) =>
+      new Map(
+        assembleGlobalDestinations({ lang: "en", platform: "web", moduleStates }).map(
+          (g) => [g.key, g.entitled]
+        )
+      )
+    const taxOff = byKey({ tax: "off" })
+    expect(taxOff.get("global.tax")).toBe(false)
+    expect(
+      [...taxOff.entries()].filter(([key]) => key !== "global.tax").every(([, entitled]) => entitled)
+    ).toBe(true)
+    // A missing snapshot key is not entitled either (fail closed).
+    expect(byKey({}).get("global.tax")).toBe(false)
+    expect(byKey({ tax: "locked" }).get("global.tax")).toBe(false)
+    expect(byKey({ tax: "enabled" }).get("global.tax")).toBe(true)
   })
 
   it("marks a destination unentitled when a required feature is off", () => {

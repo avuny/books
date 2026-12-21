@@ -158,11 +158,13 @@ export function createWorkspaceService(deps: WorkspaceServiceDeps = {}) {
       source.snapshot(orgId),
     ])
 
+    const moduleStates = Object.fromEntries(
+      Object.entries(snapshot.modules).map(([key, value]) => [key, value.state])
+    ) as Partial<Record<ProductModuleKey, ModuleState>>
+
     const applications = assembleAssignedApplications({
       ...rows,
-      moduleStates: Object.fromEntries(
-        Object.entries(snapshot.modules).map(([key, value]) => [key, value.state])
-      ) as Partial<Record<ProductModuleKey, ModuleState>>,
+      moduleStates,
       featureStates: snapshot.featureStates ?? {},
       platform: platform ?? "web",
       lang,
@@ -188,7 +190,7 @@ export function createWorkspaceService(deps: WorkspaceServiceDeps = {}) {
         }
       }
 
-    const globals = assembleGlobalDestinations({ lang, platform: platform ?? "web" })
+    const globals = assembleGlobalDestinations({ lang, platform: platform ?? "web", moduleStates })
     for (const global of globals)
       for (const key of global.permissionKeys) needed.set(key, { entry: key, key })
 

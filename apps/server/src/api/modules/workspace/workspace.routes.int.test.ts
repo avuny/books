@@ -558,4 +558,86 @@ describe("workspace routes (integration)", { timeout: 120_000 }, () => {
     expect(JSON.stringify(body)).not.toContain("clinic.appointments")
     expect(JSON.stringify(body)).not.toContain("general.units")
   })
+
+  // #625 criterion 2, P9 negative matrix: inclusion, entitlement, readiness
+  // and permission are four separate gates (SPEC §8); each case below holds
+  // three open and closes one.
+  it("entitled and permitted but not included in the assigned version stays absent (#625)", async () => {
+    const org = await entitledOrg()
+    await setModuleOverride(org.id, "module.sales", true, "workspace int test")
+    await recomputeEntitlements(db, org.id, { cause: "workspace_test" })
+    // Only items is composed into the assigned published version.
+    const seeded = await seedApplication("General Business", ["general.items"])
+    await assign(org.id, seeded, true)
+    const member = await memberWithRole(org.id, [
+      { key: "access:mode", resourceId: seeded.modeId },
+      { key: "read:item" },
+      { key: "read:sales-order" },
+    ])
+    const body = expectOk(await member.api.get<ModeWorkspaceResponse>(base(org.id)), 200)
+    const destinations = body.availableModes[0]!.sections.flatMap((section) => section.destinations)
+    expect(destinations.map((destination) => destination.key)).toEqual(["general.items"])
+    expect(JSON.stringify(body)).not.toContain("general.sales-orders")
+  })
+
+  it("a composed destination and widget unready on mobile are absent there, present on web (#625)", async () => {
+    const org = await entitledOrg()
+    await setModuleOverride(org.id, "module.sales", true, "workspace int test")
+    await recomputeEntitlements(db, org.id, { cause: "workspace_test" })
+    const seeded = await seedApplication(
+      "General Business",
+      ["general.items"],
+      ["dashboard.receivables"]
+    )
+    await assign(org.id, seeded, true)
+    const member = await memberWithRole(org.id, [
+      { key: "access:mode", resourceId: seeded.modeId },
+      { key: "read:item" },
+      { key: "read:sales-invoice" },
+      { key: "read_financial:accounting" },
+    ])
+    // Control: both resolve on web, where the catalog marks them ready.
+    const web = expectOk(await member.api.get<ModeWorkspaceResponse>(base(org.id)), 200)
+    expect(
+      web.availableModes[0]!.sections.flatMap((section) =>
+        section.destinations.map((destination) => destination.key)
+      )
+    ).toEqual(["general.items"])
+    expect(web.widgets.map((widget) => widget.key)).toEqual(["dashboard.receivables"])
+
+    // Same composition, same member, platform=mobile: neither is mobile-ready,
+    // so the mode has nothing to offer and neither key leaks anywhere.
+    const mobile = expectOk(
+      await member.api.get<ModeWorkspaceResponse>(`${base(org.id)}?platform=mobile`),
+      200
+    )
+    expect(mobile.availableModes).toEqual([])
+    expect(mobile.widgets).toEqual([])
+    expect(mobile.globals).toEqual([])
+    expect(JSON.stringify(mobile)).not.toContain("general.items")
+    expect(JSON.stringify(mobile)).not.toContain("dashboard.receivables")
+  })
+
+  it("the tax global follows tax entitlement, core globals do not (#625)", async () => {
+    const org = await entitledOrg()
+    await setModuleOverride(org.id, "module.tax", false, "workspace int test: tax off")
+    await recomputeEntitlements(db, org.id, { cause: "workspace_test" })
+    const seeded = await seedApplication("General Business", ["general.items"])
+    await assign(org.id, seeded, true)
+    const member = await memberWithRole(org.id, [
+      { key: "access:mode", resourceId: seeded.modeId },
+      { key: "read:item" },
+      { key: "read:organization" },
+      { key: "read:tax-code" },
+    ])
+    const taxOff = expectOk(await member.api.get<ModeWorkspaceResponse>(base(org.id)), 200)
+    expect(taxOff.globals.map((global) => global.key)).toContain("global.overview")
+    expect(taxOff.globals.map((global) => global.key)).not.toContain("global.tax")
+
+    // The entitlement snapshot is the only switch: enabling tax offers it.
+    await setModuleOverride(org.id, "module.tax", true, "workspace int test: tax on")
+    await recomputeEntitlements(db, org.id, { cause: "workspace_test" })
+    const taxOn = expectOk(await member.api.get<ModeWorkspaceResponse>(base(org.id)), 200)
+    expect(taxOn.globals.map((global) => global.key)).toContain("global.tax")
+  })
 })

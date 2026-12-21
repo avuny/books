@@ -38,6 +38,15 @@ Standard: docs/TESTING-PLAN.md section 4 and docs/TESTING.md. Acceptance criteri
 - First seed creates snapshot; same hash is idempotent; changed code creates new snapshot; retired keys remain historical.
 - Seed never updates/deletes Business Application drafts, versions or assignments.
 
+**Seed evidence:** `app-catalog.seed.int.test.ts` ("never updates or deletes
+admin-owned application data across changed-catalog runs", two writing-path
+runs, nine admin tables byte-identical); `general-business.seed.int.test.ts`
+(admin-edited composition skipped, label kept); `app-types.seed.int.test.ts`
+(admin rename kept, null-only classification); #625 slice 2 adds
+`seed-chain.int.test.ts` — the whole BA seed chain in `seed.ts` order against
+an admin-edited published version + open draft + assignment, byte-identical
+across two runs, plus the assignment seed's different-version-pinned skip.
+
 ## 3. Platform configuration tests (P2)
 
 - Create, clone, edit draft, validate, publish, archive/retire and rollback.
@@ -48,7 +57,10 @@ Standard: docs/TESTING-PLAN.md section 4 and docs/TESTING.md. Acceptance criteri
 - A section may contain seeded application modules owned by different product suites (for example Sales Invoices and Vendor Bills).
 - One suite may be distributed across several sections (for example Inventory under Catalog, Warehousing and Stock Control).
 - Moving/renaming a section or reassigning a module does not change the application-module key, resource references, derived products, permission keys or canonical route.
-- Retired, unready or unsupported entries fail publishing.
+- Retired, unready or unsupported entries fail publishing. (#625 slice 2:
+  the validator now refuses module/widget assignments ready on neither
+  platform; web-only/mobile-only still publish — "readiness at publish" in
+  `business-applications.test.ts`.)
 - Platform permissions, anti-escalation and audit cover each mutation.
 - Invalid child rows roll back the publish transaction.
 
@@ -88,7 +100,13 @@ Standard: docs/TESTING-PLAN.md section 4 and docs/TESTING.md. Acceptance criteri
 - Disabled/locked product state filters only dependent destinations, even when another module in the same section belongs to an enabled suite.
 - A mixed-suite section returns only the entries whose own derived suite requirements, readiness and member permissions pass; section membership never grants access.
 - Reassigning an item entry from Inventory to a section named Products or Finance still requires Inventory.
-- Global Settings/Overview remain separately permission-gated.
+- Global Settings/Overview remain separately permission-gated. (#625
+  slice 2: non-core globals are also entitlement-gated — `global.tax`
+  follows the tax product state, core globals do not; negative-matrix
+  route cases in `workspace.routes.int.test.ts` cover
+  entitled-but-not-included and composed-but-mobile-unready, and
+  `assigned-application.int.test.ts` covers the assigned read's
+  published/active pin verification.)
 - Stale/denied selected-mode fallback cannot broaden access.
 - Dashboard layout only includes assigned/authorized widgets; direct widget calls re-check.
 - Personalized responses private/no-store; invalidation covers catalog, app version, org assignment, mode, role and entitlement.
