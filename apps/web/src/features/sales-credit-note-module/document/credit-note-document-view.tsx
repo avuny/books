@@ -40,7 +40,9 @@ export function CreditNoteDocumentView({
           </div>
           <div className="space-y-0.5 text-start sm:text-end">
             <div className="text-base font-bold">{t("ui.print.documentTitle")}</div>
-            <div dir="ltr" className="text-xs">{note.number}</div>
+            {/* The digits stay LTR; the block still aligns to the document start, so the stacked phone header
+                does not throw the number to the opposite edge from the title and status. */}
+            <div className="text-xs"><span dir="ltr">{note.number}</span></div>
             <div className="text-xs">{t(`labels.status.${note.status}`)}</div>
           </div>
         </header>
