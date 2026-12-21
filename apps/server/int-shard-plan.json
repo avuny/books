@@ -38,6 +38,7 @@
     "src/api/modules/attendance/attendance.routes.int.test.ts": 78.9,
     "src/api/modules/bill-of-materials/bill-of-materials.routes.int.test.ts": 19.6,
     "src/api/modules/business-applications/app-catalog.seed.int.test.ts": 4.8,
+    "src/api/modules/business-applications/app-types.seed.int.test.ts": 6.5,
     "src/api/modules/business-applications/assigned-application.int.test.ts": 3.7,
     "src/api/modules/business-applications/general-business-assignment.int.test.ts": 1.1,
     "src/api/modules/business-applications/general-business.seed.int.test.ts": 1.8,
@@ -69,8 +70,8 @@
     "src/api/modules/data-exchange/import-lock.int.test.ts": 11.1,
     "src/api/modules/data-exchange/import-permissions.int.test.ts": 4.3,
     "src/api/modules/data-exchange/import-roundtrip.int.test.ts": 9.3,
-    "src/api/modules/data-exchange/import-unit-conversions.int.test.ts": 14,
     "src/api/modules/data-exchange/import-stale.int.test.ts": 1.3,
+    "src/api/modules/data-exchange/import-unit-conversions.int.test.ts": 14,
     "src/api/modules/data-exchange/package-routes.int.test.ts": 9.8,
     "src/api/modules/data-exchange/posted-stock-reader.int.test.ts": 2.4,
     "src/api/modules/data-exchange/queue-usage.int.test.ts": 0.6,
@@ -91,6 +92,7 @@
     "src/api/modules/inventory-transfer/inventory-transfer.routes.int.test.ts": 9.4,
     "src/api/modules/inventory-transfer/inventory-transfer.unit-resolution.int.test.ts": 5.8,
     "src/api/modules/item/item-batch-flag.routes.int.test.ts": 9.5,
+    "src/api/modules/item/item-list-below-reorder.int.test.ts": 6.5,
     "src/api/modules/item/item-lookup.routes.int.test.ts": 9.9,
     "src/api/modules/item/item-sku-barcode.routes.int.test.ts": 18.6,
     "src/api/modules/item/item-unit-lock.routes.int.test.ts": 15.4,
@@ -154,7 +156,6 @@
     "src/api/subscription-start.int.test.ts": 5.1,
     "src/api/subscription-sweep.int.test.ts": 3.4,
     "src/api/test-support/costing-rehearsal.int.test.ts": 4.2,
-    "src/api/usage.int.test.ts": 0.5,
-    "src/api/modules/business-applications/app-types.seed.int.test.ts": 6.5
+    "src/api/usage.int.test.ts": 0.5
   }
 }

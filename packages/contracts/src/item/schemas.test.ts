@@ -148,7 +148,8 @@ describe("ItemListItemDtoSchema", () => {
   })
 
   it("refuses a row that does not say whether it is below", () => {
-    const { isBelowReorderPoint: _omitted, ...withoutAnswer } = row
+    const withoutAnswer: Record<string, unknown> = { ...row }
+    delete withoutAnswer.isBelowReorderPoint
     expect(ItemListItemDtoSchema.safeParse(withoutAnswer).success).toBe(false)
   })
 })
