@@ -194,6 +194,13 @@ jobs:
       # guard rather than a convention. Pure node, reads source only, about 300 ms.
       - run: node ./scripts/check-test-assertions.mjs
 
+      # No new per-language columns (#1932). Khaled froze the *_ar/*_en pattern on
+      # 2026-12-20 in favour of a scalable translations pattern; this fails if a schema
+      # column matching *_ar/*_en/*Ar/*En appears beyond the allowlist of the 61 columns
+      # that predate the freeze, and also fails if an allowlisted column disappears
+      # without the allowlist shrinking in the same change. Pure node, reads source only.
+      - run: node ./packages/db/scripts/check-i18n-columns.mjs
+
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
