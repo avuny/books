@@ -60,38 +60,32 @@ export function SalesOrderDocumentView({
           <DocumentField label={t("details.customerReference")} value={order.customerReference} />
         </dl>
 
-        {/* Fixed layout with declared widths, so a long item name or SKU wraps inside its own column
-            instead of pushing the quantity and the amounts into each other at phone width. The number
-            columns never wrap; the item column does, at any character. */}
-        <table className="w-full table-fixed text-xs">
-          <colgroup>
-            <col className="w-8" />
-            <col />
-            <col className="w-16" />
-            <col className="w-[5.5rem]" />
-            <col className="w-[5.5rem]" />
-          </colgroup>
+        {/* Automatic layout with the number columns pinned to their content: the item column then takes
+            whatever is left and wraps inside it, at any character, so a seeded name and SKU with no
+            spaces cannot push the quantity and the amounts into each other at phone width. The number
+            columns never wrap and never shrink below their own text. */}
+        <table className="w-full text-xs">
           <thead className="border-b border-black/40">
             <tr>
-              <th className="py-1 pe-1 text-start font-semibold">{t("ui.print.lineNo")}</th>
-              <th className="py-1 pe-1 text-start font-semibold">{t("lineFields.item")}</th>
-              <th className="py-1 pe-1 text-start font-semibold">{t("lineFields.ordered")}</th>
-              <th className="py-1 pe-1 text-start font-semibold">{t("lineFields.unitPrice")}</th>
-              <th className="py-1 text-end font-semibold">{t("details.lineTotal")}</th>
+              <th className="w-px py-1 pe-2 text-start font-semibold whitespace-nowrap">{t("ui.print.lineNo")}</th>
+              <th className="py-1 pe-2 text-start font-semibold">{t("lineFields.item")}</th>
+              <th className="w-px py-1 pe-2 text-start font-semibold whitespace-nowrap">{t("lineFields.ordered")}</th>
+              <th className="w-px py-1 pe-2 text-start font-semibold whitespace-nowrap">{t("lineFields.unitPrice")}</th>
+              <th className="w-px py-1 text-end font-semibold whitespace-nowrap">{t("details.lineTotal")}</th>
             </tr>
           </thead>
           <tbody>
             {order.lines.map((line) => (
               <tr key={line.id} className="border-b border-black/10">
-                <td className="py-1 pe-1 align-top tabular-nums">{line.lineNo}</td>
-                <td className="py-1 pe-1 align-top [overflow-wrap:anywhere]">
+                <td className="py-1 pe-2 align-top tabular-nums whitespace-nowrap">{line.lineNo}</td>
+                <td className="py-1 pe-2 align-top [overflow-wrap:anywhere]">
                   {salesOrderDocumentLineLabel(line)}
                   {line.itemSku ? <span className="block text-black/60">{line.itemSku}</span> : null}
                 </td>
-                <td className="py-1 pe-1 align-top whitespace-nowrap tabular-nums">
+                <td className="py-1 pe-2 align-top whitespace-nowrap tabular-nums">
                   {formatQuantity(line.orderedQty)} {line.unitSymbol ?? ""}
                 </td>
-                <td className="py-1 pe-1 align-top whitespace-nowrap tabular-nums">{money(line.unitPrice)}</td>
+                <td className="py-1 pe-2 align-top whitespace-nowrap tabular-nums">{money(line.unitPrice)}</td>
                 <td className="py-1 align-top whitespace-nowrap text-end tabular-nums">{money(line.lineTotalAmount)}</td>
               </tr>
             ))}
