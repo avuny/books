@@ -497,6 +497,11 @@ jobs:
 
       # The server imports the built workspace packages (contracts, db, utils, ...).
       - run: pnpm --filter "@avuny/books-server^..." build
+      # The integration project runs vitest directly, not through the package's `test` script, so
+      # it does not inherit that script's openapi:generate. The generated document is no longer
+      # committed (#1828) and routes.ts imports it, so without this every integration file fails
+      # at import - which is exactly what the first run of this branch showed.
+      - run: pnpm --filter @avuny/books-server openapi:generate
       - name: Check the int shard plan
         run: node scripts/int-shard-plan.mjs --check
 
