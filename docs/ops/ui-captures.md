@@ -7,9 +7,12 @@ token.
 
 ## What runs
 
-`.github/workflows/captures.yml` runs on any pull request that touches `apps/web`,
-`apps/platform-web`, either API or `packages`. Each job starts the test database the e2e job
-already uses, resets and seeds it, starts the real API and the app, and then runs a capture spec
+`.github/workflows/captures.yml` does not run on every push (#1022). It runs for a pull
+request that touches `apps/web`, `apps/platform-web`, either API or `packages` only when
+captures are asked for - the `ui-captures` label, a labelled draft marked ready for review,
+or a manual dispatch; see "Getting captures for a pull request" below. Each job starts
+the test database the e2e job already uses, resets and seeds it, starts the real API and
+the app, and then runs a capture spec
 that signs in, visits every screen a UI PR can change, and screenshots each one in every
 combination.
 
@@ -44,8 +47,10 @@ is minutes, not tens of minutes.
 
 Captures do not run on every push. They run when:
 
-- the `ui-captures` label is added to the pull request, or
-- a draft that already carries the label is marked ready for review, or
+- the `ui-captures` label is added to a pull request that is ready for review, or
+- a draft that already carries the label is marked ready for review (labelling a draft
+  starts nothing, #1605: the ready event captures that head, so it is not captured twice),
+  or a labelled pull request is reopened, or
 - the workflow is dispatched on the branch: `gh workflow run captures.yml --ref <branch>`.
 
 That is deliberate. Capture runs fired on every push across a dozen open pull
