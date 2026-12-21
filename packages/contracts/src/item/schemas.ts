@@ -424,6 +424,13 @@ export const ItemUnitSchema = z.object({
   source: ItemUnitSourceSchema,
   derivedFrom: z.object({ fromUnitId: id, toUnitId: id }).nullable(),
   inverse: z.boolean(),
+  /**
+   * Default selling price per 1 of this unit, a decimal string in major units, editable on the
+   * line (#568). A global entry carries base price x factor, computed by the lookup; the base
+   * entry carries the item's base price and a collection entry its stored per-unit price, each
+   * null when none is set. Null on a global entry means the item has no base price to scale.
+   */
+  sellingPrice: z.string().nullable(),
 })
 export type ItemUnit = z.infer<typeof ItemUnitSchema>
 
