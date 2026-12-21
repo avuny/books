@@ -1,0 +1,15 @@
+{
+  "//": "Known build writes that are neither declared in the build task's turbo outputs nor committed. Each entry states why it cannot be lost on a cache hit today. Remove an entry when the output is declared instead.",
+  "allow": [
+    {
+      "package": "@avuny/platform-server",
+      "path": "openapi/openapi.json",
+      "reason": "written by openapi:generate inside the build script; its only consumer, @avuny/platform-web#api:generate, declares this path as an input and depends on @avuny/platform-server#openapi:generate, so the path is regenerated wherever it is read"
+    },
+    {
+      "package": "@avuny/platform-web",
+      "path": "src/api/**",
+      "reason": "written by api:generate, which is its own turbo task declaring src/api/** and a declared dependency of @avuny/platform-web#build, so turbo restores it on the path that needs it"
+    }
+  ]
+}

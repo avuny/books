@@ -279,6 +279,16 @@ jobs:
       # The generated client needs the server's OpenAPI document, which the server build writes
       # (same order as the e2e job); without it api:generate fails on a fresh checkout.
       - run: pnpm --filter @avuny/books-server build
+
+      # A build that writes outside its task's declared outputs is a file a turbo cache hit
+      # cannot restore: it exists on a cold build and is missing on a replay, which is how
+      # #1894 killed the e2e tier while the replayed log still looked healthy. #1828 stopped
+      # committing the OpenAPI document, so the write is live and has to be declared (#1939).
+      # Runs the package's generator segments against the tree this job just built, so it sits
+      # after the build rather than with the pure-source guards at the top of the job.
+      - name: Build outputs a turbo cache hit can restore (#1939)
+        run: node ./scripts/check-build-outputs.mjs --package @avuny/books-server
+
       - run: pnpm --filter @avuny/books-web api:generate
       # Feature API files import the mutator, which refuses to load without VITE_API_URL;
       # unit tests never call it, but the import itself throws (21 files on the first run).
