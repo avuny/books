@@ -4368,6 +4368,87 @@ test("capture the tenant app: tax rate sign-off warning", async () => {
  * Last, so it lists whatever the groups above actually produced. A group that failed names itself
  * in the run; the index then shows which images are missing instead of implying a complete set.
  */
+/**
+ * #1936: the printable sales order.
+ *
+ * The order detail screen holds the whole order, so the document opens from its Print action and reads
+ * nothing new. The capture opens that action on a seeded confirmed order and waits for
+ * `#sales-order-document`, then for the order's own number inside it - the two things a blank or
+ * mis-mounted document would fail.
+ */
+async function captureSalesOrderPrint(
+  browser: import("@playwright/test").Browser,
+  base: Base
+) {
+  const { account, organization } = base
+  const seed = await seedConfirmedOrder(base.api, account, organization.id)
+  const step = STEP_TIMEOUT_MS
+  const extra = EXTRA_CAPTURES.salesOrderPrint
+  for (const locale of LOCALES) {
+    const copyFor = copyLocale("sales-order", locale)
+    for (const scheme of SCHEMES) {
+      for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
+        const where = `${locale} ${scheme} ${viewportName}`
+        const context = await browser.newContext({
+          viewport,
+          colorScheme: scheme,
+          reducedMotion: "reduce",
+          locale: browserContextLocale(locale),
+        })
+        await context.addInitScript(
+          ({ token, lng }) => {
+            localStorage.setItem("accessToken", token)
+            localStorage.setItem("i18nextLng", lng)
+          },
+          { token: account.accessToken, lng: locale }
+        )
+        const page = await context.newPage()
+        console.log(`${where}: ${extra.screen}`)
+        await page.goto(
+          `${WEB_URL}/organization/${organization.id}/sales-orders/${seed.orderId}`,
+          { waitUntil: "load" }
+        )
+        await expect(page.locator("h1")).toBeVisible({ timeout: step })
+        await page
+          .getByRole("button", { name: copyFor("ui.print.action"), exact: true })
+          .first()
+          .click({ timeout: step })
+        const document = page.locator("#sales-order-document")
+        await expect(document).toBeVisible({ timeout: step })
+        await expect(
+          document.getByText(copyFor("ui.print.documentTitle"), { exact: true })
+        ).toBeVisible({ timeout: step })
+        await expect(
+          document.getByText(seed.orderNumber, { exact: false }).first()
+        ).toBeVisible({ timeout: step })
+        await document.scrollIntoViewIfNeeded()
+        await page.waitForTimeout(400)
+        const file = `${locale}-${scheme}-${viewportName}-${extra.screen}.png`
+        await page.screenshot({ path: resolve(OUT, file) })
+        const { size } = await stat(resolve(OUT, file))
+        shots.push({
+          file,
+          screen: extra.screen,
+          locale,
+          scheme,
+          viewport: viewportName,
+          bytes: size,
+        })
+        console.log(`captured ${where} ${extra.screen} (${size} bytes)`)
+        await context.close()
+      }
+    }
+  }
+}
+
+test("capture the tenant app: sales order print document", async () => {
+  test.setTimeout(GROUP_TIMEOUT_MS)
+  await mkdir(OUT, { recursive: true })
+  const base = await arrangeBase()
+  const browser = await chromium.launch()
+  await captureSalesOrderPrint(browser, base)
+})
+
 test("write the capture index", async () => {
   await mkdir(OUT, { recursive: true })
   // Both halves of the manifest are read off the disk, not off what the groups reported: a file is
