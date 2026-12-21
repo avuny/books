@@ -122,7 +122,10 @@ export function OrganizationSwitcher({
               </Button>
             }
           />
-          <DropdownMenuContent align="start" className="min-w-56">
+          <DropdownMenuContent
+            align="start"
+            className="max-w-(--available-width) min-w-56"
+          >
             <DropdownMenuLabel>{copy.placeholder}</DropdownMenuLabel>
             <DropdownMenuGroup>
               {organizations.map((org) => (
@@ -131,7 +134,7 @@ export function OrganizationSwitcher({
                   onClick={() => handleSelect(org.id)}
                 >
                   <Building2Icon className="size-4 shrink-0 text-muted-foreground" />
-                  <span className="truncate">{org.name}</span>
+                  <span className="min-w-0 truncate">{org.name}</span>
                   {org.id === currentOrgId ? (
                     <CheckIcon className="ms-auto size-4 shrink-0" />
                   ) : null}
@@ -139,7 +142,7 @@ export function OrganizationSwitcher({
               ))}
               <DropdownMenuItem onClick={handleCreate}>
                 <PlusCircleIcon className="size-4 shrink-0 text-primary" />
-                <span className="truncate">{copy.createAction}</span>
+                <span className="min-w-0 truncate">{copy.createAction}</span>
               </DropdownMenuItem>
             </DropdownMenuGroup>
           </DropdownMenuContent>

@@ -15,6 +15,15 @@ npm run dev                      # http://localhost:8787
 - Swagger UI: `GET /api/docs`
 - OpenAPI spec: `GET /api/openapi.json`
 
+`src/api/openapi-document.generated.ts` is generated, not committed (#1828): it is the exact
+bytes `/api/openapi.json` serves, written by `pnpm openapi:generate`. `build`, `typecheck` and
+`test` each run that generation first, so a clean clone needs nothing extra. An editor that
+resolves types before any of those has run wants it once after clone:
+
+```bash
+pnpm --filter @avuny/books-server openapi:generate
+```
+
 ## Deploy
 
 ```bash

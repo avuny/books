@@ -2,10 +2,13 @@ import bcrypt from "bcryptjs"
 
 import {
   createDbClient,
+  currencies,
   eq,
+  organizations,
   platformAdminRoles,
   platformAdmins,
   platformRoles,
+  timezones,
 } from "@avuny/db"
 
 import { loadTestEnv } from "../src/api/test-support/env.js"
@@ -45,7 +48,8 @@ const [superAdmin] = await db
   .select()
   .from(platformRoles)
   .where(eq(platformRoles.key, "super_admin"))
-if (!superAdmin) throw new Error("super_admin role is missing after the role sync")
+if (!superAdmin)
+  throw new Error("super_admin role is missing after the role sync")
 
 const passwordHash = await bcrypt.hash(
   password,
@@ -92,6 +96,27 @@ if (existing) {
 await db
   .insert(platformAdminRoles)
   .values({ adminId, roleId: superAdmin.id })
+  .onConflictDoNothing()
+
+// One organisation for the record screens (#1772): organisations are created
+// by tenant sign-up, which the capture environment does not run, so without
+// this row the organisations list is empty and the record — with its wired
+// app-type section — cannot be photographed at all. Its currency/timezone
+// reference rows ride along so the insert holds on a database the reference
+// seed has not reached yet.
+await db
+  .insert(currencies)
+  .values({ code: "EGP", name: "Egyptian pound" })
+  .onConflictDoNothing()
+await db.insert(timezones).values({ name: "UTC" }).onConflictDoNothing()
+await db
+  .insert(organizations)
+  .values({
+    code: "capture-org",
+    name: "Capture Organization",
+    defaultCurrency: "EGP",
+    timezone: "UTC",
+  })
   .onConflictDoNothing()
 
 console.log(`capture admin ready: ${email}`)

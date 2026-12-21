@@ -358,7 +358,9 @@ jobs:
       # fail-closed paths must be exercised on every head, not only when someone remembers them.
       # scripts/check-migration-ledger.test.mjs guards the deploy ledger membership check
       # (#1778) against fixture ledgers: extra, missing, swapped and duplicate rows.
-      - run: node --test .github/scripts/merge-gate.test.mjs .github/scripts/web-unit-ci.test.mjs .github/scripts/ci-watchdog.test.mjs .github/scripts/playwright-runner.test.mjs .github/scripts/capture-api-clients.test.mjs scripts/gate-required-checks.test.mjs scripts/check-worker-bindings.test.mjs scripts/lint-budgets.test.mjs scripts/deploy-startup-report.test.mjs scripts/check-migration-ledger.test.mjs
+      # scripts/deploy-rollout-result.test.mjs guards the expected-vs-active rollout result
+      # (#1907): retry-supersedes, split deployments, bounded poll, fail on mismatch.
+      - run: node --test .github/scripts/merge-gate.test.mjs .github/scripts/web-unit-ci.test.mjs .github/scripts/ci-watchdog.test.mjs .github/scripts/playwright-runner.test.mjs .github/scripts/capture-api-clients.test.mjs scripts/gate-required-checks.test.mjs scripts/check-worker-bindings.test.mjs scripts/lint-budgets.test.mjs scripts/deploy-startup-report.test.mjs scripts/check-migration-ledger.test.mjs scripts/deploy-rollout-result.test.mjs
 
   schema-drift:
     name: Migrations match the schema
@@ -495,6 +497,11 @@ jobs:
 
       # The server imports the built workspace packages (contracts, db, utils, ...).
       - run: pnpm --filter "@avuny/books-server^..." build
+      # The integration project runs vitest directly, not through the package's `test` script, so
+      # it does not inherit that script's openapi:generate. The generated document is no longer
+      # committed (#1828) and routes.ts imports it, so without this every integration file fails
+      # at import - which is exactly what the first run of this branch showed.
+      - run: pnpm --filter @avuny/books-server openapi:generate
       - name: Check the int shard plan
         run: node scripts/int-shard-plan.mjs --check
 

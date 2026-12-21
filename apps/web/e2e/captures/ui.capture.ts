@@ -1462,6 +1462,97 @@ async function openMobileDrawer(
 }
 
 /**
+ * #1920: the expanded sidebar with the organisation combobox open. Its own group, not four more
+ * contexts inside the sidebar-states budget: that group already photographs eight contexts, and
+ * adding these pushed it past its eight minutes, so the Tenant job failed deterministically
+ * while every other group landed. The fit is asserted, not only photographed: the identity
+ * head must not scroll horizontally, the combobox must end inside the sidebar, and the open
+ * popup must end inside the viewport.
+ */
+async function captureSidebarOrgCombobox(
+  browser: import("@playwright/test").Browser,
+  base: Base
+) {
+  const { account } = base
+  const populated = await createOrganization(base.api, account, {
+    name: "Zamalek Dental Clinic",
+  })
+  seedWorkspaceApplication(populated.id)
+  for (const combo of DESKTOP_COMBOS) {
+    const context = await browser.newContext({
+      viewport: VIEWPORTS[combo.viewport],
+      colorScheme: combo.scheme,
+      reducedMotion: "reduce",
+      locale: combo.locale === "ar" ? "ar" : "en-US",
+    })
+    await context.addInitScript(
+      ({ token, lng }) => {
+        localStorage.setItem("accessToken", token)
+        localStorage.setItem("i18nextLng", lng)
+      },
+      { token: account.accessToken, lng: combo.locale }
+    )
+    const page = await context.newPage()
+    await page.goto(`${WEB_URL}/organization/${populated.id}`, { waitUntil: "load" })
+    const identity = page.getByTestId("sidebar-identity").first()
+    const combobox = identity.getByRole("combobox").first()
+    await expect(combobox).toHaveValue("Zamalek Dental Clinic", {
+      timeout: READY_TIMEOUT_MS,
+    })
+    const fit = await identity.evaluate((el) => {
+      const head = el.getBoundingClientRect()
+      const input = el.querySelector('[role="combobox"]')
+      const box = input?.getBoundingClientRect()
+      return {
+        scrolls: el.scrollWidth > el.clientWidth + 1,
+        inputInside:
+          !!box && box.left >= head.left - 1 && box.right <= head.right + 1,
+      }
+    })
+    expect(fit).toEqual({ scrolls: false, inputInside: true })
+    await combobox.click({ timeout: STEP_TIMEOUT_MS })
+    const listbox = page.getByRole("listbox").first()
+    await expect(listbox).toBeVisible({ timeout: READY_TIMEOUT_MS })
+    // The open popup has to offer the organisations, not an empty list: the input carries the
+    // current organisation's name, and a popup filtered by anything else (the organisation id
+    // the root derives before the list loads) shows no options at all.
+    await expect(
+      page.getByRole("option", { name: /Zamalek Dental Clinic/ }).first()
+    ).toBeVisible({ timeout: READY_TIMEOUT_MS })
+    // And it must not contradict itself: the no-results row renders only when the filtered
+    // list is genuinely empty, never above the organisations it claims not to have found.
+    // The option assertion above cannot see that co-render — only this absence can, in the
+    // locale this combo photographs (organization `list.noResults`, en + ar).
+    const noResults =
+      combo.locale === "ar"
+        ? "لم يتم العثور على أي مؤسسة."
+        : "No organization found."
+    await expect(page.getByText(noResults, { exact: true })).toBeHidden({
+      timeout: READY_TIMEOUT_MS,
+    })
+    const popup = await listbox.boundingBox()
+    const viewport = page.viewportSize()
+    expect(popup).not.toBeNull()
+    expect(viewport).not.toBeNull()
+    expect(popup!.x).toBeGreaterThanOrEqual(0)
+    expect(popup!.x + popup!.width).toBeLessThanOrEqual(viewport!.width + 1)
+    await page.waitForTimeout(600)
+    const screen = EXTRA_CAPTURES.sidebarOrgComboboxOpen.screen
+    const file = `${combo.locale}-${combo.scheme}-${combo.viewport}-${screen}.png`
+    await page.screenshot({ path: resolve(OUT, file) })
+    shots.push({
+      file,
+      screen,
+      locale: combo.locale,
+      scheme: combo.scheme,
+      viewport: combo.viewport,
+      bytes: (await stat(resolve(OUT, file))).size,
+    })
+    await context.close()
+  }
+}
+
+/**
  * The two sidebar states the expanded dashboard capture cannot show (#1804): collapsed to the icon
  * rail on desktop, and the mobile drawer open. Both photograph the same head, so both are asserted
  * the same way - the mode switcher has to be visible in the state itself, because the pair
@@ -1533,6 +1624,31 @@ async function captureSidebarStates(
         { timeout: READY_TIMEOUT_MS }
       )
     }
+    // #1920: neither the collapsed rail nor the mobile drawer head may scroll sideways.
+    // Polled, not one-shot: the rail and the drawer animate their width for 200ms after the
+    // click above, and a single evaluate lands mid-transition. The settled widths are the
+    // assertion; a head that still scrolls once settled fails with its measured widths.
+    await expect
+      .poll(
+        async () =>
+          page
+            .getByTestId("sidebar-identity")
+            .first()
+            .evaluate((el) => el.scrollWidth > el.clientWidth + 1),
+        { timeout: READY_TIMEOUT_MS }
+      )
+      .toBe(false)
+    const head = await page
+      .getByTestId("sidebar-identity")
+      .first()
+      .evaluate((el) => ({
+        scrollWidth: el.scrollWidth,
+        clientWidth: el.clientWidth,
+      }))
+    expect(
+      head.scrollWidth,
+      `sidebar head scrolls sideways: scrollWidth ${head.scrollWidth} > clientWidth ${head.clientWidth}`
+    ).toBeLessThanOrEqual(head.clientWidth + 1)
     await page.waitForTimeout(600)
     const file = `${combo.locale}-${combo.scheme}-${combo.viewport}-${screen}.png`
     await page.screenshot({ path: resolve(OUT, file) })
@@ -2878,6 +2994,16 @@ test("capture the tenant app: sidebar states", async () => {
   await base.api.dispose()
 })
 
+test("capture the tenant app: sidebar organisation combobox", async () => {
+  test.setTimeout(GROUP_TIMEOUT_MS)
+  await mkdir(OUT, { recursive: true })
+  const base = await arrangeBase()
+  const browser = await chromium.launch()
+  await captureSidebarOrgCombobox(browser, base)
+  await browser.close()
+  await base.api.dispose()
+})
+
 test("capture the tenant app: POS receipt", async () => {
   test.setTimeout(GROUP_TIMEOUT_MS)
   await mkdir(OUT, { recursive: true })
@@ -2891,6 +3017,98 @@ test("capture the tenant app: POS receipt", async () => {
   )
   const browser = await chromium.launch()
   await capturePosReceipt(browser, base, sale)
+  await browser.close()
+  await base.api.dispose()
+})
+
+/**
+ * #1617: the printable invoice. It is the document behind the Print action on an invoice detail, so
+ * no routed screen reaches it: the capture opens that action on a posted invoice and waits for
+ * `#sales-invoice-document`, the element the document prints itself from. It asserts the document's
+ * own title and the invoice number inside that element, so a document that rendered a heading and
+ * nothing else fails here instead of being photographed as complete.
+ */
+async function captureSalesInvoicePrint(
+  browser: import("@playwright/test").Browser,
+  base: Base
+) {
+  const { api, account, organization } = base
+  const orgId = organization.id
+  const headers = { authorization: `Bearer ${account.accessToken}` }
+  const invoice = await seedDraftInvoice(api, account, orgId)
+  const posted = await api.post(
+    `${API_URL}/api/salesInvoice/organizations/${orgId}/sales-invoices/${invoice.invoiceId}/post`,
+    { headers, data: {} }
+  )
+  if (!posted.ok())
+    throw new Error(
+      `capture seed invoice post: ${posted.status()} ${await posted.text()}`
+    )
+  for (const locale of LOCALES) {
+    const copyFor = copyLocale("sales-invoice", locale)
+    for (const scheme of SCHEMES) {
+      for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
+        const context = await browser.newContext({
+          viewport,
+          colorScheme: scheme,
+          reducedMotion: "reduce",
+          locale: browserContextLocale(locale),
+        })
+        await context.addInitScript(
+          ({ token, lng }) => {
+            localStorage.setItem("accessToken", token)
+            localStorage.setItem("i18nextLng", lng)
+          },
+          { token: account.accessToken, lng: locale }
+        )
+        const page = await context.newPage()
+        await page.goto(
+          `${WEB_URL}/organization/${orgId}/sales-invoices/${invoice.invoiceId}`,
+          { waitUntil: "load" }
+        )
+        await page
+          .getByRole("button", {
+            name: copyFor("ui.print.action"),
+            exact: true,
+          })
+          .first()
+          .click({ timeout: STEP_TIMEOUT_MS })
+        const document = page.locator("#sales-invoice-document")
+        await expect(document).toBeVisible({ timeout: READY_TIMEOUT_MS })
+        await expect(
+          document.getByText(copyFor("ui.print.documentTitle"), { exact: true })
+        ).toBeVisible({ timeout: READY_TIMEOUT_MS })
+        await expect(
+          document.getByText(invoice.invoiceNumber, { exact: false }).first()
+        ).toBeVisible({ timeout: READY_TIMEOUT_MS })
+        await document.scrollIntoViewIfNeeded()
+        await page.waitForTimeout(400)
+        const file = `${locale}-${scheme}-${viewportName}-${EXTRA_CAPTURES.salesInvoicePrint.screen}.png`
+        await page.screenshot({ path: resolve(OUT, file) })
+        const { size } = await stat(resolve(OUT, file))
+        shots.push({
+          file,
+          screen: EXTRA_CAPTURES.salesInvoicePrint.screen,
+          locale,
+          scheme,
+          viewport: viewportName,
+          bytes: size,
+        })
+        console.log(
+          `captured ${locale} ${scheme} ${viewportName} sales-invoice-print (${size} bytes)`
+        )
+        await context.close()
+      }
+    }
+  }
+}
+
+test("capture the tenant app: sales invoice print document", async () => {
+  test.setTimeout(GROUP_TIMEOUT_MS)
+  await mkdir(OUT, { recursive: true })
+  const base = await arrangeBase()
+  const browser = await chromium.launch()
+  await captureSalesInvoicePrint(browser, base)
   await browser.close()
   await base.api.dispose()
 })
