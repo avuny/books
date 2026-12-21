@@ -179,6 +179,23 @@ const assignDefaultAppMode = async (tx: Tx, orgId: string) => {
   // on the application (an admin has not classified it yet) leaves the organisation null too -
   // unclassified is honest, and the type grants nothing.
   await adoptApplicationType(tx, orgId, target.value.appTypeId)
+  if (!target.value.appTypeId) {
+    // The assignment landed but its type did not (#1965): the application itself is unclassified,
+    // so the organisation honestly stays null - but not silently. Without this warning the only
+    // evidence is an absent column value, indistinguishable from a creation path that never tried
+    // to adopt a type. Same shape as the unresolved-default warning above (#1854); creation still
+    // succeeds, and classifying the application (seed or platform admin) is the cure.
+    logger.warn(
+      {
+        event: "organization.default_application_untyped",
+        orgId,
+        applicationId: target.value.applicationId,
+        defaultAppMode: defaults.defaultAppMode,
+        defaultApplicationKey: defaults.defaultApplicationKey,
+      },
+      "new organization assigned an unclassified default application: organizations.app_type_id stays null until the application is classified"
+    )
+  }
   return true
 }
 
