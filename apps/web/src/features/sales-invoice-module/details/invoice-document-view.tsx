@@ -36,12 +36,15 @@ export function InvoiceDocumentView({
     <>
       <style>{INVOICE_DOCUMENT_PRINT_CSS}</style>
       <div id={INVOICE_DOCUMENT_ID} className="mx-auto w-full min-w-0 max-w-full space-y-4 bg-white p-4 text-sm text-black">
-        <header className="flex flex-wrap items-start justify-between gap-3 border-b border-black pb-3">
+        {/* Same header shape as the credit note, and the same defect at 390px: a `justify-between` row
+            that only wraps when the blocks do not fit makes the layout depend on the organisation's name.
+            Stacked on a phone, two columns from `sm` up. */}
+        <header className="flex flex-col gap-2 border-b border-black pb-3 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between">
           <div className="space-y-0.5">
             {organizationName ? <div className="text-base font-bold">{organizationName}</div> : null}
             <div className="text-xs text-black/70">{t("ui.print.seller")}</div>
           </div>
-          <div className="space-y-0.5 text-end">
+          <div className="space-y-0.5 text-start sm:text-end">
             <div className="text-base font-bold">{t("ui.print.documentTitle")}</div>
             <div dir="ltr" className="text-xs">{invoice.number}</div>
             <div className="text-xs">{t(`labels.status.${invoice.status}`)}</div>

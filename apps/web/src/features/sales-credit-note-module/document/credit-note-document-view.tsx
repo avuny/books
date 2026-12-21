@@ -29,12 +29,16 @@ export function CreditNoteDocumentView({
     <>
       <style>{CREDIT_NOTE_DOCUMENT_PRINT_CSS}</style>
       <div id={CREDIT_NOTE_DOCUMENT_ID} className="mx-auto w-full min-w-0 max-w-full space-y-4 bg-white p-4 text-sm text-black">
-        <header className="flex flex-wrap items-start justify-between gap-3 border-b border-black pb-3">
+        {/* Stacked on a phone, two columns from `sm` up. A `justify-between` row alone only wraps when
+            the two blocks happen not to fit, so a short organisation name put the seller and the title
+            on one line and a long one split them: the header's shape depended on the data. At 390px the
+            document now always reads organisation first, then the title beneath it. */}
+        <header className="flex flex-col gap-2 border-b border-black pb-3 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between">
           <div className="space-y-0.5">
             {organizationName ? <div className="text-base font-bold">{organizationName}</div> : null}
             <div className="text-xs text-black/70">{t("ui.print.seller")}</div>
           </div>
-          <div className="space-y-0.5 text-end">
+          <div className="space-y-0.5 text-start sm:text-end">
             <div className="text-base font-bold">{t("ui.print.documentTitle")}</div>
             <div dir="ltr" className="text-xs">{note.number}</div>
             <div className="text-xs">{t(`labels.status.${note.status}`)}</div>
