@@ -4,7 +4,11 @@ import { Checkbox } from "@workspace/ui/components/checkbox"
 import { Input } from "@workspace/ui/components/input"
 import { Label } from "@workspace/ui/components/label"
 import { Textarea } from "@workspace/ui/components/textarea"
-import { FormShell, SubmitButton } from "@workspace/ui/blocks/form"
+import {
+  FormShell,
+  RequiredMark,
+  SubmitButton,
+} from "@workspace/ui/blocks/form"
 
 import { ContactCollectionEditor } from "./contact-collection-editor.js"
 import { EmailRow } from "./email-row.js"
@@ -140,11 +144,21 @@ export function PartyForm({
 
         {/* Display Name */}
         <div className="space-y-2">
-          <Label htmlFor="displayName">{copy.displayName.label}</Label>
+          <Label htmlFor="displayName">
+            {copy.displayName.label}
+            <RequiredMark required={copy.displayName.required} />
+          </Label>
           <Input
             id="displayName"
             placeholder={copy.displayName.placeholder}
-            {...form.register("displayName")}
+            aria-required={copy.displayName.required || undefined}
+            aria-invalid={form.formState.errors.displayName ? true : undefined}
+            {...form.register("displayName", {
+              // Trimmed, matching the payload builder and the contract's
+              // min(1) after trim: whitespace-only is empty (#1955).
+              validate: (value) =>
+                value.trim().length > 0 || copy.displayName.requiredMessage,
+            })}
           />
           {form.formState.errors.displayName ? (
             <span className="text-destructive text-xs">
