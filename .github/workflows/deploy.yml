@@ -177,6 +177,22 @@ jobs:
             echo "::error::PRODUCTION_DATABASE_URL is not set in the production environment. Add it, or apply migrations and run the seed by hand and re-run this job."
             exit 1
           fi
+          # Read-only ledger preflight BEFORE db:migrate (#1952): the membership check below
+          # fired correctly on the v0.11.0 release but only after db:migrate had already
+          # applied the newest entry, leaving old code serving against a moved schema. The
+          # same two inputs (journal + applied rows), classified before any mutation: a
+          # pending suffix passes and prints what will apply; a historical hole or an
+          # unexplained applied row stops the run here, unless the reviewed exceptions list
+          # names it with a reason. A database with no ledger table yet reads as an empty
+          # ledger (everything pending). The post-migrate membership check below is
+          # unchanged and still runs after a preflight pass.
+          preflight_rows="$(mktemp)"
+          if [ "$(psql "$DATABASE_URL" -tA -c "select coalesce(to_regclass('drizzle.__drizzle_migrations')::text, '')")" != "" ]; then
+            psql "$DATABASE_URL" -tA -F "$(printf '\t')" -c 'select hash, created_at from drizzle.__drizzle_migrations order by created_at, id' > "$preflight_rows"
+          else
+            echo "no drizzle.__drizzle_migrations table yet; preflight reads an empty ledger"
+          fi
+          node scripts/check-migration-ledger.mjs --preflight --applied "$preflight_rows"
           # Build every workspace package the server imports (utils, contracts, db, ...): the seed runs the API code.
           pnpm turbo run build --filter="${{ env.API_PACKAGE }}^..."
           pnpm --filter @avuny/db db:migrate
