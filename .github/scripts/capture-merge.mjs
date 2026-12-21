@@ -4,7 +4,7 @@
  *
  * The tenant pass used to run serially in one job - 23.9 to 41.6 minutes with no
  * intermediate output, so a slow job and a hung job read the same from outside and it was
- * twice called a stall. It now runs as four shards in parallel, each uploading a partial
+ * twice called a stall. It now runs as six shards in parallel, each uploading a partial
  * artifact with the same `after/` layout the single job produced, plus a `shots.json`
  * fragment naming the shots that shard took and the full expected set. This script is the
  * final job's half: it merges the partials, writes the `index.md` the single job wrote for

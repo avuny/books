@@ -30,7 +30,7 @@ scheme and viewport. Link the artifact from the pull request and name the images
 
 The tenant matrix is sharded (#1963). In one job the pass measured 23.9 to 41.6 minutes with
 no intermediate output, so a slow job and a hung job read the same from outside: twice called
-a stall on 2026-12-21. Four shards now run the same group tests in parallel, each on its own
+a stall on 2026-12-21. Six shards now run the same group tests in parallel, each on its own
 runner and database, and a final `Tenant app screenshots` job merges the partial artifacts
 into the one `ui-captures-tenant-app` artifact, writes `after/index.md` judged on the merged
 set against `expectedFiles`, verifies the artifact holds only the current-head set (#1319),

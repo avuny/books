@@ -13,7 +13,7 @@ import { test } from "node:test"
  * verified after-only before it uploads, so it cannot silently hold a second set or no
  * set at all.
  *
- * The tenant set is sharded (#1963): four shard jobs each upload a partial holding only
+ * The tenant set is sharded (#1963): six shard jobs each upload a partial holding only
  * their slice of `after/`, and the `tenant-app` merge job - the check name reviewers read -
  * merges them, verifies the merged tree is after-only before uploading the one artifact,
  * and only then fails on the completeness verdict. The guard pins that wiring too, so the
@@ -99,7 +99,7 @@ test("tenant shards capture only into captures/after and upload partials (#1963)
     "tenant-shards does not capture into captures/after, so the artifact naming changed (#1319)"
   )
   assert.ok(
-    job.includes("--shard=${{ matrix.shard }}/4 --fully-parallel"),
+    job.includes("--shard=${{ matrix.shard }}/6 --fully-parallel"),
     "tenant-shards does not shard the group tests, so one runner again holds the whole pass (#1963)"
   )
   assert.ok(
