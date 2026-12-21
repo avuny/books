@@ -45,3 +45,56 @@ export type BranchContextProvider = {
   /** Re-run the load after an error, where the provider supports it. */
   retry?: () => void
 }
+
+/* ---------------- Settings management seam (#665 slice 2) ---------------- */
+
+/**
+ * One branch as the Settings management list shows it. Labels (including
+ * warehouse/member assignment names and blocker reasons) arrive resolved in
+ * the reader's language from the provider/server — B1 (#658) owns the branch
+ * contract these will be read from, B3 (#660) the member scope behind them.
+ */
+export type BranchSettingsBranch = {
+  id: string
+  label: string
+  code?: string
+  isDefault: boolean
+  isActive: boolean
+  /** Warehouse names assigned to this branch (B2 owns the assignment). */
+  warehouses: string[]
+  /** Member names scoped to this branch (B3 owns the scope). */
+  members: string[]
+  /**
+   * Server-resolved reasons this branch cannot be deactivated yet, already
+   * localized. Empty means nothing blocks it; the seam invents no reasons.
+   */
+  blockers: string[]
+}
+
+export type BranchSettingsLoadState =
+  | { status: "loading" }
+  | { status: "error" }
+  | { status: "permission-denied" }
+  | {
+      status: "ready"
+      branches: BranchSettingsBranch[]
+      /**
+       * Whether management actions are offered. Cosmetic only — hiding a
+       * button authorizes nothing; the server enforces (B3).
+       */
+      canManage: boolean
+    }
+
+/**
+ * What a connected Settings provider must supply. Every action is optional:
+ * an absent callback hides its entry point rather than guessing a route or
+ * endpoint. Create/edit open the provider's own flow when B1 lands.
+ */
+export type BranchSettingsProvider = {
+  state: BranchSettingsLoadState
+  createBranch?: () => void
+  editBranch?: (branchId: string) => void
+  deactivateBranch?: (branchId: string) => void
+  setDefaultBranch?: (branchId: string) => void
+  retry?: () => void
+}

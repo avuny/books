@@ -9,5 +9,34 @@
     "none": "No branch available",
     "noneAria": "Branch: none available to you",
     "default": "Default"
+  },
+  "settings": {
+    "title": "Operational branches",
+    "description": "Branches are the operating locations work is scoped to. Warehouses and members are assigned per branch.",
+    "loading": "Loading branches…",
+    "error": "Branches could not be loaded.",
+    "retry": "Retry",
+    "permissionDenied": "You do not have permission to manage branches.",
+    "empty": {
+      "title": "No branches yet",
+      "description": "Create the first branch to scope work by operating location."
+    },
+    "actions": {
+      "create": "New branch",
+      "edit": "Edit",
+      "deactivate": "Deactivate",
+      "setDefault": "Make default",
+      "editAria": "Edit {branch}",
+      "deactivateAria": "Deactivate {branch}",
+      "setDefaultAria": "Make {branch} the default branch"
+    },
+    "labels": {
+      "default": "Default",
+      "inactive": "Inactive",
+      "warehouses": "Warehouses",
+      "members": "Members",
+      "noneAssigned": "None assigned",
+      "blockers": "Cannot be deactivated yet"
+    }
   }
 }
