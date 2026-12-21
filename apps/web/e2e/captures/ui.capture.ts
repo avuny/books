@@ -1852,8 +1852,12 @@ async function captureModePreference(
         await menu.getByRole("menuitem", { name: secondLabel }).click()
         // Choosing a mode navigates, and on a phone the navigation closes the drawer with it: the
         // switcher is inside the drawer now, so every read after a navigation opens it again (#1804).
+        // Explicit entry names the chosen mode (#1917); the bare canonical URL below is
+        // shell again (#1866), with the preference restoring underneath.
         await openMobileDrawer(page, viewportName)
-        await expectWorkspaceShell(page)
+        await expect(
+          page.getByTestId("mode-switcher").first()
+        ).toContainText(secondLabel, { timeout: READY_TIMEOUT_MS })
         await page.goto(workspace, { waitUntil: "load" })
         await openMobileDrawer(page, viewportName)
         await expectWorkspaceShell(page)
@@ -1892,6 +1896,80 @@ async function captureModePreference(
           )
           .toEqual([])
 
+        await context.close()
+      }
+    }
+  }
+}
+
+/**
+ * The post-creation landing (#1917): arriving at `?landing=default` naming
+ * no mode routes into the server-selected default mode explicitly, so the
+ * switcher names it and its sections are present with no by-hand switch.
+ * Asserted before shooting in every locale/scheme/viewport; a run that
+ * photographed the modeless shell fails instead of saving it.
+ */
+async function captureDefaultLanding(
+  browser: import("@playwright/test").Browser,
+  base: Base
+) {
+  const { api, account } = base
+  const organization = await createOrganization(api, account)
+  seedWorkspaceApplication(organization.id)
+  for (const locale of LOCALES) {
+    const copyFor = copyLocale("navigation", locale)
+    const defaultLabel = WORKSPACE_MODE_LABELS.default[locale]
+    const outsideMode = copyFor("outsideMode")
+    for (const scheme of SCHEMES) {
+      for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
+        const context = await browser.newContext({
+          viewport,
+          colorScheme: scheme,
+          reducedMotion: "reduce",
+          locale: browserContextLocale(locale),
+        })
+        await context.addInitScript(
+          ({ token, lng }) => {
+            localStorage.setItem("accessToken", token)
+            localStorage.setItem("i18nextLng", lng)
+          },
+          { token: account.accessToken, lng: locale }
+        )
+        const page = await context.newPage()
+        await page.goto(
+          `${WEB_URL}/organization/${organization.id}/workspace?landing=default`,
+          { waitUntil: "load" }
+        )
+        await expect(page).toHaveURL(/\/workspace\?mode=[^&]+$/, {
+          timeout: READY_TIMEOUT_MS,
+        })
+        await openMobileDrawer(page, viewportName)
+        const trigger = page.getByTestId("mode-switcher").first()
+        await expect(trigger).toBeVisible({ timeout: READY_TIMEOUT_MS })
+        await expect(trigger).toContainText(defaultLabel, {
+          timeout: READY_TIMEOUT_MS,
+        })
+        await expect(trigger).not.toContainText(outsideMode)
+        await expect(page.getByText("Something went wrong!")).toHaveCount(0)
+        await expectCaptureSettled(
+          page,
+          EXTRA_CAPTURES.workspaceDefaultLanding.screen,
+          READY_TIMEOUT_MS
+        )
+        await page.waitForTimeout(400)
+        const file = `${locale}-${scheme}-${viewportName}-${EXTRA_CAPTURES.workspaceDefaultLanding.screen}.png`
+        await page.screenshot({ path: resolve(OUT, file), fullPage: true })
+        shots.push({
+          file,
+          screen: EXTRA_CAPTURES.workspaceDefaultLanding.screen,
+          locale,
+          scheme,
+          viewport: viewportName,
+          bytes: (await stat(resolve(OUT, file))).size,
+        })
+        console.log(
+          `captured ${locale} ${scheme} ${viewportName} ${EXTRA_CAPTURES.workspaceDefaultLanding.screen}`
+        )
         await context.close()
       }
     }
@@ -2975,6 +3053,16 @@ test("capture the tenant app: App Mode saved preference", async () => {
   const base = await arrangeBase()
   const browser = await chromium.launch()
   await captureModePreference(browser, base)
+  await browser.close()
+  await base.api.dispose()
+})
+
+test("capture the tenant app: default-mode landing", async () => {
+  test.setTimeout(GROUP_TIMEOUT_MS)
+  await mkdir(OUT, { recursive: true })
+  const base = await arrangeBase()
+  const browser = await chromium.launch()
+  await captureDefaultLanding(browser, base)
   await browser.close()
   await base.api.dispose()
 })

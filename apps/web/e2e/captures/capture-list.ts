@@ -477,6 +477,14 @@ export const EXTRA_CAPTURES = {
   // asserts the frame and the absent sidebar before shooting, in every
   // locale/scheme/viewport because the frame is the whole shell.
   posFrame: { screen: "pos-frame", combos: ALL_COMBOS },
+  // #1917: the post-creation landing in the server-selected default mode.
+  // Driven through `?landing=default` per combination and asserted (explicit
+  // `?mode=` entry, switcher naming the default, not outside app modes)
+  // before shooting, in en and ar.
+  workspaceDefaultLanding: {
+    screen: "workspace-default-landing",
+    combos: ALL_COMBOS,
+  },
   // #1425 (#1477): the draft leave-request and expense-claim details,
   // seeded DRAFT so the header Submit/Cancel actions are in the picture.
   leaveRequestDetailDraft: {

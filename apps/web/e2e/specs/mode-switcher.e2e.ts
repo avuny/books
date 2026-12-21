@@ -1,6 +1,9 @@
 import { expect, test } from "../fixtures.ts"
 import { createOrganization } from "../support/api.ts"
-import { seedWorkspaceApplication } from "../support/workspace.ts"
+import {
+  seedWorkspaceApplication,
+  WORKSPACE_MODE_LABELS,
+} from "../support/workspace.ts"
 import { copyLocale } from "../support/copy.ts"
 
 /**
@@ -52,5 +55,32 @@ test.describe("app mode switcher", () => {
     await expect(errorOverlay).toHaveCount(0)
     await expect(trigger).toBeVisible()
     await expect(page.getByRole("heading").first()).toBeVisible()
+  })
+
+  test("post-creation landing enters the server-selected default mode (#1917)", async ({
+    signedInPage: page,
+    account,
+    request,
+  }) => {
+    // API-created organization, landed the way the UI creation success lands:
+    // naming no mode, the workspace routes into the server default.
+    const org = await createOrganization(request, account)
+    seedWorkspaceApplication(org.id)
+    await page.goto(`/organization/${org.id}/workspace?landing=default`)
+
+    // The landing replaces itself with the explicit default-mode entry.
+    await expect(page).toHaveURL(/\/workspace\?mode=[^&]+$/, {
+      timeout: 30_000,
+    })
+    const trigger = page.getByTestId("mode-switcher")
+    await expect(trigger).toBeVisible({ timeout: 30_000 })
+    await expect(trigger).toContainText(WORKSPACE_MODE_LABELS.default.en)
+    await expect(trigger).not.toContainText(t("outsideMode"))
+    // The default mode's sections are present with no by-hand switch: its
+    // destinations render on the workspace and in the sidebar.
+    await expect(
+      page.getByRole("link", { name: WORKSPACE_MODE_LABELS.default.en, exact: true })
+    ).toHaveAttribute("aria-current", "page", { timeout: 30_000 })
+    await expect(page.getByText("Something went wrong!")).toHaveCount(0)
   })
 })
