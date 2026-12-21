@@ -155,15 +155,15 @@ const CAPTURE_SHARD = process.env.CAPTURE_SHARD || undefined
 // Every group now names its start and its wall time; captureScreens times each combination
 // inside the routed-screen groups.
 const groupStartedAt = new Map<string, number>()
-test.beforeEach(async (fixtures, testInfo) => {
-  void fixtures // no fixture needed; an empty pattern would raise the lint budget (#1841)
+test.beforeEach(async ({ browserName }, testInfo) => {
+  void browserName // Playwright requires a destructuring pattern; no fixture is needed, and an empty pattern would raise the lint budget (#1841)
   groupStartedAt.set(testInfo.title, Date.now())
   process.stdout.write(
     `capture group start: ${testInfo.title}${CAPTURE_SHARD ? ` (shard ${CAPTURE_SHARD})` : ""}\n`
   )
 })
-test.afterEach(async (fixtures, testInfo) => {
-  void fixtures
+test.afterEach(async ({ browserName }, testInfo) => {
+  void browserName
   const startedAt = groupStartedAt.get(testInfo.title)
   if (startedAt) {
     process.stdout.write(
