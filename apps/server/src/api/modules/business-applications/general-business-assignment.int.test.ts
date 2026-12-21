@@ -58,6 +58,12 @@ describe("the assigned application reaches a tenant (#1269)", () => {
     // The counts are the derivation's, not literals: the catalog is code-owned and grows, so a
     // literal here would fail on a catalog change that has nothing to do with this seed.
     const derived = deriveGeneralBusinessComposition()
+    // Creation itself assigns the shipped default application when General Business is already
+    // published (#1785), which it is when an exclusive file seeded it earlier in the shard.
+    // Clear that row so the seed's `created` path below is exercised deterministically (#1965).
+    await db
+      .delete(organizationBusinessApplications)
+      .where(eq(organizationBusinessApplications.organizationId, orgId))
     expect({
       modes: composition.modes,
       sections: composition.sections,
