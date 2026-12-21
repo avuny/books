@@ -443,7 +443,12 @@ export type ItemUnitsResponse = z.infer<typeof ItemUnitsResponseSchema>
 
 /* ---------- sale item options and exact code lookup (POS omni field) ---------- */
 
-/** One unit an item can be sold in: the base unit (factor 1) and the other units of its collection. */
+/**
+ * One unit an item can be sold in: the base unit (factor 1), then the other units of its
+ * collection — or, for a single-unit item, the units a global conversion connects to the base
+ * unit (#570). `source` carries the provenance so the till can mark a global entry
+ * "via global rule", the same vocabulary as the #568 item-units lookup.
+ */
 export const ItemSaleUnitSchema = z.object({
   unitId: id,
   name: z.string(),
@@ -451,7 +456,13 @@ export const ItemSaleUnitSchema = z.object({
   /** How many base units one of this unit equals, a decimal string. */
   factor: z.string(),
   isBase: z.boolean(),
-  /** Selling price per 1 of this unit when the item has one set for it. For the base unit it carries the item price's fallback to a stored base row (bug #995), else null; see the item. */
+  source: ItemUnitSourceSchema,
+  /**
+   * Selling price per 1 of this unit. A collection entry carries its stored per-unit price; a
+   * global entry carries base price x factor, computed by the lookup (#570); the cart price
+   * itself is read-only at the till (price lockdown #801). For the base unit it carries the item price's fallback to a stored base row
+   * (bug #995), else null; see the item.
+   */
   sellingPrice: z.string().nullable(),
 })
 export type ItemSaleUnit = z.infer<typeof ItemSaleUnitSchema>
@@ -468,7 +479,7 @@ export const ItemSaleOptionSchema = z.object({
   /** On hand minus reserved in the chosen warehouse (all physical warehouses when none is chosen). Null when the item is not inventory tracked. */
   stockOnHand: z.string().nullable(),
   isInventoryTracked: z.boolean(),
-  /** Base unit first, then the other units of the collection. */
+  /** Base unit first, then the collection units — or the global units of a single-unit item. */
   units: z.array(ItemSaleUnitSchema),
 })
 export type ItemSaleOption = z.infer<typeof ItemSaleOptionSchema>
