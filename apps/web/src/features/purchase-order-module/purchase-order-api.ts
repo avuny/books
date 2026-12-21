@@ -173,8 +173,8 @@ export function useCancelPurchaseOrderMutation(orgId: string) {
 
 import {
   getItem,
+  getItemUnits,
   getListItemOptionsQueryKey,
-  getUnitCollection,
   listItemOptions,
   getListPurchaseReceiptsQueryKey,
   getListPurchaseShipmentsQueryKey,
@@ -199,6 +199,7 @@ import {
   usePreviewPurchaseOrderNumber,
 } from "@/api"
 import { useCursorOptions } from "../lib/options/use-cursor-options"
+import { buildItemUnitOptions } from "../item-module/lib/item-unit-options"
 
 export function useCreatePurchaseOrderMutation(orgId: string) {
   const invalidate = useInvalidatePurchaseOrders(orgId)
@@ -281,36 +282,42 @@ function trimDecimal(v: string): string {
   return v.includes(".") ? v.replace(/0+$/, "").replace(/\.$/, "") : v
 }
 
-/** Units an item can be ordered in: its unit collection, plus the base unit. */
+/**
+ * Units an item can be ordered in, from the #568 lookup: base, then collection units or
+ * globally convertible units marked with the caller's localized label (#570). The lookup
+ * carries selling prices only, so a global unit's cost default is base cost x its factor,
+ * derived by `pickUnitPrice` from `factorByUnit` — editable on the line.
+ */
 export async function fetchItemUnits(
   orgId: string,
-  itemId: string
-): Promise<{ baseUnitId: string; units: { value: string; label: string }[]; costPrice: string | null; unitCostPrices: Record<string, string> }> {
+  itemId: string,
+  viaGlobalRuleLabel = ""
+): Promise<{
+  baseUnitId: string
+  units: { value: string; label: string }[]
+  costPrice: string | null
+  unitCostPrices: Record<string, string>
+  factorByUnit: Record<string, string>
+}> {
   try {
-    const item = (await getItem(orgId, itemId)).data
-    const base = {
-      value: item.baseUnit.id,
-      label: `${item.baseUnit.name} (${item.baseUnit.symbol})`,
-    }
-    const costPrice = item.costPrice ? trimDecimal(item.costPrice) : null
+    const [item, lookup] = await Promise.all([
+      getItem(orgId, itemId).then((r) => r.data),
+      getItemUnits(orgId, itemId).then((r) => r.data),
+    ])
+    const shaped = buildItemUnitOptions(lookup.units, viaGlobalRuleLabel)
     const unitCostPrices: Record<string, string> = {}
     for (const up of item.unitPrices ?? []) {
       if (up.costPrice) unitCostPrices[up.unit.id] = trimDecimal(up.costPrice)
     }
-    if (!item.unitCollectionId) return { baseUnitId: item.baseUnit.id, units: [base], costPrice, unitCostPrices }
-    const collection = (await getUnitCollection(orgId, item.unitCollectionId)).data
-    const units = (collection.units ?? []).map((u: { id: string; name: string; symbol: string }) => ({
-      value: u.id,
-      label: `${u.name} (${u.symbol})`,
-    }))
     return {
-      baseUnitId: item.baseUnit.id,
-      costPrice,
+      baseUnitId: shaped.baseUnitId,
+      units: shaped.options,
+      costPrice: item.costPrice ? trimDecimal(item.costPrice) : null,
       unitCostPrices,
-      units: units.some((u: { value: string }) => u.value === item.baseUnit.id) ? units : [base, ...units],
+      factorByUnit: shaped.factorByUnit,
     }
   } catch {
-    return { baseUnitId: "", units: [], costPrice: null, unitCostPrices: {} }
+    return { baseUnitId: "", units: [], costPrice: null, unitCostPrices: {}, factorByUnit: {} }
   }
 }
 

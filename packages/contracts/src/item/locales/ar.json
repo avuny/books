@@ -93,7 +93,8 @@
     },
     "unitCollection": {
       "createNew": "إنشاء مجموعة وحدات جديدة"
-    }
+    },
+    "unitViaGlobalRule": "حسب قاعدة تحويل عامة"
   },
   "fields": {
     "name": {

@@ -14,8 +14,8 @@ import {
 import {
   createBatch,
   getItem,
+  getItemUnits,
   getListItemOptionsQueryKey,
-  getUnitCollection,
   listBatches,
   listItemOptions,
   getGetInventoryAdjustmentQueryKey,
@@ -35,6 +35,7 @@ import {
   useUpdateInventoryAdjustment,
 } from "@/api"
 import { useCursorOptions } from "../lib/options/use-cursor-options"
+import { buildItemUnitOptions } from "../item-module/lib/item-unit-options"
 
 import type {
   InventoryAdjustmentDto,
@@ -291,35 +292,25 @@ export function useItemOptions(orgId: string) {
 
 export async function fetchItemDetails(
   orgId: string,
-  itemId: string
+  itemId: string,
+  viaGlobalRuleLabel = ""
 ): Promise<{
   baseUnitId: string
   units: { value: string; label: string }[]
   isBatchTracked: boolean
 }> {
   try {
-    const itemRes = await getItem(orgId, itemId)
-    const item = itemRes.data
-    const isBatchTracked = Boolean(item.isBatchTracked)
-    const baseUnitOption = {
-      value: item.baseUnit.id,
-      label: `${item.baseUnit.name} (${item.baseUnit.symbol})`,
+    const [item, lookup] = await Promise.all([
+      getItem(orgId, itemId).then((r) => r.data),
+      getItemUnits(orgId, itemId).then((r) => r.data),
+    ])
+    // Units from the #568 lookup: base, then collection or global units marked (#570).
+    const shaped = buildItemUnitOptions(lookup.units, viaGlobalRuleLabel)
+    return {
+      baseUnitId: shaped.baseUnitId,
+      units: shaped.options,
+      isBatchTracked: Boolean(item.isBatchTracked),
     }
-
-    if (!item.unitCollectionId) {
-      return { baseUnitId: item.baseUnit.id, units: [baseUnitOption], isBatchTracked }
-    }
-
-    const collectionRes = await getUnitCollection(orgId, item.unitCollectionId)
-    const collectionUnits = (collectionRes.data.units ?? []).map((u: any) => ({
-      value: u.id as string,
-      label: `${u.name} (${u.symbol})`,
-    }))
-
-    const exists = collectionUnits.some((u: any) => u.value === item.baseUnit.id)
-    const allUnits = exists ? collectionUnits : [baseUnitOption, ...collectionUnits]
-
-    return { baseUnitId: item.baseUnit.id, units: allUnits, isBatchTracked }
   } catch {
     return { baseUnitId: "", units: [], isBatchTracked: false }
   }

@@ -4,6 +4,8 @@
 
 ### Added
 
+- Document-line unit pickers for global units (#570): sales order, purchase order, inventory transfer and inventory adjustment lines (plus assembly/BOM component lines, which share the purchase lookup) now read the #568 item-units lookup, so a single-unit item offers its globally convertible units marked "via global rule" (English/Arabic) after the base unit, while a collection item still offers only its collection units. Selecting a global unit prefills the sales price from the lookup (base price x factor) and the purchase cost as base cost x factor, both editable on the line. POS quick sale is not wired yet — its sale-options contract carries collection units only.
+
 - Branch-context selector seam (#665 slice 1): the shared-shell branch selector exists as a reusable component behind a typed data-provider interface — loading, error with retry, no-authorized-branch, single-branch (named, no redundant selector) and multiple-branch states, with English/Arabic copy and RTL tests. It is deliberately unconnected and unmounted until the B1 branch contracts (#658) and B3 member scope (#660) land; no endpoint is guessed and branch context remains display context, never authorization.
 
 - Gym/Dental multi-app fixture proof (#736): integration tests prove a General Business + Gym organization receives both configurations with unioned modes and no duplicated routes, unimplemented gym.* modules stay unavailable, and a gym-only organization never receives Dental-only modes or modules. Fixtures are test-only; no Gym or Dental application is seeded or selectable.

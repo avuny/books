@@ -93,7 +93,8 @@
     },
     "unitCollection": {
       "createNew": "Create new unit collection"
-    }
+    },
+    "unitViaGlobalRule": "via global rule"
   },
   "fields": {
     "name": {
