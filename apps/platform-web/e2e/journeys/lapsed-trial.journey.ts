@@ -87,6 +87,49 @@ const record = async (
     })
 }
 
+/**
+ * Open a customer's own page from the list and give the screen its own time to arrive (#1986).
+ *
+ * The detail route fetches the party client-side, so reading `body.innerText` the moment
+ * `networkidle` settles races the request: the first run of this journey read an almost empty
+ * page and blamed the catch-all route, while the page's own "Back to Customers" label was in
+ * that same text. Polling for the name until `STEP_TIMEOUT_MS` tells "still loading" apart from
+ * "refused", and the shell's mode line answers a separate question: does the sidebar keep its
+ * app mode on a detail route.
+ */
+const openCustomerDetail = async (
+  page: Page,
+  name: string,
+  captureName: string
+) => {
+  await page.getByText(name, { exact: false }).first().click()
+  await page.waitForURL(/\/customers\/[0-9a-f-]{36}/, {
+    timeout: STEP_TIMEOUT_MS,
+  })
+  await page.waitForLoadState("networkidle")
+
+  let bodyText = ""
+  const deadline = Date.now() + STEP_TIMEOUT_MS
+  do {
+    bodyText = (await page.locator("body").innerText())
+      .replace(/\s+/g, " ")
+      .trim()
+    if (bodyText.includes(name)) break
+    await page.waitForTimeout(500)
+  } while (Date.now() < deadline)
+
+  const nameShown = bodyText.includes(name)
+  const modeLine = bodyText.includes("Not in an app mode")
+    ? "sidebar: Not in an app mode"
+    : "sidebar kept its app mode"
+  if (!nameShown)
+    await page.screenshot({
+      path: resolve(OUT, `${captureName}-no-name.png`),
+      fullPage: true,
+    })
+  return { nameShown, modeLine, bodyText }
+}
+
 const signInAsAdmin = async (page: Page) => {
   await page.goto(`${APP_URL}/sign-in`)
   await page.locator('input[type="email"]').fill(CAPTURE_ADMIN.email)
@@ -433,6 +476,22 @@ test("a lapsed trial keeps its data readable and refuses writes (@tenant @lapsed
     { page: org.tenantPage, name: "before-expiry-customer" }
   )
 
+  // The observation #1986 needs, taken while the trial is still running: does the customer's own
+  // page show its data here, and does the shell keep its app mode on a detail route? Recorded, not
+  // asserted, so the run still reaches the post-lapse check and both answers land in one run.
+  const detailBefore = await openCustomerDetail(
+    org.tenantPage,
+    CUSTOMER_NAME,
+    "before-expiry-detail"
+  )
+  await record(
+    "before expiry: the customer's own page, opened while the trial runs",
+    `${CUSTOMER_NAME} on the detail page: ${
+      detailBefore.nameShown ? "shown" : "NOT shown"
+    }; ${detailBefore.modeLine}`,
+    { page: org.tenantPage, name: "before-expiry-detail" }
+  )
+
   // ── The trial ends: aged in the throw-away database, then swept by the real job ─────────────
   const aged = ageTheTrial(org.orgId)
   const sweep = await runTheSweep(page)
@@ -491,21 +550,18 @@ test("a lapsed trial keeps its data readable and refuses writes (@tenant @lapsed
         { page: customerPage, name: `criterion-2-list-${lang}-${theme}` }
       )
 
-      const row = customerPage
-        .getByText(CUSTOMER_NAME, { exact: false })
-        .first()
-      await row.click()
-      await customerPage.waitForURL(/\/customers\/[0-9a-f-]{36}/, {
-        timeout: STEP_TIMEOUT_MS,
-      })
-      await customerPage.waitForLoadState("networkidle")
-      const detailText = (await customerPage.locator("body").innerText())
-        .replace(/\s+/g, " ")
-        .trim()
-      expect(detailText).toContain(CUSTOMER_NAME)
+      const detail = await openCustomerDetail(
+        customerPage,
+        CUSTOMER_NAME,
+        `criterion-2-detail-${lang}-${theme}`
+      )
+      expect(
+        detail.nameShown,
+        `criterion 2 detail (${lang}, ${theme}): ${detail.modeLine}; page said: ${detail.bodyText.slice(0, 400)}`
+      ).toBe(true)
       await record(
         `criterion 2, detail still loads (${lang}, ${theme})`,
-        `the customer's own page shows ${CUSTOMER_NAME}`,
+        `the customer's own page shows ${CUSTOMER_NAME}; ${detail.modeLine}`,
         { page: customerPage, name: `criterion-2-detail-${lang}-${theme}` }
       )
 
