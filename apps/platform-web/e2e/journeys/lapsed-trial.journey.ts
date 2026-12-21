@@ -58,12 +58,19 @@ const COPY = {
     save: "Save",
     exportTitle: "Export data",
     exportDownload: "Export and download",
+    // The API's one 403 body, verbatim from apps/server/src/api/intl/locales/entitlement/en.json.
+    refusal:
+      "This organization's subscription has ended, so it is read-only: you can still view and export your data, but creating or changing records is refused. Renewing the subscription restores full access.",
   },
   ar: {
     newCustomer: "عميل جديد",
     save: "حفظ",
     exportTitle: "تصدير البيانات",
     exportDownload: "تصدير وتنزيل",
+    // The same body in the server's own Arabic, from .../entitlement/ar.json: the refusal is
+    // localized by the API, so the journey reads the words the reader of that language sees.
+    refusal:
+      "انتهى اشتراك هذه المؤسسة، لذا أصبحت للقراءة فقط: يمكنك الاستمرار في عرض بياناتك وتصديرها، لكن إنشاء السجلات أو تغييرها مرفوض. تجديد الاشتراك يعيد الوصول الكامل.",
   },
 } as const
 
@@ -83,6 +90,9 @@ const record = async (
 ) => {
   stepNumber += 1
   steps.push({ n: stepNumber, what, observed })
+  // The journey record lives in index.md, which every journey in this job shares: the last one to
+  // finish writes it. Logging each step here keeps the observations of a failed run in the job log.
+  console.log(`step ${stepNumber}: ${what} -> ${observed}`)
   if (picture)
     await picture.page.screenshot({
       path: resolve(
@@ -710,13 +720,12 @@ test("a lapsed trial keeps its data readable and refuses writes (@tenant @lapsed
       const refusalDeadline = Date.now() + STEP_TIMEOUT_MS
       do {
         refusalText = (await refused.innerText()).replace(/\s+/g, " ").trim()
-        if (refusalText.toLowerCase().includes("subscription has ended")) break
+        if (refusalText.includes(COPY[lang].refusal)) break
         await customerPage.waitForTimeout(500)
       } while (Date.now() < refusalDeadline)
       // The words the API sends (#1087's one 403 body), not a translation: this is the message the
       // criterion asks a customer to be able to read.
-      expect(refusalText.toLowerCase()).toContain("subscription has ended")
-      expect(refusalText).toContain("Renewing the subscription restores full access")
+      expect(refusalText).toContain(COPY[lang].refusal)
       await record(
         `criterion 4, creating a customer is refused with the message (${lang}, ${theme})`,
         refusalText.slice(0, 500),
