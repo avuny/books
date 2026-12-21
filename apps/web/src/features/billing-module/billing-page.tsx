@@ -25,6 +25,7 @@ import {
   type BillingInvoiceView,
   type BuyerInterval,
 } from "./billing-api"
+import { isCurrentPaidPlan } from "./billing-current-plan"
 import { ReceiptDialog } from "./receipt-dialog"
 
 const money = (minor: number, currency: string) =>
@@ -228,10 +229,21 @@ export function BillingPage({ orgId }: { orgId: string }) {
           const price = plan.prices.find(
             (x) => x.currency === currency && x.interval === interval
           )
+          // The plan the organisation is already paying for is marked
+          // current and offers no buy buttons (#1924); every other card,
+          // including a lapsed plan's own card, keeps both pay paths.
+          const current = isCurrentPaidPlan(overview.subscription, plan.id)
           return (
             <Card key={plan.id}>
               <CardHeader>
-                <CardTitle>{plan.name}</CardTitle>
+                <CardTitle className="flex flex-wrap items-center gap-2">
+                  {plan.name}
+                  {current && (
+                    <Badge variant="secondary">
+                      {t("billing.currentPlan")}
+                    </Badge>
+                  )}
+                </CardTitle>
                 <CardDescription>
                   {price
                     ? `${money(price.amountMinor, price.currency)} ${
@@ -242,7 +254,7 @@ export function BillingPage({ orgId }: { orgId: string }) {
                     : t("billing.noPrice")}
                 </CardDescription>
               </CardHeader>
-              {price && payable.length > 0 && (
+              {!current && price && payable.length > 0 && (
                 <CardContent className="flex flex-col gap-2">
                   {redirect.map((p) => (
                     <Button

@@ -118,6 +118,7 @@ export async function getBillingOverview(
     data: {
       subscription: current
         ? {
+            planId: current.sub.planId,
             planName: current.planName,
             status: current.sub.status,
             currentPeriodEnd: iso(current.sub.currentPeriodEnd),
