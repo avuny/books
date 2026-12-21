@@ -52,6 +52,7 @@
     "statement": {
       "action": "Statement",
       "close": "Close",
+      "chooseCustomer": "Choose a customer to see their statement.",
       "from": "From",
       "to": "To",
       "title": "Customer statement",
