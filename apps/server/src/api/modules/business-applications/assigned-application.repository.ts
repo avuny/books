@@ -23,6 +23,11 @@ import {
  * side - `status = 'active' AND is_primary` - so a tenant screen and the platform editor can never
  * disagree about which row counts. There is no second definition and no fallback to a non-primary
  * row: an organization with no active primary assignment has no application, and says so.
+ *
+ * The pin is verified on read the way the workspace repository verifies it (#625 criterion 2):
+ * the application must be active and the pinned version published, and a retired mode identity
+ * is never listed. A draft or retired pin left by data corruption reads as not assigned rather
+ * than serving a composition no workspace would offer.
  */
 export interface AssignedApplicationRow {
   applicationId: string
@@ -67,7 +72,9 @@ export function createAssignedApplicationRepository({ db }: { db: DB }) {
           and(
             eq(organizationBusinessApplications.organizationId, orgId),
             eq(organizationBusinessApplications.isPrimary, true),
-            eq(organizationBusinessApplications.status, "active")
+            eq(organizationBusinessApplications.status, "active"),
+            eq(businessApplications.status, "active"),
+            eq(businessApplicationVersions.status, "published")
           )
         )
         .limit(1)
@@ -104,7 +111,12 @@ export function createAssignedApplicationRepository({ db }: { db: DB }) {
           businessApplicationModes,
           eq(businessApplicationModes.id, businessApplicationVersionModes.modeId)
         )
-        .where(eq(businessApplicationVersionModes.versionId, versionId))
+        .where(
+          and(
+            eq(businessApplicationVersionModes.versionId, versionId),
+            eq(businessApplicationModes.status, "active")
+          )
+        )
         .orderBy(asc(businessApplicationVersionModes.sortOrder))
 
       const modes: BusinessApplicationMode[] = []

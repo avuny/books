@@ -1,10 +1,11 @@
 {
   "shards": 4,
-  "note": "Per-file integration durations in seconds, from the vitest run on run 48152045116 (job 147781431241, 105 files, 2,296 s of test time). Refresh with scripts/int-shard-plan.mjs --write. Files added after that run carry the median as a placeholder until the next refresh. `src/api/test-support/costing-rehearsal.int.test.ts` is exclusive because it resets the schema mid-run (#1406): it stages the database before a migration, so it cannot share one with another file. `src/api/modules/organization/organization.creation-defaults.int.test.ts` is exclusive because it writes the platform-wide new-organization defaults row (#1089): a concurrently running file that creates an organization would get a subscription it does not expect. `src/api/modules/business-applications/app-types.seed.int.test.ts` is exclusive for the same class of reason (#1772): it runs the General Business composition seed and the app-type seed, so it creates the seeded application, publishes a version of it and classifies it, and a file creating an organization inside that window would resolve a different default application.",
+  "note": "Per-file integration durations in seconds, from the vitest run on run 48152045116 (job 147781431241, 105 files, 2,296 s of test time). Refresh with scripts/int-shard-plan.mjs --write. Files added after that run carry the median as a placeholder until the next refresh. `src/api/test-support/costing-rehearsal.int.test.ts` is exclusive because it resets the schema mid-run (#1406): it stages the database before a migration, so it cannot share one with another file. `src/api/modules/organization/organization.creation-defaults.int.test.ts` is exclusive because it writes the platform-wide new-organization defaults row (#1089): a concurrently running file that creates an organization would get a subscription it does not expect. `src/api/modules/business-applications/app-types.seed.int.test.ts` is exclusive for the same class of reason (#1772): it runs the General Business composition seed and the app-type seed, so it creates the seeded application, publishes a version of it and classifies it, and a file creating an organization inside that window would resolve a different default application. `src/api/modules/business-applications/seed-chain.int.test.ts` is exclusive for the same class of reason (#625): it runs the whole BA seed chain and moves the current catalog snapshot pointer, so a concurrently running file creating an organization must not observe that window.",
   "exclusive": [
     "src/api/entitlements.default-plan.int.test.ts",
     "src/api/modules/business-applications/app-catalog.seed.int.test.ts",
     "src/api/modules/business-applications/app-types.seed.int.test.ts",
+    "src/api/modules/business-applications/seed-chain.int.test.ts",
     "src/api/modules/organization/organization.creation-defaults.int.test.ts",
     "src/api/test-support/costing-rehearsal.int.test.ts"
   ],
@@ -36,8 +37,10 @@
     "src/api/modules/attendance/attendance.routes.int.test.ts": 78.9,
     "src/api/modules/bill-of-materials/bill-of-materials.routes.int.test.ts": 19.6,
     "src/api/modules/business-applications/app-catalog.seed.int.test.ts": 4.8,
+    "src/api/modules/business-applications/assigned-application.int.test.ts": 3.7,
     "src/api/modules/business-applications/general-business-assignment.int.test.ts": 1.1,
     "src/api/modules/business-applications/general-business.seed.int.test.ts": 1.8,
+    "src/api/modules/business-applications/seed-chain.int.test.ts": 6.5,
     "src/api/modules/campaign/campaign.routes.int.test.ts": 66.3,
     "src/api/modules/customer-payment/customer-payment.routes.int.test.ts": 6.6,
     "src/api/modules/dashboard/dashboard.activity.int.test.ts": 3,

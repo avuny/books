@@ -316,23 +316,34 @@ export function assembleAssignedApplications(
 }
 
 /**
- * Global destinations are code-owned core product (overview, settings, ...), not composed by any
- * application version: readiness is per platform and the permission check in the resolver is the
- * only member gate, mirroring the navigation resolver.
+ * Global destinations are code-owned (overview, settings, ...), not composed by any
+ * application version: readiness is per platform, the permission check in the resolver is
+ * the member gate, and entitlement mirrors the navigation resolver (#625 criterion 2).
+ * Most globals are core product and always entitled; a global owned by a product module
+ * (`global.tax` -> `tax`) is entitled only when the snapshot enables that module, so a
+ * tax-off organization is never offered the Tax destination. An unentitled global carries
+ * no locked signpost and the resolver drops it.
  */
 export function assembleGlobalDestinations(input: {
   lang: "en" | "ar"
   platform?: "web" | "mobile"
+  /** Module state from the entitlement snapshot; a missing key is treated as not entitled. */
+  moduleStates: Partial<Record<ProductModuleKey, ModuleState>>
 }) {
   return GLOBAL_DESTINATIONS.filter((global) => global.ready[input.platform ?? "web"]).map(
-    (global) => ({
-      key: global.id,
-      label: input.lang === "ar" ? global.label.ar : global.label.en,
-      icon: global.icon,
-      route: global.route,
-      permissionKeys: [...global.permissionKeys],
-      catalogReady: true,
-      entitled: true,
-    })
+    (global) => {
+      const product = productOfModuleKey.get(global.module)
+      return {
+        key: global.id,
+        label: input.lang === "ar" ? global.label.ar : global.label.en,
+        icon: global.icon,
+        route: global.route,
+        permissionKeys: [...global.permissionKeys],
+        catalogReady: true,
+        entitled:
+          product === "core" ||
+          (product !== undefined && input.moduleStates[product] === "enabled"),
+      }
+    }
   )
 }

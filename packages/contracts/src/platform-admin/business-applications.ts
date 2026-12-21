@@ -428,6 +428,14 @@ export function validateBaVersionComposition(
     }
     if (entry.status === "retired")
       out.push({ path, problem: "a retired catalog module cannot publish" })
+    // Readiness is per platform and a web-only (or mobile-only) entry is legitimate;
+    // only an entry ready on neither platform can never resolve anywhere, so composing
+    // it publishes a destination no client can open (#625 criterion 2, TEST-PLAN §3).
+    if (!entry.ready.web && !entry.ready.mobile)
+      out.push({
+        path,
+        problem: "a catalog module ready on no platform cannot publish",
+      })
     if (!composition.moduleKeys.includes(a.moduleKey))
       out.push({
         path,
@@ -482,6 +490,11 @@ export function validateBaVersionComposition(
     }
     if (entry.status === "retired")
       out.push({ path, problem: "a retired catalog widget cannot publish" })
+    if (!entry.ready.web && !entry.ready.mobile)
+      out.push({
+        path,
+        problem: "a catalog widget ready on no platform cannot publish",
+      })
     if (!(entry.sizes as readonly string[]).includes(w.size))
       out.push({
         path,
