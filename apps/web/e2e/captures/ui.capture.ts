@@ -2717,6 +2717,11 @@ async function captureRoleDialogs(
   // organization's assigned Business Application, and a fresh organization has none — the first
   // run of this group photographed the empty state, which is a real state but not the change.
   const { api, account, populated } = base
+  // The role editor is plan-gated since #1956: without `feature.custom_roles` the create dialog
+  // renders the plan refusal instead of the Mode Access section and this group times out. Grant it
+  // on the organization this group photographs rather than relying on another group having run
+  // first in the same job.
+  seedSwitchableFeature(populated.id)
   const seed = await seedRoleForDialog(api, account, populated.id)
   // #735 item 9: a second assigned application, so the rows are grouped under their application
   // rather than listed flat.
