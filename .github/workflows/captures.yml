@@ -330,6 +330,19 @@ jobs:
           JOURNEY_OUT_DIR: journeys/after
           JOURNEY_TENANT: "1"
 
+      # #1094's lapsed-trial story is the second journey that crosses the two apps, and the only
+      # one that needs the database: the product has no screen that moves a trial's end date into
+      # the past, so the journey ages the subscription row in this job's throw-away database and
+      # then ends the trial with the product's own sweep, triggered through the admin's run-now
+      # route. Its own step and its own tag, so the journeys above keep the environment they were
+      # written for.
+      - name: Run the lapsed-trial journey (#1094)
+        if: always()
+        run: pnpm --filter @avuny/platform-web exec playwright test -c playwright.journey.config.ts --grep @lapsed
+        env:
+          JOURNEY_OUT_DIR: journeys/after
+          JOURNEY_TENANT: "1"
+
       # #1092 criterion 6 is the one acceptance criterion with nothing to show on a screen: the
       # story names it as its own exception and asks for a read of the rows instead. The journey has
       # just saved the defaults twice, so the rows are read here, next to the record, and uploaded
