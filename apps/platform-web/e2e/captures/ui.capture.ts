@@ -10,6 +10,7 @@ import { totpCode } from "./totp.ts"
 import {
   CAPTURE_API_URL,
   seedDocument,
+  seedOrganizationAppType,
   seedPublishedBusinessApplication,
 } from "./seeds.ts"
 
@@ -45,6 +46,23 @@ const waitForTableRow = async (page: Page) => {
     .locator("table tbody tr")
     .first()
     .waitFor({ state: "attached", timeout: READY_TIMEOUT_MS })
+}
+
+/**
+ * The organisation record's app-type section (#1772) is anchored on its
+ * selects: the heading renders while its queries are still in flight, so
+ * only the two selects prove the wired section loaded real data.
+ */
+const waitForAppTypeSection = async (page: Page) => {
+  await page
+    .getByRole("heading", { name: "App type and business application" })
+    .waitFor({ state: "visible", timeout: READY_TIMEOUT_MS })
+  await page
+    .locator("#org-app-type")
+    .waitFor({ state: "visible", timeout: READY_TIMEOUT_MS })
+  await page
+    .locator("#org-business-application")
+    .waitFor({ state: "visible", timeout: READY_TIMEOUT_MS })
 }
 
 /**
@@ -255,10 +273,12 @@ test("capture the back office", async () => {
     await seedDocument(page.request, "newOrgDefaults")
 
     // A screen that never finishes loading would otherwise be captured as a spinner and read as
-    // "this is what the page looks like". Collect the API failures so a red run names the endpoint.
+    // "this is what the page looks like". Collect the failures so a red run names the endpoint:
+    // every failed response, not only /api/ ones — a hand-written call missing the /api prefix
+    // 404s outside /api/ and must not read as "failed API calls: none" (#1830).
     const failedRequests: string[] = []
     page.on("response", (response) => {
-      if (response.url().includes("/api/") && response.status() >= 400) {
+      if (response.status() >= 400) {
         failedRequests.push(
           `${response.status()} ${response.request().method()} ${new URL(response.url()).pathname}`
         )
@@ -270,6 +290,11 @@ test("capture the back office", async () => {
     // the id it seeded rather than guessing one.
     const { applicationId: seededApplicationId } =
       await seedPublishedBusinessApplication(page.request)
+    // The organisation record with its wired app-type section (#1772): seed
+    // the type, the classified application and the typed organisation, then
+    // photograph that record rather than the list it does not appear on.
+    const { organizationId: seededOrganizationId } =
+      await seedOrganizationAppType(page.request, seededApplicationId)
 
     const screens = [
       ...SCREENS,
@@ -300,6 +325,11 @@ test("capture the back office", async () => {
         slug: "business-application-editor",
         path: `/business-applications/${seededApplicationId}`,
         ready: waitForVersionsList,
+      },
+      {
+        slug: "organization-detail",
+        path: `/organizations/${seededOrganizationId}`,
+        ready: waitForAppTypeSection,
       },
       { slug: "plan-editor", path: planEditorHref },
       { slug: "site-editor", path: `/site/${seededPageId}` },

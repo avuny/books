@@ -70,6 +70,12 @@ export const BillingOverviewSchema = z.object({
       status: z.string(),
       currentPeriodEnd: z.string().nullable(),
       trialEndsAt: z.string().nullable(),
+      /**
+       * When a trial lapsed without payment (#1922). Set on the `trial_ended` transition, and the one
+       * field that separates a lapsed trial - read only whatever the organisation's size (#188) - from a
+       * cancelled paid plan, which is read only only when it exceeds the default plan.
+       */
+      trialLapsedAt: z.string().nullable(),
       /** When the grace period ends for a past_due subscription (from the admin-set grace days). Null otherwise. */
       graceEndsAt: z.string().nullable(),
       /** True once the buyer asked to cancel: access continues until `currentPeriodEnd`. */

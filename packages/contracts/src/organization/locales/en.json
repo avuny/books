@@ -186,6 +186,9 @@
       "pastDueUntil": "Your payment failed. Update your payment by {date} to keep full access.",
       "trialEnds": "Your trial ends on {date}.",
       "canceling": "Your plan ends on {date}.",
+      "trialEnded": "Your trial has ended. Your organisation is read-only: you can see your data, but changes are not saved. Renew to keep working.",
+      "planEnded": "Your plan has ended. Your data is still here. Renew to restore the modules your plan included.",
+      "renew": "Renew",
       "open": "Open billing"
     },
     "renews": "Paid until {date}",
