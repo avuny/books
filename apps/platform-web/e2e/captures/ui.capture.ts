@@ -472,6 +472,7 @@ test("capture the back office", async () => {
     ]
 
     for (const screen of screens) {
+      const shotStartedAt = Date.now()
       failedRequests.length = 0
       // Load, then the spinner gate below decides whether the screen is ready to photograph.
       await page.goto(`${APP_URL}${screen.path}`, { waitUntil: "load" })
@@ -533,7 +534,9 @@ test("capture the back office", async () => {
       await page.screenshot({ path: resolve(OUT, file), fullPage: true })
       const { size } = await stat(resolve(OUT, file))
       shots.push({ file, screen: screen.slug, viewport: viewportName, bytes: size })
-      console.log(`captured ${viewportName} ${screen.slug} (${size} bytes)`)
+      console.log(
+        `captured ${viewportName} ${screen.slug} (${size} bytes) in ${Date.now() - shotStartedAt}ms`
+      )
     }
 
     await context.close()

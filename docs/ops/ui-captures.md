@@ -28,6 +28,18 @@ The artifact holds the `after/` images plus `after/index.md`, which lists every 
 scheme and viewport. Link the artifact from the pull request and name the images you inspected;
 "inspected the artifact" with no image named is not a review.
 
+The tenant matrix is sharded (#1963). In one job the pass measured 23.9 to 41.6 minutes with
+no intermediate output, so a slow job and a hung job read the same from outside: twice called
+a stall on 2026-12-21. Four shards now run the same group tests in parallel, each on its own
+runner and database, and a final `Tenant app screenshots` job merges the partial artifacts
+into the one `ui-captures-tenant-app` artifact, writes `after/index.md` judged on the merged
+set against `expectedFiles`, verifies the artifact holds only the current-head set (#1319),
+uploads it, and only then fails on the recorded completeness verdict. The screens,
+combinations and file names are unchanged. Each group logs its start and wall time, and each
+routed-screen combination logs its own elapsed time, so the next slow screen is named in the
+log instead of guessed at. The back-office job keeps its single-job shape; its capture step
+is minutes, not tens of minutes.
+
 ## Getting captures for a pull request
 
 Captures do not run on every push. They run when:
@@ -36,7 +48,7 @@ Captures do not run on every push. They run when:
 - a draft that already carries the label is marked ready for review, or
 - the workflow is dispatched on the branch: `gh workflow run captures.yml --ref <branch>`.
 
-That is deliberate. Two jobs of 30 to 45 minutes each, fired on every push across a dozen open pull
+That is deliberate. Capture runs fired on every push across a dozen open pull
 requests, is what filled the Actions queue on 2026-12-08: 19 runs waiting, the oldest stuck for
 three hours, and GitHub would not let them be cancelled because they had not started queueing.
 
