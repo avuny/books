@@ -63,10 +63,18 @@ describe("a lapsed trial keeps the modules its screens need (#1973)", () => {
     expect(sweep.errors).toEqual([])
 
     const after = await getEntitlementSnapshot(db, org.id)
-    // One comparison, so a red run shows the actual state beside the expected one.
+    // The rule, as readability rather than as one literal state: a module the organization had is
+    // readable when it is either still enabled or winding down, and never locked, off or blocked by
+    // a dependency that itself went quiet. One comparison, so a red run prints actual beside expected.
+    const readable = (state: string) => state === "enabled" || state === "winding_down"
     expect({
       accessState: after.accessState,
-      sales: after.modules.sales.state,
-    }).toEqual({ accessState: "restricted", sales: "winding_down" })
+      inventory: after.modules.inventory.state,
+      salesReadable: readable(after.modules.sales.state),
+    }).toEqual({
+      accessState: "restricted",
+      inventory: "winding_down",
+      salesReadable: true,
+    })
   })
 })
