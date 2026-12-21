@@ -217,7 +217,13 @@
     "title": "Edit role",
     "description": "Rename the role or change its permissions.",
     "submitLabel": "Save changes",
-    "submittingLabel": "Saving…"
+    "submittingLabel": "Saving…",
+    "planLocked": {
+      "title": "Editing is closed on this plan",
+      "description": "This organization's plan does not include custom roles, so this role can be viewed but not changed. Its permissions stay exactly as they are. Deleting it is still available from the roles list.",
+      "loading": "Loading the role's permissions…",
+      "loadFailed": "The role's permissions could not be loaded."
+    }
   },
   "fields": {
     "name": {
