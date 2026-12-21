@@ -24,7 +24,7 @@ The back office captures three viewports - 1440, 1280 and 390 - because its admi
 row that can run out of room between the two desktop widths (#1008), so a capture at one desktop
 width would not show a destination being clipped at the other.
 
-The artifact holds the images plus `index.md`, which lists every file with its screen, locale,
+The artifact holds the `after/` images plus `after/index.md`, which lists every file with its screen, locale,
 scheme and viewport. Link the artifact from the pull request and name the images you inspected;
 "inspected the artifact" with no image named is not a review.
 
@@ -67,49 +67,34 @@ screenshot nobody can trust is worse than no screenshot, because it reads as evi
 When a capture fails this way, fix the entry: point it at the route that exists, or drop it if the
 screen does not exist yet. Do not remove the check to make the job pass.
 
-## Before and after, in the same run - orientation, not a diff
+## Current head only - there is no before set (#1319)
 
-The artifact has two sets. `after/` is the pull request's own head. `before/` is the same screens
-rendered from the base commit, produced in a worktree of the base commit inside the same job and
-capturing again. Both are made by the run that belongs to the head SHA, so a later push cannot cancel the run
-that held the pair: the reviewer always has both in one place.
+The artifact holds one set: `after/`, the pull request's own head, with `index.md` naming every
+image. There is no base-commit `before/` pass, and that is deliberate.
 
-The pair is for orientation, not for a diff, and this is the part that has been read the wrong way.
-Each pass starts its own test database and seeds its own organization, so the two sides show
-different organizations, different ids, different row timestamps and a different signed-in user.
-Measured on run 48720009077 (#1310), tenant artifact 16491056926, the same screen on both sides:
+The job used to capture both sides in one run. Each pass seeded its own organization, so the two
+sides showed different organizations, different ids, different row timestamps and a different
+signed-in user. Measured on run 48720009077 (#1310), tenant artifact 16491056926, the same screen
+on both sides:
 
 - `before/en-light-desktop-units.png` - header `E2E Org mixl7l5k13a890`, footer user
   `E2E User mixk7hys5a...`
 - `after/en-light-desktop-units.png` - the same ten unit rows, header `E2E Org mxjvsc2b66a9f`,
   footer user `E2E User mxjvsv4ca9...`
 
-So a pixel comparison between the two sides reports a difference on every screen, including screens
-the pull request never touched. The pair cannot establish that a screen is unchanged, and a claim
-like "no visual regression" is not something this artifact supports.
+A pixel comparison between those sides reports a difference on every screen, including screens
+the pull request never touched, so the pair could not establish that a screen is unchanged and
+claims like "no visual regression" were never something the artifact supported. #1319 removed
+the base pass rather than keep an artifact that implies a comparison it cannot make. Pinning the
+seed so both sides render the same organization - the change that would make a diff mean
+something - stays tracked in #1321 with its cost; until that lands, the evidence is the inspected
+`after/` set on the exact head, and the reviewer names the images opened.
 
-What it does support: find the screen in `before/` to see what it used to look like, then inspect
-the `after/` image on the exact head and say which images you opened. That inspection is the review
-evidence, and it is what the rule asks for. Pinning the seed so both sides render the same
-organization - the change that would make a diff mean something - is tracked in #1319 with its
-cost; until that lands, do not cite the pair as proof that anything is the same.
-
-Four things to know about `before/`:
-
-- If the base commit predates the capture pipeline, or its own build fails, there is no before set.
-  The job does not fail for that: it writes `before/MISSING.md` into the artifact and says so, and
-  the reviewer says on the pull request that the comparison was not available. A base-side break is
-  not the pull request's fault, but a reviewer must not pretend the pair exists.
-- The base is captured with the base's own `SCREENS`, so a screen that only exists in the pull
-  request has no before image. That is correct: it did not exist before.
-- The base pass runs in its own `git worktree`, never as a checkout over the head tree. A checkout
-  restores the tracked files and leaves every ignored build output where the head pass put it,
-  `dist`, the generated API client, the generated route tree, so the base images could be rendered
-  partly by head code. The worktree gets its own install and build, and only the `before/` set is
-  copied back into the tree the artifact uploads from.
-- The two jobs, tenant app and back office, run on separate runners and each starts its own test
-  database, so the back office's `test:db:reset` cannot wipe rows out from under the tenant capture
-  while it is still shooting.
+Each capture job verifies before uploading that its captures tree holds only `after/`, with an
+index and images, and fails otherwise; `.github/scripts/capture-after-only.test.mjs` pins that
+shape so a base pass cannot creep back in unnoticed. The two jobs, tenant app and back office,
+run on separate runners and each starts its own test database, so the back office's
+`test:db:reset` cannot wipe rows out from under the tenant capture while it is still shooting.
 
 ## Adding a screen
 

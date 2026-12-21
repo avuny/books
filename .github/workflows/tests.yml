@@ -363,13 +363,14 @@ jobs:
       # workflow shapes GitHub accepts; a wrong reading there fails closed on every head (#1759).
       # scripts/check-worker-bindings.test.mjs guards the Worker bindings preflight (#1566): its
       # fail-closed paths must be exercised on every head, not only when someone remembers them.
-      # .github/scripts/capture-before-set.test.mjs guards the capture verdict: a missing
-      # before set must fail the job, not conclude green on no comparison (#1394).
+      # .github/scripts/capture-after-only.test.mjs guards the capture artifact shape: each
+      # capture job uploads only the current-head after/ set, with no base-commit before/
+      # pass implying a comparison across seeded organizations (#1319).
       # scripts/check-migration-ledger.test.mjs guards the deploy ledger membership check
       # (#1778) against fixture ledgers: extra, missing, swapped and duplicate rows.
       # scripts/deploy-rollout-result.test.mjs guards the expected-vs-active rollout result
       # (#1907): retry-supersedes, split deployments, bounded poll, fail on mismatch.
-      - run: node --test .github/scripts/merge-gate.test.mjs .github/scripts/web-unit-ci.test.mjs .github/scripts/ci-watchdog.test.mjs .github/scripts/playwright-runner.test.mjs .github/scripts/capture-api-clients.test.mjs .github/scripts/capture-before-set.test.mjs scripts/gate-required-checks.test.mjs scripts/check-worker-bindings.test.mjs scripts/lint-budgets.test.mjs scripts/deploy-startup-report.test.mjs scripts/check-migration-ledger.test.mjs scripts/deploy-rollout-result.test.mjs
+      - run: node --test .github/scripts/merge-gate.test.mjs .github/scripts/web-unit-ci.test.mjs .github/scripts/ci-watchdog.test.mjs .github/scripts/playwright-runner.test.mjs .github/scripts/capture-api-clients.test.mjs .github/scripts/capture-after-only.test.mjs scripts/gate-required-checks.test.mjs scripts/check-worker-bindings.test.mjs scripts/lint-budgets.test.mjs scripts/deploy-startup-report.test.mjs scripts/check-migration-ledger.test.mjs scripts/deploy-rollout-result.test.mjs
 
   schema-drift:
     name: Migrations match the schema

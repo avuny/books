@@ -120,8 +120,8 @@ export const NOT_CAPTURED: { prefix: string; reason: string }[] = [
  * account and organization and carries its own budget, so one slow group costs that group and
  * names itself in the run instead of taking the rest of the set with it.
  *
- * Image names and the `after/` layout are unchanged: the artifact index and the before/after
- * comparison do not care how many tests produced the files.
+ * Image names and the `after/` layout are unchanged: the artifact index does not care how
+ * many tests produced the files. The set is current-head only (#1319); there is no before set.
  */
 type Shot = {
   file: string
