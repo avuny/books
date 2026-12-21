@@ -149,7 +149,11 @@ export function SalesCreditNoteList({ orgId }: Props) {
         <InvoiceCreditNoteDialog orgId={orgId} invoice={creatingFor} onClose={() => setCreatingFor(null)} />
       ) : null}
       <Dialog open={Boolean(printing)} onOpenChange={(o) => !o && setPrinting(null)}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
+        {/* The print overrides are the document's, not the dialog's: `DialogContent` is a fixed,
+              translated, height-capped box, so a document positioned at the page origin in print would
+              resolve against it and print clipped and offset. Static and untranslated in print, the
+              document resolves against the page. On screen nothing changes. */}
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl print:static print:max-h-none print:overflow-visible print:translate-none print:transform-none">
           <DialogHeader>
             <DialogTitle>{t("ui.print.title")}</DialogTitle>
             <DialogDescription>{t("ui.print.description")}</DialogDescription>

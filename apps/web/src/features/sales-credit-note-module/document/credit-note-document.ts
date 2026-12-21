@@ -1,6 +1,10 @@
 import type { SalesCreditNoteDto } from "@avuny/contracts"
 
-/** The element the print stylesheet keeps; everything else on the page is hidden. */
+/**
+ * The element the print stylesheet keeps; everything else on the page is hidden. One id, so one
+ * document at a time: the list prints from a single row dialog, and rendering two notes at once would
+ * make the print rule match both.
+ */
 export const CREDIT_NOTE_DOCUMENT_ID = "sales-credit-note-document"
 
 /**
@@ -14,6 +18,10 @@ export const CREDIT_NOTE_DOCUMENT_PRINT_CSS = `
   body * { visibility: hidden !important; }
   #${CREDIT_NOTE_DOCUMENT_ID}, #${CREDIT_NOTE_DOCUMENT_ID} * { visibility: visible !important; }
   #${CREDIT_NOTE_DOCUMENT_ID} { position: absolute; inset-inline-start: 0; top: 0; width: 100%; max-width: 100%; margin: 0; padding: 0; color: #000; background: #fff; box-shadow: none; border: 0; }
+  /* Hidden is not gone: the app shell behind the dialog is invisible but still laid out, so a tall
+     screen pushes a blank sheet after the document. The dialog renders through a portal on body, so
+     dropping the app root leaves the document as the only thing on the page. */
+  #root { display: none !important; }
 }
 `
 
