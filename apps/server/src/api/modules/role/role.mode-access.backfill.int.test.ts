@@ -54,6 +54,18 @@ describe("mode-access backfill (integration)", { timeout: 120_000 }, () => {
     const { org } = await createUserWithOrganization(t.app)
     orgId = org.id
 
+    // Isolate the catalog this file stages (#625 cure, dev `80b6e357` red): organization
+    // creation assigns the configured default application when a seed file has already
+    // run in this shard database, and that application's modes (including `sales`) then
+    // leak into this organization's catalog — the unassigned probe below was planned a
+    // `sales` grant on the dev subset shard, where seed files ran first, while the PR
+    // head's shard had no seeded default and stayed green. Clearing the creation-time
+    // assignments makes the staged assignment the organization's whole catalog on every
+    // shard composition.
+    await db
+      .delete(organizationBusinessApplications)
+      .where(eq(organizationBusinessApplications.organizationId, orgId))
+
     const [role] = await db
       .insert(roles)
       .values({ orgId, name: "Backfill probe (slice 2)" })
