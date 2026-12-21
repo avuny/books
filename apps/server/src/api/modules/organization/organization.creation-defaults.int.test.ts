@@ -433,19 +433,38 @@ describe("organization creation consumes the new-organization defaults (integrat
     ).toBe(appTypeId)
   })
 
-  it("leaves the new organization untyped when the application is untyped (#1772)", async () => {
-    const { modeId } = await publishMode(null)
+  it("leaves the new organization untyped when the application is untyped, and warns (#1772, #1965)", async () => {
+    const { modeId, applicationId } = await publishMode(null)
     await setDefaults({ defaultPlanCode: "pro", trialDays: 14, defaultAppMode: modeId })
-    const org = await createOrganization(await createUser(t.app))
+    const warn = vi.spyOn(logger, "warn")
+    try {
+      const org = await createOrganization(await createUser(t.app))
 
-    const [row] = await db
-      .select({ appTypeId: organizations.appTypeId })
-      .from(organizations)
-      .where(eq(organizations.id, org.id))
-    expect(
-      row!.appTypeId,
-      "an unclassified application leaves the organization unclassified: null means not classified yet"
-    ).toBeNull()
+      const [row] = await db
+        .select({ appTypeId: organizations.appTypeId })
+        .from(organizations)
+        .where(eq(organizations.id, org.id))
+      expect(
+        row!.appTypeId,
+        "an unclassified application leaves the organization unclassified: null means not classified yet"
+      ).toBeNull()
+      expect(
+        await assignmentsOf(org.id),
+        "the assignment still lands: only the type is missing"
+      ).toHaveLength(1)
+      // Not silently (#1965): the warning is the trace that distinguishes an unclassified
+      // application from a creation path that never adopted a type.
+      expect(warn).toHaveBeenCalledWith(
+        expect.objectContaining({
+          event: "organization.default_application_untyped",
+          orgId: org.id,
+          applicationId,
+        }),
+        expect.any(String)
+      )
+    } finally {
+      warn.mockRestore()
+    }
   })
 
   it("refuses a mode no published version carries, rather than guessing one", async () => {
