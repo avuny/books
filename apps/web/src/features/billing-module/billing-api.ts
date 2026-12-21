@@ -51,6 +51,8 @@ export interface BillingProviderView {
   code: string
   name: string
   kind: "redirect" | "manual_transfer"
+  /** Currencies this provider accepts; empty means any. */
+  currencies: string[]
 }
 export interface BillingOverviewView {
   subscription: {

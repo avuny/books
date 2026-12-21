@@ -105,6 +105,15 @@ export const SCREENS: CaptureScreen[] = [
     path: ({ orgId }) => `/organization/${orgId}/settings/application`,
     ready: "h1",
   },
+  // #1546: the billing screen offers a payable currency distinct from the organization's own.
+  // Shot in the settings group after `seedBillingCapture` writes a priced currency a provider
+  // accepts, because the reference seed carries no plan prices or providers and the selector
+  // and pay buttons this change is about would not render at all.
+  {
+    slug: "billing",
+    path: ({ orgId }) => `/organization/${orgId}/settings/billing`,
+    ready: "h1",
+  },
 
   // The five inventory master-data lists (#1177). Each one now says a request failed and offers a
   // retry instead of rendering its first-run copy, so a change to that wiring has to be visible
@@ -286,7 +295,7 @@ export const LOCALE_PROBE_COMBOS: Combo[] = [
  */
 export const GROUP_SCREENS = {
   shell: ["dashboard", "items", "workspace", "route-no-mode", "sales-invoices"],
-  settings: ["modules", "features", "application"],
+  settings: ["modules", "features", "application", "billing"],
   masterData: [
     "units",
     "unit-collections",
