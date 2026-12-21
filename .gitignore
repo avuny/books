@@ -38,6 +38,9 @@ dist-ssr
 # Cloudflare Wrangler
 .wrangler/
 
+# Generated at build time from the route registry (#1828): never committed.
+apps/server/src/api/openapi-document.generated.ts
+
 # Temporary output files
 .tmp/
 
