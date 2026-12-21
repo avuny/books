@@ -225,6 +225,7 @@ export function createItemService(deps: ItemServiceDeps) {
         categoryId: query.categoryId,
         includeSubcategories: query.includeSubcategories,
         isActive: query.isActive,
+        belowReorderPoint: query.belowReorderPoint,
         warehouseId: query.warehouseId,
         locationId: query.locationId,
         page: query.page,

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 import {
   CreateItemSchema,
+  ItemListItemDtoSchema,
   ItemOffsetListQuerySchema,
   UnitMigrationApplySchema,
   UnitMigrationPreviewInputSchema,
@@ -86,6 +87,69 @@ describe("ItemOffsetListQuerySchema", () => {
     expect(
       ItemOffsetListQuerySchema.parse({ includeSubcategories: "false", isActive: "true" })
     ).toMatchObject({ includeSubcategories: false, isActive: true })
+  })
+
+  // #992: the list can be narrowed to the items that need reordering.
+  it("carries the below-reorder filter, unset unless asked for", () => {
+    expect(ItemOffsetListQuerySchema.parse({}).belowReorderPoint).toBeUndefined()
+    expect(ItemOffsetListQuerySchema.parse({ belowReorderPoint: "true" }).belowReorderPoint).toBe(true)
+    expect(ItemOffsetListQuerySchema.parse({ belowReorderPoint: "false" }).belowReorderPoint).toBe(false)
+    expect(ItemOffsetListQuerySchema.safeParse({ belowReorderPoint: "yes" }).success).toBe(false)
+  })
+})
+
+describe("ItemListItemDtoSchema", () => {
+  const row = {
+    id: uuid(1),
+    name: "Cement bag 50kg",
+    sku: null,
+    barcode: null,
+    categoryId: uuid(2),
+    categoryName: "Cement",
+    baseUnit: {
+      id: uuid(3),
+      orgId: null,
+      name: "Piece",
+      nameAr: null,
+      symbol: "pc",
+      type: "count",
+      isActive: true,
+      isSystem: true,
+      createdAt: "2026-01-01T00:00:00.000Z",
+      updatedAt: "2026-01-01T00:00:00.000Z",
+    },
+    isInventoryTracked: true,
+    isBatchTracked: false,
+    isExpiryTracked: false,
+    isActive: true,
+    availableQuantity: "0",
+    reorderPoint: "50.000000",
+    isBelowReorderPoint: true,
+    createdAt: "2026-01-01T00:00:00.000Z",
+    updatedAt: "2026-01-01T00:00:00.000Z",
+  }
+
+  // #992: the row says whether it is below its own reorder point, and the answer is not optional:
+  // a list row without it would leave the web layer deciding, which is how #991 drifted.
+  it("carries the reorder point and the below-reorder answer", () => {
+    const parsed = ItemListItemDtoSchema.parse(row)
+    expect(parsed.reorderPoint).toBe("50.000000")
+    expect(parsed.isBelowReorderPoint).toBe(true)
+  })
+
+  it("accepts an item with no reorder point at all", () => {
+    const parsed = ItemListItemDtoSchema.parse({
+      ...row,
+      reorderPoint: null,
+      isBelowReorderPoint: false,
+    })
+    expect(parsed.reorderPoint).toBeNull()
+    expect(parsed.isBelowReorderPoint).toBe(false)
+  })
+
+  it("refuses a row that does not say whether it is below", () => {
+    const { isBelowReorderPoint: _omitted, ...withoutAnswer } = row
+    expect(ItemListItemDtoSchema.safeParse(withoutAnswer).success).toBe(false)
   })
 })
 
