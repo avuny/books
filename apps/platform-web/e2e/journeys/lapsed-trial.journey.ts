@@ -703,7 +703,16 @@ test("a lapsed trial keeps its data readable and refuses writes (@tenant @lapsed
         lang,
         "After Expiry Co"
       )
-      const refusalText = (await refused.innerText()).replace(/\s+/g, " ").trim()
+      // The dialog reads "saving..." the moment the button is clicked and the refusal arrives with
+      // the response, so poll for the words instead of reading once and calling a slow refusal a
+      // missing one: the first run that reached this line read "saving..." and nothing else.
+      let refusalText = ""
+      const refusalDeadline = Date.now() + STEP_TIMEOUT_MS
+      do {
+        refusalText = (await refused.innerText()).replace(/\s+/g, " ").trim()
+        if (refusalText.toLowerCase().includes("subscription has ended")) break
+        await customerPage.waitForTimeout(500)
+      } while (Date.now() < refusalDeadline)
       // The words the API sends (#1087's one 403 body), not a translation: this is the message the
       // criterion asks a customer to be able to read.
       expect(refusalText.toLowerCase()).toContain("subscription has ended")
