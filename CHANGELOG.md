@@ -4,6 +4,8 @@
 
 ### Added
 
+- Branch-context selector seam (#665 slice 1): the shared-shell branch selector exists as a reusable component behind a typed data-provider interface — loading, error with retry, no-authorized-branch, single-branch (named, no redundant selector) and multiple-branch states, with English/Arabic copy and RTL tests. It is deliberately unconnected and unmounted until the B1 branch contracts (#658) and B3 member scope (#660) land; no endpoint is guessed and branch context remains display context, never authorization.
+
 - Gym/Dental multi-app fixture proof (#736): integration tests prove a General Business + Gym organization receives both configurations with unioned modes and no duplicated routes, unimplemented gym.* modules stay unavailable, and a gym-only organization never receives Dental-only modes or modules. Fixtures are test-only; no Gym or Dental application is seeded or selectable.
 - Saved App Mode preference (#622 slice 4): the last mode a member explicitly chooses is remembered per member and organization on the device and restored across reloads and non-workspace pages, with an explicit `?mode=` deep link always winning and never rewriting the preference. A saved mode that is no longer available falls back to the primary application's configured default and is cleared. POS is never persisted and fallback never lands in POS while another mode exists; explicitly choosing POS still opens it.
 - Workspace response DTO completeness (#736): the response now carries every assigned application with its pinned version number and catalog snapshot version, global destinations permission-filtered like any destination, and icon/layout on modes, sections and destinations (SPEC section 11).

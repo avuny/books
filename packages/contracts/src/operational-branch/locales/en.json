@@ -1,0 +1,13 @@
+{
+  "context": {
+    "label": "Branch",
+    "aria": "Branch: {branch}. Switch branch",
+    "singleAria": "Branch: {branch}",
+    "loading": "Loading branches…",
+    "error": "Branches could not be loaded.",
+    "retry": "Retry",
+    "none": "No branch available",
+    "noneAria": "Branch: none available to you",
+    "default": "Default"
+  }
+}
