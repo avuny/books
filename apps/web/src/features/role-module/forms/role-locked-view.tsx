@@ -1,5 +1,6 @@
 import { useMemo } from "react"
 import { useTranslation } from "react-i18next"
+import { parseApiError } from "@workspace/ui/lib/api-error"
 
 import { groupStatementsByResource, usePermissionLabels } from "../lib"
 import { useRole } from "../role-api"
@@ -22,7 +23,7 @@ export function RoleLockedView({
   roleId: string
 }) {
   const { t } = useTranslation("role")
-  const { role, isLoading } = useRole(orgId, roleId)
+  const { role, isLoading, error } = useRole(orgId, roleId)
   const { getResourceLabel, getActionLabel, getEffectLabel } = usePermissionLabels()
 
   const groups = useMemo(
@@ -41,28 +42,31 @@ export function RoleLockedView({
         </p>
       </div>
 
-      {role ? (
-        <section className="space-y-2">
-          <h3 className="text-sm font-medium text-foreground">
-            {t("details.permissionsTitle")}
-          </h3>
-          {isLoading ? (
-            <p className="text-sm text-muted-foreground">
-              {t("update.planLocked.loading")}
-            </p>
-          ) : (
-            <RolePermissionsSummary
-              groups={groups}
-              copy={{
-                empty: t("details.emptyPermissions"),
-                denyLabel: getEffectLabel("deny"),
-              }}
-              getResourceLabel={getResourceLabel}
-              getActionLabel={getActionLabel}
-            />
-          )}
-        </section>
-      ) : null}
+      <section className="space-y-2">
+        <h3 className="text-sm font-medium text-foreground">
+          {t("details.permissionsTitle")}
+        </h3>
+        {isLoading ? (
+          <p className="text-sm text-muted-foreground">
+            {t("update.planLocked.loading")}
+          </p>
+        ) : error ? (
+          // A failed read must not look like a role with nothing in it.
+          <p role="alert" className="text-sm text-destructive">
+            {parseApiError(error).message || t("update.planLocked.loadFailed")}
+          </p>
+        ) : (
+          <RolePermissionsSummary
+            groups={groups}
+            copy={{
+              empty: t("details.emptyPermissions"),
+              denyLabel: getEffectLabel("deny"),
+            }}
+            getResourceLabel={getResourceLabel}
+            getActionLabel={getActionLabel}
+          />
+        )}
+      </section>
     </div>
   )
 }

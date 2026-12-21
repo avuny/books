@@ -48,15 +48,19 @@ export function RoleDialog({
           <DialogDescription>{t(`${mode}.description`)}</DialogDescription>
         </DialogHeader>
 
-        {roleId && plan.known && !plan.allowed ? (
-          <RoleLockedView orgId={orgId} roleId={roleId} />
-        ) : roleId ? (
-          <UpdateRole
-            key={roleId}
-            orgId={orgId}
-            roleId={roleId}
-            onSuccess={close}
-          />
+        {roleId ? (
+          // Both branches wait for the plan answer rather than drawing an editor that the answer
+          // may immediately replace (#1975 review, agent-014 + agent-022).
+          plan.pending ? null : plan.known && !plan.allowed ? (
+            <RoleLockedView orgId={orgId} roleId={roleId} />
+          ) : (
+            <UpdateRole
+              key={roleId}
+              orgId={orgId}
+              roleId={roleId}
+              onSuccess={close}
+            />
+          )
         ) : plan.pending ? null : plan.known && !plan.allowed ? (
           // Nothing to fill in: the plan has no custom roles, and the server would refuse the save.
           <RolePlanUnavailable />

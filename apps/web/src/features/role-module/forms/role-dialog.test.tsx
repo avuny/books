@@ -8,6 +8,16 @@ const state = vi.hoisted(() => ({
     allowed: boolean
     pending: boolean
   },
+  role: {
+    role: {
+      id: "role-1",
+      permissions: [
+        { id: "s1", effect: "allow", resource: "role", action: "read", resourceId: "*" },
+      ],
+    } as { id: string; permissions: unknown[] } | null,
+    isLoading: false,
+    error: null as unknown,
+  },
 }))
 
 vi.mock("react-i18next", () => ({
@@ -41,11 +51,7 @@ vi.mock("../lib", () => ({
   }),
 }))
 vi.mock("../role-api", () => ({
-  useRole: () => ({
-    role: { id: "role-1", permissions: [{ id: "s1", effect: "allow", resource: "role", action: "read", resourceId: "*" }] },
-    isLoading: false,
-    error: null,
-  }),
+  useRole: () => state.role,
 }))
 vi.mock("./create-role", () => ({
   CreateRole: () => <div data-testid="matrix">matrix</div>,
@@ -99,6 +105,43 @@ describe("RoleDialog create branch and the plan's entitlement (#1956)", () => {
     )
     expect(html).toContain("update.planLocked.title")
     expect(html).not.toContain("matrix")
+  })
+
+  it("draws neither editor on the update branch while the plan answer is pending", () => {
+    state.plan = { known: false, allowed: false, pending: true }
+    const html = renderToString(
+      (<RoleDialog orgId="org-1" roleId="role-1" open onOpenChange={() => {}} />) as ReactNode
+    )
+    expect(html).not.toContain("matrix")
+    expect(html).not.toContain("update.planLocked.title")
+  })
+
+  it("shows the loading line while the role read is in flight", () => {
+    state.plan = { known: true, allowed: false, pending: false }
+    state.role = { role: null, isLoading: true, error: null }
+    const html = renderToString(
+      (<RoleDialog orgId="org-1" roleId="role-1" open onOpenChange={() => {}} />) as ReactNode
+    )
+    expect(html).toContain("update.planLocked.loading")
+    state.role = {
+      role: { id: "role-1", permissions: [{ id: "s1", effect: "allow", resource: "role", action: "read", resourceId: "*" }] },
+      isLoading: false,
+      error: null,
+    }
+  })
+
+  it("says the read failed instead of showing an empty role", () => {
+    state.plan = { known: true, allowed: false, pending: false }
+    state.role = { role: null, isLoading: false, error: { message: "boom" } }
+    const html = renderToString(
+      (<RoleDialog orgId="org-1" roleId="role-1" open onOpenChange={() => {}} />) as ReactNode
+    )
+    expect(html).toContain("alert")
+    state.role = {
+      role: { id: "role-1", permissions: [{ id: "s1", effect: "allow", resource: "role", action: "read", resourceId: "*" }] },
+      isLoading: false,
+      error: null,
+    }
   })
 
   it("still draws the editable update form when the plan has custom roles", () => {
