@@ -124,7 +124,7 @@ const openCustomerDetail = async (
   })
   await page.waitForLoadState("networkidle")
 
-  let bodyText = ""
+  let bodyText: string
   const deadline = Date.now() + STEP_TIMEOUT_MS
   do {
     bodyText = (await page.locator("body").innerText())
@@ -716,7 +716,7 @@ test("a lapsed trial keeps its data readable and refuses writes (@tenant @lapsed
       // The dialog reads "saving..." the moment the button is clicked and the refusal arrives with
       // the response, so poll for the words instead of reading once and calling a slow refusal a
       // missing one: the first run that reached this line read "saving..." and nothing else.
-      let refusalText = ""
+      let refusalText: string
       const refusalDeadline = Date.now() + STEP_TIMEOUT_MS
       do {
         refusalText = (await refused.innerText()).replace(/\s+/g, " ").trim()
