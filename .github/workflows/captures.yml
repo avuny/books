@@ -119,6 +119,7 @@ jobs:
           CAPTURE_OUT_DIR: captures/after
 
       - name: Capture the base for comparison
+        id: base-capture
         if: github.event_name == 'pull_request'
         continue-on-error: true
         run: |
@@ -132,6 +133,7 @@ jobs:
           git worktree add --detach "$base" FETCH_HEAD
           if [ ! -f "$base/apps/web/playwright.captures.config.ts" ]; then
             echo "The base commit has no capture config, so there is nothing to compare against."
+            echo "no-base-config=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           cd "$base"
@@ -169,6 +171,23 @@ jobs:
           name: ui-captures-tenant-app
           path: apps/web/captures/
           retention-days: 14
+
+      # #1394: a comparison that did not happen is not a pass. The base step above stays
+      # `continue-on-error` so a broken before set cannot cost the after set (or the journeys),
+      # but the job must not conclude green on an empty before set: the verdict runs last, after
+      # the uploads, and fails the job when a pull-request run produced no before images. A
+      # manual dispatch captures no base, and a base commit predating the capture config says so
+      # through the step output; both are exempt, everything else is a failed comparison.
+      - name: Fail when the before set is missing (#1394)
+        if: >-
+          always() && github.event_name == 'pull_request' &&
+          steps.base-capture.outcome != 'skipped' &&
+          steps.base-capture.outputs.no-base-config != 'true'
+        run: |
+          if [ ! -f apps/web/captures/before/index.md ] || ! ls apps/web/captures/before/*.png >/dev/null 2>&1; then
+            echo "::error::The base capture produced no before set, so this check compared nothing (#1394). See MISSING.md in the artifact and the base-capture step log."
+            exit 1
+          fi
 
   back-office:
     name: Back office screenshots
@@ -255,6 +274,7 @@ jobs:
           CAPTURE_OUT_DIR: captures/after
 
       - name: Capture the base for comparison
+        id: base-capture
         if: github.event_name == 'pull_request'
         continue-on-error: true
         run: |
@@ -268,6 +288,7 @@ jobs:
           git worktree add --detach "$base" FETCH_HEAD
           if [ ! -f "$base/apps/platform-web/playwright.captures.config.ts" ]; then
             echo "The base commit has no capture config, so there is nothing to compare against."
+            echo "no-base-config=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           cd "$base"
@@ -355,3 +376,20 @@ jobs:
           name: ui-captures-back-office
           path: apps/platform-web/captures/
           retention-days: 14
+
+      # #1394: a comparison that did not happen is not a pass. The base step above stays
+      # `continue-on-error` so a broken before set cannot cost the after set (or the journeys),
+      # but the job must not conclude green on an empty before set: the verdict runs last, after
+      # the uploads, and fails the job when a pull-request run produced no before images. A
+      # manual dispatch captures no base, and a base commit predating the capture config says so
+      # through the step output; both are exempt, everything else is a failed comparison.
+      - name: Fail when the before set is missing (#1394)
+        if: >-
+          always() && github.event_name == 'pull_request' &&
+          steps.base-capture.outcome != 'skipped' &&
+          steps.base-capture.outputs.no-base-config != 'true'
+        run: |
+          if [ ! -f apps/platform-web/captures/before/index.md ] || ! ls apps/platform-web/captures/before/*.png >/dev/null 2>&1; then
+            echo "::error::The base capture produced no before set, so this check compared nothing (#1394). See MISSING.md in the artifact and the base-capture step log."
+            exit 1
+          fi
