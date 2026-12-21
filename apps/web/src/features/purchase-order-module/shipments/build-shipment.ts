@@ -11,7 +11,7 @@ export type ShipmentFormHeader = { date: string; carrier: string; tracking: stri
 
 export type BuildShipmentResult =
   | { ok: true; data: CreatePurchaseShipmentInput }
-  | { ok: false; message: string }
+  | { ok: false; message: string; code?: string }
 
 /**
  * Build the create payload from typed quantities (in each line's own unit). Lines with a blank
@@ -40,6 +40,6 @@ export function buildShipmentPayload(
     supplierDeliveryReference: header.reference.trim() || null,
     lines,
   })
-  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? "invalid" }
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? "invalid", code: parsed.error.issues[0]?.code ?? "custom" }
   return { ok: true, data: parsed.data }
 }
