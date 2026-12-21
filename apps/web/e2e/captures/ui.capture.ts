@@ -18,6 +18,7 @@ import {
   setModule,
   uniqueId,
 } from "../support/api.ts"
+import { seedBillingCapture } from "../support/billing.ts"
 import { copyLocale } from "../support/copy.ts"
 import { seedSwitchableFeature } from "../support/features.ts"
 import {
@@ -2295,6 +2296,10 @@ test("capture the tenant app: module and feature settings", async () => {
   // (run 50359591254, inspected 2026-12-19).
   seedSwitchableFeature(base.organization.id)
   seedSwitchableFeature(base.populated.id)
+  // #1546: without a priced currency a provider accepts, the Billing screen in this group
+  // photographs unpriced plans with no currency selector and no pay button. Seeded for this
+  // group only, the same way the switchable feature above is.
+  seedBillingCapture()
   const browser = await chromium.launch()
   await captureScreens(
     browser,

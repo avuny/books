@@ -30,10 +30,13 @@ const schema = {
 const prepare = (values: Values) => ({
   email: values.email.trim() || undefined,
 })
+const messages = { custom: "Enter a valid email address.", default: "This value is not valid." }
 const resolver = createPreparedResolver<Values, { email: string }>(
   schema,
-  prepare
+  prepare,
+  messages
 )
+const bare = createPreparedResolver<Values, { email: string }>(schema, prepare)
 const options = {} as never
 
 describe("createPreparedResolver", () => {
@@ -46,7 +49,14 @@ describe("createPreparedResolver", () => {
     const result = await resolver({ email: "   " }, undefined, options)
     expect(result.values).toEqual({})
     expect(result.errors).toEqual({
-      email: { type: "custom", message: "Email required" },
+      email: { type: "custom", message: "Enter a valid email address." },
+    })
+  })
+
+  it("never reports the issue's own message, which is developer copy (#1548)", async () => {
+    const result = await bare({ email: "   " }, undefined, options)
+    expect(result.errors).toEqual({
+      email: { type: "custom", message: "This value is not valid." },
     })
   })
 })

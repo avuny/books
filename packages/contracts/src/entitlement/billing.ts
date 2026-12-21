@@ -55,11 +55,19 @@ export const BillingInvoiceSchema = z.object({
 })
 export type BillingInvoice = z.infer<typeof BillingInvoiceSchema>
 
-/** A gateway the buyer can pay through, already filtered to their country and currency. */
+/**
+ * A gateway the buyer can pay through, already filtered to their country.
+ * `currencies` is what the gateway accepts (empty means any): the billing
+ * currency is the buyer's choice among the priced currencies a gateway
+ * accepts, never forced to the organisation's own currency (#1546), so an
+ * organisation whose currency has no plan prices can still upgrade paying
+ * in another currency.
+ */
 export const BillingProviderSchema = z.object({
   code: z.string(),
   name: z.string(),
   kind: z.enum(["redirect", "manual_transfer"]),
+  currencies: z.array(z.string()),
 })
 export type BillingProvider = z.infer<typeof BillingProviderSchema>
 

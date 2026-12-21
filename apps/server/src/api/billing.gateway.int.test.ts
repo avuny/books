@@ -12,6 +12,7 @@ import {
   gatewayFactories,
 } from "@avuny/entitlements"
 import {
+  organizations,
   payments,
   paymentProviders,
   planPrices,
@@ -32,6 +33,7 @@ describe("billing by gateway (integration)", () => {
   let t: TestApp
   let db: typeof import("./db.js").db
   let planId: string
+  let planVersionId: string
   const tag = `gw${Date.now()}`
   const secretVar = `TEST_FAKE_GATEWAY_${tag.toUpperCase()}`
   const secret = "whsec_test_123"
@@ -60,6 +62,7 @@ describe("billing by gateway (integration)", () => {
         publishedAt: new Date(),
       })
       .returning()
+    planVersionId = v!.id
     await db.insert(planPrices).values({
       planVersionId: v!.id,
       currency: "EGP",
@@ -126,6 +129,7 @@ describe("billing by gateway (integration)", () => {
       code: "fake",
       name: "Fake gateway",
       kind: "redirect",
+      currencies: ["EGP"],
     })
 
     const res = expectOk(
@@ -242,5 +246,76 @@ describe("billing by gateway (integration)", () => {
       422,
       "GATEWAY_UNAVAILABLE"
     )
+  })
+
+  it("lets an organisation upgrade in a currency other than its own (#1546)", async () => {
+    // The plan is also priced in USD and the gateway accepts USD, so a buyer
+    // whose organisation currency has no plan prices is not locked out: the
+    // billing currency is the priced, payable currency they pick.
+    await db.insert(planPrices).values({
+      planVersionId,
+      currency: "USD",
+      interval: "monthly",
+      amountMinor: 1900,
+    })
+    await db
+      .update(paymentProviders)
+      .set({ currencies: ["EGP", "USD"] })
+      .where(eq(paymentProviders.code, "fake"))
+    try {
+      const { owner, org } = await createUserWithOrganization(t.app)
+      // An EGP organisation: its own currency is not the billing currency.
+      // (No countryCode: the test countries table has no EG row, and the
+      // fake provider accepts every country.)
+      await db
+        .update(organizations)
+        .set({ defaultCurrency: "EGP" })
+        .where(eq(organizations.id, org.id))
+      const base = `/billing/organizations/${org.id}`
+      const view = expectOk(await owner.api.get<BillingOverview>(base), 200)
+      expect(view.providers).toContainEqual({
+        code: "fake",
+        name: "Fake gateway",
+        kind: "redirect",
+        currencies: ["EGP", "USD"],
+      })
+      const res = expectOk(
+        await owner.api.post<{ invoice: BillingInvoice; redirectUrl: string }>(
+          `${base}/checkout`,
+          {
+            json: {
+              planId,
+              currency: "USD",
+              interval: "monthly",
+              provider: "fake",
+            },
+          }
+        ),
+        200
+      )
+      expect(res.invoice).toMatchObject({
+        status: "open",
+        currency: "USD",
+        totalMinor: 1900,
+      })
+      // A currency no provider accepts still cannot start a checkout.
+      expectFailure(
+        await owner.api.post(`${base}/checkout`, {
+          json: {
+            planId,
+            currency: "EUR",
+            interval: "monthly",
+            provider: "fake",
+          },
+        }),
+        422,
+        "GATEWAY_UNAVAILABLE"
+      )
+    } finally {
+      await db
+        .update(paymentProviders)
+        .set({ currencies: ["EGP"] })
+        .where(eq(paymentProviders.code, "fake"))
+    }
   })
 })

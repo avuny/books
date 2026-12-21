@@ -1,5 +1,6 @@
 import {
   ITEM_AUDIT_EVENTS,
+  baseUnitSellingPrice,
   UNIT_BASE_CONVERSION_FACTOR,
   itemOptionCursorSchema,
   type CreateItemInput,
@@ -196,8 +197,17 @@ export function createItemService(deps: ItemServiceDeps) {
           itemId,
           units: buildItemUnits({
             baseUnit: facts.baseUnit,
+            // One base-price rule everywhere (bug #995): the item column wins, a stored
+            // base row in item_unit_prices is the fallback.
+            baseSellingPrice: baseUnitSellingPrice(
+              facts.item.sellingPrice,
+              facts.unitPrices.find((p) => p.unitId === facts.item.baseUnitId)?.sellingPrice
+            ),
             unitMode: facts.item.unitMode as "single" | "collection",
-            collectionUnits: facts.collectionUnits,
+            collectionUnits: facts.collectionUnits?.map((row) => ({
+              ...row,
+              sellingPrice: facts.unitPrices.find((p) => p.unitId === row.unit.id)?.sellingPrice ?? null,
+            })) ?? null,
             globalConversions: facts.globalConversions,
           }),
         },

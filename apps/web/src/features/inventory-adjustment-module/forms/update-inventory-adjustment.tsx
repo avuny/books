@@ -179,7 +179,7 @@ export function UpdateInventoryAdjustment({
       })
       onSuccess?.(normalizeInventoryAdjustment(response.data))
     } catch (e) {
-      setServerError(parseApiError(e).message || null)
+      setServerError(parseApiError(e).message || copy.saveFailed)
     }
   }
 

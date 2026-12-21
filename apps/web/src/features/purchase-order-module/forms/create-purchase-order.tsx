@@ -12,6 +12,8 @@ import {
   SubmitButton,
 } from "@workspace/ui/blocks/form"
 import { Button } from "@workspace/ui/components/button"
+import { useValidationMessages } from "@/features/lib/forms/use-validation-messages"
+import { validationMessage } from "@/features/lib/forms/validation-messages"
 
 import { useAsyncComboboxCopy } from "@/features/lib/options/use-async-combobox-copy"
 import { usePartyOptions } from "@/features/party-module/options"
@@ -92,6 +94,7 @@ function toPrices(d: { baseUnitId: string; costPrice: string | null; unitCostPri
 }
 
 export function CreatePurchaseOrder({ orgId, order, onCreated, onCancel }: Props) {
+  const validationMessages = useValidationMessages()
   const { t } = useTranslation("purchase-order")
   const comboboxCopy = useAsyncComboboxCopy()
   const supplierSource = usePartyOptions(orgId, "VENDOR")
@@ -184,7 +187,7 @@ export function CreatePurchaseOrder({ orgId, order, onCreated, onCancel }: Props
               ? t("form.invalidRate")
               : built.message === "rate-conflict"
                 ? t("form.rateConflict")
-                : built.message
+                : validationMessage({ code: built.code }, validationMessages)
         )
         return
       }
