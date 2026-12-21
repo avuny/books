@@ -86,9 +86,13 @@ A pixel comparison between those sides reports a difference on every screen, inc
 the pull request never touched, so the pair could not establish that a screen is unchanged and
 claims like "no visual regression" were never something the artifact supported. #1319 removed
 the base pass rather than keep an artifact that implies a comparison it cannot make. Pinning the
-seed so both sides render the same organization - the change that would make a diff mean
-something - stays tracked in #1321 with its cost; until that lands, the evidence is the inspected
-`after/` set on the exact head, and the reviewer names the images opened.
+seed so both sides render the same organization - the change that would make a pixel diff mean
+something - was priced in #1321 and is not being built: with no base pass there is no second side
+to pin against, and reintroducing one costs a deterministic seed, a fixed clock in the test
+server, and a third state for "the seed moved, so this pair is not comparable". If a pixel diff is
+ever needed, reopen that work with the third state rather than reviving an unpinned pair. The
+evidence is the inspected `after/` set on the exact head, and the reviewer names the images
+opened.
 
 Each capture job verifies before uploading that its captures tree holds only `after/`, with an
 index and images, and fails otherwise; `.github/scripts/capture-after-only.test.mjs` pins that
