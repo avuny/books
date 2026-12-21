@@ -345,6 +345,23 @@ const createCustomer = async (
   return dialog
 }
 
+/** A visible-text assertion that, on failure, says what the page actually shows. */
+const expectVisibleText = async (page: Page, text: string, where: string) => {
+  try {
+    await expect(page.getByText(text, { exact: false }).first()).toBeVisible({
+      timeout: STEP_TIMEOUT_MS,
+    })
+  } catch {
+    const said = (await page.locator("body").innerText())
+      .replace(/\s+/g, " ")
+      .trim()
+    await page.screenshot({ path: resolve(OUT, `97-missing-${where}.png`) })
+    throw new Error(
+      `${where}: "${text}" is not on the page. url=${page.url()} text=${said.slice(0, 700)}`
+    )
+  }
+}
+
 /** Turns a module on from Settings > Modules, the way an owner does, and says so if it cannot. */
 const enableModule = async (page: Page, orgId: string, name: string) => {
   await page.goto(`${TENANT_URL}/organization/${orgId}/settings/modules`)
@@ -460,9 +477,11 @@ test("a lapsed trial keeps its data readable and refuses writes (@tenant @lapsed
         `${TENANT_URL}/organization/${org.orgId}/customers`
       )
       await customerPage.waitForLoadState("networkidle")
-      await expect(
-        customerPage.getByText(CUSTOMER_NAME, { exact: false }).first()
-      ).toBeVisible({ timeout: STEP_TIMEOUT_MS })
+      await expectVisibleText(
+        customerPage,
+        CUSTOMER_NAME,
+        `criterion-2-list-${lang}-${theme}`
+      )
       await record(
         `criterion 2, list still loads (${lang}, ${theme})`,
         `the customer list shows ${CUSTOMER_NAME} after the trial ended`,
@@ -552,9 +571,11 @@ test("a lapsed trial keeps its data readable and refuses writes (@tenant @lapsed
         `${TENANT_URL}/organization/${org.orgId}/customers`
       )
       await customerPage.waitForLoadState("networkidle")
-      await expect(
-        customerPage.getByText(CUSTOMER_NAME, { exact: false }).first()
-      ).toBeVisible({ timeout: STEP_TIMEOUT_MS })
+      await expectVisibleText(
+        customerPage,
+        CUSTOMER_NAME,
+        `criterion-5-intact-${lang}-${theme}`
+      )
       await expect(
         customerPage.getByText("After Expiry Co", { exact: false })
       ).toHaveCount(0)
