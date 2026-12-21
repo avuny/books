@@ -138,6 +138,48 @@ type Shot = {
  */
 const shots: Shot[] = []
 
+/**
+ * The tenant matrix runs sharded in CI (#1963): four runners each take a slice of the group
+ * tests (`--shard=i/4 --fully-parallel`) and a final job merges the partial artifacts into the
+ * one `ui-captures-tenant-app` artifact. A shard cannot write the index - it only holds its
+ * own slice, and the index test itself lands in one shard - so each shard leaves a
+ * `shots.json` fragment (its shots plus the full expected set) beside its images, rewritten
+ * after every group so a group that dies still leaves the fragment for what it took.
+ * `.github/scripts/capture-merge.mjs` reads the fragments and writes the index on the merged
+ * set. Unset (a local run), the index test below behaves as before.
+ */
+const CAPTURE_SHARD = process.env.CAPTURE_SHARD || undefined
+
+// Per-group timing (#1963): the job used to run tens of minutes with no intermediate output,
+// so a slow group and a hung group read the same from outside and the job was called a stall.
+// Every group now names its start and its wall time; captureScreens times each combination
+// inside the routed-screen groups.
+const groupStartedAt = new Map<string, number>()
+test.beforeEach(async ({ browserName }, testInfo) => {
+  void browserName // Playwright requires a destructuring pattern; no fixture is needed, and an empty pattern would raise the lint budget (#1841)
+  groupStartedAt.set(testInfo.title, Date.now())
+  process.stdout.write(
+    `capture group start: ${testInfo.title}${CAPTURE_SHARD ? ` (shard ${CAPTURE_SHARD})` : ""}\n`
+  )
+})
+test.afterEach(async ({ browserName }, testInfo) => {
+  void browserName
+  const startedAt = groupStartedAt.get(testInfo.title)
+  if (startedAt) {
+    process.stdout.write(
+      `capture group done: ${testInfo.title} in ${((Date.now() - startedAt) / 1000).toFixed(1)}s (${testInfo.status})\n`
+    )
+  }
+  if (CAPTURE_SHARD) {
+    await mkdir(OUT, { recursive: true })
+    await writeFile(
+      resolve(OUT, "shots.json"),
+      JSON.stringify({ shard: CAPTURE_SHARD, expectedFiles, shots }, null, 2),
+      "utf8"
+    )
+  }
+})
+
 /** One group's budget. Five groups stay inside the job's 45 minutes even if every one of them hangs. */
 const GROUP_TIMEOUT_MS = 8 * 60_000
 
@@ -380,6 +422,7 @@ async function captureScreens(
 
         const page = await context.newPage()
         for (const screen of screens) {
+          const shotStartedAt = Date.now()
           const target = screen.path({
             orgId: screen.orgId ?? organization.id,
             warehouseId,
@@ -414,7 +457,7 @@ async function captureScreens(
           })
           // The CI log is where a screen that silently rendered nothing shows up.
           console.log(
-            `captured ${locale} ${scheme} ${viewportName} ${screen.slug} (${size} bytes)`
+            `captured ${locale} ${scheme} ${viewportName} ${screen.slug} (${size} bytes) in ${Date.now() - shotStartedAt}ms`
           )
         }
         await context.close()
@@ -4450,6 +4493,13 @@ test("capture the tenant app: sales order print document", async () => {
 })
 
 test("write the capture index", async () => {
+  // Sharded (#1963): this test lands in one shard and would judge a quarter of the set as
+  // missing the rest. The merge job writes the index on the merged set instead, from the
+  // shots.json fragments each shard leaves; the missing/unexpected verdict moves with it.
+  test.skip(
+    Boolean(CAPTURE_SHARD),
+    "sharded run: the merge job writes the index on the merged set (#1963)"
+  )
   await mkdir(OUT, { recursive: true })
   // Both halves of the manifest are read off the disk, not off what the groups reported: a file is
   // the only proof a shot happened, and a group that died mid-way can have reported less than it

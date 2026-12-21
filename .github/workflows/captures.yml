@@ -9,10 +9,15 @@ name: UI captures
 # base-commit `before/` pass: the two passes seeded different organizations, so every screen
 # differed between the sides for reasons unrelated to the change and no comparison between
 # them could show a screen unchanged. The evidence is the inspected current-head set.
+#
+# The tenant set is sharded across six parallel runners and merged back into the one
+# artifact (#1963): in one job the pass measured 23.9-41.6 minutes with no intermediate
+# output, so a slow job and a hung job read the same from outside and it was twice called
+# a stall. The back-office job keeps its single-job shape; it runs in minutes.
 
 on:
   pull_request:
-    # Not on every push. One capture run is two long jobs, and firing that on each
+    # Not on every push. One capture run is the tenant shards plus the back-office job, and firing that on each
     # push across a dozen open pull requests is what fills the Actions queue (#1022). A pull
     # request gets captures when the label is added, or when a labelled draft is marked ready for
     # review; the reviewer's check is the capture status on the head commit itself, so captures
@@ -36,12 +41,23 @@ permissions:
   packages: read
 
 jobs:
-  tenant-app:
-    name: Tenant app screenshots
+  # Six shards run the same group tests in parallel (each group already arranges its own
+  # account and organization, and each shard has its own runner and database, #1963). Each
+  # uploads a partial artifact; the `tenant-app` job below merges them into the one artifact
+  # reviewers open and carries the check name and the verdict. Same screens, same
+  # combinations, same file names: `expectedFiles` stays the single manifest.
+  tenant-shards:
+    name: Tenant app screenshots shard ${{ matrix.shard }}/6
+    strategy:
+      # One shard failing must not cancel the others: their partials still merge, and the
+      # verdict names what the set is short of.
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6]
     # The same gate as the other job: the label on a ready pull request, a labelled draft going
     # ready for review, or a manual dispatch. Labelling a draft starts nothing (#1605): the
-    # ready event captures the same head, and capturing it twice is two 30-plus-minute jobs
-    # against the queue for one set of pixels. See the `on:` block above.
+    # ready event captures the same head, and capturing it twice is two long jobs against the
+    # queue for one set of pixels. See the `on:` block above.
     if: >-
       github.event_name == 'workflow_dispatch' ||
       (github.event.action == 'labeled' && github.event.label.name == 'ui-captures' &&
@@ -50,10 +66,9 @@ jobs:
       contains(github.event.pull_request.labels.*.name, 'ui-captures'))
     # Pinned (#1260): ubuntu-26.04 archives lack the font packages playwright install-deps needs.
     runs-on: ubuntu-24.04
-    # 45 again (#1319): the cap was 75 while this job photographed the tenant app twice, head
-    # then base (#1549); the base pass is gone, and the head pass alone measured 23.9 minutes
-    # on 4d3c7861e, so 45 leaves room for setup, the one pass and the upload.
-    timeout-minutes: 45
+    # A sixth of a pass that measured 23.9-41.6 minutes whole (#1963), plus setup: a shard
+    # that cannot finish its slice in 35 is hung, not slow, and says so sooner than 45 did.
+    timeout-minutes: 35
     steps:
       # Full history: the coverage step below compares this pull request's routes against its base.
       - uses: actions/checkout@v4
@@ -85,8 +100,9 @@ jobs:
 
       # A route this pull request adds with no entry in the capture list is a screen nobody will
       # photograph, and the artifact would still look complete (#965).
+      # One shard runs it; six copies of the same verdict would only queue six failures.
       - name: Every added route has a capture or a written exemption
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' && matrix.shard == 1
         run: node --experimental-strip-types apps/web/scripts/capture-coverage.ts --base "origin/${{ github.base_ref }}"
 
       - name: Cache Playwright browsers
@@ -110,10 +126,64 @@ jobs:
         if: steps.pw-cache.outputs.cache-hit == 'true'
         run: pnpm --filter @avuny/books-web exec playwright install-deps chromium
 
-      - name: Capture every screen in every combination
-        run: pnpm --filter @avuny/books-web exec playwright test -c playwright.captures.config.ts
+      # --fully-parallel is what lets --shard split the group tests inside the one spec file;
+      # workers stays 1 in the config, so a shard still runs its groups back to back against
+      # its own database. CAPTURE_SHARD tells the spec to leave a shots.json fragment for the
+      # merge job instead of writing an index over its slice of the set (#1963).
+      - name: Capture every screen in every combination (shard ${{ matrix.shard }}/6)
+        run: pnpm --filter @avuny/books-web exec playwright test -c playwright.captures.config.ts --shard=${{ matrix.shard }}/6 --fully-parallel
         env:
           CAPTURE_OUT_DIR: captures/after
+          CAPTURE_SHARD: ${{ matrix.shard }}/6
+
+      # #1319, shard half: a partial holds only its slice of the current-head `after/` set -
+      # no second set may ride into the merge. The index and the completeness verdict belong
+      # to the merge job, which sees the whole set; a shard has no index to verify.
+      - name: Verify the shard partial holds only the current-head set (#1319)
+        if: always()
+        run: |
+          set -euo pipefail
+          if [ ! -d apps/web/captures/after ]; then
+            echo "::error::The current-head capture produced no after set (#1319)."
+            exit 1
+          fi
+          extra="$(find apps/web/captures -mindepth 1 -maxdepth 1 ! -name after -print)"
+          if [ -n "$extra" ]; then
+            echo "::error::The captures tree holds more than the current-head after/ set (#1319):"
+            echo "$extra"
+            exit 1
+          fi
+          echo "Shard partial verified after-only: $(ls apps/web/captures/after/*.png 2>/dev/null | wc -l) images."
+
+      - name: Upload the shard partial
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-captures-tenant-after-shard-${{ matrix.shard }}
+          path: apps/web/captures/
+          retention-days: 14
+
+  # The check reviewers and the gate read (#1963). It merges the six shard partials into the
+  # one `ui-captures-tenant-app` artifact with the same `after/` layout, writes `index.md`
+  # judged on the merged set against `expectedFiles`, verifies the artifact is after-only
+  # (#1319), uploads it, and only then fails on the verdict capture-merge.mjs recorded - so a
+  # failed verdict cannot cost the images.
+  tenant-app:
+    name: Tenant app screenshots
+    needs: [tenant-shards]
+    if: always() && needs.tenant-shards.result != 'skipped'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download the shard partials
+        uses: actions/download-artifact@v4
+        with:
+          pattern: ui-captures-tenant-after-shard-*
+          path: partials
+      - name: Merge the partials and write the index
+        if: always()
+        run: node .github/scripts/capture-merge.mjs --partials partials --out apps/web/captures --verdict verdict.txt
 
       # #1319: the upload must contain only the current-head set. Fail before uploading if
       # anything but `after/` is in the captures tree, or if the after set itself is missing
@@ -146,6 +216,18 @@ jobs:
           name: ui-captures-tenant-app
           path: apps/web/captures/
           retention-days: 14
+
+      # The completeness verdict runs last, after the upload: a set short of `expectedFiles`
+      # must not conclude green, and failing must not cost the images that did land.
+      - name: Fail when the merged set is incomplete
+        if: always()
+        run: |
+          set -euo pipefail
+          cat verdict.txt
+          if ! grep -qx PASS verdict.txt; then
+            echo "::error::The merged capture set did not pass its verdict (see the merge step log)."
+            exit 1
+          fi
 
   back-office:
     name: Back office screenshots
