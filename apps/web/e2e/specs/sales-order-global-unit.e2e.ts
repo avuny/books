@@ -165,7 +165,12 @@ for (const v of variants) {
       const itemSearch = page.locator('[id="lines.0.itemId"]')
       await itemSearch.click()
       await itemSearch.fill(catalog.itemName)
-      await page.getByRole("option", { name: catalog.itemName }).first().click()
+      // Exact: the search is a contains match, so "Widget <tag>" also returns
+      // "Collected widget <tag>" — and it sorts first, which would pick the wrong item.
+      await page
+        .getByRole("option", { name: catalog.itemName, exact: true })
+        .first()
+        .click()
 
       // The location is not picked by hand: choosing the item defaults it to the seeded
       // warehouse's first stockable bin (and submit fills it if still blank). The location
@@ -196,7 +201,7 @@ for (const v of variants) {
       await collectionSearch.click()
       await collectionSearch.fill(collectionItemName)
       await page
-        .getByRole("option", { name: collectionItemName })
+        .getByRole("option", { name: collectionItemName, exact: true })
         .first()
         .click()
 
