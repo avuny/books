@@ -403,10 +403,13 @@ test("a lapsed trial keeps its data readable and refuses writes (@tenant @lapsed
   const before = await subscriptionOf(page, org.orgId)
   expect(before.subscription?.status).toBe("trialing")
 
-  // A new organization opens with the Sales module switched off, and the customers page is part of
-  // it: the second and third runs both landed on "Not in an app mode ... Sales is switched off"
-  // instead of a customer list. Switching it on is an owner's own setup step in the product, done
-  // here the way an owner does it, before anything the story asks about.
+  // **Setup, not a workaround.** A new organization opens with the Sales module switched off (#1080)
+  // and the customers page belongs to it: the second and third runs of this journey both landed on
+  // "Not in an app mode ... Sales is switched off" instead of a customer list. Turning it on is an
+  // owner's own action in the product, done here through the product's own screen before anything
+  // the story asks about. What criterion 2 then proves is the part #1973 fixed: when the trial ends,
+  // this module stays readable instead of dropping out and taking the customer list with it. Removing
+  // this step would not test #1973 - it would fail earlier, on #1080.
   await enableModule(org.tenantPage, org.orgId, "Sales")
 
   // Criterion 5's "before": a customer created through the form while the trial is still running.
