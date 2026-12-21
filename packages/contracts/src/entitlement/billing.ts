@@ -74,6 +74,8 @@ export type BillingProvider = z.infer<typeof BillingProviderSchema>
 export const BillingOverviewSchema = z.object({
   subscription: z
     .object({
+      /** The plan this subscription is on, so the plan grid can mark that card current (#1924). */
+      planId: z.string().uuid(),
       planName: z.string(),
       status: z.string(),
       currentPeriodEnd: z.string().nullable(),

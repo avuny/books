@@ -56,6 +56,7 @@ export interface BillingProviderView {
 }
 export interface BillingOverviewView {
   subscription: {
+    planId: string
     planName: string
     status: string
     currentPeriodEnd: string | null
