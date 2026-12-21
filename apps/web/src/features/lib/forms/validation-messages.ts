@@ -40,8 +40,9 @@ const FALLBACK = "This value is not valid."
 
 /** Product copy for one validation issue: the code's sentence, else the generic one. */
 export function validationMessage(
-  issue: { code: string; message?: string },
+  issue: { code?: string; message?: string },
   messages?: ValidationMessageMap
 ): string {
-  return messages?.[issue.code] ?? messages?.default ?? FALLBACK
+  const byCode = issue.code ? messages?.[issue.code] : undefined
+  return byCode ?? messages?.default ?? FALLBACK
 }
