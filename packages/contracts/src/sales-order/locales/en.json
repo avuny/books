@@ -196,6 +196,22 @@
   },
   "ui": {
     "taxNotConfigured": "Tax not configured",
-    "taxStatusUnknown": "Tax status not recorded"
+    "taxStatusUnknown": "Tax status not recorded",
+    "print": {
+      "action": "Print",
+      "title": "Print sales order",
+      "description": "The preview is the document. Printing sends only this page to the printer.",
+      "documentTitle": "Sales order",
+      "seller": "Seller",
+      "lineNo": "No.",
+      "subtotal": "Subtotal",
+      "discount": "Discount",
+      "tax": "Tax",
+      "total": "Total",
+      "withheld": "Withheld by customer",
+      "netDue": "Net due",
+      "notes": "Notes",
+      "generatedAt": "Generated {date}"
+    }
   }
 }

@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { ArrowLeft } from "lucide-react"
+import { ArrowLeft, Printer } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { parseApiError } from "@workspace/ui/lib/api-error"
 import { Button } from "@workspace/ui/components/button"
@@ -18,6 +18,7 @@ import { SALES_ORDER_DEFAULT_RESERVATION_POLICY, SALES_ORDER_RESERVATION_POLICIE
 import { TaxStatusNote, taxFigure } from "@/features/lib/tax-status"
 import { useTaxCodes } from "@/features/tax-module/tax-api"
 import { SalesOrderStatusBadge } from "../components"
+import { SalesOrderDocumentView } from "../document"
 import { DeliveriesPanel } from "../deliveries"
 import {
   bpsToPercent,
@@ -33,6 +34,7 @@ import {
   useSalesOrder,
   useSalesOrderAbilities,
 } from "../sales-order-api"
+import { useGetOrganization } from "@/api"
 import { formatQuantity } from "@/lib/format-quantity"
 import { formatDateOnly } from "@/lib/format-date"
 
@@ -55,6 +57,10 @@ export function SalesOrderDetails({ orgId, orderId, onBack, onEdit }: Props) {
   const { codes: taxCodes } = useTaxCodes(orgId)
   const { getStatusLabel } = useSalesOrderLabels()
   const [action, setAction] = useState<Action>(null)
+  // #1936: the printable order. It reads the order this screen already holds, so printing costs no
+  // request, and it opens at any status - a draft someone checks before confirming prints too.
+  const [printing, setPrinting] = useState(false)
+  const org = useGetOrganization(orgId)
   const [reason, setReason] = useState("")
   const [policy, setPolicy] = useState<SalesOrderReservationPolicy>(SALES_ORDER_DEFAULT_RESERVATION_POLICY)
   const [error, setError] = useState<string | null>(null)
@@ -112,6 +118,10 @@ export function SalesOrderDetails({ orgId, orderId, onBack, onEdit }: Props) {
           <SalesOrderStatusBadge status={order.status} label={getStatusLabel(order.status)} />
         </div>
         <div className="flex gap-2">
+          <Button variant="outline" onClick={() => setPrinting(true)}>
+            <Printer className="size-4" />
+            {t("ui.print.action")}
+          </Button>
           {order.status === "DRAFT" && abilities.canUpdate && onEdit ? (
             <Button variant="outline" onClick={onEdit}>{t("actions.edit")}</Button>
           ) : null}
@@ -223,6 +233,27 @@ export function SalesOrderDetails({ orgId, orderId, onBack, onEdit }: Props) {
       </section>
 
       <DeliveriesPanel orgId={orgId} order={order} />
+
+      <Dialog open={printing} onOpenChange={setPrinting}>
+        {/* The print overrides are the document's, not the dialog's: `DialogContent` is a fixed,
+            translated, height-capped box, so a document positioned at the page origin in print would
+            resolve against it and print clipped and offset. Static and untranslated in print, the
+            document resolves against the page. On screen nothing changes. */}
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl print:static print:max-h-none print:overflow-visible print:translate-none print:transform-none">
+          <DialogHeader>
+            <DialogTitle>{t("ui.print.title")}</DialogTitle>
+            <DialogDescription>{t("ui.print.description")}</DialogDescription>
+          </DialogHeader>
+          <SalesOrderDocumentView order={order} organizationName={org.data?.data?.name} />
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setPrinting(false)}>{t("actions.dismiss")}</Button>
+            <Button onClick={() => window.print()}>
+              <Printer className="size-4" />
+              {t("ui.print.action")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={action === "confirm"} onOpenChange={(o) => !o && reset()}>
         <DialogContent>
