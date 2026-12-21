@@ -66,6 +66,33 @@ const waitForAppTypeSection = async (page: Page) => {
 }
 
 /**
+ * The app-types list (#1772 criteria 2, 6, 7) is anchored on the seeded rows
+ * themselves: the populated Capture ERP type and the empty type's "No
+ * business applications yet" row, so the capture cannot pass while the list
+ * is still loading or the empty state renders as an error. The populated row
+ * anchors on its key cell, not its name: the name cell renders the English
+ * name and the Arabic name in one cell ("Capture ERP · …"), so no element's
+ * text is exactly "Capture ERP" and an exact-text anchor on the name can
+ * never match (the red on #1949 at c6abd361). The key cell holds only the
+ * key, and the empty-state text is the whole of its cell.
+ */
+const waitForAppTypesList = async (page: Page) => {
+  await page
+    .getByText("capture-erp", { exact: true })
+    .first()
+    .waitFor({ state: "visible", timeout: READY_TIMEOUT_MS })
+  // Scoped to the seeded empty row itself: the deploy-seeded gym/dental
+  // types are empty too, so an unscoped empty-state anchor would not prove
+  // the capture-empty row reads as empty.
+  await page
+    .locator("table tbody tr")
+    .filter({ hasText: "capture-empty" })
+    .getByText("No business applications yet", { exact: true })
+    .first()
+    .waitFor({ state: "visible", timeout: READY_TIMEOUT_MS })
+}
+
+/**
  * The Business Application editor is anchored on the versions list, which only renders once the
  * application has loaded: the revert control sits under it, and a capture that waits for the
  * heading would photograph the editor's loading state.
@@ -151,6 +178,8 @@ const SCREENS = [
   { slug: "site-matrix", path: "/site/matrix", ready: waitForTableRow },
   { slug: "plans", path: "/plans" },
   { slug: "business-applications", path: "/business-applications" },
+  // The app-types list (#1772): seeded rows, incl. an empty type, anchor it.
+  { slug: "app-types", path: "/app-types", ready: waitForAppTypesList },
   { slug: "organizations", path: "/organizations" },
   { slug: "subscriptions", path: "/subscriptions" },
 ] as const
