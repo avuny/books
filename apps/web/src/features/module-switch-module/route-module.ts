@@ -38,10 +38,6 @@ const EXTRA_ROUTE_MODULES: Readonly<
   data: ["inventory", "sales", "purchasing", "accounting"],
   "payment-terms": ["purchasing", "sales"],
   "crm/pipeline": ["crm"],
-  // #1936: the AR report screens, first of them the customer statement. They read receivables from
-  // sales invoices, so the server gate's module for them is sales. Keyed by the first path segment,
-  // which is what the guard and its test resolve.
-  "ar-reports": ["sales"],
   "hr/org-chart": ["hr_core"],
 }
 
