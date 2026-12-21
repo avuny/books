@@ -153,9 +153,10 @@ for (const v of variants) {
       await page.getByRole("option", { name: customerName }).first().click()
 
       // Point the form at the seeded warehouse so its stockable bin is the location offered.
+      // The options endpoint labels a warehouse "name (code)", so this match is not exact.
       await page.locator('[id="warehouseId"]').click()
       await page
-        .getByRole("option", { name: catalog.warehouseName, exact: true })
+        .getByRole("option", { name: catalog.warehouseName })
         .first()
         .click()
 
@@ -166,14 +167,9 @@ for (const v of variants) {
       await itemSearch.fill(catalog.itemName)
       await page.getByRole("option", { name: catalog.itemName }).first().click()
 
-      const locationSearch = page.locator('[id="lines.0.locationId"]')
-      await locationSearch.click()
-      await locationSearch.fill(catalog.locationName)
-      await page
-        .getByRole("option", { name: catalog.locationName })
-        .first()
-        .click()
-
+      // The location is not picked by hand: choosing the item defaults it to the seeded
+      // warehouse's first stockable bin (and submit fills it if still blank). The location
+      // options label is "warehouse code · full code", not the bin's name.
       const price = page.locator('[id="lines.0.unitPrice"]')
       await expect(page.locator('label[for="lines.0.unitPrice"]')).toHaveText(
         t("form.unitPrice")
@@ -201,14 +197,6 @@ for (const v of variants) {
       await collectionSearch.fill(collectionItemName)
       await page
         .getByRole("option", { name: collectionItemName })
-        .first()
-        .click()
-
-      const collectionLocation = page.locator('[id="lines.1.locationId"]')
-      await collectionLocation.click()
-      await collectionLocation.fill(catalog.locationName)
-      await page
-        .getByRole("option", { name: catalog.locationName })
         .first()
         .click()
 
