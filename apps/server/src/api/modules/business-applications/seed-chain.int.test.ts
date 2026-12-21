@@ -352,7 +352,8 @@ describe("the BA seed chain never overwrites admin configuration (#625 criterion
         .where(eq(businessApplicationVersions.id, older!.id))
       await db
         .update(organizations)
-        .set({ code: `retired-${code}` })
+        // `retired-${code}` would be 32 chars, over the 31-char cap.
+        .set({ code: `retired-pin-${tag}` })
         .where(eq(organizations.id, org.id))
     }
   })
