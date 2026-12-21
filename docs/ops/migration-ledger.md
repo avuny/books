@@ -45,7 +45,9 @@ A migration that genuinely cannot wait two releases says so in the file:
 
 The reason is required and the test fails on an empty one, because the marker is a sentence a reviewer reads, not a keyword someone types. `GRANDFATHERED` in `packages/contracts/src/migration-compat.ts` lists the eight migrations written before the rule; a new migration may not join it, and adding an entry is a reviewed change.
 
-One thing the lint deliberately does not decide: a `CHECK` or `UNIQUE` constraint added to a column the previous release writes can also break it, but whether it does depends on the values that release writes, which a static read cannot know. That stays a reviewer's question.
+The lint also enforces `CHECK` and `UNIQUE` (#1909, Khaled's ruling of 20 December). A constraint added to a column an earlier journal entry created — that is, a column the previous release's schema contains and can therefore write — can reject what that release inserts, so it needs the same `-- migration-compat: <reason>` marker. A constraint whose columns this migration creates cannot break the previous release, because that release has no such column to write, and it is not flagged.
+
+Where "the previous release writes this column" comes from is the journal itself, in order: a column is pre-existing when an earlier entry creates it. That is not a second list to keep true, and it is the same source the migrator reads. It is deliberately an over-approximation — a constraint on a column maintained by a trigger or computed elsewhere also asks for a reason — because the cost of that is one marker line, while the cost of guessing wrong in the other direction is a green deploy hiding a divergence.
 
 ## Nothing runs on its own
 
