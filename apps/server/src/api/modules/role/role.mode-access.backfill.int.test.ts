@@ -1,8 +1,21 @@
 import { beforeAll, describe, expect, it } from "vitest"
 import { and, eq } from "drizzle-orm"
-import { rolePermissions, roles } from "@avuny/db"
+import {
+  businessApplicationModes,
+  businessApplicationVersionModes,
+  businessApplicationVersions,
+  businessApplications,
+  organizationBusinessApplications,
+  rolePermissions,
+  roles,
+} from "@avuny/db"
 import { db } from "../../db.js"
-import { createTestApp, createUserWithOrganization, type TestApp } from "../../test-support/index.js"
+import {
+  createTestApp,
+  createUserWithOrganization,
+  uniqueId,
+  type TestApp,
+} from "../../test-support/index.js"
 import {
   applyModeAccessBackfill,
   preflightModeAccessBackfill,
@@ -16,11 +29,16 @@ import {
  * the pair of properties the criterion is actually about: a dry run writes nothing, and a second
  * apply finds nothing left to add. Both are asserted here against a role this test creates, with
  * every count scoped to that role so the rest of the test database cannot affect the result.
+ *
+ * #625 slice 3 (G5-2): the organization is staged with an assigned application whose only
+ * mode is `inventory`, so the loader's catalog join is exercised end to end — the inventory
+ * role is granted, and a second role that reaches only the unassigned `sales` mode is not.
  */
 describe("mode-access backfill (integration)", { timeout: 120_000 }, () => {
   let t: TestApp
   let orgId: string
   let roleId: string
+  let unassignedRoleId: string
 
   /** Statements this role carries right now, straight from the table. */
   async function statementCount() {
@@ -48,6 +66,64 @@ describe("mode-access backfill (integration)", { timeout: 120_000 }, () => {
       roleId,
       effect: "allow",
       resource: "item",
+      action: "read",
+      resourceId: "*",
+    })
+
+    // Stage the organization's assigned catalog: one active application, pinned published
+    // version, whose only mode is `inventory` (#625 slice 3, G5-2).
+    const [application] = await db
+      .insert(businessApplications)
+      .values({
+        key: `backfill-probe-${uniqueId()}`,
+        labelEn: "Backfill probe",
+        labelAr: "Backfill probe",
+        descriptionEn: "Backfill probe",
+        descriptionAr: "Backfill probe",
+        icon: "box",
+      })
+      .returning()
+    const [version] = await db
+      .insert(businessApplicationVersions)
+      .values({
+        applicationId: application!.id,
+        status: "published",
+        versionNumber: 1,
+        publishedAt: new Date(),
+      })
+      .returning()
+    const [mode] = await db
+      .insert(businessApplicationModes)
+      .values({ applicationId: application!.id, key: "inventory" })
+      .returning()
+    await db.insert(businessApplicationVersionModes).values({
+      versionId: version!.id,
+      modeId: mode!.id,
+      labelEn: "Inventory",
+      labelAr: "Inventory",
+      icon: "box",
+      sortOrder: 0,
+      isDefault: true,
+    })
+    await db.insert(organizationBusinessApplications).values({
+      organizationId: orgId,
+      applicationId: application!.id,
+      pinnedVersionId: version!.id,
+      isPrimary: false,
+      status: "active",
+    })
+
+    // A role that reaches only `sales`, which this organization is not assigned: the
+    // backfill must leave it ungranted and say why in the plan notes.
+    const [unassignedRole] = await db
+      .insert(roles)
+      .values({ orgId, name: "Backfill unassigned probe (slice 3)" })
+      .returning()
+    unassignedRoleId = unassignedRole!.id
+    await db.insert(rolePermissions).values({
+      roleId: unassignedRoleId,
+      effect: "allow",
+      resource: "sales_invoice",
       action: "read",
       resourceId: "*",
     })
@@ -84,11 +160,20 @@ describe("mode-access backfill (integration)", { timeout: 120_000 }, () => {
         )
       )
     expect(modeRows).toEqual([])
+
+    const unassigned = plan.roles.find((r) => r.roleId === unassignedRoleId)
+    expect(unassigned).toBeDefined()
+    expect(unassigned!.additions).toEqual([])
+    expect(unassigned!.notes).toContain(
+      "sales: not in the organization's assigned catalog, left ungranted"
+    )
   })
 
   it("applies once, and a second run finds nothing to add", async () => {
     const first = await applyModeAccessBackfill(db, { apply: true })
-    expect(first.plan.roles.find((r) => r.roleId === roleId)!.capExceeded).toBe(false)
+    expect(first.plan.roles.find((r) => r.roleId === roleId)!.capExceeded).toBe(
+      false
+    )
     expect(first.statementsAdded).toBeGreaterThan(0)
     expect(await statementCount()).toBe(2)
 
@@ -114,7 +199,17 @@ describe("mode-access backfill (integration)", { timeout: 120_000 }, () => {
     expect(mineAgain!.capExceeded).toBe(false)
 
     const second = await applyModeAccessBackfill(db, { apply: true })
-    expect(second.plan.roles.find((r) => r.roleId === roleId)!.capExceeded).toBe(false)
+    expect(
+      second.plan.roles.find((r) => r.roleId === roleId)!.capExceeded
+    ).toBe(false)
     expect(await statementCount()).toBe(2)
+
+    // The unassigned-mode role was never granted anything, on either apply.
+    const unassignedRows = await db
+      .select()
+      .from(rolePermissions)
+      .where(eq(rolePermissions.roleId, unassignedRoleId))
+    expect(unassignedRows).toHaveLength(1)
+    expect(unassignedRows[0]!.resource).toBe("sales_invoice")
   })
 })

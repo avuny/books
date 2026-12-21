@@ -21,6 +21,10 @@ import {
   previewRollout,
   rollbackOrganizationPin,
 } from "./organization-rollout.service.js"
+import {
+  retireVersion,
+  revertVersion,
+} from "./platform-business-application.service.js"
 
 /**
  * Issue #734 slice 3: rollout preview, explicit pin migration and rollback.
@@ -39,6 +43,7 @@ let v3 = ""
 let draft = ""
 let otherV1 = ""
 const orgs: string[] = []
+const extraApps: string[] = []
 
 const version = async (
   applicationId: string,
@@ -146,7 +151,7 @@ afterAll(async () => {
   await db.delete(organizations).where(inArray(organizations.id, orgs))
   await db
     .delete(businessApplications)
-    .where(inArray(businessApplications.id, [appId, otherAppId]))
+    .where(inArray(businessApplications.id, [appId, otherAppId, ...extraApps]))
 })
 
 describe("rollout", () => {
@@ -302,5 +307,126 @@ describe("rollout", () => {
       named.success && named.data.skipped.map((s) => s.organizationId)
     ).toEqual([d!.id])
     expect((await pin(d!.id)).pinnedVersionId).toBe(v2)
+  })
+
+  /**
+   * #625 slice 3 (G4-3): the retired-previous-pin boundary, walked end to end on its
+   * own application and organization. Pin v1, roll out v2, retire v1: rollback to the
+   * previous pin is refused, and — the boundary this pins — version-revert of the
+   * retired v1 is refused too (`REVERT_SOURCE_NOT_PUBLISHED`), so there is no
+   * one-step recovery from a retired previous pin. Recovery is publishing a new
+   * version carrying the wanted composition (clone/publish itself is proven in
+   * `version-revert.int.test.ts` for a still-published source) and re-pinning to it;
+   * from there rollback swaps again. Every step's assignment and audit row is asserted.
+   */
+  it("retired previous pin: rollback and revert refuse, re-pin to a new published version recovers", async () => {
+    const [org] = await db
+      .insert(organizations)
+      .values({
+        code: `orlret${tag}`,
+        name: `Rollout retired ${tag}`,
+        defaultCurrency: "EGP",
+        timezone: "UTC",
+      })
+      .returning()
+    orgs.push(org!.id)
+    const retiredAppId = await app("retired-previous")
+    extraApps.push(retiredAppId)
+    const rv1 = await version(retiredAppId, "published", 1, [
+      "sales",
+      "reports",
+    ])
+    const rv2 = await version(retiredAppId, "published", 2, ["sales"])
+
+    await assign(org!.id, retiredAppId, rv1)
+    const migrated = await migrateRollout(
+      db,
+      admin,
+      retiredAppId,
+      rv2,
+      { organizationIds: [org!.id], dryRun: false },
+      ctx
+    )
+    expect(migrated.success && migrated.data.migrated).toHaveLength(1)
+    let row = await pin(org!.id, retiredAppId)
+    expect(row.pinnedVersionId).toBe(rv2)
+    expect(row.previousPinnedVersionId).toBe(rv1)
+
+    const retired = await retireVersion(db, admin, retiredAppId, rv1, ctx)
+    expect(retired.success).toBe(true)
+
+    const rollback = await rollbackOrganizationPin(
+      db,
+      admin,
+      org!.id,
+      retiredAppId,
+      ctx
+    )
+    expect(!rollback.success && rollback.error).toBe("VERSION_NOT_PUBLISHED")
+    row = await pin(org!.id, retiredAppId)
+    expect(row.pinnedVersionId).toBe(rv2)
+    expect(row.previousPinnedVersionId).toBe(rv1)
+
+    const revert = await revertVersion(
+      db,
+      admin,
+      retiredAppId,
+      rv1,
+      { reason: "recover retired previous pin" },
+      ctx
+    )
+    expect(!revert.success && revert.error).toBe("REVERT_SOURCE_NOT_PUBLISHED")
+
+    // Recovery: a newly published version carrying v1's mode set, then re-pin.
+    const rv3 = await version(retiredAppId, "published", 3, [
+      "sales",
+      "reports",
+    ])
+    const repinned = await assign(org!.id, retiredAppId, rv3)
+    expect(repinned.success).toBe(true)
+    row = await pin(org!.id, retiredAppId)
+    expect(row.pinnedVersionId).toBe(rv3)
+    expect(row.previousPinnedVersionId).toBe(rv2)
+
+    // Reversibility is restored: rollback swaps back to v2.
+    const back = await rollbackOrganizationPin(
+      db,
+      admin,
+      org!.id,
+      retiredAppId,
+      ctx
+    )
+    expect(back.success && back.data.assignment.pinnedVersionId).toBe(rv2)
+    expect(back.success && back.data.assignment.previousPinnedVersionId).toBe(
+      rv3
+    )
+
+    const audits = await db
+      .select()
+      .from(platformAuditEvents)
+      .where(eq(platformAuditEvents.adminId, admin.id))
+    const forAssignment = audits.filter((a) => a.resourceId === row.id)
+    expect(
+      forAssignment.some(
+        (a) => a.action === PLATFORM_AUDIT_ACTIONS.BA_ASSIGNMENT_MIGRATED
+      )
+    ).toBe(true)
+    expect(
+      forAssignment.some(
+        (a) => a.action === PLATFORM_AUDIT_ACTIONS.BA_ASSIGNMENT_SET
+      )
+    ).toBe(true)
+    expect(
+      forAssignment.some(
+        (a) => a.action === PLATFORM_AUDIT_ACTIONS.BA_ASSIGNMENT_ROLLED_BACK
+      )
+    ).toBe(true)
+    expect(
+      audits.some(
+        (a) =>
+          a.action === PLATFORM_AUDIT_ACTIONS.BA_VERSION_RETIRED &&
+          a.resourceId === rv1
+      )
+    ).toBe(true)
   })
 })

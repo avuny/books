@@ -1,12 +1,13 @@
 {
   "shards": 4,
-  "note": "Per-file integration durations in seconds, from the vitest run on run 48152045116 (job 147781431241, 105 files, 2,296 s of test time). Refresh with scripts/int-shard-plan.mjs --write. Files added after that run carry the median as a placeholder until the next refresh. `src/api/test-support/costing-rehearsal.int.test.ts` is exclusive because it resets the schema mid-run (#1406): it stages the database before a migration, so it cannot share one with another file. `src/api/modules/organization/organization.creation-defaults.int.test.ts` is exclusive because it writes the platform-wide new-organization defaults row (#1089): a concurrently running file that creates an organization would get a subscription it does not expect. `src/api/modules/business-applications/app-types.seed.int.test.ts` is exclusive for the same class of reason (#1772): it runs the General Business composition seed and the app-type seed, so it creates the seeded application, publishes a version of it and classifies it, and a file creating an organization inside that window would resolve a different default application. `src/api/modules/business-applications/seed-chain.int.test.ts` is exclusive for the same class of reason (#625): it runs the whole BA seed chain and moves the current catalog snapshot pointer, so a concurrently running file creating an organization must not observe that window.",
+  "note": "Per-file integration durations in seconds, from the vitest run on run 48152045116 (job 147781431241, 105 files, 2,296 s of test time). Refresh with scripts/int-shard-plan.mjs --write. Files added after that run carry the median as a placeholder until the next refresh. `src/api/test-support/costing-rehearsal.int.test.ts` is exclusive because it resets the schema mid-run (#1406): it stages the database before a migration, so it cannot share one with another file. `src/api/modules/organization/organization.creation-defaults.int.test.ts` is exclusive because it writes the platform-wide new-organization defaults row (#1089): a concurrently running file that creates an organization would get a subscription it does not expect. `src/api/modules/business-applications/app-types.seed.int.test.ts` is exclusive for the same class of reason (#1772): it runs the General Business composition seed and the app-type seed, so it creates the seeded application, publishes a version of it and classifies it, and a file creating an organization inside that window would resolve a different default application. `src/api/modules/business-applications/seed-chain.int.test.ts` is exclusive for the same class of reason (#625): it runs the whole BA seed chain and moves the current catalog snapshot pointer, so a concurrently running file creating an organization must not observe that window. `src/api/modules/role/role.system-roles-global.int.test.ts` is exclusive for the same class of reason (#625): it plants statements on a global system role and briefly plants a cap-breaching custom role that blocks every mode-access backfill write fleet-wide, so no concurrently running file may observe either window.",
   "exclusive": [
     "src/api/entitlements.default-plan.int.test.ts",
     "src/api/modules/business-applications/app-catalog.seed.int.test.ts",
     "src/api/modules/business-applications/app-types.seed.int.test.ts",
     "src/api/modules/business-applications/seed-chain.int.test.ts",
     "src/api/modules/organization/organization.creation-defaults.int.test.ts",
+    "src/api/modules/role/role.system-roles-global.int.test.ts",
     "src/api/test-support/costing-rehearsal.int.test.ts"
   ],
   "durations": {
@@ -127,6 +128,7 @@
     "src/api/modules/recruitment/recruitment.routes.int.test.ts": 48.1,
     "src/api/modules/reports/reports.int.test.ts": 0.3,
     "src/api/modules/role/role.mode-access.backfill.int.test.ts": 6.5,
+    "src/api/modules/role/role.system-roles-global.int.test.ts": 6.5,
     "src/api/modules/sales-delivery/sales-delivery.allocation.int.test.ts": 6.8,
     "src/api/modules/sales-order/sales-order.repository.int.test.ts": 1.8,
     "src/api/modules/sales-order/sales-order.routes.int.test.ts": 6.9,
