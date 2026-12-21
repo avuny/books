@@ -25,6 +25,7 @@ const sales = [
   { id: "sale-processing", invoiceNumber: null, customerName: null, isWalkIn: true, total: "10000", currency: "EGP", status: "PROCESSING", createdAt: "2026-12-12T10:00:00.000Z" },
   { id: "sale-done", invoiceNumber: "INV-1", customerName: null, isWalkIn: true, total: "10000", currency: "EGP", status: "COMPLETED", createdAt: "2026-12-12T09:00:00.000Z" },
   { id: "sale-cancelled", invoiceNumber: null, customerName: null, isWalkIn: true, total: "10000", currency: "EGP", status: "CANCELLED", createdAt: "2026-12-12T08:00:00.000Z" },
+  { id: "sale-failed", invoiceNumber: null, customerName: null, isWalkIn: true, total: "10000", currency: "EGP", status: "FAILED", createdAt: "2026-12-12T07:00:00.000Z" },
 ]
 
 vi.mock("./pos-sale-api", () => ({
@@ -80,11 +81,11 @@ describe("SaleHistory cancel action", () => {
     expect(render()).not.toContain(cancelButton)
   })
 
-  it("offers Cancel on the unfinished row, once, when the cashier can create sales orders", () => {
+  it("offers Cancel on the unfinished rows when the cashier can create sales orders", () => {
     state.canCreate = true
     const html = render()
-    // The PROCESSING row is the only cancellable one: the completed and cancelled rows must not offer it.
-    expect(html.split(cancelButton).length - 1).toBe(1)
+    // PROCESSING and FAILED are cancellable; the completed and cancelled rows must not offer it.
+    expect(html.split(cancelButton).length - 1).toBe(2)
   })
 
   it("shows a cancelled sale as Cancelled and offers it nothing", () => {
@@ -94,6 +95,18 @@ describe("SaleHistory cancel action", () => {
     // Nothing to finish, reprint or cancel on that row: its documents are already reversed.
     const cancelledRow = html.slice(html.indexOf(translate("ui.status.CANCELLED")))
     expect(cancelledRow).not.toContain(finishLabel)
+  })
+
+  // #1625 ruling: the label says the documents were reversed, and the total reads as history - muted and
+  // struck - while FAILED keeps its own label and a live total, because its next move differs.
+  it("labels a cancelled sale as documents reversed and strikes only its total", () => {
+    state.canCreate = true
+    const html = render()
+    expect(translate("ui.status.CANCELLED")).toBe("Cancelled — documents reversed")
+    expect(html).toContain("Cancelled — documents reversed")
+    expect(html).toContain(translate("ui.status.FAILED"))
+    expect(html.split("line-through").length - 1).toBe(1)
+    expect(html.split("text-muted-foreground line-through").length - 1).toBe(1)
   })
 })
 
@@ -111,8 +124,9 @@ describe("SaleHistory on a phone", () => {
     const html = render()
     expect(html).not.toContain("<table")
     expect(html).toContain("<ul")
-    // The unfinished sale still offers Cancel, and the cancelled one still shows its label.
-    expect(html.split(cancelButton).length - 1).toBe(1)
+    // The unfinished sales still offer Cancel, and the cancelled one still shows its label and struck total.
+    expect(html.split(cancelButton).length - 1).toBe(2)
     expect(html).toContain(translate("ui.status.CANCELLED"))
+    expect(html.split("line-through").length - 1).toBe(1)
   })
 })

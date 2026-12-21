@@ -102,7 +102,7 @@
       "COMPLETED": "Completed",
       "FAILED": "Not finished",
       "COMPENSATED": "Reversed",
-      "CANCELLED": "Cancelled"
+      "CANCELLED": "Cancelled — documents reversed"
     },
     "omniLabel": "Scan or search an item",
     "omniPlaceholder": "Scan a barcode or type a name or SKU",
