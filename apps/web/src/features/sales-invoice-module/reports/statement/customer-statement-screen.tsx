@@ -92,6 +92,12 @@ export function CustomerStatementScreen({ orgId }: { orgId: string }) {
 
       {isLoading ? <p className="text-sm text-muted-foreground">…</p> : null}
 
+      {/* A new screen with no customer chosen has nothing to show; saying so is the difference between
+          an empty page and a screen that is waiting for one field. */}
+      {!partyId && !isLoading ? (
+        <p className="text-sm text-muted-foreground">{t("ui.statement.chooseCustomer")}</p>
+      ) : null}
+
       {statement ? (
         <div className="flex flex-col gap-3">
           <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
