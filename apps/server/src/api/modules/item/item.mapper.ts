@@ -2,6 +2,7 @@ import { baseUnitSellingPrice } from "@avuny/contracts"
 import type { ItemDto, ItemListItemDto, ItemSaleOption, UnitDto } from "@avuny/contracts"
 import type { Unit } from "@avuny/db"
 import type { ItemRow, SaleOptionRow } from "./item.repository.js"
+import { buildItemUnits } from "./item-units.rules.js"
 
 const toUnit = (unit: Unit): UnitDto => ({
   id: unit.id,
@@ -107,8 +108,31 @@ export function toItemSaleOption(row: SaleOptionRow): ItemSaleOption {
       symbol: u.unit.symbol,
       factor: trimDecimal(u.factor),
       isBase: false,
+      source: "collection" as const,
       sellingPrice: u.sellingPrice === null ? null : trimDecimal(u.sellingPrice),
     }))
+  // A single-unit item also sells in its globally convertible units (#570): the same #568
+  // rule the document lines read, so factor, direction and the base x factor price default
+  // have one implementation. A collection item offers its collection units only.
+  const globals = item.unitMode === "collection"
+    ? []
+    : buildItemUnits({
+        baseUnit: unit,
+        baseSellingPrice: basePrice,
+        unitMode: "single",
+        collectionUnits: null,
+        globalConversions: row.globalConversions,
+      })
+        .filter((u) => u.source === "global")
+        .map((u) => ({
+          unitId: u.unitId,
+          name: u.name,
+          symbol: u.symbol,
+          factor: u.factor,
+          isBase: false,
+          source: "global" as const,
+          sellingPrice: u.sellingPrice,
+        }))
   return {
     id: item.id,
     name: item.name,
@@ -119,8 +143,9 @@ export function toItemSaleOption(row: SaleOptionRow): ItemSaleOption {
     stockOnHand: row.stockOnHand,
     isInventoryTracked: item.isInventoryTracked,
     units: [
-      { unitId: unit.id, name: unit.name, symbol: unit.symbol, factor: "1", isBase: true, sellingPrice: item.sellingPrice === null ? basePrice : null },
+      { unitId: unit.id, name: unit.name, symbol: unit.symbol, factor: "1", isBase: true, source: "base" as const, sellingPrice: item.sellingPrice === null ? basePrice : null },
       ...others,
+      ...globals,
     ],
   }
 }

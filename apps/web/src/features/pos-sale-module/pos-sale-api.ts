@@ -146,7 +146,16 @@ export async function fetchSaleItem(
   }
 }
 
-export type SaleUnit = { unitId: string; name: string; symbol: string; factor: string; isBase: boolean; sellingPrice: string | null }
+export type SaleUnit = {
+  unitId: string
+  name: string
+  symbol: string
+  factor: string
+  isBase: boolean
+  /** Provenance of the factor (#570): a "global" entry is marked "via global rule" at the till. */
+  source: "base" | "collection" | "global"
+  sellingPrice: string | null
+}
 export type SaleOption = {
   id: string
   name: string

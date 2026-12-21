@@ -69,6 +69,8 @@ export type SaleOptionRow = {
   unit: Unit
   stockOnHand: string | null
   units: { unit: Unit; factor: string; sellingPrice: string | null }[]
+  /** Active global conversions touching the base unit; empty for a collection item (#570). */
+  globalConversions: { fromUnitId: string; toUnitId: string; factor: string; fromUnit: Unit; toUnit: Unit }[]
 }
 /** What the units lookup needs: the item's mode, its base unit, its collection and its global rules. */
 export type ItemUnitFacts = {
@@ -510,6 +512,35 @@ export function createItemRepository({ db }: { db: DB }) {
         .select({ itemId: itemUnitPrices.itemId, unitId: itemUnitPrices.unitId, sellingPrice: itemUnitPrices.sellingPrice })
         .from(itemUnitPrices)
         .where(and(eq(itemUnitPrices.orgId, orgId), inArray(itemUnitPrices.itemId, rows.map((r) => r.item.id))))
+      // A single-unit item sells in its globally convertible units too (#570); a collection
+      // item never consults global rules, so only single-mode base units are read for. The
+      // mode decides, not unitCollectionId (a single-unit item carries a hidden collection).
+      const singleBaseUnitIds = [...new Set(rows.filter((r) => r.item.unitMode !== "collection").map((r) => r.item.baseUnitId))]
+      const fromUnits = alias(units, "from_unit")
+      const toUnits = alias(units, "to_unit")
+      const conversions = singleBaseUnitIds.length === 0
+        ? []
+        : await exec(tx)
+            .select({
+              fromUnitId: unitConversions.fromUnitId,
+              toUnitId: unitConversions.toUnitId,
+              factor: unitConversions.factor,
+              fromUnit: fromUnits,
+              toUnit: toUnits,
+            })
+            .from(unitConversions)
+            .innerJoin(fromUnits, eq(fromUnits.id, unitConversions.fromUnitId))
+            .innerJoin(toUnits, eq(toUnits.id, unitConversions.toUnitId))
+            .where(
+              and(
+                eq(unitConversions.orgId, orgId),
+                eq(unitConversions.isActive, true),
+                or(
+                  inArray(unitConversions.fromUnitId, singleBaseUnitIds),
+                  inArray(unitConversions.toUnitId, singleBaseUnitIds)
+                )
+              )
+            )
       return rows.map((r) => ({
         ...r,
         units: links
@@ -519,6 +550,9 @@ export function createItemRepository({ db }: { db: DB }) {
             factor: l.factor,
             sellingPrice: prices.find((p) => p.itemId === r.item.id && p.unitId === l.unit.id)?.sellingPrice ?? null,
           })),
+        globalConversions: r.item.unitMode === "collection"
+          ? []
+          : conversions.filter((c) => c.fromUnitId === r.item.baseUnitId || c.toUnitId === r.item.baseUnitId),
       }))
     },
 
