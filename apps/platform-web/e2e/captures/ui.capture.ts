@@ -66,6 +66,23 @@ const waitForAppTypeSection = async (page: Page) => {
 }
 
 /**
+ * The app-types list (#1772 criteria 2, 6, 7) is anchored on the seeded rows
+ * themselves: the populated Capture ERP type and the empty type's "No
+ * business applications yet" row, so the capture cannot pass while the list
+ * is still loading or the empty state renders as an error.
+ */
+const waitForAppTypesList = async (page: Page) => {
+  await page
+    .getByText("Capture ERP", { exact: true })
+    .first()
+    .waitFor({ state: "visible", timeout: READY_TIMEOUT_MS })
+  await page
+    .getByText("No business applications yet", { exact: true })
+    .first()
+    .waitFor({ state: "visible", timeout: READY_TIMEOUT_MS })
+}
+
+/**
  * The Business Application editor is anchored on the versions list, which only renders once the
  * application has loaded: the revert control sits under it, and a capture that waits for the
  * heading would photograph the editor's loading state.
@@ -151,6 +168,8 @@ const SCREENS = [
   { slug: "site-matrix", path: "/site/matrix", ready: waitForTableRow },
   { slug: "plans", path: "/plans" },
   { slug: "business-applications", path: "/business-applications" },
+  // The app-types list (#1772): seeded rows, incl. an empty type, anchor it.
+  { slug: "app-types", path: "/app-types", ready: waitForAppTypesList },
   { slug: "organizations", path: "/organizations" },
   { slug: "subscriptions", path: "/subscriptions" },
 ] as const

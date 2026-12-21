@@ -362,6 +362,10 @@ export async function seedPublishedBusinessApplication(
  * assignment is exactly what the server refuses.
  */
 const SEEDED_APP_TYPE_KEY = "capture-erp"
+// A second seeded type with no applications (#1772 criteria 6-7): the
+// app-types list capture has to show the empty state ("No business
+// applications yet") as a valid row, not only the populated Capture ERP row.
+const SEEDED_EMPTY_APP_TYPE_KEY = "capture-empty"
 
 export async function seedOrganizationAppType(
   request: APIRequestContext,
@@ -392,6 +396,19 @@ export async function seedOrganizationAppType(
     appTypeId = body.data?.appType?.id
     if (!appTypeId)
       throw new Error("the created app type came back without an id")
+  }
+  if (
+    !(listedTypes.data?.items ?? []).some(
+      (type) => type.key === SEEDED_EMPTY_APP_TYPE_KEY
+    )
+  ) {
+    const createdEmpty = await request.post(api("/platform-app-types"), {
+      data: {
+        key: SEEDED_EMPTY_APP_TYPE_KEY,
+        name: { en: "Capture Empty", ar: "نوع التقاط فارغ" },
+      },
+    })
+    await expectOk(createdEmpty, "create the empty capture app type")
   }
 
   // Classify the seeded application into the type (appTypeId rides the
