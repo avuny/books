@@ -21,6 +21,7 @@
     "src/api/feature-gates.int.test.ts": 1.1,
     "src/api/feature-switch.int.test.ts": 2,
     "src/api/invoices.int.test.ts": 7.7,
+    "src/api/lapsed-modules.int.test.ts": 6.5,
     "src/api/module-gate.int.test.ts": 0.3,
     "src/api/modules/accounting/accounting.payment-accounts.int.test.ts": 0.8,
     "src/api/modules/accounting/accounting.repository.int.test.ts": 0.9,
