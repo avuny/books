@@ -86,6 +86,7 @@
     "e2e/specs/sales-invoice-create-action.e2e.ts": 10.2,
     "e2e/specs/sales-invoice-multi-delivery.e2e.ts": 63.1,
     "e2e/specs/sales-invoice.e2e.ts": 44.4,
+    "e2e/specs/sales-order-global-unit.e2e.ts": 60,
     "e2e/specs/sales-order-tax.e2e.ts": 208.4,
     "e2e/specs/session-expiry-item-wizard.e2e.ts": 25.0,
     "e2e/specs/session-notice-public.e2e.ts": 12.0,
