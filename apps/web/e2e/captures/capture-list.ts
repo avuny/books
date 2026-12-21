@@ -174,6 +174,14 @@ export const SCREENS: CaptureScreen[] = [
     path: ({ orgId }) => `/organization/${orgId}/sales-orders`,
     ready: "h1",
   },
+  // #1936: the customer statement screen. The API has served this report since it was written and no
+  // screen rendered it, so the screen is the new surface here; the document behind its Statement action
+  // gets its own capture once the screen is reviewed.
+  {
+    slug: "customer-statement",
+    path: ({ orgId }) => `/organization/${orgId}/ar-reports/customer-statement`,
+    ready: "h1",
+  },
   {
     slug: "boms",
     path: ({ orgId }) => `/organization/${orgId}/boms`,

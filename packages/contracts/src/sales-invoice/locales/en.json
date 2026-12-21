@@ -51,6 +51,9 @@
   "ui": {
     "statement": {
       "action": "Statement",
+      "close": "Close",
+      "from": "From",
+      "to": "To",
       "title": "Customer statement",
       "description": "The preview is the document. Printing sends only this page to the printer.",
       "documentTitle": "Customer statement",
