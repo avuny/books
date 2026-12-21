@@ -56,7 +56,7 @@ export function useAppTypes() {
     queryKey: appTypeListQueryKey,
     queryFn: async () => {
       const body = await customInstance<{ data: PlatformAppTypeList }>({
-        url: "/platform-app-types",
+        url: "/api/platform-app-types",
         method: "GET",
       })
       return body.data
@@ -71,7 +71,7 @@ export function useCreateAppType() {
     mutationFn: async (data: PlatformAppTypeCreate) => {
       const body = await customInstance<{ data: { appType: PlatformAppType } }>(
         {
-          url: "/platform-app-types",
+          url: "/api/platform-app-types",
           method: "POST",
           data,
         }
@@ -95,7 +95,7 @@ export function useUpdateAppType() {
     }) => {
       const body = await customInstance<{ data: { appType: PlatformAppType } }>(
         {
-          url: `/platform-app-types/${appTypeId}`,
+          url: `/api/platform-app-types/${appTypeId}`,
           method: "PATCH",
           data,
         }
@@ -131,7 +131,7 @@ export function useSetApplicationAppType() {
       appTypeId: string | null
     }) =>
       customInstance<unknown>({
-        url: `/platform-business-applications/${applicationId}`,
+        url: `/api/platform-business-applications/${applicationId}`,
         method: "PATCH",
         data: { label, description, icon, appTypeId },
       }),
