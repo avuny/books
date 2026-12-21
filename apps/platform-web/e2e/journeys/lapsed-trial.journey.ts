@@ -315,10 +315,26 @@ const createCustomer = async (
 ) => {
   await page.goto(`${TENANT_URL}/organization/${orgId}/customers`)
   await page.waitForLoadState("networkidle")
-  await page
+  // The create action in the list header. Looked up by role first, but the first run of this
+  // journey timed out on that locator and the log could not say whether the button was missing,
+  // renamed or behind a permission, so the page is photographed and quoted before the click.
+  const createButton = page
     .getByRole("button", { name: COPY[lang].newCustomer, exact: true })
     .first()
-    .click()
+  try {
+    await expect(createButton).toBeVisible({ timeout: STEP_TIMEOUT_MS })
+  } catch {
+    const said = (await page.locator("body").innerText())
+      .replace(/\s+/g, " ")
+      .trim()
+    await page.screenshot({
+      path: resolve(OUT, `99-customers-page-${lang}.png`),
+    })
+    throw new Error(
+      `the customer list offered no "${COPY[lang].newCustomer}" button. url=${page.url()} text=${said.slice(0, 600)}`
+    )
+  }
+  await createButton.click()
   const dialog = page.getByRole("dialog")
   await expect(dialog).toBeVisible({ timeout: STEP_TIMEOUT_MS })
   await dialog.locator("#displayName").fill(name)
@@ -329,7 +345,7 @@ const createCustomer = async (
   return dialog
 }
 
-test("a lapsed trial keeps its data readable and refuses writes (@lapsed)", async ({
+test("a lapsed trial keeps its data readable and refuses writes (@tenant @lapsed)", async ({
   page,
 }) => {
   await mkdir(OUT, { recursive: true })
