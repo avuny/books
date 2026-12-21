@@ -522,6 +522,15 @@ export const ItemListItemDtoSchema = z.object({
   isExpiryTracked: z.boolean(),
   isActive: z.boolean(),
   availableQuantity: z.string().nullable().optional(),
+  /** The item's own organization wide reorder point, decimal string, or null when it has none. */
+  reorderPoint: z.string().nullable().optional(),
+  /**
+   * On hand is below the item's own reorder point (#992). Decided on the server from the same
+   * comparison the dashboard counts with, so the list filter and the dashboard counter cannot
+   * disagree the way they did in #991: active and inventory tracked only, on hand summed over the
+   * real warehouses, and strictly below the reorder point.
+   */
+  isBelowReorderPoint: z.boolean(),
   createdAt: timestamp,
   updatedAt: timestamp,
 })
@@ -542,6 +551,8 @@ export const ItemOffsetListQuerySchema = z.object({
   /** With categoryId: also match items in its sub-categories. Defaults to true. */
   includeSubcategories: queryBoolean.optional().transform((v) => v ?? true),
   isActive: queryBoolean.optional(),
+  /** Only the active, tracked items whose on hand is below their own reorder point (#992). */
+  belowReorderPoint: queryBoolean.optional(),
   warehouseId: id.optional(),
   locationId: id.optional(),
 })

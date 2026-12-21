@@ -61,6 +61,12 @@ export type ItemRow = {
   taxClass?: { id: string | null; code: string | null; nameEn: string | null; nameAr: string | null } | null
   unit: Unit
   availableQuantity?: string | null
+  /**
+   * #992: on hand for the same scope availableQuantity is computed in, without subtracting reserved.
+   * This is the quantity the dashboard counts against the reorder point, so the list compares the same
+   * number and the two surfaces cannot disagree.
+   */
+  onHandQuantity?: string | null
   /** Prices of non-base units. Filled by findDetail only. */
   unitPrices?: { price: ItemUnitPrice; unit: Unit }[]
 }
@@ -100,6 +106,8 @@ export type ListItemsFilter = {
   categoryId?: string
   includeSubcategories: boolean
   isActive?: boolean
+  /** #992: only active, tracked items whose on hand is below their own reorder point. */
+  belowReorderPoint?: boolean
   warehouseId?: string
   locationId?: string
   page: number
@@ -377,7 +385,6 @@ export function createItemRepository({ db }: { db: DB }) {
             : eq(items.categoryId, f.categoryId)
         )
       if (f.isActive !== undefined) conditions.push(eq(items.isActive, f.isActive))
-      const where = and(...conditions)
 
       const whConditions: SQL[] = [
         eq(inventoryItems.orgId, orgId),
@@ -390,11 +397,45 @@ export function createItemRepository({ db }: { db: DB }) {
         whConditions.push(eq(warehouses.isSystem, false))
       }
 
+      // #992: "below reorder point" is decided here, once, with the rule the dashboard counts with
+      // (active, tracked, a reorder point set, on hand strictly below it). The list filter and the
+      // dashboard counter then return the same items instead of drifting apart as they did in #991.
+      if (f.belowReorderPoint) {
+        conditions.push(
+          eq(items.isActive, true),
+          eq(items.isInventoryTracked, true),
+          sql`${itemInventorySettings.reorderPoint} is not null`,
+          sql`coalesce((
+            select sum(${inventoryItems.onHandQty})
+            from ${inventoryItems}
+            inner join ${warehouses} on ${warehouses.id} = ${inventoryItems.warehouseId} and ${warehouses.orgId} = ${inventoryItems.orgId}
+            where ${and(...whConditions)}
+          ), 0) < ${itemInventorySettings.reorderPoint}`
+        )
+      }
+      const where = and(...conditions)
+
       const availableQuantitySql = sql<string | null>`
         case when ${items.isInventoryTracked} = true then
           coalesce(
             (
               select sum(${inventoryItems.onHandQty} - ${inventoryItems.reservedQty})::text
+              from ${inventoryItems}
+              inner join ${warehouses} on ${warehouses.id} = ${inventoryItems.warehouseId} and ${warehouses.orgId} = ${inventoryItems.orgId}
+              where ${and(...whConditions)}
+            ),
+            '0'
+          )
+        else null end
+      `
+
+      // #992: on hand for the same scope, without the reserved subtraction, because the reorder point
+      // is compared against stock on hand on the dashboard too.
+      const onHandQuantitySql = sql<string | null>`
+        case when ${items.isInventoryTracked} = true then
+          coalesce(
+            (
+              select sum(${inventoryItems.onHandQty})::text
               from ${inventoryItems}
               inner join ${warehouses} on ${warehouses.id} = ${inventoryItems.warehouseId} and ${warehouses.orgId} = ${inventoryItems.orgId}
               where ${and(...whConditions)}
@@ -412,6 +453,7 @@ export function createItemRepository({ db }: { db: DB }) {
           categoryName: itemCategories.name,
           unit: units,
           availableQuantity: availableQuantitySql,
+          onHandQuantity: onHandQuantitySql,
         })
         .from(items)
         .innerJoin(
@@ -434,6 +476,13 @@ export function createItemRepository({ db }: { db: DB }) {
       const [counted] = await exec(tx)
         .select({ total: sql<number>`count(*)::int` })
         .from(items)
+        .leftJoin(
+          itemInventorySettings,
+          and(
+            eq(itemInventorySettings.orgId, items.orgId),
+            eq(itemInventorySettings.itemId, items.id)
+          )
+        )
         .where(where)
       return { rows, total: counted?.total ?? 0 }
     },

@@ -69,6 +69,22 @@ export function toItemDto(row: ItemRow): ItemDto {
   }
 }
 
+/**
+ * #992: below the item's own reorder point, decided here so every surface reads one answer.
+ *
+ * The rule is the dashboard's (#991/#1100): only an active, inventory tracked item with a reorder
+ * point can be below it, and "below" is strict. On hand is the row's on-hand for the scope the list
+ * was asked for; an item with no stock row reads zero on hand, the way the list already shows it.
+ */
+function isBelowReorderPoint(row: ItemRow): boolean {
+  const { item, settings } = row
+  const reorderPoint = settings?.reorderPoint
+  if (!item.isActive || !item.isInventoryTracked) return false
+  if (reorderPoint === null || reorderPoint === undefined) return false
+  const onHand = row.onHandQuantity ?? "0"
+  return Number(onHand) < Number(reorderPoint)
+}
+
 export function toItemListItemDto(row: ItemRow): ItemListItemDto {
   const { item } = row
   return {
@@ -84,6 +100,8 @@ export function toItemListItemDto(row: ItemRow): ItemListItemDto {
     isExpiryTracked: item.isExpiryTracked,
     isActive: item.isActive,
     availableQuantity: row.availableQuantity ?? (item.isInventoryTracked ? "0" : null),
+    reorderPoint: row.settings?.reorderPoint ?? null,
+    isBelowReorderPoint: isBelowReorderPoint(row),
     createdAt: item.createdAt.toISOString(),
     updatedAt: item.updatedAt.toISOString(),
   }
