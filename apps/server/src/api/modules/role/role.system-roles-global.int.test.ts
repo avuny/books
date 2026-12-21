@@ -45,7 +45,9 @@ import { syncSystemRoles } from "./role.seed.js"
  * the backfill and the seed both run fleet-wide and vitest runs files in parallel
  * against one shard database, so global counts would assert about other tests' rows.
  * The one deliberate exception is the cap case, which is exactly a fleet-wide refusal;
- * the cap role exists only inside that case and is deleted in a `finally`.
+ * the cap role exists only inside that case and is deleted in a `finally`. The file is
+ * listed `exclusive` in `int-shard-plan.json`, so CI runs it alone before shard 1's
+ * files and no concurrent file observes the planted global statement or the cap window.
  */
 describe("global system roles (integration)", { timeout: 120_000 }, () => {
   let t: TestApp
