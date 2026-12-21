@@ -10,10 +10,13 @@ name: UI captures
 # differed between the sides for reasons unrelated to the change and no comparison between
 # them could show a screen unchanged. The evidence is the inspected current-head set.
 #
-# The tenant set is sharded across six parallel runners and merged back into the one
+# The tenant set is sharded across four parallel runners and merged back into the one
 # artifact (#1963): in one job the pass measured 23.9-41.6 minutes with no intermediate
 # output, so a slow job and a hung job read the same from outside and it was twice called
-# a stall. The back-office job keeps its single-job shape; it runs in minutes.
+# a stall. Four, not more: six shards cut the capture but the set still landed 9.5 minutes
+# after the back office because the extra jobs queued for runners (run 50844063897), so the
+# split is weighted by measured cost instead - `.github/scripts/capture-shard-plan.mjs`.
+# The back-office job keeps its single-job shape; it runs in minutes.
 
 on:
   pull_request:
@@ -41,19 +44,24 @@ permissions:
   packages: read
 
 jobs:
-  # Six shards run the same group tests in parallel (each group already arranges its own
+  # Four shards run the same group tests in parallel (each group already arranges its own
   # account and organization, and each shard has its own runner and database, #1963). Each
   # uploads a partial artifact; the `tenant-app` job below merges them into the one artifact
   # reviewers open and carries the check name and the verdict. Same screens, same
   # combinations, same file names: `expectedFiles` stays the single manifest.
+  #
+  # The split is by measured cost, not by test count: `capture-shard-plan.mjs` assigns each
+  # group to a shard from the per-group wall time the last full run recorded, and the step
+  # below asks it for this shard's `--grep`. Playwright's own `--shard` cannot weight a
+  # split, and equal test counts left one shard carrying 754.9 s of capture against 374.5 s.
   tenant-shards:
-    name: Tenant app screenshots shard ${{ matrix.shard }}/6
+    name: Tenant app screenshots shard ${{ matrix.shard }}/4
     strategy:
       # One shard failing must not cancel the others: their partials still merge, and the
       # verdict names what the set is short of.
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6]
+        shard: [1, 2, 3, 4]
     # The same gate as the other job: the label on a ready pull request, a labelled draft going
     # ready for review, or a manual dispatch. Labelling a draft starts nothing (#1605): the
     # ready event captures the same head, and capturing it twice is two long jobs against the
@@ -66,8 +74,9 @@ jobs:
       contains(github.event.pull_request.labels.*.name, 'ui-captures'))
     # Pinned (#1260): ubuntu-26.04 archives lack the font packages playwright install-deps needs.
     runs-on: ubuntu-24.04
-    # A sixth of a pass that measured 23.9-41.6 minutes whole (#1963), plus setup: a shard
-    # that cannot finish its slice in 35 is hung, not slow, and says so sooner than 45 did.
+    # A quarter of a pass that measured 23.9-41.6 minutes whole (#1963), plus setup: the
+    # heaviest weighted slice measured 486.9 s of capture (run 50844063897), so a shard that
+    # cannot finish in 35 minutes is hung, not slow, and says so sooner than 45 did.
     timeout-minutes: 35
     steps:
       # Full history: the coverage step below compares this pull request's routes against its base.
@@ -100,7 +109,7 @@ jobs:
 
       # A route this pull request adds with no entry in the capture list is a screen nobody will
       # photograph, and the artifact would still look complete (#965).
-      # One shard runs it; six copies of the same verdict would only queue six failures.
+      # One shard runs it; four copies of the same verdict would only queue four failures.
       - name: Every added route has a capture or a written exemption
         if: github.event_name == 'pull_request' && matrix.shard == 1
         run: node --experimental-strip-types apps/web/scripts/capture-coverage.ts --base "origin/${{ github.base_ref }}"
@@ -126,15 +135,17 @@ jobs:
         if: steps.pw-cache.outputs.cache-hit == 'true'
         run: pnpm --filter @avuny/books-web exec playwright install-deps chromium
 
-      # --fully-parallel is what lets --shard split the group tests inside the one spec file;
-      # workers stays 1 in the config, so a shard still runs its groups back to back against
-      # its own database. CAPTURE_SHARD tells the spec to leave a shots.json fragment for the
-      # merge job instead of writing an index over its slice of the set (#1963).
-      - name: Capture every screen in every combination (shard ${{ matrix.shard }}/6)
-        run: pnpm --filter @avuny/books-web exec playwright test -c playwright.captures.config.ts --shard=${{ matrix.shard }}/6 --fully-parallel
+      # The plan picks the groups, not the test count: `--grep` is this shard's weighted
+      # slice of the titles, so the four shards run every group exactly once and carry close
+      # to the same measured wall. workers stays 1 in the config, so a shard runs its groups
+      # back to back against its own database. CAPTURE_SHARD tells the spec to leave a
+      # shots.json fragment for the merge job instead of writing an index over its slice of
+      # the set (#1963).
+      - name: Capture every screen in every combination (shard ${{ matrix.shard }}/4)
+        run: pnpm --filter @avuny/books-web exec playwright test -c playwright.captures.config.ts --grep "$(node .github/scripts/capture-shard-plan.mjs --for-shard ${{ matrix.shard }})"
         env:
           CAPTURE_OUT_DIR: captures/after
-          CAPTURE_SHARD: ${{ matrix.shard }}/6
+          CAPTURE_SHARD: ${{ matrix.shard }}/4
 
       # #1319, shard half: a partial holds only its slice of the current-head `after/` set -
       # no second set may ride into the merge. The index and the completeness verdict belong
@@ -163,7 +174,7 @@ jobs:
           path: apps/web/captures/
           retention-days: 14
 
-  # The check reviewers and the gate read (#1963). It merges the six shard partials into the
+  # The check reviewers and the gate read (#1963). It merges the four shard partials into the
   # one `ui-captures-tenant-app` artifact with the same `after/` layout, writes `index.md`
   # judged on the merged set against `expectedFiles`, verifies the artifact is after-only
   # (#1319), uploads it, and only then fails on the verdict capture-merge.mjs recorded - so a

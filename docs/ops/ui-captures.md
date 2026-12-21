@@ -30,12 +30,16 @@ scheme and viewport. Link the artifact from the pull request and name the images
 
 The tenant matrix is sharded (#1963). In one job the pass measured 23.9 to 41.6 minutes with
 no intermediate output, so a slow job and a hung job read the same from outside: twice called
-a stall on 2026-12-21. Six shards now run the same group tests in parallel, each on its own
+a stall on 2026-12-21. Four shards now run the same group tests in parallel, each on its own
 runner and database, and a final `Tenant app screenshots` job merges the partial artifacts
 into the one `ui-captures-tenant-app` artifact, writes `after/index.md` judged on the merged
 set against `expectedFiles`, verifies the artifact holds only the current-head set (#1319),
 uploads it, and only then fails on the recorded completeness verdict. The screens,
-combinations and file names are unchanged. Each group logs its start and wall time, and each
+combinations and file names are unchanged. The split is weighted by measured cost rather than
+test count, because a group's cost tracks its image count: `.github/scripts/capture-shard-plan.mjs`
+assigns each group a shard from the per-group wall time the last full run recorded, and a group
+added to the spec but not to that plan fails the unit job by name instead of quietly running in no
+shard. Each group logs its start and wall time, and each
 routed-screen combination logs its own elapsed time, so the next slow screen is named in the
 log instead of guessed at. The back-office job keeps its single-job shape; its capture step
 is minutes, not tens of minutes.
