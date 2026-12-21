@@ -58,6 +58,8 @@ export interface BillingOverviewView {
     status: string
     currentPeriodEnd: string | null
     trialEndsAt: string | null
+    /** When a trial lapsed without payment (#1922); null for a plan that was cancelled rather than a trial. */
+    trialLapsedAt: string | null
     graceEndsAt: string | null
     cancelAtPeriodEnd: boolean
   } | null

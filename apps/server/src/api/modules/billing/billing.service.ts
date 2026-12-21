@@ -100,6 +100,13 @@ export async function getBillingOverview(
       s.sub.status
     )
   )
+  // A dead subscription is still the organisation's subscription (#1922): without it the shell has
+  // nothing to read, so a lapsed trial showed no notice at all while its writes were being refused.
+  // The newest dead row is what the screen explains; a live one always wins.
+  const dead = subs.find(
+    (s) => s.sub.status === "canceled" || s.sub.status === "expired"
+  )
+  const current = live ?? dead
   const graceEnd =
     live?.sub.status === "past_due" && live.sub.pastDueSince
       ? new Date(
@@ -109,14 +116,15 @@ export async function getBillingOverview(
       : null
   return ok({
     data: {
-      subscription: live
+      subscription: current
         ? {
-            planName: live.planName,
-            status: live.sub.status,
-            currentPeriodEnd: iso(live.sub.currentPeriodEnd),
-            trialEndsAt: iso(live.sub.trialEndsAt),
+            planName: current.planName,
+            status: current.sub.status,
+            currentPeriodEnd: iso(current.sub.currentPeriodEnd),
+            trialEndsAt: iso(current.sub.trialEndsAt),
+            trialLapsedAt: iso(current.sub.trialLapsedAt),
             graceEndsAt: iso(graceEnd),
-            cancelAtPeriodEnd: live.sub.cancelAtPeriodEnd,
+            cancelAtPeriodEnd: current.sub.cancelAtPeriodEnd,
           }
         : null,
       invoices: await toInvoiceDtos(db, orgId),

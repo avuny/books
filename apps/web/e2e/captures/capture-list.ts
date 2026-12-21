@@ -611,6 +611,13 @@ export const EXTRA_CAPTURES = {
     screen: "sidebar-mobile-drawer",
     combos: MOBILE_COMBOS,
   },
+  // #1920: the organisation combobox open in the expanded sidebar. Closed, the overflow was
+  // the trigger wider than the sidebar; open, the popup also has to stay inside the viewport
+  // at sidebar width, in both languages.
+  sidebarOrgComboboxOpen: {
+    screen: "sidebar-org-combobox-open",
+    combos: DESKTOP_COMBOS,
+  },
 } as const
 
 export const EXPECTED: { screen: string; combos: readonly Combo[] }[] = [
