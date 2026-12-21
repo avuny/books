@@ -343,5 +343,12 @@
     "noSections": "This mode carries no sections yet.",
     "notAssigned": "No application is assigned to this organization yet.",
     "error": "Could not load the organization's application."
+  },
+  "validation": {
+    "required": "This field is required.",
+    "tooSmall": "This is too short. Enter at least the minimum the field asks for.",
+    "tooBig": "This is too long. Shorten it to what the field allows.",
+    "invalid": "Enter a valid value.",
+    "invalidOption": "Choose one of the listed options."
   }
 }

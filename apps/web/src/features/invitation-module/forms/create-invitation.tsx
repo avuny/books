@@ -1,5 +1,6 @@
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
+import { useValidationMessages } from "@/features/lib/forms/use-validation-messages"
 import type { RoleDto } from "@avuny/contracts"
 
 import { useCreateOption } from "@workspace/ui/blocks/form"
@@ -42,6 +43,7 @@ export function CreateInvitation({
     name: role.name,
   }))
   const copy = useInvitationFormCopy()
+  const validationMessages = useValidationMessages()
 
   // Called only when Zod validation passes (the resolver guards the fields).
   const handleSubmit = async (values: CreateInvitationFormSubmit) => {
@@ -61,6 +63,7 @@ export function CreateInvitation({
   return (
     <>
       <CreateInvitationForm
+        validationMessages={validationMessages}
         copy={copy}
         roleCombobox={roleCombobox}
         roleSource={roleSource}
