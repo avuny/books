@@ -417,6 +417,11 @@ export const EXTRA_CAPTURES = {
   // `#sales-invoice-document`, the element the document prints itself from. Shot in every
   // combination: the document follows the page direction, so Arabic is a different picture.
   salesInvoicePrint: { screen: "sales-invoice-print", combos: ALL_COMBOS },
+  // #1936: the printable credit note. The note has no detail screen, so the capture opens the Print
+  // action on its list row and waits for `#sales-credit-note-document`, the element the document
+  // prints itself from. Shot in every combination: it follows the page direction, so Arabic is a
+  // different picture.
+  salesCreditNotePrint: { screen: "sales-credit-note-print", combos: ALL_COMBOS },
   // #1549: the quick sale is now driven one document per request, so the cashier sees the document being
   // posted and can leave a sale unfinished. These are what a green e2e run cannot show: the charge button
   // naming the step mid-loop, the finished sale, and an abandoned sale still listed as PROCESSING with the

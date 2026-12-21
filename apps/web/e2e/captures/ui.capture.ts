@@ -3201,6 +3201,107 @@ async function captureSalesInvoicePrint(
   }
 }
 
+/**
+ * #1936: the printable credit note. It has no detail screen, so the capture opens the Print action on
+ * the list row that holds the note and waits for `#sales-credit-note-document`, the element the
+ * document prints itself from. It asserts the note's own number inside that element, so a document
+ * that rendered a heading and nothing else fails here instead of being photographed as complete.
+ */
+async function captureSalesCreditNotePrint(
+  browser: import("@playwright/test").Browser,
+  base: Base
+) {
+  const { api, account, organization } = base
+  const orgId = organization.id
+  const headers = { authorization: `Bearer ${account.accessToken}` }
+  const post = async (path: string, data: unknown = {}) => {
+    const res = await api.post(`${API_URL}${path}`, { headers, data })
+    if (!res.ok())
+      throw new Error(`capture seed ${path}: ${res.status()} ${await res.text()}`)
+    return (await res.json()).data
+  }
+  const invoice = await seedDraftInvoice(api, account, orgId)
+  await post(`/api/salesInvoice/organizations/${orgId}/sales-invoices/${invoice.invoiceId}/post`)
+  const posted = await (
+    await api.get(
+      `${API_URL}/api/salesInvoice/organizations/${orgId}/sales-invoices/${invoice.invoiceId}`,
+      { headers }
+    )
+  )
+    .json()
+    .then((body) => body.data)
+  const note = await post(`/api/salesCreditNote/organizations/${orgId}/sales-credit-notes`, {
+    salesInvoiceId: invoice.invoiceId,
+    creditDate: new Date().toISOString().slice(0, 10),
+    amountMinor: (BigInt(posted.outstandingAmount) / 2n).toString(),
+    reason: "Capture seed credit",
+  })
+  await post(`/api/salesCreditNote/organizations/${orgId}/sales-credit-notes/${note.id}/post`)
+  for (const locale of LOCALES) {
+    const copyFor = copyLocale("sales-credit-note", locale)
+    for (const scheme of SCHEMES) {
+      for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
+        const context = await browser.newContext({
+          viewport,
+          colorScheme: scheme,
+          reducedMotion: "reduce",
+          locale: browserContextLocale(locale),
+        })
+        await context.addInitScript(
+          ({ token, lng }) => {
+            localStorage.setItem("accessToken", token)
+            localStorage.setItem("i18nextLng", lng)
+          },
+          { token: account.accessToken, lng: locale }
+        )
+        const page = await context.newPage()
+        await page.goto(`${WEB_URL}/organization/${orgId}/sales-credit-notes`, {
+          waitUntil: "load",
+        })
+        await page
+          .getByRole("button", { name: copyFor("ui.print.action"), exact: true })
+          .first()
+          .click({ timeout: STEP_TIMEOUT_MS })
+        const document = page.locator("#sales-credit-note-document")
+        await expect(document).toBeVisible({ timeout: READY_TIMEOUT_MS })
+        await expect(
+          document.getByText(copyFor("ui.print.documentTitle"), { exact: true })
+        ).toBeVisible({ timeout: READY_TIMEOUT_MS })
+        await expect(
+          document.getByText(note.number, { exact: false }).first()
+        ).toBeVisible({ timeout: READY_TIMEOUT_MS })
+        await document.scrollIntoViewIfNeeded()
+        await page.waitForTimeout(400)
+        const file = `${locale}-${scheme}-${viewportName}-${EXTRA_CAPTURES.salesCreditNotePrint.screen}.png`
+        await page.screenshot({ path: resolve(OUT, file) })
+        const { size } = await stat(resolve(OUT, file))
+        shots.push({
+          file,
+          screen: EXTRA_CAPTURES.salesCreditNotePrint.screen,
+          locale,
+          scheme,
+          viewport: viewportName,
+          bytes: size,
+        })
+        console.log(
+          `captured ${locale} ${scheme} ${viewportName} sales-credit-note-print (${size} bytes)`
+        )
+        await context.close()
+      }
+    }
+  }
+}
+
+test("capture the tenant app: sales credit note print document", async () => {
+  test.setTimeout(GROUP_TIMEOUT_MS)
+  await mkdir(OUT, { recursive: true })
+  const base = await arrangeBase()
+  const browser = await chromium.launch()
+  await captureSalesCreditNotePrint(browser, base)
+  await browser.close()
+  await base.api.dispose()
+})
+
 test("capture the tenant app: sales invoice print document", async () => {
   test.setTimeout(GROUP_TIMEOUT_MS)
   await mkdir(OUT, { recursive: true })
