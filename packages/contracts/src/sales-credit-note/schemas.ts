@@ -25,7 +25,8 @@ const headerFields = {
   notes: text(SALES_CREDIT_NOTE_NOTES_MAX_LENGTH).nullish(),
 }
 
-export const CreateSalesCreditNoteSchema = z.object({ salesInvoiceId: id, ...headerFields })
+/** `salesReturnId` links a note created from a posted return; the link blocks return reversal while the note is live (#967). */
+export const CreateSalesCreditNoteSchema = z.object({ salesInvoiceId: id, salesReturnId: id.nullish(), ...headerFields })
 export type CreateSalesCreditNoteInput = z.infer<typeof CreateSalesCreditNoteSchema>
 
 export const UpdateSalesCreditNoteSchema = z
@@ -34,6 +35,7 @@ export const UpdateSalesCreditNoteSchema = z
     amountMinor: headerFields.amountMinor.optional(),
     reason: headerFields.reason.optional(),
     notes: headerFields.notes,
+    salesReturnId: id.nullish(),
   })
   .refine((v) => Object.keys(v).length > 0, "At least one field must be provided for update")
 export type UpdateSalesCreditNoteInput = z.infer<typeof UpdateSalesCreditNoteSchema>
@@ -50,6 +52,7 @@ export const SalesCreditNoteDtoSchema = z.object({
   customerName: z.string().nullable(),
   salesInvoiceId: id,
   salesInvoiceNumber: z.string().nullable(),
+  salesReturnId: id.nullable(),
   creditDate: z.string(),
   reason: z.string(),
   notes: z.string().nullable(),
