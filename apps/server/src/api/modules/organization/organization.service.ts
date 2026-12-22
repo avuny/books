@@ -6,7 +6,11 @@ import {
   recomputeEntitlements,
   startSubscription,
 } from "@avuny/entitlements"
-import { NewOrgDefaultsSchema } from "@avuny/contracts/entitlement"
+import {
+  DEFAULT_NEW_ORG_DEFAULTS,
+  FALLBACK_PLAN_CODE,
+  NewOrgDefaultsSchema,
+} from "@avuny/contracts/entitlement"
 import {
   adoptApplicationType,
   assignFirstOrganizationApplication,
@@ -86,6 +90,24 @@ const clamp = (n: number, min: number, max: number) =>
 const startDefaultSubscription = async (tx: Tx, orgId: string) => {
   const defaults = await loadNewOrgDefaults(tx)
   if (!defaults.defaultPlanCode) return false
+  // A saved `org.defaults` row outranks the shipped default - that is the point of the setting - so
+  // an environment can go on starting organizations on a plan the code no longer ships for new
+  // organizations. The symptom is #1919 itself: a trial that resolves Free's modules, sales off, no
+  // first sale. Left silent, a fixed creation path and a saved row that disagrees look identical,
+  // and the fix gets read as having failed. One structured line per creation makes the override
+  // visible at the moment it decides the outcome.
+  if (defaults.defaultPlanCode !== DEFAULT_NEW_ORG_DEFAULTS.defaultPlanCode) {
+    logger.warn(
+      {
+        event: "organization.saved_defaults_override",
+        orgId,
+        savedPlanCode: defaults.defaultPlanCode,
+        shippedPlanCode: DEFAULT_NEW_ORG_DEFAULTS.defaultPlanCode,
+        trialDays: defaults.trialDays,
+      },
+      "new organization follows a saved org.defaults row that disagrees with the shipped default"
+    )
+  }
   const [plan] = await tx
     .select({ id: plans.id })
     .from(plans)
@@ -98,7 +120,38 @@ const startDefaultSubscription = async (tx: Tx, orgId: string) => {
     requireTrial: defaults.trialDays > 0,
     reason: "organization_created",
   })
-  return started.ok
+  if (started.ok) return true
+
+  // The configured plan carries a trial and this owner cannot have one (Q11: they already used it).
+  // Starting nothing was the safe answer while the shipped default was a free plan with no trial,
+  // because "nothing" and "Free" were the same product. Since #1919 the default is a paid plan with a
+  // trial, so "nothing" means an organization with no subscription - and, since #1736, no plan
+  // modules at all: an empty product rather than a downgraded one. Fall back to the plan a lapsed
+  // organization lands on instead, with no trial, which is what the pre-#1919 behaviour produced for
+  // this case and what the no-free-Pro rule is actually protecting.
+  if (started.code !== "TRIAL_NOT_ELIGIBLE") return false
+  const [fallback] = await tx
+    .select({ id: plans.id })
+    .from(plans)
+    .where(eq(plans.code, FALLBACK_PLAN_CODE))
+  if (!fallback) return false
+  const downgraded = await startSubscription(tx, {
+    orgId,
+    planId: fallback.id,
+    trialDays: 0,
+    reason: "organization_created_trial_ineligible",
+  })
+  logger.warn(
+    {
+      event: "organization.trial_ineligible_fallback",
+      orgId,
+      configuredPlanCode: defaults.defaultPlanCode,
+      fallbackPlanCode: FALLBACK_PLAN_CODE,
+      started: downgraded.ok,
+    },
+    "new organization could not take the configured trial; it starts on the fallback plan instead"
+  )
+  return downgraded.ok
 }
 
 /**

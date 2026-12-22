@@ -1,10 +1,15 @@
 import { beforeAll, describe, expect, it } from "vitest"
+import { eq } from "drizzle-orm"
 import {
   organizationEntitlementOverrides,
   organizationFeatures,
+  platformSettings,
   warehouses,
 } from "@avuny/db"
-import { recomputeEntitlements } from "@avuny/entitlements"
+import {
+  NEW_ORG_DEFAULTS_SETTING_KEY,
+  recomputeEntitlements,
+} from "@avuny/entitlements"
 
 import { db } from "./db.js"
 import { createMultiWarehouseGate } from "./feature-gates.js"
@@ -42,7 +47,27 @@ describe("multi-warehouse gate (real database)", { timeout: 120_000 }, () => {
 
   beforeAll(async () => {
     const t = await createTestApp()
-    orgId = (await createUserWithOrganization(t.app)).org.id
+    // The gate has a case for "the plan does not include this feature". Since #1919 a new
+    // organization starts on Pro, which includes it, so the fixture states the plan it needs
+    // instead of inheriting one: Free. The row is removed again so the rest of the file is
+    // unaffected - the organization's subscription is fixed at creation.
+    await db
+      .insert(platformSettings)
+      .values({
+        key: NEW_ORG_DEFAULTS_SETTING_KEY,
+        value: { defaultPlanCode: "free", trialDays: 0, defaultAppMode: null },
+      })
+      .onConflictDoUpdate({
+        target: platformSettings.key,
+        set: { value: { defaultPlanCode: "free", trialDays: 0, defaultAppMode: null } },
+      })
+    try {
+      orgId = (await createUserWithOrganization(t.app)).org.id
+    } finally {
+      await db
+        .delete(platformSettings)
+        .where(eq(platformSettings.key, NEW_ORG_DEFAULTS_SETTING_KEY))
+    }
   })
 
   it("always lets a virtual warehouse and the first physical warehouse through", async () => {

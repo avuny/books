@@ -15,6 +15,7 @@ import {
   createTestApp,
   createUser,
   createUserWithOrganization,
+  disableHrRecruitment,
   enableHrCore,
   enableHrRecruitment,
   expectFailure,
@@ -286,9 +287,11 @@ describe("recruitment routes (integration)", { timeout: 120_000 }, () => {
   /* ----------------------------------------------------------------- Entitlement */
   describe("entitlement", () => {
     it("blocks writes while hr_recruitment is disabled but leaves reads open", async () => {
-      // Fresh org: hr_recruitment is locked (no system plan includes it).
+      // Since #1919 a fresh org starts on Pro, which includes hr_recruitment, so the module is
+      // disabled explicitly: this test is about the gate, not about what the starting plan grants.
       const { owner, org } = await createUserWithOrganization(t.app)
       await enableHrCore(org.id)
+      await disableHrRecruitment(org.id)
       const openings = openingsBase(org.id)
 
       await expectFailure(
