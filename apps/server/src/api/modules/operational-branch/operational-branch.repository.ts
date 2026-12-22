@@ -41,7 +41,8 @@ export function createOperationalBranchRepository({ db }: { db: DB }) {
           .insert(operationalBranches)
           .values({ ...values, orgId })
           .returning()
-        return { ok: true, row: row! }
+        // `returning()` after a successful insert always yields the row.
+        return { ok: true, row: row as OperationalBranch }
       } catch (err) {
         const c = constraintOf(err, "23505")
         if (c === "ux_operational_branch_org_code") return { ok: false, reason: "code_taken" }
@@ -83,12 +84,11 @@ export function createOperationalBranchRepository({ db }: { db: DB }) {
       if (f.status) conditions.push(eq(operationalBranches.status, f.status))
       if (f.search) {
         const pattern = `%${escapeLike(f.search)}%`
-        conditions.push(
-          or(
-            ilike(operationalBranches.code, pattern),
-            ilike(operationalBranches.name, pattern)
-          )!
+        const search = or(
+          ilike(operationalBranches.code, pattern),
+          ilike(operationalBranches.name, pattern)
         )
+        if (search) conditions.push(search)
       }
       const where = and(...conditions)
 
@@ -119,12 +119,11 @@ export function createOperationalBranchRepository({ db }: { db: DB }) {
       ]
       if (f.search) {
         const pattern = `%${escapeLike(f.search)}%`
-        conditions.push(
-          or(
-            ilike(operationalBranches.code, pattern),
-            ilike(operationalBranches.name, pattern)
-          )!
+        const search = or(
+          ilike(operationalBranches.code, pattern),
+          ilike(operationalBranches.name, pattern)
         )
+        if (search) conditions.push(search)
       }
       return exec(tx)
         .select()
@@ -146,7 +145,8 @@ export function createOperationalBranchRepository({ db }: { db: DB }) {
           .set({ ...patch, updatedAt: new Date() })
           .where(and(eq(operationalBranches.orgId, orgId), eq(operationalBranches.id, id)))
           .returning()
-        return { ok: true, row: row! }
+        // `returning()` after a successful insert always yields the row.
+        return { ok: true, row: row as OperationalBranch }
       } catch (err) {
         const c = constraintOf(err, "23505")
         if (c === "ux_operational_branch_org_code") return { ok: false, reason: "code_taken" }

@@ -32,6 +32,7 @@ export function getOperationalBranchService(): OperationalBranchService {
 
 export const operationalBranchService = new Proxy({} as OperationalBranchService, {
   get(_target, prop) {
-    return (getOperationalBranchService() as any)[prop]
+    // Typed lookup rather than `as any`: the proxy forwards to the lazily built service.
+    return (getOperationalBranchService() as unknown as Record<PropertyKey, unknown>)[prop]
   },
 })
