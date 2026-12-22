@@ -98,3 +98,48 @@ export type BranchSettingsProvider = {
   setDefaultBranch?: (branchId: string) => void
   retry?: () => void
 }
+
+/* ---------------- Per-module filter/column seam (#665 slice 3) ---------------- */
+
+/** All authorized branches, or one of them — never an unoffered branch. */
+export type BranchFilterSelection =
+  | { kind: "all" }
+  | { kind: "branch"; branchId: string }
+
+export type BranchFilterLoadState =
+  | { status: "loading" }
+  | { status: "error" }
+  | { status: "permission-denied" }
+  | {
+      status: "ready"
+      /** Authorized branches only — scoping is the server's job (B3/B4/B5). */
+      branches: BranchContextOption[]
+      selection: BranchFilterSelection
+      /**
+       * Whether the all-branches view is offered. Cosmetic only — the
+       * server decides which records/aggregates a member may see.
+       */
+      canViewAll: boolean
+    }
+
+/**
+ * What a connected per-module provider must supply. `selectFilter` reports
+ * the member's choice; it filters nothing in the browser — the module's
+ * server-scoped read (B4/B5) returns only what the member may see.
+ */
+export type BranchFilterProvider = {
+  state: BranchFilterLoadState
+  selectFilter?: (selection: BranchFilterSelection) => void
+  retry?: () => void
+}
+
+/**
+ * One record's branch for a list column/badge, resolved by the
+ * server/provider. `warehouseLabel` names the warehouse a branch was
+ * derived from where the server derived it (B2 owns the assignment);
+ * absent branch means unassigned — the seam invents none.
+ */
+export type BranchColumnValue = {
+  branch?: BranchContextOption | null
+  warehouseLabel?: string
+}

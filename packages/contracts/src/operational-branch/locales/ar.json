@@ -38,5 +38,18 @@
       "noneAssigned": "لا يوجد إسناد",
       "blockers": "لا يمكن تعطيله بعد"
     }
+  },
+  "filter": {
+    "label": "تصفية حسب الفرع",
+    "all": "كل الفروع",
+    "loading": "جارٍ تحميل الفروع…",
+    "error": "تعذّر تحميل الفروع.",
+    "retry": "إعادة المحاولة",
+    "permissionDenied": "ليس لديك صلاحية عرض الفروع.",
+    "empty": "لا يوجد فرع متاح",
+    "singleAria": "الفرع: {branch}",
+    "optionAria": "عرض {branch}",
+    "unassigned": "بدون فرع",
+    "viaWarehouse": "عبر {warehouse}"
   }
 }
