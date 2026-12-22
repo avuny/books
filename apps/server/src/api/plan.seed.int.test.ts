@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest"
 import { and, eq, inArray, isNull, or } from "drizzle-orm"
 import {
-  STARTER_MODULES,
+  planStarterModuleGrants,
   SUBSCRIPTION_LIVE_STATUSES,
   SYSTEM_PLANS,
   systemPlanEntitlements,
@@ -328,6 +328,44 @@ describe("syncSystemPlans (real database)", () => {
     expect(again.entitlementsInserted).toBe(0)
   })
 
+  // #1792: every plan lists `tax`, but a plan version seeded before `tax` entered the catalog never
+  // received the row, and a missing module key reads as locked - so tax showed Locked on every plan,
+  // including Legacy. The backfill now reads each plan's own definition instead of a hand-list.
+  it("backfills the modules a plan lists that its version never got, tax included (#1792)", async () => {
+    await seedStage("syncSystemPlans", () => syncSystemPlans(db))
+    const codes = ["free", "pro", "max", "legacy"]
+    for (const code of codes) {
+      const { plan, version } = await modulesOf(code)
+      // A version from before the key existed: the row is absent, not false.
+      await db
+        .delete(planEntitlements)
+        .where(
+          and(
+            eq(planEntitlements.planVersionId, version!.id),
+            eq(planEntitlements.key, "module.tax")
+          )
+        )
+      // And the plan has never been through this backfill, the way a database from before it has not.
+      await db
+        .update(plans)
+        .set({ metadata: sql`${plans.metadata} - 'moduleBackfill'` })
+        .where(eq(plans.id, plan!.id))
+    }
+
+    const summary = await seedStage("backfillStarterModules (#1792)", () =>
+      backfillStarterModules(db, { recompute: false })
+    )
+    expect(summary.entitlementsInserted).toBeGreaterThanOrEqual(codes.length)
+    for (const code of codes) {
+      const { rows } = await modulesOf(code)
+      expect(rows.find((r) => r.key === "module.tax")?.value, code).toBe(true)
+    }
+
+    // Once, not on every deploy: the second run has nothing left to insert.
+    const again = await backfillStarterModules(db)
+    expect(again.entitlementsInserted).toBe(0)
+  })
+
   // #1053: the module and limit backfills swept every organization in the database, so a starter key
   // added to one plan took a row lock on every organization inside a deploy. The sweep now follows
   // the plan versions that received rows: the organizations on those plans, and only those.
@@ -388,9 +426,9 @@ describe("syncSystemPlans (real database)", () => {
         eq(planEntitlements.planVersionId, proVersion!.id),
         inArray(
           planEntitlements.key,
-          STARTER_MODULES.filter((m) => m.plans.includes("pro")).map(
-            (m) => m.key
-          )
+          planStarterModuleGrants(
+            SYSTEM_PLANS.find((p) => p.code === "pro")!
+          ).map((m) => m.key)
         )
       )
     )

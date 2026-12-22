@@ -133,18 +133,22 @@ export function systemPlanEntitlements(
 }
 
 /**
- * Module keys added to plans that already exist, applied once per plan (see
- * `backfillStarterModules` in the server). Same rule as `STARTER_FEATURES`: admin-owned after that.
+ * Module entitlements a plan version must carry for a plan's own definition (#1792).
+ *
+ * Derived from `SYSTEM_PLANS` rather than hand-listed, so a module that enters the catalog after a
+ * plan version was seeded reaches every plan that lists it, instead of needing a new entry here each
+ * time. The hand-listed version of this covered CRM/HR on Pro and Max only, which is why
+ * `module.tax` - listed by all four plans, added to the catalog later - never reached a plan version
+ * that already existed, and a missing module key reads as locked.
+ *
+ * Only modules the plan lists are returned, all `true`: a module the plan does not include stays
+ * absent from the version, which is how the entitlement resolves as off.
  */
-export const STARTER_MODULES: readonly {
-  key: string
-  value: boolean
-  plans: readonly string[]
-}[] = CRM_HR_MODULES.map((m) => ({
-  key: planModuleKey(m),
-  value: true,
-  plans: ["pro", "max"],
-}))
+export function planStarterModuleGrants(
+  plan: SystemPlanDefinition
+): { key: string; value: boolean }[] {
+  return plan.modules.map((m) => ({ key: planModuleKey(m), value: true }))
+}
 
 /**
  * Feature keys every system plan includes as a starter value, applied once per plan (see
