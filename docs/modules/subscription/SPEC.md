@@ -104,21 +104,21 @@ Each organization has **at most one active subscription** at any time. The subsc
 | `active` | Paid and current | Yes |
 | `past_due` | Payment failed, retrying | Yes (grace period) |
 | `canceling` | Cancel requested, runs until period end | Yes |
-| `canceled` | Subscription ended | Downgrade to Free |
-| `expired` | Trial expired without payment | Downgrade to Free |
+| `canceled` | Subscription ended | No - read only ([#1094](https://github.com/avuny/books/issues/1094)) |
+| `expired` | Trial expired without payment | No - read only ([#1094](https://github.com/avuny/books/issues/1094)) |
 
 ### 3.2 Subscription Lifecycle Rules
 
 1. **One active subscription per org**: An organization can have only one subscription with status in (`created`, `trialing`, `active`, `past_due`, `canceling`). Historical records with `canceled` / `expired` are kept.
 
-2. **No free tier**: there is no Free plan and no organization without a subscription (owner decision, 2026-12-08; see [section 6 of the app types, modes and plans page](../../architecture/APP-TYPES-MODES-PLANS.md)). A new organization starts on a `trialing` subscription of the plan the platform admin configures, for the configured length. Organizations that still point at the retired legacy `free` plan row keep resolving it and keep working; they are not moved or deleted ([#1096](https://github.com/avuny/books/issues/1096)). What an organization gets when a trial or subscription ends is the read-only state in [#1094](https://github.com/avuny/books/issues/1094), not a fall back to Free; the remaining "Downgrade to Free" and "falls back to Free" lines below are superseded by it.
+2. **No free tier**: there is no Free plan and no organization without a subscription (owner decision, 2026-12-08; see [section 6 of the app types, modes and plans page](../../architecture/APP-TYPES-MODES-PLANS.md)). A new organization starts on a `trialing` subscription of the plan the platform admin configures, for the configured length. Organizations that still point at the retired legacy `free` plan row keep resolving it and keep working; they are not moved or deleted ([#1096](https://github.com/avuny/books/issues/1096)). What an organization gets when a trial or subscription ends is the read-only state in [#1094](https://github.com/avuny/books/issues/1094), not a fall back to Free, and every line in this document that used to say otherwise now says the same thing.
 
 3. **Trial**:
    - Available on first subscription only (never re-trialed).
    - Duration comes from `plan.trialDays`.
    - Full plan features are unlocked during trial.
    - 3 days before trial end: send reminder email.
-   - Trial end: if payment method is on file, charge and transition to `active`; otherwise transition to `expired` → org falls back to Free.
+   - Trial end: if payment method is on file, charge and transition to `active`; otherwise transition to `expired`, and the organization becomes read only ([#1094](https://github.com/avuny/books/issues/1094)) - it does not fall back to a Free plan.
 
 4. **Upgrade (immediate)**:
    - Prorated: unused time on the old plan is credited; new plan is charged for the remaining period.
@@ -134,13 +134,13 @@ Each organization has **at most one active subscription** at any time. The subsc
 6. **Cancellation**:
    - `cancelAtPeriodEnd = true`: features remain until `currentPeriodEnd`, then status → `canceled`.
    - Immediate cancellation: features removed immediately, partial refund issued based on unused time.
-   - Canceled orgs revert to the Free plan.
+   - Canceled orgs become read only once the period they paid for ends ([#1094](https://github.com/avuny/books/issues/1094)); they do not revert to a Free plan.
    - Re-subscribing after cancellation creates a new subscription record.
 
 7. **Payment failure (past_due)**:
    - Stripe retries according to its smart retry schedule (default: 3 attempts over ~3 weeks).
    - During `past_due`, features remain active (grace period).
-   - After all retries exhausted: status → `canceled`, org falls back to Free.
+   - After all retries exhausted: status → `canceled`, and the organization becomes read only ([#1094](https://github.com/avuny/books/issues/1094)).
    - Email notifications at each retry attempt.
 
 8. **Renewal**:
@@ -166,7 +166,7 @@ Each organization has **at most one active subscription** at any time. The subsc
 | `subscription.reactivated` | User reverses cancellation | Before period end |
 | `subscription.addon_added` | Add-on purchased | Add-on attached |
 | `subscription.addon_removed` | Add-on removed | Add-on detached |
-| `subscription.expired` | Trial expired, no payment | Fell back to Free |
+| `subscription.expired` | Trial expired, no payment | Organization becomes read only ([#1094](https://github.com/avuny/books/issues/1094)) |
 
 ---
 
