@@ -345,4 +345,106 @@ describe("POS visibility grants nothing (#624 criterion 2)", () => {
     const sales = resolvePos((k) => held.has(k)).availableModes[0]!
     expect(sales.sections[0]!.destinations.map((d) => d.key)).toEqual([ordersKey])
   })
+
+  /**
+   * The rest of criterion 2 (#624): the sales-order half above was the only half proven, and the
+   * criterion names payment and register/branch as well.
+   *
+   * Payment is proven here with the **real** key, `create:customer-payment`, which is what the
+   * customer-payment and pos-sale create routes actually require. An earlier draft of this test used
+   * an invented `create:payment`, and two reviewers refused it for the right reason: a test that
+   * passes on a key the product never checks proves nothing about the product.
+   *
+   * Register/branch is **vacuous at the permission layer**: there is no register or branch create
+   * permission key anywhere in the tree, so POS visibility has nothing to grant there. That half is
+   * asserted as vacuous below rather than dressed up with a synthetic key, and it is really proven by
+   * criterion 5 (register/branch/shift scope and tender permissions independently enforced), which is
+   * a different claim about a different subsystem.
+   */
+  describe("payment and register/branch destinations", () => {
+    const tenderKey = "pos.tender"
+
+    const fullCatalog: AppModuleCatalogEntry[] = [
+      ...posCatalog,
+      {
+        key: tenderKey,
+        label: { en: "Take payment", ar: "Take payment" },
+        description: { en: "", ar: "" },
+        icon: "credit-card",
+        route: "/pos-sales/payment",
+        modules: ["sales_order"],
+        permissionKeys: ["create:customer-payment" as PermissionKey],
+        ready: { web: true, mobile: false },
+        status: "released",
+        layouts: ["pos"],
+      },
+    ]
+
+    const fullInput = (): AssembleWorkspaceInput => {
+      const base = posInput()
+      return {
+        ...base,
+        moduleCatalog: fullCatalog,
+        modules: [
+          ...base.modules,
+          { versionSectionId: "s-pos", moduleKey: tenderKey, sortOrder: 1 },
+        ],
+      }
+    }
+
+    const resolveFull = (
+      hasPermission: (key: string) => boolean,
+      requestedModeId?: string
+    ) =>
+      resolveModeWorkspace({
+        orgId: ORG,
+        applications: assembleAssignedApplications(fullInput()),
+        requestedModeId,
+        version: 1,
+        hasPermission,
+      })
+
+    const offered = (hasPermission: (key: string) => boolean) => {
+      const pos = resolveFull(hasPermission).availableModes.find(
+        (m) => m.modeId === "pos"
+      )
+      return pos?.sections[0]?.destinations.map((d) => d.key) ?? []
+    }
+
+    it("mode access alone offers no sale, no payment and no register", () => {
+      const held = new Set(["access:mode#pos", "access:mode#sales"])
+      expect(offered((k) => held.has(k))).toEqual([])
+    })
+
+    it("a sale permission is not a payment permission: the tender needs its own key", () => {
+      const held = new Set(["access:mode#pos", "create:sales-order"])
+      expect(offered((k) => held.has(k))).toEqual([terminalKey])
+    })
+
+    it("a payment permission opens the tender and not the sale", () => {
+      const held = new Set(["access:mode#pos", "create:customer-payment"])
+      expect(offered((k) => held.has(k))).toEqual([tenderKey])
+    })
+
+    it("the register/branch half is vacuous: the product has no such permission key", () => {
+      // Not a passing-by-construction assertion: it scans the catalog for any permission key that
+      // names a register or a branch. If one is ever added, this fails, and the criterion gains a
+      // real half that has to be proven here instead of stated.
+      const registerLike = fullCatalog.flatMap((entry) =>
+        (entry.permissionKeys ?? []).filter((key) =>
+          /register|branch/i.test(key as string)
+        )
+      )
+      expect(registerLike).toEqual([])
+    })
+
+    it("holding every key opens both, so the refusals above are not a fixture that never offers anything", () => {
+      const held = new Set([
+        "access:mode#pos",
+        "create:sales-order",
+        "create:customer-payment",
+      ])
+      expect(offered((k) => held.has(k))).toEqual([terminalKey, tenderKey])
+    })
+  })
 })
