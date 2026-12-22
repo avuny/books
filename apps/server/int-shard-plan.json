@@ -139,6 +139,7 @@
     "src/api/modules/sales-order/sales-order.repository.int.test.ts": 1.8,
     "src/api/modules/sales-order/sales-order.routes.int.test.ts": 6.9,
     "src/api/modules/sales-order/sales-order.unit-resolution.int.test.ts": 8,
+    "src/api/modules/sales-return/sales-return.repository.int.test.ts": 12,
     "src/api/modules/sales-return/sales-return.routes.int.test.ts": 254.5,
     "src/api/modules/self-service/self-service.routes.int.test.ts": 42.8,
     "src/api/modules/sidebar/sidebar.repository.int.test.ts": 0.4,
