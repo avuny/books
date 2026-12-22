@@ -54,6 +54,7 @@
     "retryHint": "The sale was not finished. Press the button again to retry. It will not be charged twice.",
     "terminalHint": "The sale was reversed and cannot be retried. Start a new sale.",
     "permissionDenied": "This sale needs a permission your role does not have: {permission}. Ask an administrator to add it.",
+    "noChargePermission": "Your role cannot create sales, so this register cannot charge. Ask an administrator for the sale permission.",
     "outcomeUnknown": "We could not confirm whether this sale was made. Press the button again: it resumes the same sale and cannot charge twice. If the customer is waiting, check the sales history for an order before ringing a new sale.",
     "cartLocked": "This sale is not confirmed yet. Finish it before changing the cart.",
     "doneTitle": "Sale complete",
