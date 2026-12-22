@@ -53,6 +53,19 @@ async function creditedByInvoice(exec: DB | Tx, orgId: string, invoiceIds: reado
   return new Map(rows.map((r) => [r.id, Number(r.credited)]))
 }
 
+/**
+ * #1060: the statement credit select reads `number` from both the credit note and the
+ * joined invoice. Every column carries an explicit output name so the generated SQL has
+ * one unambiguous label per column, per the joined-select rule in AGENTS.md.
+ */
+export const statementCreditSelect = {
+  number: sql<string>`${salesCreditNotes.number}`.as("credit_note_number"),
+  date: salesCreditNotes.creditDate,
+  reference: sql<string | null>`${salesInvoices.number}`.as("invoice_number"),
+  amount: sql<string>`${salesCreditNotes.totalAmount}::text`,
+  currency: salesCreditNotes.currency,
+}
+
 export function createSalesInvoiceRepository({ db }: { db: DB }): SalesInvoiceRepository {
   const ex = (tx?: Tx) => tx ?? db
 
@@ -295,7 +308,7 @@ export function createSalesInvoiceRepository({ db }: { db: DB }): SalesInvoiceRe
         .from(customerPayments)
         .where(and(eq(customerPayments.orgId, orgId), eq(customerPayments.partyId, partyId), eq(customerPayments.status, "POSTED")))
       const credits = await db
-        .select({ number: salesCreditNotes.number, date: salesCreditNotes.creditDate, reference: salesInvoices.number, amount: sql<string>`${salesCreditNotes.totalAmount}::text`, currency: salesCreditNotes.currency })
+        .select(statementCreditSelect)
         .from(salesCreditNotes)
         .leftJoin(salesInvoices, and(eq(salesInvoices.orgId, salesCreditNotes.orgId), eq(salesInvoices.id, salesCreditNotes.salesInvoiceId)))
         .where(and(eq(salesCreditNotes.orgId, orgId), eq(salesCreditNotes.partyId, partyId), eq(salesCreditNotes.status, "POSTED")))
