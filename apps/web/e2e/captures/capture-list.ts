@@ -593,6 +593,13 @@ export const EXTRA_CAPTURES = {
     screen: "sales-invoice-detail-paid",
     combos: ALL_COMBOS,
   },
+  // #1936: the receipt a posted payment produces, opened from the invoice it settled. The surface is
+  // the document itself, so the frame has to show the payment block and the settled line, not just a
+  // dialog that happens to be open.
+  salesInvoiceReceipt: {
+    screen: "sales-invoice-receipt",
+    combos: ALL_COMBOS,
+  },
   // #1616: a posted invoice with a posted credit note against it - the
   // detail must show the credited amount so total/paid/credited/
   // outstanding reconcile on the screen.
