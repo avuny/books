@@ -830,6 +830,40 @@ async function seedTouchedTables(pendingSql, present) {
   }
   const targets = [...touched].filter((t) => present.has(t)).sort()
   if (targets.length === 0) {
+    // A pending set that only creates new tables has nothing to populate:
+    // those tables hold no baseline rows, so the from-scratch run is the
+    // proof of their creation and a populated rehearsal would repeat it.
+    // #1307 is that shape by design (0131 creates operational_branches and
+    // touches no baseline table), and failing it as vacuous made a correct
+    // migration unmergeable. This is a skip with a stated reason, not a
+    // weakening: it applies only when every table the pending SQL mentions
+    // is one it creates, none of them exists at the baseline, and nothing
+    // drops, deletes from or truncates a baseline table (shapes the
+    // touched set above does not capture). Anything else still fails.
+    const created = new Set()
+    for (const sql of pendingSql) {
+      for (const m of sql.matchAll(
+        /CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?(?:"?public"?\.)?"?([a-z0-9_]+)"?/gi
+      )) {
+        created.add(m[1])
+      }
+    }
+    const destructive = new Set()
+    for (const sql of pendingSql) {
+      for (const m of sql.matchAll(
+        /(?:DROP\s+TABLE|DELETE\s+FROM|TRUNCATE(?:\s+TABLE)?)\s+(?:IF\s+EXISTS\s+)?(?:"?public"?\.)?"?([a-z0-9_]+)"?/gi
+      )) {
+        destructive.add(m[1])
+      }
+    }
+    const newTableOnly =
+      created.size > 0 &&
+      [...created].every((t) => !present.has(t)) &&
+      [...touched].every((t) => created.has(t)) &&
+      ![...destructive].some((t) => present.has(t))
+    if (newTableOnly) {
+      return { targets, seeded: [], skipped: [], newTables: [...created].sort() }
+    }
     fail(
       "--seed-touched found no table that both exists at the baseline and is mentioned by a pending migration; the rehearsal would be vacuous"
     )
@@ -918,7 +952,7 @@ async function seedTouchedTables(pendingSql, present) {
       // The session ends with the process; nothing to restore before the comparison.
     }
   }
-  return { targets, seeded, skipped }
+  return { targets, seeded, skipped, newTables: [] }
 }
 
 /**
@@ -984,11 +1018,18 @@ if (seedTouched && phases[1].length > 0) {
     (await db.query("select tablename from pg_tables where schemaname = 'public'")).rows.map((r) => r.tablename)
   )
   const pendingSql = phases[1].map(sqlFor)
-  const { targets, seeded, skipped } = await seedTouchedTables(pendingSql, present)
-  const fixtures = await seedFixtures(present)
+  const { targets, seeded, skipped, newTables } = await seedTouchedTables(pendingSql, present)
+  const fixtures = newTables.length > 0 ? new Map() : await seedFixtures(present)
   const fixtureTargets = targets.filter((t) => fixtures.has(t))
   const withRows = new Set([...seeded, ...fixtureTargets])
   const stillSkipped = skipped.filter((line) => !withRows.has(line.split(":")[0]))
+  if (newTables.length > 0) {
+    console.log(
+      "populated rehearsal skipped: pending migrations only create new table(s) " +
+        newTables.join(", ") +
+        ", which hold no baseline rows to rehearse against; the from-scratch run covers their creation"
+    )
+  }
   console.log(
     "populated rehearsal: " +
       withRows.size +
@@ -1009,7 +1050,7 @@ if (seedTouched && phases[1].length > 0) {
     else if (seeded.includes(table)) console.log("  seeded " + table)
   }
   for (const line of stillSkipped) console.log("  skipped " + line)
-  if (withRows.size === 0) {
+  if (withRows.size === 0 && newTables.length === 0) {
     fail("--seed-touched seeded nothing: every touched table was skipped, so the rehearsal proves nothing")
   }
 }
