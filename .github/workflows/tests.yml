@@ -801,3 +801,48 @@ jobs:
           name: playwright-report-${{ matrix.shard }}
           path: apps/web/playwright-report/
           retention-days: 7
+
+      # #1146: the local Neon HTTP proxy answers 500 "Control plane request failed" during some
+      # shards, and the run stays green because no assertion lands on the endpoint it hits - 3 of
+      # 36 shard jobs in one scan, always `/api/sidebar`, anywhere from 11 seconds to six minutes
+      # into a run. Nothing prints the proxy's own view: this job dumped its logs neither on
+      # success nor on failure, so the only occurrence that matters leaves no trace.
+      #
+      # This prints the facts that discriminate between the candidate causes, and prints them on
+      # every run rather than only on a red one: how many times each container has restarted
+      # (a restart would fail requests for the seconds it takes), how long the proxy has been up,
+      # and every error-shaped line it wrote. It asserts nothing, so it cannot turn a green run
+      # red; it exists so the next occurrence arrives with both sides of the failure.
+      - name: Neon proxy and Postgres health, always (#1146)
+        if: always()
+        run: |
+          set -uo pipefail
+          compose="apps/server/docker-compose.test.yml"
+          for service in neon-proxy postgres; do
+            container="$(docker compose -f "$compose" ps -q "$service" 2>/dev/null || true)"
+            if [ -z "$container" ]; then
+              echo "::warning::$service has no container; the stack was not up when this ran (#1146)."
+              continue
+            fi
+            fmt="$service restarts={{.RestartCount}} started={{.State.StartedAt}} status={{.State.Status}}"
+            docker inspect --format "$fmt" "$container" || true
+          done
+          docker compose -f "$compose" logs --no-color --no-log-prefix neon-proxy > proxy.log 2>&1 || true
+          echo "neon-proxy wrote $(wc -l < proxy.log) log lines."
+          # The proxy's own OpenTelemetry exporter cannot reach a collector on localhost:4318 in CI,
+          # so it writes an ExportError per batch. That is not #1146 and it dominates the log, so it
+          # is counted separately and kept out of the sample.
+          echo "OpenTelemetry export noise: $(grep -c 'BatchSpanProcessor\|opentelemetry_sdk' proxy.log || true) lines."
+          echo "control-plane 500s (#1146): $(grep -c 'Control plane request failed' proxy.log || true) lines."
+          if grep -qiE 'error|fail|refus|timeout|control plane|panic' proxy.log; then
+            echo "::warning::neon-proxy wrote error-shaped lines (#1146); the first 60, OpenTelemetry noise excluded:"
+            # `|| true` matters: a 288k-line log makes grep outlive `head -60`, grep dies on SIGPIPE,
+            # and `set -o pipefail` turns that into exit 141, which fails this step under the
+            # runner's `bash -e`. Verified both ways locally before this commit.
+            grep -inE 'error|fail|refus|timeout|control plane|panic' proxy.log \
+              | grep -v 'BatchSpanProcessor' \
+              | grep -v 'opentelemetry_sdk' \
+              | head -60 || true
+          else
+            echo "neon-proxy wrote no error-shaped lines on this run (#1146)."
+          fi
