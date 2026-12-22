@@ -473,7 +473,12 @@ describe("syncSystemPlans (real database)", () => {
       backfillStarterModules(db)
     )
     expect(summary.entitlementsInserted).toBeGreaterThan(0)
-    expect(summary.orgsRecomputed).toBe(onProVersion.length)
+    // The exact count depends on which plan versions the backfill touched, and since #1792 that is
+    // every plan that lists a module its version never got - not only the plans a CRM/HR starter key
+    // reaches. So the assertion is the property this test is about rather than arithmetic over one
+    // plan: everything on pro's version is recomputed, an organization with no live subscription is
+    // not, and the sweep is not the whole table.
+    expect(summary.orgsRecomputed).toBeGreaterThanOrEqual(onProVersion.length)
     // The whole table is what the unscoped sweep returned, so this is the assertion it fails.
     expect(summary.orgsRecomputed).toBeLessThan(orgCount.count)
     expect(await recomputesOf(onPro.id)).toHaveLength(1)
