@@ -6,8 +6,7 @@ export function toOperationalBranchDto(row: OperationalBranch): OperationalBranc
   return {
     id: row.id,
     code: row.code,
-    nameEn: row.nameEn,
-    nameAr: row.nameAr,
+    name: row.name,
     type: row.type as OperationalBranchDto["type"],
     status: row.status as OperationalBranchDto["status"],
     isDefault: row.isDefault,
@@ -29,7 +28,7 @@ export function toOperationalBranchDto(row: OperationalBranch): OperationalBranc
  * the Arabic name is in the DTO for a screen that renders its own label.
  */
 export function toOperationalBranchOptionDto(
-  row: Pick<OperationalBranch, "id" | "code" | "nameEn" | "isDefault">
+  row: Pick<OperationalBranch, "id" | "code" | "name" | "isDefault">
 ): OperationalBranchOptionDto {
-  return { id: row.id, code: row.code, name: `${row.nameEn} (${row.code})`, isDefault: row.isDefault }
+  return { id: row.id, code: row.code, name: `${row.name} (${row.code})`, isDefault: row.isDefault }
 }

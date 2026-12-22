@@ -49597,18 +49597,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "name_en": {
-          "name": "name_en",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "name_ar": {
-          "name": "name_ar",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
         "type": {
           "name": "type",
           "type": "text",
@@ -49691,6 +49679,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
         }
       },
       "indexes": {
@@ -49812,7 +49806,7 @@
         },
         "ck_operational_branch_name_len": {
           "name": "ck_operational_branch_name_len",
-          "value": "char_length(\"operational_branches\".\"name_en\") BETWEEN 1 AND 120\n                and char_length(\"operational_branches\".\"name_ar\") BETWEEN 1 AND 120"
+          "value": "char_length(\"operational_branches\".\"name\") BETWEEN 1 AND 120"
         },
         "ck_operational_branch_type": {
           "name": "ck_operational_branch_type",

@@ -5,8 +5,7 @@ import { createOperationalBranchUsageRegistry } from "./operational-branch.usage
 
 const createInput = {
   code: "BR-02",
-  nameEn: "Maadi",
-  nameAr: "المعادي",
+  name: "Maadi",
   type: "store" as const,
   isDefault: false,
 }
@@ -28,7 +27,7 @@ describe("authorization", () => {
     ["list", (t) => t.service.list(ACTOR, ORG, { page: 1, pageSize: 20 })],
     ["listOptions", (t) => t.service.listOptions(ACTOR, ORG, { limit: 20 })],
     ["get", (t) => t.service.get(ACTOR, ORG, BRANCH_ID)],
-    ["update", (t) => t.service.update(ACTOR, ORG, BRANCH_ID, { nameEn: "x" })],
+    ["update", (t) => t.service.update(ACTOR, ORG, BRANCH_ID, { name: "x" })],
     ["deactivate", (t) => t.service.deactivate(ACTOR, ORG, BRANCH_ID)],
     ["reactivate", (t) => t.service.reactivate(ACTOR, ORG, BRANCH_ID)],
     ["setDefault", (t) => t.service.setDefault(ACTOR, ORG, BRANCH_ID)],
@@ -132,7 +131,7 @@ describe("update", () => {
   it("reports a missing branch", async () => {
     const t = setup()
     t.repository.find.mockResolvedValue(null)
-    const result = await t.service.update(ACTOR, ORG, BRANCH_ID, { nameEn: "x" })
+    const result = await t.service.update(ACTOR, ORG, BRANCH_ID, { name: "x" })
     expect(result).toMatchObject({ success: false, error: "OPERATIONAL_BRANCH_NOT_FOUND" })
   })
 
@@ -159,11 +158,11 @@ describe("update", () => {
     const t = setup()
     t.repository.find.mockResolvedValue(branchRow())
     t.repository.update.mockImplementation(async (_o, _i, patch) => ({ ok: true, row: branchRow(patch) }))
-    const result = await t.service.update(ACTOR, ORG, BRANCH_ID, { nameEn: "Zamalek", city: null })
-    expect(result).toMatchObject({ success: true, data: { nameEn: "Zamalek", city: null } })
-    expect(t.repository.update).toHaveBeenCalledWith(ORG, BRANCH_ID, { nameEn: "Zamalek", city: null }, t.tx)
+    const result = await t.service.update(ACTOR, ORG, BRANCH_ID, { name: "Zamalek", city: null })
+    expect(result).toMatchObject({ success: true, data: { name: "Zamalek", city: null } })
+    expect(t.repository.update).toHaveBeenCalledWith(ORG, BRANCH_ID, { name: "Zamalek", city: null }, t.tx)
     expect(t.activityLog.record).toHaveBeenCalledWith(
-      expect.objectContaining({ action: "operational_branch.updated", metadata: { changedFields: ["nameEn", "city"] } })
+      expect.objectContaining({ action: "operational_branch.updated", metadata: { changedFields: ["name", "city"] } })
     )
   })
 

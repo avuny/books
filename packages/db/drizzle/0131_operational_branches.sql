@@ -2,8 +2,7 @@ CREATE TABLE "operational_branches" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"org_id" uuid NOT NULL,
 	"code" text NOT NULL,
-	"name_en" text NOT NULL,
-	"name_ar" text NOT NULL,
+	"name" text NOT NULL,
 	"type" text DEFAULT 'store' NOT NULL,
 	"status" text DEFAULT 'ACTIVE' NOT NULL,
 	"is_default" boolean DEFAULT false NOT NULL,
@@ -20,8 +19,7 @@ CREATE TABLE "operational_branches" (
 	CONSTRAINT "ux_operational_branch_org_id" UNIQUE("org_id","id"),
 	CONSTRAINT "ck_operational_branch_code_len" CHECK (char_length("operational_branches"."code") BETWEEN 1 AND 32),
 	CONSTRAINT "ck_operational_branch_code_fmt" CHECK ("operational_branches"."code" = upper("operational_branches"."code") and position('/' in "operational_branches"."code") = 0),
-	CONSTRAINT "ck_operational_branch_name_len" CHECK (char_length("operational_branches"."name_en") BETWEEN 1 AND 120
-                and char_length("operational_branches"."name_ar") BETWEEN 1 AND 120),
+	CONSTRAINT "ck_operational_branch_name_len" CHECK (char_length("operational_branches"."name") BETWEEN 1 AND 120),
 	CONSTRAINT "ck_operational_branch_type" CHECK ("operational_branches"."type" IN ('store', 'distribution_center', 'office', 'showroom', 'workshop', 'other')),
 	CONSTRAINT "ck_operational_branch_status" CHECK ("operational_branches"."status" IN ('ACTIVE', 'INACTIVE')),
 	CONSTRAINT "ck_operational_branch_address_len" CHECK (("operational_branches"."address_line" is null or char_length("operational_branches"."address_line") <= 200)

@@ -94,8 +94,7 @@ export function createOperationalBranchService(deps: OperationalBranchServiceDep
             orgId,
             {
               code: input.code,
-              nameEn: input.nameEn,
-              nameAr: input.nameAr,
+              name: input.name,
               type: input.type,
               status: OPERATIONAL_BRANCH_STATUS_ACTIVE,
               isDefault,
@@ -228,8 +227,7 @@ export function createOperationalBranchService(deps: OperationalBranchServiceDep
         const patch: OperationalBranchPatch = {}
         for (const key of [
           "code",
-          "nameEn",
-          "nameAr",
+          "name",
           "type",
           "addressLine",
           "city",

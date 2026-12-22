@@ -53,8 +53,7 @@ describe("MAIN branch seed (integration)", () => {
     await db.insert(operationalBranches).values({
       orgId: org.id,
       code: "MAIN",
-      nameEn: "My own main",
-      nameAr: "الرئيسي الخاص",
+      name: "My own main",
       type: "other",
       status: "ACTIVE",
       isDefault: false,
@@ -63,8 +62,8 @@ describe("MAIN branch seed (integration)", () => {
     await runSeed(org.id)
 
     const all = await rows(org.id)
-    expect(all.map((r) => ({ code: r.code, nameEn: r.nameEn, isDefault: r.isDefault }))).toEqual([
-      { code: "MAIN", nameEn: "My own main", isDefault: false },
+    expect(all.map((r) => ({ code: r.code, name: r.name, isDefault: r.isDefault }))).toEqual([
+      { code: "MAIN", name: "My own main", isDefault: false },
     ])
   })
 })

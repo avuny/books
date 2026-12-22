@@ -90,8 +90,7 @@ export type OperationalBranchPatch = Partial<
   Pick<
     OperationalBranch,
     | "code"
-    | "nameEn"
-    | "nameAr"
+    | "name"
     | "type"
     | "status"
     | "isDefault"

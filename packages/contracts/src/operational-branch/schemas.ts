@@ -59,8 +59,7 @@ const contactEmailSchema = z
 
 export const CreateOperationalBranchSchema = z.object({
   code: codeSchema,
-  nameEn: nameSchema,
-  nameAr: nameSchema,
+  name: nameSchema,
   /** Descriptive only (OD-9): the type never changes authorization or accounting behaviour. */
   type: z.enum(OPERATIONAL_BRANCH_TYPES).default("store"),
   addressLine: addressLineSchema.nullish(),
@@ -85,8 +84,7 @@ export type CreateOperationalBranchInput = z.infer<typeof CreateOperationalBranc
  */
 export const UpdateOperationalBranchSchema = z.object({
   code: codeSchema.optional(),
-  nameEn: nameSchema.optional(),
-  nameAr: nameSchema.optional(),
+  name: nameSchema.optional(),
   type: z.enum(OPERATIONAL_BRANCH_TYPES).optional(),
   addressLine: addressLineSchema.nullable().optional(),
   city: citySchema.nullable().optional(),
@@ -138,8 +136,7 @@ export type OperationalBranchOptionsQuery = z.infer<typeof OperationalBranchOpti
 export const OperationalBranchDtoSchema = z.object({
   id: z.string().uuid(),
   code: z.string(),
-  nameEn: z.string(),
-  nameAr: z.string(),
+  name: z.string(),
   type: z.enum(OPERATIONAL_BRANCH_TYPES),
   status: z.enum(OPERATIONAL_BRANCH_STATUSES),
   isDefault: z.boolean(),

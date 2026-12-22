@@ -49,8 +49,7 @@ export const operationalBranches = pgTable(
         id: pk(),
         orgId: orgRef(),
         code: text("code").notNull(),
-        nameEn: text("name_en").notNull(),
-        nameAr: text("name_ar").notNull(),
+        name: text("name").notNull(),
         type: text("type").notNull().default("store"),
         status: text("status").notNull().default(OPERATIONAL_BRANCH_STATUS_ACTIVE),
         isDefault: boolean("is_default").notNull().default(false),
@@ -77,8 +76,7 @@ export const operationalBranches = pgTable(
         check("ck_operational_branch_code_fmt", sql`${t.code} = upper(${t.code}) and position('/' in ${t.code}) = 0`),
         check(
             "ck_operational_branch_name_len",
-            sql`${lengthBetween(t.nameEn, OPERATIONAL_BRANCH_NAME_MIN_LENGTH, OPERATIONAL_BRANCH_NAME_MAX_LENGTH)}
-                and ${lengthBetween(t.nameAr, OPERATIONAL_BRANCH_NAME_MIN_LENGTH, OPERATIONAL_BRANCH_NAME_MAX_LENGTH)}`
+            lengthBetween(t.name, OPERATIONAL_BRANCH_NAME_MIN_LENGTH, OPERATIONAL_BRANCH_NAME_MAX_LENGTH)
         ),
         check("ck_operational_branch_type", sql`${t.type} IN (${sqlList(OPERATIONAL_BRANCH_TYPES)})`),
         check("ck_operational_branch_status", sql`${t.status} IN (${sqlList(OPERATIONAL_BRANCH_STATUSES)})`),

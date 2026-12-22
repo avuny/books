@@ -33,7 +33,7 @@ describe("operational branch routes (integration)", () => {
   const createBranch = async (owner: TestUser, orgId: string, code: string): Promise<OperationalBranchDto> =>
     expectOk(
       await owner.api.post<OperationalBranchDto>(base(orgId), {
-        json: { code, nameEn: `Branch ${code}`, nameAr: `فرع ${code}` },
+        json: { code, name: `Branch ${code}` },
       }),
       201
     )
@@ -45,7 +45,7 @@ describe("operational branch routes (integration)", () => {
     const { owner, org } = await createUserWithOrganization(t.app)
     await createBranch(owner, org.id, "BR-01")
     expectFailure(
-      await owner.api.post(base(org.id), { json: { code: "br-01", nameEn: "Dup", nameAr: "مكرر" } }),
+      await owner.api.post(base(org.id), { json: { code: "br-01", name: "Dup",} }),
       409,
       "OPERATIONAL_BRANCH_CODE_TAKEN"
     )
@@ -85,7 +85,7 @@ describe("operational branch routes (integration)", () => {
     expect(foreign.id).toBeTruthy()
     expectFailure(await mine.owner.api.get(`${base(mine.org.id)}/${foreign.id}`), 404, "OPERATIONAL_BRANCH_NOT_FOUND")
     expectFailure(
-      await mine.owner.api.patch(`${base(mine.org.id)}/${foreign.id}`, { json: { nameEn: "Hijacked" } }),
+      await mine.owner.api.patch(`${base(mine.org.id)}/${foreign.id}`, { json: { name: "Hijacked" } }),
       404,
       "OPERATIONAL_BRANCH_NOT_FOUND"
     )
@@ -99,7 +99,7 @@ describe("operational branch routes (integration)", () => {
       .select()
       .from(operationalBranches)
       .where(and(eq(operationalBranches.orgId, theirs.org.id), eq(operationalBranches.id, foreign.id)))
-    expect(still.map((r) => r.nameEn)).toEqual(["Branch THEIRS"])
+    expect(still.map((r) => r.name)).toEqual(["Branch THEIRS"])
   })
 
   it("protects the default branch and says which checks ran", async () => {

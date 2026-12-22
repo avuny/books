@@ -14,8 +14,7 @@ const requireAuth: MiddlewareHandler = async (c, next) => {
 const dto = {
   id: BRANCH_ID,
   code: "BR-01",
-  nameEn: "Downtown",
-  nameAr: "وسط البلد",
+  name: "Downtown",
   type: "store",
   status: "ACTIVE",
   isDefault: true,
@@ -48,9 +47,8 @@ describe("operational branch routes", () => {
     const create = vi.fn().mockResolvedValue(ok({ data: dto, msg: "created" }))
     const res = await post(build({ create }), `/organizations/${ORG}/operational-branches`, {
       code: "br-01",
-      nameEn: "Downtown",
-      nameAr: "وسط البلد",
-    })
+      name: "Downtown",
+          })
     expect(res.status).toBe(201)
     expect(create).toHaveBeenCalledWith(
       ACTOR,
@@ -63,8 +61,7 @@ describe("operational branch routes", () => {
     const create = vi.fn()
     const res = await post(build({ create }), `/organizations/${ORG}/operational-branches`, {
       code: "lower case!",
-      nameEn: "",
-      nameAr: "",
+      name: "",
     })
     expect(res.status).toBe(422)
     expect(create).not.toHaveBeenCalled()
@@ -75,8 +72,7 @@ describe("operational branch routes", () => {
     expect(
       (await post(build({ create: denied }), `/organizations/${ORG}/operational-branches`, {
         code: "A",
-        nameEn: "A",
-        nameAr: "أ",
+        name: "A",
       })).status
     ).toBe(403)
     const taken = vi
@@ -85,8 +81,7 @@ describe("operational branch routes", () => {
     expect(
       (await post(build({ create: taken }), `/organizations/${ORG}/operational-branches`, {
         code: "A",
-        nameEn: "A",
-        nameAr: "أ",
+        name: "A",
       })).status
     ).toBe(409)
     const reserved = vi
@@ -95,8 +90,7 @@ describe("operational branch routes", () => {
     expect(
       (await post(build({ create: reserved }), `/organizations/${ORG}/operational-branches`, {
         code: "MAIN",
-        nameEn: "A",
-        nameAr: "أ",
+        name: "A",
       })).status
     ).toBe(422)
   })

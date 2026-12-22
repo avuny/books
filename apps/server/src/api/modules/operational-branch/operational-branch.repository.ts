@@ -86,8 +86,7 @@ export function createOperationalBranchRepository({ db }: { db: DB }) {
         conditions.push(
           or(
             ilike(operationalBranches.code, pattern),
-            ilike(operationalBranches.nameEn, pattern),
-            ilike(operationalBranches.nameAr, pattern)
+            ilike(operationalBranches.name, pattern)
           )!
         )
       }
@@ -97,7 +96,7 @@ export function createOperationalBranchRepository({ db }: { db: DB }) {
         .select()
         .from(operationalBranches)
         .where(where)
-        .orderBy(desc(operationalBranches.isDefault), asc(operationalBranches.nameEn), asc(operationalBranches.id))
+        .orderBy(desc(operationalBranches.isDefault), asc(operationalBranches.name), asc(operationalBranches.id))
         .limit(f.pageSize)
         .offset((f.page - 1) * f.pageSize)
 
@@ -123,8 +122,7 @@ export function createOperationalBranchRepository({ db }: { db: DB }) {
         conditions.push(
           or(
             ilike(operationalBranches.code, pattern),
-            ilike(operationalBranches.nameEn, pattern),
-            ilike(operationalBranches.nameAr, pattern)
+            ilike(operationalBranches.name, pattern)
           )!
         )
       }
@@ -132,7 +130,7 @@ export function createOperationalBranchRepository({ db }: { db: DB }) {
         .select()
         .from(operationalBranches)
         .where(and(...conditions))
-        .orderBy(desc(operationalBranches.isDefault), asc(operationalBranches.nameEn), asc(operationalBranches.id))
+        .orderBy(desc(operationalBranches.isDefault), asc(operationalBranches.name), asc(operationalBranches.id))
         .limit(f.limit)
     },
 

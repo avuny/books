@@ -11,7 +11,7 @@ import {
   OPERATIONAL_BRANCH_OPTIONS_MAX_LIMIT,
 } from "./constants.js"
 
-const valid = { code: "cairo", nameEn: "Cairo", nameAr: "القاهرة" }
+const valid = { code: "cairo", name: "Cairo" }
 
 describe("CreateOperationalBranchSchema", () => {
   it("accepts a minimal branch and uppercases the code", () => {
@@ -39,8 +39,7 @@ describe("CreateOperationalBranchSchema", () => {
   })
 
   it("requires both names", () => {
-    expect(CreateOperationalBranchSchema.safeParse({ code: "X", nameEn: "X" }).success).toBe(false)
-    expect(CreateOperationalBranchSchema.safeParse({ code: "X", nameAr: "س" }).success).toBe(false)
+    expect(CreateOperationalBranchSchema.safeParse({ code: "X" }).success).toBe(false)
   })
 
   it("rejects a malformed contact email", () => {
@@ -50,9 +49,9 @@ describe("CreateOperationalBranchSchema", () => {
 
 describe("UpdateOperationalBranchSchema", () => {
   it("takes a partial patch and clears an optional field with null", () => {
-    const parsed = UpdateOperationalBranchSchema.parse({ city: null, nameEn: "Cairo 2" })
+    const parsed = UpdateOperationalBranchSchema.parse({ city: null, name: "Cairo 2" })
     expect(parsed.city).toBeNull()
-    expect(parsed.nameEn).toBe("Cairo 2")
+    expect(parsed.name).toBe("Cairo 2")
   })
 
   it("does not accept isDefault: the default moves through its own route", () => {

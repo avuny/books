@@ -12,8 +12,7 @@ import { operationalBranches, type Tx } from "@avuny/db"
  */
 export const MAIN_BRANCH = {
   code: OPERATIONAL_BRANCH_MAIN_CODE,
-  nameEn: "Main branch",
-  nameAr: "الفرع الرئيسي",
+  name: "Main branch",
   type: "store",
 } as const
 
@@ -44,8 +43,7 @@ export async function seedOperationalBranchDefaults(tx: Tx, orgId: string): Prom
     .values({
       orgId,
       code: MAIN_BRANCH.code,
-      nameEn: MAIN_BRANCH.nameEn,
-      nameAr: MAIN_BRANCH.nameAr,
+      name: MAIN_BRANCH.name,
       type: MAIN_BRANCH.type,
       status: OPERATIONAL_BRANCH_STATUS_ACTIVE,
       isDefault: !existingDefault,
