@@ -195,4 +195,58 @@ test.describe("quick sale cart survives a reload (#624)", () => {
     // ...and the payload is cleared, so the same dead cart is not met again on the next load.
     await expect.poll(() => savedCarts(page), { timeout: 15_000 }).toBe("")
   })
+
+  /**
+   * #624 criterion 4's navigation half. The tests above reload, which is the *restart* state; this one
+   * leaves the sale screen and comes back inside the running app, which is the state a cashier is
+   * actually in all day. The two are not the same claim: a reload re-mounts from scratch, while a
+   * client-side transition re-mounts the route against a live router and whatever the shell kept.
+   */
+  test("a parked cart survives leaving the sale screen and coming back, with no reload (#624 criterion 4)", async ({
+    signedInPage: page,
+    account,
+    request,
+  }) => {
+    const org = await createOrganization(request, account)
+    const seed = await seedCatalog(request, account, org.id)
+
+    // Start on the sale history screen: the way into a new sale is a button, not a URL, and a click is
+    // what makes the transition below a client-side one.
+    await page.goto(`/organization/${org.id}/pos-sales`)
+
+    // A marker that only survives a transition inside the running app. A full page load clears it, and
+    // this test would then be the reload test under another name - which is exactly the substitution
+    // it exists to rule out.
+    await page.evaluate(() => {
+      ;(window as unknown as { __posNavMarker?: string }).__posNavMarker = "kept"
+    })
+
+    await page.getByRole("button", { name: t("ui.newSale") }).click()
+    await expect(page).toHaveURL(/\/pos-sales\/new/)
+
+    await pickSeedWarehouse(page, seed)
+    const omni = page.getByRole("combobox", { name: t("ui.omniLabel") })
+    await omni.fill(seed.itemName)
+    await page.getByTestId("pos-omni-option").first().click()
+
+    const cart = page.getByTestId("pos-cart")
+    await expect(cart).toContainText(seed.itemName)
+    await expect.poll(() => savedCarts(page), { timeout: 15_000 }).toContain(seed.itemName)
+
+    // Leave the way a cashier does, and come back the same way: history out, the button back in.
+    await page.goBack()
+    await expect(page).toHaveURL(/\/pos-sales(\/)?$/)
+    await page.getByRole("button", { name: t("ui.newSale") }).click()
+    await expect(page).toHaveURL(/\/pos-sales\/new/)
+
+    // The transition stayed in the app, so what follows is navigation and not a reload.
+    expect(
+      await page.evaluate(
+        () => (window as unknown as { __posNavMarker?: string }).__posNavMarker
+      )
+    ).toBe("kept")
+
+    await expect(cart).toContainText(seed.itemName, { timeout: 30_000 })
+    await expect(page.getByTestId("pos-restore-notice")).toContainText(t("ui.cartRestored"))
+  })
 })

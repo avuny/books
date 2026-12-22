@@ -805,8 +805,11 @@ await applyEntries(phases[0], () => {
  */
 async function seedTouchedTables(pendingSql, present) {
   const touched = new Set()
+  // The UPDATE alternative must not match the `ON UPDATE no action` clause
+  // of a foreign key (#1307's 0131): that added a pseudo-table `no` to the
+  // touched set and defeated the new-table-only skip below.
   const re =
-    /(?:ALTER TABLE|UPDATE|INSERT INTO)\s+(?:IF NOT EXISTS\s+)?(?:"?public"?\.)?"?([a-z0-9_]+)"?|CREATE\s+(?:UNIQUE\s+)?INDEX[^;]*?\sON\s+(?:"?public"?\.)?"?([a-z0-9_]+)"?/gi
+    /(?:ALTER TABLE|INSERT INTO|(?<!\bON\s+)UPDATE)\s+(?:IF NOT EXISTS\s+)?(?:"?public"?\.)?"?([a-z0-9_]+)"?|CREATE\s+(?:UNIQUE\s+)?INDEX[^;]*?\sON\s+(?:"?public"?\.)?"?([a-z0-9_]+)"?/gi
   for (const sql of pendingSql) {
     for (const m of sql.matchAll(re)) touched.add(m[1] || m[2])
   }
