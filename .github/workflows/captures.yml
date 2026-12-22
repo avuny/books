@@ -171,7 +171,11 @@ jobs:
   tenant-app:
     name: Tenant app screenshots
     needs: [tenant-shards]
-    if: always() && needs.tenant-shards.result != 'skipped'
+    # #2002: a cancelled run has no partials to merge, so the summary must be skipped,
+    # not run into an empty set and fail - that left a red `Tenant app screenshots` row
+    # no code change caused. A genuine shard failure still runs it (partials upload,
+    # verdict fails); only the cancelled and skipped cases are excluded.
+    if: always() && !cancelled() && needs.tenant-shards.result != 'skipped' && needs.tenant-shards.result != 'cancelled'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
