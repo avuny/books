@@ -355,9 +355,16 @@ describe("organization creation consumes the new-organization defaults (integrat
     expect(days).toBeLessThan(14.1)
 
     const snapshot = await snapshotOf(org.id)
-    const modules = (snapshot!.resolved as { modules?: Record<string, { state: string }> })
-      .modules
-    expect(modules?.sales?.state, "sales is the thing the trial has to unlock").toBe("enabled")
+    const modules = (
+      snapshot!.resolved as {
+        modules?: Record<string, { state: string; entitled: boolean }>
+      }
+    ).modules
+    // Entitled, not necessarily switched on: a module the plan includes starts `off` and the admin
+    // turns it on. What #1919 is about is the step before that - on Free `sales` was `locked`, so the
+    // Sales mode was not offered at all and there was nothing to switch on.
+    expect(modules?.sales?.entitled, "sales is included by the starting plan").toBe(true)
+    expect(modules?.sales?.state, "and not locked").not.toBe("locked")
   })
 
   it("warns when a saved row disagrees with the shipped default (#1919)", async () => {
@@ -419,10 +426,15 @@ describe("organization creation consumes the new-organization defaults (integrat
     expect((await subscriptionsOf(first.id))[0]!.status).toBe("trialing")
 
     const second = await createOrganization(owner)
-    expect(
-      await subscriptionsOf(second.id),
-      "an owner who used their trial does not get the configured plan for free"
-    ).toHaveLength(0)
+    const secondSubs = await subscriptionsOf(second.id)
+    // Since #1919 "start nothing" would leave a second organization with no plan modules at all,
+    // because the shipped default is now a paid plan whose trial this owner has already used. It
+    // lands on the fallback plan with no trial instead: never the configured plan for free, and
+    // never an empty product either.
+    expect(secondSubs, "one subscription on the fallback plan, not the configured one").toHaveLength(1)
+    expect(secondSubs[0]!.planId, "not the configured plan").toBe(await planId("free"))
+    expect(secondSubs[0]!.status, "and no trial").toBe("created")
+    expect(secondSubs[0]!.trialEndsAt).toBeNull()
     expect(await snapshotOf(second.id), "the fallback path still owes the second organization a snapshot").toBeDefined()
   })
 
@@ -628,7 +640,7 @@ describe("organization creation consumes the new-organization defaults (integrat
       expect(await assignmentsOf(org.id), "nothing to assign, so no row").toHaveLength(0)
       const subs = await subscriptionsOf(org.id)
       expect(subs, "creation still succeeds and subscribes").toHaveLength(1)
-      expect(subs[0]!.status).toBe("created")
+      expect(subs[0]!.status, "the shipped default is a trial since #1919").toBe("trialing")
       expect(warn).toHaveBeenCalledWith(
         expect.objectContaining({
           event: "organization.default_application_unresolved",

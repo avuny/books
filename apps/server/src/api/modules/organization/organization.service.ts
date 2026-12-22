@@ -8,6 +8,7 @@ import {
 } from "@avuny/entitlements"
 import {
   DEFAULT_NEW_ORG_DEFAULTS,
+  FALLBACK_PLAN_CODE,
   NewOrgDefaultsSchema,
 } from "@avuny/contracts/entitlement"
 import {
@@ -119,7 +120,38 @@ const startDefaultSubscription = async (tx: Tx, orgId: string) => {
     requireTrial: defaults.trialDays > 0,
     reason: "organization_created",
   })
-  return started.ok
+  if (started.ok) return true
+
+  // The configured plan carries a trial and this owner cannot have one (Q11: they already used it).
+  // Starting nothing was the safe answer while the shipped default was a free plan with no trial,
+  // because "nothing" and "Free" were the same product. Since #1919 the default is a paid plan with a
+  // trial, so "nothing" means an organization with no subscription - and, since #1736, no plan
+  // modules at all: an empty product rather than a downgraded one. Fall back to the plan a lapsed
+  // organization lands on instead, with no trial, which is what the pre-#1919 behaviour produced for
+  // this case and what the no-free-Pro rule is actually protecting.
+  if (started.code !== "TRIAL_NOT_ELIGIBLE") return false
+  const [fallback] = await tx
+    .select({ id: plans.id })
+    .from(plans)
+    .where(eq(plans.code, FALLBACK_PLAN_CODE))
+  if (!fallback) return false
+  const downgraded = await startSubscription(tx, {
+    orgId,
+    planId: fallback.id,
+    trialDays: 0,
+    reason: "organization_created_trial_ineligible",
+  })
+  logger.warn(
+    {
+      event: "organization.trial_ineligible_fallback",
+      orgId,
+      configuredPlanCode: defaults.defaultPlanCode,
+      fallbackPlanCode: FALLBACK_PLAN_CODE,
+      started: downgraded.ok,
+    },
+    "new organization could not take the configured trial; it starts on the fallback plan instead"
+  )
+  return downgraded.ok
 }
 
 /**

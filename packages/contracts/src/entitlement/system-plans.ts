@@ -58,6 +58,14 @@ export const CRM_HR_MODULES = SWITCHABLE_MODULES.filter(
  */
 export const NEW_ORG_PLAN_CODE = "pro"
 
+/**
+ * The plan an organization falls back to when it cannot be on a paid plan: the one the catalog flags
+ * `isDefaultForNewOrgs`, today Free. Named here so the creation path can reach it without reading
+ * the flag itself, and so the two questions - where a new organization starts, and where a lapsed or
+ * ineligible one lands - stay visibly separate (#1919).
+ */
+export const FALLBACK_PLAN_CODE = "free"
+
 export const SYSTEM_PLANS: readonly SystemPlanDefinition[] = [
   {
     // Retired in place (#1096, owner decision 2026-12-08, plan SPEC 5.4): there is no free tier, so the

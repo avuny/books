@@ -66,19 +66,21 @@ describe("a new organization's plan (real database)", () => {
     owner = await createUser(app)
   })
 
-  it("carries the starting plan's modules, so a first sale is possible (#1919)", async () => {
+  it("entitles the starting plan's modules, so a first sale is possible (#1919)", async () => {
     const org = await createOrganization(owner)
     const modules = await snapshotModules(org.id)
     expect(modules, "the creation path must write a snapshot row").toBeTruthy()
+    // Entitled, not switched on: a module the plan includes starts `off` and the admin turns it on.
     for (const key of PRO_MODULES) {
-      expect(modules![key]?.state, key).toBe("enabled")
+      expect(modules![key]?.entitled, key).toBe(true)
+      expect(modules![key]?.state, key).not.toBe("locked")
     }
-    // `sales` is the one #1919 is about: on Free it was off, so a brand-new tenant could hold stock
-    // and never sell any of it.
-    expect(modules!.sales?.state, "sales").toBe("enabled")
-    // A module the starting plan does not include stays off: the snapshot is the plan, not a yes.
+    // `sales` is the one #1919 is about: on Free it was `locked`, so the Sales mode was never offered
+    // and a brand-new tenant could hold stock and never sell any of it.
+    expect(modules!.sales?.entitled, "sales").toBe(true)
+    // A module the starting plan does not include stays locked: the snapshot is the plan, not a yes.
     for (const key of NOT_ON_PRO) {
-      expect(modules![key]?.state, key).not.toBe("enabled")
+      expect(modules![key]?.state, key).toBe("locked")
     }
   })
 
@@ -90,19 +92,23 @@ describe("a new organization's plan (real database)", () => {
     // 2026-12-08 that the plan grants the modules), and this is the criterion that pins it: a clone
     // whose platform_settings has no org.defaults row still creates usable organisations.
     await clearDefaultFlag()
+    // A fresh owner: the shipped default carries a trial, and an owner who already used theirs takes
+    // the fallback path instead, which would prove something else entirely.
+    const freshOwner = await createUser(app)
     let orgId: string
     try {
-      orgId = (await createOrganization(owner)).id
+      orgId = (await createOrganization(freshOwner)).id
     } finally {
       await backfillDefaultPlan(db)
     }
     const modules = await snapshotModules(orgId!)
     expect(modules, "the creation path must write a snapshot row").toBeTruthy()
     for (const key of PRO_MODULES) {
-      expect(modules![key]?.state, key).toBe("enabled")
+      expect(modules![key]?.entitled, key).toBe(true)
+      expect(modules![key]?.state, key).not.toBe("locked")
     }
     for (const key of NOT_ON_PRO) {
-      expect(modules![key]?.state, key).not.toBe("enabled")
+      expect(modules![key]?.state, key).toBe("locked")
     }
   })
 })
