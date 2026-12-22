@@ -16,8 +16,11 @@ npm run dev                      # http://localhost:8787
 - OpenAPI spec: `GET /api/openapi.json`
 
 `src/api/openapi-document.generated.ts` is generated, not committed (#1828): it is the exact
-bytes `/api/openapi.json` serves, written by `pnpm openapi:generate`. `build`, `typecheck` and
-`test` each run that generation first, so a clean clone needs nothing extra. An editor that
+bytes `/api/openapi.json` serves, written by `pnpm openapi:generate`. Every entry point that
+imports the server runs that generation first - `build`, `typecheck`, `test`, `test:int`,
+`test:all`, `test:e2e-server`, and now the local ones too (`dev`, `dev:node`, `test:watch`,
+`test:int:watch`, `test:ui`, `test:coverage`), which call it with `--if-stale` so it costs nothing
+when the document is current (#1940). A clean clone therefore needs nothing extra. An editor that
 resolves types before any of those has run wants it once after clone:
 
 ```bash
