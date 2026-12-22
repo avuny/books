@@ -87,6 +87,7 @@
     "src/api/modules/inventory-costing/inventory-costing.conversion.int.test.ts": 9.3,
     "src/api/modules/inventory-costing/inventory-costing.wac.int.test.ts": 12,
     "src/api/modules/inventory-costing/reports/reports.int.test.ts": 50.5,
+    "src/api/modules/inventory-projection/inventory-projection.reconciliation.int.test.ts": 6.5,
     "src/api/modules/inventory-reservation/inventory-reservation.reconciliation.int.test.ts": 6.5,
     "src/api/modules/inventory-transfer/inventory-transfer.costing.int.test.ts": 23.7,
     "src/api/modules/inventory-transfer/inventory-transfer.detail-received.int.test.ts": 10.2,
