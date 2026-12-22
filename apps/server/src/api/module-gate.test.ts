@@ -75,8 +75,9 @@ describe("module gate", () => {
   })
 
   it("gates every mounted route group unless it is listed as ungated", () => {
-    // Groups that are always on (auth, billing, organization, sidebar and so on), CRM groups with
-    // their own service-level gate, and sync (offline checkpoint and promotion path, open on purpose).
+    // Groups that are always on (auth, billing, organization, sidebar and so on), groups with
+    // their own service-level gate (dashboard, CRM lead/opportunity/activity, self-service),
+    // and sync (offline checkpoint and promotion path, open on purpose).
     const UNGATED = new Set([
       "activity",
       "admin",
@@ -87,27 +88,46 @@ describe("module gate", () => {
       "geo",
       "lead",
       "opportunity",
+      // Core membership surface, always on like organizations/users/roles:
+      // invitations and member administration carry their own auth +
+      // permission checks and belong to no switchable product module.
+      "organization-invitations",
+      "organization-users",
       "organizationFeature",
       "organizationModule",
+      // The workspace routes mount here too; there is no /workspace prefix.
       "organizations",
       "otp",
       "roles",
+      // HR self-service self-gates in its service (dashboard-pattern
+      // snapshot gate on writes; reads deliberately ungated, H11), so the
+      // prefix carries no middleware gate.
+      "self-service",
       "sidebar",
       "sync",
       "users",
-      // Mounted on `dev` without an entry here: `workspace` was registered by the routes generator
-      // before this list was updated, so a regenerated `routes.ts` surfaces it. Its routes are not
-      // module-gated.
-      "workspace",
     ])
     const src = readFileSync(new URL("./routes.ts", import.meta.url), "utf8")
-    const mounted = [...src.matchAll(/app\.route\("\/(\w+)"/g)].map(
+    // Hyphenated prefixes are mounts too: a \w+ capture silently skipped
+    // organization-invitations, organization-users and self-service
+    // (#2018), leaving them classified by nobody.
+    const mounted = [...src.matchAll(/app\.route\("\/([\w-]+)"/g)].map(
       (m) => m[1] ?? ""
+    )
+    expect(mounted).toEqual(
+      expect.arrayContaining([
+        "organization-invitations",
+        "organization-users",
+        "self-service",
+      ])
     )
     const missing = mounted.filter(
       (p) => !(p in MODULE_ROUTE_GROUPS) && !UNGATED.has(p)
     )
     expect(missing).toEqual([])
+    // No stale classifications either: every ungated entry names a prefix
+    // that is actually mounted (the old "workspace" entry named none).
+    expect([...UNGATED].filter((p) => !mounted.includes(p))).toEqual([])
   })
   it("gates the assembly, costing and POS sale groups", () => {
     expect(MODULE_ROUTE_GROUPS.assemblyOrder).toEqual(["inventory"])
