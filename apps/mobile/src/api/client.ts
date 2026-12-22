@@ -42,9 +42,10 @@ export function getAuthToken(): string | null {
  * way because the client took a path and prefixed only `/api`, so `/organizations/{orgId}/items`
  * went to a mount that does not exist while the server mounts items at `/item/organizations/...`.
  *
- * `module-root.test.ts` reads the route file and fails when this list drifts from it, and fails
- * when a call in this app names a first segment that is not here - so the mistake is caught in a
- * test instead of on a device.
+ * `scripts/check-module-roots.mjs` (run by `pnpm test`) reads the route file and fails when this
+ * list drifts from it, and fails on any call in this app the server does not serve - a first
+ * segment that is not a mount, or an `/organizations/<id>/<segment>` whose segment those mounts do
+ * not serve, which is the shape #1265 is made of. The mistake is caught in a test, not on a device.
  */
 export const MODULE_ROOTS = [
   '/accounting', '/activity', '/admin', '/assemblyCostType', '/assemblyOrder', '/attachment',
