@@ -834,8 +834,19 @@ jobs:
           # is counted separately and kept out of the sample.
           echo "OpenTelemetry export noise: $(grep -c 'BatchSpanProcessor\|opentelemetry_sdk' proxy.log || true) lines."
           echo "control-plane 500s (#1146): $(grep -c 'Control plane request failed' proxy.log || true) lines."
-          if grep -qiE 'error|fail|refus|timeout|control plane|panic' proxy.log; then
-            echo "::warning::neon-proxy wrote error-shaped lines (#1146); the first 60, OpenTelemetry noise excluded:"
+          # The sample below is capped at 60 lines so the job log stays readable, which means the
+          # sample cannot say how many there were. Count the whole class separately. `wc -l` reads
+          # to EOF, so unlike `head` it cannot die on SIGPIPE; the trailing `|| true` keeps a
+          # no-match grep (exit 1) from failing the step under the runner's `bash -e -o pipefail`,
+          # and `wc` still writes 0 on that path, so the counter is never empty.
+          errs=$(grep -inE 'error|fail|refus|timeout|control plane|panic' proxy.log \
+            | grep -v 'BatchSpanProcessor' \
+            | grep -v 'opentelemetry_sdk' \
+            | wc -l || true)
+          errs=${errs:-0}
+          echo "error-shaped lines (#1146): ${errs} total, OpenTelemetry noise excluded."
+          if [ "${errs}" -gt 0 ]; then
+            echo "::warning::neon-proxy wrote ${errs} error-shaped lines (#1146); the first 60:"
             # `|| true` matters: a 288k-line log makes grep outlive `head -60`, grep dies on SIGPIPE,
             # and `set -o pipefail` turns that into exit 141, which fails this step under the
             # runner's `bash -e`. Verified both ways locally before this commit.
