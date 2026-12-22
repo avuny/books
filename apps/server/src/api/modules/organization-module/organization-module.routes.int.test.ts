@@ -164,14 +164,21 @@ describe(
     it("refuses a module whose dependency is not enabled, naming it", async () => {
       // The refusal names the first dependency in the module's own order that is not enabled.
       // Since #1919 a new organization starts on Pro, which switches the HR core and attendance on,
-      // so the HR pair no longer has a missing dependency to show. `assembly` depends on
-      // `inventory_costing`, which the starting plan entitles but leaves off, so the premise holds
-      // without granting anything.
-      const before = expectOk(await owner.api.get<ListBody>(base()))
-      expect(stateOf(before, "assembly")).not.toBe("enabled")
-      expect(stateOf(before, "inventory_costing")).not.toBe("enabled")
+      // so the premise is set rather than inherited: the dependent and its dependency are both
+      // switched off through the route first, leaving a real missing dependency to name.
+      expectOk(
+        await owner.api.put<ListBody>(`${base()}/hr_leave`, {
+          json: { enabled: false },
+        })
+      )
+      const attendanceOff = expectOk(
+        await owner.api.put<ListBody>(`${base()}/hr_attendance`, {
+          json: { enabled: false },
+        })
+      )
+      expect(stateOf(attendanceOff, "hr_attendance")).toBe("off")
 
-      const refused = await owner.api.put(`${base()}/assembly`, {
+      const refused = await owner.api.put(`${base()}/hr_leave`, {
         json: { enabled: true },
       })
       const failure = expectFailure(
@@ -179,23 +186,23 @@ describe(
         409,
         "MODULE_BLOCKED_BY_DEPENDENCY"
       )
-      expect((failure as { module?: string }).module).toBe("inventory_costing")
+      expect((failure as { module?: string }).module).toBe("hr_attendance")
 
       // Being entitled is not the same as being on: switching the dependency on first is what makes
       // the dependent switch succeed.
-      const costingOn = expectOk(
-        await owner.api.put<ListBody>(`${base()}/inventory_costing`, {
+      const attendanceOn = expectOk(
+        await owner.api.put<ListBody>(`${base()}/hr_attendance`, {
           json: { enabled: true },
         })
       )
-      expect(stateOf(costingOn, "inventory_costing")).toBe("enabled")
+      expect(stateOf(attendanceOn, "hr_attendance")).toBe("enabled")
 
       const on = expectOk(
-        await owner.api.put<ListBody>(`${base()}/assembly`, {
+        await owner.api.put<ListBody>(`${base()}/hr_leave`, {
           json: { enabled: true },
         })
       )
-      expect(stateOf(on, "assembly")).toBe("enabled")
+      expect(stateOf(on, "hr_leave")).toBe("enabled")
     })
 
     it("refuses a switch-off when the module reports it is still in use (#979)", async () => {

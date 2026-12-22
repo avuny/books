@@ -13,7 +13,7 @@ import {
 } from "@avuny/entitlements"
 import { and, eq, inArray } from "drizzle-orm"
 import { SUBSCRIPTION_LIVE_STATUSES } from "@avuny/contracts/entitlement"
-import { plans, subscriptions } from "@avuny/db"
+import { organizations, plans, subscriptions } from "@avuny/db"
 import {
   createTestApp,
   createUserWithOrganization,
@@ -144,6 +144,13 @@ describe("subscription back office (real database)", () => {
     // subscription per organisation is a database invariant, so this test clears the one creation
     // made before starting its own at a fixed `now`.
     await db.delete(subscriptions).where(eq(subscriptions.orgId, other))
+    // Creation already spent this organization's one trial (#1919 starts every new organization on
+    // a Pro trial), and a second trial is refused (Q11), so the marker is cleared with the
+    // subscription: this test is about extending a running trial, not about eligibility.
+    await db
+      .update(organizations)
+      .set({ trialUsedAt: null })
+      .where(eq(organizations.id, other))
     const r = await startSubscription(db, {
       orgId: other,
       planId: proId,
