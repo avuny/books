@@ -822,9 +822,20 @@ jobs:
           done
           docker compose -f "$compose" logs --no-color --no-log-prefix neon-proxy > proxy.log 2>&1 || true
           echo "neon-proxy wrote $(wc -l < proxy.log) log lines."
+          # The proxy's own OpenTelemetry exporter cannot reach a collector on localhost:4318 in CI,
+          # so it writes an ExportError per batch. That is not #1146 and it dominates the log, so it
+          # is counted separately and kept out of the sample.
+          echo "OpenTelemetry export noise: $(grep -c 'BatchSpanProcessor\|opentelemetry_sdk' proxy.log || true) lines."
+          echo "control-plane 500s (#1146): $(grep -c 'Control plane request failed' proxy.log || true) lines."
           if grep -qiE 'error|fail|refus|timeout|control plane|panic' proxy.log; then
-            echo "::warning::neon-proxy wrote error-shaped lines (#1146); the first 60:"
-            grep -inE 'error|fail|refus|timeout|control plane|panic' proxy.log | head -60
+            echo "::warning::neon-proxy wrote error-shaped lines (#1146); the first 60, OpenTelemetry noise excluded:"
+            # `|| true` matters: a 288k-line log makes grep outlive `head -60`, grep dies on SIGPIPE,
+            # and `set -o pipefail` turns that into exit 141, which fails this step under the
+            # runner's `bash -e`. Verified both ways locally before this commit.
+            grep -inE 'error|fail|refus|timeout|control plane|panic' proxy.log \
+              | grep -v 'BatchSpanProcessor' \
+              | grep -v 'opentelemetry_sdk' \
+              | head -60 || true
           else
             echo "neon-proxy wrote no error-shaped lines on this run (#1146)."
           fi
