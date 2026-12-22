@@ -1,7 +1,12 @@
 import { beforeAll, describe, expect, it } from "vitest"
 import { eq } from "drizzle-orm"
-import { organizationEntitlementOverrides, subscriptions } from "@avuny/db"
 import {
+  organizationEntitlementOverrides,
+  platformSettings,
+  subscriptions,
+} from "@avuny/db"
+import {
+  NEW_ORG_DEFAULTS_SETTING_KEY,
   recomputeEntitlements,
   setOrganizationModuleSwitch,
 } from "@avuny/entitlements"
@@ -60,10 +65,11 @@ describe(
 
     it("lists every module with the plan's state", async () => {
       const listed = expectOk(await owner.api.get<ListBody>(base()))
-      // A new organization is on Free: inventory and tax are in, CRM and HR are not.
+      // A new organization is on Pro since #1919: inventory, tax and the CRM/HR suite are in, and
+      // the paid modules the plan includes but nobody has switched on are `off`, not `locked`.
       expect(stateOf(listed, "inventory")).toBe("enabled")
-      expect(stateOf(listed, "crm")).toBe("locked")
-      expect(stateOf(listed, "hr_core")).toBe("locked")
+      expect(stateOf(listed, "crm")).toBe("enabled")
+      expect(stateOf(listed, "sales")).toBe("off")
       // A live (free) subscription is not an ended one (#1995).
       expect(listed.planEnded).toBeNull()
     })
@@ -92,9 +98,33 @@ describe(
     })
 
     it("refuses a module the plan does not include", async () => {
-      const res = await owner.api.put(`${base()}/crm`, {
-        json: { enabled: true },
-      })
+      // Since #1919 a new organization starts on Pro, which includes every switchable module, so
+      // there is no refusal to observe on this organization. The case needs a plan that excludes
+      // one, and it states that rather than inheriting it: an organization created on Free.
+      await db
+        .insert(platformSettings)
+        .values({
+          key: NEW_ORG_DEFAULTS_SETTING_KEY,
+          value: { defaultPlanCode: "free", trialDays: 0, defaultAppMode: null },
+        })
+        .onConflictDoUpdate({
+          target: platformSettings.key,
+          set: { value: { defaultPlanCode: "free", trialDays: 0, defaultAppMode: null } },
+        })
+      let freeOrg: { orgId: string; owner: typeof owner }
+      try {
+        const made = await createUserWithOrganization(t.app)
+        freeOrg = { orgId: made.org.id, owner: made.owner }
+      } finally {
+        await db
+          .delete(platformSettings)
+          .where(eq(platformSettings.key, NEW_ORG_DEFAULTS_SETTING_KEY))
+      }
+
+      const res = await freeOrg.owner.api.put(
+        `/organizationModule/organizations/${freeOrg.orgId}/modules/crm`,
+        { json: { enabled: true } }
+      )
       expectFailure(res, 409)
     })
 
@@ -132,22 +162,16 @@ describe(
     })
 
     it("refuses a module whose dependency is not enabled, naming it", async () => {
-      await grant(["module.hr_core", "module.hr_leave"])
-
-      // The refusal names the first dependency in the module's own order that is not enabled, so
-      // the premises are set and asserted first: hr_core is switched on through the route, and
-      // hr_attendance is the one still missing.
-      const hrCoreOn = expectOk(
-        await owner.api.put<ListBody>(`${base()}/hr_core`, {
-          json: { enabled: true },
-        })
-      )
-      expect(stateOf(hrCoreOn, "hr_core")).toBe("enabled")
+      // The refusal names the first dependency in the module's own order that is not enabled.
+      // Since #1919 a new organization starts on Pro, which switches the HR core and attendance on,
+      // so the HR pair no longer has a missing dependency to show. `assembly` depends on
+      // `inventory_costing`, which the starting plan entitles but leaves off, so the premise holds
+      // without granting anything.
       const before = expectOk(await owner.api.get<ListBody>(base()))
-      expect(stateOf(before, "hr_core")).toBe("enabled")
-      expect(stateOf(before, "hr_attendance")).not.toBe("enabled")
+      expect(stateOf(before, "assembly")).not.toBe("enabled")
+      expect(stateOf(before, "inventory_costing")).not.toBe("enabled")
 
-      const refused = await owner.api.put(`${base()}/hr_leave`, {
+      const refused = await owner.api.put(`${base()}/assembly`, {
         json: { enabled: true },
       })
       const failure = expectFailure(
@@ -155,23 +179,23 @@ describe(
         409,
         "MODULE_BLOCKED_BY_DEPENDENCY"
       )
-      expect((failure as { module?: string }).module).toBe("hr_attendance")
+      expect((failure as { module?: string }).module).toBe("inventory_costing")
 
-      // Being entitled is not the same as being on: hr_attendance starts off until it is switched.
-      await grant(["module.hr_attendance"])
-      const attendanceOn = expectOk(
-        await owner.api.put<ListBody>(`${base()}/hr_attendance`, {
+      // Being entitled is not the same as being on: switching the dependency on first is what makes
+      // the dependent switch succeed.
+      const costingOn = expectOk(
+        await owner.api.put<ListBody>(`${base()}/inventory_costing`, {
           json: { enabled: true },
         })
       )
-      expect(stateOf(attendanceOn, "hr_attendance")).toBe("enabled")
+      expect(stateOf(costingOn, "inventory_costing")).toBe("enabled")
 
       const on = expectOk(
-        await owner.api.put<ListBody>(`${base()}/hr_leave`, {
+        await owner.api.put<ListBody>(`${base()}/assembly`, {
           json: { enabled: true },
         })
       )
-      expect(stateOf(on, "hr_leave")).toBe("enabled")
+      expect(stateOf(on, "assembly")).toBe("enabled")
     })
 
     it("refuses a switch-off when the module reports it is still in use (#979)", async () => {

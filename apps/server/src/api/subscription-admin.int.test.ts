@@ -133,6 +133,9 @@ describe("subscription back office (real database)", () => {
   })
 
   it("extends a running trial only", async () => {
+    // A new organization starts on a Pro trial since #1919, so "no trial" is stated here rather than
+    // inherited: this organization's subscription is cleared first.
+    await db.delete(subscriptions).where(eq(subscriptions.orgId, orgId))
     expect(
       await extendTrial(db, { orgId, days: 3, reason: "needs more time" })
     ).toMatchObject({ ok: false, code: "NO_TRIAL" })
