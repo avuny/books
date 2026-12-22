@@ -37,6 +37,7 @@
     "src/api/modules/assembly-order/assembly-order.routes.int.test.ts": 38.6,
     "src/api/modules/attachment/attachment.routes.int.test.ts": 32.2,
     "src/api/modules/attendance/attendance.routes.int.test.ts": 78.9,
+    "src/api/modules/billing/billing-receipt.int.test.ts": 6.5,
     "src/api/modules/bill-of-materials/bill-of-materials.routes.int.test.ts": 19.6,
     "src/api/modules/business-applications/app-catalog.seed.int.test.ts": 4.8,
     "src/api/modules/business-applications/app-types.seed.int.test.ts": 6.5,

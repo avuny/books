@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray } from "drizzle-orm"
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm"
 import {
   invoiceLines,
   invoices,
@@ -136,6 +136,19 @@ export async function getBillingOverview(
 }
 
 /**
+ * #1060: the receipt select reads `name` from both the joined plan and the joined
+ * organization. Every joined column here carries an explicit output name so the
+ * generated SQL has one unambiguous label per column, per the joined-select rule in
+ * AGENTS.md.
+ */
+export const receiptSelect = {
+  inv: invoices,
+  planName: sql<string | null>`${plans.name}`.as("plan_name"),
+  orgName: sql<string>`${organizations.name}`.as("org_name"),
+  orgCode: sql<string>`${organizations.code}`.as("org_code"),
+}
+
+/**
  * Receipt for a paid invoice of this organization. Another organization's invoice, or one that is
  * not paid, is "not found". Seller details come from the admin app setting and may be empty.
  */
@@ -145,12 +158,7 @@ export async function getBillingReceipt(
   invoiceId: string
 ): Promise<R<BillingReceipt>> {
   const [row] = await db
-    .select({
-      inv: invoices,
-      planName: plans.name,
-      orgName: organizations.name,
-      orgCode: organizations.code,
-    })
+    .select(receiptSelect)
     .from(invoices)
     .innerJoin(organizations, eq(organizations.id, invoices.orgId))
     .leftJoin(plans, eq(plans.id, invoices.planId))
