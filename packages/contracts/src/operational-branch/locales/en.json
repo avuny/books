@@ -38,5 +38,18 @@
       "noneAssigned": "None assigned",
       "blockers": "Cannot be deactivated yet"
     }
+  },
+  "filter": {
+    "label": "Branch filter",
+    "all": "All branches",
+    "loading": "Loading branches…",
+    "error": "Branches could not be loaded.",
+    "retry": "Retry",
+    "permissionDenied": "You do not have permission to view branches.",
+    "empty": "No branch available",
+    "singleAria": "Branch: {branch}",
+    "optionAria": "Show {branch}",
+    "unassigned": "No branch",
+    "viaWarehouse": "via {warehouse}"
   }
 }

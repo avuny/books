@@ -4,6 +4,8 @@
 
 ### Added
 
+- Per-module branch filter/column seam (#665 slice 3): module lists get a reusable branch filter (all-branches vs single-branch states, single authorized branch named with no redundant control, stale selections never displayed) and a branch column/badge (including server-supplied warehouse-derived display and an unassigned state) behind a typed data-provider interface, with English/Arabic copy and RTL tests. It is deliberately unconnected and unmounted until the B4/B5 per-module branch reads (#661–#664) land; no endpoint or query parameter is guessed, the browser filters nothing, and branch context remains display context, never authorization.
+
 - Branch Settings management seam (#665 slice 2): Settings → Operational Branches exists as a reusable component behind a typed data-provider interface — branch list with default/inactive markers, create/edit/deactivate/make-default entry points, server-resolved deactivation blockers, warehouse/member assignment views, and loading/error/empty/permission-denied states, with English/Arabic copy and RTL tests. It is deliberately unconnected and unmounted until the B1 branch contracts (#658) and B3 member scope (#660) land; no endpoint is guessed and management visibility remains cosmetic, never authorization.
 
 - POS quick sale in global units (#570): the sale-options contract now carries each unit's provenance (`base`/`collection`/`global`, the #568 vocabulary), and a single-unit item offers its globally convertible units at the till after the base unit, marked "via global rule" (English/Arabic), priced at base price x factor computed by the server. A collection item still offers only its collection units. The cart price stays read-only text under the price lockdown (#801).
