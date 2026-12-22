@@ -26,8 +26,21 @@ import {
 
 type Modules = Record<string, { state: string; entitled: boolean }>
 
-/** Modules the Free plan includes. `free.modules` in @avuny/contracts/entitlement. */
-const FREE_MODULES = ["inventory", "tax"]
+/**
+ * Modules the plan a new organization lands on includes. `pro.modules` in
+ * @avuny/contracts/entitlement, which is the shipped starting plan since #1919.
+ */
+const PRO_MODULES = [
+  "inventory",
+  "inventory_advanced",
+  "purchasing",
+  "sales",
+  "accounting",
+  "tax",
+]
+
+/** Modules Pro does not include; the snapshot is the plan, not a blanket yes. */
+const NOT_ON_PRO = ["inventory_costing", "assembly"]
 
 const snapshotModules = async (orgId: string): Promise<Modules | null> => {
   const [row] = await db
@@ -53,15 +66,20 @@ describe("a new organization's plan (real database)", () => {
     owner = await createUser(app)
   })
 
-  it("carries the free plan's modules, with no subscription and no manual recompute", async () => {
+  it("carries the starting plan's modules, so a first sale is possible (#1919)", async () => {
     const org = await createOrganization(owner)
     const modules = await snapshotModules(org.id)
     expect(modules, "the creation path must write a snapshot row").toBeTruthy()
-    for (const key of FREE_MODULES) {
+    for (const key of PRO_MODULES) {
       expect(modules![key]?.state, key).toBe("enabled")
     }
-    // A module Free does not include stays off: the snapshot is the plan, not a blanket yes.
-    expect(modules!.accounting?.state).not.toBe("enabled")
+    // `sales` is the one #1919 is about: on Free it was off, so a brand-new tenant could hold stock
+    // and never sell any of it.
+    expect(modules!.sales?.state, "sales").toBe("enabled")
+    // A module the starting plan does not include stays off: the snapshot is the plan, not a yes.
+    for (const key of NOT_ON_PRO) {
+      expect(modules![key]?.state, key).not.toBe("enabled")
+    }
   })
 
   it("comes up on the shipped default even when no plan carries the flag in the database (#1785)", async () => {
@@ -80,9 +98,11 @@ describe("a new organization's plan (real database)", () => {
     }
     const modules = await snapshotModules(orgId!)
     expect(modules, "the creation path must write a snapshot row").toBeTruthy()
-    for (const key of FREE_MODULES) {
+    for (const key of PRO_MODULES) {
       expect(modules![key]?.state, key).toBe("enabled")
     }
-    expect(modules!.accounting?.state).not.toBe("enabled")
+    for (const key of NOT_ON_PRO) {
+      expect(modules![key]?.state, key).not.toBe("enabled")
+    }
   })
 })

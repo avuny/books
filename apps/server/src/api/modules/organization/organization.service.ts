@@ -6,7 +6,10 @@ import {
   recomputeEntitlements,
   startSubscription,
 } from "@avuny/entitlements"
-import { NewOrgDefaultsSchema } from "@avuny/contracts/entitlement"
+import {
+  DEFAULT_NEW_ORG_DEFAULTS,
+  NewOrgDefaultsSchema,
+} from "@avuny/contracts/entitlement"
 import {
   adoptApplicationType,
   assignFirstOrganizationApplication,
@@ -86,6 +89,24 @@ const clamp = (n: number, min: number, max: number) =>
 const startDefaultSubscription = async (tx: Tx, orgId: string) => {
   const defaults = await loadNewOrgDefaults(tx)
   if (!defaults.defaultPlanCode) return false
+  // A saved `org.defaults` row outranks the shipped default - that is the point of the setting - so
+  // an environment can go on starting organizations on a plan the code no longer ships for new
+  // organizations. The symptom is #1919 itself: a trial that resolves Free's modules, sales off, no
+  // first sale. Left silent, a fixed creation path and a saved row that disagrees look identical,
+  // and the fix gets read as having failed. One structured line per creation makes the override
+  // visible at the moment it decides the outcome.
+  if (defaults.defaultPlanCode !== DEFAULT_NEW_ORG_DEFAULTS.defaultPlanCode) {
+    logger.warn(
+      {
+        event: "organization.saved_defaults_override",
+        orgId,
+        savedPlanCode: defaults.defaultPlanCode,
+        shippedPlanCode: DEFAULT_NEW_ORG_DEFAULTS.defaultPlanCode,
+        trialDays: defaults.trialDays,
+      },
+      "new organization follows a saved org.defaults row that disagrees with the shipped default"
+    )
+  }
   const [plan] = await tx
     .select({ id: plans.id })
     .from(plans)
