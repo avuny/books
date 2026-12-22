@@ -52,7 +52,7 @@ export const MODULE_ROOTS = [
   '/attendance', '/auth', '/batch', '/billOfMaterials', '/billing', '/businessApplications',
   '/campaign', '/customerPayment', '/dashboard', '/dataExchange', '/employee', '/expenses',
   '/geo', '/inventoryAdjustment', '/inventoryCosting', '/inventoryTransfer', '/item', '/itemCategory',
-  '/lead', '/leave', '/onboarding', '/opportunity', '/orgStructure', '/organization-invitations',
+  '/lead', '/leave', '/onboarding', '/operationalBranch', '/opportunity', '/orgStructure', '/organization-invitations',
   '/organization-users', '/organizationFeature', '/organizationModule', '/organizations', '/otp', '/party',
   '/paymentAccount', '/paymentTerm', '/performance', '/posSale', '/purchaseOrder', '/purchaseReceipt',
   '/purchaseReturn', '/purchaseShipment', '/recruitment', '/reports', '/roles', '/salesCreditNote',
