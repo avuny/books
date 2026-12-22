@@ -334,7 +334,8 @@ describe("anonymous requests (#2004)", () => {
     )
     // No Authorization header, and a malformed one: the route's own auth answers
     // 401 and the gate never touches the entitlement port.
-    for (const headers of [{}, { authorization: "Bearer not-a-token" }]) {
+    const headerSets: Record<string, string>[] = [{}, { authorization: "Bearer not-a-token" }]
+    for (const headers of headerSets) {
       const res = await app.request(`/x/organizations/${ORG}/things`, {
         headers,
       })
