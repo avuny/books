@@ -440,11 +440,7 @@ export function createSalesReturnRepository({ db }: { db: DB }): SalesReturnRepo
         .where(and(eq(salesReturnLines.orgId, orgId), eq(salesReturnLines.id, lineId)))
     },
 
-    /**
-     * R27: a credit note linked to the return blocks its reversal until the note is reversed. The credit note
-     * module lands later; until then this table has no row for a return and this answers false, which is the
-     * honest answer rather than a guess.
-     */
+    /** R27: a credit note linked to the return (salesReturnId written at creation, #967) blocks its reversal until the note is reversed. */
     async hasLiveCreditNote(orgId, salesReturnId, tx) {
       const [row] = await ex(tx)
         .select({ id: salesCreditNotes.id })
