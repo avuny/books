@@ -1,10 +1,8 @@
 import {
-  APP_MODES,
   catalogModeIds,
   findInvalidStatement,
   grantsAll,
   PERMISSION_CATALOG,
-  REGISTERED_MODE_IDS,
   ActivityLogAction,
   ROLE_AUDIT_EVENTS,
   type MemberRolesDto,
@@ -42,9 +40,10 @@ import {
 } from "../shared/organization-mode-catalog.source.js"
 
 /*
- * The mode ids a statement may name come from the organization's catalog (#1192). `REGISTERED_MODE_IDS`
- * is only the fallback for when that catalog could not be read; it is imported rather than rebuilt so
- * there is one definition of the ids this build knows.
+ * The mode ids a statement may name come from the organization's catalog (#1192) and nowhere else.
+ * There is deliberately no registry fallback (#625 slice 4): when that catalog cannot be read, the
+ * role editor offers no grantable modes and a save naming a mode is refused, rather than this
+ * build's fixed list becoming a competing source of truth for what an organization may grant.
  */
 
 export { DummyPlanFeatures, DummyActivityLog }
@@ -112,9 +111,10 @@ export function createRoleService(deps: RoleServiceDeps) {
    * prevent. On update this judges only added or changed statements; a stored statement sent back
    * unchanged is left untouched rather than re-judged (#1402).
    *
-   * A failed read is the other case, and it is handled separately: when `catalog()` rejects, the
-   * known set falls back to this build's registry with a warning rather than refusing every save
-   * that carries a mode statement while the catalog is unreadable.
+   * A failed read fails closed (#625 slice 4): when `catalog()` rejects, the known set is empty,
+   * so a save that adds or changes a mode statement is refused while the catalog is unreadable
+   * instead of being judged against this build's registry. Unchanged stored statements are still
+   * not re-judged (#1402), so an outage does not strip existing grants on an unrelated save.
    */
   async function knownModeIdsFor(orgId: string): Promise<readonly string[]> {
     let catalog: OrganizationModeCatalog
@@ -123,9 +123,9 @@ export function createRoleService(deps: RoleServiceDeps) {
     } catch (err) {
       logger.warn(
         { err, orgId },
-        "organization mode catalog read failed, falling back to this build's registry"
+        "organization mode catalog read failed, refusing new mode grants (fail closed)"
       )
-      return REGISTERED_MODE_IDS
+      return []
     }
     return [...new Set([...catalogModeIds(catalog.entries), ...catalog.retiredModeIds])]
   }
@@ -151,10 +151,12 @@ export function createRoleService(deps: RoleServiceDeps) {
      * still name. The ids come from the same resolver that validates a statement, so the editor
      * cannot offer a mode the save path would reject, or hide one it would accept.
      *
-     * A failed catalog read is served as this build's registry with `modeSource: "fallback"`, never
-     * as an empty list: an editor that read a failure as "no modes" would strip grants on the next
-     * save. An organization with no application assigned is the other case, and it is a real
-     * answer: an empty catalog with `modeSource: "catalog"`, so the screen can say so.
+     * A failed catalog read fails closed (#625 slice 4): `modeSource: "fallback"` with no modes
+     * offered, never this build's registry. The editor renders the fallback notice over an empty
+     * list and leaves stored statements untouched, so a failure cannot strip grants on the next
+     * save — and cannot offer a mode the organization does not own either. An organization with
+     * no application assigned is the other case, and it is a real answer: an empty catalog with
+     * `modeSource: "catalog"`, so the screen can say so.
      */
     async getModeCatalog(orgId: string): Promise<Result<RoleModeCatalogResponse, Code>> {
       const resources = PERMISSION_CATALOG.map((e) => ({
@@ -169,24 +171,16 @@ export function createRoleService(deps: RoleServiceDeps) {
       } catch (err) {
         logger.warn(
           { err, orgId },
-          "organization mode catalog read failed, serving this build's registry to the role editor"
+          "organization mode catalog read failed, offering no grantable modes (fail closed)"
         )
-        const known = new Set<string>(APP_MODES.map((m) => m.id))
         return ok({
           data: {
             resources,
-            modes: APP_MODES.map((m) => ({
-              id: m.id,
-              label: { en: m.label.en, ar: m.label.ar },
-              isDefault: false,
-              applicationKey: "registry",
-              versionNumber: null,
-              order: m.order,
-            })),
-            retiredModeIds: REGISTERED_MODE_IDS.filter((id) => !known.has(id)),
+            modes: [],
+            retiredModeIds: [],
             modeSource: "fallback",
           },
-          msg: "Permission and mode catalog retrieved from this build's registry",
+          msg: "Mode catalog unavailable; no grantable modes offered",
         })
       }
 

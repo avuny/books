@@ -25,8 +25,8 @@ started here and is not claimed.
 | ----- | -------- | ----- |
 | 1 (merged, PR #1941) | 9 first; 1 map started | This checklist; POS deferral record (§9) |
 | 2 (merged, PR #1968) | 2, 3 | Catalog/seed/entitlement scope: no config bypass of entitlement/resource/readiness; seed never overwrites drafts/published |
-| 3 (this PR) | 4, 5 | Organization assignments isolated/versioned/reversible; global system roles global, role migration safe |
-| 4 | 6, 7 | No fixed App Mode list as competing truth; canonical routes, old data, pending offline writes preserved |
+| 3 (merged, PR #1977 + cure #1994) | 4, 5 | Organization assignments isolated/versioned/reversible; global system roles global, role migration safe |
+| 4 (this PR) | 6, 7 | No fixed App Mode list as competing truth; canonical routes, old data, pending offline writes preserved |
 | 5 | 1, 8 | V1 Definition of Done evidence sweep; full CI run listed with exact commands (§8); release/rollback notes |
 
 ## 1. Every V1 Definition of Done in Business Applications SPEC has evidence.
@@ -78,9 +78,12 @@ Slice 2 (merged, PR #1968) adds the P9 negative matrix and closes the gaps the
 
 Named bounds, not hidden: the legacy navigation endpoint still offers
 entitled + permitted destinations outside the assigned composition
-(inclusion fallback) — that removal is slice 4 / #735, and criterion 2
-closes on the workspace path with this bound named (coordinator default,
-2026-12-20). The module gate's deliberate fail-open when the entitlement
+(inclusion fallback) — criterion 2 closes on the workspace path with this
+bound named (coordinator default, 2026-12-20). Slice 4 records this as the
+labelled navigation fallback under the guard allowlist (coordinator ruling
+2026-12-22, board #1997 comment 7936657755: keep navigation/layout/seed
+fallbacks documented); removing the legacy endpoint is a separate lane, not
+silently folded into criterion 6. The module gate's deliberate fail-open when the entitlement
 read itself throws, and the deliberately ungated `sync` route group,
 stand as recorded in the audit. Criteria tick only after this slice
 merges and the evidence is re-verified on the merged tree.
@@ -186,34 +189,93 @@ re-verification on the merged tree.
 
 ## 6. No fixed App Mode list remains as a competing source of truth.
 
-Evidence on `dev` today: PROGRESS.md records that the web shell consumes the
-server workspace response (#622 slices 1–4 merged) and that literal
-`APP_MODES` deletion was left to #735 because the registry is still the
-catalog/seed/role source. `APP_MODES` references still exist on `dev`
-(verified by search at branch time), including in
-`packages/contracts/src/modes/registry.ts`, `modes/derive.ts`,
-`navigation/resolver.ts`, `app-catalog/catalog.ts`, and server/mobile
-consumers.
+Coordinator rulings (2026-12-22, board #1997 comment 7936657755, on the
+slice-4 proposal #625 comment 7926205170): criterion 6 means **no competing
+truth** — derivation/seed input and labelled fallbacks under a guard
+allowlist; literal deletion of `APP_MODES` is not required. The role-editor
+registry fallback is removed fail-closed; navigation/layout/seed fallbacks
+stay documented; mobile primaries and legacy-sidebar removal are named
+separate-lane exceptions; the `defaultAppMode` enum stays as a recorded
+fixed-list remainder.
 
-Still owed: consumer-by-consumer migration proof and removal (or a recorded
-ruling that a remaining reference is derivation input, not competing truth),
-with compatibility adapter tests passing first, per #625 scope item 7.
-Owned by slice 4.
+Slice 4 (this PR) lands that shape:
+
+- **Role editor + save path fail closed.** `role.service.ts` no longer
+  serves this build's registry when an organization's catalog read fails:
+  `getModeCatalog` answers `modeSource: "fallback"` with no modes offered
+  (the web editor already renders that payload as a fallback notice over an
+  empty list, stored statements untouched), and `knownModeIdsFor` returns
+  the empty set, so a save adding/changing a mode grant is refused
+  `ROLE_INVALID_PERMISSION`/`unknown_mode` instead of being judged against
+  the fixed list. Unchanged stored statements are still not re-judged
+  (#1402), so an outage strips no existing grant. No contract change:
+  `ROLE_MODE_CATALOG_SOURCES` already carries `"fallback"`. Unit proof:
+  `role.service.spec.ts` — "fails closed when the catalog read fails: no
+  registry grant is accepted (#625 slice 4)" and "fails closed marked as a
+  fallback when the catalog read fails: no modes offered (#625 slice 4)";
+  the empty-catalog-is-a-real-answer cases beside them are unchanged.
+- **No silent registry default in the navigation resolver.**
+  `resolveNavigation` (`packages/contracts/src/navigation/resolver.ts`)
+  now requires its `modes`/`globals` arguments; its only production caller
+  already passed the organization's modes explicitly, so no call site can
+  resolve against the fixed list by omission.
+- **Guard.** `scripts/check-mode-registry-consumers.mjs`
+  (`pnpm check:mode-registry-consumers`, wired in `tests.yml`) scans
+  production source under `apps/` + `packages/` for `APP_MODES` /
+  `MODE_IDS` / `REGISTERED_MODE_IDS` and fails on any consumer not in its
+  classified allowlist, and on any allowlist entry whose consumer is gone.
+  Its unit tests (`scripts/check-mode-registry-consumers.test.mjs`) pin the
+  matcher, the unlisted failure, the stale-entry failure, and that the role
+  service never re-enters the list.
+
+Classified inventory (the guard allowlist is the machine-readable copy;
+15 production consumers at slice-4 branch time, zero in `apps/web`):
+
+| Classification | Consumers |
+| -------------- | --------- |
+| Definition | `modes/registry.ts` (`APP_MODES`), `modes/constants.ts` (`MODE_IDS`, `REGISTERED_MODE_IDS`) |
+| Derivation | `modes/derive.ts` helpers, `app-catalog/catalog.ts` catalog derivation, `role.mode-access.ts` backfill planner/report (grants intersect assigned modes) |
+| Seed | `platform-admin/general-business.ts`, `role/system-roles.ts`, `role.seed.ts` |
+| Labelled fallback | `navigation.service.ts` legacy endpoint empty-catalog registry list, `workspace.assemble.ts` layout fallback (catalog data wins) |
+| Named exception | Mobile primaries: `mobile-shell-state.ts`, `mobile-destinations.ts` (contract change is a separate lane); legacy sidebar (`mode-sidebar-state.ts`, not an `APP_MODES` consumer) removal is a separate lane |
+| Recorded remainder | `defaultAppMode` enum (`entitlement/new-org-defaults.ts`) and its platform-web picker |
+
+Criterion 6 ticks only after this slice merges and the evidence above is
+re-verified on the merged tree.
 
 ## 7. Canonical routes, old data and pending offline writes are preserved.
 
-Evidence on `dev` today: PROGRESS.md records the canonical workspace route
-`/organization/$orgId/workspace?mode=` unchanged through #622, and #623
-closed with unit-level offline-continuity proof (TEST-PLAN.md §7: mode-switch
-preservation boundary, navigation-cache envelope, `drainOutbox` client
-outcomes). Test files present on `dev` include
-`apps/mobile/src/features/workspace-module/lib/navigation-cache.test.ts` and
-`navigation-cache-persistence.test.ts`.
+Coordinator ruling (2026-12-22, board #1997 comment 7936657755): criterion
+7 closes on **unit boundary proof plus the named #439/#788 device
+boundary** — the device leg is named, not hidden, and is not claimed here.
 
-Still owed: device-level offline proof (queued write surviving a mode switch
-on device, server replay leg) and en/ar captures, which TEST-PLAN.md §7
-records as still owed and blocked on #439/#788; plus a P9 old-data/route
-regression pass. Owned by slice 4; the device leg stays bounded by #439.
+Unit boundary proof on `dev` today, by name:
+
+- **Canonical routes / old data (web):** canonical workspace route
+  `/organization/$orgId/workspace?mode=` unchanged through #622;
+  `mode-preference.test.ts` (deep link > saved, explicit POS link, stored
+  POS ignored, stale-clear rules), `use-requested-mode.test.tsx`,
+  `mode-route.test.ts` (deep-link mode ownership),
+  `mode-sidebar-state.test.ts` (legacy fallback). The e2e leg
+  (`apps/web/e2e/specs/mode-preference.e2e.ts`: canonical URL restore,
+  stale fallback) is CI evidence, quoted in slice 5's full run (§8).
+- **Pending offline writes (mobile/sync):** #623 closed with unit-level
+  offline-continuity proof (TEST-PLAN.md §7).
+  `offline-continuity.test.ts` (workspace-module never touches local-data
+  machinery; A→B→POS→A sentinel changes only the preference key),
+  `navigation-cache.test.ts` + `navigation-cache-persistence.test.ts`
+  (envelope/classify/evict; a mode switch never clears cache/outbox;
+  reconnect clears nothing), `packages/sync` `mutations.test.ts`
+  (`drainOutbox` applied/duplicate/conflict/failed/transient-keeps-pending/
+  72h expiry), `connectivity.test.ts`, `non-grant.test.ts`. Continuity and
+  drain are proven separately; no single composed
+  survives-switch-then-drains case exists, and none is claimed.
+
+Named device boundary: device-level offline proof (a queued write
+surviving a mode switch on device, the server replay leg) and en/ar device
+captures remain owed and blocked on #439/#788, as TEST-PLAN.md §7 records.
+Criterion 7 ticks on the unit proof above with that boundary named, only
+after this slice merges and the evidence is re-verified on the merged tree.
 
 ## 8. All applicable tests/checks pass in CI and are listed with exact commands.
 
@@ -288,7 +350,10 @@ this checklist records the deferral default and does not decide it.
 
 ## Status
 
-Slice 1 merged (PR #1941, merge `2c37cec5`); criterion 9 ticked, 1/9.
-Slice 2 (criteria 2–3) is this PR, draft until a Ready slot is named;
-criteria 2–3 tick only on merge + re-verification. Drafts #1892/#1897
-stay drafts until their own turn.
+Slice 1 merged (PR #1941, merge `2c37cec5`); criterion 9 ticked.
+Slice 2 merged (PR #1968); criteria 2–3 ticked on re-verification.
+Slice 3 merged (PR #1977, cure PR #1994); criteria 4–5 ticked on
+re-verification (5/9 checked; remaining 1, 6, 7, 8).
+Slice 4 (criteria 6–7) is this PR, draft until a Ready slot is named;
+criteria 6–7 tick only on merge + re-verification. Slice 5 (criteria 1, 8)
+follows. Drafts #1892/#1897 stay drafts until their own turn.
