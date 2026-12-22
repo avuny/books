@@ -293,9 +293,16 @@ export function createInventoryReservation({ db }: { db: DB }): InventoryReserva
             eq(inventoryItemBatches.id, inventoryReservationAllocations.inventoryItemBatchId)
           )
         )
+        .leftJoin(
+          batches,
+          and(eq(batches.orgId, inventoryItemBatches.orgId), eq(batches.id, inventoryItemBatches.batchId))
+        )
         .where(and(eq(inventoryReservationAllocations.orgId, orgId), eq(inventoryReservationAllocations.reservationId, header.id)))
+        // FEFO, matching reserve: earliest-expiring batch first. Ordering by allocation
+        // createdAt/id alone left the tie-break to the random allocation UUID (#2029).
         .orderBy(
           asc(inventoryReservationAllocations.inventoryItemId),
+          sql`${batches.expiresOn} asc nulls last`,
           asc(inventoryReservationAllocations.createdAt),
           asc(inventoryReservationAllocations.id)
         )
