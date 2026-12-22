@@ -54,7 +54,7 @@ describe("campaign routes (integration)", { timeout: 120_000 }, () => {
     await db
       .update(organizationEntitlements)
       .set({
-        resolved: sql`jsonb_set(resolved, '{limits}', coalesce(resolved->'limits', '{}'::jsonb) || jsonb_build_object('limit.crm_campaigns_per_month', ${limit}))`,
+        resolved: sql`jsonb_set(resolved, '{limits}', coalesce(resolved->'limits', '{}'::jsonb) || jsonb_build_object('limit.crm_campaigns_per_month', ${limit}::int))`,
       })
       .where(eq(organizationEntitlements.orgId, orgId))
   }
