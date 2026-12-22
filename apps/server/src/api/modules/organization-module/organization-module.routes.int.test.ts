@@ -164,8 +164,14 @@ describe(
     it("refuses a module whose dependency is not enabled, naming it", async () => {
       // The refusal names the first dependency in the module's own order that is not enabled.
       // Since #1919 a new organization starts on Pro, which switches the HR core and attendance on,
-      // so the premise is set rather than inherited: the dependent and its dependency are both
-      // switched off through the route first, leaving a real missing dependency to name.
+      // so the premise is set rather than inherited: everything that depends on the pair is switched
+      // off first, then the pair itself, leaving a real missing dependency to name. hr_payroll
+      // depends on hr_attendance and hr_leave, so it goes first or the switch-off is refused.
+      expectOk(
+        await owner.api.put<ListBody>(`${base()}/hr_payroll`, {
+          json: { enabled: false },
+        })
+      )
       expectOk(
         await owner.api.put<ListBody>(`${base()}/hr_leave`, {
           json: { enabled: false },
