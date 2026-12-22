@@ -7,6 +7,9 @@
     "src/api/modules/business-applications/app-types.seed.int.test.ts",
     "src/api/modules/business-applications/seed-chain.int.test.ts",
     "src/api/modules/organization/organization.creation-defaults.int.test.ts",
+    "src/api/billing.transfer.int.test.ts",
+    "src/api/feature-gates.int.test.ts",
+    "src/api/modules/organization-module/organization-module.routes.int.test.ts",
     "src/api/modules/role/role.system-roles-global.int.test.ts",
     "src/api/test-support/costing-rehearsal.int.test.ts"
   ],
