@@ -348,13 +348,21 @@ describe("POS visibility grants nothing (#624 criterion 2)", () => {
 
   /**
    * The rest of criterion 2 (#624): the sales-order half above was the only half proven, and the
-   * criterion names payment and register/branch as well. Same chain, same fixture shape, two more
-   * destinations, so the claim is proven for every resource the criterion lists rather than by
-   * analogy from the one that was tested.
+   * criterion names payment and register/branch as well.
+   *
+   * Payment is proven here with the **real** key, `create:customer-payment`, which is what the
+   * customer-payment and pos-sale create routes actually require. An earlier draft of this test used
+   * an invented `create:payment`, and two reviewers refused it for the right reason: a test that
+   * passes on a key the product never checks proves nothing about the product.
+   *
+   * Register/branch is **vacuous at the permission layer**: there is no register or branch create
+   * permission key anywhere in the tree, so POS visibility has nothing to grant there. That half is
+   * asserted as vacuous below rather than dressed up with a synthetic key, and it is really proven by
+   * criterion 5 (register/branch/shift scope and tender permissions independently enforced), which is
+   * a different claim about a different subsystem.
    */
   describe("payment and register/branch destinations", () => {
     const tenderKey = "pos.tender"
-    const registerKey = "pos.register"
 
     const fullCatalog: AppModuleCatalogEntry[] = [
       ...posCatalog,
@@ -365,19 +373,7 @@ describe("POS visibility grants nothing (#624 criterion 2)", () => {
         icon: "credit-card",
         route: "/pos-sales/payment",
         modules: ["sales_order"],
-        permissionKeys: ["create:payment" as PermissionKey],
-        ready: { web: true, mobile: false },
-        status: "released",
-        layouts: ["pos"],
-      },
-      {
-        key: registerKey,
-        label: { en: "Register", ar: "Register" },
-        description: { en: "", ar: "" },
-        icon: "cash-register",
-        route: "/pos-sales/register",
-        modules: ["sales_order"],
-        permissionKeys: ["create:register" as PermissionKey],
+        permissionKeys: ["create:customer-payment" as PermissionKey],
         ready: { web: true, mobile: false },
         status: "released",
         layouts: ["pos"],
@@ -392,7 +388,6 @@ describe("POS visibility grants nothing (#624 criterion 2)", () => {
         modules: [
           ...base.modules,
           { versionSectionId: "s-pos", moduleKey: tenderKey, sortOrder: 1 },
-          { versionSectionId: "s-pos", moduleKey: registerKey, sortOrder: 2 },
         ],
       }
     }
@@ -426,28 +421,30 @@ describe("POS visibility grants nothing (#624 criterion 2)", () => {
       expect(offered((k) => held.has(k))).toEqual([terminalKey])
     })
 
-    it("a payment permission opens the tender and not the register", () => {
-      const held = new Set(["access:mode#pos", "create:payment"])
+    it("a payment permission opens the tender and not the sale", () => {
+      const held = new Set(["access:mode#pos", "create:customer-payment"])
       expect(offered((k) => held.has(k))).toEqual([tenderKey])
     })
 
-    it("a register permission opens the register and not the tender", () => {
-      const held = new Set(["access:mode#pos", "create:register"])
-      expect(offered((k) => held.has(k))).toEqual([registerKey])
+    it("the register/branch half is vacuous: the product has no such permission key", () => {
+      // Not a passing-by-construction assertion: it scans the catalog for any permission key that
+      // names a register or a branch. If one is ever added, this fails, and the criterion gains a
+      // real half that has to be proven here instead of stated.
+      const registerLike = fullCatalog.flatMap((entry) =>
+        (entry.permissionKeys ?? []).filter((key) =>
+          /register|branch/i.test(key as string)
+        )
+      )
+      expect(registerLike).toEqual([])
     })
 
-    it("holding every key opens all three, so the refusals above are not a fixture that never offers anything", () => {
+    it("holding every key opens both, so the refusals above are not a fixture that never offers anything", () => {
       const held = new Set([
         "access:mode#pos",
         "create:sales-order",
-        "create:payment",
-        "create:register",
+        "create:customer-payment",
       ])
-      expect(offered((k) => held.has(k))).toEqual([
-        terminalKey,
-        tenderKey,
-        registerKey,
-      ])
+      expect(offered((k) => held.has(k))).toEqual([terminalKey, tenderKey])
     })
   })
 })
