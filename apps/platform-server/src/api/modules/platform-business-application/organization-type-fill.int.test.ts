@@ -209,9 +209,9 @@ beforeAll(async () => {
 })
 
 afterAll(async () => {
-  await db
-    .delete(platformAuditEvents)
-    .where(eq(platformAuditEvents.adminId, admin.id))
+  // The audit table is append-only by trigger ("platform_audit_events is append-only: DELETE is
+  // not allowed"), so this file leaves its audit rows behind on purpose. They are scoped to this
+  // file's own admin and organisation, and the assertion above counts rows for one organisation.
   await db
     .delete(organizationBusinessApplications)
     .where(inArray(organizationBusinessApplications.organizationId, mine()))
