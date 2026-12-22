@@ -160,14 +160,16 @@ for (const locale of ["en", "ar"] as const) {
     )
 
     // The modes landmark is named, lists both modes, and exactly one
-    // link in the whole page is marked current: the default mode.
+    // link inside it is marked current: the default mode. (Scoped to
+    // the landmark: the shell sidebar marks its own current page too,
+    // so a page-wide count is 2 — ready-tier run 51054255047.)
     const modesNav = page.getByRole("navigation", {
       name: lt("modes"),
       exact: true,
     })
     await expect(modesNav).toHaveCount(1)
     await expect(modesNav.getByRole("link")).toHaveCount(2)
-    await expect(page.locator('[aria-current="page"]')).toHaveCount(1)
+    await expect(modesNav.locator('[aria-current="page"]')).toHaveCount(1)
     await expect(
       modesNav.getByRole("link", { name: defaultLabel, exact: true })
     ).toHaveAttribute("aria-current", "page")
@@ -211,14 +213,14 @@ for (const locale of ["en", "ar"] as const) {
     await expect(secondItem).toBeFocused()
 
     // Enter selects the second mode: explicit entry in the URL, the
-    // menu closes, exactly one current page marker (now the second
-    // mode), and the trigger names the entered mode.
+    // menu closes, exactly one current marker inside the modes
+    // landmark (now the second mode), and the trigger names it.
     await page.keyboard.press("Enter")
     await expect(page).toHaveURL(/\/workspace\?mode=[^&]+$/, {
       timeout: 30_000,
     })
     await expect(menu).toHaveCount(0, { timeout: 30_000 })
-    await expect(page.locator('[aria-current="page"]')).toHaveCount(1, {
+    await expect(modesNav.locator('[aria-current="page"]')).toHaveCount(1, {
       timeout: 30_000,
     })
     await expect(
