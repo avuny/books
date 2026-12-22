@@ -164,7 +164,13 @@ describe("composition never grants entitlement or permission (#623 slice 3)", ()
       }) as unknown as EntitlementPort
     const appWith = (on: string[]) => {
       const app = new Hono()
-      app.use("/item/*", createModuleGate(["inventory"] as never, portFor(on)))
+      // Authenticated member: since #2004 the gate skips requests with
+      // no verifiable token (the route's own auth answers 401), so the
+      // gate answer under test is the authenticated one.
+      app.use(
+        "/item/*",
+        createModuleGate(["inventory"] as never, portFor(on), undefined, () => true)
+      )
       app.get("/item/organizations/:id/items", (c) => c.json({ ok: true }))
       return app
     }

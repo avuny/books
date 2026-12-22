@@ -9,6 +9,7 @@ import {
   MODULE_ROUTE_GROUPS,
   SHARED_ROUTE_GROUPS,
   createModuleGate,
+  hasVerifiableAccessToken,
   isJournalReadExempt,
   isModuleEnabled,
 } from "./module-gate.js"
@@ -25,7 +26,10 @@ const portFor = (on: string[]): EntitlementPort =>
 
 const appWith = (modules: string[], on: string[]) => {
   const app = new Hono()
-  app.use("/x/*", createModuleGate(modules as never, portFor(on)))
+  app.use(
+    "/x/*",
+    createModuleGate(modules as never, portFor(on), undefined, () => true)
+  )
   app.get("/x/organizations/:id/things", (c) => c.json({ ok: true }))
   app.get("/x/other", (c) => c.json({ ok: true }))
   return app
@@ -119,7 +123,7 @@ describe("journal read exemption (#1151)", () => {
     const app = new Hono()
     app.use(
       "/accounting/*",
-      createModuleGate(["accounting"], portFor([]), isJournalReadExempt)
+      createModuleGate(["accounting"], portFor([]), isJournalReadExempt, () => true)
     )
     app.get("/accounting/organizations/:id/journal-entries", (c) =>
       c.json({ ok: true })
@@ -219,7 +223,7 @@ describe("journal read exemption (#1151)", () => {
     const app = new Hono().basePath("/api")
     app.use(
       "/accounting/*",
-      createModuleGate(["accounting"], portFor([]), isJournalReadExempt)
+      createModuleGate(["accounting"], portFor([]), isJournalReadExempt, () => true)
     )
     app.get("/accounting/organizations/:id/journal-entries", (c) =>
       c.json({ ok: true })
@@ -235,7 +239,10 @@ describe("journal read exemption (#1151)", () => {
 
   it("without the exemption the journal reads stay gated (exemption is opt-in)", async () => {
     const app = new Hono()
-    app.use("/accounting/*", createModuleGate(["accounting"], portFor([])))
+    app.use(
+      "/accounting/*",
+      createModuleGate(["accounting"], portFor([]), undefined, () => true)
+    )
     app.get("/accounting/organizations/:id/journal-entries", (c) =>
       c.json({ ok: true })
     )
@@ -303,5 +310,62 @@ describe("shared route groups (issue #689)", () => {
       },
     } as unknown as EntitlementPort
     expect(await isModuleEnabled(ORG, "inventory", broken)).toBe(true)
+  })
+})
+
+describe("anonymous requests (#2004)", () => {
+  const countingPort = () => {
+    let calls = 0
+    const port = {
+      isModuleEffective: async () => {
+        calls += 1
+        return { effective: false, reason: "locked" }
+      },
+    } as unknown as EntitlementPort
+    return { port, calls: () => calls }
+  }
+
+  it("does not pay an entitlement read without a verifiable token", async () => {
+    const { port, calls } = countingPort()
+    const app = new Hono()
+    app.use("/x/*", createModuleGate(["sales"] as never, port))
+    app.get("/x/organizations/:id/things", (c) =>
+      c.json({ code: "UNAUTHENTICATED" }, 401)
+    )
+    // No Authorization header, and a malformed one: the route's own auth answers
+    // 401 and the gate never touches the entitlement port.
+    const headerSets: Record<string, string>[] = [{}, { authorization: "Bearer not-a-token" }]
+    for (const headers of headerSets) {
+      const res = await app.request(`/x/organizations/${ORG}/things`, {
+        headers,
+      })
+      expect(res.status).toBe(401)
+    }
+    expect(calls()).toBe(0)
+  })
+
+  it("still gates a request whose token verifies", async () => {
+    const { port, calls } = countingPort()
+    const app = new Hono()
+    app.use(
+      "/x/*",
+      createModuleGate(["sales"] as never, port, undefined, () => true)
+    )
+    app.get("/x/organizations/:id/things", (c) => c.json({ ok: true }))
+    const res = await app.request(`/x/organizations/${ORG}/things`)
+    expect(res.status).toBe(403)
+    expect(calls()).toBe(1)
+  })
+
+  it("hasVerifiableAccessToken mirrors requireAuth's free checks", () => {
+    const withHeader = (authorization?: string) => ({
+      req: { header: () => authorization },
+    })
+    expect(hasVerifiableAccessToken(withHeader(undefined))).toBe(false)
+    expect(hasVerifiableAccessToken(withHeader("Basic abc"))).toBe(false)
+    expect(hasVerifiableAccessToken(withHeader("Bearer "))).toBe(false)
+    expect(hasVerifiableAccessToken(withHeader("Bearer not-a-token"))).toBe(
+      false
+    )
   })
 })
