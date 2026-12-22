@@ -14,13 +14,6 @@ const usageSayingReferenced = createOperationalBranchUsageRegistry([
   { isReferenced: async () => true },
 ])
 
-const blockersWithWarehouseCheck = createOperationalBranchBlockerRegistry([
-  {
-    kind: "default_branch",
-    check: async (branch) => (branch.isDefault ? { kind: "default_branch", message: "default", count: null } : null),
-  },
-])
-
 describe("authorization", () => {
   const calls: [string, (t: ReturnType<typeof setup>) => Promise<unknown>][] = [
     ["create", (t) => t.service.create(ACTOR, ORG, createInput)],
