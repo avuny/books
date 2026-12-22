@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest"
+import { eq } from "drizzle-orm"
 import {
   organizationEntitlementOverrides,
   organizationFeatures,
@@ -56,18 +57,25 @@ describe("multi-warehouse gate (real database)", { timeout: 120_000 }, () => {
       name: "Warehouse A",
       type: "physical",
     })
+    // Since #1919 a fresh org starts on Pro, which includes the feature, so "not in plan" is stated
+    // rather than inherited: this test is about the gate, not about what the starting plan grants.
+    await db.insert(organizationEntitlementOverrides).values({
+      orgId,
+      key: KEY,
+      kind: "feature",
+      value: false,
+      reason: "gate test: not in plan",
+    })
+    await recomputeEntitlements(db, orgId, { cause: "test" })
     const notInPlan = await create("physical")
     expect(notInPlan.nexted).toBe(false)
     expect(notInPlan.out?.status).toBe(403)
     expect(notInPlan.out?.body.code).toBe("FEATURE_NOT_IN_PLAN")
 
-    await db.insert(organizationEntitlementOverrides).values({
-      orgId,
-      key: KEY,
-      kind: "feature",
-      value: true,
-      reason: "gate test",
-    })
+    await db
+      .update(organizationEntitlementOverrides)
+      .set({ value: true, reason: "gate test: in plan, feature off" })
+      .where(eq(organizationEntitlementOverrides.orgId, orgId))
     await recomputeEntitlements(db, orgId, { cause: "test" })
     const off = await create("physical")
     expect(off.out?.body.code).toBe("FEATURE_OFF")

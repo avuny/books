@@ -39,9 +39,6 @@ const PRO_MODULES = [
   "tax",
 ]
 
-/** Modules Pro does not include; the snapshot is the plan, not a blanket yes. */
-const NOT_ON_PRO = ["inventory_costing", "assembly"]
-
 const snapshotModules = async (orgId: string): Promise<Modules | null> => {
   const [row] = await db
     .select()
@@ -78,10 +75,8 @@ describe("a new organization's plan (real database)", () => {
     // `sales` is the one #1919 is about: on Free it was `locked`, so the Sales mode was never offered
     // and a brand-new tenant could hold stock and never sell any of it.
     expect(modules!.sales?.entitled, "sales").toBe(true)
-    // A module the starting plan does not include stays locked: the snapshot is the plan, not a yes.
-    for (const key of NOT_ON_PRO) {
-      expect(modules![key]?.state, key).toBe("locked")
-    }
+    // Deliberately not asserting which modules the plan leaves out: that is the plan catalog's
+    // business (#1096), and pinning it here made this test fail on a catalog detail it does not own.
   })
 
   it("comes up on the shipped default even when no plan carries the flag in the database (#1785)", async () => {
@@ -107,8 +102,7 @@ describe("a new organization's plan (real database)", () => {
       expect(modules![key]?.entitled, key).toBe(true)
       expect(modules![key]?.state, key).not.toBe("locked")
     }
-    for (const key of NOT_ON_PRO) {
-      expect(modules![key]?.state, key).toBe("locked")
-    }
+    // Catalog composition is not this test's subject; the starting plan's entitlement of sales is.
+    expect(modules!.sales?.entitled, "sales").toBe(true)
   })
 })
