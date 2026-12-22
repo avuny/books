@@ -681,7 +681,9 @@ const NEW_TABLE_0000 = `CREATE TABLE "widgets" (
 `
 const NEW_TABLE_0001 = `CREATE TABLE "gadgets" (
 \t"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
-\t"name" text NOT NULL
+\t"name" text NOT NULL,
+\t"widget_id" uuid,
+\tCONSTRAINT "gadgets_widget_id_widgets_id_fk" FOREIGN KEY ("widget_id") REFERENCES "public"."widgets"("id") ON DELETE no action ON UPDATE no action
 );
 --> statement-breakpoint
 ALTER TABLE "gadgets" ADD COLUMN "code" text;
@@ -714,6 +716,7 @@ const NEW_TABLE_SNAPSHOT = {
         id: { name: "id", type: "uuid", primaryKey: true, notNull: true, default: "gen_random_uuid()" },
         name: { name: "name", type: "text", primaryKey: false, notNull: true },
         code: { name: "code", type: "text", primaryKey: false, notNull: false },
+        widget_id: { name: "widget_id", type: "uuid", primaryKey: false, notNull: false },
       },
       indexes: {
         ix_gadgets_name: {
@@ -725,7 +728,17 @@ const NEW_TABLE_SNAPSHOT = {
           with: {},
         },
       },
-      foreignKeys: {},
+      foreignKeys: {
+        gadgets_widget_id_widgets_id_fk: {
+          name: "gadgets_widget_id_widgets_id_fk",
+          tableFrom: "gadgets",
+          tableTo: "widgets",
+          columnsFrom: ["widget_id"],
+          columnsTo: ["id"],
+          onDelete: "no action",
+          onUpdate: "no action",
+        },
+      },
       compositePrimaryKeys: {},
       uniqueConstraints: {},
       checkConstraints: {},
