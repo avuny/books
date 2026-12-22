@@ -46,6 +46,8 @@ import { useLeaveGuard } from "@/features/workspace-module/components/use-leave-
 import { useModePreferenceMember } from "@/features/workspace-module/workspace-api"
 import { afterChargeFailure } from "./charge-outcome"
 import { posSaleErrorMessage, posSaleMissingPermission } from "./pos-sale-error"
+import { chargeGate } from "./pos-sale-permissions"
+import { usePosSaleAbilities } from "./use-pos-sale-abilities"
 import { nextStep, type SaleProgress, type SaleStep } from "./pos-sale-steps"
 import { ReceiptDialog } from "./receipt-dialog"
 
@@ -354,7 +356,17 @@ export function NewSale({ orgId, onOpenHistory }: Props) {
   }
 
   const pending = mutation.isPending || advance.isPending
-  const canCharge = cart.length > 0 && cart.every((l) => l.price !== "") && totals.valid && Boolean(effectiveLocation) && !pending
+  const saleAbilities = usePosSaleAbilities(orgId)
+  const gate = chargeGate({
+    canCreateSale: saleAbilities.canCreateSale,
+    permissionsLoading: saleAbilities.loading,
+    lineCount: cart.length,
+    everyLinePriced: cart.every((l) => l.price !== ""),
+    totalsValid: totals.valid,
+    hasLocation: Boolean(effectiveLocation),
+    pending,
+  })
+  const canCharge = gate.canCharge
 
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 p-4">
@@ -452,6 +464,15 @@ export function NewSale({ orgId, onOpenHistory }: Props) {
             terminal={terminal}
             retry={retry}
           />
+
+          {/* #2007: the register says the missing permission up front and keeps the screen usable. The
+              action is locked, not hidden, so a cashier sees the sale they could make and the one thing
+              standing in the way, instead of building a cart and meeting a 403 at the last step. */}
+          {gate.blockedBy === "permission" ? (
+            <p className="text-sm text-destructive" role="status" data-testid="pos-no-charge-permission">
+              {t("ui.noChargePermission")}
+            </p>
+          ) : null}
 
           <Button size="lg" onClick={submit} disabled={!canCharge} loading={pending}>
             {pending
