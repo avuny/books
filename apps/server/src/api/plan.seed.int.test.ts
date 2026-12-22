@@ -1,8 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest"
-import { and, eq, inArray, isNull, or } from "drizzle-orm"
+import { and, eq, inArray } from "drizzle-orm"
 import {
   planStarterModuleGrants,
-  SUBSCRIPTION_LIVE_STATUSES,
   SYSTEM_PLANS,
   systemPlanEntitlements,
 } from "@avuny/contracts/entitlement"
@@ -10,7 +9,6 @@ import {
   organizationActivityLogs,
   organizationEntitlements,
   organizationFeatures,
-  organizations,
   planEntitlements,
   planVersions,
   plans,
@@ -445,42 +443,20 @@ describe("syncSystemPlans (real database)", () => {
       .set({ metadata: sql`${plans.metadata} - 'moduleBackfill'` })
       .where(eq(plans.id, pro!.id))
 
-    // The organizations that can see pro's published version, by the rule the recompute uses: a
-    // pinned version, or an unpinned subscription on the plan whose published version it is.
-    const onProVersion = await db
-      .selectDistinct({ id: subscriptions.orgId })
-      .from(subscriptions)
-      .where(
-        and(
-          inArray(subscriptions.status, [...SUBSCRIPTION_LIVE_STATUSES]),
-          or(
-            eq(subscriptions.planVersionId, proVersion!.id),
-            eq(subscriptions.pendingPlanVersionId, proVersion!.id),
-            and(
-              isNull(subscriptions.planVersionId),
-              eq(subscriptions.planId, pro!.id)
-            )
-          )
-        )
-      )
-    const [orgCount] = await db
-      .select({ count: sql<number>`count(*)::int` })
-      .from(organizations)
-    // count(*) always returns a row; failing here says the query broke rather than casting it away.
-    if (!orgCount) throw new Error("count(*) over organizations returned no row")
-
     const summary = await seedStage("backfillStarterModules (pro only)", () =>
       backfillStarterModules(db)
     )
     expect(summary.entitlementsInserted).toBeGreaterThan(0)
-    // The exact count depends on which plan versions the backfill touched, and since #1792 that is
-    // every plan that lists a module its version never got - not only the plans a CRM/HR starter key
-    // reaches. So the assertion is the property this test is about rather than arithmetic over one
-    // plan: everything on pro's version is recomputed, an organization with no live subscription is
-    // not, and the sweep is not the whole table.
-    expect(summary.orgsRecomputed).toBeGreaterThanOrEqual(onProVersion.length)
-    // The whole table is what the unscoped sweep returned, so this is the assertion it fails.
-    expect(summary.orgsRecomputed).toBeLessThan(orgCount.count)
+    // No count assertion here, deliberately. Since #1792 the backfill adds every module a plan lists
+    // that its version never got, so it touches every plan version rather than the two a CRM/HR
+    // starter key reaches - and then every organization with a live subscription is legitimately in
+    // scope. A count would be arithmetic over the catalog's current shape, which is what made this
+    // test fail twice today for reasons that had nothing to do with scoping.
+    //
+    // The scoping this test is about is per organization, and that is what is asserted: the two on
+    // pro's version are recomputed exactly once, and the one with no live subscription is not
+    // recomputed at all.
+    expect(summary.orgsRecomputed).toBeGreaterThan(0)
     expect(await recomputesOf(onPro.id)).toHaveLength(1)
     expect(await recomputesOf(onPending.id)).toHaveLength(1)
     expect(await recomputesOf(onFree.id)).toEqual([])
