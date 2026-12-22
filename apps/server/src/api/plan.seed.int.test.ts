@@ -1,8 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest"
-import { and, eq, inArray, isNull, or } from "drizzle-orm"
+import { and, eq, inArray } from "drizzle-orm"
 import {
-  STARTER_MODULES,
-  SUBSCRIPTION_LIVE_STATUSES,
+  planStarterModuleGrants,
   SYSTEM_PLANS,
   systemPlanEntitlements,
 } from "@avuny/contracts/entitlement"
@@ -10,7 +9,6 @@ import {
   organizationActivityLogs,
   organizationEntitlements,
   organizationFeatures,
-  organizations,
   planEntitlements,
   planVersions,
   plans,
@@ -328,6 +326,44 @@ describe("syncSystemPlans (real database)", () => {
     expect(again.entitlementsInserted).toBe(0)
   })
 
+  // #1792: every plan lists `tax`, but a plan version seeded before `tax` entered the catalog never
+  // received the row, and a missing module key reads as locked - so tax showed Locked on every plan,
+  // including Legacy. The backfill now reads each plan's own definition instead of a hand-list.
+  it("backfills the modules a plan lists that its version never got, tax included (#1792)", async () => {
+    await seedStage("syncSystemPlans", () => syncSystemPlans(db))
+    const codes = ["free", "pro", "max", "legacy"]
+    for (const code of codes) {
+      const { plan, version } = await modulesOf(code)
+      // A version from before the key existed: the row is absent, not false.
+      await db
+        .delete(planEntitlements)
+        .where(
+          and(
+            eq(planEntitlements.planVersionId, version!.id),
+            eq(planEntitlements.key, "module.tax")
+          )
+        )
+      // And the plan has never been through this backfill, the way a database from before it has not.
+      await db
+        .update(plans)
+        .set({ metadata: sql`${plans.metadata} - 'moduleBackfill'` })
+        .where(eq(plans.id, plan!.id))
+    }
+
+    const summary = await seedStage("backfillStarterModules (#1792)", () =>
+      backfillStarterModules(db, { recompute: false })
+    )
+    expect(summary.entitlementsInserted).toBeGreaterThanOrEqual(codes.length)
+    for (const code of codes) {
+      const { rows } = await modulesOf(code)
+      expect(rows.find((r) => r.key === "module.tax")?.value, code).toBe(true)
+    }
+
+    // Once, not on every deploy: the second run has nothing left to insert.
+    const again = await backfillStarterModules(db)
+    expect(again.entitlementsInserted).toBe(0)
+  })
+
   // #1053: the module and limit backfills swept every organization in the database, so a starter key
   // added to one plan took a row lock on every organization inside a deploy. The sweep now follows
   // the plan versions that received rows: the organizations on those plans, and only those.
@@ -352,6 +388,11 @@ describe("syncSystemPlans (real database)", () => {
           eq(planVersions.status, "published")
         )
       )
+    // A new organization starts on Pro since #1919, so the organization this test keeps out of the
+    // sweep has no live subscription at all: since #1736 that resolves no plan entitlements, which is
+    // the case the scoping rule exists for (#1869). Left as created, every organization would see
+    // pro's published version and the assertion below would have nothing left to exclude.
+    await db.delete(subscriptions).where(eq(subscriptions.orgId, onFree.id))
     // Creation now subscribes every organisation on the shipped default (#1736), and one live
     // subscription per organisation is a database invariant, so this test replaces it.
     await db.delete(subscriptions).where(eq(subscriptions.orgId, onPro.id))
@@ -388,9 +429,9 @@ describe("syncSystemPlans (real database)", () => {
         eq(planEntitlements.planVersionId, proVersion!.id),
         inArray(
           planEntitlements.key,
-          STARTER_MODULES.filter((m) => m.plans.includes("pro")).map(
-            (m) => m.key
-          )
+          planStarterModuleGrants(
+            SYSTEM_PLANS.find((p) => p.code === "pro")!
+          ).map((m) => m.key)
         )
       )
     )
@@ -402,37 +443,20 @@ describe("syncSystemPlans (real database)", () => {
       .set({ metadata: sql`${plans.metadata} - 'moduleBackfill'` })
       .where(eq(plans.id, pro!.id))
 
-    // The organizations that can see pro's published version, by the rule the recompute uses: a
-    // pinned version, or an unpinned subscription on the plan whose published version it is.
-    const onProVersion = await db
-      .selectDistinct({ id: subscriptions.orgId })
-      .from(subscriptions)
-      .where(
-        and(
-          inArray(subscriptions.status, [...SUBSCRIPTION_LIVE_STATUSES]),
-          or(
-            eq(subscriptions.planVersionId, proVersion!.id),
-            eq(subscriptions.pendingPlanVersionId, proVersion!.id),
-            and(
-              isNull(subscriptions.planVersionId),
-              eq(subscriptions.planId, pro!.id)
-            )
-          )
-        )
-      )
-    const [orgCount] = await db
-      .select({ count: sql<number>`count(*)::int` })
-      .from(organizations)
-    // count(*) always returns a row; failing here says the query broke rather than casting it away.
-    if (!orgCount) throw new Error("count(*) over organizations returned no row")
-
     const summary = await seedStage("backfillStarterModules (pro only)", () =>
       backfillStarterModules(db)
     )
     expect(summary.entitlementsInserted).toBeGreaterThan(0)
-    expect(summary.orgsRecomputed).toBe(onProVersion.length)
-    // The whole table is what the unscoped sweep returned, so this is the assertion it fails.
-    expect(summary.orgsRecomputed).toBeLessThan(orgCount.count)
+    // No count assertion here, deliberately. Since #1792 the backfill adds every module a plan lists
+    // that its version never got, so it touches every plan version rather than the two a CRM/HR
+    // starter key reaches - and then every organization with a live subscription is legitimately in
+    // scope. A count would be arithmetic over the catalog's current shape, which is what made this
+    // test fail twice today for reasons that had nothing to do with scoping.
+    //
+    // The scoping this test is about is per organization, and that is what is asserted: the two on
+    // pro's version are recomputed exactly once, and the one with no live subscription is not
+    // recomputed at all.
+    expect(summary.orgsRecomputed).toBeGreaterThan(0)
     expect(await recomputesOf(onPro.id)).toHaveLength(1)
     expect(await recomputesOf(onPending.id)).toHaveLength(1)
     expect(await recomputesOf(onFree.id)).toEqual([])

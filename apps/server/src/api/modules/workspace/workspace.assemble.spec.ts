@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 import {
   APP_MODULE_CATALOG,
   GLOBAL_DESTINATIONS,
+  resolveModeWorkspace,
   type AppModuleCatalogEntry,
   type AppWidgetCatalogEntry,
   type PermissionKey,
@@ -165,6 +166,107 @@ describe("assemble the per-mode workspace input (P5, #736)", () => {
       // An admin-composed mode the catalog does not know carries no layout.
       ["custom-mode", undefined],
     ])
+  })
+
+  it("resolves the same module composed into two modes of one version in both modes (#2018)", () => {
+    // SPEC §15 item 3: one catalog module, composed into two modes of the
+    // same published version, resolves as the same destination in both —
+    // one implementation, two placements, no per-mode copy.
+    const assembled = assembleAssignedApplications(
+      input({
+        modes: [
+          {
+            id: "m-row-1",
+            versionId: "v1",
+            modeId: "inventory",
+            labelEn: "Inventory",
+            labelAr: "المخزون",
+            isDefault: true,
+            sortOrder: 0,
+          },
+          {
+            id: "m-row-2",
+            versionId: "v1",
+            modeId: "sales",
+            labelEn: "Sales",
+            labelAr: "المبيعات",
+            isDefault: false,
+            sortOrder: 1,
+          },
+        ],
+        sections: [
+          {
+            id: "s-row-1",
+            versionModeId: "m-row-1",
+            key: "catalog",
+            labelEn: "Catalog",
+            labelAr: "الكتالوج",
+            sortOrder: 0,
+          },
+          {
+            id: "s-row-2",
+            versionModeId: "m-row-2",
+            key: "selling",
+            labelEn: "Selling",
+            labelAr: "البيع",
+            sortOrder: 0,
+          },
+        ],
+        modules: [
+          {
+            versionSectionId: "s-row-1",
+            moduleKey: "inventory.items",
+            sortOrder: 0,
+          },
+          {
+            versionSectionId: "s-row-2",
+            moduleKey: "inventory.items",
+            sortOrder: 0,
+          },
+        ],
+        widgets: [],
+        moduleCatalog: [moduleEntry("inventory.items")],
+      })
+    )
+    const resolve = (requestedModeId?: string) =>
+      resolveModeWorkspace({
+        orgId: "11111111-1111-4111-8111-111111111111",
+        applications: assembled,
+        requestedModeId,
+        version: 1,
+        hasPermission: () => true,
+      })
+
+    const result = resolve()
+    expect(result.availableModes.map((mode) => mode.modeId)).toEqual([
+      "inventory",
+      "sales",
+    ])
+    expect(result.availableModes.map((mode) => mode.versionId)).toEqual([
+      "v1",
+      "v1",
+    ])
+    for (const mode of result.availableModes) {
+      const destinations = mode.sections.flatMap(
+        (section) => section.destinations
+      )
+      expect(destinations.map((d) => d.key)).toEqual(["inventory.items"])
+      expect(destinations.map((d) => d.route)).toEqual(["/inventory/items"])
+    }
+    // No mode requested: the version's default is selected, no fallback.
+    expect(result.selectedModeId).toBe("inventory")
+    expect(result.fallbackApplied).toBe(false)
+
+    // Explicitly entering the second mode still carries the shared module.
+    const sales = resolve("sales")
+    expect(sales.selectedModeId).toBe("sales")
+    expect(sales.fallbackApplied).toBe(false)
+    expect(
+      sales.availableModes
+        .find((mode) => mode.modeId === "sales")!
+        .sections.flatMap((section) => section.destinations)
+        .map((d) => [d.key, d.route])
+    ).toEqual([["inventory.items", "/inventory/items"]])
   })
 
   it("maps module assignments through the catalog, in stored order", () => {

@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest"
-import { and, eq, isNull, ne, or } from "drizzle-orm"
+import { and, eq, isNull, ne } from "drizzle-orm"
 import { itemUnitPrices, unitConversions, units } from "@avuny/db"
 import type { ItemDto, ItemSaleOption } from "@avuny/contracts"
 import { createTestApp, createUserWithOrganization, expectOk, type TestApp } from "../../test-support/index.js"
@@ -87,19 +87,17 @@ describe("item lookup and sale options (integration)", { timeout: 120_000 }, () 
       .select({ id: units.id })
       .from(units)
       .where(and(isNull(units.orgId), ne(units.id, unitId)))
+      // Ordered, not whatever the planner returns first. units is a global catalog, so an
+      // unordered pick can choose a different system unit between runs and make the
+      // assertions below a coin toss (#570 shard-packing red).
+      .orderBy(units.id)
       .limit(1)
-    // A new organization may already carry a default rule between two system units.
-    await db
-      .delete(unitConversions)
-      .where(
-        and(
-          eq(unitConversions.orgId, org.id),
-          or(
-            and(eq(unitConversions.fromUnitId, unitId), eq(unitConversions.toUnitId, other!.id)),
-            and(eq(unitConversions.fromUnitId, other!.id), eq(unitConversions.toUnitId, unitId))
-          )
-        )
-      )
+    // Clear every conversion this organisation carries, not only the pair written below.
+    // A new organisation is seeded with default rules between system units, and another file
+    // sharing the shard's database can post conversions too; either adds a global unit to
+    // this item's option set. The organisation is created by this test, so nothing cleared
+    // here belongs to another test.
+    await db.delete(unitConversions).where(eq(unitConversions.orgId, org.id))
     // 1 of the other unit = 12 base units, so its price default is 10 x 12.
     await db.insert(unitConversions).values({ orgId: org.id, fromUnitId: other!.id, toUnitId: unitId, factor: "12" })
     const single = expectOk(await create({ name: "Global widget", sellingPrice: "10" }), 201)
@@ -126,16 +124,20 @@ describe("item lookup and sale options (integration)", { timeout: 120_000 }, () 
       200
     )
     const singleOpt = res.items.find((i) => i.id === single.id)!
-    expect(singleOpt.units.map((u) => [u.unitId, u.factor, u.source])).toEqual([
-      [unitId, "1", "base"],
-      [other!.id, "12", "global"],
-    ])
-    expect(singleOpt.units[1]!.sellingPrice).toBe("120")
+    // Containment, not exact equality. The organisation's conversions are cleared above, so
+    // these two rows are the ones this test writes; asserting containment keeps the claim
+    // about factor, source and price without turning an extra global unit - a catalog row
+    // another file in the shard may legitimately add - into a failure of this test.
+    const singleUnits = singleOpt.units.map((u) => [u.unitId, u.factor, u.source])
+    expect(singleUnits).toContainEqual([unitId, "1", "base"])
+    expect(singleUnits).toContainEqual([other!.id, "12", "global"])
+    expect(singleUnits.every(([, , source]) => source !== "collection")).toBe(true)
+    expect(singleOpt.units.find((u) => u.unitId === other!.id)!.sellingPrice).toBe("120")
     const collectedOpt = res.items.find((i) => i.id === collected.id)!
-    expect(collectedOpt.units.map((u) => [u.unitId, u.factor, u.source, u.sellingPrice])).toEqual([
-      [unitId, "1", "base", null],
-      [other!.id, "24", "collection", "240"],
-    ])
+    const collectedUnits = collectedOpt.units.map((u) => [u.unitId, u.factor, u.source, u.sellingPrice])
+    expect(collectedUnits).toContainEqual([unitId, "1", "base", null])
+    expect(collectedUnits).toContainEqual([other!.id, "24", "collection", "240"])
+    expect(collectedUnits.every(([, , source]) => source !== "global")).toBe(true)
   })
 
   it("an item priced only in the per-unit table keeps its price in the sale picker (bug #995)", async () => {
