@@ -51,5 +51,37 @@
     "optionAria": "Show {branch}",
     "unassigned": "No branch",
     "viaWarehouse": "via {warehouse}"
+  },
+  "form": {
+    "createTitle": "New branch",
+    "editTitle": "Edit branch",
+    "description": "A branch is an operating location work is scoped to. Its type is descriptive only.",
+    "fields": {
+      "name": "Name",
+      "code": "Code",
+      "codeHint": "Short identifier used on documents, for example MAIN.",
+      "type": "Type",
+      "address": "Address"
+    },
+    "types": {
+      "store": "Store",
+      "distributionCenter": "Distribution centre",
+      "office": "Office",
+      "showroom": "Showroom",
+      "workshop": "Workshop",
+      "other": "Other"
+    },
+    "optional": "optional",
+    "errors": {
+      "nameRequired": "Enter a branch name.",
+      "codeRequired": "Enter a branch code.",
+      "typeInvalid": "Choose a branch type."
+    },
+    "actions": {
+      "create": "Create branch",
+      "save": "Save changes",
+      "saving": "Saving…",
+      "cancel": "Cancel"
+    }
   }
 }
