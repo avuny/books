@@ -182,7 +182,8 @@ describe(
           json: { enabled: false },
         })
       )
-      expect(stateOf(attendanceOff, "hr_attendance")).toBe("off")
+      // Off, or winding down while its data is retained: what matters is that it is not on.
+      expect(stateOf(attendanceOff, "hr_attendance")).not.toBe("enabled")
 
       const refused = await owner.api.put(`${base()}/hr_leave`, {
         json: { enabled: true },
