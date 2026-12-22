@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* global console, process */
 /**
  * #1265 guards. Two checks, both about the same mistake: a mobile call that does not name the
  * server module it is mounted under.
