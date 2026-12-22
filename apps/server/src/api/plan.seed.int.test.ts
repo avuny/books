@@ -390,13 +390,11 @@ describe("syncSystemPlans (real database)", () => {
           eq(planVersions.status, "published")
         )
       )
-    // A new organization starts on Pro since #1919, so the one this test calls "on Free" is put
-    // there explicitly. Left as created, every organization would see pro's published version and
-    // the scoping assertion below would have nothing left to exclude.
+    // A new organization starts on Pro since #1919, so the organization this test keeps out of the
+    // sweep has no live subscription at all: since #1736 that resolves no plan entitlements, which is
+    // the case the scoping rule exists for (#1869). Left as created, every organization would see
+    // pro's published version and the assertion below would have nothing left to exclude.
     await db.delete(subscriptions).where(eq(subscriptions.orgId, onFree.id))
-    await db
-      .insert(subscriptions)
-      .values({ orgId: onFree.id, planId: free!.id, status: "active" })
     // Creation now subscribes every organisation on the shipped default (#1736), and one live
     // subscription per organisation is a database invariant, so this test replaces it.
     await db.delete(subscriptions).where(eq(subscriptions.orgId, onPro.id))
