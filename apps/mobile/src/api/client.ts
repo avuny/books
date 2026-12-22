@@ -33,6 +33,51 @@ export function getAuthToken(): string | null {
   return authToken;
 }
 
+/**
+ * The server's root mounts, copied from `app.route(...)` in `apps/server/src/api/routes.ts`
+ * (#1265).
+ *
+ * Every online call is mounted under one of these. A path that starts with anything else is a
+ * 404 the screen renders as an empty list: 42 call sites in the mobile data layer shipped that
+ * way because the client took a path and prefixed only `/api`, so `/organizations/{orgId}/items`
+ * went to a mount that does not exist while the server mounts items at `/item/organizations/...`.
+ *
+ * `module-root.test.ts` reads the route file and fails when this list drifts from it, and fails
+ * when a call in this app names a first segment that is not here - so the mistake is caught in a
+ * test instead of on a device.
+ */
+export const MODULE_ROOTS = [
+  '/accounting', '/activity', '/admin', '/assemblyCostType', '/assemblyOrder', '/attachment',
+  '/attendance', '/auth', '/batch', '/billOfMaterials', '/billing', '/businessApplications',
+  '/campaign', '/customerPayment', '/dashboard', '/dataExchange', '/employee', '/expenses',
+  '/geo', '/inventoryAdjustment', '/inventoryCosting', '/inventoryTransfer', '/item', '/itemCategory',
+  '/lead', '/leave', '/onboarding', '/opportunity', '/orgStructure', '/organization-invitations',
+  '/organization-users', '/organizationFeature', '/organizationModule', '/organizations', '/otp', '/party',
+  '/paymentAccount', '/paymentTerm', '/performance', '/posSale', '/purchaseOrder', '/purchaseReceipt',
+  '/purchaseReturn', '/purchaseShipment', '/recruitment', '/reports', '/roles', '/salesCreditNote',
+  '/salesDelivery', '/salesInvoice', '/salesOrder', '/salesReturn', '/self-service', '/sidebar',
+  '/stockMovement', '/supplierCreditNote', '/sync', '/tax', '/training', '/unit',
+  '/unitCollection', '/unitConversion', '/users', '/vendorBill', '/vendorPayment', '/warehouse',
+  '/warehouseLocation',
+] as const;
+
+export type ModuleRoot = (typeof MODULE_ROOTS)[number];
+
+const MODULE_ROOT_SET: ReadonlySet<string> = new Set(MODULE_ROOTS);
+
+/**
+ * A path under its server module root: `modulePath('/item', '/organizations/{orgId}/items')`.
+ *
+ * Use this instead of a bare path. It throws on a root the server does not mount, because a wrong
+ * root is a 404 the screen cannot explain and failing here is cheaper than failing on a device.
+ */
+export function modulePath(root: ModuleRoot, tail: string): string {
+  if (!MODULE_ROOT_SET.has(root as string)) {
+    throw new Error(`modulePath: ${root} is not a server module root (#1265)`);
+  }
+  return `${root}${tail.startsWith('/') ? tail : `/${tail}`}`;
+}
+
 export class ApiError extends Error {
   status: number;
   constructor(
