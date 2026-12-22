@@ -11,7 +11,6 @@ import type {
   OperationalBranchStatus,
   OperationalBranchType,
   OptionListResponse,
-  PermissionKey,
   RoleErrorCode,
   UpdateOperationalBranchInput,
   OperationalBranchErrorCode,
