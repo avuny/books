@@ -345,4 +345,109 @@ describe("POS visibility grants nothing (#624 criterion 2)", () => {
     const sales = resolvePos((k) => held.has(k)).availableModes[0]!
     expect(sales.sections[0]!.destinations.map((d) => d.key)).toEqual([ordersKey])
   })
+
+  /**
+   * The rest of criterion 2 (#624): the sales-order half above was the only half proven, and the
+   * criterion names payment and register/branch as well. Same chain, same fixture shape, two more
+   * destinations, so the claim is proven for every resource the criterion lists rather than by
+   * analogy from the one that was tested.
+   */
+  describe("payment and register/branch destinations", () => {
+    const tenderKey = "pos.tender"
+    const registerKey = "pos.register"
+
+    const fullCatalog: AppModuleCatalogEntry[] = [
+      ...posCatalog,
+      {
+        key: tenderKey,
+        label: { en: "Take payment", ar: "Take payment" },
+        description: { en: "", ar: "" },
+        icon: "credit-card",
+        route: "/pos-sales/payment",
+        modules: ["sales_order"],
+        permissionKeys: ["create:payment" as PermissionKey],
+        ready: { web: true, mobile: false },
+        status: "released",
+        layouts: ["pos"],
+      },
+      {
+        key: registerKey,
+        label: { en: "Register", ar: "Register" },
+        description: { en: "", ar: "" },
+        icon: "cash-register",
+        route: "/pos-sales/register",
+        modules: ["sales_order"],
+        permissionKeys: ["create:register" as PermissionKey],
+        ready: { web: true, mobile: false },
+        status: "released",
+        layouts: ["pos"],
+      },
+    ]
+
+    const fullInput = (): AssembleWorkspaceInput => {
+      const base = posInput()
+      return {
+        ...base,
+        moduleCatalog: fullCatalog,
+        modules: [
+          ...base.modules,
+          { versionSectionId: "s-pos", moduleKey: tenderKey, sortOrder: 1 },
+          { versionSectionId: "s-pos", moduleKey: registerKey, sortOrder: 2 },
+        ],
+      }
+    }
+
+    const resolveFull = (
+      hasPermission: (key: string) => boolean,
+      requestedModeId?: string
+    ) =>
+      resolveModeWorkspace({
+        orgId: ORG,
+        applications: assembleAssignedApplications(fullInput()),
+        requestedModeId,
+        version: 1,
+        hasPermission,
+      })
+
+    const offered = (hasPermission: (key: string) => boolean) => {
+      const pos = resolveFull(hasPermission).availableModes.find(
+        (m) => m.modeId === "pos"
+      )
+      return pos?.sections[0]?.destinations.map((d) => d.key) ?? []
+    }
+
+    it("mode access alone offers no sale, no payment and no register", () => {
+      const held = new Set(["access:mode#pos", "access:mode#sales"])
+      expect(offered((k) => held.has(k))).toEqual([])
+    })
+
+    it("a sale permission is not a payment permission: the tender needs its own key", () => {
+      const held = new Set(["access:mode#pos", "create:sales-order"])
+      expect(offered((k) => held.has(k))).toEqual([terminalKey])
+    })
+
+    it("a payment permission opens the tender and not the register", () => {
+      const held = new Set(["access:mode#pos", "create:payment"])
+      expect(offered((k) => held.has(k))).toEqual([tenderKey])
+    })
+
+    it("a register permission opens the register and not the tender", () => {
+      const held = new Set(["access:mode#pos", "create:register"])
+      expect(offered((k) => held.has(k))).toEqual([registerKey])
+    })
+
+    it("holding every key opens all three, so the refusals above are not a fixture that never offers anything", () => {
+      const held = new Set([
+        "access:mode#pos",
+        "create:sales-order",
+        "create:payment",
+        "create:register",
+      ])
+      expect(offered((k) => held.has(k))).toEqual([
+        terminalKey,
+        tenderKey,
+        registerKey,
+      ])
+    })
+  })
 })
