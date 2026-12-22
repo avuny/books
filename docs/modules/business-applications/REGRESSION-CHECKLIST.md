@@ -1,8 +1,9 @@
 # Regression Checklist — Business Applications P9 (#625)
 
 Criterion-by-criterion evidence map for #625, "[Business Applications] P9 —
-Regression, migration cleanup and release". This file is slice 1 of #625:
-regression-checklist prep only. It claims no criterion closed. A criterion
+Regression, migration cleanup and release". This file began as slice 1 of #625 (regression-checklist prep) and is
+updated slice by slice; slice 5 adds the §8 exact-commands table and the
+§1 evidence map. It claims no criterion closed ahead of merge. A criterion
 closes only when the slice that owns it has merged to `dev` and its evidence
 has been re-verified on the merged tree (a run, a capture, or a quoted
 response at the exact head — never a code read alone).
@@ -26,20 +27,52 @@ started here and is not claimed.
 | 1 (merged, PR #1941) | 9 first; 1 map started | This checklist; POS deferral record (§9) |
 | 2 (merged, PR #1968) | 2, 3 | Catalog/seed/entitlement scope: no config bypass of entitlement/resource/readiness; seed never overwrites drafts/published |
 | 3 (merged, PR #1977 + cure #1994) | 4, 5 | Organization assignments isolated/versioned/reversible; global system roles global, role migration safe |
-| 4 (this PR) | 6, 7 | No fixed App Mode list as competing truth; canonical routes, old data, pending offline writes preserved |
-| 5 | 1, 8 | V1 Definition of Done evidence sweep; full CI run listed with exact commands (§8); release/rollback notes |
+| 4 (merged, PR #2008) | 6, 7 | No fixed App Mode list as competing truth; canonical routes, old data, pending offline writes preserved |
+| 5 (this PR) | 8, then 1 | Exact CI commands (§8) first; 15-row SPEC §15 evidence map (§1) second; release/rollback notes |
 
 ## 1. Every V1 Definition of Done in Business Applications SPEC has evidence.
 
-Evidence on `dev` today: the V1 list is SPEC.md §15 (15 items). Partial
-evidence is recorded in PROGRESS.md (verification log and delivery issue map)
-and TEST-PLAN.md (P2/P3/P7 evidence notes). #622 (web shell) and #623
-(mobile) are closed; #624 (POS) is open at 3/7 and is not part of this lane.
-No single document yet maps each SPEC §15 item to its evidence.
+Slice 5 (this PR, criterion 1, after criterion 8 in §8): the item-by-item
+map below, one row per SPEC.md §15 item. Evidence standard (coordinator
+defaults, board #1997 comments 7944179024 / 7944449824): a run, capture, or
+quoted response at a named head — never a code read alone. Named tests below
+run in the CI jobs listed in §8; the base for this slice is `dev`
+`0464a5fecdbdd105b9a6a679e5e6db7f882da50a`, whose check-runs were read live
+on 2026-12-22 (Unit tests, Migrations match the schema, Platform API
+integration, API integration 2–4/4 success at read time; API integration 1/4
+still in progress; the `Web e2e tests (${{ matrix.shard }}/10)` template row
+skipped — a skipped template is not a pass). Criterion 1 ticks only after
+this slice merges and the merged-tree `dev` run is re-verified green, and
+only if every row is evidenced or explicitly deferred by ruling. Gaps are
+named in the Status column, not papered over; this slice does not expand to
+fix them.
 
-Still owed: the item-by-item map itself, with each item pointing at a merged
-PR, a named test that exists on `dev`, or an explicit deferral. Owned by
-slice 5, after slices 2–4 land their evidence. Not claimed by this slice.
+| # | SPEC §15 item | Evidence (merged PR + named test/run, capture, or deferral) | Status |
+| - | ------------- | ------------------------------------------------------------ | ------ |
+| 1 | General Business represented using real seeded application modules | `general-business.seed.int.test.ts` + `organization-backfill.general-business.int.test.ts` (composition published through the ordinary path, modules asserted key for key; TEST-PLAN §4) in Platform/API integration CI; catalog derivation `app-catalog.test.ts` in Unit tests | Evidenced |
+| 2 | Gym/Dental representable as app configuration; unimplemented modules unavailable | `workspace.routes.int.test.ts` "General Business + Gym: both configurations, unioned modes, no duplicated routes (#736)" and "a gym-only organization never receives Dental-only modes or modules" (test-only fixtures, BA-D8; unimplemented `gym.*` never surface) in API integration CI | Evidenced (fixture-only by BA-D8; no seeded Gym/Dental app claimed) |
+| 3 | One module can appear in multiple modes without duplicated implementation | Multi-app union with no duplicated routes (same #736 route test above); composition model assigns one catalog module key into several modes (`business-applications.test.ts` validator cases, Unit tests) | Partial: no single named test pins the same module composed into two modes of one version resolving in both; named gap, see below |
+| 4 | An org can have multiple apps, one primary | `organization-assignment.schema.int.test.ts` (one-primary index), `organization-assignment.service.int.test.ts` (primary move, isolation) in Platform API integration CI; §4 of this checklist (slice 3, PR #1977 head `8e3f2a00c6ce`, cure PR #1994) | Evidenced |
+| 5 | Published versions immutable; orgs pin versions | `platform-business-application.service.int.test.ts` (immutability, snapshot pin), `assigned-application.int.test.ts` pin verification (slice 2, PR #1968 head `235b3ed832c6`) | Evidenced |
+| 6 | Seed updates code-owned catalog but never app configuration | `seed-chain.int.test.ts` whole-chain byte-identical proof + `app-catalog.seed.int.test.ts` (slice 2, PR #1968); §3 above | Evidenced |
+| 7 | Retired catalog keys remain historical, cannot be newly published | `business-applications.test.ts` "a carried-forward module/widget retired in its snapshot row cannot publish" (Unit tests); `workspace.routes.int.test.ts` "never offers a retired mode, even to a member granted its key"; retired-previous-pin walk in `organization-rollout.service.int.test.ts` (slice 3, PR #1977) | Evidenced |
+| 8 | App inclusion grants neither entitlement nor permission | §2 negative matrix (slice 2, PR #1968): `workspace.routes.int.test.ts` entitled+permitted-but-not-included absent, tax-global entitlement; `workspace.non-grant.spec.ts`, `workspace.gate.spec.ts` (Unit tests) | Evidenced, with the labelled legacy-navigation inclusion fallback bound named in §2 |
+| 9 | Dynamic mode validation checks target org assignment | `role.service.spec.ts` org-catalog grant validation; `role.mode-access.backfill.int.test.ts` assigned/unassigned grant proof (slice 3, PR #1977); role-editor/save path fails closed on catalog-read failure (slice 4, PR #2008 head `f712a57ca65f`, merge `a6c22cb21299`) | Evidenced |
+| 10 | Global system roles remain global | `role.system-roles-global.int.test.ts` end-to-end invariant (slice 3, PR #1977); §5 above | Evidenced (no production mode-access run claimed) |
+| 11 | Every destination/widget endpoint independently enforces requirements | `workspace.routes.int.test.ts` widget cases (assigned widget lists only with data permission; hidden when entitlement off; mode-access-only member sees nothing unauthorized); dashboard isolation suites (`dashboard.isolation.int.test.ts`) in API integration CI | Partial: destination/widget listing and dashboard reads are pinned; "every endpoint" is not exhaustively enumerated by one test — named bound, see below |
+| 12 | Web/mobile readiness independent | Publish validator refuses ready-on-neither-platform, web-only/mobile-only publish (slice 2, PR #1968); `workspace.routes.int.test.ts` mobile-unready absent/present-on-web; resolver both-directions readiness test (#623 criterion 2, `resolver.test.ts`) | Evidenced |
+| 13 | Stale preferences safely fall back without data loss or permission broadening | Web `mode-preference.test.ts` + `mode-preference.e2e.ts` (canonical restore, stale fallback; e2e in Web e2e CI on ready heads), never-POS fallback (§2/§7); mobile `mode-preference.test.ts` (never persist POS, stale cleared) in Unit tests | Evidenced at unit/e2e level; device leg under item 14 boundary |
+| 14 | Canonical routes/history/offline state survive migration | §7 unit boundary proof (slice 4, PR #2008): canonical `/organization/$orgId/workspace?mode=` route tests, `offline-continuity.test.ts`, navigation-cache and `packages/sync` `mutations.test.ts` drain outcomes | Evidenced at unit boundary; device-level offline proof explicitly deferred/blocked on #439/#788 (§7), not claimed |
+| 15 | RBAC, entitlement, tenant isolation, dashboard, RTL, accessibility and rollback tests pass | RBAC/entitlement/isolation/dashboard: rows 8–11 above plus `organization-assignment.isolation.int.test.ts`. Rollback: `version-revert.int.test.ts` (revert produces draft, history unchanged; TEST-PLAN §3) and rollout rollback cases (§4). RTL: en/ar captures on the #622 merged heads and locale-labelled resolver test ("resolves labels to the request locale"). Accessibility: **no named automated a11y test** (keyboard/screen-reader) exists for the mode surfaces; aria attributes are present in components but unpinned by a run | **Gap named:** RTL evidence is capture-level, accessibility has no run evidence; criterion 1 cannot tick on this row until the coordinator rules capture-level RTL sufficient and a11y is evidenced or explicitly deferred |
+
+POS-dependent evidence is **deferred** under the criterion-9 record (§9):
+#624 is open under avuny-agent-009, POS is not shipped as a V1 surface, and
+the final POS-in-V1 call remains Khaled's. Nothing in this map claims POS.
+
+Named gaps (reported to the coordinator for deduped filing; not fixed in
+this docs slice): item 3's same-module-two-modes composed test, item 11's
+exhaustive endpoint enumeration bound, and item 15's accessibility run
+evidence (plus the RTL capture-vs-automated ruling).
 
 ## 2. No application configuration bypasses entitlement, resource permission or module readiness.
 
@@ -279,33 +312,79 @@ after this slice merges and the evidence is re-verified on the merged tree.
 
 ## 8. All applicable tests/checks pass in CI and are listed with exact commands.
 
-Exact commands (script names verified against the root and workspace
-`package.json` files on `dev` at branch time; nothing here is invented):
+Slice 5 (this PR, criterion 8 first). CI of record is
+`.github/workflows/tests.yml` full tier (Unit tests, Migrations match the
+schema, API integration 1–4/4, Platform API integration, Web e2e 1–10/10)
+plus `merge-gate.yml`; `captures.yml` applies only to UI-touching slices —
+this slice is docs/evidence only, so en/ar captures are N/A and stated as
+such, not claimed. Typecheck & build runs from `deploy.yml`'s verify job
+(`pnpm turbo run build`, then `pnpm turbo run typecheck`); there is no
+typecheck job in `tests.yml`. Every command below was verified against
+`tests.yml`, `merge-gate.yml`, `deploy.yml`, and the root/workspace
+`package.json` scripts on `dev` `0464a5fe` on 2026-12-22 — quoted from those
+files, not from memory. Pass standard: latest-per-name settled at the exact
+head, 0 failures; skipped templates and pre-record gate rows are named as
+such, never counted as passes. Criterion 8 ticks only after merge +
+merged-tree `dev` run re-verified green, never on PR-head green alone.
 
-```bash
-pnpm typecheck        # turbo typecheck, whole monorepo
-pnpm lint             # turbo lint
-pnpm build            # turbo build
-pnpm check:error-maps
-pnpm check:test-assertions
-pnpm --filter @avuny/contracts test
-pnpm --filter @avuny/books-server test        # unit, no database
-pnpm test:int         # test DB up, then @avuny/books-server test:int
-pnpm --filter @avuny/platform-server test
-pnpm --filter @avuny/platform-server test:int
-pnpm --filter @avuny/books-web test
-pnpm test:e2e         # test DB up, then @avuny/books-web e2e (Playwright)
-pnpm --filter @avuny/books-mobile test
-pnpm --filter @avuny/books-mobile typecheck
-```
+| CI job | Exact command CI runs | Local equivalent |
+| ------ | --------------------- | ---------------- |
+| Unit tests (guards, pre-install) | `node ./scripts/gate-required-checks.mjs --check` | same |
+| Unit tests (guards) | `node ./scripts/ci-tier.mjs --check` | same |
+| Unit tests (guards) | `node ./scripts/check-test-assertions.mjs` | same (`pnpm check:test-assertions`) |
+| Unit tests (guards) | `node ./scripts/check-mode-registry-consumers.mjs` | same (`pnpm check:mode-registry-consumers`) |
+| Unit tests (guards) | `node ./packages/db/scripts/check-i18n-columns.mjs` | same |
+| Unit tests (lint, report-only #1462) | `node ./scripts/lint-report.mjs --json-out "$RUNNER_TEMP/lint-report.json"` with `continue-on-error: true` — **never fails the job** | `node ./scripts/lint-report.mjs` |
+| Unit tests (lint budgets #1841) | `node ./scripts/lint-report.mjs --check-budgets --from "$RUNNER_TEMP/lint-report.json"` — fails only on a package over budget / unbudgeted / unrunnable | same, after a report run |
+| Unit tests | `pnpm check:error-maps` (`node ./scripts/check-error-maps.mjs`) | same |
+| Unit tests | `pnpm --filter @avuny/contracts test` | same |
+| Unit tests | `pnpm --filter @avuny/sync test` | same |
+| Unit tests | `pnpm --filter @avuny/books-server test` | same (unit, no database) |
+| Unit tests | `pnpm --filter @avuny/platform-web test` | same |
+| Unit tests | `pnpm --filter @avuny/books-web test` (after `pnpm --filter @avuny/books-server build`, `node ./scripts/check-build-outputs.mjs --package @avuny/books-server`, `pnpm --filter @avuny/books-web api:generate`; `VITE_API_URL=http://localhost:3000`) | same sequence |
+| Unit tests (mobile) | `pnpm --filter "@avuny/books-mobile^..." build` then `pnpm --filter @avuny/books-mobile test` (`EXPO_PUBLIC_API_URL=http://localhost:3000`) | same |
+| Unit tests | `pnpm --filter @avuny/utils --filter @avuny/hono --filter @avuny/logger --filter @avuny/entitlements --filter @workspace/ui --filter @avuny/landing --filter @avuny/platform-server test` | same |
+| Unit tests (generated files current) | route/barrel/intl generators, then fail if `git status` changed | `(cd apps/web && node ./scripts/generate-routes.mjs)`, `pnpm --filter @avuny/contracts barrel:generate`, `pnpm --filter @avuny/books-server intl:generate`, check `git status` |
+| Unit tests (CI-script tests) | `node --test .github/scripts/merge-gate.test.mjs .github/scripts/web-unit-ci.test.mjs .github/scripts/ci-watchdog.test.mjs .github/scripts/playwright-runner.test.mjs .github/scripts/capture-api-clients.test.mjs .github/scripts/capture-after-only.test.mjs .github/scripts/capture-merge.test.mjs scripts/check-build-outputs.test.mjs scripts/gate-required-checks.test.mjs scripts/check-worker-bindings.test.mjs scripts/lint-budgets.test.mjs scripts/deploy-startup-report.test.mjs scripts/check-migration-ledger.test.mjs scripts/deploy-rollout-result.test.mjs scripts/check-mode-registry-consumers.test.mjs` | same |
+| Migrations match the schema | `pnpm --filter @avuny/db db:audit-schema` (plus `--from <main journal tail>` and `--seed-touched` variants) and `node --test packages/db/scripts/audit-schema-drift.test.mjs` | `pnpm --filter @avuny/db db:audit-schema` |
+| API integration tests (1–4/4) | test DB up (`docker compose -f apps/server/docker-compose.test.yml up -d --wait`), `pnpm --filter "@avuny/books-server^..." build`, `pnpm --filter @avuny/books-server openapi:generate`, `node scripts/int-shard-plan.mjs --check`, then per shard `pnpm --filter @avuny/books-server exec vitest run --project integration $files` (exclusive files run alone first) | `pnpm test:int` (DB up, then `@avuny/books-server test:int`, whole project unsharded) |
+| Platform API integration tests | test DB up, `pnpm --filter "@avuny/platform-server^..." build`, `pnpm --filter @avuny/platform-server test:int:raw` | `pnpm --filter @avuny/platform-server test:int` (brings its own DB up) |
+| Web e2e tests (1–10/10) | test DB up, `pnpm turbo build --filter=@avuny/books-server...`, `pnpm --filter @avuny/books-web api:generate`, Playwright chromium install, `node scripts/e2e-shard-plan.mjs --check`, then per shard `pnpm --filter @avuny/books-web exec playwright test $files --project=chromium --reporter=html,json` (plus the `chromium-org-defaults` pass) | `pnpm test:e2e` (DB up, then `@avuny/books-web e2e`, unsharded) |
+| Typecheck & build (`deploy.yml` verify) | `pnpm turbo run build` then `pnpm turbo run typecheck` (separate invocations, #163) | `pnpm build`, `pnpm typecheck` |
+| Merge gate (`merge-gate.yml`) | Gate evaluation job over the PR's required checks (no test command of its own; its rules are unit-tested by `merge-gate.test.mjs` above) | none — CI only |
 
-CI of record is `.github/workflows/tests.yml` (unit tests, migrations-match
-schema, API integration tests in 4 shards, platform API integration tests,
-web e2e in 10 shards), plus `merge-gate.yml` and `captures.yml`.
+Truths stated plainly, not overstated:
 
-Still owed: the full run itself, on the merged tree,
-with results quoted per command. This slice runs no test suite; it only
-lists the commands. Owned by slice 5.
+- **Lint is report-only plus budgets.** Plain `pnpm lint` (`turbo lint`)
+  exists as a root script but is **not** a CI gate; CI runs
+  `lint-report.mjs` with `continue-on-error` and fails only the budget
+  ratchet. This table does not claim `pnpm lint` as a gate.
+- **No dedicated locale-parity script runs in CI.** There is no
+  locale-parity command in `tests.yml`; the i18n-adjacent checks CI actually
+  runs are `check-i18n-columns.mjs` (per-language column freeze) and
+  `pnpm check:error-maps`. (`apps/web` declares `sync:i18n:check`, but no
+  workflow invokes it.) A new parity script would be code beyond this docs
+  slice — separate issue if wanted (default 4, board #1997).
+- **Mobile is unit tests + typecheck only.** CI runs
+  `pnpm --filter @avuny/books-mobile test` (vitest + module-roots check) and
+  mobile typecheck rides the turbo typecheck task. No dev-build/emulator
+  run is claimed for criterion 8 (default 5, board #1997).
+- Draft PRs run the affected tier (unit + typecheck always, expensive jobs
+  by diff); undrafting re-runs the head at the full tier, so the merged head
+  carries the full matrix. A skipped e2e template row on a draft/dev push
+  is not e2e evidence.
+
+Local guard runs quoted at this slice's base (`dev` `0464a5fe`,
+2026-12-22, all exit 0): `gate-required-checks.mjs --check` → "gate
+required checks match the workflows (19 checks)"; `ci-tier.mjs --check` →
+"ci tier: 18 scenarios and the workflow wiring hold";
+`check-test-assertions.mjs` → "no `.fails(` in 5984 source files";
+`check-mode-registry-consumers.mjs` → "15 production consumer(s), all
+classified in the allowlist"; `check-i18n-columns.mjs` → "61 per-language
+columns, all allowlisted"; `check-error-maps.mjs` → "11 compared … all
+complete". The full-suite evidence is the CI run at the exact PR head and,
+after merge, on the merged tree — quoted in the PR body, not claimed here
+in advance.
 
 ## 9. POS is explicitly deferred if its independent prerequisites are not ready.
 
@@ -354,6 +433,8 @@ Slice 1 merged (PR #1941, merge `2c37cec5`); criterion 9 ticked.
 Slice 2 merged (PR #1968); criteria 2–3 ticked on re-verification.
 Slice 3 merged (PR #1977, cure PR #1994); criteria 4–5 ticked on
 re-verification (5/9 checked; remaining 1, 6, 7, 8).
-Slice 4 (criteria 6–7) is this PR, draft until a Ready slot is named;
-criteria 6–7 tick only on merge + re-verification. Slice 5 (criteria 1, 8)
-follows. Drafts #1892/#1897 stay drafts until their own turn.
+Slice 4 merged (PR #2008, head `f712a57ca65f`, merge `a6c22cb21299`);
+criteria 6–7 ticked on re-verification (7/9 checked; remaining 1 and 8).
+Slice 5 (criteria 8, then 1) is this PR, draft until a Ready slot is named;
+criteria 8 and 1 tick only on merge + merged-tree re-verification, with the
+§1 gaps ruled on. Drafts #1892/#1897 stay drafts until their own turn.
