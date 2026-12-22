@@ -24,6 +24,10 @@ import {
  *    closed to Viewer by default, and its terminal takes money. A role that may read sales invoices
  *    should not silently gain the POS workspace,
  *  - existing statements are never rewritten, removed or broadened,
+ *  - a mode is granted only when it is in the role organization's assigned catalog (#625
+ *    slice 3, G5-2): the migration must not write a new grant for a mode the organization
+ *    is not assigned, the same rule the role save path enforces (BA-D10). An unknown or
+ *    empty catalog grants nothing and the skipped modes are named in the plan notes,
  *  - ROLE_MAX_STATEMENTS is checked before any write; a role that would exceed it is reported and
  *    left untouched rather than partially written,
  *  - running the backfill twice adds nothing the second time.
@@ -34,6 +38,13 @@ export interface RoleWithStatements {
   name: string
   orgId: string | null
   statements: readonly PermissionStatement[]
+  /**
+   * Mode ids in the organization's assigned catalog (active assignments, pinned published
+   * versions). The planner intersects reachable modes with this set; when it is absent the
+   * catalog is unknown and nothing is granted, so a caller that forgets to load it cannot
+   * pre-grant an unassigned mode.
+   */
+  assignedModeIds?: readonly string[]
 }
 
 export interface ModeAccessRolePlan {
@@ -140,6 +151,12 @@ export function planModeAccessBackfill(
         (s) => allows(s) && s.resourceId === modeId
       )
       if (already) continue
+      if (!role.assignedModeIds?.includes(modeId)) {
+        base.notes.push(
+          `${modeId}: not in the organization's assigned catalog, left ungranted`
+        )
+        continue
+      }
       additions.push({
         effect: "allow",
         resource: MODE_RESOURCE,

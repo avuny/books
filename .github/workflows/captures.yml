@@ -171,7 +171,11 @@ jobs:
   tenant-app:
     name: Tenant app screenshots
     needs: [tenant-shards]
-    if: always() && needs.tenant-shards.result != 'skipped'
+    # #2002: a cancelled run has no partials to merge, so the summary must be skipped,
+    # not run into an empty set and fail - that left a red `Tenant app screenshots` row
+    # no code change caused. A genuine shard failure still runs it (partials upload,
+    # verdict fails); only the cancelled and skipped cases are excluded.
+    if: always() && !cancelled() && needs.tenant-shards.result != 'skipped' && needs.tenant-shards.result != 'cancelled'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -325,7 +329,20 @@ jobs:
       # own step, with JOURNEY_TENANT=1, so the platform-only journeys above are untouched.
       - name: Run the SaaS onboarding journey (#1092)
         if: always()
-        run: pnpm --filter @avuny/platform-web exec playwright test -c playwright.journey.config.ts --grep @tenant
+        run: pnpm --filter @avuny/platform-web exec playwright test -c playwright.journey.config.ts --grep @tenant --grep-invert @lapsed
+        env:
+          JOURNEY_OUT_DIR: journeys/after
+          JOURNEY_TENANT: "1"
+
+      # #1094's lapsed-trial story is the second journey that crosses the two apps, and the only
+      # one that needs the database: the product has no screen that moves a trial's end date into
+      # the past, so the journey ages the subscription row in this job's throw-away database and
+      # then ends the trial with the product's own sweep, triggered through the admin's run-now
+      # route. Its own step and its own tag, so the journeys above keep the environment they were
+      # written for.
+      - name: Run the lapsed-trial journey (#1094)
+        if: always()
+        run: pnpm --filter @avuny/platform-web exec playwright test -c playwright.journey.config.ts --grep @lapsed
         env:
           JOURNEY_OUT_DIR: journeys/after
           JOURNEY_TENANT: "1"

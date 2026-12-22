@@ -9,5 +9,47 @@
     "none": "لا يوجد فرع متاح",
     "noneAria": "الفرع: لا يوجد فرع متاح لك",
     "default": "الافتراضي"
+  },
+  "settings": {
+    "title": "الفروع التشغيلية",
+    "description": "الفروع هي مواقع التشغيل التي يُنسب إليها العمل. تُسند المخازن والأعضاء لكل فرع.",
+    "loading": "جارٍ تحميل الفروع…",
+    "error": "تعذّر تحميل الفروع.",
+    "retry": "إعادة المحاولة",
+    "permissionDenied": "ليس لديك صلاحية إدارة الفروع.",
+    "empty": {
+      "title": "لا توجد فروع بعد",
+      "description": "أنشئ أول فرع لنسب العمل إلى موقع تشغيل."
+    },
+    "actions": {
+      "create": "فرع جديد",
+      "edit": "تعديل",
+      "deactivate": "تعطيل",
+      "setDefault": "جعله الافتراضي",
+      "editAria": "تعديل {branch}",
+      "deactivateAria": "تعطيل {branch}",
+      "setDefaultAria": "جعل {branch} الفرع الافتراضي"
+    },
+    "labels": {
+      "default": "الافتراضي",
+      "inactive": "غير نشط",
+      "warehouses": "المخازن",
+      "members": "الأعضاء",
+      "noneAssigned": "لا يوجد إسناد",
+      "blockers": "لا يمكن تعطيله بعد"
+    }
+  },
+  "filter": {
+    "label": "تصفية حسب الفرع",
+    "all": "كل الفروع",
+    "loading": "جارٍ تحميل الفروع…",
+    "error": "تعذّر تحميل الفروع.",
+    "retry": "إعادة المحاولة",
+    "permissionDenied": "ليس لديك صلاحية عرض الفروع.",
+    "empty": "لا يوجد فرع متاح",
+    "singleAria": "الفرع: {branch}",
+    "optionAria": "عرض {branch}",
+    "unassigned": "بدون فرع",
+    "viaWarehouse": "عبر {warehouse}"
   }
 }

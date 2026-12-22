@@ -11,6 +11,7 @@ import {
 } from "@avuny/contracts"
 import {
   listOrganizationModules,
+  organizationPlanEnded,
   setOrganizationModuleSwitch,
   type ModuleFactsProvider,
 } from "@avuny/entitlements"
@@ -74,6 +75,7 @@ const setRoute = createRoute({
 })
 
 const listModules = async (orgId: string) => ({
+  planEnded: await organizationPlanEnded(db, orgId),
   modules: (await listOrganizationModules(db, orgId)).map((m) => ({
     key: m.key,
     state: m.state,

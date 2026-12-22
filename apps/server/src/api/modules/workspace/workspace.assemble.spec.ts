@@ -109,6 +109,35 @@ describe("assemble the per-mode workspace input (P5, #736)", () => {
     expect(notEntitled?.entitled).toBe(false)
   })
 
+  it("keeps a readable module's destinations while the organization is restricted (#1986)", () => {
+    // #1973 leaves a module that was live in `winding_down` while the organization is restricted,
+    // so its data stays readable. Readable has to stay reachable: before this, such a module was
+    // neither entitled nor a locked signpost, so its destinations were dropped, its mode lost every
+    // section, and the mode left the response - which is how a lapsed organization lost Sales while
+    // /customers still rendered by URL.
+    const restricted = assembleAssignedApplications(
+      input({
+        accessState: "restricted",
+        moduleStates: { inventory: "winding_down", sales: "winding_down" },
+      })
+    )
+    const reachable = restricted[0]!.modes[0]!.sections
+      .flatMap((section) => section.destinations)
+      .find((destination) => destination.key === "inventory.items")
+    expect(reachable?.entitled).toBe(true)
+    expect(reachable?.locked).toBeUndefined()
+
+    // Outside a restriction nothing changes: a winding-down module keeps today's behaviour and does
+    // not reappear in navigation.
+    const full = assembleAssignedApplications(
+      input({ moduleStates: { inventory: "winding_down", sales: "enabled" } })
+    )
+    const quiet = full[0]!.modes[0]!.sections
+      .flatMap((section) => section.destinations)
+      .find((destination) => destination.key === "inventory.items")
+    expect(quiet?.entitled).toBe(false)
+  })
+
   it("carries the catalog layout so fallback never lands in POS (#622 slice 4)", () => {
     const assembled = assembleAssignedApplications(
       input({

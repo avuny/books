@@ -49,6 +49,36 @@
     "SALES_INVOICE_UPDATED": "Invoice updated"
   },
   "ui": {
+    "statement": {
+      "action": "Statement",
+      "close": "Close",
+      "chooseCustomer": "Choose a customer to see their statement.",
+      "from": "From",
+      "to": "To",
+      "title": "Customer statement",
+      "description": "The preview is the document. Printing sends only this page to the printer.",
+      "documentTitle": "Customer statement",
+      "seller": "Seller",
+      "customer": "Customer",
+      "currency": "Currency",
+      "opening": "Opening balance",
+      "closing": "Closing balance",
+      "range": "{from} to {to}",
+      "allDates": "All dates",
+      "date": "Date",
+      "number": "Document",
+      "kindLabel": "Type",
+      "kind": {
+        "INVOICE": "Invoice",
+        "PAYMENT": "Payment",
+        "CREDIT_NOTE": "Credit note"
+      },
+      "charge": "Charge",
+      "payment": "Payment",
+      "balance": "Balance",
+      "noActivity": "No activity in this range. The closing balance equals the opening balance.",
+      "generatedAt": "Generated {date}"
+    },
     "title": "Sales invoices",
     "description": "Invoices for delivered goods. Posting books receivable, revenue and output VAT.",
     "none": "No invoices yet.",
@@ -106,6 +136,20 @@
     "unitPrice": "Unit price",
     "net": "Net",
     "lineTotal": "Total",
+    "receiptDocument": {
+      "title": "Sales receipt",
+      "description": "The receipt the customer keeps: the payment, what it settled on this invoice, and what is still owed.",
+      "action": "Print receipt",
+      "openInvoice": "Open invoice",
+      "choose": "Receipt",
+      "invoice": "Invoice",
+      "method": "Received in",
+      "reference": "Reference",
+      "paid": "Paid on this invoice",
+      "settled": "Paid in full",
+      "notAllocated": "This payment does not apply to this invoice.",
+      "taxUnknown": "Tax was not recorded on this invoice"
+    },
     "receipt": {
       "open": "Sell and collect",
       "title": "Sales receipt for {number}",

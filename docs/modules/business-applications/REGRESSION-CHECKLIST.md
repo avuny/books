@@ -24,8 +24,8 @@ started here and is not claimed.
 | Slice | Criteria | Scope |
 | ----- | -------- | ----- |
 | 1 (merged, PR #1941) | 9 first; 1 map started | This checklist; POS deferral record (§9) |
-| 2 (this PR) | 2, 3 | Catalog/seed/entitlement scope: no config bypass of entitlement/resource/readiness; seed never overwrites drafts/published |
-| 3 | 4, 5 | Organization assignments isolated/versioned/reversible; global system roles global, role migration safe |
+| 2 (merged, PR #1968) | 2, 3 | Catalog/seed/entitlement scope: no config bypass of entitlement/resource/readiness; seed never overwrites drafts/published |
+| 3 (this PR) | 4, 5 | Organization assignments isolated/versioned/reversible; global system roles global, role migration safe |
 | 4 | 6, 7 | No fixed App Mode list as competing truth; canonical routes, old data, pending offline writes preserved |
 | 5 | 1, 8 | V1 Definition of Done evidence sweep; full CI run listed with exact commands (§8); release/rollback notes |
 
@@ -52,7 +52,7 @@ permission; fallback cannot escalate). Test files present on `dev` include
 `packages/contracts/src/navigation/resolver.test.ts`. PROGRESS.md records the
 #622 slice-4 never-POS fallback and server-side re-filtering as merged.
 
-Slice 2 (this PR) adds the P9 negative matrix and closes the gaps the
+Slice 2 (merged, PR #1968) adds the P9 negative matrix and closes the gaps the
 2026-12-20 audit found on this path:
 
 - Global destinations no longer hard-code `entitled: true`:
@@ -97,7 +97,7 @@ Seed/snapshot tests present on `dev` include
 criteria evidenced, with seed-safety against admin-owned composition the
 then-unproven seventh.
 
-Slice 2 (this PR) adds the whole-chain proof:
+Slice 2 (merged, PR #1968) adds the whole-chain proof:
 `seed-chain.int.test.ts` runs the four BA seeds in `seed.ts` order
 (catalog snapshot with a changed catalog, so the writing path runs;
 General Business composition; app types; preview assignment) against an
@@ -128,9 +128,22 @@ Test files present on `dev` include
 `apps/platform-server/src/api/modules/platform-business-application/`), with
 coverage notes in TEST-PLAN.md §3–§4.
 
-Still owed: P9 re-verification on the merged tree, and the production
-backfill/rollout decision (BA-OPEN-4), which remains an owner-approved step
-and is not taken by this lane. Owned by slice 3.
+Slice 3 (this PR) adds the retired-previous-pin walk to
+`organization-rollout.service.int.test.ts`: pin v1, roll out v2, retire v1,
+rollback refused (`VERSION_NOT_PUBLISHED`), and — the named reversibility
+boundary — version-revert of the retired v1 is also refused
+(`REVERT_SOURCE_NOT_PUBLISHED`), so a retired previous pin has no one-step
+recovery; recovery is publishing a new version carrying the wanted
+composition and re-pinning to it, after which rollback swaps again, with
+assignment and audit rows asserted at each step. Only one previous pin is
+retained by design; deeper history lives in audit before/after.
+
+Named bounds: the production backfill/rollout run (BA-OPEN-4) is not claimed
+by this slice and remains an owner-approved step; criterion 4 is evidenced
+by mechanism plus integration runs (slice-3 proposed default, coordinator
+ruling pending). P9 re-verification is the CI integration run at this PR's
+exact head, quoted in the PR body; the criterion ticks only after merge and
+re-verification on the merged tree.
 
 ## 5. Global system roles remain global; role migration is reviewed and safe.
 
@@ -143,9 +156,33 @@ Test files present on `dev` include
 `apps/platform-server/src/api/modules/platform-role/platform-role.seed.int.test.ts`.
 TEST-PLAN.md §5 lists the required dynamic-RBAC proof.
 
-Still owed: P9 evidence that no tenant-specific mode rows exist on global
-roles after migration, and that old grant migration is idempotent and
-statement-cap safe, quoted from a run. Owned by slice 3.
+Slice 3 (this PR) closes the two evidence gaps and the one code gap the
+2026-12-21 audit found:
+
+- New `role.system-roles-global.int.test.ts` runs the seed sync and the
+  mode-access backfill against a real database: a planted tenant-specific
+  mode statement and extra business statement on a global role are removed
+  by `syncSystemRoles`, every `org_id IS NULL` role then exactly matches its
+  `SYSTEM_ROLES` definition, a custom role's historical mode statement
+  survives both migrations, a stale registry-removed statement is deleted
+  from a custom role (pinned as intended), the backfill grants the assigned
+  mode exactly once and adds nothing on a second run, and a cap-breaching
+  role blocks every backfill write until removed.
+- The mode-access backfill is now organization-catalog-aware: the loader
+  joins each custom role's assigned catalog and the planner grants only
+  reachable modes inside it, naming skipped unassigned modes in the plan
+  notes; an empty or unknown catalog grants nothing. Unit proof in
+  `role.mode-access.spec.ts`; loader proof in
+  `role.mode-access.backfill.int.test.ts` (assigned `inventory` granted,
+  unassigned `sales` left ungranted across both applies).
+
+Named bounds: no production mode-access preflight/apply run is claimed —
+criterion 5 is evidenced by the reviewed mechanism (read-only preflight,
+explicit `--apply`) plus integration runs (slice-3 proposed default,
+coordinator ruling pending). Migration-path cache invalidation stays
+TTL-bounded (60 s; the wired cache is a no-op) as recorded in
+`role.mode-access.seed.ts`. The criterion ticks only after merge and
+re-verification on the merged tree.
 
 ## 6. No fixed App Mode list remains as a competing source of truth.
 

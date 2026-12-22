@@ -4114,6 +4114,29 @@ async function captureSalesCreditCreatePaths(
           })
         ).toBeDisabled({ timeout: step })
         await shoot(EXTRA_CAPTURES.salesInvoiceDetailPaid.screen)
+        // #1936: the receipt for the payment that settled this invoice, opened from its detail. The
+        // settled line is asserted before the shot, so a dialog that opened without a document fails
+        // here instead of being photographed as an empty frame.
+        const receiptCopy = copyLocale("sales-invoice", locale)
+        console.log(
+          `sales receipt ${where}: ${EXTRA_CAPTURES.salesInvoiceReceipt.screen}`
+        )
+        await page
+          .getByRole("button", {
+            name: receiptCopy("ui.receiptDocument.action"),
+            exact: true,
+          })
+          .first()
+          .click({ timeout: step })
+        const receiptDialog = page.getByRole("dialog")
+        await expect(receiptDialog).toBeVisible({ timeout: step })
+        await expect(
+          receiptDialog
+            .getByText(receiptCopy("ui.receiptDocument.settled"), { exact: true })
+            .first()
+        ).toBeVisible({ timeout: step })
+        await shoot(EXTRA_CAPTURES.salesInvoiceReceipt.screen)
+        await page.keyboard.press("Escape")
         const invoiceCopy = copyLocale("sales-invoice", locale)
         console.log(
           `sales credit create paths ${where}: ${EXTRA_CAPTURES.salesInvoiceDetailCredited.screen}`

@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest"
-import { organizationEntitlementOverrides } from "@avuny/db"
+import { eq } from "drizzle-orm"
+import { organizationEntitlementOverrides, subscriptions } from "@avuny/db"
 import {
   recomputeEntitlements,
   setOrganizationModuleSwitch,
@@ -17,6 +18,7 @@ import {
 
 type ListBody = {
   modules: { key: string; state: string; entitled: boolean }[]
+  planEnded: "trial" | "plan" | null
 }
 
 const stateOf = (body: ListBody, key: string) =>
@@ -62,6 +64,31 @@ describe(
       expect(stateOf(listed, "inventory")).toBe("enabled")
       expect(stateOf(listed, "crm")).toBe("locked")
       expect(stateOf(listed, "hr_core")).toBe("locked")
+      // A live (free) subscription is not an ended one (#1995).
+      expect(listed.planEnded).toBeNull()
+    })
+
+    it("names a lapsed trial as ended once no live subscription remains (#1995)", async () => {
+      // The creation-path subscription is the live row; ending it as a lapsed trial is the state
+      // the Modules screen used to mislabel with free-plan wording.
+      const [live] = await db
+        .select({ id: subscriptions.id })
+        .from(subscriptions)
+        .where(eq(subscriptions.orgId, orgId))
+      expect(live).toBeDefined()
+      await db
+        .update(subscriptions)
+        .set({ status: "expired", trialLapsedAt: new Date() })
+        .where(eq(subscriptions.id, live!.id))
+      try {
+        const listed = expectOk(await owner.api.get<ListBody>(base()))
+        expect(listed.planEnded).toBe("trial")
+      } finally {
+        await db
+          .update(subscriptions)
+          .set({ status: "created", trialLapsedAt: null })
+          .where(eq(subscriptions.id, live!.id))
+      }
     })
 
     it("refuses a module the plan does not include", async () => {

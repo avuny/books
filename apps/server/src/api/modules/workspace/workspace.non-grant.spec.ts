@@ -187,3 +187,156 @@ describe("composition never grants entitlement or permission (#623 slice 3)", ()
     expect(allowed.status).toBe(200)
   })
 })
+
+
+/**
+ * #624 criterion 2 - POS mode visibility never grants create on sales order, payment or
+ * register/branch access.
+ *
+ * The POS half of the claim that composition never grants is a fixture rather than a code
+ * change: the resolver already derives visibility FROM permissions, so the only thing that can
+ * be wrong is whether a register behaves like any other mode when the member holds mode access
+ * and nothing else. These tests pin it:
+ *
+ * - `access:mode#pos` plus the register page's own key offers the register and nothing else.
+ * - `access:mode#pos` alone offers nothing: mode access is not a business permission.
+ * - Without the page-opening key the mode is dropped whole, so an empty register is not offered.
+ * - The register is never the fallback.
+ *
+ * What this fixture cannot cover yet, said plainly: "register/branch access" has no permission
+ * key in the catalog because Operational Branches has no resource module (B1/B3 not started), so
+ * the register/branch half of criterion 2 is untestable until that foundation exists. The sales
+ * order key below is the real one the POS destination declares.
+ */
+describe("POS visibility grants nothing (#624 criterion 2)", () => {
+  const terminalKey = "pos.terminal"
+  const ordersKey = "sales.orders"
+
+  const posCatalog: AppModuleCatalogEntry[] = [
+    {
+      key: terminalKey,
+      label: { en: "New sale", ar: "New sale" },
+      description: { en: "", ar: "" },
+      icon: "shopping-cart",
+      route: "/pos-sales/new",
+      modules: ["sales_order"],
+      permissionKeys: ["create:sales-order" as PermissionKey],
+      ready: { web: true, mobile: false },
+      status: "released",
+      layouts: ["pos"],
+    },
+    {
+      key: ordersKey,
+      label: { en: "Sales orders", ar: "Sales orders" },
+      description: { en: "", ar: "" },
+      icon: "file",
+      route: "/sales-orders",
+      modules: ["sales_order"],
+      permissionKeys: ["create:sales-order" as PermissionKey],
+      ready: { web: true, mobile: false },
+      status: "released",
+    },
+  ]
+
+  const posInput = (): AssembleWorkspaceInput => ({
+    assignments: [
+      {
+        applicationKey: "general-business",
+        applicationLabelEn: "General Business",
+        applicationLabelAr: "General Business",
+        versionId: "v1",
+        isPrimary: true,
+      },
+    ],
+    modes: [
+      {
+        id: "m-main",
+        versionId: "v1",
+        modeId: "sales",
+        labelEn: "Sales",
+        labelAr: "Sales",
+        isDefault: true,
+        sortOrder: 0,
+        layout: "standard",
+      },
+      {
+        id: "m-pos",
+        versionId: "v1",
+        modeId: "pos",
+        labelEn: "Point of sale",
+        labelAr: "Point of sale",
+        isDefault: false,
+        sortOrder: 1,
+        layout: "pos",
+      },
+    ],
+    sections: [
+      { id: "s-main", versionModeId: "m-main", key: "documents", labelEn: "Documents", labelAr: "Documents", sortOrder: 0 },
+      { id: "s-pos", versionModeId: "m-pos", key: "sell", labelEn: "Sell", labelAr: "Sell", sortOrder: 0 },
+    ],
+    modules: [
+      { versionSectionId: "s-main", moduleKey: ordersKey, sortOrder: 0 },
+      { versionSectionId: "s-pos", moduleKey: terminalKey, sortOrder: 0 },
+    ],
+    widgets: [],
+    moduleStates: { sales: "enabled" },
+    lang: "en",
+    platform: "web",
+    moduleCatalog: posCatalog,
+    widgetCatalog: [],
+  })
+
+  const resolvePos = (
+    hasPermission: (key: string) => boolean,
+    requestedModeId?: string
+  ) =>
+    resolveModeWorkspace({
+      orgId: ORG,
+      applications: assembleAssignedApplications(posInput()),
+      requestedModeId,
+      version: 1,
+      hasPermission,
+    })
+
+  const modeIds = (hasPermission: (key: string) => boolean, requested?: string) =>
+    resolvePos(hasPermission, requested).availableModes.map((m) => m.modeId)
+
+  it("offers the register to a member who holds mode access and the register's own key", () => {
+    const held = new Set(["access:mode#pos", "create:sales-order"])
+    expect(modeIds((k) => held.has(k))).toEqual(["pos"])
+    const pos = resolvePos((k) => held.has(k)).availableModes[0]!
+    expect(pos.sections[0]!.destinations.map((d) => d.key)).toEqual([terminalKey])
+  })
+
+  it("mode access alone grants nothing: no register, no sales order, no mode", () => {
+    const held = new Set(["access:mode#pos", "access:mode#sales"])
+    expect(modeIds((k) => held.has(k))).toEqual([])
+    expect(resolvePos((k) => held.has(k)).selectedModeId).not.toBe("pos")
+  })
+
+  it("drops the register whole when the page-opening key is missing", () => {
+    const held = new Set(["access:mode#pos", "access:mode#sales"])
+    const asked = resolvePos((k) => held.has(k), "pos")
+    expect(asked.availableModes).toEqual([])
+    expect(asked.selectedModeId).not.toBe("pos")
+  })
+
+  it("never falls back into the register", () => {
+    const held = new Set([
+      "access:mode#pos",
+      "access:mode#sales",
+      "create:sales-order",
+    ])
+    const result = resolvePos((k) => held.has(k), "does-not-exist")
+    expect(result.selectedModeId).toBe("sales")
+    expect(result.selectedModeId).not.toBe("pos")
+    expect(result.fallbackApplied).toBe(true)
+  })
+
+  it("a sales order permission is not a register permission", () => {
+    const held = new Set(["access:mode#sales", "create:sales-order"])
+    expect(modeIds((k) => held.has(k))).toEqual(["sales"])
+    const sales = resolvePos((k) => held.has(k)).availableModes[0]!
+    expect(sales.sections[0]!.destinations.map((d) => d.key)).toEqual([ordersKey])
+  })
+})

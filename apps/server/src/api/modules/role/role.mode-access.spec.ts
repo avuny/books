@@ -21,8 +21,18 @@ const st = (
 const role = (
   name: string,
   statements: PermissionStatement[],
-  orgId: string | null = "org-1"
-): RoleWithStatements => ({ roleId: `role-${name}`, name, orgId, statements })
+  orgId: string | null = "org-1",
+  // Default fixture: the organization is assigned every registry mode, so the cases
+  // below that are not about the catalog plan exactly as they did before #625 slice 3.
+  assignedModeIds: readonly string[] | null = APP_MODES.map((m) => m.id)
+): RoleWithStatements => ({
+  roleId: `role-${name}`,
+  name,
+  orgId,
+  statements,
+  // null models a caller that never loaded the catalog: the field stays absent.
+  assignedModeIds: assignedModeIds ?? undefined,
+})
 
 /** A collection-level grant that opens the inventory workspace today. */
 const readItem = st("item", "read")
@@ -167,6 +177,63 @@ describe("custom-role mode-access backfill plan (SPEC 4.8)", () => {
     ])
     // the planner never returns edits to existing statements
     expect(Object.keys(plan.roles[0]!)).not.toContain("removals")
+  })
+
+  /**
+   * #625 slice 3 (G5-2): the migration path must not write a new grant for a mode the
+   * role's organization is not assigned — the save path already rejects that (BA-D10),
+   * and a pre-grant would silently take effect if the application were assigned later.
+   */
+  it("does not grant a reachable mode outside the organization's assigned catalog", () => {
+    const plan = planModeAccessBackfill([
+      role("Warehouse", [readItem], "org-1", ["sales"]),
+    ])
+    expect(plan.rolesChanged).toBe(0)
+    expect(plan.roles[0]!.additions).toEqual([])
+    expect(plan.roles[0]!.notes).toEqual([
+      "inventory: not in the organization's assigned catalog, left ungranted",
+    ])
+    expect(formatModeAccessPlan(plan)).toMatch(/assigned catalog/)
+  })
+
+  it("still grants a reachable mode that is in the assigned catalog", () => {
+    const plan = planModeAccessBackfill([
+      role("Warehouse", [readItem, st("sales_invoice", "read")], "org-1", [
+        "inventory",
+      ]),
+    ])
+    expect(plan.roles[0]!.modes).toEqual(["inventory"])
+    expect(plan.roles[0]!.notes).toEqual([
+      "sales: not in the organization's assigned catalog, left ungranted",
+    ])
+  })
+
+  it("grants nothing for an empty or unknown assigned catalog", () => {
+    const empty = planModeAccessBackfill([
+      role("Warehouse", [readItem], "org-1", []),
+    ])
+    expect(empty.rolesChanged).toBe(0)
+    expect(empty.roles[0]!.notes[0]).toMatch(/assigned catalog/)
+
+    const unknown = planModeAccessBackfill([
+      role("Warehouse", [readItem], "org-1", null),
+    ])
+    expect(unknown.rolesChanged).toBe(0)
+    expect(unknown.roles[0]!.additions).toEqual([])
+  })
+
+  it("leaves a historical grant for an unassigned mode exactly as it was", () => {
+    const plan = planModeAccessBackfill([
+      role(
+        "Legacy",
+        [readItem, st("mode", "access", "inventory")],
+        "org-1",
+        []
+      ),
+    ])
+    expect(plan.rolesChanged).toBe(0)
+    expect(plan.roles[0]!.additions).toEqual([])
+    expect(plan.roles[0]!.notes).toEqual([])
   })
 
   it("handles several roles independently in one pass", () => {
