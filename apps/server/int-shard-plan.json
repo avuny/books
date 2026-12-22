@@ -129,6 +129,7 @@
     "src/api/modules/purchase-receipt/purchase-receipt.fresh-org.int.test.ts": 6.5,
     "src/api/modules/purchase-receipt/purchase-receipt.repository.int.test.ts": 6.5,
     "src/api/modules/purchase-return/purchase-return.int.test.ts": 53.6,
+    "src/api/modules/purchase-return/purchase-return.repository.int.test.ts": 12,
     "src/api/modules/recruitment/recruitment.routes.int.test.ts": 48.1,
     "src/api/modules/reports/reports.int.test.ts": 0.3,
     "src/api/modules/role/role.mode-access.backfill.int.test.ts": 6.5,
