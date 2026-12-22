@@ -8,8 +8,10 @@ import {
   currencies,
   organizationBusinessApplications,
   organizations,
+  parties,
   platformAdmins,
   platformAuditEvents,
+  salesOrders,
   timezones,
   type PlatformAdmin,
 } from "@avuny/db"
@@ -430,3 +432,101 @@ describe("rollout", () => {
     ).toBe(true)
   })
 })
+
+/**
+ * #624 criterion 7: "POS rollback does not discard durable transactions."
+ *
+ * The rollback above is proven to move the pin and to refuse safely; what no test said was that the
+ * business rows written while the newer version was live are still there afterwards. They are the
+ * reason the criterion exists: a cashier's sale is durable, and rolling an application version back
+ * is a configuration decision that must not reach it.
+ *
+ * The rollback service touches one assignment row and writes one audit row, in one transaction. This
+ * test writes a real sales order for the organisation first, rolls back, and then reads that order
+ * back field by field.
+ */
+describe("a rollback leaves durable transactions alone (#624 criterion 7)", () => {
+  const t2 = Date.now().toString(36)
+  let org = ""
+  let posApp = ""
+  let older = ""
+  let newer = ""
+  let partyId = ""
+  let orderId = ""
+
+  beforeAll(async () => {
+    const [o] = await db
+      .insert(organizations)
+      .values({
+        code: `orlpos${t2}`,
+        name: `Rollback durable ${t2}`,
+        defaultCurrency: "EGP",
+        timezone: "UTC",
+      })
+      .returning()
+    org = o!.id
+    orgs.push(org)
+    posApp = await app(`pos${t2}`)
+    extraApps.push(posApp)
+    older = await version(posApp, "published", 1, ["sales"])
+    newer = await version(posApp, "published", 2, ["sales", "pos"])
+    // Assign the older pin first, then move to the newer one, so the assignment carries the
+    // previous pin a rollback needs.
+    await assign(org, posApp, older)
+    await assign(org, posApp, newer)
+
+    const [party] = await db
+      .insert(parties)
+      .values({ orgId: org, partyType: "PERSON", displayName: `Cash sale ${t2}` })
+      .returning()
+    partyId = party!.id
+    const [order] = await db
+      .insert(salesOrders)
+      .values({
+        orgId: org,
+        number: `SO-${t2.replace(/[^0-9]/g, "").slice(0, 6).padStart(6, "1")}`,
+        partyId,
+        orderDate: "2026-12-22",
+        currency: "EGP",
+        status: "DRAFT",
+      })
+      .returning()
+    orderId = order!.id
+  })
+
+  afterAll(async () => {
+    await db.delete(salesOrders).where(eq(salesOrders.orgId, org))
+    await db.delete(parties).where(eq(parties.orgId, org))
+  })
+
+  it("moves the pin back and leaves the sale exactly as it was written", async () => {
+    const before = (
+      await db.select().from(salesOrders).where(eq(salesOrders.id, orderId))
+    )[0]!
+    expect((await pin(org, posApp)).pinnedVersionId).toBe(newer)
+
+    const back = await rollbackOrganizationPin(db, admin, org, posApp, ctx)
+    expect(back.success).toBe(true)
+    expect((await pin(org, posApp)).pinnedVersionId).toBe(older)
+
+    const after = (
+      await db.select().from(salesOrders).where(eq(salesOrders.id, orderId))
+    )[0]!
+    // Field by field, not "still exists": a rewrite that kept the row but moved an amount or a
+    // status would pass a mere existence check and still have discarded the transaction.
+    expect(after).toMatchObject({
+      id: before.id,
+      orgId: before.orgId,
+      number: before.number,
+      partyId: before.partyId,
+      orderDate: before.orderDate,
+      status: before.status,
+      currency: before.currency,
+      totalAmount: before.totalAmount,
+      subtotalAmount: before.subtotalAmount,
+      taxAmount: before.taxAmount,
+      updatedAt: before.updatedAt,
+    })
+  })
+})
+
