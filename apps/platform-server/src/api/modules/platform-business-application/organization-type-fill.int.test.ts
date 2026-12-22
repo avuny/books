@@ -189,7 +189,12 @@ beforeAll(async () => {
   await assign(untypedApp, appUntyped, vUntyped)
   await assign(ambiguous, appTyped, vTyped)
   await assign(ambiguous, appTypedOther, vTypedOther, { isPrimary: false })
-  await assign(removedOnly, appTyped, vTyped, { status: "removed" })
+  // `ck_org_business_applications_primary_active`: a removed row is never primary, which is the
+  // point - the organisation holds nothing active.
+  await assign(removedOnly, appTyped, vTyped, {
+    status: "removed",
+    isPrimary: false,
+  })
 
   const [a] = await db
     .insert(platformAdmins)
