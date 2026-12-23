@@ -20,6 +20,7 @@ import { resetPlatformTables } from "../../test-support/database.js"
 import {
   createApplication,
   publishVersion,
+  retireVersion,
   revertVersion,
   upsertDraftMode,
 } from "./platform-business-application.service.js"
@@ -95,7 +96,11 @@ const makeApp = async (admin: PlatformAdmin, key: string) => {
   return created.data
 }
 
-const addMode = async (admin: PlatformAdmin, applicationId: string, en: string) => {
+const addMode = async (
+  admin: PlatformAdmin,
+  applicationId: string,
+  en: string
+) => {
   const r = await upsertDraftMode(
     db,
     admin,
@@ -217,7 +222,10 @@ describe("business application version revert (integration)", () => {
       .select()
       .from(platformAuditEvents)
       .where(
-        eq(platformAuditEvents.action, PLATFORM_AUDIT_ACTIONS.BA_VERSION_REVERTED)
+        eq(
+          platformAuditEvents.action,
+          PLATFORM_AUDIT_ACTIONS.BA_VERSION_REVERTED
+        )
       )
     expect(audits).toHaveLength(1)
     expect(audits[0]?.resourceId).toBe(reverted.data.version.id)
@@ -241,7 +249,7 @@ describe("business application version revert (integration)", () => {
     ).toEqual([1, 2, 3])
   })
 
-  it("refuses a source that is not published", async () => {
+  it("refuses a draft source (#1976 criterion 2)", async () => {
     const admin = await makeAdmin()
     const app = await makeApp(admin, `revert-draft-${run}`)
     const draft = await addMode(admin, app.application.id, "Main")
@@ -286,5 +294,79 @@ describe("business application version revert (integration)", () => {
     expect(result.success).toBe(false)
     if (result.success) return
     expect(result.error).toBe("DRAFT_EXISTS")
+  })
+  it("clones a retired version back into a draft without mutating history (#1976)", async () => {
+    const admin = await makeAdmin()
+    const app = await makeApp(admin, `revert-retired-${run}`)
+    const draft1 = await addMode(admin, app.application.id, "Main")
+    const v1 = await publishVersion(
+      db,
+      admin,
+      app.application.id,
+      draft1.id,
+      { reason: "v1" },
+      ctx
+    )
+    if (!v1.success) throw new Error("publish v1 failed")
+    const draft2 = await addMode(admin, app.application.id, "Main renamed")
+    const v2 = await publishVersion(
+      db,
+      admin,
+      app.application.id,
+      draft2.id,
+      { reason: "v2" },
+      ctx
+    )
+    if (!v2.success) throw new Error("publish v2 failed")
+    const retired = await retireVersion(
+      db,
+      admin,
+      app.application.id,
+      v1.data.version.id,
+      ctx
+    )
+    expect(retired.success).toBe(true)
+
+    const reverted = await revertVersion(
+      db,
+      admin,
+      app.application.id,
+      v1.data.version.id,
+      { reason: "recover retired v1" },
+      ctx
+    )
+    if (!reverted.success)
+      throw new Error(`retired revert failed: ${reverted.msg}`)
+    expect(reverted.data.version.status).toBe("draft")
+    expect(reverted.data.version.versionNumber).toBeNull()
+    expect(await moduleKeysOf(reverted.data.version.id)).toEqual(
+      await moduleKeysOf(v1.data.version.id)
+    )
+    // History untouched: v1 stays retired at number 1, v2 stays published.
+    const history = await db
+      .select()
+      .from(businessApplicationVersions)
+      .where(eq(businessApplicationVersions.applicationId, app.application.id))
+      .orderBy(asc(businessApplicationVersions.versionNumber))
+    expect(
+      history
+        .filter((v) => v.versionNumber !== null)
+        .map((v) => [v.versionNumber, v.status])
+    ).toEqual([
+      [1, "retired"],
+      [2, "published"],
+    ])
+
+    const published = await publishVersion(
+      db,
+      admin,
+      app.application.id,
+      reverted.data.version.id,
+      { reason: "recover retired v1" },
+      ctx
+    )
+    if (!published.success) throw new Error(`publish failed: ${published.msg}`)
+    expect(published.data.version.versionNumber).toBe(3)
+    expect(published.data.version.modes[0]?.label.en).toBe("Main")
   })
 })
