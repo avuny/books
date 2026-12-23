@@ -513,7 +513,7 @@ export function createSupplierCreditNoteService(deps: SupplierCreditNoteServiceD
           await repo.updateHeader(
             orgId,
             id,
-            { refundedAmount: note.refundedAmount + Number(amount), unappliedAmount: note.unappliedAmount - Number(amount) },
+            { allocatedAmount: note.allocatedAmount + Number(amount), unappliedAmount: note.unappliedAmount - Number(amount) },
             tx
           )
         })
@@ -574,7 +574,7 @@ export function createSupplierCreditNoteService(deps: SupplierCreditNoteServiceD
           await repo.updateHeader(
             orgId,
             id,
-            { allocatedAmount: note.allocatedAmount + Number(amount), unappliedAmount: note.unappliedAmount - Number(amount) },
+            { refundedAmount: note.refundedAmount + Number(amount), unappliedAmount: note.unappliedAmount - Number(amount) },
             tx
           )
         })

@@ -29,7 +29,7 @@ function setup(opts: { allowed?: boolean; invoice?: CreditableInvoice | null; ta
     list: async () => [...notes.values()],
     updateHeader: async (_o: string, id: string, patch: any) => void Object.assign(notes.get(id), patch),
     deleteById: async (_o: string, id: string) => void notes.delete(id),
-    loadCreditableInvoice: async (_o: string, _i: string, o: any) => {
+    loadCreditableInvoice: async (_o: string, _i: string, o: { excludeCreditNoteId?: string }) => {
       if (!found) return null
       const posted = [...notes.values()].filter((n) => n.status === "POSTED" && n.id !== o?.excludeCreditNoteId)
       return {
@@ -46,7 +46,8 @@ function setup(opts: { allowed?: boolean; invoice?: CreditableInvoice | null; ta
     },
     findReturn: async (_o: string, id: string) => (opts.salesReturn === undefined ? { id, partyId: CUSTOMER, status: "POSTED" } : opts.salesReturn),
   } as unknown as SalesCreditNoteRepository
-  const postBusinessEvent = vi.fn(async (_a: any, _o: any, event: any) => {
+  const postBusinessEvent = vi.fn(async (_a: unknown, _o: unknown, rawEvent: unknown) => {
+    const event = rawEvent as { event?: string; sourceId: string; sourceRef: string; amountMinor: string }
     if (event?.event === "customer_refund") refunds.push({ sourceId: event.sourceId, sourceRef: event.sourceRef, amount: Number(event.amountMinor) })
     return { success: true, data: { id: "je-1" } }
   })
@@ -104,7 +105,7 @@ describe("sales credit note service", () => {
     const refunded = await service.refund(ACTOR, ORG, created.data.id, { amountMinor: "57000", method: "bank", refundDate: "2026-11-27", idempotencyKey: key })
     expect(refunded.success, JSON.stringify(refunded)).toBe(true)
     if (refunded.success) expect(refunded.data.refundedAmount).toBe("57000")
-    const event = (postBusinessEvent.mock.calls.at(-1) as any[])[2]
+    const event = postBusinessEvent.mock.calls.at(-1)?.[2]
     expect(event).toMatchObject({ event: "customer_refund", amountMinor: "57000", method: "bank", sourceRef: "CN-000001", date: "2026-11-27", sourceId: key })
     const calls = postBusinessEvent.mock.calls.length
     const replay = await service.refund(ACTOR, ORG, created.data.id, { amountMinor: "57000", method: "bank", refundDate: "2026-11-27", idempotencyKey: key })
