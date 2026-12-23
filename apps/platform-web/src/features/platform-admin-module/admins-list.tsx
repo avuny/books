@@ -65,7 +65,9 @@ export function AdminsList({ onViewAdmin }: AdminsListProps) {
   if (fetched && fetched !== lastFetched) {
     setLastFetched(fetched)
     setPages((prev) =>
-      prev[prev.length - 1] === fetched.admins ? prev : [...prev, fetched.admins]
+      prev[prev.length - 1] === fetched.admins
+        ? prev
+        : [...prev, fetched.admins]
     )
   }
   const admins = pages.flat()

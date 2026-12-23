@@ -23,7 +23,9 @@ export const CUSTOMER_STATEMENT_DOCUMENT_PRINT_CSS = `
  * balance on each one, and the response already states the opening and closing balances. The document
  * prints those untouched — a second arithmetic path here is how paper and screen start to disagree.
  */
-export function statementDocumentLines(statement: Pick<CustomerStatementResponse, "lines">) {
+export function statementDocumentLines(
+  statement: Pick<CustomerStatementResponse, "lines">
+) {
   return statement.lines
 }
 
@@ -32,11 +34,15 @@ export function statementDocumentLines(statement: Pick<CustomerStatementResponse
  * balance equals its opening one is a real answer to "what does this customer owe", and refusing to
  * print one turns a fact into a blank screen.
  */
-export function statementHasActivity(statement: Pick<CustomerStatementResponse, "lines">) {
+export function statementHasActivity(
+  statement: Pick<CustomerStatementResponse, "lines">
+) {
   return statement.lines.length > 0
 }
 
 /** The copy key for a line's kind. The document never prints the raw enum. */
-export function statementLineKindKey(kind: "INVOICE" | "PAYMENT" | "CREDIT_NOTE") {
+export function statementLineKindKey(
+  kind: "INVOICE" | "PAYMENT" | "CREDIT_NOTE"
+) {
   return `ui.statement.kind.${kind}` as const
 }

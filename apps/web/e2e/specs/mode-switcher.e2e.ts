@@ -26,7 +26,11 @@ import { copyLocale } from "../support/copy.ts"
 const t = copyLocale("navigation", "en")
 
 test.describe("app mode switcher", () => {
-  test("opens the menu without replacing the shell", async ({ signedInPage: page, account, request }) => {
+  test("opens the menu without replacing the shell", async ({
+    signedInPage: page,
+    account,
+    request,
+  }) => {
     const org = await createOrganization(request, account)
     // The switcher renders only when the organization has a published application to offer modes from.
     seedWorkspaceApplication(org.id)
@@ -81,7 +85,10 @@ test.describe("app mode switcher", () => {
     // The default mode's sections are present with no by-hand switch: its
     // destinations render on the workspace and in the sidebar.
     await expect(
-      page.getByRole("link", { name: WORKSPACE_MODE_LABELS.default.en, exact: true })
+      page.getByRole("link", {
+        name: WORKSPACE_MODE_LABELS.default.en,
+        exact: true,
+      })
     ).toHaveAttribute("aria-current", "page", { timeout: 30_000 })
     await expect(page.getByText("Something went wrong!")).toHaveCount(0)
   })

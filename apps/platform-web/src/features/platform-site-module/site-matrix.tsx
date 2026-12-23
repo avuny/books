@@ -93,11 +93,13 @@ export function SiteMatrix() {
     )
   }
 
-  const saved: Row[] = (matrixQuery.data?.data ?? []).map((row: { catalogKey: string; group: string; isPublic: boolean }) => ({
-    catalogKey: row.catalogKey,
-    group: row.group,
-    isPublic: row.isPublic,
-  }))
+  const saved: Row[] = (matrixQuery.data?.data ?? []).map(
+    (row: { catalogKey: string; group: string; isPublic: boolean }) => ({
+      catalogKey: row.catalogKey,
+      group: row.group,
+      isPublic: row.isPublic,
+    })
+  )
   const rows = draft ?? saved
 
   const catalog = catalogQuery.data?.data
@@ -121,7 +123,8 @@ export function SiteMatrix() {
   }
 
   const invalidGroup = rows.some(
-    (row) => row.group.trim().length === 0 || !/^[a-z][a-z0-9_]*$/.test(row.group)
+    (row) =>
+      row.group.trim().length === 0 || !/^[a-z][a-z0-9_]*$/.test(row.group)
   )
   const dirty =
     draft !== null && JSON.stringify(draft) !== JSON.stringify(saved)
@@ -149,7 +152,9 @@ export function SiteMatrix() {
           is its title and every other cell labels itself, which keeps the Public checkbox and the
           three controls inside the viewport instead of past the right edge (#1036). */}
       {rows.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{t("site.matrix.empty")}</p>
+        <p className="text-sm text-muted-foreground">
+          {t("site.matrix.empty")}
+        </p>
       ) : (
         <Table className="max-sm:block">
           <TableHeader className="max-sm:hidden">
@@ -166,7 +171,7 @@ export function SiteMatrix() {
                 key={row.catalogKey}
                 className="max-sm:block max-sm:rounded-md max-sm:border max-sm:border-border max-sm:px-3 max-sm:py-2 max-sm:hover:bg-transparent"
               >
-                <TableCell className="font-mono text-xs max-sm:block max-sm:break-all max-sm:p-0 max-sm:pb-1 max-sm:whitespace-normal">
+                <TableCell className="font-mono text-xs max-sm:block max-sm:p-0 max-sm:pb-1 max-sm:break-all max-sm:whitespace-normal">
                   {row.catalogKey}
                 </TableCell>
                 <TableCell
@@ -180,7 +185,9 @@ export function SiteMatrix() {
                     onChange={(event) =>
                       setRows(
                         rows.map((old, i) =>
-                          i === index ? { ...old, group: event.target.value } : old
+                          i === index
+                            ? { ...old, group: event.target.value }
+                            : old
                         )
                       )
                     }
@@ -196,7 +203,9 @@ export function SiteMatrix() {
                     onCheckedChange={(checked) =>
                       setRows(
                         rows.map((old, i) =>
-                          i === index ? { ...old, isPublic: checked === true } : old
+                          i === index
+                            ? { ...old, isPublic: checked === true }
+                            : old
                         )
                       )
                     }

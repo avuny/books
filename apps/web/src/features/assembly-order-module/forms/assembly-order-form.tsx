@@ -4,7 +4,10 @@ import { parseApiError } from "@workspace/ui/lib/api-error"
 
 import type { PreviewAssemblyOrder200Data } from "@/api/model"
 import { useAsyncComboboxCopy } from "@/features/lib/options/use-async-combobox-copy"
-import { fetchItemUnits, useItemSource } from "@/features/purchase-order-module/purchase-order-api"
+import {
+  fetchItemUnits,
+  useItemSource,
+} from "@/features/purchase-order-module/purchase-order-api"
 import {
   useAssemblyOrder,
   useAssemblyOrderAbilities,
@@ -29,7 +32,12 @@ import {
 
 type DraftOrder = import("@/api/model").GetAssemblyOrder200Data
 
-const blankComponent = (): ComponentDraft => ({ itemId: "", fromLocationId: "", unitId: "", quantity: "" })
+const blankComponent = (): ComponentDraft => ({
+  itemId: "",
+  fromLocationId: "",
+  unitId: "",
+  quantity: "",
+})
 const blankCost = (): CostDraft => ({
   costTypeId: "",
   description: "",
@@ -101,10 +109,15 @@ function AssemblyOrderFormInner({
   })
   useEffect(() => {
     if (header.warehouseId || warehouseOptions.length === 0) return
-    setHeader((h) => (h.warehouseId ? h : { ...h, warehouseId: warehouseOptions[0]!.id }))
+    setHeader((h) =>
+      h.warehouseId ? h : { ...h, warehouseId: warehouseOptions[0]!.id }
+    )
   }, [header.warehouseId, warehouseOptions])
 
-  const locationOptions: SelectOption[] = useAssemblyOrderLocationOptions(orgId, header.warehouseId).map((l) => ({
+  const locationOptions: SelectOption[] = useAssemblyOrderLocationOptions(
+    orgId,
+    header.warehouseId
+  ).map((l) => ({
     value: l.id,
     label: l.name,
   }))
@@ -140,11 +153,16 @@ function AssemblyOrderFormInner({
       : []
   )
 
-  const costTypeOptions: SelectOption[] = useAssemblyOrderCostTypeOptions(orgId).map((c) => ({
+  const costTypeOptions: SelectOption[] = useAssemblyOrderCostTypeOptions(
+    orgId
+  ).map((c) => ({
     value: c.id,
     label: c.name,
   }))
-  const bomOptions: SelectOption[] = useAssemblyOrderBomOptions(orgId, output.itemId).map((b) => ({
+  const bomOptions: SelectOption[] = useAssemblyOrderBomOptions(
+    orgId,
+    output.itemId
+  ).map((b) => ({
     value: b.id,
     label: b.label,
   }))
@@ -153,28 +171,40 @@ function AssemblyOrderFormInner({
   const loadUnits = async (itemId: string) => {
     if (!itemId) return []
     if (unitMap[itemId]) return unitMap[itemId]
-    const details = await fetchItemUnits(orgId, itemId, t("item:form.unitViaGlobalRule"))
+    const details = await fetchItemUnits(
+      orgId,
+      itemId,
+      t("item:form.unitViaGlobalRule")
+    )
     setUnitMap((m) => ({ ...m, [itemId]: details.units }))
     return details.units
   }
 
   useEffect(() => {
     if (!initial) return
-    const ids = [initial.outputs[0]?.itemId, ...initial.components.map((c) => c.itemId)].filter((id): id is string =>
-      Boolean(id)
-    )
-    void Promise.all(ids.map((id) => fetchItemUnits(orgId, id, t("item:form.unitViaGlobalRule")).then((d) => [id, d.units] as const))).then((pairs) =>
-      setUnitMap(Object.fromEntries(pairs))
-    )
+    const ids = [
+      initial.outputs[0]?.itemId,
+      ...initial.components.map((c) => c.itemId),
+    ].filter((id): id is string => Boolean(id))
+    void Promise.all(
+      ids.map((id) =>
+        fetchItemUnits(orgId, id, t("item:form.unitViaGlobalRule")).then(
+          (d) => [id, d.units] as const
+        )
+      )
+    ).then((pairs) => setUnitMap(Object.fromEntries(pairs)))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   const create = useCreateAssemblyOrderMutation(orgId)
   const update = useUpdateAssemblyOrderMutation(orgId)
   const previewMutation = usePreviewAssemblyOrderMutation()
-  const [preview, setPreview] = useState<PreviewAssemblyOrder200Data | null>(null)
+  const [preview, setPreview] = useState<PreviewAssemblyOrder200Data | null>(
+    null
+  )
   const [error, setError] = useState<string | null>(null)
-  const pending = create.isPending || update.isPending || previewMutation.isPending
+  const pending =
+    create.isPending || update.isPending || previewMutation.isPending
 
   const setComponent = (i: number, patch: Partial<ComponentDraft>) =>
     setComponents((cs) => cs.map((c, j) => (j === i ? { ...c, ...patch } : c)))
@@ -183,15 +213,25 @@ function AssemblyOrderFormInner({
 
   const body = () => {
     if (!header.warehouseId || !header.assemblyDate) return null
-    if (!output.itemId || !output.unitId || !output.toLocationId || !isValidQty(output.quantity)) return null
-    const rows = components.filter((c) => c.itemId && c.fromLocationId && c.unitId)
-    for (const c of rows) if (c.quantity.trim() && !isValidQty(c.quantity)) return null
+    if (
+      !output.itemId ||
+      !output.unitId ||
+      !output.toLocationId ||
+      !isValidQty(output.quantity)
+    )
+      return null
+    const rows = components.filter(
+      (c) => c.itemId && c.fromLocationId && c.unitId
+    )
+    for (const c of rows)
+      if (c.quantity.trim() && !isValidQty(c.quantity)) return null
     const costs = costLines
       .filter((c) => c.costTypeId)
       .map((c) => {
         const amountMinor = toMinorUnits(c.amount || "0", digits)
         const rateMinor = c.rate.trim() ? toMinorUnits(c.rate, digits) : null
-        if (amountMinor === null || (c.rate.trim() && rateMinor === null)) throw new Error("invalid")
+        if (amountMinor === null || (c.rate.trim() && rateMinor === null))
+          throw new Error("invalid")
         return {
           costTypeId: c.costTypeId,
           description: c.description.trim() || null,
@@ -269,7 +309,11 @@ function AssemblyOrderFormInner({
       onOutputItemChange={(itemId) => {
         setOutput((o) => ({ ...o, itemId, unitId: "" }))
         void loadUnits(itemId).then((units) =>
-          setOutput((o) => (o.unitId || o.itemId !== itemId ? o : { ...o, unitId: units[0]?.value ?? "" }))
+          setOutput((o) =>
+            o.unitId || o.itemId !== itemId
+              ? o
+              : { ...o, unitId: units[0]?.value ?? "" }
+          )
         )
       }}
       locations={locationOptions}
@@ -281,7 +325,9 @@ function AssemblyOrderFormInner({
         void loadUnits(itemId)
       }}
       onAddComponent={() => setComponents((cs) => [...cs, blankComponent()])}
-      onRemoveComponent={(i) => setComponents((cs) => cs.filter((_, j) => j !== i))}
+      onRemoveComponent={(i) =>
+        setComponents((cs) => cs.filter((_, j) => j !== i))
+      }
       unitOptions={(itemId) => unitMap[itemId] ?? []}
       costLines={costLines}
       onCostChange={setCost}

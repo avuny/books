@@ -29,9 +29,7 @@ export function ExpenseBalanceStatement({
 }: ExpenseBalanceStatementProps) {
   const { t, i18n } = useTranslation("expenses")
   const [employeeInput, setEmployeeInput] = useState(employeeId ?? "")
-  const [selectedEmployeeId, setSelectedEmployeeId] = useState(
-    employeeId ?? "",
-  )
+  const [selectedEmployeeId, setSelectedEmployeeId] = useState(employeeId ?? "")
   const [asOfDate, setAsOfDate] = useState("")
 
   const balance = useExpenseEmployeeBalanceQuery(orgId, {
@@ -49,13 +47,13 @@ export function ExpenseBalanceStatement({
         return iso
       }
     },
-    [i18n.language],
+    [i18n.language]
   )
 
   const formatMoney = useCallback(
     (amountMinor: string, currency: string) =>
       formatMinorAmount(amountMinor, currency),
-    [],
+    []
   )
 
   const copy: ExpenseBalanceViewCopy = useMemo(
@@ -72,7 +70,7 @@ export function ExpenseBalanceStatement({
       emptyTitle: t("balance.empty.title"),
       emptyDescription: t("balance.empty.description"),
     }),
-    [t],
+    [t]
   )
 
   return (

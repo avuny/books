@@ -31,10 +31,7 @@ import {
 } from "../org-structure-api.js"
 import { useOrgStructureLabels } from "../lib/use-org-structure-labels.js"
 import { ORG_STRUCTURE_STATUSES } from "../types.js"
-import type {
-  DepartmentListItemDto,
-  OrgStructureScope,
-} from "../types.js"
+import type { DepartmentListItemDto, OrgStructureScope } from "../types.js"
 import {
   createDepartmentColumns,
   type DepartmentColumnsCopy,
@@ -55,7 +52,10 @@ export type DepartmentListProps = {
 // Composition only: strings + API behavior wired into the pure data-table kit.
 // Branches live here as a tab (no route of their own), gated by the
 // branch list permission.
-export function DepartmentList({ orgId, onViewDepartment }: DepartmentListProps) {
+export function DepartmentList({
+  orgId,
+  onViewDepartment,
+}: DepartmentListProps) {
   const { t, i18n } = useTranslation("org-structure")
 
   /* state */
@@ -75,7 +75,7 @@ export function DepartmentList({ orgId, onViewDepartment }: DepartmentListProps)
 
   const resetPage = useCallback(
     () => setPagination((c) => ({ ...c, pageIndex: 0 })),
-    [],
+    []
   )
 
   /* data */
@@ -118,7 +118,7 @@ export function DepartmentList({ orgId, onViewDepartment }: DepartmentListProps)
         return iso
       }
     },
-    [i18n.language],
+    [i18n.language]
   )
 
   /* row actions: view → edit → delete (destructive, separated) */
@@ -153,7 +153,7 @@ export function DepartmentList({ orgId, onViewDepartment }: DepartmentListProps)
       }
       return actions
     },
-    [t, onViewDepartment, abilities.canUpdate, abilities.canDelete],
+    [t, onViewDepartment, abilities.canUpdate, abilities.canDelete]
   )
 
   /* columns + table */
@@ -174,12 +174,17 @@ export function DepartmentList({ orgId, onViewDepartment }: DepartmentListProps)
       unknownHead: t("department.table.unknownHead"),
       formatDate,
     }),
-    [t, getStatusLabel, getDepartmentName, getEmployeeName, formatDate],
+    [t, getStatusLabel, getDepartmentName, getEmployeeName, formatDate]
   )
 
   const columns = useMemo(
-    () => createDepartmentColumns({ copy: columnsCopy, getActions, locale: i18n.language }),
-    [columnsCopy, getActions, i18n.language],
+    () =>
+      createDepartmentColumns({
+        copy: columnsCopy,
+        getActions,
+        locale: i18n.language,
+      }),
+    [columnsCopy, getActions, i18n.language]
   )
 
   const table = useDataTable<DepartmentListItemDto>({
@@ -231,8 +236,14 @@ export function DepartmentList({ orgId, onViewDepartment }: DepartmentListProps)
             if (value === "departments" || value === "branches") setTab(value)
           }}
           tabs={[
-            { value: "departments", label: t("department.list.resourceTabs.departments") },
-            { value: "branches", label: t("department.list.resourceTabs.branches") },
+            {
+              value: "departments",
+              label: t("department.list.resourceTabs.departments"),
+            },
+            {
+              value: "branches",
+              label: t("department.list.resourceTabs.branches"),
+            },
           ]}
         />
       ) : null}
@@ -297,7 +308,9 @@ export function DepartmentList({ orgId, onViewDepartment }: DepartmentListProps)
                     {t("department.list.viewToggle.tree")}
                   </Button>
                 </div>
-                {abilities.canCreate ? <DepartmentButton orgId={orgId} /> : null}
+                {abilities.canCreate ? (
+                  <DepartmentButton orgId={orgId} />
+                ) : null}
               </>
             }
           />

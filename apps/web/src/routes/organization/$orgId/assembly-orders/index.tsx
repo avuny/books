@@ -13,14 +13,28 @@ function AssemblyOrdersRoute() {
     <AssemblyOrderList
       orgId={orgId}
       onViewOrder={(orderId) =>
-        navigate({ to: "/organization/$orgId/assembly-orders/$orderId", params: { orgId, orderId } })
+        navigate({
+          to: "/organization/$orgId/assembly-orders/$orderId",
+          params: { orgId, orderId },
+        })
       }
-      onCreateOrder={() => navigate({ to: "/organization/$orgId/assembly-orders/new", params: { orgId } })}
+      onCreateOrder={() =>
+        navigate({
+          to: "/organization/$orgId/assembly-orders/new",
+          params: { orgId },
+        })
+      }
       onEditOrder={(orderId) =>
-        navigate({ to: "/organization/$orgId/assembly-orders/edit/$orderId", params: { orgId, orderId } })
+        navigate({
+          to: "/organization/$orgId/assembly-orders/edit/$orderId",
+          params: { orgId, orderId },
+        })
       }
       onViewReports={() =>
-        navigate({ to: "/organization/$orgId/assembly-orders/reports", params: { orgId } })
+        navigate({
+          to: "/organization/$orgId/assembly-orders/reports",
+          params: { orgId },
+        })
       }
     />
   )

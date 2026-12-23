@@ -39,7 +39,7 @@ export function HolidayCalendarView({
 }: HolidayCalendarViewProps) {
   const dates = useMemo(
     () => monthDates(month.year, month.month),
-    [month.year, month.month],
+    [month.year, month.month]
   )
   const byDate = useMemo(() => {
     const map = new Map<string, HolidayDto[]>()
@@ -72,7 +72,10 @@ export function HolidayCalendarView({
         >
           <ChevronLeft className="size-4 rtl:rotate-180" aria-hidden />
         </Button>
-        <p className="text-sm font-medium tabular-nums" aria-label={copy.monthLabel}>
+        <p
+          className="text-sm font-medium tabular-nums"
+          aria-label={copy.monthLabel}
+        >
           {monthKey(month.year, month.month)}
         </p>
         <Button

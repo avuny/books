@@ -49,7 +49,7 @@ export function createGradeColumns({
       header: copy.code,
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-muted-foreground text-sm tabular-nums">
+        <span className="text-sm text-muted-foreground tabular-nums">
           {row.original.code}
         </span>
       ),
@@ -59,7 +59,7 @@ export function createGradeColumns({
       header: copy.rank,
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-muted-foreground text-sm tabular-nums">
+        <span className="text-sm text-muted-foreground tabular-nums">
           {row.original.rank}
         </span>
       ),
@@ -80,7 +80,7 @@ export function createGradeColumns({
       header: copy.created,
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-muted-foreground text-xs tabular-nums">
+        <span className="text-xs text-muted-foreground tabular-nums">
           {copy.formatDate(row.original.createdAt)}
         </span>
       ),

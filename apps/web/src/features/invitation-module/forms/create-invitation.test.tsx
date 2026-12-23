@@ -26,7 +26,10 @@ vi.mock("@workspace/ui/blocks/form", () => ({
 }))
 
 vi.mock("../invitation-api", () => ({
-  useCreateInvitationMutation: () => ({ mutateAsync: async () => null, isPending: false }),
+  useCreateInvitationMutation: () => ({
+    mutateAsync: async () => null,
+    isPending: false,
+  }),
 }))
 vi.mock("@/features/role-module/role-api", () => ({
   useRoleOptions: () => ({}),
@@ -36,12 +39,20 @@ vi.mock("@/features/role-module/lib", () => ({ useRolePlan: () => state.plan }))
 vi.mock("@/features/lib/options/use-async-combobox-copy", () => ({
   useAsyncComboboxCopy: () => ({}),
 }))
-vi.mock("./use-invitation-form-copy", () => ({ useInvitationFormCopy: () => ({}) }))
+vi.mock("./use-invitation-form-copy", () => ({
+  useInvitationFormCopy: () => ({}),
+}))
 
 // The form is what receives the "create new role" action; the dialog is what it opens.
 vi.mock("./create-invitation-form", () => ({
-  CreateInvitationForm: ({ roleCreateAction }: { roleCreateAction?: unknown }) => (
-    <div data-testid="action">{roleCreateAction ? "has-action" : "no-action"}</div>
+  CreateInvitationForm: ({
+    roleCreateAction,
+  }: {
+    roleCreateAction?: unknown
+  }) => (
+    <div data-testid="action">
+      {roleCreateAction ? "has-action" : "no-action"}
+    </div>
   ),
 }))
 vi.mock("./create-role-dialog", () => ({

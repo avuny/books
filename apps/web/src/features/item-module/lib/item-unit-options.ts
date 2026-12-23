@@ -37,7 +37,8 @@ export function buildItemUnitOptions(
   const options = units.map((u) => {
     factorByUnit[u.unitId] = trimDecimal(u.factor)
     sourceByUnit[u.unitId] = u.source
-    if (u.sellingPrice) sellingPriceByUnit[u.unitId] = trimDecimal(u.sellingPrice)
+    if (u.sellingPrice)
+      sellingPriceByUnit[u.unitId] = trimDecimal(u.sellingPrice)
     const label =
       u.source === "global" && viaGlobalRuleLabel
         ? `${u.name} (${u.symbol}) — ${viaGlobalRuleLabel}`

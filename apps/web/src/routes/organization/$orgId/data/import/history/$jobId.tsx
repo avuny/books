@@ -2,7 +2,9 @@ import { createFileRoute } from "@tanstack/react-router"
 
 import { ImportJobDetail } from "@/features/data-exchange-module"
 
-export const Route = createFileRoute("/organization/$orgId/data/import/history/$jobId")({
+export const Route = createFileRoute(
+  "/organization/$orgId/data/import/history/$jobId"
+)({
   component: JobPage,
 })
 

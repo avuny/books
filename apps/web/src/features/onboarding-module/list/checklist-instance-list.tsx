@@ -84,7 +84,7 @@ export function ChecklistInstanceList({
 
   const resetPage = useCallback(
     () => setPagination((c) => ({ ...c, pageIndex: 0 })),
-    [],
+    []
   )
 
   /* data */
@@ -157,7 +157,7 @@ export function ChecklistInstanceList({
       abilities.canCancelInstance,
       abilities.canUpdateInstance,
       abilities.canDeleteInstance,
-    ],
+    ]
   )
 
   /* columns + table */
@@ -177,12 +177,12 @@ export function ChecklistInstanceList({
       unknownEmployee: t("table.unknownEmployee"),
       unknownTemplate: t("table.unknownTemplate"),
     }),
-    [t, getChecklistInstanceStatusLabel, formatDate, getTemplateName],
+    [t, getChecklistInstanceStatusLabel, formatDate, getTemplateName]
   )
 
   const columns = useMemo(
     () => createChecklistInstanceColumns({ copy: columnsCopy, getActions }),
-    [columnsCopy, getActions],
+    [columnsCopy, getActions]
   )
 
   const table = useDataTable<ChecklistInstanceDto>({
@@ -257,7 +257,7 @@ export function ChecklistInstanceList({
             item === "all"
               ? t("list.checklistInstances.tabs.all")
               : t(
-                  `list.checklistInstances.tabs.${item as ChecklistInstanceStatus}`,
+                  `list.checklistInstances.tabs.${item as ChecklistInstanceStatus}`
                 ),
         }))}
       />

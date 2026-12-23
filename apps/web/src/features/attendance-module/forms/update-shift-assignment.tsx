@@ -37,7 +37,7 @@ export function UpdateShiftAssignment({
   const [serverError, setServerError] = useState<string | null>(null)
   const { assignment, isLoading, error } = useShiftAssignment(
     orgId,
-    assignmentId,
+    assignmentId
   )
   const updateMutation = useUpdateShiftAssignmentMutation(orgId)
   const copy = useShiftAssignmentFormCopy("update")

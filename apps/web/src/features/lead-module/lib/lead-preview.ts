@@ -22,7 +22,7 @@ export interface LeadConvertPreview {
  * preview never names an existing Party (D-CRM-2).
  */
 export function buildConvertPreview(
-  lead: Pick<LeadDto, "companyName" | "contactName" | "email" | "phone">,
+  lead: Pick<LeadDto, "companyName" | "contactName" | "email" | "phone">
 ): LeadConvertPreview {
   const companyName = lead.companyName?.trim() || null
   return {

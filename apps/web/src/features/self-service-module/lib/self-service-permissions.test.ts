@@ -5,7 +5,7 @@ import { deriveSelfServiceAbilities } from "./self-service-permissions.js"
 
 const allow = (
   resource: "hr_self" | "hr_leave_request" | "hr_attendance",
-  action: "read" | "request_change" | "create" | "update",
+  action: "read" | "request_change" | "create" | "update"
 ): PermissionSnapshot["statements"][number] => ({
   effect: "allow",
   resource,
@@ -22,7 +22,7 @@ describe("deriveSelfServiceAbilities (#1431)", () => {
           allow("hr_self", "read"),
           allow("hr_self", "request_change"),
         ],
-      }),
+      })
     ).toEqual({
       canReadSelf: true,
       canRequestChange: true,
@@ -62,7 +62,7 @@ describe("deriveSelfServiceAbilities (#1431)", () => {
 
   it("grants the write actions to the organization owner, read_sensitive excepted", () => {
     expect(
-      deriveSelfServiceAbilities({ isOwner: true, statements: [] }),
+      deriveSelfServiceAbilities({ isOwner: true, statements: [] })
     ).toEqual({
       canReadSelf: true,
       canRequestChange: true,

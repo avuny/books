@@ -41,8 +41,7 @@ export function ShiftAssignmentMobileCard({
       fields={[
         {
           label: copy.shiftLabel,
-          value:
-            copy.getShiftName(assignment.shiftId) ?? copy.unknownShift,
+          value: copy.getShiftName(assignment.shiftId) ?? copy.unknownShift,
         },
         { label: copy.effectiveFromLabel, value: assignment.effectiveFrom },
         {

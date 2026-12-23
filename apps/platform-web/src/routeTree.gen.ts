@@ -8,419 +8,419 @@
 // You should NOT make any changes in this file as it will be overwritten.
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
-import { Route as rootRouteImport } from './routes/__root'
-import { Route as IndexRouteImport } from './routes/index'
-import { Route as AuthedRouteImport } from './routes/_authed'
-import { Route as AcceptInviteRouteImport } from './routes/accept-invite'
-import { Route as SignInRouteImport } from './routes/sign-in'
-import { Route as AuthedDashboardRouteImport } from './routes/_authed/dashboard'
-import { Route as AuthedSettingsRouteImport } from './routes/_authed/settings'
-import { Route as AuthedAdminsIndexRouteImport } from './routes/_authed/admins/index'
-import { Route as AuthedAdminsAdminIdRouteImport } from './routes/_authed/admins/$adminId'
-import { Route as AuthedAppTypesIndexRouteImport } from './routes/_authed/app-types/index'
-import { Route as AuthedAuditIndexRouteImport } from './routes/_authed/audit/index'
-import { Route as AuthedBusinessApplicationsIndexRouteImport } from './routes/_authed/business-applications/index'
-import { Route as AuthedBusinessApplicationsApplicationIdRouteImport } from './routes/_authed/business-applications/$applicationId'
-import { Route as AuthedGatewaysIndexRouteImport } from './routes/_authed/gateways/index'
-import { Route as AuthedJobsIndexRouteImport } from './routes/_authed/jobs/index'
-import { Route as AuthedOrganizationsIndexRouteImport } from './routes/_authed/organizations/index'
-import { Route as AuthedOrganizationsOrgIdRouteImport } from './routes/_authed/organizations/$orgId'
-import { Route as AuthedPaymentsIndexRouteImport } from './routes/_authed/payments/index'
-import { Route as AuthedPlansIndexRouteImport } from './routes/_authed/plans/index'
-import { Route as AuthedPlansPlanIdRouteImport } from './routes/_authed/plans/$planId'
-import { Route as AuthedPlansPricingRouteImport } from './routes/_authed/plans/pricing'
-import { Route as AuthedRegistryIndexRouteImport } from './routes/_authed/registry/index'
-import { Route as AuthedRoleDefaultsIndexRouteImport } from './routes/_authed/role-defaults/index'
-import { Route as AuthedRolesIndexRouteImport } from './routes/_authed/roles/index'
-import { Route as AuthedSiteIndexRouteImport } from './routes/_authed/site/index'
-import { Route as AuthedSitePageIdRouteImport } from './routes/_authed/site/$pageId'
-import { Route as AuthedSiteMatrixRouteImport } from './routes/_authed/site/matrix'
-import { Route as AuthedSitePagesRouteImport } from './routes/_authed/site/pages'
-import { Route as AuthedSiteSettingsRouteImport } from './routes/_authed/site/settings'
-import { Route as AuthedSiteVersionsRouteImport } from './routes/_authed/site/versions'
-import { Route as AuthedSubscriptionsIndexRouteImport } from './routes/_authed/subscriptions/index'
-import { Route as AuthedTemplatesIndexRouteImport } from './routes/_authed/templates/index'
-import { Route as AuthedUsersIndexRouteImport } from './routes/_authed/users/index'
-import { Route as AuthedUsersUserIdRouteImport } from './routes/_authed/users/$userId'
+import { Route as rootRouteImport } from "./routes/__root"
+import { Route as IndexRouteImport } from "./routes/index"
+import { Route as AuthedRouteImport } from "./routes/_authed"
+import { Route as AcceptInviteRouteImport } from "./routes/accept-invite"
+import { Route as SignInRouteImport } from "./routes/sign-in"
+import { Route as AuthedDashboardRouteImport } from "./routes/_authed/dashboard"
+import { Route as AuthedSettingsRouteImport } from "./routes/_authed/settings"
+import { Route as AuthedAdminsIndexRouteImport } from "./routes/_authed/admins/index"
+import { Route as AuthedAdminsAdminIdRouteImport } from "./routes/_authed/admins/$adminId"
+import { Route as AuthedAppTypesIndexRouteImport } from "./routes/_authed/app-types/index"
+import { Route as AuthedAuditIndexRouteImport } from "./routes/_authed/audit/index"
+import { Route as AuthedBusinessApplicationsIndexRouteImport } from "./routes/_authed/business-applications/index"
+import { Route as AuthedBusinessApplicationsApplicationIdRouteImport } from "./routes/_authed/business-applications/$applicationId"
+import { Route as AuthedGatewaysIndexRouteImport } from "./routes/_authed/gateways/index"
+import { Route as AuthedJobsIndexRouteImport } from "./routes/_authed/jobs/index"
+import { Route as AuthedOrganizationsIndexRouteImport } from "./routes/_authed/organizations/index"
+import { Route as AuthedOrganizationsOrgIdRouteImport } from "./routes/_authed/organizations/$orgId"
+import { Route as AuthedPaymentsIndexRouteImport } from "./routes/_authed/payments/index"
+import { Route as AuthedPlansIndexRouteImport } from "./routes/_authed/plans/index"
+import { Route as AuthedPlansPlanIdRouteImport } from "./routes/_authed/plans/$planId"
+import { Route as AuthedPlansPricingRouteImport } from "./routes/_authed/plans/pricing"
+import { Route as AuthedRegistryIndexRouteImport } from "./routes/_authed/registry/index"
+import { Route as AuthedRoleDefaultsIndexRouteImport } from "./routes/_authed/role-defaults/index"
+import { Route as AuthedRolesIndexRouteImport } from "./routes/_authed/roles/index"
+import { Route as AuthedSiteIndexRouteImport } from "./routes/_authed/site/index"
+import { Route as AuthedSitePageIdRouteImport } from "./routes/_authed/site/$pageId"
+import { Route as AuthedSiteMatrixRouteImport } from "./routes/_authed/site/matrix"
+import { Route as AuthedSitePagesRouteImport } from "./routes/_authed/site/pages"
+import { Route as AuthedSiteSettingsRouteImport } from "./routes/_authed/site/settings"
+import { Route as AuthedSiteVersionsRouteImport } from "./routes/_authed/site/versions"
+import { Route as AuthedSubscriptionsIndexRouteImport } from "./routes/_authed/subscriptions/index"
+import { Route as AuthedTemplatesIndexRouteImport } from "./routes/_authed/templates/index"
+import { Route as AuthedUsersIndexRouteImport } from "./routes/_authed/users/index"
+import { Route as AuthedUsersUserIdRouteImport } from "./routes/_authed/users/$userId"
 
 const IndexRoute = IndexRouteImport.update({
-  id: '/',
-  path: '/',
+  id: "/",
+  path: "/",
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthedRoute = AuthedRouteImport.update({
-  id: '/_authed',
+  id: "/_authed",
   getParentRoute: () => rootRouteImport,
 } as any)
 const AcceptInviteRoute = AcceptInviteRouteImport.update({
-  id: '/accept-invite',
-  path: '/accept-invite',
+  id: "/accept-invite",
+  path: "/accept-invite",
   getParentRoute: () => rootRouteImport,
 } as any)
 const SignInRoute = SignInRouteImport.update({
-  id: '/sign-in',
-  path: '/sign-in',
+  id: "/sign-in",
+  path: "/sign-in",
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthedDashboardRoute = AuthedDashboardRouteImport.update({
-  id: '/dashboard',
-  path: '/dashboard',
+  id: "/dashboard",
+  path: "/dashboard",
   getParentRoute: () => AuthedRoute,
 } as any)
 const AuthedSettingsRoute = AuthedSettingsRouteImport.update({
-  id: '/settings',
-  path: '/settings',
+  id: "/settings",
+  path: "/settings",
   getParentRoute: () => AuthedRoute,
 } as any)
 const AuthedAdminsIndexRoute = AuthedAdminsIndexRouteImport.update({
-  id: '/admins/',
-  path: '/admins/',
+  id: "/admins/",
+  path: "/admins/",
   getParentRoute: () => AuthedRoute,
 } as any)
 const AuthedAdminsAdminIdRoute = AuthedAdminsAdminIdRouteImport.update({
-  id: '/admins/$adminId',
-  path: '/admins/$adminId',
+  id: "/admins/$adminId",
+  path: "/admins/$adminId",
   getParentRoute: () => AuthedRoute,
 } as any)
 const AuthedAppTypesIndexRoute = AuthedAppTypesIndexRouteImport.update({
-  id: '/app-types/',
-  path: '/app-types/',
+  id: "/app-types/",
+  path: "/app-types/",
   getParentRoute: () => AuthedRoute,
 } as any)
 const AuthedAuditIndexRoute = AuthedAuditIndexRouteImport.update({
-  id: '/audit/',
-  path: '/audit/',
+  id: "/audit/",
+  path: "/audit/",
   getParentRoute: () => AuthedRoute,
 } as any)
 const AuthedBusinessApplicationsIndexRoute =
   AuthedBusinessApplicationsIndexRouteImport.update({
-    id: '/business-applications/',
-    path: '/business-applications/',
+    id: "/business-applications/",
+    path: "/business-applications/",
     getParentRoute: () => AuthedRoute,
   } as any)
 const AuthedBusinessApplicationsApplicationIdRoute =
   AuthedBusinessApplicationsApplicationIdRouteImport.update({
-    id: '/business-applications/$applicationId',
-    path: '/business-applications/$applicationId',
+    id: "/business-applications/$applicationId",
+    path: "/business-applications/$applicationId",
     getParentRoute: () => AuthedRoute,
   } as any)
 const AuthedGatewaysIndexRoute = AuthedGatewaysIndexRouteImport.update({
-  id: '/gateways/',
-  path: '/gateways/',
+  id: "/gateways/",
+  path: "/gateways/",
   getParentRoute: () => AuthedRoute,
 } as any)
 const AuthedJobsIndexRoute = AuthedJobsIndexRouteImport.update({
-  id: '/jobs/',
-  path: '/jobs/',
+  id: "/jobs/",
+  path: "/jobs/",
   getParentRoute: () => AuthedRoute,
 } as any)
 const AuthedOrganizationsIndexRoute =
   AuthedOrganizationsIndexRouteImport.update({
-    id: '/organizations/',
-    path: '/organizations/',
+    id: "/organizations/",
+    path: "/organizations/",
     getParentRoute: () => AuthedRoute,
   } as any)
 const AuthedOrganizationsOrgIdRoute =
   AuthedOrganizationsOrgIdRouteImport.update({
-    id: '/organizations/$orgId',
-    path: '/organizations/$orgId',
+    id: "/organizations/$orgId",
+    path: "/organizations/$orgId",
     getParentRoute: () => AuthedRoute,
   } as any)
 const AuthedPaymentsIndexRoute = AuthedPaymentsIndexRouteImport.update({
-  id: '/payments/',
-  path: '/payments/',
+  id: "/payments/",
+  path: "/payments/",
   getParentRoute: () => AuthedRoute,
 } as any)
 const AuthedPlansIndexRoute = AuthedPlansIndexRouteImport.update({
-  id: '/plans/',
-  path: '/plans/',
+  id: "/plans/",
+  path: "/plans/",
   getParentRoute: () => AuthedRoute,
 } as any)
 const AuthedPlansPlanIdRoute = AuthedPlansPlanIdRouteImport.update({
-  id: '/plans/$planId',
-  path: '/plans/$planId',
+  id: "/plans/$planId",
+  path: "/plans/$planId",
   getParentRoute: () => AuthedRoute,
 } as any)
 const AuthedPlansPricingRoute = AuthedPlansPricingRouteImport.update({
-  id: '/plans/pricing',
-  path: '/plans/pricing',
+  id: "/plans/pricing",
+  path: "/plans/pricing",
   getParentRoute: () => AuthedRoute,
 } as any)
 const AuthedRegistryIndexRoute = AuthedRegistryIndexRouteImport.update({
-  id: '/registry/',
-  path: '/registry/',
+  id: "/registry/",
+  path: "/registry/",
   getParentRoute: () => AuthedRoute,
 } as any)
 const AuthedRoleDefaultsIndexRoute = AuthedRoleDefaultsIndexRouteImport.update({
-  id: '/role-defaults/',
-  path: '/role-defaults/',
+  id: "/role-defaults/",
+  path: "/role-defaults/",
   getParentRoute: () => AuthedRoute,
 } as any)
 const AuthedRolesIndexRoute = AuthedRolesIndexRouteImport.update({
-  id: '/roles/',
-  path: '/roles/',
+  id: "/roles/",
+  path: "/roles/",
   getParentRoute: () => AuthedRoute,
 } as any)
 const AuthedSiteIndexRoute = AuthedSiteIndexRouteImport.update({
-  id: '/site/',
-  path: '/site/',
+  id: "/site/",
+  path: "/site/",
   getParentRoute: () => AuthedRoute,
 } as any)
 const AuthedSitePageIdRoute = AuthedSitePageIdRouteImport.update({
-  id: '/site/$pageId',
-  path: '/site/$pageId',
+  id: "/site/$pageId",
+  path: "/site/$pageId",
   getParentRoute: () => AuthedRoute,
 } as any)
 const AuthedSiteMatrixRoute = AuthedSiteMatrixRouteImport.update({
-  id: '/site/matrix',
-  path: '/site/matrix',
+  id: "/site/matrix",
+  path: "/site/matrix",
   getParentRoute: () => AuthedRoute,
 } as any)
 const AuthedSitePagesRoute = AuthedSitePagesRouteImport.update({
-  id: '/site/pages',
-  path: '/site/pages',
+  id: "/site/pages",
+  path: "/site/pages",
   getParentRoute: () => AuthedRoute,
 } as any)
 const AuthedSiteSettingsRoute = AuthedSiteSettingsRouteImport.update({
-  id: '/site/settings',
-  path: '/site/settings',
+  id: "/site/settings",
+  path: "/site/settings",
   getParentRoute: () => AuthedRoute,
 } as any)
 const AuthedSiteVersionsRoute = AuthedSiteVersionsRouteImport.update({
-  id: '/site/versions',
-  path: '/site/versions',
+  id: "/site/versions",
+  path: "/site/versions",
   getParentRoute: () => AuthedRoute,
 } as any)
 const AuthedSubscriptionsIndexRoute =
   AuthedSubscriptionsIndexRouteImport.update({
-    id: '/subscriptions/',
-    path: '/subscriptions/',
+    id: "/subscriptions/",
+    path: "/subscriptions/",
     getParentRoute: () => AuthedRoute,
   } as any)
 const AuthedTemplatesIndexRoute = AuthedTemplatesIndexRouteImport.update({
-  id: '/templates/',
-  path: '/templates/',
+  id: "/templates/",
+  path: "/templates/",
   getParentRoute: () => AuthedRoute,
 } as any)
 const AuthedUsersIndexRoute = AuthedUsersIndexRouteImport.update({
-  id: '/users/',
-  path: '/users/',
+  id: "/users/",
+  path: "/users/",
   getParentRoute: () => AuthedRoute,
 } as any)
 const AuthedUsersUserIdRoute = AuthedUsersUserIdRouteImport.update({
-  id: '/users/$userId',
-  path: '/users/$userId',
+  id: "/users/$userId",
+  path: "/users/$userId",
   getParentRoute: () => AuthedRoute,
 } as any)
 
 export interface FileRoutesByFullPath {
-  '/': typeof IndexRoute
-  '/accept-invite': typeof AcceptInviteRoute
-  '/sign-in': typeof SignInRoute
-  '/dashboard': typeof AuthedDashboardRoute
-  '/settings': typeof AuthedSettingsRoute
-  '/admins/$adminId': typeof AuthedAdminsAdminIdRoute
-  '/business-applications/$applicationId': typeof AuthedBusinessApplicationsApplicationIdRoute
-  '/organizations/$orgId': typeof AuthedOrganizationsOrgIdRoute
-  '/plans/$planId': typeof AuthedPlansPlanIdRoute
-  '/plans/pricing': typeof AuthedPlansPricingRoute
-  '/site/$pageId': typeof AuthedSitePageIdRoute
-  '/site/matrix': typeof AuthedSiteMatrixRoute
-  '/site/pages': typeof AuthedSitePagesRoute
-  '/site/settings': typeof AuthedSiteSettingsRoute
-  '/site/versions': typeof AuthedSiteVersionsRoute
-  '/users/$userId': typeof AuthedUsersUserIdRoute
-  '/admins/': typeof AuthedAdminsIndexRoute
-  '/app-types/': typeof AuthedAppTypesIndexRoute
-  '/audit/': typeof AuthedAuditIndexRoute
-  '/business-applications/': typeof AuthedBusinessApplicationsIndexRoute
-  '/gateways/': typeof AuthedGatewaysIndexRoute
-  '/jobs/': typeof AuthedJobsIndexRoute
-  '/organizations/': typeof AuthedOrganizationsIndexRoute
-  '/payments/': typeof AuthedPaymentsIndexRoute
-  '/plans/': typeof AuthedPlansIndexRoute
-  '/registry/': typeof AuthedRegistryIndexRoute
-  '/role-defaults/': typeof AuthedRoleDefaultsIndexRoute
-  '/roles/': typeof AuthedRolesIndexRoute
-  '/site/': typeof AuthedSiteIndexRoute
-  '/subscriptions/': typeof AuthedSubscriptionsIndexRoute
-  '/templates/': typeof AuthedTemplatesIndexRoute
-  '/users/': typeof AuthedUsersIndexRoute
+  "/": typeof IndexRoute
+  "/accept-invite": typeof AcceptInviteRoute
+  "/sign-in": typeof SignInRoute
+  "/dashboard": typeof AuthedDashboardRoute
+  "/settings": typeof AuthedSettingsRoute
+  "/admins/$adminId": typeof AuthedAdminsAdminIdRoute
+  "/business-applications/$applicationId": typeof AuthedBusinessApplicationsApplicationIdRoute
+  "/organizations/$orgId": typeof AuthedOrganizationsOrgIdRoute
+  "/plans/$planId": typeof AuthedPlansPlanIdRoute
+  "/plans/pricing": typeof AuthedPlansPricingRoute
+  "/site/$pageId": typeof AuthedSitePageIdRoute
+  "/site/matrix": typeof AuthedSiteMatrixRoute
+  "/site/pages": typeof AuthedSitePagesRoute
+  "/site/settings": typeof AuthedSiteSettingsRoute
+  "/site/versions": typeof AuthedSiteVersionsRoute
+  "/users/$userId": typeof AuthedUsersUserIdRoute
+  "/admins/": typeof AuthedAdminsIndexRoute
+  "/app-types/": typeof AuthedAppTypesIndexRoute
+  "/audit/": typeof AuthedAuditIndexRoute
+  "/business-applications/": typeof AuthedBusinessApplicationsIndexRoute
+  "/gateways/": typeof AuthedGatewaysIndexRoute
+  "/jobs/": typeof AuthedJobsIndexRoute
+  "/organizations/": typeof AuthedOrganizationsIndexRoute
+  "/payments/": typeof AuthedPaymentsIndexRoute
+  "/plans/": typeof AuthedPlansIndexRoute
+  "/registry/": typeof AuthedRegistryIndexRoute
+  "/role-defaults/": typeof AuthedRoleDefaultsIndexRoute
+  "/roles/": typeof AuthedRolesIndexRoute
+  "/site/": typeof AuthedSiteIndexRoute
+  "/subscriptions/": typeof AuthedSubscriptionsIndexRoute
+  "/templates/": typeof AuthedTemplatesIndexRoute
+  "/users/": typeof AuthedUsersIndexRoute
 }
 export interface FileRoutesByTo {
-  '/': typeof IndexRoute
-  '/accept-invite': typeof AcceptInviteRoute
-  '/sign-in': typeof SignInRoute
-  '/dashboard': typeof AuthedDashboardRoute
-  '/settings': typeof AuthedSettingsRoute
-  '/admins/$adminId': typeof AuthedAdminsAdminIdRoute
-  '/business-applications/$applicationId': typeof AuthedBusinessApplicationsApplicationIdRoute
-  '/organizations/$orgId': typeof AuthedOrganizationsOrgIdRoute
-  '/plans/$planId': typeof AuthedPlansPlanIdRoute
-  '/plans/pricing': typeof AuthedPlansPricingRoute
-  '/site/$pageId': typeof AuthedSitePageIdRoute
-  '/site/matrix': typeof AuthedSiteMatrixRoute
-  '/site/pages': typeof AuthedSitePagesRoute
-  '/site/settings': typeof AuthedSiteSettingsRoute
-  '/site/versions': typeof AuthedSiteVersionsRoute
-  '/users/$userId': typeof AuthedUsersUserIdRoute
-  '/admins': typeof AuthedAdminsIndexRoute
-  '/app-types': typeof AuthedAppTypesIndexRoute
-  '/audit': typeof AuthedAuditIndexRoute
-  '/business-applications': typeof AuthedBusinessApplicationsIndexRoute
-  '/gateways': typeof AuthedGatewaysIndexRoute
-  '/jobs': typeof AuthedJobsIndexRoute
-  '/organizations': typeof AuthedOrganizationsIndexRoute
-  '/payments': typeof AuthedPaymentsIndexRoute
-  '/plans': typeof AuthedPlansIndexRoute
-  '/registry': typeof AuthedRegistryIndexRoute
-  '/role-defaults': typeof AuthedRoleDefaultsIndexRoute
-  '/roles': typeof AuthedRolesIndexRoute
-  '/site': typeof AuthedSiteIndexRoute
-  '/subscriptions': typeof AuthedSubscriptionsIndexRoute
-  '/templates': typeof AuthedTemplatesIndexRoute
-  '/users': typeof AuthedUsersIndexRoute
+  "/": typeof IndexRoute
+  "/accept-invite": typeof AcceptInviteRoute
+  "/sign-in": typeof SignInRoute
+  "/dashboard": typeof AuthedDashboardRoute
+  "/settings": typeof AuthedSettingsRoute
+  "/admins/$adminId": typeof AuthedAdminsAdminIdRoute
+  "/business-applications/$applicationId": typeof AuthedBusinessApplicationsApplicationIdRoute
+  "/organizations/$orgId": typeof AuthedOrganizationsOrgIdRoute
+  "/plans/$planId": typeof AuthedPlansPlanIdRoute
+  "/plans/pricing": typeof AuthedPlansPricingRoute
+  "/site/$pageId": typeof AuthedSitePageIdRoute
+  "/site/matrix": typeof AuthedSiteMatrixRoute
+  "/site/pages": typeof AuthedSitePagesRoute
+  "/site/settings": typeof AuthedSiteSettingsRoute
+  "/site/versions": typeof AuthedSiteVersionsRoute
+  "/users/$userId": typeof AuthedUsersUserIdRoute
+  "/admins": typeof AuthedAdminsIndexRoute
+  "/app-types": typeof AuthedAppTypesIndexRoute
+  "/audit": typeof AuthedAuditIndexRoute
+  "/business-applications": typeof AuthedBusinessApplicationsIndexRoute
+  "/gateways": typeof AuthedGatewaysIndexRoute
+  "/jobs": typeof AuthedJobsIndexRoute
+  "/organizations": typeof AuthedOrganizationsIndexRoute
+  "/payments": typeof AuthedPaymentsIndexRoute
+  "/plans": typeof AuthedPlansIndexRoute
+  "/registry": typeof AuthedRegistryIndexRoute
+  "/role-defaults": typeof AuthedRoleDefaultsIndexRoute
+  "/roles": typeof AuthedRolesIndexRoute
+  "/site": typeof AuthedSiteIndexRoute
+  "/subscriptions": typeof AuthedSubscriptionsIndexRoute
+  "/templates": typeof AuthedTemplatesIndexRoute
+  "/users": typeof AuthedUsersIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
-  '/': typeof IndexRoute
-  '/_authed': typeof AuthedRouteWithChildren
-  '/accept-invite': typeof AcceptInviteRoute
-  '/sign-in': typeof SignInRoute
-  '/_authed/dashboard': typeof AuthedDashboardRoute
-  '/_authed/settings': typeof AuthedSettingsRoute
-  '/_authed/admins/$adminId': typeof AuthedAdminsAdminIdRoute
-  '/_authed/business-applications/$applicationId': typeof AuthedBusinessApplicationsApplicationIdRoute
-  '/_authed/organizations/$orgId': typeof AuthedOrganizationsOrgIdRoute
-  '/_authed/plans/$planId': typeof AuthedPlansPlanIdRoute
-  '/_authed/plans/pricing': typeof AuthedPlansPricingRoute
-  '/_authed/site/$pageId': typeof AuthedSitePageIdRoute
-  '/_authed/site/matrix': typeof AuthedSiteMatrixRoute
-  '/_authed/site/pages': typeof AuthedSitePagesRoute
-  '/_authed/site/settings': typeof AuthedSiteSettingsRoute
-  '/_authed/site/versions': typeof AuthedSiteVersionsRoute
-  '/_authed/users/$userId': typeof AuthedUsersUserIdRoute
-  '/_authed/admins/': typeof AuthedAdminsIndexRoute
-  '/_authed/app-types/': typeof AuthedAppTypesIndexRoute
-  '/_authed/audit/': typeof AuthedAuditIndexRoute
-  '/_authed/business-applications/': typeof AuthedBusinessApplicationsIndexRoute
-  '/_authed/gateways/': typeof AuthedGatewaysIndexRoute
-  '/_authed/jobs/': typeof AuthedJobsIndexRoute
-  '/_authed/organizations/': typeof AuthedOrganizationsIndexRoute
-  '/_authed/payments/': typeof AuthedPaymentsIndexRoute
-  '/_authed/plans/': typeof AuthedPlansIndexRoute
-  '/_authed/registry/': typeof AuthedRegistryIndexRoute
-  '/_authed/role-defaults/': typeof AuthedRoleDefaultsIndexRoute
-  '/_authed/roles/': typeof AuthedRolesIndexRoute
-  '/_authed/site/': typeof AuthedSiteIndexRoute
-  '/_authed/subscriptions/': typeof AuthedSubscriptionsIndexRoute
-  '/_authed/templates/': typeof AuthedTemplatesIndexRoute
-  '/_authed/users/': typeof AuthedUsersIndexRoute
+  "/": typeof IndexRoute
+  "/_authed": typeof AuthedRouteWithChildren
+  "/accept-invite": typeof AcceptInviteRoute
+  "/sign-in": typeof SignInRoute
+  "/_authed/dashboard": typeof AuthedDashboardRoute
+  "/_authed/settings": typeof AuthedSettingsRoute
+  "/_authed/admins/$adminId": typeof AuthedAdminsAdminIdRoute
+  "/_authed/business-applications/$applicationId": typeof AuthedBusinessApplicationsApplicationIdRoute
+  "/_authed/organizations/$orgId": typeof AuthedOrganizationsOrgIdRoute
+  "/_authed/plans/$planId": typeof AuthedPlansPlanIdRoute
+  "/_authed/plans/pricing": typeof AuthedPlansPricingRoute
+  "/_authed/site/$pageId": typeof AuthedSitePageIdRoute
+  "/_authed/site/matrix": typeof AuthedSiteMatrixRoute
+  "/_authed/site/pages": typeof AuthedSitePagesRoute
+  "/_authed/site/settings": typeof AuthedSiteSettingsRoute
+  "/_authed/site/versions": typeof AuthedSiteVersionsRoute
+  "/_authed/users/$userId": typeof AuthedUsersUserIdRoute
+  "/_authed/admins/": typeof AuthedAdminsIndexRoute
+  "/_authed/app-types/": typeof AuthedAppTypesIndexRoute
+  "/_authed/audit/": typeof AuthedAuditIndexRoute
+  "/_authed/business-applications/": typeof AuthedBusinessApplicationsIndexRoute
+  "/_authed/gateways/": typeof AuthedGatewaysIndexRoute
+  "/_authed/jobs/": typeof AuthedJobsIndexRoute
+  "/_authed/organizations/": typeof AuthedOrganizationsIndexRoute
+  "/_authed/payments/": typeof AuthedPaymentsIndexRoute
+  "/_authed/plans/": typeof AuthedPlansIndexRoute
+  "/_authed/registry/": typeof AuthedRegistryIndexRoute
+  "/_authed/role-defaults/": typeof AuthedRoleDefaultsIndexRoute
+  "/_authed/roles/": typeof AuthedRolesIndexRoute
+  "/_authed/site/": typeof AuthedSiteIndexRoute
+  "/_authed/subscriptions/": typeof AuthedSubscriptionsIndexRoute
+  "/_authed/templates/": typeof AuthedTemplatesIndexRoute
+  "/_authed/users/": typeof AuthedUsersIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
-    | '/'
-    | '/accept-invite'
-    | '/sign-in'
-    | '/dashboard'
-    | '/settings'
-    | '/admins/$adminId'
-    | '/business-applications/$applicationId'
-    | '/organizations/$orgId'
-    | '/plans/$planId'
-    | '/plans/pricing'
-    | '/site/$pageId'
-    | '/site/matrix'
-    | '/site/pages'
-    | '/site/settings'
-    | '/site/versions'
-    | '/users/$userId'
-    | '/admins/'
-    | '/app-types/'
-    | '/audit/'
-    | '/business-applications/'
-    | '/gateways/'
-    | '/jobs/'
-    | '/organizations/'
-    | '/payments/'
-    | '/plans/'
-    | '/registry/'
-    | '/role-defaults/'
-    | '/roles/'
-    | '/site/'
-    | '/subscriptions/'
-    | '/templates/'
-    | '/users/'
+    | "/"
+    | "/accept-invite"
+    | "/sign-in"
+    | "/dashboard"
+    | "/settings"
+    | "/admins/$adminId"
+    | "/business-applications/$applicationId"
+    | "/organizations/$orgId"
+    | "/plans/$planId"
+    | "/plans/pricing"
+    | "/site/$pageId"
+    | "/site/matrix"
+    | "/site/pages"
+    | "/site/settings"
+    | "/site/versions"
+    | "/users/$userId"
+    | "/admins/"
+    | "/app-types/"
+    | "/audit/"
+    | "/business-applications/"
+    | "/gateways/"
+    | "/jobs/"
+    | "/organizations/"
+    | "/payments/"
+    | "/plans/"
+    | "/registry/"
+    | "/role-defaults/"
+    | "/roles/"
+    | "/site/"
+    | "/subscriptions/"
+    | "/templates/"
+    | "/users/"
   fileRoutesByTo: FileRoutesByTo
   to:
-    | '/'
-    | '/accept-invite'
-    | '/sign-in'
-    | '/dashboard'
-    | '/settings'
-    | '/admins/$adminId'
-    | '/business-applications/$applicationId'
-    | '/organizations/$orgId'
-    | '/plans/$planId'
-    | '/plans/pricing'
-    | '/site/$pageId'
-    | '/site/matrix'
-    | '/site/pages'
-    | '/site/settings'
-    | '/site/versions'
-    | '/users/$userId'
-    | '/admins'
-    | '/app-types'
-    | '/audit'
-    | '/business-applications'
-    | '/gateways'
-    | '/jobs'
-    | '/organizations'
-    | '/payments'
-    | '/plans'
-    | '/registry'
-    | '/role-defaults'
-    | '/roles'
-    | '/site'
-    | '/subscriptions'
-    | '/templates'
-    | '/users'
+    | "/"
+    | "/accept-invite"
+    | "/sign-in"
+    | "/dashboard"
+    | "/settings"
+    | "/admins/$adminId"
+    | "/business-applications/$applicationId"
+    | "/organizations/$orgId"
+    | "/plans/$planId"
+    | "/plans/pricing"
+    | "/site/$pageId"
+    | "/site/matrix"
+    | "/site/pages"
+    | "/site/settings"
+    | "/site/versions"
+    | "/users/$userId"
+    | "/admins"
+    | "/app-types"
+    | "/audit"
+    | "/business-applications"
+    | "/gateways"
+    | "/jobs"
+    | "/organizations"
+    | "/payments"
+    | "/plans"
+    | "/registry"
+    | "/role-defaults"
+    | "/roles"
+    | "/site"
+    | "/subscriptions"
+    | "/templates"
+    | "/users"
   id:
-    | '__root__'
-    | '/'
-    | '/_authed'
-    | '/accept-invite'
-    | '/sign-in'
-    | '/_authed/dashboard'
-    | '/_authed/settings'
-    | '/_authed/admins/$adminId'
-    | '/_authed/business-applications/$applicationId'
-    | '/_authed/organizations/$orgId'
-    | '/_authed/plans/$planId'
-    | '/_authed/plans/pricing'
-    | '/_authed/site/$pageId'
-    | '/_authed/site/matrix'
-    | '/_authed/site/pages'
-    | '/_authed/site/settings'
-    | '/_authed/site/versions'
-    | '/_authed/users/$userId'
-    | '/_authed/admins/'
-    | '/_authed/app-types/'
-    | '/_authed/audit/'
-    | '/_authed/business-applications/'
-    | '/_authed/gateways/'
-    | '/_authed/jobs/'
-    | '/_authed/organizations/'
-    | '/_authed/payments/'
-    | '/_authed/plans/'
-    | '/_authed/registry/'
-    | '/_authed/role-defaults/'
-    | '/_authed/roles/'
-    | '/_authed/site/'
-    | '/_authed/subscriptions/'
-    | '/_authed/templates/'
-    | '/_authed/users/'
+    | "__root__"
+    | "/"
+    | "/_authed"
+    | "/accept-invite"
+    | "/sign-in"
+    | "/_authed/dashboard"
+    | "/_authed/settings"
+    | "/_authed/admins/$adminId"
+    | "/_authed/business-applications/$applicationId"
+    | "/_authed/organizations/$orgId"
+    | "/_authed/plans/$planId"
+    | "/_authed/plans/pricing"
+    | "/_authed/site/$pageId"
+    | "/_authed/site/matrix"
+    | "/_authed/site/pages"
+    | "/_authed/site/settings"
+    | "/_authed/site/versions"
+    | "/_authed/users/$userId"
+    | "/_authed/admins/"
+    | "/_authed/app-types/"
+    | "/_authed/audit/"
+    | "/_authed/business-applications/"
+    | "/_authed/gateways/"
+    | "/_authed/jobs/"
+    | "/_authed/organizations/"
+    | "/_authed/payments/"
+    | "/_authed/plans/"
+    | "/_authed/registry/"
+    | "/_authed/role-defaults/"
+    | "/_authed/roles/"
+    | "/_authed/site/"
+    | "/_authed/subscriptions/"
+    | "/_authed/templates/"
+    | "/_authed/users/"
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -430,236 +430,236 @@ export interface RootRouteChildren {
   SignInRoute: typeof SignInRoute
 }
 
-declare module '@tanstack/react-router' {
+declare module "@tanstack/react-router" {
   interface FileRoutesByPath {
-    '/': {
-      id: '/'
-      path: '/'
-      fullPath: '/'
+    "/": {
+      id: "/"
+      path: "/"
+      fullPath: "/"
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/_authed': {
-      id: '/_authed'
-      path: ''
-      fullPath: '/'
+    "/_authed": {
+      id: "/_authed"
+      path: ""
+      fullPath: "/"
       preLoaderRoute: typeof AuthedRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/accept-invite': {
-      id: '/accept-invite'
-      path: '/accept-invite'
-      fullPath: '/accept-invite'
+    "/accept-invite": {
+      id: "/accept-invite"
+      path: "/accept-invite"
+      fullPath: "/accept-invite"
       preLoaderRoute: typeof AcceptInviteRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/sign-in': {
-      id: '/sign-in'
-      path: '/sign-in'
-      fullPath: '/sign-in'
+    "/sign-in": {
+      id: "/sign-in"
+      path: "/sign-in"
+      fullPath: "/sign-in"
       preLoaderRoute: typeof SignInRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/_authed/dashboard': {
-      id: '/_authed/dashboard'
-      path: '/dashboard'
-      fullPath: '/dashboard'
+    "/_authed/dashboard": {
+      id: "/_authed/dashboard"
+      path: "/dashboard"
+      fullPath: "/dashboard"
       preLoaderRoute: typeof AuthedDashboardRouteImport
       parentRoute: typeof AuthedRoute
     }
-    '/_authed/settings': {
-      id: '/_authed/settings'
-      path: '/settings'
-      fullPath: '/settings'
+    "/_authed/settings": {
+      id: "/_authed/settings"
+      path: "/settings"
+      fullPath: "/settings"
       preLoaderRoute: typeof AuthedSettingsRouteImport
       parentRoute: typeof AuthedRoute
     }
-    '/_authed/admins/': {
-      id: '/_authed/admins/'
-      path: '/admins'
-      fullPath: '/admins/'
+    "/_authed/admins/": {
+      id: "/_authed/admins/"
+      path: "/admins"
+      fullPath: "/admins/"
       preLoaderRoute: typeof AuthedAdminsIndexRouteImport
       parentRoute: typeof AuthedRoute
     }
-    '/_authed/admins/$adminId': {
-      id: '/_authed/admins/$adminId'
-      path: '/admins/$adminId'
-      fullPath: '/admins/$adminId'
+    "/_authed/admins/$adminId": {
+      id: "/_authed/admins/$adminId"
+      path: "/admins/$adminId"
+      fullPath: "/admins/$adminId"
       preLoaderRoute: typeof AuthedAdminsAdminIdRouteImport
       parentRoute: typeof AuthedRoute
     }
-    '/_authed/app-types/': {
-      id: '/_authed/app-types/'
-      path: '/app-types'
-      fullPath: '/app-types/'
+    "/_authed/app-types/": {
+      id: "/_authed/app-types/"
+      path: "/app-types"
+      fullPath: "/app-types/"
       preLoaderRoute: typeof AuthedAppTypesIndexRouteImport
       parentRoute: typeof AuthedRoute
     }
-    '/_authed/audit/': {
-      id: '/_authed/audit/'
-      path: '/audit'
-      fullPath: '/audit/'
+    "/_authed/audit/": {
+      id: "/_authed/audit/"
+      path: "/audit"
+      fullPath: "/audit/"
       preLoaderRoute: typeof AuthedAuditIndexRouteImport
       parentRoute: typeof AuthedRoute
     }
-    '/_authed/business-applications/': {
-      id: '/_authed/business-applications/'
-      path: '/business-applications'
-      fullPath: '/business-applications/'
+    "/_authed/business-applications/": {
+      id: "/_authed/business-applications/"
+      path: "/business-applications"
+      fullPath: "/business-applications/"
       preLoaderRoute: typeof AuthedBusinessApplicationsIndexRouteImport
       parentRoute: typeof AuthedRoute
     }
-    '/_authed/business-applications/$applicationId': {
-      id: '/_authed/business-applications/$applicationId'
-      path: '/business-applications/$applicationId'
-      fullPath: '/business-applications/$applicationId'
+    "/_authed/business-applications/$applicationId": {
+      id: "/_authed/business-applications/$applicationId"
+      path: "/business-applications/$applicationId"
+      fullPath: "/business-applications/$applicationId"
       preLoaderRoute: typeof AuthedBusinessApplicationsApplicationIdRouteImport
       parentRoute: typeof AuthedRoute
     }
-    '/_authed/gateways/': {
-      id: '/_authed/gateways/'
-      path: '/gateways'
-      fullPath: '/gateways/'
+    "/_authed/gateways/": {
+      id: "/_authed/gateways/"
+      path: "/gateways"
+      fullPath: "/gateways/"
       preLoaderRoute: typeof AuthedGatewaysIndexRouteImport
       parentRoute: typeof AuthedRoute
     }
-    '/_authed/jobs/': {
-      id: '/_authed/jobs/'
-      path: '/jobs'
-      fullPath: '/jobs/'
+    "/_authed/jobs/": {
+      id: "/_authed/jobs/"
+      path: "/jobs"
+      fullPath: "/jobs/"
       preLoaderRoute: typeof AuthedJobsIndexRouteImport
       parentRoute: typeof AuthedRoute
     }
-    '/_authed/organizations/': {
-      id: '/_authed/organizations/'
-      path: '/organizations'
-      fullPath: '/organizations/'
+    "/_authed/organizations/": {
+      id: "/_authed/organizations/"
+      path: "/organizations"
+      fullPath: "/organizations/"
       preLoaderRoute: typeof AuthedOrganizationsIndexRouteImport
       parentRoute: typeof AuthedRoute
     }
-    '/_authed/organizations/$orgId': {
-      id: '/_authed/organizations/$orgId'
-      path: '/organizations/$orgId'
-      fullPath: '/organizations/$orgId'
+    "/_authed/organizations/$orgId": {
+      id: "/_authed/organizations/$orgId"
+      path: "/organizations/$orgId"
+      fullPath: "/organizations/$orgId"
       preLoaderRoute: typeof AuthedOrganizationsOrgIdRouteImport
       parentRoute: typeof AuthedRoute
     }
-    '/_authed/payments/': {
-      id: '/_authed/payments/'
-      path: '/payments'
-      fullPath: '/payments/'
+    "/_authed/payments/": {
+      id: "/_authed/payments/"
+      path: "/payments"
+      fullPath: "/payments/"
       preLoaderRoute: typeof AuthedPaymentsIndexRouteImport
       parentRoute: typeof AuthedRoute
     }
-    '/_authed/plans/': {
-      id: '/_authed/plans/'
-      path: '/plans'
-      fullPath: '/plans/'
+    "/_authed/plans/": {
+      id: "/_authed/plans/"
+      path: "/plans"
+      fullPath: "/plans/"
       preLoaderRoute: typeof AuthedPlansIndexRouteImport
       parentRoute: typeof AuthedRoute
     }
-    '/_authed/plans/$planId': {
-      id: '/_authed/plans/$planId'
-      path: '/plans/$planId'
-      fullPath: '/plans/$planId'
+    "/_authed/plans/$planId": {
+      id: "/_authed/plans/$planId"
+      path: "/plans/$planId"
+      fullPath: "/plans/$planId"
       preLoaderRoute: typeof AuthedPlansPlanIdRouteImport
       parentRoute: typeof AuthedRoute
     }
-    '/_authed/plans/pricing': {
-      id: '/_authed/plans/pricing'
-      path: '/plans/pricing'
-      fullPath: '/plans/pricing'
+    "/_authed/plans/pricing": {
+      id: "/_authed/plans/pricing"
+      path: "/plans/pricing"
+      fullPath: "/plans/pricing"
       preLoaderRoute: typeof AuthedPlansPricingRouteImport
       parentRoute: typeof AuthedRoute
     }
-    '/_authed/registry/': {
-      id: '/_authed/registry/'
-      path: '/registry'
-      fullPath: '/registry/'
+    "/_authed/registry/": {
+      id: "/_authed/registry/"
+      path: "/registry"
+      fullPath: "/registry/"
       preLoaderRoute: typeof AuthedRegistryIndexRouteImport
       parentRoute: typeof AuthedRoute
     }
-    '/_authed/role-defaults/': {
-      id: '/_authed/role-defaults/'
-      path: '/role-defaults'
-      fullPath: '/role-defaults/'
+    "/_authed/role-defaults/": {
+      id: "/_authed/role-defaults/"
+      path: "/role-defaults"
+      fullPath: "/role-defaults/"
       preLoaderRoute: typeof AuthedRoleDefaultsIndexRouteImport
       parentRoute: typeof AuthedRoute
     }
-    '/_authed/roles/': {
-      id: '/_authed/roles/'
-      path: '/roles'
-      fullPath: '/roles/'
+    "/_authed/roles/": {
+      id: "/_authed/roles/"
+      path: "/roles"
+      fullPath: "/roles/"
       preLoaderRoute: typeof AuthedRolesIndexRouteImport
       parentRoute: typeof AuthedRoute
     }
-    '/_authed/site/': {
-      id: '/_authed/site/'
-      path: '/site'
-      fullPath: '/site/'
+    "/_authed/site/": {
+      id: "/_authed/site/"
+      path: "/site"
+      fullPath: "/site/"
       preLoaderRoute: typeof AuthedSiteIndexRouteImport
       parentRoute: typeof AuthedRoute
     }
-    '/_authed/site/$pageId': {
-      id: '/_authed/site/$pageId'
-      path: '/site/$pageId'
-      fullPath: '/site/$pageId'
+    "/_authed/site/$pageId": {
+      id: "/_authed/site/$pageId"
+      path: "/site/$pageId"
+      fullPath: "/site/$pageId"
       preLoaderRoute: typeof AuthedSitePageIdRouteImport
       parentRoute: typeof AuthedRoute
     }
-    '/_authed/site/matrix': {
-      id: '/_authed/site/matrix'
-      path: '/site/matrix'
-      fullPath: '/site/matrix'
+    "/_authed/site/matrix": {
+      id: "/_authed/site/matrix"
+      path: "/site/matrix"
+      fullPath: "/site/matrix"
       preLoaderRoute: typeof AuthedSiteMatrixRouteImport
       parentRoute: typeof AuthedRoute
     }
-    '/_authed/site/pages': {
-      id: '/_authed/site/pages'
-      path: '/site/pages'
-      fullPath: '/site/pages'
+    "/_authed/site/pages": {
+      id: "/_authed/site/pages"
+      path: "/site/pages"
+      fullPath: "/site/pages"
       preLoaderRoute: typeof AuthedSitePagesRouteImport
       parentRoute: typeof AuthedRoute
     }
-    '/_authed/site/settings': {
-      id: '/_authed/site/settings'
-      path: '/site/settings'
-      fullPath: '/site/settings'
+    "/_authed/site/settings": {
+      id: "/_authed/site/settings"
+      path: "/site/settings"
+      fullPath: "/site/settings"
       preLoaderRoute: typeof AuthedSiteSettingsRouteImport
       parentRoute: typeof AuthedRoute
     }
-    '/_authed/site/versions': {
-      id: '/_authed/site/versions'
-      path: '/site/versions'
-      fullPath: '/site/versions'
+    "/_authed/site/versions": {
+      id: "/_authed/site/versions"
+      path: "/site/versions"
+      fullPath: "/site/versions"
       preLoaderRoute: typeof AuthedSiteVersionsRouteImport
       parentRoute: typeof AuthedRoute
     }
-    '/_authed/subscriptions/': {
-      id: '/_authed/subscriptions/'
-      path: '/subscriptions'
-      fullPath: '/subscriptions/'
+    "/_authed/subscriptions/": {
+      id: "/_authed/subscriptions/"
+      path: "/subscriptions"
+      fullPath: "/subscriptions/"
       preLoaderRoute: typeof AuthedSubscriptionsIndexRouteImport
       parentRoute: typeof AuthedRoute
     }
-    '/_authed/templates/': {
-      id: '/_authed/templates/'
-      path: '/templates'
-      fullPath: '/templates/'
+    "/_authed/templates/": {
+      id: "/_authed/templates/"
+      path: "/templates"
+      fullPath: "/templates/"
       preLoaderRoute: typeof AuthedTemplatesIndexRouteImport
       parentRoute: typeof AuthedRoute
     }
-    '/_authed/users/': {
-      id: '/_authed/users/'
-      path: '/users'
-      fullPath: '/users/'
+    "/_authed/users/": {
+      id: "/_authed/users/"
+      path: "/users"
+      fullPath: "/users/"
       preLoaderRoute: typeof AuthedUsersIndexRouteImport
       parentRoute: typeof AuthedRoute
     }
-    '/_authed/users/$userId': {
-      id: '/_authed/users/$userId'
-      path: '/users/$userId'
-      fullPath: '/users/$userId'
+    "/_authed/users/$userId": {
+      id: "/_authed/users/$userId"
+      path: "/users/$userId"
+      fullPath: "/users/$userId"
       preLoaderRoute: typeof AuthedUsersUserIdRouteImport
       parentRoute: typeof AuthedRoute
     }

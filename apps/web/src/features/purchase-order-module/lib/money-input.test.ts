@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest"
-import { bpsToPercent, fromMinorUnits, currencyDigits, percentToBps, toMinorUnits } from "./money-input"
+import {
+  bpsToPercent,
+  fromMinorUnits,
+  currencyDigits,
+  percentToBps,
+  toMinorUnits,
+} from "./money-input"
 
 describe("toMinorUnits", () => {
   it("converts decimals without float math", () => {

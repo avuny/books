@@ -83,7 +83,7 @@ export function FeedbackRequestList({
 
   const resetPage = useCallback(
     () => setPagination((c) => ({ ...c, pageIndex: 0 })),
-    [],
+    []
   )
 
   /* data */
@@ -127,7 +127,7 @@ export function FeedbackRequestList({
       }
       return actions
     },
-    [t, abilities.canDeleteFeedbackRequest],
+    [t, abilities.canDeleteFeedbackRequest]
   )
 
   /* columns + table */
@@ -143,12 +143,12 @@ export function FeedbackRequestList({
       formatDateTime,
       unknownEmployee: t("table.unknownEmployee"),
     }),
-    [t, getFeedbackRequestStatusLabel, formatDateTime],
+    [t, getFeedbackRequestStatusLabel, formatDateTime]
   )
 
   const columns = useMemo(
     () => createFeedbackRequestColumns({ copy: columnsCopy, getActions }),
-    [columnsCopy, getActions],
+    [columnsCopy, getActions]
   )
 
   const table = useDataTable<FeedbackRequestDto>({
@@ -214,7 +214,9 @@ export function FeedbackRequestList({
           label:
             item === "all"
               ? t("list.feedbackRequests.tabs.all")
-              : t(`list.feedbackRequests.tabs.${item as FeedbackRequestStatus}`),
+              : t(
+                  `list.feedbackRequests.tabs.${item as FeedbackRequestStatus}`
+                ),
         }))}
       />
 

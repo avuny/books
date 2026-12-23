@@ -8,7 +8,7 @@ import type { ActivityAbilities } from "../types.js"
  * permission (event-only); its dialog checks `complete:crm-activity`.
  */
 export function deriveActivityAbilities(
-  snapshot: PermissionSnapshot,
+  snapshot: PermissionSnapshot
 ): ActivityAbilities {
   return {
     canCreate: hasPermission(snapshot, "create:crm-activity"),

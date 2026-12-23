@@ -33,7 +33,7 @@ export function UpdateFinalSettlementLine({
   const { line, isLoading, isError } = useFinalSettlementLine(
     orgId,
     settlementId,
-    lineId,
+    lineId
   )
   const updateMutation = useUpdateFinalSettlementLineMutation(orgId)
   const copy = useFinalSettlementLineFormCopy("update")

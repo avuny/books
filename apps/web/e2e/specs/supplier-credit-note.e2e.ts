@@ -60,7 +60,11 @@ test.describe("supplier credit note numbers (real browser, real API, real databa
       "POST",
       `/purchaseOrder${orgPath}/purchase-orders/${order.id}/confirm`
     )
-    const receipt = await call<{ id: string; number: string; lines: { id: string }[] }>(
+    const receipt = await call<{
+      id: string
+      number: string
+      lines: { id: string }[]
+    }>(
       request,
       account,
       "POST",
@@ -90,7 +94,11 @@ test.describe("supplier credit note numbers (real browser, real API, real databa
       account,
       "POST",
       `/vendorBill${orgPath}/vendor-bills/from-receipt`,
-      { purchaseReceiptId: receipt.id, invoiceDate: today, supplierInvoiceNumber: "INV-1062" }
+      {
+        purchaseReceiptId: receipt.id,
+        invoiceDate: today,
+        supplierInvoiceNumber: "INV-1062",
+      }
     )
     await call<unknown>(
       request,
@@ -148,7 +156,12 @@ test.describe("supplier credit note numbers (real browser, real API, real databa
 
     // The four document numbers are distinct values, so a collapsed column
     // cannot hide behind an equal value.
-    const numbers = [note.number, receipt.number, purchaseReturn.number, bill.number]
+    const numbers = [
+      note.number,
+      receipt.number,
+      purchaseReturn.number,
+      bill.number,
+    ]
     expect(new Set(numbers).size).toBe(4)
 
     for (const variant of [
@@ -170,14 +183,18 @@ test.describe("supplier credit note numbers (real browser, real API, real databa
       await variantPage.emulateMedia({ colorScheme: variant.theme })
       await variantPage.goto(`/organization/${org.id}/supplier-credit-notes`)
       // The Number column prints the note's own number.
-      await expect(variantPage.getByText(note.number, { exact: true })).toBeVisible()
+      await expect(
+        variantPage.getByText(note.number, { exact: true })
+      ).toBeVisible()
       // The pending section prints the return and receipt numbers in their own
       // columns — neither collapsed into the other, neither standing in for
       // the note's number.
       await expect(
         variantPage.getByText(purchaseReturn.number, { exact: true })
       ).toBeVisible()
-      await expect(variantPage.getByText(receipt.number, { exact: true })).toBeVisible()
+      await expect(
+        variantPage.getByText(receipt.number, { exact: true })
+      ).toBeVisible()
       await testInfo.attach(`supplier-credit-notes-list-${variant.name}`, {
         body: await variantPage.screenshot({ fullPage: true }),
         contentType: "image/png",

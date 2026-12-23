@@ -41,7 +41,10 @@ export function EditBillDialog({ orgId, bill, onClose }: Props) {
     lines: bill.lines.map((l) => ({
       purchaseReceiptLineId: l.purchaseReceiptLineId,
       billedQty: l.billedQty,
-      netAmount: fromMinorUnits(l.taxCodeId ? (l.taxInputAmount ?? l.netAmount) : l.netAmount, digits),
+      netAmount: fromMinorUnits(
+        l.taxCodeId ? (l.taxInputAmount ?? l.netAmount) : l.netAmount,
+        digits
+      ),
       taxRate: bpsToPercent(l.taxRateBps),
       taxCodeId: l.taxCodeId,
       description: l.description ?? "",

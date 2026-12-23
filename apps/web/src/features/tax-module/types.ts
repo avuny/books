@@ -21,10 +21,4 @@ export type TaxPolicy = TaxPolicyDto
 export type TaxCalculation = TaxCalculateResponse
 
 export type TaxTab =
-  | "codes"
-  | "groups"
-  | "classes"
-  | "rules"
-  | "profiles"
-  | "policy"
-  | "calculate"
+  "codes" | "groups" | "classes" | "rules" | "profiles" | "policy" | "calculate"

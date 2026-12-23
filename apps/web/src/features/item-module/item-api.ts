@@ -28,7 +28,10 @@ export function normalizeItem(
   // `taxClass` is optional here on purpose: the response type is generated from the OpenAPI
   // document, and the page must not fail to compile while that document and the client are a
   // regeneration apart. A response without the field renders as "not set", which is the truth.
-  data: Omit<ItemDto, "description" | "reorderPoint" | "sku" | "barcode" | "taxClass"> & {
+  data: Omit<
+    ItemDto,
+    "description" | "reorderPoint" | "sku" | "barcode" | "taxClass"
+  > & {
     description?: string | null
     reorderPoint?: string | null
     sku?: string | null

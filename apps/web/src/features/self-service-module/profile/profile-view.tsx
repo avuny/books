@@ -31,7 +31,10 @@ export function ProfileView({ copy, profile, locale }: ProfileViewProps) {
       label: copy.fields.name,
       value: `${employee.firstNameEn} ${employee.lastNameEn}`,
     },
-    { label: copy.fields.hireDate, value: formatDateOnly(employee.hireDate, locale) },
+    {
+      label: copy.fields.hireDate,
+      value: formatDateOnly(employee.hireDate, locale),
+    },
     {
       label: copy.fields.status,
       value: copy.statuses[employee.status] ?? employee.status,

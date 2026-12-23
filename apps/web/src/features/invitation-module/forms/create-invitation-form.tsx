@@ -53,9 +53,14 @@ export function CreateInvitationForm({
   // Validates the contract schema on the blank-cleaned values (see the resolver).
   const resolver = useMemo(
     () =>
-      createPreparedResolver<CreateInvitationFormValues,
+      createPreparedResolver<
+        CreateInvitationFormValues,
         CreateInvitationFormSubmit
-      >(CreateOrganizationInvitationSchema, toCreateInvitationInput, validationMessages),
+      >(
+        CreateOrganizationInvitationSchema,
+        toCreateInvitationInput,
+        validationMessages
+      ),
     [validationMessages]
   )
 

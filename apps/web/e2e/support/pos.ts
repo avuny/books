@@ -73,7 +73,9 @@ export async function seedCompletedPosSale(
     saleId = advanced.id
   }
   if (status !== "COMPLETED")
-    throw new Error(`capture pos sale: the seeded sale ended ${status}, not COMPLETED`)
+    throw new Error(
+      `capture pos sale: the seeded sale ended ${status}, not COMPLETED`
+    )
 
   return { saleId, itemName: catalog.itemName, catalog }
 }
@@ -87,7 +89,12 @@ export async function seedAbandonedPosSale(
   request: APIRequestContext,
   account: Account,
   orgId: string
-): Promise<{ saleId: string; salesOrderId: string; itemName: string; catalog: Catalog }> {
+): Promise<{
+  saleId: string
+  salesOrderId: string
+  itemName: string
+  catalog: Catalog
+}> {
   const catalog = await seedCatalog(request, account, orgId)
   const sale = await call<{ id: string; status: string }>(
     request,
@@ -110,7 +117,11 @@ export async function seedAbandonedPosSale(
       paymentMethod: "CASH",
     }
   )
-  const advanced = await call<{ id: string; status: string; salesOrderId: string | null }>(
+  const advanced = await call<{
+    id: string
+    status: string
+    salesOrderId: string | null
+  }>(
     request,
     account,
     "POST",
@@ -118,11 +129,19 @@ export async function seedAbandonedPosSale(
     {}
   )
   if (advanced.status !== "PROCESSING")
-    throw new Error(`resume pos sale: the abandoned sale ended ${advanced.status}, not PROCESSING`)
+    throw new Error(
+      `resume pos sale: the abandoned sale ended ${advanced.status}, not PROCESSING`
+    )
   // The order the one advance posted. The list endpoint does not carry it, so a caller that needs to check the
   // order afterwards (the cancel spec) has to keep it from here.
-  if (!advanced.salesOrderId) throw new Error("resume pos sale: the advance posted no order")
-  return { saleId: sale.id, salesOrderId: advanced.salesOrderId, itemName: catalog.itemName, catalog }
+  if (!advanced.salesOrderId)
+    throw new Error("resume pos sale: the advance posted no order")
+  return {
+    saleId: sale.id,
+    salesOrderId: advanced.salesOrderId,
+    itemName: catalog.itemName,
+    catalog,
+  }
 }
 
 /** Major units to the integer minor units a POS line carries ("100" -> "10000"). */

@@ -16,7 +16,6 @@ import { z } from "zod"
 import { fromMinorUnits, toMinorUnits } from "../lib/index.js"
 import type { ExpensesFormValidationStrings } from "./expenses-form-validation.js"
 
-
 const DECIMAL_PATTERN = /^\d+(\.\d+)?$/
 
 /**
@@ -27,85 +26,85 @@ const DECIMAL_PATTERN = /^\d+(\.\d+)?$/
  * schema (sales-order payload pattern).
  */
 export const createExpenseCategoryFormSchema = (
-  validation: ExpensesFormValidationStrings,
+  validation: ExpensesFormValidationStrings
 ) =>
   z
-  .object({
-    code: z.string(),
-    nameEn: z.string(),
-    nameAr: z.string(),
-    descriptionEn: z.string().optional(),
-    descriptionAr: z.string().optional(),
-    expenseMappingKey: z.string().optional(),
-    requiresReceipt: z.enum(["yes", "no"]),
-    approvalThreshold: z.string(),
-    /** Update only: the create input carries no status (DRAFT by default). */
-    status: z.enum(["DRAFT", "ACTIVE", "INACTIVE"]).optional(),
-  })
-  .superRefine((values, ctx) => {
-    if (
-      values.code.trim().length < EXPENSE_CATEGORY_CODE_MIN_LENGTH ||
-      values.code.trim().length > EXPENSE_CATEGORY_CODE_MAX_LENGTH
-    ) {
-      ctx.addIssue({
-        code: "custom",
-        message: validation.codeLength,
-        path: ["code"],
-      })
-    }
-    for (const field of ["nameEn", "nameAr"] as const) {
+    .object({
+      code: z.string(),
+      nameEn: z.string(),
+      nameAr: z.string(),
+      descriptionEn: z.string().optional(),
+      descriptionAr: z.string().optional(),
+      expenseMappingKey: z.string().optional(),
+      requiresReceipt: z.enum(["yes", "no"]),
+      approvalThreshold: z.string(),
+      /** Update only: the create input carries no status (DRAFT by default). */
+      status: z.enum(["DRAFT", "ACTIVE", "INACTIVE"]).optional(),
+    })
+    .superRefine((values, ctx) => {
       if (
-        values[field].trim().length < EXPENSE_NAME_MIN_LENGTH ||
-        values[field].trim().length > EXPENSE_NAME_MAX_LENGTH
+        values.code.trim().length < EXPENSE_CATEGORY_CODE_MIN_LENGTH ||
+        values.code.trim().length > EXPENSE_CATEGORY_CODE_MAX_LENGTH
       ) {
         ctx.addIssue({
           code: "custom",
-          message: validation.nameLength,
-          path: [field],
+          message: validation.codeLength,
+          path: ["code"],
         })
       }
-    }
-    for (const field of ["descriptionEn", "descriptionAr"] as const) {
+      for (const field of ["nameEn", "nameAr"] as const) {
+        if (
+          values[field].trim().length < EXPENSE_NAME_MIN_LENGTH ||
+          values[field].trim().length > EXPENSE_NAME_MAX_LENGTH
+        ) {
+          ctx.addIssue({
+            code: "custom",
+            message: validation.nameLength,
+            path: [field],
+          })
+        }
+      }
+      for (const field of ["descriptionEn", "descriptionAr"] as const) {
+        if (
+          values[field] !== undefined &&
+          values[field].trim().length > EXPENSE_DESCRIPTION_MAX_LENGTH
+        ) {
+          ctx.addIssue({
+            code: "custom",
+            message: validation.descriptionTooLong,
+            path: [field],
+          })
+        }
+      }
       if (
-        values[field] !== undefined &&
-        values[field].trim().length > EXPENSE_DESCRIPTION_MAX_LENGTH
+        values.expenseMappingKey !== undefined &&
+        values.expenseMappingKey.trim().length > EXPENSE_MAPPING_KEY_MAX_LENGTH
       ) {
         ctx.addIssue({
           code: "custom",
-          message: validation.descriptionTooLong,
-          path: [field],
+          message: validation.mappingKeyTooLong,
+          path: ["expenseMappingKey"],
         })
       }
-    }
-    if (
-      values.expenseMappingKey !== undefined &&
-      values.expenseMappingKey.trim().length > EXPENSE_MAPPING_KEY_MAX_LENGTH
-    ) {
-      ctx.addIssue({
-        code: "custom",
-        message: validation.mappingKeyTooLong,
-        path: ["expenseMappingKey"],
-      })
-    }
-    const threshold = values.approvalThreshold.trim()
-    if (threshold !== "") {
-      const fraction = threshold.split(".")[1] ?? ""
-      // 2 decimals: categories carry no currency of their own.
-      const minor = toMinorUnits(threshold, 2)
-      if (
-        !DECIMAL_PATTERN.test(threshold) ||
-        fraction.length > 2 ||
-        minor === null ||
-        BigInt(minor) <= 0n
-      ) {
-        ctx.addIssue({
-          code: "custom",
-          message: validation.thresholdPositive,
-          path: ["approvalThreshold"],
-        })
+      const threshold = values.approvalThreshold.trim()
+      if (threshold !== "") {
+        const fraction = threshold.split(".")[1] ?? ""
+        // 2 decimals: categories carry no currency of their own.
+        const minor = toMinorUnits(threshold, 2)
+        if (
+          !DECIMAL_PATTERN.test(threshold) ||
+          fraction.length > 2 ||
+          minor === null ||
+          BigInt(minor) <= 0n
+        ) {
+          ctx.addIssue({
+            code: "custom",
+            message: validation.thresholdPositive,
+            path: ["approvalThreshold"],
+          })
+        }
       }
-    }
-  })
+    })
 
 export type ExpenseCategoryFormValues = z.infer<
   ReturnType<typeof createExpenseCategoryFormSchema>
@@ -126,7 +125,7 @@ export function getCreateExpenseCategoryDefaults(): ExpenseCategoryFormValues {
 }
 
 export function getUpdateExpenseCategoryDefaults(
-  category: ExpenseCategoryDto,
+  category: ExpenseCategoryDto
 ): ExpenseCategoryFormValues {
   return {
     code: category.code,
@@ -161,15 +160,15 @@ export type UpdateExpenseCategoryPayloadResult =
 
 export function buildExpenseCategoryPayload(
   values: ExpenseCategoryFormValues,
-  update: false,
+  update: false
 ): CreateExpenseCategoryPayloadResult
 export function buildExpenseCategoryPayload(
   values: ExpenseCategoryFormValues,
-  update: true,
+  update: true
 ): UpdateExpenseCategoryPayloadResult
 export function buildExpenseCategoryPayload(
   values: ExpenseCategoryFormValues,
-  update: boolean,
+  update: boolean
 ): BuildExpenseCategoryPayloadResult {
   const threshold = values.approvalThreshold.trim()
   let approvalThresholdMinor: string | null = null

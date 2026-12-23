@@ -3,7 +3,9 @@
  * "When a contact collection is non-empty, exactly one row is primary."
  */
 
-export function findPrimaryIndex<T extends { isPrimary: boolean }>(items: T[]): number {
+export function findPrimaryIndex<T extends { isPrimary: boolean }>(
+  items: T[]
+): number {
   return items.findIndex((i) => i.isPrimary)
 }
 
@@ -19,7 +21,9 @@ export function setPrimaryIndex<T extends { isPrimary: boolean }>(
   }))
 }
 
-export function ensurePrimaryOnAdd<T extends { isPrimary: boolean }>(items: T[]): T[] {
+export function ensurePrimaryOnAdd<T extends { isPrimary: boolean }>(
+  items: T[]
+): T[] {
   if (items.length === 0) return items
   // If no primary exists or it was empty before this add, the first row becomes primary
   const hasPrimary = items.some((i) => i.isPrimary)

@@ -169,8 +169,6 @@ describe("BranchSettingsView (#665 slice 2)", () => {
             keys(child, prefix ? `${prefix}.${key}` : key)
           )
         : [prefix]
-    expect(keys(arJson.settings).sort()).toEqual(
-      keys(enJson.settings).sort()
-    )
+    expect(keys(arJson.settings).sort()).toEqual(keys(enJson.settings).sort())
   })
 })

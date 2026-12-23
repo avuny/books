@@ -5,4 +5,5 @@
 export const localizedLabel = (
   label: { en: string; ar?: string | null },
   language: string
-): string => (language.toLowerCase().startsWith("ar") && label.ar ? label.ar : label.en)
+): string =>
+  language.toLowerCase().startsWith("ar") && label.ar ? label.ar : label.en

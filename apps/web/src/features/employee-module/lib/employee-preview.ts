@@ -1,17 +1,16 @@
-
 /** Display name for lists, cards and dialogs: names, falling back to code. */
-export function getEmployeeDisplayName(
-  employee: {
-    firstNameEn: string | null
-    lastNameEn: string | null
-    firstNameAr: string | null
-    lastNameAr: string | null
-    code: string
-  },
-): string {
-  const latin = `${employee.firstNameEn ?? ""} ${employee.lastNameEn ?? ""}`.trim()
+export function getEmployeeDisplayName(employee: {
+  firstNameEn: string | null
+  lastNameEn: string | null
+  firstNameAr: string | null
+  lastNameAr: string | null
+  code: string
+}): string {
+  const latin =
+    `${employee.firstNameEn ?? ""} ${employee.lastNameEn ?? ""}`.trim()
   if (latin) return latin
-  const arabic = `${employee.firstNameAr ?? ""} ${employee.lastNameAr ?? ""}`.trim()
+  const arabic =
+    `${employee.firstNameAr ?? ""} ${employee.lastNameAr ?? ""}`.trim()
   if (arabic) return arabic
   return employee.code
 }

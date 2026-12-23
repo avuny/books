@@ -8,7 +8,10 @@ describe("transferProgress", () => {
     expect(transferProgress("RECEIVED").currentIndex).toBe(2)
   })
   it("marks partial and cancelled", () => {
-    expect(transferProgress("PARTIALLY_RECEIVED")).toMatchObject({ currentIndex: 2, partial: true })
+    expect(transferProgress("PARTIALLY_RECEIVED")).toMatchObject({
+      currentIndex: 2,
+      partial: true,
+    })
     expect(transferProgress("CANCELLED").stopped).toBe(true)
   })
 })

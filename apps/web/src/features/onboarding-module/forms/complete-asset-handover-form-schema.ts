@@ -4,11 +4,7 @@ import { ASSET_HANDOVER_NOTE_MAX_LENGTH } from "@avuny/contracts/onboarding"
 import type { CompleteAssetHandoverInput } from "../types.js"
 
 export const CompleteAssetHandoverFormSchema = z.object({
-  note: z
-    .string()
-    .trim()
-    .max(ASSET_HANDOVER_NOTE_MAX_LENGTH)
-    .nullish(),
+  note: z.string().trim().max(ASSET_HANDOVER_NOTE_MAX_LENGTH).nullish(),
 })
 
 export type CompleteAssetHandoverFormInput = z.input<
@@ -23,7 +19,7 @@ export function getCompleteAssetHandoverDefaults(): CompleteAssetHandoverFormInp
 }
 
 export function toCompleteAssetHandoverInput(
-  values: CompleteAssetHandoverFormValues,
+  values: CompleteAssetHandoverFormValues
 ): CompleteAssetHandoverInput {
   return { note: values.note ?? null }
 }

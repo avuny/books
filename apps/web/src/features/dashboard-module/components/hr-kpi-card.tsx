@@ -93,18 +93,14 @@ export function HrKpiCard({ orgId, id, search, icon }: Props) {
           <p className="text-sm text-muted-foreground">
             {t("ui.error", { ns: "dashboard" })}
           </p>
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => void q.refetch()}
-          >
+          <Button size="sm" variant="outline" onClick={() => void q.refetch()}>
             {t("ui.retry", { ns: "dashboard" })}
           </Button>
         </div>
       ) : (
         <div className="flex flex-col gap-1">
           <p
-            className="text-xl font-semibold tracking-tight tabular-nums [overflow-wrap:anywhere] xl:text-2xl 2xl:text-3xl"
+            className="text-xl font-semibold tracking-tight [overflow-wrap:anywhere] tabular-nums xl:text-2xl 2xl:text-3xl"
             dir="ltr"
             style={{ unicodeBidi: "isolate" }}
           >

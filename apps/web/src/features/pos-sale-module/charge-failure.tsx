@@ -16,7 +16,12 @@ type Props = {
  * can be in is rendered and read directly (#1888): the terminal copy used to tell the cashier to read the
  * reason above while nothing was drawn above it, so the permission the API names never reached the screen.
  */
-export function ChargeFailure({ error, missingPermission, terminal, retry }: Props) {
+export function ChargeFailure({
+  error,
+  missingPermission,
+  terminal,
+  retry,
+}: Props) {
   const { t } = useTranslation("pos-sale")
   // The named permission is the reason, so it replaces the generic line instead of sitting under it:
   // "you do not have permission" twice tells the cashier nothing the second time.
@@ -26,11 +31,23 @@ export function ChargeFailure({ error, missingPermission, terminal, retry }: Pro
   if (!reason && !terminal && !retry) return null
   return (
     <>
-      {reason ? <p className="text-sm text-destructive" role="alert">{reason}</p> : null}
+      {reason ? (
+        <p className="text-sm text-destructive" role="alert">
+          {reason}
+        </p>
+      ) : null}
       {terminal ? (
         <p className="text-xs text-muted-foreground">{t("ui.terminalHint")}</p>
       ) : retry ? (
-        <p className={reason ? "text-xs text-muted-foreground" : "text-sm text-muted-foreground"}>{t("ui.retryHint")}</p>
+        <p
+          className={
+            reason
+              ? "text-xs text-muted-foreground"
+              : "text-sm text-muted-foreground"
+          }
+        >
+          {t("ui.retryHint")}
+        </p>
       ) : null}
     </>
   )

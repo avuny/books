@@ -19,7 +19,12 @@ import {
 } from "../purchase-order-api"
 
 type Props = { orgId: string; onBack: () => void }
-type Draft = { id: string | null; name: string; method: PaymentTermMethod; days: string }
+type Draft = {
+  id: string | null
+  name: string
+  method: PaymentTermMethod
+  days: string
+}
 
 const EMPTY: Draft = { id: null, name: "", method: "NET_DAYS", days: "30" }
 
@@ -31,13 +36,19 @@ export function PaymentTermsPage({ orgId, onBack }: Props) {
   const [draft, setDraft] = useState<Draft | null>(null)
   const [error, setError] = useState<string | null>(null)
 
-  const needsDays = (m: PaymentTermMethod) => !PAYMENT_TERM_METHODS_WITHOUT_DAYS.includes(m)
+  const needsDays = (m: PaymentTermMethod) =>
+    !PAYMENT_TERM_METHODS_WITHOUT_DAYS.includes(m)
 
   const save = async () => {
     if (!draft) return
     setError(null)
     const days = needsDays(draft.method) ? Number(draft.days) : 0
-    if (!draft.name.trim() || !Number.isInteger(days) || days < 0 || days > PAYMENT_TERM_DAYS_MAX) {
+    if (
+      !draft.name.trim() ||
+      !Number.isInteger(days) ||
+      days < 0 ||
+      days > PAYMENT_TERM_DAYS_MAX
+    ) {
       return setError(t("paymentTerms.invalid"))
     }
     const data = { name: draft.name.trim(), method: draft.method, days }
@@ -53,7 +64,11 @@ export function PaymentTermsPage({ orgId, onBack }: Props) {
   const toggle = async (term: PaymentTermRow) => {
     setError(null)
     try {
-      await update.mutateAsync({ orgId, id: term.id, data: { isActive: !term.isActive } })
+      await update.mutateAsync({
+        orgId,
+        id: term.id,
+        data: { isActive: !term.isActive },
+      })
     } catch (e) {
       setError(parseApiError(e).message || null)
     }
@@ -67,11 +82,17 @@ export function PaymentTermsPage({ orgId, onBack }: Props) {
       </Button>
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold text-foreground">{t("paymentTerms.title")}</h1>
-          <p className="text-sm text-muted-foreground">{t("paymentTerms.description")}</p>
+          <h1 className="text-xl font-semibold text-foreground">
+            {t("paymentTerms.title")}
+          </h1>
+          <p className="text-sm text-muted-foreground">
+            {t("paymentTerms.description")}
+          </p>
         </div>
         {abilities.canManagePaymentTerms ? (
-          <Button onClick={() => setDraft(EMPTY)}>{t("paymentTerms.new")}</Button>
+          <Button onClick={() => setDraft(EMPTY)}>
+            {t("paymentTerms.new")}
+          </Button>
         ) : null}
       </div>
       {error ? <p className="text-sm text-destructive">{error}</p> : null}
@@ -88,7 +109,12 @@ export function PaymentTermsPage({ orgId, onBack }: Props) {
           <select
             className="h-9 rounded-md border bg-background px-2 text-sm"
             value={draft.method}
-            onChange={(e) => setDraft({ ...draft, method: e.target.value as PaymentTermMethod })}
+            onChange={(e) =>
+              setDraft({
+                ...draft,
+                method: e.target.value as PaymentTermMethod,
+              })
+            }
             aria-label={t("paymentTerms.method")}
           >
             {PAYMENT_TERM_METHODS.map((m) => (
@@ -106,8 +132,14 @@ export function PaymentTermsPage({ orgId, onBack }: Props) {
               aria-label={t("paymentTerms.days")}
             />
           ) : null}
-          <Button loading={create.isPending} onClick={save} disabled={create.isPending || update.isPending}>
-            {create.isPending || update.isPending ? t("paymentTerms.saving") : t("paymentTerms.save")}
+          <Button
+            loading={create.isPending}
+            onClick={save}
+            disabled={create.isPending || update.isPending}
+          >
+            {create.isPending || update.isPending
+              ? t("paymentTerms.saving")
+              : t("paymentTerms.save")}
           </Button>
           <Button variant="outline" onClick={() => setDraft(null)}>
             {t("shipments.cancel")}
@@ -119,7 +151,13 @@ export function PaymentTermsPage({ orgId, onBack }: Props) {
         <table className="w-full text-sm">
           <thead className="bg-muted/50 text-xs text-muted-foreground">
             <tr>
-              {[t("paymentTerms.name"), t("paymentTerms.method"), t("paymentTerms.days"), "", ""].map((h, i) => (
+              {[
+                t("paymentTerms.name"),
+                t("paymentTerms.method"),
+                t("paymentTerms.days"),
+                "",
+                "",
+              ].map((h, i) => (
                 <th key={i} className="px-3 py-2 text-start font-medium">
                   {h}
                 </th>
@@ -130,10 +168,16 @@ export function PaymentTermsPage({ orgId, onBack }: Props) {
             {terms.map((term) => (
               <tr key={term.id} className="border-t">
                 <td className="px-3 py-2">{term.name}</td>
-                <td className="px-3 py-2">{t(`paymentTerms.methods.${term.method}`)}</td>
+                <td className="px-3 py-2">
+                  {t(`paymentTerms.methods.${term.method}`)}
+                </td>
                 <td className="px-3 py-2 tabular-nums">{term.days}</td>
                 <td className="px-3 py-2 text-muted-foreground">
-                  {term.isSystem ? t("paymentTerms.system") : term.isActive ? t("paymentTerms.active") : t("paymentTerms.inactive")}
+                  {term.isSystem
+                    ? t("paymentTerms.system")
+                    : term.isActive
+                      ? t("paymentTerms.active")
+                      : t("paymentTerms.inactive")}
                 </td>
                 <td className="flex gap-2 px-3 py-2">
                   {!term.isSystem && abilities.canManagePaymentTerms ? (
@@ -142,13 +186,24 @@ export function PaymentTermsPage({ orgId, onBack }: Props) {
                         size="sm"
                         variant="outline"
                         onClick={() =>
-                          setDraft({ id: term.id, name: term.name, method: term.method, days: String(term.days) })
+                          setDraft({
+                            id: term.id,
+                            name: term.name,
+                            method: term.method,
+                            days: String(term.days),
+                          })
                         }
                       >
                         {t("paymentTerms.edit")}
                       </Button>
-                      <Button size="sm" variant="outline" onClick={() => toggle(term)}>
-                        {term.isActive ? t("paymentTerms.deactivate") : t("paymentTerms.activate")}
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => toggle(term)}
+                      >
+                        {term.isActive
+                          ? t("paymentTerms.deactivate")
+                          : t("paymentTerms.activate")}
                       </Button>
                     </>
                   ) : null}

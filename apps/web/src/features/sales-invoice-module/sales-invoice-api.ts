@@ -31,7 +31,12 @@ import {
   useUpdateSalesInvoice,
 } from "@/api"
 
-import type { ArAgingResponse, ArReconciliationResponse, CustomerStatementResponse, SalesInvoiceDto } from "./types"
+import type {
+  ArAgingResponse,
+  ArReconciliationResponse,
+  CustomerStatementResponse,
+  SalesInvoiceDto,
+} from "./types"
 
 const NO_INVOICES: SalesInvoiceDto[] = []
 const NO_LINES: InvoiceableDeliveryLineDto[] = []
@@ -56,7 +61,12 @@ export function useSalesInvoices(orgId: string) {
     () => (query.data?.data?.items ?? NO_INVOICES) as SalesInvoiceDto[],
     [query.data]
   )
-  return { invoices, isLoading: query.isLoading, error: query.error, refetch: query.refetch }
+  return {
+    invoices,
+    isLoading: query.isLoading,
+    error: query.error,
+    refetch: query.refetch,
+  }
 }
 
 export function useSalesInvoice(orgId: string, id: string) {
@@ -73,7 +83,13 @@ export function useSalesInvoiceAbilities(orgId: string) {
   const snapshot = query.data?.data
   return useMemo(() => {
     if (!snapshot) {
-      return { canCreateInvoice: false, canUpdateInvoice: false, canPostInvoice: false, canReverseInvoice: false, canDeleteInvoice: false }
+      return {
+        canCreateInvoice: false,
+        canUpdateInvoice: false,
+        canPostInvoice: false,
+        canReverseInvoice: false,
+        canDeleteInvoice: false,
+      }
     }
     const s: PermissionSnapshot = {
       isOwner: snapshot.isOwner,
@@ -95,14 +111,20 @@ function useInvalidate(orgId: string) {
     await Promise.all([
       qc.invalidateQueries({ queryKey: getListSalesInvoicesQueryKey(orgId) }),
       invoiceId
-        ? qc.invalidateQueries({ queryKey: getGetSalesInvoiceQueryKey(orgId, invoiceId) })
+        ? qc.invalidateQueries({
+            queryKey: getGetSalesInvoiceQueryKey(orgId, invoiceId),
+          })
         : Promise.resolve(),
     ])
   }
 }
 
 /** Delivered lines of one order that no posted invoice has billed yet, across all its posted deliveries. */
-export function useInvoiceableLines(orgId: string, orderId: string, enabled: boolean) {
+export function useInvoiceableLines(
+  orgId: string,
+  orderId: string,
+  enabled: boolean
+) {
   const query = useListInvoiceableLines(orgId, orderId, { query: { enabled } })
   const lines = useMemo(() => query.data?.data?.lines ?? NO_LINES, [query.data])
   return { lines, isLoading: query.isLoading, error: query.error }
@@ -116,7 +138,9 @@ export function useCreateInvoiceMutation(orgId: string) {
     mutation: {
       onSuccess: async (_r, v) => {
         await invalidate()
-        await qc.invalidateQueries({ queryKey: getListInvoiceableLinesQueryKey(orgId, v.data.salesOrderId) })
+        await qc.invalidateQueries({
+          queryKey: getListInvoiceableLinesQueryKey(orgId, v.data.salesOrderId),
+        })
       },
     },
   })
@@ -124,23 +148,33 @@ export function useCreateInvoiceMutation(orgId: string) {
 
 export function useCreateInvoiceFromDeliveryMutation(orgId: string) {
   const invalidate = useInvalidate(orgId)
-  return useCreateSalesInvoiceFromDelivery({ mutation: { onSuccess: () => invalidate() } })
+  return useCreateSalesInvoiceFromDelivery({
+    mutation: { onSuccess: () => invalidate() },
+  })
 }
 export function useSalesReceiptMutation(orgId: string) {
   const invalidate = useInvalidate(orgId)
-  return useCreateSalesReceiptFromDelivery({ mutation: { onSuccess: () => invalidate() } })
+  return useCreateSalesReceiptFromDelivery({
+    mutation: { onSuccess: () => invalidate() },
+  })
 }
 export function usePostInvoiceMutation(orgId: string) {
   const invalidate = useInvalidate(orgId)
-  return usePostSalesInvoice({ mutation: { onSuccess: (_r, v) => invalidate(v.id) } })
+  return usePostSalesInvoice({
+    mutation: { onSuccess: (_r, v) => invalidate(v.id) },
+  })
 }
 export function useReverseInvoiceMutation(orgId: string) {
   const invalidate = useInvalidate(orgId)
-  return useReverseSalesInvoice({ mutation: { onSuccess: (_r, v) => invalidate(v.id) } })
+  return useReverseSalesInvoice({
+    mutation: { onSuccess: (_r, v) => invalidate(v.id) },
+  })
 }
 export function useUpdateInvoiceMutation(orgId: string) {
   const invalidate = useInvalidate(orgId)
-  return useUpdateSalesInvoice({ mutation: { onSuccess: (_r, v) => invalidate(v.id) } })
+  return useUpdateSalesInvoice({
+    mutation: { onSuccess: (_r, v) => invalidate(v.id) },
+  })
 }
 export function useDeleteInvoiceMutation(orgId: string) {
   const invalidate = useInvalidate(orgId)
@@ -155,16 +189,29 @@ export function useArAging(orgId: string) {
 
 export function useArReconciliation(orgId: string) {
   const query = useGetArReconciliation(orgId)
-  const reconciliation = (query.data?.data ?? null) as ArReconciliationResponse | null
+  const reconciliation = (query.data?.data ??
+    null) as ArReconciliationResponse | null
   return { reconciliation, isLoading: query.isLoading, error: query.error }
 }
 
-export function useCustomerStatement(orgId: string, params: { partyId: string; from?: string; to?: string } | null) {
+export function useCustomerStatement(
+  orgId: string,
+  params: { partyId: string; from?: string; to?: string } | null
+) {
   const query = useGetCustomerStatement(
     orgId,
-    { partyId: params?.partyId ?? "", from: params?.from || undefined, to: params?.to || undefined },
+    {
+      partyId: params?.partyId ?? "",
+      from: params?.from || undefined,
+      to: params?.to || undefined,
+    },
     { query: { enabled: Boolean(params) } }
   )
-  const statement = (query.data?.data ?? null) as CustomerStatementResponse | null
-  return { statement, isLoading: query.isLoading && Boolean(params), error: query.error }
+  const statement = (query.data?.data ??
+    null) as CustomerStatementResponse | null
+  return {
+    statement,
+    isLoading: query.isLoading && Boolean(params),
+    error: query.error,
+  }
 }

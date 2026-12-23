@@ -68,7 +68,7 @@ export function CreateItemCategoryForm({
           control={form.control}
           copy={copy}
           parent={parent}
-        taxClass={taxClass}
+          taxClass={taxClass}
           disabled={isPending}
         />
 

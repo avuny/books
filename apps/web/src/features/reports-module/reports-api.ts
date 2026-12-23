@@ -25,10 +25,7 @@
  * never swallowed.
  */
 import { useMemo } from "react"
-import {
-  keepPreviousData,
-  useQueryClient,
-} from "@tanstack/react-query"
+import { keepPreviousData, useQueryClient } from "@tanstack/react-query"
 import type { PermissionSnapshot } from "@avuny/contracts"
 
 import {
@@ -66,7 +63,8 @@ export function normalizeStatement(s: {
 }): PermissionSnapshot["statements"][number] {
   return {
     effect: s.effect === "deny" ? ("deny" as const) : ("allow" as const),
-    resource: s.resource as PermissionSnapshot["statements"][number]["resource"],
+    resource:
+      s.resource as PermissionSnapshot["statements"][number]["resource"],
     action: s.action as PermissionSnapshot["statements"][number]["action"],
     resourceId: s.resourceId ?? "*",
   }
@@ -79,7 +77,7 @@ export function buildReportParams(
   filters: ReportFiltersState,
   page: number,
   pageSize: number,
-  reportKey: ReportKey,
+  reportKey: ReportKey
 ): Record<string, string | number> {
   const params: Record<string, string | number> = { page, pageSize }
   if (filters.from) params.from = filters.from
@@ -113,7 +111,7 @@ type KnownReportErrorCode = (typeof KNOWN_REPORT_ERROR_CODE_LIST)[number]
 export type ReportErrorMessageKey = `errors.${KnownReportErrorCode}`
 
 const KNOWN_REPORT_ERROR_CODES: ReadonlySet<string> = new Set(
-  KNOWN_REPORT_ERROR_CODE_LIST,
+  KNOWN_REPORT_ERROR_CODE_LIST
 )
 
 /**
@@ -137,9 +135,8 @@ export function extractReportErrorCode(error: unknown): string | null {
   // module gate both lost their reason line this way). The bare
   // top-level code is only a last resort for plain thrown bodies.
   const data = record.data as Record<string, unknown> | undefined
-  const responseData = (
-    record.response as Record<string, unknown> | undefined
-  )?.data as Record<string, unknown> | undefined
+  const responseData = (record.response as Record<string, unknown> | undefined)
+    ?.data as Record<string, unknown> | undefined
   const candidates: unknown[] = [
     responseData?.code,
     responseData?.error,
@@ -160,7 +157,7 @@ export function extractReportErrorCode(error: unknown): string | null {
 
 /** i18n key under the reports namespace for a known error code. */
 export function reportErrorMessageKey(
-  error: unknown,
+  error: unknown
 ): ReportErrorMessageKey | null {
   const code = extractReportErrorCode(error)
   return code && KNOWN_REPORT_ERROR_CODES.has(code)
@@ -170,7 +167,7 @@ export function reportErrorMessageKey(
 
 /** Filename from a Content-Disposition header, or null. */
 export function filenameFromContentDisposition(
-  header: string | null | undefined,
+  header: string | null | undefined
 ): string | null {
   if (!header) return null
   const match = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(header)
@@ -212,7 +209,7 @@ export interface ReportQueryParams {
 export function useReportQuery(
   orgId: string,
   reportKey: ReportKey,
-  { page, pageSize, filters, enabled }: ReportQueryParams,
+  { page, pageSize, filters, enabled }: ReportQueryParams
 ) {
   const params = buildReportParams(filters, page, pageSize, reportKey)
   const optionsFor = (key: ReportKey) => ({
@@ -224,28 +221,24 @@ export function useReportQuery(
   const headcount = useGetHrHeadcountReport(
     orgId,
     params,
-    optionsFor("headcount"),
+    optionsFor("headcount")
   )
-  const turnover = useGetHrTurnoverReport(
-    orgId,
-    params,
-    optionsFor("turnover"),
-  )
+  const turnover = useGetHrTurnoverReport(orgId, params, optionsFor("turnover"))
   const absence = useGetHrAbsenceReport(orgId, params, optionsFor("absence"))
   const leaveLiability = useGetHrLeaveLiabilityReport(
     orgId,
     params,
-    optionsFor("leave_liability"),
+    optionsFor("leave_liability")
   )
   const payrollCost = useGetHrPayrollCostReport(
     orgId,
     params,
-    optionsFor("payroll_cost"),
+    optionsFor("payroll_cost")
   )
   const certificates = useGetHrCertificatesReport(
     orgId,
     params,
-    optionsFor("certificates"),
+    optionsFor("certificates")
   )
   const query = {
     headcount,
@@ -269,12 +262,16 @@ export function useReportQuery(
 /** Snapshot history (plain read:hr-report, D-REP-2). */
 export function useReportSnapshotsQuery(
   orgId: string,
-  { page, pageSize, enabled }: { page: number; pageSize: number; enabled: boolean },
+  {
+    page,
+    pageSize,
+    enabled,
+  }: { page: number; pageSize: number; enabled: boolean }
 ) {
   const query = useListHrReportSnapshots(
     orgId,
     { page, pageSize },
-    { query: { enabled, placeholderData: keepPreviousData } },
+    { query: { enabled, placeholderData: keepPreviousData } }
   )
   const data = query.data?.data as ReportSnapshotListResponse | undefined
   return {
@@ -334,7 +331,7 @@ export function useDepartmentFilterOptions(orgId: string) {
   const query = useDepartmentOptions(
     orgId,
     { limit: FILTER_OPTIONS_LIMIT },
-    { query: { placeholderData: keepPreviousData } },
+    { query: { placeholderData: keepPreviousData } }
   )
   const options: FilterOption[] = useMemo(
     () =>
@@ -342,7 +339,7 @@ export function useDepartmentFilterOptions(orgId: string) {
         id: item.id,
         name: item.name,
       })),
-    [query.data],
+    [query.data]
   )
   return {
     options,
@@ -357,7 +354,7 @@ export function useBranchFilterOptions(orgId: string) {
   const query = useBranchOptions(
     orgId,
     { limit: FILTER_OPTIONS_LIMIT },
-    { query: { placeholderData: keepPreviousData } },
+    { query: { placeholderData: keepPreviousData } }
   )
   const options: FilterOption[] = useMemo(
     () =>
@@ -365,7 +362,7 @@ export function useBranchFilterOptions(orgId: string) {
         id: item.id,
         name: item.name,
       })),
-    [query.data],
+    [query.data]
   )
   return {
     options,
@@ -401,7 +398,7 @@ export function useCaptureReportSnapshot(orgId: string) {
 export async function downloadReportExport(
   orgId: string,
   reportKey: ReportKey,
-  filters: ReportFiltersState,
+  filters: ReportFiltersState
 ): Promise<string> {
   const params = buildReportParams(filters, 1, 100, reportKey)
   // Orval emits a blob response for the CSV operation; the option
@@ -429,7 +426,7 @@ export async function downloadReportExport(
   const headers = (result as { headers?: Record<string, string> })?.headers
   const filename =
     filenameFromContentDisposition(
-      headers?.["content-disposition"] ?? headers?.["Content-Disposition"],
+      headers?.["content-disposition"] ?? headers?.["Content-Disposition"]
     ) ?? `${reportKey}.csv`
   const url = URL.createObjectURL(blob)
   try {

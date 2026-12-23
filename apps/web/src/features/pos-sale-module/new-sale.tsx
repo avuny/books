@@ -6,7 +6,10 @@ import { toast } from "sonner"
 import { AsyncComboboxField } from "@workspace/ui/blocks/form"
 import { Button } from "@workspace/ui/components/button"
 import { Input } from "@workspace/ui/components/input"
-import { NativeSelect, NativeSelectOption } from "@workspace/ui/components/native-select"
+import {
+  NativeSelect,
+  NativeSelectOption,
+} from "@workspace/ui/components/native-select"
 
 import { useAsyncComboboxCopy } from "@/features/lib/options/use-async-combobox-copy"
 import { currencyDigits } from "../sales-order-module/lib"
@@ -53,7 +56,10 @@ import { ReceiptDialog } from "./receipt-dialog"
 
 type Props = { orgId: string; onOpenHistory?: () => void }
 
-const newKey = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`)
+const newKey = () =>
+  typeof crypto !== "undefined" && "randomUUID" in crypto
+    ? crypto.randomUUID()
+    : `${Date.now()}-${Math.random().toString(16).slice(2)}`
 
 /**
  * Quick sale: pick items, choose cash or card, charge. The sale is driven one document at a time (#1549): the
@@ -69,9 +75,18 @@ export function NewSale({ orgId, onOpenHistory }: Props) {
   const { currency } = usePosDefaults(orgId)
   const digits = useMemo(() => currencyDigits(currency ?? "USD"), [currency])
   const [warehouseId, setWarehouseId] = useState("")
-  const { warehouses, activeWarehouse, locations, readiness, warehouseReadiness } = usePosLocations(orgId, warehouseId)
+  const {
+    warehouses,
+    activeWarehouse,
+    locations,
+    readiness,
+    warehouseReadiness,
+  } = usePosLocations(orgId, warehouseId)
   const [locationId, setLocationId] = useState("")
-  const effectiveLocation = locationId && locations.some((l) => l.value === locationId) ? locationId : (locations[0]?.value ?? "")
+  const effectiveLocation =
+    locationId && locations.some((l) => l.value === locationId)
+      ? locationId
+      : (locations[0]?.value ?? "")
 
   const { memberId } = useModePreferenceMember()
   const storage = useMemo<CartStorage | null>(() => {
@@ -90,7 +105,9 @@ export function NewSale({ orgId, onOpenHistory }: Props) {
   const [retry, setRetry] = useState(false)
   const [terminal, setTerminal] = useState(false)
   // The permission a refused step said the role is missing (#1888): the one part an admin can fix.
-  const [missingPermission, setMissingPermission] = useState<string | null>(null)
+  const [missingPermission, setMissingPermission] = useState<string | null>(
+    null
+  )
   // A charge whose outcome is unknown: the sale may exist, so the key is frozen until it is resumed.
   const [unresolved, setUnresolved] = useState(false)
   const [doneSaleId, setDoneSaleId] = useState<string | null>(null)
@@ -99,11 +116,15 @@ export function NewSale({ orgId, onOpenHistory }: Props) {
   const advance = useAdvancePosSaleMutation(orgId)
   const [step, setStep] = useState<SaleStep | null>(null)
 
-  const picker = useForm<{ customerId: string }>({ defaultValues: { customerId: "" } })
+  const picker = useForm<{ customerId: string }>({
+    defaultValues: { customerId: "" },
+  })
   const customerId = useWatch({ control: picker.control, name: "customerId" })
   const [focusSignal, setFocusSignal] = useState(0)
   const [flashKey, setFlashKey] = useState<string | null>(null)
-  const flashTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const flashTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
+    undefined
+  )
 
   const add = useCallback(
     (item: SaleOption, unit: SaleUnit) => {
@@ -115,7 +136,9 @@ export function NewSale({ orgId, onOpenHistory }: Props) {
       }
       const price = unitSellingPrice(item.sellingPrice, unit, digits)
       const lineKey = newKey()
-      const existing = cart.find((l) => l.itemId === item.id && l.unitId === unit.unitId)
+      const existing = cart.find(
+        (l) => l.itemId === item.id && l.unitId === unit.unitId
+      )
       setCart((prev) =>
         addToCart(prev, {
           key: lineKey,
@@ -229,31 +252,54 @@ export function NewSale({ orgId, onOpenHistory }: Props) {
         ? t("ui.cartRestoredPartial", { count: outcome.dropped })
         : t("ui.cartRestored")
     )
-  }, [checkRestored, activeWarehouse, warehouses, warehouseReadiness, locations, readiness, storage, memberId, orgId, t])
+  }, [
+    checkRestored,
+    activeWarehouse,
+    warehouses,
+    warehouseReadiness,
+    locations,
+    readiness,
+    storage,
+    memberId,
+    orgId,
+    t,
+  ])
 
   // Keep the device copy in step with the cart, but never before the restore has resolved: an
   // early write carries the initial empty cart, and writeCart clears the key for an empty cart,
   // which would delete the parked cart this screen is about to restore.
   useEffect(() => {
     if (!storage || !memberId || !restoreResolved) return
-    writeCart(storage, memberId, orgId, cart, activeWarehouse, effectiveLocation)
-  }, [storage, memberId, orgId, cart, activeWarehouse, effectiveLocation, restoreResolved])
+    writeCart(
+      storage,
+      memberId,
+      orgId,
+      cart,
+      activeWarehouse,
+      effectiveLocation
+    )
+  }, [
+    storage,
+    memberId,
+    orgId,
+    cart,
+    activeWarehouse,
+    effectiveLocation,
+    restoreResolved,
+  ])
 
   /**
    * Criterion 3: a non-empty cart is never left silently. The shell asks this guard before a
    * mode switch, an organization switch or sidebar navigation, and the guard answers with the
    * cashier's choice. An empty cart answers immediately and shows nothing.
    */
-  const guard = useCallback(
-    () => {
-      if (cart.length === 0) return true
-      return new Promise<boolean>((resolve) => {
-        leaveResolver.current = resolve
-        setParkOpen(true)
-      })
-    },
-    [cart.length]
-  )
+  const guard = useCallback(() => {
+    if (cart.length === 0) return true
+    return new Promise<boolean>((resolve) => {
+      leaveResolver.current = resolve
+      setParkOpen(true)
+    })
+  }, [cart.length])
   useLeaveGuard(guard)
 
   const choosePark = (choice: ParkChoice) => {
@@ -325,7 +371,11 @@ export function NewSale({ orgId, onOpenHistory }: Props) {
       setTerminal(failure.terminal)
       // A compensated step refused for a missing permission names it in the wrapper's message (#1855);
       // show which one, or the cashier is told to read a reason that is not on the screen (#1888).
-      setMissingPermission(failure.outcome === "UNKNOWN" ? null : (posSaleMissingPermission(e) ?? null))
+      setMissingPermission(
+        failure.outcome === "UNKNOWN"
+          ? null
+          : (posSaleMissingPermission(e) ?? null)
+      )
       // The routes put the failing step's code in `message` (#1646): log it for
       // support, show the cashier the written message in their language.
       console.error("pos sale failed", parseApiError(e))
@@ -334,7 +384,10 @@ export function NewSale({ orgId, onOpenHistory }: Props) {
           ? t("ui.outcomeUnknown")
           : posSaleErrorMessage(
               e,
-              (code) => (i18n.exists(`pos-sale:errors.${code}`) ? t(`errors.${code}` as never) : undefined),
+              (code) =>
+                i18n.exists(`pos-sale:errors.${code}`)
+                  ? t(`errors.${code}` as never)
+                  : undefined,
               t("errors.POS_SALE_STEP_FAILED")
             )
       )
@@ -373,41 +426,90 @@ export function NewSale({ orgId, onOpenHistory }: Props) {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-xl font-semibold">{t("ui.title")}</h1>
         {onOpenHistory ? (
-          <Button variant="outline" onClick={onOpenHistory}>{t("ui.historyAction")}</Button>
+          <Button variant="outline" onClick={onOpenHistory}>
+            {t("ui.historyAction")}
+          </Button>
         ) : null}
       </div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <div className="flex flex-col gap-4 lg:col-span-2">
-          <OmniField orgId={orgId} warehouseId={activeWarehouse || undefined} locationId={effectiveLocation || undefined} locationLabel={locations.find((l) => l.value === effectiveLocation)?.label} disabled={pending || unresolved} onPick={add} focusSignal={focusSignal} />
+          <OmniField
+            orgId={orgId}
+            warehouseId={activeWarehouse || undefined}
+            locationId={effectiveLocation || undefined}
+            locationLabel={
+              locations.find((l) => l.value === effectiveLocation)?.label
+            }
+            disabled={pending || unresolved}
+            onPick={add}
+            focusSignal={focusSignal}
+          />
 
           <div className="flex flex-col gap-2" data-testid="pos-cart">
             {cart.length === 0 ? (
-              <div className="rounded-md border border-dashed p-8 text-center text-sm text-muted-foreground">{t("ui.emptyCart")}</div>
+              <div className="rounded-md border border-dashed p-8 text-center text-sm text-muted-foreground">
+                {t("ui.emptyCart")}
+              </div>
             ) : (
               cart.map((l) => {
                 const f = lineFigures(l, digits)
                 return (
-                  <div key={l.key} className={`grid grid-cols-12 items-end gap-2 rounded-md border p-3 transition-colors ${flashKey === l.key ? "bg-accent" : ""}`}>
+                  <div
+                    key={l.key}
+                    className={`grid grid-cols-12 items-end gap-2 rounded-md border p-3 transition-colors ${flashKey === l.key ? "bg-accent" : ""}`}
+                  >
                     <div className="col-span-12 flex items-center justify-between gap-2 sm:col-span-4">
                       <div className="min-w-0">
                         <div className="truncate font-medium">{l.name}</div>
-                        <div className="text-xs text-muted-foreground">{l.unitLabel}</div>
+                        <div className="text-xs text-muted-foreground">
+                          {l.unitLabel}
+                        </div>
                       </div>
                     </div>
                     <label className="col-span-4 text-xs sm:col-span-2">
                       {t("ui.qtyColumn")}
-                      <Input inputMode="decimal" dir="ltr" value={l.qty} onChange={(e) => patch(l.key, { qty: e.target.value })} disabled={pending || unresolved} aria-label={t("ui.qtyColumn")} />
+                      <Input
+                        inputMode="decimal"
+                        dir="ltr"
+                        value={l.qty}
+                        onChange={(e) => patch(l.key, { qty: e.target.value })}
+                        disabled={pending || unresolved}
+                        aria-label={t("ui.qtyColumn")}
+                      />
                     </label>
                     <div className="col-span-4 text-xs sm:col-span-2">
                       {t("ui.priceColumn")}
-                      <div dir="ltr" className="mt-1 text-sm font-medium" data-testid="pos-line-price">{l.price !== "" ? l.price : "-"}</div>
+                      <div
+                        dir="ltr"
+                        className="mt-1 text-sm font-medium"
+                        data-testid="pos-line-price"
+                      >
+                        {l.price !== "" ? l.price : "-"}
+                      </div>
                     </div>
-                    <div className="col-span-8 text-end text-sm font-semibold sm:col-span-2" dir="ltr">{f ? money(f.net) : "-"}</div>
+                    <div
+                      className="col-span-8 text-end text-sm font-semibold sm:col-span-2"
+                      dir="ltr"
+                    >
+                      {f ? money(f.net) : "-"}
+                    </div>
                     <div className="col-span-4 text-end sm:col-span-2">
-                      <Button variant="ghost" size="sm" onClick={() => remove(l.key)} disabled={pending || unresolved} aria-label={t("ui.remove")}>{t("ui.remove")}</Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => remove(l.key)}
+                        disabled={pending || unresolved}
+                        aria-label={t("ui.remove")}
+                      >
+                        {t("ui.remove")}
+                      </Button>
                     </div>
-                    {l.price === "" ? <p className="col-span-12 text-xs text-destructive">{t("ui.noPrice")}</p> : null}
+                    {l.price === "" ? (
+                      <p className="col-span-12 text-xs text-destructive">
+                        {t("ui.noPrice")}
+                      </p>
+                    ) : null}
                   </div>
                 )
               })
@@ -419,7 +521,10 @@ export function NewSale({ orgId, onOpenHistory }: Props) {
           <AsyncComboboxField
             control={picker.control}
             name="customerId"
-            copy={{ label: t("ui.customer"), placeholder: t("ui.customerPlaceholder") }}
+            copy={{
+              label: t("ui.customer"),
+              placeholder: t("ui.customerPlaceholder"),
+            }}
             comboboxCopy={comboboxCopy}
             source={customerSource}
             disabled={pending || unresolved}
@@ -428,24 +533,57 @@ export function NewSale({ orgId, onOpenHistory }: Props) {
           {warehouses.length > 1 || locations.length > 1 ? (
             <div className="grid grid-cols-1 gap-2">
               {warehouses.length > 1 ? (
-                <NativeSelect value={activeWarehouse} onChange={(e) => { setWarehouseId(e.target.value); setLocationId("") }} aria-label={t("ui.location")}>
-                  {warehouses.map((w) => <NativeSelectOption key={w.value} value={w.value}>{w.label}</NativeSelectOption>)}
+                <NativeSelect
+                  value={activeWarehouse}
+                  onChange={(e) => {
+                    setWarehouseId(e.target.value)
+                    setLocationId("")
+                  }}
+                  aria-label={t("ui.location")}
+                >
+                  {warehouses.map((w) => (
+                    <NativeSelectOption key={w.value} value={w.value}>
+                      {w.label}
+                    </NativeSelectOption>
+                  ))}
                 </NativeSelect>
               ) : null}
               {locations.length > 1 ? (
-                <NativeSelect value={effectiveLocation} onChange={(e) => setLocationId(e.target.value)} aria-label={t("ui.location")}>
-                  {locations.map((l) => <NativeSelectOption key={l.value} value={l.value}>{l.label}</NativeSelectOption>)}
+                <NativeSelect
+                  value={effectiveLocation}
+                  onChange={(e) => setLocationId(e.target.value)}
+                  aria-label={t("ui.location")}
+                >
+                  {locations.map((l) => (
+                    <NativeSelectOption key={l.value} value={l.value}>
+                      {l.label}
+                    </NativeSelectOption>
+                  ))}
                 </NativeSelect>
               ) : null}
             </div>
           ) : null}
-          {!effectiveLocation && warehouses.length > 0 ? <p className="text-xs text-destructive">{t("ui.noLocation")}</p> : null}
+          {!effectiveLocation && warehouses.length > 0 ? (
+            <p className="text-xs text-destructive">{t("ui.noLocation")}</p>
+          ) : null}
 
           <div>
             <div className="mb-1 text-sm font-medium">{t("ui.payment")}</div>
-            <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label={t("ui.payment")}>
+            <div
+              className="grid grid-cols-2 gap-2"
+              role="radiogroup"
+              aria-label={t("ui.payment")}
+            >
               {(["CASH", "CARD"] as const).map((m) => (
-                <Button key={m} type="button" role="radio" aria-checked={method === m} variant={method === m ? "default" : "outline"} onClick={() => setMethod(m)} disabled={pending || unresolved}>
+                <Button
+                  key={m}
+                  type="button"
+                  role="radio"
+                  aria-checked={method === m}
+                  variant={method === m ? "default" : "outline"}
+                  onClick={() => setMethod(m)}
+                  disabled={pending || unresolved}
+                >
                   {m === "CASH" ? t("ui.cash") : t("ui.card")}
                 </Button>
               ))}
@@ -453,9 +591,22 @@ export function NewSale({ orgId, onOpenHistory }: Props) {
           </div>
 
           <div className="space-y-1 border-t pt-3 text-sm">
-            <div className="flex justify-between"><span>{t("ui.subtotal")}</span><span dir="ltr">{money(totals.subtotal)}</span></div>
-            {totals.discount > 0n ? <div className="flex justify-between"><span>{t("ui.discount")}</span><span dir="ltr">-{money(totals.discount)}</span></div> : null}
-            <div className="flex justify-between text-lg font-bold"><span>{t("ui.total")}</span><span dir="ltr">{money(totals.total)} {currency ?? ""}</span></div>
+            <div className="flex justify-between">
+              <span>{t("ui.subtotal")}</span>
+              <span dir="ltr">{money(totals.subtotal)}</span>
+            </div>
+            {totals.discount > 0n ? (
+              <div className="flex justify-between">
+                <span>{t("ui.discount")}</span>
+                <span dir="ltr">-{money(totals.discount)}</span>
+              </div>
+            ) : null}
+            <div className="flex justify-between text-lg font-bold">
+              <span>{t("ui.total")}</span>
+              <span dir="ltr">
+                {money(totals.total)} {currency ?? ""}
+              </span>
+            </div>
           </div>
 
           <ChargeFailure
@@ -469,31 +620,50 @@ export function NewSale({ orgId, onOpenHistory }: Props) {
               action is locked, not hidden, so a cashier sees the sale they could make and the one thing
               standing in the way, instead of building a cart and meeting a 403 at the last step. */}
           {gate.blockedBy === "permission" ? (
-            <p className="text-sm text-destructive" role="status" data-testid="pos-no-charge-permission">
+            <p
+              className="text-sm text-destructive"
+              role="status"
+              data-testid="pos-no-charge-permission"
+            >
               {t("ui.noChargePermission")}
             </p>
           ) : null}
 
-          <Button size="lg" onClick={submit} disabled={!canCharge} loading={pending}>
+          <Button
+            size="lg"
+            onClick={submit}
+            disabled={!canCharge}
+            loading={pending}
+          >
             {pending
               ? step === "ORDER"
                 ? t("ui.step.order")
                 : step === "DELIVERY"
-                ? t("ui.step.delivery")
-                : step === "INVOICE"
-                  ? t("ui.step.invoice")
-                  : step === "PAYMENT"
-                    ? t("ui.step.payment")
-                    : t("ui.charging")
-              : t("ui.charge", { amount: `${money(totals.total)} ${currency ?? ""}`.trim() })}
+                  ? t("ui.step.delivery")
+                  : step === "INVOICE"
+                    ? t("ui.step.invoice")
+                    : step === "PAYMENT"
+                      ? t("ui.step.payment")
+                      : t("ui.charging")
+              : t("ui.charge", {
+                  amount: `${money(totals.total)} ${currency ?? ""}`.trim(),
+                })}
           </Button>
         </div>
       </div>
 
       {restoreNotice ? (
-        <div className="flex items-start justify-between gap-2 rounded-md border bg-muted px-3 py-2 text-sm" data-testid="pos-restore-notice">
+        <div
+          className="flex items-start justify-between gap-2 rounded-md border bg-muted px-3 py-2 text-sm"
+          data-testid="pos-restore-notice"
+        >
           <span>{restoreNotice}</span>
-          <Button variant="ghost" size="sm" onClick={() => setRestoreNotice(null)} aria-label={t("ui.close")}>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => setRestoreNotice(null)}
+            aria-label={t("ui.close")}
+          >
             {t("ui.close")}
           </Button>
         </div>
@@ -501,7 +671,13 @@ export function NewSale({ orgId, onOpenHistory }: Props) {
 
       <ParkDialog open={parkOpen} onChoose={choosePark} />
 
-      <ReceiptDialog orgId={orgId} saleId={doneSaleId} completed onClose={startNew} onNewSale={startNew} />
+      <ReceiptDialog
+        orgId={orgId}
+        saleId={doneSaleId}
+        completed
+        onClose={startNew}
+        onNewSale={startNew}
+      />
     </div>
   )
 }

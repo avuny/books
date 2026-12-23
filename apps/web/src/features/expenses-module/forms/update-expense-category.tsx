@@ -31,7 +31,7 @@ export function UpdateExpenseCategory({
     t("category.update.submit"),
     t("category.update.submitting"),
     t("category.update.title"),
-    "",
+    ""
   )
   const [serverError, setServerError] = useState<string | null>(null)
   const update = useUpdateExpenseCategoryMutation(orgId)
@@ -54,7 +54,7 @@ export function UpdateExpenseCategory({
       setServerError(
         resolveErrorMessage(parseApiError(error), {
           fallback: t("category.update.failed"),
-        }),
+        })
       )
     }
   }

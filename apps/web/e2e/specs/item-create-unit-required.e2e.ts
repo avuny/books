@@ -89,13 +89,16 @@ async function fillDetails(
 ) {
   const t = copyLocale("item", locale)
   await dialog.getByLabel(t("fields.name.label")).fill("Unit guard item")
-  await dialog.getByPlaceholder(t("fields.category.placeholder"), { exact: true }).click()
-  await page.getByRole("option", { name: categoryName, exact: false }).first().click()
+  await dialog
+    .getByPlaceholder(t("fields.category.placeholder"), { exact: true })
+    .click()
+  await page
+    .getByRole("option", { name: categoryName, exact: false })
+    .first()
+    .click()
   await expect(
     dialog.getByPlaceholder(t("fields.category.placeholder"), { exact: true })
-  ).toHaveValue(
-    categoryName
-  )
+  ).toHaveValue(categoryName)
 }
 
 /** Switches the form to the unit collection, the non-default mode (#1475). */
@@ -108,7 +111,10 @@ async function chooseCollectionMode(
   // The trigger carries the field id; the label also targets it, so the id keeps strict mode happy.
   await dialog.locator("#unitMode").click()
   await page
-    .getByRole("option", { name: t("fields.unitMode.collection"), exact: false })
+    .getByRole("option", {
+      name: t("fields.unitMode.collection"),
+      exact: false,
+    })
     .first()
     .click()
 }
@@ -132,7 +138,10 @@ async function openCreate(
 }
 
 const stepLabel = (locale: "en" | "ar", current: number, total: number) =>
-  copyLocale("item", locale)("create.steps.stepLabel")
+  copyLocale(
+    "item",
+    locale
+  )("create.steps.stepLabel")
     .replace("{current}", String(current))
     .replace("{total}", String(total))
 
@@ -164,12 +173,8 @@ for (const v of variants) {
 
       // The default mode is the single unit: its picker is the one on screen, and the collection
       // picker is absent rather than disabled (#1475).
-      await expect(
-        dialog.locator("#baseUnitId")
-      ).toBeVisible(BOOT)
-      await expect(
-        dialog.locator("#unitCollectionId")
-      ).toHaveCount(0)
+      await expect(dialog.locator("#baseUnitId")).toBeVisible(BOOT)
+      await expect(dialog.locator("#unitCollectionId")).toHaveCount(0)
 
       await fillDetails(page, dialog, v.locale, category.name)
 
@@ -182,7 +187,9 @@ for (const v of variants) {
 
       // It stays on step 1, and it now says why, under the control the user can see. A tracked item
       // in single-unit mode has two steps: details, then opening stock.
-      await expect(dialog.getByText(stepLabel(v.locale, 1, 2))).toBeVisible(BOOT)
+      await expect(dialog.getByText(stepLabel(v.locale, 1, 2))).toBeVisible(
+        BOOT
+      )
       await expect(dialog.getByText(unitRequiredMessage(v.locale))).toBeVisible(
         BOOT
       )
@@ -211,7 +218,10 @@ test.describe("item create unit guard, behaviour", () => {
     await fillDetails(page, dialog, "en", category.name)
 
     await dialog.locator("#baseUnitId").click()
-    await page.getByRole("option", { name: unit.name, exact: false }).first().click()
+    await page
+      .getByRole("option", { name: unit.name, exact: false })
+      .first()
+      .click()
     // The combobox shows the option label, which is the unit's name plus its symbol, so match by
     // containment rather than equality.
     await expect
@@ -222,7 +232,9 @@ test.describe("item create unit guard, behaviour", () => {
 
     // Step 2 of a tracked single-unit item is opening stock: there are no per-unit prices to set.
     await expect(dialog.getByText(stepLabel("en", 2, 2))).toBeVisible(BOOT)
-    await expect(dialog.getByText(t("create.steps.descriptionStock"))).toBeVisible(BOOT)
+    await expect(
+      dialog.getByText(t("create.steps.descriptionStock"))
+    ).toBeVisible(BOOT)
     await expect(dialog.getByText(unitRequiredMessage("en"))).toHaveCount(0)
   })
 
@@ -239,16 +251,16 @@ test.describe("item create unit guard, behaviour", () => {
     await chooseCollectionMode(page, dialog, "en")
 
     // The collection picker replaces the base-unit picker; only one is ever rendered.
-    await expect(
-      dialog.locator("#unitCollectionId")
-    ).toBeVisible(BOOT)
+    await expect(dialog.locator("#unitCollectionId")).toBeVisible(BOOT)
     await expect(dialog.locator("#baseUnitId")).toHaveCount(0)
 
     await fillDetails(page, dialog, "en", category.name)
     await dialog.getByRole("button", { name: t("create.steps.next") }).click()
 
     await expect(dialog.getByText(stepLabel("en", 1, 3))).toBeVisible(BOOT)
-    await expect(dialog.getByText(collectionRequiredMessage("en"))).toBeVisible(BOOT)
+    await expect(dialog.getByText(collectionRequiredMessage("en"))).toBeVisible(
+      BOOT
+    )
     await expect(dialog.getByText(stepLabel("en", 2, 3))).toHaveCount(0)
   })
 
@@ -274,7 +286,9 @@ test.describe("item create unit guard, behaviour", () => {
     await dialog.getByRole("button", { name: t("create.steps.next") }).click()
 
     await expect(dialog.getByText(stepLabel("en", 1, 2))).toBeVisible(BOOT)
-    await expect(dialog.getByText(collectionRequiredMessage("en"))).toBeVisible(BOOT)
+    await expect(dialog.getByText(collectionRequiredMessage("en"))).toBeVisible(
+      BOOT
+    )
     await expect(dialog.getByText(stepLabel("en", 2, 2))).toHaveCount(0)
   })
 })

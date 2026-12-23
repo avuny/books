@@ -18,7 +18,13 @@ export const ChartDataSchema = z.object({
 })
 export type ChartData = z.infer<typeof ChartDataSchema>
 
-export const AGING_BUCKETS = ["CURRENT", "DAYS_1_30", "DAYS_31_60", "DAYS_61_90", "OVER_90"] as const
+export const AGING_BUCKETS = [
+  "CURRENT",
+  "DAYS_1_30",
+  "DAYS_31_60",
+  "DAYS_61_90",
+  "OVER_90",
+] as const
 export const AgingDataSchema = z.object({
   currency: z.string().length(3),
   asOf: z.string(),
@@ -42,7 +48,13 @@ export const CashDataSchema = z.object({
   asOf: z.string(),
   total: minor,
   accounts: z.array(
-    z.object({ key: z.string(), accountId: z.string(), code: z.string(), name: z.string(), balance: minor })
+    z.object({
+      key: z.string(),
+      accountId: z.string(),
+      code: z.string(),
+      name: z.string(),
+      balance: minor,
+    })
   ),
 })
 export type CashData = z.infer<typeof CashDataSchema>
@@ -64,7 +76,12 @@ export type StockData = z.infer<typeof StockDataSchema>
 
 export const AttentionDataSchema = z.object({
   rows: z.array(
-    z.object({ key: z.string(), count, amount: minor.optional(), currency: z.string().optional() })
+    z.object({
+      key: z.string(),
+      count,
+      amount: minor.optional(),
+      currency: z.string().optional(),
+    })
   ),
 })
 export type AttentionData = z.infer<typeof AttentionDataSchema>

@@ -106,7 +106,9 @@ export function CreateInventoryAdjustmentForm({
   isPending,
   errorMessage,
 }: CreateInventoryAdjustmentFormProps) {
-  const [internalDirection, setInternalDirection] = useState<"DECREASE" | "INCREASE">("DECREASE")
+  const [internalDirection, setInternalDirection] = useState<
+    "DECREASE" | "INCREASE"
+  >("DECREASE")
   const currentDirection = controlledDirection ?? internalDirection
 
   const setDirection = (dir: "DECREASE" | "INCREASE") => {
@@ -465,16 +467,16 @@ export function CreateInventoryAdjustmentForm({
                   {currentDirection === "INCREASE" &&
                     String(lineData?.unitCost ?? "").trim() !== "" &&
                     Number(lineData?.unitCost) === 0 && (
-                        <div className="sm:col-span-3">
-                          <SelectField
-                            control={form.control}
-                            name={`lines.${index}.zeroCostReason` as const}
-                            copy={copy.fields.zeroCostReason}
-                            options={copy.fields.zeroCostReasons}
-                            disabled={disabled}
-                          />
-                        </div>
-                      )}
+                      <div className="sm:col-span-3">
+                        <SelectField
+                          control={form.control}
+                          name={`lines.${index}.zeroCostReason` as const}
+                          copy={copy.fields.zeroCostReason}
+                          options={copy.fields.zeroCostReasons}
+                          disabled={disabled}
+                        />
+                      </div>
+                    )}
                 </>
 
                 <div className="sm:col-span-6">

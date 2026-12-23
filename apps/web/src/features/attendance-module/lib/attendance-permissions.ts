@@ -20,7 +20,7 @@ import type {
  * abilities from the shift resource too.
  */
 export function deriveAttendanceRecordAbilities(
-  snapshot: PermissionSnapshot,
+  snapshot: PermissionSnapshot
 ): AttendanceRecordAbilities {
   return {
     canList: hasPermission(snapshot, "list:hr-attendance"),
@@ -31,14 +31,14 @@ export function deriveAttendanceRecordAbilities(
     canReadSensitive: false,
     canApproveCorrection: hasPermission(
       snapshot,
-      "approve_correction:hr-attendance",
+      "approve_correction:hr-attendance"
     ),
     canReadAll: hasPermission(snapshot, "read_all:hr-attendance"),
   }
 }
 
 export function deriveAttendanceCorrectionAbilities(
-  snapshot: PermissionSnapshot,
+  snapshot: PermissionSnapshot
 ): AttendanceCorrectionAbilities {
   return {
     canList: hasPermission(snapshot, "list:hr-attendance-correction"),
@@ -46,13 +46,13 @@ export function deriveAttendanceCorrectionAbilities(
     canRead: hasPermission(snapshot, "read:hr-attendance-correction"),
     canApproveCorrection: hasPermission(
       snapshot,
-      "approve_correction:hr-attendance",
+      "approve_correction:hr-attendance"
     ),
   }
 }
 
 export function deriveShiftAbilities(
-  snapshot: PermissionSnapshot,
+  snapshot: PermissionSnapshot
 ): ResourceAbilities {
   return {
     canList: hasPermission(snapshot, "list:hr-shift"),
@@ -66,13 +66,13 @@ export function deriveShiftAbilities(
 
 /** Assignments are guarded server-side by the `hr-shift` keys. */
 export function deriveShiftAssignmentAbilities(
-  snapshot: PermissionSnapshot,
+  snapshot: PermissionSnapshot
 ): ResourceAbilities {
   return deriveShiftAbilities(snapshot)
 }
 
 export function deriveHolidayCalendarAbilities(
-  snapshot: PermissionSnapshot,
+  snapshot: PermissionSnapshot
 ): ResourceAbilities {
   return {
     canList: hasPermission(snapshot, "list:hr-holiday-calendar"),
@@ -85,7 +85,7 @@ export function deriveHolidayCalendarAbilities(
 }
 
 export function deriveHolidayAbilities(
-  snapshot: PermissionSnapshot,
+  snapshot: PermissionSnapshot
 ): ResourceAbilities {
   return {
     canList: hasPermission(snapshot, "list:hr-holiday"),
@@ -98,7 +98,7 @@ export function deriveHolidayAbilities(
 }
 
 export function deriveOvertimeRuleAbilities(
-  snapshot: PermissionSnapshot,
+  snapshot: PermissionSnapshot
 ): ResourceAbilities {
   return {
     canList: hasPermission(snapshot, "list:hr-overtime-rule"),
@@ -111,7 +111,7 @@ export function deriveOvertimeRuleAbilities(
 }
 
 export function deriveAttendanceAbilities(
-  snapshot: PermissionSnapshot,
+  snapshot: PermissionSnapshot
 ): AttendanceAbilities {
   return {
     attendance: deriveAttendanceRecordAbilities(snapshot),

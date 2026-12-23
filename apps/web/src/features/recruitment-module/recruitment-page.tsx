@@ -10,6 +10,9 @@ export type RecruitmentPageProps = {
  * Recruitment home (`/hr/recruitment`, NAV.md §2): the job-openings list.
  * The pipeline board lives on the opening detail route.
  */
-export function RecruitmentPage({ orgId, onViewOpening }: RecruitmentPageProps) {
+export function RecruitmentPage({
+  orgId,
+  onViewOpening,
+}: RecruitmentPageProps) {
   return <JobOpeningList orgId={orgId} onViewOpening={onViewOpening} />
 }

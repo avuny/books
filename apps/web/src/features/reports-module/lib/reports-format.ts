@@ -34,7 +34,7 @@ export function formatBasisPoints(basisPoints: number | null): string {
  */
 export function formatAmountMinor(
   amountMinor: string,
-  currency: string,
+  currency: string
 ): string {
   return `${amountMinor} ${currency}`
 }

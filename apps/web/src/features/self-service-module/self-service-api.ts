@@ -64,9 +64,7 @@ const NO_CHANGE_REQUESTS: ProfileChangeRequestDto[] = []
 /** The generated client already returns the contracts DTO shape. */
 export type RawSelfServiceHome = MeHomeDto
 
-export function normalizeSelfServiceHome(
-  data: RawSelfServiceHome,
-): MeHomeDto {
+export function normalizeSelfServiceHome(data: RawSelfServiceHome): MeHomeDto {
   return {
     linked: data.linked,
     employee: data.employee
@@ -77,7 +75,7 @@ export function normalizeSelfServiceHome(
 }
 
 export function normalizeSelfServiceEmployeeSummary(
-  data: MeEmployeeSummaryDto,
+  data: MeEmployeeSummaryDto
 ): MeEmployeeSummaryDto {
   return {
     id: data.id,
@@ -103,7 +101,7 @@ export function normalizeSelfServiceEmployeeSummary(
 }
 
 export function normalizeSelfServiceLeave(
-  data: MeLeaveSectionDto,
+  data: MeLeaveSectionDto
 ): MeLeaveSectionDto {
   return {
     employeeId: data.employeeId,
@@ -125,7 +123,7 @@ export function normalizeSelfServiceLeave(
 }
 
 export function normalizeSelfServiceAttendance(
-  data: MeAttendanceSectionDto,
+  data: MeAttendanceSectionDto
 ): MeAttendanceSectionDto {
   return {
     employeeId: data.employeeId,
@@ -140,7 +138,7 @@ export function normalizeSelfServiceAttendance(
 }
 
 export function normalizeSelfServiceExpenses(
-  data: MeExpensesSectionDto,
+  data: MeExpensesSectionDto
 ): MeExpensesSectionDto {
   return {
     employeeId: data.employeeId,
@@ -157,14 +155,12 @@ export function normalizeSelfServiceExpenses(
   }
 }
 
-export function normalizeSelfServiceProfile(
-  data: MeProfileDto,
-): MeProfileDto {
+export function normalizeSelfServiceProfile(data: MeProfileDto): MeProfileDto {
   return { employee: data.employee }
 }
 
 export function normalizeProfileChangeRequest(
-  data: ProfileChangeRequestDto,
+  data: ProfileChangeRequestDto
 ): ProfileChangeRequestDto {
   return {
     id: data.id,
@@ -253,7 +249,7 @@ export function useProfileChangeRequestsQuery(orgId: string) {
 
 export function useProfileChangeRequestQuery(
   orgId: string,
-  profileChangeRequestId: string,
+  profileChangeRequestId: string
 ) {
   const query = useGetMyProfileChangeRequest(orgId, profileChangeRequestId)
   const request = query.data
@@ -342,10 +338,7 @@ export function useDecideProfileChangeRequestMutation(orgId: string) {
           queryKey: getListMyProfileChangeRequestsQueryKey(orgId),
         })
         void queryClient.invalidateQueries({
-          queryKey: getGetMyProfileChangeRequestQueryKey(
-            orgId,
-            variables.id,
-          ),
+          queryKey: getGetMyProfileChangeRequestQueryKey(orgId, variables.id),
         })
         void queryClient.invalidateQueries({
           queryKey: getGetMeHomeQueryKey(orgId),
@@ -373,7 +366,7 @@ export function useSelfServiceAbilities(orgId: string): SelfServiceAbilities {
             canClockOut: false,
             canReadSensitive: false as const,
           },
-    [snapshot],
+    [snapshot]
   )
 }
 

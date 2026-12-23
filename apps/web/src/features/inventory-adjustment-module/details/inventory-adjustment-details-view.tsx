@@ -31,7 +31,10 @@ import { Skeleton } from "@workspace/ui/components/skeleton"
 
 import { InventoryAdjustmentStatusBadge } from "../components"
 import { StatusProgress } from "@workspace/ui/blocks/ui/status-progress"
-import { ADJUSTMENT_PROGRESS_STEPS, adjustmentProgress } from "../lib/status-progress"
+import {
+  ADJUSTMENT_PROGRESS_STEPS,
+  adjustmentProgress,
+} from "../lib/status-progress"
 import { formatStockMovementLabel } from "../lib/stock-movement-label"
 import { useInventoryAdjustmentLabels } from "../lib/use-inventory-adjustment-labels"
 import type {
@@ -287,7 +290,10 @@ export function InventoryAdjustmentDetailsView({
       </div>
 
       <StatusProgress
-        steps={ADJUSTMENT_PROGRESS_STEPS.map((key) => ({ key, label: copy.getStatusLabel(key) }))}
+        steps={ADJUSTMENT_PROGRESS_STEPS.map((key) => ({
+          key,
+          label: copy.getStatusLabel(key),
+        }))}
         {...adjustmentProgress(adjustment.status)}
       />
 
@@ -409,13 +415,15 @@ export function InventoryAdjustmentDetailsView({
 
             <div className="flex items-center justify-between border-b border-border/60 pb-2">
               <span className="text-muted-foreground">{copy.date}</span>
-              <span className="font-medium tabular-nums text-foreground">
+              <span className="font-medium text-foreground tabular-nums">
                 {formatDate(adjustment.date)}
               </span>
             </div>
 
             <div className="flex items-center justify-between border-b border-border/60 pb-2">
-              <span className="text-muted-foreground">{copy.referenceNumber}</span>
+              <span className="text-muted-foreground">
+                {copy.referenceNumber}
+              </span>
               <span className="font-medium text-foreground">
                 {adjustment.referenceNumber || "—"}
               </span>
@@ -426,7 +434,7 @@ export function InventoryAdjustmentDetailsView({
                 <span className="mb-1 block text-xs font-medium text-muted-foreground">
                   {copy.description}
                 </span>
-                <p className="rounded-md bg-muted/40 p-2.5 text-xs text-foreground leading-relaxed">
+                <p className="rounded-md bg-muted/40 p-2.5 text-xs leading-relaxed text-foreground">
                   {adjustment.description}
                 </p>
               </div>
@@ -530,7 +538,7 @@ export function InventoryAdjustmentDetailsView({
                   {adjustment.confirmedAt && (
                     <div className="flex items-center justify-between text-muted-foreground">
                       <span>{copy.confirmedAt}</span>
-                      <span className="font-medium tabular-nums text-foreground">
+                      <span className="font-medium text-foreground tabular-nums">
                         {formatDateTime(adjustment.confirmedAt)}
                       </span>
                     </div>

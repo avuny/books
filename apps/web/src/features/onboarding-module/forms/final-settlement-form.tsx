@@ -38,7 +38,11 @@ export function FinalSettlementForm({
   isPending,
   errorMessage,
 }: FinalSettlementFormProps) {
-  const form = useForm<FinalSettlementFormInput, unknown, FinalSettlementFormValues>({
+  const form = useForm<
+    FinalSettlementFormInput,
+    unknown,
+    FinalSettlementFormValues
+  >({
     resolver: zodResolver(FinalSettlementFormSchema),
     defaultValues,
   })
@@ -63,7 +67,11 @@ export function FinalSettlementForm({
           disabled={isPending}
           placeholder={copy.employee.placeholder}
         />
-        <SubmitButton loading={isPending} label={copy.submit} loadingLabel={copy.submitting} />
+        <SubmitButton
+          loading={isPending}
+          label={copy.submit}
+          loadingLabel={copy.submitting}
+        />
       </form>
     </FormShell>
   )

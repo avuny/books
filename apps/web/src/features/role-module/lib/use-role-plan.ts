@@ -50,12 +50,15 @@ export function useRolePlan(orgId: string): RolePlan {
   return useMemo(() => {
     if (!canReadPlan) return { known: false, allowed: false, pending: false }
     // A failed read is a gap, not an answer: leave the decision to the permission check.
-    if (features.isError) return { known: false, allowed: false, pending: false }
+    if (features.isError)
+      return { known: false, allowed: false, pending: false }
     if (features.data === undefined) {
       return { known: false, allowed: false, pending: true }
     }
     const list = (features.data?.data?.features ?? []) as FeatureStateRow[]
-    const allowed = list.some((f) => f.key === CUSTOM_ROLES && f.state === "enabled")
+    const allowed = list.some(
+      (f) => f.key === CUSTOM_ROLES && f.state === "enabled"
+    )
     return { known: true, allowed, pending: false }
   }, [canReadPlan, features.isError, features.data])
 }

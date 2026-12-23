@@ -3,7 +3,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 const { toastError } = vi.hoisted(() => ({ toastError: vi.fn() }))
 vi.mock("sonner", () => ({ toast: { error: toastError } }))
 vi.mock("@/i18n/i18n", () => ({
-  default: { t: () => "Your session has expired.", resolvedLanguage: "en", language: "en" },
+  default: {
+    t: () => "Your session has expired.",
+    resolvedLanguage: "en",
+    language: "en",
+  },
 }))
 
 import {
@@ -41,8 +45,14 @@ describe("#1643 the expiry notice belongs to a screen a session can lapse on", (
   it("says nothing for the session probe sent from the public landing page", () => {
     // The landing page asks for the current user on every visit; a visitor who never signed in
     // must not be told their session expired.
-    announceSessionExpired({ issuedOnPublicRoute: true, requestUrl: "/api/users/me" })
-    announceSessionExpired({ issuedOnPublicRoute: true, requestUrl: "/api/auth/refresh" })
+    announceSessionExpired({
+      issuedOnPublicRoute: true,
+      requestUrl: "/api/users/me",
+    })
+    announceSessionExpired({
+      issuedOnPublicRoute: true,
+      requestUrl: "/api/auth/refresh",
+    })
 
     expect(toastError).not.toHaveBeenCalled()
   })
@@ -50,7 +60,10 @@ describe("#1643 the expiry notice belongs to a screen a session can lapse on", (
   it("still announces a real request that failed, whatever route it came from", () => {
     // Narrow on purpose: only the bootstrap probe is exempt. A list or a save that fails keeps
     // the notice, which is the #1555 behaviour.
-    announceSessionExpired({ issuedOnPublicRoute: true, requestUrl: "/api/item/categories" })
+    announceSessionExpired({
+      issuedOnPublicRoute: true,
+      requestUrl: "/api/item/categories",
+    })
 
     expect(toastError).toHaveBeenCalledTimes(1)
   })

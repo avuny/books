@@ -44,7 +44,7 @@ export function RecoverExpenseAdvanceDialog({
     t("advance.recover.submit"),
     t("advance.recover.submitting"),
     t("advance.recover.title"),
-    "",
+    ""
   )
   // #2049: the payout picks the ledger account the money moves through.
   const paymentAccountSource = usePaymentAccountOptions(orgId)
@@ -66,7 +66,7 @@ export function RecoverExpenseAdvanceDialog({
       setServerError(
         resolveErrorMessage(parseApiError(error), {
           fallback: t("advance.recover.failed"),
-        }),
+        })
       )
     }
   }

@@ -15,12 +15,17 @@ function translate(key: string, options?: Record<string, unknown>): string {
   }
   const text = typeof node === "string" ? node : key
   return options
-    ? text.replace(/\{(\w+)\}/g, (_, name: string) => String(options[name] ?? `{${name}}`))
+    ? text.replace(/\{(\w+)\}/g, (_, name: string) =>
+        String(options[name] ?? `{${name}}`)
+      )
     : text
 }
 
 vi.mock("react-i18next", () => ({
-  useTranslation: () => ({ t: translate, i18n: { language: "en", dir: () => "ltr" } }),
+  useTranslation: () => ({
+    t: translate,
+    i18n: { language: "en", dir: () => "ltr" },
+  }),
 }))
 
 import { ChargeFailure } from "./charge-failure"
@@ -37,7 +42,9 @@ describe("charge failure panel", () => {
         retry={false}
       />
     )
-    expect(html).toContain(t("ui.permissionDenied").replace("{permission}", "confirm:sales-order"))
+    expect(html).toContain(
+      t("ui.permissionDenied").replace("{permission}", "confirm:sales-order")
+    )
     expect(html).toContain(t("ui.terminalHint"))
     // The named permission is the reason: the generic "you do not have permission" line is not drawn under it.
     expect(html).not.toContain(t("errors.ROLE_PERMISSION_DENIED"))
@@ -47,7 +54,12 @@ describe("charge failure panel", () => {
 
   it("draws no permission line when the refusal named none, and still says the sale was reversed", () => {
     const html = renderToString(
-      <ChargeFailure error={t("errors.POS_SALE_COMPENSATED")} missingPermission={null} terminal retry={false} />
+      <ChargeFailure
+        error={t("errors.POS_SALE_COMPENSATED")}
+        missingPermission={null}
+        terminal
+        retry={false}
+      />
     )
     expect(html).toContain(t("ui.terminalHint"))
     expect(html).not.toContain("permission")
@@ -55,13 +67,27 @@ describe("charge failure panel", () => {
 
   it("keeps the resume hint for a failure whose outcome is unknown", () => {
     const html = renderToString(
-      <ChargeFailure error={t("ui.outcomeUnknown")} missingPermission={null} terminal={false} retry />
+      <ChargeFailure
+        error={t("ui.outcomeUnknown")}
+        missingPermission={null}
+        terminal={false}
+        retry
+      />
     )
     expect(html).toContain(t("ui.retryHint"))
     expect(html).not.toContain(t("ui.terminalHint"))
   })
 
   it("draws nothing before a charge has failed", () => {
-    expect(renderToString(<ChargeFailure error={null} missingPermission={null} terminal={false} retry={false} />)).toBe("")
+    expect(
+      renderToString(
+        <ChargeFailure
+          error={null}
+          missingPermission={null}
+          terminal={false}
+          retry={false}
+        />
+      )
+    ).toBe("")
   })
 })

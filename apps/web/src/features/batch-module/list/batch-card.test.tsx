@@ -23,7 +23,10 @@ const batch: BatchListItem = {
   notes: "first pallet",
 }
 
-function render(overrides: Partial<BatchListItem> = {}, statusLabel = "Available") {
+function render(
+  overrides: Partial<BatchListItem> = {},
+  statusLabel = "Available"
+) {
   return renderToString(
     <BatchCard
       batch={{ ...batch, ...overrides }}
@@ -60,12 +63,16 @@ describe("batch card at phone width (#1740)", () => {
   })
 
   it("wraps a long batch number rather than pushing the badge off the card", () => {
-    const html = render({ batchNumber: "BAT-20261217-L3JY-1-EXTRA-LONG-SUFFIX" })
+    const html = render({
+      batchNumber: "BAT-20261217-L3JY-1-EXTRA-LONG-SUFFIX",
+    })
     expect(html).toContain("break-all")
     expect(html).toContain("BAT-20261217-L3JY-1-EXTRA-LONG-SUFFIX")
   })
 
   it("uses the localized status text it is given", () => {
-    expect(render({ status: "quarantined" }, "قيد الحجر")).toContain("قيد الحجر")
+    expect(render({ status: "quarantined" }, "قيد الحجر")).toContain(
+      "قيد الحجر"
+    )
   })
 })

@@ -348,7 +348,8 @@ export function BillingPage({ orgId }: { orgId: string }) {
                   }}
                 >
                   <div className="font-medium">
-                    {inv.number} · {money(inv.totalMinor, inv.currency, language)}
+                    {inv.number} ·{" "}
+                    {money(inv.totalMinor, inv.currency, language)}
                   </div>
                   {inv.transferStatus === "rejected" && (
                     <p className="text-destructive">

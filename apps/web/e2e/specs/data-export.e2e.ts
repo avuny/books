@@ -42,7 +42,8 @@ function unzipText(buf: Buffer): Record<string, string> {
     const commentLen = buf.readUInt16LE(p + 32)
     const local = buf.readUInt32LE(p + 42)
     const name = buf.toString("utf8", p + 46, p + 46 + nameLen)
-    const data = local + 30 + buf.readUInt16LE(local + 26) + buf.readUInt16LE(local + 28)
+    const data =
+      local + 30 + buf.readUInt16LE(local + 26) + buf.readUInt16LE(local + 28)
     const raw = buf.subarray(data, data + size)
     out[name] = (method === 8 ? inflateRawSync(raw) : raw).toString("utf8")
     p += 46 + nameLen + extraLen + commentLen
@@ -117,7 +118,9 @@ test.describe("data export (real browser, real API, real database)", () => {
         // A small export is one JSON array of objects (large exports become a job and use one object per line).
         const rows = JSON.parse(text) as Record<string, unknown>[]
         expect(Array.isArray(rows)).toBe(true)
-        expect(rows.some((r) => r.symbol === mine.symbol && r.name === mine.name)).toBe(true)
+        expect(
+          rows.some((r) => r.symbol === mine.symbol && r.name === mine.name)
+        ).toBe(true)
       } else {
         expect(bytes.subarray(0, 2).toString("latin1")).toBe("PK")
         const files = unzipText(bytes)

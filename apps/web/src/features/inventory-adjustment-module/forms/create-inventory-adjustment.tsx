@@ -46,7 +46,9 @@ export function CreateInventoryAdjustment({
   const viaGlobalRuleLabel = t("form.unitViaGlobalRule")
   const [serverError, setServerError] = useState<string | null>(null)
   const [selectedWarehouseId, setSelectedWarehouseId] = useState<string>("")
-  const [direction, setDirection] = useState<"DECREASE" | "INCREASE">("DECREASE")
+  const [direction, setDirection] = useState<"DECREASE" | "INCREASE">(
+    "DECREASE"
+  )
   const [stockSnapshots, setStockSnapshots] = useState<
     Record<
       string,
@@ -311,7 +313,11 @@ export function CreateInventoryAdjustment({
           batchRequired: snap?.batchRequired,
         }) ||
         (snap
-          ? hasDirectionMismatch(direction, l.countedQuantity, snap.systemQuantity)
+          ? hasDirectionMismatch(
+              direction,
+              l.countedQuantity,
+              snap.systemQuantity
+            )
           : false)
       )
     })
@@ -346,8 +352,7 @@ export function CreateInventoryAdjustment({
     }
   }
 
-  const isConfirmPending =
-    createMutation.isPending || confirmMutation.isPending
+  const isConfirmPending = createMutation.isPending || confirmMutation.isPending
 
   return (
     <>

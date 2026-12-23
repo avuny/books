@@ -17,43 +17,43 @@ export function useExpenseLabels() {
   const getClaimStatusLabel = useCallback(
     (status: ExpenseClaimStatus | string) =>
       t(`labels.claimStatuses.${status}`, { defaultValue: status }),
-    [t],
+    [t]
   )
 
   const getAdvanceStatusLabel = useCallback(
     (status: ExpenseAdvanceStatus | string) =>
       t(`labels.advanceStatuses.${status}`, { defaultValue: status }),
-    [t],
+    [t]
   )
 
   const getLoanStatusLabel = useCallback(
     (status: ExpenseLoanStatus | string) =>
       t(`labels.loanStatuses.${status}`, { defaultValue: status }),
-    [t],
+    [t]
   )
 
   const getInstallmentStatusLabel = useCallback(
     (status: ExpenseLoanInstallmentStatus | string) =>
       t(`labels.installmentStatuses.${status}`, { defaultValue: status }),
-    [t],
+    [t]
   )
 
   const getCategoryStatusLabel = useCallback(
     (status: ExpenseCategoryStatus | string) =>
       t(`labels.categoryStatuses.${status}`, { defaultValue: status }),
-    [t],
+    [t]
   )
 
   const getReimbursementMethodLabel = useCallback(
     (method: ExpenseReimbursementMethod | string) =>
       t(`labels.reimbursementMethods.${method}`, { defaultValue: method }),
-    [t],
+    [t]
   )
 
   const getPayoutMethodLabel = useCallback(
     (method: ExpensePayoutMethod | string) =>
       t(`labels.payoutMethods.${method}`, { defaultValue: method }),
-    [t],
+    [t]
   )
 
   return {

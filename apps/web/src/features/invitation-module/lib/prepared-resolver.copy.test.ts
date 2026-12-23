@@ -51,7 +51,9 @@ describe.each<Locale>(["en", "ar"])("an empty invite form (%s)", (locale) => {
     const sentences = Object.values(copy)
 
     for (const field of ["identifier", "roleId"]) {
-      const message = (result.errors as Record<string, { message: string }>)[field]?.message
+      const message = (result.errors as Record<string, { message: string }>)[
+        field
+      ]?.message
       expect(message).toBeTruthy()
       expect(sentences).toContain(message)
     }
@@ -59,7 +61,9 @@ describe.each<Locale>(["en", "ar"])("an empty invite form (%s)", (locale) => {
 
   it("never renders zod's own message", async () => {
     const result = await resolverFor(locale)(emptyValues, undefined, options)
-    for (const error of Object.values(result.errors as Record<string, { message: string }>)) {
+    for (const error of Object.values(
+      result.errors as Record<string, { message: string }>
+    )) {
       expect(error.message).not.toMatch(RAW)
     }
   })

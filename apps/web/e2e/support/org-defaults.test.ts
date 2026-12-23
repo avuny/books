@@ -39,10 +39,14 @@ describe("the new-organization defaults override lock (#1736 review)", () => {
         _command: unknown,
         _args: unknown,
         _options: unknown,
-        callback: (error: null, output: { stdout: string; stderr: string }) => void
+        callback: (
+          error: null,
+          output: { stdout: string; stderr: string }
+        ) => void
       ) => callback(null, { stdout: "", stderr: "" })
     )
-    process.env.TEST_DATABASE_URL = "postgres://avuny:avuny@localhost:5432/avuny_test"
+    process.env.TEST_DATABASE_URL =
+      "postgres://avuny:avuny@localhost:5432/avuny_test"
     await unlink(LOCK).catch(() => {})
   })
 
@@ -73,7 +77,9 @@ describe("the new-organization defaults override lock (#1736 review)", () => {
   it("refuses a teardown that does not hold the lock, and writes nothing", async () => {
     expect(holdsOrgDefaultsOverride()).toBe(false)
 
-    await expect(resetNewOrgDefaults()).rejects.toThrow(/does not hold the override lock/)
+    await expect(resetNewOrgDefaults()).rejects.toThrow(
+      /does not hold the override lock/
+    )
 
     expect(execFileMock).not.toHaveBeenCalled()
   })
@@ -84,7 +90,10 @@ describe("the new-organization defaults override lock (#1736 review)", () => {
         _command: unknown,
         _args: unknown,
         _options: unknown,
-        callback: (error: null, output: { stdout: string; stderr: string }) => void
+        callback: (
+          error: null,
+          output: { stdout: string; stderr: string }
+        ) => void
       ) =>
         callback(null, {
           stdout: `noise\n${JSON.stringify(SUITE_DEFAULTS)}\n`,

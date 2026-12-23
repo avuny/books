@@ -11,8 +11,7 @@ export const canToggleMemberStatus = (_member: OrganizationUserDto): boolean =>
   true
 
 /** Only a live membership can be removed; the server is the authority either way. */
-export const canRemoveMember = (member: WithActive): boolean =>
-  member.isActive
+export const canRemoveMember = (member: WithActive): boolean => member.isActive
 
 /** Only an active member can hold roles; the server refuses the rest. */
 export const canChangeMemberRoles = (member: WithActive): boolean =>

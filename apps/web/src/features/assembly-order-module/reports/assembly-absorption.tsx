@@ -29,9 +29,7 @@ export function AssemblyAbsorptionReport({ orgId }: { orgId: string }) {
   const money = (minor: string | null) =>
     formatMinor(minor, currency, i18n.language)
   const accountLabel = (code: string | null, name: string | null) =>
-    code
-      ? `${code} ${name ?? ""}`.trim()
-      : t("reports.absorption.noAccount")
+    code ? `${code} ${name ?? ""}`.trim() : t("reports.absorption.noAccount")
   const costTypeLabel = (name: string | null, id: string) => name ?? id
 
   const accounts: AssemblyAbsorptionAccountRow[] = (report?.accounts ?? []).map(
@@ -92,7 +90,9 @@ export function AssemblyAbsorptionReport({ orgId }: { orgId: string }) {
         absorbed: t("reports.absorption.absorbed"),
         actual: t("reports.absorption.actual"),
         difference: t("reports.absorption.difference"),
-        varianceLabel: varianceKey ? t(`reports.absorption.${varianceKey}`) : "",
+        varianceLabel: varianceKey
+          ? t(`reports.absorption.${varianceKey}`)
+          : "",
         account: t("reports.absorption.account"),
         costType: t("reports.absorption.costType"),
         absorbedTitle: t("reports.absorption.absorbedTitle"),

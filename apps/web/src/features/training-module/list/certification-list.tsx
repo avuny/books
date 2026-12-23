@@ -1,4 +1,3 @@
-
 import { useCallback, useEffect, useMemo, useState } from "react"
 import type { PaginationState } from "@tanstack/react-table"
 import { Eye, Pencil, ShieldOff, Trash2 } from "lucide-react"
@@ -89,7 +88,7 @@ export function CertificationList({
 
   const resetPage = useCallback(
     () => setPagination((c) => ({ ...c, pageIndex: 0 })),
-    [],
+    []
   )
 
   /* data */
@@ -109,15 +108,11 @@ export function CertificationList({
       pickName(certification.nameEn, certification.nameAr) ??
       certification.courseCode ??
       t("table.unknownCourse"),
-    [pickName, t],
+    [pickName, t]
   )
 
   useEffect(() => {
-    if (
-      !isLoading &&
-      certifications.length === 0 &&
-      pagination.pageIndex > 0
-    ) {
+    if (!isLoading && certifications.length === 0 && pagination.pageIndex > 0) {
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setPagination((c) => ({ ...c, pageIndex: c.pageIndex - 1 }))
     }
@@ -174,7 +169,7 @@ export function CertificationList({
       onViewCertification,
       abilities.canUpdateCertification,
       abilities.canDeleteCertification,
-    ],
+    ]
   )
 
   /* columns + table */
@@ -194,12 +189,12 @@ export function CertificationList({
       formatDate,
       unknownEmployee: t("table.unknownEmployee"),
     }),
-    [t, getValidityLabel, getCertificationName, formatDate],
+    [t, getValidityLabel, getCertificationName, formatDate]
   )
 
   const columns = useMemo(
     () => createCertificationColumns({ copy: columnsCopy, getActions }),
-    [columnsCopy, getActions],
+    [columnsCopy, getActions]
   )
 
   const table = useDataTable<CertificationListItemDto>({
@@ -314,7 +309,6 @@ export function CertificationList({
             </p>
           </div>
         }
-
       />
 
       <DataTablePagination
@@ -369,7 +363,7 @@ export function CertificationList({
           certificationToDelete
             ? t("certification.delete.description").replace(
                 "{name}",
-                getCertificationName(certificationToDelete),
+                getCertificationName(certificationToDelete)
               )
             : ""
         }

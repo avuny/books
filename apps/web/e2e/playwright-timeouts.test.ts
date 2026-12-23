@@ -1,4 +1,11 @@
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join, relative, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -111,9 +118,22 @@ describe("every Playwright config bounds its actions and navigations (#1813)", (
       mkdirSync(join(scratch, "apps", "web"), { recursive: true })
       mkdirSync(join(scratch, "node_modules", "ignored"), { recursive: true })
       writeFileSync(join(scratch, "apps", "web", "playwright.config.ts"), "")
-      writeFileSync(join(scratch, "node_modules", "ignored", "playwright.vendored.config.ts"), "")
-      expect(findPlaywrightConfigs(scratch)).toEqual(["apps/web/playwright.config.ts"])
-      writeFileSync(join(scratch, "apps", "web", "playwright.new.config.ts"), "")
+      writeFileSync(
+        join(
+          scratch,
+          "node_modules",
+          "ignored",
+          "playwright.vendored.config.ts"
+        ),
+        ""
+      )
+      expect(findPlaywrightConfigs(scratch)).toEqual([
+        "apps/web/playwright.config.ts",
+      ])
+      writeFileSync(
+        join(scratch, "apps", "web", "playwright.new.config.ts"),
+        ""
+      )
       expect(findPlaywrightConfigs(scratch).sort()).toEqual([
         "apps/web/playwright.config.ts",
         "apps/web/playwright.new.config.ts",

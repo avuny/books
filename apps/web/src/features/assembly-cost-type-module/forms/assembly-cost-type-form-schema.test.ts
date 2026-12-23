@@ -8,7 +8,9 @@ import {
 
 const ACCOUNT = "0d9c4c1e-2f31-4d3a-9a3e-3d0f5b6c7a81"
 
-const values = (over: Partial<AssemblyCostTypeFormValues> = {}): AssemblyCostTypeFormValues => ({
+const values = (
+  over: Partial<AssemblyCostTypeFormValues> = {}
+): AssemblyCostTypeFormValues => ({
   name: "Assembly labor",
   kind: "LABOR",
   rate: "",
@@ -20,7 +22,10 @@ const values = (over: Partial<AssemblyCostTypeFormValues> = {}): AssemblyCostTyp
 
 describe("assembly cost type form mapping", () => {
   it("sends the chosen expense account id", () => {
-    const input = toCreateAssemblyCostTypeInput(values({ expenseAccountId: ACCOUNT }), 2)
+    const input = toCreateAssemblyCostTypeInput(
+      values({ expenseAccountId: ACCOUNT }),
+      2
+    )
     expect(!("invalid" in input) && input.expenseAccountId).toBe(ACCOUNT)
   })
 
@@ -30,12 +35,21 @@ describe("assembly cost type form mapping", () => {
   })
 
   it("keeps the account when the update form submits it unchanged", () => {
-    const input = toUpdateAssemblyCostTypeInput(values({ expenseAccountId: ACCOUNT, name: "Renamed" }), 2)
-    expect(!("invalid" in input) && input).toMatchObject({ name: "Renamed", expenseAccountId: ACCOUNT })
+    const input = toUpdateAssemblyCostTypeInput(
+      values({ expenseAccountId: ACCOUNT, name: "Renamed" }),
+      2
+    )
+    expect(!("invalid" in input) && input).toMatchObject({
+      name: "Renamed",
+      expenseAccountId: ACCOUNT,
+    })
   })
 
   it("clears the account when the update form sends the empty choice", () => {
-    const input = toUpdateAssemblyCostTypeInput(values({ expenseAccountId: "" }), 2)
+    const input = toUpdateAssemblyCostTypeInput(
+      values({ expenseAccountId: "" }),
+      2
+    )
     expect(!("invalid" in input) && input.expenseAccountId).toBe(null)
   })
 

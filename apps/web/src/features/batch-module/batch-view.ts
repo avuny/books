@@ -39,6 +39,7 @@ export function formatShelfLife(
   unitLabels: Record<ShelfLifeUnit, string>,
   fallback: string
 ): string {
-  if (batch.shelfLifeValue == null || batch.shelfLifeUnit == null) return fallback
+  if (batch.shelfLifeValue == null || batch.shelfLifeUnit == null)
+    return fallback
   return `${batch.shelfLifeValue} ${unitLabels[batch.shelfLifeUnit]}`
 }

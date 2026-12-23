@@ -68,8 +68,20 @@ export function afterChargeFailure(
   const { code } = parseApiError(error)
   const terminal = Boolean(code && TERMINAL_CODES.has(code))
   if (outcome === "UNKNOWN")
-    return { key: currentKey, outcome, unresolved: true, retry: true, terminal: false }
+    return {
+      key: currentKey,
+      outcome,
+      unresolved: true,
+      retry: true,
+      terminal: false,
+    }
   // A terminal refusal is still a refusal: the key is spent and the next press is a new sale. What changes is the
   // hint - telling the cashier to press again for a sale the server already reversed is the wrong instruction.
-  return { key: makeKey(), outcome, unresolved: false, retry: !terminal, terminal }
+  return {
+    key: makeKey(),
+    outcome,
+    unresolved: false,
+    retry: !terminal,
+    terminal,
+  }
 }

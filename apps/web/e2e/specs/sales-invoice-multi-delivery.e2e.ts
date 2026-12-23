@@ -30,7 +30,9 @@ async function dialogClean(page: Page, theme: string) {
     .withTags(["wcag2a", "wcag2aa"])
   if (theme === "dark") for (const s of darkExcludes) builder.exclude(s)
   const axe = await builder.analyze()
-  expect(axe.violations.map((v) => ({ id: v.id, first: v.nodes[0]?.target }))).toEqual([])
+  expect(
+    axe.violations.map((v) => ({ id: v.id, first: v.nodes[0]?.target }))
+  ).toEqual([])
 }
 
 async function attach(page: Page, testInfo: TestInfo, name: string) {
@@ -41,7 +43,10 @@ async function attach(page: Page, testInfo: TestInfo, name: string) {
 }
 
 for (const v of variants) {
-  const ti = v.locale === "ar" ? copyLocale("sales-invoice", "ar") : copy("sales-invoice")
+  const ti =
+    v.locale === "ar"
+      ? copyLocale("sales-invoice", "ar")
+      : copy("sales-invoice")
 
   test.describe(`invoice several deliveries, ${v.name}`, () => {
     test.use({ viewport: v.viewport })
@@ -71,9 +76,17 @@ for (const v of variants) {
           account,
           "POST",
           `/salesDelivery${seed.org}/sales-orders/${seed.orderId}/deliveries`,
-          { deliveryDate: today, lines: [{ salesOrderLineId: seed.orderLineId, quantity }] }
+          {
+            deliveryDate: today,
+            lines: [{ salesOrderLineId: seed.orderLineId, quantity }],
+          }
         )
-        await call<unknown>(request, account, "POST", `/salesDelivery${seed.org}/sales-deliveries/${d.id}/post`)
+        await call<unknown>(
+          request,
+          account,
+          "POST",
+          `/salesDelivery${seed.org}/sales-deliveries/${d.id}/post`
+        )
         return d
       }
       const first = await deliver("2")
@@ -87,17 +100,29 @@ for (const v of variants) {
       const dialog = page.getByRole("dialog")
       await expect(dialog).toBeVisible()
       // Both deliveries are listed, each line starting at what is left to bill.
-      await expect(dialog.getByRole("region", { name: first.number })).toBeVisible()
-      await expect(dialog.getByRole("region", { name: second.number })).toBeVisible()
-      const firstBox = dialog.getByRole("textbox", { name: new RegExp(first.number) })
-      const secondBox = dialog.getByRole("textbox", { name: new RegExp(second.number) })
+      await expect(
+        dialog.getByRole("region", { name: first.number })
+      ).toBeVisible()
+      await expect(
+        dialog.getByRole("region", { name: second.number })
+      ).toBeVisible()
+      const firstBox = dialog.getByRole("textbox", {
+        name: new RegExp(first.number),
+      })
+      const secondBox = dialog.getByRole("textbox", {
+        name: new RegExp(second.number),
+      })
       await expect(firstBox).toHaveValue("2")
       await expect(secondBox).toHaveValue("3")
 
       // More than is left to bill is refused in the dialog and nothing is created.
       await secondBox.fill("9")
-      await dialog.getByRole("button", { name: ti("ui.fromDelivery.create") }).click()
-      await expect(dialog.getByRole("alert")).toHaveText(ti("ui.fromOrder.error.tooMuch"))
+      await dialog
+        .getByRole("button", { name: ti("ui.fromDelivery.create") })
+        .click()
+      await expect(dialog.getByRole("alert")).toHaveText(
+        ti("ui.fromOrder.error.tooMuch")
+      )
       await expect(dialog).toBeVisible()
 
       await secondBox.fill("1")
@@ -107,12 +132,18 @@ for (const v of variants) {
       await page.mouse.move(0, 0)
       await dialogClean(page, v.theme)
       await attach(page, testInfo, `picker-${v.name}`)
-      await dialog.getByRole("button", { name: ti("ui.fromDelivery.create") }).click()
+      await dialog
+        .getByRole("button", { name: ti("ui.fromDelivery.create") })
+        .click()
 
       // One draft invoice with one line from each delivery.
       await expect(page).toHaveURL(/sales-invoices\/[0-9a-f-]{36}/, BOOT)
-      await expect(page.getByRole("row", { name: new RegExp(first.number) })).toContainText("2")
-      await expect(page.getByRole("row", { name: new RegExp(second.number) })).toContainText("1")
+      await expect(
+        page.getByRole("row", { name: new RegExp(first.number) })
+      ).toContainText("2")
+      await expect(
+        page.getByRole("row", { name: new RegExp(second.number) })
+      ).toContainText("1")
       await attach(page, testInfo, `invoice-${v.name}`)
     })
   })

@@ -49,7 +49,9 @@ export function PartyDialog({
       ? t(`create.${role}.description`, {
           defaultValue: `Add a new ${role.toLowerCase()} to your organization.`,
         })
-      : t("update.description", { defaultValue: "Update information for this party." })
+      : t("update.description", {
+          defaultValue: "Update information for this party.",
+        })
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>

@@ -125,39 +125,53 @@ test.describe("hr recruitment (real browser, real API, real database)", () => {
     ).toBeVisible()
 
     // Hire creates the DRAFT employee exactly once (AC3).
-    const hired = await hireApplication(request, account, org.id, application.id, {
-      firstNameEn: "E2E",
-      lastNameEn: "Hired",
-      firstNameAr: "اختبار",
-      lastNameAr: "معين",
-      hireDate: "2026-12-09",
-    })
+    const hired = await hireApplication(
+      request,
+      account,
+      org.id,
+      application.id,
+      {
+        firstNameEn: "E2E",
+        lastNameEn: "Hired",
+        firstNameAr: "اختبار",
+        lastNameAr: "معين",
+        hireDate: "2026-12-09",
+      }
+    )
     expect(hired.employeeId).toBeTruthy()
     expect(hired.application.stage).toBe("HIRED")
 
     // Second hire returns the same employee (idempotent by application id).
-    const hiredAgain = await hireApplication(request, account, org.id, application.id, {
-      firstNameEn: "E2E",
-      lastNameEn: "Hired",
-      firstNameAr: "اختبار",
-      lastNameAr: "معين",
-      hireDate: "2026-12-09",
-    })
+    const hiredAgain = await hireApplication(
+      request,
+      account,
+      org.id,
+      application.id,
+      {
+        firstNameEn: "E2E",
+        lastNameEn: "Hired",
+        firstNameAr: "اختبار",
+        lastNameAr: "معين",
+        hireDate: "2026-12-09",
+      }
+    )
     expect(hiredAgain.employeeId).toBe(hired.employeeId)
 
     // Side effects verified through the API, not the UI.
     await expect
-      .poll(async () =>
-        (await listJobOpenings(request, account, org.id)).items.find(
-          (item) => item.id === opening.id
-        )?.hiredCount
+      .poll(
+        async () =>
+          (await listJobOpenings(request, account, org.id)).items.find(
+            (item) => item.id === opening.id
+          )?.hiredCount
       )
       .toBe(1)
     await expect
-      .poll(async () =>
-        (await listApplications(request, account, org.id, opening.id)).items.find(
-          (item) => item.id === application.id
-        )?.stage
+      .poll(
+        async () =>
+          (
+            await listApplications(request, account, org.id, opening.id)
+          ).items.find((item) => item.id === application.id)?.stage
       )
       .toBe("HIRED")
 
@@ -185,7 +199,7 @@ test.describe("hr recruitment (real browser, real API, real database)", () => {
           localStorage.setItem("i18nextLng", locale)
           localStorage.setItem("theme", "light")
         },
-        [account.accessToken, variant.locale],
+        [account.accessToken, variant.locale]
       )
       await variantPage.goto(`/organization/${org.id}/hr/recruitment`)
       await expect(
@@ -194,29 +208,29 @@ test.describe("hr recruitment (real browser, real API, real database)", () => {
             variant.locale === "ar"
               ? tAr("list.jobOpenings.title")
               : t("list.jobOpenings.title"),
-        }),
+        })
       ).toBeVisible()
       // Wait for the row, not just the heading: the list renders
       // skeleton rows while its query is in flight, and a snap taken
       // on the heading alone catches empty placeholders.
       await expect(
         variantPage.getByText(
-          variant.locale === "ar" ? position.titleAr : position.titleEn,
-        ),
+          variant.locale === "ar" ? position.titleAr : position.titleEn
+        )
       ).toBeVisible()
       await snap(
         variantPage,
         testInfo,
-        `recruitment-openings-list-${variant.name}`,
+        `recruitment-openings-list-${variant.name}`
       )
       await variantPage.goto(
-        `/organization/${org.id}/hr/recruitment/${opening.id}`,
+        `/organization/${org.id}/hr/recruitment/${opening.id}`
       )
       await expect(variantPage.getByText(applicantName)).toBeVisible()
       await snap(
         variantPage,
         testInfo,
-        `recruitment-pipeline-board-${variant.name}`,
+        `recruitment-pipeline-board-${variant.name}`
       )
       await variantPage.goto(`/organization/${org.id}/hr/applicants`)
       await expect(
@@ -225,13 +239,13 @@ test.describe("hr recruitment (real browser, real API, real database)", () => {
             variant.locale === "ar"
               ? tAr("list.applicants.title")
               : t("list.applicants.title"),
-        }),
+        })
       ).toBeVisible()
       await expect(variantPage.getByText(applicantName)).toBeVisible()
       await snap(
         variantPage,
         testInfo,
-        `recruitment-applicants-list-${variant.name}`,
+        `recruitment-applicants-list-${variant.name}`
       )
       await variantPage.close()
     }
@@ -280,7 +294,7 @@ test.describe("hr recruitment (real browser, real API, real database)", () => {
           consentGiven: false,
         },
         headers: { authorization: `Bearer ${account.accessToken}` },
-      },
+      }
     )
     expect(res.status()).toBe(422)
 
@@ -322,7 +336,9 @@ test.describe("hr recruitment (real browser, real API, real database)", () => {
     await expect(
       page.getByRole("link", { name: t("list.jobOpenings.title"), exact: true })
     ).toHaveCount(0)
-    await expect(page.getByText(t("jobOpening.empty.title")).first()).toBeVisible()
+    await expect(
+      page.getByText(t("jobOpening.empty.title")).first()
+    ).toBeVisible()
 
     // Create is attempted as the owner; the server rejects it. The
     // position field is an async combobox, not a text input: filling a
@@ -333,11 +349,10 @@ test.describe("hr recruitment (real browser, real API, real database)", () => {
     await page.getByRole("button", { name: t("actions.create") }).click()
     const dialog = page.getByRole("dialog")
     await dialog.getByLabel(t("fields.position.label")).click()
-    await page
-      .getByRole("option", { name: position.titleEn })
-      .first()
+    await page.getByRole("option", { name: position.titleEn }).first().click()
+    await dialog
+      .getByRole("button", { name: t("jobOpening.create.submitLabel") })
       .click()
-    await dialog.getByRole("button", { name: t("jobOpening.create.submitLabel") }).click()
     await expect(dialog.getByRole("alert")).toContainText(
       t("errors.HR_RECRUITMENT_MODULE_DISABLED")
     )

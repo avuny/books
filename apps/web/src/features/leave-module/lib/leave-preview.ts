@@ -6,13 +6,11 @@ import type { LeaveTypeDto } from "../types.js"
  */
 export function getLeaveTypeDisplayName(
   type: Pick<LeaveTypeDto, "nameEn" | "nameAr" | "code">,
-  language: string,
+  language: string
 ): string {
-  const primary =
-    language.startsWith("ar") ? type.nameAr : type.nameEn
+  const primary = language.startsWith("ar") ? type.nameAr : type.nameEn
   if (primary.trim()) return primary
-  const fallback =
-    language.startsWith("ar") ? type.nameEn : type.nameAr
+  const fallback = language.startsWith("ar") ? type.nameEn : type.nameAr
   if (fallback.trim()) return fallback
   return type.code
 }

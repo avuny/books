@@ -52,7 +52,10 @@ export function lineGross(qtyScaled: bigint, unitPriceMinor: bigint): bigint {
 export type LineFigures = { gross: bigint; discount: bigint; net: bigint }
 
 /** Figures of one line, or null when the quantity, price or discount is invalid, or the discount exceeds the line. */
-export function lineFigures(line: CartLine, digits: number): LineFigures | null {
+export function lineFigures(
+  line: CartLine,
+  digits: number
+): LineFigures | null {
   const qty = parseQty(line.qty)
   const price = parseMoney(line.price || "0", digits)
   const discount = parseMoney(line.discount || "0", digits)
@@ -62,9 +65,17 @@ export function lineFigures(line: CartLine, digits: number): LineFigures | null 
   return { gross, discount, net: gross - discount }
 }
 
-export type CartTotals = { subtotal: bigint; discount: bigint; total: bigint; valid: boolean }
+export type CartTotals = {
+  subtotal: bigint
+  discount: bigint
+  total: bigint
+  valid: boolean
+}
 
-export function cartTotals(lines: readonly CartLine[], digits: number): CartTotals {
+export function cartTotals(
+  lines: readonly CartLine[],
+  digits: number
+): CartTotals {
   let subtotal = 0n
   let discount = 0n
   let valid = lines.length > 0
@@ -81,8 +92,13 @@ export function cartTotals(lines: readonly CartLine[], digits: number): CartTota
 }
 
 /** Add an item. The same item in the same unit adds one to the quantity instead of making a second line. */
-export function addToCart(lines: readonly CartLine[], incoming: CartLine): CartLine[] {
-  const i = lines.findIndex((l) => l.itemId === incoming.itemId && l.unitId === incoming.unitId)
+export function addToCart(
+  lines: readonly CartLine[],
+  incoming: CartLine
+): CartLine[] {
+  const i = lines.findIndex(
+    (l) => l.itemId === incoming.itemId && l.unitId === incoming.unitId
+  )
   if (i < 0) return [...lines, incoming]
   return lines.map((l, idx) => {
     if (idx !== i) return l
@@ -90,7 +106,9 @@ export function addToCart(lines: readonly CartLine[], incoming: CartLine): CartL
     if (current === null) return l
     const next = current + 10n ** BigInt(QTY_SCALE)
     const whole = next / 10n ** BigInt(QTY_SCALE)
-    const frac = String(next % 10n ** BigInt(QTY_SCALE)).padStart(QTY_SCALE, "0").replace(/0+$/, "")
+    const frac = String(next % 10n ** BigInt(QTY_SCALE))
+      .padStart(QTY_SCALE, "0")
+      .replace(/0+$/, "")
     return { ...l, qty: frac ? `${whole}.${frac}` : String(whole) }
   })
 }
@@ -134,7 +152,11 @@ export function buildPosSale(input: BuildInput): CreatePosSale | null {
 }
 
 /** Minor units to the display text of the currency ("12550" -> "125.50"). */
-export function formatMinor(minor: bigint | string, digits: number, locale?: string): string {
+export function formatMinor(
+  minor: bigint | string,
+  digits: number,
+  locale?: string
+): string {
   const v = typeof minor === "bigint" ? minor : BigInt(minor)
   const negative = v < 0n
   const abs = negative ? -v : v
@@ -146,7 +168,8 @@ export function formatMinor(minor: bigint | string, digits: number, locale?: str
   return `${negative ? "-" : ""}${wholeText}${decimal}${frac}`
 }
 
-export const trimDecimal = (v: string) => (v.includes(".") ? v.replace(/0+$/, "").replace(/\.$/, "") : v)
+export const trimDecimal = (v: string) =>
+  v.includes(".") ? v.replace(/0+$/, "").replace(/\.$/, "") : v
 
 /**
  * Selling price text for one unit of an item. The base unit uses the item price. Another unit uses its own
@@ -178,7 +201,10 @@ export function unitSellingPrice(
 
 /** Stock level of a sale option: out, low (at or below LOW_STOCK_THRESHOLD base units) or ok. Untracked items are always ok. */
 export const LOW_STOCK_THRESHOLD = 5
-export function stockLevel(stockOnHand: string | null, tracked: boolean): "ok" | "low" | "out" {
+export function stockLevel(
+  stockOnHand: string | null,
+  tracked: boolean
+): "ok" | "low" | "out" {
   if (!tracked || stockOnHand === null) return "ok"
   const n = Number(stockOnHand)
   if (!Number.isFinite(n)) return "ok"
@@ -191,6 +217,9 @@ export function stockLevel(stockOnHand: string | null, tracked: boolean): "ok" |
  * available stock is refused at add time (bug #1577), so Charge is never enabled for a basket
  * the server would refuse with POS_SALE_INSUFFICIENT_STOCK. Untracked items always sell.
  */
-export function canAddStock(stockOnHand: string | null, tracked: boolean): boolean {
+export function canAddStock(
+  stockOnHand: string | null,
+  tracked: boolean
+): boolean {
   return stockLevel(stockOnHand, tracked) !== "out"
 }

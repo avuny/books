@@ -2,7 +2,9 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router"
 
 import { VendorBillDetails } from "@/features/vendor-bill-module"
 
-export const Route = createFileRoute("/organization/$orgId/vendor-bills/$billId")({
+export const Route = createFileRoute(
+  "/organization/$orgId/vendor-bills/$billId"
+)({
   component: VendorBillDetailsPage,
 })
 
@@ -13,7 +15,9 @@ function VendorBillDetailsPage() {
     <VendorBillDetails
       orgId={orgId}
       billId={billId}
-      onBack={() => navigate({ to: "/organization/$orgId/vendor-bills", params: { orgId } })}
+      onBack={() =>
+        navigate({ to: "/organization/$orgId/vendor-bills", params: { orgId } })
+      }
     />
   )
 }

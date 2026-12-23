@@ -1,4 +1,3 @@
-
 import { useTranslation } from "react-i18next"
 
 import type {
@@ -34,7 +33,7 @@ export function useTrainingLabels() {
      */
     pickName: (
       nameEn: string | null | undefined,
-      nameAr: string | null | undefined,
+      nameAr: string | null | undefined
     ): string | null =>
       (isArabic ? (nameAr ?? nameEn) : (nameEn ?? nameAr)) ?? null,
     formatDate: (iso: string) => {

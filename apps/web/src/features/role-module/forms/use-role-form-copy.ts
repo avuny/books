@@ -44,7 +44,9 @@ export function useRoleFormCopy(mode: "create" | "update"): RoleFormCopy {
 }
 
 /** Permission catalog + localized labels for the permissions field. */
-export function useRolePermissionsOptions(orgId: string): RolePermissionsOptions {
+export function useRolePermissionsOptions(
+  orgId: string
+): RolePermissionsOptions {
   const { i18n } = useTranslation("role")
   const { groups, isLoading } = usePermissionGroups()
   const { getResourceLabel, getActionLabel } = usePermissionLabels()

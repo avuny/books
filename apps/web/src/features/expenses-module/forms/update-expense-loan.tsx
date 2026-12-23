@@ -32,7 +32,7 @@ export function UpdateExpenseLoan({
     t("loan.update.submit"),
     t("loan.update.submitting"),
     t("loan.update.title"),
-    "",
+    ""
   )
   const [serverError, setServerError] = useState<string | null>(null)
   const { getEmployeeName } = useEmployeeNames(orgId)
@@ -56,7 +56,7 @@ export function UpdateExpenseLoan({
       setServerError(
         resolveErrorMessage(parseApiError(error), {
           fallback: t("loan.update.failed"),
-        }),
+        })
       )
     }
   }

@@ -14,16 +14,16 @@ function VendorsPage() {
   return (
     <>
       <EntityDataLinks orgId={orgId} entity="vendor" />
-    <PartyList
-      orgId={orgId}
-      role="VENDOR"
-      onViewParty={(partyId) =>
-        navigate({
-          to: "/organization/$orgId/vendors/$partyId",
-          params: { orgId, partyId },
-        })
-      }
-    />
+      <PartyList
+        orgId={orgId}
+        role="VENDOR"
+        onViewParty={(partyId) =>
+          navigate({
+            to: "/organization/$orgId/vendors/$partyId",
+            params: { orgId, partyId },
+          })
+        }
+      />
     </>
   )
 }

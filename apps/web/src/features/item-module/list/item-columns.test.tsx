@@ -4,7 +4,6 @@ import { describe, expect, it } from "vitest"
 import type { ItemListItemDto } from "../types"
 import { ItemAvailableStockCell } from "./item-available-stock-cell"
 
-
 function item(overrides: Partial<ItemListItemDto> = {}): ItemListItemDto {
   return {
     id: "i1",

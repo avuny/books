@@ -54,11 +54,17 @@ for (const v of variants) {
       // First run: guidance and the create action, never the failed-search copy. The
       // table renders its empty state twice (desktop and mobile wrappers, both in the
       // DOM), so every assertion scopes to the visible copy.
-      const firstRun = page.getByTestId("item-list-first-run").filter({ visible: true })
+      const firstRun = page
+        .getByTestId("item-list-first-run")
+        .filter({ visible: true })
       await expect(firstRun).toBeVisible(BOOT)
       await expect(firstRun.getByText(t("empty.firstRun.title"))).toBeVisible()
-      await expect(firstRun.getByText(t("empty.firstRun.description"))).toBeVisible()
-      await expect(page.getByText(t("empty.description")).filter({ visible: true })).toHaveCount(0)
+      await expect(
+        firstRun.getByText(t("empty.firstRun.description"))
+      ).toBeVisible()
+      await expect(
+        page.getByText(t("empty.description")).filter({ visible: true })
+      ).toHaveCount(0)
       const create = firstRun.getByRole("button", { name: t("actions.create") })
       await expect(create).toBeVisible()
       await testInfo.attach(`items-first-run-${v.name}`, {
@@ -67,8 +73,12 @@ for (const v of variants) {
       })
 
       // A search that finds nothing keeps the filtered-results copy.
-      await page.getByPlaceholder(t("list.search.placeholder")).fill("zzz-no-such-item")
-      await expect(page.getByText(t("empty.title")).filter({ visible: true })).toBeVisible(BOOT)
+      await page
+        .getByPlaceholder(t("list.search.placeholder"))
+        .fill("zzz-no-such-item")
+      await expect(
+        page.getByText(t("empty.title")).filter({ visible: true })
+      ).toBeVisible(BOOT)
       await expect(page.getByTestId("item-list-first-run")).toHaveCount(0)
       await testInfo.attach(`items-filtered-empty-${v.name}`, {
         body: await page.screenshot({ animations: "disabled" }),
@@ -94,7 +104,9 @@ for (const v of variants) {
       await expect(dialog).toBeVisible(BOOT)
 
       // Category is required and none exists: the picker offers to create one inline.
-      await dialog.getByPlaceholder(t("fields.category.placeholder"), { exact: true }).click()
+      await dialog
+        .getByPlaceholder(t("fields.category.placeholder"), { exact: true })
+        .click()
       await expect(
         page.getByRole("button", { name: t("form.category.createNew") })
       ).toBeVisible(BOOT)
@@ -109,7 +121,10 @@ for (const v of variants) {
       // exists in collection mode.
       await dialog.locator("#unitMode").click()
       await page
-        .getByRole("option", { name: t("fields.unitMode.collection"), exact: false })
+        .getByRole("option", {
+          name: t("fields.unitMode.collection"),
+          exact: false,
+        })
         .first()
         .click()
       await dialog.locator("#unitCollectionId").click()

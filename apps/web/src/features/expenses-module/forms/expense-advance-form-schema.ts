@@ -12,7 +12,6 @@ import { z } from "zod"
 import { currencyDigits, fromMinorUnits, toMinorUnits } from "../lib/index.js"
 import type { ExpensesFormValidationStrings } from "./expenses-form-validation.js"
 
-
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const CURRENCY_PATTERN = /^[A-Z]{3}$/
@@ -24,59 +23,59 @@ const DECIMAL_PATTERN = /^\d+(\.\d+)?$/
  * the contract schema (sales-order payload pattern).
  */
 export const createExpenseAdvanceFormSchema = (
-  validation: ExpensesFormValidationStrings,
+  validation: ExpensesFormValidationStrings
 ) =>
   z
-  .object({
-    employeeId: z.string(),
-    amount: z.string(),
-    currency: z.string(),
-    purpose: z.string(),
-  })
-  .superRefine((values, ctx) => {
-    if (!UUID_PATTERN.test(values.employeeId)) {
-      ctx.addIssue({
-        code: "custom",
-        message: validation.employeeRequired,
-        path: ["employeeId"],
-      })
-    }
-    if (!CURRENCY_PATTERN.test(values.currency)) {
-      ctx.addIssue({
-        code: "custom",
-        message: validation.currencyCode,
-        path: ["currency"],
-      })
-    }
-    const digits = currencyDigits(values.currency)
-    if (!DECIMAL_PATTERN.test(values.amount.trim())) {
-      ctx.addIssue({
-        code: "custom",
-        message: validation.amountNumber,
-        path: ["amount"],
-      })
-    } else {
-      const fraction = values.amount.trim().split(".")[1] ?? ""
-      const minor = toMinorUnits(values.amount.trim(), digits)
-      if (fraction.length > digits || minor === null || BigInt(minor) <= 0n) {
+    .object({
+      employeeId: z.string(),
+      amount: z.string(),
+      currency: z.string(),
+      purpose: z.string(),
+    })
+    .superRefine((values, ctx) => {
+      if (!UUID_PATTERN.test(values.employeeId)) {
         ctx.addIssue({
           code: "custom",
-          message: validation.amountPositive,
-          path: ["amount"],
+          message: validation.employeeRequired,
+          path: ["employeeId"],
         })
       }
-    }
-    if (
-      values.purpose.trim().length < EXPENSE_PURPOSE_MIN_LENGTH ||
-      values.purpose.trim().length > EXPENSE_PURPOSE_MAX_LENGTH
-    ) {
-      ctx.addIssue({
-        code: "custom",
-        message: validation.purposeLength,
-        path: ["purpose"],
-      })
-    }
-  })
+      if (!CURRENCY_PATTERN.test(values.currency)) {
+        ctx.addIssue({
+          code: "custom",
+          message: validation.currencyCode,
+          path: ["currency"],
+        })
+      }
+      const digits = currencyDigits(values.currency)
+      if (!DECIMAL_PATTERN.test(values.amount.trim())) {
+        ctx.addIssue({
+          code: "custom",
+          message: validation.amountNumber,
+          path: ["amount"],
+        })
+      } else {
+        const fraction = values.amount.trim().split(".")[1] ?? ""
+        const minor = toMinorUnits(values.amount.trim(), digits)
+        if (fraction.length > digits || minor === null || BigInt(minor) <= 0n) {
+          ctx.addIssue({
+            code: "custom",
+            message: validation.amountPositive,
+            path: ["amount"],
+          })
+        }
+      }
+      if (
+        values.purpose.trim().length < EXPENSE_PURPOSE_MIN_LENGTH ||
+        values.purpose.trim().length > EXPENSE_PURPOSE_MAX_LENGTH
+      ) {
+        ctx.addIssue({
+          code: "custom",
+          message: validation.purposeLength,
+          path: ["purpose"],
+        })
+      }
+    })
 
 export type ExpenseAdvanceFormValues = z.infer<
   ReturnType<typeof createExpenseAdvanceFormSchema>
@@ -87,13 +86,13 @@ export function getCreateExpenseAdvanceDefaults(): ExpenseAdvanceFormValues {
 }
 
 export function getUpdateExpenseAdvanceDefaults(
-  advance: ExpenseAdvanceDto,
+  advance: ExpenseAdvanceDto
 ): ExpenseAdvanceFormValues {
   return {
     employeeId: advance.employeeId,
     amount: fromMinorUnits(
       advance.amountMinor,
-      currencyDigits(advance.currency),
+      currencyDigits(advance.currency)
     ),
     currency: advance.currency,
     purpose: advance.purpose,
@@ -114,19 +113,19 @@ export type UpdateExpenseAdvancePayloadResult =
 
 export function buildExpenseAdvancePayload(
   values: ExpenseAdvanceFormValues,
-  update: false,
+  update: false
 ): CreateExpenseAdvancePayloadResult
 export function buildExpenseAdvancePayload(
   values: ExpenseAdvanceFormValues,
-  update: true,
+  update: true
 ): UpdateExpenseAdvancePayloadResult
 export function buildExpenseAdvancePayload(
   values: ExpenseAdvanceFormValues,
-  update: boolean,
+  update: boolean
 ): BuildExpenseAdvancePayloadResult {
   const amountMinor = toMinorUnits(
     values.amount.trim(),
-    currencyDigits(values.currency),
+    currencyDigits(values.currency)
   )
   if (amountMinor === null) return { ok: false, message: "invalid-money" }
   const input = update

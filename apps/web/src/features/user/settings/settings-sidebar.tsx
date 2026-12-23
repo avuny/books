@@ -2,10 +2,7 @@ import { Link, useLocation } from "@tanstack/react-router"
 import { useTranslation } from "react-i18next"
 import { SettingsIcon, UserIcon } from "lucide-react"
 
-import {
-  AppSidebar,
-  SidebarBrand,
-} from "@workspace/ui/blocks/app-sidebar"
+import { AppSidebar, SidebarBrand } from "@workspace/ui/blocks/app-sidebar"
 import type {
   Direction,
   NavLinkComponent,

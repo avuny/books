@@ -6,13 +6,13 @@ import type {
 } from "./feedback-request-form-types.js"
 
 export function useFeedbackRequestFormCopy(
-  mode: "create",
+  mode: "create"
 ): FeedbackRequestFormCopy
 export function useFeedbackRequestFormCopy(
-  mode: "respond",
+  mode: "respond"
 ): RespondFeedbackRequestFormCopy
 export function useFeedbackRequestFormCopy(
-  mode: "create" | "respond",
+  mode: "create" | "respond"
 ): FeedbackRequestFormCopy | RespondFeedbackRequestFormCopy {
   const { t } = useTranslation("performance")
   if (mode === "respond") {

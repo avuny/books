@@ -49,7 +49,7 @@ export function PayoutForm({
 }: PayoutFormProps) {
   const form = useForm<PayoutFormValues>({
     resolver: zodResolver(
-      useMemo(() => createPayoutFormSchema(copy.validation), [copy.validation]),
+      useMemo(() => createPayoutFormSchema(copy.validation), [copy.validation])
     ),
     defaultValues,
     mode: "onSubmit",
@@ -61,37 +61,33 @@ export function PayoutForm({
       description={copy.description}
       errorMessage={serverError}
     >
-      <form
-        onSubmit={handleSubmit(onSubmit)}
-        noValidate
-        className="space-y-6"
-      >
-      <SelectField
-        control={control}
-        name="method"
-        copy={copy.method}
-        options={[
-          { value: "CASH", label: copy.cashOption },
-          { value: "BANK", label: copy.bankOption },
-        ]}
-      />
-      {paymentAccountSource && paymentAccountCombobox ? (
-        <AsyncComboboxField
+      <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-6">
+        <SelectField
           control={control}
-          name="paymentAccountId"
-          copy={copy.paymentAccountId}
-          comboboxCopy={paymentAccountCombobox}
-          source={paymentAccountSource}
-          placeholder={copy.paymentAccountId.placeholder}
+          name="method"
+          copy={copy.method}
+          options={[
+            { value: "CASH", label: copy.cashOption },
+            { value: "BANK", label: copy.bankOption },
+          ]}
         />
-      ) : (
-        <InputField
-          control={control}
-          name="paymentAccountId"
-          copy={copy.paymentAccountId}
-          autoComplete="off"
-        />
-      )}
+        {paymentAccountSource && paymentAccountCombobox ? (
+          <AsyncComboboxField
+            control={control}
+            name="paymentAccountId"
+            copy={copy.paymentAccountId}
+            comboboxCopy={paymentAccountCombobox}
+            source={paymentAccountSource}
+            placeholder={copy.paymentAccountId.placeholder}
+          />
+        ) : (
+          <InputField
+            control={control}
+            name="paymentAccountId"
+            copy={copy.paymentAccountId}
+            autoComplete="off"
+          />
+        )}
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           {onCancel ? (
             <Button

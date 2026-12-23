@@ -68,7 +68,9 @@ const pickers = (item: ItemDto): ItemPickers => ({
   taxClass: {
     copy: comboboxCopy,
     source: source(),
-    initialOption: item.taxClassId ? { id: item.taxClassId, name: "Standard" } : null,
+    initialOption: item.taxClassId
+      ? { id: item.taxClassId, name: "Standard" }
+      : null,
   },
   openingStockLocation: { copy: comboboxCopy, source: source() },
 })

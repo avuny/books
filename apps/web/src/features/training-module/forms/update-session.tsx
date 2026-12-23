@@ -1,4 +1,3 @@
-
 import { useState } from "react"
 
 import { parseApiError } from "@workspace/ui/lib/api-error"
@@ -27,7 +26,11 @@ export type UpdateSessionProps = {
 // Composition only: strings + API behavior wired into the pure form.
 // Capacity cannot shrink below seat-consuming enrollments; that
 // refusal renders inside the dialog through the form-level alert.
-export function UpdateSession({ orgId, sessionId, onSuccess }: UpdateSessionProps) {
+export function UpdateSession({
+  orgId,
+  sessionId,
+  onSuccess,
+}: UpdateSessionProps) {
   const [serverError, setServerError] = useState<string | null>(null)
   const { session, isLoading, isError } = useTrainingSession(orgId, sessionId)
   const updateMutation = useUpdateTrainingSessionMutation(orgId)

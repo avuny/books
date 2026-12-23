@@ -8,7 +8,10 @@ export interface LeadStatusBadgeProps {
   label: string
 }
 
-const STATUS_VARIANT: Record<LeadStatus, "default" | "secondary" | "outline" | "destructive"> = {
+const STATUS_VARIANT: Record<
+  LeadStatus,
+  "default" | "secondary" | "outline" | "destructive"
+> = {
   NEW: "outline",
   CONTACTED: "secondary",
   QUALIFIED: "default",

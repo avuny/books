@@ -49,7 +49,7 @@ export function createEmployeeColumns({
       header: copy.code,
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-muted-foreground text-sm tabular-nums">
+        <span className="text-sm text-muted-foreground tabular-nums">
           {row.original.code}
         </span>
       ),
@@ -70,7 +70,7 @@ export function createEmployeeColumns({
       header: copy.department,
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-muted-foreground text-sm">
+        <span className="text-sm text-muted-foreground">
           {row.original.departmentId ?? "—"}
         </span>
       ),
@@ -80,7 +80,7 @@ export function createEmployeeColumns({
       header: copy.branch,
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-muted-foreground text-sm">
+        <span className="text-sm text-muted-foreground">
           {row.original.branchId ?? "—"}
         </span>
       ),
@@ -90,7 +90,7 @@ export function createEmployeeColumns({
       header: copy.hireDate,
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-muted-foreground text-sm tabular-nums">
+        <span className="text-sm text-muted-foreground tabular-nums">
           {row.original.hireDate ? copy.formatDate(row.original.hireDate) : "—"}
         </span>
       ),
@@ -100,7 +100,7 @@ export function createEmployeeColumns({
       header: copy.created,
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-muted-foreground text-xs tabular-nums">
+        <span className="text-xs text-muted-foreground tabular-nums">
           {copy.formatDate(row.original.createdAt)}
         </span>
       ),

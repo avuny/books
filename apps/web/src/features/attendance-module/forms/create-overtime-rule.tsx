@@ -21,7 +21,10 @@ export type CreateOvertimeRuleProps = {
 }
 
 // Composition only: strings + API behavior wired into the pure form.
-export function CreateOvertimeRule({ orgId, onSuccess }: CreateOvertimeRuleProps) {
+export function CreateOvertimeRule({
+  orgId,
+  onSuccess,
+}: CreateOvertimeRuleProps) {
   const [serverError, setServerError] = useState<string | null>(null)
   const createMutation = useCreateOvertimeRuleMutation(orgId)
   const copy = useOvertimeRuleFormCopy("create")

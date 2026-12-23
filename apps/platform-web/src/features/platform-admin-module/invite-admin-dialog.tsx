@@ -84,8 +84,7 @@ export function InviteAdminDialog({
     setCopied(true)
   }
 
-  const canSubmit =
-    email.trim().length > 0 && roleIds.length > 0 && !isPending
+  const canSubmit = email.trim().length > 0 && roleIds.length > 0 && !isPending
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
@@ -142,13 +141,11 @@ export function InviteAdminDialog({
           <>
             <DialogHeader>
               <DialogTitle>{copy.createdTitle}</DialogTitle>
-              <DialogDescription>
-                {copy.createdDescription}
-              </DialogDescription>
+              <DialogDescription>{copy.createdDescription}</DialogDescription>
             </DialogHeader>
 
             <div className="flex items-center gap-2">
-              <code className="flex-1 break-all rounded-md border border-border bg-muted/40 px-3 py-2 font-mono text-xs text-foreground">
+              <code className="flex-1 rounded-md border border-border bg-muted/40 px-3 py-2 font-mono text-xs break-all text-foreground">
                 {inviteUrl}
               </code>
               <Button variant="outline" size="sm" onClick={handleCopy}>

@@ -2,19 +2,14 @@ import { useTranslation } from "react-i18next"
 
 import { parseApiError } from "@workspace/ui/lib/api-error"
 
-import {
-  ClockOutButton,
-  CorrectionButton,
-} from "../forms/index.js"
+import { ClockOutButton, CorrectionButton } from "../forms/index.js"
 import {
   useAttendanceAbilities,
   useAttendanceEmployeeNames,
   useAttendanceRecord,
   useShiftNames,
 } from "../attendance-api.js"
-import {
-  allowedAttendanceRecordActions,
-} from "../lib/attendance-transitions.js"
+import { allowedAttendanceRecordActions } from "../lib/attendance-transitions.js"
 import { formatMinutes, isoToTimeOfDay } from "../lib/attendance-dates.js"
 import { useAttendanceLabels } from "../lib/use-attendance-labels.js"
 import {
@@ -103,13 +98,9 @@ export function AttendanceRecordDetails({
       employeeName={
         record?.employeeId ? getEmployeeName(record.employeeId) : null
       }
-      shiftName={
-        record?.shiftId ? getShiftName(record.shiftId) : null
-      }
+      shiftName={record?.shiftId ? getShiftName(record.shiftId) : null}
       checkInAt={record ? isoToTimeOfDay(record.checkInAt) : ""}
-      checkOutAt={
-        record?.checkOutAt ? isoToTimeOfDay(record.checkOutAt) : null
-      }
+      checkOutAt={record?.checkOutAt ? isoToTimeOfDay(record.checkOutAt) : null}
       lateMinutes={record ? formatMinutes(record.lateMinutes) : ""}
       earlyMinutes={record ? formatMinutes(record.earlyMinutes) : ""}
       workedMinutes={record ? formatMinutes(record.workedMinutes) : ""}

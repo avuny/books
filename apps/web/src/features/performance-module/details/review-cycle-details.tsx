@@ -20,7 +20,11 @@ import {
   useReviewCycle,
   useReviewTemplateNames,
 } from "../performance-api.js"
-import { CalibrationGrid, ReviewList, ReviewTemplateList } from "../list/index.js"
+import {
+  CalibrationGrid,
+  ReviewList,
+  ReviewTemplateList,
+} from "../list/index.js"
 import {
   CloseReviewCycleDialog,
   OpenReviewCycleDialog,
@@ -163,12 +167,10 @@ export function ReviewCycleDetails({
       </dl>
 
       <div className="flex flex-wrap gap-2">
-        {abilities.canUpdateReviewCycle &&
-        canEditReviewCycle(cycle.status) ? (
+        {abilities.canUpdateReviewCycle && canEditReviewCycle(cycle.status) ? (
           <ReviewCycleButton orgId={orgId} cycle={cycle} />
         ) : null}
-        {abilities.canUpdateReviewCycle &&
-        canOpenReviewCycle(cycle.status) ? (
+        {abilities.canUpdateReviewCycle && canOpenReviewCycle(cycle.status) ? (
           <Button
             type="button"
             variant="outline"
@@ -179,8 +181,7 @@ export function ReviewCycleDetails({
             {t("reviewCycle.open.submitLabel")}
           </Button>
         ) : null}
-        {abilities.canCloseReviewCycle &&
-        canCloseReviewCycle(cycle.status) ? (
+        {abilities.canCloseReviewCycle && canCloseReviewCycle(cycle.status) ? (
           <Button
             type="button"
             variant="outline"

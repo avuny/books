@@ -1,6 +1,13 @@
 import { useTranslation } from "react-i18next"
 import { Button } from "@workspace/ui/components/button"
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@workspace/ui/components/dialog"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@workspace/ui/components/dialog"
 
 /**
  * The park/preserve/cancel choice before a non-empty POS cart is left behind (#624 criterion 3).
@@ -27,9 +34,15 @@ export function ParkDialog({ open, onChoose }: Props) {
           <DialogDescription>{t("ui.parkDescription")}</DialogDescription>
         </DialogHeader>
         <DialogFooter className="gap-2 sm:flex-col sm:items-stretch">
-          <Button onClick={() => onChoose("preserve")}>{t("ui.parkPreserve")}</Button>
-          <Button variant="outline" onClick={() => onChoose("discard")}>{t("ui.parkDiscard")}</Button>
-          <Button variant="ghost" onClick={() => onChoose("stay")}>{t("ui.parkStay")}</Button>
+          <Button onClick={() => onChoose("preserve")}>
+            {t("ui.parkPreserve")}
+          </Button>
+          <Button variant="outline" onClick={() => onChoose("discard")}>
+            {t("ui.parkDiscard")}
+          </Button>
+          <Button variant="ghost" onClick={() => onChoose("stay")}>
+            {t("ui.parkStay")}
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

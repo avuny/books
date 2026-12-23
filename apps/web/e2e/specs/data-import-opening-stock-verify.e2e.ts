@@ -24,7 +24,9 @@ async function call<T>(
   })
   const body = (await res.json()) as { success: boolean; data: T }
   if (!res.ok() || !body.success) {
-    throw new Error(`${method} ${path} failed: ${res.status()} ${JSON.stringify(body)}`)
+    throw new Error(
+      `${method} ${path} failed: ${res.status()} ${JSON.stringify(body)}`
+    )
   }
   return body.data
 }
@@ -37,11 +39,17 @@ async function seedEmptyItem(
 ) {
   const tag = uniqueId().slice(-6)
   const org = `/organizations/${orgId}`
-  const unit = await call<IdOnly>(request, account, "POST", `/unit${org}/units`, {
-    name: `Piece ${tag}`,
-    symbol: `pc${tag}`,
-    type: "count",
-  })
+  const unit = await call<IdOnly>(
+    request,
+    account,
+    "POST",
+    `/unit${org}/units`,
+    {
+      name: `Piece ${tag}`,
+      symbol: `pc${tag}`,
+      type: "count",
+    }
+  )
   const category = await call<IdOnly>(
     request,
     account,
@@ -54,7 +62,11 @@ async function seedEmptyItem(
     account,
     "POST",
     `/warehouse${org}/warehouses`,
-    { code: `W${tag}`.toUpperCase(), name: `Warehouse ${tag}`, createDefaultLocation: true }
+    {
+      code: `W${tag}`.toUpperCase(),
+      name: `Warehouse ${tag}`,
+      createDefaultLocation: true,
+    }
   )
   const locations = await call<
     Listed<IdOnly & { warehouseId?: string; isStockable?: boolean }>
@@ -63,13 +75,19 @@ async function seedEmptyItem(
   const mine = all.filter((l) => l.warehouseId === warehouse.id)
   const location = mine.find((l) => l.isStockable) ?? mine[0]
   if (!location) throw new Error("the warehouse has no default location")
-  const item = await call<IdOnly>(request, account, "POST", `/item${org}/items`, {
-    name: `Widget ${tag}`,
-    categoryId: category.id,
-    baseUnitId: unit.id,
-    sellingPrice: "100",
-    costPrice: "40",
-  })
+  const item = await call<IdOnly>(
+    request,
+    account,
+    "POST",
+    `/item${org}/items`,
+    {
+      name: `Widget ${tag}`,
+      categoryId: category.id,
+      baseUnitId: unit.id,
+      sellingPrice: "100",
+      costPrice: "40",
+    }
+  )
   return { tag, itemId: item.id, locationId: location.id }
 }
 
@@ -104,7 +122,14 @@ test.describe("opening stock reconciliation on the history page (real browser, r
       page.getByText(fill(t("import.rowsStaged"), { count: 1 }))
     ).toBeVisible()
 
-    for (const field of ["itemId", "locationId", "batchNumber", "quantity", "unitCost", "asOf"]) {
+    for (const field of [
+      "itemId",
+      "locationId",
+      "batchNumber",
+      "quantity",
+      "unitCost",
+      "asOf",
+    ]) {
       await expect(page.locator(`#map-${field}`)).toHaveValue(field)
     }
     await page.getByRole("button", { name: t("import.mapping.save") }).click()
@@ -116,9 +141,7 @@ test.describe("opening stock reconciliation on the history page (real browser, r
     await expect(
       page.getByText(fill(t("import.run.valid"), { count: 1 }))
     ).toBeVisible()
-    await page
-      .getByRole("checkbox", { name: t("import.run.confirm") })
-      .check()
+    await page.getByRole("checkbox", { name: t("import.run.confirm") }).check()
     await page.getByRole("button", { name: t("import.run.start") }).click()
     await expect(page.getByText(t("import.run.done"))).toBeVisible({
       timeout: 45_000,
@@ -134,17 +157,24 @@ test.describe("opening stock reconciliation on the history page (real browser, r
 
     // The history page lists the job and shows the stored run in its panel.
     await page.goto(`/organization/${org.id}/data/import/history`)
-    await page.getByRole("link", { name: t("import.history.view") }).first().click()
+    await page
+      .getByRole("link", { name: t("import.history.view") })
+      .first()
+      .click()
     await expect(
       page.getByText(t("import.reconciliation.states.PASSED")).first()
     ).toBeVisible({ timeout: 30_000 })
 
     // Verify now stores a fresh run; the panel shows a pass again, never an error.
-    await page.getByRole("button", { name: t("import.reconciliation.verify") }).click()
+    await page
+      .getByRole("button", { name: t("import.reconciliation.verify") })
+      .click()
     await expect(
       page.getByText(t("import.reconciliation.states.PASSED")).first()
     ).toBeVisible({ timeout: 30_000 })
     // One row, three checks (quantity, value, ledger), all passed, nothing unverified.
-    await expect(page.getByText(/Passed: 3\. Mismatch: 0\. Not verified: 0\./)).toBeVisible()
+    await expect(
+      page.getByText(/Passed: 3\. Mismatch: 0\. Not verified: 0\./)
+    ).toBeVisible()
   })
 })

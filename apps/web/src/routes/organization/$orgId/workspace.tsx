@@ -21,6 +21,10 @@ function WorkspacePage() {
   const { orgId } = Route.useParams()
   const { mode, landing } = Route.useSearch()
   return (
-    <ModeWorkspacePage orgId={orgId} mode={mode} landing={landing === "default"} />
+    <ModeWorkspacePage
+      orgId={orgId}
+      mode={mode}
+      landing={landing === "default"}
+    />
   )
 }

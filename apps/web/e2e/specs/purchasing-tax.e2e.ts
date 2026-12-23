@@ -5,8 +5,6 @@ import { createOrganization } from "../support/api.ts"
 import { copyLocale } from "../support/copy.ts"
 import { seedTaxedPurchase } from "../support/sales.ts"
 
-
-
 /**
  * Layout evidence for the purchasing tax adoption (M3 and M4, issue #586): the purchase order details with a tax code
  * per line and the withheld and net due totals, the draft edit form with the tax code select, and the vendor bill
@@ -30,13 +28,17 @@ const variants = [
 
 async function expectClean(page: Page, exclude: string[] = []) {
   const overflow = await page.evaluate(
-    () => document.documentElement.scrollWidth - document.documentElement.clientWidth
+    () =>
+      document.documentElement.scrollWidth -
+      document.documentElement.clientWidth
   )
   expect(overflow, "page does not scroll sideways").toBeLessThanOrEqual(1)
   const builder = new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"])
   for (const selector of exclude) builder.exclude(selector)
   const axe = await builder.analyze()
-  expect(axe.violations.map((v) => ({ id: v.id, first: v.nodes[0]?.target }))).toEqual([])
+  expect(
+    axe.violations.map((v) => ({ id: v.id, first: v.nodes[0]?.target }))
+  ).toEqual([])
 }
 
 async function attach(page: Page, testInfo: TestInfo, name: string) {
@@ -60,11 +62,19 @@ for (const v of variants) {
       )
     })
 
-    test("confirmed purchase order shows the code per line, withheld and net due", async ({ signedInPage: page, account, request }, testInfo) => {
+    test("confirmed purchase order shows the code per line, withheld and net due", async ({
+      signedInPage: page,
+      account,
+      request,
+    }, testInfo) => {
       const org = await createOrganization(request, account)
-      const seed = await seedTaxedPurchase(request, account, org.id, { confirm: true })
+      const seed = await seedTaxedPurchase(request, account, org.id, {
+        confirm: true,
+      })
       await page.goto(`/organization/${org.id}/purchase-orders/${seed.orderId}`)
-      await expect(page.getByRole("heading", { level: 1, name: seed.orderNumber })).toBeVisible()
+      await expect(
+        page.getByRole("heading", { level: 1, name: seed.orderNumber })
+      ).toBeVisible()
       const taxCells = page.getByTestId("line-tax")
       await expect(taxCells.nth(0)).toContainText(seed.vatCode)
       await expect(taxCells.nth(1)).toContainText(seed.whtCode)
@@ -77,10 +87,16 @@ for (const v of variants) {
       await attach(page, testInfo, `po-totals-${v.name}`)
     })
 
-    test("draft purchase order edit form offers the tax code select", async ({ signedInPage: page, account, request }, testInfo) => {
+    test("draft purchase order edit form offers the tax code select", async ({
+      signedInPage: page,
+      account,
+      request,
+    }, testInfo) => {
       const org = await createOrganization(request, account)
       const seed = await seedTaxedPurchase(request, account, org.id)
-      await page.goto(`/organization/${org.id}/purchase-orders/edit/${seed.orderId}`)
+      await page.goto(
+        `/organization/${org.id}/purchase-orders/edit/${seed.orderId}`
+      )
       const select = page.getByTestId("line-tax-code-0")
       await expect(select).toBeVisible()
       await expect(select.locator("option:checked")).toHaveText(seed.vatCode)
@@ -90,19 +106,35 @@ for (const v of variants) {
       await attach(page, testInfo, `po-form-${v.name}`)
     })
 
-    test("vendor bill from the receipt carries the codes, withheld and net due", async ({ signedInPage: page, account, request }, testInfo) => {
+    test("vendor bill from the receipt carries the codes, withheld and net due", async ({
+      signedInPage: page,
+      account,
+      request,
+    }, testInfo) => {
       const org = await createOrganization(request, account)
-      const seed = await seedTaxedPurchase(request, account, org.id, { withBill: true })
+      const seed = await seedTaxedPurchase(request, account, org.id, {
+        withBill: true,
+      })
       await page.goto(`/organization/${org.id}/vendor-bills/${seed.billId}`)
-      await expect(page.getByRole("heading", { level: 1, name: seed.billNumber })).toBeVisible()
+      await expect(
+        page.getByRole("heading", { level: 1, name: seed.billNumber })
+      ).toBeVisible()
       const taxCells = page.getByTestId("line-tax")
       await expect(taxCells.nth(0)).toContainText(seed.vatCode)
       await expect(taxCells.nth(1)).toContainText(seed.whtCode)
-      await expect(page.getByText(copyLocale("vendor-bill", v.locale)("ui.netDue"), { exact: true })).toBeVisible()
+      await expect(
+        page.getByText(copyLocale("vendor-bill", v.locale)("ui.netDue"), {
+          exact: true,
+        })
+      ).toBeVisible()
       await expectClean(page)
       await taxCells.nth(1).scrollIntoViewIfNeeded()
       await attach(page, testInfo, `bill-lines-${v.name}`)
-      await page.getByText(copyLocale("vendor-bill", v.locale)("ui.netDue"), { exact: true }).scrollIntoViewIfNeeded()
+      await page
+        .getByText(copyLocale("vendor-bill", v.locale)("ui.netDue"), {
+          exact: true,
+        })
+        .scrollIntoViewIfNeeded()
       await attach(page, testInfo, `bill-totals-${v.name}`)
     })
   })

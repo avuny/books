@@ -84,7 +84,8 @@ export function ReceiptDialog({
                   <div className="font-medium">{receipt.buyer.name}</div>
                   <div>{receipt.number}</div>
                   <div>
-                    {t("billing.receiptView.paidOn")}: {day(receipt.paidAt, language)}
+                    {t("billing.receiptView.paidOn")}:{" "}
+                    {day(receipt.paidAt, language)}
                   </div>
                   {receipt.paymentMethod && (
                     <div>
@@ -128,15 +129,21 @@ export function ReceiptDialog({
               <div className="ms-auto w-56 space-y-0.5">
                 <div className="flex justify-between">
                   <span>{t("billing.receiptView.subtotal")}</span>
-                  <span>{money(receipt.subtotalMinor, receipt.currency, language)}</span>
+                  <span>
+                    {money(receipt.subtotalMinor, receipt.currency, language)}
+                  </span>
                 </div>
                 <div className="flex justify-between">
                   <span>{t("billing.receiptView.tax")}</span>
-                  <span>{money(receipt.taxMinor, receipt.currency, language)}</span>
+                  <span>
+                    {money(receipt.taxMinor, receipt.currency, language)}
+                  </span>
                 </div>
                 <div className="flex justify-between font-semibold">
                   <span>{t("billing.receiptView.total")}</span>
-                  <span>{money(receipt.totalMinor, receipt.currency, language)}</span>
+                  <span>
+                    {money(receipt.totalMinor, receipt.currency, language)}
+                  </span>
                 </div>
               </div>
               {receipt.seller.footerNote && (

@@ -33,7 +33,7 @@ export interface FollowUpsViewProps {
   getAssigneeName: (assigneeId: string) => string
   /** Parent display name + kind, or null when the parent is not in the loaded page. */
   getParent: (
-    activity: ActivityListItemDto,
+    activity: ActivityListItemDto
   ) => { name: string; kind: ActivityParentKind } | null
   /** Already formatted for the current locale. */
   formatDate: (iso: string) => string
@@ -65,7 +65,9 @@ export function FollowUpsView({
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-xl font-semibold text-foreground">{copy.title}</h1>
+          <h1 className="text-xl font-semibold text-foreground">
+            {copy.title}
+          </h1>
           <p className="text-sm text-muted-foreground">{copy.description}</p>
         </div>
         {createAction}
@@ -82,12 +84,20 @@ export function FollowUpsView({
         </p>
       ) : total === 0 ? (
         <div className="flex flex-col items-center gap-1 px-6 py-16 text-center">
-          <p className="text-sm font-medium text-foreground">{copy.emptyTitle}</p>
-          <p className="text-sm text-muted-foreground">{copy.emptyDescription}</p>
+          <p className="text-sm font-medium text-foreground">
+            {copy.emptyTitle}
+          </p>
+          <p className="text-sm text-muted-foreground">
+            {copy.emptyDescription}
+          </p>
         </div>
       ) : (
         groups.map(({ group, items }) => (
-          <section key={group} aria-label={getGroupLabel(group)} className="flex flex-col gap-2">
+          <section
+            key={group}
+            aria-label={getGroupLabel(group)}
+            className="flex flex-col gap-2"
+          >
             <h2 className="text-sm font-semibold text-foreground">
               {getGroupLabel(group)} · {items.length}
             </h2>
@@ -124,7 +134,9 @@ export function FollowUpsView({
                           copy.unknownParent
                         )}
                         {` · ${getAssigneeName(activity.assigneeId)}`}
-                        {activity.dueAt ? ` · ${formatDate(activity.dueAt)}` : ""}
+                        {activity.dueAt
+                          ? ` · ${formatDate(activity.dueAt)}`
+                          : ""}
                       </p>
                     </div>
                     {canComplete ? (

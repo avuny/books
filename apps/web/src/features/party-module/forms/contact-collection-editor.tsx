@@ -9,7 +9,9 @@ import {
 } from "../lib/contact-primary.js"
 import type { PartyFormValues } from "../types.js"
 
-export interface ContactCollectionEditorProps<T extends { isPrimary: boolean }> {
+export interface ContactCollectionEditorProps<
+  T extends { isPrimary: boolean },
+> {
   title: string
   addLabel: string
   emptyText?: string
@@ -41,19 +43,19 @@ export function ContactCollectionEditor<T extends { isPrimary: boolean }>({
 
   const handleAdd = () => {
     const newItem = createNewItem()
-    const current = ((form.getValues(fieldName) as unknown as T[]) || [])
+    const current = (form.getValues(fieldName) as unknown as T[]) || []
     const updated = ensurePrimaryOnAdd([...current, newItem])
     replace(updated)
   }
 
   const handleRemove = (index: number) => {
-    const current = ((form.getValues(fieldName) as unknown as T[]) || [])
+    const current = (form.getValues(fieldName) as unknown as T[]) || []
     const updated = ensurePrimaryOnRemove(current, index)
     replace(updated)
   }
 
   const handleSetPrimary = (index: number) => {
-    const current = ((form.getValues(fieldName) as unknown as T[]) || [])
+    const current = (form.getValues(fieldName) as unknown as T[]) || []
     const updated = setPrimaryIndex(current, index)
     replace(updated)
   }
@@ -75,7 +77,7 @@ export function ContactCollectionEditor<T extends { isPrimary: boolean }>({
       </div>
 
       {fields.length === 0 ? (
-        <div className="bg-muted/30 text-muted-foreground border-border rounded-lg border border-dashed p-4 text-center text-xs">
+        <div className="rounded-lg border border-dashed border-border bg-muted/30 p-4 text-center text-xs text-muted-foreground">
           {emptyText || `No ${title.toLowerCase()} added yet.`}
         </div>
       ) : (

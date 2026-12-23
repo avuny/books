@@ -46,7 +46,7 @@ export function ReviewTemplateDetails({
   const { template, isLoading, isError } = useReviewTemplate(
     orgId,
     cycleId,
-    templateId,
+    templateId
   )
   const abilities = usePerformanceAbilities(orgId)
   const { formatDateTime } = usePerformanceLabels()
@@ -154,8 +154,7 @@ export function ReviewTemplateDetails({
         <ul className="flex flex-col gap-1">
           {template.ratingScale.labels.map((label) => (
             <li key={label.value} className="text-sm text-foreground">
-              <span className="tabular-nums">{label.value}</span>:{" "}
-              {label.label}
+              <span className="tabular-nums">{label.value}</span>: {label.label}
             </li>
           ))}
         </ul>

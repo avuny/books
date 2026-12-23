@@ -8,11 +8,20 @@ import { Button, buttonVariants } from "@workspace/ui/components/button"
 import { Card, CardContent, CardFooter } from "@workspace/ui/components/card"
 import { Checkbox } from "@workspace/ui/components/checkbox"
 import { Label } from "@workspace/ui/components/label"
-import { NativeSelect, NativeSelectOption } from "@workspace/ui/components/native-select"
+import {
+  NativeSelect,
+  NativeSelectOption,
+} from "@workspace/ui/components/native-select"
 import { apiErrorMessage, fill } from "@workspace/ui/lib/api-error"
 import { DataExchangeErrorCode, type ExportSyncBody } from "@avuny/contracts"
 
-import { advanceExportJob, fetchExportFile, runSyncExport, startExportJob, useExportEntities } from "./export-api"
+import {
+  advanceExportJob,
+  fetchExportFile,
+  runSyncExport,
+  startExportJob,
+  useExportEntities,
+} from "./export-api"
 import { PageHeader } from "../page-header"
 import { saveFile } from "./save-file"
 import { localizedLabel } from "../entity-label"
@@ -23,7 +32,13 @@ type Delimiter = ExportSyncBody["csv"]["delimiter"]
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 /** Pick an entity, a format and the fields, then download the file. Small exports are answered at once, large ones run as a job. */
-export function ExportWizard({ orgId, initialEntity }: { orgId: string; initialEntity?: string }) {
+export function ExportWizard({
+  orgId,
+  initialEntity,
+}: {
+  orgId: string
+  initialEntity?: string
+}) {
   const { t, i18n } = useTranslation("data-exchange")
   const lang = i18n.resolvedLanguage ?? i18n.language
   const { entities, isLoading } = useExportEntities(orgId)
@@ -42,7 +57,10 @@ export function ExportWizard({ orgId, initialEntity }: { orgId: string; initialE
   const current = entities.find((e) => e.key === entity)
   const fields = (current?.fields ?? []).filter((f) => f.exportable !== false)
   const selected = picked ?? new Set(fields.map((f) => f.key))
-  const ordered = useMemo(() => fields.filter((f) => selected.has(f.key)).map((f) => f.key), [fields, selected])
+  const ordered = useMemo(
+    () => fields.filter((f) => selected.has(f.key)).map((f) => f.key),
+    [fields, selected]
+  )
 
   const toggle = (key: string) => {
     const next = new Set(selected)
@@ -71,8 +89,13 @@ export function ExportWizard({ orgId, initialEntity }: { orgId: string; initialE
         setRows(r.rowCount)
         return
       } catch (e) {
-        const code = (e as { response?: { data?: { code?: string } } }).response?.data?.code
-        if (code !== DataExchangeErrorCode.EXPORT_TOO_LARGE || format === "xlsx") throw e
+        const code = (e as { response?: { data?: { code?: string } } }).response
+          ?.data?.code
+        if (
+          code !== DataExchangeErrorCode.EXPORT_TOO_LARGE ||
+          format === "xlsx"
+        )
+          throw e
       }
       // Too many rows for one answer: run it as a job.
       setMessage(t("export.running"))
@@ -81,9 +104,15 @@ export function ExportWizard({ orgId, initialEntity }: { orgId: string; initialE
         const step = await advanceExportJob(orgId, job.id)
         setRows(step.job.rowCount)
         if (step.done) {
-          if (step.job.status !== "READY") throw new Error(step.job.errorCode ?? "failed")
+          if (step.job.status !== "READY")
+            throw new Error(step.job.errorCode ?? "failed")
           const text = await fetchExportFile(orgId, job.id)
-          saveFile(step.job.fileName ?? "export", format === "json" ? "application/x-ndjson" : "text/csv", text, "utf8")
+          saveFile(
+            step.job.fileName ?? "export",
+            format === "json" ? "application/x-ndjson" : "text/csv",
+            text,
+            "utf8"
+          )
           break
         }
         await wait(200)
@@ -102,7 +131,11 @@ export function ExportWizard({ orgId, initialEntity }: { orgId: string; initialE
       <PageHeader
         title={t("export.title")}
         actions={
-          <Link to="/organization/$orgId/data/export/history" params={{ orgId }} className={buttonVariants({ variant: "outline" })}>
+          <Link
+            to="/organization/$orgId/data/export/history"
+            params={{ orgId }}
+            className={buttonVariants({ variant: "outline" })}
+          >
             <HistoryIcon aria-hidden="true" />
             {t("export.history")}
           </Link>
@@ -113,76 +146,126 @@ export function ExportWizard({ orgId, initialEntity }: { orgId: string; initialE
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       ) : null}
-      {!isLoading && entities.length === 0 ? <p>{t("export.noEntities")}</p> : null}
+      {!isLoading && entities.length === 0 ? (
+        <p>{t("export.noEntities")}</p>
+      ) : null}
       <Card>
         <CardContent className="flex flex-col gap-5">
-      <div className="space-y-1.5">
-        <Label htmlFor="export-entity">{t("export.entity")}</Label>
-        <NativeSelect
-          id="export-entity"
-          value={entity}
-          onChange={(e) => {
-            setEntity(e.target.value)
-            setPicked(null)
-          }}
-        >
-          <NativeSelectOption value="">{t("export.choose")}</NativeSelectOption>
-          {entities.map((e) => (
-            <NativeSelectOption key={e.key} value={e.key}>
-              {localizedLabel(e.label, lang)}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
-      </div>
-      {current ? (
-        <>
-          <div className="space-y-1">
-            <Label htmlFor="export-format">{t("export.format")}</Label>
-            <NativeSelect id="export-format" value={format} onChange={(e) => setFormat(e.target.value as Format)}>
-              <NativeSelectOption value="csv">CSV</NativeSelectOption>
-              <NativeSelectOption value="xlsx">XLSX</NativeSelectOption>
-              <NativeSelectOption value="json">JSON</NativeSelectOption>
+          <div className="space-y-1.5">
+            <Label htmlFor="export-entity">{t("export.entity")}</Label>
+            <NativeSelect
+              id="export-entity"
+              value={entity}
+              onChange={(e) => {
+                setEntity(e.target.value)
+                setPicked(null)
+              }}
+            >
+              <NativeSelectOption value="">
+                {t("export.choose")}
+              </NativeSelectOption>
+              {entities.map((e) => (
+                <NativeSelectOption key={e.key} value={e.key}>
+                  {localizedLabel(e.label, lang)}
+                </NativeSelectOption>
+              ))}
             </NativeSelect>
-            {format === "xlsx" ? <p className="text-muted-foreground text-sm">{fill(t("export.xlsxLimit"), { rows: 2000 })}</p> : null}
           </div>
-          {format === "csv" ? (
-            <div className="space-y-2">
+          {current ? (
+            <>
               <div className="space-y-1">
-                <Label htmlFor="export-delimiter">{t("export.delimiter")}</Label>
-                <NativeSelect id="export-delimiter" value={delimiter} onChange={(e) => setDelimiter(e.target.value as Delimiter)}>
-                  <NativeSelectOption value="comma">{t("import.delimiters.comma")}</NativeSelectOption>
-                  <NativeSelectOption value="semicolon">{t("import.delimiters.semicolon")}</NativeSelectOption>
-                  <NativeSelectOption value="tab">{t("import.delimiters.tab")}</NativeSelectOption>
+                <Label htmlFor="export-format">{t("export.format")}</Label>
+                <NativeSelect
+                  id="export-format"
+                  value={format}
+                  onChange={(e) => setFormat(e.target.value as Format)}
+                >
+                  <NativeSelectOption value="csv">CSV</NativeSelectOption>
+                  <NativeSelectOption value="xlsx">XLSX</NativeSelectOption>
+                  <NativeSelectOption value="json">JSON</NativeSelectOption>
                 </NativeSelect>
+                {format === "xlsx" ? (
+                  <p className="text-sm text-muted-foreground">
+                    {fill(t("export.xlsxLimit"), { rows: 2000 })}
+                  </p>
+                ) : null}
               </div>
+              {format === "csv" ? (
+                <div className="space-y-2">
+                  <div className="space-y-1">
+                    <Label htmlFor="export-delimiter">
+                      {t("export.delimiter")}
+                    </Label>
+                    <NativeSelect
+                      id="export-delimiter"
+                      value={delimiter}
+                      onChange={(e) =>
+                        setDelimiter(e.target.value as Delimiter)
+                      }
+                    >
+                      <NativeSelectOption value="comma">
+                        {t("import.delimiters.comma")}
+                      </NativeSelectOption>
+                      <NativeSelectOption value="semicolon">
+                        {t("import.delimiters.semicolon")}
+                      </NativeSelectOption>
+                      <NativeSelectOption value="tab">
+                        {t("import.delimiters.tab")}
+                      </NativeSelectOption>
+                    </NativeSelect>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Checkbox
+                      id="export-bom"
+                      checked={bom}
+                      onCheckedChange={(v) => setBom(v === true)}
+                    />
+                    <Label htmlFor="export-bom">{t("export.bom")}</Label>
+                  </div>
+                </div>
+              ) : null}
               <div className="flex items-center gap-2">
-                <Checkbox id="export-bom" checked={bom} onCheckedChange={(v) => setBom(v === true)} />
-                <Label htmlFor="export-bom">{t("export.bom")}</Label>
+                <Checkbox
+                  id="export-inactive"
+                  checked={includeInactive}
+                  onCheckedChange={(v) => setIncludeInactive(v === true)}
+                />
+                <Label htmlFor="export-inactive">
+                  {t("export.includeInactive")}
+                </Label>
               </div>
-            </div>
+              <fieldset className="flex flex-col gap-2">
+                <legend className="mb-1 text-sm font-medium">
+                  {t("export.fields")}
+                </legend>
+                {fields.map((f) => (
+                  <div key={f.key} className="flex items-center gap-2">
+                    <Checkbox
+                      id={`f-${f.key}`}
+                      checked={selected.has(f.key)}
+                      onCheckedChange={() => toggle(f.key)}
+                    />
+                    <Label htmlFor={`f-${f.key}`}>
+                      {localizedLabel(f.label, lang)}
+                    </Label>
+                  </div>
+                ))}
+              </fieldset>
+            </>
           ) : null}
-          <div className="flex items-center gap-2">
-            <Checkbox id="export-inactive" checked={includeInactive} onCheckedChange={(v) => setIncludeInactive(v === true)} />
-            <Label htmlFor="export-inactive">{t("export.includeInactive")}</Label>
-          </div>
-          <fieldset className="flex flex-col gap-2">
-            <legend className="mb-1 text-sm font-medium">{t("export.fields")}</legend>
-            {fields.map((f) => (
-              <div key={f.key} className="flex items-center gap-2">
-                <Checkbox id={`f-${f.key}`} checked={selected.has(f.key)} onCheckedChange={() => toggle(f.key)} />
-                <Label htmlFor={`f-${f.key}`}>{localizedLabel(f.label, lang)}</Label>
-              </div>
-            ))}
-          </fieldset>
-        </>
-      ) : null}
         </CardContent>
         {current ? (
           <CardFooter className="flex flex-wrap items-center justify-between gap-3 border-t bg-muted/50">
             <p className="text-sm text-muted-foreground" aria-live="polite">
-              {message ?? (rows !== null ? fill(t("export.rows"), { count: rows }) : "")}
+              {message ??
+                (rows !== null ? fill(t("export.rows"), { count: rows }) : "")}
             </p>
-            <Button size="lg" loading={busy} disabled={ordered.length === 0} onClick={() => void run()}>
+            <Button
+              size="lg"
+              loading={busy}
+              disabled={ordered.length === 0}
+              onClick={() => void run()}
+            >
               {busy ? null : <DownloadIcon aria-hidden="true" />}
               {busy ? t("export.running") : t("export.download")}
             </Button>

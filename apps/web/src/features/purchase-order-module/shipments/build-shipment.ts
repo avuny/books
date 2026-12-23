@@ -1,13 +1,23 @@
-import { CreatePurchaseShipmentSchema, type CreatePurchaseShipmentInput } from "@avuny/contracts"
+import {
+  CreatePurchaseShipmentSchema,
+  type CreatePurchaseShipmentInput,
+} from "@avuny/contracts"
 
 import type { PurchaseOrderDto, PurchaseOrderLineDto } from "../types"
 
 /** Lines that still have unshipped quantity. */
-export function openShipmentLines(order: PurchaseOrderDto): PurchaseOrderLineDto[] {
+export function openShipmentLines(
+  order: PurchaseOrderDto
+): PurchaseOrderLineDto[] {
   return order.lines.filter((l) => Number(l.unshippedBaseQty) > 0)
 }
 
-export type ShipmentFormHeader = { date: string; carrier: string; tracking: string; reference: string }
+export type ShipmentFormHeader = {
+  date: string
+  carrier: string
+  tracking: string
+  reference: string
+}
 
 export type BuildShipmentResult =
   | { ok: true; data: CreatePurchaseShipmentInput }
@@ -40,6 +50,11 @@ export function buildShipmentPayload(
     supplierDeliveryReference: header.reference.trim() || null,
     lines,
   })
-  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? "invalid", code: parsed.error.issues[0]?.code ?? "custom" }
+  if (!parsed.success)
+    return {
+      ok: false,
+      message: parsed.error.issues[0]?.message ?? "invalid",
+      code: parsed.error.issues[0]?.code ?? "custom",
+    }
   return { ok: true, data: parsed.data }
 }

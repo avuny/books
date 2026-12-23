@@ -6,7 +6,8 @@ type Cell = string | number | boolean | Date | null | undefined
 
 function cellToString(v: Cell): string {
   if (v === null || v === undefined) return ""
-  if (v instanceof Date) return Number.isNaN(v.getTime()) ? "" : v.toISOString().slice(0, 10)
+  if (v instanceof Date)
+    return Number.isNaN(v.getTime()) ? "" : v.toISOString().slice(0, 10)
   if (typeof v === "boolean") return v ? "true" : "false"
   return String(v)
 }
@@ -15,9 +16,8 @@ function cellToString(v: Cell): string {
 export async function readXlsxSheetNames(file: Blob): Promise<string[]> {
   await assertSafe(file)
   try {
-    const sheets = (await import("read-excel-file/browser")).default as unknown as (
-      f: Blob
-    ) => Promise<{ sheet: string }[]>
+    const sheets = (await import("read-excel-file/browser"))
+      .default as unknown as (f: Blob) => Promise<{ sheet: string }[]>
     return (await sheets(file)).map((s) => s.sheet)
   } catch {
     throw new ParseError("UNREADABLE")
@@ -25,12 +25,16 @@ export async function readXlsxSheetNames(file: Blob): Promise<string[]> {
 }
 
 async function assertSafe(file: Blob) {
-  if (file.size > PARSE_LIMITS.fileBytes) throw new ParseError("FILE_TOO_LARGE", { size: file.size })
+  if (file.size > PARSE_LIMITS.fileBytes)
+    throw new ParseError("FILE_TOO_LARGE", { size: file.size })
   inspectXlsxPackage(new Uint8Array(await file.arrayBuffer()))
 }
 
 /** One sheet as text rows, with the same limits as CSV. Dates become ISO dates; leading zeros in text cells stay. */
-export async function parseXlsx(file: Blob, sheet?: string): Promise<string[][]> {
+export async function parseXlsx(
+  file: Blob,
+  sheet?: string
+): Promise<string[][]> {
   await assertSafe(file)
   let data: Cell[][]
   try {
@@ -40,12 +44,15 @@ export async function parseXlsx(file: Blob, sheet?: string): Promise<string[][]>
   }
   const rows: string[][] = []
   for (const r of data) {
-    if (r.length > PARSE_LIMITS.columns) throw new ParseError("TOO_MANY_COLUMNS")
+    if (r.length > PARSE_LIMITS.columns)
+      throw new ParseError("TOO_MANY_COLUMNS")
     const cells = r.map(cellToString)
-    if (cells.some((c) => c.length > PARSE_LIMITS.cellLength)) throw new ParseError("CELL_TOO_LONG")
+    if (cells.some((c) => c.length > PARSE_LIMITS.cellLength))
+      throw new ParseError("CELL_TOO_LONG")
     if (cells.every((c) => c === "")) continue
     rows.push(cells)
-    if (rows.length > PARSE_LIMITS.rows + 1) throw new ParseError("TOO_MANY_ROWS")
+    if (rows.length > PARSE_LIMITS.rows + 1)
+      throw new ParseError("TOO_MANY_ROWS")
   }
   if (rows.length === 0) throw new ParseError("EMPTY")
   return rows

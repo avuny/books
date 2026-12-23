@@ -70,15 +70,18 @@ export function ItemList({ orgId, onViewItem }: ItemListProps) {
     []
   )
 
-  const { items, total, isLoading, isError, error, refetch } = useItemList(orgId, {
-    page: pagination.pageIndex + 1,
-    pageSize: pagination.pageSize,
-    status,
-    search,
-    belowReorderPoint,
-    warehouseId: warehouseFilter.warehouseIds[0],
-    locationId: warehouseFilter.locationIds[0],
-  })
+  const { items, total, isLoading, isError, error, refetch } = useItemList(
+    orgId,
+    {
+      page: pagination.pageIndex + 1,
+      pageSize: pagination.pageSize,
+      status,
+      search,
+      belowReorderPoint,
+      warehouseId: warehouseFilter.warehouseIds[0],
+      locationId: warehouseFilter.locationIds[0],
+    }
+  )
   const abilities = useItemAbilities(orgId)
   const deleteMutation = useDeleteItemMutation(orgId)
 
@@ -151,7 +154,10 @@ export function ItemList({ orgId, onViewItem }: ItemListProps) {
           tracking: t("table.tracking"),
           status: t("table.status"),
           availableStock: t("table.availableStock", "Available stock"),
-          belowReorderPoint: t("table.belowReorderPoint", "Below reorder point"),
+          belowReorderPoint: t(
+            "table.belowReorderPoint",
+            "Below reorder point"
+          ),
           belowReorderPointTitle: (reorderPoint: string) =>
             t("table.belowReorderPointTitle", {
               reorderPoint,

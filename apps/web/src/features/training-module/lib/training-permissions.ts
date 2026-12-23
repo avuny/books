@@ -1,4 +1,3 @@
-
 import { hasPermission, type PermissionSnapshot } from "@avuny/contracts"
 
 import type { TrainingAbilities } from "../types.js"
@@ -13,16 +12,13 @@ import type { TrainingAbilities } from "../types.js"
  * update:hr-certification (D-TRN-11).
  */
 export function deriveTrainingAbilities(
-  snapshot: PermissionSnapshot,
+  snapshot: PermissionSnapshot
 ): TrainingAbilities {
   const canListCourses = hasPermission(snapshot, "list:hr-course")
-  const canListCertifications = hasPermission(
-    snapshot,
-    "list:hr-certification",
-  )
+  const canListCertifications = hasPermission(snapshot, "list:hr-certification")
   const canUpdateCertification = hasPermission(
     snapshot,
-    "update:hr-certification",
+    "update:hr-certification"
   )
   return {
     canListCourses,
@@ -41,16 +37,10 @@ export function deriveTrainingAbilities(
     canUpdateEnrollment: hasPermission(snapshot, "update:hr-enrollment"),
     canDeleteEnrollment: hasPermission(snapshot, "delete:hr-enrollment"),
     canListCertifications,
-    canCreateCertification: hasPermission(
-      snapshot,
-      "create:hr-certification",
-    ),
+    canCreateCertification: hasPermission(snapshot, "create:hr-certification"),
     canReadCertification: hasPermission(snapshot, "read:hr-certification"),
     canUpdateCertification,
-    canDeleteCertification: hasPermission(
-      snapshot,
-      "delete:hr-certification",
-    ),
+    canDeleteCertification: hasPermission(snapshot, "delete:hr-certification"),
     canListMandatoryGaps: canListCourses && canListCertifications,
     canListReminders: canListCertifications,
     canRunReminders: canUpdateCertification,

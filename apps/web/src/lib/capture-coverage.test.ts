@@ -24,7 +24,8 @@ const tree = (paths: string[]) =>
 const list = (screens: string[], exemptions: string[] = []) =>
   [
     ...screens.map(
-      (s) => `  { slug: "x", path: ({ orgId }) => \`${s.replace("$orgId", "${orgId}")}\` },`
+      (s) =>
+        `  { slug: "x", path: ({ orgId }) => \`${s.replace("$orgId", "${orgId}")}\` },`
     ),
     ...exemptions.map((p) => `  { prefix: "${p}", reason: "why not" },`),
   ].join("\n")
@@ -44,7 +45,9 @@ describe("capture coverage", () => {
     expect(normalizeRoute("/organization/$orgId/settings/modules/")).toBe(
       "/organization/$orgId/settings/modules"
     )
-    expect(normalizeRoute("/organization/:orgId/workspace")).toBe("/organization/$orgId/workspace")
+    expect(normalizeRoute("/organization/:orgId/workspace")).toBe(
+      "/organization/$orgId/workspace"
+    )
     expect(normalizeRoute("/")).toBe("/")
   })
 
@@ -72,7 +75,10 @@ describe("capture coverage", () => {
 
     expect(
       uncovered({
-        routes: ["/organization/$orgId/workspace", "/organization/$orgId/settings/billing"],
+        routes: [
+          "/organization/$orgId/workspace",
+          "/organization/$orgId/settings/billing",
+        ],
         screens,
         exemptions,
       })
@@ -93,8 +99,9 @@ describe("capture coverage", () => {
       "/organization/$orgId/items",
     ])
     expect(
-      capturesFrom('  { slug: "d", path: ({ orgId }) => `/organization/${orgId}/items/${item.id}` },')
-        .screens
+      capturesFrom(
+        '  { slug: "d", path: ({ orgId }) => `/organization/${orgId}/items/${item.id}` },'
+      ).screens
     ).toEqual(["/organization/$orgId/items/$id"])
   })
 
@@ -105,7 +112,9 @@ describe("capture coverage", () => {
         '  { slug: "b", path: (ctx: { orgId: string }) => `/organization/${orgId}/items` },',
       ].join("\n")
     )
-    expect(parsed.screens).toContain("/organization/$orgId/warehouses/$warehouseId/locations")
+    expect(parsed.screens).toContain(
+      "/organization/$orgId/warehouses/$warehouseId/locations"
+    )
     expect(parsed.screens).toContain("/organization/$orgId/items")
   })
 
@@ -114,7 +123,9 @@ describe("capture coverage", () => {
   })
 
   it("refuses to pass when the route tree cannot be read", () => {
-    expect(() => routesFrom("export interface FileRoutesByFullPath {}")).toThrow(/route tree/)
+    expect(() =>
+      routesFrom("export interface FileRoutesByFullPath {}")
+    ).toThrow(/route tree/)
   })
 })
 
@@ -128,18 +139,40 @@ describe("capture coverage of rendered surfaces", () => {
   it("counts a rendered component as a surface and nothing else", () => {
     expect(isSurface("features/pos-sale-module/charge-failure.tsx")).toBe(true)
     expect(isSurface("routes/organization/$orgId/pos-sales/new.tsx")).toBe(true)
-    expect(isSurface("features/pos-sale-module/charge-failure.test.tsx")).toBe(false)
+    expect(isSurface("features/pos-sale-module/charge-failure.test.tsx")).toBe(
+      false
+    )
     expect(isSurface("features/pos-sale-module/receipt.spec.tsx")).toBe(false)
     expect(isSurface("features/pos-sale-module/pos-sale-error.ts")).toBe(false)
     expect(isSurface("lib/capture-coverage.tsx")).toBe(false)
   })
 
   it("matches a declared glob against a file, `**` across directories and `*` within one", () => {
-    expect(coveredBy("features/pos-sale-module/charge-failure.tsx", ["features/pos-sale-module/**"])).toBe(true)
-    expect(coveredBy("features/pos-sale-module/a/b.tsx", ["features/pos-sale-module/**"])).toBe(true)
-    expect(coveredBy("features/pos-sale-module/a/b.tsx", ["features/pos-sale-module/*.tsx"])).toBe(false)
-    expect(coveredBy("features/pos-sale-module/new-sale.tsx", ["features/pos-sale-module/new-sale.tsx"])).toBe(true)
-    expect(coveredBy("features/pos-sale-module/new-sale.tsx", ["features/pos-sale-modulex/**"])).toBe(false)
+    expect(
+      coveredBy("features/pos-sale-module/charge-failure.tsx", [
+        "features/pos-sale-module/**",
+      ])
+    ).toBe(true)
+    expect(
+      coveredBy("features/pos-sale-module/a/b.tsx", [
+        "features/pos-sale-module/**",
+      ])
+    ).toBe(true)
+    expect(
+      coveredBy("features/pos-sale-module/a/b.tsx", [
+        "features/pos-sale-module/*.tsx",
+      ])
+    ).toBe(false)
+    expect(
+      coveredBy("features/pos-sale-module/new-sale.tsx", [
+        "features/pos-sale-module/new-sale.tsx",
+      ])
+    ).toBe(true)
+    expect(
+      coveredBy("features/pos-sale-module/new-sale.tsx", [
+        "features/pos-sale-modulex/**",
+      ])
+    ).toBe(false)
   })
 
   it("reads the `covers:` globs the entries declare", () => {
@@ -162,7 +195,8 @@ describe("capture coverage of rendered surfaces", () => {
   })
 
   it("reads the written exemptions on the surface side", () => {
-    const source = 'export const UNPHOTOGRAPHED = [{ glob: "features/audit-log/**", reason: "no seeded org" }]'
+    const source =
+      'export const UNPHOTOGRAPHED = [{ glob: "features/audit-log/**", reason: "no seeded org" }]'
     expect(unphotographedFrom(source)).toEqual(["features/audit-log/**"])
   })
 
@@ -221,7 +255,10 @@ describe("capture coverage of rendered surfaces", () => {
   it("ignores tests and plain modules entirely", () => {
     expect(
       uncoveredSurfaces({
-        added: ["features/pos-sale-module/charge-failure.test.tsx", "features/pos-sale-module/pos-sale-error.ts"],
+        added: [
+          "features/pos-sale-module/charge-failure.test.tsx",
+          "features/pos-sale-module/pos-sale-error.ts",
+        ],
         modified: [],
         covers: ["features/pos-sale-module/**"],
         exempt: [],

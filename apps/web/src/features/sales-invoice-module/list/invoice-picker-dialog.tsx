@@ -30,7 +30,15 @@ type Props = {
  * detail. Fully paid invoices are not offered: neither a payment nor a credit
  * can exceed what is still owed (#1554, ruling (b)).
  */
-export function InvoicePickerDialog({ orgId, title, description, noneLabel, cancelLabel, onPick, onClose }: Props) {
+export function InvoicePickerDialog({
+  orgId,
+  title,
+  description,
+  noneLabel,
+  cancelLabel,
+  onPick,
+  onClose,
+}: Props) {
   const { i18n } = useTranslation()
   const { invoices, isLoading } = useSalesInvoices(orgId)
   const open = eligibleInvoices(invoices)
@@ -49,18 +57,31 @@ export function InvoicePickerDialog({ orgId, title, description, noneLabel, canc
         ) : (
           <div className="flex max-h-80 flex-col gap-1 overflow-y-auto">
             {open.map((b) => (
-              <Button key={b.id} variant="outline" className="min-w-0 justify-between gap-3" onClick={() => onPick(b)}>
+              <Button
+                key={b.id}
+                variant="outline"
+                className="min-w-0 justify-between gap-3"
+                onClick={() => onPick(b)}
+              >
                 <span className="min-w-0 truncate">
                   {b.number}
                   {b.customerName ? ` — ${b.customerName}` : ""}
                 </span>
-                <span className="shrink-0">{formatMinorAmount(b.outstandingAmount, b.currency, i18n.language)}</span>
+                <span className="shrink-0">
+                  {formatMinorAmount(
+                    b.outstandingAmount,
+                    b.currency,
+                    i18n.language
+                  )}
+                </span>
               </Button>
             ))}
           </div>
         )}
         <DialogFooter>
-          <Button variant="outline" onClick={onClose}>{cancelLabel}</Button>
+          <Button variant="outline" onClick={onClose}>
+            {cancelLabel}
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

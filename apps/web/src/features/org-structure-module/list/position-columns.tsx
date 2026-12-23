@@ -61,7 +61,7 @@ export function createPositionColumns({
       header: copy.code,
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-muted-foreground text-sm tabular-nums">
+        <span className="text-sm text-muted-foreground tabular-nums">
           {row.original.code}
         </span>
       ),
@@ -71,7 +71,7 @@ export function createPositionColumns({
       header: copy.department,
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-muted-foreground text-sm">
+        <span className="text-sm text-muted-foreground">
           {row.original.departmentId
             ? (copy.getDepartmentName(row.original.departmentId) ??
               copy.unknownDepartment)
@@ -84,7 +84,7 @@ export function createPositionColumns({
       header: copy.grade,
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-muted-foreground text-sm">
+        <span className="text-sm text-muted-foreground">
           {row.original.gradeId
             ? (copy.getGradeName(row.original.gradeId) ?? copy.unknownGrade)
             : "—"}
@@ -96,7 +96,7 @@ export function createPositionColumns({
       header: copy.headcount,
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-muted-foreground text-sm tabular-nums">
+        <span className="text-sm text-muted-foreground tabular-nums">
           {row.original.headcountPlanned ?? "—"}
         </span>
       ),
@@ -108,7 +108,7 @@ export function createPositionColumns({
       cell: ({ row }) => {
         const { vacancy, exceeded } = computeVacancy(
           row.original.vacancyCount,
-          row.original.headcountExceeded,
+          row.original.headcountExceeded
         )
         if (vacancy == null || row.original.headcountPlanned == null) {
           return (
@@ -149,7 +149,7 @@ export function createPositionColumns({
       header: copy.created,
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-muted-foreground text-xs tabular-nums">
+        <span className="text-xs text-muted-foreground tabular-nums">
           {copy.formatDate(row.original.createdAt)}
         </span>
       ),

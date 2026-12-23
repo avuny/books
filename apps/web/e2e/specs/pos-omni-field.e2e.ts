@@ -9,22 +9,39 @@ const t = copy("pos-sale")
 // The screen scopes stock to its default warehouse (warehouseList[0]), not the seed
 // warehouse the fixtures stock. Since #1577 a stocked item reads as zero-stock there and
 // is refused, so pick the seed warehouse (and its stockable bin) before adding.
-async function pickSeedWarehouse(page: Page, seed: { warehouseId: string; locationId: string }) {
+async function pickSeedWarehouse(
+  page: Page,
+  seed: { warehouseId: string; locationId: string }
+) {
   // Select by option value (the ids), not label: the rendered option text is not the seed
   // name the label lookup assumed, and selectOption({ label }) timed out waiting for it.
   // The selects render only when there is more than one warehouse/location; with one, the
   // screen already scopes stock to it, so a missing option is not a failure.
   const warehouseOption = page.locator(`option[value="${seed.warehouseId}"]`)
-  if (await warehouseOption.waitFor({ state: "attached", timeout: 30_000 }).then(() => true, () => false)) {
-    await page.locator("select").filter({ has: warehouseOption }).first().selectOption(seed.warehouseId)
+  if (
+    await warehouseOption.waitFor({ state: "attached", timeout: 30_000 }).then(
+      () => true,
+      () => false
+    )
+  ) {
+    await page
+      .locator("select")
+      .filter({ has: warehouseOption })
+      .first()
+      .selectOption(seed.warehouseId)
   }
   const binOption = page.locator(`option[value="${seed.locationId}"]`)
-  if (await binOption.waitFor({ state: "attached", timeout: 3_000 }).then(() => true, () => false)) {
+  if (
+    await binOption.waitFor({ state: "attached", timeout: 3_000 }).then(
+      () => true,
+      () => false
+    )
+  ) {
     const bin = page.locator("select").filter({ has: binOption }).first()
-    if ((await bin.inputValue()) !== seed.locationId) await bin.selectOption(seed.locationId)
+    if ((await bin.inputValue()) !== seed.locationId)
+      await bin.selectOption(seed.locationId)
   }
 }
-
 
 test.describe("quick sale omni field (real browser, real API, real database)", () => {
   test("scan adds an item with Enter, a repeat scan adds one more, an unknown code says not found", async ({
@@ -64,19 +81,25 @@ test.describe("quick sale omni field (real browser, real API, real database)", (
     await omni.press("Enter")
     const cart = page.getByTestId("pos-cart")
     await expect(cart).toContainText(`Scanned ${seed.tag}`)
-    await expect(cart.getByRole("textbox", { name: t("ui.qtyColumn") })).toHaveValue("1")
+    await expect(
+      cart.getByRole("textbox", { name: t("ui.qtyColumn") })
+    ).toHaveValue("1")
     await expect(omni).toBeFocused()
     await expect(omni).toHaveValue("")
 
     await omni.fill(barcode)
     await omni.press("Enter")
-    await expect(cart.getByRole("textbox", { name: t("ui.qtyColumn") })).toHaveValue("2")
+    await expect(
+      cart.getByRole("textbox", { name: t("ui.qtyColumn") })
+    ).toHaveValue("2")
 
     await omni.fill("NO-SUCH-CODE-000")
     await omni.press("Enter")
     const notFound = page.getByTestId("pos-omni-notfound")
     await expect(notFound).toContainText(t("ui.itemNotFound"))
-    await expect(notFound.getByRole("link", { name: t("ui.createItem") })).toBeVisible()
+    await expect(
+      notFound.getByRole("link", { name: t("ui.createItem") })
+    ).toBeVisible()
     await testInfo.attach("pos-omni-not-found", {
       body: await page.screenshot({}),
       contentType: "image/png",
@@ -123,14 +146,20 @@ test.describe("quick sale omni field (real browser, real API, real database)", (
     const emptyName = `Empty ${seed.tag}`
     const barcode = `591${seed.tag.replace(/\D/g, "").padEnd(9, "3").slice(0, 9)}`
     // No opening stock: tracked by default, so stock on hand at the sale location is zero.
-    await call<{ id: string }>(request, account, "POST", `/item${seed.org}/items`, {
-      name: emptyName,
-      categoryId: seed.categoryId,
-      baseUnitId: seed.unitId,
-      sellingPrice: "15",
-      costPrice: "5",
-      barcode,
-    })
+    await call<{ id: string }>(
+      request,
+      account,
+      "POST",
+      `/item${seed.org}/items`,
+      {
+        name: emptyName,
+        categoryId: seed.categoryId,
+        baseUnitId: seed.unitId,
+        sellingPrice: "15",
+        costPrice: "5",
+        barcode,
+      }
+    )
 
     await page.goto(`/organization/${org.id}/pos-sales/new`)
     await pickSeedWarehouse(page, seed)
@@ -143,7 +172,9 @@ test.describe("quick sale omni field (real browser, real API, real database)", (
 
     await option.click({ force: true }) // aria-disabled: Playwright would never click it, the handler must still refuse
     const refused = page.getByTestId("pos-omni-refused")
-    await expect(refused).toContainText(t("ui.outOfStockRefused").replace("{name}", emptyName))
+    await expect(refused).toContainText(
+      t("ui.outOfStockRefused").replace("{name}", emptyName)
+    )
     await expect(page.getByTestId("pos-cart")).not.toContainText(emptyName)
     await expect(page.getByRole("button", { name: /Charge/ })).toBeDisabled()
     await testInfo.attach("pos-omni-refused", {
@@ -154,7 +185,9 @@ test.describe("quick sale omni field (real browser, real API, real database)", (
     // The barcode path goes through the same refusal: Enter on the exact code adds nothing.
     await omni.fill(barcode)
     await omni.press("Enter")
-    await expect(refused).toContainText(t("ui.outOfStockRefused").replace("{name}", emptyName))
+    await expect(refused).toContainText(
+      t("ui.outOfStockRefused").replace("{name}", emptyName)
+    )
     await expect(page.getByTestId("pos-cart")).not.toContainText(emptyName)
     await expect(page.getByRole("button", { name: /Charge/ })).toBeDisabled()
   })

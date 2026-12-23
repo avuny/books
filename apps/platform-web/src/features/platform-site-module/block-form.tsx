@@ -107,7 +107,11 @@ const FIELDS: Record<string, Field[]> = {
   pricing: [
     { kind: "localized", key: "heading", label: "Heading" },
     { kind: "localized", key: "notes", label: "Notes" },
-    { kind: "bool", key: "showIntervalToggle", label: "Show the interval toggle" },
+    {
+      kind: "bool",
+      key: "showIntervalToggle",
+      label: "Show the interval toggle",
+    },
     {
       kind: "enum",
       key: "defaultInterval",
@@ -160,7 +164,8 @@ const localized = (value: unknown): { en: string; ar: string } => {
   }
 }
 
-const text = (value: unknown): string => (typeof value === "string" ? value : "")
+const text = (value: unknown): string =>
+  typeof value === "string" ? value : ""
 
 /** A block whose type has no form here (rich_text) says so instead of showing an empty panel. */
 export function hasBlockForm(type: string): boolean {
@@ -199,7 +204,12 @@ export function BlockForm({
         />
       ))}
       <div className="flex gap-2">
-        <Button type="button" size="sm" disabled={disabled} onClick={() => onSave(draft)}>
+        <Button
+          type="button"
+          size="sm"
+          disabled={disabled}
+          onClick={() => onSave(draft)}
+        >
           {t("site.editor.saveBlock")}
         </Button>
         <Button
@@ -241,14 +251,18 @@ function FieldInput({
               placeholder="en"
               value={current.en}
               disabled={disabled}
-              onChange={(event) => onChange({ ...current, en: event.target.value })}
+              onChange={(event) =>
+                onChange({ ...current, en: event.target.value })
+              }
             />
             <Input
               placeholder="ar"
               dir="rtl"
               value={current.ar}
               disabled={disabled}
-              onChange={(event) => onChange({ ...current, ar: event.target.value })}
+              onChange={(event) =>
+                onChange({ ...current, ar: event.target.value })
+              }
             />
           </div>
           <MissingLocaleHint value={current} />
@@ -357,7 +371,11 @@ function FieldInput({
             <div key={index} className="flex items-end gap-2">
               <div className="flex-1">
                 <FieldInput
-                  field={{ kind: "localized", key: String(index), label: field.label }}
+                  field={{
+                    kind: "localized",
+                    key: String(index),
+                    label: field.label,
+                  }}
                   value={item}
                   disabled={disabled}
                   onChange={(next) =>
@@ -409,7 +427,10 @@ function FieldInput({
         <div className="space-y-2">
           {label}
           {rows.map((row, index) => (
-            <div key={index} className="space-y-2 rounded-md border border-border p-2">
+            <div
+              key={index}
+              className="space-y-2 rounded-md border border-border p-2"
+            >
               {field.fields.map((sub) => (
                 <FieldInput
                   key={sub.key}

@@ -13,7 +13,10 @@ function OrgDetailsPage() {
     <OrganizationDetails
       orgId={orgId}
       onSelectOrganization={(newOrgId) => {
-        void navigate({ to: "/organization/$orgId", params: { orgId: newOrgId } })
+        void navigate({
+          to: "/organization/$orgId",
+          params: { orgId: newOrgId },
+        })
       }}
       onNavigateToAll={() => {
         void navigate({ to: "/organization", search: { all: true } })

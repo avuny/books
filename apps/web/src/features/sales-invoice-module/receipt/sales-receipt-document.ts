@@ -36,8 +36,15 @@ export type SalesReceiptDocumentInput = {
  * rather than a zero, because a zero reads as "nothing was paid" while the truth is "this payment has
  * nothing to do with this invoice".
  */
-export function receiptAllocationAmount({ invoice, payment }: SalesReceiptDocumentInput): string | null {
-  return payment.allocations.find((allocation) => allocation.salesInvoiceId === invoice.id)?.amount ?? null
+export function receiptAllocationAmount({
+  invoice,
+  payment,
+}: SalesReceiptDocumentInput): string | null {
+  return (
+    payment.allocations.find(
+      (allocation) => allocation.salesInvoiceId === invoice.id
+    )?.amount ?? null
+  )
 }
 
 /**
@@ -46,12 +53,16 @@ export function receiptAllocationAmount({ invoice, payment }: SalesReceiptDocume
  * passed through and never recomputed here, because a second arithmetic path is how paper and screen
  * start to disagree.
  */
-export function receiptOutstandingAfter({ invoice }: SalesReceiptDocumentInput): string {
+export function receiptOutstandingAfter({
+  invoice,
+}: SalesReceiptDocumentInput): string {
   return invoice.outstandingAmount
 }
 
 /** Whether the receipt leaves the invoice settled. Reads the server's outstanding amount only. */
-export function receiptSettlesInvoice(input: SalesReceiptDocumentInput): boolean {
+export function receiptSettlesInvoice(
+  input: SalesReceiptDocumentInput
+): boolean {
   return BigInt(receiptOutstandingAfter(input) || "0") === 0n
 }
 

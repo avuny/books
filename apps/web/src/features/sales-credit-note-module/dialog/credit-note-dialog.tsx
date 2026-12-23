@@ -3,15 +3,33 @@ import { useTranslation } from "react-i18next"
 import { parseApiError } from "@workspace/ui/lib/api-error"
 import { Button } from "@workspace/ui/components/button"
 import { Input } from "@workspace/ui/components/input"
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@workspace/ui/components/dialog"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@workspace/ui/components/dialog"
 
-import { currencyDigits, toMinorUnits } from "../../purchase-order-module/lib/money-input"
+import {
+  currencyDigits,
+  toMinorUnits,
+} from "../../purchase-order-module/lib/money-input"
 import { formatMinorAmount } from "../../purchase-order-module/lib/format-money"
-import { useCreateNoteMutation, usePostNoteMutation } from "../sales-credit-note-api"
+import {
+  useCreateNoteMutation,
+  usePostNoteMutation,
+} from "../sales-credit-note-api"
 
 type Props = {
   orgId: string
-  invoice: { id: string; number: string; currency: string; outstandingAmount: string }
+  invoice: {
+    id: string
+    number: string
+    currency: string
+    outstandingAmount: string
+  }
   onClose: () => void
 }
 
@@ -32,11 +50,24 @@ export function InvoiceCreditNoteDialog({ orgId, invoice, onClose }: Props) {
   const submit = async () => {
     setError(null)
     const minor = toMinorUnits(amount, digits)
-    if (minor === null || BigInt(minor) <= 0n || BigInt(minor) > BigInt(invoice.outstandingAmount)) return setError(t("ui.dialog.amountInvalid"))
+    if (
+      minor === null ||
+      BigInt(minor) <= 0n ||
+      BigInt(minor) > BigInt(invoice.outstandingAmount)
+    )
+      return setError(t("ui.dialog.amountInvalid"))
     if (!reason.trim()) return setError(t("ui.dialog.reasonRequired"))
     setBusy(true)
     try {
-      const created = await create.mutateAsync({ orgId, data: { salesInvoiceId: invoice.id, creditDate: date, amountMinor: minor, reason: reason.trim() } })
+      const created = await create.mutateAsync({
+        orgId,
+        data: {
+          salesInvoiceId: invoice.id,
+          creditDate: date,
+          amountMinor: minor,
+          reason: reason.trim(),
+        },
+      })
       const id = (created as { data?: { id?: string } }).data?.id
       if (id) await post.mutateAsync({ orgId, id })
       onClose()
@@ -51,19 +82,48 @@ export function InvoiceCreditNoteDialog({ orgId, invoice, onClose }: Props) {
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{t("ui.dialog.title", { number: invoice.number })}</DialogTitle>
+          <DialogTitle>
+            {t("ui.dialog.title", { number: invoice.number })}
+          </DialogTitle>
           <DialogDescription>
-            {error ?? t("ui.dialog.description", { amount: formatMinorAmount(invoice.outstandingAmount, invoice.currency, i18n.language) })}
+            {error ??
+              t("ui.dialog.description", {
+                amount: formatMinorAmount(
+                  invoice.outstandingAmount,
+                  invoice.currency,
+                  i18n.language
+                ),
+              })}
           </DialogDescription>
         </DialogHeader>
         <div className="flex flex-col gap-3">
-          <Input value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" placeholder={t("ui.dialog.amount")} aria-label={t("ui.dialog.amount")} />
-          <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} aria-label={t("ui.dialog.date")} />
-          <Input value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t("ui.dialog.reason")} aria-label={t("ui.dialog.reason")} />
+          <Input
+            value={amount}
+            onChange={(e) => setAmount(e.target.value)}
+            inputMode="decimal"
+            placeholder={t("ui.dialog.amount")}
+            aria-label={t("ui.dialog.amount")}
+          />
+          <Input
+            type="date"
+            value={date}
+            onChange={(e) => setDate(e.target.value)}
+            aria-label={t("ui.dialog.date")}
+          />
+          <Input
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            placeholder={t("ui.dialog.reason")}
+            aria-label={t("ui.dialog.reason")}
+          />
         </div>
         <DialogFooter>
-          <Button variant="outline" onClick={onClose}>{t("ui.cancel")}</Button>
-          <Button loading={busy} onClick={submit} disabled={busy}>{busy ? t("ui.saving") : t("ui.dialog.confirm")}</Button>
+          <Button variant="outline" onClick={onClose}>
+            {t("ui.cancel")}
+          </Button>
+          <Button loading={busy} onClick={submit} disabled={busy}>
+            {busy ? t("ui.saving") : t("ui.dialog.confirm")}
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

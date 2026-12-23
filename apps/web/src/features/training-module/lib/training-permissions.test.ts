@@ -1,4 +1,3 @@
-
 import { describe, expect, it } from "vitest"
 import {
   parsePermissionKey,
@@ -33,7 +32,7 @@ describe("deriveTrainingAbilities", () => {
         "update:hr-enrollment",
         "list:hr-certification",
         "update:hr-certification",
-      ]),
+      ])
     )
     expect(abilities.canListCourses).toBe(true)
     expect(abilities.canCreateCourse).toBe(false)
@@ -53,12 +52,11 @@ describe("deriveTrainingAbilities", () => {
 
   it("mandatory gaps stay hidden with only one of the two list keys", () => {
     expect(
-      deriveTrainingAbilities(snapshot(["list:hr-course"]))
-        .canListMandatoryGaps,
+      deriveTrainingAbilities(snapshot(["list:hr-course"])).canListMandatoryGaps
     ).toBe(false)
     expect(
       deriveTrainingAbilities(snapshot(["list:hr-certification"]))
-        .canListMandatoryGaps,
+        .canListMandatoryGaps
     ).toBe(false)
   })
 

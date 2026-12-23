@@ -1,4 +1,3 @@
-
 import { useCallback, useEffect, useMemo, useState } from "react"
 import type { PaginationState } from "@tanstack/react-table"
 import { Eye, Pencil, Trash2 } from "lucide-react"
@@ -70,7 +69,7 @@ export function CourseList({
 
   const resetPage = useCallback(
     () => setPagination((c) => ({ ...c, pageIndex: 0 })),
-    [],
+    []
   )
 
   /* data */
@@ -87,8 +86,9 @@ export function CourseList({
   const deleteMutation = useDeleteCourseMutation(orgId)
 
   const getCourseName = useCallback(
-    (course: CourseDto) => pickName(course.nameEn, course.nameAr) ?? course.code,
-    [pickName],
+    (course: CourseDto) =>
+      pickName(course.nameEn, course.nameAr) ?? course.code,
+    [pickName]
   )
 
   // Deleting the last row of the last page leaves an empty page: step back.
@@ -128,7 +128,7 @@ export function CourseList({
       }
       return actions
     },
-    [t, onViewCourse, abilities.canUpdateCourse, abilities.canDeleteCourse],
+    [t, onViewCourse, abilities.canUpdateCourse, abilities.canDeleteCourse]
   )
 
   /* columns + table */
@@ -148,12 +148,12 @@ export function CourseList({
       getCourseName,
       formatDate,
     }),
-    [t, getCourseStatusLabel, getMandatoryLabel, getCourseName, formatDate],
+    [t, getCourseStatusLabel, getMandatoryLabel, getCourseName, formatDate]
   )
 
   const columns = useMemo(
     () => createCourseColumns({ copy: columnsCopy, getActions }),
-    [columnsCopy, getActions],
+    [columnsCopy, getActions]
   )
 
   const table = useDataTable<CourseDto>({
@@ -226,7 +226,9 @@ export function CourseList({
             clearLabel={t("list.courses.search.clear")}
           />
         }
-        actions={abilities.canCreateCourse ? <CourseButton orgId={orgId} /> : null}
+        actions={
+          abilities.canCreateCourse ? <CourseButton orgId={orgId} /> : null
+        }
       />
 
       <DataTable
@@ -266,7 +268,6 @@ export function CourseList({
             </p>
           </div>
         }
-
       />
 
       <DataTablePagination
@@ -309,7 +310,7 @@ export function CourseList({
           courseToDelete
             ? t("course.delete.description").replace(
                 "{name}",
-                getCourseName(courseToDelete),
+                getCourseName(courseToDelete)
               )
             : ""
         }

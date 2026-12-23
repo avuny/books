@@ -2,7 +2,9 @@ import { useTranslation } from "react-i18next"
 
 import type { InterviewFormCopy } from "./interview-form-types.js"
 
-export function useInterviewFormCopy(mode: "create" | "update"): InterviewFormCopy {
+export function useInterviewFormCopy(
+  mode: "create" | "update"
+): InterviewFormCopy {
   const { t } = useTranslation("recruitment")
   return {
     title: t(`interview.${mode}.title`),

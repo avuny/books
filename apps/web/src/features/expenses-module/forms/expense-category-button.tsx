@@ -23,11 +23,7 @@ export function ExpenseCategoryButton({
         <Plus className="size-4" />
         {t("category.create.button")}
       </Button>
-      <ExpenseCategoryDialog
-        orgId={orgId}
-        open={open}
-        onOpenChange={setOpen}
-      />
+      <ExpenseCategoryDialog orgId={orgId} open={open} onOpenChange={setOpen} />
     </>
   )
 }

@@ -1,4 +1,3 @@
-
 import { useTranslation } from "react-i18next"
 
 import {
@@ -49,7 +48,12 @@ export function CertificationDialog({
         </DialogHeader>
 
         {certificationId ? (
-          <UpdateCertification key={certificationId} orgId={orgId} certificationId={certificationId} onSuccess={handleSuccess} />
+          <UpdateCertification
+            key={certificationId}
+            orgId={orgId}
+            certificationId={certificationId}
+            onSuccess={handleSuccess}
+          />
         ) : (
           <CreateCertification orgId={orgId} onSuccess={handleSuccess} />
         )}

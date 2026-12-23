@@ -8,20 +8,43 @@ import { ArrowLeftIcon, DownloadIcon, PlusIcon } from "lucide-react"
 import { Button, buttonVariants } from "@workspace/ui/components/button"
 import { Input } from "@workspace/ui/components/input"
 import { Label } from "@workspace/ui/components/label"
-import { NativeSelect, NativeSelectOption } from "@workspace/ui/components/native-select"
+import {
+  NativeSelect,
+  NativeSelectOption,
+} from "@workspace/ui/components/native-select"
 import { apiErrorMessage, fill } from "@workspace/ui/lib/api-error"
 import { IMPORT_JOB_STATUSES, type ImportJobDto } from "@avuny/contracts"
 
 import { PageHeader } from "../page-header"
 import { ReconciliationPanel } from "./reconciliation-panel"
 import { reconciliationAvailability } from "./reconciliation-model"
-import { fetchImportJob, fetchImportJobList, fetchRejectedReport, useImportEntities } from "./import-api"
+import {
+  fetchImportJob,
+  fetchImportJobList,
+  fetchRejectedReport,
+  useImportEntities,
+} from "./import-api"
 import { localizedLabel } from "../entity-label"
-import { clearFilters, hasFilters, withFilter, withPage, type HistorySearch } from "./history-filters-model"
+import {
+  clearFilters,
+  hasFilters,
+  withFilter,
+  withPage,
+  type HistorySearch,
+} from "./history-filters-model"
 
 const PAGE_SIZE = 20
 
-type CountKey = "total" | "valid" | "invalid" | "created" | "updated" | "unchanged" | "skipped" | "failed" | "warnings"
+type CountKey =
+  | "total"
+  | "valid"
+  | "invalid"
+  | "created"
+  | "updated"
+  | "unchanged"
+  | "skipped"
+  | "failed"
+  | "warnings"
 
 const when = (iso: string | null, language: string) =>
   iso ? new Date(iso).toLocaleString(language) : "-"
@@ -42,14 +65,21 @@ export function ImportHistory({
   const current = search ?? local
   const update = onSearchChange ?? setLocal
   const page = current.page ?? 1
-  const [data, setData] = useState<{ items: ImportJobDto[]; total: number } | null>(null)
+  const [data, setData] = useState<{
+    items: ImportJobDto[]
+    total: number
+  } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const entity = current.entity ?? ""
   const status = current.status ?? ""
   const from = current.from ?? ""
   const to = current.to ?? ""
   const { entities } = useImportEntities(orgId)
-  const entityLabel = (key: string) => localizedLabel(entities.find((e) => e.key === key)?.label ?? { en: key }, lang)
+  const entityLabel = (key: string) =>
+    localizedLabel(
+      entities.find((e) => e.key === key)?.label ?? { en: key },
+      lang
+    )
   const filtered = hasFilters(current)
 
   useEffect(() => {
@@ -61,17 +91,26 @@ export function ImportHistory({
       ...(entity ? { entity } : {}),
       ...(status ? { status } : {}),
       // Local calendar days: from the start of the first day to the end of the last.
-      ...(from ? { createdFrom: new Date(`${from}T00:00:00`).toISOString() } : {}),
-      ...(to ? { createdTo: new Date(`${to}T23:59:59.999`).toISOString() } : {}),
+      ...(from
+        ? { createdFrom: new Date(`${from}T00:00:00`).toISOString() }
+        : {}),
+      ...(to
+        ? { createdTo: new Date(`${to}T23:59:59.999`).toISOString() }
+        : {}),
     })
       .then((r) => alive && setData(r))
-      .catch((e) => alive && setError(apiErrorMessage(e, { fallback: t("import.genericError") })))
+      .catch(
+        (e) =>
+          alive &&
+          setError(apiErrorMessage(e, { fallback: t("import.genericError") }))
+      )
     return () => {
       alive = false
     }
   }, [orgId, page, entity, status, from, to, t])
 
-  const change = (key: "entity" | "status" | "from" | "to") => (v: string) => update(withFilter(current, key, v))
+  const change = (key: "entity" | "status" | "from" | "to") => (v: string) =>
+    update(withFilter(current, key, v))
 
   const pages = Math.max(1, Math.ceil((data?.total ?? 0) / PAGE_SIZE))
   return (
@@ -79,7 +118,11 @@ export function ImportHistory({
       <PageHeader
         title={t("import.history.title")}
         actions={
-          <Link to="/organization/$orgId/data/import" params={{ orgId }} className={buttonVariants({ variant: "outline" })}>
+          <Link
+            to="/organization/$orgId/data/import"
+            params={{ orgId }}
+            className={buttonVariants({ variant: "outline" })}
+          >
             <PlusIcon aria-hidden="true" />
             {t("import.history.newImport")}
           </Link>
@@ -92,9 +135,17 @@ export function ImportHistory({
       ) : null}
       <div className="flex flex-wrap items-end gap-3">
         <div className="space-y-1">
-          <Label htmlFor="hist-entity">{t("import.history.filterEntity")}</Label>
-          <NativeSelect id="hist-entity" value={entity} onChange={(e) => change("entity")(e.target.value)}>
-            <NativeSelectOption value="">{t("import.history.filterAll")}</NativeSelectOption>
+          <Label htmlFor="hist-entity">
+            {t("import.history.filterEntity")}
+          </Label>
+          <NativeSelect
+            id="hist-entity"
+            value={entity}
+            onChange={(e) => change("entity")(e.target.value)}
+          >
+            <NativeSelectOption value="">
+              {t("import.history.filterAll")}
+            </NativeSelectOption>
             {entities.map((e) => (
               <NativeSelectOption key={e.key} value={e.key}>
                 {localizedLabel(e.label, lang)}
@@ -103,9 +154,17 @@ export function ImportHistory({
           </NativeSelect>
         </div>
         <div className="space-y-1">
-          <Label htmlFor="hist-status">{t("import.history.filterStatus")}</Label>
-          <NativeSelect id="hist-status" value={status} onChange={(e) => change("status")(e.target.value)}>
-            <NativeSelectOption value="">{t("import.history.filterAll")}</NativeSelectOption>
+          <Label htmlFor="hist-status">
+            {t("import.history.filterStatus")}
+          </Label>
+          <NativeSelect
+            id="hist-status"
+            value={status}
+            onChange={(e) => change("status")(e.target.value)}
+          >
+            <NativeSelectOption value="">
+              {t("import.history.filterAll")}
+            </NativeSelectOption>
             {IMPORT_JOB_STATUSES.map((s) => (
               <NativeSelectOption key={s} value={s}>
                 {t(`import.history.statuses.${s}`)}
@@ -115,22 +174,37 @@ export function ImportHistory({
         </div>
         <div className="space-y-1">
           <Label htmlFor="hist-from">{t("import.history.filterFrom")}</Label>
-          <Input id="hist-from" type="date" value={from} max={to || undefined} onChange={(e) => change("from")(e.target.value)} />
+          <Input
+            id="hist-from"
+            type="date"
+            value={from}
+            max={to || undefined}
+            onChange={(e) => change("from")(e.target.value)}
+          />
         </div>
         <div className="space-y-1">
           <Label htmlFor="hist-to">{t("import.history.filterTo")}</Label>
-          <Input id="hist-to" type="date" value={to} min={from || undefined} onChange={(e) => change("to")(e.target.value)} />
+          <Input
+            id="hist-to"
+            type="date"
+            value={to}
+            min={from || undefined}
+            onChange={(e) => change("to")(e.target.value)}
+          />
         </div>
         {filtered ? (
-          <Button
-            variant="outline"
-            onClick={() => update(clearFilters())}
-          >
+          <Button variant="outline" onClick={() => update(clearFilters())}>
             {t("import.history.filterClear")}
           </Button>
         ) : null}
       </div>
-      {data && data.items.length === 0 ? <p>{t(filtered ? "import.history.emptyFiltered" : "import.history.empty")}</p> : null}
+      {data && data.items.length === 0 ? (
+        <p>
+          {t(
+            filtered ? "import.history.emptyFiltered" : "import.history.empty"
+          )}
+        </p>
+      ) : null}
       {data && data.items.length > 0 ? (
         <table className="w-full text-sm">
           <thead>
@@ -155,7 +229,11 @@ export function ImportHistory({
                 <td className="p-2">{j.totalRows}</td>
                 <td className="p-2">{when(j.createdAt, lang)}</td>
                 <td className="p-2 text-end">
-                  <Link to="/organization/$orgId/data/import/history/$jobId" params={{ orgId, jobId: j.id }} className="underline">
+                  <Link
+                    to="/organization/$orgId/data/import/history/$jobId"
+                    params={{ orgId, jobId: j.id }}
+                    className="underline"
+                  >
                     {t("import.history.view")}
                   </Link>
                 </td>
@@ -165,11 +243,19 @@ export function ImportHistory({
         </table>
       ) : null}
       <div className="flex items-center gap-3">
-        <Button variant="outline" disabled={page <= 1} onClick={() => update(withPage(current, page - 1))}>
+        <Button
+          variant="outline"
+          disabled={page <= 1}
+          onClick={() => update(withPage(current, page - 1))}
+        >
           {t("import.history.prev")}
         </Button>
         <span>{fill(t("import.history.page"), { page, pages })}</span>
-        <Button variant="outline" disabled={page >= pages} onClick={() => update(withPage(current, page + 1))}>
+        <Button
+          variant="outline"
+          disabled={page >= pages}
+          onClick={() => update(withPage(current, page + 1))}
+        >
           {t("import.history.next")}
         </Button>
       </div>
@@ -177,7 +263,13 @@ export function ImportHistory({
   )
 }
 
-export function ImportJobDetail({ orgId, jobId }: { orgId: string; jobId: string }) {
+export function ImportJobDetail({
+  orgId,
+  jobId,
+}: {
+  orgId: string
+  jobId: string
+}) {
   const { t, i18n } = useTranslation("data-exchange")
   const lang = i18n.resolvedLanguage ?? i18n.language
   const [job, setJob] = useState<ImportJobDto | null>(null)
@@ -187,7 +279,13 @@ export function ImportJobDetail({ orgId, jobId }: { orgId: string; jobId: string
     let alive = true
     fetchImportJob(orgId, jobId)
       .then((j) => alive && setJob(j))
-      .catch((e) => alive && setError(apiErrorMessage(e, { fallback: t("import.history.notFound") })))
+      .catch(
+        (e) =>
+          alive &&
+          setError(
+            apiErrorMessage(e, { fallback: t("import.history.notFound") })
+          )
+      )
     return () => {
       alive = false
     }
@@ -196,7 +294,9 @@ export function ImportJobDetail({ orgId, jobId }: { orgId: string; jobId: string
   const downloadRejected = useCallback(async () => {
     try {
       const r = await fetchRejectedReport(orgId, jobId)
-      const url = URL.createObjectURL(new Blob(["\uFEFF", r.csv], { type: "text/csv;charset=utf-8" }))
+      const url = URL.createObjectURL(
+        new Blob(["\uFEFF", r.csv], { type: "text/csv;charset=utf-8" })
+      )
       const a = document.createElement("a")
       a.href = url
       a.download = r.fileName
@@ -223,7 +323,11 @@ export function ImportJobDetail({ orgId, jobId }: { orgId: string; jobId: string
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <Link to="/organization/$orgId/data/import/history" params={{ orgId }} className={buttonVariants({ variant: "ghost", size: "sm" })}>
+        <Link
+          to="/organization/$orgId/data/import/history"
+          params={{ orgId }}
+          className={buttonVariants({ variant: "ghost", size: "sm" })}
+        >
           <ArrowLeftIcon className="rtl:rotate-180" aria-hidden="true" />
           {t("import.history.back")}
         </Link>
@@ -243,14 +347,22 @@ export function ImportJobDetail({ orgId, jobId }: { orgId: string; jobId: string
           <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3">
             {counts.map(([k, n]) => (
               <div key={k} className="rounded border p-2">
-                <dt className="text-muted-foreground text-xs">{t(`import.history.counts.${k}`)}</dt>
+                <dt className="text-xs text-muted-foreground">
+                  {t(`import.history.counts.${k}`)}
+                </dt>
                 <dd className="text-lg font-medium">{n}</dd>
               </div>
             ))}
           </dl>
-          <p>{t("import.history.startedAt")}: {when(job.startedAt, lang)}</p>
-          <p>{t("import.history.finishedAt")}: {when(job.finishedAt, lang)}</p>
-          <p>{t("import.history.expiresAt")}: {when(job.expiresAt, lang)}</p>
+          <p>
+            {t("import.history.startedAt")}: {when(job.startedAt, lang)}
+          </p>
+          <p>
+            {t("import.history.finishedAt")}: {when(job.finishedAt, lang)}
+          </p>
+          <p>
+            {t("import.history.expiresAt")}: {when(job.expiresAt, lang)}
+          </p>
           {job.invalidRows + job.failedCount > 0 ? (
             <Button variant="outline" onClick={() => void downloadRejected()}>
               <DownloadIcon aria-hidden="true" />
@@ -258,7 +370,11 @@ export function ImportJobDetail({ orgId, jobId }: { orgId: string; jobId: string
             </Button>
           ) : null}
           {reconciliationAvailability(job).show ? (
-            <ReconciliationPanel orgId={orgId} jobId={jobId} canVerify={reconciliationAvailability(job).canVerify} />
+            <ReconciliationPanel
+              orgId={orgId}
+              jobId={jobId}
+              canVerify={reconciliationAvailability(job).canVerify}
+            />
           ) : null}
         </>
       ) : null}

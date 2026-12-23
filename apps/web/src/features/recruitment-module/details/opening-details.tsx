@@ -41,9 +41,15 @@ export function OpeningDetails({
   onViewApplicant,
 }: OpeningDetailsProps) {
   const { t } = useTranslation("recruitment")
-  const [stageFilter, setStageFilter] = useState<ApplicationStage | "all">("all")
-  const [applicationToMove, setApplicationToMove] = useState<string | null>(null)
-  const [applicationToHire, setApplicationToHire] = useState<string | null>(null)
+  const [stageFilter, setStageFilter] = useState<ApplicationStage | "all">(
+    "all"
+  )
+  const [applicationToMove, setApplicationToMove] = useState<string | null>(
+    null
+  )
+  const [applicationToHire, setApplicationToHire] = useState<string | null>(
+    null
+  )
   const [addingApplication, setAddingApplication] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
 
@@ -102,7 +108,11 @@ export function OpeningDetails({
         ) : null}
       </div>
 
-      <div role="tablist" aria-label={t("jobOpening.details.board.aria")} className="flex flex-wrap gap-1">
+      <div
+        role="tablist"
+        aria-label={t("jobOpening.details.board.aria")}
+        className="flex flex-wrap gap-1"
+      >
         {(["all", ...APPLICATION_STAGES] as const).map((stage) => (
           <Button
             key={stage}
@@ -136,7 +146,10 @@ export function OpeningDetails({
             key={application.id}
             className="flex flex-wrap items-center gap-3 rounded-md border p-3"
           >
-            <ApplicantName orgId={orgId} applicantId={application.applicantId} />
+            <ApplicantName
+              orgId={orgId}
+              applicantId={application.applicantId}
+            />
             <ApplicationStageBadge
               stage={application.stage}
               label={getApplicationStageLabel(application.stage)}
@@ -174,7 +187,8 @@ export function OpeningDetails({
                   {t("actions.hire")}
                 </Button>
               ) : null}
-              {abilities.canDeleteApplication && application.stage !== "HIRED" ? (
+              {abilities.canDeleteApplication &&
+              application.stage !== "HIRED" ? (
                 <Button
                   type="button"
                   variant="ghost"

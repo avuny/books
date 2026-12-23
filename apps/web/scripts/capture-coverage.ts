@@ -63,7 +63,14 @@ const changedSurfaces = (ref: string, filter: "A" | "M"): string[] =>
     "git",
     // `:(top)` because this runs from apps/web: a bare pathspec resolves against the cwd and matches
     // nothing, which reads as "no files changed" instead of as a mistake.
-    ["diff", "--name-only", `--diff-filter=${filter}`, `${ref}...HEAD`, "--", ":(top)apps/web/src"],
+    [
+      "diff",
+      "--name-only",
+      `--diff-filter=${filter}`,
+      `${ref}...HEAD`,
+      "--",
+      ":(top)apps/web/src",
+    ],
     { encoding: "utf8" }
   )
     .split("\n")

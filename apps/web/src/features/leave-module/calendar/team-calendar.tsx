@@ -31,13 +31,13 @@ function buildWeeks(
   year: number,
   month: number,
   entriesByDate: Map<string, TeamCalendarEntryDto[]>,
-  todayIso: string,
+  todayIso: string
 ): (CalendarDayCell | null)[][] {
   const total = daysInMonth(year, month)
   const firstWeekday = new Date(Date.UTC(year, month, 1)).getUTCDay()
   const cells: (CalendarDayCell | null)[] = Array.from(
     { length: firstWeekday },
-    () => null,
+    () => null
   )
   for (let day = 1; day <= total; day += 1) {
     const date = toIsoDate(year, month, day)
@@ -83,12 +83,12 @@ export function TeamCalendar({ orgId, onViewRequest }: TeamCalendarProps) {
   const todayIso = toIsoDate(
     now.getUTCFullYear(),
     now.getUTCMonth(),
-    now.getUTCDate(),
+    now.getUTCDate()
   )
 
   const weeks = useMemo(
     () => buildWeeks(year, month, entriesByDate, todayIso),
-    [year, month, entriesByDate, todayIso],
+    [year, month, entriesByDate, todayIso]
   )
 
   const copy: TeamCalendarViewCopy = useMemo(() => {
@@ -97,8 +97,8 @@ export function TeamCalendar({ orgId, onViewRequest }: TeamCalendarProps) {
     for (let i = 0; i < 7; i += 1) {
       weekdayNames.push(
         new Intl.DateTimeFormat(i18n.language, { weekday: "short" }).format(
-          new Date(Date.UTC(2026, 11, 6 + i)),
-        ),
+          new Date(Date.UTC(2026, 11, 6 + i))
+        )
       )
     }
     return {
@@ -120,7 +120,7 @@ export function TeamCalendar({ orgId, onViewRequest }: TeamCalendarProps) {
         month: "long",
         year: "numeric",
       }).format(new Date(Date.UTC(year, month, 1))),
-    [i18n.language, year, month],
+    [i18n.language, year, month]
   )
 
   const shiftMonth = (delta: number) => {
@@ -136,9 +136,7 @@ export function TeamCalendar({ orgId, onViewRequest }: TeamCalendarProps) {
       weeks={weeks}
       isLoading={isLoading}
       isEmpty={!isLoading && !isError && entries.length === 0}
-      errorMessage={
-        isError ? (parseApiError(error).message ?? null) : null
-      }
+      errorMessage={isError ? (parseApiError(error).message ?? null) : null}
       onPreviousMonth={() => shiftMonth(-1)}
       onNextMonth={() => shiftMonth(1)}
       onViewRequest={onViewRequest}

@@ -77,23 +77,21 @@ export function MyTasksList({
     useState<MyChecklistTaskDto | null>(null)
   const [taskToSkip, setTaskToSkip] = useState<MyChecklistTaskDto | null>(null)
   const [taskToReopen, setTaskToReopen] = useState<MyChecklistTaskDto | null>(
-    null,
+    null
   )
 
   const resetPage = useCallback(
     () => setPagination((c) => ({ ...c, pageIndex: 0 })),
-    [],
+    []
   )
 
   /* data */
-  const { tasks, total, isLoading, isError, error, refetch } = useMyChecklistTasksQuery(
-    orgId,
-    {
+  const { tasks, total, isLoading, isError, error, refetch } =
+    useMyChecklistTasksQuery(orgId, {
       page: pagination.pageIndex + 1,
       pageSize: pagination.pageSize,
       scope,
-    },
-  )
+    })
   const abilities = useOnboardingAbilities(orgId)
   const {
     getChecklistInstanceItemStatusLabel,
@@ -129,10 +127,7 @@ export function MyTasksList({
           onSelect: () => setTaskToComplete(task),
         })
       }
-      if (
-        abilities.canSkipItem &&
-        canSkipChecklistInstanceItem(task.status)
-      ) {
+      if (abilities.canSkipItem && canSkipChecklistInstanceItem(task.status)) {
         actions.push({
           id: "skip",
           label: t("actions.skip"),
@@ -157,7 +152,7 @@ export function MyTasksList({
       abilities.canCompleteItem,
       abilities.canSkipItem,
       abilities.canReopenItem,
-    ],
+    ]
   )
 
   /* columns + table */
@@ -173,12 +168,17 @@ export function MyTasksList({
       getOwnerRoleLabel: getChecklistItemOwnerRoleLabel,
       formatDate,
     }),
-    [t, getChecklistInstanceItemStatusLabel, getChecklistItemOwnerRoleLabel, formatDate],
+    [
+      t,
+      getChecklistInstanceItemStatusLabel,
+      getChecklistItemOwnerRoleLabel,
+      formatDate,
+    ]
   )
 
   const columns = useMemo(
     () => createMyChecklistTaskColumns({ copy: columnsCopy, getActions }),
-    [columnsCopy, getActions],
+    [columnsCopy, getActions]
   )
 
   const table = useDataTable<MyChecklistTaskDto>({
@@ -218,7 +218,7 @@ export function MyTasksList({
             item === "all"
               ? t("list.checklistInstances.tabs.all")
               : getChecklistInstanceItemStatusLabel(
-                  item as ChecklistInstanceItemStatus,
+                  item as ChecklistInstanceItemStatus
                 ),
         }))}
       />

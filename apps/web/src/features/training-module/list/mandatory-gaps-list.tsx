@@ -1,4 +1,3 @@
-
 import { useCallback, useEffect, useMemo, useState } from "react"
 import type { PaginationState } from "@tanstack/react-table"
 import { Eye } from "lucide-react"
@@ -54,7 +53,7 @@ export function MandatoryGapsList({
 
   const resetPage = useCallback(
     () => setPagination((c) => ({ ...c, pageIndex: 0 })),
-    [],
+    []
   )
 
   const { gaps, total, isLoading, isError, error, refetch } =
@@ -81,7 +80,7 @@ export function MandatoryGapsList({
         onSelect: () => onViewCourse(gap.courseId),
       },
     ],
-    [t, onViewCourse],
+    [t, onViewCourse]
   )
 
   const columnsCopy: MandatoryGapColumnsCopy = useMemo(
@@ -95,12 +94,12 @@ export function MandatoryGapsList({
         pickName(gap.courseNameEn, gap.courseNameAr) ?? gap.courseCode,
       unknownEmployee: t("table.unknownEmployee"),
     }),
-    [t, pickName],
+    [t, pickName]
   )
 
   const columns = useMemo(
     () => createMandatoryGapColumns({ copy: columnsCopy, getActions }),
-    [columnsCopy, getActions],
+    [columnsCopy, getActions]
   )
 
   const table = useDataTable<MandatoryTrainingGapDto>({
@@ -172,7 +171,6 @@ export function MandatoryGapsList({
             </p>
           </div>
         }
-
       />
 
       <DataTablePagination
@@ -195,7 +193,6 @@ export function MandatoryGapsList({
             t("pagination.goTo").replace("{page}", String(page)),
         }}
       />
-
     </div>
   )
 }

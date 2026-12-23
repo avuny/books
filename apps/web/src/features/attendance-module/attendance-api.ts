@@ -13,10 +13,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query"
 import type { QueryKey } from "@tanstack/react-query"
-import type {
-  PermissionSnapshot,
-  PermissionStatement,
-} from "@avuny/contracts"
+import type { PermissionSnapshot, PermissionStatement } from "@avuny/contracts"
 import { EMPLOYEE_OPTION_MAX_LIMIT } from "@avuny/contracts"
 import {
   ATTENDANCE_MAX_PAGE_SIZE,
@@ -200,7 +197,7 @@ export type RawShiftAssignment = {
 }
 
 export function normalizeShiftAssignment(
-  data: RawShiftAssignment,
+  data: RawShiftAssignment
 ): ShiftAssignmentDto {
   return {
     id: data.id,
@@ -218,7 +215,7 @@ export function normalizeShiftAssignment(
 export type RawShiftAssignmentListItem = RawShiftAssignment
 
 export function normalizeShiftAssignmentListItem(
-  data: RawShiftAssignmentListItem,
+  data: RawShiftAssignmentListItem
 ): ShiftAssignmentDto {
   return normalizeShiftAssignment(data)
 }
@@ -243,7 +240,7 @@ export type RawAttendanceRecord = {
 }
 
 export function normalizeAttendanceRecord(
-  data: RawAttendanceRecord,
+  data: RawAttendanceRecord
 ): AttendanceRecordDto {
   return {
     id: data.id,
@@ -270,7 +267,7 @@ export function normalizeAttendanceRecord(
 export type RawAttendanceRecordListItem = RawAttendanceRecord
 
 export function normalizeAttendanceRecordListItem(
-  data: RawAttendanceRecordListItem,
+  data: RawAttendanceRecordListItem
 ): AttendanceRecordDto {
   return normalizeAttendanceRecord(data)
 }
@@ -294,7 +291,7 @@ export type RawAttendanceCorrection = {
 }
 
 export function normalizeAttendanceCorrection(
-  data: RawAttendanceCorrection,
+  data: RawAttendanceCorrection
 ): AttendanceCorrectionDto {
   return {
     id: data.id,
@@ -318,7 +315,7 @@ export function normalizeAttendanceCorrection(
 export type RawAttendanceCorrectionListItem = RawAttendanceCorrection
 
 export function normalizeAttendanceCorrectionListItem(
-  data: RawAttendanceCorrectionListItem,
+  data: RawAttendanceCorrectionListItem
 ): AttendanceCorrectionDto {
   return normalizeAttendanceCorrection(data)
 }
@@ -337,7 +334,7 @@ export type RawHolidayCalendar = {
 }
 
 export function normalizeHolidayCalendar(
-  data: RawHolidayCalendar,
+  data: RawHolidayCalendar
 ): HolidayCalendarDto {
   return {
     id: data.id,
@@ -356,7 +353,7 @@ export function normalizeHolidayCalendar(
 export type RawHolidayCalendarListItem = RawHolidayCalendar
 
 export function normalizeHolidayCalendarListItem(
-  data: RawHolidayCalendarListItem,
+  data: RawHolidayCalendarListItem
 ): HolidayCalendarDto {
   return normalizeHolidayCalendar(data)
 }
@@ -428,7 +425,7 @@ export function normalizeOvertimeRule(data: RawOvertimeRule): OvertimeRuleDto {
 export type RawOvertimeRuleListItem = RawOvertimeRule
 
 export function normalizeOvertimeRuleListItem(
-  data: RawOvertimeRuleListItem,
+  data: RawOvertimeRuleListItem
 ): OvertimeRuleDto {
   return normalizeOvertimeRule(data)
 }
@@ -451,9 +448,14 @@ const NO_RULES: OvertimeRuleDto[] = []
 
 export function useShiftListQuery(
   orgId: string,
-  { page, pageSize, scope, search }: AttendanceListParams & {
+  {
+    page,
+    pageSize,
+    scope,
+    search,
+  }: AttendanceListParams & {
     scope: AttendanceStatusScope
-  },
+  }
 ) {
   const trimmed = search.trim()
   const query = useListShifts(
@@ -464,17 +466,17 @@ export function useShiftListQuery(
       status: scope === "all" ? undefined : scope,
       search: trimmed ? trimmed : undefined,
     },
-    { query: { placeholderData: keepPreviousData } },
+    { query: { placeholderData: keepPreviousData } }
   )
   const responseData = query.data?.data
   const normalizedItems = useMemo(
     () =>
       responseData?.items
         ? responseData.items.map((item) =>
-            normalizeShiftListItem(item as unknown as RawShiftListItem),
+            normalizeShiftListItem(item as unknown as RawShiftListItem)
           )
         : NO_SHIFTS,
-    [responseData],
+    [responseData]
   )
   return {
     shifts: normalizedItems,
@@ -493,7 +495,7 @@ export function useShift(orgId: string, shiftId: string) {
   const raw = query.data?.data
   const shift = useMemo(
     () => (raw ? normalizeShift(raw as unknown as RawShift) : null),
-    [raw],
+    [raw]
   )
   return { shift, isLoading: query.isLoading, error: query.error }
 }
@@ -506,7 +508,7 @@ export function useShiftAssignmentListQuery(
     search,
     employeeId,
     shiftId,
-  }: AttendanceListParams & { employeeId?: string; shiftId?: string },
+  }: AttendanceListParams & { employeeId?: string; shiftId?: string }
 ) {
   const trimmed = search.trim()
   const query = useListShiftAssignments(
@@ -518,7 +520,7 @@ export function useShiftAssignmentListQuery(
       shiftId: shiftId || undefined,
       search: trimmed ? trimmed : undefined,
     },
-    { query: { placeholderData: keepPreviousData } },
+    { query: { placeholderData: keepPreviousData } }
   )
   const responseData = query.data?.data
   const normalizedItems = useMemo(
@@ -526,11 +528,11 @@ export function useShiftAssignmentListQuery(
       responseData?.items
         ? responseData.items.map((item) =>
             normalizeShiftAssignmentListItem(
-              item as unknown as RawShiftAssignmentListItem,
-            ),
+              item as unknown as RawShiftAssignmentListItem
+            )
           )
         : NO_ASSIGNMENTS,
-    [responseData],
+    [responseData]
   )
   return {
     assignments: normalizedItems,
@@ -552,7 +554,7 @@ export function useShiftAssignment(orgId: string, assignmentId: string) {
       raw
         ? normalizeShiftAssignment(raw as unknown as RawShiftAssignment)
         : null,
-    [raw],
+    [raw]
   )
   return { assignment, isLoading: query.isLoading, error: query.error }
 }
@@ -574,7 +576,7 @@ export function useAttendanceRecordListQuery(
     workDateFrom?: string
     workDateTo?: string
     source?: AttendanceSource
-  },
+  }
 ) {
   const trimmed = search.trim()
   const query = useListAttendanceRecords(
@@ -589,7 +591,7 @@ export function useAttendanceRecordListQuery(
       source,
       search: trimmed ? trimmed : undefined,
     },
-    { query: { placeholderData: keepPreviousData } },
+    { query: { placeholderData: keepPreviousData } }
   )
   const responseData = query.data?.data
   const normalizedItems = useMemo(
@@ -597,11 +599,11 @@ export function useAttendanceRecordListQuery(
       responseData?.items
         ? responseData.items.map((item) =>
             normalizeAttendanceRecordListItem(
-              item as unknown as RawAttendanceRecordListItem,
-            ),
+              item as unknown as RawAttendanceRecordListItem
+            )
           )
         : NO_RECORDS,
-    [responseData],
+    [responseData]
   )
   return {
     records: normalizedItems,
@@ -623,7 +625,7 @@ export function useAttendanceRecord(orgId: string, recordId: string) {
       raw
         ? normalizeAttendanceRecord(raw as unknown as RawAttendanceRecord)
         : null,
-    [raw],
+    [raw]
   )
   return { record, isLoading: query.isLoading, error: query.error }
 }
@@ -647,7 +649,7 @@ export function useTimesheetQuery(orgId: string, month: TimesheetMonth) {
       workDateFrom: from,
       workDateTo: to,
     },
-    { query: { placeholderData: keepPreviousData } },
+    { query: { placeholderData: keepPreviousData } }
   )
   const responseData = query.data?.data
   const normalizedItems = useMemo(
@@ -655,11 +657,11 @@ export function useTimesheetQuery(orgId: string, month: TimesheetMonth) {
       responseData?.items
         ? responseData.items.map((item) =>
             normalizeAttendanceRecordListItem(
-              item as unknown as RawAttendanceRecordListItem,
-            ),
+              item as unknown as RawAttendanceRecordListItem
+            )
           )
         : NO_RECORDS,
-    [responseData],
+    [responseData]
   )
   return {
     records: normalizedItems,
@@ -681,7 +683,7 @@ export function useAttendanceCorrectionListQuery(
   }: AttendanceListParams & {
     scope: AttendanceCorrectionScope
     recordId?: string
-  },
+  }
 ) {
   const trimmed = search.trim()
   const query = useListAttendanceCorrections(
@@ -693,7 +695,7 @@ export function useAttendanceCorrectionListQuery(
       recordId: recordId || undefined,
       search: trimmed ? trimmed : undefined,
     },
-    { query: { placeholderData: keepPreviousData } },
+    { query: { placeholderData: keepPreviousData } }
   )
   const responseData = query.data?.data
   const normalizedItems = useMemo(
@@ -701,11 +703,11 @@ export function useAttendanceCorrectionListQuery(
       responseData?.items
         ? responseData.items.map((item) =>
             normalizeAttendanceCorrectionListItem(
-              item as unknown as RawAttendanceCorrectionListItem,
-            ),
+              item as unknown as RawAttendanceCorrectionListItem
+            )
           )
         : NO_CORRECTIONS,
-    [responseData],
+    [responseData]
   )
   return {
     corrections: normalizedItems,
@@ -726,19 +728,24 @@ export function useAttendanceCorrection(orgId: string, correctionId: string) {
     () =>
       raw
         ? normalizeAttendanceCorrection(
-            raw as unknown as RawAttendanceCorrection,
+            raw as unknown as RawAttendanceCorrection
           )
         : null,
-    [raw],
+    [raw]
   )
   return { correction, isLoading: query.isLoading, error: query.error }
 }
 
 export function useHolidayCalendarListQuery(
   orgId: string,
-  { page, pageSize, scope, search }: AttendanceListParams & {
+  {
+    page,
+    pageSize,
+    scope,
+    search,
+  }: AttendanceListParams & {
     scope: AttendanceStatusScope
-  },
+  }
 ) {
   const trimmed = search.trim()
   const query = useListHolidayCalendars(
@@ -749,7 +756,7 @@ export function useHolidayCalendarListQuery(
       status: scope === "all" ? undefined : scope,
       search: trimmed ? trimmed : undefined,
     },
-    { query: { placeholderData: keepPreviousData } },
+    { query: { placeholderData: keepPreviousData } }
   )
   const responseData = query.data?.data
   const normalizedItems = useMemo(
@@ -757,11 +764,11 @@ export function useHolidayCalendarListQuery(
       responseData?.items
         ? responseData.items.map((item) =>
             normalizeHolidayCalendarListItem(
-              item as unknown as RawHolidayCalendarListItem,
-            ),
+              item as unknown as RawHolidayCalendarListItem
+            )
           )
         : NO_CALENDARS,
-    [responseData],
+    [responseData]
   )
   return {
     calendars: normalizedItems,
@@ -783,7 +790,7 @@ export function useHolidayCalendar(orgId: string, calendarId: string) {
       raw
         ? normalizeHolidayCalendar(raw as unknown as RawHolidayCalendar)
         : null,
-    [raw],
+    [raw]
   )
   return { calendar, isLoading: query.isLoading, error: query.error }
 }
@@ -801,7 +808,7 @@ export function useHolidayListQuery(
     calendarId?: string
     dateFrom?: string
     dateTo?: string
-  },
+  }
 ) {
   const trimmed = search.trim()
   const query = useListHolidays(
@@ -814,17 +821,17 @@ export function useHolidayListQuery(
       dateTo: dateTo || undefined,
       search: trimmed ? trimmed : undefined,
     },
-    { query: { placeholderData: keepPreviousData } },
+    { query: { placeholderData: keepPreviousData } }
   )
   const responseData = query.data?.data
   const normalizedItems = useMemo(
     () =>
       responseData?.items
         ? responseData.items.map((item) =>
-            normalizeHolidayListItem(item as unknown as RawHolidayListItem),
+            normalizeHolidayListItem(item as unknown as RawHolidayListItem)
           )
         : NO_HOLIDAYS,
-    [responseData],
+    [responseData]
   )
   return {
     holidays: normalizedItems,
@@ -843,16 +850,21 @@ export function useHoliday(orgId: string, holidayId: string) {
   const raw = query.data?.data
   const holiday = useMemo(
     () => (raw ? normalizeHoliday(raw as unknown as RawHoliday) : null),
-    [raw],
+    [raw]
   )
   return { holiday, isLoading: query.isLoading, error: query.error }
 }
 
 export function useOvertimeRuleListQuery(
   orgId: string,
-  { page, pageSize, scope, search }: AttendanceListParams & {
+  {
+    page,
+    pageSize,
+    scope,
+    search,
+  }: AttendanceListParams & {
     scope: OvertimeRuleScope
-  },
+  }
 ) {
   const trimmed = search.trim()
   const query = useListOvertimeRules(
@@ -863,7 +875,7 @@ export function useOvertimeRuleListQuery(
       dayType: scope === "all" ? undefined : scope,
       search: trimmed ? trimmed : undefined,
     },
-    { query: { placeholderData: keepPreviousData } },
+    { query: { placeholderData: keepPreviousData } }
   )
   const responseData = query.data?.data
   const normalizedItems = useMemo(
@@ -871,11 +883,11 @@ export function useOvertimeRuleListQuery(
       responseData?.items
         ? responseData.items.map((item) =>
             normalizeOvertimeRuleListItem(
-              item as unknown as RawOvertimeRuleListItem,
-            ),
+              item as unknown as RawOvertimeRuleListItem
+            )
           )
         : NO_RULES,
-    [responseData],
+    [responseData]
   )
   return {
     rules: normalizedItems,
@@ -895,7 +907,7 @@ export function useOvertimeRule(orgId: string, ruleId: string) {
   const rule = useMemo(
     () =>
       raw ? normalizeOvertimeRule(raw as unknown as RawOvertimeRule) : null,
-    [raw],
+    [raw]
   )
   return { rule, isLoading: query.isLoading, error: query.error }
 }
@@ -906,7 +918,7 @@ export function useOvertimeRule(orgId: string, ruleId: string) {
 function useAttendanceResourceAbilities<T>(
   orgId: string,
   derive: (snapshot: PermissionSnapshot) => T,
-  none: T,
+  none: T
 ): T {
   const query = useGetMyPermissions(orgId)
   const snapshot = query.data?.data
@@ -948,22 +960,22 @@ const NO_RESOURCE_ABILITIES: ResourceAbilities = {
 }
 
 export function useAttendanceRecordAbilities(
-  orgId: string,
+  orgId: string
 ): AttendanceRecordAbilities {
   return useAttendanceResourceAbilities(
     orgId,
     deriveAttendanceRecordAbilities,
-    NO_RECORD_ABILITIES,
+    NO_RECORD_ABILITIES
   )
 }
 
 export function useAttendanceCorrectionAbilities(
-  orgId: string,
+  orgId: string
 ): AttendanceCorrectionAbilities {
   return useAttendanceResourceAbilities(
     orgId,
     deriveAttendanceCorrectionAbilities,
-    NO_CORRECTION_ABILITIES,
+    NO_CORRECTION_ABILITIES
   )
 }
 
@@ -971,7 +983,7 @@ export function useShiftAbilities(orgId: string): ResourceAbilities {
   return useAttendanceResourceAbilities(
     orgId,
     deriveShiftAbilities,
-    NO_RESOURCE_ABILITIES,
+    NO_RESOURCE_ABILITIES
   )
 }
 
@@ -979,7 +991,7 @@ export function useShiftAssignmentAbilities(orgId: string): ResourceAbilities {
   return useAttendanceResourceAbilities(
     orgId,
     deriveShiftAssignmentAbilities,
-    NO_RESOURCE_ABILITIES,
+    NO_RESOURCE_ABILITIES
   )
 }
 
@@ -987,7 +999,7 @@ export function useHolidayCalendarAbilities(orgId: string): ResourceAbilities {
   return useAttendanceResourceAbilities(
     orgId,
     deriveHolidayCalendarAbilities,
-    NO_RESOURCE_ABILITIES,
+    NO_RESOURCE_ABILITIES
   )
 }
 
@@ -995,7 +1007,7 @@ export function useHolidayAbilities(orgId: string): ResourceAbilities {
   return useAttendanceResourceAbilities(
     orgId,
     deriveHolidayAbilities,
-    NO_RESOURCE_ABILITIES,
+    NO_RESOURCE_ABILITIES
   )
 }
 
@@ -1003,7 +1015,7 @@ export function useOvertimeRuleAbilities(orgId: string): ResourceAbilities {
   return useAttendanceResourceAbilities(
     orgId,
     deriveOvertimeRuleAbilities,
-    NO_RESOURCE_ABILITIES,
+    NO_RESOURCE_ABILITIES
   )
 }
 
@@ -1042,7 +1054,7 @@ type OptionsPage = {
 type OptionsFetcher = (
   orgId: string,
   params: { limit?: number; cursor?: string; search?: string },
-  options?: { signal?: AbortSignal },
+  options?: { signal?: AbortSignal }
 ) => Promise<{ data: OptionsPage }>
 
 /**
@@ -1055,7 +1067,7 @@ function useCursorOptionsSource(
   orgId: string,
   fetcher: OptionsFetcher,
   queryKeyBase: QueryKey,
-  suffix: string,
+  suffix: string
 ): AsyncOptionsSource {
   const [open, setOpen] = useState(false)
   const [search, setSearch] = useState("")
@@ -1077,7 +1089,7 @@ function useCursorOptionsSource(
       setOpen(next)
       if (!next) onSearchChange("")
     },
-    [onSearchChange],
+    [onSearchChange]
   )
 
   const query = useInfiniteQuery({
@@ -1090,7 +1102,7 @@ function useCursorOptionsSource(
           cursor: pageParam,
           search: committed || undefined,
         },
-        { signal },
+        { signal }
       )
       return res.data
     },
@@ -1136,19 +1148,19 @@ export function useShiftOptionsSource(orgId: string): AsyncOptionsSource {
     orgId,
     shiftOptions,
     getShiftOptionsQueryKey(orgId),
-    "shift-options",
+    "shift-options"
   )
 }
 
 /** Holiday calendars as an async combobox source (holiday calendar picker). */
 export function useHolidayCalendarOptionsSource(
-  orgId: string,
+  orgId: string
 ): AsyncOptionsSource {
   return useCursorOptionsSource(
     orgId,
     holidayCalendarOptions,
     getHolidayCalendarOptionsQueryKey(orgId),
-    "holiday-calendar-options",
+    "holiday-calendar-options"
   )
 }
 
@@ -1159,13 +1171,13 @@ export function useHolidayCalendarOptionsSource(
  * never imports another feature's API file.
  */
 export function useAttendanceEmployeeOptionsSource(
-  orgId: string,
+  orgId: string
 ): AsyncOptionsSource {
   return useCursorOptionsSource(
     orgId,
     employeeOptions,
     getEmployeeOptionsQueryKey(orgId),
-    "attendance-employee-options",
+    "attendance-employee-options"
   )
 }
 
@@ -1180,7 +1192,7 @@ export function useBranchOptionsSource(orgId: string): AsyncOptionsSource {
     orgId,
     branchOptions,
     getBranchOptionsQueryKey(orgId),
-    "attendance-branch-options",
+    "attendance-branch-options"
   )
 }
 
@@ -1193,7 +1205,7 @@ export function useShiftNames(orgId: string): {
   const query = useShiftOptions(
     orgId,
     { limit: ATTENDANCE_OPTION_MAX_LIMIT },
-    { query: { placeholderData: keepPreviousData } },
+    { query: { placeholderData: keepPreviousData } }
   )
   const byId = useMemo(() => {
     const map = new Map<string, string>()
@@ -1204,7 +1216,7 @@ export function useShiftNames(orgId: string): {
   }, [query.data])
   const getShiftName = useCallback(
     (shiftId: string) => byId.get(shiftId) ?? null,
-    [byId],
+    [byId]
   )
   return { getShiftName }
 }
@@ -1216,7 +1228,7 @@ export function useHolidayCalendarNames(orgId: string): {
   const query = useHolidayCalendarOptions(
     orgId,
     { limit: ATTENDANCE_OPTION_MAX_LIMIT },
-    { query: { placeholderData: keepPreviousData } },
+    { query: { placeholderData: keepPreviousData } }
   )
   const byId = useMemo(() => {
     const map = new Map<string, string>()
@@ -1227,7 +1239,7 @@ export function useHolidayCalendarNames(orgId: string): {
   }, [query.data])
   const getHolidayCalendarName = useCallback(
     (calendarId: string) => byId.get(calendarId) ?? null,
-    [byId],
+    [byId]
   )
   return { getHolidayCalendarName }
 }
@@ -1239,7 +1251,7 @@ export function useAttendanceEmployeeNames(orgId: string): {
   const query = useEmployeeOptions(
     orgId,
     { limit: EMPLOYEE_OPTION_MAX_LIMIT },
-    { query: { placeholderData: keepPreviousData } },
+    { query: { placeholderData: keepPreviousData } }
   )
   const byId = useMemo(() => {
     const map = new Map<string, string>()
@@ -1250,7 +1262,7 @@ export function useAttendanceEmployeeNames(orgId: string): {
   }, [query.data])
   const getEmployeeName = useCallback(
     (employeeId: string) => byId.get(employeeId) ?? null,
-    [byId],
+    [byId]
   )
   return { getEmployeeName }
 }
@@ -1262,7 +1274,7 @@ export function useBranchNames(orgId: string): {
   const query = useBranchOptions(
     orgId,
     { limit: ORG_STRUCTURE_OPTION_MAX_LIMIT },
-    { query: { placeholderData: keepPreviousData } },
+    { query: { placeholderData: keepPreviousData } }
   )
   const byId = useMemo(() => {
     const map = new Map<string, string>()
@@ -1273,7 +1285,7 @@ export function useBranchNames(orgId: string): {
   }, [query.data])
   const getBranchName = useCallback(
     (branchId: string) => byId.get(branchId) ?? null,
-    [byId],
+    [byId]
   )
   return { getBranchName }
 }
@@ -1294,7 +1306,7 @@ function useInvalidateShifts(orgId: string) {
             })
           : Promise.resolve(),
       ]),
-    [queryClient, orgId],
+    [queryClient, orgId]
   )
 }
 
@@ -1312,7 +1324,7 @@ function useInvalidateShiftAssignments(orgId: string) {
             })
           : Promise.resolve(),
       ]),
-    [queryClient, orgId],
+    [queryClient, orgId]
   )
 }
 
@@ -1330,7 +1342,7 @@ function useInvalidateRecords(orgId: string) {
             })
           : Promise.resolve(),
       ]),
-    [queryClient, orgId],
+    [queryClient, orgId]
   )
 }
 
@@ -1348,7 +1360,7 @@ function useInvalidateCorrections(orgId: string) {
             })
           : Promise.resolve(),
       ]),
-    [queryClient, orgId],
+    [queryClient, orgId]
   )
 }
 
@@ -1370,7 +1382,7 @@ function useInvalidateHolidayCalendars(orgId: string) {
           queryKey: getListHolidaysQueryKey(orgId),
         }),
       ]),
-    [queryClient, orgId],
+    [queryClient, orgId]
   )
 }
 
@@ -1388,7 +1400,7 @@ function useInvalidateHolidays(orgId: string) {
             })
           : Promise.resolve(),
       ]),
-    [queryClient, orgId],
+    [queryClient, orgId]
   )
 }
 
@@ -1406,7 +1418,7 @@ function useInvalidateOvertimeRules(orgId: string) {
             })
           : Promise.resolve(),
       ]),
-    [queryClient, orgId],
+    [queryClient, orgId]
   )
 }
 

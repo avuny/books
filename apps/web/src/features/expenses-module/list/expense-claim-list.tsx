@@ -1,13 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react"
 import type { PaginationState } from "@tanstack/react-table"
-import {
-  Banknote,
-  Check,
-  Eye,
-  Pencil,
-  Send,
-  X,
-} from "lucide-react"
+import { Banknote, Check, Eye, Pencil, Send, X } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
 import {
@@ -98,10 +91,10 @@ export function ExpenseClaimList({
   })
   const [claimToEdit, setClaimToEdit] = useState<ExpenseClaimDto | null>(null)
   const [claimToCancel, setClaimToCancel] = useState<ExpenseClaimDto | null>(
-    null,
+    null
   )
   const [claimToSubmit, setClaimToSubmit] = useState<ExpenseClaimDto | null>(
-    null,
+    null
   )
   const [claimToDecide, setClaimToDecide] = useState<{
     claim: ExpenseClaimDto
@@ -113,7 +106,7 @@ export function ExpenseClaimList({
 
   const resetPage = useCallback(
     () => setPagination((c) => ({ ...c, pageIndex: 0 })),
-    [],
+    []
   )
 
   /* data */
@@ -150,13 +143,13 @@ export function ExpenseClaimList({
         return iso
       }
     },
-    [i18n.language],
+    [i18n.language]
   )
 
   const formatMoney = useCallback(
     (amountMinor: string, currency: string) =>
       formatMinorAmount(amountMinor, currency),
-    [],
+    []
   )
 
   const hasActiveFilters = employeeIdFilter === undefined && employeeId !== ""
@@ -186,9 +179,9 @@ export function ExpenseClaimList({
       formatApproverName(
         decidedBy,
         getApproverName,
-        t("table.approverNameNotShown"),
+        t("table.approverNameNotShown")
       ),
-    [getApproverName, t],
+    [getApproverName, t]
   )
 
   /* row actions: view → submit / edit → approve / reject → reimburse → cancel (no delete: D-EXP-1) */
@@ -203,7 +196,10 @@ export function ExpenseClaimList({
         },
       ]
       const allowed = allowedExpenseClaimActions(claim.status)
-      if ((abilities.canCreateClaim || abilities.canUpdateClaim) && allowed.canSubmit) {
+      if (
+        (abilities.canCreateClaim || abilities.canUpdateClaim) &&
+        allowed.canSubmit
+      ) {
         actions.push({
           id: "submit",
           label: t("actions.submit"),
@@ -224,15 +220,13 @@ export function ExpenseClaimList({
           id: "approve",
           label: t("actions.approve"),
           icon: <Check className="size-4" aria-hidden />,
-          onSelect: () =>
-            setClaimToDecide({ claim, decision: "APPROVED" }),
+          onSelect: () => setClaimToDecide({ claim, decision: "APPROVED" }),
         })
         actions.push({
           id: "reject",
           label: t("actions.reject"),
           icon: <X className="size-4" aria-hidden />,
-          onSelect: () =>
-            setClaimToDecide({ claim, decision: "REJECTED" }),
+          onSelect: () => setClaimToDecide({ claim, decision: "REJECTED" }),
         })
       }
       if (abilities.canReimburseClaim && allowed.canReimburse) {
@@ -243,7 +237,10 @@ export function ExpenseClaimList({
           onSelect: () => setClaimToReimburse(claim),
         })
       }
-      if ((abilities.canCreateClaim || abilities.canUpdateClaim) && allowed.canCancel) {
+      if (
+        (abilities.canCreateClaim || abilities.canUpdateClaim) &&
+        allowed.canCancel
+      ) {
         actions.push({
           id: "cancel",
           label: t("actions.cancel"),
@@ -260,7 +257,7 @@ export function ExpenseClaimList({
       abilities.canUpdateClaim,
       abilities.canApproveClaim,
       abilities.canReimburseClaim,
-    ],
+    ]
   )
 
   /* columns + table */
@@ -288,12 +285,12 @@ export function ExpenseClaimList({
       formatMoney,
       getEmployeeName,
       formatApprover,
-    ],
+    ]
   )
 
   const columns = useMemo(
     () => createExpenseClaimColumns({ copy: columnsCopy, getActions }),
-    [columnsCopy, getActions],
+    [columnsCopy, getActions]
   )
 
   const table = useDataTable<ExpenseClaimDto>({
@@ -344,11 +341,7 @@ export function ExpenseClaimList({
   }
 
   const confirmClaim = claimToCancel ?? claimToSubmit
-  const confirmKind = claimToCancel
-    ? "cancel"
-    : claimToSubmit
-      ? "submit"
-      : null
+  const confirmKind = claimToCancel ? "cancel" : claimToSubmit ? "submit" : null
   const confirmPending = cancelMutation.isPending || submitMutation.isPending
 
   return (
@@ -474,7 +467,7 @@ export function ExpenseClaimList({
             actions={getActions(row.original)}
             actionsTriggerLabel={t("table.actionsFor").replace(
               "{name}",
-              describeClaim(row.original),
+              describeClaim(row.original)
             )}
             onClick={() => onViewClaim(row.original.id)}
           />
@@ -543,19 +536,17 @@ export function ExpenseClaimList({
         onOpenChange={(open) => {
           if (!open) closeDialogs()
         }}
-        title={
-          confirmKind === "cancel" ? t("cancel.title") : t("submit.title")
-        }
+        title={confirmKind === "cancel" ? t("cancel.title") : t("submit.title")}
         description={
           actionError ??
           (confirmKind === "cancel"
             ? t("cancel.description").replace(
                 "{name}",
-                confirmClaim ? describeClaim(confirmClaim) : "",
+                confirmClaim ? describeClaim(confirmClaim) : ""
               )
             : t("submit.description").replace(
                 "{name}",
-                confirmClaim ? describeClaim(confirmClaim) : "",
+                confirmClaim ? describeClaim(confirmClaim) : ""
               ))
         }
         confirmLabel={

@@ -13,7 +13,9 @@ export function taxClassText(
   noneLabel: string
 ): string {
   if (!taxClass) return noneLabel
-  const name = (language.toLowerCase().startsWith("ar") ? taxClass.nameAr : taxClass.nameEn).trim()
+  const name = (
+    language.toLowerCase().startsWith("ar") ? taxClass.nameAr : taxClass.nameEn
+  ).trim()
   if (!name) return taxClass.code
   return `${name} (${taxClass.code})`
 }

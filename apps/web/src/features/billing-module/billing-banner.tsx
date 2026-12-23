@@ -20,7 +20,13 @@ export type SubscriptionNoticeInput = {
 
 export type PlanNotice = {
   /** Which sentence the banner says. The copy keys are `billing.banner.<key>`. */
-  key: "pastDue" | "pastDueUntil" | "canceling" | "trialEnds" | "trialEnded" | "planEnded"
+  key:
+    | "pastDue"
+    | "pastDueUntil"
+    | "canceling"
+    | "trialEnds"
+    | "trialEnded"
+    | "planEnded"
   tone: "warn" | "info"
   /** The date the sentence interpolates, when it has one. */
   date: string | null
@@ -39,10 +45,18 @@ export type PlanNotice = {
  * false, and telling the first one nothing is the defect this fixes. `trialLapsedAt` is the field
  * that separates them, and it is the same field the server decides access on.
  */
-export function planNotice(sub: SubscriptionNoticeInput, now: number): PlanNotice | null {
+export function planNotice(
+  sub: SubscriptionNoticeInput,
+  now: number
+): PlanNotice | null {
   if (sub.status === "past_due")
     return sub.graceEndsAt
-      ? { key: "pastDueUntil", tone: "warn", date: sub.graceEndsAt, renew: false }
+      ? {
+          key: "pastDueUntil",
+          tone: "warn",
+          date: sub.graceEndsAt,
+          renew: false,
+        }
       : { key: "pastDue", tone: "warn", date: null, renew: false }
   // Before `cancelAtPeriodEnd`: a cancelled subscription can still carry that flag, and the plan is
   // already over, so "your plan ends on {date}" would be a promise the past cannot keep.
@@ -51,11 +65,21 @@ export function planNotice(sub: SubscriptionNoticeInput, now: number): PlanNotic
       ? { key: "trialEnded", tone: "warn", date: null, renew: true }
       : { key: "planEnded", tone: "info", date: null, renew: true }
   if (sub.status === "canceling" || sub.cancelAtPeriodEnd)
-    return { key: "canceling", tone: "info", date: sub.currentPeriodEnd, renew: false }
+    return {
+      key: "canceling",
+      tone: "info",
+      date: sub.currentPeriodEnd,
+      renew: false,
+    }
   if (sub.status === "trialing" && sub.trialEndsAt) {
     const left = (new Date(sub.trialEndsAt).getTime() - now) / DAY_MS
     if (left <= TRIAL_NOTICE_DAYS)
-      return { key: "trialEnds", tone: "info", date: sub.trialEndsAt, renew: false }
+      return {
+        key: "trialEnds",
+        tone: "info",
+        date: sub.trialEndsAt,
+        renew: false,
+      }
   }
   return null
 }

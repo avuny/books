@@ -29,10 +29,7 @@ describe("performance transitions", () => {
     expect(canEditGoal("CANCELLED")).toBe(false)
     expect(canDeleteGoal("DRAFT")).toBe(true)
     expect(canDeleteGoal("ACTIVE")).toBe(false)
-    expect(allowedGoalStatusTargets("DRAFT")).toEqual([
-      "ACTIVE",
-      "CANCELLED",
-    ])
+    expect(allowedGoalStatusTargets("DRAFT")).toEqual(["ACTIVE", "CANCELLED"])
     expect(allowedGoalStatusTargets("ACTIVE")).toEqual([
       "COMPLETED",
       "CANCELLED",

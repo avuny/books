@@ -12,7 +12,7 @@ import type { ExpenseAbilities } from "../types.js"
  * `types.ts`).
  */
 export function deriveExpenseAbilities(
-  snapshot: PermissionSnapshot,
+  snapshot: PermissionSnapshot
 ): ExpenseAbilities {
   return {
     canListClaims: hasPermission(snapshot, "list:hr-expense-claim"),
@@ -20,10 +20,7 @@ export function deriveExpenseAbilities(
     canReadClaim: hasPermission(snapshot, "read:hr-expense-claim"),
     canUpdateClaim: hasPermission(snapshot, "update:hr-expense-claim"),
     canApproveClaim: hasPermission(snapshot, "approve:hr-expense-claim"),
-    canReimburseClaim: hasPermission(
-      snapshot,
-      "reimburse:hr-expense-claim",
-    ),
+    canReimburseClaim: hasPermission(snapshot, "reimburse:hr-expense-claim"),
     canReadAllClaims: hasPermission(snapshot, "read_all:hr-expense-claim"),
     canListAdvances: hasPermission(snapshot, "list:hr-advance"),
     canCreateAdvance: hasPermission(snapshot, "create:hr-advance"),
@@ -38,19 +35,10 @@ export function deriveExpenseAbilities(
     canApproveLoan: hasPermission(snapshot, "approve:hr-loan"),
     canReadAllLoans: hasPermission(snapshot, "read_all:hr-loan"),
     canListCategories: hasPermission(snapshot, "list:hr-expense-category"),
-    canCreateCategory: hasPermission(
-      snapshot,
-      "create:hr-expense-category",
-    ),
+    canCreateCategory: hasPermission(snapshot, "create:hr-expense-category"),
     canReadCategory: hasPermission(snapshot, "read:hr-expense-category"),
-    canUpdateCategory: hasPermission(
-      snapshot,
-      "update:hr-expense-category",
-    ),
-    canDeleteCategory: hasPermission(
-      snapshot,
-      "delete:hr-expense-category",
-    ),
+    canUpdateCategory: hasPermission(snapshot, "update:hr-expense-category"),
+    canDeleteCategory: hasPermission(snapshot, "delete:hr-expense-category"),
     canReadSensitive: false,
   }
 }

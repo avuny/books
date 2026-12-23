@@ -1,18 +1,42 @@
-import { CreatePurchaseReceiptSchema, cmpQty, subQty, type CreatePurchaseReceiptInput } from "@avuny/contracts"
+import {
+  CreatePurchaseReceiptSchema,
+  cmpQty,
+  subQty,
+  type CreatePurchaseReceiptInput,
+} from "@avuny/contracts"
 
 import type { PurchaseOrderDto, PurchaseOrderLineDto } from "../types"
 
 /** Lines that can still receive goods: something in transit, or something not shipped yet (direct receipt). */
-export function openReceiptLines(order: PurchaseOrderDto): PurchaseOrderLineDto[] {
-  return order.lines.filter((l) => Number(l.inTransitBaseQty) > 0 || Number(l.unshippedBaseQty) > 0)
+export function openReceiptLines(
+  order: PurchaseOrderDto
+): PurchaseOrderLineDto[] {
+  return order.lines.filter(
+    (l) => Number(l.inTransitBaseQty) > 0 || Number(l.unshippedBaseQty) > 0
+  )
 }
 
-export type ReceiptFormHeader = { date: string; reference: string; notes: string }
-export type ReceiptLineInput = { received: string; rejected: string; reason: string; direct: boolean; expiresOn?: string }
+export type ReceiptFormHeader = {
+  date: string
+  reference: string
+  notes: string
+}
+export type ReceiptLineInput = {
+  received: string
+  rejected: string
+  reason: string
+  direct: boolean
+  expiresOn?: string
+}
 
 export type BuildReceiptResult =
   | { ok: true; data: CreatePurchaseReceiptInput }
-  | { ok: false; reason: "quantity" | "rejectionReason" | "invalid"; message: string; code?: string }
+  | {
+      ok: false
+      reason: "quantity" | "rejectionReason" | "invalid"
+      message: string
+      code?: string
+    }
 
 const DECIMAL = /^\d+(\.\d+)?$/
 
@@ -33,11 +57,19 @@ export function buildReceiptPayload(
     const received = (row?.received ?? "").trim()
     if (received === "" || Number(received) === 0) continue
     const rejected = (row?.rejected ?? "").trim() || "0"
-    if (!DECIMAL.test(received) || !DECIMAL.test(rejected) || cmpQty(rejected, received) > 0) {
+    if (
+      !DECIMAL.test(received) ||
+      !DECIMAL.test(rejected) ||
+      cmpQty(rejected, received) > 0
+    ) {
       return { ok: false, reason: "quantity", message: "quantity" }
     }
     if (Number(rejected) > 0 && !(row?.reason ?? "").trim()) {
-      return { ok: false, reason: "rejectionReason", message: "rejectionReason" }
+      return {
+        ok: false,
+        reason: "rejectionReason",
+        message: "rejectionReason",
+      }
     }
     lines.push({
       purchaseOrderLineId: l.id,
@@ -57,6 +89,12 @@ export function buildReceiptPayload(
     notes: header.notes.trim() || null,
     lines,
   })
-  if (!parsed.success) return { ok: false, reason: "invalid", message: parsed.error.issues[0]?.message ?? "invalid", code: parsed.error.issues[0]?.code ?? "custom" }
+  if (!parsed.success)
+    return {
+      ok: false,
+      reason: "invalid",
+      message: parsed.error.issues[0]?.message ?? "invalid",
+      code: parsed.error.issues[0]?.code ?? "custom",
+    }
   return { ok: true, data: parsed.data }
 }

@@ -13,7 +13,7 @@ const none: PermissionSnapshot = { isOwner: false, statements: [] }
 describe("deriveDepartmentAbilities", () => {
   it("grants everything to the organization owner", () => {
     expect(
-      deriveDepartmentAbilities({ isOwner: true, statements: [] }),
+      deriveDepartmentAbilities({ isOwner: true, statements: [] })
     ).toEqual({
       canList: true,
       canCreate: true,
@@ -40,12 +40,27 @@ describe("deriveDepartmentAbilities", () => {
       deriveDepartmentAbilities({
         isOwner: false,
         statements: [
-          { effect: "allow", resource: "hr_department", action: "list", resourceId: "*" },
-          { effect: "allow", resource: "hr_department", action: "read", resourceId: "*" },
+          {
+            effect: "allow",
+            resource: "hr_department",
+            action: "list",
+            resourceId: "*",
+          },
+          {
+            effect: "allow",
+            resource: "hr_department",
+            action: "read",
+            resourceId: "*",
+          },
           // A position grant must not leak into departments.
-          { effect: "allow", resource: "hr_position", action: "create", resourceId: "*" },
+          {
+            effect: "allow",
+            resource: "hr_position",
+            action: "create",
+            resourceId: "*",
+          },
         ],
-      }),
+      })
     ).toEqual({
       canList: true,
       canCreate: false,
@@ -58,9 +73,14 @@ describe("deriveDepartmentAbilities", () => {
       derivePositionAbilities({
         isOwner: false,
         statements: [
-          { effect: "allow", resource: "hr_position", action: "create", resourceId: "*" },
+          {
+            effect: "allow",
+            resource: "hr_position",
+            action: "create",
+            resourceId: "*",
+          },
         ],
-      }).canCreate,
+      }).canCreate
     ).toBe(true)
   })
 
@@ -69,10 +89,20 @@ describe("deriveDepartmentAbilities", () => {
       deriveBranchAbilities({
         isOwner: false,
         statements: [
-          { effect: "allow", resource: "hr_branch", action: "delete", resourceId: "*" },
-          { effect: "deny", resource: "hr_branch", action: "delete", resourceId: "*" },
+          {
+            effect: "allow",
+            resource: "hr_branch",
+            action: "delete",
+            resourceId: "*",
+          },
+          {
+            effect: "deny",
+            resource: "hr_branch",
+            action: "delete",
+            resourceId: "*",
+          },
         ],
-      }).canDelete,
+      }).canDelete
     ).toBe(false)
   })
 
@@ -81,10 +111,20 @@ describe("deriveDepartmentAbilities", () => {
       deriveGradeAbilities({
         isOwner: false,
         statements: [
-          { effect: "allow", resource: "hr_grade", action: "read", resourceId: "*" },
-          { effect: "allow", resource: "hr_grade", action: "read_sensitive", resourceId: "*" },
+          {
+            effect: "allow",
+            resource: "hr_grade",
+            action: "read",
+            resourceId: "*",
+          },
+          {
+            effect: "allow",
+            resource: "hr_grade",
+            action: "read_sensitive",
+            resourceId: "*",
+          },
         ],
-      }),
+      })
     ).toEqual({
       canList: false,
       canCreate: false,

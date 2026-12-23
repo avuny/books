@@ -1,6 +1,9 @@
 import { useTranslation } from "react-i18next"
 import { Scale } from "lucide-react"
-import { NativeSelect, NativeSelectOption } from "@workspace/ui/components/native-select"
+import {
+  NativeSelect,
+  NativeSelectOption,
+} from "@workspace/ui/components/native-select"
 import { Label } from "@workspace/ui/components/label"
 import { cn } from "@workspace/ui/lib/utils"
 import type { DisplayUnitOption } from "../types"
@@ -24,11 +27,12 @@ export function DisplayUnitSelector({
 
   if (options.length === 0) return null
 
-  const activeId = selectedUnitId ?? options.find((u) => u.isBase)?.id ?? options[0]?.id
+  const activeId =
+    selectedUnitId ?? options.find((u) => u.isBase)?.id ?? options[0]?.id
 
   return (
     <div className={cn("flex items-center gap-2", className)}>
-      <Label className="flex items-center gap-1.5 text-xs text-muted-foreground whitespace-nowrap">
+      <Label className="flex items-center gap-1.5 text-xs whitespace-nowrap text-muted-foreground">
         <Scale className="size-3.5" />
         <span>{t("filter.displayUnit", "Display Unit")}:</span>
       </Label>
@@ -45,7 +49,8 @@ export function DisplayUnitSelector({
       >
         {options.map((opt) => (
           <NativeSelectOption key={opt.id} value={opt.id}>
-            {opt.name} ({opt.symbol}){opt.isBase ? ` — ${t("filter.baseUnit", "Base")}` : ""}
+            {opt.name} ({opt.symbol})
+            {opt.isBase ? ` — ${t("filter.baseUnit", "Base")}` : ""}
           </NativeSelectOption>
         ))}
       </NativeSelect>

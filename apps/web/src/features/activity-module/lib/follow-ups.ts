@@ -14,9 +14,13 @@ export type FollowUpBucket = {
  */
 export function groupFollowUps(
   items: readonly ActivityListItemDto[],
-  now: Date = new Date(),
+  now: Date = new Date()
 ): FollowUpBucket[] {
-  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+  const startOfToday = new Date(
+    now.getFullYear(),
+    now.getMonth(),
+    now.getDate()
+  )
   const endOfToday = new Date(startOfToday)
   endOfToday.setDate(endOfToday.getDate() + 1)
   const endOfWeek = new Date(startOfToday)
@@ -53,7 +57,7 @@ export function groupFollowUps(
 /** True when an OPEN TASK is past its due date (overdue badge). */
 export function isActivityOverdue(
   item: Pick<ActivityListItemDto, "type" | "status" | "dueAt">,
-  now: Date = new Date(),
+  now: Date = new Date()
 ): boolean {
   if (item.type !== "TASK" || item.status !== "OPEN" || !item.dueAt) {
     return false

@@ -35,7 +35,8 @@ export function UpdateAssemblyCostType({
   const { costType, isLoading, error } = useAssemblyCostType(orgId, costTypeId)
   const updateMutation = useUpdateAssemblyCostTypeMutation(orgId)
   const digits = useAssemblyCostTypeCurrencyDigits(orgId)
-  const { options: expenseAccountOptions } = useAssemblyCostTypeExpenseAccounts(orgId)
+  const { options: expenseAccountOptions } =
+    useAssemblyCostTypeExpenseAccounts(orgId)
   const copy = useAssemblyCostTypeFormCopy("update", expenseAccountOptions)
 
   const handleSubmit = async (values: UpdateAssemblyCostTypeFormValues) => {

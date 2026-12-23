@@ -6,10 +6,7 @@ import {
 } from "@workspace/ui/blocks/data-table"
 
 import { ChecklistTemplateTypeBadge } from "../components/index.js"
-import type {
-  ChecklistTemplateDto,
-  ChecklistTemplateType,
-} from "../types.js"
+import type { ChecklistTemplateDto, ChecklistTemplateType } from "../types.js"
 
 export type ChecklistTemplateColumnsCopy = {
   name: string
@@ -38,9 +35,7 @@ export function createChecklistTemplateColumns({
       header: copy.name,
       enableSorting: false,
       cell: ({ row }) => (
-        <div className="font-medium text-foreground">
-          {row.original.nameEn}
-        </div>
+        <div className="font-medium text-foreground">{row.original.nameEn}</div>
       ),
     },
     {
@@ -59,7 +54,7 @@ export function createChecklistTemplateColumns({
       header: copy.items,
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-muted-foreground text-sm tabular-nums">
+        <span className="text-sm text-muted-foreground tabular-nums">
           {row.original.itemCount}
         </span>
       ),
@@ -69,7 +64,7 @@ export function createChecklistTemplateColumns({
       header: copy.created,
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-muted-foreground text-xs tabular-nums">
+        <span className="text-xs text-muted-foreground tabular-nums">
           {copy.formatDate(row.original.createdAt)}
         </span>
       ),

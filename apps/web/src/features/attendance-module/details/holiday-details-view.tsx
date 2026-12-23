@@ -47,9 +47,7 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
 }
 
 function TextValue({ value }: { value: string | null | undefined }) {
-  return (
-    <dd className="font-medium text-foreground">{value ? value : "—"}</dd>
-  )
+  return <dd className="font-medium text-foreground">{value ? value : "—"}</dd>
 }
 
 // UI only. No i18n, API, auth or navigation knowledge.

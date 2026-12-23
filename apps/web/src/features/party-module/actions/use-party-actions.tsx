@@ -32,7 +32,9 @@ export function usePartyActions(
   const abilities = usePartyAbilities(orgId, role)
 
   const [toEdit, setToEdit] = useState<PartyActionTarget | null>(null)
-  const [toDeactivate, setToDeactivate] = useState<PartyActionTarget | null>(null)
+  const [toDeactivate, setToDeactivate] = useState<PartyActionTarget | null>(
+    null
+  )
   const [dialogError, setDialogError] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
 

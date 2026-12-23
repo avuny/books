@@ -54,7 +54,7 @@ export function createApplicantColumns({
       header: copy.email,
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-muted-foreground text-sm">
+        <span className="text-sm text-muted-foreground">
           {row.original.email ?? "—"}
         </span>
       ),
@@ -64,7 +64,7 @@ export function createApplicantColumns({
       header: copy.phone,
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-muted-foreground text-sm tabular-nums">
+        <span className="text-sm text-muted-foreground tabular-nums">
           {row.original.phone ?? "—"}
         </span>
       ),
@@ -74,10 +74,8 @@ export function createApplicantColumns({
       header: copy.source,
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-muted-foreground text-sm">
-          {row.original.source
-            ? copy.getSourceLabel(row.original.source)
-            : "—"}
+        <span className="text-sm text-muted-foreground">
+          {row.original.source ? copy.getSourceLabel(row.original.source) : "—"}
         </span>
       ),
     },
@@ -97,7 +95,7 @@ export function createApplicantColumns({
       header: copy.created,
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-muted-foreground text-xs tabular-nums">
+        <span className="text-xs text-muted-foreground tabular-nums">
           {copy.formatDate(row.original.createdAt)}
         </span>
       ),

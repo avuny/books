@@ -8,13 +8,24 @@ export interface DecodedText {
 }
 
 /** Encodings the wizard offers. Windows-1256 is the common Arabic case. */
-export const SUPPORTED_ENCODINGS = ["utf-8", "utf-16le", "utf-16be", "windows-1256", "windows-1252", "iso-8859-6"] as const
+export const SUPPORTED_ENCODINGS = [
+  "utf-8",
+  "utf-16le",
+  "utf-16be",
+  "windows-1256",
+  "windows-1252",
+  "iso-8859-6",
+] as const
 
 /**
  * BOM first, then strict UTF-8, then the user's fallback (default windows-1252).
  * A NUL byte means a binary file, not text.
  */
-export function decodeBytes(bytes: Uint8Array, forced?: string, fallback = "windows-1252"): DecodedText {
+export function decodeBytes(
+  bytes: Uint8Array,
+  forced?: string,
+  fallback = "windows-1252"
+): DecodedText {
   if (bytes.length === 0) throw new ParseError("EMPTY")
   const head = bytes.subarray(0, 4096)
   const bom =
@@ -25,19 +36,26 @@ export function decodeBytes(bytes: Uint8Array, forced?: string, fallback = "wind
         : bytes[0] === 0xfe && bytes[1] === 0xff
           ? "utf-16be"
           : null
-  if (!bom && !(forced && forced.startsWith("utf-16")) && head.includes(0)) throw new ParseError("BINARY")
+  if (!bom && !(forced && forced.startsWith("utf-16")) && head.includes(0))
+    throw new ParseError("BINARY")
 
   const decode = (enc: string, fatal: boolean) => {
     try {
       return new TextDecoder(enc, { fatal }).decode(bytes)
     } catch (e) {
-      if (e instanceof RangeError) throw new ParseError("UNSUPPORTED_ENCODING", { encoding: enc })
+      if (e instanceof RangeError)
+        throw new ParseError("UNSUPPORTED_ENCODING", { encoding: enc })
       throw e
     }
   }
   const strip = (t: string) => (t.charCodeAt(0) === 0xfeff ? t.slice(1) : t)
 
-  if (forced) return { encoding: forced, text: strip(decode(forced, false)), bom: bom !== null }
+  if (forced)
+    return {
+      encoding: forced,
+      text: strip(decode(forced, false)),
+      bom: bom !== null,
+    }
   if (bom) return { encoding: bom, text: strip(decode(bom, false)), bom: true }
   try {
     return { encoding: "utf-8", text: decode("utf-8", true), bom: false }
@@ -63,7 +81,8 @@ export function detectDelimiter(text: string, quote = '"'): string {
     for (const c of counts) freq.set(c, (freq.get(c) ?? 0) + 1)
     let mode = 1
     let modeN = 0
-    for (const [c, k] of freq) if (k > modeN || (k === modeN && c > mode)) ((mode = c), (modeN = k))
+    for (const [c, k] of freq)
+      if (k > modeN || (k === modeN && c > mode)) ((mode = c), (modeN = k))
     const score = mode > 1 ? modeN * 1000 + mode : 0
     if (score > bestScore) ((best = d), (bestScore = score))
   }
@@ -104,6 +123,8 @@ const DATEISH = /^\d{1,4}[-/.]\d{1,2}[-/.]\d{1,4}$/
 export function guessHasHeader(firstRow: string[]): boolean {
   const filled = firstRow.map((c) => c.trim()).filter((c) => c !== "")
   if (filled.length === 0) return false
-  const dataLike = filled.filter((c) => NUMERIC.test(c) || DATEISH.test(c)).length
+  const dataLike = filled.filter(
+    (c) => NUMERIC.test(c) || DATEISH.test(c)
+  ).length
   return dataLike / filled.length <= 0.6
 }
