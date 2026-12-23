@@ -35,6 +35,13 @@ export type FinalSettlementLineFormProps = {
 // Lines are proposals (D-ONB-1): a leave line proposes the unused
 // balance in days and its money value is reviewer-entered, never
 // auto-valued (D-ONB-3).
+// #2046 boundary, `sourceId`: the field is polymorphic with `sourceType`
+// (LEAVE_TYPE | LOAN | ADVANCE | MANUAL). Only LEAVE_TYPE has an options
+// endpoint in the web client (`useLeaveTypeOptions`, leave module); loans
+// and advances have none (the expenses module exposes employee and
+// expense-category options only), and MANUAL has no source row at all. A
+// per-type picker therefore cannot be honest yet, so the field stays text
+// and the boundary is named here rather than half-wired for one type.
 export function FinalSettlementLineForm({
   copy,
   defaultValues,
