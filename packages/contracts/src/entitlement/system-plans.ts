@@ -48,8 +48,15 @@ export const CRM_HR_MODULES = SWITCHABLE_MODULES.filter(
 )
 
 /**
- * The plan a new organization lands on (#1919; owner ruling 2026-12-22: a new organization lands on
- * Pro with a 14-day trial).
+ * The plan a new organization lands on (#1919).
+ *
+ * This is a **fleet default, not an owner ruling.** #2012 shipped it describing itself as an "owner
+ * ruling 2026-12-22"; no words of the owner's in any readable record say that, and the claim traces
+ * to a coordinator record (board #1997 comment 7938665489) that was disputed the same hour
+ * (7938847306) and answered from coordinator memory (7939381905). The owner's own direction, 8 Dec,
+ * is that the plan a trial is on and its length are configured in platform admin ("Trial of which
+ * plan? It also configured"). This constant is the shipped default that setting resolves to when no
+ * admin has saved a row, and a saved row outranks it. It stands until the owner says otherwise.
  *
  * Deliberately **not** the plan flagged `isDefaultForNewOrgs`. That flag answers a different
  * question - which plan a lapsed or over-limit organization falls back to - and it answers it with
