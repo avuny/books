@@ -1,4 +1,5 @@
 import type { ReactNode } from "react"
+import { useTranslation } from "react-i18next"
 import { Link } from "@tanstack/react-router"
 import { ArrowLeftIcon } from "lucide-react"
 
@@ -25,8 +26,10 @@ export type OrgSettingsLayoutProps = {
 }
 
 export function OrgSettingsLayout({ orgId, children }: OrgSettingsLayoutProps) {
+  const { t } = useTranslation("workspace")
+
   return (
-    <SidebarProvider>
+    <SidebarProvider toggleLabel={t("toggleSidebar")}>
       <OrgSettingsSidebar orgId={orgId} />
       {/* Capture/readiness marker (#1157) in the layout, outside the
           Sidebar: on mobile the sidebar is an unopened Sheet, so a
@@ -50,7 +53,7 @@ export function OrgSettingsLayout({ orgId, children }: OrgSettingsLayoutProps) {
                 )}
               >
                 <ArrowLeftIcon className="size-3.5" />
-                <span>Overview</span>
+                <span>{t("overview")}</span>
               </Link>
             </div>
           }
