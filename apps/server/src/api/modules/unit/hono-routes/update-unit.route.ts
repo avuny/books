@@ -7,24 +7,36 @@ import { honoPath, jsonError, jsonOk } from "../../shared/route-helpers.js"
 import {
   UpdateUnitSchema,
   UnitDtoSchema,
+  TranslationErrorCode,
   UnitErrorCode,
   RoleErrorCode,
 } from "@avuny/contracts"
 import { trans } from "../../../intl/i18next.js"
-import { unitErrorsHttpMap as errors } from "../unit.errors.js"
+import { unitErrorMap } from "../unit.error-map.js"
 import type { RouteDeps } from "./module-routes.types.js"
 
-const rawErrorMap = {
-  UNIT_NOT_FOUND: errors.UNIT_NOT_FOUND,
-  UNIT_SYSTEM_IMMUTABLE: errors.UNIT_SYSTEM_IMMUTABLE,
-  UNIT_NAME_TAKEN: errors.UNIT_NAME_TAKEN,
-  UNIT_SYMBOL_TAKEN: errors.UNIT_SYMBOL_TAKEN,
-} as const
+/**
+ * Exactly the codes this route can return (#2071): its four documented unit failures,
+ * plus the shared translation denials the write path can now raise. See the create
+ * route's note for why a wider map breaks the handler's type.
+ */
+type UpdateErrorCode =
+  | typeof UnitErrorCode.UNIT_NOT_FOUND
+  | typeof UnitErrorCode.UNIT_SYSTEM_IMMUTABLE
+  | typeof UnitErrorCode.UNIT_NAME_TAKEN
+  | typeof UnitErrorCode.UNIT_SYMBOL_TAKEN
+  | TranslationErrorCode
 
-const errorMap = rawErrorMap as Record<
-  UnitErrorCode,
-  (typeof rawErrorMap)[keyof typeof rawErrorMap]
->
+const errorMap = {
+  UNIT_NOT_FOUND: unitErrorMap.UNIT_NOT_FOUND,
+  UNIT_SYSTEM_IMMUTABLE: unitErrorMap.UNIT_SYSTEM_IMMUTABLE,
+  UNIT_NAME_TAKEN: unitErrorMap.UNIT_NAME_TAKEN,
+  UNIT_SYMBOL_TAKEN: unitErrorMap.UNIT_SYMBOL_TAKEN,
+  TRANSLATION_MAP_INVALID: unitErrorMap.TRANSLATION_MAP_INVALID,
+  TRANSLATION_LOCALE_UNSUPPORTED: unitErrorMap.TRANSLATION_LOCALE_UNSUPPORTED,
+  TRANSLATION_VALUE_INVALID: unitErrorMap.TRANSLATION_VALUE_INVALID,
+  TRANSLATION_BASE_LOCALE_INVALID: unitErrorMap.TRANSLATION_BASE_LOCALE_INVALID,
+} as const satisfies Record<UpdateErrorCode, (typeof unitErrorMap)[keyof typeof unitErrorMap]>
 
 export const updateUnitRoute = ({
   service,
@@ -55,6 +67,12 @@ export const updateUnitRoute = ({
       409: jsonError("Name or symbol collision", [
         UnitErrorCode.UNIT_NAME_TAKEN,
         UnitErrorCode.UNIT_SYMBOL_TAKEN,
+      ]),
+      422: jsonError("Unprocessable entity", [
+        TranslationErrorCode.TRANSLATION_MAP_INVALID,
+        TranslationErrorCode.TRANSLATION_LOCALE_UNSUPPORTED,
+        TranslationErrorCode.TRANSLATION_VALUE_INVALID,
+        TranslationErrorCode.TRANSLATION_BASE_LOCALE_INVALID,
       ]),
       ...globalErrorResponses,
     },

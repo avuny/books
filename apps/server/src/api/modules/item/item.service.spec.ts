@@ -35,6 +35,7 @@ const unit = (o: Partial<Unit> = {}): Unit => ({
   orgId: null,
   name: "Kilogram",
   nameAr: "كيلوغرام",
+  nameTranslations: {},
   symbol: "kg",
   type: "weight",
   isActive: true,

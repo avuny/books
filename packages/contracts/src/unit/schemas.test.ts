@@ -45,3 +45,30 @@ describe("SYSTEM_UNITS", () => {
     }
   })
 })
+
+describe("unit name translations (#2071)", () => {
+  it("accepts a create with a nameTranslations map", () => {
+    const parsed = CreateUnitSchema.safeParse({
+      name: "Kilogram",
+      symbol: "kg",
+      type: "weight",
+      nameTranslations: { ar: "كيلوغرام" },
+    })
+    expect(parsed.success).toBe(true)
+  })
+
+  it("rejects an empty translation value", () => {
+    const parsed = CreateUnitSchema.safeParse({
+      name: "Kilogram",
+      symbol: "kg",
+      type: "weight",
+      nameTranslations: { ar: "" },
+    })
+    expect(parsed.success).toBe(false)
+  })
+
+  it("rejects a locale tag that is not BCP-47 shaped", () => {
+    const parsed = UpdateUnitSchema.safeParse({ nameTranslations: { "not a tag": "x" } })
+    expect(parsed.success).toBe(false)
+  })
+})
