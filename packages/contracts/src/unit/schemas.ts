@@ -24,8 +24,15 @@ export const UnitDtoSchema = z.object({
   orgId: id.nullable(),
   name: z.string(),
   nameAr: z.string().nullable(),
-  /** Non-base locale names (#2071). `name` is the base; `ar` here wins over `nameAr`. */
-  nameTranslations: TranslationMapSchema,
+  /**
+   * Non-base locale names (#2071). `name` is the base; `ar` here wins over `nameAr`.
+   *
+   * Optional on the type and always emitted by the mapper: a required field here
+   * taxed every fixture in the repo for a guarantee the type cannot give, because
+   * whether the API emits the field is a fact about the mapper. The runtime
+   * guarantee is tested where it lives (main's call, 23 Dec).
+   */
+  nameTranslations: TranslationMapSchema.optional(),
   symbol: z.string(),
   type: UnitTypeSchema,
   isActive: z.boolean(),

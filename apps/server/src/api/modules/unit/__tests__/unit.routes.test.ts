@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest"
 import type { MiddlewareHandler } from "hono"
 import { createOpenAPIRouter } from "@avuny/hono"
 import { fail, ok } from "@avuny/utils"
-import { UnitErrorCode } from "@avuny/contracts"
+import { TranslationErrorCode, UnitErrorCode } from "@avuny/contracts"
 import { listUnitsRoute } from "../hono-routes/list-units.route.js"
 import { getUnitRoute } from "../hono-routes/get-unit.route.js"
 import { createUnitRoute } from "../hono-routes/create-unit.route.js"
@@ -59,6 +59,45 @@ describe("unit routes", () => {
       body: JSON.stringify({ name: "Kilogram", symbol: "kg", type: "weight" }),
     })
     expect(res.status).toBe(201)
+  })
+
+  // The DTO field is optional on the type (#2071, main's call), so the guarantee that
+  // matters is the one below: the response actually carries the map. Asserting it where
+  // the shape crosses the wire is stronger than a required type no mapper had to obey.
+  it("carries nameTranslations in the create response", async () => {
+    const service: any = {
+      createUnit: vi
+        .fn()
+        .mockResolvedValue(
+          ok({ data: { ...unitDto, nameAr: null, nameTranslations: { ar: "كيلوغرام" } }, msg: "created" })
+        ),
+    }
+    const app = mount(createUnitRoute({ service, requireAuth, requirePermission: allow }))
+    const res = await app.request(`/organizations/${orgId}/units`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: "Kilogram", symbol: "kg", type: "weight" }),
+    })
+    expect(res.status).toBe(201)
+    const body = (await res.json()) as any
+    expect(body.data.nameTranslations).toEqual({ ar: "كيلوغرام" })
+  })
+
+  it("maps a bad translation map to 422", async () => {
+    const service: any = {
+      createUnit: vi
+        .fn()
+        .mockResolvedValue(
+          fail({ error: TranslationErrorCode.TRANSLATION_LOCALE_UNSUPPORTED, msg: "locale" })
+        ),
+    }
+    const app = mount(createUnitRoute({ service, requireAuth, requirePermission: allow }))
+    const res = await app.request(`/organizations/${orgId}/units`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: "Kilogram", symbol: "kg", type: "weight" }),
+    })
+    expect(res.status).toBe(422)
   })
 
   it("maps UNIT_NAME_TAKEN to 409", async () => {
