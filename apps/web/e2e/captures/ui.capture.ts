@@ -128,6 +128,8 @@ export const UNPHOTOGRAPHED: { glob: string; reason: string }[] = [
     glob: "features/pos-sale-module/park-dialog.tsx",
     reason:
       "the park/preserve/cancel choice only exists while a non-empty cart is being left (#624 criterion 3), so no routed path reaches it and the capture harness has no seeded parked cart to open it on. A change here needs a named visual check that is not the artifact - a rendered assertion on the dialog's three choices in the pos-sale journey, or a manual check stated in the review record - until a capture lands. Writing that capture is the follow-up: it needs a seeded non-empty cart plus the leave action, which is the shape posSaleCancelConfirm already uses.",
+  },
+  {
     glob: "features/branch-context-module/components/branch-settings-actions*.tsx",
     reason:
       "the #665 slice 5 branch lifecycle/assignment actions seam is deliberately unmounted: no route renders it yet, so there is no screen to photograph. The slice that mounts it in Settings must add a capture entry for that screen and remove this exemption.",
