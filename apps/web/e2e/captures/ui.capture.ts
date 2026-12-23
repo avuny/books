@@ -124,6 +124,11 @@ export const UNPHOTOGRAPHED: { glob: string; reason: string }[] = [
     reason:
       "not a surface: the cart is arithmetic, not a component. Listed here so the twin check has a worked example of a file that sits beside captured screens and renders nothing.",
   },
+  {
+    glob: "features/pos-sale-module/park-dialog.tsx",
+    reason:
+      "the park/preserve/cancel choice only exists while a non-empty cart is being left (#624 criterion 3), so no routed path reaches it and the capture harness has no seeded parked cart to open it on. A change here needs a named visual check that is not the artifact - a rendered assertion on the dialog's three choices in the pos-sale journey, or a manual check stated in the review record - until a capture lands. Writing that capture is the follow-up: it needs a seeded non-empty cart plus the leave action, which is the shape posSaleCancelConfirm already uses.",
+  },
 ]
 
 /**
