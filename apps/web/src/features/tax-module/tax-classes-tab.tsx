@@ -5,6 +5,7 @@ import { Button } from "@workspace/ui/components/button"
 import { Input } from "@workspace/ui/components/input"
 
 import { useTaxLabels } from "./labels"
+import { taxDisplayName, taxNameArDraft, taxNamePayload } from "./tax-name"
 import { useTaxAbilities, useTaxClassMutations, useTaxClasses } from "./tax-api"
 
 type Draft = {
@@ -25,7 +26,6 @@ const EMPTY: Draft = {
 export function TaxClassesTab({ orgId }: { orgId: string }) {
   const { t, i18n } = useTranslation("tax")
   const labels = useTaxLabels()
-  const isAr = i18n.language === "ar"
   const abilities = useTaxAbilities(orgId)
   const { classes } = useTaxClasses(orgId)
   const mutations = useTaxClassMutations(orgId)
@@ -56,7 +56,7 @@ export function TaxClassesTab({ orgId }: { orgId: string }) {
         await mutations.update.mutateAsync({
           orgId,
           classId: draft.id,
-          data: { nameEn: draft.nameEn.trim(), nameAr: draft.nameAr.trim() },
+          data: taxNamePayload(draft.nameEn, draft.nameAr),
         })
       } else {
         await mutations.create.mutateAsync({
@@ -64,8 +64,7 @@ export function TaxClassesTab({ orgId }: { orgId: string }) {
           data: {
             kind: draft.kind as "ITEM" | "PARTY",
             code: draft.code.trim(),
-            nameEn: draft.nameEn.trim(),
-            nameAr: draft.nameAr.trim(),
+            ...taxNamePayload(draft.nameEn, draft.nameAr),
           },
         })
       }
@@ -150,7 +149,7 @@ export function TaxClassesTab({ orgId }: { orgId: string }) {
             >
               <span className="font-mono text-sm">{c.code}</span>
               <span className="text-sm font-medium">
-                {isAr ? c.nameAr : c.nameEn}
+                {taxDisplayName(c, i18n.language)}
               </span>
               <span className="text-xs text-muted-foreground">
                 {labels.classKinds[c.kind]}
@@ -166,7 +165,7 @@ export function TaxClassesTab({ orgId }: { orgId: string }) {
                         kind: c.kind,
                         code: c.code,
                         nameEn: c.nameEn,
-                        nameAr: c.nameAr,
+                        nameAr: taxNameArDraft(c),
                       })
                     }
                   >

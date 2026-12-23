@@ -276,6 +276,11 @@ export const MOBILE_COMBOS = ALL_COMBOS.filter(
 export const ONE_COMBO: Combo[] = [
   { locale: "en", scheme: "light", viewport: "desktop" },
 ]
+/** English and Arabic at desktop width: the pair a locale-name claim needs. */
+export const EN_AR_COMBOS: Combo[] = [
+  { locale: "en", scheme: "light", viewport: "desktop" },
+  { locale: "ar", scheme: "light", viewport: "desktop" },
+]
 /**
  * #1756: the one combination that can prove a locale fix. Every other Arabic frame runs in an
  * Arabic browser context, so a formatter that falls back to the runtime locale renders Arabic
@@ -678,6 +683,23 @@ export const EXTRA_CAPTURES = {
   taxRateSignOffRule: {
     screen: "tax-rate-signoff-rule",
     combos: ALL_COMBOS,
+  },
+  // #2075: tax class/group/code names reading through name_translations, en and ar.
+  // The three tabs are the claim; one frame each per locale.
+  taxNameTranslationsCodes: {
+    screen: "tax-name-translations-codes",
+    combos: EN_AR_COMBOS,
+    covers: ["features/tax-module/tax-codes-tab.tsx"],
+  },
+  taxNameTranslationsGroups: {
+    screen: "tax-name-translations-groups",
+    combos: EN_AR_COMBOS,
+    covers: ["features/tax-module/tax-groups-tab.tsx"],
+  },
+  taxNameTranslationsClasses: {
+    screen: "tax-name-translations-classes",
+    combos: EN_AR_COMBOS,
+    covers: ["features/tax-module/tax-classes-tab.tsx"],
   },
   // #1804: the organization and the app mode moved into the head of the sidebar. The expanded
   // desktop shell is the ordinary dashboard capture; these are the two states it cannot show, and

@@ -46,7 +46,7 @@ export interface TaxRepository {
   updateCode(
     orgId: string,
     id: string,
-    patch: Partial<Pick<NewTaxCode, "nameEn" | "nameAr" | "status" | "sourceRef" | "signedOffBy" | "signedOffAt" | "recoverable">>,
+    patch: Partial<Pick<NewTaxCode, "nameEn" | "nameAr" | "nameTranslations" | "status" | "sourceRef" | "signedOffBy" | "signedOffAt" | "recoverable">>,
     tx?: Tx
   ): Promise<TaxCode | null>
 
@@ -60,7 +60,7 @@ export interface TaxRepository {
   updateGroup(
     orgId: string,
     id: string,
-    patch: Partial<Pick<TaxGroup, "nameEn" | "nameAr" | "status">>,
+    patch: Partial<Pick<TaxGroup, "nameEn" | "nameAr" | "nameTranslations" | "status">>,
     tx?: Tx
   ): Promise<TaxGroup | null>
   replaceGroupMembers(
@@ -72,7 +72,7 @@ export interface TaxRepository {
   deleteGroup(orgId: string, id: string, tx?: Tx): Promise<boolean>
   insertGroup(
     orgId: string,
-    group: { code: string; nameEn: string; nameAr: string; status: TaxCodeStatus },
+    group: { code: string; nameEn: string; nameAr: string; nameTranslations?: Record<string, string>; status: TaxCodeStatus },
     members: readonly { taxCodeId: string; position: number; base: "NET" | "NET_PLUS_PREVIOUS" }[],
     tx?: Tx
   ): Promise<{ ok: true; group: TaxGroup; members: TaxGroupMember[] } | { ok: false; reason: "code_taken" }>
@@ -82,7 +82,7 @@ export interface TaxRepository {
   updateClass(
     orgId: string,
     id: string,
-    patch: Partial<Pick<TaxClass, "nameEn" | "nameAr" | "isActive">>,
+    patch: Partial<Pick<TaxClass, "nameEn" | "nameAr" | "nameTranslations" | "isActive">>,
     tx?: Tx
   ): Promise<TaxClass | null>
   deleteClass(orgId: string, id: string, tx?: Tx): Promise<boolean>
