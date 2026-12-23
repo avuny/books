@@ -22,6 +22,7 @@
     "bootstrap:admin": "tsx src/cli/bootstrap-admin.ts",
     "backfill:general-business": "tsx src/cli/backfill-general-business.ts",
     "backfill:organization-types": "tsx src/cli/backfill-organization-types.ts",
+    "backfill:hr-department-name-translations": "tsx src/cli/backfill-hr-department-name-translations.ts",
     "clean:build": "rm -rf dist tsconfig.build.tsbuildinfo .turbo"
   },
   "dependencies": {
