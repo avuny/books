@@ -28,11 +28,12 @@ import {
 import { isCurrentPaidPlan } from "./billing-current-plan"
 import { ReceiptDialog } from "./receipt-dialog"
 
-const money = (minor: number, currency: string) =>
-  `${(minor / 100).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${currency}`
+const money = (minor: number, currency: string, language: string) =>
+  `${(minor / 100).toLocaleString(`${language.split("-")[0]}-u-nu-latn`, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${currency}`
 
 export function BillingPage({ orgId }: { orgId: string }) {
-  const { t } = useTranslation("organization")
+  const { t, i18n } = useTranslation("organization")
+  const language = i18n.resolvedLanguage ?? i18n.language
   const data = useBillingData(orgId)
   const actions = useBillingActions(orgId)
   const [interval, setInterval] = useState<BuyerInterval>("monthly")
@@ -128,7 +129,7 @@ export function BillingPage({ orgId }: { orgId: string }) {
                   {
                     date: new Date(
                       overview.subscription.currentPeriodEnd
-                    ).toLocaleDateString(),
+                    ).toLocaleDateString(language),
                   }
                 )}
               </CardContent>
@@ -151,7 +152,7 @@ export function BillingPage({ orgId }: { orgId: string }) {
                           date: overview.subscription.currentPeriodEnd
                             ? new Date(
                                 overview.subscription.currentPeriodEnd
-                              ).toLocaleDateString()
+                              ).toLocaleDateString(language)
                             : "",
                         })}
                       </span>
@@ -246,7 +247,7 @@ export function BillingPage({ orgId }: { orgId: string }) {
                 </CardTitle>
                 <CardDescription>
                   {price
-                    ? `${money(price.amountMinor, price.currency)} ${
+                    ? `${money(price.amountMinor, price.currency, language)} ${
                         interval === "monthly"
                           ? t("billing.perMonth")
                           : t("billing.perYear")
@@ -347,7 +348,7 @@ export function BillingPage({ orgId }: { orgId: string }) {
                   }}
                 >
                   <div className="font-medium">
-                    {inv.number} · {money(inv.totalMinor, inv.currency)}
+                    {inv.number} · {money(inv.totalMinor, inv.currency, language)}
                   </div>
                   {inv.transferStatus === "rejected" && (
                     <p className="text-destructive">
@@ -411,7 +412,8 @@ function InvoiceRow({
   inv: BillingInvoiceView
   orgId: string
 }) {
-  const { t } = useTranslation("organization")
+  const { t, i18n } = useTranslation("organization")
+  const language = i18n.resolvedLanguage ?? i18n.language
   return (
     <li className="flex flex-wrap items-center justify-between gap-2 py-2">
       <span>
@@ -422,7 +424,7 @@ function InvoiceRow({
           <Badge variant="outline">{t("billing.transferPending")}</Badge>
         )}
         <Badge variant="secondary">{t(`billing.statuses.${inv.status}`)}</Badge>
-        <span>{money(inv.totalMinor, inv.currency)}</span>
+        <span>{money(inv.totalMinor, inv.currency, language)}</span>
         {inv.status === "paid" && (
           <ReceiptDialog orgId={orgId} invoiceId={inv.id} />
         )}

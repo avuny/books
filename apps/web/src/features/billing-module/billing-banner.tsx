@@ -77,14 +77,15 @@ const COPY = {
  * read billing, and while loading.
  */
 export function BillingBanner({ orgId }: { orgId: string }) {
-  const { t } = useTranslation("organization")
+  const { t, i18n } = useTranslation("organization")
+  const language = i18n.resolvedLanguage ?? i18n.language
   const sub = useBillingSubscription(orgId)
   const [now] = useState(() => Date.now())
   if (!sub) return null
   const notice = planNotice(sub, now)
   if (!notice) return null
   const date = (iso: string | null) =>
-    iso ? new Date(iso).toLocaleDateString() : ""
+    iso ? new Date(iso).toLocaleDateString(language) : ""
   const text = notice.date
     ? t(COPY[notice.key], { date: date(notice.date) })
     : t(COPY[notice.key])
