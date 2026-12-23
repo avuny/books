@@ -141,7 +141,6 @@ describe("tax storage and service (integration)", { timeout: 120_000 }, () => {
 
     // Posted sales invoice header, inserted directly (precedent:
     // sales-invoice.repository.int.test.ts); the report joins snapshots to POSTED headers only.
-    const suffix = randomUUID().slice(0, 8)
     const [party] = await db
       .insert(parties)
       .values({ orgId: orgA, partyType: "ORGANIZATION", displayName: "Report Customer" })
@@ -161,6 +160,7 @@ describe("tax storage and service (integration)", { timeout: 120_000 }, () => {
         dueDate: "2026-03-15",
         currency: currencyA,
         subtotalAmount: 10000,
+        taxAmount: 1000,
         totalAmount: 11000,
         status: "POSTED",
       })
