@@ -143,3 +143,51 @@ export type BranchColumnValue = {
   branch?: BranchContextOption | null
   warehouseLabel?: string
 }
+
+/* ---------------- Create/edit form seam (#665 slice 4) ---------------- */
+
+/**
+ * OD-9: branch type is a closed descriptive enum. The values create no
+ * authorization or accounting behaviour; B1 (#658) owns the contract that
+ * will carry them.
+ */
+export type BranchType =
+  "store" | "distribution_center" | "office" | "showroom" | "workshop" | "other"
+
+/** What the create/edit form collects. Nothing here is sent anywhere yet. */
+export type BranchFormValues = {
+  name: string
+  code: string
+  type: BranchType
+  address: string
+}
+
+export type BranchFormField = keyof BranchFormValues
+
+export type BranchFormMode =
+  | { kind: "create" }
+  | { kind: "edit"; branchId: string; initial: BranchFormValues }
+
+/**
+ * Server-resolved form errors, already localized by the provider/server.
+ * `form` is the whole-form refusal (for example a duplicate code reported
+ * without a field); field entries name their field.
+ */
+export type BranchFormServerErrors = Partial<
+  Record<BranchFormField | "form", string>
+>
+
+/**
+ * What a connected form provider must supply. `submit` is optional: absent,
+ * the form renders read-only rather than guessing a B1 endpoint. Client
+ * validation covers required fields only — every other rule (code format,
+ * uniqueness, length) belongs to the B1 contract and arrives back through
+ * `serverErrors`.
+ */
+export type BranchFormProvider = {
+  mode: BranchFormMode
+  submitting?: boolean
+  serverErrors?: BranchFormServerErrors
+  submit?: (values: BranchFormValues) => void
+  cancel?: () => void
+}
