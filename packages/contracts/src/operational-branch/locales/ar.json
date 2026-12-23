@@ -117,5 +117,34 @@
     },
     "toggleWarehouseAria": "إسناد المخزن {warehouse} إلى {branch}",
     "toggleMemberAria": "إسناد العضو {member} إلى {branch}"
+  },
+  "history": {
+    "title": "سجل الفرع",
+    "description": "التغييرات الجوهرية على هذا الفرع، مع من أجراها ووقتها والقيمة السابقة حيث سُجّلت.",
+    "loading": "جارٍ تحميل سجل الفرع…",
+    "error": "تعذّر تحميل سجل الفرع.",
+    "retry": "إعادة المحاولة",
+    "permissionDenied": "ليس لديك صلاحية عرض سجل هذا الفرع.",
+    "empty": "لا توجد تغييرات مسجلة لهذا الفرع بعد.",
+    "kinds": {
+      "created": "أُنشئ الفرع",
+      "updated": "حُدّث الفرع",
+      "deactivated": "عُطّل الفرع",
+      "reactivated": "أُعيد تفعيل الفرع",
+      "setDefault": "جُعل الفرع الافتراضي",
+      "warehouseAssigned": "أُسند مخزن",
+      "warehouseUnassigned": "أُلغي إسناد مخزن",
+      "memberAssigned": "أُسند عضو",
+      "memberUnassigned": "أُلغي إسناد عضو"
+    },
+    "actor": "أجرى التغيير",
+    "systemActor": "النظام",
+    "time": "الوقت",
+    "timeUnknown": "لم يُسجّل الوقت",
+    "previousValue": "القيمة السابقة",
+    "newValue": "القيمة الجديدة",
+    "previousValueMissing": "لم تُسجّل قيمة سابقة لهذا التغيير.",
+    "loadMore": "عرض تغييرات أقدم",
+    "loadingMore": "جارٍ تحميل تغييرات أقدم…"
   }
 }
