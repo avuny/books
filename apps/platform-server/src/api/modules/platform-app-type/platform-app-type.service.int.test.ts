@@ -21,6 +21,7 @@ import {
   updateAppType,
 } from "./platform-app-type.service.js"
 import {
+  cloneApplication,
   createApplication,
   updateApplication,
 } from "../platform-business-application/platform-business-application.service.js"
@@ -321,5 +322,99 @@ describe("app types (#1772)", () => {
     expect(
       audits.filter((r) => r.action === PLATFORM_AUDIT_ACTIONS.ORG_APP_TYPE_SET)
     ).toHaveLength(2)
+  })
+
+  it("catalog dual-write (#2073): maps written, disagreement and disabled locale refused, clone copies description map", async () => {
+    const type = await createAppType(
+      db,
+      admin,
+      {
+        key: `catalog-${tag}`,
+        name: { en: "Catalog", ar: "كتالوج" },
+        nameTranslations: { ar: "كتالوج" },
+      },
+      ctx
+    )
+    expect(type.success).toBe(true)
+    if (!type.success) return
+    typeIds.push(type.data.appType.id)
+    expect(type.data.appType.nameTranslations).toEqual({ ar: "كتالوج" })
+
+    const disagree = await updateAppType(
+      db,
+      admin,
+      type.data.appType.id,
+      {
+        name: { en: "Catalog", ar: "كتالوج" },
+        nameTranslations: { ar: "أخرى" },
+        isActive: true,
+      },
+      ctx
+    )
+    expect(!disagree.success && disagree.error).toBe(
+      "TRANSLATION_VALUE_INVALID"
+    )
+
+    const disabled = await updateAppType(
+      db,
+      admin,
+      type.data.appType.id,
+      {
+        name: { en: "Catalog", ar: "كتالوج" },
+        nameTranslations: { fr: "Catalogue" },
+        isActive: true,
+      },
+      ctx
+    )
+    expect(!disabled.success && disabled.error).toBe(
+      "TRANSLATION_LOCALE_UNSUPPORTED"
+    )
+    // Refusals wrote nothing: the stored map is preserved.
+    const [row] = await db
+      .select()
+      .from(appTypes)
+      .where(eq(appTypes.id, type.data.appType.id))
+    expect(row?.nameTranslations).toEqual({ ar: "كتالوج" })
+    expect(row?.nameAr).toBe("كتالوج")
+
+    const app = await createApplication(
+      db,
+      admin,
+      {
+        key: `catalog-app-${tag}`,
+        label: { en: "Catalog app", ar: "تطبيق" },
+        description: { en: "Desc", ar: "وصف" },
+        labelTranslations: { ar: "تطبيق" },
+        descriptionTranslations: { ar: "وصف" },
+        icon: "app",
+      },
+      ctx
+    )
+    expect(app.success).toBe(true)
+    if (!app.success) return
+    appIds.push(app.data.application.id)
+    expect(app.data.application.labelTranslations).toEqual({ ar: "تطبيق" })
+    expect(app.data.application.descriptionTranslations).toEqual({
+      ar: "وصف",
+    })
+
+    const clone = await cloneApplication(
+      db,
+      admin,
+      app.data.application.id,
+      {
+        key: `catalog-clone-${tag}`,
+        label: { en: "Clone", ar: "نسخة" },
+        labelTranslations: { ar: "نسخة" },
+      },
+      ctx
+    )
+    expect(clone.success).toBe(true)
+    if (!clone.success) return
+    appIds.push(clone.data.application.id)
+    expect(clone.data.application.labelTranslations).toEqual({ ar: "نسخة" })
+    expect(clone.data.application.descriptionTranslations).toEqual({
+      ar: "وصف",
+    })
   })
 })

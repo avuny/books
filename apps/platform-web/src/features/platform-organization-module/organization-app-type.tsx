@@ -13,6 +13,8 @@ import {
 import {
   appTypeChangeState,
   partitionApplications,
+  resolvedAppTypeName,
+  resolvedApplicationLabel,
   type AppTypeOption,
   type ApplicationOption,
 } from "./app-type-picker"
@@ -64,7 +66,8 @@ export function OrganizationAppType({
   onSetAppType: (appTypeId: string | null) => void
   onAssignApplication: (applicationId: string) => void
 }) {
-  const { t } = useTranslation("platform-admin")
+  const { t, i18n } = useTranslation("platform-admin")
+  const locale = i18n.resolvedLanguage ?? i18n.language ?? "en"
   const [nextTypeId, setNextTypeId] = useState<string>(appTypeId ?? "")
   // The record refetches after a save; the select must follow the saved type
   // rather than keep offering the value it was first mounted with.
@@ -84,8 +87,10 @@ export function OrganizationAppType({
     canUpdate: canSetAppType,
   })
   const { offered, excluded } = partitionApplications(appTypeId, applications)
-  const typeName = (id: string | null) =>
-    appTypes.find((x) => x.id === id)?.name.en ?? null
+  const typeName = (id: string | null) => {
+    const found = appTypes.find((x) => x.id === id)
+    return found ? resolvedAppTypeName(found, locale) : null
+  }
 
   return (
     <section className="space-y-3">
@@ -97,7 +102,7 @@ export function OrganizationAppType({
           {t("organizations.appType.current")}
         </span>
         {appType ? (
-          <Badge variant="secondary">{appType.name.en}</Badge>
+          <Badge variant="secondary">{resolvedAppTypeName(appType, locale)}</Badge>
         ) : (
           <span>{t("organizations.appType.notClassified")}</span>
         )}
@@ -130,7 +135,7 @@ export function OrganizationAppType({
               .filter((x) => x.isActive || x.id === appTypeId)
               .map((x) => (
                 <NativeSelectOption key={x.id} value={x.id}>
-                  {x.name.en}
+                  {resolvedAppTypeName(x, locale)}
                   {x.isActive
                     ? ""
                     : ` (${t("organizations.appType.inactiveSuffix")})`}
@@ -167,7 +172,7 @@ export function OrganizationAppType({
             </NativeSelectOption>
             {offered.map((a) => (
               <NativeSelectOption key={a.id} value={a.id}>
-                {a.label.en}
+                {resolvedApplicationLabel(a, locale)}
                 {a.id === assignedApplicationId
                   ? ` (${t("organizations.appType.assignedSuffix")})`
                   : ""}
@@ -186,7 +191,7 @@ export function OrganizationAppType({
         {offered.length === 0 && (
           <p className="text-xs text-muted-foreground">
             {t("organizations.appType.noApplicationsForType", {
-              type: appType?.name.en ?? "",
+              type: appType ? resolvedAppTypeName(appType, locale) : "",
             })}
           </p>
         )}
@@ -196,12 +201,12 @@ export function OrganizationAppType({
               <li key={application.id}>
                 {reason === "otherType"
                   ? t("organizations.appType.excludedOtherType", {
-                      application: application.label.en,
+                      application: resolvedApplicationLabel(application, locale),
                       type: typeName(application.appTypeId) ?? "",
-                      organizationType: appType?.name.en ?? "",
+                      organizationType: appType ? resolvedAppTypeName(appType, locale) : "",
                     })
                   : t("organizations.appType.excludedUnclassified", {
-                      application: application.label.en,
+                      application: resolvedApplicationLabel(application, locale),
                     })}
               </li>
             ))}

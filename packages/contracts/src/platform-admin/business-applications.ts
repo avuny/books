@@ -1,6 +1,7 @@
 import { z } from "@avuny/zod"
 import { APP_MODULE_LAYOUTS } from "../app-catalog/constants.js"
 import { BusinessApplicationAssignmentSourceSchema } from "../business-application/schemas.js"
+import { TranslationWriteMapSchema } from "../translations/schemas.js"
 
 /**
  * Business Application editor (#733, SPEC sections 3, 6 and 7). Platform-admin-owned
@@ -133,6 +134,14 @@ export const PlatformBaApplicationCreateSchema = z.object({
     .max(BA_APPLICATION_KEY_MAX_LENGTH),
   label: BaLocalizedLabelSchema,
   description: localized(BA_DESCRIPTION_MAX_LENGTH),
+  /**
+   * Translation maps (#2073 dual-write): non-English locales; `en` in a write
+   * map means the English base. Optional for older clients; when sent they
+   * must agree with `label`/`description`, and the legacy `*_ar` columns stay
+   * written alongside them.
+   */
+  labelTranslations: TranslationWriteMapSchema.optional(),
+  descriptionTranslations: TranslationWriteMapSchema.optional(),
   icon: iconSchema,
   /**
    * The app type this application sits inside (#1772). Optional: omitted or
@@ -147,6 +156,8 @@ export type PlatformBaApplicationCreate = z.infer<
 export const PlatformBaApplicationUpdateSchema = z.object({
   label: BaLocalizedLabelSchema,
   description: localized(BA_DESCRIPTION_MAX_LENGTH),
+  labelTranslations: TranslationWriteMapSchema.optional(),
+  descriptionTranslations: TranslationWriteMapSchema.optional(),
   icon: iconSchema,
   /**
    * The app type this application sits inside (#1772). Omitted leaves the
@@ -164,6 +175,8 @@ export const PlatformBaApplicationCloneSchema = z.object({
     .regex(BA_APPLICATION_KEY_PATTERN)
     .max(BA_APPLICATION_KEY_MAX_LENGTH),
   label: BaLocalizedLabelSchema,
+  /** The clone's label map (#2073); the description map is copied from the source. */
+  labelTranslations: TranslationWriteMapSchema.optional(),
 })
 export type PlatformBaApplicationClone = z.infer<
   typeof PlatformBaApplicationCloneSchema
@@ -226,6 +239,9 @@ export const BaApplicationSummarySchema = z.object({
   key: z.string(),
   label: BaLocalizedLabelSchema,
   description: localized(BA_DESCRIPTION_MAX_LENGTH),
+  /** Stored translation maps (#2073); the service always emits them. */
+  labelTranslations: TranslationWriteMapSchema.optional(),
+  descriptionTranslations: TranslationWriteMapSchema.optional(),
   icon: z.string(),
   status: z.enum(BA_APPLICATION_STATUSES),
   /** The app type this application sits inside; null is "not classified yet" (#1772). */
