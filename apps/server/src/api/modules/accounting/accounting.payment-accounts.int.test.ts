@@ -160,11 +160,14 @@ describe("payment account options endpoint (integration)", { timeout: 120_000 },
       isActive: false,
     })
     const unmarkedId = await addAccount(org.id, "9105", "Unmarked asset")
+    // Explicit timestamps: one multi-row insert would give every row the same
+    // created_at, and the keyset would then fall back to the uuid, which is
+    // random. The order under test is the timestamp one.
     await db.insert(paymentAccounts).values([
-      { orgId: org.id, accountId: cashId, kind: "cash" },
-      { orgId: org.id, accountId: bankId, kind: "bank" },
-      { orgId: org.id, accountId: clearingId, kind: "clearing" },
-      { orgId: org.id, accountId: inactiveId, kind: "bank" },
+      { orgId: org.id, accountId: cashId, kind: "cash", createdAt: new Date("2026-12-01T01:00:00Z") },
+      { orgId: org.id, accountId: bankId, kind: "bank", createdAt: new Date("2026-12-01T02:00:00Z") },
+      { orgId: org.id, accountId: clearingId, kind: "clearing", createdAt: new Date("2026-12-01T03:00:00Z") },
+      { orgId: org.id, accountId: inactiveId, kind: "bank", createdAt: new Date("2026-12-01T04:00:00Z") },
     ])
 
     const page = expectOk(await owner.api.get<OptionsPage>(base))
@@ -189,9 +192,9 @@ describe("payment account options endpoint (integration)", { timeout: 120_000 },
     const second = await addAccount(org.id, "9102", "Bank current account")
     const third = await addAccount(org.id, "9103", "Bank savings")
     await db.insert(paymentAccounts).values([
-      { orgId: org.id, accountId: first, kind: "cash" },
-      { orgId: org.id, accountId: second, kind: "bank" },
-      { orgId: org.id, accountId: third, kind: "bank" },
+      { orgId: org.id, accountId: first, kind: "cash", createdAt: new Date("2026-12-02T01:00:00Z") },
+      { orgId: org.id, accountId: second, kind: "bank", createdAt: new Date("2026-12-02T02:00:00Z") },
+      { orgId: org.id, accountId: third, kind: "bank", createdAt: new Date("2026-12-02T03:00:00Z") },
     ])
 
     const page1 = expectOk(await owner.api.get<OptionsPage>(`${base}?limit=2`))
