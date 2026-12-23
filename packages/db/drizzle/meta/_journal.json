@@ -918,6 +918,13 @@
       "when": 1797726182679,
       "tag": "0130_unit_name_ar",
       "breakpoints": true
+    },
+    {
+      "idx": 131,
+      "version": "7",
+      "when": 1798012144787,
+      "tag": "0131_hr_department_name_translations",
+      "breakpoints": true
     }
   ]
 }

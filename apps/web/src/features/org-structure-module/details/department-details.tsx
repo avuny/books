@@ -159,6 +159,7 @@ export function DepartmentDetails({
       ) : null}
 
       <DepartmentDetailsView
+        displayName={department ? getOrgDisplayName(department, i18n.language) : undefined}
         department={department}
         isLoading={isLoading}
         errorMessage={error ? parseApiError(error).message : null}
@@ -190,7 +191,7 @@ export function DepartmentDetails({
         description={
           deleteError ??
           t("department.delete.description", {
-            name: department ? getOrgDisplayName(department) : "",
+            name: department ? getOrgDisplayName(department, i18n.language) : "",
           })
         }
         confirmLabel={t("actions.delete")}

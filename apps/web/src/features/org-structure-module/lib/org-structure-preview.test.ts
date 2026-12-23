@@ -24,6 +24,45 @@ describe("getOrgDisplayName", () => {
       getOrgDisplayName({ nameEn: null, nameAr: null, code: "FIN" }),
     ).toBe("FIN")
   })
+  it("resolves a translated name through the shared contract when a locale is given", () => {
+    expect(
+      getOrgDisplayName(
+        { nameEn: "Finance", nameTranslations: { ar: "المالية" }, code: "FIN" },
+        "ar",
+      ),
+    ).toBe("المالية")
+    expect(
+      getOrgDisplayName(
+        { nameEn: "Finance", nameTranslations: { ar: "المالية" }, code: "FIN" },
+        "ar-EG",
+      ),
+    ).toBe("المالية")
+  })
+
+  it("falls back to the English base when the locale has no entry", () => {
+    expect(
+      getOrgDisplayName(
+        { nameEn: "Finance", nameTranslations: { ar: "المالية" }, code: "FIN" },
+        "fr",
+      ),
+    ).toBe("Finance")
+  })
+
+  it("treats the legacy Arabic column as the ar entry", () => {
+    expect(
+      getOrgDisplayName({ nameEn: "Finance", nameAr: "المالية", code: "FIN" }, "ar"),
+    ).toBe("المالية")
+  })
+
+  it("treats a blank translated value as absent", () => {
+    expect(
+      getOrgDisplayName(
+        { nameEn: "Finance", nameTranslations: { ar: "   " }, code: "FIN" },
+        "ar",
+      ),
+    ).toBe("Finance")
+  })
+
 })
 
 describe("getPositionDisplayName", () => {

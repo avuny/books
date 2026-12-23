@@ -300,6 +300,10 @@
       "label": "الاسم (بالعربية)",
       "placeholder": "مثال: المالية"
     },
+    "nameTranslations": {
+      "label": "الاسم (بلغات أخرى)",
+      "placeholder": "مثال: Finance"
+    },
     "titleEn": {
       "label": "المسمى (بالإنجليزية)",
       "placeholder": "مثال: Accountant"

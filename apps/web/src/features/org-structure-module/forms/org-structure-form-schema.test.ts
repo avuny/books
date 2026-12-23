@@ -102,6 +102,7 @@ describe("createDepartmentFormSchema", () => {
           code: "FIN",
           nameEn: "Finance",
           nameAr: "المالية",
+          nameTranslations: {},
           parentId: null,
           headEmployeeId: null,
           status: "INACTIVE",

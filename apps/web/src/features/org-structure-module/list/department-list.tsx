@@ -178,8 +178,8 @@ export function DepartmentList({ orgId, onViewDepartment }: DepartmentListProps)
   )
 
   const columns = useMemo(
-    () => createDepartmentColumns({ copy: columnsCopy, getActions }),
-    [columnsCopy, getActions],
+    () => createDepartmentColumns({ copy: columnsCopy, getActions, locale: i18n.language }),
+    [columnsCopy, getActions, i18n.language],
   )
 
   const table = useDataTable<DepartmentListItemDto>({
@@ -316,6 +316,7 @@ export function DepartmentList({ orgId, onViewDepartment }: DepartmentListProps)
                 <>
                   <DepartmentTreeView
                     departments={treeQuery.departments}
+                    locale={i18n.language}
                     copy={{
                       treeLabel: t("department.list.tree.label"),
                       expandLabel: (label) =>
@@ -377,6 +378,7 @@ export function DepartmentList({ orgId, onViewDepartment }: DepartmentListProps)
               }
               renderMobileCard={(row) => (
                 <DepartmentMobileCard
+                  locale={i18n.language}
                   department={row.original}
                   copy={{
                     codeLabel: t("department.table.code"),
