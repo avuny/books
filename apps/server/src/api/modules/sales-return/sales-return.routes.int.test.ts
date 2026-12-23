@@ -1079,8 +1079,8 @@ describe("sales-return routes (integration)", { timeout: 120_000 }, () => {
       )
       const posted = expectOk(await tn.owner.api.post<SalesReturnDto>(`${base(tn.org.id)}/${created.id}/post`), 200)
       expect(posted.status).toBe("POSTED")
-      // Opening stock is at 40 a unit, so one unit comes back at 40.
-      expect(Number(posted.totalCost)).toBe(40)
+      // Opening stock is at 40.00 a unit, so one unit comes back at 4000 minor.
+      expect(Number(posted.totalCost)).toBe(4000)
 
       const movement = await movementOf(tn.org.id, created.id)
       expect(movement).not.toBeNull()
@@ -1096,7 +1096,7 @@ describe("sales-return routes (integration)", { timeout: 120_000 }, () => {
       )
       expect(layers).toHaveLength(1)
       expect(Number(layers[0]!.receivedQty)).toBe(1)
-      expect(Number(layers[0]!.receivedValue)).toBe(40)
+      expect(Number(layers[0]!.receivedValue)).toBe(4000)
       // The layer points back at the layer the delivery took the value from.
       expect(layers[0]!.originCostLayerId).not.toBeNull()
     })
@@ -1153,8 +1153,8 @@ describe("sales-return routes (integration)", { timeout: 120_000 }, () => {
         201
       )
       const posted = expectOk(await tn.owner.api.post<SalesReturnDto>(`${base(tn.org.id)}/${created.id}/post`), 200)
-      // Two units at 11.
-      expect(Number(posted.totalCost)).toBe(22)
+      // Two units at 11.00.
+      expect(Number(posted.totalCost)).toBe(2200)
 
       const movement = await movementOf(tn.org.id, created.id)
       expect(movement!.lines).toHaveLength(1)
@@ -1166,7 +1166,7 @@ describe("sales-return routes (integration)", { timeout: 120_000 }, () => {
       )
       expect(layers).toHaveLength(1)
       expect(Number(layers[0]!.receivedQty)).toBe(2)
-      expect(Number(layers[0]!.receivedValue)).toBe(22)
+      expect(Number(layers[0]!.receivedValue)).toBe(2200)
       expect(layers[0]!.originCostLayerId).not.toBeNull()
 
       // The units land on the 11 batch; the 10 batch and its slice do not move.
@@ -1193,7 +1193,7 @@ describe("sales-return routes (integration)", { timeout: 120_000 }, () => {
       )
       const posted = expectOk(await tn.owner.api.post<SalesReturnDto>(`${base(tn.org.id)}/${created.id}/post`), 200)
       expect(posted.status).toBe("POSTED")
-      expect(Number(posted.totalCost)).toBe(40)
+      expect(Number(posted.totalCost)).toBe(4000)
       expect(await movementOf(tn.org.id, created.id)).toBeNull()
 
       const [row] = await db
