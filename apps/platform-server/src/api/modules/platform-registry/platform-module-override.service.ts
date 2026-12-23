@@ -1,6 +1,8 @@
 import { eq } from "@avuny/db"
 import { moduleOverrides, type DB, type PlatformAdmin } from "@avuny/db"
 import {
+  MODULE_OVERRIDE_DESCRIPTION_MAX,
+  MODULE_OVERRIDE_NAME_MAX,
   PLATFORM_AUDIT_ACTIONS,
   PlatformModuleOverrideErrorCode as Code,
   type ModuleOverride,
@@ -9,8 +11,10 @@ import {
 } from "@avuny/contracts/platform-admin"
 import { isKnownModuleKey } from "@avuny/contracts/platform-admin"
 import { fail, ok, type Result } from "@avuny/utils"
+import type { TranslationErrorCode } from "@avuny/contracts/translations"
 import { writePlatformAudit } from "../platform-auth/platform-auth.audit.js"
 import type { RequestContext } from "../platform-auth/platform-auth.service.js"
+import { planOverrideFieldWrite } from "./platform-override-translations.js"
 
 /**
  * Module display overrides (A3-02 follow-up, PLATFORM-ADMIN-SPEC 6). Stored as data, never touched
@@ -18,7 +22,7 @@ import type { RequestContext } from "../platform-auth/platform-auth.service.js"
  * cannot name a module the registry lacks and it has no way to change actions or grants (PA-R15).
  */
 
-type R<T> = Result<T, Code>
+type R<T> = Result<T, Code | TranslationErrorCode>
 
 function toItem(
   r: typeof moduleOverrides.$inferSelect
@@ -29,6 +33,8 @@ function toItem(
     nameAr: r.nameAr,
     descriptionEn: r.descriptionEn,
     descriptionAr: r.descriptionAr,
+    nameTranslations: r.nameTranslations ?? {},
+    descriptionTranslations: r.descriptionTranslations ?? {},
     stale: !isKnownModuleKey(r.module),
     updatedAt: r.updatedAt.toISOString(),
     updatedBy: r.updatedBy,
@@ -46,11 +52,20 @@ export async function listModuleOverrides(
   }
 }
 
-const isEmpty = (o: ModuleOverride) =>
+const isEmpty = (o: {
+  nameEn: string | null
+  nameAr: string | null
+  descriptionEn: string | null
+  descriptionAr: string | null
+  nameTranslations: Record<string, string>
+  descriptionTranslations: Record<string, string>
+}) =>
   o.nameEn === null &&
   o.nameAr === null &&
   o.descriptionEn === null &&
-  o.descriptionAr === null
+  o.descriptionAr === null &&
+  Object.keys(o.nameTranslations).length === 0 &&
+  Object.keys(o.descriptionTranslations).length === 0
 
 /** Upsert. An override with every field null is the same as removing it. */
 export async function setModuleOverride(
@@ -65,17 +80,38 @@ export async function setModuleOverride(
       msg: `Unknown module "${input.module}"`,
     })
   }
-  if (isEmpty(input)) {
+  // Dual-write (#2073): legacy columns and translation maps are planned together;
+  // a disagreement or a disabled locale refuses the whole write, nothing stored.
+  const name = planOverrideFieldWrite({
+    base: input.nameEn,
+    legacyAr: input.nameAr,
+    map: input.nameTranslations,
+    maxLength: MODULE_OVERRIDE_NAME_MAX,
+    field: "name",
+  })
+  if (!name.ok) return fail({ error: name.error, msg: name.msg })
+  const description = planOverrideFieldWrite({
+    base: input.descriptionEn,
+    legacyAr: input.descriptionAr,
+    map: input.descriptionTranslations,
+    maxLength: MODULE_OVERRIDE_DESCRIPTION_MAX,
+    field: "description",
+  })
+  if (!description.ok)
+    return fail({ error: description.error, msg: description.msg })
+  const planned = {
+    nameEn: name.base,
+    nameAr: name.legacyAr,
+    descriptionEn: description.base,
+    descriptionAr: description.legacyAr,
+    nameTranslations: name.translations,
+    descriptionTranslations: description.translations,
+  }
+  if (isEmpty(planned)) {
     await removeModuleOverride(db, admin, input.module, ctx)
     return ok({ data: null })
   }
-  const values = {
-    nameEn: input.nameEn,
-    nameAr: input.nameAr,
-    descriptionEn: input.descriptionEn,
-    descriptionAr: input.descriptionAr,
-    updatedBy: admin.id,
-  }
+  const values = { ...planned, updatedBy: admin.id }
   const row = await db.transaction(async (tx) => {
     const [saved] = await tx
       .insert(moduleOverrides)
@@ -90,7 +126,7 @@ export async function setModuleOverride(
       action: PLATFORM_AUDIT_ACTIONS.MODULE_OVERRIDE_SET,
       resource: "platform-module-override",
       resourceId: input.module,
-      after: input,
+      after: { module: input.module, ...planned },
       ipAddress: ctx.ipAddress,
     })
     return saved!

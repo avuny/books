@@ -209,4 +209,42 @@ describe("sidebar overrides (A3-02)", () => {
       list.body.data!.overrides.find((o) => o.name === "item")
     ).toBeUndefined()
   })
+  it("dual-writes the label map and refuses disagreement (#2073)", async () => {
+    const { cookie } = await signInSuperAdmin()
+
+    const mapped = await put(
+      "/platform-sidebar-overrides",
+      {
+        kind: "option",
+        name: "item",
+        ...empty,
+        labelTranslations: { en: "Products", ar: "منتجات" },
+      },
+      cookie
+    )
+    expect(mapped.status, JSON.stringify(mapped.body)).toBe(200)
+    const list = await get<PlatformSidebarOverrides>(
+      "/platform-sidebar-overrides",
+      cookie
+    )
+    const mine = list.body.data!.overrides.find((o) => o.name === "item")!
+    expect(mine.labelEn).toBe("Products")
+    expect(mine.labelAr).toBe("منتجات")
+    expect(mine.labelTranslations).toEqual({ ar: "منتجات" })
+
+    const clash = await put(
+      "/platform-sidebar-overrides",
+      {
+        kind: "option",
+        name: "item",
+        ...empty,
+        labelAr: "أخرى",
+        labelTranslations: { ar: "منتجات" },
+      },
+      cookie
+    )
+    expect(clash.status).toBe(422)
+    expect(clash.body.code).toBe("TRANSLATION_VALUE_INVALID")
+  })
+
 })

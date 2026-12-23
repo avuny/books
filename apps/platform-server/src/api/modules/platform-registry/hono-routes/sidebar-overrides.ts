@@ -3,6 +3,7 @@ import { z } from "@avuny/zod"
 import { createOpenAPIRouter, handleResult } from "@avuny/hono"
 import { globalErrorResponses, ok } from "@avuny/utils"
 import { SidebarOverrideSchema } from "@avuny/contracts"
+import { TranslationErrorCode } from "@avuny/contracts/translations"
 import {
   PlatformAuthErrorCode as AuthCode,
   PlatformManagementErrorCode as MgmtCode,
@@ -36,6 +37,10 @@ const errorMap = {
   ...platformManagementErrorsHttpMap,
 }
 const codes = Object.values(Code) as [string, ...string[]]
+const putCodes = [
+  ...codes,
+  ...Object.values(TranslationErrorCode),
+] as [string, ...string[]]
 const base = {
   404: jsonError("Not found", codes),
   409: jsonError("Conflict", codes),
@@ -101,7 +106,7 @@ export const createPlatformSidebarOverrideRoutes = ({
         "Saved override, or null when it was removed",
         PlatformSidebarOverrideItemSchema.nullable()
       ),
-      422: jsonError("Unknown key", codes),
+      422: jsonError("Unknown key", putCodes),
     },
   })
   router.use(honoPath(put.path), requireAuth)
