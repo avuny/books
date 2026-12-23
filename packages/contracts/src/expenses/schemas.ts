@@ -258,6 +258,23 @@ export type ExpenseLoanOptionCursor = z.infer<
   typeof ExpenseLoanOptionCursorSchema
 >
 
+/** Same shape as the loan picker, for ADVANCE settlement sources (#2049). */
+export const ExpenseAdvanceOptionsSchema = z.object({
+  ...OptionsQueryBase,
+  status: ExpenseAdvanceStatusSchema.optional(),
+})
+export type ExpenseAdvanceOptionsQuery = z.infer<
+  typeof ExpenseAdvanceOptionsSchema
+>
+
+export const ExpenseAdvanceOptionCursorSchema = z.object({
+  createdAt: z.string(),
+  id: z.string().uuid(),
+})
+export type ExpenseAdvanceOptionCursor = z.infer<
+  typeof ExpenseAdvanceOptionCursorSchema
+>
+
 export const ExpenseCategoryDtoSchema = z.object({
   id: z.string().uuid(),
   orgId: z.string().uuid(),

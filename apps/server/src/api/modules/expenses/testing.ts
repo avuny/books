@@ -500,6 +500,49 @@ export function createFakeExpensesRepository(
         .map(({ id, name, createdAt }) => ({ id, name, createdAt }))
     },
 
+    async listExpenseAdvanceOptions(
+      orgId: string,
+      f: {
+        search?: string
+        after: { createdAt: string; id: string } | null
+        status?: string
+        limit: number
+      }
+    ): Promise<Array<{ id: string; name: string; createdAt: Date }>> {
+      const q = f.search?.toLowerCase()
+      const employeeName = (employeeId: string) => {
+        const e = employees.get(employeeId)
+        return e ? `${e.lastNameEn} ${e.firstNameEn}` : ""
+      }
+      return aliveAdvances(orgId)
+        .filter((r) => !f.status || r.status === f.status)
+        .filter((r) => {
+          if (!q) return true
+          return [employeeName(r.employeeId), r.purpose].some((v) =>
+            v.toLowerCase().includes(q)
+          )
+        })
+        .map((r) => ({
+          id: r.id,
+          createdAt: r.createdAt,
+          name: `${employeeName(r.employeeId)} — ${(r.amountMinor / 100).toFixed(2)} ${r.currency} — ${r.createdAt.toISOString().slice(0, 10)}`,
+        }))
+        .filter((r) => {
+          if (!f.after) return true
+          const after = new Date(f.after.createdAt)
+          return (
+            r.createdAt < after ||
+            (r.createdAt.getTime() === after.getTime() && r.id < f.after.id)
+          )
+        })
+        .sort(
+          (a, b) =>
+            b.createdAt.getTime() - a.createdAt.getTime() ||
+            b.id.localeCompare(a.id)
+        )
+        .slice(0, f.limit)
+    },
+
     async updateExpenseCategory(
       orgId: string,
       id: string,

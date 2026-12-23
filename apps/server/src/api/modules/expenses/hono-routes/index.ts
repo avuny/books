@@ -36,6 +36,7 @@ import { createExpenseCategoryRoute } from "./create-expense-category.route.js"
 import { listExpenseCategoriesRoute } from "./list-expense-categories.route.js"
 import { listExpenseCategoryOptionsRoute } from "./list-expense-category-options.route.js"
 import { listExpenseLoanOptionsRoute } from "./list-expense-loan-options.route.js"
+import { listExpenseAdvanceOptionsRoute } from "./list-expense-advance-options.route.js"
 import { getExpenseCategoryRoute } from "./get-expense-category.route.js"
 import { updateExpenseCategoryRoute } from "./update-expense-category.route.js"
 import { deleteExpenseCategoryRoute } from "./delete-expense-category.route.js"
@@ -78,6 +79,7 @@ export const createExpensesRoutes = (deps: RouteDeps) => {
   router.route("/", listExpenseCategoriesRoute(deps))
   router.route("/", listExpenseCategoryOptionsRoute(deps))
   router.route("/", listExpenseLoanOptionsRoute(deps))
+  router.route("/", listExpenseAdvanceOptionsRoute(deps))
   router.route("/", getExpenseCategoryRoute(deps))
   router.route("/", updateExpenseCategoryRoute(deps))
   router.route("/", deleteExpenseCategoryRoute(deps))

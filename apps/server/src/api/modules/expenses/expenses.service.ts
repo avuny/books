@@ -28,6 +28,7 @@ import {
   type ExpenseCategoryOffsetListResponse,
   type ExpenseCategoryOptionsQuery,
   type ExpenseLoanOptionsQuery,
+  type ExpenseAdvanceOptionsQuery,
   type ExpenseClaimDto,
   type ExpenseClaimOffsetListQuery,
   type ExpenseClaimOffsetListResponse,
@@ -51,6 +52,7 @@ import {
   type UpdateExpenseLoanInput,
   ExpenseCategoryOptionCursorSchema,
   ExpenseLoanOptionCursorSchema,
+  ExpenseAdvanceOptionCursorSchema,
 } from "@avuny/contracts/expenses"
 import {
   type AccountMappingKey,
@@ -681,6 +683,32 @@ export function createExpensesService(deps: ExpensesServiceDeps) {
         nextCursor: page.nextCursor,
       },
       msg: "Expense loan options retrieved",
+    })
+  }
+
+  async function listExpenseAdvanceOptions(
+    actorId: string,
+    orgId: string,
+    query: ExpenseAdvanceOptionsQuery
+  ): Promise<Result<OptionListResponse, Code>> {
+    if (!(await can(actorId, P.ADVANCE_LIST, orgId)))
+      return toFailure(forbidden())
+    const rows = await repo.listExpenseAdvanceOptions(orgId, {
+      search: query.search || undefined,
+      after: decodeCursor(query.cursor, ExpenseAdvanceOptionCursorSchema),
+      status: query.status,
+      limit: query.limit + 1,
+    })
+    const page = toCursorPage(rows, query.limit, (row) => ({
+      createdAt: row.createdAt.toISOString(),
+      id: row.id,
+    }))
+    return ok({
+      data: {
+        items: page.items.map(({ id, name }) => ({ id, name })),
+        nextCursor: page.nextCursor,
+      },
+      msg: "Expense advance options retrieved",
     })
   }
 
@@ -3568,6 +3596,7 @@ export function createExpensesService(deps: ExpensesServiceDeps) {
     listExpenseCategories,
     listExpenseCategoryOptions,
     listExpenseLoanOptions,
+    listExpenseAdvanceOptions,
     updateExpenseCategory,
     deleteExpenseCategory,
     createExpenseClaim,
