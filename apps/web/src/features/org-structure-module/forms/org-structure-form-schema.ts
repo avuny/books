@@ -169,17 +169,30 @@ export type DepartmentFormValues = z.output<
   ReturnType<typeof updateDepartmentFormSchema>
 >
 
+/**
+ * The Arabic name the form holds, sent as the write map the API accepts as well as the legacy
+ * field (#2077). The server mirrors a legacy-only `nameAr` into the map's `ar` entry, so sending
+ * both keeps the two agreeing by construction instead of relying on that mirror - and it is the
+ * agreement rule, not the mirror, that a caller gets wrong first.
+ */
+const arabicNameTranslations = (
+  nameAr: string
+): { nameTranslations?: Record<string, string> } => {
+  const ar = nameAr.trim()
+  return ar ? { nameTranslations: { ar } } : {}
+}
+
 export function toCreateDepartmentInput(
   values: DepartmentFormValues
 ): CreateDepartmentInput {
   const { status: _status, ...create } = values
-  return create
+  return { ...create, ...arabicNameTranslations(create.nameAr) }
 }
 
 export function toUpdateDepartmentInput(
   values: DepartmentFormValues
 ): UpdateDepartmentInput {
-  return values
+  return { ...values, ...arabicNameTranslations(values.nameAr) }
 }
 
 export function getCreateDepartmentDefaults(): DepartmentFormInput {

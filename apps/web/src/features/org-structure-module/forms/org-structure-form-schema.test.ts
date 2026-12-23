@@ -80,6 +80,49 @@ describe("createDepartmentFormSchema", () => {
     ).toBe(false)
   })
 
+  it("sends the Arabic name as a translation map beside the legacy field (#2077)", () => {
+    const parsed = departmentCreateSchema.safeParse({
+      ...getCreateDepartmentDefaults(),
+      code: "FIN",
+      nameEn: "Finance",
+      nameAr: "المالية",
+    })
+    expect(parsed.success).toBe(true)
+    if (!parsed.success) return
+    // Both, and equal: the API refuses a nameAr that disagrees with nameTranslations.ar.
+    expect(toCreateDepartmentInput(parsed.data)).toMatchObject({
+      nameAr: "المالية",
+      nameTranslations: { ar: "المالية" },
+    })
+    const update = departmentUpdateSchema.safeParse({
+      ...getCreateDepartmentDefaults(),
+      code: "FIN",
+      nameEn: "Finance",
+      nameAr: "المالية",
+      status: "INACTIVE",
+    })
+    expect(update.success).toBe(true)
+    if (!update.success) return
+    expect(toUpdateDepartmentInput(update.data)).toMatchObject({
+      nameAr: "المالية",
+      nameTranslations: { ar: "المالية" },
+      status: "INACTIVE",
+    })
+  })
+
+  it("sends no map when the Arabic name is only whitespace", () => {
+    // The form schema rejects an empty nameAr, but the mapper must not invent a map from padding.
+    const values = {
+      ...getCreateDepartmentDefaults(),
+      code: "OPS",
+      nameEn: "Operations",
+      nameAr: "   ",
+    }
+    expect(toCreateDepartmentInput(values as never)).not.toHaveProperty(
+      "nameTranslations"
+    )
+  })
+
   it("strips the status on create and keeps it on update", () => {
     const values = {
       ...getCreateDepartmentDefaults(),
