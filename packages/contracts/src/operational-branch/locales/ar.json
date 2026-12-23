@@ -51,5 +51,37 @@
     "optionAria": "عرض {branch}",
     "unassigned": "بدون فرع",
     "viaWarehouse": "عبر {warehouse}"
+  },
+  "form": {
+    "createTitle": "فرع جديد",
+    "editTitle": "تعديل الفرع",
+    "description": "الفرع هو موقع تشغيل يُنسب إليه العمل، ونوعه وصفي فقط.",
+    "fields": {
+      "name": "الاسم",
+      "code": "الرمز",
+      "codeHint": "معرّف قصير يظهر على المستندات، مثل MAIN.",
+      "type": "النوع",
+      "address": "العنوان"
+    },
+    "types": {
+      "store": "متجر",
+      "distributionCenter": "مركز توزيع",
+      "office": "مكتب",
+      "showroom": "صالة عرض",
+      "workshop": "ورشة",
+      "other": "أخرى"
+    },
+    "optional": "اختياري",
+    "errors": {
+      "nameRequired": "أدخل اسم الفرع.",
+      "codeRequired": "أدخل رمز الفرع.",
+      "typeInvalid": "اختر نوع الفرع."
+    },
+    "actions": {
+      "create": "إنشاء الفرع",
+      "save": "حفظ التغييرات",
+      "saving": "جارٍ الحفظ…",
+      "cancel": "إلغاء"
+    }
   }
 }
