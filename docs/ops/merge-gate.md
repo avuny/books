@@ -93,6 +93,17 @@ nobody else's.
 History on `dev` is never rewritten for this. A branch is re-authored and force-pushed; a merge that
 already happened is covered by the label, not by a rebase.
 
+## The Web e2e shard count can move (#1605)
+
+The required checks are read from the workflows on the base branch, so a head that renames the Web
+e2e shards — ten to twelve — produces only `(N/12)` names while the policy still requires `(N/10)`,
+and requiring the exact names would deadlock the very pull request that moves the count. The gate
+therefore accepts either complete set, all of 1..10 or all of 1..12 successful, in place of the
+required one. A partial set still fails, a mixed set (some of each, neither complete) still fails,
+and the alternative only substitutes when the required names produced no runs at all, so it can
+never excuse a required shard that ran and failed. Once the twelve-shard head merges, the same rule
+lets heads cut before it pass on their complete ten-shard set.
+
 ## How the check is published
 
 The `Merge gate` check is created by the job against `pr.head.sha` through the Checks API, not left to
