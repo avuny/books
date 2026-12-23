@@ -15,7 +15,10 @@ const messages: ValidationMessageMap = {
 describe("validationMessage", () => {
   it("uses the sentence for the issue code", () => {
     expect(
-      validationMessage({ code: "too_small", message: "Too small: expected string" }, messages)
+      validationMessage(
+        { code: "too_small", message: "Too small: expected string" },
+        messages
+      )
     ).toBe("Enter at least the required number of characters.")
   })
 
@@ -27,8 +30,12 @@ describe("validationMessage", () => {
 
   it("never renders the issue's own message, which is developer copy", () => {
     const raw = "Too small: expected string to have >=1 characters"
-    expect(validationMessage({ code: "too_small", message: raw }, {})).not.toBe(raw)
-    expect(validationMessage({ code: "invalid_union", message: raw }, messages)).not.toBe(raw)
+    expect(validationMessage({ code: "too_small", message: raw }, {})).not.toBe(
+      raw
+    )
+    expect(
+      validationMessage({ code: "invalid_union", message: raw }, messages)
+    ).not.toBe(raw)
     expect(validationMessage({ code: "custom", message: raw })).not.toBe(raw)
   })
 
@@ -36,7 +43,8 @@ describe("validationMessage", () => {
     // A complete map, the way `useValidationMessages` builds it: every keyed code gets its own
     // sentence, so none of them can silently fall through to the generic one.
     const full: ValidationMessageMap = { default: "This value is not valid." }
-    for (const [code, key] of Object.entries(VALIDATION_COPY_KEYS)) full[code] = `copy:${key}`
+    for (const [code, key] of Object.entries(VALIDATION_COPY_KEYS))
+      full[code] = `copy:${key}`
 
     for (const code of [
       "too_small",

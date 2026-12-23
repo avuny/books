@@ -2,9 +2,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router"
 
 import { GoalDetails } from "@/features/performance-module"
 
-export const Route = createFileRoute(
-  "/organization/$orgId/hr/goals/$goalId",
-)({
+export const Route = createFileRoute("/organization/$orgId/hr/goals/$goalId")({
   component: GoalDetailsRoute,
 })
 

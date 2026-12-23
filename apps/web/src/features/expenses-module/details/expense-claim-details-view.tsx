@@ -66,13 +66,7 @@ export interface ExpenseClaimDetailsViewProps {
 
 const TABS: readonly ExpenseClaimTab[] = ["overview", "lines", "receipts"]
 
-function Field({
-  label,
-  children,
-}: {
-  label: string
-  children: ReactNode
-}) {
+function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div>
       <dt className="text-xs text-muted-foreground">{label}</dt>
@@ -82,9 +76,7 @@ function Field({
 }
 
 function TextValue({ value }: { value: string | null | undefined }) {
-  return (
-    <dd className="font-medium text-foreground">{value ?? "—"}</dd>
-  )
+  return <dd className="font-medium text-foreground">{value ?? "—"}</dd>
 }
 
 function LineRow({
@@ -224,7 +216,9 @@ export function ExpenseClaimDetailsView({
               <TextValue value={claim.note} />
             </Field>
             <Field label={copy.decidedByLabel}>
-              <TextValue value={claim.decidedBy ? copy.approverNameNotShown : null} />
+              <TextValue
+                value={claim.decidedBy ? copy.approverNameNotShown : null}
+              />
             </Field>
             <Field label={copy.decidedAtLabel}>
               <TextValue value={decidedAt} />

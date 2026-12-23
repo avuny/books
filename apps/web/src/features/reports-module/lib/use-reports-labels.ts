@@ -27,12 +27,10 @@ export function useReportsLabels() {
     getAvailabilityLabel: (availability: ReportAvailability) =>
       t(`availability.${availability}`),
     getScopeLabel: (scope: ReportScope) => t(`scope.${scope}`),
-    getStatusLabel: (status: HeadcountCountedStatus) =>
-      t(`statuses.${status}`),
+    getStatusLabel: (status: HeadcountCountedStatus) => t(`statuses.${status}`),
     getSnapshotStatusLabel: (status: ReportSnapshotStatus) =>
       t(`statuses.${status}`),
-    getKindLabel: (kind: CertificateReportRow["kind"]) =>
-      t(`kinds.${kind}`),
+    getKindLabel: (kind: CertificateReportRow["kind"]) => t(`kinds.${kind}`),
     getAnsweredFromLabel: (source: HeadcountSource) =>
       source === "snapshot"
         ? t("summary.answeredFromSnapshot")
@@ -43,7 +41,7 @@ export function useReportsLabels() {
      */
     pickName: (
       nameEn: string | null | undefined,
-      nameAr: string | null | undefined,
+      nameAr: string | null | undefined
     ): string | null =>
       (isArabic ? (nameAr ?? nameEn) : (nameEn ?? nameAr)) ?? null,
     formatDate: (iso: string) => {

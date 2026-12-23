@@ -8,10 +8,7 @@ import {
   useInfiniteQuery,
   useQueryClient,
 } from "@tanstack/react-query"
-import type {
-  PermissionSnapshot,
-  PermissionStatement,
-} from "@avuny/contracts"
+import type { PermissionSnapshot, PermissionStatement } from "@avuny/contracts"
 import type {
   AsyncOptionsSource,
   ComboboxOption,
@@ -138,7 +135,7 @@ export interface LeadListParams {
 
 export function useLeadListQuery(
   orgId: string,
-  { page, pageSize, scope, search, ownerId, source }: LeadListParams,
+  { page, pageSize, scope, search, ownerId, source }: LeadListParams
 ) {
   const trimmed = search.trim()
   const query = useLeadList(
@@ -151,7 +148,7 @@ export function useLeadListQuery(
       source: source || undefined,
       search: trimmed ? trimmed : undefined,
     },
-    { query: { placeholderData: keepPreviousData } },
+    { query: { placeholderData: keepPreviousData } }
   )
 
   const responseData = query.data?.data
@@ -159,10 +156,10 @@ export function useLeadListQuery(
     () =>
       responseData?.items
         ? responseData.items.map((item) =>
-            normalizeLeadListItem(item as unknown as RawLeadListItem),
+            normalizeLeadListItem(item as unknown as RawLeadListItem)
           )
         : NO_LEADS,
-    [responseData],
+    [responseData]
   )
 
   return {
@@ -182,7 +179,7 @@ export function useLead(orgId: string, leadId: string) {
   const raw = query.data?.data
   const lead = useMemo(
     () => (raw ? normalizeLead(raw as unknown as RawLead) : null),
-    [raw],
+    [raw]
   )
   return { lead, isLoading: query.isLoading, error: query.error }
 }
@@ -282,7 +279,7 @@ export function useMemberOptions(orgId: string): AsyncOptionsSource {
       setOpen(next)
       if (!next) onSearchChange("")
     },
-    [onSearchChange],
+    [onSearchChange]
   )
 
   const query = useInfiniteQuery({
@@ -300,7 +297,7 @@ export function useMemberOptions(orgId: string): AsyncOptionsSource {
           isActive: "true",
           search: committed || undefined,
         },
-        { signal },
+        { signal }
       )
       return res.data
     },
@@ -352,7 +349,7 @@ export function useMemberFilterOptions(orgId: string): {
   const query = useListOrganizationUsers(
     orgId,
     { page: 1, pageSize: OWNER_NAME_PAGE_SIZE, isActive: "true" },
-    { query: { placeholderData: keepPreviousData } },
+    { query: { placeholderData: keepPreviousData } }
   )
   const members = useMemo(
     () =>
@@ -360,7 +357,7 @@ export function useMemberFilterOptions(orgId: string): {
         id: item.userId,
         name: item.username,
       })),
-    [query.data],
+    [query.data]
   )
   return { members }
 }
@@ -375,7 +372,7 @@ export function useMemberNames(orgId: string): {
   const query = useListOrganizationUsers(
     orgId,
     { page: 1, pageSize: OWNER_NAME_PAGE_SIZE, isActive: "true" },
-    { query: { placeholderData: keepPreviousData } },
+    { query: { placeholderData: keepPreviousData } }
   )
   const byId = useMemo(() => {
     const map = new Map<string, string>()
@@ -386,7 +383,7 @@ export function useMemberNames(orgId: string): {
   }, [query.data])
   const getOwnerName = useCallback(
     (userId: string) => byId.get(userId) ?? null,
-    [byId],
+    [byId]
   )
   return { getOwnerName }
 }
@@ -407,7 +404,7 @@ function useInvalidateLeads(orgId: string) {
             })
           : Promise.resolve(),
       ]),
-    [queryClient, orgId],
+    [queryClient, orgId]
   )
 }
 

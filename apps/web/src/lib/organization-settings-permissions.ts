@@ -1,4 +1,8 @@
-import { hasPermission, type PermissionSnapshot, type PermissionStatement } from "@avuny/contracts"
+import {
+  hasPermission,
+  type PermissionSnapshot,
+  type PermissionStatement,
+} from "@avuny/contracts"
 
 /**
  * Whether this caller may change the organization's module and feature switches (#1630).
@@ -8,7 +12,9 @@ import { hasPermission, type PermissionSnapshot, type PermissionStatement } from
  * write whatever this returns. Reading the same statement here is what stops a read-only Viewer being
  * offered a control that cannot work: the refusal was always right, offering the control was the bug.
  */
-export function canUpdateOrganizationSettings(snapshot: PermissionSnapshot): boolean {
+export function canUpdateOrganizationSettings(
+  snapshot: PermissionSnapshot
+): boolean {
   return hasPermission(snapshot, "update:organization" as never)
 }
 
@@ -27,13 +33,11 @@ export function toPermissionSnapshot(data: {
 }): PermissionSnapshot {
   return {
     isOwner: data.isOwner ?? false,
-    statements: (data.statements ?? []).map(
-      (s): PermissionStatement => ({
-        effect: s.effect === "deny" ? "deny" : "allow",
-        resource: s.resource as PermissionStatement["resource"],
-        action: s.action as PermissionStatement["action"],
-        resourceId: s.resourceId ?? "*",
-      })
-    ),
+    statements: (data.statements ?? []).map((s): PermissionStatement => ({
+      effect: s.effect === "deny" ? "deny" : "allow",
+      resource: s.resource as PermissionStatement["resource"],
+      action: s.action as PermissionStatement["action"],
+      resourceId: s.resourceId ?? "*",
+    })),
   }
 }

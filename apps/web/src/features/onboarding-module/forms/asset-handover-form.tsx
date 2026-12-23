@@ -1,11 +1,7 @@
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useForm } from "react-hook-form"
 
-import {
-  FormShell,
-  InputField,
-  SubmitButton,
-} from "@workspace/ui/blocks/form"
+import { FormShell, InputField, SubmitButton } from "@workspace/ui/blocks/form"
 
 import {
   AssetHandoverFormSchema,
@@ -39,7 +35,11 @@ export function AssetHandoverForm({
   isPending,
   errorMessage,
 }: AssetHandoverFormProps) {
-  const form = useForm<AssetHandoverFormInput, unknown, AssetHandoverFormValues>({
+  const form = useForm<
+    AssetHandoverFormInput,
+    unknown,
+    AssetHandoverFormValues
+  >({
     resolver: zodResolver(AssetHandoverFormSchema),
     defaultValues,
   })
@@ -67,7 +67,11 @@ export function AssetHandoverForm({
           copy={copy.note}
           disabled={isPending}
         />
-        <SubmitButton loading={isPending} label={copy.submit} loadingLabel={copy.submitting} />
+        <SubmitButton
+          loading={isPending}
+          label={copy.submit}
+          loadingLabel={copy.submitting}
+        />
       </form>
     </FormShell>
   )

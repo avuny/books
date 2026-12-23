@@ -43,7 +43,7 @@ export function workDateTimeToIso(workDate: string, timeOfDay: string): string {
     Number(hours),
     Number(minutes),
     0,
-    0,
+    0
   )
   return date.toISOString()
 }
@@ -60,7 +60,9 @@ export function formatMinutes(minutes: number | null | undefined): string {
   if (minutes < 60) return `${minutes}m`
   const hours = Math.floor(minutes / 60)
   const rest = minutes % 60
-  return rest === 0 ? `${hours}h` : `${hours}h ${String(rest).padStart(2, "0")}m`
+  return rest === 0
+    ? `${hours}h`
+    : `${hours}h ${String(rest).padStart(2, "0")}m`
 }
 
 /** `YYYY-MM` key for a timesheet month. */
@@ -94,7 +96,7 @@ export function weekdayOf(date: string): number {
   return new Date(
     Number(date.slice(0, 4)),
     Number(date.slice(5, 7)) - 1,
-    Number(date.slice(8, 10)),
+    Number(date.slice(8, 10))
   ).getDay()
 }
 
@@ -108,7 +110,7 @@ export function shiftMonth(key: string, delta: -1 | 1): string {
 
 /** Group records by employee, each list sorted by work date. */
 export function groupRecordsByEmployee(
-  records: readonly AttendanceRecordDto[],
+  records: readonly AttendanceRecordDto[]
 ): Map<string, AttendanceRecordDto[]> {
   const byEmployee = new Map<string, AttendanceRecordDto[]>()
   for (const record of records) {

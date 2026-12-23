@@ -19,7 +19,9 @@ const API_ORIGIN = new URL(API_URL).origin
  * the origin root hides a cookie scoped to `/api/auth` — the refresh cookie has to be looked up at
  * a URL inside its own path.
  */
-const refreshCookie = async (context: import("@playwright/test").BrowserContext) =>
+const refreshCookie = async (
+  context: import("@playwright/test").BrowserContext
+) =>
   (await context.cookies(`${WEB_URL}/api/auth/refresh`)).find(
     (cookie) => cookie.name === "refresh_token"
   )
@@ -38,7 +40,10 @@ test.describe("#1591 the browser only talks to the web origin", () => {
     expect(signedIn.ok()).toBeTruthy()
 
     const first = await refreshCookie(context)
-    expect(first, "sign-in through the web origin must set the refresh cookie").toBeDefined()
+    expect(
+      first,
+      "sign-in through the web origin must set the refresh cookie"
+    ).toBeDefined()
     expect(first?.path).toBe("/api/auth")
     expect(first?.sameSite).toBe("Lax")
     expect(first?.httpOnly).toBe(true)
@@ -72,6 +77,9 @@ test.describe("#1591 the browser only talks to the web origin", () => {
     await expect(page).not.toHaveURL(/sign-in/)
 
     // The whole point: nothing the browser did went to the API origin.
-    expect(offOrigin, `browser requests that skipped the web origin: ${offOrigin.join(", ")}`).toEqual([])
+    expect(
+      offOrigin,
+      `browser requests that skipped the web origin: ${offOrigin.join(", ")}`
+    ).toEqual([])
   })
 })

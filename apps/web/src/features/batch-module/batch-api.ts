@@ -40,7 +40,8 @@ export function normalizeBatch(batch: BatchDtoLike): BatchListItem {
     manufacturedOn: batch.manufacturedOn ?? null,
     expiresOn: batch.expiresOn ?? null,
     shelfLifeValue: batch.shelfLifeValue ?? null,
-    shelfLifeUnit: (batch.shelfLifeUnit ?? null) as BatchListItem["shelfLifeUnit"],
+    shelfLifeUnit: (batch.shelfLifeUnit ??
+      null) as BatchListItem["shelfLifeUnit"],
     status: batch.status as BatchListItem["status"],
     notes: batch.notes ?? null,
   }

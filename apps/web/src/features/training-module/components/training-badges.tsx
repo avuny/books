@@ -1,4 +1,3 @@
-
 import { Badge } from "@workspace/ui/components/badge"
 
 import type {
@@ -124,7 +123,5 @@ export function MandatoryBadge({
   /** Already-translated label. */
   label: string
 }) {
-  return (
-    <Badge variant={mandatory ? "default" : "outline"}>{label}</Badge>
-  )
+  return <Badge variant={mandatory ? "default" : "outline"}>{label}</Badge>
 }

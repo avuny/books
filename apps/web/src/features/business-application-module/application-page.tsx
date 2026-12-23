@@ -11,7 +11,10 @@ import {
 import { Skeleton } from "@workspace/ui/components/skeleton"
 
 import { useAssignedApplication } from "./business-application-api"
-import { toApplicationView, type ApplicationLocale } from "./lib/application-view"
+import {
+  toApplicationView,
+  type ApplicationLocale,
+} from "./lib/application-view"
 import { moduleLabel } from "./lib/module-labels"
 
 /**
@@ -28,7 +31,9 @@ import { moduleLabel } from "./lib/module-labels"
  */
 export function ApplicationPage({ orgId }: { orgId: string }) {
   const { t, i18n } = useTranslation("organization")
-  const locale: ApplicationLocale = i18n.language?.startsWith("ar") ? "ar" : "en"
+  const locale: ApplicationLocale = i18n.language?.startsWith("ar")
+    ? "ar"
+    : "en"
   const { isLoading, isError, notAssigned, application } =
     useAssignedApplication(orgId)
 
@@ -89,7 +94,9 @@ export function ApplicationPage({ orgId }: { orgId: string }) {
       </Card>
 
       {view.modes.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{t("application.noModes")}</p>
+        <p className="text-sm text-muted-foreground">
+          {t("application.noModes")}
+        </p>
       ) : (
         view.modes.map((mode) => (
           <Card key={mode.key}>
@@ -106,7 +113,9 @@ export function ApplicationPage({ orgId }: { orgId: string }) {
                 <ul className="flex flex-col gap-3">
                   {mode.sections.map((section) => (
                     <li key={section.key} className="flex flex-col gap-1">
-                      <span className="text-sm font-medium">{section.label}</span>
+                      <span className="text-sm font-medium">
+                        {section.label}
+                      </span>
                       <span className="flex flex-wrap gap-1">
                         {section.moduleKeys.map((moduleKey) => (
                           <Badge key={moduleKey} variant="secondary">

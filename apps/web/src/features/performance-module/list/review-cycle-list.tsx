@@ -74,14 +74,14 @@ export function ReviewCycleList({
   })
   const [cycleToEdit, setCycleToEdit] = useState<ReviewCycleDto | null>(null)
   const [cycleToDelete, setCycleToDelete] = useState<ReviewCycleDto | null>(
-    null,
+    null
   )
   const [cycleToClose, setCycleToClose] = useState<ReviewCycleDto | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
 
   const resetPage = useCallback(
     () => setPagination((c) => ({ ...c, pageIndex: 0 })),
-    [],
+    []
   )
 
   /* data */
@@ -115,10 +115,7 @@ export function ReviewCycleList({
           onSelect: () => onViewCycle(cycle.id),
         },
       ]
-      if (
-        abilities.canCloseReviewCycle &&
-        canCloseReviewCycle(cycle.status)
-      ) {
+      if (abilities.canCloseReviewCycle && canCloseReviewCycle(cycle.status)) {
         actions.push({
           id: "close",
           label: t("actions.close"),
@@ -153,7 +150,7 @@ export function ReviewCycleList({
       abilities.canCloseReviewCycle,
       abilities.canUpdateReviewCycle,
       abilities.canDeleteReviewCycle,
-    ],
+    ]
   )
 
   /* columns + table */
@@ -169,12 +166,12 @@ export function ReviewCycleList({
       getStatusLabel: getReviewCycleStatusLabel,
       formatDate,
     }),
-    [t, getReviewCycleStatusLabel, formatDate],
+    [t, getReviewCycleStatusLabel, formatDate]
   )
 
   const columns = useMemo(
     () => createReviewCycleColumns({ copy: columnsCopy, getActions }),
-    [columnsCopy, getActions],
+    [columnsCopy, getActions]
   )
 
   const table = useDataTable<ReviewCycleDto>({
@@ -349,7 +346,7 @@ export function ReviewCycleList({
           cycleToDelete
             ? t("reviewCycle.delete.description").replace(
                 "{name}",
-                cycleToDelete.name,
+                cycleToDelete.name
               )
             : ""
         }

@@ -28,8 +28,7 @@ export const errorStatus = (error: unknown): number | undefined =>
     ? (error as { response?: { status?: number } }).response?.status
     : undefined
 
-export const isNotAssigned = (error: unknown) =>
-  errorStatus(error) === 404
+export const isNotAssigned = (error: unknown) => errorStatus(error) === 404
 
 /**
  * The application this organization is assigned, with its modes and sections (#1435).
@@ -59,10 +58,7 @@ export function useAssignedApplication(orgId: string) {
     isError: query.isError && status !== 404,
     notAssigned: status === 404,
     /** The server's own code for "nothing assigned", when it sent one. */
-    errorCode:
-      status === 404
-        ? BUSINESS_APPLICATION_NOT_ASSIGNED
-        : undefined,
+    errorCode: status === 404 ? BUSINESS_APPLICATION_NOT_ASSIGNED : undefined,
     application: query.data,
     refetch: query.refetch,
   }

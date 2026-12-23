@@ -1,6 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from "react"
 import type { PaginationState } from "@tanstack/react-table"
-import { ChevronLeft, ChevronRight, Eye, LogOut, NotebookPen, Scale } from "lucide-react"
+import {
+  ChevronLeft,
+  ChevronRight,
+  Eye,
+  LogOut,
+  NotebookPen,
+  Scale,
+} from "lucide-react"
 import { useTranslation } from "react-i18next"
 
 import {
@@ -98,7 +105,7 @@ export function AttendanceList({ orgId, onViewRecord }: AttendanceListProps) {
 
   /* state */
   const [tab, setTab] = useState<"records" | "timesheet" | "corrections">(
-    "records",
+    "records"
   )
   const [scope, setScope] = useState<AttendanceRecordScope>("all")
   const [correctionScope, setCorrectionScope] =
@@ -110,12 +117,10 @@ export function AttendanceList({ orgId, onViewRecord }: AttendanceListProps) {
   })
   const [correctionPagination, setCorrectionPagination] =
     useState<PaginationState>({ pageIndex: 0, pageSize: 20 })
-  const [timesheetMonth, setTimesheetMonth] = useState<TimesheetMonth>(
-    () => {
-      const now = new Date()
-      return { year: now.getFullYear(), month: now.getMonth() + 1 }
-    },
-  )
+  const [timesheetMonth, setTimesheetMonth] = useState<TimesheetMonth>(() => {
+    const now = new Date()
+    return { year: now.getFullYear(), month: now.getMonth() + 1 }
+  })
   const [todayEmployeeId, setTodayEmployeeId] = useState<string | null>(null)
   const [todayWorkDate, setTodayWorkDate] = useState(() => todayIsoDate())
   const [recordToClockOut, setRecordToClockOut] =
@@ -127,11 +132,11 @@ export function AttendanceList({ orgId, onViewRecord }: AttendanceListProps) {
 
   const resetPage = useCallback(
     () => setPagination((c) => ({ ...c, pageIndex: 0 })),
-    [],
+    []
   )
   const resetCorrectionPage = useCallback(
     () => setCorrectionPagination((c) => ({ ...c, pageIndex: 0 })),
-    [],
+    []
   )
 
   /* data */
@@ -199,14 +204,14 @@ export function AttendanceList({ orgId, onViewRecord }: AttendanceListProps) {
     (delta: -1 | 1) => {
       const key = shiftMonth(
         monthKey(timesheetMonth.year, timesheetMonth.month),
-        delta,
+        delta
       )
       setTimesheetMonth({
         year: Number(key.slice(0, 4)),
         month: Number(key.slice(5, 7)),
       })
     },
-    [timesheetMonth],
+    [timesheetMonth]
   )
 
   /* row actions: view → clock out → request correction */
@@ -229,10 +234,7 @@ export function AttendanceList({ orgId, onViewRecord }: AttendanceListProps) {
           onSelect: () => setRecordToClockOut(record),
         })
       }
-      if (
-        abilities.correction.canCreate &&
-        allowed.canRequestCorrection
-      ) {
+      if (abilities.correction.canCreate && allowed.canRequestCorrection) {
         actions.push({
           id: "request-correction",
           label: t("actions.requestCorrection"),
@@ -247,7 +249,7 @@ export function AttendanceList({ orgId, onViewRecord }: AttendanceListProps) {
       onViewRecord,
       abilities.attendance.canCreate,
       abilities.correction.canCreate,
-    ],
+    ]
   )
 
   const getCorrectionActions = useCallback(
@@ -264,7 +266,7 @@ export function AttendanceList({ orgId, onViewRecord }: AttendanceListProps) {
       }
       return actions
     },
-    [t, abilities.correction.canApproveCorrection],
+    [t, abilities.correction.canApproveCorrection]
   )
 
   /* columns + tables */
@@ -287,12 +289,16 @@ export function AttendanceList({ orgId, onViewRecord }: AttendanceListProps) {
       getSourceLabel,
       getRecordStatusLabel,
     }),
-    [t, getEmployeeName, getSourceLabel, getRecordStatusLabel],
+    [t, getEmployeeName, getSourceLabel, getRecordStatusLabel]
   )
 
   const recordColumns = useMemo(
-    () => createAttendanceColumns({ copy: recordColumnsCopy, getActions: getRecordActions }),
-    [recordColumnsCopy, getRecordActions],
+    () =>
+      createAttendanceColumns({
+        copy: recordColumnsCopy,
+        getActions: getRecordActions,
+      }),
+    [recordColumnsCopy, getRecordActions]
   )
 
   const recordTable = useDataTable<AttendanceRecordDto>({
@@ -320,7 +326,7 @@ export function AttendanceList({ orgId, onViewRecord }: AttendanceListProps) {
       unknownEmployee: t("record.table.unknownEmployee"),
       getCorrectionStatusLabel,
     }),
-    [t, getEmployeeName, getCorrectionStatusLabel],
+    [t, getEmployeeName, getCorrectionStatusLabel]
   )
 
   const correctionColumns = useMemo(
@@ -330,7 +336,7 @@ export function AttendanceList({ orgId, onViewRecord }: AttendanceListProps) {
         copy: correctionColumnsCopy,
         getActions: getCorrectionActions,
       }),
-    [orgId, correctionColumnsCopy, getCorrectionActions],
+    [orgId, correctionColumnsCopy, getCorrectionActions]
   )
 
   const correctionTable = useDataTable<AttendanceCorrectionDto>({
@@ -355,7 +361,7 @@ export function AttendanceList({ orgId, onViewRecord }: AttendanceListProps) {
       pageOf: (page, pageCount) => t("pagination.pageOf", { page, pageCount }),
       pageLabel: (page) => t("pagination.goTo", { page }),
     }),
-    [t],
+    [t]
   )
 
   return (

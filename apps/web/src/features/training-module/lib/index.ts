@@ -1,4 +1,3 @@
-
 export { deriveTrainingAbilities } from "./training-permissions.js"
 export {
   allowedCourseStatusTargets,

@@ -1,4 +1,3 @@
-
 import { describe, expect, it } from "vitest"
 
 import { normalizeStatement } from "./training-api.js"
@@ -9,7 +8,7 @@ describe("normalizeStatement", () => {
       normalizeStatement({
         resource: "hr-course",
         action: "list",
-      }),
+      })
     ).toEqual({
       effect: "allow",
       resource: "hr-course",
@@ -25,7 +24,7 @@ describe("normalizeStatement", () => {
         resource: "hr-certification",
         action: "update",
         resourceId: "certification-1",
-      }),
+      })
     ).toEqual({
       effect: "deny",
       resource: "hr-certification",

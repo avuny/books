@@ -76,7 +76,7 @@ export function createGoalColumns({
       header: copy.weight,
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-muted-foreground text-sm tabular-nums">
+        <span className="text-sm text-muted-foreground tabular-nums">
           {row.original.weightBps}
         </span>
       ),
@@ -86,7 +86,7 @@ export function createGoalColumns({
       header: copy.progress,
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-muted-foreground text-sm tabular-nums">
+        <span className="text-sm text-muted-foreground tabular-nums">
           {row.original.progress}%
         </span>
       ),
@@ -96,7 +96,7 @@ export function createGoalColumns({
       header: copy.due,
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-muted-foreground text-sm tabular-nums">
+        <span className="text-sm text-muted-foreground tabular-nums">
           {row.original.dueDate ? copy.formatDate(row.original.dueDate) : "—"}
         </span>
       ),
@@ -117,7 +117,7 @@ export function createGoalColumns({
       header: copy.created,
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-muted-foreground text-xs tabular-nums">
+        <span className="text-xs text-muted-foreground tabular-nums">
           {copy.formatDate(row.original.createdAt)}
         </span>
       ),

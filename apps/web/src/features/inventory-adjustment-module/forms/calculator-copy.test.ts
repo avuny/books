@@ -49,13 +49,19 @@ describe("inventory adjustment calculator copy (#1529)", () => {
 
   it("every key it asks for exists in English", () => {
     for (const key of asked) {
-      expect(hasKey(inventoryAdjustmentTranslationsEn, key), `en.json is missing ${key}`).toBe(true)
+      expect(
+        hasKey(inventoryAdjustmentTranslationsEn, key),
+        `en.json is missing ${key}`
+      ).toBe(true)
     }
   })
 
   it("every key it asks for exists in Arabic", () => {
     for (const key of asked) {
-      expect(hasKey(inventoryAdjustmentTranslationsAr, key), `ar.json is missing ${key}`).toBe(true)
+      expect(
+        hasKey(inventoryAdjustmentTranslationsAr, key),
+        `ar.json is missing ${key}`
+      ).toBe(true)
     }
   })
 
@@ -63,10 +69,24 @@ describe("inventory adjustment calculator copy (#1529)", () => {
     // This is the direction that matters. The owner's raw key shipped because nothing tied the
     // copy the calculator renders to the locale files. Adding an unbacked key here must break the
     // two tests above, so assert the mechanism directly on a key that does not exist.
-    expect(hasKey(inventoryAdjustmentTranslationsEn, "calculator.errors.aKeyNobodyAdded")).toBe(false)
-    expect(hasKey(inventoryAdjustmentTranslationsAr, "calculator.errors.aKeyNobodyAdded")).toBe(false)
+    expect(
+      hasKey(
+        inventoryAdjustmentTranslationsEn,
+        "calculator.errors.aKeyNobodyAdded"
+      )
+    ).toBe(false)
+    expect(
+      hasKey(
+        inventoryAdjustmentTranslationsAr,
+        "calculator.errors.aKeyNobodyAdded"
+      )
+    ).toBe(false)
     // And the keys that do exist resolve to real copy, not to the key echoed back.
-    expect(hasKey(inventoryAdjustmentTranslationsEn, "calculator.apply")).toBe(true)
-    expect(hasKey(inventoryAdjustmentTranslationsAr, "calculator.apply")).toBe(true)
+    expect(hasKey(inventoryAdjustmentTranslationsEn, "calculator.apply")).toBe(
+      true
+    )
+    expect(hasKey(inventoryAdjustmentTranslationsAr, "calculator.apply")).toBe(
+      true
+    )
   })
 })

@@ -49,7 +49,7 @@ export function createOvertimeRuleColumns({
       header: copy.multiplier,
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-muted-foreground text-sm tabular-nums">
+        <span className="text-sm text-muted-foreground tabular-nums">
           × {row.original.multiplier}
         </span>
       ),
@@ -59,7 +59,7 @@ export function createOvertimeRuleColumns({
       header: copy.dailyCapMinutes,
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-muted-foreground text-sm tabular-nums">
+        <span className="text-sm text-muted-foreground tabular-nums">
           {formatMinutes(row.original.dailyCapMinutes)}
         </span>
       ),
@@ -69,7 +69,7 @@ export function createOvertimeRuleColumns({
       header: copy.monthlyCapMinutes,
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-muted-foreground text-sm tabular-nums">
+        <span className="text-sm text-muted-foreground tabular-nums">
           {formatMinutes(row.original.monthlyCapMinutes)}
         </span>
       ),
@@ -79,7 +79,7 @@ export function createOvertimeRuleColumns({
       header: copy.effectiveFrom,
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-muted-foreground text-sm tabular-nums">
+        <span className="text-sm text-muted-foreground tabular-nums">
           {row.original.effectiveFrom}
         </span>
       ),
@@ -89,7 +89,7 @@ export function createOvertimeRuleColumns({
       header: copy.effectiveTo,
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-muted-foreground text-sm tabular-nums">
+        <span className="text-sm text-muted-foreground tabular-nums">
           {row.original.effectiveTo ?? "—"}
         </span>
       ),
@@ -99,15 +99,14 @@ export function createOvertimeRuleColumns({
       header: copy.created,
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-muted-foreground text-xs tabular-nums">
+        <span className="text-xs text-muted-foreground tabular-nums">
           {copy.formatDate(row.original.createdAt)}
         </span>
       ),
     },
     createActionsColumn<OvertimeRuleDto>({
       headerLabel: copy.actions,
-      triggerLabel: (rule) =>
-        copy.actionsFor(getOvertimeRuleDisplayName(rule)),
+      triggerLabel: (rule) => copy.actionsFor(getOvertimeRuleDisplayName(rule)),
       getActions,
     }),
   ]

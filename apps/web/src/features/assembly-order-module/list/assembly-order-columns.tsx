@@ -44,7 +44,9 @@ export function createAssemblyOrderColumns({
       header: copy.number,
       enableSorting: false,
       cell: ({ row }) => (
-        <div className="font-medium text-foreground">{renderNumber(row.original)}</div>
+        <div className="font-medium text-foreground">
+          {renderNumber(row.original)}
+        </div>
       ),
     },
     {
@@ -52,7 +54,7 @@ export function createAssemblyOrderColumns({
       header: copy.date,
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="tabular-nums text-muted-foreground">
+        <span className="text-muted-foreground tabular-nums">
           {row.original.assemblyDate}
         </span>
       ),
@@ -72,7 +74,7 @@ export function createAssemblyOrderColumns({
       header: copy.outputQty,
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="tabular-nums text-muted-foreground">
+        <span className="text-muted-foreground tabular-nums">
           {row.original.outputQty ?? "—"}
         </span>
       ),
@@ -92,7 +94,7 @@ export function createAssemblyOrderColumns({
       header: copy.totalCost,
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="tabular-nums text-muted-foreground">
+        <span className="text-muted-foreground tabular-nums">
           {copy.formatMoney(row.original.totalCostMinor)}
         </span>
       ),

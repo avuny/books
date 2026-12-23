@@ -7,8 +7,10 @@ const binding = (response: () => Response) => ({
   fetch: vi.fn(async (_request: Request) => response()),
 })
 
-const env = (api: ReturnType<typeof binding>, assets: ReturnType<typeof binding>) =>
-  ({ API: api, ASSETS: assets }) satisfies WebWorkerEnv
+const env = (
+  api: ReturnType<typeof binding>,
+  assets: ReturnType<typeof binding>
+) => ({ API: api, ASSETS: assets }) satisfies WebWorkerEnv
 
 describe("the web Worker keeps the browser on the web origin (#1591)", () => {
   it("treats /api and everything under it as the API's", () => {
@@ -27,7 +29,10 @@ describe("the web Worker keeps the browser on the web origin (#1591)", () => {
 
     const request = new Request("https://web.example/api/items?page=2", {
       method: "POST",
-      headers: { cookie: "refresh_token=abc", "content-type": "application/json" },
+      headers: {
+        cookie: "refresh_token=abc",
+        "content-type": "application/json",
+      },
       body: JSON.stringify({ name: "Cement" }),
     })
     const response = await worker.fetch(request, env(api, assets))
@@ -41,13 +46,19 @@ describe("the web Worker keeps the browser on the web origin (#1591)", () => {
 
   it("returns the API's response as it is, so several Set-Cookie headers survive", async () => {
     const upstream = new Response("{}", { status: 200 })
-    upstream.headers.append("set-cookie", "refresh_token=one; Path=/api/auth; HttpOnly")
+    upstream.headers.append(
+      "set-cookie",
+      "refresh_token=one; Path=/api/auth; HttpOnly"
+    )
     upstream.headers.append("set-cookie", "csrf=two; Path=/api/auth")
     const api = binding(() => upstream)
 
     const response = await worker.fetch(
       new Request("https://web.example/api/auth/refresh", { method: "POST" }),
-      env(api, binding(() => new Response("assets")))
+      env(
+        api,
+        binding(() => new Response("assets"))
+      )
     )
 
     expect(response).toBe(upstream)

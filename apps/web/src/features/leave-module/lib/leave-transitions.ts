@@ -27,7 +27,7 @@ export interface AllowedLeaveRequestActions {
  * this only decides what the UI offers.
  */
 export function allowedLeaveRequestActions(
-  status: LeaveRequestStatus,
+  status: LeaveRequestStatus
 ): AllowedLeaveRequestActions {
   switch (status) {
     case "DRAFT":

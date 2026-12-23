@@ -27,10 +27,7 @@ export function MyLeave({ orgId, onViewRequest }: MyLeaveProps) {
         </p>
       </div>
 
-      <LeaveRequestList
-        orgId={orgId}
-        onViewRequest={onViewRequest}
-      />
+      <LeaveRequestList orgId={orgId} onViewRequest={onViewRequest} />
 
       <LeaveBalanceStatement orgId={orgId} />
     </div>

@@ -66,7 +66,7 @@ export function createExpenseClaimColumns({
         <span className="text-sm font-medium text-foreground tabular-nums">
           {copy.formatMoney(
             row.original.totalAmountMinor,
-            row.original.currency,
+            row.original.currency
           )}
         </span>
       ),

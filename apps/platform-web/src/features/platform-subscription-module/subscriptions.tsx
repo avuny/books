@@ -300,7 +300,12 @@ export function Subscriptions() {
             </NativeSelectOption>
           ))}
         </NativeSelect>
-        <Button size="sm" variant="outline" disabled={busy} onClick={() => void download()}>
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={busy}
+          onClick={() => void download()}
+        >
           {busy ? t("subscriptions.exporting") : t("subscriptions.export")}
         </Button>
       </div>

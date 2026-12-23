@@ -28,7 +28,7 @@ describe("attendance-api normalization", () => {
         startTime: "08:00",
         endTime: "16:00",
         status: "ACTIVE",
-      }),
+      })
     ).toEqual({
       id: "shift-1",
       orgId: "org-1",
@@ -77,7 +77,7 @@ describe("attendance-api normalization", () => {
         employeeId: "emp-1",
         shiftId: "shift-1",
         effectiveFrom: "2026-12-01",
-      }),
+      })
     ).toEqual({
       id: "asg-1",
       orgId: "org-1",
@@ -152,7 +152,7 @@ describe("attendance-api normalization", () => {
         code: "NAT",
         nameEn: "National",
         status: "ACTIVE",
-      }),
+      })
     ).toMatchObject({ branchId: null, nameAr: "" })
   })
 

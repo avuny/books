@@ -2,9 +2,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router"
 
 import { PartyDetails } from "@/features/party-module"
 
-export const Route = createFileRoute(
-  "/organization/$orgId/vendors/$partyId"
-)({
+export const Route = createFileRoute("/organization/$orgId/vendors/$partyId")({
   component: VendorDetailsPage,
 })
 

@@ -4,10 +4,7 @@ import { Download } from "lucide-react"
 import { Button } from "@workspace/ui/components/button"
 
 import { useReportsLabels } from "../lib/use-reports-labels.js"
-import {
-  downloadReportExport,
-  reportErrorMessageKey,
-} from "../reports-api.js"
+import { downloadReportExport, reportErrorMessageKey } from "../reports-api.js"
 import type { ReportFiltersState, ReportKey } from "../types.js"
 
 export type ExportButtonProps = {
@@ -52,7 +49,7 @@ export function ExportButton({ orgId, reportKey, filters }: ExportButtonProps) {
         disabled={isPending}
         aria-label={t("export.title").replace(
           "{report}",
-          getReportLabel(reportKey),
+          getReportLabel(reportKey)
         )}
         onClick={() => void onExport()}
       >

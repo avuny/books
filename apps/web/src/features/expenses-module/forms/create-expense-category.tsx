@@ -31,7 +31,7 @@ export function CreateExpenseCategory({
     t("category.create.submit"),
     t("category.create.submitting"),
     t("category.create.title"),
-    "",
+    ""
   )
   const [serverError, setServerError] = useState<string | null>(null)
   const create = useCreateExpenseCategoryMutation(orgId)
@@ -50,7 +50,7 @@ export function CreateExpenseCategory({
       setServerError(
         resolveErrorMessage(parseApiError(error), {
           fallback: t("category.create.failed"),
-        }),
+        })
       )
     }
   }

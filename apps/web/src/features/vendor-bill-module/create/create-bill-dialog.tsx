@@ -3,15 +3,31 @@ import { useTranslation } from "react-i18next"
 import { parseApiError } from "@workspace/ui/lib/api-error"
 import { Button } from "@workspace/ui/components/button"
 import { Input } from "@workspace/ui/components/input"
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@workspace/ui/components/dialog"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@workspace/ui/components/dialog"
 
 import { currencyDigits } from "../../purchase-order-module/lib/money-input"
 import { formatMinorAmount } from "../../purchase-order-module/lib/format-money"
 import { formatQuantity } from "@/lib/format-quantity"
-import { useCreateBillMutation, useOrderReceipts, useSupplierOrders, useVendorSuppliers } from "../vendor-bill-api"
+import {
+  useCreateBillMutation,
+  useOrderReceipts,
+  useSupplierOrders,
+  useVendorSuppliers,
+} from "../vendor-bill-api"
 import { buildCreateBill, type CreateBillLineInput } from "./build-create-bill"
 
-type Props = { orgId: string; onClose: () => void; onCreated: (billId: string) => void }
+type Props = {
+  orgId: string
+  onClose: () => void
+  onCreated: (billId: string) => void
+}
 
 const today = () => new Date().toISOString().slice(0, 10)
 const EMPTY: CreateBillLineInput = { quantity: "", netAmount: "", taxRate: "" }
@@ -38,9 +54,18 @@ export function CreateBillDialog({ orgId, onClose, onCreated }: Props) {
   const [rows, setRows] = useState<Record<string, CreateBillLineInput>>({})
   const [error, setError] = useState<string | null>(null)
 
-  const { suppliers, isLoading: suppliersLoading } = useVendorSuppliers(orgId, supplierSearch)
-  const { orders, isLoading: ordersLoading } = useSupplierOrders(orgId, partyId || null)
-  const { receipts, isLoading: receiptsLoading } = useOrderReceipts(orgId, orderId || null)
+  const { suppliers, isLoading: suppliersLoading } = useVendorSuppliers(
+    orgId,
+    supplierSearch
+  )
+  const { orders, isLoading: ordersLoading } = useSupplierOrders(
+    orgId,
+    partyId || null
+  )
+  const { receipts, isLoading: receiptsLoading } = useOrderReceipts(
+    orgId,
+    orderId || null
+  )
   const create = useCreateBillMutation(orgId)
 
   const receipt = receipts.find((r) => r.id === receiptId) ?? null
@@ -53,8 +78,18 @@ export function CreateBillDialog({ orgId, onClose, onCreated }: Props) {
     setError(null)
     if (!receipt) return setError(t("ui.create.pickReceipt"))
     const built = buildCreateBill(
-      { partyId, supplierInvoiceNumber: invoiceNo, invoiceDate, dueDate, notes },
-      receipt.lines.map((l) => ({ purchaseReceiptLineId: l.id, acceptedQty: l.acceptedQty, receiptValue: l.receiptValue })),
+      {
+        partyId,
+        supplierInvoiceNumber: invoiceNo,
+        invoiceDate,
+        dueDate,
+        notes,
+      },
+      receipt.lines.map((l) => ({
+        purchaseReceiptLineId: l.id,
+        acceptedQty: l.acceptedQty,
+        receiptValue: l.receiptValue,
+      })),
       rows,
       digits
     )
@@ -86,12 +121,19 @@ export function CreateBillDialog({ orgId, onClose, onCreated }: Props) {
       <DialogContent className="max-w-3xl">
         <DialogHeader>
           <DialogTitle>{t("ui.create.title")}</DialogTitle>
-          <DialogDescription>{error ?? t("ui.create.description")}</DialogDescription>
+          <DialogDescription>
+            {error ?? t("ui.create.description")}
+          </DialogDescription>
         </DialogHeader>
 
         <div className="grid grid-cols-2 gap-2">
           <div className="flex flex-col gap-1">
-            <label className="text-xs text-muted-foreground" htmlFor="bill-supplier">{t("ui.create.supplier")}</label>
+            <label
+              className="text-xs text-muted-foreground"
+              htmlFor="bill-supplier"
+            >
+              {t("ui.create.supplier")}
+            </label>
             <Input
               id="bill-supplier-search"
               value={supplierSearch}
@@ -111,14 +153,25 @@ export function CreateBillDialog({ orgId, onClose, onCreated }: Props) {
               }}
               aria-label={t("ui.create.supplier")}
             >
-              <option value="">{suppliersLoading ? t("ui.create.loading") : t("ui.create.pickSupplier")}</option>
+              <option value="">
+                {suppliersLoading
+                  ? t("ui.create.loading")
+                  : t("ui.create.pickSupplier")}
+              </option>
               {suppliers.map((s) => (
-                <option key={s.id} value={s.id}>{s.displayName}</option>
+                <option key={s.id} value={s.id}>
+                  {s.displayName}
+                </option>
               ))}
             </select>
           </div>
           <div className="flex flex-col gap-1">
-            <label className="text-xs text-muted-foreground" htmlFor="bill-order">{t("ui.create.order")}</label>
+            <label
+              className="text-xs text-muted-foreground"
+              htmlFor="bill-order"
+            >
+              {t("ui.create.order")}
+            </label>
             <select
               id="bill-order"
               className={select}
@@ -131,12 +184,23 @@ export function CreateBillDialog({ orgId, onClose, onCreated }: Props) {
               }}
               aria-label={t("ui.create.order")}
             >
-              <option value="">{ordersLoading ? t("ui.create.loading") : t("ui.create.pickOrder")}</option>
+              <option value="">
+                {ordersLoading
+                  ? t("ui.create.loading")
+                  : t("ui.create.pickOrder")}
+              </option>
               {orders.map((o) => (
-                <option key={o.id} value={o.id}>{o.number}</option>
+                <option key={o.id} value={o.id}>
+                  {o.number}
+                </option>
               ))}
             </select>
-            <label className="text-xs text-muted-foreground" htmlFor="bill-receipt">{t("ui.create.receipt")}</label>
+            <label
+              className="text-xs text-muted-foreground"
+              htmlFor="bill-receipt"
+            >
+              {t("ui.create.receipt")}
+            </label>
             <select
               id="bill-receipt"
               className={select}
@@ -148,18 +212,39 @@ export function CreateBillDialog({ orgId, onClose, onCreated }: Props) {
               }}
               aria-label={t("ui.create.receipt")}
             >
-              <option value="">{receiptsLoading ? t("ui.create.loading") : t("ui.create.pickReceipt")}</option>
+              <option value="">
+                {receiptsLoading
+                  ? t("ui.create.loading")
+                  : t("ui.create.pickReceipt")}
+              </option>
               {receipts.map((r) => (
-                <option key={r.id} value={r.id}>{r.number}</option>
+                <option key={r.id} value={r.id}>
+                  {r.number}
+                </option>
               ))}
             </select>
           </div>
         </div>
 
         <div className="grid grid-cols-3 gap-2">
-          <Input value={invoiceNo} onChange={(e) => setInvoiceNo(e.target.value)} placeholder={t("ui.create.invoiceNumber")} aria-label={t("ui.create.invoiceNumber")} />
-          <Input type="date" value={invoiceDate} onChange={(e) => setInvoiceDate(e.target.value)} aria-label={t("ui.create.invoiceDate")} />
-          <Input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} aria-label={t("ui.create.dueDate")} />
+          <Input
+            value={invoiceNo}
+            onChange={(e) => setInvoiceNo(e.target.value)}
+            placeholder={t("ui.create.invoiceNumber")}
+            aria-label={t("ui.create.invoiceNumber")}
+          />
+          <Input
+            type="date"
+            value={invoiceDate}
+            onChange={(e) => setInvoiceDate(e.target.value)}
+            aria-label={t("ui.create.invoiceDate")}
+          />
+          <Input
+            type="date"
+            value={dueDate}
+            onChange={(e) => setDueDate(e.target.value)}
+            aria-label={t("ui.create.dueDate")}
+          />
         </div>
 
         {receipt ? (
@@ -167,8 +252,17 @@ export function CreateBillDialog({ orgId, onClose, onCreated }: Props) {
             <table className="w-full text-sm">
               <thead className="bg-muted/50 text-xs text-muted-foreground">
                 <tr>
-                  {[t("ui.create.item"), t("ui.create.accepted"), t("ui.create.receiptValue"), t("ui.create.billedQty"), t("ui.create.netAmount"), t("ui.create.taxRate")].map((h) => (
-                    <th key={h} className="px-3 py-2 text-start font-medium">{h}</th>
+                  {[
+                    t("ui.create.item"),
+                    t("ui.create.accepted"),
+                    t("ui.create.receiptValue"),
+                    t("ui.create.billedQty"),
+                    t("ui.create.netAmount"),
+                    t("ui.create.taxRate"),
+                  ].map((h) => (
+                    <th key={h} className="px-3 py-2 text-start font-medium">
+                      {h}
+                    </th>
                   ))}
                 </tr>
               </thead>
@@ -178,16 +272,49 @@ export function CreateBillDialog({ orgId, onClose, onCreated }: Props) {
                   return (
                     <tr key={line.id} className="border-t">
                       <td className="px-3 py-2">{line.itemName ?? line.id}</td>
-                      <td className="px-3 py-2">{formatQuantity(line.acceptedQty)} {line.unitSymbol ?? ""}</td>
-                      <td className="px-3 py-2">{formatMinorAmount(line.receiptValue, receipt.currency, i18n.language)}</td>
                       <td className="px-3 py-2">
-                        <Input value={row.quantity} inputMode="decimal" onChange={(e) => setRow(line.id, { quantity: e.target.value })} aria-label={t("ui.create.billedQty")} className="w-28" />
+                        {formatQuantity(line.acceptedQty)}{" "}
+                        {line.unitSymbol ?? ""}
                       </td>
                       <td className="px-3 py-2">
-                        <Input value={row.netAmount} inputMode="decimal" onChange={(e) => setRow(line.id, { netAmount: e.target.value })} aria-label={t("ui.create.netAmount")} className="w-32" />
+                        {formatMinorAmount(
+                          line.receiptValue,
+                          receipt.currency,
+                          i18n.language
+                        )}
                       </td>
                       <td className="px-3 py-2">
-                        <Input value={row.taxRate} inputMode="decimal" onChange={(e) => setRow(line.id, { taxRate: e.target.value })} aria-label={t("ui.create.taxRate")} className="w-20" />
+                        <Input
+                          value={row.quantity}
+                          inputMode="decimal"
+                          onChange={(e) =>
+                            setRow(line.id, { quantity: e.target.value })
+                          }
+                          aria-label={t("ui.create.billedQty")}
+                          className="w-28"
+                        />
+                      </td>
+                      <td className="px-3 py-2">
+                        <Input
+                          value={row.netAmount}
+                          inputMode="decimal"
+                          onChange={(e) =>
+                            setRow(line.id, { netAmount: e.target.value })
+                          }
+                          aria-label={t("ui.create.netAmount")}
+                          className="w-32"
+                        />
+                      </td>
+                      <td className="px-3 py-2">
+                        <Input
+                          value={row.taxRate}
+                          inputMode="decimal"
+                          onChange={(e) =>
+                            setRow(line.id, { taxRate: e.target.value })
+                          }
+                          aria-label={t("ui.create.taxRate")}
+                          className="w-20"
+                        />
                       </td>
                     </tr>
                   )
@@ -197,11 +324,22 @@ export function CreateBillDialog({ orgId, onClose, onCreated }: Props) {
           </div>
         ) : null}
 
-        <Input value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={t("ui.create.notes")} aria-label={t("ui.create.notes")} />
+        <Input
+          value={notes}
+          onChange={(e) => setNotes(e.target.value)}
+          placeholder={t("ui.create.notes")}
+          aria-label={t("ui.create.notes")}
+        />
 
         <DialogFooter>
-          <Button variant="outline" onClick={onClose}>{t("ui.cancel")}</Button>
-          <Button loading={create.isPending} disabled={create.isPending || !receipt} onClick={submit}>
+          <Button variant="outline" onClick={onClose}>
+            {t("ui.cancel")}
+          </Button>
+          <Button
+            loading={create.isPending}
+            disabled={create.isPending || !receipt}
+            onClick={submit}
+          >
             {create.isPending ? t("ui.create.creating") : t("ui.create.save")}
           </Button>
         </DialogFooter>

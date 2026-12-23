@@ -19,16 +19,13 @@ export function daysToHalfUnits(days: number): HalfDayUnits {
   return Math.round(days * 2)
 }
 
-export function addHalfUnits(
-  a: HalfDayUnits,
-  b: HalfDayUnits,
-): HalfDayUnits {
+export function addHalfUnits(a: HalfDayUnits, b: HalfDayUnits): HalfDayUnits {
   return a + b
 }
 
 export function subtractHalfUnits(
   a: HalfDayUnits,
-  b: HalfDayUnits,
+  b: HalfDayUnits
 ): HalfDayUnits {
   return a - b
 }
@@ -40,10 +37,10 @@ export function isWholeDays(halfUnits: HalfDayUnits): boolean {
 /** Locale-aware display of an integer half-day count ("2.5", "٢٫٥"). */
 export function formatLeaveDays(
   halfUnits: HalfDayUnits,
-  locale: string,
+  locale: string
 ): string {
   return new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(
-    halfUnitsToDays(halfUnits),
+    halfUnitsToDays(halfUnits)
   )
 }
 

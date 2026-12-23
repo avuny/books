@@ -42,7 +42,9 @@ export function GradeDialog({
         {/* The form's own heading is visible; this one names the dialog for screen readers. */}
         <DialogHeader className="sr-only">
           <DialogTitle>{t(`grade.${mode}.title`)}</DialogTitle>
-          <DialogDescription>{t(`grade.${mode}.description`)}</DialogDescription>
+          <DialogDescription>
+            {t(`grade.${mode}.description`)}
+          </DialogDescription>
         </DialogHeader>
 
         {gradeId ? (

@@ -24,7 +24,7 @@ export function PhoneRow({
   const phoneError = form.formState.errors.phones?.[index]?.phone?.message
 
   return (
-    <div className="bg-card text-card-foreground border-border flex flex-col gap-2 rounded-lg border p-3 sm:flex-row sm:items-center">
+    <div className="flex flex-col gap-2 rounded-lg border border-border bg-card p-3 text-card-foreground sm:flex-row sm:items-center">
       <div className="flex flex-1 flex-col gap-1">
         <Input
           type="tel"
@@ -34,7 +34,7 @@ export function PhoneRow({
           {...form.register(`phones.${index}.phone`)}
         />
         {phoneError ? (
-          <span className="text-destructive text-xs">{phoneError}</span>
+          <span className="text-xs text-destructive">{phoneError}</span>
         ) : null}
       </div>
 
@@ -53,7 +53,7 @@ export function PhoneRow({
             name="primary-phone-radio"
             checked={Boolean(isPrimary)}
             onChange={onSetPrimary}
-            className="text-primary size-4"
+            className="size-4 text-primary"
             aria-label={`${copy.primary} ${index + 1}`}
           />
           <span className="text-muted-foreground">{copy.primary}</span>
@@ -63,7 +63,7 @@ export function PhoneRow({
           type="button"
           variant="ghost"
           size="icon"
-          className="text-muted-foreground hover:text-destructive size-8"
+          className="size-8 text-muted-foreground hover:text-destructive"
           aria-label={copy.remove}
           onClick={onRemove}
         >

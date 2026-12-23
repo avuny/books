@@ -2,7 +2,9 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router"
 
 import { CreatePurchaseOrder } from "@/features/purchase-order-module"
 
-export const Route = createFileRoute("/organization/$orgId/purchase-orders/new")({
+export const Route = createFileRoute(
+  "/organization/$orgId/purchase-orders/new"
+)({
   component: NewPurchaseOrderPage,
 })
 
@@ -14,7 +16,10 @@ function NewPurchaseOrderPage() {
     <CreatePurchaseOrder
       orgId={orgId}
       onCancel={() =>
-        navigate({ to: "/organization/$orgId/purchase-orders", params: { orgId } })
+        navigate({
+          to: "/organization/$orgId/purchase-orders",
+          params: { orgId },
+        })
       }
       onCreated={(orderId) =>
         navigate({

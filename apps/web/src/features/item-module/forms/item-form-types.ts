@@ -24,7 +24,12 @@ export type ItemFormCopy = {
   baseUnit: FieldCopy
   unitCollection: FieldCopy
   /** #1475: which of the two the item uses. Rendered above the pickers; only one shows. */
-  unitMode: { label: string; single: string; collection: string; locked?: string }
+  unitMode: {
+    label: string
+    single: string
+    collection: string
+    locked?: string
+  }
   /** Shown when both a base unit and a collection are picked. */
   unitExclusive?: string
   canAssembled: FieldCopy

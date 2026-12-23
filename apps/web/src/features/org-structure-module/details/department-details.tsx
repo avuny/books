@@ -159,16 +159,16 @@ export function DepartmentDetails({
       ) : null}
 
       <DepartmentDetailsView
-        displayName={department ? getOrgDisplayName(department, i18n.language) : undefined}
+        displayName={
+          department ? getOrgDisplayName(department, i18n.language) : undefined
+        }
         department={department}
         isLoading={isLoading}
         errorMessage={error ? parseApiError(error).message : null}
         copy={copy}
         statusLabel={department ? getStatusLabel(department.status) : ""}
         parentName={
-          department?.parentId
-            ? getDepartmentName(department.parentId)
-            : null
+          department?.parentId ? getDepartmentName(department.parentId) : null
         }
         headName={
           department?.headEmployeeId
@@ -191,7 +191,9 @@ export function DepartmentDetails({
         description={
           deleteError ??
           t("department.delete.description", {
-            name: department ? getOrgDisplayName(department, i18n.language) : "",
+            name: department
+              ? getOrgDisplayName(department, i18n.language)
+              : "",
           })
         }
         confirmLabel={t("actions.delete")}

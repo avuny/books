@@ -45,7 +45,7 @@ export function ReimburseExpenseClaimDialog({
     t("reimburse.submit"),
     t("reimburse.submitting"),
     t("reimburse.title"),
-    t("reimburse.description"),
+    t("reimburse.description")
   )
   // #2049: the payout picks the ledger account the money moves through.
   const paymentAccountSource = usePaymentAccountOptions(orgId)
@@ -67,7 +67,7 @@ export function ReimburseExpenseClaimDialog({
       setServerError(
         resolveErrorMessage(parseApiError(error), {
           fallback: t("reimburse.failed"),
-        }),
+        })
       )
     }
   }

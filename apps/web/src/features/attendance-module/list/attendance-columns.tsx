@@ -60,7 +60,7 @@ export function createAttendanceColumns({
       header: copy.workDate,
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-muted-foreground text-sm tabular-nums">
+        <span className="text-sm text-muted-foreground tabular-nums">
           {row.original.workDate}
         </span>
       ),
@@ -70,7 +70,7 @@ export function createAttendanceColumns({
       header: copy.checkIn,
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-muted-foreground text-sm tabular-nums">
+        <span className="text-sm text-muted-foreground tabular-nums">
           {isoToTimeOfDay(row.original.checkInAt)}
         </span>
       ),
@@ -80,7 +80,7 @@ export function createAttendanceColumns({
       header: copy.checkOut,
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-muted-foreground text-sm tabular-nums">
+        <span className="text-sm text-muted-foreground tabular-nums">
           {row.original.checkOutAt
             ? isoToTimeOfDay(row.original.checkOutAt)
             : "—"}
@@ -92,7 +92,7 @@ export function createAttendanceColumns({
       header: copy.source,
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-muted-foreground text-sm">
+        <span className="text-sm text-muted-foreground">
           {copy.getSourceLabel(row.original.source)}
         </span>
       ),
@@ -113,7 +113,7 @@ export function createAttendanceColumns({
       header: copy.lateMinutes,
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-muted-foreground text-sm tabular-nums">
+        <span className="text-sm text-muted-foreground tabular-nums">
           {formatMinutes(row.original.lateMinutes)}
         </span>
       ),
@@ -123,7 +123,7 @@ export function createAttendanceColumns({
       header: copy.earlyMinutes,
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-muted-foreground text-sm tabular-nums">
+        <span className="text-sm text-muted-foreground tabular-nums">
           {formatMinutes(row.original.earlyMinutes)}
         </span>
       ),
@@ -133,7 +133,7 @@ export function createAttendanceColumns({
       header: copy.workedMinutes,
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-muted-foreground text-sm tabular-nums">
+        <span className="text-sm text-muted-foreground tabular-nums">
           {formatMinutes(row.original.workedMinutes)}
         </span>
       ),
@@ -143,7 +143,7 @@ export function createAttendanceColumns({
       header: copy.overtimeMinutes,
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-muted-foreground text-sm tabular-nums">
+        <span className="text-sm text-muted-foreground tabular-nums">
           {formatMinutes(row.original.overtimeMinutes)}
         </span>
       ),

@@ -78,7 +78,7 @@ export function ChecklistTemplateList({
 
   const resetPage = useCallback(
     () => setPagination((c) => ({ ...c, pageIndex: 0 })),
-    [],
+    []
   )
 
   /* data */
@@ -135,7 +135,7 @@ export function ChecklistTemplateList({
       onViewTemplate,
       abilities.canUpdateTemplate,
       abilities.canDeleteTemplate,
-    ],
+    ]
   )
 
   /* columns + table */
@@ -150,12 +150,12 @@ export function ChecklistTemplateList({
       getTypeLabel: getChecklistTemplateTypeLabel,
       formatDate,
     }),
-    [t, getChecklistTemplateTypeLabel, formatDate],
+    [t, getChecklistTemplateTypeLabel, formatDate]
   )
 
   const columns = useMemo(
     () => createChecklistTemplateColumns({ copy: columnsCopy, getActions }),
-    [columnsCopy, getActions],
+    [columnsCopy, getActions]
   )
 
   const table = useDataTable<ChecklistTemplateDto>({
@@ -215,7 +215,7 @@ export function ChecklistTemplateList({
             item === "all"
               ? t("list.checklistTemplates.tabs.all")
               : t(
-                  `list.checklistTemplates.tabs.${item as ChecklistTemplateType}`,
+                  `list.checklistTemplates.tabs.${item as ChecklistTemplateType}`
                 ),
         }))}
       />
@@ -319,7 +319,7 @@ export function ChecklistTemplateList({
           templateToDelete
             ? t("checklistTemplate.delete.description").replace(
                 "{name}",
-                templateToDelete.nameEn,
+                templateToDelete.nameEn
               )
             : ""
         }

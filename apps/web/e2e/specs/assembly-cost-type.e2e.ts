@@ -33,13 +33,17 @@ const variants = [
 
 async function expectClean(page: Page, exclude: string[] = []) {
   const overflow = await page.evaluate(
-    () => document.documentElement.scrollWidth - document.documentElement.clientWidth
+    () =>
+      document.documentElement.scrollWidth -
+      document.documentElement.clientWidth
   )
   expect(overflow, "page does not scroll sideways").toBeLessThanOrEqual(1)
   const builder = new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"])
   for (const selector of exclude) builder.exclude(selector)
   const axe = await builder.analyze()
-  expect(axe.violations.map((v) => ({ id: v.id, first: v.nodes[0]?.target }))).toEqual([])
+  expect(
+    axe.violations.map((v) => ({ id: v.id, first: v.nodes[0]?.target }))
+  ).toEqual([])
 }
 
 // The brand primary in dark mode fails WCAG AA on text links app-wide; a design-token fix is out
@@ -56,7 +60,9 @@ async function attach(page: Page, testInfo: TestInfo, name: string) {
 
 for (const v of variants) {
   const t =
-    v.locale === "ar" ? copyLocale("assembly-cost-type", "ar") : copy("assembly-cost-type")
+    v.locale === "ar"
+      ? copyLocale("assembly-cost-type", "ar")
+      : copy("assembly-cost-type")
 
   test.describe(`assembly cost type, ${v.name}`, () => {
     test.use({ viewport: v.viewport })
@@ -71,12 +77,18 @@ for (const v of variants) {
       )
     })
 
-    test("list, create dialog and details render", async ({ signedInPage: page, account, request }, testInfo) => {
+    test("list, create dialog and details render", async ({
+      signedInPage: page,
+      account,
+      request,
+    }, testInfo) => {
       const org = await createOrganization(request, account)
       const name = `QA ${v.name}`
 
       await page.goto(`/organization/${org.id}/assembly-cost-types`)
-      await expect(page.getByRole("heading", { level: 1, name: t("list.title") })).toBeVisible(BOOT)
+      await expect(
+        page.getByRole("heading", { level: 1, name: t("list.title") })
+      ).toBeVisible(BOOT)
       await expectClean(page, v.theme === "dark" ? darkExcludes : [])
       await attach(page, testInfo, `list-empty-${v.name}`)
 
@@ -104,7 +116,9 @@ for (const v of variants) {
       await attach(page, testInfo, `list-${v.name}`)
 
       await created.click()
-      await expect(page.getByRole("heading", { level: 1, name })).toBeVisible(BOOT)
+      await expect(page.getByRole("heading", { level: 1, name })).toBeVisible(
+        BOOT
+      )
       await expectClean(page, v.theme === "dark" ? darkExcludes : [])
       await attach(page, testInfo, `details-${v.name}`)
     })
@@ -112,14 +126,20 @@ for (const v of variants) {
     // The expense account mapping is the part a screenshot can lie about: the select can show a
     // saved account while the value never persisted, or clear to nothing while the row keeps it.
     // So this journey asserts the round trip through the API and only then reads the pixels.
-    test("expense account mapping survives the round trip", async ({ signedInPage: page, account, request }, testInfo) => {
+    test("expense account mapping survives the round trip", async ({
+      signedInPage: page,
+      account,
+      request,
+    }, testInfo) => {
       const org = await createOrganization(request, account)
       // A fresh e2e organization has an empty chart of accounts; give the picker one to offer.
       const expense = await createExpenseAccount(request, account, org.id)
       const name = `Mapped ${v.name}`
 
       await page.goto(`/organization/${org.id}/assembly-cost-types`)
-      await expect(page.getByRole("heading", { level: 1, name: t("list.title") })).toBeVisible(BOOT)
+      await expect(
+        page.getByRole("heading", { level: 1, name: t("list.title") })
+      ).toBeVisible(BOOT)
 
       await page.getByRole("button", { name: t("actions.create") }).click()
       const dialog = page.getByRole("dialog")
@@ -162,14 +182,18 @@ for (const v of variants) {
 
       // Created with an account: read it back through the API before trusting the cell.
       await expect
-        .poll(async () =>
-          (await findAssemblyCostType(request, account, org.id, name))?.expenseAccountId
+        .poll(
+          async () =>
+            (await findAssemblyCostType(request, account, org.id, name))
+              ?.expenseAccountId
         )
         .toBe(expense.id)
 
       // Reopen the same cost type: the edit dialog shows the account it was saved with.
       await row.click()
-      await expect(page.getByRole("heading", { level: 1, name })).toBeVisible(BOOT)
+      await expect(page.getByRole("heading", { level: 1, name })).toBeVisible(
+        BOOT
+      )
       await page.getByRole("button", { name: t("actions.edit") }).click()
       const editDialog = page.getByRole("dialog")
       const accountSelect = editDialog.getByRole("combobox", {
@@ -183,11 +207,15 @@ for (const v of variants) {
       await page
         .getByRole("option", { name: t("fields.expenseAccount.none") })
         .click()
-      await editDialog.getByRole("button", { name: t("form.submitUpdate") }).click()
+      await editDialog
+        .getByRole("button", { name: t("form.submitUpdate") })
+        .click()
       await expect(editDialog).toBeHidden(BOOT)
       await expect
-        .poll(async () =>
-          (await findAssemblyCostType(request, account, org.id, name))?.expenseAccountId
+        .poll(
+          async () =>
+            (await findAssemblyCostType(request, account, org.id, name))
+              ?.expenseAccountId
         )
         .toBeNull()
 

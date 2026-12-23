@@ -66,9 +66,7 @@ function SectionList({
         </li>
       ))}
       {ratingScaleLabels ? (
-        <li className="text-xs text-muted-foreground">
-          {ratingScaleLabels}
-        </li>
+        <li className="text-xs text-muted-foreground">{ratingScaleLabels}</li>
       ) : null}
     </ul>
   )
@@ -89,15 +87,12 @@ export function ReviewDetails({ orgId, reviewId, onBack }: ReviewDetailsProps) {
   const { cycle } = useReviewCycle(orgId, review?.cycleId ?? "")
   const { revisions } = useReviewRevisionListQuery(orgId, reviewId)
   const abilities = usePerformanceAbilities(orgId)
-  const {
-    getReviewStatusLabel,
-    formatDate,
-    formatDateTime,
-  } = usePerformanceLabels()
+  const { getReviewStatusLabel, formatDate, formatDateTime } =
+    usePerformanceLabels()
   const { getCycleName } = useCycleNames(orgId)
   const { getReviewTemplateName } = useReviewTemplateNames(
     orgId,
-    review?.cycleId ?? "",
+    review?.cycleId ?? ""
   )
   const deleteMutation = useDeleteReviewMutation(orgId)
 
@@ -308,7 +303,11 @@ export function ReviewDetails({ orgId, reviewId, onBack }: ReviewDetailsProps) {
           renders its own title (same key) and its toolbar owns the create
           action under the same ability, so either one above it printed
           twice (#1354). */}
-      <FeedbackRequestList orgId={orgId} reviewId={review.id} headingLevel="h2" />
+      <FeedbackRequestList
+        orgId={orgId}
+        reviewId={review.id}
+        headingLevel="h2"
+      />
 
       <div className="flex flex-col gap-2">
         <h2 className="text-base font-semibold text-foreground">

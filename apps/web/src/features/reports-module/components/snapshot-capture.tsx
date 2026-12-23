@@ -26,13 +26,11 @@ export function SnapshotCapture({ orgId }: { orgId: string }) {
     setCaptured(false)
     capture.mutate(
       { orgId, data: { month: `${month}-01` } },
-      { onSuccess: () => setCaptured(true) },
+      { onSuccess: () => setCaptured(true) }
     )
   }
 
-  const errorKey = capture.error
-    ? reportErrorMessageKey(capture.error)
-    : null
+  const errorKey = capture.error ? reportErrorMessageKey(capture.error) : null
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-end gap-3">
@@ -40,7 +38,7 @@ export function SnapshotCapture({ orgId }: { orgId: string }) {
           {t("columns.month")}
           <input
             type="month"
-            className="min-h-9 rounded-md border border-input bg-background px-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="min-h-9 rounded-md border border-input bg-background px-2 text-sm text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
             value={month}
             onChange={(e) => setMonth(e.target.value)}
           />

@@ -1,4 +1,3 @@
-
 import { useCallback, useEffect, useMemo, useState } from "react"
 import type { PaginationState } from "@tanstack/react-table"
 import { Play } from "lucide-react"
@@ -68,7 +67,7 @@ export function CertificationRemindersList({
 
   const resetPage = useCallback(
     () => setPagination((c) => ({ ...c, pageIndex: 0 })),
-    [],
+    []
   )
 
   const { reminders, total, isLoading, isError, error, refetch } =
@@ -78,8 +77,7 @@ export function CertificationRemindersList({
       scope,
     })
   const abilities = useTrainingAbilities(orgId)
-  const { getReminderStatusLabel, pickName, formatDate } =
-    useTrainingLabels()
+  const { getReminderStatusLabel, pickName, formatDate } = useTrainingLabels()
 
   useEffect(() => {
     if (!isLoading && reminders.length === 0 && pagination.pageIndex > 0) {
@@ -98,19 +96,17 @@ export function CertificationRemindersList({
       created: t("table.created"),
       getStatusLabel: getReminderStatusLabel,
       getCertificationName: (reminder) =>
-        pickName(
-          reminder.certificationNameEn,
-          reminder.certificationNameAr,
-        ) ?? t("table.unknownCourse"),
+        pickName(reminder.certificationNameEn, reminder.certificationNameAr) ??
+        t("table.unknownCourse"),
       formatDate,
       unknownEmployee: t("table.unknownEmployee"),
     }),
-    [t, getReminderStatusLabel, pickName, formatDate],
+    [t, getReminderStatusLabel, pickName, formatDate]
   )
 
   const columns = useMemo(
     () => createCertificationReminderColumns({ copy: columnsCopy }),
-    [columnsCopy],
+    [columnsCopy]
   )
 
   const table = useDataTable<CertificationReminderDto>({
@@ -156,10 +152,7 @@ export function CertificationRemindersList({
       <DataTableToolbar
         actions={
           abilities.canRunReminders ? (
-            <Button
-              type="button"
-              onClick={() => setShowRun(true)}
-            >
+            <Button type="button" onClick={() => setShowRun(true)}>
               <Play className="size-4" aria-hidden />
               {t("actions.runReminders")}
             </Button>
@@ -198,7 +191,6 @@ export function CertificationRemindersList({
             </p>
           </div>
         }
-
       />
 
       <DataTablePagination

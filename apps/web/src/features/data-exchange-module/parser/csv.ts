@@ -10,7 +10,10 @@ export interface CsvOptions {
  * Handles CRLF, LF and CR. Enforces the row, column and cell limits while reading,
  * so a hostile file stops early. Rows that are completely empty are dropped.
  */
-export function parseCsv(text: string, { delimiter, quote }: CsvOptions): string[][] {
+export function parseCsv(
+  text: string,
+  { delimiter, quote }: CsvOptions
+): string[][] {
   const rows: string[][] = []
   let row: string[] = []
   let cell = ""
@@ -19,9 +22,11 @@ export function parseCsv(text: string, { delimiter, quote }: CsvOptions): string
   const n = text.length
 
   const pushCell = () => {
-    if (cell.length > PARSE_LIMITS.cellLength) throw new ParseError("CELL_TOO_LONG", { row: rows.length + 1 })
+    if (cell.length > PARSE_LIMITS.cellLength)
+      throw new ParseError("CELL_TOO_LONG", { row: rows.length + 1 })
     row.push(cell)
-    if (row.length > PARSE_LIMITS.columns) throw new ParseError("TOO_MANY_COLUMNS", { row: rows.length + 1 })
+    if (row.length > PARSE_LIMITS.columns)
+      throw new ParseError("TOO_MANY_COLUMNS", { row: rows.length + 1 })
     cell = ""
   }
   const pushRow = () => {
@@ -29,7 +34,8 @@ export function parseCsv(text: string, { delimiter, quote }: CsvOptions): string
     if (!(row.length === 1 && row[0] === "")) {
       rows.push(row)
       // +1: the header row counts toward the file, the data rows toward the cap.
-      if (rows.length > PARSE_LIMITS.rows + 1) throw new ParseError("TOO_MANY_ROWS")
+      if (rows.length > PARSE_LIMITS.rows + 1)
+        throw new ParseError("TOO_MANY_ROWS")
     }
     row = []
   }
@@ -48,7 +54,8 @@ export function parseCsv(text: string, { delimiter, quote }: CsvOptions): string
         continue
       }
       cell += ch
-      if (cell.length > PARSE_LIMITS.cellLength) throw new ParseError("CELL_TOO_LONG", { row: rows.length + 1 })
+      if (cell.length > PARSE_LIMITS.cellLength)
+        throw new ParseError("CELL_TOO_LONG", { row: rows.length + 1 })
       i++
       continue
     }
@@ -66,7 +73,8 @@ export function parseCsv(text: string, { delimiter, quote }: CsvOptions): string
       i++
     }
   }
-  if (inQuotes) throw new ParseError("UNREADABLE", { reason: "unterminated quote" })
+  if (inQuotes)
+    throw new ParseError("UNREADABLE", { reason: "unterminated quote" })
   if (cell !== "" || row.length > 0) pushRow()
   return rows
 }

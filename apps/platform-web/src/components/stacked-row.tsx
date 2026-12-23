@@ -32,7 +32,9 @@ export function StackedRow({
         .join(" ")
         .trim()}
     >
-      <div className="flex min-w-0 flex-wrap items-center gap-2 sm:gap-3">{leading}</div>
+      <div className="flex min-w-0 flex-wrap items-center gap-2 sm:gap-3">
+        {leading}
+      </div>
       {children ? <div className="min-w-0 sm:flex-1">{children}</div> : null}
       <div className="flex flex-wrap items-center gap-2 sm:ml-auto sm:flex-nowrap">
         {controls}

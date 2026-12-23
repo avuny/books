@@ -15,7 +15,10 @@ import { Textarea } from "@workspace/ui/components/textarea"
 
 import type { PlatformListRoles200DataItem as PlatformRoleDto } from "@/api/model"
 
-import { PermissionMatrix, type PermissionMatrixLabels } from "./permission-matrix"
+import {
+  PermissionMatrix,
+  type PermissionMatrixLabels,
+} from "./permission-matrix"
 
 /** Localized strings for this dialog. Built and injected by the container. */
 export type RoleFormDialogCopy = {
@@ -70,9 +73,7 @@ export function RoleFormDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       {/* Content mounts on open, so field state initializes from the current
           role (or clone source) without sync effects. */}
-      {open && (
-        <RoleFormDialogContent {...props} onOpenChange={onOpenChange} />
-      )}
+      {open && <RoleFormDialogContent {...props} onOpenChange={onOpenChange} />}
     </Dialog>
   )
 }
@@ -114,52 +115,52 @@ function RoleFormDialogContent({
   }
 
   return (
-      <DialogContent className="max-w-xl">
-        <DialogHeader>
-          <DialogTitle>{copy.title}</DialogTitle>
-          <DialogDescription>{copy.description}</DialogDescription>
-        </DialogHeader>
+    <DialogContent className="max-w-xl">
+      <DialogHeader>
+        <DialogTitle>{copy.title}</DialogTitle>
+        <DialogDescription>{copy.description}</DialogDescription>
+      </DialogHeader>
 
-        <div className="space-y-4">
-          {!editing && (
-            <div className="space-y-1">
-              <Label htmlFor="role-key">{copy.keyLabel}</Label>
-              <Input
-                id="role-key"
-                value={key}
-                onChange={(event) => setKey(event.target.value)}
-                placeholder={copy.keyPlaceholder}
-                autoComplete="off"
-                disabled={isPending}
-              />
-              <p className="text-xs text-muted-foreground">{copy.keyHelp}</p>
-            </div>
-          )}
-
+      <div className="space-y-4">
+        {!editing && (
           <div className="space-y-1">
-            <Label htmlFor="role-name">{copy.nameLabel}</Label>
+            <Label htmlFor="role-key">{copy.keyLabel}</Label>
             <Input
-              id="role-name"
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-              placeholder={copy.namePlaceholder}
+              id="role-key"
+              value={key}
+              onChange={(event) => setKey(event.target.value)}
+              placeholder={copy.keyPlaceholder}
+              autoComplete="off"
               disabled={isPending}
             />
+            <p className="text-xs text-muted-foreground">{copy.keyHelp}</p>
           </div>
+        )}
 
-          <div className="space-y-1">
-            <Label htmlFor="role-description">{copy.descriptionLabel}</Label>
-            <Textarea
-              id="role-description"
-              value={description}
-              onChange={(event) => setDescription(event.target.value)}
-              placeholder={copy.descriptionPlaceholder}
-              rows={2}
-              disabled={isPending}
-            />
-          </div>
+        <div className="space-y-1">
+          <Label htmlFor="role-name">{copy.nameLabel}</Label>
+          <Input
+            id="role-name"
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            placeholder={copy.namePlaceholder}
+            disabled={isPending}
+          />
+        </div>
 
-          {!hidePermissions && (
+        <div className="space-y-1">
+          <Label htmlFor="role-description">{copy.descriptionLabel}</Label>
+          <Textarea
+            id="role-description"
+            value={description}
+            onChange={(event) => setDescription(event.target.value)}
+            placeholder={copy.descriptionPlaceholder}
+            rows={2}
+            disabled={isPending}
+          />
+        </div>
+
+        {!hidePermissions && (
           <PermissionMatrix
             selected={permissions}
             onChange={setPermissions}
@@ -168,25 +169,25 @@ function RoleFormDialogContent({
             legend={copy.permissionsLabel}
             help={copy.permissionsHelp}
           />
-          )}
+        )}
 
-          {errorMessage && (
-            <p className="text-sm text-destructive">{errorMessage}</p>
-          )}
-        </div>
+        {errorMessage && (
+          <p className="text-sm text-destructive">{errorMessage}</p>
+        )}
+      </div>
 
-        <DialogFooter>
-          <Button
-            variant="outline"
-            onClick={() => onOpenChange(false)}
-            disabled={isPending}
-          >
-            {copy.cancelLabel}
-          </Button>
-          <Button onClick={handleSubmit} disabled={!canSubmit}>
-            {isPending ? copy.submittingLabel : copy.submitLabel}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
+      <DialogFooter>
+        <Button
+          variant="outline"
+          onClick={() => onOpenChange(false)}
+          disabled={isPending}
+        >
+          {copy.cancelLabel}
+        </Button>
+        <Button onClick={handleSubmit} disabled={!canSubmit}>
+          {isPending ? copy.submittingLabel : copy.submitLabel}
+        </Button>
+      </DialogFooter>
+    </DialogContent>
   )
 }

@@ -13,14 +13,8 @@ import type { ReportResponse } from "../types.js"
  * on certificate rows, where the row is about that employee.
  */
 export function ReportTable({ report }: { report: ReportResponse }) {
-  const {
-    t,
-    getStatusLabel,
-    getKindLabel,
-    pickName,
-    formatDate,
-    formatCount,
-  } = useReportsLabels()
+  const { t, getStatusLabel, getKindLabel, pickName, formatDate, formatCount } =
+    useReportsLabels()
   const dash = "—"
   let headers: string[] = []
   let rows: string[][] = []
@@ -132,7 +126,7 @@ export function ReportTable({ report }: { report: ReportResponse }) {
               pickName(row.courseNameEn, row.courseNameAr) ?? dash,
               dash,
               dash,
-            ],
+            ]
       )
       break
   }

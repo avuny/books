@@ -75,7 +75,7 @@ const moduleRow = (): ModuleView => ({
 })
 
 function render(): string {
-  return renderToString(<ModulesPage orgId="org-1" /> as ReactNode)
+  return renderToString((<ModulesPage orgId="org-1" />) as ReactNode)
 }
 
 describe("ModulesPage switch and the caller's rights (#1630)", () => {

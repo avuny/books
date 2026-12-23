@@ -42,7 +42,9 @@ export function DepartmentDialog({
         {/* The form's own heading is visible; this one names the dialog for screen readers. */}
         <DialogHeader className="sr-only">
           <DialogTitle>{t(`department.${mode}.title`)}</DialogTitle>
-          <DialogDescription>{t(`department.${mode}.description`)}</DialogDescription>
+          <DialogDescription>
+            {t(`department.${mode}.description`)}
+          </DialogDescription>
         </DialogHeader>
 
         {departmentId ? (

@@ -21,7 +21,9 @@ async function call<T>(
   })
   const body = (await res.json()) as Envelope<T>
   if (!res.ok() || !body.success) {
-    throw new Error(`${method} ${path} failed: ${res.status()} ${JSON.stringify(body)}`)
+    throw new Error(
+      `${method} ${path} failed: ${res.status()} ${JSON.stringify(body)}`
+    )
   }
   return body.data
 }
@@ -49,14 +51,26 @@ export async function seedBillOfMaterials(
 ): Promise<BomSeed> {
   const tag = uniqueId()
   const org = `/organizations/${orgId}`
-  const unit = await call<IdOnly>(request, account, "POST", `/unit${org}/units`, {
-    name: `Piece ${tag}`,
-    symbol: `pc${tag}`.slice(0, 8),
-    type: "count",
-  })
-  const category = await call<IdOnly>(request, account, "POST", `/itemCategory${org}/item-categories`, {
-    name: `BOM ${tag}`,
-  })
+  const unit = await call<IdOnly>(
+    request,
+    account,
+    "POST",
+    `/unit${org}/units`,
+    {
+      name: `Piece ${tag}`,
+      symbol: `pc${tag}`.slice(0, 8),
+      type: "count",
+    }
+  )
+  const category = await call<IdOnly>(
+    request,
+    account,
+    "POST",
+    `/itemCategory${org}/item-categories`,
+    {
+      name: `BOM ${tag}`,
+    }
+  )
   const makeItem = (name: string, extra: Record<string, unknown> = {}) =>
     call<IdOnly>(request, account, "POST", `/item${org}/items`, {
       name,
@@ -78,7 +92,9 @@ export async function seedBillOfMaterials(
     "GET",
     `/assemblyCostType${org}/assembly-cost-types`
   )
-  const costTypeList = Array.isArray(costTypes) ? costTypes : (costTypes.items ?? [])
+  const costTypeList = Array.isArray(costTypes)
+    ? costTypes
+    : (costTypes.items ?? [])
   const labor = costTypeList.find((c) => c.isActive) ?? costTypeList[0]
   if (!labor) throw new Error("no assembly cost type available")
 
@@ -100,9 +116,17 @@ export async function seedBillOfMaterials(
         { itemId: panel.id, unitId: unit.id, quantity: "2", scrapPercent: "0" },
         { itemId: screw.id, unitId: unit.id, quantity: "4", scrapPercent: "5" },
       ],
-      costLines: [{ costTypeId: labor.id, amountMinor: "500", scalesWithQty: true }],
+      costLines: [
+        { costTypeId: labor.id, amountMinor: "500", scalesWithQty: true },
+      ],
     }
   )
 
-  return { bomId: bom.id, code: bom.code ?? code, name: bom.name ?? name, componentName, outputName }
+  return {
+    bomId: bom.id,
+    code: bom.code ?? code,
+    name: bom.name ?? name,
+    componentName,
+    outputName,
+  }
 }

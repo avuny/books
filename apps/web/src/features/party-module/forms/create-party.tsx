@@ -9,7 +9,12 @@ import {
 import { oppositeRole } from "../lib/party-roles.js"
 import { PartyForm } from "./party-form.js"
 import { usePartyFormCopy } from "./use-party-form-copy.js"
-import type { PartyDto, PartyRole, PartyFormValues, CreatePartyInput } from "../types.js"
+import type {
+  PartyDto,
+  PartyRole,
+  PartyFormValues,
+  CreatePartyInput,
+} from "../types.js"
 
 export interface CreatePartyProps {
   orgId: string
@@ -56,7 +61,8 @@ export function CreateParty({
 
     const payload: CreatePartyInput = {
       partyType: values.partyType,
-      salutation: values.partyType === "PERSON" ? values.salutation || null : null,
+      salutation:
+        values.partyType === "PERSON" ? values.salutation || null : null,
       displayName: values.displayName.trim(),
       legalName: emptyToNull(values.legalName),
       taxNumber: emptyToNull(values.taxNumber),

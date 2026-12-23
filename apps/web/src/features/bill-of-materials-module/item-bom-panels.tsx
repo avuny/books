@@ -5,11 +5,21 @@ import { useListItemBoms, useListItemUsedIn } from "@/api"
 import { useResourceAbilities } from "../lib/permissions/use-resource-abilities"
 
 /** "Bills of materials" + "Used in" sections on the item detail overview tab. */
-export function ItemBomPanels({ orgId, itemId }: { orgId: string; itemId: string }) {
+export function ItemBomPanels({
+  orgId,
+  itemId,
+}: {
+  orgId: string
+  itemId: string
+}) {
   const { t } = useTranslation("bill-of-materials")
   const abilities = useResourceAbilities(orgId, "bill-of-materials")
-  const boms = useListItemBoms(orgId, itemId, { query: { enabled: abilities.canRead } })
-  const usedIn = useListItemUsedIn(orgId, itemId, { query: { enabled: abilities.canRead } })
+  const boms = useListItemBoms(orgId, itemId, {
+    query: { enabled: abilities.canRead },
+  })
+  const usedIn = useListItemUsedIn(orgId, itemId, {
+    query: { enabled: abilities.canRead },
+  })
   if (!abilities.canRead) return null
 
   const bomItems = boms.data?.data?.items ?? []
@@ -33,7 +43,11 @@ export function ItemBomPanels({ orgId, itemId }: { orgId: string; itemId: string
                   {b.code} · {b.name}
                 </Link>
                 <span className="ms-2 text-xs text-muted-foreground">
-                  {b.isDefault ? t("page.default") : b.isActive ? t("page.active") : t("page.inactive")}
+                  {b.isDefault
+                    ? t("page.default")
+                    : b.isActive
+                      ? t("page.active")
+                      : t("page.inactive")}
                 </span>
               </li>
             ))}
@@ -55,7 +69,9 @@ export function ItemBomPanels({ orgId, itemId }: { orgId: string; itemId: string
                 >
                   {b.code} · {b.name}
                 </Link>
-                <span className="ms-2 text-xs text-muted-foreground">{b.outputItemName ?? b.outputItemId}</span>
+                <span className="ms-2 text-xs text-muted-foreground">
+                  {b.outputItemName ?? b.outputItemId}
+                </span>
               </li>
             ))}
           </ul>

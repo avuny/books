@@ -110,7 +110,7 @@ export function createExpenseAdvanceColumns({
       headerLabel: copy.actions,
       triggerLabel: (advance) =>
         copy.actionsFor(
-          copy.getEmployeeName(advance.employeeId) ?? advance.employeeId,
+          copy.getEmployeeName(advance.employeeId) ?? advance.employeeId
         ),
       getActions,
     }),

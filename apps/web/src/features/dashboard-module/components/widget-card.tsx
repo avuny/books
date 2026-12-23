@@ -24,12 +24,31 @@ type ShellProps = {
   state?: "loading" | "ready" | "error"
 }
 
-export function WidgetShell({ testId, title, icon, action, className = "", children, state = "ready" }: ShellProps) {
+export function WidgetShell({
+  testId,
+  title,
+  icon,
+  action,
+  className = "",
+  children,
+  state = "ready",
+}: ShellProps) {
   return (
-    <section data-testid={testId} data-state={state} className={`${CARD_CLASS} flex flex-col gap-4 ${className}`}>
+    <section
+      data-testid={testId}
+      data-state={state}
+      className={`${CARD_CLASS} flex flex-col gap-4 ${className}`}
+    >
       <header className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
-          {icon && <span className="flex size-8 items-center justify-center rounded-full bg-muted text-foreground" aria-hidden>{icon}</span>}
+          {icon && (
+            <span
+              className="flex size-8 items-center justify-center rounded-full bg-muted text-foreground"
+              aria-hidden
+            >
+              {icon}
+            </span>
+          )}
           <h2>{title}</h2>
         </div>
         {action}
@@ -52,7 +71,16 @@ type Props<T> = {
 }
 
 /** Fetches one widget and shows loading, error (with retry) or the parsed data. Malformed data is an error, never zero. */
-export function WidgetCard<T>({ orgId, id, search, schema, icon, className, children, action }: Props<T>) {
+export function WidgetCard<T>({
+  orgId,
+  id,
+  search,
+  schema,
+  icon,
+  className,
+  children,
+  action,
+}: Props<T>) {
   const { t } = useTranslation("dashboard")
   const q = useDashboardWidget(orgId, id, widgetRangeInput(search))
   const data = q.data ? parseWith(schema, q.data.data) : null
@@ -60,7 +88,14 @@ export function WidgetCard<T>({ orgId, id, search, schema, icon, className, chil
   const state = q.isLoading ? "loading" : data ? "ready" : "error"
 
   return (
-    <WidgetShell testId={`widget-${id}`} title={title} icon={icon} className={className} state={state} action={data && action ? action(data) : undefined}>
+    <WidgetShell
+      testId={`widget-${id}`}
+      title={title}
+      icon={icon}
+      className={className}
+      state={state}
+      action={data && action ? action(data) : undefined}
+    >
       {q.isLoading ? (
         <div className="flex flex-col gap-2" aria-label={t("ui.loading")}>
           <Skeleton className="h-8 w-40" />
@@ -69,7 +104,9 @@ export function WidgetCard<T>({ orgId, id, search, schema, icon, className, chil
       ) : !data ? (
         <div role="alert" className="flex flex-col items-start gap-2">
           <p className="text-sm text-muted-foreground">{t("ui.error")}</p>
-          <Button size="sm" variant="outline" onClick={() => void q.refetch()}>{t("ui.retry")}</Button>
+          <Button size="sm" variant="outline" onClick={() => void q.refetch()}>
+            {t("ui.retry")}
+          </Button>
         </div>
       ) : (
         children(data)

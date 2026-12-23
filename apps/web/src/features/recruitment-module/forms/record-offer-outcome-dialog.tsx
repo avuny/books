@@ -29,7 +29,9 @@ const RecordOfferOutcomeFormSchema = z.object({
 })
 
 type RecordOfferOutcomeFormInput = z.input<typeof RecordOfferOutcomeFormSchema>
-type RecordOfferOutcomeFormValues = z.output<typeof RecordOfferOutcomeFormSchema>
+type RecordOfferOutcomeFormValues = z.output<
+  typeof RecordOfferOutcomeFormSchema
+>
 
 export type RecordOfferOutcomeDialogProps = {
   orgId: string
@@ -86,7 +88,9 @@ export function RecordOfferOutcomeDialog({
       <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
         <DialogHeader className="sr-only">
           <DialogTitle>{t("offer.recordOutcome.title")}</DialogTitle>
-          <DialogDescription>{t("offer.recordOutcome.description")}</DialogDescription>
+          <DialogDescription>
+            {t("offer.recordOutcome.description")}
+          </DialogDescription>
         </DialogHeader>
         <FormShell
           title={t("offer.recordOutcome.title")}

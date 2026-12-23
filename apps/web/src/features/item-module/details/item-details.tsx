@@ -77,7 +77,11 @@ export function ItemDetails({ orgId, itemId, onBack }: ItemDetailsProps) {
         ) : undefined
       }
       baseUnitText={item ? unitLabel(item.baseUnit) : ""}
-      taxClassText={taxClassText(item?.taxClass, i18n.language, t("details.none"))}
+      taxClassText={taxClassText(
+        item?.taxClass,
+        i18n.language,
+        t("details.none")
+      )}
       valuationText={
         item ? t(`labels.valuation.${item.inventoryValuationMethod}`) : ""
       }

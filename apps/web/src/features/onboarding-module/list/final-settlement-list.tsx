@@ -75,7 +75,7 @@ export function FinalSettlementList({
 
   const resetPage = useCallback(
     () => setPagination((c) => ({ ...c, pageIndex: 0 })),
-    [],
+    []
   )
 
   /* data */
@@ -122,7 +122,7 @@ export function FinalSettlementList({
       }
       return actions
     },
-    [t, onViewSettlement, abilities.canDeleteSettlement],
+    [t, onViewSettlement, abilities.canDeleteSettlement]
   )
 
   /* columns + table */
@@ -140,12 +140,12 @@ export function FinalSettlementList({
       formatMinorUnits,
       unknownEmployee: t("table.unknownEmployee"),
     }),
-    [t, getFinalSettlementStatusLabel, formatDate, formatMinorUnits],
+    [t, getFinalSettlementStatusLabel, formatDate, formatMinorUnits]
   )
 
   const columns = useMemo(
     () => createFinalSettlementColumns({ copy: columnsCopy, getActions }),
-    [columnsCopy, getActions],
+    [columnsCopy, getActions]
   )
 
   const table = useDataTable<FinalSettlementListItemDto>({
@@ -205,7 +205,7 @@ export function FinalSettlementList({
             item === "all"
               ? t("list.finalSettlements.tabs.all")
               : t(
-                  `list.finalSettlements.tabs.${item as FinalSettlementStatus}`,
+                  `list.finalSettlements.tabs.${item as FinalSettlementStatus}`
                 ),
         }))}
       />

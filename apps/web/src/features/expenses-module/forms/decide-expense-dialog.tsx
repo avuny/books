@@ -50,10 +50,14 @@ export function DecideExpenseDialog({
 }: DecideExpenseDialogProps) {
   const { t } = useTranslation("expenses")
   const copy = useDecideExpenseFormCopy(
-    decision === "APPROVED" ? t("decide.approveSubmit") : t("decide.rejectSubmit"),
+    decision === "APPROVED"
+      ? t("decide.approveSubmit")
+      : t("decide.rejectSubmit"),
     t("decide.submitting"),
-    decision === "APPROVED" ? t("decide.approveTitle") : t("decide.rejectTitle"),
-    "",
+    decision === "APPROVED"
+      ? t("decide.approveTitle")
+      : t("decide.rejectTitle"),
+    ""
   )
   const [serverError, setServerError] = useState<string | null>(null)
   const decideClaim = useDecideExpenseClaimMutation(orgId)
@@ -94,7 +98,7 @@ export function DecideExpenseDialog({
       setServerError(
         resolveErrorMessage(parseApiError(error), {
           fallback: t("decide.failed"),
-        }),
+        })
       )
     }
   }

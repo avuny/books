@@ -36,7 +36,12 @@ import { useTaxCodes } from "@/features/tax-module/tax-api"
 import { formatQuantity } from "@/lib/format-quantity"
 import { formatDateOnly } from "@/lib/format-date"
 
-type Props = { orgId: string; orderId: string; onBack: () => void; onEdit?: () => void }
+type Props = {
+  orgId: string
+  orderId: string
+  onBack: () => void
+  onEdit?: () => void
+}
 type Action = "confirm" | "close" | "cancel" | null
 
 function Field({ label, value }: { label: string; value: React.ReactNode }) {
@@ -48,7 +53,12 @@ function Field({ label, value }: { label: string; value: React.ReactNode }) {
   )
 }
 
-export function PurchaseOrderDetails({ orgId, orderId, onBack, onEdit }: Props) {
+export function PurchaseOrderDetails({
+  orgId,
+  orderId,
+  onBack,
+  onEdit,
+}: Props) {
   const { t, i18n } = useTranslation("purchase-order")
   const { codes: taxCodes } = useTaxCodes(orgId)
   const { order, isLoading } = usePurchaseOrder(orgId, orderId)
@@ -61,14 +71,31 @@ export function PurchaseOrderDetails({ orgId, orderId, onBack, onEdit }: Props) 
   const confirmMutation = useConfirmPurchaseOrderMutation(orgId)
   const closeMutation = useClosePurchaseOrderMutation(orgId)
   const cancelMutation = useCancelPurchaseOrderMutation(orgId)
-  const busy = confirmMutation.isPending || closeMutation.isPending || cancelMutation.isPending
+  const busy =
+    confirmMutation.isPending ||
+    closeMutation.isPending ||
+    cancelMutation.isPending
 
-  if (isLoading) return <div className="p-6 text-sm text-muted-foreground">…</div>
-  if (!order) return <div className="p-6 text-sm text-muted-foreground">{t("details.notFound")}</div>
+  if (isLoading)
+    return <div className="p-6 text-sm text-muted-foreground">…</div>
+  if (!order)
+    return (
+      <div className="p-6 text-sm text-muted-foreground">
+        {t("details.notFound")}
+      </div>
+    )
 
-  const money = (v: string) => formatMinorAmount(v, order.currency, i18n.language)
-  const open = ["CONFIRMED", "PARTIALLY_SHIPPED", "IN_TRANSIT", "PARTIALLY_RECEIVED"].includes(order.status)
-  const canCancel = (order.status === "DRAFT" || order.status === "CONFIRMED") && abilities.canCancel
+  const money = (v: string) =>
+    formatMinorAmount(v, order.currency, i18n.language)
+  const open = [
+    "CONFIRMED",
+    "PARTIALLY_SHIPPED",
+    "IN_TRANSIT",
+    "PARTIALLY_RECEIVED",
+  ].includes(order.status)
+  const canCancel =
+    (order.status === "DRAFT" || order.status === "CONFIRMED") &&
+    abilities.canCancel
 
   const reset = () => {
     setAction(null)
@@ -79,10 +106,20 @@ export function PurchaseOrderDetails({ orgId, orderId, onBack, onEdit }: Props) 
   const submit = async () => {
     setError(null)
     try {
-      if (action === "confirm") await confirmMutation.mutateAsync({ orgId, id: order.id })
-      if (action === "close") await closeMutation.mutateAsync({ orgId, id: order.id, data: { reason: reason.trim() } })
+      if (action === "confirm")
+        await confirmMutation.mutateAsync({ orgId, id: order.id })
+      if (action === "close")
+        await closeMutation.mutateAsync({
+          orgId,
+          id: order.id,
+          data: { reason: reason.trim() },
+        })
       if (action === "cancel")
-        await cancelMutation.mutateAsync({ orgId, id: order.id, data: reason.trim() ? { reason: reason.trim() } : {} })
+        await cancelMutation.mutateAsync({
+          orgId,
+          id: order.id,
+          data: reason.trim() ? { reason: reason.trim() } : {},
+        })
       reset()
     } catch (e) {
       setError(parseApiError(e).message || null)
@@ -103,43 +140,83 @@ export function PurchaseOrderDetails({ orgId, orderId, onBack, onEdit }: Props) 
           <h1 className="text-xl font-semibold text-foreground">
             {t("details.title")} {order.number}
           </h1>
-          <PurchaseOrderStatusBadge status={order.status} label={getStatusLabel(order.status)} />
+          <PurchaseOrderStatusBadge
+            status={order.status}
+            label={getStatusLabel(order.status)}
+          />
         </div>
         <div className="flex gap-2">
           {order.status === "DRAFT" && abilities.canUpdate && onEdit ? (
-            <Button variant="outline" onClick={onEdit}>{t("actions.edit")}</Button>
+            <Button variant="outline" onClick={onEdit}>
+              {t("actions.edit")}
+            </Button>
           ) : null}
           {order.status === "DRAFT" && abilities.canConfirm ? (
-            <Button onClick={() => setAction("confirm")}>{t("actions.confirm")}</Button>
+            <Button onClick={() => setAction("confirm")}>
+              {t("actions.confirm")}
+            </Button>
           ) : null}
           {open && abilities.canClose ? (
-            <Button variant="outline" onClick={() => setAction("close")}>{t("actions.close")}</Button>
+            <Button variant="outline" onClick={() => setAction("close")}>
+              {t("actions.close")}
+            </Button>
           ) : null}
           {canCancel ? (
-            <Button variant="outline" onClick={() => setAction("cancel")}>{t("actions.cancel")}</Button>
+            <Button variant="outline" onClick={() => setAction("cancel")}>
+              {t("actions.cancel")}
+            </Button>
           ) : null}
         </div>
       </div>
 
       <StatusProgress
-        steps={PURCHASE_ORDER_PROGRESS_STEPS.map((key) => ({ key, label: getStatusLabel(key) }))}
+        steps={PURCHASE_ORDER_PROGRESS_STEPS.map((key) => ({
+          key,
+          label: getStatusLabel(key),
+        }))}
         {...purchaseOrderProgress(order.status)}
       />
 
       <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <Field label={t("details.supplier")} value={order.partyName ?? "—"} />
-        <Field label={t("details.orderDate")} value={formatDateOnly(order.orderDate, i18n.language)} />
-        <Field label={t("details.expectedDelivery")} value={order.expectedDeliveryDate ?? "—"} />
-        <Field label={t("details.paymentTerm")} value={order.paymentTermName ?? t("details.none")} />
-        <Field label={t("details.warehouse")} value={order.warehouseName ?? t("details.none")} />
-        <Field label={t("details.supplierReference")} value={order.supplierReference ?? "—"} />
-        {order.closeReason ? <Field label={t("details.closeReason")} value={order.closeReason} /> : null}
-        {order.notes ? <Field label={t("details.notes")} value={order.notes} /> : null}
+        <Field
+          label={t("details.orderDate")}
+          value={formatDateOnly(order.orderDate, i18n.language)}
+        />
+        <Field
+          label={t("details.expectedDelivery")}
+          value={order.expectedDeliveryDate ?? "—"}
+        />
+        <Field
+          label={t("details.paymentTerm")}
+          value={order.paymentTermName ?? t("details.none")}
+        />
+        <Field
+          label={t("details.warehouse")}
+          value={order.warehouseName ?? t("details.none")}
+        />
+        <Field
+          label={t("details.supplierReference")}
+          value={order.supplierReference ?? "—"}
+        />
+        {order.closeReason ? (
+          <Field label={t("details.closeReason")} value={order.closeReason} />
+        ) : null}
+        {order.notes ? (
+          <Field label={t("details.notes")} value={order.notes} />
+        ) : null}
       </dl>
 
       <section className="flex flex-col gap-2">
-        <h2 className="text-sm font-semibold text-foreground">{t("details.lines")}</h2>
-        <div className="overflow-x-auto rounded-md border" tabIndex={0} role="region" aria-label={t("lineFields.item")}>
+        <h2 className="text-sm font-semibold text-foreground">
+          {t("details.lines")}
+        </h2>
+        <div
+          className="overflow-x-auto rounded-md border"
+          tabIndex={0}
+          role="region"
+          aria-label={t("lineFields.item")}
+        >
           <table className="w-full text-sm">
             <thead className="bg-muted/50 text-start text-xs text-muted-foreground">
               <tr>
@@ -166,18 +243,39 @@ export function PurchaseOrderDetails({ orgId, orderId, onBack, onEdit }: Props) 
               {order.lines.map((l) => (
                 <tr key={l.id} className="border-t">
                   <td className="px-3 py-2">{l.itemName ?? l.itemId}</td>
-                  <td className="px-3 py-2">{l.locationName ?? l.locationCode ?? "—"}</td>
-                  <td className="px-3 py-2 tabular-nums">{formatQuantity(l.orderedQty)} {l.unitSymbol ?? ""}</td>
-                  <td className="px-3 py-2 tabular-nums">{formatQuantity(l.shippedBaseQty)}</td>
-                  <td className="px-3 py-2 tabular-nums">{formatQuantity(l.receivedBaseQty)}</td>
-                  <td className="px-3 py-2 tabular-nums">{formatQuantity(l.unshippedBaseQty)}</td>
-                  <td className="px-3 py-2 tabular-nums">{money(l.unitPrice)}</td>
-                  <td className="px-3 py-2 tabular-nums">{bpsToPercent(l.discountRateBps)}%</td>
-                  <td className="px-3 py-2 tabular-nums">{money(l.lineNetAmount)}</td>
-                  <td className="px-3 py-2 tabular-nums" data-testid="line-tax">
-                    {l.taxCodeId ? (taxCodes.find((c) => c.id === l.taxCodeId)?.code ?? "—") : `${bpsToPercent(l.taxRateBps)}%`}
+                  <td className="px-3 py-2">
+                    {l.locationName ?? l.locationCode ?? "—"}
                   </td>
-                  <td className="px-3 py-2 tabular-nums">{money(l.lineTotalAmount)}</td>
+                  <td className="px-3 py-2 tabular-nums">
+                    {formatQuantity(l.orderedQty)} {l.unitSymbol ?? ""}
+                  </td>
+                  <td className="px-3 py-2 tabular-nums">
+                    {formatQuantity(l.shippedBaseQty)}
+                  </td>
+                  <td className="px-3 py-2 tabular-nums">
+                    {formatQuantity(l.receivedBaseQty)}
+                  </td>
+                  <td className="px-3 py-2 tabular-nums">
+                    {formatQuantity(l.unshippedBaseQty)}
+                  </td>
+                  <td className="px-3 py-2 tabular-nums">
+                    {money(l.unitPrice)}
+                  </td>
+                  <td className="px-3 py-2 tabular-nums">
+                    {bpsToPercent(l.discountRateBps)}%
+                  </td>
+                  <td className="px-3 py-2 tabular-nums">
+                    {money(l.lineNetAmount)}
+                  </td>
+                  <td className="px-3 py-2 tabular-nums" data-testid="line-tax">
+                    {l.taxCodeId
+                      ? (taxCodes.find((c) => c.id === l.taxCodeId)?.code ??
+                        "—")
+                      : `${bpsToPercent(l.taxRateBps)}%`}
+                  </td>
+                  <td className="px-3 py-2 tabular-nums">
+                    {money(l.lineTotalAmount)}
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -185,20 +283,38 @@ export function PurchaseOrderDetails({ orgId, orderId, onBack, onEdit }: Props) 
         </div>
         <dl className="ms-auto grid w-full max-w-xs grid-cols-2 gap-1 text-sm">
           <dt className="text-muted-foreground">{t("details.subtotal")}</dt>
-          <dd className="text-end tabular-nums">{money(order.subtotalAmount)}</dd>
+          <dd className="text-end tabular-nums">
+            {money(order.subtotalAmount)}
+          </dd>
           <dt className="text-muted-foreground">{t("details.discount")}</dt>
-          <dd className="text-end tabular-nums">{money(order.discountAmount)}</dd>
+          <dd className="text-end tabular-nums">
+            {money(order.discountAmount)}
+          </dd>
           <dt className="text-muted-foreground">{t("details.tax")}</dt>
           <dd className="text-end tabular-nums">{money(order.taxAmount)}</dd>
           <dt className="font-medium">{t("details.total")}</dt>
-          <dd className="text-end font-medium tabular-nums">{money(order.totalAmount)}</dd>
+          <dd className="text-end font-medium tabular-nums">
+            {money(order.totalAmount)}
+          </dd>
           {BigInt(order.withheldAmount) > 0n ? (
             <>
               <dt className="text-muted-foreground">{t("details.withheld")}</dt>
-              <dd className="text-end tabular-nums" data-testid="order-withheld">{money(order.withheldAmount)}</dd>
+              <dd
+                className="text-end tabular-nums"
+                data-testid="order-withheld"
+              >
+                {money(order.withheldAmount)}
+              </dd>
               <dt className="font-medium">{t("details.netDue")}</dt>
-              <dd className="text-end font-medium tabular-nums" data-testid="order-net-due">
-                {money(String(BigInt(order.totalAmount) - BigInt(order.withheldAmount)))}
+              <dd
+                className="text-end font-medium tabular-nums"
+                data-testid="order-net-due"
+              >
+                {money(
+                  String(
+                    BigInt(order.totalAmount) - BigInt(order.withheldAmount)
+                  )
+                )}
               </dd>
             </>
           ) : null}
@@ -221,12 +337,22 @@ export function PurchaseOrderDetails({ orgId, orderId, onBack, onEdit }: Props) 
         onConfirm={submit}
       />
 
-      <Dialog open={action === "close" || action === "cancel"} onOpenChange={(o) => !o && reset()}>
+      <Dialog
+        open={action === "close" || action === "cancel"}
+        onOpenChange={(o) => !o && reset()}
+      >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{action === "close" ? t("actions.closeTitle") : t("actions.cancelTitle")}</DialogTitle>
+            <DialogTitle>
+              {action === "close"
+                ? t("actions.closeTitle")
+                : t("actions.cancelTitle")}
+            </DialogTitle>
             <DialogDescription>
-              {error ?? (action === "close" ? t("actions.closeDescription") : t("actions.cancelDescription"))}
+              {error ??
+                (action === "close"
+                  ? t("actions.closeDescription")
+                  : t("actions.cancelDescription"))}
             </DialogDescription>
           </DialogHeader>
           <Textarea
@@ -236,8 +362,14 @@ export function PurchaseOrderDetails({ orgId, orderId, onBack, onEdit }: Props) 
             aria-label={t("actions.reason")}
           />
           <DialogFooter>
-            <Button variant="outline" onClick={reset} disabled={busy}>{t("actions.dismiss")}</Button>
-            <Button loading={busy} onClick={submit} disabled={busy || (action === "close" && !reason.trim())}>
+            <Button variant="outline" onClick={reset} disabled={busy}>
+              {t("actions.dismiss")}
+            </Button>
+            <Button
+              loading={busy}
+              onClick={submit}
+              disabled={busy || (action === "close" && !reason.trim())}
+            >
               {action === "close" ? t("actions.close") : t("actions.cancel")}
             </Button>
           </DialogFooter>

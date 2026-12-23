@@ -103,8 +103,7 @@ export type BranchSettingsProvider = {
 
 /** All authorized branches, or one of them — never an unoffered branch. */
 export type BranchFilterSelection =
-  | { kind: "all" }
-  | { kind: "branch"; branchId: string }
+  { kind: "all" } | { kind: "branch"; branchId: string }
 
 export type BranchFilterLoadState =
   | { status: "loading" }

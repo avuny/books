@@ -27,16 +27,8 @@ const OptionalRatingSchema = z
   .optional()
 
 const ReviewSectionFormSchema = z.object({
-  key: z
-    .string()
-    .trim()
-    .min(1)
-    .max(REVIEW_TEMPLATE_SECTION_KEY_MAX_LENGTH),
-  title: z
-    .string()
-    .trim()
-    .min(1)
-    .max(REVIEW_TEMPLATE_SECTION_TITLE_MAX_LENGTH),
+  key: z.string().trim().min(1).max(REVIEW_TEMPLATE_SECTION_KEY_MAX_LENGTH),
+  title: z.string().trim().min(1).max(REVIEW_TEMPLATE_SECTION_TITLE_MAX_LENGTH),
   text: z
     .string()
     .trim()
@@ -64,13 +56,28 @@ export function getCreateReviewDefaults(): ReviewFormInput {
 }
 
 export function getUpdateReviewDefaults(input: {
-  selfSections: { key: string; title: string; text: string | null; rating: number | null }[]
-  managerSections: { key: string; title: string; text: string | null; rating: number | null }[]
+  selfSections: {
+    key: string
+    title: string
+    text: string | null
+    rating: number | null
+  }[]
+  managerSections: {
+    key: string
+    title: string
+    text: string | null
+    rating: number | null
+  }[]
   finalRating: number | null
   status: ReviewStatus
 }): UpdateReviewFormInput {
   const mapSections = (
-    sections: { key: string; title: string; text: string | null; rating: number | null }[],
+    sections: {
+      key: string
+      title: string
+      text: string | null
+      rating: number | null
+    }[]
   ) =>
     sections.map((section) => ({
       key: section.key,
@@ -86,7 +93,9 @@ export function getUpdateReviewDefaults(input: {
   }
 }
 
-export function toCreateReviewInput(values: ReviewFormValues): CreateReviewInput {
+export function toCreateReviewInput(
+  values: ReviewFormValues
+): CreateReviewInput {
   return {
     cycleId: values.cycleId,
     employeeId: values.employeeId,
@@ -95,11 +104,9 @@ export function toCreateReviewInput(values: ReviewFormValues): CreateReviewInput
 
 export function toUpdateReviewInput(
   values: UpdateReviewFormValues,
-  currentStatus: ReviewStatus,
+  currentStatus: ReviewStatus
 ): UpdateReviewInput {
-  const mapSections = (
-    sections: UpdateReviewFormValues["selfSections"],
-  ) =>
+  const mapSections = (sections: UpdateReviewFormValues["selfSections"]) =>
     sections.map((section) => ({
       key: section.key,
       title: section.title,

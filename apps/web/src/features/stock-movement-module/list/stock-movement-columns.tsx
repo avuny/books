@@ -75,7 +75,7 @@ export function createStockMovementColumns({
       id: "date",
       header: copy.date,
       cell: ({ row }) => (
-        <span className="text-xs text-muted-foreground whitespace-nowrap">
+        <span className="text-xs whitespace-nowrap text-muted-foreground">
           {formatDate(row.original.postedAt)}
         </span>
       ),
@@ -91,7 +91,7 @@ export function createStockMovementColumns({
       cell: ({ row }) => {
         const name = row.original.itemName || row.original.itemId
         return (
-          <div className="font-medium text-xs text-foreground truncate max-w-[200px]">
+          <div className="max-w-[200px] truncate text-xs font-medium text-foreground">
             {name}
           </div>
         )
@@ -104,9 +104,7 @@ export function createStockMovementColumns({
     accessorKey: "type",
     id: "movementType",
     header: copy.movementType,
-    cell: ({ row }) => (
-      <StockMovementTypeBadge type={row.original.type} />
-    ),
+    cell: ({ row }) => <StockMovementTypeBadge type={row.original.type} />,
   })
 
   // 5. Warehouse - Location
@@ -139,10 +137,12 @@ export function createStockMovementColumns({
       const baseQty = row.original.quantity
       const symbol = displayUnit?.symbol || row.original.baseUnitSymbol || ""
       const factor = displayUnit?.conversionFactor
-      const val = factor ? convertQuantityFromBase(baseQty, factor) : trimDecimal(baseQty)
+      const val = factor
+        ? convertQuantityFromBase(baseQty, factor)
+        : trimDecimal(baseQty)
 
       return (
-        <div className="text-end font-mono text-xs text-foreground whitespace-nowrap">
+        <div className="text-end font-mono text-xs whitespace-nowrap text-foreground">
           {val} {symbol}
         </div>
       )
@@ -156,14 +156,21 @@ export function createStockMovementColumns({
     header: () => <div className="text-end">{copy.runningBalance}</div>,
     cell: ({ row }) => {
       const balance = row.original.runningBalance
-      if (!balance) return <div className="text-end font-mono text-xs text-muted-foreground">—</div>
+      if (!balance)
+        return (
+          <div className="text-end font-mono text-xs text-muted-foreground">
+            —
+          </div>
+        )
 
       const symbol = displayUnit?.symbol || row.original.baseUnitSymbol || ""
       const factor = displayUnit?.conversionFactor
-      const val = factor ? convertQuantityFromBase(balance, factor) : trimDecimal(balance)
+      const val = factor
+        ? convertQuantityFromBase(balance, factor)
+        : trimDecimal(balance)
 
       return (
-        <div className="text-end font-mono text-xs font-medium text-foreground whitespace-nowrap">
+        <div className="text-end font-mono text-xs font-medium whitespace-nowrap text-foreground">
           {val} {symbol}
         </div>
       )

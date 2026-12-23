@@ -1,9 +1,6 @@
 import { hasPermission, type PermissionSnapshot } from "@avuny/contracts"
 
-import type {
-  OrgStructureAbilities,
-  ResourceAbilities,
-} from "../types.js"
+import type { OrgStructureAbilities, ResourceAbilities } from "../types.js"
 
 /**
  * Pure permission derivation for the org-structure UI. Hiding is cosmetic
@@ -16,7 +13,7 @@ import type {
  */
 export function deriveResourceAbilities(
   snapshot: PermissionSnapshot,
-  resource: "hr_department" | "hr_position" | "hr_branch" | "hr_grade",
+  resource: "hr_department" | "hr_position" | "hr_branch" | "hr_grade"
 ): ResourceAbilities {
   return {
     canList: hasPermission(snapshot, `list:${resource}`),
@@ -29,31 +26,31 @@ export function deriveResourceAbilities(
 }
 
 export function deriveDepartmentAbilities(
-  snapshot: PermissionSnapshot,
+  snapshot: PermissionSnapshot
 ): ResourceAbilities {
   return deriveResourceAbilities(snapshot, "hr_department")
 }
 
 export function derivePositionAbilities(
-  snapshot: PermissionSnapshot,
+  snapshot: PermissionSnapshot
 ): ResourceAbilities {
   return deriveResourceAbilities(snapshot, "hr_position")
 }
 
 export function deriveBranchAbilities(
-  snapshot: PermissionSnapshot,
+  snapshot: PermissionSnapshot
 ): ResourceAbilities {
   return deriveResourceAbilities(snapshot, "hr_branch")
 }
 
 export function deriveGradeAbilities(
-  snapshot: PermissionSnapshot,
+  snapshot: PermissionSnapshot
 ): ResourceAbilities {
   return deriveResourceAbilities(snapshot, "hr_grade")
 }
 
 export function deriveOrgStructureAbilities(
-  snapshot: PermissionSnapshot,
+  snapshot: PermissionSnapshot
 ): OrgStructureAbilities {
   return {
     department: deriveDepartmentAbilities(snapshot),

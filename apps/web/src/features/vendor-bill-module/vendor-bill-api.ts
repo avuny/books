@@ -128,17 +128,22 @@ export function useVendorBillAbilities(orgId: string) {
 function useInvalidate(orgId: string) {
   const qc = useQueryClient()
   return async (billIds?: string | string[]) => {
-    const ids = billIds === undefined ? [] : Array.isArray(billIds) ? billIds : [billIds]
+    const ids =
+      billIds === undefined ? [] : Array.isArray(billIds) ? billIds : [billIds]
     await Promise.all([
       qc.invalidateQueries({ queryKey: getListVendorBillsQueryKey(orgId) }),
       qc.invalidateQueries({ queryKey: getListVendorPaymentsQueryKey(orgId) }),
-      qc.invalidateQueries({ queryKey: getListPurchaseReceiptsQueryKey(orgId) }),
+      qc.invalidateQueries({
+        queryKey: getListPurchaseReceiptsQueryKey(orgId),
+      }),
       // #1651: a payment moves the bill's paid and outstanding figures and its payment status, so the
       // bill detail has to be refetched by id as well. Invalidating only the lists left an open bill
       // detail rendering the figures it fetched on mount - Unpaid / 0.00 after a payment that landed -
       // and the app-wide staleTime of 30s meant revisiting the page did not refetch either.
       ...ids.map((billId) =>
-        qc.invalidateQueries({ queryKey: getGetVendorBillQueryKey(orgId, billId) })
+        qc.invalidateQueries({
+          queryKey: getGetVendorBillQueryKey(orgId, billId),
+        })
       ),
     ])
   }
@@ -154,19 +159,27 @@ export function useInvalidateVendorBills(orgId: string) {
 
 export function useCreateBillFromReceiptMutation(orgId: string) {
   const invalidate = useInvalidate(orgId)
-  return useCreateVendorBillFromReceipt({ mutation: { onSuccess: () => invalidate() } })
+  return useCreateVendorBillFromReceipt({
+    mutation: { onSuccess: () => invalidate() },
+  })
 }
 export function usePostBillMutation(orgId: string) {
   const invalidate = useInvalidate(orgId)
-  return usePostVendorBill({ mutation: { onSuccess: (_r, v) => invalidate(v.id) } })
+  return usePostVendorBill({
+    mutation: { onSuccess: (_r, v) => invalidate(v.id) },
+  })
 }
 export function useReverseBillMutation(orgId: string) {
   const invalidate = useInvalidate(orgId)
-  return useReverseVendorBill({ mutation: { onSuccess: (_r, v) => invalidate(v.id) } })
+  return useReverseVendorBill({
+    mutation: { onSuccess: (_r, v) => invalidate(v.id) },
+  })
 }
 export function useUpdateBillMutation(orgId: string) {
   const invalidate = useInvalidate(orgId)
-  return useUpdateVendorBill({ mutation: { onSuccess: (_r, v) => invalidate(v.id) } })
+  return useUpdateVendorBill({
+    mutation: { onSuccess: (_r, v) => invalidate(v.id) },
+  })
 }
 export function useDeleteBillMutation(orgId: string) {
   const invalidate = useInvalidate(orgId)
@@ -177,15 +190,21 @@ export function useDeleteBillMutation(orgId: string) {
 // allocations through useInvalidateVendorBills once the action succeeds.
 export function useCreatePaymentMutation(orgId: string, billId?: string) {
   const invalidate = useInvalidate(orgId)
-  return useCreateVendorPayment({ mutation: { onSuccess: () => invalidate(billId) } })
+  return useCreateVendorPayment({
+    mutation: { onSuccess: () => invalidate(billId) },
+  })
 }
 export function usePostPaymentMutation(orgId: string, billId?: string) {
   const invalidate = useInvalidate(orgId)
-  return usePostVendorPayment({ mutation: { onSuccess: () => invalidate(billId) } })
+  return usePostVendorPayment({
+    mutation: { onSuccess: () => invalidate(billId) },
+  })
 }
 export function useReversePaymentMutation(orgId: string) {
   const invalidate = useInvalidate(orgId)
-  return useReverseVendorPayment({ mutation: { onSuccess: () => invalidate() } })
+  return useReverseVendorPayment({
+    mutation: { onSuccess: () => invalidate() },
+  })
 }
 export function useDeletePaymentMutation(orgId: string) {
   const invalidate = useInvalidate(orgId)
@@ -200,7 +219,8 @@ export function useApAging(orgId: string) {
 
 export function useApReconciliation(orgId: string) {
   const query = useGetApReconciliation(orgId)
-  const reconciliation = (query.data?.data ?? null) as ApReconciliationResponse | null
+  const reconciliation = (query.data?.data ??
+    null) as ApReconciliationResponse | null
   return { reconciliation, isLoading: query.isLoading, error: query.error }
 }
 
@@ -210,11 +230,20 @@ export function useSupplierStatement(
 ) {
   const query = useGetSupplierStatement(
     orgId,
-    { partyId: params?.partyId ?? "", from: params?.from || undefined, to: params?.to || undefined },
+    {
+      partyId: params?.partyId ?? "",
+      from: params?.from || undefined,
+      to: params?.to || undefined,
+    },
     { query: { enabled: Boolean(params) } }
   )
-  const statement = (query.data?.data ?? null) as SupplierStatementResponse | null
-  return { statement, isLoading: query.isLoading && Boolean(params), error: query.error }
+  const statement = (query.data?.data ??
+    null) as SupplierStatementResponse | null
+  return {
+    statement,
+    isLoading: query.isLoading && Boolean(params),
+    error: query.error,
+  }
 }
 
 /** A supplier, as the picker needs it. */
@@ -226,7 +255,13 @@ export type ReceiptOption = {
   id: string
   number: string
   currency: string
-  lines: { id: string; itemName?: string | null; unitSymbol?: string | null; acceptedQty: string; receiptValue: string }[]
+  lines: {
+    id: string
+    itemName?: string | null
+    unitSymbol?: string | null
+    acceptedQty: string
+    receiptValue: string
+  }[]
 }
 
 /** Creating a standalone bill changes the list and, once posted, the supplier statement. */
@@ -235,25 +270,41 @@ export function useCreateBillMutation(orgId: string) {
   return useCreateVendorBill({
     mutation: {
       onSuccess: async () => {
-        await qc.invalidateQueries({ queryKey: getListVendorBillsQueryKey(orgId) })
+        await qc.invalidateQueries({
+          queryKey: getListVendorBillsQueryKey(orgId),
+        })
       },
     },
   })
 }
 
 export function useVendorSuppliers(orgId: string, search: string) {
-  const query = useListParties(orgId, { role: "VENDOR", pageSize: 50, ...(search.trim() ? { search: search.trim() } : {}) })
+  const query = useListParties(orgId, {
+    role: "VENDOR",
+    pageSize: 50,
+    ...(search.trim() ? { search: search.trim() } : {}),
+  })
   const suppliers = useMemo<SupplierOption[]>(
-    () => ((query.data?.data?.items ?? []) as { id: string; displayName: string }[]).map((p) => ({ id: p.id, displayName: p.displayName })),
+    () =>
+      (
+        (query.data?.data?.items ?? []) as { id: string; displayName: string }[]
+      ).map((p) => ({ id: p.id, displayName: p.displayName })),
     [query.data]
   )
   return { suppliers, isLoading: query.isLoading }
 }
 
 export function useSupplierOrders(orgId: string, partyId: string | null) {
-  const query = useListPurchaseOrders(orgId, { partyId: partyId ?? undefined, pageSize: 50 }, { query: { enabled: Boolean(partyId) } })
+  const query = useListPurchaseOrders(
+    orgId,
+    { partyId: partyId ?? undefined, pageSize: 50 },
+    { query: { enabled: Boolean(partyId) } }
+  )
   const orders = useMemo<OrderOption[]>(
-    () => ((query.data?.data?.items ?? []) as { id: string; number: string }[]).map((o) => ({ id: o.id, number: o.number })),
+    () =>
+      ((query.data?.data?.items ?? []) as { id: string; number: string }[]).map(
+        (o) => ({ id: o.id, number: o.number })
+      ),
     [query.data]
   )
   return { orders, isLoading: query.isLoading }
@@ -264,18 +315,33 @@ export function useSupplierOrders(orgId: string, partyId: string | null) {
  * form asks for the supplier's order first rather than pretending it can search every receipt.
  */
 export function useOrderReceipts(orgId: string, orderId: string | null) {
-  const query = useListPurchaseReceipts(orgId, orderId ?? "", { query: { enabled: Boolean(orderId) } })
+  const query = useListPurchaseReceipts(orgId, orderId ?? "", {
+    query: { enabled: Boolean(orderId) },
+  })
   const receipts = useMemo<ReceiptOption[]>(
     () =>
-      ((query.data?.data?.items ?? []) as {
-        id: string
-        number: string
-        currency: string
-        status: string
-        lines: { id: string; itemName?: string | null; unitSymbol?: string | null; acceptedQty: string; receiptValue: string }[]
-      }[])
+      (
+        (query.data?.data?.items ?? []) as {
+          id: string
+          number: string
+          currency: string
+          status: string
+          lines: {
+            id: string
+            itemName?: string | null
+            unitSymbol?: string | null
+            acceptedQty: string
+            receiptValue: string
+          }[]
+        }[]
+      )
         .filter((r) => r.status === "POSTED")
-        .map((r) => ({ id: r.id, number: r.number, currency: r.currency, lines: r.lines })),
+        .map((r) => ({
+          id: r.id,
+          number: r.number,
+          currency: r.currency,
+          lines: r.lines,
+        })),
     [query.data]
   )
   return { receipts, isLoading: query.isLoading }

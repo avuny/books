@@ -38,7 +38,11 @@ export interface ApplicationView {
 }
 
 /** The reader's language first, the other one only when that label is empty. */
-const pickLabel = (labelEn: string, labelAr: string, locale: ApplicationLocale) => {
+const pickLabel = (
+  labelEn: string,
+  labelAr: string,
+  locale: ApplicationLocale
+) => {
   const primary = locale === "ar" ? labelAr : labelEn
   const fallback = locale === "ar" ? labelEn : labelAr
   const trimmed = primary.trim()
@@ -83,7 +87,11 @@ export const toApplicationView = (
 ): ApplicationView => ({
   applicationId: application.applicationId,
   applicationKey: application.applicationKey,
-  name: pickLabel(application.applicationNameEn, application.applicationNameAr, locale),
+  name: pickLabel(
+    application.applicationNameEn,
+    application.applicationNameAr,
+    locale
+  ),
   versionNumber: application.versionNumber,
   assignedAt: application.assignedAt,
   source: application.source,

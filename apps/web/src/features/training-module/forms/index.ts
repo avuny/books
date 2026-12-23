@@ -1,4 +1,3 @@
-
 export { CancelEnrollmentDialog } from "./cancel-enrollment-dialog.js"
 export { CancelSessionDialog } from "./cancel-session-dialog.js"
 export { CertificationButton } from "./certification-button.js"
@@ -16,10 +15,7 @@ export { CreateEnrollment } from "./create-enrollment.js"
 export { CreateSession } from "./create-session.js"
 export { EnrollmentButton } from "./enrollment-button.js"
 export { EnrollmentDialog } from "./enrollment-dialog.js"
-export {
-  EnrollmentForm,
-  UpdateEnrollmentForm,
-} from "./enrollment-form.js"
+export { EnrollmentForm, UpdateEnrollmentForm } from "./enrollment-form.js"
 export { RevokeCertificationDialog } from "./revoke-certification-dialog.js"
 export { RunRemindersDialog } from "./run-reminders-dialog.js"
 export { SessionButton } from "./session-button.js"

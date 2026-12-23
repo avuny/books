@@ -120,9 +120,7 @@ test.describe("member roles (real browser, real API, real database)", () => {
 
     // Saving replaces rather than merges: unchecking Viewer removes it.
     dialog = await openRolesDialog()
-    await expect(
-      dialog.getByRole("checkbox", { name: /Viewer/ })
-    ).toBeChecked()
+    await expect(dialog.getByRole("checkbox", { name: /Viewer/ })).toBeChecked()
     await dialog.getByRole("checkbox", { name: /Viewer/ }).click()
     await dialog
       .getByRole("button", { name: t("roles.submitLabel"), exact: true })

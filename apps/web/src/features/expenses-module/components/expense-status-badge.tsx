@@ -9,11 +9,7 @@ import type {
 } from "../types.js"
 
 export type ExpenseStatusKind =
-  | "claim"
-  | "advance"
-  | "loan"
-  | "installment"
-  | "category"
+  "claim" | "advance" | "loan" | "installment" | "category"
 
 export interface ExpenseStatusBadgeProps {
   kind: ExpenseStatusKind

@@ -130,11 +130,16 @@ export function ItemBatchesTab({ orgId, itemId }: ItemBatchesTabProps) {
       ) : batches.length === 0 ? (
         <div className="flex flex-col items-center gap-1 rounded-lg border border-dashed px-6 py-16 text-center">
           <p className="text-sm font-medium text-foreground">
-            {search || status !== "all" ? t("list.empty.filteredTitle", "No batches match this filter") : copy.emptyTitle}
+            {search || status !== "all"
+              ? t("list.empty.filteredTitle", "No batches match this filter")
+              : copy.emptyTitle}
           </p>
           <p className="text-sm text-muted-foreground">
             {search || status !== "all"
-              ? t("list.empty.filteredDescription", "Clear the search or the status filter to see every batch.")
+              ? t(
+                  "list.empty.filteredDescription",
+                  "Clear the search or the status filter to see every batch."
+                )
               : copy.emptyDescription}
           </p>
         </div>
@@ -158,7 +163,11 @@ export function ItemBatchesTab({ orgId, itemId }: ItemBatchesTabProps) {
                   i18n.language,
                   copy.none
                 )}
-                shelfLife={formatShelfLife(batch, copy.shelfLifeUnitLabels, copy.none)}
+                shelfLife={formatShelfLife(
+                  batch,
+                  copy.shelfLifeUnitLabels,
+                  copy.none
+                )}
                 labels={{
                   manufacturedOn: copy.columns.manufacturedOn,
                   expiresOn: copy.columns.expiresOn,
@@ -170,53 +179,57 @@ export function ItemBatchesTab({ orgId, itemId }: ItemBatchesTabProps) {
           </div>
 
           <div className="hidden rounded-lg border md:block">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>{copy.columns.number}</TableHead>
-                <TableHead>{copy.columns.status}</TableHead>
-                <TableHead>{copy.columns.manufacturedOn}</TableHead>
-                <TableHead>{copy.columns.expiresOn}</TableHead>
-                <TableHead>{copy.columns.shelfLife}</TableHead>
-                <TableHead>{copy.columns.notes}</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {batches.map((batch) => (
-                <TableRow key={batch.id}>
-                  <TableCell className="font-medium">
-                    {batch.batchNumber}
-                  </TableCell>
-                  <TableCell>
-                    <BatchStatusBadge
-                      status={batch.status}
-                      label={copy.statusLabel(batch.status)}
-                    />
-                  </TableCell>
-                  <TableCell>
-                    {formatBatchDate(
-                      batch.manufacturedOn,
-                      i18n.language,
-                      copy.none
-                    )}
-                  </TableCell>
-                  <TableCell>
-                    {formatBatchDate(batch.expiresOn, i18n.language, copy.none)}
-                  </TableCell>
-                  <TableCell>
-                    {formatShelfLife(
-                      batch,
-                      copy.shelfLifeUnitLabels,
-                      copy.none
-                    )}
-                  </TableCell>
-                  <TableCell className="max-w-[16rem] truncate text-muted-foreground">
-                    {batch.notes || copy.none}
-                  </TableCell>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>{copy.columns.number}</TableHead>
+                  <TableHead>{copy.columns.status}</TableHead>
+                  <TableHead>{copy.columns.manufacturedOn}</TableHead>
+                  <TableHead>{copy.columns.expiresOn}</TableHead>
+                  <TableHead>{copy.columns.shelfLife}</TableHead>
+                  <TableHead>{copy.columns.notes}</TableHead>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+              </TableHeader>
+              <TableBody>
+                {batches.map((batch) => (
+                  <TableRow key={batch.id}>
+                    <TableCell className="font-medium">
+                      {batch.batchNumber}
+                    </TableCell>
+                    <TableCell>
+                      <BatchStatusBadge
+                        status={batch.status}
+                        label={copy.statusLabel(batch.status)}
+                      />
+                    </TableCell>
+                    <TableCell>
+                      {formatBatchDate(
+                        batch.manufacturedOn,
+                        i18n.language,
+                        copy.none
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      {formatBatchDate(
+                        batch.expiresOn,
+                        i18n.language,
+                        copy.none
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      {formatShelfLife(
+                        batch,
+                        copy.shelfLifeUnitLabels,
+                        copy.none
+                      )}
+                    </TableCell>
+                    <TableCell className="max-w-[16rem] truncate text-muted-foreground">
+                      {batch.notes || copy.none}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
           </div>
         </>
       )}

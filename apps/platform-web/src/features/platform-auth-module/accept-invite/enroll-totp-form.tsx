@@ -51,8 +51,10 @@ export function EnrollTotpForm({
       errorMessage={errorMessage}
     >
       <div className="space-y-2 rounded-md border border-border bg-muted/40 p-4">
-        <p className="text-sm font-medium text-foreground">{copy.secretLabel}</p>
-        <code className="block break-all rounded bg-background px-3 py-2 font-mono text-sm text-foreground">
+        <p className="text-sm font-medium text-foreground">
+          {copy.secretLabel}
+        </p>
+        <code className="block rounded bg-background px-3 py-2 font-mono text-sm break-all text-foreground">
           {totpSecret}
         </code>
         <p className="text-xs text-muted-foreground">{copy.secretHelp}</p>

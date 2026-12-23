@@ -55,8 +55,7 @@ export function CorrectionMobileCard({
         {
           label: copy.employeeLabel,
           value: record
-            ? (copy.getEmployeeName(record.employeeId) ??
-              copy.unknownEmployee)
+            ? (copy.getEmployeeName(record.employeeId) ?? copy.unknownEmployee)
             : "—",
         },
         { label: copy.workDateLabel, value: record?.workDate ?? "—" },

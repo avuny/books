@@ -19,6 +19,9 @@ const STATUS_VARIANT: Record<
   TERMINATED: "destructive",
 }
 
-export function EmployeeStatusBadge({ status, label }: EmployeeStatusBadgeProps) {
+export function EmployeeStatusBadge({
+  status,
+  label,
+}: EmployeeStatusBadgeProps) {
   return <Badge variant={STATUS_VARIANT[status]}>{label}</Badge>
 }

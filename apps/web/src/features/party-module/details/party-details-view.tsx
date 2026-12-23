@@ -158,36 +158,50 @@ export function PartyDetailsView({
       <div className="grid gap-6 md:grid-cols-2">
         {/* Basic Information */}
         <div className="rounded-lg border border-border bg-card p-5 text-card-foreground">
-          <h2 className="mb-4 text-sm font-semibold uppercase tracking-wider text-muted-foreground">
+          <h2 className="mb-4 text-sm font-semibold tracking-wider text-muted-foreground uppercase">
             {typeText}
           </h2>
           <dl className="grid grid-cols-1 gap-4 text-sm sm:grid-cols-2">
             <div>
-              <dt className="text-xs text-muted-foreground">{copy.partyTypeLabel}</dt>
+              <dt className="text-xs text-muted-foreground">
+                {copy.partyTypeLabel}
+              </dt>
               <dd className="font-medium text-foreground">{typeText}</dd>
             </div>
 
             {salutationText ? (
               <div>
-                <dt className="text-xs text-muted-foreground">{copy.salutationLabel}</dt>
-                <dd className="font-medium text-foreground">{salutationText}</dd>
+                <dt className="text-xs text-muted-foreground">
+                  {copy.salutationLabel}
+                </dt>
+                <dd className="font-medium text-foreground">
+                  {salutationText}
+                </dd>
               </div>
             ) : null}
 
             <div>
-              <dt className="text-xs text-muted-foreground">{copy.legalNameLabel}</dt>
-              <dd className="font-medium text-foreground">{party.legalName || "—"}</dd>
+              <dt className="text-xs text-muted-foreground">
+                {copy.legalNameLabel}
+              </dt>
+              <dd className="font-medium text-foreground">
+                {party.legalName || "—"}
+              </dd>
             </div>
 
             <div>
-              <dt className="text-xs text-muted-foreground">{copy.taxNumberLabel}</dt>
+              <dt className="text-xs text-muted-foreground">
+                {copy.taxNumberLabel}
+              </dt>
               <dd className="font-medium text-foreground">
                 {party.taxNumber ? <bdi dir="ltr">{party.taxNumber}</bdi> : "—"}
               </dd>
             </div>
 
             <div className="sm:col-span-2">
-              <dt className="text-xs text-muted-foreground">{copy.websiteLabel}</dt>
+              <dt className="text-xs text-muted-foreground">
+                {copy.websiteLabel}
+              </dt>
               <dd className="font-medium text-foreground">
                 {party.website ? (
                   hasHttpUrl ? (
@@ -210,12 +224,16 @@ export function PartyDetailsView({
             </div>
 
             <div>
-              <dt className="text-xs text-muted-foreground">{copy.createdLabel}</dt>
+              <dt className="text-xs text-muted-foreground">
+                {copy.createdLabel}
+              </dt>
               <dd className="text-foreground">{createdAt}</dd>
             </div>
 
             <div>
-              <dt className="text-xs text-muted-foreground">{copy.updatedLabel}</dt>
+              <dt className="text-xs text-muted-foreground">
+                {copy.updatedLabel}
+              </dt>
               <dd className="text-foreground">{updatedAt}</dd>
             </div>
           </dl>
@@ -224,10 +242,10 @@ export function PartyDetailsView({
         {/* Notes (if present) */}
         {party.notes ? (
           <div className="rounded-lg border border-border bg-card p-5 text-card-foreground">
-            <h2 className="mb-4 text-sm font-semibold uppercase tracking-wider text-muted-foreground">
+            <h2 className="mb-4 text-sm font-semibold tracking-wider text-muted-foreground uppercase">
               {copy.notesLabel}
             </h2>
-            <p className="whitespace-pre-wrap text-sm text-foreground">
+            <p className="text-sm whitespace-pre-wrap text-foreground">
               {party.notes}
             </p>
           </div>
@@ -238,24 +256,30 @@ export function PartyDetailsView({
       <div className="grid gap-6 md:grid-cols-2">
         {/* Emails */}
         <div className="rounded-lg border border-border bg-card p-5 text-card-foreground">
-          <h2 className="mb-4 text-sm font-semibold uppercase tracking-wider text-muted-foreground">
+          <h2 className="mb-4 text-sm font-semibold tracking-wider text-muted-foreground uppercase">
             {copy.emailsTitle}
           </h2>
-          <PartyEmails emails={party.emails} primaryLabel={copy.primaryEmailLabel} />
+          <PartyEmails
+            emails={party.emails}
+            primaryLabel={copy.primaryEmailLabel}
+          />
         </div>
 
         {/* Phones */}
         <div className="rounded-lg border border-border bg-card p-5 text-card-foreground">
-          <h2 className="mb-4 text-sm font-semibold uppercase tracking-wider text-muted-foreground">
+          <h2 className="mb-4 text-sm font-semibold tracking-wider text-muted-foreground uppercase">
             {copy.phonesTitle}
           </h2>
-          <PartyPhones phones={party.phones} primaryLabel={copy.primaryPhoneLabel} />
+          <PartyPhones
+            phones={party.phones}
+            primaryLabel={copy.primaryPhoneLabel}
+          />
         </div>
       </div>
 
       {/* Addresses */}
       <div className="rounded-lg border border-border bg-card p-5 text-card-foreground">
-        <h2 className="mb-4 text-sm font-semibold uppercase tracking-wider text-muted-foreground">
+        <h2 className="mb-4 text-sm font-semibold tracking-wider text-muted-foreground uppercase">
           {copy.addressesTitle}
         </h2>
         <PartyAddresses

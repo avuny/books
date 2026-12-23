@@ -29,17 +29,25 @@ export async function seedRoleForDialog(
   orgId: string
 ): Promise<RoleDialogSeed> {
   const roleName = `Capture role ${uniqueId()}`
-  const res = await request.fetch(`${API_URL}/api/roles/organizations/${orgId}/roles`, {
-    method: "POST",
-    data: {
-      name: roleName,
-      description: "Seeded for the Mode Access capture (#735).",
-      permissions: [
-        { effect: "allow", resource: "warehouse", action: "read", resourceId: "*" },
-      ],
-    },
-    headers: { authorization: `Bearer ${account.accessToken}` },
-  })
+  const res = await request.fetch(
+    `${API_URL}/api/roles/organizations/${orgId}/roles`,
+    {
+      method: "POST",
+      data: {
+        name: roleName,
+        description: "Seeded for the Mode Access capture (#735).",
+        permissions: [
+          {
+            effect: "allow",
+            resource: "warehouse",
+            action: "read",
+            resourceId: "*",
+          },
+        ],
+      },
+      headers: { authorization: `Bearer ${account.accessToken}` },
+    }
+  )
   const body = (await res.json()) as Envelope<{ id: string }>
   if (!res.ok() || !body.success) {
     throw new Error(
@@ -48,4 +56,3 @@ export async function seedRoleForDialog(
   }
   return { roleId: body.data.id, roleName }
 }
-

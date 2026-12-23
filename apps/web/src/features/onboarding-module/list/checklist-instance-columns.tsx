@@ -6,10 +6,7 @@ import {
 } from "@workspace/ui/blocks/data-table"
 
 import { ChecklistInstanceStatusBadge } from "../components/index.js"
-import type {
-  ChecklistInstanceDto,
-  ChecklistInstanceStatus,
-} from "../types.js"
+import type { ChecklistInstanceDto, ChecklistInstanceStatus } from "../types.js"
 
 export type ChecklistInstanceColumnsCopy = {
   employee: string
@@ -78,7 +75,7 @@ export function createChecklistInstanceColumns({
       header: copy.due,
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-muted-foreground text-sm tabular-nums">
+        <span className="text-sm text-muted-foreground tabular-nums">
           {row.original.dueDate ? copy.formatDate(row.original.dueDate) : "—"}
         </span>
       ),
@@ -88,7 +85,7 @@ export function createChecklistInstanceColumns({
       header: copy.progress,
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-muted-foreground text-sm tabular-nums">
+        <span className="text-sm text-muted-foreground tabular-nums">
           {row.original.completedItems + row.original.skippedItems}/
           {row.original.totalItems}
         </span>
@@ -99,7 +96,7 @@ export function createChecklistInstanceColumns({
       header: copy.created,
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-muted-foreground text-xs tabular-nums">
+        <span className="text-xs text-muted-foreground tabular-nums">
           {copy.formatDate(row.original.createdAt)}
         </span>
       ),
@@ -107,9 +104,7 @@ export function createChecklistInstanceColumns({
     createActionsColumn<ChecklistInstanceDto>({
       headerLabel: copy.actions,
       triggerLabel: (instance) =>
-        copy.actionsFor(
-          instance.employeeName ?? instance.employeeId,
-        ),
+        copy.actionsFor(instance.employeeName ?? instance.employeeId),
       getActions,
     }),
   ]

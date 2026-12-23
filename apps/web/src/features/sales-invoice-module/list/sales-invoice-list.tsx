@@ -15,10 +15,7 @@ import {
 import { formatMinorAmount } from "../../purchase-order-module/lib/format-money"
 import { useSalesInvoices } from "../sales-invoice-api"
 import type { InvoiceScope, SalesInvoiceDto } from "../types"
-import {
-  filterInvoices,
-  invoiceTotalsByCurrency,
-} from "./invoice-list-filter"
+import { filterInvoices, invoiceTotalsByCurrency } from "./invoice-list-filter"
 
 type Props = {
   orgId: string
@@ -52,10 +49,7 @@ export function SalesInvoiceList({
     () => filterInvoices(invoices, scope, search),
     [invoices, scope, search]
   )
-  const footerTotals = useMemo(
-    () => invoiceTotalsByCurrency(rows),
-    [rows]
-  )
+  const footerTotals = useMemo(() => invoiceTotalsByCurrency(rows), [rows])
 
   const resetPage = useCallback(
     () => setPagination((c) => ({ ...c, pageIndex: 0 })),
@@ -156,9 +150,7 @@ export function SalesInvoiceList({
       <div className="flex items-start justify-between gap-2">
         <div>
           <h1 className="text-xl font-semibold">{t("ui.title")}</h1>
-          <p className="text-sm text-muted-foreground">
-            {t("ui.description")}
-          </p>
+          <p className="text-sm text-muted-foreground">{t("ui.description")}</p>
         </div>
         {headerAction}
       </div>
@@ -225,11 +217,7 @@ export function SalesInvoiceList({
                   ? "—"
                   : footerTotals
                       .map(({ currency, totalMinor }) =>
-                        formatMinorAmount(
-                          totalMinor,
-                          currency,
-                          i18n.language
-                        )
+                        formatMinorAmount(totalMinor, currency, i18n.language)
                       )
                       .join(" · ")}
               </span>

@@ -6,7 +6,7 @@ import { groupFollowUps, isActivityOverdue } from "./follow-ups.js"
 const NOW = new Date("2026-11-30T10:00:00")
 
 function task(
-  overrides: Partial<ActivityListItemDto> & { id: string },
+  overrides: Partial<ActivityListItemDto> & { id: string }
 ): ActivityListItemDto {
   return {
     orgId: "org-1",
@@ -38,11 +38,19 @@ describe("groupFollowUps", () => {
         task({ id: "today", dueAt: "2026-11-30T15:00:00.000Z" }),
         task({ id: "week", dueAt: "2026-12-03T09:00:00.000Z" }),
         task({ id: "later", dueAt: "2026-12-20T09:00:00.000Z" }),
-        task({ id: "done", status: "COMPLETED", dueAt: "2026-11-29T09:00:00.000Z" }),
+        task({
+          id: "done",
+          status: "COMPLETED",
+          dueAt: "2026-11-29T09:00:00.000Z",
+        }),
         task({ id: "note", type: "NOTE", dueAt: "2026-11-29T09:00:00.000Z" }),
-        task({ id: "cancelled", status: "CANCELLED", dueAt: "2026-11-29T09:00:00.000Z" }),
+        task({
+          id: "cancelled",
+          status: "CANCELLED",
+          dueAt: "2026-11-29T09:00:00.000Z",
+        }),
       ],
-      NOW,
+      NOW
     )
     expect(groups.map((g) => g.group)).toEqual([
       "overdue",
@@ -59,9 +67,10 @@ describe("groupFollowUps", () => {
   it("omits empty buckets", () => {
     expect(groupFollowUps([], NOW)).toEqual([])
     expect(
-      groupFollowUps([task({ id: "past", dueAt: "2026-11-29T09:00:00.000Z" })], NOW).map(
-        (g) => g.group,
-      ),
+      groupFollowUps(
+        [task({ id: "past", dueAt: "2026-11-29T09:00:00.000Z" })],
+        NOW
+      ).map((g) => g.group)
     ).toEqual(["overdue"])
   })
 })
@@ -69,19 +78,27 @@ describe("groupFollowUps", () => {
 describe("isActivityOverdue", () => {
   it("is true only for open tasks past due", () => {
     expect(
-      isActivityOverdue(task({ id: "a", dueAt: "2026-11-29T09:00:00.000Z" }), NOW),
+      isActivityOverdue(
+        task({ id: "a", dueAt: "2026-11-29T09:00:00.000Z" }),
+        NOW
+      )
     ).toBe(true)
     expect(
-      isActivityOverdue(task({ id: "b", dueAt: "2026-12-01T09:00:00.000Z" }), NOW),
+      isActivityOverdue(
+        task({ id: "b", dueAt: "2026-12-01T09:00:00.000Z" }),
+        NOW
+      )
     ).toBe(false)
     expect(
       isActivityOverdue(
-        task({ id: "c", status: "COMPLETED", dueAt: "2026-11-29T09:00:00.000Z" }),
-        NOW,
-      ),
+        task({
+          id: "c",
+          status: "COMPLETED",
+          dueAt: "2026-11-29T09:00:00.000Z",
+        }),
+        NOW
+      )
     ).toBe(false)
-    expect(
-      isActivityOverdue(task({ id: "d", type: "NOTE" }), NOW),
-    ).toBe(false)
+    expect(isActivityOverdue(task({ id: "d", type: "NOTE" }), NOW)).toBe(false)
   })
 })

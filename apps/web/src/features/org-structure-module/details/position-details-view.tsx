@@ -61,9 +61,7 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
 }
 
 function TextValue({ value }: { value: string | null | undefined }) {
-  return (
-    <dd className="font-medium text-foreground">{value ? value : "—"}</dd>
-  )
+  return <dd className="font-medium text-foreground">{value ? value : "—"}</dd>
 }
 
 // UI only. No i18n, API, auth or navigation knowledge.
@@ -123,7 +121,7 @@ export function PositionDetailsView({
   // computed from an employee count here.
   const { vacancy, exceeded } = computeVacancy(
     position.vacancyCount,
-    position.headcountExceeded,
+    position.headcountExceeded
   )
 
   return (

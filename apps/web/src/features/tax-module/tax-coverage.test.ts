@@ -21,7 +21,12 @@ describe("coverageNoticeLines", () => {
   })
 
   it("says nothing for an organization with no tax configuration at all", () => {
-    expect(coverageNoticeLines(coverage({ state: "NOT_CONFIGURED", ruleCount: 0 }), SALES)).toEqual([])
+    expect(
+      coverageNoticeLines(
+        coverage({ state: "NOT_CONFIGURED", ruleCount: 0 }),
+        SALES
+      )
+    ).toEqual([])
   })
 
   it("says nothing before the query has answered", () => {
@@ -39,7 +44,10 @@ describe("coverageNoticeLines", () => {
       SALES
     )
     expect(lines).toEqual([
-      { cause: "NO_RULE_FOR_DIRECTION", values: { rules: 0, direction: SALES } },
+      {
+        cause: "NO_RULE_FOR_DIRECTION",
+        values: { rules: 0, direction: SALES },
+      },
     ])
   })
 
@@ -52,7 +60,10 @@ describe("coverageNoticeLines", () => {
       SALES
     )
     expect(lines).toEqual([
-      { cause: "UNREACHABLE_ITEM_CLASS", values: { rules: 2, direction: SALES } },
+      {
+        cause: "UNREACHABLE_ITEM_CLASS",
+        values: { rules: 2, direction: SALES },
+      },
     ])
   })
 

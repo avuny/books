@@ -100,208 +100,224 @@ export function PartyForm({
       errorMessage={errorMessage}
     >
       <form onSubmit={onSubmit} className="space-y-6">
-
-      {/* Basic Information */}
-      <div className="space-y-4">
-        <div className="grid gap-4 sm:grid-cols-2">
-          {/* Party Type */}
-          <div className="space-y-2">
-            <Label htmlFor="party-type-select">{copy.partyType.label}</Label>
-            <select
-              id="party-type-select"
-              disabled={isUpdate}
-              className="border-input bg-background ring-offset-background placeholder:text-muted-foreground focus:ring-ring flex h-9 w-full rounded-md border px-3 py-1 text-sm shadow-sm transition-colors focus:outline-none focus:ring-1 disabled:opacity-50"
-              value={partyType}
-              onChange={handlePartyTypeChange}
-            >
-              {copy.partyType.options.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          {/* Salutation (PERSON only) */}
-          {partyType === "PERSON" ? (
+        {/* Basic Information */}
+        <div className="space-y-4">
+          <div className="grid gap-4 sm:grid-cols-2">
+            {/* Party Type */}
             <div className="space-y-2">
-              <Label htmlFor="salutation-select">{copy.salutation.label}</Label>
+              <Label htmlFor="party-type-select">{copy.partyType.label}</Label>
               <select
-                id="salutation-select"
-                className="border-input bg-background ring-offset-background placeholder:text-muted-foreground focus:ring-ring flex h-9 w-full rounded-md border px-3 py-1 text-sm shadow-sm transition-colors focus:outline-none focus:ring-1"
-                {...form.register("salutation")}
+                id="party-type-select"
+                disabled={isUpdate}
+                className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm ring-offset-background transition-colors placeholder:text-muted-foreground focus:ring-1 focus:ring-ring focus:outline-none disabled:opacity-50"
+                value={partyType}
+                onChange={handlePartyTypeChange}
               >
-                <option value="">{copy.salutation.placeholder}</option>
-                {copy.salutation.options.map((opt) => (
+                {copy.partyType.options.map((opt) => (
                   <option key={opt.value} value={opt.value}>
                     {opt.label}
                   </option>
                 ))}
               </select>
             </div>
-          ) : null}
-        </div>
 
-        {/* Display Name */}
-        <div className="space-y-2">
-          <Label htmlFor="displayName">
-            {copy.displayName.label}
-            <RequiredMark required={copy.displayName.required} />
-          </Label>
-          <Input
-            id="displayName"
-            placeholder={copy.displayName.placeholder}
-            aria-required={copy.displayName.required || undefined}
-            aria-invalid={form.formState.errors.displayName ? true : undefined}
-            {...form.register("displayName", {
-              // Trimmed, matching the payload builder and the contract's
-              // min(1) after trim: whitespace-only is empty (#1955).
-              validate: (value) =>
-                value.trim().length > 0 || copy.displayName.requiredMessage,
-            })}
-          />
-          {form.formState.errors.displayName ? (
-            <span className="text-destructive text-xs">
-              {form.formState.errors.displayName.message}
-            </span>
-          ) : null}
-        </div>
-
-        {/* Legal Name & Tax Number */}
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div className="space-y-2">
-            <Label htmlFor="legalName">{copy.legalName.label}</Label>
-            <Input
-              id="legalName"
-              placeholder={copy.legalName.placeholder}
-              {...form.register("legalName")}
-            />
+            {/* Salutation (PERSON only) */}
+            {partyType === "PERSON" ? (
+              <div className="space-y-2">
+                <Label htmlFor="salutation-select">
+                  {copy.salutation.label}
+                </Label>
+                <select
+                  id="salutation-select"
+                  className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm ring-offset-background transition-colors placeholder:text-muted-foreground focus:ring-1 focus:ring-ring focus:outline-none"
+                  {...form.register("salutation")}
+                >
+                  <option value="">{copy.salutation.placeholder}</option>
+                  {copy.salutation.options.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ) : null}
           </div>
 
+          {/* Display Name */}
           <div className="space-y-2">
-            <Label htmlFor="taxNumber">{copy.taxNumber.label}</Label>
-            <Input
-              id="taxNumber"
-              placeholder={copy.taxNumber.placeholder}
-              {...form.register("taxNumber")}
-            />
-          </div>
-        </div>
-
-        {/* Website */}
-        <div className="space-y-2">
-          <Label htmlFor="website">{copy.website.label}</Label>
-          <Input
-            id="website"
-            type="url"
-            dir="ltr"
-            placeholder={copy.website.placeholder}
-            {...form.register("website")}
-          />
-          {form.formState.errors.website ? (
-            <span className="text-destructive text-xs">
-              {form.formState.errors.website.message}
-            </span>
-          ) : null}
-        </div>
-
-        {/* Notes */}
-        <div className="space-y-2">
-          <Label htmlFor="notes">{copy.notes.label}</Label>
-          <Textarea
-            id="notes"
-            rows={3}
-            placeholder={copy.notes.placeholder}
-            {...form.register("notes")}
-          />
-        </div>
-
-        {/* Opposite role checkbox (on create only) */}
-        {!isUpdate && canAddOppositeRole && oppositeRole ? (
-          <div className="bg-muted/40 border-border flex items-center gap-2 rounded-lg border p-3">
-            <Checkbox
-              id="also-add-opposite"
-              checked={isOppositeChecked}
-              onCheckedChange={(checked) => handleOppositeChange(Boolean(checked))}
-            />
-            <Label htmlFor="also-add-opposite" className="cursor-pointer text-sm font-normal">
-              {copy.alsoAddOpposite.label}
+            <Label htmlFor="displayName">
+              {copy.displayName.label}
+              <RequiredMark required={copy.displayName.required} />
             </Label>
+            <Input
+              id="displayName"
+              placeholder={copy.displayName.placeholder}
+              aria-required={copy.displayName.required || undefined}
+              aria-invalid={
+                form.formState.errors.displayName ? true : undefined
+              }
+              {...form.register("displayName", {
+                // Trimmed, matching the payload builder and the contract's
+                // min(1) after trim: whitespace-only is empty (#1955).
+                validate: (value) =>
+                  value.trim().length > 0 || copy.displayName.requiredMessage,
+              })}
+            />
+            {form.formState.errors.displayName ? (
+              <span className="text-xs text-destructive">
+                {form.formState.errors.displayName.message}
+              </span>
+            ) : null}
           </div>
-        ) : null}
-      </div>
 
-      <hr className="border-border" />
+          {/* Legal Name & Tax Number */}
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-2">
+              <Label htmlFor="legalName">{copy.legalName.label}</Label>
+              <Input
+                id="legalName"
+                placeholder={copy.legalName.placeholder}
+                {...form.register("legalName")}
+              />
+            </div>
 
-      {/* Email Collection */}
-      <ContactCollectionEditor<FormEmailRow>
-        title={copy.emails.title}
-        addLabel={copy.emails.add}
-        fieldArray={emailFieldArray}
-        form={form}
-        fieldName="emails"
-        createNewItem={(): FormEmailRow => ({ email: "", label: "", isPrimary: false })}
-        renderRow={(idx, onRemove, onSetPrimary) => (
-          <EmailRow
-            index={idx}
-            form={form}
-            copy={copy.emails}
-            onRemove={onRemove}
-            onSetPrimary={onSetPrimary}
-          />
-        )}
-      />
+            <div className="space-y-2">
+              <Label htmlFor="taxNumber">{copy.taxNumber.label}</Label>
+              <Input
+                id="taxNumber"
+                placeholder={copy.taxNumber.placeholder}
+                {...form.register("taxNumber")}
+              />
+            </div>
+          </div>
 
-      <hr className="border-border" />
+          {/* Website */}
+          <div className="space-y-2">
+            <Label htmlFor="website">{copy.website.label}</Label>
+            <Input
+              id="website"
+              type="url"
+              dir="ltr"
+              placeholder={copy.website.placeholder}
+              {...form.register("website")}
+            />
+            {form.formState.errors.website ? (
+              <span className="text-xs text-destructive">
+                {form.formState.errors.website.message}
+              </span>
+            ) : null}
+          </div>
 
-      {/* Phone Collection */}
-      <ContactCollectionEditor<FormPhoneRow>
-        title={copy.phones.title}
-        addLabel={copy.phones.add}
-        fieldArray={phoneFieldArray}
-        form={form}
-        fieldName="phones"
-        createNewItem={(): FormPhoneRow => ({ phone: "", label: "", isPrimary: false })}
-        renderRow={(idx, onRemove, onSetPrimary) => (
-          <PhoneRow
-            index={idx}
-            form={form}
-            copy={copy.phones}
-            onRemove={onRemove}
-            onSetPrimary={onSetPrimary}
-          />
-        )}
-      />
+          {/* Notes */}
+          <div className="space-y-2">
+            <Label htmlFor="notes">{copy.notes.label}</Label>
+            <Textarea
+              id="notes"
+              rows={3}
+              placeholder={copy.notes.placeholder}
+              {...form.register("notes")}
+            />
+          </div>
 
-      <hr className="border-border" />
+          {/* Opposite role checkbox (on create only) */}
+          {!isUpdate && canAddOppositeRole && oppositeRole ? (
+            <div className="flex items-center gap-2 rounded-lg border border-border bg-muted/40 p-3">
+              <Checkbox
+                id="also-add-opposite"
+                checked={isOppositeChecked}
+                onCheckedChange={(checked) =>
+                  handleOppositeChange(Boolean(checked))
+                }
+              />
+              <Label
+                htmlFor="also-add-opposite"
+                className="cursor-pointer text-sm font-normal"
+              >
+                {copy.alsoAddOpposite.label}
+              </Label>
+            </div>
+          ) : null}
+        </div>
 
-      {/* Address Collection */}
-      <ContactCollectionEditor<FormAddressRow>
-        title={copy.addresses.title}
-        addLabel={copy.addresses.add}
-        fieldArray={addressFieldArray}
-        form={form}
-        fieldName="addresses"
-        createNewItem={(): FormAddressRow => ({
-          label: "",
-          addressLine1: "",
-          addressLine2: "",
-          city: "",
-          state: "",
-          postalCode: "",
-          countryCode: "",
-          isPrimary: false,
-        })}
-        renderRow={(idx, onRemove, onSetPrimary) => (
-          <AddressRow
-            index={idx}
-            form={form}
-            copy={copy.addresses}
-            onRemove={onRemove}
-            onSetPrimary={onSetPrimary}
-          />
-        )}
-      />
+        <hr className="border-border" />
+
+        {/* Email Collection */}
+        <ContactCollectionEditor<FormEmailRow>
+          title={copy.emails.title}
+          addLabel={copy.emails.add}
+          fieldArray={emailFieldArray}
+          form={form}
+          fieldName="emails"
+          createNewItem={(): FormEmailRow => ({
+            email: "",
+            label: "",
+            isPrimary: false,
+          })}
+          renderRow={(idx, onRemove, onSetPrimary) => (
+            <EmailRow
+              index={idx}
+              form={form}
+              copy={copy.emails}
+              onRemove={onRemove}
+              onSetPrimary={onSetPrimary}
+            />
+          )}
+        />
+
+        <hr className="border-border" />
+
+        {/* Phone Collection */}
+        <ContactCollectionEditor<FormPhoneRow>
+          title={copy.phones.title}
+          addLabel={copy.phones.add}
+          fieldArray={phoneFieldArray}
+          form={form}
+          fieldName="phones"
+          createNewItem={(): FormPhoneRow => ({
+            phone: "",
+            label: "",
+            isPrimary: false,
+          })}
+          renderRow={(idx, onRemove, onSetPrimary) => (
+            <PhoneRow
+              index={idx}
+              form={form}
+              copy={copy.phones}
+              onRemove={onRemove}
+              onSetPrimary={onSetPrimary}
+            />
+          )}
+        />
+
+        <hr className="border-border" />
+
+        {/* Address Collection */}
+        <ContactCollectionEditor<FormAddressRow>
+          title={copy.addresses.title}
+          addLabel={copy.addresses.add}
+          fieldArray={addressFieldArray}
+          form={form}
+          fieldName="addresses"
+          createNewItem={(): FormAddressRow => ({
+            label: "",
+            addressLine1: "",
+            addressLine2: "",
+            city: "",
+            state: "",
+            postalCode: "",
+            countryCode: "",
+            isPrimary: false,
+          })}
+          renderRow={(idx, onRemove, onSetPrimary) => (
+            <AddressRow
+              index={idx}
+              form={form}
+              copy={copy.addresses}
+              onRemove={onRemove}
+              onSetPrimary={onSetPrimary}
+            />
+          )}
+        />
 
         {/* Footer Actions */}
         <div className="flex items-center justify-end gap-2 pt-4">

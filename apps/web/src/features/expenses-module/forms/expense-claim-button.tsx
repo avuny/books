@@ -23,11 +23,7 @@ export function ExpenseClaimButton({
         <Plus className="size-4" />
         {t("create.button")}
       </Button>
-      <ExpenseClaimDialog
-        orgId={orgId}
-        open={open}
-        onOpenChange={setOpen}
-      />
+      <ExpenseClaimDialog orgId={orgId} open={open} onOpenChange={setOpen} />
     </>
   )
 }

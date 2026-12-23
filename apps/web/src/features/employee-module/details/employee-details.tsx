@@ -5,10 +5,7 @@ import { ConfirmDialog } from "@workspace/ui/blocks/data-table"
 import { Button } from "@workspace/ui/components/button"
 import { parseApiError } from "@workspace/ui/lib/api-error"
 
-import {
-  EmployeeButton,
-  TerminateEmployeeDialog,
-} from "../forms/index.js"
+import { EmployeeButton, TerminateEmployeeDialog } from "../forms/index.js"
 import {
   useDeleteEmployeeMutation,
   useEmployee,
@@ -228,9 +225,7 @@ export function EmployeeDetails({
         createdAt={employee ? formatDate(employee.createdAt) : ""}
         updatedAt={employee ? formatDate(employee.updatedAt) : ""}
         terminationDate={
-          employee?.terminationDate
-            ? formatDay(employee.terminationDate)
-            : ""
+          employee?.terminationDate ? formatDay(employee.terminationDate) : ""
         }
         hireDate={employee?.hireDate ? formatDay(employee.hireDate) : ""}
         onBack={onBack}

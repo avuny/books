@@ -1,8 +1,5 @@
 // Pure derivation for the Settings branch-management seam (#665 slice 2).
-import type {
-  BranchSettingsBranch,
-  BranchSettingsLoadState,
-} from "../types"
+import type { BranchSettingsBranch, BranchSettingsLoadState } from "../types"
 
 export type BranchSettingsRow = {
   branch: BranchSettingsBranch

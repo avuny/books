@@ -44,7 +44,9 @@ export function ClockInDialog({
         {/* The form's own heading is visible; this one names the dialog for screen readers. */}
         <DialogHeader className="sr-only">
           <DialogTitle>{t("record.clockIn.title")}</DialogTitle>
-          <DialogDescription>{t("record.clockIn.description")}</DialogDescription>
+          <DialogDescription>
+            {t("record.clockIn.description")}
+          </DialogDescription>
         </DialogHeader>
 
         <ClockIn

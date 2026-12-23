@@ -37,7 +37,8 @@ export function AcceptInvitationForm({
   // Validates the contract schema on the blank-cleaned values (see the resolver).
   const resolver = useMemo(
     () =>
-      createPreparedResolver<AcceptInvitationFormValues,
+      createPreparedResolver<
+        AcceptInvitationFormValues,
         AcceptMyInvitationInput
       >(AcceptMyInvitationSchema, toAcceptInvitationInput, validationMessages),
     [validationMessages]

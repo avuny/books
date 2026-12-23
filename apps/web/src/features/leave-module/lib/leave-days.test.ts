@@ -1,10 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import {
-  formatLeaveDays,
-  isWholeDays,
-  parseHalfUnits,
-} from "./leave-days"
+import { formatLeaveDays, isWholeDays, parseHalfUnits } from "./leave-days"
 import { allowedLeaveRequestActions } from "./leave-transitions"
 
 describe("leave days are integer half-day units, never floats", () => {

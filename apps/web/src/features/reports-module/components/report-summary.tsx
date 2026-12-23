@@ -30,7 +30,10 @@ export function ReportSummary({ report }: { report: ReportResponse }) {
   switch (report.reportKey) {
     case "headcount":
       stats.push(
-        { label: t("summary.totalHeadcount"), value: formatCount(report.summary.total) },
+        {
+          label: t("summary.totalHeadcount"),
+          value: formatCount(report.summary.total),
+        },
         { label: t("summary.hires"), value: formatCount(report.summary.hires) },
         {
           label: t("summary.terminations"),
@@ -43,7 +46,7 @@ export function ReportSummary({ report }: { report: ReportResponse }) {
         {
           label: t("filters.asOf"),
           value: getAnsweredFromLabel(report.summary.answeredFrom),
-        },
+        }
       )
       break
     case "turnover":
@@ -63,7 +66,7 @@ export function ReportSummary({ report }: { report: ReportResponse }) {
         {
           label: t("columns.turnoverRate"),
           value: formatBasisPoints(report.summary.basisPoints),
-        },
+        }
       )
       break
     case "absence":
@@ -91,7 +94,7 @@ export function ReportSummary({ report }: { report: ReportResponse }) {
         {
           label: t("columns.lateMinutes"),
           value: formatCount(report.summary.lateMinutes),
-        },
+        }
       )
       break
     case "leave_liability":
@@ -103,7 +106,7 @@ export function ReportSummary({ report }: { report: ReportResponse }) {
         {
           label: t("summary.totalLiabilityDays"),
           value: formatHalfUnits(report.summary.totalHalfUnits),
-        },
+        }
       )
       break
     case "payroll_cost":
@@ -116,8 +119,14 @@ export function ReportSummary({ report }: { report: ReportResponse }) {
       break
     case "certificates":
       stats.push(
-        { label: t("summary.expiring"), value: formatCount(report.summary.expiringCount) },
-        { label: t("summary.expired"), value: formatCount(report.summary.expiredCount) },
+        {
+          label: t("summary.expiring"),
+          value: formatCount(report.summary.expiringCount),
+        },
+        {
+          label: t("summary.expired"),
+          value: formatCount(report.summary.expiredCount),
+        },
         {
           label: t("summary.mandatoryGaps"),
           value: formatCount(report.summary.mandatoryGapCount),
@@ -125,7 +134,7 @@ export function ReportSummary({ report }: { report: ReportResponse }) {
         {
           label: t("summary.activeEmployees"),
           value: formatCount(report.summary.activeEmployeeCount),
-        },
+        }
       )
       break
   }
@@ -135,7 +144,7 @@ export function ReportSummary({ report }: { report: ReportResponse }) {
       {stats.map((stat, index) => (
         <div key={`${stat.label}-${index}`} className="flex flex-col">
           <dt className="text-xs text-muted-foreground">{stat.label}</dt>
-          <dd className="text-base font-semibold tabular-nums text-foreground">
+          <dd className="text-base font-semibold text-foreground tabular-nums">
             {stat.value}
           </dd>
         </div>

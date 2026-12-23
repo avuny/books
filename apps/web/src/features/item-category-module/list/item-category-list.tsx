@@ -59,12 +59,13 @@ export function ItemCategoryList({
     []
   )
 
-  const { categories, total, isLoading, isError, error, refetch } = useItemCategoryList(orgId, {
-    page: pagination.pageIndex + 1,
-    pageSize: pagination.pageSize,
-    status,
-    search,
-  })
+  const { categories, total, isLoading, isError, error, refetch } =
+    useItemCategoryList(orgId, {
+      page: pagination.pageIndex + 1,
+      pageSize: pagination.pageSize,
+      status,
+      search,
+    })
   const abilities = useItemCategoryAbilities(orgId)
   const deleteMutation = useDeleteItemCategoryMutation(orgId)
 

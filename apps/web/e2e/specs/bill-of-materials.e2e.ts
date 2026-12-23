@@ -30,13 +30,17 @@ const variants = [
 
 async function expectClean(page: Page, exclude: string[] = []) {
   const overflow = await page.evaluate(
-    () => document.documentElement.scrollWidth - document.documentElement.clientWidth
+    () =>
+      document.documentElement.scrollWidth -
+      document.documentElement.clientWidth
   )
   expect(overflow, "page does not scroll sideways").toBeLessThanOrEqual(1)
   const builder = new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"])
   for (const selector of exclude) builder.exclude(selector)
   const axe = await builder.analyze()
-  expect(axe.violations.map((v) => ({ id: v.id, first: v.nodes[0]?.target }))).toEqual([])
+  expect(
+    axe.violations.map((v) => ({ id: v.id, first: v.nodes[0]?.target }))
+  ).toEqual([])
 }
 
 // The brand primary in dark mode fails WCAG AA on text links app-wide; a design-token fix is out
@@ -52,7 +56,10 @@ async function attach(page: Page, testInfo: TestInfo, name: string) {
 }
 
 for (const v of variants) {
-  const t = v.locale === "ar" ? copyLocale("bill-of-materials", "ar") : copy("bill-of-materials")
+  const t =
+    v.locale === "ar"
+      ? copyLocale("bill-of-materials", "ar")
+      : copy("bill-of-materials")
 
   test.describe(`bill of materials, ${v.name}`, () => {
     test.use({ viewport: v.viewport })
@@ -67,26 +74,39 @@ for (const v of variants) {
       )
     })
 
-    test("list, new form and details render", async ({ signedInPage: page, account, request }, testInfo) => {
+    test("list, new form and details render", async ({
+      signedInPage: page,
+      account,
+      request,
+    }, testInfo) => {
       const org = await createOrganization(request, account)
       const seed = await seedBillOfMaterials(request, account, org.id)
 
       await page.goto(`/organization/${org.id}/boms`)
-      await expect(page.getByRole("heading", { level: 1, name: t("list.title") })).toBeVisible(BOOT)
+      await expect(
+        page.getByRole("heading", { level: 1, name: t("list.title") })
+      ).toBeVisible(BOOT)
       // The table row and the mobile card both render the code, and the unused one stays in the
       // DOM hidden, so match the visible copy.
-      await expect(page.getByText(seed.code).filter({ visible: true })).toBeVisible(BOOT)
+      await expect(
+        page.getByText(seed.code).filter({ visible: true })
+      ).toBeVisible(BOOT)
       await expectClean(page, v.theme === "dark" ? darkExcludes : [])
       await attach(page, testInfo, `list-${v.name}`)
 
       await page.goto(`/organization/${org.id}/boms/new`)
-      await expect(page.getByRole("heading", { level: 1, name: t("create.title") })).toBeVisible(BOOT)
+      await expect(
+        page.getByRole("heading", { level: 1, name: t("create.title") })
+      ).toBeVisible(BOOT)
       await expectClean(page, v.theme === "dark" ? darkExcludes : [])
       await attach(page, testInfo, `form-${v.name}`)
 
       await page.goto(`/organization/${org.id}/boms/${seed.bomId}`)
       await expect(
-        page.getByRole("heading", { level: 1, name: `${seed.code} · ${seed.name}` })
+        page.getByRole("heading", {
+          level: 1,
+          name: `${seed.code} · ${seed.name}`,
+        })
       ).toBeVisible(BOOT)
       await expect(page.getByText(seed.componentName).first()).toBeVisible(BOOT)
       await expectClean(page, v.theme === "dark" ? darkExcludes : [])

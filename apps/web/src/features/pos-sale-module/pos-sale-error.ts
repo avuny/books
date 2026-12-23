@@ -29,7 +29,8 @@ export function posSaleFailure(error: unknown): PosSaleFailure {
   if (message && CODE_SHAPE.test(message)) return { code: message }
   if (message) {
     const prefixed = STEP_PREFIX.exec(message)
-    if (prefixed?.[1]) return { code: prefixed[1], detail: prefixed[2]?.trim() || undefined }
+    if (prefixed?.[1])
+      return { code: prefixed[1], detail: prefixed[2]?.trim() || undefined }
   }
   return { code: parsed.code }
 }

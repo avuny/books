@@ -23,7 +23,9 @@ const tOrg = copy("organization")
 
 /** A sidebar link that goes somewhere other than the screen we are on. */
 async function linkAway(page: Page): Promise<Locator> {
-  const sidebar = page.getByRole("navigation", { name: tOrg("dashboard.sidebarLabel") })
+  const sidebar = page.getByRole("navigation", {
+    name: tOrg("dashboard.sidebarLabel"),
+  })
   await expect(sidebar).toBeVisible({ timeout: 30_000 })
   const here = new URL(page.url()).pathname
   const links = sidebar.getByRole("link")
@@ -46,19 +48,40 @@ async function linkAway(page: Page): Promise<Locator> {
  * the omni option is `aria-disabled` - which is how the first ready-tier run of this spec failed, all
  * three journeys at the same click. Same helper as `pos-cart-restore.e2e.ts`.
  */
-async function pickSeedWarehouse(page: Page, seed: { warehouseId: string; locationId: string }) {
+async function pickSeedWarehouse(
+  page: Page,
+  seed: { warehouseId: string; locationId: string }
+) {
   const warehouseOption = page.locator(`option[value="${seed.warehouseId}"]`)
-  if (await warehouseOption.waitFor({ state: "attached", timeout: 30_000 }).then(() => true, () => false)) {
-    await page.locator("select").filter({ has: warehouseOption }).first().selectOption(seed.warehouseId)
+  if (
+    await warehouseOption.waitFor({ state: "attached", timeout: 30_000 }).then(
+      () => true,
+      () => false
+    )
+  ) {
+    await page
+      .locator("select")
+      .filter({ has: warehouseOption })
+      .first()
+      .selectOption(seed.warehouseId)
   }
   const binOption = page.locator(`option[value="${seed.locationId}"]`)
-  if (await binOption.waitFor({ state: "attached", timeout: 3_000 }).then(() => true, () => false)) {
+  if (
+    await binOption.waitFor({ state: "attached", timeout: 3_000 }).then(
+      () => true,
+      () => false
+    )
+  ) {
     const bin = page.locator("select").filter({ has: binOption }).first()
-    if ((await bin.inputValue()) !== seed.locationId) await bin.selectOption(seed.locationId)
+    if ((await bin.inputValue()) !== seed.locationId)
+      await bin.selectOption(seed.locationId)
   }
 }
 
-async function parkALine(page: Page, seed: { itemName: string; warehouseId: string; locationId: string }) {
+async function parkALine(
+  page: Page,
+  seed: { itemName: string; warehouseId: string; locationId: string }
+) {
   await pickSeedWarehouse(page, seed)
   const omni = page.getByRole("combobox", { name: t("ui.omniLabel") })
   await omni.fill(seed.itemName)
@@ -77,7 +100,11 @@ const savedCartKeys = (page: Page) =>
   })
 
 test.describe("leaving a non-empty quick-sale cart (#624 criterion 3)", () => {
-  test("asks before leaving, and staying keeps the cart", async ({ signedInPage: page, account, request }) => {
+  test("asks before leaving, and staying keeps the cart", async ({
+    signedInPage: page,
+    account,
+    request,
+  }) => {
     const org = await createOrganization(request, account)
     const seed = await seedCatalog(request, account, org.id)
     await page.goto(`/organization/${org.id}/pos-sales/new`)
@@ -98,7 +125,11 @@ test.describe("leaving a non-empty quick-sale cart (#624 criterion 3)", () => {
     await expect.poll(() => savedCartKeys(page), { timeout: 15_000 }).toBe(1)
   })
 
-  test("discarding leaves and clears the device copy", async ({ signedInPage: page, account, request }) => {
+  test("discarding leaves and clears the device copy", async ({
+    signedInPage: page,
+    account,
+    request,
+  }) => {
     const org = await createOrganization(request, account)
     const seed = await seedCatalog(request, account, org.id)
     await page.goto(`/organization/${org.id}/pos-sales/new`)
@@ -116,11 +147,18 @@ test.describe("leaving a non-empty quick-sale cart (#624 criterion 3)", () => {
     await expect.poll(() => savedCartKeys(page), { timeout: 15_000 }).toBe(0)
 
     await page.goto(`/organization/${org.id}/pos-sales/new`)
-    await expect(page.getByTestId("pos-cart")).toContainText(t("ui.emptyCart"), { timeout: 30_000 })
+    await expect(page.getByTestId("pos-cart")).toContainText(
+      t("ui.emptyCart"),
+      { timeout: 30_000 }
+    )
     await expect(page.getByTestId("pos-restore-notice")).toHaveCount(0)
   })
 
-  test("preserving keeps the cart on the device and restores it on return", async ({ signedInPage: page, account, request }) => {
+  test("preserving keeps the cart on the device and restores it on return", async ({
+    signedInPage: page,
+    account,
+    request,
+  }) => {
     const org = await createOrganization(request, account)
     const seed = await seedCatalog(request, account, org.id)
     await page.goto(`/organization/${org.id}/pos-sales/new`)
@@ -139,11 +177,19 @@ test.describe("leaving a non-empty quick-sale cart (#624 criterion 3)", () => {
 
     // Coming back is the other half of "keep it": the line is there because it was restored.
     await page.goto(`/organization/${org.id}/pos-sales/new`)
-    await expect(page.getByTestId("pos-cart")).toContainText(seed.itemName, { timeout: 30_000 })
-    await expect(page.getByTestId("pos-restore-notice")).toContainText(t("ui.cartRestored"))
+    await expect(page.getByTestId("pos-cart")).toContainText(seed.itemName, {
+      timeout: 30_000,
+    })
+    await expect(page.getByTestId("pos-restore-notice")).toContainText(
+      t("ui.cartRestored")
+    )
   })
 
-  test("dismissing the dialog with Escape counts as staying", async ({ signedInPage: page, account, request }) => {
+  test("dismissing the dialog with Escape counts as staying", async ({
+    signedInPage: page,
+    account,
+    request,
+  }) => {
     const org = await createOrganization(request, account)
     const seed = await seedCatalog(request, account, org.id)
     await page.goto(`/organization/${org.id}/pos-sales/new`)
@@ -163,7 +209,11 @@ test.describe("leaving a non-empty quick-sale cart (#624 criterion 3)", () => {
     await expect.poll(() => savedCartKeys(page), { timeout: 15_000 }).toBe(1)
   })
 
-  test("an empty cart leaves without asking", async ({ signedInPage: page, account, request }) => {
+  test("an empty cart leaves without asking", async ({
+    signedInPage: page,
+    account,
+    request,
+  }) => {
     const org = await createOrganization(request, account)
     await seedCatalog(request, account, org.id)
     await page.goto(`/organization/${org.id}/pos-sales/new`)

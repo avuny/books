@@ -9,7 +9,10 @@ import {
   DialogTitle,
 } from "@workspace/ui/components/dialog"
 
-import { normalizeActivity, useCancelActivityMutation } from "../activity-api.js"
+import {
+  normalizeActivity,
+  useCancelActivityMutation,
+} from "../activity-api.js"
 import type { ActivityDto } from "../types.js"
 import { CancelActivityForm } from "./cancel-activity-form.js"
 import {

@@ -62,7 +62,10 @@ export function DepartmentMobileCard({
             ? (copy.getHeadName(department.headEmployeeId) ?? copy.unknownHead)
             : "—",
         },
-        { label: copy.createdLabel, value: copy.formatDate(department.createdAt) },
+        {
+          label: copy.createdLabel,
+          value: copy.formatDate(department.createdAt),
+        },
       ]}
       actions={
         <DataTableRowActions

@@ -10,8 +10,14 @@ describe("purchaseOrderProgress", () => {
     expect(purchaseOrderProgress("CLOSED").currentIndex).toBe(4)
   })
   it("marks partial and stopped states", () => {
-    expect(purchaseOrderProgress("PARTIALLY_SHIPPED")).toMatchObject({ currentIndex: 2, partial: true })
-    expect(purchaseOrderProgress("PARTIALLY_RECEIVED")).toMatchObject({ currentIndex: 3, partial: true })
+    expect(purchaseOrderProgress("PARTIALLY_SHIPPED")).toMatchObject({
+      currentIndex: 2,
+      partial: true,
+    })
+    expect(purchaseOrderProgress("PARTIALLY_RECEIVED")).toMatchObject({
+      currentIndex: 3,
+      partial: true,
+    })
     expect(purchaseOrderProgress("CANCELLED").stopped).toBe(true)
   })
 })

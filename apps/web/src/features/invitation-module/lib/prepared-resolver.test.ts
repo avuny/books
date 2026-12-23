@@ -30,7 +30,10 @@ const schema = {
 const prepare = (values: Values) => ({
   email: values.email.trim() || undefined,
 })
-const messages = { custom: "Enter a valid email address.", default: "This value is not valid." }
+const messages = {
+  custom: "Enter a valid email address.",
+  default: "This value is not valid.",
+}
 const resolver = createPreparedResolver<Values, { email: string }>(
   schema,
   prepare,

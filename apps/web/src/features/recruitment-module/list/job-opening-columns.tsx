@@ -6,10 +6,7 @@ import {
 } from "@workspace/ui/blocks/data-table"
 
 import { JobOpeningStatusBadge } from "../components/index.js"
-import type {
-  JobOpeningDto,
-  JobOpeningStatus,
-} from "../types.js"
+import type { JobOpeningDto, JobOpeningStatus } from "../types.js"
 
 export type JobOpeningColumnsCopy = {
   position: string
@@ -66,7 +63,7 @@ export function createJobOpeningColumns({
       header: copy.headcount,
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-muted-foreground text-sm tabular-nums">
+        <span className="text-sm text-muted-foreground tabular-nums">
           {row.original.headcount ?? "—"}
         </span>
       ),
@@ -76,7 +73,7 @@ export function createJobOpeningColumns({
       header: copy.hired,
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-muted-foreground text-sm tabular-nums">
+        <span className="text-sm text-muted-foreground tabular-nums">
           {row.original.hiredCount}
         </span>
       ),
@@ -86,7 +83,7 @@ export function createJobOpeningColumns({
       header: copy.remaining,
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-muted-foreground text-sm tabular-nums">
+        <span className="text-sm text-muted-foreground tabular-nums">
           {row.original.remainingCount ?? "—"}
         </span>
       ),
@@ -96,7 +93,7 @@ export function createJobOpeningColumns({
       header: copy.created,
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-muted-foreground text-xs tabular-nums">
+        <span className="text-xs text-muted-foreground tabular-nums">
           {copy.formatDate(row.original.createdAt)}
         </span>
       ),
@@ -105,7 +102,7 @@ export function createJobOpeningColumns({
       headerLabel: copy.actions,
       triggerLabel: (opening) =>
         copy.actionsFor(
-          copy.getPositionName(opening.positionId) ?? opening.positionId,
+          copy.getPositionName(opening.positionId) ?? opening.positionId
         ),
       getActions,
     }),

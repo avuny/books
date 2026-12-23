@@ -189,7 +189,10 @@ for (const v of [
       await page.keyboard.press(v.locale === "ar" ? "ArrowLeft" : "ArrowRight")
       await expect(legendButtons.nth(1)).toBeFocused()
       await page.keyboard.press("Space")
-      await expect(legendButtons.nth(1)).toHaveAttribute("aria-pressed", "false")
+      await expect(legendButtons.nth(1)).toHaveAttribute(
+        "aria-pressed",
+        "false"
+      )
       await page.keyboard.press("Enter")
       await expect(legendButtons.nth(1)).toHaveAttribute("aria-pressed", "true")
       await testInfo.attach(`chart-legend-${v.locale}`, {

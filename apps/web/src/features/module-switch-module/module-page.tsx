@@ -138,7 +138,9 @@ function ModuleCard({
               checked={module.state === "enabled"}
               disabled={busy || !canUpdate}
               aria-label={name}
-              aria-describedby={readOnly ? `${module.key}-read-only` : undefined}
+              aria-describedby={
+                readOnly ? `${module.key}-read-only` : undefined
+              }
               onCheckedChange={onToggle}
             />
           )}

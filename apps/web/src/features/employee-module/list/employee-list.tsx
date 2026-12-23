@@ -69,21 +69,19 @@ export function EmployeeList({ orgId, onViewEmployee }: EmployeeListProps) {
 
   const resetPage = useCallback(
     () => setPagination((c) => ({ ...c, pageIndex: 0 })),
-    [],
+    []
   )
 
   /* data */
-  const { employees, total, isLoading, isError, error, refetch } = useEmployeeListQuery(
-    orgId,
-    {
+  const { employees, total, isLoading, isError, error, refetch } =
+    useEmployeeListQuery(orgId, {
       page: pagination.pageIndex + 1,
       pageSize: pagination.pageSize,
       scope,
       search,
       departmentId: departmentId.trim() || undefined,
       branchId: branchId.trim() || undefined,
-    },
-  )
+    })
   const abilities = useEmployeeAbilities(orgId)
   const { getStatusLabel } = useEmployeeLabels()
   const deleteMutation = useDeleteEmployeeMutation(orgId)
@@ -106,7 +104,7 @@ export function EmployeeList({ orgId, onViewEmployee }: EmployeeListProps) {
         return iso
       }
     },
-    [i18n.language],
+    [i18n.language]
   )
 
   const hasActiveFilters = departmentId !== "" || branchId !== ""
@@ -148,7 +146,7 @@ export function EmployeeList({ orgId, onViewEmployee }: EmployeeListProps) {
       }
       return actions
     },
-    [t, onViewEmployee, abilities.canUpdate, abilities.canDelete],
+    [t, onViewEmployee, abilities.canUpdate, abilities.canDelete]
   )
 
   /* columns + table */
@@ -166,12 +164,12 @@ export function EmployeeList({ orgId, onViewEmployee }: EmployeeListProps) {
       getStatusLabel,
       formatDate,
     }),
-    [t, getStatusLabel, formatDate],
+    [t, getStatusLabel, formatDate]
   )
 
   const columns = useMemo(
     () => createEmployeeColumns({ copy: columnsCopy, getActions }),
-    [columnsCopy, getActions],
+    [columnsCopy, getActions]
   )
 
   const table = useDataTable<EmployeeListItemDto>({
@@ -210,9 +208,7 @@ export function EmployeeList({ orgId, onViewEmployee }: EmployeeListProps) {
         <h1 className="text-xl font-semibold text-foreground">
           {t("list.title")}
         </h1>
-        <p className="text-sm text-muted-foreground">
-          {t("list.description")}
-        </p>
+        <p className="text-sm text-muted-foreground">{t("list.description")}</p>
       </div>
 
       <DataTableViewTabs
@@ -270,7 +266,12 @@ export function EmployeeList({ orgId, onViewEmployee }: EmployeeListProps) {
           className="w-[220px]"
         />
         {hasActiveFilters ? (
-          <Button type="button" variant="ghost" size="sm" onClick={clearFilters}>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={clearFilters}
+          >
             {t("list.filters.clear")}
           </Button>
         ) : null}

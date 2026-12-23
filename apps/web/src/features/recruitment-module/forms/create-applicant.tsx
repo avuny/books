@@ -44,7 +44,7 @@ export function CreateApplicant({ orgId, onSuccess }: CreateApplicantProps) {
         setDuplicateWarning(
           data.duplicateWarning
             .map((match) => match.fullName ?? match.id)
-            .join(", "),
+            .join(", ")
         )
       }
       onSuccess?.(data.applicant)

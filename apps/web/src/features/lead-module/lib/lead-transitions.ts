@@ -18,9 +18,7 @@ export function allowedLeadActions(status: LeadStatus): AllowedLeadActions {
   return {
     canQualify: status === "NEW" || status === "CONTACTED",
     canDisqualify:
-      status === "NEW" ||
-      status === "CONTACTED" ||
-      status === "QUALIFIED",
+      status === "NEW" || status === "CONTACTED" || status === "QUALIFIED",
     canConvert: status === "QUALIFIED",
     canReopen: status === "DISQUALIFIED",
   }

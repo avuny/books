@@ -1,4 +1,3 @@
-
 import { useCallback, useEffect, useMemo, useState } from "react"
 import type { PaginationState } from "@tanstack/react-table"
 import { Ban, Pencil, Trash2, UserPlus } from "lucide-react"
@@ -81,8 +80,9 @@ export function SessionList({
     pageIndex: 0,
     pageSize: 20,
   })
-  const [sessionToEdit, setSessionToEdit] =
-    useState<TrainingSessionDto | null>(null)
+  const [sessionToEdit, setSessionToEdit] = useState<TrainingSessionDto | null>(
+    null
+  )
   const [sessionToCancel, setSessionToCancel] =
     useState<TrainingSessionDto | null>(null)
   const [sessionToDelete, setSessionToDelete] =
@@ -93,7 +93,7 @@ export function SessionList({
 
   const resetPage = useCallback(
     () => setPagination((c) => ({ ...c, pageIndex: 0 })),
-    [],
+    []
   )
 
   /* data */
@@ -113,14 +113,14 @@ export function SessionList({
   const getCourseName = useCallback(
     (session: TrainingSessionDto) =>
       pickName(session.courseNameEn, session.courseNameAr),
-    [pickName],
+    [pickName]
   )
   const getSessionName = useCallback(
     (session: TrainingSessionDto) =>
       pickName(session.titleEn, session.titleAr) ??
       getCourseName(session) ??
       t("table.unknownCourse"),
-    [pickName, getCourseName, t],
+    [pickName, getCourseName, t]
   )
 
   useEffect(() => {
@@ -134,10 +134,7 @@ export function SessionList({
   const getActions = useCallback(
     (session: TrainingSessionDto): RowAction[] => {
       const actions: RowAction[] = []
-      if (
-        abilities.canCreateEnrollment &&
-        canEnrollInSession(session.status)
-      ) {
+      if (abilities.canCreateEnrollment && canEnrollInSession(session.status)) {
         actions.push({
           id: "enroll",
           label: t("actions.enroll"),
@@ -176,7 +173,7 @@ export function SessionList({
       abilities.canCreateEnrollment,
       abilities.canUpdateSession,
       abilities.canDeleteSession,
-    ],
+    ]
   )
 
   /* columns + table */
@@ -210,12 +207,12 @@ export function SessionList({
       getCourseName,
       formatDateTime,
       formatDate,
-    ],
+    ]
   )
 
   const columns = useMemo(
     () => createSessionColumns({ copy: columnsCopy, getActions }),
-    [columnsCopy, getActions],
+    [columnsCopy, getActions]
   )
 
   const table = useDataTable<TrainingSessionDto>({
@@ -332,7 +329,6 @@ export function SessionList({
             </p>
           </div>
         }
-
       />
 
       <DataTablePagination
@@ -396,7 +392,7 @@ export function SessionList({
           sessionToDelete
             ? t("session.delete.description").replace(
                 "{name}",
-                getSessionName(sessionToDelete),
+                getSessionName(sessionToDelete)
               )
             : ""
         }

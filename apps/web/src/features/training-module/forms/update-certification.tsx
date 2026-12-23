@@ -1,4 +1,3 @@
-
 import { useState } from "react"
 
 import { parseApiError } from "@workspace/ui/lib/api-error"
@@ -33,7 +32,7 @@ export function UpdateCertification({
   const [serverError, setServerError] = useState<string | null>(null)
   const { certification, isLoading, isError } = useCertification(
     orgId,
-    certificationId,
+    certificationId
   )
   const updateMutation = useUpdateCertificationMutation(orgId)
   const copy = useCertificationFormCopy("update")

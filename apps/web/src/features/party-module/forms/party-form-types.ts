@@ -5,7 +5,9 @@ export interface PartyFormCopy {
   title: string
   description: string
   partyType: FieldCopy & { options: { value: PartyType; label: string }[] }
-  salutation: FieldCopy & { options: { value: PartySalutation; label: string }[] }
+  salutation: FieldCopy & {
+    options: { value: PartySalutation; label: string }[]
+  }
   displayName: FieldCopy & { requiredMessage: string }
   legalName: FieldCopy
   taxNumber: FieldCopy

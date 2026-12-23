@@ -2,7 +2,9 @@ import { createFileRoute } from "@tanstack/react-router"
 
 import { ArReports } from "@/features/sales-invoice-module"
 
-export const Route = createFileRoute("/organization/$orgId/sales-invoices/reports")({
+export const Route = createFileRoute(
+  "/organization/$orgId/sales-invoices/reports"
+)({
   component: ArReportsPage,
 })
 

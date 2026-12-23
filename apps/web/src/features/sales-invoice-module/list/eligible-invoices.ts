@@ -6,6 +6,10 @@ import type { SalesInvoiceDto } from "../types"
  * exceed what is still owed, and there is no refund/customer-credit document
  * yet (#1554 ruling (b), #968).
  */
-export function eligibleInvoices(invoices: SalesInvoiceDto[]): SalesInvoiceDto[] {
-  return invoices.filter((b) => b.status === "POSTED" && BigInt(b.outstandingAmount) > 0n)
+export function eligibleInvoices(
+  invoices: SalesInvoiceDto[]
+): SalesInvoiceDto[] {
+  return invoices.filter(
+    (b) => b.status === "POSTED" && BigInt(b.outstandingAmount) > 0n
+  )
 }

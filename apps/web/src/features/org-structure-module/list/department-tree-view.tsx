@@ -39,7 +39,7 @@ export function DepartmentTreeView({
     })
     const tree = buildDepartmentTree(departments)
     const convert = (
-      nodes: DepartmentTreeNode<DepartmentListItemDto>[],
+      nodes: DepartmentTreeNode<DepartmentListItemDto>[]
     ): OrgTreeNode[] =>
       nodes.map((node) => ({
         ...toNode(node),

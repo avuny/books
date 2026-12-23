@@ -18,7 +18,7 @@ export interface AllowedAttendanceRecordActions {
  * every transition; this only decides what the UI offers.
  */
 export function allowedAttendanceRecordActions(
-  status: AttendanceRecordStatus,
+  status: AttendanceRecordStatus
 ): AllowedAttendanceRecordActions {
   switch (status) {
     case "OPEN":
@@ -37,7 +37,7 @@ export interface AllowedAttendanceCorrectionActions {
 }
 
 export function allowedAttendanceCorrectionActions(
-  status: AttendanceCorrectionStatus,
+  status: AttendanceCorrectionStatus
 ): AllowedAttendanceCorrectionActions {
   switch (status) {
     case "PENDING":
@@ -71,7 +71,7 @@ export interface AllowedAttendanceResourceActions {
  * UI offers.
  */
 export function allowedAttendanceResourceActions(
-  status: AttendanceStatus,
+  status: AttendanceStatus
 ): AllowedAttendanceResourceActions {
   switch (status) {
     case "ACTIVE":
@@ -93,7 +93,7 @@ export function allowedAttendanceResourceActions(
 
 /** Status values the update forms offer. */
 export function allowedAttendanceStatusOptions(
-  _status: AttendanceStatus,
+  _status: AttendanceStatus
 ): AttendanceStatus[] {
   return ["ACTIVE", "INACTIVE"]
 }

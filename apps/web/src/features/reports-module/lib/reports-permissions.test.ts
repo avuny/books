@@ -45,7 +45,7 @@ describe("deriveReportsAbilities", () => {
         "read_certificates:hr-report",
         "create:hr-report",
         "export:hr-report",
-      ]),
+      ])
     )
     expect(canReadReport(abilities, "headcount")).toBe(true)
     expect(canReadReport(abilities, "absence")).toBe(false)
@@ -58,13 +58,13 @@ describe("deriveReportsAbilities", () => {
 
   it("payroll cost needs read_payroll_cost and read_sensitive (AC2)", () => {
     const onlyRead = deriveReportsAbilities(
-      snapshot(["read_payroll_cost:hr-report", "export:hr-report"]),
+      snapshot(["read_payroll_cost:hr-report", "export:hr-report"])
     )
     expect(canReadReport(onlyRead, "payroll_cost")).toBe(false)
     expect(canExportReport(onlyRead, "payroll_cost")).toBe(false)
 
     const onlySensitive = deriveReportsAbilities(
-      snapshot(["read_sensitive:hr-report"]),
+      snapshot(["read_sensitive:hr-report"])
     )
     expect(canReadReport(onlySensitive, "payroll_cost")).toBe(false)
 
@@ -73,7 +73,7 @@ describe("deriveReportsAbilities", () => {
         "read_payroll_cost:hr-report",
         "read_sensitive:hr-report",
         "export:hr-report",
-      ]),
+      ])
     )
     expect(canReadReport(both, "payroll_cost")).toBe(true)
     expect(canExportReport(both, "payroll_cost")).toBe(true)

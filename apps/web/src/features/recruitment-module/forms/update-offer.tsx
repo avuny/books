@@ -2,10 +2,7 @@ import { useState } from "react"
 
 import { parseApiError } from "@workspace/ui/lib/api-error"
 
-import {
-  useOffer,
-  useUpdateOfferMutation,
-} from "../recruitment-api.js"
+import { useOffer, useUpdateOfferMutation } from "../recruitment-api.js"
 import type { OfferDto } from "../types.js"
 import { OfferForm } from "./offer-form.js"
 import {

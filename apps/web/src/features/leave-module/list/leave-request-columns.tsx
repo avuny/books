@@ -56,9 +56,8 @@ export function createLeaveRequestColumns({
       header: copy.type,
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-muted-foreground text-sm">
-          {copy.getLeaveTypeName(row.original.leaveTypeId) ??
-            copy.unknownType}
+        <span className="text-sm text-muted-foreground">
+          {copy.getLeaveTypeName(row.original.leaveTypeId) ?? copy.unknownType}
         </span>
       ),
     },
@@ -67,7 +66,7 @@ export function createLeaveRequestColumns({
       header: copy.dates,
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-muted-foreground text-sm tabular-nums">
+        <span className="text-sm text-muted-foreground tabular-nums">
           {row.original.startDate === row.original.endDate
             ? copy.formatDate(row.original.startDate)
             : `${copy.formatDate(row.original.startDate)} – ${copy.formatDate(row.original.endDate)}`}
@@ -79,7 +78,7 @@ export function createLeaveRequestColumns({
       header: copy.days,
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-muted-foreground text-sm tabular-nums">
+        <span className="text-sm text-muted-foreground tabular-nums">
           {copy.formatDays(row.original.daysHalfUnits)}
         </span>
       ),
@@ -100,7 +99,7 @@ export function createLeaveRequestColumns({
       header: copy.decidedBy,
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-muted-foreground text-sm">
+        <span className="text-sm text-muted-foreground">
           {row.original.decidedBy ?? "—"}
         </span>
       ),
@@ -110,7 +109,7 @@ export function createLeaveRequestColumns({
       header: copy.created,
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-muted-foreground text-xs tabular-nums">
+        <span className="text-xs text-muted-foreground tabular-nums">
           {copy.formatDate(row.original.createdAt)}
         </span>
       ),
@@ -119,7 +118,7 @@ export function createLeaveRequestColumns({
       headerLabel: copy.actions,
       triggerLabel: (request) =>
         copy.actionsFor(
-          copy.getEmployeeName(request.employeeId) ?? request.employeeId,
+          copy.getEmployeeName(request.employeeId) ?? request.employeeId
         ),
       getActions,
     }),

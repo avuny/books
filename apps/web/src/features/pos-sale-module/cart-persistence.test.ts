@@ -14,7 +14,9 @@ import {
   type CartStorage,
 } from "./cart-persistence"
 
-const memoryStorage = (initial: Record<string, string> = {}): CartStorage & {
+const memoryStorage = (
+  initial: Record<string, string> = {}
+): CartStorage & {
   data: Record<string, string>
 } => {
   const data = { ...initial }
@@ -61,7 +63,9 @@ describe("preserved POS cart (#624 criteria 3 and 4)", () => {
     writeCart(s, MEMBER, ORG, [line()], "wh-1", "loc-1")
     expect(readCart(s, "member-2", ORG, 2)).toBeNull()
     expect(readCart(s, MEMBER, "org-2", 2)).toBeNull()
-    expect(cartStorageKey(MEMBER, ORG)).not.toBe(cartStorageKey(MEMBER, "org-2"))
+    expect(cartStorageKey(MEMBER, ORG)).not.toBe(
+      cartStorageKey(MEMBER, "org-2")
+    )
   })
 
   it("writes and reads nothing without a member id", () => {
@@ -110,7 +114,10 @@ describe("preserved POS cart (#624 criteria 3 and 4)", () => {
 
   it("discards a payload from another version rather than guessing at it", () => {
     const s = memoryStorage()
-    s.data[cartStorageKey(MEMBER, ORG)] = JSON.stringify({ version: 99, cart: [line()] })
+    s.data[cartStorageKey(MEMBER, ORG)] = JSON.stringify({
+      version: 99,
+      cart: [line()],
+    })
     expect(readCart(s, MEMBER, ORG, 2)).toBeNull()
   })
 
@@ -118,9 +125,15 @@ describe("preserved POS cart (#624 criteria 3 and 4)", () => {
     const s = memoryStorage()
     s.data[cartStorageKey(MEMBER, ORG)] = "not json"
     expect(readCart(s, MEMBER, ORG, 2)).toBeNull()
-    s.data[cartStorageKey(MEMBER, ORG)] = JSON.stringify({ version: 1, cart: "nope" })
+    s.data[cartStorageKey(MEMBER, ORG)] = JSON.stringify({
+      version: 1,
+      cart: "nope",
+    })
     expect(readCart(s, MEMBER, ORG, 2)).toBeNull()
-    s.data[cartStorageKey(MEMBER, ORG)] = JSON.stringify({ version: 1, cart: [null, 42, "x"] })
+    s.data[cartStorageKey(MEMBER, ORG)] = JSON.stringify({
+      version: 1,
+      cart: [null, 42, "x"],
+    })
     expect(readCart(s, MEMBER, ORG, 2)).toEqual({
       cart: [],
       warehouseId: "",
@@ -142,20 +155,28 @@ describe("preserved POS cart (#624 criteria 3 and 4)", () => {
       },
     }
     expect(readCart(broken, MEMBER, ORG, 2)).toBeNull()
-    expect(writeCart(broken, MEMBER, ORG, [line()], "wh-1", "loc-1")).toBe(false)
+    expect(writeCart(broken, MEMBER, ORG, [line()], "wh-1", "loc-1")).toBe(
+      false
+    )
     expect(() => clearCart(broken, MEMBER, ORG)).not.toThrow()
   })
 
   it("restores only into a stock location that still exists", () => {
-    expect(restoredCartFitsContext({ locationId: "loc-1" }, ["loc-1", "loc-2"])).toBe(true)
-    expect(restoredCartFitsContext({ locationId: "loc-1" }, ["loc-2"])).toBe(false)
+    expect(
+      restoredCartFitsContext({ locationId: "loc-1" }, ["loc-1", "loc-2"])
+    ).toBe(true)
+    expect(restoredCartFitsContext({ locationId: "loc-1" }, ["loc-2"])).toBe(
+      false
+    )
     // No saved location is not a fit either: the cart could not be charged from anywhere.
     expect(restoredCartFitsContext({ locationId: "" }, ["loc-1"])).toBe(false)
   })
 })
 
 describe("restore decision (#624 criterion 4)", () => {
-  const stored = (over: Partial<Parameters<typeof restoreOutcome>[0]> = {}) => ({
+  const stored = (
+    over: Partial<Parameters<typeof restoreOutcome>[0]> = {}
+  ) => ({
     cart: [line()],
     warehouseId: "wh-1",
     locationId: "loc-1",
@@ -174,11 +195,16 @@ describe("restore decision (#624 criterion 4)", () => {
   })
 
   it("drops a cart whose location is gone, rather than landing in another one", () => {
-    expect(restoreOutcome(stored(), ["loc-2"], "ready")).toEqual({ action: "drop", dropped: 0 })
+    expect(restoreOutcome(stored(), ["loc-2"], "ready")).toEqual({
+      action: "drop",
+      dropped: 0,
+    })
   })
 
   it("drops a saved cart that had no usable line", () => {
-    expect(restoreOutcome(stored({ cart: [], dropped: 2 }), ["loc-1"], "ready")).toEqual({
+    expect(
+      restoreOutcome(stored({ cart: [], dropped: 2 }), ["loc-1"], "ready")
+    ).toEqual({
       action: "drop",
       dropped: 2,
     })
@@ -194,7 +220,9 @@ describe("restore decision (#624 criterion 4)", () => {
   // parked cart is lost while the screen sits waiting.
   it("waits while the location list is still loading, touching nothing", () => {
     expect(restoreOutcome(stored(), [], "pending")).toEqual({ action: "wait" })
-    expect(restoreOutcome(stored(), ["loc-1"], "pending")).toEqual({ action: "wait" })
+    expect(restoreOutcome(stored(), ["loc-1"], "pending")).toEqual({
+      action: "wait",
+    })
   })
 
   it("waits when the location list failed, instead of reading the failure as empty", () => {
@@ -202,7 +230,10 @@ describe("restore decision (#624 criterion 4)", () => {
   })
 
   it("drops only when the list loaded and is genuinely empty", () => {
-    expect(restoreOutcome(stored(), [], "ready")).toEqual({ action: "drop", dropped: 0 })
+    expect(restoreOutcome(stored(), [], "ready")).toEqual({
+      action: "drop",
+      dropped: 0,
+    })
   })
 })
 
@@ -220,12 +251,28 @@ describe("which warehouse the restore is checked against (#624 criterion 4, #191
   })
 
   it("decides only once the screen points at the cart's own warehouse", () => {
-    expect(restoreWarehouseGate({ warehouseId: "wh-2" }, "wh-2", ["wh-1", "wh-2"], "ready")).toBe("decide")
-    expect(restoreWarehouseGate({ warehouseId: "wh-2" }, "wh-1", ["wh-1", "wh-2"], "ready")).toBe("wait")
+    expect(
+      restoreWarehouseGate(
+        { warehouseId: "wh-2" },
+        "wh-2",
+        ["wh-1", "wh-2"],
+        "ready"
+      )
+    ).toBe("decide")
+    expect(
+      restoreWarehouseGate(
+        { warehouseId: "wh-2" },
+        "wh-1",
+        ["wh-1", "wh-2"],
+        "ready"
+      )
+    ).toBe("wait")
   })
 
   it("decides straight away when the payload named no warehouse", () => {
-    expect(restoreWarehouseGate({ warehouseId: "" }, "wh-1", ["wh-1"], "ready")).toBe("decide")
+    expect(
+      restoreWarehouseGate({ warehouseId: "" }, "wh-1", ["wh-1"], "ready")
+    ).toBe("decide")
     expect(restoreWarehouseGate(null, "", [], "ready")).toBe("decide")
   })
 
@@ -233,13 +280,26 @@ describe("which warehouse the restore is checked against (#624 criterion 4, #191
   // warehouse the organization no longer has, so the cart would sit in storage forever behind an empty
   // register with nothing said. This is the case the register used to hang on.
   it("drops when the cart's warehouse is not among the organization's warehouses", () => {
-    expect(restoreWarehouseGate({ warehouseId: "wh-gone" }, "wh-1", ["wh-1", "wh-2"], "ready")).toBe("drop")
-    expect(restoreWarehouseGate({ warehouseId: "wh-gone" }, "", [], "ready")).toBe("drop")
+    expect(
+      restoreWarehouseGate(
+        { warehouseId: "wh-gone" },
+        "wh-1",
+        ["wh-1", "wh-2"],
+        "ready"
+      )
+    ).toBe("drop")
+    expect(
+      restoreWarehouseGate({ warehouseId: "wh-gone" }, "", [], "ready")
+    ).toBe("drop")
   })
 
   it("waits rather than dropping while the warehouse list is still loading or has failed", () => {
     // An empty list that has not arrived looks exactly like an organization with no warehouses at all.
-    expect(restoreWarehouseGate({ warehouseId: "wh-2" }, "wh-1", [], "pending")).toBe("wait")
-    expect(restoreWarehouseGate({ warehouseId: "wh-2" }, "wh-1", [], "failed")).toBe("wait")
+    expect(
+      restoreWarehouseGate({ warehouseId: "wh-2" }, "wh-1", [], "pending")
+    ).toBe("wait")
+    expect(
+      restoreWarehouseGate({ warehouseId: "wh-2" }, "wh-1", [], "failed")
+    ).toBe("wait")
   })
 })

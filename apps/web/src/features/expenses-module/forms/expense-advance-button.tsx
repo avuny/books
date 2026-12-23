@@ -23,11 +23,7 @@ export function ExpenseAdvanceButton({
         <Plus className="size-4" />
         {t("advance.create.button")}
       </Button>
-      <ExpenseAdvanceDialog
-        orgId={orgId}
-        open={open}
-        onOpenChange={setOpen}
-      />
+      <ExpenseAdvanceDialog orgId={orgId} open={open} onOpenChange={setOpen} />
     </>
   )
 }

@@ -19,7 +19,8 @@ export function useRecruitmentLabels() {
       t(`labels.applicantSources.${source}`),
     getApplicationStageLabel: (stage: ApplicationStage) =>
       t(`labels.applicationStages.${stage}`),
-    getOfferStatusLabel: (status: OfferStatus) => t(`labels.offerStatuses.${status}`),
+    getOfferStatusLabel: (status: OfferStatus) =>
+      t(`labels.offerStatuses.${status}`),
     formatDate: (iso: string) => {
       const d = new Date(iso)
       return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString()

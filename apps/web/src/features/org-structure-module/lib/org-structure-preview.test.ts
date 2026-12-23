@@ -11,31 +11,29 @@ import {
 
 describe("getOrgDisplayName", () => {
   it("prefers the single name, then English, then Arabic, then code", () => {
+    expect(getOrgDisplayName({ name: "Cairo", code: "CAI" })).toBe("Cairo")
     expect(
-      getOrgDisplayName({ name: "Cairo", code: "CAI" }),
-    ).toBe("Cairo")
-    expect(
-      getOrgDisplayName({ nameEn: "Finance", nameAr: "المالية", code: "FIN" }),
+      getOrgDisplayName({ nameEn: "Finance", nameAr: "المالية", code: "FIN" })
     ).toBe("Finance")
     expect(
-      getOrgDisplayName({ nameEn: "", nameAr: "المالية", code: "FIN" }),
+      getOrgDisplayName({ nameEn: "", nameAr: "المالية", code: "FIN" })
     ).toBe("المالية")
-    expect(
-      getOrgDisplayName({ nameEn: null, nameAr: null, code: "FIN" }),
-    ).toBe("FIN")
+    expect(getOrgDisplayName({ nameEn: null, nameAr: null, code: "FIN" })).toBe(
+      "FIN"
+    )
   })
   it("resolves a translated name through the shared contract when a locale is given", () => {
     expect(
       getOrgDisplayName(
         { nameEn: "Finance", nameTranslations: { ar: "المالية" }, code: "FIN" },
-        "ar",
-      ),
+        "ar"
+      )
     ).toBe("المالية")
     expect(
       getOrgDisplayName(
         { nameEn: "Finance", nameTranslations: { ar: "المالية" }, code: "FIN" },
-        "ar-EG",
-      ),
+        "ar-EG"
+      )
     ).toBe("المالية")
   })
 
@@ -43,14 +41,17 @@ describe("getOrgDisplayName", () => {
     expect(
       getOrgDisplayName(
         { nameEn: "Finance", nameTranslations: { ar: "المالية" }, code: "FIN" },
-        "fr",
-      ),
+        "fr"
+      )
     ).toBe("Finance")
   })
 
   it("treats the legacy Arabic column as the ar entry", () => {
     expect(
-      getOrgDisplayName({ nameEn: "Finance", nameAr: "المالية", code: "FIN" }, "ar"),
+      getOrgDisplayName(
+        { nameEn: "Finance", nameAr: "المالية", code: "FIN" },
+        "ar"
+      )
     ).toBe("المالية")
   })
 
@@ -58,20 +59,23 @@ describe("getOrgDisplayName", () => {
     expect(
       getOrgDisplayName(
         { nameEn: "Finance", nameTranslations: { ar: "   " }, code: "FIN" },
-        "ar",
-      ),
+        "ar"
+      )
     ).toBe("Finance")
   })
-
 })
 
 describe("getPositionDisplayName", () => {
   it("prefers the English title, then Arabic, then code", () => {
     expect(
-      getPositionDisplayName({ titleEn: "Accountant", titleAr: "محاسب", code: "ACC" }),
+      getPositionDisplayName({
+        titleEn: "Accountant",
+        titleAr: "محاسب",
+        code: "ACC",
+      })
     ).toBe("Accountant")
     expect(
-      getPositionDisplayName({ titleEn: "", titleAr: "محاسب", code: "ACC" }),
+      getPositionDisplayName({ titleEn: "", titleAr: "محاسب", code: "ACC" })
     ).toBe("محاسب")
   })
 })
@@ -106,7 +110,7 @@ describe("describeSalaryBand", () => {
         maskedLabel: "Hidden",
         emptyLabel: "—",
         formatMoney,
-      }),
+      })
     ).toEqual({ display: "Hidden", masked: true })
   })
 
@@ -119,7 +123,7 @@ describe("describeSalaryBand", () => {
         maskedLabel: "Hidden",
         emptyLabel: "—",
         formatMoney,
-      }),
+      })
     ).toEqual({ display: "100000 – 200000", masked: false })
     expect(
       describeSalaryBand({
@@ -129,7 +133,7 @@ describe("describeSalaryBand", () => {
         maskedLabel: "Hidden",
         emptyLabel: "—",
         formatMoney,
-      }),
+      })
     ).toEqual({ display: "—", masked: false })
   })
 

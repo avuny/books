@@ -8,7 +8,7 @@ describe("normalizeStatement", () => {
       normalizeStatement({
         resource: "hr-checklist-instance",
         action: "list",
-      }),
+      })
     ).toEqual({
       effect: "allow",
       resource: "hr-checklist-instance",
@@ -24,7 +24,7 @@ describe("normalizeStatement", () => {
         resource: "hr-final-settlement",
         action: "read_sensitive",
         resourceId: "settlement-1",
-      }),
+      })
     ).toEqual({
       effect: "deny",
       resource: "hr-final-settlement",

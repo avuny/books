@@ -137,7 +137,9 @@ for (const v of variants) {
       // organization's chart of accounts with the default mappings, so the absorption account
       // resolves: the report must not claim it is unmapped. The seeded cost types name no expense
       // account, which is what makes the actual side incomplete rather than a genuine zero.
-      await page.getByRole("tab", { name: t("reports.tabs.absorption") }).click()
+      await page
+        .getByRole("tab", { name: t("reports.tabs.absorption") })
+        .click()
       await expect(
         page.getByRole("heading", {
           level: 2,
@@ -149,7 +151,9 @@ for (const v of variants) {
       await expect(
         page.getByText(t("reports.absorption.actualIncomplete"))
       ).toBeVisible(BOOT)
-      await expect(page.getByText(t("reports.absorption.unmapped"))).toHaveCount(0)
+      await expect(
+        page.getByText(t("reports.absorption.unmapped"))
+      ).toHaveCount(0)
       await expect(
         page.getByText(t("reports.absorption.accountCheckMatch"))
       ).toBeVisible()

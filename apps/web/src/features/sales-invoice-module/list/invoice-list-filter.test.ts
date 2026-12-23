@@ -1,9 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import {
-  filterInvoices,
-  invoiceTotalsByCurrency,
-} from "./invoice-list-filter"
+import { filterInvoices, invoiceTotalsByCurrency } from "./invoice-list-filter"
 import type { SalesInvoiceDto } from "../types"
 
 const inv = (partial: Partial<SalesInvoiceDto>) =>

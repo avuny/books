@@ -122,7 +122,7 @@ async function apiPost<T>(
   request: APIRequestContext,
   path: string,
   data: unknown,
-  token: string,
+  token: string
 ): Promise<T> {
   const res = await request.post(`${API_URL}/api${path}`, {
     data,
@@ -131,7 +131,7 @@ async function apiPost<T>(
   const body = (await res.json()) as Envelope<T>
   if (!res.ok() || !body.success) {
     throw new Error(
-      `POST ${path} failed: ${res.status()} ${JSON.stringify(body)}`,
+      `POST ${path} failed: ${res.status()} ${JSON.stringify(body)}`
     )
   }
   return body.data
@@ -140,7 +140,7 @@ async function apiPost<T>(
 async function apiPostNoBody<T>(
   request: APIRequestContext,
   path: string,
-  token: string,
+  token: string
 ): Promise<T> {
   const res = await request.post(`${API_URL}/api${path}`, {
     headers: { authorization: `Bearer ${token}` },
@@ -148,7 +148,7 @@ async function apiPostNoBody<T>(
   const body = (await res.json()) as Envelope<T>
   if (!res.ok() || !body.success) {
     throw new Error(
-      `POST ${path} failed: ${res.status()} ${JSON.stringify(body)}`,
+      `POST ${path} failed: ${res.status()} ${JSON.stringify(body)}`
     )
   }
   return body.data
@@ -157,7 +157,7 @@ async function apiPostNoBody<T>(
 async function apiGet<T>(
   request: APIRequestContext,
   path: string,
-  token: string,
+  token: string
 ): Promise<T> {
   const res = await request.get(`${API_URL}/api${path}`, {
     headers: { authorization: `Bearer ${token}` },
@@ -165,7 +165,7 @@ async function apiGet<T>(
   const body = (await res.json()) as Envelope<T>
   if (!res.ok() || !body.success) {
     throw new Error(
-      `GET ${path} failed: ${res.status()} ${JSON.stringify(body)}`,
+      `GET ${path} failed: ${res.status()} ${JSON.stringify(body)}`
     )
   }
   return body.data
@@ -174,7 +174,7 @@ async function apiGet<T>(
 async function apiGetExpectError(
   request: APIRequestContext,
   path: string,
-  token: string,
+  token: string
 ): Promise<{ status: number; code: string; text: string }> {
   const res = await request.get(`${API_URL}/api${path}`, {
     headers: { authorization: `Bearer ${token}` },
@@ -197,7 +197,7 @@ async function apiPatch<T>(
   request: APIRequestContext,
   path: string,
   data: unknown,
-  token: string,
+  token: string
 ): Promise<T> {
   const res = await request.patch(`${API_URL}/api${path}`, {
     data,
@@ -206,7 +206,7 @@ async function apiPatch<T>(
   const body = (await res.json()) as Envelope<T>
   if (!res.ok() || !body.success) {
     throw new Error(
-      `PATCH ${path} failed: ${res.status()} ${JSON.stringify(body)}`,
+      `PATCH ${path} failed: ${res.status()} ${JSON.stringify(body)}`
     )
   }
   return body.data
@@ -229,7 +229,7 @@ function orgDate(offsetDays: number): string {
   const get = (type: string) =>
     Number(parts.find((part) => part.type === type)?.value)
   const day = new Date(
-    Date.UTC(get("year"), get("month") - 1, get("day") + offsetDays),
+    Date.UTC(get("year"), get("month") - 1, get("day") + offsetDays)
   )
   return day.toISOString().slice(0, 10)
 }
@@ -289,7 +289,7 @@ async function createEmployee(
     departmentId?: string
     branchId?: string
     activate?: boolean
-  },
+  }
 ): Promise<Employee> {
   const employee = await apiPost<Employee>(
     request,
@@ -303,14 +303,14 @@ async function createEmployee(
       departmentId: data.departmentId ?? null,
       branchId: data.branchId ?? null,
     },
-    account.accessToken,
+    account.accessToken
   )
   if (data.activate === false) return employee
   return apiPatch<Employee>(
     request,
     `${EMPLOYEE_BASE(orgId)}/${employee.id}`,
     { status: "ACTIVE" },
-    account.accessToken,
+    account.accessToken
   )
 }
 
@@ -318,7 +318,7 @@ async function createDepartment(
   request: APIRequestContext,
   account: Account,
   orgId: string,
-  nameEn: string,
+  nameEn: string
 ): Promise<{ id: string; nameEn: string }> {
   return apiPost(
     request,
@@ -328,7 +328,7 @@ async function createDepartment(
       nameEn,
       nameAr: nameEn,
     },
-    account.accessToken,
+    account.accessToken
   )
 }
 
@@ -336,13 +336,13 @@ async function createBranch(
   request: APIRequestContext,
   account: Account,
   orgId: string,
-  name: string,
+  name: string
 ): Promise<{ id: string; name: string }> {
   return apiPost(
     request,
     BRANCH_BASE(orgId),
     { code: `BR-${uniqueId().slice(0, 8)}`, name },
-    account.accessToken,
+    account.accessToken
   )
 }
 
@@ -358,7 +358,7 @@ async function inviteMemberWithGrants(
   account: Account,
   orgId: string,
   grants: { resource: string; action: string }[],
-  roleName: string,
+  roleName: string
 ): Promise<Account> {
   const role = await apiPost<{ id: string }>(
     request,
@@ -367,7 +367,7 @@ async function inviteMemberWithGrants(
       name: `${roleName} ${uniqueId().slice(0, 8)}`,
       permissions: grants,
     },
-    account.accessToken,
+    account.accessToken
   )
   const identifier = `e2e-${roleName.toLowerCase()}-${uniqueId()}@example.com`
   const member = await registerAccount(request, identifier)
@@ -376,7 +376,7 @@ async function inviteMemberWithGrants(
     account,
     orgId,
     identifier,
-    role.id,
+    role.id
   )
   await acceptInvitation(request, member, invitation.id)
   return member
@@ -387,7 +387,7 @@ async function pageAs(page: Page, account: Account): Promise<Page> {
   const memberPage = await page.context().newPage()
   await memberPage.addInitScript(
     (token) => localStorage.setItem("accessToken", token),
-    account.accessToken,
+    account.accessToken
   )
   return memberPage
 }
@@ -417,8 +417,8 @@ async function snapVariants(
   prepare: (
     variantPage: Page,
     tt: (key: string) => string,
-    locale: "en" | "ar",
-  ) => Promise<void>,
+    locale: "en" | "ar"
+  ) => Promise<void>
 ) {
   for (const variant of [
     { name: "en-light-desktop", locale: "en" },
@@ -432,17 +432,17 @@ async function snapVariants(
         localStorage.setItem("i18nextLng", locale)
         localStorage.setItem("theme", "light")
       },
-      [account.accessToken, variant.locale],
+      [account.accessToken, variant.locale]
     )
     await prepare(
       variantPage,
       variant.locale === "ar" ? tAr : t,
-      variant.locale,
+      variant.locale
     )
     await snap(
       variantPage,
       testInfo,
-      `reports-${slug}-${orgId.slice(0, 8)}-${variant.name}`,
+      `reports-${slug}-${orgId.slice(0, 8)}-${variant.name}`
     )
     await variantPage.close()
   }
@@ -474,22 +474,20 @@ const REPORT_KEYS = [
 async function openHub(
   page: Page,
   orgId: string,
-  tt: (key: string) => string = t,
+  tt: (key: string) => string = t
 ) {
   await page.goto(`/organization/${orgId}/hr/reports`)
   await expect(
-    page.getByRole("heading", { level: 1, name: tt("title") }),
+    page.getByRole("heading", { level: 1, name: tt("title") })
   ).toBeVisible()
-  await expect(
-    page.getByRole("group", { name: tt("title") }),
-  ).toBeVisible()
+  await expect(page.getByRole("group", { name: tt("title") })).toBeVisible()
 }
 
 /** Select one report card in the catalog selector. */
 async function selectReport(
   page: Page,
   tt: (key: string) => string,
-  reportKey: (typeof REPORT_KEYS)[number],
+  reportKey: (typeof REPORT_KEYS)[number]
 ) {
   await page
     .getByRole("group", { name: tt("title") })
@@ -543,16 +541,26 @@ test.describe("hr reports (real browser, real API, real database)", () => {
       request,
       account,
       org.id,
-      `Operations ${suffix}`,
+      `Operations ${suffix}`
     )
     const people = await createDepartment(
       request,
       account,
       org.id,
-      `People ${suffix}`,
+      `People ${suffix}`
     )
-    const north = await createBranch(request, account, org.id, `North ${suffix}`)
-    const south = await createBranch(request, account, org.id, `South ${suffix}`)
+    const north = await createBranch(
+      request,
+      account,
+      org.id,
+      `North ${suffix}`
+    )
+    const south = await createBranch(
+      request,
+      account,
+      org.id,
+      `South ${suffix}`
+    )
 
     // Counted set: three ACTIVE (two hired inside the period, one
     // long-standing). One long-standing employee is terminated today
@@ -585,7 +593,7 @@ test.describe("hr reports (real browser, real API, real database)", () => {
       request,
       `${EMPLOYEE_BASE(org.id)}/${leaver.id}/terminate`,
       { reason: "E2E seed termination" },
-      account.accessToken,
+      account.accessToken
     )
     await createEmployee(request, account, org.id, {
       firstNameEn: `Draft${suffix}`,
@@ -610,7 +618,7 @@ test.describe("hr reports (real browser, real API, real database)", () => {
     for (const entry of catalog.reports) {
       expect(entry.permitted, entry.reportKey).toBe(true)
       expect(entry.source.availability, entry.reportKey).toBe(
-        entry.reportKey === "payroll_cost" ? "SOURCE_UNAVAILABLE" : "AVAILABLE",
+        entry.reportKey === "payroll_cost" ? "SOURCE_UNAVAILABLE" : "AVAILABLE"
       )
     }
 
@@ -629,7 +637,7 @@ test.describe("hr reports (real browser, real API, real database)", () => {
     }>(
       request,
       `${REPORTS_BASE(org.id)}/headcount?${period}`,
-      account.accessToken,
+      account.accessToken
     )
     expect(headcount.scope).toBe("all")
     expect(headcount.summary).toMatchObject({
@@ -652,7 +660,7 @@ test.describe("hr reports (real browser, real API, real database)", () => {
     }>(
       request,
       `${REPORTS_BASE(org.id)}/turnover?${period}`,
-      account.accessToken,
+      account.accessToken
     )
     expect(turnover.summary).toMatchObject({
       openingHeadcount: 2,
@@ -664,11 +672,9 @@ test.describe("hr reports (real browser, real API, real database)", () => {
     await openHub(page, org.id)
     for (const reportKey of REPORT_KEYS) {
       await expect(
-        page
-          .getByRole("group", { name: t("title") })
-          .getByRole("button", {
-            name: new RegExp(t(`reports.${reportKey}`)),
-          }),
+        page.getByRole("group", { name: t("title") }).getByRole("button", {
+          name: new RegExp(t(`reports.${reportKey}`)),
+        })
       ).toBeVisible()
     }
     // Headcount is the default report: totals on screen, and the
@@ -677,7 +683,7 @@ test.describe("hr reports (real browser, real API, real database)", () => {
     // date inputs are addressed by role: a bare getByLabel("To")
     // also matches the sidebar rail's "Toggle Sidebar" button.
     await expect(summaryValue(page, t("summary.totalHeadcount"))).toHaveText(
-      "3",
+      "3"
     )
     await page
       .getByRole("textbox", { name: t("filters.from"), exact: true })
@@ -686,30 +692,22 @@ test.describe("hr reports (real browser, real API, real database)", () => {
       .getByRole("textbox", { name: t("filters.to"), exact: true })
       .fill(orgDate(0))
     await expect(summaryValue(page, t("summary.hires"))).toHaveText("2")
-    await expect(summaryValue(page, t("summary.terminations"))).toHaveText(
-      "1",
-    )
+    await expect(summaryValue(page, t("summary.terminations"))).toHaveText("1")
     await expect(summaryValue(page, t("summary.netMovement"))).toHaveText("1")
     await expect(page.getByRole("cell", { name: ops.nameEn })).toBeVisible()
-    await expect(
-      page.getByRole("cell", { name: people.nameEn }),
-    ).toBeVisible()
+    await expect(page.getByRole("cell", { name: people.nameEn })).toBeVisible()
 
     // Department + branch filters narrow to the Ops/North pair;
     // clearing restores the whole organization.
     await page.getByLabel(t("filters.department")).selectOption(ops.id)
     await page.getByLabel(t("filters.branch")).selectOption(north.id)
     await expect(summaryValue(page, t("summary.totalHeadcount"))).toHaveText(
-      "2",
+      "2"
     )
-    await expect(page.getByRole("cell", { name: people.nameEn })).toHaveCount(
-      0,
-    )
-    await page
-      .getByRole("button", { name: t("actions.clearFilters") })
-      .click()
+    await expect(page.getByRole("cell", { name: people.nameEn })).toHaveCount(0)
+    await page.getByRole("button", { name: t("actions.clearFilters") }).click()
     await expect(summaryValue(page, t("summary.totalHeadcount"))).toHaveText(
-      "3",
+      "3"
     )
 
     // Table/chart toggle: the chart is labelled list items carrying
@@ -718,7 +716,7 @@ test.describe("hr reports (real browser, real API, real database)", () => {
       .getByRole("button", { name: tDashboard("ui.viewAsChart") })
       .click()
     await expect(
-      page.getByRole("listitem").filter({ hasText: ops.nameEn }),
+      page.getByRole("listitem").filter({ hasText: ops.nameEn })
     ).toBeVisible()
     await page
       .getByRole("button", { name: tDashboard("ui.viewAsTable") })
@@ -776,7 +774,7 @@ test.describe("hr reports (real browser, real API, real database)", () => {
     }>(
       request,
       `${REPORTS_BASE(org.id)}/headcount?asOf=${monthEnd}`,
-      account.accessToken,
+      account.accessToken
     )
     expect(past.summary.total).toBe(3)
     // Contracts HEADCOUNT_SOURCES is lowercase ("snapshot" | "live").
@@ -790,10 +788,10 @@ test.describe("hr reports (real browser, real API, real database)", () => {
     // Same read through the hub's as-of filter, named as snapshot.
     await page.getByLabel(t("filters.asOf")).fill(monthEnd)
     await expect(summaryValue(page, t("summary.totalHeadcount"))).toHaveText(
-      "3",
+      "3"
     )
     await expect(
-      page.getByText(t("summary.answeredFromSnapshot")),
+      page.getByText(t("summary.answeredFromSnapshot"))
     ).toBeVisible()
     await page.getByLabel(t("filters.asOf")).fill("")
 
@@ -806,14 +804,14 @@ test.describe("hr reports (real browser, real API, real database)", () => {
       async (variantPage, tt) => {
         await openHub(variantPage, org.id, tt)
         await expect(
-          summaryValue(variantPage, tt("summary.totalHeadcount")),
+          summaryValue(variantPage, tt("summary.totalHeadcount"))
         ).toHaveText("4")
         await expect(
           variantPage.getByRole("heading", {
             name: tt("snapshots.title"),
-          }),
+          })
         ).toBeVisible()
-      },
+      }
     )
   })
 
@@ -829,7 +827,7 @@ test.describe("hr reports (real browser, real API, real database)", () => {
       request,
       account,
       org.id,
-      `Field ${suffix}`,
+      `Field ${suffix}`
     )
     const first = await createEmployee(request, account, org.id, {
       firstNameEn: `First${suffix}`,
@@ -858,7 +856,7 @@ test.describe("hr reports (real browser, real API, real database)", () => {
         endTime: "17:00",
         weeklyOffDays: [0, 6],
       },
-      account.accessToken,
+      account.accessToken
     )
     for (const employee of [first, second]) {
       await apiPost(
@@ -869,7 +867,7 @@ test.describe("hr reports (real browser, real API, real database)", () => {
           shiftId: shift.id,
           effectiveFrom: orgDate(-30),
         },
-        account.accessToken,
+        account.accessToken
       )
     }
     const attendedDay = workingDays[workingDays.length - 1]
@@ -881,13 +879,13 @@ test.describe("hr reports (real browser, real API, real database)", () => {
         workDate: attendedDay,
         checkInAt: `${attendedDay}T09:30:00.000Z`,
       },
-      account.accessToken,
+      account.accessToken
     )
     await apiPost(
       request,
       `${ATTENDANCE_BASE(org.id)}/${record.id}/clock-out`,
       { checkOutAt: `${attendedDay}T17:00:00.000Z` },
-      account.accessToken,
+      account.accessToken
     )
 
     // Leave: one ACTIVE type. Balances 10 + 2.5 days seed the
@@ -904,13 +902,13 @@ test.describe("hr reports (real browser, real API, real database)", () => {
         requiresAttachment: false,
         maxConsecutiveDays: null,
       },
-      account.accessToken,
+      account.accessToken
     )
     await apiPatch(
       request,
       `${LEAVE_TYPES_BASE(org.id)}/${liabilityType.id}`,
       { status: "ACTIVE" },
-      account.accessToken,
+      account.accessToken
     )
     for (const [employee, halfUnits] of [
       [first, 20],
@@ -927,7 +925,7 @@ test.describe("hr reports (real browser, real API, real database)", () => {
           reason: "E2E seed",
           effectiveDate: orgDate(-30),
         },
-        account.accessToken,
+        account.accessToken
       )
     }
     const absenceType = await apiPost<{ id: string }>(
@@ -941,13 +939,13 @@ test.describe("hr reports (real browser, real API, real database)", () => {
         requiresAttachment: false,
         maxConsecutiveDays: null,
       },
-      account.accessToken,
+      account.accessToken
     )
     await apiPatch(
       request,
       `${LEAVE_TYPES_BASE(org.id)}/${absenceType.id}`,
       { status: "ACTIVE" },
-      account.accessToken,
+      account.accessToken
     )
     await apiPost(
       request,
@@ -960,7 +958,7 @@ test.describe("hr reports (real browser, real API, real database)", () => {
         reason: "E2E seed",
         effectiveDate: orgDate(-30),
       },
-      account.accessToken,
+      account.accessToken
     )
     // The requester creates/submits; the owner decides (H12).
     const requester = await inviteMemberWithGrants(
@@ -980,7 +978,7 @@ test.describe("hr reports (real browser, real API, real database)", () => {
         // resolver (#464) they need an explicit scope_all grant.
         { resource: "hr_scope", action: "scope_all" },
       ],
-      "Reports-requester",
+      "Reports-requester"
     )
     const leaveDay = workingDays[0]
     const leaveRequest = await apiPost<{ id: string }>(
@@ -993,18 +991,18 @@ test.describe("hr reports (real browser, real API, real database)", () => {
         endDate: leaveDay,
         reason: "E2E approved absence",
       },
-      requester.accessToken,
+      requester.accessToken
     )
     await apiPostNoBody(
       request,
       `${LEAVE_REQUESTS_BASE(org.id)}/${leaveRequest.id}/submit`,
-      requester.accessToken,
+      requester.accessToken
     )
     await apiPost(
       request,
       `${LEAVE_REQUESTS_BASE(org.id)}/${leaveRequest.id}/decide`,
       { decision: "APPROVED" },
-      account.accessToken,
+      account.accessToken
     )
 
     const expectedDays = workingDays.length * 2
@@ -1020,7 +1018,7 @@ test.describe("hr reports (real browser, real API, real database)", () => {
     }>(
       request,
       `${REPORTS_BASE(org.id)}/absence?from=${workingDays[0]}&to=${orgDate(0)}`,
-      account.accessToken,
+      account.accessToken
     )
     expect(absence.summary).toMatchObject({
       expectedEmployeeDays: expectedDays,
@@ -1034,11 +1032,7 @@ test.describe("hr reports (real browser, real API, real database)", () => {
     // Leave liability: exact days from half-units, no money (D-REP-11).
     const liability = await apiGet<{
       summary: { employeeCount: number; totalHalfUnits: number }
-    }>(
-      request,
-      `${REPORTS_BASE(org.id)}/leave-liability`,
-      account.accessToken,
-    )
+    }>(request, `${REPORTS_BASE(org.id)}/leave-liability`, account.accessToken)
     expect(liability.summary.employeeCount).toBe(2)
     // 20 + 5 annual half-units plus the sick type remainder
     // (10 seeded, 2 consumed by the approved day) = 33 exactly.
@@ -1058,7 +1052,7 @@ test.describe("hr reports (real browser, real API, real database)", () => {
         durationMinutes: 60,
         mandatory: true,
       },
-      account.accessToken,
+      account.accessToken
     )
     await apiPost(
       request,
@@ -1070,7 +1064,7 @@ test.describe("hr reports (real browser, real API, real database)", () => {
         issuedOn: orgDate(-365),
         expiresOn: orgDate(10),
       },
-      account.accessToken,
+      account.accessToken
     )
     const certificates = await apiGet<{
       summary: {
@@ -1082,17 +1076,17 @@ test.describe("hr reports (real browser, real API, real database)", () => {
     }>(
       request,
       `${REPORTS_BASE(org.id)}/certificates?withinDays=30`,
-      account.accessToken,
+      account.accessToken
     )
     expect(certificates.summary.expiringCount).toBe(1)
     expect(certificates.summary.activeEmployeeCount).toBe(2)
     expect(certificates.summary.mandatoryGapCount).toBeGreaterThanOrEqual(1)
     expect(
-      certificates.rows.some((row) => row.kind === "EXPIRING_CERTIFICATE"),
+      certificates.rows.some((row) => row.kind === "EXPIRING_CERTIFICATE")
     ).toBe(true)
-    expect(
-      certificates.rows.some((row) => row.kind === "MANDATORY_GAP"),
-    ).toBe(true)
+    expect(certificates.rows.some((row) => row.kind === "MANDATORY_GAP")).toBe(
+      true
+    )
     expectNoSensitiveFields(JSON.stringify(certificates))
 
     await openHub(page, org.id)
@@ -1104,38 +1098,34 @@ test.describe("hr reports (real browser, real API, real database)", () => {
       .getByRole("textbox", { name: t("filters.to"), exact: true })
       .fill(orgDate(0))
     await expect(summaryValue(page, t("columns.expectedDays"))).toHaveText(
-      String(expectedDays),
+      String(expectedDays)
     )
     await expect(summaryValue(page, t("columns.absentDays"))).toHaveText(
-      String(expectedDays - 2),
+      String(expectedDays - 2)
     )
     await expect(summaryValue(page, t("columns.lateCount"))).toHaveText("1")
-    await expect(summaryValue(page, t("columns.lateMinutes"))).toHaveText(
-      "30",
-    )
+    await expect(summaryValue(page, t("columns.lateMinutes"))).toHaveText("30")
 
     await selectReport(page, t, "leave_liability")
     await expect(
-      summaryValue(page, t("summary.totalLiabilityDays")),
+      summaryValue(page, t("summary.totalLiabilityDays"))
     ).toHaveText("16.5")
     await expect(page.getByText(`Annual leave ${suffix}`)).toBeVisible()
 
     await selectReport(page, t, "certificates")
     await expect(summaryValue(page, t("summary.expiring"))).toHaveText("1")
     await expect(
-      page.getByText(t("kinds.EXPIRING_CERTIFICATE")).first(),
+      page.getByText(t("kinds.EXPIRING_CERTIFICATE")).first()
     ).toBeVisible()
-    await expect(
-      page.getByText(t("kinds.MANDATORY_GAP")).first(),
-    ).toBeVisible()
+    await expect(page.getByText(t("kinds.MANDATORY_GAP")).first()).toBeVisible()
     await expect(page.getByText(courseName).first()).toBeVisible()
 
     await selectReport(page, t, "turnover")
-    await expect(
-      summaryValue(page, t("columns.closingHeadcount")),
-    ).toHaveText("2")
+    await expect(summaryValue(page, t("columns.closingHeadcount"))).toHaveText(
+      "2"
+    )
     await expect(summaryValue(page, t("columns.turnoverRate"))).toHaveText(
-      "0.00%",
+      "0.00%"
     )
 
     await snapVariants(
@@ -1148,12 +1138,12 @@ test.describe("hr reports (real browser, real API, real database)", () => {
         await openHub(variantPage, org.id, tt)
         await selectReport(variantPage, tt, "certificates")
         await expect(
-          summaryValue(variantPage, tt("summary.expiring")),
+          summaryValue(variantPage, tt("summary.expiring"))
         ).toHaveText("1")
         await expect(
-          variantPage.getByText(tt("kinds.MANDATORY_GAP")).first(),
+          variantPage.getByText(tt("kinds.MANDATORY_GAP")).first()
         ).toBeVisible()
-      },
+      }
     )
   })
 
@@ -1181,12 +1171,12 @@ test.describe("hr reports (real browser, real API, real database)", () => {
         { resource: "hr_report", action: "read_payroll_cost" },
         { resource: "hr_report", action: "export" },
       ],
-      "Reports-payroll",
+      "Reports-payroll"
     )
     const refused = await apiGetExpectError(
       request,
       `${REPORTS_BASE(org.id)}/payroll-cost`,
-      noSensitive.accessToken,
+      noSensitive.accessToken
     )
     expect(refused.status).toBe(403)
     // A missing permission leg is the permission layer's own code;
@@ -1197,7 +1187,7 @@ test.describe("hr reports (real browser, real API, real database)", () => {
     const exportRefused = await apiGetExpectError(
       request,
       `${REPORTS_BASE(org.id)}/export/payroll_cost`,
-      noSensitive.accessToken,
+      noSensitive.accessToken
     )
     expect(exportRefused.status).toBe(403)
     expect(exportRefused.code).toBe("ROLE_PERMISSION_DENIED")
@@ -1207,10 +1197,10 @@ test.describe("hr reports (real browser, real API, real database)", () => {
     await openHub(memberPage, org.id)
     await selectReport(memberPage, t, "payroll_cost")
     await expect(
-      memberPage.getByText(t("states.noPermissionTitle")).first(),
+      memberPage.getByText(t("states.noPermissionTitle")).first()
     ).toBeVisible()
     await expect(
-      memberPage.getByText(t("columns.amount"), { exact: true }),
+      memberPage.getByText(t("columns.amount"), { exact: true })
     ).toHaveCount(0)
     await memberPage.close()
 
@@ -1221,7 +1211,7 @@ test.describe("hr reports (real browser, real API, real database)", () => {
     const unavailable = await apiGetExpectError(
       request,
       `${REPORTS_BASE(org.id)}/payroll-cost`,
-      account.accessToken,
+      account.accessToken
     )
     expect(unavailable.status).toBe(503)
     expect(unavailable.code).toBe("HR_REPORT_SOURCE_UNAVAILABLE")
@@ -1231,16 +1221,16 @@ test.describe("hr reports (real browser, real API, real database)", () => {
     await openHub(page, org.id)
     await selectReport(page, t, "payroll_cost")
     await expect(
-      page.getByText(t("availability.SOURCE_UNAVAILABLE")).first(),
+      page.getByText(t("availability.SOURCE_UNAVAILABLE")).first()
     ).toBeVisible()
     await expect(
-      page.getByText(t("states.sourceUnavailableTitle")).first(),
+      page.getByText(t("states.sourceUnavailableTitle")).first()
     ).toBeVisible()
     await expect(
-      page.getByText(t("errors.HR_REPORT_SOURCE_UNAVAILABLE")),
+      page.getByText(t("errors.HR_REPORT_SOURCE_UNAVAILABLE"))
     ).toBeVisible()
     await expect(
-      page.getByText(t("columns.amount"), { exact: true }),
+      page.getByText(t("columns.amount"), { exact: true })
     ).toHaveCount(0)
 
     await snapVariants(
@@ -1253,11 +1243,9 @@ test.describe("hr reports (real browser, real API, real database)", () => {
         await openHub(variantPage, org.id, tt)
         await selectReport(variantPage, tt, "payroll_cost")
         await expect(
-          variantPage
-            .getByText(tt("states.sourceUnavailableTitle"))
-            .first(),
+          variantPage.getByText(tt("states.sourceUnavailableTitle")).first()
         ).toBeVisible()
-      },
+      }
     )
   })
 
@@ -1302,13 +1290,13 @@ test.describe("hr reports (real browser, real API, real database)", () => {
         requiresAttachment: false,
         maxConsecutiveDays: null,
       },
-      account.accessToken,
+      account.accessToken
     )
     await apiPatch(
       request,
       `${LEAVE_TYPES_BASE(org.id)}/${leaveType.id}`,
       { status: "ACTIVE" },
-      account.accessToken,
+      account.accessToken
     )
     await apiPost(
       request,
@@ -1321,7 +1309,7 @@ test.describe("hr reports (real browser, real API, real database)", () => {
         reason: "E2E seed",
         effectiveDate: orgDate(-5),
       },
-      account.accessToken,
+      account.accessToken
     )
 
     await page.goto(`/organization/${org.id}`)
@@ -1329,7 +1317,7 @@ test.describe("hr reports (real browser, real API, real database)", () => {
       page.getByRole("heading", {
         level: 1,
         name: tDashboard("ui.title"),
-      }),
+      })
     ).toBeVisible()
     const headcountCard = page.getByTestId("kpi-hr_headcount")
     const absenceCard = page.getByTestId("kpi-hr_absence")
@@ -1338,7 +1326,7 @@ test.describe("hr reports (real browser, real API, real database)", () => {
     await expect(absenceCard).toBeVisible()
     await expect(liabilityCard).toBeVisible()
     await expect(headcountCard).toContainText(
-      tDashboard("widgets.hr_headcount"),
+      tDashboard("widgets.hr_headcount")
     )
     await expect(headcountCard).toContainText("2")
     // No shift assignments in this org: absence is a ready real zero,
@@ -1364,15 +1352,13 @@ test.describe("hr reports (real browser, real API, real database)", () => {
           variantPage.getByRole("heading", {
             level: 1,
             name: td("ui.title"),
-          }),
+          })
         ).toBeVisible()
+        await expect(variantPage.getByTestId("kpi-hr_headcount")).toBeVisible()
         await expect(
-          variantPage.getByTestId("kpi-hr_headcount"),
-        ).toBeVisible()
-        await expect(
-          variantPage.getByTestId("kpi-hr_leave_liability"),
+          variantPage.getByTestId("kpi-hr_leave_liability")
         ).toContainText("10")
-      },
+      }
     )
   })
 
@@ -1390,12 +1376,10 @@ test.describe("hr reports (real browser, real API, real database)", () => {
     await expect(zeroHeadcount).toBeVisible()
     await expect(zeroHeadcount).toContainText("0")
     await expect(zeroHeadcount.getByRole("alert")).toHaveCount(0)
-    await expect(page.getByTestId("kpi-hr_leave_liability")).toContainText(
-      "0",
-    )
+    await expect(page.getByTestId("kpi-hr_leave_liability")).toContainText("0")
     await expect(page.getByTestId("kpi-hr_absence")).toHaveAttribute(
       "data-state",
-      "ready",
+      "ready"
     )
     await expect(page.getByTestId("kpi-hr_absence")).toContainText("0")
 
@@ -1410,7 +1394,7 @@ test.describe("hr reports (real browser, real API, real database)", () => {
         status: 500,
         contentType: "application/json",
         body: JSON.stringify({ success: false }),
-      }),
+      })
     )
     await page.reload()
     const failedAbsence = page.getByTestId("kpi-hr_absence")
@@ -1430,7 +1414,7 @@ test.describe("hr reports (real browser, real API, real database)", () => {
     await expect(failedAbsence).toContainText(tDashboard("ui.error"))
     await expect(page.getByTestId("kpi-hr_headcount")).toContainText("0")
     await expect(
-      page.getByTestId("kpi-hr_headcount").getByRole("alert"),
+      page.getByTestId("kpi-hr_headcount").getByRole("alert")
     ).toHaveCount(0)
 
     await snapVariants(
@@ -1448,15 +1432,15 @@ test.describe("hr reports (real browser, real API, real database)", () => {
         // above intercepts variant pages too (same browser
         // context), so the 500 applies here exactly as there.
         await expect(
-          variantPage.getByTestId("kpi-hr_absence").getByRole("alert"),
+          variantPage.getByTestId("kpi-hr_absence").getByRole("alert")
         ).toBeVisible({ timeout: 20_000 })
-        await expect(
-          variantPage.getByTestId("kpi-hr_absence"),
-        ).toContainText(td("ui.error"))
-        await expect(
-          variantPage.getByTestId("kpi-hr_headcount"),
-        ).toContainText("0")
-      },
+        await expect(variantPage.getByTestId("kpi-hr_absence")).toContainText(
+          td("ui.error")
+        )
+        await expect(variantPage.getByTestId("kpi-hr_headcount")).toContainText(
+          "0"
+        )
+      }
     )
 
     // Recovery: the same card retries into its real zero.
@@ -1483,7 +1467,7 @@ test.describe("hr reports (real browser, real API, real database)", () => {
       page.getByRole("heading", {
         level: 1,
         name: tDashboard("ui.title"),
-      }),
+      })
     ).toBeVisible()
     // No networkidle wait (CI fix round 4): it is a clock, not a
     // signal, and any slow unrelated widget request holds it open.
@@ -1495,7 +1479,7 @@ test.describe("hr reports (real browser, real API, real database)", () => {
     await expect(page.getByTestId("kpi-hr_leave_liability")).toHaveCount(0)
     await expect(page.getByTestId("kpi-hr_absence")).toHaveCount(0)
     await expect(
-      page.locator('[data-state="error"], [data-state="loading"]'),
+      page.locator('[data-state="error"], [data-state="loading"]')
     ).toHaveCount(0)
     // Restore the source module; dependents the helper switched off
     // stay off in this disposable org.
@@ -1516,10 +1500,10 @@ test.describe("hr reports (real browser, real API, real database)", () => {
 
     await openHub(page, org.id)
     await expect(summaryValue(page, t("summary.totalHeadcount"))).toHaveText(
-      "1",
+      "1"
     )
     await expect(
-      page.getByRole("link", { name: t("title"), exact: true }),
+      page.getByRole("link", { name: t("title"), exact: true })
     ).toHaveCount(1)
 
     // canDisableReports always allows (D-REP-14): snapshots are
@@ -1529,29 +1513,29 @@ test.describe("hr reports (real browser, real API, real database)", () => {
       modules: { key: string; state: string }[]
     }>(request, MODULE_SWITCH_BASE(org.id), account.accessToken)
     expect(
-      modules.modules.find((entry) => entry.key === "hr_reports")?.state,
+      modules.modules.find((entry) => entry.key === "hr_reports")?.state
     ).not.toBe("enabled")
 
     // Report routes refuse while off; data and grants stay.
     const refused = await apiGetExpectError(
       request,
       `${REPORTS_BASE(org.id)}/catalog`,
-      account.accessToken,
+      account.accessToken
     )
     expect(refused.status).toBe(403)
     expect(refused.code).toBe("HR_REPORT_MODULE_DISABLED")
 
     await page.goto(`/organization/${org.id}/hr/reports`)
     await expect(
-      page.getByRole("heading", { level: 1, name: t("title") }),
+      page.getByRole("heading", { level: 1, name: t("title") })
     ).toBeVisible()
     await expect(page.getByText(t("states.errorTitle"))).toBeVisible()
     await expect(
-      page.getByText(t("errors.HR_REPORT_MODULE_DISABLED")),
+      page.getByText(t("errors.HR_REPORT_MODULE_DISABLED"))
     ).toBeVisible()
     await page.waitForLoadState("networkidle")
     await expect(
-      page.getByRole("link", { name: t("title"), exact: true }),
+      page.getByRole("link", { name: t("title"), exact: true })
     ).toHaveCount(0)
 
     // Widgets disappear with the module (D-REP-13/14).
@@ -1560,7 +1544,7 @@ test.describe("hr reports (real browser, real API, real database)", () => {
       page.getByRole("heading", {
         level: 1,
         name: tDashboard("ui.title"),
-      }),
+      })
     ).toBeVisible()
     await page.waitForLoadState("networkidle")
     await expect(page.getByTestId("kpi-hr_headcount")).toHaveCount(0)
@@ -1579,25 +1563,25 @@ test.describe("hr reports (real browser, real API, real database)", () => {
           variantPage.getByRole("heading", {
             level: 1,
             name: tt("title"),
-          }),
+          })
         ).toBeVisible()
         await expect(
-          variantPage.getByText(tt("states.errorTitle")),
+          variantPage.getByText(tt("states.errorTitle"))
         ).toBeVisible()
         await expect(
-          variantPage.getByText(tt("errors.HR_REPORT_MODULE_DISABLED")),
+          variantPage.getByText(tt("errors.HR_REPORT_MODULE_DISABLED"))
         ).toBeVisible()
-      },
+      }
     )
 
     // Re-enabling restores the exact prior state (AC-H1).
     await setModule(request, account, org.id, "hr_reports", true)
     await openHub(page, org.id)
     await expect(summaryValue(page, t("summary.totalHeadcount"))).toHaveText(
-      "1",
+      "1"
     )
     await expect(
-      page.getByRole("link", { name: t("title"), exact: true }),
+      page.getByRole("link", { name: t("title"), exact: true })
     ).toHaveCount(1)
   })
 
@@ -1624,7 +1608,7 @@ test.describe("hr reports (real browser, real API, real database)", () => {
       account,
       org.id,
       identifier,
-      viewerRoleId,
+      viewerRoleId
     )
     await acceptInvitation(request, viewer, invitation.id)
 
@@ -1637,7 +1621,7 @@ test.describe("hr reports (real browser, real API, real database)", () => {
       const refused = await apiGetExpectError(
         request,
         `${REPORTS_BASE(org.id)}/${path}`,
-        viewer.accessToken,
+        viewer.accessToken
       )
       expect(refused.status, path).toBe(403)
       expectNoSensitiveFields(refused.text)
@@ -1648,19 +1632,19 @@ test.describe("hr reports (real browser, real API, real database)", () => {
     for (const reportKey of REPORT_KEYS) {
       await selectReport(viewerPage, t, reportKey)
       await expect(
-        viewerPage.getByText(t("states.noPermissionTitle")).first(),
+        viewerPage.getByText(t("states.noPermissionTitle")).first()
       ).toBeVisible()
     }
     await expect(
-      summaryValue(viewerPage, t("summary.totalHeadcount")),
+      summaryValue(viewerPage, t("summary.totalHeadcount"))
     ).toHaveCount(0)
     await expect(
-      viewerPage.getByRole("button", { name: t("actions.export") }),
+      viewerPage.getByRole("button", { name: t("actions.export") })
     ).toHaveCount(0)
     await expect(
       viewerPage.getByRole("button", {
         name: t("actions.captureSnapshot"),
-      }),
+      })
     ).toHaveCount(0)
 
     await snapVariants(
@@ -1672,9 +1656,9 @@ test.describe("hr reports (real browser, real API, real database)", () => {
       async (variantPage, tt) => {
         await openHub(variantPage, org.id, tt)
         await expect(
-          variantPage.getByText(tt("states.noPermissionTitle")).first(),
+          variantPage.getByText(tt("states.noPermissionTitle")).first()
         ).toBeVisible()
-      },
+      }
     )
     await viewerPage.close()
   })
@@ -1685,33 +1669,30 @@ test.describe("hr reports (real browser, real API, real database)", () => {
   // own-unlinked and the headcount data answers HR_REPORT_NOT_FOUND
   // (D-REP-5). The linked own / direct-reports narrowed legs are
   // fake-covered in the server spec tests.
-  test(
-    "scope: a non-visible actor gets 404",
-    async ({ request, account }) => {
-      const org = await createOrganization(request, account)
-      await enableHrReports(org.id)
-      const outsider = await inviteMemberWithGrants(
-        request,
-        account,
-        org.id,
-        [
-          { resource: "hr_report", action: "read" },
-          { resource: "hr_report", action: "read_headcount" },
-          { resource: "hr_report", action: "read_certificates" },
-        ],
-        "Reports-outsider",
-      )
-      await createEmployee(request, account, org.id, {
-        firstNameEn: `Scope${uniqueId().slice(0, 6)}`,
-        hireDate: orgDate(-400),
-      })
-      const hidden = await apiGetExpectError(
-        request,
-        `${REPORTS_BASE(org.id)}/headcount`,
-        outsider.accessToken,
-      )
-      expect(hidden.status).toBe(404)
-      expect(hidden.code).toBe("HR_REPORT_NOT_FOUND")
-    },
-  )
+  test("scope: a non-visible actor gets 404", async ({ request, account }) => {
+    const org = await createOrganization(request, account)
+    await enableHrReports(org.id)
+    const outsider = await inviteMemberWithGrants(
+      request,
+      account,
+      org.id,
+      [
+        { resource: "hr_report", action: "read" },
+        { resource: "hr_report", action: "read_headcount" },
+        { resource: "hr_report", action: "read_certificates" },
+      ],
+      "Reports-outsider"
+    )
+    await createEmployee(request, account, org.id, {
+      firstNameEn: `Scope${uniqueId().slice(0, 6)}`,
+      hireDate: orgDate(-400),
+    })
+    const hidden = await apiGetExpectError(
+      request,
+      `${REPORTS_BASE(org.id)}/headcount`,
+      outsider.accessToken
+    )
+    expect(hidden.status).toBe(404)
+    expect(hidden.code).toBe("HR_REPORT_NOT_FOUND")
+  })
 })

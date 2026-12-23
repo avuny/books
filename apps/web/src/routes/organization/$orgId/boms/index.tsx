@@ -14,7 +14,10 @@ function BomsRoute() {
     <BomList
       orgId={orgId}
       onViewBom={(bomId) =>
-        navigate({ to: "/organization/$orgId/boms/$bomId", params: { orgId, bomId } })
+        navigate({
+          to: "/organization/$orgId/boms/$bomId",
+          params: { orgId, bomId },
+        })
       }
       onCreateBom={() =>
         navigate({ to: "/organization/$orgId/boms/new", params: { orgId } })

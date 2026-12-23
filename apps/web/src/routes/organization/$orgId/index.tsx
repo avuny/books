@@ -1,6 +1,9 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router"
 import { DashboardPage } from "@/features/dashboard-module"
-import { parseDashboardSearch, type DashboardSearch } from "@/features/dashboard-module/lib"
+import {
+  parseDashboardSearch,
+  type DashboardSearch,
+} from "@/features/dashboard-module/lib"
 
 export const Route = createFileRoute("/organization/$orgId/")({
   // Optional keys so links to the dashboard without a search stay valid.
@@ -9,7 +12,9 @@ export const Route = createFileRoute("/organization/$orgId/")({
     return {
       ...(raw.range === undefined ? {} : { range: parsed.range }),
       ...(raw.compare === undefined ? {} : { compare: parsed.compare }),
-      ...(parsed.range === "custom" ? { from: parsed.from, to: parsed.to } : {}),
+      ...(parsed.range === "custom"
+        ? { from: parsed.from, to: parsed.to }
+        : {}),
     }
   },
   component: OrgPage,

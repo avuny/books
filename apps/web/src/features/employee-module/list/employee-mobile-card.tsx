@@ -53,7 +53,10 @@ export function EmployeeMobileCard({
           label: copy.hireDateLabel,
           value: employee.hireDate ? copy.formatDate(employee.hireDate) : "—",
         },
-        { label: copy.createdLabel, value: copy.formatDate(employee.createdAt) },
+        {
+          label: copy.createdLabel,
+          value: copy.formatDate(employee.createdAt),
+        },
       ]}
       actions={
         <DataTableRowActions

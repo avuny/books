@@ -33,7 +33,7 @@ export function UpdateChecklistTemplateItem({
   const { item, isLoading, isError } = useChecklistTemplateItem(
     orgId,
     templateId,
-    itemId,
+    itemId
   )
   const updateMutation = useUpdateChecklistTemplateItemMutation(orgId)
   const copy = useChecklistTemplateItemFormCopy("update")

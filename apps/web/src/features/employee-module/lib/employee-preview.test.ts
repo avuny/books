@@ -15,7 +15,7 @@ describe("getEmployeeDisplayName", () => {
         firstNameAr: null,
         lastNameAr: null,
         code: "HR-EMP-000001",
-      }),
+      })
     ).toBe("Jane Smith")
   })
 
@@ -27,7 +27,7 @@ describe("getEmployeeDisplayName", () => {
         firstNameAr: "جين",
         lastNameAr: "سميث",
         code: "HR-EMP-000001",
-      }),
+      })
     ).toBe("جين سميث")
   })
 
@@ -39,7 +39,7 @@ describe("getEmployeeDisplayName", () => {
         firstNameAr: null,
         lastNameAr: null,
         code: "HR-EMP-000001",
-      }),
+      })
     ).toBe("HR-EMP-000001")
   })
 })
@@ -69,7 +69,7 @@ describe("describeSensitiveField", () => {
         canReadSensitive: true,
         maskedLabel,
         emptyLabel,
-      }),
+      })
     ).toEqual({ display: "12345678901234", masked: false })
   })
 
@@ -80,7 +80,7 @@ describe("describeSensitiveField", () => {
         canReadSensitive: true,
         maskedLabel,
         emptyLabel,
-      }),
+      })
     ).toEqual({ display: "—", masked: false })
   })
 
@@ -91,7 +91,7 @@ describe("describeSensitiveField", () => {
         canReadSensitive: false,
         maskedLabel,
         emptyLabel,
-      }),
+      })
     ).toEqual({ display: "Restricted", masked: true })
   })
 
@@ -102,7 +102,7 @@ describe("describeSensitiveField", () => {
         canReadSensitive: false,
         maskedLabel,
         emptyLabel,
-      }),
+      })
     ).toEqual({ display: "Restricted", masked: true })
   })
 
@@ -113,7 +113,7 @@ describe("describeSensitiveField", () => {
         canReadSensitive: true,
         maskedLabel,
         emptyLabel,
-      }),
+      })
     ).toEqual({ display: "Restricted", masked: true })
   })
 })

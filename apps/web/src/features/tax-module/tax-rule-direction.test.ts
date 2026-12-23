@@ -10,7 +10,12 @@ import {
 
 describe("rule direction options (#1835)", () => {
   it("offers all directions first and never offers BOTH for a new rule", () => {
-    expect(RULE_DIRECTION_OPTIONS).toEqual(["", "SALES", "PURCHASES", "PAYROLL"])
+    expect(RULE_DIRECTION_OPTIONS).toEqual([
+      "",
+      "SALES",
+      "PURCHASES",
+      "PAYROLL",
+    ])
     expect(RULE_DIRECTION_OPTIONS).not.toContain("BOTH")
   })
 

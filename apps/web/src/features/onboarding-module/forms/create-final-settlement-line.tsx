@@ -47,7 +47,7 @@ export function CreateFinalSettlementLine({
       comboboxCopy,
       sources: { LOAN: loanOptions, ADVANCE: advanceOptions },
     }),
-    [advanceOptions, comboboxCopy, loanOptions],
+    [advanceOptions, comboboxCopy, loanOptions]
   )
 
   const handleSubmit = async (values: FinalSettlementLineFormValues) => {

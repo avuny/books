@@ -1,4 +1,3 @@
-
 import { useState } from "react"
 import { ShieldOff, Trash2 } from "lucide-react"
 import { useTranslation } from "react-i18next"
@@ -50,7 +49,7 @@ export function CertificationDetails({
 
   const { certification, isLoading, isError } = useCertification(
     orgId,
-    certificationId,
+    certificationId
   )
   const abilities = useTrainingAbilities(orgId)
   const { getValidityLabel, pickName, formatDate, formatDateTime } =
@@ -109,9 +108,7 @@ export function CertificationDetails({
           </dd>
         </div>
         <div className="flex gap-2">
-          <dt className="text-muted-foreground">
-            {t("details.courseTitle")}
-          </dt>
+          <dt className="text-muted-foreground">{t("details.courseTitle")}</dt>
           <dd className="text-foreground tabular-nums">
             {certification.courseCode ?? "—"}
           </dd>
@@ -131,17 +128,13 @@ export function CertificationDetails({
           </div>
         ) : null}
         <div className="flex gap-2">
-          <dt className="text-muted-foreground">
-            {t("details.issuedTitle")}
-          </dt>
+          <dt className="text-muted-foreground">{t("details.issuedTitle")}</dt>
           <dd className="text-foreground tabular-nums">
             {formatDate(certification.issuedOn)}
           </dd>
         </div>
         <div className="flex gap-2">
-          <dt className="text-muted-foreground">
-            {t("details.expiresTitle")}
-          </dt>
+          <dt className="text-muted-foreground">{t("details.expiresTitle")}</dt>
           <dd className="text-foreground tabular-nums">
             {certification.expiresOn
               ? formatDate(certification.expiresOn)
@@ -171,12 +164,8 @@ export function CertificationDetails({
         ) : null}
         {certification.revokedReason ? (
           <div className="flex gap-2">
-            <dt className="text-muted-foreground">
-              {t("details.notesTitle")}
-            </dt>
-            <dd className="text-foreground">
-              {certification.revokedReason}
-            </dd>
+            <dt className="text-muted-foreground">{t("details.notesTitle")}</dt>
+            <dd className="text-foreground">{certification.revokedReason}</dd>
           </div>
         ) : null}
         <div className="flex gap-2">
@@ -251,7 +240,7 @@ export function CertificationDetails({
         title={t("certification.delete.title")}
         description={t("certification.delete.description").replace(
           "{name}",
-          certificationName,
+          certificationName
         )}
         confirmLabel={t("actions.delete")}
         cancelLabel={t("actions.cancel")}

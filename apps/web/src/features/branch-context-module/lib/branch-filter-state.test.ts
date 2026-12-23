@@ -10,7 +10,9 @@ describe("branchFilterViewState (#665 slice 3)", () => {
     expect(branchFilterViewState({ status: "loading" })).toEqual({
       kind: "loading",
     })
-    expect(branchFilterViewState({ status: "error" })).toEqual({ kind: "error" })
+    expect(branchFilterViewState({ status: "error" })).toEqual({
+      kind: "error",
+    })
     expect(branchFilterViewState({ status: "permission-denied" })).toEqual({
       kind: "permission-denied",
     })

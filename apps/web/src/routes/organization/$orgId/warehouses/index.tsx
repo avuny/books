@@ -13,15 +13,15 @@ function WarehousesPage() {
   return (
     <>
       <EntityDataLinks orgId={orgId} entity="warehouse" />
-    <WarehouseList
-      orgId={orgId}
-      onViewWarehouse={(warehouseId) =>
-        navigate({
-          to: "/organization/$orgId/warehouses/$warehouseId",
-          params: { orgId, warehouseId },
-        })
-      }
-    />
+      <WarehouseList
+        orgId={orgId}
+        onViewWarehouse={(warehouseId) =>
+          navigate({
+            to: "/organization/$orgId/warehouses/$warehouseId",
+            params: { orgId, warehouseId },
+          })
+        }
+      />
     </>
   )
 }

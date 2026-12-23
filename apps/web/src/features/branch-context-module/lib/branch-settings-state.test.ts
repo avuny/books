@@ -31,7 +31,11 @@ describe("branchSettingsViewState (#665 slice 2)", () => {
 
   it("reports empty with the manage capability intact", () => {
     expect(
-      branchSettingsViewState({ status: "ready", branches: [], canManage: true })
+      branchSettingsViewState({
+        status: "ready",
+        branches: [],
+        canManage: true,
+      })
     ).toEqual({ kind: "empty", canManage: true })
   })
 
