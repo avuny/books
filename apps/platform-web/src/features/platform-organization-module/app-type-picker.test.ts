@@ -3,11 +3,15 @@ import { describe, expect, it } from "vitest"
 import {
   appTypeChangeState,
   appTypeErrorKey,
+  assignmentSourceKey,
+  assignmentStatusKey,
   hasActiveAssignment,
   latestPublishedVersionId,
   partitionApplications,
+  partitionAssignments,
   primaryAssignedApplicationId,
   type ApplicationOption,
+  type AssignmentListItem,
 } from "./app-type-picker"
 
 const app = (id: string, appTypeId: string | null): ApplicationOption => ({
@@ -169,5 +173,79 @@ describe("latestPublishedVersionId", () => {
     expect(appTypeErrorKey("VERSION_NOT_PUBLISHED")).toBe(
       "organizations.appType.noPublishedVersion"
     )
+  })
+})
+
+describe("partitionAssignments (#989 slice 1)", () => {
+  const assignment = (
+    overrides: Partial<AssignmentListItem> & { id: string }
+  ): AssignmentListItem => ({
+    applicationId: overrides.id,
+    applicationKey: overrides.id,
+    pinnedVersionNumber: 1,
+    status: "active",
+    isPrimary: false,
+    source: "admin",
+    updatedAt: "2026-12-01T00:00:00.000Z",
+    ...overrides,
+  })
+
+  it("orders current primary-first then by key, removed as history newest first", () => {
+    const input = [
+      assignment({ id: "zeta" }),
+      assignment({
+        id: "old-removed",
+        status: "removed",
+        updatedAt: "2026-11-01T00:00:00.000Z",
+      }),
+      assignment({ id: "main", isPrimary: true }),
+      assignment({ id: "alpha" }),
+      assignment({
+        id: "new-removed",
+        status: "removed",
+        isPrimary: true,
+        updatedAt: "2026-12-20T00:00:00.000Z",
+      }),
+    ]
+    const { current, history } = partitionAssignments(input)
+    expect(current.map((a) => a.id)).toEqual(["main", "alpha", "zeta"])
+    expect(history.map((a) => a.id)).toEqual(["new-removed", "old-removed"])
+    // Pure: input order untouched.
+    expect(input.map((a) => a.id)).toEqual([
+      "zeta",
+      "old-removed",
+      "main",
+      "alpha",
+      "new-removed",
+    ])
+  })
+
+  it("is empty both ways for no assignments, and history-only stays history", () => {
+    expect(partitionAssignments([])).toEqual({ current: [], history: [] })
+    const removedOnly = partitionAssignments([
+      assignment({ id: "gone", status: "removed" }),
+    ])
+    expect(removedOnly.current).toEqual([])
+    expect(removedOnly.history.map((a) => a.id)).toEqual(["gone"])
+  })
+
+  it("maps known status/source values to locale keys, unknown to null", () => {
+    expect(assignmentStatusKey("active")).toBe(
+      "organizations.appType.assignments.status.active"
+    )
+    expect(assignmentStatusKey("removed")).toBe(
+      "organizations.appType.assignments.status.removed"
+    )
+    expect(assignmentStatusKey("paused")).toBeNull()
+    expect(assignmentSourceKey("admin")).toBe(
+      "organizations.appType.assignments.source.admin"
+    )
+    expect(assignmentSourceKey("backfill")).toBe(
+      "organizations.appType.assignments.source.backfill"
+    )
+    expect(assignmentSourceKey("creation")).toBe(
+      "organizations.appType.assignments.source.creation"
+    )
+    expect(assignmentSourceKey("import")).toBeNull()
   })
 })

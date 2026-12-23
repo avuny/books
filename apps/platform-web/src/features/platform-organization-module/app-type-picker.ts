@@ -137,6 +137,66 @@ export function primaryAssignedApplicationId(
   return (active.find((a) => a.isPrimary) ?? active[0])?.applicationId ?? null
 }
 
+/** The full assignment fields the read-only list renders (#989 slice 1). */
+export interface AssignmentListItem extends AssignmentSummary {
+  id: string
+  applicationKey: string
+  pinnedVersionNumber: number | null
+  /** Stored origin: admin, backfill or creation (contract enum). */
+  source: string
+  updatedAt: string
+}
+
+export interface PartitionedAssignments<T extends AssignmentListItem> {
+  /** Active assignments: primary first, then application key. */
+  current: T[]
+  /** Removed assignments, kept as history: most recently updated first. */
+  history: T[]
+}
+
+/**
+ * Order assignments for display (#989 slice 1): what the organisation
+ * currently carries first (primary ahead of the rest, then by application
+ * key so the order is stable), removed assignments after as history, most
+ * recently removed/updated first. Pure: the input array is not mutated.
+ */
+export function partitionAssignments<T extends AssignmentListItem>(
+  assignments: readonly T[]
+): PartitionedAssignments<T> {
+  const byKey = (a: T, b: T) =>
+    a.applicationKey.localeCompare(b.applicationKey) || a.id.localeCompare(b.id)
+  const current = assignments
+    .filter((a) => a.status === "active")
+    .sort((a, b) => Number(b.isPrimary) - Number(a.isPrimary) || byKey(a, b))
+  const history = assignments
+    .filter((a) => a.status !== "active")
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || byKey(a, b))
+  return { current, history }
+}
+
+/** Locale key for an assignment status, or null for a value we do not know. */
+export function assignmentStatusKey(status: string): string | null {
+  switch (status) {
+    case "active":
+    case "removed":
+      return `organizations.appType.assignments.status.${status}`
+    default:
+      return null
+  }
+}
+
+/** Locale key for an assignment source, or null for a value we do not know. */
+export function assignmentSourceKey(source: string): string | null {
+  switch (source) {
+    case "admin":
+    case "backfill":
+    case "creation":
+      return `organizations.appType.assignments.source.${source}`
+    default:
+      return null
+  }
+}
+
 /**
  * Assigning pins a published version; "assign this application" pins the
  * latest published one. Null when nothing is published yet (drafts and

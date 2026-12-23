@@ -12,9 +12,13 @@ import {
 
 import {
   appTypeChangeState,
+  assignmentSourceKey,
+  assignmentStatusKey,
   partitionApplications,
+  partitionAssignments,
   type AppTypeOption,
   type ApplicationOption,
+  type AssignmentListItem,
 } from "./app-type-picker"
 
 /**
@@ -33,11 +37,17 @@ import {
  * `appTypeId` (nullable), and assigning one is
  * `PUT /platform-organizations/{orgId}/business-applications/{applicationId}`
  * under `update:platform-business-application`.
+ *
+ * The assignments list (#989 slice 1) is read-only: it renders what
+ * `GET .../business-applications` already returns — key, pinned version,
+ * status, primary, source, removed assignments as history — which until now
+ * only fed the primary id. Remove/set-primary actions are slice 2.
  */
 export function OrganizationAppType({
   appTypeId,
   appTypes,
   applications,
+  assignments,
   assignedApplicationId,
   hasApplicationAssignment,
   canSetAppType,
@@ -51,6 +61,8 @@ export function OrganizationAppType({
   appTypeId: string | null
   appTypes: readonly AppTypeOption[]
   applications: readonly ApplicationOption[]
+  /** Every assignment the API returned, removed ones included as history. */
+  assignments: readonly AssignmentListItem[]
   assignedApplicationId: string | null
   /** Any active assignment, not just the primary: the type-change guard. */
   hasApplicationAssignment?: boolean
@@ -84,8 +96,52 @@ export function OrganizationAppType({
     canUpdate: canSetAppType,
   })
   const { offered, excluded } = partitionApplications(appTypeId, applications)
+  const { current: currentAssignments, history: assignmentHistory } =
+    partitionAssignments(assignments)
   const typeName = (id: string | null) =>
     appTypes.find((x) => x.id === id)?.name.en ?? null
+  const applicationLabel = (assignment: AssignmentListItem) =>
+    applications.find((a) => a.id === assignment.applicationId)?.label.en ??
+    assignment.applicationKey
+
+  const assignmentRow = (assignment: AssignmentListItem) => {
+    const statusKey = assignmentStatusKey(assignment.status)
+    const sourceKey = assignmentSourceKey(assignment.source)
+    return (
+      <li
+        key={assignment.id}
+        data-testid="org-assignment-row"
+        className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm"
+      >
+        <span className="font-medium">{applicationLabel(assignment)}</span>
+        <span className="font-mono text-xs text-muted-foreground">
+          {assignment.applicationKey}
+        </span>
+        {assignment.isPrimary && assignment.status === "active" && (
+          <Badge variant="secondary">
+            {t("organizations.appType.assignments.primary")}
+          </Badge>
+        )}
+        <Badge
+          variant={assignment.status === "active" ? "outline" : "secondary"}
+        >
+          {statusKey ? t(statusKey as never) : assignment.status}
+        </Badge>
+        <span className="text-xs text-muted-foreground">
+          {assignment.pinnedVersionNumber !== null
+            ? t("organizations.appType.assignments.pinnedVersion", {
+                version: assignment.pinnedVersionNumber,
+              })
+            : t("organizations.appType.assignments.pinnedVersionUnknown")}
+        </span>
+        <span className="text-xs text-muted-foreground">
+          {t("organizations.appType.assignments.sourceLabel", {
+            source: sourceKey ? t(sourceKey as never) : assignment.source,
+          })}
+        </span>
+      </li>
+    )
+  }
 
   return (
     <section className="space-y-3">
@@ -111,6 +167,29 @@ export function OrganizationAppType({
           <AlertDescription>{t(errorKey as never)}</AlertDescription>
         </Alert>
       )}
+
+      <div className="space-y-1">
+        <h3 className="text-sm font-medium">
+          {t("organizations.appType.assignments.title")}
+        </h3>
+        {currentAssignments.length === 0 ? (
+          <p className="text-sm text-muted-foreground">
+            {t("organizations.appType.assignments.empty")}
+          </p>
+        ) : (
+          <ul className="space-y-1">{currentAssignments.map(assignmentRow)}</ul>
+        )}
+        {assignmentHistory.length > 0 && (
+          <>
+            <h4 className="pt-1 text-xs font-medium text-muted-foreground">
+              {t("organizations.appType.assignments.history")}
+            </h4>
+            <ul className="space-y-1 opacity-70">
+              {assignmentHistory.map(assignmentRow)}
+            </ul>
+          </>
+        )}
+      </div>
 
       <div className="flex flex-wrap items-end gap-2">
         <div className="space-y-1">

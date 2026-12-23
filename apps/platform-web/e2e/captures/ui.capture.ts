@@ -51,7 +51,10 @@ const waitForTableRow = async (page: Page) => {
 /**
  * The organisation record's app-type section (#1772) is anchored on its
  * selects: the heading renders while its queries are still in flight, so
- * only the two selects prove the wired section loaded real data.
+ * only the two selects prove the wired section loaded real data. Since
+ * #989 slice 1 it is also anchored on the seeded assignment row itself:
+ * the seed assigns the published capture application to this organisation,
+ * so a capture without that row would not prove the assignments list.
  */
 const waitForAppTypeSection = async (page: Page) => {
   await page
@@ -62,6 +65,10 @@ const waitForAppTypeSection = async (page: Page) => {
     .waitFor({ state: "visible", timeout: READY_TIMEOUT_MS })
   await page
     .locator("#org-business-application")
+    .waitFor({ state: "visible", timeout: READY_TIMEOUT_MS })
+  await page
+    .locator('[data-testid="org-assignment-row"]')
+    .first()
     .waitFor({ state: "visible", timeout: READY_TIMEOUT_MS })
 }
 
