@@ -5,6 +5,8 @@
  * not generate contracts: every contract stays hand-written, because a generated
  * schema hides the field's own validation from the reviewer.
  */
+import { isExcludedTranslationField } from "./exclusions.js"
+
 export interface TranslatableFieldSpec {
   /** Optional per-field limit for a translated value. Omitted means unset. */
   maxLength?: number
@@ -12,10 +14,16 @@ export interface TranslatableFieldSpec {
 
 export type TranslatableFieldRegistry = Readonly<Record<string, TranslatableFieldSpec>>
 
+/**
+ * A field is translatable only when the registry opts it in AND it is not on the
+ * named exclusion list. Employee names are excluded by that list (#1946), so a
+ * registry that opts one in gets no translatable field rather than a translated
+ * person's name.
+ */
 export const isTranslatableField = (
   registry: TranslatableFieldRegistry,
   field: string
-): boolean => Object.hasOwn(registry, field)
+): boolean => !isExcludedTranslationField(field) && Object.hasOwn(registry, field)
 
 export const translatableFields = (registry: TranslatableFieldRegistry): string[] =>
-  Object.keys(registry)
+  Object.keys(registry).filter((field) => !isExcludedTranslationField(field))

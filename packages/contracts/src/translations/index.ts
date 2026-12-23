@@ -1,5 +1,6 @@
 export * from "./constants.js"
 export * from "./errors.js"
+export * from "./exclusions.js"
 export * from "./locales/index.js"
 export * from "./merge.js"
 export * from "./registry.js"
