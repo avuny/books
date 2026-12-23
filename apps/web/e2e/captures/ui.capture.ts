@@ -113,6 +113,20 @@ export const NOT_CAPTURED: { prefix: string; reason: string }[] = [
 ]
 
 /**
+ * Files under `apps/web/src` that render a screen the artifact deliberately does not photograph,
+ * each with the reason there is no picture (#1385). The surface-side twin of `NOT_CAPTURED`: a
+ * changed file in a module that already declares `covers` globs is a failure unless an entry covers
+ * it or a `glob` here says why not, so the decision is written down once instead of remembered.
+ */
+export const UNPHOTOGRAPHED: { glob: string; reason: string }[] = [
+  {
+    glob: "features/pos-sale-module/cart.ts",
+    reason:
+      "not a surface: the cart is arithmetic, not a component. Listed here so the twin check has a worked example of a file that sits beside captured screens and renders nothing.",
+  },
+]
+
+/**
  * One capture test per group of screens (#1291). The set used to be a single test, so a slow
  * screen could eat the whole budget and leave an artifact with its last images missing and
  * nothing saying so (run 48634090536: 13.6 MB against 15.2 MB, every screen through the
