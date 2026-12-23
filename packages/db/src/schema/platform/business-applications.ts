@@ -46,6 +46,18 @@ export const businessApplications = pgTable(
     labelAr: text("label_ar").notNull(),
     descriptionEn: text("description_en").notNull(),
     descriptionAr: text("description_ar").notNull(),
+    // Translation maps (#2073 catalog sub-slice, dual-write): non-English
+    // locales only, never `en`. The `*_en` columns stay the canonical English
+    // bases and the `*_ar` columns stay written alongside the maps until the
+    // drop/rename slice. Version mode/section labels are a later sub-slice.
+    labelTranslations: jsonb("label_translations")
+      .$type<Record<string, string>>()
+      .notNull()
+      .default({}),
+    descriptionTranslations: jsonb("description_translations")
+      .$type<Record<string, string>>()
+      .notNull()
+      .default({}),
     icon: text("icon").notNull(),
     status: text("status")
       .$type<BaApplicationStatus>()
