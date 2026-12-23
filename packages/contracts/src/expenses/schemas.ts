@@ -238,6 +238,26 @@ export type ExpenseCategoryOptionCursor = z.infer<
   typeof ExpenseCategoryOptionCursorSchema
 >
 
+/**
+ * Settlement-source picker (#2049): a loan has no `name` or `code` column, so
+ * the option label is composed (employee, principal, first due date) and the
+ * keyset pages newest-first on `(created_at, id)` — the same order the loans
+ * list already uses.
+ */
+export const ExpenseLoanOptionsSchema = z.object({
+  ...OptionsQueryBase,
+  status: ExpenseLoanStatusSchema.optional(),
+})
+export type ExpenseLoanOptionsQuery = z.infer<typeof ExpenseLoanOptionsSchema>
+
+export const ExpenseLoanOptionCursorSchema = z.object({
+  createdAt: z.string(),
+  id: z.string().uuid(),
+})
+export type ExpenseLoanOptionCursor = z.infer<
+  typeof ExpenseLoanOptionCursorSchema
+>
+
 export const ExpenseCategoryDtoSchema = z.object({
   id: z.string().uuid(),
   orgId: z.string().uuid(),
