@@ -462,8 +462,7 @@ export function createFakeExpensesRepository(
         after: { createdAt: string; id: string } | null
         status?: string
         limit: number
-      },
-      _tx?: Tx
+      }
     ): Promise<Array<{ id: string; name: string; createdAt: Date }>> {
       const q = f.search?.toLowerCase()
       const employeeName = (employeeId: string) => {
