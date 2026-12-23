@@ -34,6 +34,7 @@ const unit = (o: Partial<Unit> = {}): Unit => ({
   id: "u-kg",
   orgId: null,
   name: "Kilogram",
+  nameAr: "كيلوغرام",
   symbol: "kg",
   type: "weight",
   isActive: true,
@@ -810,6 +811,16 @@ describe("itemService", () => {
       unit: unit(),
       stockOnHand: "3",
       units: [{ unit: unit({ id: "u-t", name: "Ton", symbol: "t" }), factor: "1000.000000000000", sellingPrice: "4500.50" }],
+      // 1 dozen = 12 base units, so the global entry defaults to 5 x 12 (#570).
+      globalConversions: [
+        {
+          fromUnitId: "u-dz",
+          toUnitId: "u-kg",
+          factor: "12",
+          fromUnit: unit({ id: "u-dz", name: "Dozen", symbol: "dz" }),
+          toUnit: unit(),
+        },
+      ],
     })
 
     it("lookupByCode asks the repository for one exact match and maps units, base first", async () => {
@@ -819,8 +830,10 @@ describe("itemService", () => {
       expect(res).toMatchObject({ success: true })
       const data = (res as { data: { units: { isBase: boolean; factor: string }[]; stockOnHand: string } }).data
       expect(data.stockOnHand).toBe("3")
-      expect(data.units.map((u) => [u.isBase, u.factor])).toEqual([[true, "1"], [false, "1000"]])
+      expect(data.units.map((u) => [u.isBase, u.factor])).toEqual([[true, "1"], [false, "1000"], [false, "12"]])
       expect((data.units[1] as unknown as { sellingPrice: string }).sellingPrice).toBe("4500.5")
+      expect(data.units.map((u) => (u as unknown as { source: string }).source)).toEqual(["base", "collection", "global"])
+      expect((data.units[2] as unknown as { sellingPrice: string }).sellingPrice).toBe("60")
     })
 
     it("lookupByCode returns null for a miss", async () => {

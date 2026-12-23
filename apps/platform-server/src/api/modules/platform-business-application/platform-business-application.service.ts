@@ -1341,6 +1341,7 @@ const toComposition = (detail: BaVersionDetail): BaVersionComposition => ({
     key: m.key,
     isDefault: m.isDefault,
     retired: m.retired,
+    layout: m.layout,
   })),
   sections: detail.sections,
   moduleAssignments: detail.moduleAssignments,
@@ -1557,7 +1558,7 @@ export async function retireVersion(
 /**
  * Copies one version's composition into another version of the same application
  * (SPEC 6.2: changes clone to a new draft; SPEC 6.3: a revert clones the chosen
- * published version). Mode identities are shared per application, so the copy
+ * published or retired version, #1976). Mode identities are shared per application, so the copy
  * points at the existing identity rows and never creates new mode keys.
  */
 async function copyComposition(
@@ -1662,10 +1663,13 @@ export async function revertVersion(
   const version = await loadVersion(db, versionId)
   if (!version || version.applicationId !== applicationId)
     return fail({ error: Code.VERSION_NOT_FOUND, msg: "Version not found" })
-  if (version.status !== "published")
+  // #1976: a retired version is still immutable published history, so it can be
+  // cloned back into a draft; only a draft source is refused. The source row
+  // itself is never mutated or un-retired.
+  if (version.status === "draft")
     return fail({
       error: Code.REVERT_SOURCE_NOT_PUBLISHED,
-      msg: "Only a published version can be reverted to",
+      msg: "Only a published or retired version can be reverted to",
     })
   // The editor works on the single draft and clones from the newest published version,
   // so a revert with a draft already open would leave two compositions competing for

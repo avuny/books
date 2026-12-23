@@ -38,6 +38,15 @@ Standard: docs/TESTING-PLAN.md section 4 and docs/TESTING.md. Acceptance criteri
 - First seed creates snapshot; same hash is idempotent; changed code creates new snapshot; retired keys remain historical.
 - Seed never updates/deletes Business Application drafts, versions or assignments.
 
+**Seed evidence:** `app-catalog.seed.int.test.ts` ("never updates or deletes
+admin-owned application data across changed-catalog runs", two writing-path
+runs, nine admin tables byte-identical); `general-business.seed.int.test.ts`
+(admin-edited composition skipped, label kept); `app-types.seed.int.test.ts`
+(admin rename kept, null-only classification); #625 slice 2 adds
+`seed-chain.int.test.ts` — the whole BA seed chain in `seed.ts` order against
+an admin-edited published version + open draft + assignment, byte-identical
+across two runs, plus the assignment seed's different-version-pinned skip.
+
 ## 3. Platform configuration tests (P2)
 
 - Create, clone, edit draft, validate, publish, archive/retire and rollback.
@@ -48,7 +57,10 @@ Standard: docs/TESTING-PLAN.md section 4 and docs/TESTING.md. Acceptance criteri
 - A section may contain seeded application modules owned by different product suites (for example Sales Invoices and Vendor Bills).
 - One suite may be distributed across several sections (for example Inventory under Catalog, Warehousing and Stock Control).
 - Moving/renaming a section or reassigning a module does not change the application-module key, resource references, derived products, permission keys or canonical route.
-- Retired, unready or unsupported entries fail publishing.
+- Retired, unready or unsupported entries fail publishing. (#625 slice 2:
+  the validator now refuses module/widget assignments ready on neither
+  platform; web-only/mobile-only still publish — "readiness at publish" in
+  `business-applications.test.ts`.)
 - Platform permissions, anti-escalation and audit cover each mutation.
 - Invalid child rows roll back the publish transaction.
 
@@ -64,7 +76,7 @@ Standard: docs/TESTING-PLAN.md section 4 and docs/TESTING.md. Acceptance criteri
 - Rollback re-pins previous versions and does not delete business/module data.
 - Rollout preview identifies affected orgs and stale references.
 
-**P3 evidence (#734):** one-primary index, same-application pin FK and removed-not-primary check: `organization-assignment.schema.int.test.ts`. Published-pin rule, first-primary, primary move under concurrent writers, remove rules, audit, organization isolation: `organization-assignment.service.int.test.ts`. Preview, dry-run, partial migrate, rollback, soft-deleted organizations: `organization-rollout.service.int.test.ts`. Dry-run, idempotent apply, never overwrite, rollback keeps modified rows: `organization-backfill.service.int.test.ts`. Fallback order: `business-application-fallback.test.ts`. **Backfill against a real General Business version composed in the editor:** `organization-backfill.general-business.int.test.ts` composes `deriveGeneralBusinessComposition()` (shared from `@avuny/contracts/platform-admin`, so the test cannot pass against a composition the seed would never write) through the platform service, publishes version 1 through the ordinary publish path, and then asserts the published modules key for key, the dry run writing nothing, the apply pinning that version as each organization's primary with `source` `backfill` and one `ba_assignment_backfilled` audit row per organization, a second run changing nothing, the fallback resolving the primary's default mode for a stored preference that no longer exists, and rollback removing only untouched backfill rows. **Not covered yet:** any production run (BA-OPEN-4) and the tenant API (#736). Assignment changes leaving the organization, entitlements, modules, features and usage counters unchanged, and 401 for tenant-style credentials on all five assignment routes: `organization-assignment.isolation.int.test.ts` (PR #852).
+**P3 evidence (#734):** one-primary index, same-application pin FK and removed-not-primary check: `organization-assignment.schema.int.test.ts`. Published-pin rule, first-primary, primary move under concurrent writers, remove rules, audit, organization isolation: `organization-assignment.service.int.test.ts`. Preview, dry-run, partial migrate, rollback, soft-deleted organizations: `organization-rollout.service.int.test.ts`. Dry-run, idempotent apply, never overwrite, rollback keeps modified rows: `organization-backfill.service.int.test.ts`. Fallback order: `business-application-fallback.test.ts`. **Backfill against a real General Business version composed in the editor:** `organization-backfill.general-business.int.test.ts` composes `deriveGeneralBusinessComposition()` (shared from `@avuny/contracts/platform-admin`, so the test cannot pass against a composition the seed would never write) through the platform service, publishes version 1 through the ordinary publish path, and then asserts the published modules key for key, the dry run writing nothing, the apply pinning that version as each organization's primary with `source` `backfill` and one `ba_assignment_backfilled` audit row per organization, a second run changing nothing, the fallback resolving the primary's default mode for a stored preference that no longer exists, and rollback removing only untouched backfill rows. **Not covered yet:** any production run (BA-OPEN-4) and the tenant API (#736). Assignment changes leaving the organization, entitlements, modules, features and usage counters unchanged, and 401 for tenant-style credentials on all five assignment routes: `organization-assignment.isolation.int.test.ts` (PR #852). **#625 slice 3:** `organization-rollout.service.int.test.ts` walks the retired-previous-pin boundary end to end — rollback and version-revert both refuse a retired previous pin, re-pinning to a newly published version recovers, and rollback swaps again, with audit rows asserted. No production backfill/rollout run is claimed (BA-OPEN-4).
 
 ## 5. Dynamic RBAC tests (P4)
 
@@ -79,6 +91,8 @@ Standard: docs/TESTING-PLAN.md section 4 and docs/TESTING.md. Acceptance criteri
 - Cache invalidation after role, app assignment and retirement verified.
 - Migration dry-run/apply idempotent and statement-cap safe.
 
+**P4/P9 evidence (#735, #1192, #1402; #625 slice 3):** org-catalog grant validation and historical-statement round-trip: `role.service.spec.ts`. Backfill plan (deny, wildcard, POS/planned never inferred, cap boundary, append-only): `role.mode-access.spec.ts`, which since #625 slice 3 also pins organization-catalog intersection — an unassigned reachable mode is left ungranted and named in the plan notes, an empty or unknown catalog grants nothing, a historical grant is left exactly as it was. Loader + apply against a real assigned catalog: `role.mode-access.backfill.int.test.ts`. Global invariant end to end: `role.system-roles-global.int.test.ts` plants tenant-specific and extra statements on a global role, runs `syncSystemRoles` and the backfill twice, and asserts every `org_id IS NULL` role exactly matches `SYSTEM_ROLES`, custom historical mode statements survive, stale registry-removed statements are deleted, and a cap-breaching role blocks all backfill writes. Named bound: migration-path cache invalidation is TTL-bounded (60 s, no-op cache wired); no production mode-access run is claimed.
+
 ## 6. Navigation and dashboard API tests (P5)
 
 - One app, multiple apps, missing assignment and retired version.
@@ -88,7 +102,13 @@ Standard: docs/TESTING-PLAN.md section 4 and docs/TESTING.md. Acceptance criteri
 - Disabled/locked product state filters only dependent destinations, even when another module in the same section belongs to an enabled suite.
 - A mixed-suite section returns only the entries whose own derived suite requirements, readiness and member permissions pass; section membership never grants access.
 - Reassigning an item entry from Inventory to a section named Products or Finance still requires Inventory.
-- Global Settings/Overview remain separately permission-gated.
+- Global Settings/Overview remain separately permission-gated. (#625
+  slice 2: non-core globals are also entitlement-gated — `global.tax`
+  follows the tax product state, core globals do not; negative-matrix
+  route cases in `workspace.routes.int.test.ts` cover
+  entitled-but-not-included and composed-but-mobile-unready, and
+  `assigned-application.int.test.ts` covers the assigned read's
+  published/active pin verification.)
 - Stale/denied selected-mode fallback cannot broaden access.
 - Dashboard layout only includes assigned/authorized widgets; direct widget calls re-check.
 - Personalized responses private/no-store; invalidation covers catalog, app version, org assignment, mode, role and entitlement.
@@ -135,13 +155,35 @@ destinations (#439). Nothing above claims those.
 
 ## 9. Migration and release tests (P9)
 
+Criterion-by-criterion evidence map: [REGRESSION-CHECKLIST.md](./REGRESSION-CHECKLIST.md) (#625 slice 1; §8 exact CI commands and §1 15-row SPEC §15 map added by slice 5).
+
 - Current and prior catalog snapshot resolution.
 - Old static mode grants/preferences map or fall back safely.
 - Legacy sidebar adapter matches canonical routes until consumers migrate.
 - Reverting shell restores legacy navigation without losing app config, roles or outbox.
 - Migration/seed commands have dry-run output and never target production from CI.
-- Full repo typecheck, lint, contracts, server unit/integration, web unit/e2e, mobile/dev build and locale parity pass.
+- Full CI of record is the `tests.yml` full tier plus `merge-gate.yml`, with
+  typecheck/build from `deploy.yml` verify — exact commands in
+  REGRESSION-CHECKLIST §8. Stated plainly there: lint is report-only plus
+  budgets (plain `pnpm lint` is not a CI gate), no dedicated locale-parity
+  script runs in CI (i18n-columns + error-map checks are what run), and
+  mobile evidence is unit tests + typecheck only (no dev-build/emulator
+  claim).
+
+Rollback notes (docs only): rollback restores legacy navigation while
+preserving assignments, versions, mode identities, roles, preferences and
+outbox (SPEC §13); the version-pin/revert proof is
+`version-revert.int.test.ts` plus the rollout rollback cases
+(REGRESSION-CHECKLIST §4/§1 item 15). No dev→main, tag, deploy, or
+production write from the P9 lane.
 
 ## 10. Completion
 
-Every applicable SPEC acceptance criterion has a named automated test. Exact commands/results are recorded in PROGRESS. Manual visual checks have screenshots and reviewer sign-off. Deferred tests have a reason, owner and linked issue.
+Every applicable SPEC acceptance criterion has a named automated test or an
+explicitly named gap/deferral in REGRESSION-CHECKLIST §1 — as of slice 5 the
+named gaps are item 3's same-module-two-modes composed test, item 11's
+exhaustive endpoint-enumeration bound, and item 15's accessibility run
+evidence (RTL is capture-level). Exact commands/results are recorded in
+REGRESSION-CHECKLIST §8 and PROGRESS. Manual visual checks have screenshots
+and reviewer sign-off. Deferred tests have a reason, owner and linked issue
+(POS: #624, agent-009, REGRESSION-CHECKLIST §9; device offline: #439/#788).

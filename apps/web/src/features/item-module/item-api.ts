@@ -61,13 +61,23 @@ export type ItemListParams = {
   pageSize: number
   status: ItemStatus
   search: string
+  /** #992: only active, tracked items whose on hand is below their own reorder point. */
+  belowReorderPoint?: boolean
   warehouseId?: string
   locationId?: string
 }
 
 export function useItemList(
   orgId: string,
-  { page, pageSize, status, search, warehouseId, locationId }: ItemListParams
+  {
+    page,
+    pageSize,
+    status,
+    search,
+    belowReorderPoint,
+    warehouseId,
+    locationId,
+  }: ItemListParams
 ) {
   const query = useListItems(
     orgId,
@@ -76,6 +86,7 @@ export function useItemList(
       pageSize,
       isActive: statusToIsActive(status),
       search: search || undefined,
+      belowReorderPoint: belowReorderPoint ? "true" : undefined,
       warehouseId: warehouseId || undefined,
       locationId: locationId || undefined,
     },

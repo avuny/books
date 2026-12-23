@@ -18,6 +18,20 @@ import {
 import { isUniqueViolation } from "../shared/pg-errors.js"
 import type { DeliveryLineQuantities, SalesReturnRepository } from "./sales-return.types.js"
 
+/**
+ * #1060: the return detail-lines select reads `name` from both the joined item and the
+ * joined warehouse location. Every joined column here carries an explicit output name so
+ * the generated SQL has one unambiguous label per column, per the joined-select rule in
+ * AGENTS.md.
+ */
+export const detailLineSelect = {
+  line: salesReturnLines,
+  itemName: sql<string | null>`${items.name}`.as("item_name"),
+  unitSymbol: sql<string | null>`${units.symbol}`.as("unit_symbol"),
+  locationName: sql<string | null>`${warehouseLocations.name}`.as("location_name"),
+  batchNumber: sql<string | null>`${batches.batchNumber}`.as("batch_number"),
+}
+
 export function createSalesReturnRepository({ db }: { db: DB }): SalesReturnRepository {
   const ex = (tx?: Tx) => tx ?? db
 
@@ -34,13 +48,7 @@ export function createSalesReturnRepository({ db }: { db: DB }): SalesReturnRepo
   /** Lines for one return or for a whole page of them: callers never pass an empty list. */
   const detailLines = (exec: DB | Tx, orgId: string, returnIds: readonly string[]) =>
     exec
-      .select({
-        line: salesReturnLines,
-        itemName: items.name,
-        unitSymbol: units.symbol,
-        locationName: warehouseLocations.name,
-        batchNumber: batches.batchNumber,
-      })
+      .select(detailLineSelect)
       .from(salesReturnLines)
       .leftJoin(items, and(eq(items.orgId, salesReturnLines.orgId), eq(items.id, salesReturnLines.itemId)))
       .leftJoin(units, eq(units.id, salesReturnLines.unitId))
@@ -440,11 +448,7 @@ export function createSalesReturnRepository({ db }: { db: DB }): SalesReturnRepo
         .where(and(eq(salesReturnLines.orgId, orgId), eq(salesReturnLines.id, lineId)))
     },
 
-    /**
-     * R27: a credit note linked to the return blocks its reversal until the note is reversed. The credit note
-     * module lands later; until then this table has no row for a return and this answers false, which is the
-     * honest answer rather than a guess.
-     */
+    /** R27: a credit note linked to the return (salesReturnId written at creation, #967) blocks its reversal until the note is reversed. */
     async hasLiveCreditNote(orgId, salesReturnId, tx) {
       const [row] = await ex(tx)
         .select({ id: salesCreditNotes.id })

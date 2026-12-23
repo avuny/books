@@ -27,9 +27,11 @@ import {
   createDraft,
   previewImpact,
   removeDraftEntries,
+  removeDraftPrices,
   rollbackToVersion,
   publishDraft,
   setDraftEntries,
+  setDraftPrices,
   validateDraft,
 } from "@avuny/entitlements"
 import { fail, ok, type Result } from "@avuny/utils"
@@ -312,12 +314,19 @@ export async function updateDraft(
       }
       await setDraftEntries(tx, planId, input.set)
       await removeDraftEntries(tx, planId, input.remove)
+      await setDraftPrices(tx, planId, input.setPrices)
+      await removeDraftPrices(tx, planId, input.removePrices)
       await writePlatformAudit(tx, {
         adminId: admin.id,
         action: PLATFORM_AUDIT_ACTIONS.PLAN_DRAFT_UPDATED,
         resource: "platform-plan",
         resourceId: planId,
-        after: { set: input.set, remove: input.remove },
+        after: {
+          set: input.set,
+          remove: input.remove,
+          setPrices: input.setPrices,
+          removePrices: input.removePrices,
+        },
         ipAddress: ctx.ipAddress,
       })
     })

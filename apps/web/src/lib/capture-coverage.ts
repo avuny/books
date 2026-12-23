@@ -70,3 +70,67 @@ export const uncovered = (input: {
       !input.screens.includes(route) &&
       !input.exemptions.some((prefix) => route === prefix || route.startsWith(prefix + "/"))
   )
+
+/** A file this app renders: a `.tsx` surface under `features/` or `routes/`, never a test. */
+export const isSurface = (file: string): boolean =>
+  /^(features|routes)\/.*\.tsx$/.test(file) && !/\.(test|spec)\.tsx$/.test(file)
+
+/** `features/pos-sale-module/**` -> `features/pos-sale-module`; `features/a/b.tsx` -> `features/a`. */
+export const mappedDirectory = (glob: string): string => {
+  const slash = glob.lastIndexOf("/")
+  return slash === -1 ? "" : glob.slice(0, slash)
+}
+
+const globToRegExp = (glob: string): RegExp => {
+  const escaped = glob.replace(/[.+^${}()|[\]\\]/g, "\\$&")
+  const pattern = escaped.replace(/\*\*|\*/g, (match) => (match === "**" ? ".*" : "[^/]*"))
+  return new RegExp(`^${pattern}$`)
+}
+
+/** Whether a `covers:` glob matches a file, relative to `apps/web/src`. */
+export const coveredBy = (file: string, globs: string[]): boolean =>
+  globs.some((glob) => globToRegExp(glob).test(file))
+
+/**
+ * The `covers:` globs the capture entries declare, relative to `apps/web/src` (#1385).
+ *
+ * Read from the declaration rather than from a second list, for the reason #1291 settled on the
+ * route side: two lists drift, and the one the job does not read is the one that stays wrong.
+ */
+export const coversFrom = (source: string): string[] =>
+  [...source.matchAll(/covers:\s*\[([\s\S]*?)\]/g)].flatMap((block) =>
+    [...block[1]!.matchAll(/"([^"]+)"/g)].map((quoted) => quoted[1]!)
+  )
+
+/** `UNPHOTOGRAPHED` globs, the surface-side twin of `NOT_CAPTURED`. */
+export const unphotographedFrom = (source: string): string[] =>
+  [...source.matchAll(/glob:\s*"([^"]+)"/g)].map((match) => match[1]!)
+
+/**
+ * The rendered surfaces a change touches that no capture entry covers (#1385).
+ *
+ * Judged only where the answer can be kept honest: a file this change **adds**, or a file in a
+ * feature directory that **already declares** a `covers` glob. Everything else is backlog, and
+ * failing on the backlog would fail every run - the same reason `uncovered` judges added routes
+ * only. A mapped module therefore cannot gain an unphotographed screen, while an unmapped module
+ * costs nothing until someone maps it.
+ */
+export const uncoveredSurfaces = (input: {
+  added: string[]
+  modified: string[]
+  covers: string[]
+  exempt: string[]
+}): string[] => {
+  const mapped = new Set(
+    input.covers.map(mappedDirectory).filter((directory) => directory !== "")
+  )
+  const judged = [
+    ...input.added.filter(isSurface),
+    ...input.modified.filter(
+      (file) => isSurface(file) && mapped.has(mappedDirectory(file))
+    ),
+  ]
+  return [...new Set(judged)]
+    .filter((file) => !coveredBy(file, input.covers) && !coveredBy(file, input.exempt))
+    .sort()
+}

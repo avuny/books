@@ -13,6 +13,12 @@
  * reason. Routes that existed before the pull request are not this check's business: the app has
  * more screens than the artifact photographs, and failing on that backlog would fail every run.
  *
+ * `--surfaces` closes the other half of that hole (#1385): a change to an existing screen that was
+ * never photographed is invisible to a route diff. It judges the `.tsx` surfaces this change adds or
+ * modifies, and fails when one has no `covers:` entry and no `UNPHOTOGRAPHED` reason. Modified files
+ * are judged only inside a feature directory that already declares `covers` globs, so a mapped module
+ * cannot gain an unphotographed screen while an unmapped module stays backlog rather than a red run.
+ *
  * The parsing lives in `src/lib/capture-coverage.ts`, and this file is only the CLI around it. That
  * split is not tidiness: the unit test imports the parsers, so anything in this file is pulled into
  * the app's TypeScript program, and the app's tsconfig has no Node types. Keeping the file reads and
@@ -21,6 +27,7 @@
  *
  * Usage:
  *   node --experimental-strip-types scripts/capture-coverage.ts --base origin/dev
+ *   node --experimental-strip-types scripts/capture-coverage.ts --surfaces --base origin/dev
  *   node --experimental-strip-types scripts/capture-coverage.ts --all
  */
 import { execFileSync } from "node:child_process"
@@ -30,8 +37,11 @@ import { fileURLToPath } from "node:url"
 
 import {
   capturesFrom,
+  coversFrom,
   routesFrom,
   uncovered,
+  uncoveredSurfaces,
+  unphotographedFrom,
 } from "../src/lib/capture-coverage.ts"
 
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -47,9 +57,23 @@ const gitShow = (ref: string, path: string): string => {
   })
 }
 
+/** The files a change adds or modifies under `apps/web/src`, as paths relative to it. */
+const changedSurfaces = (ref: string, filter: "A" | "M"): string[] =>
+  execFileSync(
+    "git",
+    // `:(top)` because this runs from apps/web: a bare pathspec resolves against the cwd and matches
+    // nothing, which reads as "no files changed" instead of as a mistake.
+    ["diff", "--name-only", `--diff-filter=${filter}`, `${ref}...HEAD`, "--", ":(top)apps/web/src"],
+    { encoding: "utf8" }
+  )
+    .split("\n")
+    .filter(Boolean)
+    .map((path) => path.replace(/^apps\/web\/src\//, ""))
+
 const main = () => {
   const args = process.argv.slice(2)
   const all = args.includes("--all")
+  const surfaces = args.includes("--surfaces")
   const baseIndex = args.indexOf("--base")
   const base = baseIndex >= 0 ? args[baseIndex + 1] : undefined
 
@@ -67,8 +91,32 @@ const main = () => {
   }
 
   if (!base) {
-    console.error("usage: capture-coverage.ts --base <git-ref> | --all")
+    console.error(
+      "usage: capture-coverage.ts --base <git-ref> [--surfaces] | --all"
+    )
     return 2
+  }
+
+  if (surfaces) {
+    const covers = coversFrom(readFileSync(CAPTURE_LIST, "utf8"))
+    const exempt = unphotographedFrom(readFileSync(CAPTURE_FILE, "utf8"))
+    const added = changedSurfaces(base, "A")
+    const modified = changedSurfaces(base, "M")
+    const missing = uncoveredSurfaces({ added, modified, covers, exempt })
+    if (missing.length === 0) {
+      console.log(
+        `capture coverage: ${added.length + modified.length} file(s) changed, every touched surface covered or exempt`
+      )
+      return 0
+    }
+    console.error(
+      `capture coverage: ${missing.length} rendered surface(s) changed by this pull request have no screenshot and no reason:`
+    )
+    for (const file of missing) console.error(" ", file)
+    console.error(
+      "\nAdd a `covers:` entry naming this file to the screen that renders it in apps/web/e2e/captures/capture-list.ts, or a `glob` with a reason to UNPHOTOGRAPHED in ui.capture.ts."
+    )
+    return 1
   }
 
   const baseRoutes = new Set(routesFrom(gitShow(base, ROUTE_TREE)))

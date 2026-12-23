@@ -10,6 +10,7 @@ import {
   createTestApp,
   createUserWithOrganization,
 } from "./test-support/index.js"
+import { getBillingOverview } from "./modules/billing/billing.service.js"
 
 const day = (n: number) => new Date(Date.UTC(2026, 10, n))
 
@@ -126,6 +127,18 @@ describe("lifecycle sweep (real database)", () => {
       .from(subscriptions)
       .where(eq(subscriptions.id, trial!.id))
     expect(lapsed!.trialLapsedAt).toEqual(day(15))
+
+    // #1922: the shell's plan banner reads this overview, so a lapsed trial has to appear in it -
+    // with `trialLapsedAt`, the field that separates a lapsed trial (always read only, #188) from a
+    // cancelled paid plan (read only only above the default plan). Before this it returned null and
+    // the banner vanished while writes were being refused.
+    const overview = await getBillingOverview(db, trialOrg)
+    expect(overview.success).toBe(true)
+    if (overview.success)
+      expect(overview.data.subscription).toMatchObject({
+        status: "canceled",
+        trialLapsedAt: day(15).toISOString(),
+      })
 
     const second = await runLifecycleSweep(db, day(15))
     expect(second).toMatchObject({

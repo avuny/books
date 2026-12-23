@@ -33,7 +33,7 @@ go/no-go are the coordinator's, release to `main` stays the owner's.
 - [ ] `viewerDefaultAccess` stays `false`; POS is never the fallback/default
       mode and is never inferred from a stale or missing preference. The
       never-fallback and never-persist-POS pins stay green.
-- [ ] Publish layout guard merged and green before the flip: a draft cannot
+- [x] Publish layout guard merged and green before the flip (#1890 merged 2026-12-20): a draft cannot
       publish a standard-layout module into a pos-layout mode, nor a pos-layout
       mode as the fallback (agent-009, #1890). Without it, graduation would admit
       POS destinations while still allowing wrong-layout assignments.
@@ -43,9 +43,9 @@ go/no-go are the coordinator's, release to `main` stays the owner's.
 - [ ] Catalog/readiness truth pinned: beta POS destinations absent from
       `APP_MODULE_CATALOG`, no shipped `layouts: ["pos"]` entry, synthetic
       ga-flip admits both destinations only with details present (#1892).
-- [ ] Specialised POS layout frame in the web shell: a pos-layout mode
+- [x] Specialised POS layout frame in the web shell: a pos-layout mode
       renders the minimal frame, standard modes unchanged, en/ar captures from
-      the PR's own head (#1895).
+      the PR's own head (#1895, merged 2026-12-20).
 - [ ] Mode-config version-revert proof (criterion 7, shell leg):
       `version-revert.int.test.ts` POS-shaped case — a published standard
       composition, a later published version adding a pos-layout mode with no

@@ -6,7 +6,7 @@ import { ENTITLEMENT_FEATURE_CATALOG } from "./catalog.js"
 import {
   CRM_HR_MODULES,
   STARTER_FEATURES,
-  STARTER_MODULES,
+  planStarterModuleGrants,
   SYSTEM_PLANS,
   systemPlanEntitlements,
 } from "./system-plans.js"
@@ -113,10 +113,16 @@ describe("system plans", () => {
     }
   })
 
-  it("backfills the same CRM and HR modules into Pro and Max", () => {
-    expect(STARTER_MODULES.map((m) => m.key).sort()).toEqual(
-      CRM_HR_MODULES.map((m) => `module.${m}`).sort()
-    )
-    for (const m of STARTER_MODULES) expect(m.plans).toEqual(["pro", "max"])
+  it("backfills exactly the modules each plan lists, all true (#1792)", () => {
+    for (const plan of SYSTEM_PLANS) {
+      const grants = planStarterModuleGrants(plan)
+      expect(grants.map((g) => g.key).sort()).toEqual(
+        plan.modules.map((m) => `module.${m}`).sort()
+      )
+      for (const g of grants) expect(g.value).toBe(true)
+      // The module the hand-listed backfill never reached: every plan lists tax, so every plan's
+      // version must carry it.
+      expect(grants.map((g) => g.key)).toContain("module.tax")
+    }
   })
 })

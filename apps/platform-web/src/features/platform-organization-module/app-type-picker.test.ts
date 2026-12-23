@@ -1,0 +1,173 @@
+import { describe, expect, it } from "vitest"
+
+import {
+  appTypeChangeState,
+  appTypeErrorKey,
+  hasActiveAssignment,
+  latestPublishedVersionId,
+  partitionApplications,
+  primaryAssignedApplicationId,
+  type ApplicationOption,
+} from "./app-type-picker"
+
+const app = (id: string, appTypeId: string | null): ApplicationOption => ({
+  id,
+  key: id,
+  label: { en: id, ar: id },
+  appTypeId,
+})
+
+describe("partitionApplications", () => {
+  it("offers only same-type applications and says why the others are absent", () => {
+    const { offered, excluded } = partitionApplications("erp", [
+      app("general-business", "erp"),
+      app("gym-app", "gym"),
+      app("legacy", null),
+    ])
+    expect(offered.map((a) => a.id)).toEqual(["general-business"])
+    expect(excluded).toEqual([
+      { application: app("gym-app", "gym"), reason: "otherType" },
+      { application: app("legacy", null), reason: "unclassifiedApplication" },
+    ])
+  })
+
+  it("offers everything to an unclassified organisation", () => {
+    const { offered, excluded } = partitionApplications(null, [
+      app("general-business", "erp"),
+      app("legacy", null),
+    ])
+    expect(offered).toHaveLength(2)
+    expect(excluded).toEqual([])
+  })
+
+  it("an app type with no applications offers none and excludes with reasons", () => {
+    const { offered, excluded } = partitionApplications("dental", [
+      app("general-business", "erp"),
+    ])
+    expect(offered).toEqual([])
+    expect(excluded[0]?.reason).toBe("otherType")
+  })
+})
+
+describe("appTypeChangeState", () => {
+  it("allows setting a type on an unassigned organisation", () => {
+    expect(
+      appTypeChangeState({
+        currentAppTypeId: null,
+        nextAppTypeId: "erp",
+        hasApplicationAssignment: false,
+        canUpdate: true,
+      })
+    ).toEqual({ allowed: true, reasonKey: null })
+  })
+
+  it("refuses changing the type while an application is assigned", () => {
+    expect(
+      appTypeChangeState({
+        currentAppTypeId: "erp",
+        nextAppTypeId: "gym",
+        hasApplicationAssignment: true,
+        canUpdate: true,
+      })
+    ).toEqual({
+      allowed: false,
+      reasonKey: "organizations.appType.changeUndefined",
+    })
+  })
+
+  it("refuses clearing the type while an application is assigned", () => {
+    expect(
+      appTypeChangeState({
+        currentAppTypeId: "erp",
+        nextAppTypeId: null,
+        hasApplicationAssignment: true,
+        canUpdate: true,
+      }).allowed
+    ).toBe(false)
+  })
+
+  it("re-selecting the current type is a no-op, permission still gates", () => {
+    expect(
+      appTypeChangeState({
+        currentAppTypeId: "erp",
+        nextAppTypeId: "erp",
+        hasApplicationAssignment: true,
+        canUpdate: true,
+      }).allowed
+    ).toBe(true)
+    expect(
+      appTypeChangeState({
+        currentAppTypeId: null,
+        nextAppTypeId: "erp",
+        hasApplicationAssignment: false,
+        canUpdate: false,
+      })
+    ).toEqual({
+      allowed: false,
+      reasonKey: "organizations.appType.changeNeedsPermission",
+    })
+  })
+})
+
+describe("appTypeErrorKey", () => {
+  it("maps the server refusal codes to words", () => {
+    expect(appTypeErrorKey("ORGANIZATION_TYPE_CHANGE_UNDEFINED")).toBe(
+      "organizations.appType.changeUndefined"
+    )
+    expect(appTypeErrorKey("APPLICATION_TYPE_MISMATCH")).toBe(
+      "organizations.appType.applicationMismatch"
+    )
+    expect(appTypeErrorKey("SOMETHING_ELSE")).toBe(
+      "organizations.appType.failed"
+    )
+    expect(appTypeErrorKey(null)).toBe("organizations.appType.failed")
+  })
+})
+
+describe("assignment summaries", () => {
+  const assignments = [
+    { applicationId: "old", status: "removed", isPrimary: true },
+    { applicationId: "second", status: "active", isPrimary: false },
+    { applicationId: "main", status: "active", isPrimary: true },
+  ]
+
+  it("counts only active assignments for the type-change guard", () => {
+    expect(hasActiveAssignment(assignments)).toBe(true)
+    expect(hasActiveAssignment([assignments[0]!])).toBe(false)
+    expect(hasActiveAssignment([])).toBe(false)
+  })
+
+  it("names the primary active application, ignoring removed history", () => {
+    expect(primaryAssignedApplicationId(assignments)).toBe("main")
+    expect(primaryAssignedApplicationId([assignments[1]!])).toBe("second")
+    expect(primaryAssignedApplicationId([assignments[0]!])).toBeNull()
+  })
+})
+
+describe("latestPublishedVersionId", () => {
+  it("pins the highest published version, never a draft or retired one", () => {
+    expect(
+      latestPublishedVersionId([
+        { id: "v1", status: "published", versionNumber: 1 },
+        { id: "v3-draft", status: "draft", versionNumber: null },
+        { id: "v2", status: "published", versionNumber: 2 },
+        { id: "v9-retired", status: "retired", versionNumber: 9 },
+      ])
+    ).toBe("v2")
+  })
+
+  it("is null when nothing is published yet", () => {
+    expect(
+      latestPublishedVersionId([
+        { id: "draft", status: "draft", versionNumber: null },
+      ])
+    ).toBeNull()
+    expect(latestPublishedVersionId([])).toBeNull()
+  })
+
+  it("maps the unpublished refusal to words", () => {
+    expect(appTypeErrorKey("VERSION_NOT_PUBLISHED")).toBe(
+      "organizations.appType.noPublishedVersion"
+    )
+  })
+})

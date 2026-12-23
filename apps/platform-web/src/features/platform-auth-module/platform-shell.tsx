@@ -36,6 +36,11 @@ const NAV_ITEMS = [
     labelKey: "shell.nav.businessApplications",
   },
   {
+    to: "/app-types",
+    permission: "read:platform-app-type",
+    labelKey: "shell.nav.appTypes",
+  },
+  {
     to: "/organizations",
     permission: "read:platform-organization",
     labelKey: "shell.nav.organizations",

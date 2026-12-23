@@ -37,6 +37,13 @@ export type OrganizationModuleState = z.infer<
 
 export const OrganizationModuleListResponseSchema = z.object({
   modules: z.array(OrganizationModuleStateSchema),
+  /**
+   * Why the plan's modules are locked when the subscription itself is over (#1995): `"trial"` for a
+   * lapsed trial, `"plan"` for an ended paid plan, `null` while a subscription is live (including a
+   * genuinely free organization). The screen reads this so a lapsed organization is not told the
+   * free-plan sentence "not included in your plan" about modules it had.
+   */
+  planEnded: z.enum(["trial", "plan"]).nullable(),
 })
 export type OrganizationModuleListResponse = z.infer<
   typeof OrganizationModuleListResponseSchema

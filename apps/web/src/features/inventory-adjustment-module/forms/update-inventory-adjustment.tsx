@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next"
 import { useEffect, useMemo, useState } from "react"
 import { parseApiError } from "@workspace/ui/lib/api-error"
 import { Skeleton } from "@workspace/ui/components/skeleton"
@@ -37,6 +38,8 @@ export function UpdateInventoryAdjustment({
   adjustmentId,
   onSuccess,
 }: UpdateInventoryAdjustmentProps) {
+  const { t } = useTranslation("item")
+  const viaGlobalRuleLabel = t("form.unitViaGlobalRule")
   const [serverError, setServerError] = useState<string | null>(null)
   const [selectedWarehouseId, setSelectedWarehouseId] = useState<string>("")
   const [unitOptionsMap, setUnitOptionsMap] = useState<
@@ -94,7 +97,7 @@ export function UpdateInventoryAdjustment({
       new Set(adjustment.lines.map((l) => l.itemId).filter(Boolean))
     )
     uniqueItemIds.forEach(async (id) => {
-      const details = await fetchItemDetails(orgId, id)
+      const details = await fetchItemDetails(orgId, id, viaGlobalRuleLabel)
       setUnitOptionsMap((prev) => ({
         ...prev,
         [id]: details.units,
@@ -111,11 +114,11 @@ export function UpdateInventoryAdjustment({
         }))
       }
     })
-  }, [adjustment, orgId])
+  }, [adjustment, orgId, viaGlobalRuleLabel])
 
   const handleItemChange = async (_index: number, itemId: string) => {
     if (!itemId) return
-    const details = await fetchItemDetails(orgId, itemId)
+    const details = await fetchItemDetails(orgId, itemId, viaGlobalRuleLabel)
     setUnitOptionsMap((prev) => ({
       ...prev,
       [itemId]: details.units,
@@ -179,7 +182,7 @@ export function UpdateInventoryAdjustment({
       })
       onSuccess?.(normalizeInventoryAdjustment(response.data))
     } catch (e) {
-      setServerError(parseApiError(e).message || null)
+      setServerError(parseApiError(e).message || copy.saveFailed)
     }
   }
 

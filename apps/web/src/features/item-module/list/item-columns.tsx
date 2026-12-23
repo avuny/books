@@ -1,6 +1,5 @@
 import type { ColumnDef } from "@tanstack/react-table"
 
-import { formatQuantity } from "@/lib/format-quantity"
 import {
   createActionsColumn,
   type RowAction,
@@ -8,6 +7,7 @@ import {
 
 import { ItemStatusBadge, ItemTrackingBadges } from "../components"
 import type { ItemListItemDto } from "../types"
+import { ItemAvailableStockCell } from "./item-available-stock-cell"
 
 export type ItemColumnsCopy = {
   name: string
@@ -17,6 +17,10 @@ export type ItemColumnsCopy = {
   tracking: string
   status: string
   availableStock: string
+  /** #992: shown beside the quantity when on hand is below the item's own reorder point. */
+  belowReorderPoint: string
+  /** "Below reorder point 50" — the badge's title, naming the threshold it is about. */
+  belowReorderPointTitle: (reorderPoint: string) => string
   actions: string
   activeLabel: string
   inactiveLabel: string
@@ -95,18 +99,13 @@ export function createItemColumns({
       id: "availableStock",
       header: copy.availableStock,
       enableSorting: false,
-      cell: ({ row }) => {
-        const item = row.original
-        if (!item.isInventoryTracked) {
-          return <span className="text-muted-foreground">—</span>
-        }
-        const qty = formatQuantity(item.availableQuantity)
-        return (
-          <span className="font-mono text-sm font-medium text-foreground tabular-nums">
-            {qty} {item.baseUnit.symbol}
-          </span>
-        )
-      },
+      cell: ({ row }) => (
+        <ItemAvailableStockCell
+          item={row.original}
+          belowReorderPointLabel={copy.belowReorderPoint}
+          belowReorderPointTitle={copy.belowReorderPointTitle}
+        />
+      ),
     },
     {
       id: "status",

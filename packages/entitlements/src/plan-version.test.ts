@@ -89,6 +89,25 @@ describe("validatePlanVersion", () => {
     ).toEqual([])
   })
 
+  it("reports a missing price as a warning, not a blocking error (#1447)", () => {
+    const [price] = validatePlanVersion({
+      ...base,
+      isPurchasable: true,
+      entries: [],
+    })
+    expect(price).toMatchObject({
+      code: "PRICE_REQUIRED",
+      severity: "warning",
+    })
+    // Every other rule still blocks: only the price rule sets a warning severity, so an unknown key
+    // carries none and `publishDraft` treats it as an error.
+    const [unknown] = validatePlanVersion({
+      ...base,
+      entries: [{ key: "module.nope", value: true }],
+    })
+    expect(unknown?.severity).toBeUndefined()
+  })
+
   it("requires an active price for a purchasable plan (PA-R10)", () => {
     expect(
       validatePlanVersion({ ...base, isPurchasable: true, entries: [] }).map(

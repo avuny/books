@@ -17,13 +17,14 @@ describe("inventory costing scheduled reconciliation", () => {
         remaining: 0,
         failing: [],
         failedInvariants: [],
+        skipped: [],
       }))
       expect(await scheduled({ cron: COSTING_RECONCILIATION_CRON })).toBe(true)
     } finally {
       spy.mockRestore()
     }
     expect(lines.map((l) => JSON.parse(l))).toEqual([
-      { event: "inventory-costing.reconciliation.ok", state: "all-checked", checked: 3, remaining: 0 },
+      { event: "inventory-costing.reconciliation.ok", state: "all-checked", checked: 3, remaining: 0, skipped: [] },
     ])
   })
 
@@ -34,6 +35,7 @@ describe("inventory costing scheduled reconciliation", () => {
       remaining: 0,
       failing: [{ orgId: "o1", invariants: ["I5" as const] }],
       failedInvariants: [],
+      skipped: [],
     }))
     expect(await scheduled({ cron: COSTING_RECONCILIATION_CRON })).toBe(true)
   })
@@ -48,6 +50,7 @@ describe("inventory costing scheduled reconciliation", () => {
         remaining: 3,
         failing: [{ orgId: "o1", invariants: ["I2" as const] }],
         failedInvariants: [{ id: "I5" as const, reason: "Too many subrequests by single Worker invocation." }],
+        skipped: [],
         reason: "I5: Too many subrequests by single Worker invocation.",
       }))
       await expect(scheduled({ cron: COSTING_RECONCILIATION_CRON })).rejects.toThrow("partial: checked 0, remaining 3")
@@ -62,6 +65,7 @@ describe("inventory costing scheduled reconciliation", () => {
         remaining: 3,
         failing: [{ orgId: "o1", invariants: ["I2"] }],
         failedInvariants: [{ id: "I5", reason: "Too many subrequests by single Worker invocation." }],
+        skipped: [],
         reason: "I5: Too many subrequests by single Worker invocation.",
       },
     ])
@@ -77,6 +81,7 @@ describe("inventory costing scheduled reconciliation", () => {
         remaining: null,
         failing: [],
         failedInvariants: [],
+        skipped: [],
         reason: "database unavailable",
       }))
       await expect(scheduled({ cron: COSTING_RECONCILIATION_CRON })).rejects.toThrow("failed: database unavailable")
@@ -91,6 +96,7 @@ describe("inventory costing scheduled reconciliation", () => {
         remaining: null,
         failing: [],
         failedInvariants: [],
+        skipped: [],
         reason: "database unavailable",
       },
     ])

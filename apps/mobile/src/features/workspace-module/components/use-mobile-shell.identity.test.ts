@@ -33,7 +33,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('react-i18next', () => ({
-  useTranslation: () => ({ t: (key: string) => key }),
+  useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en' } }),
 }));
 vi.mock('../../../lib/auth/session', () => ({
   useSession: () => ({ session: mocks.session }),
@@ -188,7 +188,7 @@ describe('useMobileShell identity scoping (#623 slice 4 cure)', () => {
         .getQueryCache()
         .getAll()
         .map((query) => query.queryKey),
-    ).toContainEqual(['mode-workspace', 'member-2', 'org-1', null]);
+    ).toContainEqual(['mode-workspace', 'member-2', 'org-1', null, 'en']);
 
     await act(async () => {
       incoming.resolve(response('org-1', 'member-b'));

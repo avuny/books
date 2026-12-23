@@ -27,6 +27,16 @@ export type EmployeeFormProps = {
   managerCombobox: AsyncComboboxCopy
   /** Edit forms: the already-selected manager, so their name shows before the list loads. */
   managerInitialOption?: ComboboxOption | null
+  /** Org-structure pickers (#2046): the three id fields are chosen, never typed. */
+  departmentSource: AsyncOptionsSource
+  positionSource: AsyncOptionsSource
+  branchSource: AsyncOptionsSource
+  /** Strings for the loading, empty and error states of those three lists. */
+  orgStructureCombobox: AsyncComboboxCopy
+  /** Edit forms: the already-selected department, position and branch. */
+  departmentInitialOption?: ComboboxOption | null
+  positionInitialOption?: ComboboxOption | null
+  branchInitialOption?: ComboboxOption | null
   onSubmit: (values: EmployeeFormValues) => void
   isPending: boolean
   /**
@@ -47,6 +57,13 @@ export function EmployeeForm({
   managerSource,
   managerCombobox,
   managerInitialOption,
+  departmentSource,
+  positionSource,
+  branchSource,
+  orgStructureCombobox,
+  departmentInitialOption,
+  positionInitialOption,
+  branchInitialOption,
   onSubmit,
   isPending,
   sensitiveLocked,
@@ -146,29 +163,35 @@ export function EmployeeForm({
           autoComplete="off"
           disabled={isPending}
         />
-        <InputField
+        <AsyncComboboxField
           control={form.control}
           name="departmentId"
           copy={copy.departmentId}
-          type="text"
-          autoComplete="off"
+          comboboxCopy={orgStructureCombobox}
+          source={departmentSource}
+          initialOption={departmentInitialOption}
           disabled={isPending}
+          placeholder={copy.departmentId.placeholder}
         />
-        <InputField
+        <AsyncComboboxField
           control={form.control}
           name="positionId"
           copy={copy.positionId}
-          type="text"
-          autoComplete="off"
+          comboboxCopy={orgStructureCombobox}
+          source={positionSource}
+          initialOption={positionInitialOption}
           disabled={isPending}
+          placeholder={copy.positionId.placeholder}
         />
-        <InputField
+        <AsyncComboboxField
           control={form.control}
           name="branchId"
           copy={copy.branchId}
-          type="text"
-          autoComplete="off"
+          comboboxCopy={orgStructureCombobox}
+          source={branchSource}
+          initialOption={branchInitialOption}
           disabled={isPending}
+          placeholder={copy.branchId.placeholder}
         />
         {copy.status ? (
           <SelectField

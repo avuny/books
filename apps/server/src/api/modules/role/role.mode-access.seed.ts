@@ -1,6 +1,7 @@
 import { inArray, isNotNull } from "drizzle-orm"
 import { rolePermissions, roles, type DB } from "@avuny/db"
 import type { PermissionStatement } from "@avuny/contracts"
+import { createOrganizationModeCatalogSource } from "../shared/organization-mode-catalog.source.js"
 import {
   formatModeAccessPlan,
   planModeAccessBackfill,
@@ -9,8 +10,11 @@ import {
 } from "./role.mode-access.js"
 
 /**
- * Reads every custom role with its statements. Read-only: the preflight is this plus
- * `planModeAccessBackfill`, and it never writes.
+ * Reads every custom role with its statements and its organization's assigned mode
+ * catalog (#625 slice 3, G5-2), so the planner can refuse a new grant for a mode the
+ * organization is not assigned. Read-only: the preflight is this plus
+ * `planModeAccessBackfill`, and it never writes. A catalog read failure rejects the
+ * whole preflight rather than planning against an unknown catalog.
  */
 export async function loadCustomRolesWithStatements(
   db: DB
@@ -49,11 +53,23 @@ export async function loadCustomRolesWithStatements(
     byRole.set(s.roleId, list)
   }
 
+  const catalogSource = createOrganizationModeCatalogSource({ db })
+  const assignedByOrg = new Map<string, string[]>()
+  for (const orgId of new Set(rows.map((r) => r.orgId))) {
+    if (!orgId) continue
+    const catalog = await catalogSource.catalog(orgId)
+    assignedByOrg.set(
+      orgId,
+      catalog.entries.map((entry) => entry.modeId)
+    )
+  }
+
   return rows.map((r) => ({
     roleId: r.id,
     name: r.name,
     orgId: r.orgId,
     statements: byRole.get(r.id) ?? [],
+    assignedModeIds: r.orgId ? (assignedByOrg.get(r.orgId) ?? []) : [],
   }))
 }
 

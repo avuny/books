@@ -351,3 +351,135 @@ export async function seedPublishedBusinessApplication(
   await expectOk(publish, "publish the seeded application")
   return { applicationId }
 }
+
+/**
+ * The organisation record's app-type section (#1772), photographed holding
+ * real data: a seeded app type, the seeded published application classified
+ * into it, and the first organisation carrying that type with the
+ * application assigned. Idempotent across viewports: an organisation that
+ * already carries an active assignment is left as it is (the section still
+ * shows its current type and picker), because changing a type under an
+ * assignment is exactly what the server refuses.
+ */
+const SEEDED_APP_TYPE_KEY = "capture-erp"
+// A second seeded type with no applications (#1772 criteria 6-7): the
+// app-types list capture has to show the empty state ("No business
+// applications yet") as a valid row, not only the populated Capture ERP row.
+const SEEDED_EMPTY_APP_TYPE_KEY = "capture-empty"
+
+export async function seedOrganizationAppType(
+  request: APIRequestContext,
+  applicationId: string
+): Promise<{ organizationId: string }> {
+  assertLocalApi()
+  const api = (path: string) => `${CAPTURE_API_URL}/api${path}`
+
+  const types = await request.get(api("/platform-app-types"))
+  await expectOk(types, "list the app types")
+  const listedTypes = (await types.json()) as {
+    data?: { items?: { id: string; key: string }[] }
+  }
+  let appTypeId = (listedTypes.data?.items ?? []).find(
+    (type) => type.key === SEEDED_APP_TYPE_KEY
+  )?.id
+  if (!appTypeId) {
+    const created = await request.post(api("/platform-app-types"), {
+      data: {
+        key: SEEDED_APP_TYPE_KEY,
+        name: { en: "Capture ERP", ar: "تخطيط موارد الالتقاط" },
+      },
+    })
+    await expectOk(created, "create the capture app type")
+    const body = (await created.json()) as {
+      data?: { appType?: { id: string } }
+    }
+    appTypeId = body.data?.appType?.id
+    if (!appTypeId)
+      throw new Error("the created app type came back without an id")
+  }
+  if (
+    !(listedTypes.data?.items ?? []).some(
+      (type) => type.key === SEEDED_EMPTY_APP_TYPE_KEY
+    )
+  ) {
+    const createdEmpty = await request.post(api("/platform-app-types"), {
+      data: {
+        key: SEEDED_EMPTY_APP_TYPE_KEY,
+        name: { en: "Capture Empty", ar: "نوع التقاط فارغ" },
+      },
+    })
+    await expectOk(createdEmpty, "create the empty capture app type")
+  }
+
+  // Classify the seeded application into the type (appTypeId rides the
+  // application update payload, with its current label/description/icon).
+  const detail = await request.get(baUrl(`/${applicationId}`))
+  await expectOk(detail, "read the seeded application")
+  const detailBody = (await detail.json()) as {
+    data?: {
+      application?: {
+        label: { en: string; ar: string }
+        description: { en: string; ar: string }
+        icon: string
+        appTypeId: string | null
+      }
+      versions?: { id: string; status: string; versionNumber: number | null }[]
+    }
+  }
+  const application = detailBody.data?.application
+  if (!application) throw new Error("the seeded application came back empty")
+  if (application.appTypeId !== appTypeId) {
+    const classified = await request.patch(baUrl(`/${applicationId}`), {
+      data: {
+        label: application.label,
+        description: application.description,
+        icon: application.icon,
+        appTypeId,
+      },
+    })
+    await expectOk(classified, "classify the seeded application")
+  }
+  const published = (detailBody.data?.versions ?? [])
+    .filter((version) => version.status === "published")
+    .sort((a, b) => (b.versionNumber ?? 0) - (a.versionNumber ?? 0))[0]
+
+  const organizations = await request.get(
+    api("/platform-organizations?limit=1")
+  )
+  await expectOk(organizations, "list the organizations")
+  const listedOrgs = (await organizations.json()) as {
+    data?: { items?: { id: string }[] }
+  }
+  const organizationId = listedOrgs.data?.items?.[0]?.id
+  if (!organizationId) {
+    throw new Error("no organization exists, so its record cannot be captured")
+  }
+
+  const assignments = await request.get(
+    api(`/platform-organizations/${organizationId}/business-applications`)
+  )
+  await expectOk(assignments, "list the organization's assignments")
+  const listedAssignments = (await assignments.json()) as {
+    data?: { assignments?: { status: string }[] }
+  }
+  const hasActive = (listedAssignments.data?.assignments ?? []).some(
+    (assignment) => assignment.status === "active"
+  )
+  if (!hasActive) {
+    const typed = await request.put(
+      api(`/platform-organizations/${organizationId}/app-type`),
+      { data: { appTypeId } }
+    )
+    await expectOk(typed, "set the organization's app type")
+    if (published) {
+      const assigned = await request.put(
+        api(
+          `/platform-organizations/${organizationId}/business-applications/${applicationId}`
+        ),
+        { data: { versionId: published.id, makePrimary: true } }
+      )
+      await expectOk(assigned, "assign the seeded application")
+    }
+  }
+  return { organizationId }
+}

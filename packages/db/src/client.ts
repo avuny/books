@@ -28,7 +28,24 @@ export type Tx = PgTransaction<any, typeof schema, any>
  * Postgres through the same driver production uses. Any other host is left untouched.
  */
 export const LOCAL_NEON_PROXY_HOST = "db.localtest.me"
-const LOCAL_NEON_PROXY_PORT = 4444
+export const LOCAL_NEON_PROXY_PORT_DEFAULT = 4444
+
+/**
+ * Port of the local Neon HTTP proxy (#1437). Pinning it to 4444 made a second local database
+ * unreachable: a second proxy/shim on another port (e.g. 4445) could never be addressed, so every
+ * local connection landed on the database behind :4444. `LOCAL_NEON_PROXY_PORT` in the environment
+ * names the proxy port for this process, so the console and the tenant app can each be pointed at
+ * their own local database; unset or invalid keeps the 4444 default, so the existing
+ * single-database setup is unchanged. The connection string's own port is deliberately not read:
+ * in the dev/test URLs that port is Postgres itself (`:5432`), not the HTTP proxy in front of it,
+ * and honouring it would send the fetch endpoint at Postgres.
+ */
+export const localNeonProxyPort = (raw?: string): number => {
+  const port = raw ? Number(raw) : NaN
+  return Number.isInteger(port) && port > 0 && port <= 65_535
+    ? port
+    : LOCAL_NEON_PROXY_PORT_DEFAULT
+}
 
 /**
  * Optional: port of a local WebSocket proxy (wsproxy, see apps/server/docker-compose.test.yml). When
@@ -68,10 +85,11 @@ const isLocalNeonProxy = (connectionString: string): boolean => {
 }
 
 const configureLocalNeonProxy = () => {
+  const port = localNeonProxyPort(
+    typeof process !== "undefined" ? process.env?.LOCAL_NEON_PROXY_PORT : undefined
+  )
   neonConfig.fetchEndpoint = (host) =>
-    host === LOCAL_NEON_PROXY_HOST
-      ? `http://${host}:${LOCAL_NEON_PROXY_PORT}/sql`
-      : `https://${host}/sql`
+    host === LOCAL_NEON_PROXY_HOST ? `http://${host}:${port}/sql` : `https://${host}/sql`
   neonConfig.useSecureWebSocket = false
   neonConfig.pipelineTLS = false
   neonConfig.pipelineConnect = false

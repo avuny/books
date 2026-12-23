@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react"
+import { useTranslation } from "react-i18next"
 import { parseApiError } from "@workspace/ui/lib/api-error"
 import { ConfirmDialog } from "@workspace/ui/blocks/data-table"
 
@@ -41,6 +42,8 @@ export function CreateInventoryAdjustment({
   orgId,
   onSuccess,
 }: CreateInventoryAdjustmentProps) {
+  const { t } = useTranslation("item")
+  const viaGlobalRuleLabel = t("form.unitViaGlobalRule")
   const [serverError, setServerError] = useState<string | null>(null)
   const [selectedWarehouseId, setSelectedWarehouseId] = useState<string>("")
   const [direction, setDirection] = useState<"DECREASE" | "INCREASE">("DECREASE")
@@ -134,7 +137,7 @@ export function CreateInventoryAdjustment({
 
   const handleItemChange = async (_index: number, itemId: string) => {
     if (!itemId) return
-    const details = await fetchItemDetails(orgId, itemId)
+    const details = await fetchItemDetails(orgId, itemId, viaGlobalRuleLabel)
     setUnitOptionsMap((prev) => ({
       ...prev,
       [itemId]: details.units,
@@ -260,7 +263,7 @@ export function CreateInventoryAdjustment({
       })
       onSuccess?.(normalizeInventoryAdjustment(response.data))
     } catch (e) {
-      setServerError(parseApiError(e).message || null)
+      setServerError(parseApiError(e).message || copy.saveFailed)
     }
   }
 
@@ -339,7 +342,7 @@ export function CreateInventoryAdjustment({
       setPendingConfirmValues(null)
       onSuccess?.(draft)
     } catch (e) {
-      setConfirmError(parseApiError(e).message || null)
+      setConfirmError(parseApiError(e).message || copy.saveFailed)
     }
   }
 

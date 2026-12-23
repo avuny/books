@@ -28,7 +28,9 @@ import {
  * Inventory costing reports and reconciliation on a real database (SPEC section 10, AC15).
  * Scenarios post through the real stock movement service, then the reconciliation endpoint must report I1 to I6
  * green. Then each invariant is broken on purpose with a direct SQL write, and the endpoint must name it.
- * Stock movements post no journal here, so I7 is expected to differ by the whole stock value in these scenarios.
+ * Stock movements post no journal in the plain scenarios, so those organizations keep no ledger and
+ * I7 is skipped, counted, with the stock value still stated (#1900); once a journal exists the same
+ * difference fails I7.
  */
 describe("inventory costing reports (integration)", { timeout: 120_000 }, () => {
   let t: TestApp
@@ -202,16 +204,25 @@ describe("inventory costing reports (integration)", { timeout: 120_000 }, () => 
     expect(r.ledger).toMatchObject({ inventoryAccountMinor: "0", poolValueMinor: "0", layerValueMinor: "0", differenceMinor: "0" })
   })
 
-  it("after receipts, issues and a reversal, I1 to I6 hold; I7 shows the stock value that has no journal", async () => {
+  it("after receipts, issues and a reversal, I1 to I6 hold; I7 is skipped, counted, while the organization keeps no ledger (#1900)", async () => {
     const a = await scenario()
     const r = await a.reconcile()
-    expect(failing(r)).toEqual(["I7"])
+    expect(failing(r)).toEqual([])
     for (const id of ["I1", "I2", "I3", "I4", "I5", "I6"]) {
       expect(r.invariants.find((i) => i.id === id)).toMatchObject({ status: "pass", offenderCount: 0 })
     }
+    // No journal entries in this organization's history: I7 does not apply, the skip is counted,
+    // and the unjournalled stock value is still stated in the ledger detail.
+    expect(r.invariants.find((i) => i.id === "I7")).toMatchObject({ status: "pass", offenderCount: 0, skippedCount: 1 })
     const stockValue = Number(r.ledger.poolValueMinor) + Number(r.ledger.layerValueMinor)
     expect(stockValue).toBeGreaterThan(0)
     expect(r.ledger.differenceMinor).toBe(String(-stockValue))
+    // Once the organization keeps a ledger, the same unjournalled stock value is a real imbalance
+    // and I7 fails on it: scope follows the journal history, not the accounting module switch.
+    await a.receiveWithJournal(a.wacId, "1", "100")
+    const withLedger = await a.reconcile()
+    expect(failing(withLedger)).toEqual(["I7"])
+    expect(withLedger.invariants.find((i) => i.id === "I7")).toMatchObject({ status: "fail", offenderCount: 1, skippedCount: 0 })
   })
 
   it("valuation reports each item, filters by method and warehouse, and replays a past date", async () => {
@@ -374,6 +385,11 @@ describe("inventory costing reports (integration)", { timeout: 120_000 }, () => 
       .set({ totalValue: sql`${inventoryCostPools.totalValue} + 1` })
       .where(and(eq(inventoryCostPools.orgId, broken.org.id), eq(inventoryCostPools.itemId, broken.wacId)))
     const noCostRecords = await arrange()
+    // #1918: an organization that holds stock value but has never posted a journal. I7 cannot compare
+    // it against anything, so it is out of scope - and the run has to say so, with the reason, rather
+    // than leaving it absent and letting a reader read the absence as clean.
+    const noLedger = await arrange()
+    await noLedger.receive(noLedger.wacId, "3", "900")
     const out = await getInventoryCostingReports().checkAllOrganizations()
     // The test database is shared, so the exact eligible count belongs to the whole suite; the state
     // and the remaining count are this run's own, and both fixture organizations with cost records
@@ -386,5 +402,9 @@ describe("inventory costing reports (integration)", { timeout: 120_000 }, () => 
     expect(mine?.invariants).toContain("I2")
     expect(out.failing.some((f) => f.orgId === clean.org.id)).toBe(false)
     expect(out.failing.some((f) => f.orgId === noCostRecords.org.id)).toBe(false)
+    const skipped = out.skipped.find((sk) => sk.orgId === noLedger.org.id)
+    expect(skipped?.invariant).toBe("I7")
+    expect(skipped?.reason).toContain("no journal entries")
+    expect(out.skipped.some((sk) => sk.orgId === clean.org.id)).toBe(false)
   })
 })

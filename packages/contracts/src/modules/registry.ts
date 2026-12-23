@@ -1253,7 +1253,7 @@ export const MODULES = {
   },
   unit_conversion: {
     product: "inventory",
-    actions: { ...CRUD },
+    actions: { ...CRUD, ...IMPORT_EXPORT },
   },
   warehouse: {
     product: "inventory",

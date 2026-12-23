@@ -7,6 +7,8 @@ const IMPORTABLE = [
   "item_category",
   "unit",
   "unit_collection",
+  // #571: conversions travel with the unit master data, so they carry the same two actions.
+  "unit_conversion",
   "customer",
   "vendor",
   "payment_term",

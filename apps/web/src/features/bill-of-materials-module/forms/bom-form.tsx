@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react"
+import { useTranslation } from "react-i18next"
 
 import { AsyncCombobox } from "@workspace/ui/blocks/form"
 import { Skeleton } from "@workspace/ui/components/skeleton"
@@ -105,6 +106,8 @@ function BomFormInner({
   onSaved,
   onCancel,
 }: BomFormInnerProps) {
+  const { t } = useTranslation("item")
+  const viaGlobalRuleLabel = t("form.unitViaGlobalRule")
   const copy = useBomFormCopy(bomId ? "update" : "create")
   const abilities = useBomAbilities(orgId)
   const comboboxCopy = useAsyncComboboxCopy()
@@ -157,7 +160,7 @@ function BomFormInner({
   const loadUnits = async (itemId: string): Promise<BomUnitOption[]> => {
     if (!itemId) return []
     if (unitMap[itemId]) return unitMap[itemId]
-    const details = await fetchItemUnits(orgId, itemId)
+    const details = await fetchItemUnits(orgId, itemId, viaGlobalRuleLabel)
     setUnitMap((map) => ({ ...map, [itemId]: details.units }))
     return details.units
   }
@@ -168,7 +171,7 @@ function BomFormInner({
     const ids = [initial.outputItemId, ...initial.lines.map((line) => line.itemId)]
     void Promise.all(
       ids.map((id) =>
-        fetchItemUnits(orgId, id).then((details) => [id, details.units] as const)
+        fetchItemUnits(orgId, id, viaGlobalRuleLabel).then((details) => [id, details.units] as const)
       )
     ).then((pairs) => setUnitMap(Object.fromEntries(pairs)))
     // eslint-disable-next-line react-hooks/exhaustive-deps

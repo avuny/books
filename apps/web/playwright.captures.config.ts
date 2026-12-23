@@ -47,6 +47,11 @@ export default defineConfig({
       stderr: "pipe",
       env: {
         PORT: String(API_PORT),
+        // The capture env is a test env by name (#1953): the OpenAPI generate step that
+        // `test:e2e-server` runs first imports the app, and module-facts.ts refuses to boot
+        // with MODULE_FACTS_FIXTURE=capture unless NODE_ENV says test or development. Without
+        // this, every capture job dies before the server starts.
+        NODE_ENV: "test",
         API_MODULE_GATE: "off",
         // Photographs the module screen's refusal state (#979). Inert in any other run; the server
         // refuses to boot with it in production.

@@ -3,7 +3,7 @@
  * cursor-paginated employee options endpoint (option id = employee id)
  * through the shared cursor pager — debounced search, nothing fetched
  * until the list is first opened. Admin forms that choose an employee
- * (performance, leave, expenses, the manager picker) all consume this;
+ * (performance, leave, expenses, onboarding, the manager picker) all consume this;
  * do not copy the pager per module. Self-service forms never use it:
  * their actor comes from `/me`.
  */

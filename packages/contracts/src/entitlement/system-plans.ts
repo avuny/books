@@ -47,13 +47,33 @@ export const CRM_HR_MODULES = SWITCHABLE_MODULES.filter(
   (k) => k === "crm" || k.startsWith("hr_")
 )
 
+/**
+ * The plan a new organization lands on (#1919; owner ruling 2026-12-22: a new organization lands on
+ * Pro with a 14-day trial).
+ *
+ * Deliberately **not** the plan flagged `isDefaultForNewOrgs`. That flag answers a different
+ * question - which plan a lapsed or over-limit organization falls back to - and it answers it with
+ * `free`. The two were the same value until #1919, which is exactly why a new tenant's trial
+ * resolved Free's modules: sales off, no Sales mode, no first sale.
+ */
+export const NEW_ORG_PLAN_CODE = "pro"
+
+/**
+ * The plan an organization falls back to when it cannot be on a paid plan: the one the catalog flags
+ * `isDefaultForNewOrgs`, today Free. Named here so the creation path can reach it without reading
+ * the flag itself, and so the two questions - where a new organization starts, and where a lapsed or
+ * ineligible one lands - stay visibly separate (#1919).
+ */
+export const FALLBACK_PLAN_CODE = "free"
+
 export const SYSTEM_PLANS: readonly SystemPlanDefinition[] = [
   {
     // Retired in place (#1096, owner decision 2026-12-08, plan SPEC 5.4): there is no free tier, so the
     // row ships hidden and unpurchasable. It is not removed: existing subscriptions and invoices point at
     // it, so it stays resolvable and keeps its entitlements, and an organization already on it keeps
-    // working. `isDefaultForNewOrgs` stays until the creation path consumes the configured defaults
-    // (#1088, #1089); retiring it here is about the plan catalog, not about what a new organization gets.
+    // working. `isDefaultForNewOrgs` marks this row as the plan a lapsed or over-limit organization
+    // falls back to; it stopped deciding what a new organization lands on when #1919 moved that to
+    // `NEW_ORG_PLAN_CODE`, because a trial of Free can never reach a first sale.
     //
     // The seed is insert-only, so this reaches new databases only. Retiring the row on a database that
     // already has it public is a data migration, held with #1096 for Bot-001's number.
@@ -68,7 +88,11 @@ export const SYSTEM_PLANS: readonly SystemPlanDefinition[] = [
     isDefaultForNewOrgs: true,
   },
   {
-    // Q4 (b): 14-day trial of Pro, then Free.
+    // The plan a new organization lands on, with the 14-day trial (#1919). At expiry the
+    // subscription is canceled and access becomes read only - there is no Free fallback, per the
+    // 2026-12-08 no-free-tier decision (#1096) and the recompute rule that no live subscription
+    // grants no plan modules (#1736). The old comment here promised "then Free"; it described a
+    // behaviour the code does not have.
     code: "pro",
     name: "Pro",
     tier: 1,
@@ -133,18 +157,22 @@ export function systemPlanEntitlements(
 }
 
 /**
- * Module keys added to plans that already exist, applied once per plan (see
- * `backfillStarterModules` in the server). Same rule as `STARTER_FEATURES`: admin-owned after that.
+ * Module entitlements a plan version must carry for a plan's own definition (#1792).
+ *
+ * Derived from `SYSTEM_PLANS` rather than hand-listed, so a module that enters the catalog after a
+ * plan version was seeded reaches every plan that lists it, instead of needing a new entry here each
+ * time. The hand-listed version of this covered CRM/HR on Pro and Max only, which is why
+ * `module.tax` - listed by all four plans, added to the catalog later - never reached a plan version
+ * that already existed, and a missing module key reads as locked.
+ *
+ * Only modules the plan lists are returned, all `true`: a module the plan does not include stays
+ * absent from the version, which is how the entitlement resolves as off.
  */
-export const STARTER_MODULES: readonly {
-  key: string
-  value: boolean
-  plans: readonly string[]
-}[] = CRM_HR_MODULES.map((m) => ({
-  key: planModuleKey(m),
-  value: true,
-  plans: ["pro", "max"],
-}))
+export function planStarterModuleGrants(
+  plan: SystemPlanDefinition
+): { key: string; value: boolean }[] {
+  return plan.modules.map((m) => ({ key: planModuleKey(m), value: true }))
+}
 
 /**
  * Feature keys every system plan includes as a starter value, applied once per plan (see

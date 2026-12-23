@@ -7,6 +7,7 @@ vi.mock("react-i18next", () => ({
 }))
 
 vi.mock("@tanstack/react-router", () => ({
+  useNavigate: () => vi.fn(),
   useLocation: () => ({
     pathname: "/organization/org-1/workspace",
     search: {},

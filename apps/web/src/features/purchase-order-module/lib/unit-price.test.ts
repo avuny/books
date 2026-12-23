@@ -8,6 +8,13 @@ describe("pickUnitPrice", () => {
     expect(pickUnitPrice(p, "box")).toBe("110")
     expect(pickUnitPrice(p, "pc")).toBe("10")
   })
+  it("derives a global unit's cost as base cost x factor (#570)", () => {
+    const g: ItemUnitPrices = { ...p, factorByUnit: { pc: "1", dozen: "12", gram: "0.001" } }
+    expect(pickUnitPrice(g, "dozen")).toBe("120")
+    expect(pickUnitPrice(g, "gram")).toBe("0.01")
+    expect(pickUnitPrice({ ...g, costPrice: null }, "dozen")).toBeNull()
+    expect(isAutoPrice(g, "120")).toBe(true)
+  })
   it("returns null when the unit has no known price", () => {
     expect(pickUnitPrice(p, "dozen")).toBeNull()
     expect(pickUnitPrice(undefined, "pc")).toBeNull()

@@ -232,9 +232,15 @@ export function createReconciliationRepository({ db }: { db: DB }) {
         select ref, detail, count(*) over ()::text as total from bad order by ref limit ${LIMIT}`)
     },
 
-    /** I7 inputs: the Inventory account balance (debit minus credit, posted and reversed entries) and stock value. */
-    async ledgerAndStockValue(orgId: string): Promise<{ account: bigint; pools: bigint; layers: bigint }> {
-      const rows = rowsOf<{ account: string; pools: string; layers: string }>(
+    /**
+     * I7 inputs: the Inventory account balance (debit minus credit, posted and reversed entries), stock
+     * value, and whether the organization keeps a ledger at all (#1900: any journal entry in its
+     * history, whatever its status — an organization that only ever drafted journals still keeps one).
+     */
+    async ledgerAndStockValue(
+      orgId: string
+    ): Promise<{ account: bigint; pools: bigint; layers: bigint; hasLedger: boolean }> {
+      const rows = rowsOf<{ account: string; pools: string; layers: string; has_ledger: boolean }>(
         await db.execute(sql`
           select
             (select coalesce(sum(jl.debit) - sum(jl.credit), 0) from journal_entry_lines jl
@@ -242,10 +248,16 @@ export function createReconciliationRepository({ db }: { db: DB }) {
                join accounts ac on ac.org_id = jl.org_id and ac.id = jl.account_id and ac.system_key = 'INVENTORY_ASSET'
               where jl.org_id = ${orgId})::text as account,
             (select coalesce(sum(total_value), 0) from inventory_cost_pools where org_id = ${orgId})::text as pools,
-            (select coalesce(sum(remaining_value), 0) from inventory_cost_layers where org_id = ${orgId})::text as layers`)
+            (select coalesce(sum(remaining_value), 0) from inventory_cost_layers where org_id = ${orgId})::text as layers,
+            exists (select 1 from journal_entries je where je.org_id = ${orgId}) as has_ledger`)
       )
       const r = rows[0]
-      return { account: BigInt(r?.account ?? "0"), pools: BigInt(r?.pools ?? "0"), layers: BigInt(r?.layers ?? "0") }
+      return {
+        account: BigInt(r?.account ?? "0"),
+        pools: BigInt(r?.pools ?? "0"),
+        layers: BigInt(r?.layers ?? "0"),
+        hasLedger: r?.has_ledger ?? false,
+      }
     },
 
     /**
@@ -395,13 +407,58 @@ export function createReconciliationRepository({ db }: { db: DB }) {
           left join account a on a.org_id = o.org_id
           left join pools p on p.org_id = o.org_id
           left join layers l on l.org_id = o.org_id
-          where coalesce(a.v, 0) <> coalesce(p.v, 0) + coalesce(l.v, 0)`),
+          -- #1900: no journal entries in the organization's history means it keeps no ledger, so I7
+          -- does not apply to it (same scope as the per-organization check). Any journal history at
+          -- all keeps the organization in scope, accounting module on or off.
+          where coalesce(a.v, 0) <> coalesce(p.v, 0) + coalesce(l.v, 0)
+            and exists (select 1 from journal_entries je where je.org_id = o.org_id)`),
       ])
       const settled = (r: PromiseSettledResult<string[]>): GroupedInvariantResult =>
         r.status === "fulfilled"
           ? { status: "fulfilled", orgIds: r.value }
           : { status: "rejected", reason: r.reason instanceof Error ? r.reason.message : String(r.reason) }
       return { I1: settled(i1), I2: settled(i2), I3: settled(i3), I4: settled(i4), I5: settled(i5), I6: settled(i6), I7: settled(i7) }
+    },
+
+    /**
+     * Organizations that are out of scope for an invariant, with the reason (#1918). Today only I7 has
+     * a skip rule: an organization with no journal entries in its history keeps no ledger, so I7 has
+     * nothing to compare the stock value against (#1900). The scheduled check states these beside
+     * `checked`, so a reader can tell "checked and clean" from "never in scope, and why".
+     *
+     * Same predicate as the I7 branch of `failingOrganizationsByInvariant`, negated on the journal
+     * existence test, so the two can never disagree about which organizations are in scope.
+     */
+    async skippedOrganizations(): Promise<{ orgId: string; invariant: "I7"; reason: string }[]> {
+      const rows = rowsOf<{ org_id: string }>(
+        await db.execute(sql`
+          with orgs as (
+            select org_id from inventory_cost_pools union select org_id from inventory_cost_layers
+          ), account as (
+            select jl.org_id, sum(jl.debit) - sum(jl.credit) as v
+            from journal_entry_lines jl
+            join journal_entries je on je.org_id = jl.org_id and je.id = jl.journal_entry_id
+              and je.status in ('POSTED', 'REVERSED')
+            join accounts ac on ac.org_id = jl.org_id and ac.id = jl.account_id and ac.system_key = 'INVENTORY_ASSET'
+            group by jl.org_id
+          ), pools as (
+            select org_id, sum(total_value) as v from inventory_cost_pools group by org_id
+          ), layers as (
+            select org_id, sum(remaining_value) as v from inventory_cost_layers group by org_id
+          )
+          select o.org_id from orgs o
+          left join account a on a.org_id = o.org_id
+          left join pools p on p.org_id = o.org_id
+          left join layers l on l.org_id = o.org_id
+          where coalesce(a.v, 0) <> coalesce(p.v, 0) + coalesce(l.v, 0)
+            and not exists (select 1 from journal_entries je where je.org_id = o.org_id)
+          order by o.org_id`)
+      )
+      return rows.map((r) => ({
+        orgId: r.org_id,
+        invariant: "I7" as const,
+        reason: "no journal entries in the organization's history, so I7 has no ledger to compare the stock value against",
+      }))
     },
 
     /** Organizations that have any cost record, for the scheduled check. */

@@ -51,13 +51,18 @@ export interface BillingProviderView {
   code: string
   name: string
   kind: "redirect" | "manual_transfer"
+  /** Currencies this provider accepts; empty means any. */
+  currencies: string[]
 }
 export interface BillingOverviewView {
   subscription: {
+    planId: string
     planName: string
     status: string
     currentPeriodEnd: string | null
     trialEndsAt: string | null
+    /** When a trial lapsed without payment (#1922); null for a plan that was cancelled rather than a trial. */
+    trialLapsedAt: string | null
     graceEndsAt: string | null
     cancelAtPeriodEnd: boolean
   } | null

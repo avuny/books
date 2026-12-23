@@ -26,6 +26,8 @@ export type InventoryAdjustmentFormCopy = {
   addLine: string
   removeLine: string
   noLines: string
+  /** Shown when a refusal carries no message of its own, so a failed save is never silent (#1548). */
+  saveFailed: string
   fields: {
     item: FieldCopy
     location: FieldCopy

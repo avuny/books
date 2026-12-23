@@ -1,6 +1,7 @@
 import { useState } from "react"
-import { ArrowLeft } from "lucide-react"
+import { ArrowLeft, Printer, Receipt } from "lucide-react"
 import { useTranslation } from "react-i18next"
+import { useGetOrganization } from "@/api"
 import { parseApiError } from "@workspace/ui/lib/api-error"
 import { Button } from "@workspace/ui/components/button"
 import { Textarea } from "@workspace/ui/components/textarea"
@@ -19,7 +20,7 @@ import { EditInvoiceDialog } from "../edit"
 import { InvoiceCreditNoteDialog } from "../../sales-credit-note-module/dialog"
 import { useSalesCreditNoteAbilities } from "../../sales-credit-note-module/sales-credit-note-api"
 import { InvoicePaymentDialog } from "../../customer-payment-module/dialog"
-import { useCustomerPaymentAbilities } from "../../customer-payment-module/customer-payment-api"
+import { useCustomerPaymentAbilities, useCustomerPayments } from "../../customer-payment-module/customer-payment-api"
 import { formatMinorAmount } from "../../purchase-order-module/lib/format-money"
 import {
   useDeleteInvoiceMutation,
@@ -32,6 +33,8 @@ import { formatQuantity } from "@/lib/format-quantity"
 
 import { AttachmentsPanel } from "../../attachment-module"
 import { TaxStatusNote, taxFigure } from "@/features/lib/tax-status"
+import { InvoiceDocumentView } from "./invoice-document-view"
+import { SalesReceiptDocumentView } from "../receipt"
 
 type Props = { orgId: string; invoiceId: string; onBack: () => void }
 
@@ -55,13 +58,23 @@ export function SalesInvoiceDetails({ orgId, invoiceId, onBack }: Props) {
   const deleteMutation = useDeleteInvoiceMutation(orgId)
   const paymentAbilities = useCustomerPaymentAbilities(orgId)
   const noteAbilities = useSalesCreditNoteAbilities(orgId)
-  const [dialog, setDialog] = useState<"edit" | "post" | "reverse" | "delete" | "pay" | "credit" | null>(null)
+  const org = useGetOrganization(orgId)
+  const { payments } = useCustomerPayments(orgId)
+  const [dialog, setDialog] = useState<"edit" | "post" | "reverse" | "delete" | "pay" | "credit" | "print" | "receipt" | null>(null)
+  const [receiptPaymentId, setReceiptPaymentId] = useState<string | null>(null)
   const [reason, setReason] = useState("")
   const [error, setError] = useState<string | null>(null)
 
   if (isLoading) return <div className="p-6 text-sm text-muted-foreground">…</div>
   if (!invoice) return <div className="p-6 text-sm text-muted-foreground">{t("ui.notFound")}</div>
 
+  // #1936: a posted payment that was applied to this invoice is a receipt the customer can ask for
+  // again. The list is the payment's own allocation, so a payment split across invoices shows up on
+  // each one and prints only the part that belongs here.
+  const receipts = payments.filter(
+    (payment) => payment.status === "POSTED" && payment.allocations.some((allocation) => allocation.salesInvoiceId === invoice.id)
+  )
+  const receiptPayment = receipts.find((payment) => payment.id === receiptPaymentId) ?? receipts[0] ?? null
   const money = (v: string) => formatMinorAmount(v, invoice.currency, i18n.language)
   // #1041: the document says the same thing its lines do, so an invoice never shows a silent tax zero.
   const taxStatus = documentTaxStatus(invoice.lines)
@@ -110,6 +123,24 @@ export function SalesInvoiceDetails({ orgId, invoiceId, onBack }: Props) {
           ) : null}
         </div>
         <div className="flex gap-2">
+          {/* #1617: the document is printable at any status, because a draft invoice is still a document
+              someone has to check before it is posted. */}
+          <Button variant="outline" onClick={() => setDialog("print")}>
+            <Printer className="size-4" />
+            {t("ui.print.action")}
+          </Button>
+          {receiptPayment ? (
+            <Button
+              variant="outline"
+              onClick={() => {
+                setReceiptPaymentId(receiptPayment.id)
+                setDialog("receipt")
+              }}
+            >
+              <Receipt className="size-4" />
+              {t("ui.receiptDocument.action")}
+            </Button>
+          ) : null}
           {invoice.status === "DRAFT" && abilities.canUpdateInvoice ? (
             <Button variant="outline" onClick={() => setDialog("edit")}>{t("ui.edit.open")}</Button>
           ) : null}
@@ -211,6 +242,58 @@ export function SalesInvoiceDetails({ orgId, invoiceId, onBack }: Props) {
       </section>
 
       <AttachmentsPanel orgId={orgId} targetType="sales_invoice" targetId={invoice.id} />
+
+      <Dialog open={dialog === "print"} onOpenChange={(o) => !o && setDialog(null)}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
+          <DialogHeader>
+            <DialogTitle>{t("ui.print.title")}</DialogTitle>
+            <DialogDescription>{t("ui.print.description")}</DialogDescription>
+          </DialogHeader>
+          <InvoiceDocumentView invoice={invoice} organizationName={org.data?.data?.name} />
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDialog(null)}>{t("ui.cancel")}</Button>
+            <Button onClick={() => window.print()}>
+              <Printer className="size-4" />
+              {t("ui.print.action")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={dialog === "receipt"} onOpenChange={(o) => !o && setDialog(null)}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
+          <DialogHeader>
+            <DialogTitle>{t("ui.receiptDocument.title")}</DialogTitle>
+            <DialogDescription className="sr-only">{t("ui.receiptDocument.description")}</DialogDescription>
+          </DialogHeader>
+          {receipts.length > 1 ? (
+            <label className="flex flex-col gap-1 text-sm">
+              <span className="text-xs text-muted-foreground">{t("ui.receiptDocument.choose")}</span>
+              <select
+                className="h-9 rounded-md border bg-background px-2 text-sm"
+                value={receiptPayment?.id ?? ""}
+                onChange={(e) => setReceiptPaymentId(e.target.value)}
+              >
+                {receipts.map((payment) => (
+                  <option key={payment.id} value={payment.id}>
+                    {payment.number}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
+          {receiptPayment ? (
+            <SalesReceiptDocumentView invoice={invoice} payment={receiptPayment} organizationName={org.data?.data?.name} />
+          ) : null}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDialog(null)}>{t("ui.cancel")}</Button>
+            <Button onClick={() => window.print()}>
+              <Printer className="size-4" />
+              {t("ui.print.action")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {dialog === "edit" ? <EditInvoiceDialog orgId={orgId} invoice={invoice} onClose={() => setDialog(null)} /> : null}
       {dialog === "credit" ? <InvoiceCreditNoteDialog orgId={orgId} invoice={invoice} onClose={() => setDialog(null)} /> : null}
