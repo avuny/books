@@ -205,7 +205,15 @@ export function createFakeOrgStructureRepository(
     )
 
   const matchesSearch = (
-    row: { code: string; nameEn?: string; nameAr?: string; titleEn?: string; titleAr?: string; name?: string },
+    row: {
+      code: string
+      nameEn?: string
+      nameAr?: string
+      nameTranslations?: Record<string, string>
+      titleEn?: string
+      titleAr?: string
+      name?: string
+    },
     q: string | undefined
   ): boolean => {
     if (!q) return true
@@ -213,7 +221,9 @@ export function createFakeOrgStructureRepository(
     return [
       row.code,
       row.nameEn,
-      row.nameAr,
+      // Resolved Arabic name (#1946 pilot): map first, legacy mirror
+      // as the fallback, mirroring the Drizzle search expression.
+      row.nameTranslations?.ar ?? row.nameAr,
       row.titleEn,
       row.titleAr,
       row.name,
@@ -225,6 +235,7 @@ export function createFakeOrgStructureRepository(
     code: string
     nameEn?: string
     nameAr?: string
+    nameTranslations?: Record<string, string>
     titleEn?: string
     titleAr?: string
     name?: string
@@ -233,14 +244,15 @@ export function createFakeOrgStructureRepository(
   const optionsPage = (
     rows: SearchableRow[],
     nameOf: (r: SearchableRow) => string,
-    filters: OrgStructureOptionsFilters
+    filters: OrgStructureOptionsFilters,
+    sortOf: (r: SearchableRow) => string = nameOf
   ): OrgStructureOptionRow[] => {
     const sorted = rows
       .filter((r) => matchesSearch(r, filters.search))
       .map((r) => ({
         id: r.id,
         name: nameOf(r),
-        sortKey: nameOf(r).toLowerCase(),
+        sortKey: sortOf(r).toLowerCase(),
       }))
       .sort((a, b) => a.sortKey.localeCompare(b.sortKey) || a.id.localeCompare(b.id))
     const after = filters.after
@@ -331,7 +343,14 @@ export function createFakeOrgStructureRepository(
       filters: OrgStructureOptionsFilters,
       _tx?: Tx
     ): Promise<OrgStructureOptionRow[]> {
-      return optionsPage(aliveDept(orgId), (r) => optionNameOf(r), filters)
+      return optionsPage(
+        aliveDept(orgId),
+        (r) => optionNameOf(r),
+        filters,
+        // Sort on the resolved Arabic name (#1946 pilot), mirroring
+        // lower(coalesce(name_translations->>'ar', name_en)).
+        (r) => r.nameTranslations?.ar ?? r.nameEn ?? ""
+      )
     },
 
     async updateDepartment(
@@ -342,9 +361,16 @@ export function createFakeOrgStructureRepository(
     ): Promise<HrDepartment | null> {
       const row = departments.get(id)
       if (!row || row.orgId !== orgId || row.deletedAt !== null) return null
+      const { nameTranslations, ...rest } = patch
       const updated: HrDepartment = {
         ...row,
-        ...patch,
+        ...rest,
+        // Mirror the real repository: the patch merges into the map,
+        // it never replaces it (#1946 pilot).
+        nameTranslations: {
+          ...row.nameTranslations,
+          ...(nameTranslations ?? {}),
+        },
         updatedAt: ORG_STRUCTURE_TEST_NOW,
       }
       departments.set(id, updated)
@@ -376,7 +402,9 @@ export function createFakeOrgStructureRepository(
         .filter((r) => r.parentId !== null && parentIds.includes(r.parentId))
         .sort(
           (a, b) =>
-            a.nameEn.localeCompare(b.nameEn) || a.id.localeCompare(b.id)
+            (a.nameTranslations.ar ?? a.nameEn).localeCompare(
+              b.nameTranslations.ar ?? b.nameEn
+            ) || a.id.localeCompare(b.id)
         )
         .map((r) => ({ ...r }))
     },
@@ -386,7 +414,9 @@ export function createFakeOrgStructureRepository(
         .filter((r) => r.parentId === null)
         .sort(
           (a, b) =>
-            a.nameEn.localeCompare(b.nameEn) || a.id.localeCompare(b.id)
+            (a.nameTranslations.ar ?? a.nameEn).localeCompare(
+              b.nameTranslations.ar ?? b.nameEn
+            ) || a.id.localeCompare(b.id)
         )
         .map((r) => ({ ...r }))
     },
