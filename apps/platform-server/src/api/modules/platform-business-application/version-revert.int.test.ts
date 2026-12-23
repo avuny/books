@@ -222,9 +222,12 @@ describe("business application version revert (integration)", () => {
       .select()
       .from(platformAuditEvents)
       .where(
-        eq(
-          platformAuditEvents.action,
-          PLATFORM_AUDIT_ACTIONS.BA_VERSION_REVERTED
+        and(
+          eq(
+            platformAuditEvents.action,
+            PLATFORM_AUDIT_ACTIONS.BA_VERSION_REVERTED
+          ),
+          eq(platformAuditEvents.resourceId, reverted.data.version.id)
         )
       )
     expect(audits).toHaveLength(1)
