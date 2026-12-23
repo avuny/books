@@ -151,6 +151,7 @@ destinations (#439). Nothing above claims those.
 - Non-empty cart requires explicit preserve/park/cancel.
 - Existing payment, retry, receipt, sync and compensation paths are reused.
 - No offline capability advertised before transaction path passes offline tests.
+- Rollback/revert (criterion 7 shell leg, #624): `version-revert.int.test.ts` POS-shaped case — revert away from a published pos-layout mode (no catalog assignments pre-graduation; actual POS-assignment revert only provable after graduation, see [POS-GRADUATION.md](./POS-GRADUATION.md)) restores the full pre-POS composition as the next published number, intermediate version untouched. Durable-transaction leg is POS-half evidence, not covered by this test.
 
 ## 9. Migration and release tests (P9)
 

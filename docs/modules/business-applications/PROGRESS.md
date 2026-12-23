@@ -55,7 +55,7 @@ Legend: [ ] todo · [~] in progress · [x] done · [blocked] blocked · [-] not 
 | P5 API            |     9 | Secure union and widget layout work            | [~] Slices 1+2+3+DTO merged; Gym/Dental fixture proof in progress |
 | P6 Web            |     5 | Shell consumes API; canonical routes preserved | [x] #622 closed 2026-12-17, slices merged to `dev` |
 | P7 Mobile         |     5 | Real screens, RTL and offline continuity pass  | [x] #623 closed; unit-level offline/readiness proof, device leg bounded by #439/#788 (named, not claimed) |
-| P8 POS            |     5 | Transaction and register/branch gates pass     | [~] #624 open (agent-009); POS deferred from V1 per REGRESSION-CHECKLIST §9 |
+| P8 POS            |     5 | Transaction and register/branch gates pass     | [~] #624 open (agent-009); POS deferred from V1 per REGRESSION-CHECKLIST §9. Graduation checklist + criterion 7 shell-leg revert proof (agent-019, PR #1897): [POS-GRADUATION.md](./POS-GRADUATION.md) gates the beta→ga flip on shell + POS-half evidence; `version-revert.int.test.ts` POS-shaped case proves revert away from a pos-layout mode (no catalog assignments pre-graduation; layout guard #1890 merged). |
 | P9 Release        |     5 | V1 acceptance criteria evidenced               | [~] #625 at 7/9; slice 5 (criteria 8, 1) in draft, gaps named in REGRESSION-CHECKLIST §1 |
 
 ## Historical foundation to reuse
