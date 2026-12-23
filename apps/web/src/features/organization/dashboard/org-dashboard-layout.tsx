@@ -172,7 +172,7 @@ export function OrgDashboardLayout({
   }
 
   return (
-    <SidebarProvider>
+    <SidebarProvider toggleLabel={t("toggleSidebar")}>
       <OrgDashboardSidebar orgId={orgId} />
       <OrgSidebarSettledMarker orgId={orgId} />
       <SidebarInset className="min-w-0">

@@ -1,4 +1,5 @@
 import type { ReactNode } from "react"
+import { useTranslation } from "react-i18next"
 import {
   SidebarProvider,
   SidebarInset,
@@ -18,8 +19,10 @@ export type SettingsLayoutProps = {
 }
 
 export function SettingsLayout({ children }: SettingsLayoutProps) {
+  const { t } = useTranslation("workspace")
+
   return (
-    <SidebarProvider>
+    <SidebarProvider toggleLabel={t("toggleSidebar")}>
       <SettingsSidebar />
       <SidebarInset className="min-w-0">
         <Navbar
