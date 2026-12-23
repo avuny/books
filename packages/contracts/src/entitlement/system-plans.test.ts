@@ -5,7 +5,13 @@ import { EntitlementKeySchema } from "./schemas.js"
 import { ENTITLEMENT_FEATURE_CATALOG } from "./catalog.js"
 import {
   CRM_HR_MODULES,
+  FALLBACK_PLAN_CODE,
+  NEW_ORG_PLAN_CODE,
+  PLAN_CODE_CLASS,
+  SELLABLE_PLAN_CODES,
   STARTER_FEATURES,
+  SYSTEM_PLAN_CODES,
+  isSellablePlanCode,
   planStarterModuleGrants,
   SYSTEM_PLANS,
   systemPlanEntitlements,
@@ -123,6 +129,34 @@ describe("system plans", () => {
       // The module the hand-listed backfill never reached: every plan lists tax, so every plan's
       // version must carry it.
       expect(grants.map((g) => g.key)).toContain("module.tax")
+    }
+  })
+})
+
+describe("sellable and legacy plan codes (#1096 option (c))", () => {
+  it("offers exactly pro and max for sale", () => {
+    expect([...SELLABLE_PLAN_CODES]).toEqual(["pro", "max"])
+  })
+
+  it("keeps the starting plan sellable and the fallback out of the sellable set", () => {
+    expect(isSellablePlanCode(NEW_ORG_PLAN_CODE)).toBe(true)
+    expect(isSellablePlanCode(FALLBACK_PLAN_CODE)).toBe(false)
+  })
+
+  it("classifies every system code exactly once", () => {
+    expect(Object.keys(PLAN_CODE_CLASS).sort()).toEqual(
+      [...SYSTEM_PLAN_CODES].sort()
+    )
+    for (const code of SYSTEM_PLAN_CODES) {
+      expect(PLAN_CODE_CLASS[code]).toMatch(/^(sellable|legacy)$/)
+    }
+  })
+
+  it("agrees with every seeded row's own public and purchasable flags", () => {
+    for (const plan of SYSTEM_PLANS) {
+      const sellable = isSellablePlanCode(plan.code)
+      expect(plan.isPublic, plan.code).toBe(sellable)
+      expect(plan.isPurchasable, plan.code).toBe(sellable)
     }
   })
 })
