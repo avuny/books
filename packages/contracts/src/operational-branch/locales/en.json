@@ -117,5 +117,34 @@
     },
     "toggleWarehouseAria": "Assign warehouse {warehouse} to {branch}",
     "toggleMemberAria": "Assign member {member} to {branch}"
+  },
+  "history": {
+    "title": "Branch history",
+    "description": "Material changes to this branch, with who made them, when, and the previous value where one was recorded.",
+    "loading": "Loading branch history…",
+    "error": "Branch history could not be loaded.",
+    "retry": "Retry",
+    "permissionDenied": "You do not have permission to view the history of this branch.",
+    "empty": "No changes recorded for this branch yet.",
+    "kinds": {
+      "created": "Branch created",
+      "updated": "Branch updated",
+      "deactivated": "Branch deactivated",
+      "reactivated": "Branch reactivated",
+      "setDefault": "Made the default branch",
+      "warehouseAssigned": "Warehouse assigned",
+      "warehouseUnassigned": "Warehouse unassigned",
+      "memberAssigned": "Member assigned",
+      "memberUnassigned": "Member unassigned"
+    },
+    "actor": "Changed by",
+    "systemActor": "System",
+    "time": "When",
+    "timeUnknown": "Time not recorded",
+    "previousValue": "Previous value",
+    "newValue": "New value",
+    "previousValueMissing": "No previous value was recorded for this change.",
+    "loadMore": "Show older changes",
+    "loadingMore": "Loading older changes…"
   }
 }
