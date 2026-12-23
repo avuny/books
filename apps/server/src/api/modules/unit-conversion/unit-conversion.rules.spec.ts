@@ -6,6 +6,7 @@ import {
   isValidFactor,
   lookupFactor,
   normalizeDecimal,
+  unitQtyFromBase,
   type ConversionUnitRef,
 } from "./unit-conversion.rules.js"
 
@@ -62,6 +63,19 @@ describe("invertFactor", () => {
     expect(invertFactor("12")).toBe("0.083333333333")
     expect(invertFactor("1")).toBe("1")
     expect(invertFactor("3")).toBe("0.333333333333")
+  })
+})
+
+describe("unitQtyFromBase", () => {
+  it("rounds once, at the document quantity scale, from the exact reciprocal", () => {
+    expect(unitQtyFromBase("2", "3")).toBe("0.666667")
+    expect(unitQtyFromBase("5", "7")).toBe("0.714286")
+    expect(unitQtyFromBase("2", "12")).toBe("0.166667")
+  })
+  it("returns the whole quantity when the factor divides it evenly (#1379 drift case)", () => {
+    expect(unitQtyFromBase("3", "3")).toBe("1")
+    expect(unitQtyFromBase("10", "1")).toBe("10")
+    expect(unitQtyFromBase("1", "1000")).toBe("0.001")
   })
 })
 

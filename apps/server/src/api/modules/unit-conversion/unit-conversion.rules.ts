@@ -1,4 +1,5 @@
 import {
+  QUANTITY_SCALE,
   UNIT_CONVERSION_FACTOR_PATTERN,
   UnitConversionErrorCode,
   type UnitConversionErrorCode as Code,
@@ -105,6 +106,28 @@ export function invertFactor(factor: string): string {
   return normalizeDecimal(`${int}.${frac}`)
 }
 
+/**
+ * `baseQty` expressed in a unit whose factor is `factor` (1 unit = factor base units), rounded half
+ * up to the scale a document stores a quantity at (numeric(18, 6), QUANTITY_SCALE).
+ *
+ * The reciprocal is exact to 12 decimals and the product is rounded once, at the end, to the scale
+ * the column and the create schema accept - "round again at that scale" from invertFactor's note.
+ * Inverting in a float and truncating instead loses the tail before the multiplication happens:
+ * two base units at a factor of 3 become 0.666666 that way and 0.666667 here, and three base units
+ * at a factor of 3 come back as 0.999999 rather than 1.
+ */
+export function unitQtyFromBase(baseQty: string, factor: string): string {
+  const product = toScaled(baseQty) * toScaled(invertFactor(factor))
+  const drop = SCALE * 2 - QUANTITY_SCALE
+  const divisor = 10n ** BigInt(drop)
+  const whole = product / divisor
+  const rounded = (product % divisor) * 2n >= divisor ? whole + 1n : whole
+  const digits = rounded.toString().padStart(QUANTITY_SCALE + 1, "0")
+  const int = digits.slice(0, digits.length - QUANTITY_SCALE)
+  const frac = digits.slice(digits.length - QUANTITY_SCALE)
+  return normalizeDecimal(`${int}.${frac}`)
+}
+
 export const unitConversionRules = {
   isValidFactor,
   normalizeDecimal,
@@ -112,6 +135,7 @@ export const unitConversionRules = {
   checkFactor,
   lookupFactor,
   invertFactor,
+  unitQtyFromBase,
 } as const
 
 export type UnitConversionRules = typeof unitConversionRules

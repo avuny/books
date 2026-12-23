@@ -124,8 +124,9 @@ describe("sales invoice service", () => {
 
     it("converts an uninvoiced base quantity back with the decimal reciprocal, not a float", async () => {
       // #1379: the old helper did (1 / Number(factor)).toFixed(6), so 2 base units at a factor of 3
-      // came back as 0.666666 - truncated twice, on a float. invertFactor rounds half up at 12
-      // decimals and mulQty then rounds the product once, to 6, which is 0.666667.
+      // came back as 0.666666 - a float truncated to six decimals and then multiplied. unitQtyFromBase
+      // takes the reciprocal exactly to 12 decimals and rounds the product once, at the document
+      // quantity scale, which is 0.666667.
       const { service } = setup({
         lines: [
           deliveryLine({

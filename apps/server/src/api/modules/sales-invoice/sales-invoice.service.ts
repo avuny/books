@@ -38,7 +38,7 @@ import {
 } from "@avuny/contracts"
 import type { Tx } from "@avuny/db"
 import { fail, ok, type Result } from "@avuny/utils"
-import { invertFactor } from "../unit-conversion/unit-conversion.rules.js"
+import { unitQtyFromBase } from "../unit-conversion/unit-conversion.rules.js"
 import { toSalesInvoiceDto } from "./sales-invoice.mapper.js"
 import { SALES_INVOICE_PERMISSIONS as P } from "./sales-invoice.permissions.js"
 import type {
@@ -350,7 +350,7 @@ export function createSalesInvoiceService(deps: SalesInvoiceServiceDeps) {
           unitSymbol: r.unitSymbol,
           deliveredQuantity: r.line.quantity,
           uninvoicedQuantity:
-            cmpQty(left, r.line.baseQuantity) === 0 ? r.line.quantity : mulQty(left, invertFactor(r.line.baseUnitFactorSnapshot)),
+            cmpQty(left, r.line.baseQuantity) === 0 ? r.line.quantity : unitQtyFromBase(left, r.line.baseUnitFactorSnapshot),
         })
       }
       return ok({ data: { salesOrderId: order.id, salesOrderNumber: order.number, currency: order.currency, lines } })
@@ -375,7 +375,7 @@ export function createSalesInvoiceService(deps: SalesInvoiceServiceDeps) {
         if (!isPositiveQty(left)) continue
         // Invoice in the delivery line's own unit.
         const quantity =
-          cmpQty(left, r.line.baseQuantity) === 0 ? r.line.quantity : mulQty(left, invertFactor(r.line.baseUnitFactorSnapshot))
+          cmpQty(left, r.line.baseQuantity) === 0 ? r.line.quantity : unitQtyFromBase(left, r.line.baseUnitFactorSnapshot)
         lines.push({ salesDeliveryLineId: r.line.id, quantity })
       }
       if (lines.length === 0) return failWith(Err.SALES_INVOICE_NOTHING_TO_INVOICE)
