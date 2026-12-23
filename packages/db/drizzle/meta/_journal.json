@@ -946,6 +946,13 @@
       "when": 1798042759144,
       "tag": "0134_platform_catalog_name_translations",
       "breakpoints": true
+    },
+    {
+      "idx": 135,
+      "version": "7",
+      "when": 1798055145362,
+      "tag": "0135_tax_name_translations",
+      "breakpoints": true
     }
   ]
 }

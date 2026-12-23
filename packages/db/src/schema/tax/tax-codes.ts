@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm"
-import { boolean, check, date, foreignKey, index, integer, pgTable, text, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core"
+import { boolean, check, date, foreignKey, index, integer, jsonb, pgTable, text, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core"
 import {
     TAX_CODE_KINDS,
     TAX_CODE_MAX_LENGTH,
@@ -44,6 +44,14 @@ export const taxCodes = pgTable(
         code: text("code").notNull(),
         nameEn: text("name_en").notNull(),
         nameAr: text("name_ar").notNull(),
+        // Scalable translations map (#2075). Holds non-base locales only; `name_en`
+        // stays the canonical base until the rename step. `name_ar` is the legacy
+        // column and is still written and read until the drop slice. Label copy is
+        // left empty for the owner: this slice ships the mechanism only.
+        nameTranslations: jsonb("name_translations")
+            .$type<Record<string, string>>()
+            .notNull()
+            .default({}),
         kind: text("kind").notNull(),
         direction: text("direction").notNull(),
         behavior: text("behavior").notNull(),
@@ -61,6 +69,10 @@ export const taxCodes = pgTable(
         uniqueIndex("ux_tax_code_org_code").on(t.orgId, sql`lower(${t.code})`),
         uniqueIndex("ux_tax_code_org_system_key").on(t.orgId, t.systemKey).where(sql`${t.systemKey} IS NOT NULL`),
         index("ix_tax_code_org_status").on(t.orgId, t.status),
+        index("ix_tax_code_org_name_ar").on(
+            t.orgId,
+            sql`lower(coalesce(${t.nameTranslations}->>'ar', ${t.nameEn}))`
+        ),
         check("ck_tax_code_code_len", lengthBetween(t.code, 1, TAX_CODE_MAX_LENGTH)),
         check("ck_tax_code_name_en_len", lengthBetween(t.nameEn, 1, TAX_NAME_MAX_LENGTH)),
         check("ck_tax_code_name_ar_len", lengthBetween(t.nameAr, 1, TAX_NAME_MAX_LENGTH)),

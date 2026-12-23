@@ -49,3 +49,23 @@ export const taxErrorsHttpMap = {
   TAX_CALC_INVALID_BRACKETS: { statusCode: 422, responseMessage: "The tax brackets are not valid" },
   TAX_CALC_INVALID_PERIOD_SCALE: { statusCode: 422, responseMessage: "The period scale is not valid" },
 } as const satisfies Record<TaxErrorCode, ErrorMeta>
+
+/**
+ * The shared translation denials this module can return (#2075), declared here
+ * rather than imported from the org-structure module: the module dependency
+ * graph is enforced by `module-deps.test.ts`, and `tax -> org-structure` is
+ * not an edge the domain has. Four constants are cheaper than a false edge in
+ * that graph, and the wording is the tax label's own.
+ */
+export const taxTranslationErrorsHttpMap = {
+  TRANSLATION_MAP_INVALID: { statusCode: 422, responseMessage: "The name translations are not valid" },
+  TRANSLATION_LOCALE_UNSUPPORTED: {
+    statusCode: 422,
+    responseMessage: "That locale is not enabled for this field",
+  },
+  TRANSLATION_VALUE_INVALID: { statusCode: 422, responseMessage: "A name translation value is not valid" },
+  TRANSLATION_BASE_LOCALE_INVALID: {
+    statusCode: 422,
+    responseMessage: "The base language cannot be stored as a translation",
+  },
+} as const

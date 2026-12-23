@@ -10,8 +10,11 @@ import {
 
 import {
   acceptInvitation,
+  createActiveTestTaxCode,
   createOrganization,
   createSignedOffActiveTestTaxCode,
+  createTestTaxClass,
+  createTestTaxGroup,
   getViewerRoleId,
   inviteMember,
   registerAccount,
@@ -4448,6 +4451,98 @@ async function captureTaxRateSignOffWarning(
     }
   }
 }
+
+/**
+ * #2075: tax names reading through `name_translations` on the three tabs, en
+ * and ar. Rows are seeded written with the map; the server mirrors `nameAr`
+ * and the map, so a frame cannot tell map-read from legacy-read - the unit
+ * test proves map-wins, these frames prove the rendered locale names and the
+ * class form seeding from the map.
+ */
+async function captureTaxNameTranslations(
+  browser: import("@playwright/test").Browser,
+  base: Base
+) {
+  const { api, account, organization } = base
+  const step = STEP_TIMEOUT_MS
+  const code = await createActiveTestTaxCode(api, account, organization.id, "TEST-NT", 1000)
+  await createTestTaxGroup(api, account, organization.id, "TEST-NT-G", code.id)
+  await createTestTaxClass(api, account, organization.id, "TEST-NT-C")
+  const frames = [
+    { extra: EXTRA_CAPTURES.taxNameTranslationsCodes, tab: null, row: "tax-code-TEST-NT" },
+    { extra: EXTRA_CAPTURES.taxNameTranslationsGroups, tab: "tax-tab-groups", row: "tax-group-TEST-NT-G" },
+    { extra: EXTRA_CAPTURES.taxNameTranslationsClasses, tab: "tax-tab-classes", row: "tax-class-TEST-NT-C" },
+  ] as const
+  for (const locale of LOCALES) {
+    const copyFor = copyLocale("tax", locale)
+    const context = await browser.newContext({
+      viewport: VIEWPORTS.desktop,
+      colorScheme: "light",
+      reducedMotion: "reduce",
+      locale: browserContextLocale(locale),
+    })
+    await context.addInitScript(
+      ({ token, lng }) => {
+        localStorage.setItem("accessToken", token)
+        localStorage.setItem("i18nextLng", lng)
+      },
+      { token: account.accessToken, lng: locale }
+    )
+    const page = await context.newPage()
+    await page.goto(`${WEB_URL}/organization/${organization.id}/tax`, {
+      waitUntil: "load",
+    })
+    const screen = page.getByTestId("tax-page")
+    await expect(screen).toBeVisible({ timeout: step })
+    for (const frame of frames) {
+      if (frame.tab) await page.getByTestId(frame.tab).click({ timeout: step })
+      const row = page.getByTestId(frame.row)
+      await expect(row).toBeVisible({ timeout: step })
+      await expect(row).toContainText(
+        locale === "ar" ? "اختبار TEST-NT" : "TEST TEST-NT",
+        { timeout: step }
+      )
+      if (frame.tab === "tax-tab-classes") {
+        // The edit form seeds both name fields from the stored row.
+        await row
+          .getByRole("button", { name: copyFor("codes.edit") })
+          .click({ timeout: step })
+        await expect(page.getByLabel(copyFor("common.nameEn"))).toHaveValue(
+          "TEST TEST-NT-C",
+          { timeout: step }
+        )
+        await expect(page.getByLabel(copyFor("common.nameAr"))).toHaveValue(
+          "اختبار TEST-NT-C",
+          { timeout: step }
+        )
+      }
+      await page.waitForTimeout(400)
+      const file = `${locale}-light-desktop-${frame.extra.screen}.png`
+      await screen.screenshot({ path: resolve(OUT, file) })
+      const { size } = await stat(resolve(OUT, file))
+      shots.push({
+        file,
+        screen: frame.extra.screen,
+        locale,
+        scheme: "light",
+        viewport: "desktop",
+        bytes: size,
+      })
+      console.log(`captured ${locale} light desktop ${frame.extra.screen} (${size} bytes)`)
+    }
+    await context.close()
+  }
+}
+
+test("capture the tenant app: tax name translations", async () => {
+  test.setTimeout(GROUP_TIMEOUT_MS)
+  await mkdir(OUT, { recursive: true })
+  const base = await arrangeBase()
+  const browser = await chromium.launch()
+  await captureTaxNameTranslations(browser, base)
+  await browser.close()
+  await base.api.dispose()
+})
 
 test("capture the tenant app: tax rate sign-off warning", async () => {
   test.setTimeout(GROUP_TIMEOUT_MS)

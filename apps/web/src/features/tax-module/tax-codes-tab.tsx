@@ -1,5 +1,6 @@
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
+import { taxDisplayName, taxNameArDraft, taxNamePayload } from "./tax-name"
 import { TAX_STATUTORY_KINDS } from "@avuny/contracts/tax"
 import { parseApiError } from "@workspace/ui/lib/api-error"
 import { Button } from "@workspace/ui/components/button"
@@ -285,7 +286,6 @@ export function TaxCodesTab({ orgId }: { orgId: string }) {
   const [draft, setDraft] = useState<Draft | null>(null)
   const [ratesFor, setRatesFor] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const isAr = i18n.language === "ar"
 
   const run = (fn: () => Promise<unknown>) => async () => {
     setError(null)
@@ -312,8 +312,7 @@ export function TaxCodesTab({ orgId }: { orgId: string }) {
           orgId,
           codeId: draft.id,
           data: {
-            nameEn: draft.nameEn.trim(),
-            nameAr: draft.nameAr.trim(),
+            ...taxNamePayload(draft.nameEn, draft.nameAr),
             recoverable: draft.recoverable,
             sourceRef: draft.sourceRef || null,
           },
@@ -323,8 +322,7 @@ export function TaxCodesTab({ orgId }: { orgId: string }) {
           orgId,
           data: {
             code: draft.code.trim(),
-            nameEn: draft.nameEn.trim(),
-            nameAr: draft.nameAr.trim(),
+            ...taxNamePayload(draft.nameEn, draft.nameAr),
             kind: draft.kind as (typeof KINDS)[number],
             direction: draft.direction as (typeof DIRECTIONS)[number],
             behavior: draft.behavior as (typeof BEHAVIORS)[number],
@@ -487,7 +485,7 @@ export function TaxCodesTab({ orgId }: { orgId: string }) {
               <div className="flex flex-wrap items-center gap-3">
                 <span className="font-mono text-sm">{code.code}</span>
                 <span className="text-sm font-medium">
-                  {isAr ? code.nameAr : code.nameEn}
+                  {taxDisplayName(code, i18n.language)}
                 </span>
                 <span className="text-xs text-muted-foreground">
                   {labels.kinds[code.kind]}
@@ -515,7 +513,7 @@ export function TaxCodesTab({ orgId }: { orgId: string }) {
                           id: code.id,
                           code: code.code,
                           nameEn: code.nameEn,
-                          nameAr: code.nameAr,
+                          nameAr: taxNameArDraft(code),
                           kind: code.kind,
                           direction: code.direction,
                           behavior: code.behavior,

@@ -6,14 +6,19 @@ import type {
   WithholdingReport,
   TaxLinesReport,
   TaxClassDto,
+  TaxClassListResponse,
   TaxCodeDto,
   TaxCodeListResponse,
   TaxGroupDto,
+  TaxGroupListResponse,
   TaxPolicyDto,
   TaxRateDto,
   TaxRuleDto,
 } from "@avuny/contracts"
 import { TaxErrorCode } from "@avuny/contracts"
+import { TranslationErrorCode } from "@avuny/contracts/translations"
+import { taxClasses, taxCodes, taxGroupMembers, taxGroups } from "@avuny/db"
+import { db } from "../../db.js"
 import {
   createTestApp,
   createUserWithOrganization,
@@ -271,6 +276,152 @@ describe("tax routes (integration)", () => {
     expectFailure(res, 404, TaxErrorCode.TAX_CODE_NOT_FOUND)
     const list = expectOk(await b.owner.api.get<TaxCodeListResponse>(`/tax/organizations/${b.org.id}/tax/codes`), 200)
     expect(list.items.some((c) => c.id === created.id)).toBe(false)
+  })
+  it("carries nameTranslations on class, group and code responses; a one-locale update leaves the other locale intact (#2075)", async () => {
+    const { owner, org } = await createUserWithOrganization(t.app)
+    const base = `/tax/organizations/${org.id}/tax`
+
+    // Create carries the map on the wire; `en` in the write map is the base and is not stored.
+    const code = expectOk(
+      await owner.api.post<TaxCodeDto>(`${base}/codes`, {
+        json: {
+          code: "TEST-NT",
+          nameEn: "Test name",
+          nameAr: "اسم اختبار",
+          nameTranslations: { en: "Test name", ar: "اسم اختبار" },
+          kind: "OTHER",
+          direction: "SALES",
+          behavior: "ADDED",
+        },
+      }),
+      201
+    )
+    expect(code.nameTranslations).toEqual({ ar: "اسم اختبار" })
+    const codeRead = expectOk(await owner.api.get<TaxCodeDto>(`${base}/codes/${code.id}`), 200)
+    expect(codeRead.nameTranslations).toEqual({ ar: "اسم اختبار" })
+    const codeList = expectOk(await owner.api.get<TaxCodeListResponse>(`${base}/codes`), 200)
+    expect(codeList.items.find((c) => c.id === code.id)?.nameTranslations).toEqual({ ar: "اسم اختبار" })
+
+    const cls = expectOk(
+      await owner.api.post<TaxClassDto>(`${base}/classes`, {
+        json: { kind: "ITEM", code: "TEST-NT", nameEn: "Standard test", nameAr: "قياسي اختبار", nameTranslations: { ar: "قياسي اختبار" } },
+      }),
+      201
+    )
+    expect(cls.nameTranslations).toEqual({ ar: "قياسي اختبار" })
+
+    const group = expectOk(
+      await owner.api.post<TaxGroupDto>(`${base}/groups`, {
+        json: { code: "TEST-NT-G", nameEn: "Group test", nameAr: "مجموعة اختبار", nameTranslations: { ar: "مجموعة اختبار" }, members: [{ taxCodeId: code.id }] },
+      }),
+      201
+    )
+    expect(group.nameTranslations).toEqual({ ar: "مجموعة اختبار" })
+    const groupList = expectOk(await owner.api.get<TaxGroupListResponse>(`${base}/groups`), 200)
+    expect(groupList.items.find((g) => g.id === group.id)?.nameTranslations).toEqual({ ar: "مجموعة اختبار" })
+
+    // English-only update (via the map's `en`): Arabic map value and legacy column stay.
+    const codeEn = expectOk(
+      await owner.api.patch<TaxCodeDto>(`${base}/codes/${code.id}`, { json: { nameTranslations: { en: "Test name renamed" } } }),
+      200
+    )
+    expect(codeEn.nameEn).toBe("Test name renamed")
+    expect(codeEn.nameAr).toBe("اسم اختبار")
+    expect(codeEn.nameTranslations).toEqual({ ar: "اسم اختبار" })
+
+    const clsEn = expectOk(
+      await owner.api.patch<TaxClassDto>(`${base}/classes/${cls.id}`, { json: { nameTranslations: { en: "Standard renamed" } } }),
+      200
+    )
+    expect(clsEn.nameTranslations).toEqual({ ar: "قياسي اختبار" })
+    expect(clsEn.nameAr).toBe("قياسي اختبار")
+
+    const groupEn = expectOk(
+      await owner.api.patch<TaxGroupDto>(`${base}/groups/${group.id}`, { json: { nameTranslations: { en: "Group renamed" } } }),
+      200
+    )
+    expect(groupEn.nameTranslations).toEqual({ ar: "مجموعة اختبار" })
+    expect(groupEn.nameAr).toBe("مجموعة اختبار")
+
+    // Arabic-only update: English base stays, legacy column mirrors the map.
+    const codeAr = expectOk(
+      await owner.api.patch<TaxCodeDto>(`${base}/codes/${code.id}`, { json: { nameTranslations: { ar: "اسم محدث" } } }),
+      200
+    )
+    expect(codeAr.nameEn).toBe("Test name renamed")
+    expect(codeAr.nameAr).toBe("اسم محدث")
+    expect(codeAr.nameTranslations).toEqual({ ar: "اسم محدث" })
+
+    // Disagreement and disabled locale are refused at 422 and change nothing stored.
+    expectFailure(
+      await owner.api.patch(`${base}/classes/${cls.id}`, { json: { nameAr: "أول", nameTranslations: { ar: "ثان" } } }),
+      422,
+      TranslationErrorCode.TRANSLATION_VALUE_INVALID
+    )
+    expectFailure(
+      await owner.api.patch(`${base}/codes/${code.id}`, { json: { nameTranslations: { fr: "Local" } } }),
+      422,
+      TranslationErrorCode.TRANSLATION_LOCALE_UNSUPPORTED
+    )
+    const codeAfter = expectOk(await owner.api.get<TaxCodeDto>(`${base}/codes/${code.id}`), 200)
+    expect(codeAfter.nameTranslations).toEqual({ ar: "اسم محدث" })
+    const classList = expectOk(await owner.api.get<TaxClassListResponse>(`${base}/classes`), 200)
+    expect(classList.items.find((c) => c.id === cls.id)?.nameTranslations).toEqual({ ar: "قياسي اختبار" })
+  })
+  it("serves rows predating the name_translations column with legacy names and an empty map (#2075)", async () => {
+    const { owner, org } = await createUserWithOrganization(t.app)
+    const base = `/tax/organizations/${org.id}/tax`
+
+    // Rows written before the column existed carry the migration default
+    // ('{}') with only the legacy name_en/name_ar set. Insert directly,
+    // omitting nameTranslations, to reproduce exactly that stored shape;
+    // the route create path dual-writes and cannot produce it.
+    const [legacyCode] = await db
+      .insert(taxCodes)
+      .values({
+        orgId: org.id,
+        code: "TEST-LEGACY",
+        nameEn: "Legacy test",
+        nameAr: "قديم اختبار",
+        kind: "OTHER",
+        direction: "SALES",
+        behavior: "ADDED",
+      })
+      .returning()
+    const [legacyClass] = await db
+      .insert(taxClasses)
+      .values({ orgId: org.id, kind: "ITEM", code: "TEST-LEGACY", nameEn: "Legacy class", nameAr: "فئة قديمة" })
+      .returning()
+    const [legacyGroup] = await db
+      .insert(taxGroups)
+      .values({ orgId: org.id, code: "TEST-LEGACY-G", nameEn: "Legacy group", nameAr: "مجموعة قديمة" })
+      .returning()
+    await db.insert(taxGroupMembers).values({ orgId: org.id, groupId: legacyGroup!.id, taxCodeId: legacyCode!.id, position: 0 })
+
+    const codeRead = expectOk(await owner.api.get<TaxCodeDto>(`${base}/codes/${legacyCode!.id}`), 200)
+    expect(codeRead.nameEn).toBe("Legacy test")
+    expect(codeRead.nameAr).toBe("قديم اختبار")
+    expect(codeRead.nameTranslations).toEqual({})
+    const codeList = expectOk(await owner.api.get<TaxCodeListResponse>(`${base}/codes`), 200)
+    expect(codeList.items.find((c) => c.id === legacyCode!.id)?.nameTranslations).toEqual({})
+    const classList = expectOk(await owner.api.get<TaxClassListResponse>(`${base}/classes`), 200)
+    const legacyClassDto = classList.items.find((c) => c.id === legacyClass!.id)
+    expect(legacyClassDto?.nameAr).toBe("فئة قديمة")
+    expect(legacyClassDto?.nameTranslations).toEqual({})
+    const groupList = expectOk(await owner.api.get<TaxGroupListResponse>(`${base}/groups`), 200)
+    const legacyGroupDto = groupList.items.find((g) => g.id === legacyGroup!.id)
+    expect(legacyGroupDto?.nameAr).toBe("مجموعة قديمة")
+    expect(legacyGroupDto?.nameTranslations).toEqual({})
+
+    // A one-locale update on a predating row fills the map and mirrors the
+    // legacy column, leaving the English base intact.
+    const patched = expectOk(
+      await owner.api.patch<TaxCodeDto>(`${base}/codes/${legacyCode!.id}`, { json: { nameTranslations: { ar: "قديم محدث" } } }),
+      200
+    )
+    expect(patched.nameEn).toBe("Legacy test")
+    expect(patched.nameAr).toBe("قديم محدث")
+    expect(patched.nameTranslations).toEqual({ ar: "قديم محدث" })
   })
   it("serves the tax reports: empty period matches, bad range refused, anonymous refused", async () => {
     const { owner, org } = await createUserWithOrganization(t.app)
