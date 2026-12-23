@@ -1,4 +1,5 @@
 import { z } from "@avuny/zod"
+import { TranslationWriteMapSchema } from "../translations/schemas.js"
 import {
   ORG_CHART_MAX_DEPTH,
   ORG_STRUCTURE_ADDRESS_MAX_LENGTH,
@@ -92,6 +93,12 @@ export const CreateDepartmentSchema = z.object({
   code: OrgStructureCodeSchema,
   nameEn: OrgStructureNameSchema,
   nameAr: OrgStructureNameSchema,
+  /**
+   * Translations of the name keyed by locale (#1946 pilot). `en` inside the map
+   * means the English base, which is `nameEn`; the server validates the map with
+   * the shared `validateTranslationWrite` helper and merges it atomically.
+   */
+  nameTranslations: TranslationWriteMapSchema.optional(),
   parentId: z.string().uuid().nullish(),
   headEmployeeId: z.string().uuid().nullish(),
 })
@@ -108,6 +115,7 @@ export const UpdateDepartmentSchema = z
     code: OrgStructureCodeSchema.optional(),
     nameEn: OrgStructureNameSchema.optional(),
     nameAr: OrgStructureNameSchema.optional(),
+    nameTranslations: TranslationWriteMapSchema.optional(),
     parentId: z.string().uuid().nullable().optional(),
     headEmployeeId: z.string().uuid().nullable().optional(),
     status: OrgStructureStatusSchema.optional(),
