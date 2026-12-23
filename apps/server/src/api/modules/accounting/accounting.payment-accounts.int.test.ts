@@ -153,13 +153,13 @@ describe("payment account options endpoint (integration)", { timeout: 120_000 },
     const { org, owner } = await seedTenant()
     const base = `/accounting/organizations/${org.id}/payment-accounts/options`
 
-    const cashId = await addAccount(org.id, "1190", "Main cash box")
-    const bankId = await addAccount(org.id, "1191", "Bank current account")
-    const clearingId = await addAccount(org.id, "1192", "POS card clearing")
-    const inactiveId = await addAccount(org.id, "1193", "Closed bank account", {
+    const cashId = await addAccount(org.id, "9101", "Main cash box")
+    const bankId = await addAccount(org.id, "9102", "Bank current account")
+    const clearingId = await addAccount(org.id, "9103", "POS card clearing")
+    const inactiveId = await addAccount(org.id, "9104", "Closed bank account", {
       isActive: false,
     })
-    const unmarkedId = await addAccount(org.id, "1194", "Unmarked asset")
+    const unmarkedId = await addAccount(org.id, "9105", "Unmarked asset")
     await db.insert(paymentAccounts).values([
       { orgId: org.id, accountId: cashId, kind: "cash" },
       { orgId: org.id, accountId: bankId, kind: "bank" },
@@ -172,8 +172,8 @@ describe("payment account options endpoint (integration)", { timeout: 120_000 },
     // on a payout is resolved as an account id by the payment-account port.
     expect(page.items.map((i) => i.id)).toEqual([bankId, cashId])
     expect(page.items.map((i) => i.name)).toEqual([
-      "Bank current account — 1191",
-      "Main cash box — 1190",
+      "Bank current account — 9102",
+      "Main cash box — 9101",
     ])
     expect(page.items.map((i) => i.id)).not.toContain(clearingId)
     expect(page.items.map((i) => i.id)).not.toContain(inactiveId)
@@ -185,9 +185,9 @@ describe("payment account options endpoint (integration)", { timeout: 120_000 },
     const { org, owner } = await seedTenant()
     const base = `/accounting/organizations/${org.id}/payment-accounts/options`
 
-    const first = await addAccount(org.id, "1190", "Main cash box")
-    const second = await addAccount(org.id, "1191", "Bank current account")
-    const third = await addAccount(org.id, "1192", "Bank savings")
+    const first = await addAccount(org.id, "9101", "Main cash box")
+    const second = await addAccount(org.id, "9102", "Bank current account")
+    const third = await addAccount(org.id, "9103", "Bank savings")
     await db.insert(paymentAccounts).values([
       { orgId: org.id, accountId: first, kind: "cash" },
       { orgId: org.id, accountId: second, kind: "bank" },
@@ -206,7 +206,7 @@ describe("payment account options endpoint (integration)", { timeout: 120_000 },
 
     const byName = expectOk(await owner.api.get<OptionsPage>(`${base}?search=savings`))
     expect(byName.items.map((i) => i.id)).toEqual([third])
-    const byCode = expectOk(await owner.api.get<OptionsPage>(`${base}?search=1190`))
+    const byCode = expectOk(await owner.api.get<OptionsPage>(`${base}?search=9101`))
     expect(byCode.items.map((i) => i.id)).toEqual([first])
 
     const cashOnly = expectOk(await owner.api.get<OptionsPage>(`${base}?kind=cash`))
