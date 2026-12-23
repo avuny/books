@@ -220,10 +220,10 @@
   },
   "coverage": {
     "title": "Tax cannot resolve on a sale",
-    "NO_RULE_FOR_DIRECTION": "No active rule applies to {{direction}} lines, so every line answers Tax not configured.",
-    "UNREACHABLE_ITEM_CLASS": "{{rules}} rule(s) match an item class that no item or category carries, so no line can match them.",
-    "UNREACHABLE_PARTY_CLASS": "{{rules}} rule(s) match a party class that no customer or vendor carries, so no line can match them.",
-    "NO_EFFECTIVE_RATE": "{{rules}} rule(s) resolve to a tax code with no rate in effect today, so the line has nothing to apply.",
+    "NO_RULE_FOR_DIRECTION": "No active rule applies to {direction} lines, so every line answers Tax not configured.",
+    "UNREACHABLE_ITEM_CLASS": "{rules} rule(s) match an item class that no item or category carries, so no line can match them.",
+    "UNREACHABLE_PARTY_CLASS": "{rules} rule(s) match a party class that no customer or vendor carries, so no line can match them.",
+    "NO_EFFECTIVE_RATE": "{rules} rule(s) resolve to a tax code with no rate in effect today, so the line has nothing to apply.",
     "link": "Review the rules",
     "dismiss": "Dismiss"
   }
