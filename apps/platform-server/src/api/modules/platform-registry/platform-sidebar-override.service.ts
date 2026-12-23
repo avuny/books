@@ -9,12 +9,15 @@ import {
 import {
   isKnownSidebarKey,
   isValidGroupMove,
+  SIDEBAR_OVERRIDE_LABEL_MAX,
   type SidebarOverride,
   type SidebarOverrideKind,
 } from "@avuny/contracts"
 import { fail, ok, type Result } from "@avuny/utils"
+import type { TranslationErrorCode } from "@avuny/contracts/translations"
 import { writePlatformAudit } from "../platform-auth/platform-auth.audit.js"
 import type { RequestContext } from "../platform-auth/platform-auth.service.js"
+import { planOverrideFieldWrite } from "./platform-override-translations.js"
 
 /**
  * Sidebar override editor (A3-02). Stored as data, never touched by the seed. An override changes
@@ -23,7 +26,7 @@ import type { RequestContext } from "../platform-auth/platform-auth.service.js"
  * permission gate.
  */
 
-type R<T> = Result<T, Code>
+type R<T> = Result<T, Code | TranslationErrorCode>
 
 function toItem(
   r: typeof sidebarOverrides.$inferSelect
@@ -33,6 +36,7 @@ function toItem(
     name: r.name,
     labelEn: r.labelEn,
     labelAr: r.labelAr,
+    labelTranslations: r.labelTranslations ?? {},
     icon: r.icon,
     sortOrder: r.sortOrder,
     hidden: r.hidden,
@@ -56,9 +60,12 @@ export async function listSidebarOverrides(
   }
 }
 
-const isEmpty = (o: SidebarOverride) =>
+const isEmpty = (
+  o: SidebarOverride & { labelTranslations: Record<string, string> }
+) =>
   o.labelEn === null &&
   o.labelAr === null &&
+  Object.keys(o.labelTranslations).length === 0 &&
   o.icon === null &&
   o.sortOrder === null &&
   o.hidden === null &&
@@ -80,13 +87,30 @@ export async function setSidebarOverride(
       msg: "A group move needs an option and a registry heading",
     })
   }
-  if (isEmpty(input)) {
+  // Dual-write (#2073): legacy columns and the translation map are planned
+  // together; a disagreement or a disabled locale refuses the whole write.
+  const label = planOverrideFieldWrite({
+    base: input.labelEn,
+    legacyAr: input.labelAr,
+    map: input.labelTranslations,
+    maxLength: SIDEBAR_OVERRIDE_LABEL_MAX,
+    field: "label",
+  })
+  if (!label.ok) return fail({ error: label.error, msg: label.msg })
+  const planned = {
+    ...input,
+    labelEn: label.base,
+    labelAr: label.legacyAr,
+    labelTranslations: label.translations,
+  }
+  if (isEmpty(planned)) {
     await removeSidebarOverride(db, admin, input.kind, input.name, ctx)
     return ok({ data: null })
   }
   const values = {
-    labelEn: input.labelEn,
-    labelAr: input.labelAr,
+    labelEn: planned.labelEn,
+    labelAr: planned.labelAr,
+    labelTranslations: planned.labelTranslations,
     icon: input.icon,
     sortOrder: input.sortOrder,
     hidden: input.hidden,
@@ -107,7 +131,7 @@ export async function setSidebarOverride(
       action: PLATFORM_AUDIT_ACTIONS.SIDEBAR_OVERRIDE_SET,
       resource: "platform-sidebar-override",
       resourceId: `${input.kind}:${input.name}`,
-      after: input,
+      after: planned,
       ipAddress: ctx.ipAddress,
     })
     return saved!

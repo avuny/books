@@ -55,6 +55,7 @@ export function createSidebarRepository({ db }: { db: DB }) {
         name: sidebarOverrides.name,
         labelEn: sidebarOverrides.labelEn,
         labelAr: sidebarOverrides.labelAr,
+        labelTranslations: sidebarOverrides.labelTranslations,
         icon: sidebarOverrides.icon,
         sortOrder: sidebarOverrides.sortOrder,
         hidden: sidebarOverrides.hidden,

@@ -57,6 +57,34 @@ describe("applySidebarOverrides", () => {
     ).toBe(a!.name)
   })
 
+  it("map Arabic wins over legacy; absent key inherits the registry label, not English (#2073)", () => {
+    const mapped = ov({
+      kind: "option",
+      name: a!.name,
+      labelEn: "Custom",
+      labelAr: "قديم",
+      labelTranslations: { ar: "مخصص" },
+    })
+    expect(
+      applySidebarOverrides(base, [mapped], "ar")[0]!.options.find(
+        (x) => x.name === a!.name
+      )!.label
+    ).toBe("مخصص")
+
+    const inherited = ov({
+      kind: "option",
+      name: a!.name,
+      labelEn: "Custom",
+      labelTranslations: {},
+    })
+    // Registry label in this fixture is the option name; never the English override.
+    expect(
+      applySidebarOverrides(base, [inherited], "ar")[0]!.options.find(
+        (x) => x.name === a!.name
+      )!.label
+    ).toBe(a!.name)
+  })
+
   it("reorders by sortOrder", () => {
     const o = ov({ kind: "option", name: b!.name, sortOrder: 1 })
     expect(applySidebarOverrides(base, [o])[0]!.options[0]!.name).toBe(b!.name)

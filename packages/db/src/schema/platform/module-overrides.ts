@@ -1,4 +1,4 @@
-import { pgTable, text, timestamp } from "drizzle-orm/pg-core"
+import { jsonb, pgTable, text, timestamp } from "drizzle-orm/pg-core"
 
 /**
  * Platform-edited display overrides for tenant registry modules (A3-02 follow-up,
@@ -22,6 +22,18 @@ export const moduleOverrides = pgTable("module_overrides", {
 
   descriptionEn: text("descriptionEn"),
   descriptionAr: text("descriptionAr"),
+
+  // Translation maps (#2073 overrides sub-slice, dual-write): non-English locales only,
+  // never `en`. The nullable English bases above stay until the drop slice; an absent
+  // map key inherits the registry value for that locale (per-locale inherit).
+  nameTranslations: jsonb("name_translations")
+    .$type<Record<string, string>>()
+    .notNull()
+    .default({}),
+  descriptionTranslations: jsonb("description_translations")
+    .$type<Record<string, string>>()
+    .notNull()
+    .default({}),
 
   updatedBy: text("updatedBy"),
 
