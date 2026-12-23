@@ -26,7 +26,12 @@ export type AssetHandoverFormProps = {
 // UI + validation only. No i18n, API, auth or navigation knowledge.
 // The asset id is a soft reference until the extras module lands
 // (D-ONB-12): there is no asset picker yet, so the id is entered here
-// and resolved against hr_asset when it exists.
+// and resolved against hr_asset when it exists. Boundary named for #2046:
+// `hr_asset` exists only as a table in the schema (packages/db/drizzle),
+// with no server route and no `assets-options` endpoint in the web client,
+// so there is nothing for an AsyncCombobox to page through yet. When the
+// endpoint lands this field becomes an AsyncComboboxField and nothing else
+// in the form changes.
 export function AssetHandoverForm({
   copy,
   defaultValues,

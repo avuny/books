@@ -15,6 +15,20 @@ import {
 import { isUniqueViolation } from "../shared/pg-errors.js"
 import type { PurchaseReceiptRepository } from "./purchase-receipt.types.js"
 
+/**
+ * #1060: the receipt detail-lines select reads `name` from both the joined item and the
+ * joined warehouse location. Every joined column here carries an explicit output name so
+ * the generated SQL has one unambiguous label per column, per the joined-select rule in
+ * AGENTS.md.
+ */
+export const detailLineSelect = {
+  line: purchaseReceiptLines,
+  itemName: sql<string | null>`${items.name}`.as("item_name"),
+  unitSymbol: sql<string | null>`${units.symbol}`.as("unit_symbol"),
+  locationName: sql<string | null>`${warehouseLocations.name}`.as("location_name"),
+  billedBaseQty: sql<string>`coalesce((select sum(vbl.billed_base_qty) from ${vendorBillLines} vbl join ${vendorBills} vb on vb.org_id = vbl.org_id and vb.id = vbl.vendor_bill_id where vbl.org_id = ${purchaseReceiptLines.orgId} and vbl.purchase_receipt_line_id = ${purchaseReceiptLines.id} and vb.status = 'POSTED'), 0)::text`,
+}
+
 export function createPurchaseReceiptRepository({ db }: { db: DB }): PurchaseReceiptRepository {
   const ex = (tx?: Tx) => tx ?? db
 
@@ -30,13 +44,7 @@ export function createPurchaseReceiptRepository({ db }: { db: DB }): PurchaseRec
 
   const detailLines = (exec: DB | Tx, orgId: string, where: ReturnType<typeof and>) =>
     exec
-      .select({
-        line: purchaseReceiptLines,
-        itemName: items.name,
-        unitSymbol: units.symbol,
-        locationName: warehouseLocations.name,
-        billedBaseQty: sql<string>`coalesce((select sum(vbl.billed_base_qty) from ${vendorBillLines} vbl join ${vendorBills} vb on vb.org_id = vbl.org_id and vb.id = vbl.vendor_bill_id where vbl.org_id = ${purchaseReceiptLines.orgId} and vbl.purchase_receipt_line_id = ${purchaseReceiptLines.id} and vb.status = 'POSTED'), 0)::text`,
-      })
+      .select(detailLineSelect)
       .from(purchaseReceiptLines)
       .leftJoin(items, and(eq(items.orgId, purchaseReceiptLines.orgId), eq(items.id, purchaseReceiptLines.itemId)))
       .leftJoin(units, eq(units.id, purchaseReceiptLines.unitId))

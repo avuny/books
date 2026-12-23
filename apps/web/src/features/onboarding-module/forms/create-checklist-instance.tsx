@@ -8,6 +8,7 @@ import {
 } from "../onboarding-api.js"
 import type { ChecklistInstanceDto } from "../types.js"
 import { useAsyncComboboxCopy } from "../../lib/options/use-async-combobox-copy.js"
+import { useEmployeeOptionsSource } from "../../lib/options/use-employee-options-source.js"
 import { ChecklistInstanceForm } from "./checklist-instance-form.js"
 import {
   getCreateChecklistInstanceDefaults,
@@ -31,6 +32,8 @@ export function CreateChecklistInstance({
   const copy = useChecklistInstanceFormCopy("create")
   const templateSource = useTemplateOptions(orgId)
   const templateCombobox = useAsyncComboboxCopy()
+  const employeeSource = useEmployeeOptionsSource(orgId)
+  const employeeCombobox = useAsyncComboboxCopy()
 
   const handleSubmit = async (values: ChecklistInstanceFormValues) => {
     setServerError(null)
@@ -51,6 +54,8 @@ export function CreateChecklistInstance({
       defaultValues={getCreateChecklistInstanceDefaults()}
       templateSource={templateSource}
       templateCombobox={templateCombobox}
+      employeeSource={employeeSource}
+      employeeCombobox={employeeCombobox}
       onSubmit={handleSubmit}
       isPending={createMutation.isPending}
       errorMessage={serverError}

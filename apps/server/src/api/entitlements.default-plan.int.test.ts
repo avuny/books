@@ -26,8 +26,18 @@ import {
 
 type Modules = Record<string, { state: string; entitled: boolean }>
 
-/** Modules the Free plan includes. `free.modules` in @avuny/contracts/entitlement. */
-const FREE_MODULES = ["inventory", "tax"]
+/**
+ * Modules the plan a new organization lands on includes. `pro.modules` in
+ * @avuny/contracts/entitlement, which is the shipped starting plan since #1919.
+ */
+const PRO_MODULES = [
+  "inventory",
+  "inventory_advanced",
+  "purchasing",
+  "sales",
+  "accounting",
+  "tax",
+]
 
 const snapshotModules = async (orgId: string): Promise<Modules | null> => {
   const [row] = await db
@@ -53,15 +63,20 @@ describe("a new organization's plan (real database)", () => {
     owner = await createUser(app)
   })
 
-  it("carries the free plan's modules, with no subscription and no manual recompute", async () => {
+  it("entitles the starting plan's modules, so a first sale is possible (#1919)", async () => {
     const org = await createOrganization(owner)
     const modules = await snapshotModules(org.id)
     expect(modules, "the creation path must write a snapshot row").toBeTruthy()
-    for (const key of FREE_MODULES) {
-      expect(modules![key]?.state, key).toBe("enabled")
+    // Entitled, not switched on: a module the plan includes starts `off` and the admin turns it on.
+    for (const key of PRO_MODULES) {
+      expect(modules![key]?.entitled, key).toBe(true)
+      expect(modules![key]?.state, key).not.toBe("locked")
     }
-    // A module Free does not include stays off: the snapshot is the plan, not a blanket yes.
-    expect(modules!.accounting?.state).not.toBe("enabled")
+    // `sales` is the one #1919 is about: on Free it was `locked`, so the Sales mode was never offered
+    // and a brand-new tenant could hold stock and never sell any of it.
+    expect(modules!.sales?.entitled, "sales").toBe(true)
+    // Deliberately not asserting which modules the plan leaves out: that is the plan catalog's
+    // business (#1096), and pinning it here made this test fail on a catalog detail it does not own.
   })
 
   it("comes up on the shipped default even when no plan carries the flag in the database (#1785)", async () => {
@@ -72,17 +87,22 @@ describe("a new organization's plan (real database)", () => {
     // 2026-12-08 that the plan grants the modules), and this is the criterion that pins it: a clone
     // whose platform_settings has no org.defaults row still creates usable organisations.
     await clearDefaultFlag()
+    // A fresh owner: the shipped default carries a trial, and an owner who already used theirs takes
+    // the fallback path instead, which would prove something else entirely.
+    const freshOwner = await createUser(app)
     let orgId: string
     try {
-      orgId = (await createOrganization(owner)).id
+      orgId = (await createOrganization(freshOwner)).id
     } finally {
       await backfillDefaultPlan(db)
     }
     const modules = await snapshotModules(orgId!)
     expect(modules, "the creation path must write a snapshot row").toBeTruthy()
-    for (const key of FREE_MODULES) {
-      expect(modules![key]?.state, key).toBe("enabled")
+    for (const key of PRO_MODULES) {
+      expect(modules![key]?.entitled, key).toBe(true)
+      expect(modules![key]?.state, key).not.toBe("locked")
     }
-    expect(modules!.accounting?.state).not.toBe("enabled")
+    // Catalog composition is not this test's subject; the starting plan's entitlement of sales is.
+    expect(modules!.sales?.entitled, "sales").toBe(true)
   })
 })

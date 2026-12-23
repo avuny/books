@@ -249,7 +249,7 @@ describe("an application of another app type", () => {
     expect(ok.status, JSON.stringify(ok.body)).toBe(200)
   })
 
-  it("is allowed when the organisation is unclassified, and the assignment does not classify it", async () => {
+  it("is allowed when the organisation is unclassified, and the assignment classifies it from the application (#2022)", async () => {
     const untyped = await mkOrg("untyped", null)
     orgIds.push(untyped)
 
@@ -265,10 +265,17 @@ describe("an application of another app type", () => {
       .select({ appTypeId: organizations.appTypeId })
       .from(organizations)
       .where(eq(organizations.id, untyped))
+    // This assertion used to pin the opposite: an admin assignment left an unclassified
+    // organisation null, on the reading that creation and the backfill were the only writers that
+    // adopt a type. That reading left an organisation holding an application and no type - the
+    // state the type-change refusal exists to prevent - and #2022 closed it at the last writer
+    // rather than leaving one path able to produce it. The rule is the same everywhere now: fill a
+    // null from the application the organisation is given, and only when that application has a
+    // type. An organisation that is already classified keeps its classification.
     expect(
       org!.appTypeId,
-      "an admin assignment is not creation and not the backfill: it does not fill the type"
-    ).toBeNull()
+      "every writer adopts the application's type onto an unclassified organisation (#2022)"
+    ).toBe(typeA)
   })
 
   it("is allowed when the application is unclassified", async () => {

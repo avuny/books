@@ -51,5 +51,71 @@
     "optionAria": "Show {branch}",
     "unassigned": "No branch",
     "viaWarehouse": "via {warehouse}"
+  },
+  "form": {
+    "createTitle": "New branch",
+    "editTitle": "Edit branch",
+    "description": "A branch is an operating location work is scoped to. Its type is descriptive only.",
+    "fields": {
+      "name": "Name",
+      "code": "Code",
+      "codeHint": "Short identifier used on documents, for example MAIN.",
+      "type": "Type",
+      "address": "Address"
+    },
+    "types": {
+      "store": "Store",
+      "distributionCenter": "Distribution centre",
+      "office": "Office",
+      "showroom": "Showroom",
+      "workshop": "Workshop",
+      "other": "Other"
+    },
+    "optional": "optional",
+    "errors": {
+      "nameRequired": "Enter a branch name.",
+      "codeRequired": "Enter a branch code.",
+      "typeInvalid": "Choose a branch type."
+    },
+    "actions": {
+      "create": "Create branch",
+      "save": "Save changes",
+      "saving": "Saving…",
+      "cancel": "Cancel"
+    }
+  },
+  "actions": {
+    "deactivate": {
+      "title": "Deactivate branch",
+      "description": "The branch stops being offered for new work. Existing records stay readable.",
+      "confirm": "Deactivate branch"
+    },
+    "reactivate": {
+      "title": "Reactivate branch",
+      "description": "The branch is offered for new work again.",
+      "confirm": "Reactivate branch"
+    },
+    "setDefault": {
+      "title": "Make default branch",
+      "description": "New work defaults to this branch. Exactly one branch is the default.",
+      "confirm": "Make default"
+    },
+    "confirming": "Saving…",
+    "cancel": "Cancel",
+    "registeredChecks": "Checks run",
+    "noRegisteredChecks": "No deactivation checks are registered yet, so nothing has verified this branch can be deactivated.",
+    "assigned": "Assigned",
+    "notAssigned": "Not assigned",
+    "refusals": {
+      "permission": "You do not have permission to manage branches.",
+      "readOnly": "This action is read-only here.",
+      "alreadyDefault": "This branch is already the default.",
+      "defaultBranch": "The default branch cannot be deactivated. Make another branch the default first.",
+      "inactive": "This branch is inactive.",
+      "alreadyActive": "This branch is already active.",
+      "blocked": "Resolve the blockers above before deactivating."
+    },
+    "toggleWarehouseAria": "Assign warehouse {warehouse} to {branch}",
+    "toggleMemberAria": "Assign member {member} to {branch}"
   }
 }

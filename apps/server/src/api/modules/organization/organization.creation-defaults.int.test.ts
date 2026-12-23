@@ -40,9 +40,9 @@ import {
  * for the lifecycle sweep (#188) had a trial to end, and the admin screen that sets the
  * new-organization defaults had no effect on anything.
  *
- * These tests drive the real HTTP route. `pro` is configured as the default plan rather than `free`
- * on purpose: `free` is the plan the fallback path resolves, so configuring it would let a broken
- * implementation pass by accident.
+ * These tests drive the real HTTP route. Most configure `pro` explicitly, which since #1919 is also
+ * the shipped starting plan - the tests that care about the shipped default delete the row instead,
+ * because a configured value must never be what proves the shipped one.
  *
  * The platform settings row is global, so it is removed after every test. A test that leaves it
  * behind would hand every organization created by a concurrently running suite a subscription it
@@ -332,10 +332,67 @@ describe("organization creation consumes the new-organization defaults (integrat
 
     const subs = await subscriptionsOf(org.id)
     expect(subs, "a new organization always has a subscription, or it has no modules").toHaveLength(1)
-    expect(subs[0]!.planId, "the shipped default, not the plan a test configured").toBe(await planId("free"))
-    expect(subs[0]!.status).toBe("created")
-    expect(subs[0]!.trialEndsAt, "the shipped default carries no trial").toBeNull()
+    expect(subs[0]!.planId, "the shipped default, not the plan a test configured").toBe(await planId("pro"))
+    expect(subs[0]!.status, "the shipped default is a trial, so it starts trialing").toBe("trialing")
+    expect(subs[0]!.trialEndsAt, "and it carries the plan's own trial length").not.toBeNull()
     expect(await snapshotOf(org.id)).toBeDefined()
+  })
+
+  it("lands a new organization on Pro with its 14-day trial, so a first sale is possible (#1919)", async () => {
+    // The ruling of 2026-12-22: a new organisation lands on Pro with a 14-day trial. It used to land
+    // on the plan flagged `isDefaultForNewOrgs` - Free - so with a configured trial length it started
+    // a trial of Free: sales off, no Sales mode, no first sale.
+    await db.delete(platformSettings).where(eq(platformSettings.key, NEW_ORG_DEFAULTS_SETTING_KEY))
+    const owner = await createUser(t.app)
+    const org = await createOrganization(owner)
+
+    const [sub] = await subscriptionsOf(org.id)
+    expect(sub, "a new organization always has a subscription").toBeDefined()
+    expect(sub!.planId, "the starting plan is Pro").toBe(await planId("pro"))
+    expect(sub!.status).toBe("trialing")
+    const days = (sub!.trialEndsAt!.getTime() - sub!.createdAt.getTime()) / 86_400_000
+    expect(days, "Pro's own trial length, not a number copied from elsewhere").toBeGreaterThan(13.9)
+    expect(days).toBeLessThan(14.1)
+
+    const snapshot = await snapshotOf(org.id)
+    const modules = (
+      snapshot!.resolved as {
+        modules?: Record<string, { state: string; entitled: boolean }>
+      }
+    ).modules
+    // Entitled, not necessarily switched on: a module the plan includes starts `off` and the admin
+    // turns it on. What #1919 is about is the step before that - on Free `sales` was `locked`, so the
+    // Sales mode was not offered at all and there was nothing to switch on.
+    expect(modules?.sales?.entitled, "sales is included by the starting plan").toBe(true)
+    expect(modules?.sales?.state, "and not locked").not.toBe("locked")
+  })
+
+  it("warns when a saved row disagrees with the shipped default (#1919)", async () => {
+    // The state QA found: a saved `org.defaults` row saying free + 14 days. The row outranks the
+    // shipped default by design, so code cannot fix that environment - but silence would make a
+    // corrected creation path look like a failed one there. The warning names both plans at the
+    // moment the row decides the outcome.
+    await setDefaults({ defaultPlanCode: "free", trialDays: 14, defaultAppMode: null })
+    const warn = vi.spyOn(logger, "warn")
+    try {
+      const owner = await createUser(t.app)
+      const org = await createOrganization(owner)
+      const [sub] = await subscriptionsOf(org.id)
+      expect(sub!.planId, "the saved row still wins, as it must").toBe(await planId("free"))
+
+      const call = warn.mock.calls.find(
+        ([fields]) =>
+          (fields as { event?: string }).event === "organization.saved_defaults_override"
+      )
+      expect(call, "the override is reported, not silent").toBeDefined()
+      expect(call![0]).toMatchObject({
+        savedPlanCode: "free",
+        shippedPlanCode: "pro",
+        trialDays: 14,
+      })
+    } finally {
+      warn.mockRestore()
+    }
   })
 
   it("falls back to the shipped default when the saved row no longer parses (#1039, #1736)", async () => {
@@ -354,8 +411,8 @@ describe("organization creation consumes the new-organization defaults (integrat
 
     const subs = await subscriptionsOf(org.id)
     expect(subs, "a corrupt row still leaves the organization on something").toHaveLength(1)
-    expect(subs[0]!.planId, "the shipped default, never the plan the corrupt row names").toBe(await planId("free"))
-    expect(subs[0]!.planId).not.toBe(await planId("pro"))
+    expect(subs[0]!.planId, "the shipped default, never the plan the corrupt row names").toBe(await planId("pro"))
+    expect(subs[0]!.status, "and it is the shipped default's trial").toBe("trialing")
     expect(await snapshotOf(org.id)).toBeDefined()
   })
 
@@ -369,10 +426,15 @@ describe("organization creation consumes the new-organization defaults (integrat
     expect((await subscriptionsOf(first.id))[0]!.status).toBe("trialing")
 
     const second = await createOrganization(owner)
-    expect(
-      await subscriptionsOf(second.id),
-      "an owner who used their trial does not get the configured plan for free"
-    ).toHaveLength(0)
+    const secondSubs = await subscriptionsOf(second.id)
+    // Since #1919 "start nothing" would leave a second organization with no plan modules at all,
+    // because the shipped default is now a paid plan whose trial this owner has already used. It
+    // lands on the fallback plan with no trial instead: never the configured plan for free, and
+    // never an empty product either.
+    expect(secondSubs, "one subscription on the fallback plan, not the configured one").toHaveLength(1)
+    expect(secondSubs[0]!.planId, "not the configured plan").toBe(await planId("free"))
+    expect(secondSubs[0]!.status, "and no trial").toBe("created")
+    expect(secondSubs[0]!.trialEndsAt).toBeNull()
     expect(await snapshotOf(second.id), "the fallback path still owes the second organization a snapshot").toBeDefined()
   })
 
@@ -546,8 +608,8 @@ describe("organization creation consumes the new-organization defaults (integrat
 
     const subs = await subscriptionsOf(org.id)
     expect(subs, "the shipped starter subscription, same as the form path").toHaveLength(1)
-    expect(subs[0]!.planId).toBe(await planId("free"))
-    expect(subs[0]!.status).toBe("created")
+    expect(subs[0]!.planId).toBe(await planId("pro"))
+    expect(subs[0]!.status).toBe("trialing")
 
     const workspace = expectOk(
       await owner.api.get<ModeWorkspaceResponse>(`/organizations/${org.id}/workspace`),
@@ -578,7 +640,7 @@ describe("organization creation consumes the new-organization defaults (integrat
       expect(await assignmentsOf(org.id), "nothing to assign, so no row").toHaveLength(0)
       const subs = await subscriptionsOf(org.id)
       expect(subs, "creation still succeeds and subscribes").toHaveLength(1)
-      expect(subs[0]!.status).toBe("created")
+      expect(subs[0]!.status, "the shipped default is a trial since #1919").toBe("trialing")
       expect(warn).toHaveBeenCalledWith(
         expect.objectContaining({
           event: "organization.default_application_unresolved",

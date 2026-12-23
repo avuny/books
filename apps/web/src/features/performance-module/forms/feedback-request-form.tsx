@@ -2,9 +2,12 @@ import { zodResolver } from "@hookform/resolvers/zod"
 import { Controller, useForm } from "react-hook-form"
 
 import {
+  AsyncComboboxField,
   FormShell,
   InputField,
   SubmitButton,
+  type AsyncComboboxCopy,
+  type AsyncOptionsSource,
 } from "@workspace/ui/blocks/form"
 import {
   Field,
@@ -29,6 +32,8 @@ import type {
 export type FeedbackRequestFormProps = {
   copy: FeedbackRequestFormCopy
   defaultValues: FeedbackRequestFormInput
+  respondentSource: AsyncOptionsSource
+  respondentCombobox: AsyncComboboxCopy
   onSubmit: (values: FeedbackRequestFormValues) => void
   isPending: boolean
   /** Already localized. Shown in the form-level alert. */
@@ -41,6 +46,8 @@ export type FeedbackRequestFormProps = {
 export function FeedbackRequestForm({
   copy,
   defaultValues,
+  respondentSource,
+  respondentCombobox,
   onSubmit,
   isPending,
   errorMessage,
@@ -61,11 +68,14 @@ export function FeedbackRequestForm({
         noValidate
         className="space-y-6"
       >
-        <InputField
+        <AsyncComboboxField
           control={form.control}
           name="respondentId"
           copy={copy.respondent}
+          comboboxCopy={respondentCombobox}
+          source={respondentSource}
           disabled={isPending}
+          placeholder={copy.respondent.placeholder}
         />
         <Controller
           control={form.control}

@@ -68,6 +68,7 @@ jobs:
       integration: ${{ steps.tier.outputs.integration }}
       integration_files: ${{ steps.tier.outputs.integration_files }}
       integration_shards: ${{ steps.tier.outputs.integration_shards }}
+      integration_exclusive: ${{ steps.tier.outputs.integration_exclusive }}
       e2e: ${{ steps.tier.outputs.e2e }}
     steps:
       - uses: actions/checkout@v4
@@ -466,12 +467,13 @@ jobs:
   # shard. A new integration file fails the "Check the int shard plan" step until its duration is
   # recorded, so a file cannot silently stop running.
   #
-  # One file runs alone: apps/server/int-shard-plan.json lists it under "exclusive", and the step
-  # before a shard's own files runs it in its own vitest process on shard 1. It clears a committed
-  # global (the default-plan flag) that the product reads while it creates an organization, so any
-  # file creating one inside that window comes out with no plan and fails for an unrelated reason
-  # (#1249). Each shard has its own database, so a separate process on one shard is enough; the
-  # exclusive file is in no shard's list.
+  # Some files run alone: apps/server/int-shard-plan.json lists them under "exclusive", and the
+  # integration-exclusive job below runs each in its own vitest process. They clear or write
+  # committed globals the product reads while it creates an organization, so any file creating
+  # one inside that window comes out wrong for an unrelated reason (#1249). They used to run as
+  # a step on shard 1 before its own files, serialising ten extra processes onto the shard that
+  # already carries the subset tier; their own job runs in parallel with the shards instead
+  # (#1605). The exclusive files are in no shard's list.
   integration:
     name: API integration tests (${{ matrix.shard }}/4)
     needs: [changes, mirror-test-images]
@@ -534,12 +536,112 @@ jobs:
       - name: Check the int shard plan
         run: node scripts/int-shard-plan.mjs --check
 
-      # The files that hold a committed global the product reads while it creates an organization
-      # run here, alone, before the shard's own files: nothing else is running in this job while the
-      # window is open (#1249). --check already failed if one of them is missing or unmeasured, so
-      # this step cannot quietly run nothing.
+      - name: API integration tests
+        run: |
+          if [ "$INTEGRATION_MODE" = "subset" ]; then
+            # Affected tier: only the touched modules' files, minus any exclusive file the
+            # integration-exclusive job runs alone. An empty remainder means every subset file
+            # was exclusive, which is a completed run, not a missing one.
+            exclusive=$(node scripts/int-shard-plan.mjs --exclusive)
+            files=""
+            for file in $(echo "$INTEGRATION_FILES" | tr ',' ' '); do
+              if ! printf '%s\n' "$exclusive" | grep -qx "$file"; then
+                files="$files $file"
+              fi
+            done
+            if [ -z "$(echo "$files" | tr -d ' ')" ]; then
+              echo "Every affected file runs alone in the exclusive job; nothing left for this step."
+              exit 0
+            fi
+          else
+            files=$(node scripts/int-shard-plan.mjs --files ${{ matrix.shard }} | tr '\n' ' ')
+          fi
+          echo "Shard ${{ matrix.shard }} ($INTEGRATION_MODE): $(echo "$files" | wc -w) test files"
+          pnpm --filter @avuny/books-server exec vitest run --project integration $files \
+            --reporter=default --reporter=json --outputFile.json=int-report-${{ matrix.shard }}.json
+        env:
+          # Real BEGIN/COMMIT/ROLLBACK and row locks through the wsproxy service (see docs/TESTING.md).
+          LOCAL_NEON_WS_PORT: "5433"
+          INTEGRATION_MODE: ${{ needs.changes.outputs.integration }}
+          INTEGRATION_FILES: ${{ needs.changes.outputs.integration_files }}
+
+      # #1440: the shard plan is only as good as the numbers in it, and there was no way to
+      # re-measure them - `scripts/int-shard-plan.mjs --write` reads vitest JSON reports and this
+      # job produced none, so 19 of its 128 files still carry the median as a placeholder. The e2e
+      # half already does this with Playwright's `--reporter=html,json` (#644).
+      - name: Upload the vitest report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: int-report-${{ matrix.shard }}
+          path: apps/server/int-report-*.json
+          retention-days: 7
+
+      - name: Database logs
+        if: failure()
+        run: docker compose -f apps/server/docker-compose.test.yml logs
+
+  # The run-alone files on their own runner, in parallel with the shards (#1605). The tier job
+  # decides whether this job exists at all: always on the full tier, and on the subset tier only
+  # when a touched module owns an exclusive file, so an iteration run that touches none does not
+  # pay a whole extra job's setup. One process per file is preserved inside the job.
+  integration-exclusive:
+    name: API integration tests (exclusive)
+    needs: [changes, mirror-test-images]
+    if: needs.changes.outputs.integration_exclusive == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      # The test images come from our own registry namespace, and the pull is authenticated with
+      # this workflow's token so the quota is ours rather than a public pool shared with the
+      # internet (#1751). Without this the suite dies in `compose up` before a test runs.
+      - name: Log in to the container registry
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      - name: Start the test database
+        run: docker compose -f apps/server/docker-compose.test.yml up -d --wait
+
+      # The test database has fixed credentials, so it must listen on loopback only - and it must
+      # actually be listening. The check used to end its first line with `|| true`, which meant a
+      # port that never opened passed silently: the second line then had nothing to reject. A
+      # database that did not start is exactly the state this step exists to catch, so it fails on
+      # a missing port and says which ones it saw.
+      - name: Check the test database ports are up and loopback only
+        run: |
+          listening=$(ss -ltnH | grep -E ':(5432|4444|5433)\s' || true)
+          echo "$listening"
+          for port in 5432 4444 5433; do
+            if ! printf '%s\n' "$listening" | grep -q ":$port\s"; then
+              echo "The test database port $port is not listening; docker compose did not come up" >&2
+              exit 1
+            fi
+          done
+          if printf '%s\n' "$listening" | grep -vE '127\.0\.0\.1:'; then
+            echo "A test database port listens on a non-loopback address" >&2
+            exit 1
+          fi
+
+      # The server imports the built workspace packages (contracts, db, utils, ...).
+      - run: pnpm --filter "@avuny/books-server^..." build
+      # The integration project runs vitest directly, not through the package's `test` script, so
+      # it does not inherit that script's openapi:generate. The generated document is no longer
+      # committed (#1828) and routes.ts imports it, so without this every integration file fails
+      # at import - which is exactly what the first run of this branch showed.
+      - run: pnpm --filter @avuny/books-server openapi:generate
+      - name: Check the int shard plan
+        run: node scripts/int-shard-plan.mjs --check
+
+      # --check already failed if one of them is missing or unmeasured, so this step cannot
+      # quietly run nothing.
       - name: API integration tests (run alone)
-        if: matrix.shard == 1
         run: |
           files=$(node scripts/int-shard-plan.mjs --exclusive)
           if [ "$INTEGRATION_MODE" = "subset" ]; then
@@ -577,45 +679,12 @@ jobs:
           INTEGRATION_MODE: ${{ needs.changes.outputs.integration }}
           INTEGRATION_FILES: ${{ needs.changes.outputs.integration_files }}
 
-      - name: API integration tests
-        run: |
-          if [ "$INTEGRATION_MODE" = "subset" ]; then
-            # Affected tier: only the touched modules' files, minus any exclusive file the
-            # step above already ran alone. An empty remainder means every subset file was
-            # exclusive, which is a completed run, not a missing one.
-            exclusive=$(node scripts/int-shard-plan.mjs --exclusive)
-            files=""
-            for file in $(echo "$INTEGRATION_FILES" | tr ',' ' '); do
-              if ! printf '%s\n' "$exclusive" | grep -qx "$file"; then
-                files="$files $file"
-              fi
-            done
-            if [ -z "$(echo "$files" | tr -d ' ')" ]; then
-              echo "Every affected file ran alone above; nothing left for this step."
-              exit 0
-            fi
-          else
-            files=$(node scripts/int-shard-plan.mjs --files ${{ matrix.shard }} | tr '\n' ' ')
-          fi
-          echo "Shard ${{ matrix.shard }} ($INTEGRATION_MODE): $(echo "$files" | wc -w) test files"
-          pnpm --filter @avuny/books-server exec vitest run --project integration $files \
-            --reporter=default --reporter=json --outputFile.json=int-report-${{ matrix.shard }}.json
-        env:
-          # Real BEGIN/COMMIT/ROLLBACK and row locks through the wsproxy service (see docs/TESTING.md).
-          LOCAL_NEON_WS_PORT: "5433"
-          INTEGRATION_MODE: ${{ needs.changes.outputs.integration }}
-          INTEGRATION_FILES: ${{ needs.changes.outputs.integration_files }}
-
-      # #1440: the shard plan is only as good as the numbers in it, and there was no way to
-      # re-measure them - `scripts/int-shard-plan.mjs --write` reads vitest JSON reports and this
-      # job produced none, so 19 of its 128 files still carry the median as a placeholder. The e2e
-      # half already does this with Playwright's `--reporter=html,json` (#644).
       - name: Upload the vitest report
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: int-report-${{ matrix.shard }}
-          path: apps/server/int-report-*.json
+          name: int-report-exclusive
+          path: apps/server/int-report-exclusive-*.json
           retention-days: 7
 
       - name: Database logs
@@ -834,8 +903,19 @@ jobs:
           # is counted separately and kept out of the sample.
           echo "OpenTelemetry export noise: $(grep -c 'BatchSpanProcessor\|opentelemetry_sdk' proxy.log || true) lines."
           echo "control-plane 500s (#1146): $(grep -c 'Control plane request failed' proxy.log || true) lines."
-          if grep -qiE 'error|fail|refus|timeout|control plane|panic' proxy.log; then
-            echo "::warning::neon-proxy wrote error-shaped lines (#1146); the first 60, OpenTelemetry noise excluded:"
+          # The sample below is capped at 60 lines so the job log stays readable, which means the
+          # sample cannot say how many there were. Count the whole class separately. `wc -l` reads
+          # to EOF, so unlike `head` it cannot die on SIGPIPE; the trailing `|| true` keeps a
+          # no-match grep (exit 1) from failing the step under the runner's `bash -e -o pipefail`,
+          # and `wc` still writes 0 on that path, so the counter is never empty.
+          errs=$(grep -inE 'error|fail|refus|timeout|control plane|panic' proxy.log \
+            | grep -v 'BatchSpanProcessor' \
+            | grep -v 'opentelemetry_sdk' \
+            | wc -l || true)
+          errs=${errs:-0}
+          echo "error-shaped lines (#1146): ${errs} total, OpenTelemetry noise excluded."
+          if [ "${errs}" -gt 0 ]; then
+            echo "::warning::neon-proxy wrote ${errs} error-shaped lines (#1146); the first 60:"
             # `|| true` matters: a 288k-line log makes grep outlive `head -60`, grep dies on SIGPIPE,
             # and `set -o pipefail` turns that into exit 141, which fails this step under the
             # runner's `bash -e`. Verified both ways locally before this commit.

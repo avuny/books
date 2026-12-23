@@ -151,18 +151,39 @@ destinations (#439). Nothing above claims those.
 - Non-empty cart requires explicit preserve/park/cancel.
 - Existing payment, retry, receipt, sync and compensation paths are reused.
 - No offline capability advertised before transaction path passes offline tests.
+- Rollback/revert (criterion 7 shell leg, #624): `version-revert.int.test.ts` POS-shaped case — revert away from a published pos-layout mode (no catalog assignments pre-graduation; actual POS-assignment revert only provable after graduation, see [POS-GRADUATION.md](./POS-GRADUATION.md)) restores the full pre-POS composition as the next published number, intermediate version untouched. Durable-transaction leg is POS-half evidence, not covered by this test.
 
 ## 9. Migration and release tests (P9)
 
-Criterion-by-criterion evidence map: [REGRESSION-CHECKLIST.md](./REGRESSION-CHECKLIST.md) (#625 slice 1).
+Criterion-by-criterion evidence map: [REGRESSION-CHECKLIST.md](./REGRESSION-CHECKLIST.md) (#625 slice 1; §8 exact CI commands and §1 15-row SPEC §15 map added by slice 5).
 
 - Current and prior catalog snapshot resolution.
 - Old static mode grants/preferences map or fall back safely.
 - Legacy sidebar adapter matches canonical routes until consumers migrate.
 - Reverting shell restores legacy navigation without losing app config, roles or outbox.
 - Migration/seed commands have dry-run output and never target production from CI.
-- Full repo typecheck, lint, contracts, server unit/integration, web unit/e2e, mobile/dev build and locale parity pass.
+- Full CI of record is the `tests.yml` full tier plus `merge-gate.yml`, with
+  typecheck/build from `deploy.yml` verify — exact commands in
+  REGRESSION-CHECKLIST §8. Stated plainly there: lint is report-only plus
+  budgets (plain `pnpm lint` is not a CI gate), no dedicated locale-parity
+  script runs in CI (i18n-columns + error-map checks are what run), and
+  mobile evidence is unit tests + typecheck only (no dev-build/emulator
+  claim).
+
+Rollback notes (docs only): rollback restores legacy navigation while
+preserving assignments, versions, mode identities, roles, preferences and
+outbox (SPEC §13); the version-pin/revert proof is
+`version-revert.int.test.ts` plus the rollout rollback cases
+(REGRESSION-CHECKLIST §4/§1 item 15). No dev→main, tag, deploy, or
+production write from the P9 lane.
 
 ## 10. Completion
 
-Every applicable SPEC acceptance criterion has a named automated test. Exact commands/results are recorded in PROGRESS. Manual visual checks have screenshots and reviewer sign-off. Deferred tests have a reason, owner and linked issue.
+Every applicable SPEC acceptance criterion has a named automated test or an
+explicitly named gap/deferral in REGRESSION-CHECKLIST §1 — as of slice 5 the
+named gaps are item 3's same-module-two-modes composed test, item 11's
+exhaustive endpoint-enumeration bound, and item 15's accessibility run
+evidence (RTL is capture-level). Exact commands/results are recorded in
+REGRESSION-CHECKLIST §8 and PROGRESS. Manual visual checks have screenshots
+and reviewer sign-off. Deferred tests have a reason, owner and linked issue
+(POS: #624, agent-009, REGRESSION-CHECKLIST §9; device offline: #439/#788).

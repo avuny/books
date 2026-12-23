@@ -21,6 +21,13 @@ export type CaptureScreen = {
   ready: string
   /** Shoots this screen on another organization; defaults to the captured one (#1075). */
   orgId?: string
+  /**
+   * The files this screen renders, relative to `apps/web/src` (#1385). A pull request that touches
+   * one of them in a module already mapped here needs this screen in the artifact, or a reason in
+   * `UNPHOTOGRAPHED`: a green check must mean the changed screen was photographed, not that some
+   * other screen was.
+   */
+  covers?: string[]
 }
 
 export const SCREENS: CaptureScreen[] = [
@@ -420,7 +427,11 @@ export const EXTRA_CAPTURES = {
   // and `SCREENS` is a list of paths. Seeded sale, then the sale history's Reprint, in every locale,
   // scheme and viewport: the receipt follows the page direction, so Arabic is a different picture
   // rather than a translated one.
-  posReceipt: { screen: "pos-receipt", combos: ALL_COMBOS },
+  posReceipt: {
+    screen: "pos-receipt",
+    combos: ALL_COMBOS,
+    covers: ["features/pos-sale-module/receipt.tsx", "features/pos-sale-module/receipt-dialog.tsx"],
+  },
   // #1617: the printable invoice. No routed screen reaches it - it is the document behind the Print
   // action on an invoice detail - so the capture opens that action and waits for
   // `#sales-invoice-document`, the element the document prints itself from. Shot in every
@@ -440,14 +451,29 @@ export const EXTRA_CAPTURES = {
   // posted and can leave a sale unfinished. These are what a green e2e run cannot show: the charge button
   // naming the step mid-loop, the finished sale, and an abandoned sale still listed as PROCESSING with the
   // screen offering to resume it. One deliberate picture each, not a matrix.
-  posSaleStep: { screen: "pos-sale-step", combos: ONE_COMBO },
-  posSaleAbandoned: { screen: "pos-sale-abandoned", combos: ONE_COMBO },
-  posSaleHistory: { screen: "pos-sale-history", combos: ONE_COMBO },
+  posSaleStep: {
+    screen: "pos-sale-step",
+    combos: ONE_COMBO,
+    covers: ["features/pos-sale-module/new-sale.tsx", "features/pos-sale-module/omni-field.tsx"],
+  },
+  posSaleAbandoned: {
+    screen: "pos-sale-abandoned",
+    combos: ONE_COMBO,
+    covers: ["features/pos-sale-module/sale-history.tsx"],
+  },
+  posSaleHistory: {
+    screen: "pos-sale-history",
+    combos: ONE_COMBO,
+    covers: ["features/pos-sale-module/sale-history.tsx"],
+  },
   // #1646: a charge that fails on insufficient stock. The routes answer with the step code in
   // `message`; the cashier must read the written message in their language, never the raw enum.
   // English and Arabic, because the copy itself is the claim.
   posChargeError: {
     screen: "pos-charge-error",
+    // #1888: the panel that draws the refused charge's reason lives in `charge-failure.tsx`, and the
+    // register that mounts it in `new-sale.tsx` - so this is the screen a change to either must reach.
+    covers: ["features/pos-sale-module/charge-failure.tsx", "features/pos-sale-module/new-sale.tsx"],
     combos: [
       { locale: "en", scheme: "light", viewport: "desktop" },
       { locale: "ar", scheme: "light", viewport: "desktop" },
@@ -458,20 +484,31 @@ export const EXTRA_CAPTURES = {
   posSaleResumeProcessing: {
     screen: "pos-sale-resume-processing",
     combos: ONE_COMBO,
+    covers: ["features/pos-sale-module/sale-history.tsx"],
   },
   posSaleResumeFinished: {
     screen: "pos-sale-resume-finished",
     combos: ONE_COMBO,
+    covers: ["features/pos-sale-module/sale-history.tsx"],
   },
   // #1677: the register had no way to cancel a sale, though the route and the hook existed. The row has to
   // offer Cancel while the sale is PROCESSING, the press has to ask first, and the sale has to read Cancelled
   // afterwards with nothing left to press - three states, because the control and its result are different claims.
-  posSaleCancelAction: { screen: "pos-sale-cancel-action", combos: ALL_COMBOS },
+  posSaleCancelAction: {
+    screen: "pos-sale-cancel-action",
+    combos: ALL_COMBOS,
+    covers: ["features/pos-sale-module/sale-history.tsx"],
+  },
   posSaleCancelConfirm: {
     screen: "pos-sale-cancel-confirm",
     combos: ALL_COMBOS,
+    covers: ["features/pos-sale-module/sale-history.tsx"],
   },
-  posSaleCancelled: { screen: "pos-sale-cancelled", combos: ALL_COMBOS },
+  posSaleCancelled: {
+    screen: "pos-sale-cancelled",
+    combos: ALL_COMBOS,
+    covers: ["features/pos-sale-module/sale-history.tsx"],
+  },
   // #1711: the App Mode switcher crashed the shell when it was opened, and the defect was invisible until someone
   // clicked it. Two frames per combination: the menu open with its label and options, and the shell intact after
   // closing it, so a fix that only moved the failure cannot pass.

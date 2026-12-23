@@ -49,14 +49,18 @@ describe("campaign routes (integration)", { timeout: 120_000 }, () => {
    * and wipes a directly-inserted grant, so tests that toggle a module
    * must re-grant afterwards.
    */
-  async function grantCampaignQuota(orgId: string): Promise<void> {
+  async function setCampaignQuota(orgId: string, limit: number): Promise<void> {
     await getEntitlementSnapshot(db, orgId)
     await db
       .update(organizationEntitlements)
       .set({
-        resolved: sql`jsonb_set(resolved, '{limits}', coalesce(resolved->'limits', '{}'::jsonb) || '{"limit.crm_campaigns_per_month": 1000}'::jsonb)`,
+        resolved: sql`jsonb_set(resolved, '{limits}', coalesce(resolved->'limits', '{}'::jsonb) || jsonb_build_object('limit.crm_campaigns_per_month', ${limit}::int))`,
       })
       .where(eq(organizationEntitlements.orgId, orgId))
+  }
+
+  async function grantCampaignQuota(orgId: string): Promise<void> {
+    await setCampaignQuota(orgId, 1000)
   }
 
   /**
@@ -72,9 +76,10 @@ describe("campaign routes (integration)", { timeout: 120_000 }, () => {
   }> {
     const { owner, org } = await createUserWithOrganization(t.app)
     await enableCrm(org.id)
-    if (options.grantQuota !== false) {
-      await grantCampaignQuota(org.id)
-    }
+    // Both directions are stated: since #1919 a fresh org starts on Pro, whose plan grants a
+    // campaign quota, so "no quota" can no longer be inherited from an empty plan.
+    if (options.grantQuota === false) await setCampaignQuota(org.id, 0)
+    else await grantCampaignQuota(org.id)
     return { owner, org }
   }
 

@@ -568,8 +568,10 @@ describe("expenses routes (integration)", { timeout: 120_000 }, () => {
   /* ------------------------------------------------------------------ Entitlement */
   describe("entitlement", () => {
     it("blocks writes while hr_expenses is disabled but leaves reads open", async () => {
-      // Fresh org: hr_expenses is locked (no system plan includes it).
-      const { owner, org } = await createUserWithOrganization(t.app)
+      // Since #1919 a fresh org starts on Pro, which includes hr_expenses, so the module is disabled
+      // explicitly: this test is about the gate, not about what the starting plan happens to grant.
+      const { owner, org } = await createHrTenant()
+      await disableHrExpenses(org.id)
       const b = base(org.id)
 
       const denied = await owner.api.post(`${b}/expenses`, {

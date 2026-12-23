@@ -30,6 +30,8 @@ export type ChecklistInstanceFormProps = {
   defaultValues: ChecklistInstanceFormInput
   templateSource: AsyncOptionsSource
   templateCombobox: AsyncComboboxCopy
+  employeeSource: AsyncOptionsSource
+  employeeCombobox: AsyncComboboxCopy
   /** Edit forms: the already-selected template, so its name shows before the list loads. */
   templateInitialOption?: ComboboxOption | null
   onSubmit: (values: ChecklistInstanceFormValues) => void
@@ -45,6 +47,8 @@ export function ChecklistInstanceForm({
   templateSource,
   templateCombobox,
   templateInitialOption,
+  employeeSource,
+  employeeCombobox,
   onSubmit,
   isPending,
   errorMessage,
@@ -83,11 +87,14 @@ export function ChecklistInstanceForm({
           disabled={isPending}
           placeholder={copy.template.placeholder}
         />
-        <InputField
+        <AsyncComboboxField
           control={form.control}
           name="employeeId"
           copy={copy.employee}
+          comboboxCopy={employeeCombobox}
+          source={employeeSource}
           disabled={isPending}
+          placeholder={copy.employee.placeholder}
         />
         <InputField
           control={form.control}

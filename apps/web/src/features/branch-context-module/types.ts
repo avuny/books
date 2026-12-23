@@ -143,3 +143,106 @@ export type BranchColumnValue = {
   branch?: BranchContextOption | null
   warehouseLabel?: string
 }
+
+/* ---------------- Create/edit form seam (#665 slice 4) ---------------- */
+
+/**
+ * OD-9: branch type is a closed descriptive enum. The values create no
+ * authorization or accounting behaviour; B1 (#658) owns the contract that
+ * will carry them.
+ */
+export type BranchType =
+  "store" | "distribution_center" | "office" | "showroom" | "workshop" | "other"
+
+/** What the create/edit form collects. Nothing here is sent anywhere yet. */
+export type BranchFormValues = {
+  name: string
+  code: string
+  type: BranchType
+  address: string
+}
+
+export type BranchFormField = keyof BranchFormValues
+
+export type BranchFormMode =
+  | { kind: "create" }
+  | { kind: "edit"; branchId: string; initial: BranchFormValues }
+
+/**
+ * Server-resolved form errors, already localized by the provider/server.
+ * `form` is the whole-form refusal (for example a duplicate code reported
+ * without a field); field entries name their field.
+ */
+export type BranchFormServerErrors = Partial<
+  Record<BranchFormField | "form", string>
+>
+
+/**
+ * What a connected form provider must supply. `submit` is optional: absent,
+ * the form renders read-only rather than guessing a B1 endpoint. Client
+ * validation covers required fields only — every other rule (code format,
+ * uniqueness, length) belongs to the B1 contract and arrives back through
+ * `serverErrors`.
+ */
+export type BranchFormProvider = {
+  mode: BranchFormMode
+  submitting?: boolean
+  serverErrors?: BranchFormServerErrors
+  submit?: (values: BranchFormValues) => void
+  cancel?: () => void
+}
+
+/* ------------- Lifecycle/assignment actions seam (#665 slice 5) ------------- */
+
+/** Settings lifecycle actions B6 confirms before the server performs them. */
+export type BranchLifecycleAction = "deactivate" | "reactivate" | "set-default"
+
+/**
+ * One deactivation blocker, resolved by the server/provider: `checkLabel`
+ * names the registered check kind that blocked it, `message` the localized
+ * reason. The seam invents neither (B6 matrix §3/§5).
+ */
+export type BranchBlocker = {
+  checkLabel: string
+  message: string
+}
+
+/**
+ * One warehouse/member assignment option. `assigned` is the server's current
+ * state; `disabledReason` is a localized server refusal to change it (for
+ * example a virtual warehouse), shown rather than hidden.
+ */
+export type BranchAssignmentOption = {
+  id: string
+  label: string
+  assigned: boolean
+  disabledReason?: string
+}
+
+/**
+ * What a connected lifecycle/assignment provider must supply. Every callback
+ * is optional: absent, the surface renders read-only rather than guessing a
+ * B1/B2/B3 endpoint. `registeredCheckLabels` names the deactivation checks
+ * the server actually ran — an empty blocker list with no registered checks
+ * is rendered as "no registered checks", never as "safe to deactivate".
+ * `canManage` is cosmetic only; the server enforces (B3).
+ */
+export type BranchSettingsActionsProvider = {
+  action: BranchLifecycleAction
+  branch: Pick<
+    BranchSettingsBranch,
+    "id" | "label" | "code" | "isDefault" | "isActive"
+  >
+  canManage: boolean
+  blockers?: BranchBlocker[]
+  registeredCheckLabels?: string[]
+  warehouses?: BranchAssignmentOption[]
+  members?: BranchAssignmentOption[]
+  submitting?: boolean
+  /** Localized whole-action refusal from the server, shown verbatim. */
+  serverError?: string
+  confirm?: () => void
+  cancel?: () => void
+  toggleWarehouse?: (warehouseId: string, assigned: boolean) => void
+  toggleMember?: (memberId: string, assigned: boolean) => void
+}

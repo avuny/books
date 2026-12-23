@@ -412,7 +412,7 @@ export const platformBusinessApplicationErrorsHttpMap = {
   },
   [PlatformBusinessApplicationErrorCode.REVERT_SOURCE_NOT_PUBLISHED]: {
     statusCode: 409,
-    responseMessage: "Only a published version can be reverted to",
+    responseMessage: "Only a published or retired version can be reverted to",
   },
   [PlatformBusinessApplicationErrorCode.DRAFT_EXISTS]: {
     statusCode: 409,
