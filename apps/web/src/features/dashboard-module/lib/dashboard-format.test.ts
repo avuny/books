@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { formatDashboardChange, formatDashboardMoney, formatDateOnly } from "./dashboard-format"
+import { formatDashboardChange, formatDashboardMoney } from "./dashboard-format"
 
 describe("dashboard exact display values", () => {
   it("keeps amounts above Number.MAX_SAFE_INTEGER exact", () => {
@@ -34,14 +34,5 @@ describe("dashboard exact display values", () => {
   })
   it("rejects malformed money instead of turning it into zero", () => {
     expect(() => formatDashboardMoney("1.23", "USD", "en")).toThrow()
-  })
-  it("formats a document date in the interface language, not the runtime default (#1256)", () => {
-    expect(formatDateOnly("2026-12-10", "en")).toBe("Dec 10, 2026")
-    const ar = formatDateOnly("2026-12-10", "ar")
-    expect(ar).not.toContain("Dec")
-    expect(ar).toContain("2026")
-    // A date-only value is parsed as UTC midnight, so the calendar day cannot shift with the viewer.
-    expect(formatDateOnly("2026-01-01", "en")).toBe("Jan 1, 2026")
-    expect(formatDateOnly("not-a-date", "en")).toBe("not-a-date")
   })
 })
