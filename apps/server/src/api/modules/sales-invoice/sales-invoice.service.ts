@@ -38,6 +38,7 @@ import {
 } from "@avuny/contracts"
 import type { Tx } from "@avuny/db"
 import { fail, ok, type Result } from "@avuny/utils"
+import { invertFactor } from "../unit-conversion/unit-conversion.rules.js"
 import { toSalesInvoiceDto } from "./sales-invoice.mapper.js"
 import { SALES_INVOICE_PERMISSIONS as P } from "./sales-invoice.permissions.js"
 import type {
@@ -74,12 +75,6 @@ const customerErrors = {
 const uninvoicedBaseQty = (r: InvoiceableDeliveryLine) => {
   const left = subQty(r.line.baseQuantity, r.invoicedBaseQty)
   return cmpQty(left, "0") > 0 ? left : "0"
-}
-
-/** 1 / factor as a decimal string with 6 decimals (units per base unit). */
-const divFactor = (factor: string): string => {
-  const f = Number(factor)
-  return f > 0 ? (1 / f).toFixed(6) : "1"
 }
 
 export function createSalesInvoiceService(deps: SalesInvoiceServiceDeps) {
@@ -355,7 +350,7 @@ export function createSalesInvoiceService(deps: SalesInvoiceServiceDeps) {
           unitSymbol: r.unitSymbol,
           deliveredQuantity: r.line.quantity,
           uninvoicedQuantity:
-            cmpQty(left, r.line.baseQuantity) === 0 ? r.line.quantity : mulQty(left, divFactor(r.line.baseUnitFactorSnapshot)),
+            cmpQty(left, r.line.baseQuantity) === 0 ? r.line.quantity : mulQty(left, invertFactor(r.line.baseUnitFactorSnapshot)),
         })
       }
       return ok({ data: { salesOrderId: order.id, salesOrderNumber: order.number, currency: order.currency, lines } })
@@ -380,7 +375,7 @@ export function createSalesInvoiceService(deps: SalesInvoiceServiceDeps) {
         if (!isPositiveQty(left)) continue
         // Invoice in the delivery line's own unit.
         const quantity =
-          cmpQty(left, r.line.baseQuantity) === 0 ? r.line.quantity : mulQty(left, divFactor(r.line.baseUnitFactorSnapshot))
+          cmpQty(left, r.line.baseQuantity) === 0 ? r.line.quantity : mulQty(left, invertFactor(r.line.baseUnitFactorSnapshot))
         lines.push({ salesDeliveryLineId: r.line.id, quantity })
       }
       if (lines.length === 0) return failWith(Err.SALES_INVOICE_NOTHING_TO_INVOICE)

@@ -113,6 +113,32 @@ describe("vendor bill service", () => {
     expect(res.data.lines[0]?.billedQty).toBe("10")
   })
 
+  it("bills the unbilled remainder in the line's unit with the decimal reciprocal, not a float", async () => {
+    // #1379: the old helper did (1 / Number(factor)).toFixed(6), so 2 of 3 base units came back as
+    // 0.666666 - truncated twice, on a float. invertFactor rounds half up at 12 decimals and mulQty
+    // then rounds the product once, to 6, which is 0.666667.
+    const { service } = setup({
+      lines: [
+        receiptLine({
+          line: {
+            id: RL1,
+            itemId: "item-1",
+            unitId: "unit-1",
+            baseUnitFactorSnapshot: "3",
+            acceptedQty: "1",
+            acceptedBaseQty: "3",
+            receiptValue: 50000,
+          } as any,
+          billedBaseQty: "1",
+        }),
+      ],
+    })
+    const res = await service.createFromReceipt(ACTOR, ORG, { purchaseReceiptId: "rc-1", invoiceDate: "2026-11-26" })
+    expect(res.success).toBe(true)
+    if (!res.success) return
+    expect(res.data.lines.map((l) => l.billedQty)).toEqual(["0.666667"])
+  })
+
   it("says nothing to bill when everything is already billed", async () => {
     const { service } = setup({ lines: [receiptLine({ billedBaseQty: "10" })] })
     const res = await service.createFromReceipt(ACTOR, ORG, { purchaseReceiptId: "rc-1", invoiceDate: "2026-11-26" })
