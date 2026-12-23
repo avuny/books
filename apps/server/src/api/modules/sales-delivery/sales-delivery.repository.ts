@@ -16,6 +16,19 @@ import {
 import { isUniqueViolation } from "../shared/pg-errors.js"
 import type { SalesDeliveryRepository } from "./sales-delivery.types.js"
 
+/**
+ * #1060: the delivery detail-lines select reads `name` from both the joined item and the
+ * joined warehouse location. Every joined column here carries an explicit output name so
+ * the generated SQL has one unambiguous label per column, per the joined-select rule in
+ * AGENTS.md.
+ */
+export const detailLineSelect = {
+  line: salesDeliveryLines,
+  itemName: sql<string | null>`${items.name}`.as("item_name"),
+  unitSymbol: sql<string | null>`${units.symbol}`.as("unit_symbol"),
+  locationName: sql<string | null>`${warehouseLocations.name}`.as("location_name"),
+}
+
 export function createSalesDeliveryRepository({ db }: { db: DB }): SalesDeliveryRepository {
   const ex = (tx?: Tx) => tx ?? db
 
@@ -31,12 +44,7 @@ export function createSalesDeliveryRepository({ db }: { db: DB }): SalesDelivery
 
   const detailLines = (exec: DB | Tx, orgId: string, where: ReturnType<typeof and>) =>
     exec
-      .select({
-        line: salesDeliveryLines,
-        itemName: items.name,
-        unitSymbol: units.symbol,
-        locationName: warehouseLocations.name,
-      })
+      .select(detailLineSelect)
       .from(salesDeliveryLines)
       .leftJoin(items, and(eq(items.orgId, salesDeliveryLines.orgId), eq(items.id, salesDeliveryLines.itemId)))
       .leftJoin(units, eq(units.id, salesDeliveryLines.unitId))
