@@ -953,6 +953,13 @@
       "when": 1798055145362,
       "tag": "0135_tax_name_translations",
       "breakpoints": true
+    },
+    {
+      "idx": 136,
+      "version": "7",
+      "when": 1798055145363,
+      "tag": "0136_platform_versioned_name_translations",
+      "breakpoints": true
     }
   ]
 }
