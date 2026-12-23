@@ -267,6 +267,58 @@ export function createAccountingRepository({ db }: { db: DB }) {
       return { rows, total: totalRow?.total ?? 0 }
     },
 
+    /**
+     * Payment-account picker rows (#2049). The id is the ledger account's, not
+     * the marking row's: `paymentAccountId` on a payout is an account id, and the
+     * payment-account port resolves it that way (F1 #669). Clearing accounts are
+     * system-managed and never a payout target, so they are not offered.
+     */
+    async listPaymentAccountOptions(
+      orgId: string,
+      f: {
+        limit: number
+        after?: { createdAt: string; id: string } | null
+        search?: string
+        kind?: "cash" | "bank"
+      },
+      tx?: Tx
+    ): Promise<Array<{ id: string; createdAt: Date; name: string }>> {
+      const needle = f.search ? `%${escapeLike(f.search)}%` : undefined
+      const conditions = [
+        eq(paymentAccounts.orgId, orgId),
+        eq(accounts.orgId, orgId),
+        eq(accounts.isActive, true),
+        f.kind
+          ? eq(paymentAccounts.kind, f.kind)
+          : inArray(paymentAccounts.kind, ["cash", "bank"]),
+        needle
+          ? or(ilike(accounts.code, needle), ilike(accounts.name, needle))
+          : undefined,
+      ]
+      if (f.after) {
+        conditions.push(
+          sql`(${paymentAccounts.createdAt}, ${accounts.id}) < (${f.after.createdAt}::timestamptz, ${f.after.id}::uuid)`
+        )
+      }
+      return exec(tx)
+        .select({
+          id: accounts.id,
+          createdAt: paymentAccounts.createdAt,
+          name: sql<string>`${accounts.name} || ' — ' || ${accounts.code}`,
+        })
+        .from(paymentAccounts)
+        .innerJoin(
+          accounts,
+          and(
+            eq(accounts.id, paymentAccounts.accountId),
+            eq(accounts.orgId, paymentAccounts.orgId)
+          )
+        )
+        .where(and(...conditions))
+        .orderBy(desc(paymentAccounts.createdAt), desc(accounts.id))
+        .limit(f.limit)
+    },
+
     async insertAccount(values: NewAccount, tx?: Tx): Promise<AccountWriteResult> {
       try {
         const [row] = await exec(tx).insert(accounts).values(values).returning()
