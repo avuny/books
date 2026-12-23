@@ -1,6 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import { eq, inArray } from "@avuny/db"
 import {
+  appCatalogSnapshotModules,
+  appCatalogSnapshots,
+  appCatalogSnapshotWidgets,
   businessApplicationModes,
   businessApplicationVersionModes,
   businessApplicationVersions,
@@ -24,9 +27,14 @@ import {
   rollbackOrganizationPin,
 } from "./organization-rollout.service.js"
 import {
+  publishVersion,
   retireVersion,
   revertVersion,
 } from "./platform-business-application.service.js"
+import {
+  APP_MODULE_CATALOG,
+  APP_WIDGET_CATALOG,
+} from "@avuny/contracts/app-catalog"
 
 /**
  * Issue #734 slice 3: rollout preview, explicit pin migration and rollback.
@@ -57,7 +65,7 @@ const version = async (
     .insert(businessApplicationVersions)
     .values({ applicationId, status, versionNumber: n })
     .returning()
-  for (const key of modes) {
+  for (const [index, key] of modes.entries()) {
     const existing = await db
       .select()
       .from(businessApplicationModes)
@@ -74,7 +82,8 @@ const version = async (
       labelEn: key,
       labelAr: key,
       icon: "app",
-      sortOrder: 0,
+      sortOrder: index,
+      isDefault: index === 0,
     })
   }
   return v!.id
@@ -105,6 +114,39 @@ const pin = async (org: string, applicationId = appId) =>
       .from(organizationBusinessApplications)
       .where(eq(organizationBusinessApplications.organizationId, org))
   ).find((r) => r.applicationId === applicationId)!
+
+/** Publish validates against the current catalog snapshot; seed one (#1976 walk). */
+const seedCurrentSnapshot = async () => {
+  await db
+    .update(appCatalogSnapshots)
+    .set({ isCurrent: false })
+    .where(eq(appCatalogSnapshots.isCurrent, true))
+  const [snap] = await db
+    .insert(appCatalogSnapshots)
+    .values({
+      version: `orl-${tag}-${Math.random().toString(36).slice(2)}`,
+      moduleCount: APP_MODULE_CATALOG.length,
+      widgetCount: APP_WIDGET_CATALOG.length,
+      isCurrent: true,
+    })
+    .returning()
+  await db.insert(appCatalogSnapshotModules).values(
+    APP_MODULE_CATALOG.map((m) => ({
+      snapshotId: snap!.id,
+      key: m.key,
+      status: m.status === "retired" ? "retired" : "released",
+      entry: m,
+    }))
+  )
+  await db.insert(appCatalogSnapshotWidgets).values(
+    APP_WIDGET_CATALOG.map((w) => ({
+      snapshotId: snap!.id,
+      key: w.key,
+      status: w.status === "retired" ? "retired" : "released",
+      entry: w,
+    }))
+  )
+}
 
 beforeAll(async () => {
   await db
@@ -312,16 +354,14 @@ describe("rollout", () => {
   })
 
   /**
-   * #625 slice 3 (G4-3): the retired-previous-pin boundary, walked end to end on its
-   * own application and organization. Pin v1, roll out v2, retire v1: rollback to the
-   * previous pin is refused, and — the boundary this pins — version-revert of the
-   * retired v1 is refused too (`REVERT_SOURCE_NOT_PUBLISHED`), so there is no
-   * one-step recovery from a retired previous pin. Recovery is publishing a new
-   * version carrying the wanted composition (clone/publish itself is proven in
-   * `version-revert.int.test.ts` for a still-published source) and re-pinning to it;
-   * from there rollback swaps again. Every step's assignment and audit row is asserted.
+   * #1976 (supersedes the #625 slice 3 G4-3 boundary): a retired previous pin no
+   * longer destroys recovery. Pin v1, roll out v2, retire v1: rollback to the
+   * previous pin is still refused, but version-revert now clones the retired v1
+   * into a draft (history never mutated); publishing that draft and re-pinning
+   * recovers, and from there rollback swaps again. Every step's assignment and
+   * audit row is asserted.
    */
-  it("retired previous pin: rollback and revert refuse, re-pin to a new published version recovers", async () => {
+  it("retired previous pin: rollback refuses, revert clones retired v1 to a draft, publish and re-pin recovers", async () => {
     const [org] = await db
       .insert(organizations)
       .values({
@@ -377,13 +417,40 @@ describe("rollout", () => {
       { reason: "recover retired previous pin" },
       ctx
     )
-    expect(!revert.success && revert.error).toBe("REVERT_SOURCE_NOT_PUBLISHED")
+    if (!revert.success) throw new Error(`retired revert failed: ${revert.msg}`)
+    expect(revert.data.version.status).toBe("draft")
+    expect(revert.data.version.versionNumber).toBeNull()
+    // The retired source is untouched: still retired, still number 1.
+    const sourceAfter = (
+      await db
+        .select()
+        .from(businessApplicationVersions)
+        .where(eq(businessApplicationVersions.id, rv1))
+    )[0]!
+    expect(sourceAfter.status).toBe("retired")
+    expect(sourceAfter.versionNumber).toBe(1)
+    const clonedModes = await db
+      .select()
+      .from(businessApplicationVersionModes)
+      .where(
+        eq(businessApplicationVersionModes.versionId, revert.data.version.id)
+      )
+    expect(clonedModes).toHaveLength(2)
 
-    // Recovery: a newly published version carrying v1's mode set, then re-pin.
-    const rv3 = await version(retiredAppId, "published", 3, [
-      "sales",
-      "reports",
-    ])
+    // Recovery: publish the cloned draft as v3, then re-pin to it.
+    await seedCurrentSnapshot()
+    const published = await publishVersion(
+      db,
+      admin,
+      retiredAppId,
+      revert.data.version.id,
+      { reason: "recover retired previous pin" },
+      ctx
+    )
+    if (!published.success)
+      throw new Error(`publish after retired revert failed: ${published.msg}`)
+    expect(published.data.version.versionNumber).toBe(3)
+    const rv3 = published.data.version.id
     const repinned = await assign(org!.id, retiredAppId, rv3)
     expect(repinned.success).toBe(true)
     row = await pin(org!.id, retiredAppId)
@@ -428,6 +495,13 @@ describe("rollout", () => {
         (a) =>
           a.action === PLATFORM_AUDIT_ACTIONS.BA_VERSION_RETIRED &&
           a.resourceId === rv1
+      )
+    ).toBe(true)
+    expect(
+      audits.some(
+        (a) =>
+          a.action === PLATFORM_AUDIT_ACTIONS.BA_VERSION_REVERTED &&
+          a.resourceId === rv3
       )
     ).toBe(true)
   })
@@ -477,14 +551,21 @@ describe("a rollback leaves durable transactions alone (#624 criterion 7)", () =
 
     const [party] = await db
       .insert(parties)
-      .values({ orgId: org, partyType: "PERSON", displayName: `Cash sale ${t2}` })
+      .values({
+        orgId: org,
+        partyType: "PERSON",
+        displayName: `Cash sale ${t2}`,
+      })
       .returning()
     partyId = party!.id
     const [order] = await db
       .insert(salesOrders)
       .values({
         orgId: org,
-        number: `SO-${t2.replace(/[^0-9]/g, "").slice(0, 6).padStart(6, "1")}`,
+        number: `SO-${t2
+          .replace(/[^0-9]/g, "")
+          .slice(0, 6)
+          .padStart(6, "1")}`,
         partyId,
         orderDate: "2026-12-22",
         currency: "EGP",
@@ -529,4 +610,3 @@ describe("a rollback leaves durable transactions alone (#624 criterion 7)", () =
     })
   })
 })
-

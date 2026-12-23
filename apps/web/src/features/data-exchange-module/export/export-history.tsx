@@ -18,7 +18,8 @@ import { saveFile } from "./save-file"
 import { localizedLabel } from "../entity-label"
 
 const PAGE_SIZE = 20
-const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString() : "-")
+const when = (iso: string | null, language: string) =>
+  iso ? new Date(iso).toLocaleString(language) : "-"
 
 export function ExportHistory({ orgId }: { orgId: string }) {
   const { t, i18n } = useTranslation("data-exchange")
@@ -151,8 +152,8 @@ export function ExportHistory({ orgId }: { orgId: string }) {
                 <td className="p-2">{j.format.toUpperCase()}</td>
                 <td className="p-2">{t(`export.statuses.${j.status}`)}</td>
                 <td className="p-2">{j.rowCount}</td>
-                <td className="p-2">{when(j.createdAt)}</td>
-                <td className="p-2">{when(j.expiresAt)}</td>
+                <td className="p-2">{when(j.createdAt, lang)}</td>
+                <td className="p-2">{when(j.expiresAt, lang)}</td>
                 <td className="p-2 text-end">
                   {j.status === "READY" ? (
                     <Button variant="outline" onClick={() => void download(j)}>
