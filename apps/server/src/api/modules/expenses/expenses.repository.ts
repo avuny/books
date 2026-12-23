@@ -417,7 +417,8 @@ export function createExpensesRepository({ db }: { db: DB }) {
       tx?: Tx
     ): Promise<Array<{ id: string; name: string; createdAt: Date }>> {
       const conditions: SQL[] = [
-        aliveLoan(orgId),
+        eq(hrLoans.orgId, orgId),
+        isNull(hrLoans.deletedAt),
         isNull(hrEmployees.deletedAt),
       ]
       if (f.status) conditions.push(eq(hrLoans.status, f.status))
