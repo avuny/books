@@ -35,21 +35,19 @@ module.exports = async ({ context, github, core }) => {
   const short = head.slice(0, 8)
   const author = pr.user.login
 
-  // A dispatched run takes its workflow file from the dispatch ref, so the ref has to
-  // be the pull request's base branch: dispatching from the head branch runs the head's
-  // copy of the workflow, which is stale the moment a gate cure lands on the base
-  // (#2076, whose branch predates the shard-set cure) and is the head judging itself
-  // in the worst case. The policy script below is checked out from the base either
-  // way. The run's own check row lands on the base head, named for the pull request
-  // it is about (#1413), which is the price of a current gate.
-  if (context.eventName === 'workflow_dispatch' && pr.base && pr.base.ref) {
-    const wanted = `refs/heads/${pr.base.ref}`
+  // A dispatched run's own check attaches to the dispatch ref, not to the head being
+  // judged (#1506). Dispatching from the pull request's branch keeps that row on the
+  // branch; dispatching from `dev` puts it on `dev`'s head, where it is true about the
+  // pull request and misleading about `dev`. The job name says which it is, and this says
+  // how to avoid the row on `dev` altogether.
+  if (context.eventName === 'workflow_dispatch' && pr.head && pr.head.ref) {
+    const wanted = `refs/heads/${pr.head.ref}`
     if (context.ref && context.ref !== wanted) {
       core.warning(
-        `dispatched against ${context.ref}, not ${wanted}: the workflow file came from ` +
-          `that ref, not from the base branch being merged into, so it may predate the ` +
-          `gate policy on ${pr.base.ref}. Dispatch with ` +
-          `\`gh workflow run merge-gate.yml --ref ${pr.base.ref} -f pr=${number}\` instead.`
+        `dispatched against ${context.ref}, not ${wanted}: this run's own check will land ` +
+          `on ${context.ref} even though it evaluates #${number}. Dispatch with ` +
+          `\`gh workflow run merge-gate.yml --ref ${pr.head.ref} -f pr=${number}\` to keep it ` +
+          `on the pull request's branch.`
       )
     }
   }
@@ -350,8 +348,9 @@ module.exports = async ({ context, github, core }) => {
   //     lives in `.github/scripts/commit-identity.cjs`: it reads the author and committer
   //     field of every commit in `base..head`, checks them against the App that opened the
   //     pull request and its agent label, reads who applied an exception label from the
-  //     timeline, and never prints an address. In its own file because a rule that can
-  //     be exercised alone is a rule that stays exercised.
+  //     timeline, and never prints an address. In its own file because this script is at
+  //     GitHub's 21,000-character limit for a workflow's expressions, and because a rule
+  //     that can be exercised alone is a rule that stays exercised.
   const root = process.env.GITHUB_WORKSPACE || process.cwd()
   const { checkCommitIdentity } = require(`${root}/.github/scripts/commit-identity.cjs`)
   const identity = await checkCommitIdentity({ github, owner, repo, number, pr })
