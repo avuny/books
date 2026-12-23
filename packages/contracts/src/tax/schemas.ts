@@ -1,4 +1,5 @@
 import { z } from "@avuny/zod"
+import { TranslationMapSchema, TranslationWriteMapSchema } from "../translations/schemas.js"
 import {
   TAX_BEHAVIORS,
   TAX_CLASS_KINDS,
@@ -47,6 +48,13 @@ export const TaxCodeDtoSchema = z.object({
   code: z.string(),
   nameEn: z.string(),
   nameAr: z.string(),
+  /**
+   * Non-base locale names (#2075). `nameEn` is the base; `ar` here wins over
+   * `nameAr`. Optional on the type and always emitted by the mapper, for the
+   * reason the unit DTO records: whether the API emits the field is a fact
+   * about the mapper, and the runtime guarantee is tested where it lives.
+   */
+  nameTranslations: TranslationMapSchema.optional(),
   kind: TaxCodeKindSchema,
   direction: TaxDirectionSchema,
   behavior: TaxBehaviorSchema,
@@ -66,6 +74,8 @@ export const CreateTaxCodeSchema = z.object({
   code,
   nameEn: name,
   nameAr: name,
+  /** Write map for non-base locales; `en` means the base `nameEn`. */
+  nameTranslations: TranslationWriteMapSchema.optional(),
   kind: TaxCodeKindSchema,
   direction: TaxDirectionSchema,
   behavior: TaxBehaviorSchema,
@@ -79,6 +89,8 @@ export const UpdateTaxCodeSchema = z
   .object({
     nameEn: name.optional(),
     nameAr: name.optional(),
+    /** Write map for non-base locales. */
+    nameTranslations: TranslationWriteMapSchema.optional(),
     recoverable: z.boolean().optional(),
     sourceRef: z.string().trim().max(TAX_SOURCE_REF_MAX_LENGTH).nullable().optional(),
   })
@@ -132,6 +144,13 @@ export const TaxGroupDtoSchema = z.object({
   code: z.string(),
   nameEn: z.string(),
   nameAr: z.string(),
+  /**
+   * Non-base locale names (#2075). `nameEn` is the base; `ar` here wins over
+   * `nameAr`. Optional on the type and always emitted by the mapper, for the
+   * reason the unit DTO records: whether the API emits the field is a fact
+   * about the mapper, and the runtime guarantee is tested where it lives.
+   */
+  nameTranslations: TranslationMapSchema.optional(),
   status: TaxCodeStatusSchema,
   members: z.array(TaxGroupMemberDtoSchema),
   createdAt: timestamp,
@@ -148,6 +167,8 @@ export const CreateTaxGroupSchema = z.object({
   code,
   nameEn: name,
   nameAr: name,
+  /** Write map for non-base locales; `en` means the base `nameEn`. */
+  nameTranslations: TranslationWriteMapSchema.optional(),
   members: z.array(groupMemberInput).min(1).max(TAX_GROUP_MAX_MEMBERS),
 })
 export type CreateTaxGroupInput = z.infer<typeof CreateTaxGroupSchema>
@@ -156,6 +177,8 @@ export const UpdateTaxGroupSchema = z
   .object({
     nameEn: name.optional(),
     nameAr: name.optional(),
+    /** Write map for non-base locales. */
+    nameTranslations: TranslationWriteMapSchema.optional(),
     members: z.array(groupMemberInput).min(1).max(TAX_GROUP_MAX_MEMBERS).optional(),
   })
   .refine((v) => Object.keys(v).length > 0, "At least one field must be provided for update")
@@ -174,6 +197,13 @@ export const TaxClassDtoSchema = z.object({
   code: z.string(),
   nameEn: z.string(),
   nameAr: z.string(),
+  /**
+   * Non-base locale names (#2075). `nameEn` is the base; `ar` here wins over
+   * `nameAr`. Optional on the type and always emitted by the mapper, for the
+   * reason the unit DTO records: whether the API emits the field is a fact
+   * about the mapper, and the runtime guarantee is tested where it lives.
+   */
+  nameTranslations: TranslationMapSchema.optional(),
   isActive: z.boolean(),
   createdAt: timestamp,
   updatedAt: timestamp,
@@ -185,6 +215,8 @@ export const CreateTaxClassSchema = z.object({
   code,
   nameEn: name,
   nameAr: name,
+  /** Write map for non-base locales; `en` means the base `nameEn`. */
+  nameTranslations: TranslationWriteMapSchema.optional(),
 })
 export type CreateTaxClassInput = z.infer<typeof CreateTaxClassSchema>
 
@@ -192,6 +224,8 @@ export const UpdateTaxClassSchema = z
   .object({
     nameEn: name.optional(),
     nameAr: name.optional(),
+    /** Write map for non-base locales. */
+    nameTranslations: TranslationWriteMapSchema.optional(),
     isActive: z.boolean().optional(),
   })
   .refine((v) => Object.keys(v).length > 0, "At least one field must be provided for update")

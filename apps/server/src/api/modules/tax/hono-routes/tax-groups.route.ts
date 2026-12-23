@@ -13,7 +13,8 @@ import {
 import { trans } from "../../../intl/i18next.js"
 import { requirePermission as defaultRequirePermission } from "../../role/role.middleware.js"
 import { honoPath, jsonError, jsonOk } from "../../shared/route-helpers.js"
-import { pickTaxErrors } from "../tax.error-map.js"
+import { pickTaxErrors, pickTaxWriteErrors } from "../tax.error-map.js"
+import { TranslationErrorCode } from "@avuny/contracts/translations"
 import { toTaxGroupDto } from "../tax.mapper.js"
 import { TAX_PERMISSIONS as P } from "../tax.permissions.js"
 import type { RouteDeps } from "./module-routes.types.js"
@@ -78,7 +79,13 @@ export const taxGroupRoutes = ({
       403: jsonError("Forbidden", [RoleErrorCode.ROLE_PERMISSION_DENIED]),
       404: jsonError("Not found", [Code.TAX_CODE_NOT_FOUND]),
       409: jsonError("Conflict", [Code.TAX_CODE_TAKEN]),
-      422: jsonError("Invalid group", [Code.TAX_GROUP_INVALID]),
+      422: jsonError("Invalid group", [
+        Code.TAX_GROUP_INVALID,
+        TranslationErrorCode.TRANSLATION_MAP_INVALID,
+        TranslationErrorCode.TRANSLATION_LOCALE_UNSUPPORTED,
+        TranslationErrorCode.TRANSLATION_VALUE_INVALID,
+        TranslationErrorCode.TRANSLATION_BASE_LOCALE_INVALID,
+      ]),
       ...globalErrorResponses,
     },
   })
@@ -93,7 +100,7 @@ export const taxGroupRoutes = ({
       c,
       result: result.success ? { success: true, data: toTaxGroupDto(result.data.group, result.data.members) } : result,
       successStatus: 201,
-      errorMap: pickTaxErrors("TAX_CODE_NOT_FOUND", "TAX_CODE_TAKEN", "TAX_GROUP_INVALID"),
+      errorMap: pickTaxWriteErrors("TAX_CODE_NOT_FOUND", "TAX_CODE_TAKEN", "TAX_GROUP_INVALID"),
       errorTrans,
       moduleName: "tax",
     })
@@ -146,7 +153,13 @@ export const taxGroupRoutes = ({
       200: jsonOk("Tax group updated", TaxGroupDtoSchema),
       403: jsonError("Forbidden", [RoleErrorCode.ROLE_PERMISSION_DENIED]),
       404: jsonError("Not found", [Code.TAX_GROUP_NOT_FOUND, Code.TAX_CODE_NOT_FOUND]),
-      422: jsonError("Invalid group", [Code.TAX_GROUP_INVALID]),
+      422: jsonError("Invalid group", [
+        Code.TAX_GROUP_INVALID,
+        TranslationErrorCode.TRANSLATION_MAP_INVALID,
+        TranslationErrorCode.TRANSLATION_LOCALE_UNSUPPORTED,
+        TranslationErrorCode.TRANSLATION_VALUE_INVALID,
+        TranslationErrorCode.TRANSLATION_BASE_LOCALE_INVALID,
+      ]),
       ...globalErrorResponses,
     },
   })
@@ -161,7 +174,7 @@ export const taxGroupRoutes = ({
       c,
       result: result.success ? { success: true, data: toTaxGroupDto(result.data.group, result.data.members) } : result,
       successStatus: 200,
-      errorMap: pickTaxErrors("TAX_GROUP_NOT_FOUND", "TAX_CODE_NOT_FOUND", "TAX_GROUP_INVALID"),
+      errorMap: pickTaxWriteErrors("TAX_GROUP_NOT_FOUND", "TAX_CODE_NOT_FOUND", "TAX_GROUP_INVALID"),
       errorTrans,
       moduleName: "tax",
     })

@@ -1,5 +1,6 @@
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
+import { taxDisplayName, taxNameArDraft, taxNamePayload } from "./tax-name"
 import { parseApiError } from "@workspace/ui/lib/api-error"
 import { Button } from "@workspace/ui/components/button"
 import { Input } from "@workspace/ui/components/input"
@@ -31,7 +32,6 @@ const EMPTY: Draft = {
 
 export function TaxGroupsTab({ orgId }: { orgId: string }) {
   const { t, i18n } = useTranslation("tax")
-  const isAr = i18n.language === "ar"
   const abilities = useTaxAbilities(orgId)
   const { groups } = useTaxGroups(orgId)
   const { codes } = useTaxCodes(orgId)
@@ -82,8 +82,7 @@ export function TaxGroupsTab({ orgId }: { orgId: string }) {
           orgId,
           groupId: draft.id,
           data: {
-            nameEn: draft.nameEn.trim(),
-            nameAr: draft.nameAr.trim(),
+            ...taxNamePayload(draft.nameEn, draft.nameAr),
             members,
           },
         })
@@ -92,8 +91,7 @@ export function TaxGroupsTab({ orgId }: { orgId: string }) {
           orgId,
           data: {
             code: draft.code.trim(),
-            nameEn: draft.nameEn.trim(),
-            nameAr: draft.nameAr.trim(),
+            ...taxNamePayload(draft.nameEn, draft.nameAr),
             members,
           },
         })
@@ -161,7 +159,7 @@ export function TaxGroupsTab({ orgId }: { orgId: string }) {
                     checked={draft.members.includes(c.id)}
                     onChange={() => toggleMember(c.id)}
                   />
-                  {c.code} · {isAr ? c.nameAr : c.nameEn}
+                  {c.code} · {taxDisplayName(c, i18n.language)}
                 </label>
               ))}
             </div>
@@ -201,7 +199,7 @@ export function TaxGroupsTab({ orgId }: { orgId: string }) {
               <div className="flex flex-wrap items-center gap-3">
                 <span className="font-mono text-sm">{g.code}</span>
                 <span className="text-sm font-medium">
-                  {isAr ? g.nameAr : g.nameEn}
+                  {taxDisplayName(g, i18n.language)}
                 </span>
                 <span className="text-xs text-muted-foreground">
                   {g.members.map((m) => codeName(m.taxCodeId)).join(" + ")}
@@ -216,7 +214,7 @@ export function TaxGroupsTab({ orgId }: { orgId: string }) {
                           id: g.id,
                           code: g.code,
                           nameEn: g.nameEn,
-                          nameAr: g.nameAr,
+                          nameAr: taxNameArDraft(g),
                           members: g.members.map((m) => m.taxCodeId),
                           base: g.members[0]?.base ?? "NET",
                         })

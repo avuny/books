@@ -13,6 +13,7 @@ export const toTaxCodeDto = (row: TaxCode): TaxCodeDto => ({
   code: row.code,
   nameEn: row.nameEn,
   nameAr: row.nameAr,
+  nameTranslations: row.nameTranslations ?? {},
   kind: row.kind as TaxCodeDto["kind"],
   direction: row.direction as TaxCodeDto["direction"],
   behavior: row.behavior as TaxCodeDto["behavior"],
@@ -43,6 +44,7 @@ export const toTaxGroupDto = (group: TaxGroup, members: readonly TaxGroupMember[
   code: group.code,
   nameEn: group.nameEn,
   nameAr: group.nameAr,
+  nameTranslations: group.nameTranslations ?? {},
   status: group.status as TaxGroupDto["status"],
   members: members.map((m) => ({
     taxCodeId: m.taxCodeId,
@@ -59,6 +61,7 @@ export const toTaxClassDto = (row: TaxClass): TaxClassDto => ({
   code: row.code,
   nameEn: row.nameEn,
   nameAr: row.nameAr,
+  nameTranslations: row.nameTranslations ?? {},
   isActive: row.isActive,
   createdAt: row.createdAt.toISOString(),
   updatedAt: row.updatedAt.toISOString(),

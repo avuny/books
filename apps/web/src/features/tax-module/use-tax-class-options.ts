@@ -1,8 +1,10 @@
 import { useMemo, useState } from "react"
+import { useTranslation } from "react-i18next"
 
 import type { AsyncOptionsSource } from "@workspace/ui/blocks/form"
 
 import { useTaxClasses } from "./tax-api.js"
+import { taxDisplayName, type TaxNameFields } from "./tax-name"
 
 /**
  * The tax classes an organization has, as a combobox source (#1654).
@@ -18,19 +20,21 @@ import { useTaxClasses } from "./tax-api.js"
  * list and for the already-selected value an edit form opens on.
  */
 export function formatTaxClassOption(
-  taxClass: { id: string; code: string; nameEn: string; nameAr: string },
-  language: "en" | "ar" = "en"
+  taxClass: { id: string; code: string } & TaxNameFields,
+  language: string = "en"
 ): { id: string; name: string } {
   return {
     id: taxClass.id,
-    name: `${language === "ar" ? taxClass.nameAr : taxClass.nameEn} (${taxClass.code})`,
+    name: `${taxDisplayName(taxClass, language)} (${taxClass.code})`,
   }
 }
 
 export function useTaxClassOptions(
   orgId: string,
-  language: "en" | "ar" = "en"
+  language?: string
 ): AsyncOptionsSource {
+  const { i18n } = useTranslation()
+  const locale = language ?? i18n.language
   const [search, setSearch] = useState("")
   const { classes, query } = useTaxClasses(orgId)
 
@@ -38,8 +42,8 @@ export function useTaxClassOptions(
     () =>
       classes
         .filter((taxClass) => taxClass.isActive)
-        .map((taxClass) => formatTaxClassOption(taxClass, language)),
-    [classes, language]
+        .map((taxClass) => formatTaxClassOption(taxClass, locale)),
+    [classes, locale]
   )
 
   const options = useMemo(() => {

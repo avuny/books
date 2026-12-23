@@ -256,6 +256,78 @@ describe("tax service", () => {
     expect(after.status).toBe("ACTIVE")
   })
 
+  it("dual-writes the Arabic name into nameTranslations on create (#2075)", async () => {
+    const c = await mkCode()
+    expect(fake.codes.find((x) => x.id === c.id)?.nameTranslations).toEqual({ ar: "ضريبة اختبار" })
+
+    const cls = await svc.createClass(PERSON, ORG, {
+      kind: "ITEM",
+      code: "STANDARD_TEST",
+      nameEn: "Standard test",
+      nameAr: "قياسي اختبار",
+    })
+    expect(cls.success).toBe(true)
+    expect(fake.classes[0]?.nameTranslations).toEqual({ ar: "قياسي اختبار" })
+
+    const grp = await svc.createGroup(PERSON, ORG, {
+      code: "GROUP_TEST",
+      nameEn: "Group test",
+      nameAr: "مجموعة اختبار",
+      members: [{ taxCodeId: c.id }],
+    })
+    expect(grp.success).toBe(true)
+    expect(fake.groups[0]?.nameTranslations).toEqual({ ar: "مجموعة اختبار" })
+  })
+
+  it("refuses a nameAr that disagrees with nameTranslations.ar (#2075)", async () => {
+    const r = await svc.createCode(PERSON, ORG, {
+      code: "DISAGREE_TEST",
+      nameEn: "Disagree test",
+      nameAr: "أول",
+      nameTranslations: { ar: "ثان" },
+      kind: "OTHER",
+      direction: "SALES",
+      behavior: "ADDED",
+    })
+    expect(r.success).toBe(false)
+    expect(fake.codes).toHaveLength(0)
+  })
+
+  it("refuses a base name that disagrees with nameTranslations.en (#2075)", async () => {
+    const r = await svc.createClass(PERSON, ORG, {
+      kind: "ITEM",
+      code: "BASE_TEST",
+      nameEn: "Base test",
+      nameAr: "أساس",
+      nameTranslations: { en: "Other base" },
+    })
+    expect(r.success).toBe(false)
+    expect(fake.classes).toHaveLength(0)
+  })
+
+  it("refuses a locale that is not enabled (#2075)", async () => {
+    const r = await svc.createCode(PERSON, ORG, {
+      code: "LOCALE_TEST",
+      nameEn: "Locale test",
+      nameAr: "محلي",
+      nameTranslations: { fr: "Local" },
+      kind: "OTHER",
+      direction: "SALES",
+      behavior: "ADDED",
+    })
+    expect(r.success).toBe(false)
+    expect(fake.codes).toHaveLength(0)
+  })
+
+  it("updateCode carries a supplied map and mirrors ar into nameAr (#2075)", async () => {
+    const c = await mkCode()
+    const r = await svc.updateCode(PERSON, ORG, c.id, { nameTranslations: { ar: "ضريبة محدثة" } })
+    expect(r.success).toBe(true)
+    const after = fake.codes.find((x) => x.id === c.id)!
+    expect(after.nameAr).toBe("ضريبة محدثة")
+    expect(after.nameTranslations).toEqual({ ar: "ضريبة محدثة" })
+  })
+
   it("a bot with write permission cannot activate a statutory code (D-TAX-3)", async () => {
     const c = await mkCode()
     expect(code(await svc.activateCode(BOT, ORG, c.id))).toBe(Err.TAX_SIGNOFF_REQUIRED)

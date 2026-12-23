@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest"
 import { randomUUID } from "node:crypto"
 import { eq } from "drizzle-orm"
-import { taxCodes, taxLines, taxRates } from "@avuny/db"
+import { parties, salesInvoices, salesOrders, taxCodes, taxLines, taxRates } from "@avuny/db"
 import { db } from "../../db.js"
 import { createTestApp, createUserWithOrganization } from "../../test-support/index.js"
 import { createTaxRepository } from "./tax.repository.js"
@@ -15,6 +15,7 @@ describe("tax storage and service (integration)", { timeout: 120_000 }, () => {
   let orgA: string
   let orgB: string
   let actorA: string
+  let currencyA: string
   const repo = createTaxRepository({ db })
   const service = createTaxService({
     repository: repo,
@@ -48,6 +49,7 @@ describe("tax storage and service (integration)", { timeout: 120_000 }, () => {
     orgA = a.org.id
     orgB = b.org.id
     actorA = a.owner.id
+    currencyA = a.org.defaultCurrency
   })
 
   it("keeps a tax code private to its organization", async () => {
@@ -130,6 +132,96 @@ describe("tax storage and service (integration)", { timeout: 120_000 }, () => {
     expect(stored).toHaveLength(1)
     expect(stored[0]).toMatchObject({ rateBps: TEST_RATE_10, taxMinor: 1000n, baseMinor: 10000n, taxDate: "2026-03-01" })
     expect(await service.listTaxLines(orgB, "SALES_INVOICE", docId)).toEqual([])
+  })
+
+  it("a posted document's tax report is unchanged after the tax label is renamed in both locales (#2075)", async () => {
+    const c = await mkCode(orgA)
+    await service.createRate(actorA, orgA, { taxCodeId: c.id, rateBps: TEST_RATE_10, effectiveFrom: "2026-01-01" })
+    await activate(orgA, c.id)
+
+    // Posted sales invoice header, inserted directly (precedent:
+    // sales-invoice.repository.int.test.ts); the report joins snapshots to POSTED headers only.
+    const suffix = randomUUID().slice(0, 8)
+    const [party] = await db
+      .insert(parties)
+      .values({ orgId: orgA, partyType: "ORGANIZATION", displayName: "Report Customer" })
+      .returning()
+    const [order] = await db
+      .insert(salesOrders)
+      .values({ orgId: orgA, number: `SO-2075-${suffix}`, partyId: party!.id, orderDate: "2026-03-01", currency: currencyA })
+      .returning()
+    const [invoice] = await db
+      .insert(salesInvoices)
+      .values({
+        orgId: orgA,
+        number: `INV-2075-${suffix}`,
+        salesOrderId: order!.id,
+        partyId: party!.id,
+        invoiceDate: "2026-03-01",
+        dueDate: "2026-03-15",
+        currency: currencyA,
+        subtotalAmount: 10000,
+        totalAmount: 11000,
+        status: "POSTED",
+      })
+      .returning()
+
+    const calc = await service.calculate(orgA, {
+      taxDate: "2026-03-01",
+      direction: "SALES",
+      lines: [{ lineId: randomUUID(), amountMinor: 10000n, taxCodeId: c.id }],
+    })
+    if (!calc.success) throw new Error(calc.error)
+    await db.transaction(async (tx) => {
+      const w = await service.writeSnapshot(orgA, "SALES_INVOICE", invoice!.id, calc.data.snapshot, tx)
+      expect(w.success).toBe(true)
+    })
+
+    const linesReport = async () => {
+      const r = await service.taxLinesReport(actorA, orgA, "2026-03-01", "2026-03-31", 10)
+      if (!r.success) throw new Error(r.error)
+      return r.data
+    }
+    const vatReport = async () => {
+      const r = await service.vatSummaryReport(actorA, orgA, "2026-03-01", "2026-03-31")
+      if (!r.success) throw new Error(r.error)
+      return r.data
+    }
+
+    const beforeLines = await linesReport()
+    expect(beforeLines.lines).toHaveLength(1)
+    expect(beforeLines.lines[0]).toMatchObject({
+      documentType: "SALES_INVOICE",
+      documentId: invoice!.id,
+      documentNumber: invoice!.number,
+      taxCodeId: c.id,
+      code: c.code,
+      rateBps: TEST_RATE_10,
+      baseMinor: "10000",
+      taxMinor: "1000",
+      taxDate: "2026-03-01",
+    })
+    // The report surface carries no label at all (TaxReportLineSchema).
+    expect(beforeLines.lines[0]).not.toHaveProperty("nameAr")
+    expect(beforeLines.lines[0]).not.toHaveProperty("nameTranslations")
+    const beforeVat = await vatReport()
+    const beforeSnapshot = await service.listTaxLines(orgA, "SALES_INVOICE", invoice!.id)
+
+    // Rename the label in both locales; assert the rename really landed so equality below is not vacuous.
+    const renamed = await service.updateCode(actorA, orgA, c.id, {
+      nameEn: "Renamed test tax",
+      nameTranslations: { ar: "ضريبة معاد تسميتها" },
+    })
+    expect(renamed.success).toBe(true)
+    const row = await repo.findCodeById(orgA, c.id)
+    expect(row?.nameEn).toBe("Renamed test tax")
+    expect(row?.nameAr).toBe("ضريبة معاد تسميتها")
+    expect(row?.nameTranslations).toEqual({ ar: "ضريبة معاد تسميتها" })
+    expect(row?.status).toBe("ACTIVE")
+
+    expect(await linesReport()).toEqual(beforeLines)
+    expect(await vatReport()).toEqual(beforeVat)
+    expect(await service.listTaxLines(orgA, "SALES_INVOICE", invoice!.id)).toEqual(beforeSnapshot)
   })
 
   it("TAX_RATE_NOT_EFFECTIVE before the first rate, never a silent zero", async () => {

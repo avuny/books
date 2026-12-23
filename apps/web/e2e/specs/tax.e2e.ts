@@ -6,6 +6,7 @@ import {
   createOrganization,
   createSignedOffActiveTestTaxCode,
   getTaxCode,
+  listTaxNamed,
 } from "../support/api.ts"
 import { copyLocale } from "../support/copy.ts"
 
@@ -85,6 +86,10 @@ for (const v of variants) {
       const screen = page.getByTestId("tax-page")
       await expect(screen).toBeVisible()
       await expect(page.getByTestId("tax-code-TEST-VAT")).toBeVisible()
+      // #2075: the row name reads in the reader's locale (map, then legacy).
+      await expect(page.getByTestId("tax-code-TEST-VAT")).toContainText(
+        v.locale === "ar" ? "اختبار TEST-VAT" : "TEST TEST-VAT"
+      )
       await expectNoSidewaysScroll(page)
       await attach(page, testInfo, `tax-codes-${v.name}`)
 
@@ -242,3 +247,74 @@ for (const v of variants) {
     })
   })
 }
+
+
+test.describe("tax name_translations write journey (#2075)", () => {
+  test.use({ viewport: desktop })
+
+  test.beforeEach(async ({ signedInPage: page }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem("i18nextLng", "en")
+      localStorage.setItem("theme", "light")
+    })
+  })
+
+  test("code, group and class forms write the translations map", async ({
+    signedInPage: page,
+    account,
+    request,
+  }) => {
+    const t = copyLocale("tax", "en")
+    const org = await createOrganization(request, account)
+    await page.goto(`/organization/${org.id}/tax`)
+    await expect(page.getByTestId("tax-page")).toBeVisible()
+
+    // Code through the codes tab form.
+    await page.getByRole("button", { name: t("codes.new") }).click()
+    await page.getByLabel(t("common.code")).fill("TEST-NT")
+    await page.getByLabel(t("common.nameEn")).fill("Name test")
+    await page.getByLabel(t("common.nameAr")).fill("اختبار الاسم")
+    await page.getByRole("button", { name: t("common.save") }).click()
+    await expect(page.getByTestId("tax-code-TEST-NT")).toContainText("Name test")
+
+    // Group through the groups tab form, with the new code as member.
+    await page.getByTestId("tax-tab-groups").click()
+    await page.getByRole("button", { name: t("groups.new") }).click()
+    await page.getByLabel(t("common.code")).fill("TEST-NT-G")
+    await page.getByLabel(t("common.nameEn")).fill("Group name test")
+    await page.getByLabel(t("common.nameAr")).fill("اختبار المجموعة")
+    await page.getByRole("checkbox").first().check()
+    await page.getByRole("button", { name: t("common.save") }).click()
+    await expect(page.getByTestId("tax-group-TEST-NT-G")).toContainText(
+      "Group name test"
+    )
+
+    // Class through the classes tab form.
+    await page.getByTestId("tax-tab-classes").click()
+    await page.getByRole("button", { name: t("classes.new") }).click()
+    await page.getByLabel(t("common.code")).fill("TEST-NT-C")
+    await page.getByLabel(t("common.nameEn")).fill("Class name test")
+    await page.getByLabel(t("common.nameAr")).fill("اختبار الفئة")
+    await page.getByRole("button", { name: t("common.save") }).click()
+    await expect(page.getByTestId("tax-class-TEST-NT-C")).toContainText(
+      "Class name test"
+    )
+
+    // The stored rows carry the map the forms wrote, legacy column agreeing.
+    const codes = await listTaxNamed(request, account, org.id, "codes")
+    expect(codes.find((c) => c.code === "TEST-NT")).toMatchObject({
+      nameAr: "اختبار الاسم",
+      nameTranslations: { ar: "اختبار الاسم" },
+    })
+    const groups = await listTaxNamed(request, account, org.id, "groups")
+    expect(groups.find((g) => g.code === "TEST-NT-G")).toMatchObject({
+      nameAr: "اختبار المجموعة",
+      nameTranslations: { ar: "اختبار المجموعة" },
+    })
+    const classes = await listTaxNamed(request, account, org.id, "classes")
+    expect(classes.find((c) => c.code === "TEST-NT-C")).toMatchObject({
+      nameAr: "اختبار الفئة",
+      nameTranslations: { ar: "اختبار الفئة" },
+    })
+  })
+})
