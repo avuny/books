@@ -111,6 +111,7 @@ describe("ItemListItemDtoSchema", () => {
       orgId: null,
       name: "Piece",
       nameAr: null,
+      nameTranslations: {},
       symbol: "pc",
       type: "count",
       isActive: true,

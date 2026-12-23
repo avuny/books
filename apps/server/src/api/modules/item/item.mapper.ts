@@ -9,6 +9,7 @@ const toUnit = (unit: Unit): UnitDto => ({
   orgId: unit.orgId ?? null,
   name: unit.name,
   nameAr: unit.nameAr ?? null,
+  nameTranslations: unit.nameTranslations ?? {},
   symbol: unit.symbol,
   type: unit.type,
   isActive: unit.isActive,

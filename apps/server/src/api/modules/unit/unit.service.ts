@@ -34,6 +34,13 @@ const Err = UnitErrorCode
 const { failWith } = createFailureKit<Code>()
 
 /**
+ * The write paths can refuse a bad translation map with the shared codes (#2071),
+ * so their failure type is wider than the read paths'. Keeping the two apart means
+ * a read route's error map stays the unit vocabulary it already documents.
+ */
+type WriteCode = Code | UnitTranslationCode
+
+/**
  * Unit name write plan (#2071 dual-write). `name` is the canonical base and the
  * map carries the other locales; the legacy `name_ar` column stays written and
  * read until the drop slice.
@@ -199,7 +206,7 @@ export function createUnitService(deps: UnitServiceDeps) {
       actorId: string,
       orgId: string,
       input: CreateUnitInput
-    ): Promise<Result<UnitDto, Code>> {
+    ): Promise<Result<UnitDto, WriteCode>> {
       if (!(await can(actorId, "create:unit", orgId))) return forbidden()
       const existing = await repo.findUnitsInScope(orgId)
       const uniqueness = rules.checkUniqueness(
@@ -243,7 +250,7 @@ export function createUnitService(deps: UnitServiceDeps) {
       orgId: string,
       id: string,
       input: UpdateUnitInput
-    ): Promise<Result<UnitDto, Code>> {
+    ): Promise<Result<UnitDto, WriteCode>> {
       const perm: PermissionKey =
         input.isActive === false ? "deactivate:unit" : "update:unit"
       if (!(await can(actorId, [perm, "update:unit"], orgId))) return forbidden()

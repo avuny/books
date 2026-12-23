@@ -7,21 +7,19 @@ import { honoPath, jsonError, jsonOk } from "../../shared/route-helpers.js"
 import {
   CreateUnitSchema,
   UnitDtoSchema,
+  TranslationErrorCode,
   UnitErrorCode,
   RoleErrorCode,
 } from "@avuny/contracts"
 import { trans } from "../../../intl/i18next.js"
-import { unitErrorsHttpMap as errors } from "../unit.errors.js"
+import { unitErrorMap } from "../unit.error-map.js"
 import type { RouteDeps } from "./module-routes.types.js"
 
-const rawErrorMap = {
-  UNIT_NAME_TAKEN: errors.UNIT_NAME_TAKEN,
-  UNIT_SYMBOL_TAKEN: errors.UNIT_SYMBOL_TAKEN,
-} as const
-
-const errorMap = rawErrorMap as Record<
-  UnitErrorCode,
-  (typeof rawErrorMap)[keyof typeof rawErrorMap]
+// The write path can also refuse a bad translation map (#2071), so this route's map
+// is the module's whole map: unit codes plus the shared translation denials.
+const errorMap = unitErrorMap as Record<
+  UnitErrorCode | TranslationErrorCode,
+  (typeof unitErrorMap)[keyof typeof unitErrorMap]
 >
 
 export const createUnitRoute = ({
