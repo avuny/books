@@ -19,7 +19,6 @@ describe("parseApiError", () => {
     })
   })
 
-
   it("names the field and rule from validation errors (#1650)", () => {
     const error = {
       response: {
@@ -54,7 +53,11 @@ describe("parseApiError", () => {
       data: {
         message: "Invalid request data",
         errors: [
-          { path: ["emails", 0, "email"], code: "invalid_string", message: "Invalid email" },
+          {
+            path: ["emails", 0, "email"],
+            code: "invalid_string",
+            message: "Invalid email",
+          },
           "junk",
         ],
       },

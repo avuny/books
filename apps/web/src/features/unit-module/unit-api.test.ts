@@ -42,7 +42,11 @@ describe("unitDisplayName with the translations map (#2071)", () => {
   })
 
   it("lets the map win over the legacy nameAr column", () => {
-    const unit = { name: "Crate", nameAr: "قديم", nameTranslations: { ar: "جديد" } }
+    const unit = {
+      name: "Crate",
+      nameAr: "قديم",
+      nameTranslations: { ar: "جديد" },
+    }
     expect(unitDisplayName(unit, "ar")).toBe("جديد")
   })
 
@@ -52,7 +56,11 @@ describe("unitDisplayName with the translations map (#2071)", () => {
   })
 
   it("falls back to the base name for a locale with no entry", () => {
-    const unit = { name: "Crate", nameAr: "صندوق", nameTranslations: { ar: "صندوق" } }
+    const unit = {
+      name: "Crate",
+      nameAr: "صندوق",
+      nameTranslations: { ar: "صندوق" },
+    }
     expect(unitDisplayName(unit, "en")).toBe("Crate")
     expect(unitDisplayName(unit, undefined)).toBe("Crate")
   })

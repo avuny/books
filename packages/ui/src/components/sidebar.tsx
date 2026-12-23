@@ -247,7 +247,7 @@ function Sidebar({
           // Adjust the padding for floating and inset variants.
           variant === "floating" || variant === "inset"
             ? "p-2 group-data-[collapsible=icon]:w-[calc(var(--sidebar-width-icon)+(--spacing(4))+2px)]"
-            : "group-data-[collapsible=icon]:w-(--sidebar-width-icon) group-data-[side=left]:border-r group-data-[side=right]:border-l group-data-[side=left]:shadow-[6px_0_30px_-6px_rgb(0_0_0/0.18),2px_0_8px_-2px_rgb(0_0_0/0.10)] dark:group-data-[side=left]:shadow-[6px_0_32px_-4px_rgb(0_0_0/0.55),2px_0_10px_-2px_rgb(0_0_0/0.32)] group-data-[side=right]:shadow-[-6px_0_30px_-6px_rgb(0_0_0/0.18),-2px_0_8px_-2px_rgb(0_0_0/0.10)] dark:group-data-[side=right]:shadow-[-6px_0_32px_-4px_rgb(0_0_0/0.55),-2px_0_10px_-2px_rgb(0_0_0/0.32)]",
+            : "group-data-[collapsible=icon]:w-(--sidebar-width-icon) group-data-[side=left]:border-r group-data-[side=left]:shadow-[6px_0_30px_-6px_rgb(0_0_0/0.18),2px_0_8px_-2px_rgb(0_0_0/0.10)] group-data-[side=right]:border-l group-data-[side=right]:shadow-[-6px_0_30px_-6px_rgb(0_0_0/0.18),-2px_0_8px_-2px_rgb(0_0_0/0.10)] dark:group-data-[side=left]:shadow-[6px_0_32px_-4px_rgb(0_0_0/0.55),2px_0_10px_-2px_rgb(0_0_0/0.32)] dark:group-data-[side=right]:shadow-[-6px_0_32px_-4px_rgb(0_0_0/0.55),-2px_0_10px_-2px_rgb(0_0_0/0.32)]",
           className
         )}
         {...props}
@@ -433,7 +433,7 @@ function SidebarContent({
         data-slot="sidebar-content"
         data-sidebar="content"
         className={cn(
-          "sidebar-scrollbar flex min-h-0 flex-1 flex-col gap-0 overflow-auto pb-3 group-data-[collapsible=icon]:overflow-hidden",
+          "flex min-h-0 flex-1 sidebar-scrollbar flex-col gap-0 overflow-auto pb-3 group-data-[collapsible=icon]:overflow-hidden",
           className
         )}
         {...props}

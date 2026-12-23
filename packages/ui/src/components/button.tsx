@@ -61,7 +61,9 @@ function Button({
       aria-busy={loading || undefined}
       {...props}
     >
-      {loading ? <Loader2Icon className="animate-spin" aria-hidden="true" /> : null}
+      {loading ? (
+        <Loader2Icon className="animate-spin" aria-hidden="true" />
+      ) : null}
       {children}
     </ButtonPrimitive>
   )

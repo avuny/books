@@ -63,9 +63,9 @@ export function InputField<
             </div>
           ) : (
             <FieldLabel htmlFor={field.name}>
-                {copy.label}
-                <RequiredMark required={copy.required} />
-              </FieldLabel>
+              {copy.label}
+              <RequiredMark required={copy.required} />
+            </FieldLabel>
           )}
 
           <Input
