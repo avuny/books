@@ -26,6 +26,12 @@
       "tierGated": true
     },
     {
+      "name": "API integration tests (exclusive)",
+      "template": "API integration tests (exclusive)",
+      "workflow": "tests.yml",
+      "tierGated": true
+    },
+    {
       "name": "Change tier",
       "template": "Change tier",
       "workflow": "tests.yml",
@@ -120,6 +126,10 @@
     {
       "name": "Mirror the test images",
       "workflow": "tests.yml"
+    },
+    {
+      "name": "Worker bindings preflight",
+      "workflow": "deploy.yml"
     },
     {
       "name": "Deploy to Cloudflare",

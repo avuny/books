@@ -56,8 +56,21 @@ function integrationFilesForModule(module) {
 }
 
 /**
+ * The integration files that must run alone, from the shard plan that already names them.
+ * Read here rather than copied, so the tier decision and the shard assignment cannot disagree
+ * about which files are exclusive (#1605).
+ */
+function exclusiveIntegrationFiles() {
+  const plan = JSON.parse(readFileSync(join(ROOT, "apps/server/int-shard-plan.json"), "utf8"))
+  return new Set(Array.isArray(plan.exclusive) ? plan.exclusive : [])
+}
+
+/**
  * The affected tier for a diff: which expensive jobs it can plausibly break. `integration` is
- * `full`, `subset` (the named modules' files, one shard) or `none`.
+ * `full`, `subset` (the named modules' files, one shard) or `none`. `integrationExclusive`
+ * says whether the run-alone files get their own job: always on the full tier, and on the
+ * subset tier only when a touched module actually owns one, so a subset run that touches no
+ * exclusive file does not pay a whole extra job's setup for nothing.
  */
 export function affected(files) {
   let schema = false
@@ -115,18 +128,22 @@ export function affected(files) {
     // root config, a path nobody classified - takes the full tier.
     takeFull()
   }
-  if (full) return { schema, platform, integration: "full", integrationFiles: [] }
-  const integrationFiles = [...modules].flatMap((module) => integrationFilesForModule(module) ?? [])
+  if (full) {
+    return { schema, platform, integration: "full", integrationFiles: [], integrationExclusive: true }
+  }
+  const integrationFiles = [...new Set([...modules].flatMap((module) => integrationFilesForModule(module) ?? []))].sort()
+  const exclusive = exclusiveIntegrationFiles()
   return {
     schema,
     platform,
     integration: integrationFiles.length > 0 ? "subset" : "none",
-    integrationFiles: [...new Set(integrationFiles)].sort(),
+    integrationFiles,
+    integrationExclusive: integrationFiles.some((file) => exclusive.has(file)),
   }
 }
 
-const FULL = { schema: true, platform: true, integration: "full", integrationFiles: [] }
-const NONE = { schema: false, platform: false, integration: "none", integrationFiles: [] }
+const FULL = { schema: true, platform: true, integration: "full", integrationFiles: [], integrationExclusive: true }
+const NONE = { schema: false, platform: false, integration: "none", integrationFiles: [], integrationExclusive: false }
 
 export function decide({ event, isDraft, baseRef, refName, files }) {
   const changed = files.filter((f) => f.length > 0)
@@ -169,24 +186,25 @@ export function decide({ event, isDraft, baseRef, refName, files }) {
  * each names the jobs it still runs so a widening light tier fails here first.
  */
 const SCENARIOS = [
-  ["a ready head on dev", { event: "pull_request", isDraft: false, baseRef: "dev", refName: "x", files: ["apps/web/src/a.tsx"] }, { tier: "full", schema: true, platform: true, integration: "full", e2e: true }],
-  ["a ready head on main", { event: "pull_request", isDraft: false, baseRef: "main", refName: "x", files: ["a.ts"] }, { tier: "full", schema: true, platform: true, integration: "full", e2e: true }],
-  ["a ready head on another base", { event: "pull_request", isDraft: false, baseRef: "release", refName: "x", files: ["a.ts"] }, { tier: "full", schema: true, platform: true, integration: "full", e2e: false }],
-  ["a docs-only ready head", { event: "pull_request", isDraft: false, baseRef: "dev", refName: "x", files: ["docs/a.md", "b.md"] }, { tier: "docs", schema: false, platform: false, integration: "none", e2e: false }],
-  ["a web-only draft", { event: "pull_request", isDraft: true, baseRef: "dev", refName: "x", files: ["apps/web/src/a.tsx", "packages/ui/src/b.tsx"] }, { tier: "draft", schema: false, platform: false, integration: "none", e2e: false }],
-  ["a single-module draft", { event: "pull_request", isDraft: true, baseRef: "dev", refName: "x", files: ["apps/server/src/api/modules/party/party.service.ts"] }, { tier: "draft", schema: false, platform: false, integration: "subset", e2e: false }],
-  ["a contracts-module draft", { event: "pull_request", isDraft: true, baseRef: "dev", refName: "x", files: ["packages/contracts/src/party/schemas.ts", "apps/web/src/a.tsx"] }, { tier: "draft", schema: false, platform: false, integration: "subset", e2e: false }],
-  ["a locale-only draft", { event: "pull_request", isDraft: true, baseRef: "dev", refName: "x", files: ["packages/contracts/src/party/locales/en.json"] }, { tier: "draft", schema: false, platform: false, integration: "none", e2e: false }],
-  ["a platform draft", { event: "pull_request", isDraft: true, baseRef: "dev", refName: "x", files: ["apps/platform-server/src/a.ts"] }, { tier: "draft", schema: false, platform: true, integration: "none", e2e: false }],
-  ["a database draft", { event: "pull_request", isDraft: true, baseRef: "dev", refName: "x", files: ["packages/db/src/schema/party.ts"] }, { tier: "draft", schema: true, platform: true, integration: "full", e2e: false }],
-  ["a shared-package draft", { event: "pull_request", isDraft: true, baseRef: "dev", refName: "x", files: ["packages/utils/src/a.ts"] }, { tier: "draft", schema: true, platform: true, integration: "full", e2e: false }],
-  ["a workflow draft", { event: "pull_request", isDraft: true, baseRef: "dev", refName: "x", files: [".github/workflows/tests.yml"] }, { tier: "draft", schema: true, platform: true, integration: "full", e2e: false }],
-  ["a push to main", { event: "push", isDraft: false, baseRef: "", refName: "main", files: [] }, { tier: "full", schema: true, platform: true, integration: "full", e2e: true }],
-  ["a web-only push to dev", { event: "push", isDraft: false, baseRef: "", refName: "dev", files: ["apps/web/src/a.tsx"] }, { tier: "dev", schema: false, platform: false, integration: "none", e2e: false }],
-  ["a module push to dev", { event: "push", isDraft: false, baseRef: "", refName: "dev", files: ["apps/server/src/api/modules/party/party.service.ts"] }, { tier: "dev", schema: false, platform: false, integration: "subset", e2e: false }],
-  ["a push to dev with no diff", { event: "push", isDraft: false, baseRef: "", refName: "dev", files: [] }, { tier: "dev", schema: true, platform: true, integration: "full", e2e: false }],
-  ["a merge group", { event: "merge_group", isDraft: false, baseRef: "", refName: "gh-readonly-queue/main/pr-1", files: [] }, { tier: "full", schema: true, platform: true, integration: "full", e2e: true }],
-  ["a dispatch", { event: "workflow_dispatch", isDraft: false, baseRef: "", refName: "dev", files: [] }, { tier: "full", schema: true, platform: true, integration: "full", e2e: true }],
+  ["a ready head on dev", { event: "pull_request", isDraft: false, baseRef: "dev", refName: "x", files: ["apps/web/src/a.tsx"] }, { tier: "full", schema: true, platform: true, integration: "full", e2e: true, integrationExclusive: true }],
+  ["a ready head on main", { event: "pull_request", isDraft: false, baseRef: "main", refName: "x", files: ["a.ts"] }, { tier: "full", schema: true, platform: true, integration: "full", e2e: true, integrationExclusive: true }],
+  ["a ready head on another base", { event: "pull_request", isDraft: false, baseRef: "release", refName: "x", files: ["a.ts"] }, { tier: "full", schema: true, platform: true, integration: "full", e2e: false, integrationExclusive: true }],
+  ["a docs-only ready head", { event: "pull_request", isDraft: false, baseRef: "dev", refName: "x", files: ["docs/a.md", "b.md"] }, { tier: "docs", schema: false, platform: false, integration: "none", e2e: false, integrationExclusive: false }],
+  ["a web-only draft", { event: "pull_request", isDraft: true, baseRef: "dev", refName: "x", files: ["apps/web/src/a.tsx", "packages/ui/src/b.tsx"] }, { tier: "draft", schema: false, platform: false, integration: "none", e2e: false, integrationExclusive: false }],
+  ["a single-module draft", { event: "pull_request", isDraft: true, baseRef: "dev", refName: "x", files: ["apps/server/src/api/modules/party/party.service.ts"] }, { tier: "draft", schema: false, platform: false, integration: "subset", e2e: false, integrationExclusive: false }],
+  ["an exclusive-owning module draft", { event: "pull_request", isDraft: true, baseRef: "dev", refName: "x", files: ["apps/server/src/api/modules/organization/organization.service.ts"] }, { tier: "draft", schema: false, platform: false, integration: "subset", e2e: false, integrationExclusive: true }],
+  ["a contracts-module draft", { event: "pull_request", isDraft: true, baseRef: "dev", refName: "x", files: ["packages/contracts/src/party/schemas.ts", "apps/web/src/a.tsx"] }, { tier: "draft", schema: false, platform: false, integration: "subset", e2e: false, integrationExclusive: false }],
+  ["a locale-only draft", { event: "pull_request", isDraft: true, baseRef: "dev", refName: "x", files: ["packages/contracts/src/party/locales/en.json"] }, { tier: "draft", schema: false, platform: false, integration: "none", e2e: false, integrationExclusive: false }],
+  ["a platform draft", { event: "pull_request", isDraft: true, baseRef: "dev", refName: "x", files: ["apps/platform-server/src/a.ts"] }, { tier: "draft", schema: false, platform: true, integration: "none", e2e: false, integrationExclusive: false }],
+  ["a database draft", { event: "pull_request", isDraft: true, baseRef: "dev", refName: "x", files: ["packages/db/src/schema/party.ts"] }, { tier: "draft", schema: true, platform: true, integration: "full", e2e: false, integrationExclusive: true }],
+  ["a shared-package draft", { event: "pull_request", isDraft: true, baseRef: "dev", refName: "x", files: ["packages/utils/src/a.ts"] }, { tier: "draft", schema: true, platform: true, integration: "full", e2e: false, integrationExclusive: true }],
+  ["a workflow draft", { event: "pull_request", isDraft: true, baseRef: "dev", refName: "x", files: [".github/workflows/tests.yml"] }, { tier: "draft", schema: true, platform: true, integration: "full", e2e: false, integrationExclusive: true }],
+  ["a push to main", { event: "push", isDraft: false, baseRef: "", refName: "main", files: [] }, { tier: "full", schema: true, platform: true, integration: "full", e2e: true, integrationExclusive: true }],
+  ["a web-only push to dev", { event: "push", isDraft: false, baseRef: "", refName: "dev", files: ["apps/web/src/a.tsx"] }, { tier: "dev", schema: false, platform: false, integration: "none", e2e: false, integrationExclusive: false }],
+  ["a module push to dev", { event: "push", isDraft: false, baseRef: "", refName: "dev", files: ["apps/server/src/api/modules/party/party.service.ts"] }, { tier: "dev", schema: false, platform: false, integration: "subset", e2e: false, integrationExclusive: false }],
+  ["a push to dev with no diff", { event: "push", isDraft: false, baseRef: "", refName: "dev", files: [] }, { tier: "dev", schema: true, platform: true, integration: "full", e2e: false, integrationExclusive: true }],
+  ["a merge group", { event: "merge_group", isDraft: false, baseRef: "", refName: "gh-readonly-queue/main/pr-1", files: [] }, { tier: "full", schema: true, platform: true, integration: "full", e2e: true, integrationExclusive: true }],
+  ["a dispatch", { event: "workflow_dispatch", isDraft: false, baseRef: "", refName: "dev", files: [] }, { tier: "full", schema: true, platform: true, integration: "full", e2e: true, integrationExclusive: true }],
 ]
 
 const WORKFLOWS = join(ROOT, ".github", "workflows")
@@ -205,7 +223,7 @@ export function check(
   const failures = []
   for (const [label, input, want] of scenarios) {
     const got = decide(input)
-    for (const key of ["tier", "schema", "platform", "integration", "e2e"]) {
+    for (const key of ["tier", "schema", "platform", "integration", "e2e", "integrationExclusive"]) {
       if (got[key] !== want[key]) {
         failures.push(`${label}: got ${key}=${got[key]}, want ${key}=${want[key]}`)
       }
@@ -228,6 +246,7 @@ export function check(
   for (const [job, output] of [
     ["schema-drift", "schema"],
     ["platform-integration", "platform"],
+    ["integration-exclusive", "integration_exclusive"],
     ["e2e", "e2e"],
   ]) {
     const at = testsYaml.indexOf(`\n  ${job}:`)
@@ -282,7 +301,8 @@ if (invokedDirectly) {
     process.stdout.write(
       `tier=${got.tier}\nexpensive=${got.expensive}\nschema=${got.schema}\nplatform=${got.platform}\n` +
         `integration=${got.integration}\nintegration_files=${got.integrationFiles.join(",")}\n` +
-        `integration_shards=${JSON.stringify(got.integrationShards)}\ne2e=${got.e2e}\n`,
+        `integration_shards=${JSON.stringify(got.integrationShards)}\n` +
+        `integration_exclusive=${got.integrationExclusive}\ne2e=${got.e2e}\n`,
     )
   }
 }
