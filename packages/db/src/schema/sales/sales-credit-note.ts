@@ -23,7 +23,8 @@ export const salesCreditNoteStatusEnum = pgEnum("sales_credit_note_status", SALE
  * Flow: DRAFT -> POSTED -> REVERSED. Posting books Dr Sales Returns, Dr Output VAT, Cr Accounts Receivable.
  * It never moves stock: returned goods are a separate return workflow.
  * Integrity: composite FKs to the invoice, customer and journal in the same organization; number unique per
- * organization; total = net + tax and positive and bounded.
+ * organization; total = net + tax and positive and bounded. `refunded_amount` is money paid back to the customer
+ * against this note on a paid invoice (#968), never more than the receivable share (total minus withheld).
  * Not expressible here: that the invoice is posted and that posted credits plus payments stay within the
  * invoice total (checked in the service under a row lock on the invoice).
  */
@@ -45,6 +46,8 @@ export const salesCreditNotes = pgTable(
         taxAmount: money("tax_amount").default(0),
         /** Withholding reversed by this credit (#972). The receivable settles total minus withheld. */
         withheldAmount: money("withheld_amount").default(0),
+        /** Money refunded to the customer against this note (#968). */
+        refundedAmount: money("refunded_amount").default(0),
         totalAmount: money("total_amount").default(0),
         status: salesCreditNoteStatusEnum("status").notNull().default("DRAFT"),
         journalEntryId: uuid("journal_entry_id"),
@@ -87,6 +90,7 @@ export const salesCreditNotes = pgTable(
         check("ck_sales_credit_note_amount_max", sql`${t.totalAmount} between 1 and ${sqlNum(SALES_CREDIT_NOTE_MAX_MINOR_AMOUNT)}`),
         check("ck_sales_credit_note_total", sql`${t.totalAmount} = ${t.netAmount} + ${t.taxAmount} and ${t.netAmount} >= 0 and ${t.taxAmount} >= 0`),
         check("ck_sales_credit_note_withheld", sql`${t.withheldAmount} between 0 and ${t.totalAmount}`),
+        check("ck_sales_credit_note_refunded", sql`${t.refundedAmount} between 0 and ${t.totalAmount} - ${t.withheldAmount}`),
         index("ix_sales_credit_note_invoice").on(t.orgId, t.salesInvoiceId),
         index("ix_sales_credit_note_return").on(t.orgId, t.salesReturnId),
         index("ix_sales_credit_note_party").on(t.orgId, t.partyId),

@@ -27,9 +27,10 @@ const sqlNum = (n: number) => sql.raw(String(n))
  * payable (credit plus tax), credits goods received not invoiced (the engine cost the return took out), books the price
  * difference to purchase price variance and credits input tax.
  * Flow: DRAFT, posted once, never edited or deleted after posting, only reversed (REVERSED with a reason).
- * `allocated_amount` is applied to the original bills (see supplier_credit_note_allocations); `withheld_amount` reverses
- * withholding; `unapplied_amount` is the rest (the bill was already paid): a supplier credit. All are written at post
- * and total_amount = allocated + withheld + unapplied.
+ * `allocated_amount` is applied to bills (see supplier_credit_note_allocations); `withheld_amount` reverses
+ * withholding; `refunded_amount` is paid back by the supplier (#968); `unapplied_amount` is the rest (the bill was
+ * already paid): a supplier credit that can later be applied or refunded. All are written at post and
+ * total_amount = allocated + withheld + refunded + unapplied.
  * Integrity: composite FKs to receipt, supplier party and journal in the same organization; unique number per
  * organization (SCN-000123); unique supplier reference per supplier among non-reversed notes; amounts bounded.
  * Not expressible here: that every line belongs to a return of this receipt, status transitions, credit limits.
@@ -55,6 +56,8 @@ export const supplierCreditNotes = pgTable(
         withheldAmount: money("withheld_amount").default(0),
         engineCostAmount: money("engine_cost_amount").default(0),
         allocatedAmount: money("allocated_amount").default(0),
+        /** Paid back by the supplier against the unapplied credit (#968). */
+        refundedAmount: money("refunded_amount").default(0),
         unappliedAmount: money("unapplied_amount").default(0),
         journalEntryId: uuid("journal_entry_id"),
         createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
@@ -98,7 +101,7 @@ export const supplierCreditNotes = pgTable(
         check("ck_supplier_credit_note_total", sql`${t.totalAmount} = ${t.subtotalAmount} + ${t.taxAmount}`),
         check(
             "ck_supplier_credit_note_applied",
-            sql`${t.allocatedAmount} >= 0 and ${t.unappliedAmount} >= 0 and ${t.withheldAmount} between 0 and ${t.totalAmount} and ${t.allocatedAmount} + ${t.withheldAmount} + ${t.unappliedAmount} = ${t.totalAmount} or ${t.status} = 'DRAFT'`
+            sql`${t.allocatedAmount} >= 0 and ${t.unappliedAmount} >= 0 and ${t.refundedAmount} >= 0 and ${t.withheldAmount} between 0 and ${t.totalAmount} and ${t.allocatedAmount} + ${t.withheldAmount} + ${t.refundedAmount} + ${t.unappliedAmount} = ${t.totalAmount} or ${t.status} = 'DRAFT'`
         ),
         index("ix_supplier_credit_note_party").on(t.orgId, t.partyId),
         index("ix_supplier_credit_note_receipt").on(t.orgId, t.purchaseReceiptId),
