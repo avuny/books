@@ -583,7 +583,25 @@
       "failed": "The app type change failed.",
       "loadFailed": "The app type section could not be loaded.",
       "retry": "Retry",
-      "noPublishedVersion": "That business application has no published version yet, so it cannot be assigned."
+      "noPublishedVersion": "That business application has no published version yet, so it cannot be assigned.",
+      "assignments": {
+        "title": "Assigned business applications",
+        "empty": "No business application is assigned to this organization yet.",
+        "history": "Removed assignments (history)",
+        "primary": "Primary",
+        "pinnedVersion": "Pinned version {{version}}",
+        "pinnedVersionUnknown": "Pinned version unknown",
+        "sourceLabel": "Source: {{source}}",
+        "status": {
+          "active": "Active",
+          "removed": "Removed"
+        },
+        "source": {
+          "admin": "Admin",
+          "backfill": "Backfill",
+          "creation": "Creation"
+        }
+      }
     }
   },
   "users": {
