@@ -925,6 +925,13 @@
       "when": 1798012144787,
       "tag": "0131_hr_department_name_translations",
       "breakpoints": true
+    },
+    {
+      "idx": 132,
+      "version": "7",
+      "when": 1798029374787,
+      "tag": "0132_unit_name_translations",
+      "breakpoints": true
     }
   ]
 }
