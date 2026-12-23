@@ -40,6 +40,8 @@ export interface DepartmentDetailsViewProps {
   createdAt: string
   updatedAt: string
   onBack?: () => void
+  /** Name already resolved for the active locale; falls back to the row's own. */
+  displayName?: string
   /** Usually the lifecycle + edit actions; omit when the user can't act. */
   actions?: ReactNode
 }
@@ -72,6 +74,7 @@ export function DepartmentDetailsView({
   updatedAt,
   onBack,
   actions,
+  displayName,
 }: DepartmentDetailsViewProps) {
   if (isLoading) {
     return (
@@ -126,7 +129,7 @@ export function DepartmentDetailsView({
         <div className="min-w-0 space-y-2">
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-2xl font-bold tracking-tight text-foreground">
-              {getOrgDisplayName(department)}
+              {displayName ?? getOrgDisplayName(department)}
             </h1>
             <OrgStatusBadge status={department.status} label={statusLabel} />
           </div>
