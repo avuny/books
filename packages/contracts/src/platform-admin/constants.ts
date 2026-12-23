@@ -102,4 +102,6 @@ export const PLATFORM_AUDIT_ACTIONS = {
   APP_TYPE_CREATED: "app_type_created",
   APP_TYPE_UPDATED: "app_type_updated",
   ORG_APP_TYPE_SET: "org_app_type_set",
+  HR_DEPARTMENT_NAME_TRANSLATIONS_BACKFILLED:
+    "hr_department_name_translations_backfilled",
 } as const
