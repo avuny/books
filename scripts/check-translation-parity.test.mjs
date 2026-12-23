@@ -9,6 +9,8 @@ import assert from "node:assert/strict"
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
+import { spawnSync } from "node:child_process"
+import { fileURLToPath } from "node:url"
 
 import {
   BASE_LOCALE,
@@ -35,6 +37,14 @@ const makeTree = (namespaces) => {
   }
   return root
 }
+
+const SCRIPT = fileURLToPath(new URL("./check-translation-parity.mjs", import.meta.url))
+
+// The guard's tooth is its exit code: the workflow step is a bare `node
+// ./scripts/check-translation-parity.mjs`, so a run that printed FAIL and exited 0 would pass the
+// job and leave the gap exactly where it was. These tests run the CLI as a process rather than
+// calling the exported functions, because that is the contract CI reads (#2068 review, 7991457871).
+const runGuard = (root) => spawnSync(process.execPath, [SCRIPT], { cwd: root, encoding: "utf8" })
 
 const writeBaseline = (root, allow) => {
   const dir = path.join(root, "scripts")
@@ -202,4 +212,37 @@ test("summarizeFindings names the namespace, the locale and the count", () => {
   assert.match(lines[0], /unit: 2 key\(s\) missing in ar, allowed 0/)
   assert.match(lines[1], /first keys: a, b/)
   assert.match(lines[2], /cure:/)
+})
+
+test("the CLI exits 0 on a tree where every namespace is at parity", () => {
+  const root = makeTree({ unit: { en: { a: "x" }, ar: { a: "س" } } })
+  writeBaseline(root, {})
+  const result = runGuard(root)
+  assert.equal(result.status, 0, result.stderr)
+  assert.match(result.stdout, /0 finding\(s\)/)
+})
+
+test("the CLI exits non-zero on a drifted namespace, and names it", () => {
+  const root = makeTree({ unit: { en: { a: "x", b: "y" }, ar: { a: "س" } } })
+  writeBaseline(root, {})
+  const result = runGuard(root)
+  assert.notEqual(result.status, 0)
+  assert.match(result.stderr, /FAIL unit \[ar\]/)
+  assert.match(result.stderr, /1 key\(s\) missing in ar, allowed 0/)
+})
+
+test("the CLI exits non-zero when a baselined gap has grown", () => {
+  const root = makeTree({ "platform-admin": { en: { a: "x", b: "y", c: "z" }, ar: { a: "س" } } })
+  writeBaseline(root, { "platform-admin": { ar: { missing: 1, extra: 0 } } })
+  const result = runGuard(root)
+  assert.notEqual(result.status, 0)
+  assert.match(result.stderr, /2 key\(s\) missing in ar, allowed 1/)
+})
+
+test("the CLI exits non-zero when the baseline names a namespace that is gone", () => {
+  const root = makeTree({ unit: { en: { a: "x" }, ar: { a: "س" } } })
+  writeBaseline(root, { gone: { ar: { missing: 3, extra: 0 } } })
+  const result = runGuard(root)
+  assert.notEqual(result.status, 0)
+  assert.match(result.stderr, /records gone, which no longer ships/)
 })
