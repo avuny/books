@@ -64,14 +64,16 @@ describe("unit routes", () => {
   // The DTO field is optional on the type (#2071, main's call), so the guarantee that
   // matters is the one below: the response actually carries the map. Asserting it where
   // the shape crosses the wire is stronger than a required type no mapper had to obey.
+  type CreateService = Parameters<typeof createUnitRoute>[0]["service"]
+
   it("carries nameTranslations in the create response", async () => {
-    const service: any = {
+    const service = {
       createUnit: vi
         .fn()
         .mockResolvedValue(
           ok({ data: { ...unitDto, nameAr: null, nameTranslations: { ar: "كيلوغرام" } }, msg: "created" })
         ),
-    }
+    } as unknown as CreateService
     const app = mount(createUnitRoute({ service, requireAuth, requirePermission: allow }))
     const res = await app.request(`/organizations/${orgId}/units`, {
       method: "POST",
@@ -79,18 +81,18 @@ describe("unit routes", () => {
       body: JSON.stringify({ name: "Kilogram", symbol: "kg", type: "weight" }),
     })
     expect(res.status).toBe(201)
-    const body = (await res.json()) as any
+    const body = (await res.json()) as { data: { nameTranslations?: Record<string, string> } }
     expect(body.data.nameTranslations).toEqual({ ar: "كيلوغرام" })
   })
 
   it("maps a bad translation map to 422", async () => {
-    const service: any = {
+    const service = {
       createUnit: vi
         .fn()
         .mockResolvedValue(
           fail({ error: TranslationErrorCode.TRANSLATION_LOCALE_UNSUPPORTED, msg: "locale" })
         ),
-    }
+    } as unknown as CreateService
     const app = mount(createUnitRoute({ service, requireAuth, requirePermission: allow }))
     const res = await app.request(`/organizations/${orgId}/units`, {
       method: "POST",

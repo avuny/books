@@ -15,12 +15,28 @@ import { trans } from "../../../intl/i18next.js"
 import { unitErrorMap } from "../unit.error-map.js"
 import type { RouteDeps } from "./module-routes.types.js"
 
-// The write path can also refuse a bad translation map (#2071), so this route's map
-// is the module's whole map: unit codes plus the shared translation denials.
-const errorMap = unitErrorMap as Record<
-  UnitErrorCode | TranslationErrorCode,
-  (typeof unitErrorMap)[keyof typeof unitErrorMap]
->
+/**
+ * Exactly the codes this route can return (#2071): its four documented unit failures,
+ * plus the shared translation denials the write path can now raise. See the create
+ * route's note for why a wider map breaks the handler's type.
+ */
+type UpdateErrorCode =
+  | typeof UnitErrorCode.UNIT_NOT_FOUND
+  | typeof UnitErrorCode.UNIT_SYSTEM_IMMUTABLE
+  | typeof UnitErrorCode.UNIT_NAME_TAKEN
+  | typeof UnitErrorCode.UNIT_SYMBOL_TAKEN
+  | TranslationErrorCode
+
+const errorMap = {
+  UNIT_NOT_FOUND: unitErrorMap.UNIT_NOT_FOUND,
+  UNIT_SYSTEM_IMMUTABLE: unitErrorMap.UNIT_SYSTEM_IMMUTABLE,
+  UNIT_NAME_TAKEN: unitErrorMap.UNIT_NAME_TAKEN,
+  UNIT_SYMBOL_TAKEN: unitErrorMap.UNIT_SYMBOL_TAKEN,
+  TRANSLATION_MAP_INVALID: unitErrorMap.TRANSLATION_MAP_INVALID,
+  TRANSLATION_LOCALE_UNSUPPORTED: unitErrorMap.TRANSLATION_LOCALE_UNSUPPORTED,
+  TRANSLATION_VALUE_INVALID: unitErrorMap.TRANSLATION_VALUE_INVALID,
+  TRANSLATION_BASE_LOCALE_INVALID: unitErrorMap.TRANSLATION_BASE_LOCALE_INVALID,
+} as const satisfies Record<UpdateErrorCode, (typeof unitErrorMap)[keyof typeof unitErrorMap]>
 
 export const updateUnitRoute = ({
   service,
