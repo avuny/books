@@ -88,16 +88,16 @@ describe("itemService.postExistingOpeningStock", () => {
     const [, , payload] = t.openingStock.stockMovements.post.mock.calls[0] as unknown as [string, string, any]
     expect(payload).toMatchObject({ type: "opening", sourceType: "item_opening", sourceId, sourceRef: "import job-1" })
     expect(payload.lines[0]).toMatchObject({ itemId: "item-1", batchId: "b1", toLocationId: "loc-1", quantity: "10" })
-    expect(payload.lines[0].cost.totalValueMinor).toBe("50")
+    expect(payload.lines[0].cost.totalValueMinor).toBe("5000")
     const [, , journal] = t.openingStock.accounting.postInventoryOpeningBalance.mock.calls[0] as unknown as [string, string, any]
-    expect(journal).toMatchObject({ sourceType: "item_opening", sourceId, amountMinor: "50" })
+    expect(journal).toMatchObject({ sourceType: "item_opening", sourceId, amountMinor: "5000" })
   })
 
   it("converts a larger unit to the base unit", async () => {
     await t.service.postExistingOpeningStock("u1", "org-1", row({ unitId: "u-ton", quantity: "2", cost: "900" }))
     const [, , payload] = t.openingStock.stockMovements.post.mock.calls[0] as unknown as [string, string, any]
     expect(payload.lines[0].quantity).toBe("2000")
-    expect(payload.lines[0].cost.totalValueMinor).toBe("1800")
+    expect(payload.lines[0].cost.totalValueMinor).toBe("180000")
   })
 
   it("a retried row posts nothing and is reported as already posted", async () => {

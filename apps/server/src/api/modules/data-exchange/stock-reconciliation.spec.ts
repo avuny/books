@@ -77,7 +77,9 @@ const dbRow = (o: Record<string, unknown> = {}) => ({ rowNo: 1, status: "DONE", 
 const setup = (o: { job?: unknown; rows?: unknown[]; can?: boolean; reader?: boolean } = {}) => {
   const pages = [o.rows ?? [dbRow()], []]
   const listRowsAfter = vi.fn(async () => pages.shift() ?? [])
-  const reader = vi.fn(async () => new Map([["s1", { quantity: "10", valueMinor: 50n }]]))
+  // The service takes the exponent from the organization currency (2 by default), so the posted value is
+  // 10 x 5.00 = 5000 minor, not the whole-unit 50 (#2094).
+  const reader = vi.fn(async () => new Map([["s1", { quantity: "10", valueMinor: 5000n }]]))
   const methods = createStockReconciliationMethods({
     repo: { listRowsAfter } as never,
     can: async () => o.can !== false,
