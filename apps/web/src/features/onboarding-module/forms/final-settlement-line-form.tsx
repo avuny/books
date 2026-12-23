@@ -80,7 +80,8 @@ export function FinalSettlementLineForm({
   })
 
   const sourceType = useWatch({ control: form.control, name: "sourceType" })
-  const source = sourceOptions?.sources[sourceType]
+  // `sourceType` is optional in the schema, so it is not a valid index on its own.
+  const source = sourceType ? sourceOptions?.sources[sourceType] : undefined
   // A loan id is meaningless as an advance id, so switching the type drops
   // the one that was picked. Only a change clears it — a prefilled line keeps
   // its source on mount.
