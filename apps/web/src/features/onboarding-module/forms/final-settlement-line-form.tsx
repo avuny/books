@@ -1,12 +1,15 @@
 import { zodResolver } from "@hookform/resolvers/zod"
-import { useMemo } from "react"
-import { Controller, useForm } from "react-hook-form"
+import { useEffect, useMemo, useRef } from "react"
+import { Controller, useForm, useWatch } from "react-hook-form"
 
 import {
+  AsyncComboboxField,
   FormShell,
   InputField,
   SelectField,
   SubmitButton,
+  type AsyncComboboxCopy,
+  type AsyncOptionsSource,
 } from "@workspace/ui/blocks/form"
 
 import {
@@ -21,6 +24,17 @@ import type {
   FinalSettlementLineFormCopy,
   UpdateFinalSettlementLineFormCopy,
 } from "./final-settlement-line-form-types.js"
+import type { FinalSettlementLineSourceType } from "../types.js"
+
+/**
+ * The pickers a caller can supply for `sourceId`, keyed by the line's
+ * `sourceType` (#2049). The form never fetches: an absent entry is the
+ * honest "no options exist for this type" state, not a loading one.
+ */
+export type FinalSettlementLineSourceOptions = {
+  comboboxCopy: AsyncComboboxCopy
+  sources: Partial<Record<FinalSettlementLineSourceType, AsyncOptionsSource>>
+}
 
 export type FinalSettlementLineFormProps = {
   copy: FinalSettlementLineFormCopy
@@ -29,25 +43,28 @@ export type FinalSettlementLineFormProps = {
   isPending: boolean
   /** Already localized. Shown in the form-level alert. */
   errorMessage?: string | null
+  /** Per-`sourceType` pickers. Omitted, or absent for the current type, keeps the text field. */
+  sourceOptions?: FinalSettlementLineSourceOptions
 }
 
 // UI + validation only. No i18n, API, auth or navigation knowledge.
 // Lines are proposals (D-ONB-1): a leave line proposes the unused
 // balance in days and its money value is reviewer-entered, never
 // auto-valued (D-ONB-3).
-// #2046 boundary, `sourceId`: the field is polymorphic with `sourceType`
-// (LEAVE_TYPE | LOAN | ADVANCE | MANUAL). Only LEAVE_TYPE has an options
-// endpoint in the web client (`useLeaveTypeOptions`, leave module); loans
-// and advances have none (the expenses module exposes employee and
-// expense-category options only), and MANUAL has no source row at all. A
-// per-type picker therefore cannot be honest yet, so the field stays text
-// and the boundary is named here rather than half-wired for one type.
+// #2049, `sourceId`: the field is polymorphic with `sourceType`
+// (LEAVE_TYPE | LOAN | ADVANCE | MANUAL) and each type with a source row
+// now has its own options endpoint — loans and advances through the
+// expenses module (#2053), leave types through the leave module. The form
+// still fetches nothing: the caller passes the sources it has, and a type
+// with no source (MANUAL) or no supplied picker keeps the text field, with
+// the boundary named here rather than half-wired.
 export function FinalSettlementLineForm({
   copy,
   defaultValues,
   onSubmit,
   isPending,
   errorMessage,
+  sourceOptions,
 }: FinalSettlementLineFormProps) {
   const schema = useMemo(
     () => createFinalSettlementLineFormSchema(copy.validation),
@@ -61,6 +78,19 @@ export function FinalSettlementLineForm({
     resolver: zodResolver(schema),
     defaultValues,
   })
+
+  const sourceType = useWatch({ control: form.control, name: "sourceType" })
+  // `sourceType` is optional in the schema, so it is not a valid index on its own.
+  const source = sourceType ? sourceOptions?.sources[sourceType] : undefined
+  // A loan id is meaningless as an advance id, so switching the type drops
+  // the one that was picked. Only a change clears it — a prefilled line keeps
+  // its source on mount.
+  const previousSourceType = useRef(sourceType)
+  useEffect(() => {
+    if (previousSourceType.current === sourceType) return
+    previousSourceType.current = sourceType
+    form.setValue("sourceId", "")
+  }, [form, sourceType])
 
   return (
     <FormShell
@@ -87,12 +117,24 @@ export function FinalSettlementLineForm({
           options={copy.sourceTypeOptions}
           disabled={isPending}
         />
-        <InputField
-          control={form.control}
-          name="sourceId"
-          copy={copy.sourceId}
-          disabled={isPending}
-        />
+        {source && sourceOptions ? (
+          <AsyncComboboxField
+            control={form.control}
+            name="sourceId"
+            copy={copy.sourceId}
+            comboboxCopy={sourceOptions.comboboxCopy}
+            source={source}
+            disabled={isPending}
+            placeholder={copy.sourceId.placeholder}
+          />
+        ) : (
+          <InputField
+            control={form.control}
+            name="sourceId"
+            copy={copy.sourceId}
+            disabled={isPending}
+          />
+        )}
         <InputField
           control={form.control}
           name="label"

@@ -56,6 +56,8 @@ export const createExpensesRoutes = (deps: RouteDeps) => {
   router.route("/", repostExpenseClaimPostingRoute(deps))
   router.route("/", createExpenseAdvanceRoute(deps))
   router.route("/", listExpenseAdvancesRoute(deps))
+  // Same ordering rule as the loan options route above.
+  router.route("/", listExpenseAdvanceOptionsRoute(deps))
   router.route("/", getExpenseAdvanceRoute(deps))
   router.route("/", updateExpenseAdvanceRoute(deps))
   router.route("/", submitExpenseAdvanceRoute(deps))
@@ -67,6 +69,9 @@ export const createExpensesRoutes = (deps: RouteDeps) => {
   router.route("/", repostExpenseAdvancePostingRoute(deps))
   router.route("/", createExpenseLoanRoute(deps))
   router.route("/", listExpenseLoansRoute(deps))
+  // Before getExpenseLoanRoute: /loans/options would otherwise match
+  // /loans/{expenseLoanId} and fail as a non-uuid id (422, seen in CI).
+  router.route("/", listExpenseLoanOptionsRoute(deps))
   router.route("/", getExpenseLoanRoute(deps))
   router.route("/", updateExpenseLoanRoute(deps))
   router.route("/", submitExpenseLoanRoute(deps))
@@ -78,8 +83,6 @@ export const createExpensesRoutes = (deps: RouteDeps) => {
   router.route("/", createExpenseCategoryRoute(deps))
   router.route("/", listExpenseCategoriesRoute(deps))
   router.route("/", listExpenseCategoryOptionsRoute(deps))
-  router.route("/", listExpenseLoanOptionsRoute(deps))
-  router.route("/", listExpenseAdvanceOptionsRoute(deps))
   router.route("/", getExpenseCategoryRoute(deps))
   router.route("/", updateExpenseCategoryRoute(deps))
   router.route("/", deleteExpenseCategoryRoute(deps))

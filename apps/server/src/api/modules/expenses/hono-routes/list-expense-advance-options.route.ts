@@ -24,7 +24,7 @@ export const listExpenseAdvanceOptionsRoute = ({ service, requireAuth }: RouteDe
 
   const route = createRoute({
     method: "get",
-    path: "/organizations/{orgId}/hr/expense-advances/options",
+    path: "/organizations/{orgId}/hr/advances/options",
     operationId: "listExpenseAdvanceOptions",
     tags: ["expenses"],
     summary:

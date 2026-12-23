@@ -8,6 +8,9 @@ import type {
 } from "@workspace/ui/blocks/form"
 
 import { ChecklistInstanceForm } from "../../onboarding-module/forms/checklist-instance-form"
+import { FinalSettlementLineForm } from "../../onboarding-module/forms/final-settlement-line-form"
+import { getCreateFinalSettlementLineDefaults } from "../../onboarding-module/forms/final-settlement-line-form-schema"
+import type { FinalSettlementLineFormCopy } from "../../onboarding-module/forms/final-settlement-line-form-types"
 import { getCreateChecklistInstanceDefaults } from "../../onboarding-module/forms/checklist-instance-form-schema"
 import { FinalSettlementForm } from "../../onboarding-module/forms/final-settlement-form"
 import { getCreateFinalSettlementDefaults } from "../../onboarding-module/forms/final-settlement-form-schema"
@@ -103,6 +106,67 @@ describe("#1340 employee picker forms", () => {
     expect(html).toContain('id="employeeId"')
     expect(html).toContain('placeholder="Select an employee"')
     expect(comboboxCount(html)).toBeGreaterThanOrEqual(1)
+  })
+
+  // #2049: the settlement line's `sourceId` is polymorphic with
+  // `sourceType`, so the picker exists only for the types the caller
+  // supplies a source for. Loans and advances now have options endpoints;
+  // MANUAL has no source row, so it keeps the text field.
+  const lineCopy: FinalSettlementLineFormCopy = {
+    validation: {
+      amountIntegerMinorUnits: "Whole minor units",
+      labelRequired: "A label is required",
+    },
+    title: "Add a line",
+    description: "One line of the settlement",
+    kind: { label: "Kind", placeholder: "Choose a kind" },
+    kindOptions: [{ value: "OTHER_EARNING", label: "Other earning" }],
+    sourceType: { label: "Source type", placeholder: "Choose a type" },
+    sourceTypeOptions: [
+      { value: "LOAN", label: "Loan" },
+      { value: "MANUAL", label: "Manual" },
+    ],
+    sourceId: { label: "Source", placeholder: "Select a loan" },
+    label: { label: "Label", placeholder: "Label" },
+    amountMinor: { label: "Amount", placeholder: "0" },
+    balanceHalfUnits: { label: "Balance", placeholder: "0" },
+    isPayable: { label: "Payable" },
+    note: { label: "Note", placeholder: "Note" },
+    sortOrder: { label: "Sort order", placeholder: "1" },
+    submit: "Add",
+    submitting: "Adding",
+  }
+
+  it("settlement line: a supplied loan source turns sourceId into a picker", () => {
+    const withSource = render(
+      <FinalSettlementLineForm
+        copy={lineCopy}
+        defaultValues={{
+          ...getCreateFinalSettlementLineDefaults(),
+          sourceType: "LOAN",
+        }}
+        onSubmit={() => {}}
+        isPending={false}
+        sourceOptions={{ comboboxCopy, sources: { LOAN: source } }}
+      />
+    )
+    const withoutSource = render(
+      <FinalSettlementLineForm
+        copy={lineCopy}
+        defaultValues={{
+          ...getCreateFinalSettlementLineDefaults(),
+          sourceType: "MANUAL",
+        }}
+        onSubmit={() => {}}
+        isPending={false}
+      />
+    )
+    // The picker is the combobox input itself; the fallback is a plain text
+    // input on the same field, so the assertion has to name which one it is.
+    expect(withSource).toMatch(/id="sourceId"[^>]*role="combobox"/)
+    expect(withSource).toContain('placeholder="Select a loan"')
+    expect(withoutSource).toContain('id="sourceId"')
+    expect(withoutSource).not.toMatch(/id="sourceId"[^>]*role="combobox"/)
   })
 
   it("new feedback request: respondent is a combobox", () => {

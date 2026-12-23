@@ -41,13 +41,17 @@ import {
   getGetExpenseCategoryQueryKey,
   getGetExpenseClaimQueryKey,
   getGetExpenseLoanQueryKey,
+  getListExpenseAdvanceOptionsQueryKey,
   getListExpenseAdvancesQueryKey,
   getListExpenseCategoriesQueryKey,
   getListExpenseCategoryOptionsQueryKey,
   getListExpenseClaimsQueryKey,
   getListExpenseLoanInstallmentsQueryKey,
+  getListExpenseLoanOptionsQueryKey,
   getListExpenseLoansQueryKey,
+  listExpenseAdvanceOptions,
   listExpenseCategoryOptions,
+  listExpenseLoanOptions,
   useCancelExpenseAdvance,
   useCancelExpenseClaim,
   useCancelExpenseLoan,
@@ -639,6 +643,44 @@ export function useExpenseCategoryOptions(orgId: string): AsyncOptionsSource {
     queryKey: getListExpenseCategoryOptionsQueryKey(orgId),
     fetchPage: async ({ cursor, search, limit, signal }) => {
       const res = await listExpenseCategoryOptions(
+        orgId,
+        { limit, cursor, search },
+        { signal },
+      )
+      return res.data as OptionListResponse
+    },
+  })
+}
+
+/**
+ * Expense loans as an async combobox source (final-settlement source
+ * picker, #2049). Cursor-paginated newest first over the loans options
+ * endpoint; the box shows the label the server composes (employee,
+ * principal, first due date) because a loan has no name of its own.
+ */
+export function useExpenseLoanOptions(orgId: string): AsyncOptionsSource {
+  return useCursorOptions({
+    queryKey: getListExpenseLoanOptionsQueryKey(orgId),
+    fetchPage: async ({ cursor, search, limit, signal }) => {
+      const res = await listExpenseLoanOptions(
+        orgId,
+        { limit, cursor, search },
+        { signal },
+      )
+      return res.data as OptionListResponse
+    },
+  })
+}
+
+/**
+ * Expense advances as an async combobox source (#2049) — the same
+ * picker, labelled with the amount and the request date.
+ */
+export function useExpenseAdvanceOptions(orgId: string): AsyncOptionsSource {
+  return useCursorOptions({
+    queryKey: getListExpenseAdvanceOptionsQueryKey(orgId),
+    fetchPage: async ({ cursor, search, limit, signal }) => {
+      const res = await listExpenseAdvanceOptions(
         orgId,
         { limit, cursor, search },
         { signal },
