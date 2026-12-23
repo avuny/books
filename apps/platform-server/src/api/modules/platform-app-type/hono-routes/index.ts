@@ -2,6 +2,7 @@ import { createRoute } from "@hono/zod-openapi"
 import { z } from "@avuny/zod"
 import { createOpenAPIRouter, handleResult } from "@avuny/hono"
 import { globalErrorResponses } from "@avuny/utils"
+import { TranslationErrorCode } from "@avuny/contracts/translations"
 import {
   PlatformAppTypeCreateSchema,
   PlatformAppTypeErrorCode as Code,
@@ -43,10 +44,14 @@ const errorMap = {
   ...platformManagementErrorsHttpMap,
 }
 const codes = Object.values(Code) as [string, ...string[]]
+const writeCodes = [
+  ...codes,
+  ...Object.values(TranslationErrorCode),
+] as [string, ...string[]]
 const base = {
   404: jsonError("Not found", codes),
   409: jsonError("Conflict", codes),
-  422: jsonError("Invalid", codes),
+  422: jsonError("Invalid", writeCodes),
   401: jsonError("Unauthenticated", [AuthCode.UNAUTHENTICATED]),
   403: jsonError("Permission denied", [MgmtCode.PERMISSION_DENIED, ...codes]),
   ...globalErrorResponses,

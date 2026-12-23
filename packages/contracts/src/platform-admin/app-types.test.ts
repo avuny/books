@@ -12,6 +12,8 @@ describe("app type contracts (#1772)", () => {
     for (const seed of APP_TYPE_SEEDS) {
       expect(seed.nameEn.length).toBeGreaterThan(0)
       expect(seed.nameAr.length).toBeGreaterThan(0)
+      // Seed definition carries the map shape (#2073 dual-write).
+      expect(seed.nameTranslations.ar).toBe(seed.nameAr)
     }
   })
 
@@ -34,6 +36,23 @@ describe("app type contracts (#1772)", () => {
         name: { en: "Clinic", ar: "" },
       }).success
     ).toBe(false)
+  })
+
+  it("create/update accept an optional translation write map (#2073)", () => {
+    expect(
+      PlatformAppTypeCreateSchema.safeParse({
+        key: "clinic",
+        name: { en: "Clinic", ar: "عيادة" },
+        nameTranslations: { ar: "عيادة" },
+      }).success
+    ).toBe(true)
+    expect(
+      PlatformAppTypeUpdateSchema.safeParse({
+        name: { en: "Clinic", ar: "عيادة" },
+        nameTranslations: { ar: "عيادة" },
+        isActive: true,
+      }).success
+    ).toBe(true)
   })
 
   it("update carries both names and the active flag; org type may be null", () => {

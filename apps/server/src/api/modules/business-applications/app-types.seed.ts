@@ -42,9 +42,13 @@ export async function seedAppTypes(
       .from(appTypes)
       .where(eq(appTypes.key, seed.key))
     if (existing) continue
-    await db
-      .insert(appTypes)
-      .values({ key: seed.key, nameEn: seed.nameEn, nameAr: seed.nameAr })
+    await db.insert(appTypes).values({
+      key: seed.key,
+      nameEn: seed.nameEn,
+      nameAr: seed.nameAr,
+      // Dual-write (#2073): the seed definition carries the map shape.
+      nameTranslations: { ...seed.nameTranslations },
+    })
     created += 1
   }
 

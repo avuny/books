@@ -34,6 +34,7 @@ export interface AssignedApplicationRow {
   applicationKey: string
   applicationNameEn: string
   applicationNameAr: string
+  applicationLabelTranslations: Record<string, string>
   versionId: string
   versionNumber: number
   assignedAt: Date
@@ -51,6 +52,8 @@ export function createAssignedApplicationRepository({ db }: { db: DB }) {
           applicationKey: businessApplications.key,
           applicationNameEn: businessApplications.labelEn,
           applicationNameAr: businessApplications.labelAr,
+          applicationLabelTranslations:
+            businessApplications.labelTranslations,
           versionId: businessApplicationVersions.id,
           versionNumber: businessApplicationVersions.versionNumber,
           assignedAt: organizationBusinessApplications.createdAt,
@@ -81,6 +84,10 @@ export function createAssignedApplicationRepository({ db }: { db: DB }) {
       if (!row) return null
       return {
         ...row,
+        // Map first, legacy column as fallback through the switch (#2073).
+        applicationNameAr:
+          row.applicationLabelTranslations?.ar ?? row.applicationNameAr,
+        applicationLabelTranslations: row.applicationLabelTranslations ?? {},
         versionNumber: row.versionNumber ?? 0,
         // Report the stored origin rather than collapsing it to `admin`: a row created by the
         // configured default (#1551) is not an administrator's choice, and a tenant screen that

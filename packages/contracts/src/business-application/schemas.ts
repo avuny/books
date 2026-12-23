@@ -1,4 +1,5 @@
 import { z } from "@avuny/zod"
+import { TranslationMapSchema } from "../translations/schemas.js"
 
 /**
  * The application an organization is assigned, as a tenant may read it (#1269).
@@ -55,6 +56,11 @@ export const AssignedBusinessApplicationSchema = z.object({
   /** The application's name in both languages: the screen picks the reader's, like every label below. */
   applicationNameEn: z.string(),
   applicationNameAr: z.string(),
+  /**
+   * Stored label translation map (#2073), read map-first with the legacy
+   * `label_ar` column as fallback for `applicationNameAr` through the switch.
+   */
+  applicationLabelTranslations: TranslationMapSchema.optional(),
   /** The version the assignment pins, and the number the platform editor shows. */
   versionId: z.string().uuid(),
   versionNumber: z.number().int(),

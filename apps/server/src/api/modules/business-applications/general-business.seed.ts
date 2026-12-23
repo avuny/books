@@ -260,8 +260,11 @@ export async function seedGeneralBusiness(
         key,
         labelEn: label.en,
         labelAr: label.ar,
+        // Dual-write (#2073): maps alongside the legacy columns.
+        labelTranslations: { ar: label.ar },
         descriptionEn: description.en,
         descriptionAr: description.ar,
+        descriptionTranslations: { ar: description.ar },
         icon,
         status: "active",
       })

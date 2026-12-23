@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest"
 
 import {
   appTypeChangeState,
+  resolvedAppTypeName,
+  resolvedApplicationLabel,
   appTypeErrorKey,
   hasActiveAssignment,
   latestPublishedVersionId,
@@ -169,5 +171,32 @@ describe("latestPublishedVersionId", () => {
     expect(appTypeErrorKey("VERSION_NOT_PUBLISHED")).toBe(
       "organizations.appType.noPublishedVersion"
     )
+  })
+})
+
+describe("resolved catalog labels (#2073)", () => {
+  const type = {
+    id: "erp",
+    key: "erp",
+    name: { en: "ERP", ar: "تخطيط" },
+    nameTranslations: { ar: "تخطيط موارد المؤسسات" },
+    isActive: true,
+  }
+
+  it("resolves en from the base and ar/ar-EG from the map", () => {
+    expect(resolvedAppTypeName(type, "en")).toBe("ERP")
+    expect(resolvedAppTypeName(type, "ar")).toBe("تخطيط موارد المؤسسات")
+    expect(resolvedAppTypeName(type, "ar-EG")).toBe("تخطيط موارد المؤسسات")
+  })
+
+  it("falls back to the legacy Arabic when the map is absent", () => {
+    const legacy = { ...type, nameTranslations: undefined }
+    expect(resolvedAppTypeName(legacy, "ar")).toBe("تخطيط")
+    expect(
+      resolvedApplicationLabel(
+        { id: "a", key: "a", label: { en: "App", ar: "تطبيق" }, appTypeId: null },
+        "ar"
+      )
+    ).toBe("تطبيق")
   })
 })

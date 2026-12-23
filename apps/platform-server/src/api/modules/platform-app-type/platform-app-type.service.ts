@@ -12,6 +12,7 @@ import {
   type PlatformAdmin,
 } from "@avuny/db"
 import {
+  APP_TYPE_NAME_MAX_LENGTH,
   PLATFORM_AUDIT_ACTIONS,
   PlatformAppTypeErrorCode as Code,
   type PlatformAppType,
@@ -22,6 +23,8 @@ import {
   type PlatformOrganizationAppTypeResult,
 } from "@avuny/contracts/platform-admin"
 import { fail, ok, type Result } from "@avuny/utils"
+import type { TranslationErrorCode } from "@avuny/contracts/translations"
+import { planCatalogFieldWrite } from "../platform-admin/platform-catalog-translations.js"
 import { writePlatformAudit } from "../platform-auth/platform-auth.audit.js"
 import type { RequestContext } from "../platform-auth/platform-auth.service.js"
 
@@ -37,7 +40,7 @@ import type { RequestContext } from "../platform-auth/platform-auth.service.js"
  * the application's modes still decide what appears.
  */
 
-type R<T> = Result<T, Code>
+type R<T> = Result<T, Code | TranslationErrorCode>
 type Row = typeof appTypes.$inferSelect
 
 const Resource = "platform-app-type"
@@ -45,7 +48,9 @@ const Resource = "platform-app-type"
 const toDto = (r: Row, applicationCount: number): PlatformAppType => ({
   id: r.id,
   key: r.key,
-  name: { en: r.nameEn, ar: r.nameAr },
+  // Map first, legacy column as fallback through the switch (#2073).
+  name: { en: r.nameEn, ar: r.nameTranslations?.ar ?? r.nameAr },
+  nameTranslations: r.nameTranslations ?? {},
   isActive: r.isActive,
   applicationCount,
   createdAt: r.createdAt.toISOString(),
@@ -54,7 +59,8 @@ const toDto = (r: Row, applicationCount: number): PlatformAppType => ({
 
 const snapshotOf = (r: Row) => ({
   key: r.key,
-  name: { en: r.nameEn, ar: r.nameAr },
+  name: { en: r.nameEn, ar: r.nameTranslations?.ar ?? r.nameAr },
+  nameTranslations: r.nameTranslations ?? {},
   isActive: r.isActive,
 })
 
@@ -101,11 +107,24 @@ export async function createAppType(
       error: Code.APP_TYPE_CODE_TAKEN,
       msg: `An app type with key ${input.key} already exists`,
     })
+  const name = planCatalogFieldWrite({
+    base: input.name.en,
+    legacyAr: input.name.ar,
+    map: input.nameTranslations,
+    maxLength: APP_TYPE_NAME_MAX_LENGTH,
+    field: "name",
+  })
+  if (!name.ok) return fail({ error: name.error, msg: name.msg })
 
   const created = await db.transaction(async (tx) => {
     const [row] = await tx
       .insert(appTypes)
-      .values({ key: input.key, nameEn: input.name.en, nameAr: input.name.ar })
+      .values({
+        key: input.key,
+        nameEn: name.base,
+        nameAr: name.legacyAr,
+        nameTranslations: name.translations,
+      })
       .returning()
     if (!row) throw new Error("insert returned no row")
     await writePlatformAudit(tx, {
@@ -136,13 +155,23 @@ export async function updateAppType(
     .limit(1)
   if (!existing)
     return fail({ error: Code.APP_TYPE_NOT_FOUND, msg: "App type not found" })
+  const name = planCatalogFieldWrite({
+    base: input.name.en,
+    legacyAr: input.name.ar,
+    map: input.nameTranslations,
+    existing: existing.nameTranslations ?? {},
+    maxLength: APP_TYPE_NAME_MAX_LENGTH,
+    field: "name",
+  })
+  if (!name.ok) return fail({ error: name.error, msg: name.msg })
 
   const updated = await db.transaction(async (tx) => {
     const [row] = await tx
       .update(appTypes)
       .set({
-        nameEn: input.name.en,
-        nameAr: input.name.ar,
+        nameEn: name.base,
+        nameAr: name.legacyAr,
+        nameTranslations: name.translations,
         isActive: input.isActive,
       })
       .where(eq(appTypes.id, appTypeId))
