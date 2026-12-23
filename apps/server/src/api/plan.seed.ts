@@ -2,9 +2,9 @@ import { ATTACHMENT_STARTER_LIMITS } from "@avuny/contracts/attachment"
 import {
   CRM_HR_MODULES,
   planModuleKey,
+  planStarterModuleGrants,
   STARTER_FEATURES,
   STARTER_LIMITS,
-  STARTER_MODULES,
   SUBSCRIPTION_LIVE_STATUSES,
   SYSTEM_PLANS,
   systemPlanEntitlements,
@@ -255,10 +255,12 @@ export async function organizationsOnPlanVersions(
 }
 
 /**
- * One-time starter backfill of module keys (`STARTER_MODULES`: CRM and HR on Pro and Max) into the
- * published version of each system plan that already exists. Same rules as the feature backfill:
- * tracked per plan in `metadata.moduleBackfill`, insert-only, so an admin who later switches a
- * module off on a plan does not get it back. Snapshots are recomputed when something was added.
+ * One-time starter backfill of module keys into the published version of each system plan that
+ * already exists: every module the plan's own definition lists (`planStarterModuleGrants`), so a
+ * module added to the catalog after a version was seeded still reaches the plans that include it -
+ * `module.tax` was the one that broke (#1792). Same rules as the feature backfill: tracked per plan in
+ * `metadata.moduleBackfill`, insert-only, so an admin who later switches a module off on a plan does
+ * not get it back. Snapshots are recomputed when something was added.
  */
 export async function backfillStarterModules(
   db: Database,
@@ -275,9 +277,7 @@ export async function backfillStarterModules(
     const done = new Set(
       (row.metadata as { moduleBackfill?: string[] }).moduleBackfill ?? []
     )
-    const todo = STARTER_MODULES.filter(
-      (m) => !done.has(m.key) && m.plans.includes(def.code)
-    )
+    const todo = planStarterModuleGrants(def).filter((m) => !done.has(m.key))
     if (todo.length === 0) continue
     const [version] = await db
       .select({ id: planVersions.id })

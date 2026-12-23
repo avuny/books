@@ -82,6 +82,7 @@ export const createPosSaleRoute = ({
         TaxErrorCode.TAX_CLASS_UNRESOLVED,
         TaxErrorCode.TAX_RULE_UNRESOLVED,
         TaxErrorCode.TAX_RULE_INVALID,
+        TaxErrorCode.TAX_JURISDICTION_REQUIRED,
       ]),
       503: jsonError("Temporary failure, retry with the same key", [
         Code.POS_SALE_STEP_FAILED,

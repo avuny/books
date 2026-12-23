@@ -78,17 +78,31 @@ export function createSalesCreditNoteService(deps: SalesCreditNoteServiceDeps) {
     return ok({ data: { invoice: found.invoice, net: Number(net), tax: Number(tax), withheld: Number(withheld), total: Number(gross) } })
   }
 
+  /** A note created from a return persists the link (#967) so return reversal is blocked while the note is live. */
+  const checkReturnLink = async (orgId: string, returnId: string, invoicePartyId: string) => {
+    const ret = await repo.findReturn(orgId, returnId)
+    if (!ret) return failWith(Err.SALES_CREDIT_NOTE_RETURN_NOT_FOUND)
+    if (ret.status !== "POSTED") return failWith(Err.SALES_CREDIT_NOTE_RETURN_NOT_POSTED)
+    if (ret.partyId !== invoicePartyId) return failWith(Err.SALES_CREDIT_NOTE_RETURN_CUSTOMER_MISMATCH)
+    return ok({ data: ret })
+  }
+
   return {
     async create(actorId: string, orgId: string, input: CreateSalesCreditNoteInput): Promise<Result<SalesCreditNoteDto, Code>> {
       if (!(await can(actorId, P.CREATE, orgId))) return forbidden()
       const checked = await checkAgainstInvoice(orgId, input.salesInvoiceId, input.amountMinor, {})
       if (!checked.success) return checked
+      if (input.salesReturnId) {
+        const linked = await checkReturnLink(orgId, input.salesReturnId, checked.data.invoice.partyId)
+        if (!linked.success) return linked
+      }
 
       let createdId: string | null = null
       for (let attempt = 0; attempt < 5 && !createdId; attempt++) {
         const inserted = await repo.insert(orgId, {
           number: formatSalesCreditNoteNumber((await repo.maxNumberSuffix(orgId)) + 1),
           salesInvoiceId: input.salesInvoiceId,
+          salesReturnId: input.salesReturnId ?? null,
           partyId: checked.data.invoice.partyId,
           customerNameSnapshot: checked.data.invoice.customerNameSnapshot ?? null,
           creditDate: input.creditDate,
@@ -127,6 +141,15 @@ export function createSalesCreditNoteService(deps: SalesCreditNoteServiceDeps) {
       if (current.status !== "DRAFT") return failWith(Err.SALES_CREDIT_NOTE_NOT_EDITABLE)
 
       const patch: Parameters<typeof repo.updateHeader>[2] = {}
+      if (input.salesReturnId !== undefined) {
+        if (input.salesReturnId) {
+          const invoice = await repo.loadCreditableInvoice(orgId, current.salesInvoiceId, {})
+          if (!invoice) return failWith(Err.SALES_CREDIT_NOTE_INVOICE_NOT_FOUND)
+          const linked = await checkReturnLink(orgId, input.salesReturnId, invoice.invoice.partyId)
+          if (!linked.success) return linked
+        }
+        patch.salesReturnId = input.salesReturnId ?? null
+      }
       if (input.creditDate) patch.creditDate = input.creditDate
       if (input.reason) patch.reason = input.reason
       if (input.notes !== undefined) patch.notes = input.notes

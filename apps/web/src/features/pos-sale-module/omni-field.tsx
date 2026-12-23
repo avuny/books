@@ -34,6 +34,7 @@ function baseUnitOf(item: SaleOption): SaleUnit {
       symbol: item.baseUnit.symbol,
       factor: "1",
       isBase: true,
+      source: "base",
       sellingPrice: null,
     }
   )
@@ -45,7 +46,7 @@ function baseUnitOf(item: SaleOption): SaleUnit {
  * which unit before it is added.
  */
 export function OmniField({ orgId, warehouseId, locationId, locationLabel, disabled, onPick, focusSignal }: Props) {
-  const { t } = useTranslation("pos-sale")
+  const { t } = useTranslation(["pos-sale", "item"])
   const listId = useId()
   const inputRef = useRef<HTMLInputElement>(null)
   const [query, setQuery] = useState("")
@@ -209,6 +210,7 @@ export function OmniField({ orgId, warehouseId, locationId, locationLabel, disab
               <Button key={u.unitId} type="button" variant="outline" autoFocus={i === 0} onClick={() => chooseUnit(unitFor, u)}>
                 {u.name}
                 {u.isBase ? "" : ` (x${trimDecimal(u.factor)})`}
+                {u.source === "global" ? ` · ${t("item:form.unitViaGlobalRule")}` : ""}
               </Button>
             ))}
             <Button type="button" variant="ghost" onClick={() => { setUnitFor(null); focus() }}>{t("ui.cancel")}</Button>

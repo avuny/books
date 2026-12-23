@@ -1,0 +1,123 @@
+import { loadTestEnv, assertSafeTestDatabase } from "./env.js"
+
+/**
+ * Test process only, never mounted as an HTTP endpoint (#1546). Uses the same test DB guard as the
+ * features fixture: the capture harness creates its organization through the tenant API, and no
+ * tenant endpoint creates plan prices or payment providers, so the priced currency is written here.
+ *
+ * Why the Billing screen photographs without a currency selector or pay buttons without this: the
+ * test database's reference seed (`seedReferenceData`) syncs the system plans but no plan prices
+ * and no payment providers, so every plan the billing overview lists is unpriced and no provider
+ * accepts anything. The screen is not broken; the capture database simply has nothing payable to
+ * draw, and #1546 is exactly the claim that a priced, payable currency is offered.
+ *
+ * One public, purchasable plan with a published version, a USD monthly price and the enabled
+ * `fake` gateway accepting USD: the smallest set that makes the selector and a pay button render.
+ * Idempotent, because the settings capture group may run more than once against one database.
+ */
+loadTestEnv()
+assertSafeTestDatabase(process.env.DATABASE_URL ?? "")
+
+const { db } = await import("../db.js")
+const { paymentProviders, planPrices, plans, planVersions } =
+  await import("@avuny/db")
+const { and, eq } = await import("drizzle-orm")
+
+const [plan] = await db
+  .insert(plans)
+  .values({
+    code: "capture_billing",
+    name: "Capture Billing",
+    tier: 5,
+    isPublic: true,
+    isPurchasable: true,
+  })
+  .onConflictDoUpdate({
+    target: plans.code,
+    set: { name: "Capture Billing", isPublic: true, isPurchasable: true },
+  })
+  .returning()
+if (!plan)
+  throw new Error("billing capture fixture: plan upsert returned no row")
+
+const [version] = await db
+  .insert(planVersions)
+  .values({
+    planId: plan.id,
+    version: 1,
+    status: "published",
+    publishedAt: new Date(),
+    reason: "billing capture fixture (#1546)",
+  })
+  .onConflictDoUpdate({
+    target: [planVersions.planId, planVersions.version],
+    set: { status: "published", publishedAt: new Date() },
+  })
+  .returning()
+if (!version)
+  throw new Error("billing capture fixture: version upsert returned no row")
+
+await db
+  .insert(planPrices)
+  .values({
+    planVersionId: version.id,
+    currency: "USD",
+    interval: "monthly",
+    amountMinor: 1900,
+    isActive: true,
+  })
+  .onConflictDoUpdate({
+    target: [
+      planPrices.planVersionId,
+      planPrices.currency,
+      planPrices.interval,
+    ],
+    set: { amountMinor: 1900, isActive: true },
+  })
+
+await db
+  .insert(paymentProviders)
+  .values({
+    code: "fake",
+    name: "Fake gateway",
+    environment: "test",
+    isEnabled: true,
+    currencies: ["USD"],
+  })
+  .onConflictDoUpdate({
+    target: [paymentProviders.code, paymentProviders.environment],
+    set: { name: "Fake gateway", isEnabled: true, currencies: ["USD"] },
+  })
+
+// Fail loudly here rather than photographing the unpriced state again: the whole point of the
+// fixture is that a priced currency a provider accepts now exists for the screen to offer.
+const [price] = await db
+  .select()
+  .from(planPrices)
+  .where(
+    and(
+      eq(planPrices.planVersionId, version.id),
+      eq(planPrices.currency, "USD"),
+      eq(planPrices.interval, "monthly"),
+      eq(planPrices.isActive, true)
+    )
+  )
+const [provider] = await db
+  .select()
+  .from(paymentProviders)
+  .where(
+    and(
+      eq(paymentProviders.code, "fake"),
+      eq(paymentProviders.environment, "test"),
+      eq(paymentProviders.isEnabled, true)
+    )
+  )
+if (!price || !provider?.currencies.includes("USD")) {
+  throw new Error(
+    `billing capture fixture: expected an active USD price and an enabled USD provider, got price=${JSON.stringify(price ?? null)} provider=${JSON.stringify(provider ?? null)}`
+  )
+}
+console.log(
+  `billing capture fixture: USD price ${price.amountMinor} on plan ${plan.code}, fake gateway accepts USD`
+)
+process.exit(0)

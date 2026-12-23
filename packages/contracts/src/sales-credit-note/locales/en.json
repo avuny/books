@@ -11,7 +11,10 @@
     "SALES_CREDIT_NOTE_EXCEEDS_OUTSTANDING": "The credit is more than what is still owed on the invoice",
     "SALES_CREDIT_NOTE_POSTING_FAILED": "Posting the credit note failed. Nothing was changed. Please try again",
     "SALES_CREDIT_NOTE_TAX_REJECTED": "The tax of the invoice could not be credited. Nothing was changed. Please try again",
-    "SALES_CREDIT_NOTE_NUMBER_TAKEN": "Could not allocate a credit note number. Please try again"
+    "SALES_CREDIT_NOTE_NUMBER_TAKEN": "Could not allocate a credit note number. Please try again",
+    "SALES_CREDIT_NOTE_RETURN_NOT_FOUND": "The sales return does not exist",
+    "SALES_CREDIT_NOTE_RETURN_NOT_POSTED": "Only posted sales returns can be credited",
+    "SALES_CREDIT_NOTE_RETURN_CUSTOMER_MISMATCH": "The sales return belongs to a different customer than the invoice"
   },
   "labels": {
     "status": {
@@ -37,6 +40,19 @@
     "date": "Date",
     "reason": "Reason",
     "amount": "Amount",
+    "print": {
+      "action": "Print",
+      "title": "Print credit note",
+      "description": "The preview is the document. Printing sends only this page to the printer.",
+      "documentTitle": "Credit note",
+      "seller": "Seller",
+      "net": "Net",
+      "tax": "Tax",
+      "withheld": "Withheld",
+      "total": "Total",
+      "notes": "Notes",
+      "generatedAt": "Generated {date}"
+    },
     "status": "Status",
     "post": "Post",
     "reverse": "Reverse",

@@ -61,6 +61,12 @@ export type ItemRow = {
   taxClass?: { id: string | null; code: string | null; nameEn: string | null; nameAr: string | null } | null
   unit: Unit
   availableQuantity?: string | null
+  /**
+   * #992: on hand for the same scope availableQuantity is computed in, without subtracting reserved.
+   * This is the quantity the dashboard counts against the reorder point, so the list compares the same
+   * number and the two surfaces cannot disagree.
+   */
+  onHandQuantity?: string | null
   /** Prices of non-base units. Filled by findDetail only. */
   unitPrices?: { price: ItemUnitPrice; unit: Unit }[]
 }
@@ -69,12 +75,22 @@ export type SaleOptionRow = {
   unit: Unit
   stockOnHand: string | null
   units: { unit: Unit; factor: string; sellingPrice: string | null }[]
+  /** Active global conversions touching the base unit; empty for a collection item (#570). */
+  globalConversions: { fromUnitId: string; toUnitId: string; factor: string; fromUnit: Unit; toUnit: Unit }[]
 }
 /** What the units lookup needs: the item's mode, its base unit, its collection and its global rules. */
 export type ItemUnitFacts = {
-  item: { id: string; baseUnitId: string; unitCollectionId: string | null; unitMode: string }
+  item: {
+    id: string
+    baseUnitId: string
+    unitCollectionId: string | null
+    unitMode: string
+    sellingPrice: string | null
+  }
   baseUnit: Unit
   collectionUnits: { unit: Unit; factor: string }[] | null
+  /** Stored per-unit selling prices, the base row included when one exists (bug #995). */
+  unitPrices: { unitId: string; sellingPrice: string | null }[]
   globalConversions: { fromUnitId: string; toUnitId: string; factor: string; fromUnit: Unit; toUnit: Unit }[]
 }
 
@@ -90,6 +106,8 @@ export type ListItemsFilter = {
   categoryId?: string
   includeSubcategories: boolean
   isActive?: boolean
+  /** #992: only active, tracked items whose on hand is below their own reorder point. */
+  belowReorderPoint?: boolean
   warehouseId?: string
   locationId?: string
   page: number
@@ -277,10 +295,12 @@ export function createItemRepository({ db }: { db: DB }) {
             .innerJoin(units, eq(units.id, unitCollectionUnits.unitId))
             .where(eq(unitCollectionUnits.unitCollectionId, row.item.unitCollectionId))
         : null
-      // A collection item never consults global rules, so the read is skipped for it.
+      // A collection item never consults global rules, so the read is skipped for it. The mode
+      // decides, not unitCollectionId: a single-unit item carries a hidden one-unit collection,
+      // so gating on the collection id would skip the global read for every item there is.
       const fromUnits = alias(units, "from_unit")
       const toUnits = alias(units, "to_unit")
-      const globalConversions = row.item.unitCollectionId
+      const globalConversions = row.item.unitMode === "collection"
         ? []
         : await exec(tx)
             .select({
@@ -303,15 +323,21 @@ export function createItemRepository({ db }: { db: DB }) {
                 )
               )
             )
+      const unitPrices = await exec(tx)
+        .select({ unitId: itemUnitPrices.unitId, sellingPrice: itemUnitPrices.sellingPrice })
+        .from(itemUnitPrices)
+        .where(and(eq(itemUnitPrices.orgId, orgId), eq(itemUnitPrices.itemId, itemId)))
       return {
         item: {
           id: row.item.id,
           baseUnitId: row.item.baseUnitId,
           unitCollectionId: row.item.unitCollectionId ?? null,
           unitMode: row.item.unitMode,
+          sellingPrice: row.item.sellingPrice ?? null,
         },
         baseUnit: row.unit,
         collectionUnits,
+        unitPrices,
         globalConversions,
       }
     },
@@ -359,7 +385,6 @@ export function createItemRepository({ db }: { db: DB }) {
             : eq(items.categoryId, f.categoryId)
         )
       if (f.isActive !== undefined) conditions.push(eq(items.isActive, f.isActive))
-      const where = and(...conditions)
 
       const whConditions: SQL[] = [
         eq(inventoryItems.orgId, orgId),
@@ -372,11 +397,45 @@ export function createItemRepository({ db }: { db: DB }) {
         whConditions.push(eq(warehouses.isSystem, false))
       }
 
+      // #992: "below reorder point" is decided here, once, with the rule the dashboard counts with
+      // (active, tracked, a reorder point set, on hand strictly below it). The list filter and the
+      // dashboard counter then return the same items instead of drifting apart as they did in #991.
+      if (f.belowReorderPoint) {
+        conditions.push(
+          eq(items.isActive, true),
+          eq(items.isInventoryTracked, true),
+          sql`${itemInventorySettings.reorderPoint} is not null`,
+          sql`coalesce((
+            select sum(${inventoryItems.onHandQty})
+            from ${inventoryItems}
+            inner join ${warehouses} on ${warehouses.id} = ${inventoryItems.warehouseId} and ${warehouses.orgId} = ${inventoryItems.orgId}
+            where ${and(...whConditions)}
+          ), 0) < ${itemInventorySettings.reorderPoint}`
+        )
+      }
+      const where = and(...conditions)
+
       const availableQuantitySql = sql<string | null>`
         case when ${items.isInventoryTracked} = true then
           coalesce(
             (
               select sum(${inventoryItems.onHandQty} - ${inventoryItems.reservedQty})::text
+              from ${inventoryItems}
+              inner join ${warehouses} on ${warehouses.id} = ${inventoryItems.warehouseId} and ${warehouses.orgId} = ${inventoryItems.orgId}
+              where ${and(...whConditions)}
+            ),
+            '0'
+          )
+        else null end
+      `
+
+      // #992: on hand for the same scope, without the reserved subtraction, because the reorder point
+      // is compared against stock on hand on the dashboard too.
+      const onHandQuantitySql = sql<string | null>`
+        case when ${items.isInventoryTracked} = true then
+          coalesce(
+            (
+              select sum(${inventoryItems.onHandQty})::text
               from ${inventoryItems}
               inner join ${warehouses} on ${warehouses.id} = ${inventoryItems.warehouseId} and ${warehouses.orgId} = ${inventoryItems.orgId}
               where ${and(...whConditions)}
@@ -394,6 +453,7 @@ export function createItemRepository({ db }: { db: DB }) {
           categoryName: itemCategories.name,
           unit: units,
           availableQuantity: availableQuantitySql,
+          onHandQuantity: onHandQuantitySql,
         })
         .from(items)
         .innerJoin(
@@ -416,6 +476,13 @@ export function createItemRepository({ db }: { db: DB }) {
       const [counted] = await exec(tx)
         .select({ total: sql<number>`count(*)::int` })
         .from(items)
+        .leftJoin(
+          itemInventorySettings,
+          and(
+            eq(itemInventorySettings.orgId, items.orgId),
+            eq(itemInventorySettings.itemId, items.id)
+          )
+        )
         .where(where)
       return { rows, total: counted?.total ?? 0 }
     },
@@ -494,6 +561,35 @@ export function createItemRepository({ db }: { db: DB }) {
         .select({ itemId: itemUnitPrices.itemId, unitId: itemUnitPrices.unitId, sellingPrice: itemUnitPrices.sellingPrice })
         .from(itemUnitPrices)
         .where(and(eq(itemUnitPrices.orgId, orgId), inArray(itemUnitPrices.itemId, rows.map((r) => r.item.id))))
+      // A single-unit item sells in its globally convertible units too (#570); a collection
+      // item never consults global rules, so only single-mode base units are read for. The
+      // mode decides, not unitCollectionId (a single-unit item carries a hidden collection).
+      const singleBaseUnitIds = [...new Set(rows.filter((r) => r.item.unitMode !== "collection").map((r) => r.item.baseUnitId))]
+      const fromUnits = alias(units, "from_unit")
+      const toUnits = alias(units, "to_unit")
+      const conversions = singleBaseUnitIds.length === 0
+        ? []
+        : await exec(tx)
+            .select({
+              fromUnitId: unitConversions.fromUnitId,
+              toUnitId: unitConversions.toUnitId,
+              factor: unitConversions.factor,
+              fromUnit: fromUnits,
+              toUnit: toUnits,
+            })
+            .from(unitConversions)
+            .innerJoin(fromUnits, eq(fromUnits.id, unitConversions.fromUnitId))
+            .innerJoin(toUnits, eq(toUnits.id, unitConversions.toUnitId))
+            .where(
+              and(
+                eq(unitConversions.orgId, orgId),
+                eq(unitConversions.isActive, true),
+                or(
+                  inArray(unitConversions.fromUnitId, singleBaseUnitIds),
+                  inArray(unitConversions.toUnitId, singleBaseUnitIds)
+                )
+              )
+            )
       return rows.map((r) => ({
         ...r,
         units: links
@@ -503,6 +599,9 @@ export function createItemRepository({ db }: { db: DB }) {
             factor: l.factor,
             sellingPrice: prices.find((p) => p.itemId === r.item.id && p.unitId === l.unit.id)?.sellingPrice ?? null,
           })),
+        globalConversions: r.item.unitMode === "collection"
+          ? []
+          : conversions.filter((c) => c.fromUnitId === r.item.baseUnitId || c.toUnitId === r.item.baseUnitId),
       }))
     },
 

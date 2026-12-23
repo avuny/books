@@ -18,7 +18,7 @@ export type DeliveryFormHeader = { date: string; carrier: string; trackingNumber
 
 export type BuildDeliveryResult =
   | { ok: true; data: CreateSalesDeliveryInput }
-  | { ok: false; reason: "quantity" | "empty" | "invalid"; message: string }
+  | { ok: false; reason: "quantity" | "empty" | "invalid"; message: string; code?: string }
 
 const DECIMAL = /^\d+(\.\d+)?$/
 
@@ -49,6 +49,6 @@ export function buildDeliveryPayload(
     notes: header.notes.trim() || null,
     lines,
   })
-  if (!parsed.success) return { ok: false, reason: "invalid", message: parsed.error.issues[0]?.message ?? "invalid" }
+  if (!parsed.success) return { ok: false, reason: "invalid", message: parsed.error.issues[0]?.message ?? "invalid", code: parsed.error.issues[0]?.code ?? "custom" }
   return { ok: true, data: parsed.data }
 }

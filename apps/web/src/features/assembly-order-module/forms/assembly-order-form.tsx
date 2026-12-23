@@ -86,7 +86,7 @@ function AssemblyOrderFormInner({
   onSaved: (id: string) => void
   onCancel: () => void
 }) {
-  const { t } = useTranslation("assembly-order")
+  const { t } = useTranslation(["assembly-order", "item"])
   const abilities = useAssemblyOrderAbilities(orgId)
   const comboboxCopy = useAsyncComboboxCopy()
   const itemSource = useItemSource(orgId)
@@ -153,7 +153,7 @@ function AssemblyOrderFormInner({
   const loadUnits = async (itemId: string) => {
     if (!itemId) return []
     if (unitMap[itemId]) return unitMap[itemId]
-    const details = await fetchItemUnits(orgId, itemId)
+    const details = await fetchItemUnits(orgId, itemId, t("item:form.unitViaGlobalRule"))
     setUnitMap((m) => ({ ...m, [itemId]: details.units }))
     return details.units
   }
@@ -163,7 +163,7 @@ function AssemblyOrderFormInner({
     const ids = [initial.outputs[0]?.itemId, ...initial.components.map((c) => c.itemId)].filter((id): id is string =>
       Boolean(id)
     )
-    void Promise.all(ids.map((id) => fetchItemUnits(orgId, id).then((d) => [id, d.units] as const))).then((pairs) =>
+    void Promise.all(ids.map((id) => fetchItemUnits(orgId, id, t("item:form.unitViaGlobalRule")).then((d) => [id, d.units] as const))).then((pairs) =>
       setUnitMap(Object.fromEntries(pairs))
     )
     // eslint-disable-next-line react-hooks/exhaustive-deps

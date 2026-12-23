@@ -95,6 +95,11 @@ export function ModuleRouteGuard({
  * organization read what it has, so they are not refusals here; the server keeps enforcing writes.
  */
 function isRefused(module: ModuleView): boolean {
+  // `winding_down` is readable on purpose (#1973). It is the state a module lands in when the
+  // organization had it and its subscription ended: the customer must still be able to see and
+  // export their own data, and the request path refuses every write with its own message (#1087).
+  // Refusing the screen because the module is no longer entitled is what hid the data entirely.
+  if (module.state === "winding_down") return false
   return (
     module.state === "off" ||
     module.state === "locked" ||

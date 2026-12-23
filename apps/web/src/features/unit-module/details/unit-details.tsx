@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next"
 import { Skeleton } from "@workspace/ui/components/skeleton"
 
 import { UnitButton } from "../forms"
+import { unitDisplayName } from "../lib/unit-label"
 import { useUnit } from "../unit-api"
 import type { UnitDetailsCopy } from "./unit-details-view"
 import { UnitDetailsView } from "./unit-details-view"
@@ -31,6 +32,8 @@ export function UnitDetails({ orgId, unitId, onBack }: UnitDetailsProps) {
     () => ({
       back: t("details.back"),
       name: t("details.name"),
+      nameAr: t("details.nameAr"),
+      displayName: unit ? unitDisplayName(unit, i18n.language) : "",
       symbol: t("details.symbol"),
       type: t("details.type"),
       status: t("details.status"),
@@ -53,7 +56,7 @@ export function UnitDetails({ orgId, unitId, onBack }: UnitDetailsProps) {
       },
       formatDate,
     }),
-    [t, formatDate]
+    [t, formatDate, unit, i18n.language]
   )
 
   if (isLoading) {

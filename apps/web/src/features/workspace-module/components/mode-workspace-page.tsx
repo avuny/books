@@ -1,4 +1,5 @@
-import { Link } from "@tanstack/react-router"
+import { useEffect } from "react"
+import { Link, useNavigate } from "@tanstack/react-router"
 import { useTranslation } from "react-i18next"
 import { buttonVariants } from "@workspace/ui/components/button"
 import { Skeleton } from "@workspace/ui/components/skeleton"
@@ -14,6 +15,7 @@ import {
   widgetSizeSpan,
 } from "../lib/mode-dashboard-widgets"
 import type { WorkspaceWidget } from "../types"
+import { defaultLandingMode } from "../lib/mode-route"
 import { useModeWorkspace } from "../workspace-api"
 import { useClearStaleSavedMode, useRequestedMode } from "./use-requested-mode"
 
@@ -21,6 +23,14 @@ type Props = {
   orgId: string
   /** The mode the client asks for. The server decides whether it is available. */
   mode?: string
+  /**
+   * Post-creation landing (#1917): arrive naming no mode, then route into
+   * the server-selected default mode explicitly once the workspace answers,
+   * so a new organization lands in its default mode with its sections
+   * present instead of the modeless shell. Replace, so Back does not return
+   * to the landing arrival.
+   */
+  landing?: boolean
 }
 
 /**
@@ -34,7 +44,8 @@ type Props = {
  * fetches through its widget endpoint, which authorizes its own read, so the layout is not a
  * data source. A handler this client does not know shows its label and description only.
  */
-export function ModeWorkspacePage({ orgId, mode }: Props) {
+export function ModeWorkspacePage({ orgId, mode, landing = false }: Props) {
+  const navigate = useNavigate()
   const { t } = useTranslation("workspace")
   // The route's `?mode=` is the URL request; without one the saved preference answers,
   // and without either the server default does (#622 slice 4). The URL is never rewritten
@@ -47,6 +58,20 @@ export function ModeWorkspacePage({ orgId, mode }: Props) {
     requested,
     workspace.isError ? undefined : workspace.data
   )
+  const landingMode = defaultLandingMode(
+    workspace.isError ? undefined : workspace.data,
+    landing,
+    mode
+  )
+  useEffect(() => {
+    if (!landingMode) return
+    void navigate({
+      to: "/organization/$orgId/workspace",
+      params: { orgId },
+      search: { mode: landingMode },
+      replace: true,
+    })
+  }, [landingMode, navigate, orgId])
 
   if (workspace.isPending)
     return (

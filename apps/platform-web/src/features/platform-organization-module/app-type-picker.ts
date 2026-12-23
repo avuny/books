@@ -1,0 +1,175 @@
+/**
+ * Organisation app type + business application picker rules (#1772, slice 2b-3).
+ *
+ * An **app type** is the category (ERP, GYM, Dental); a **business application**
+ * sits inside a type and is the assignable thing. The type constrains which
+ * application an organisation may be given and grants nothing. Null type means
+ * "not classified yet", never "no type".
+ *
+ * Pure logic, mirroring the server refusals in slices 2a/2b-1 so the screen can
+ * say why before the admin clicks; the server stays the authority.
+ */
+
+/** PUT /platform-organizations/{orgId}/app-type (slice 2b-1). */
+export const ORGANIZATION_APP_TYPE_PERMISSION =
+  "update:platform-app-type" as const
+
+/** PUT /platform-organizations/{orgId}/business-applications/{applicationId}. */
+export const ORGANIZATION_APPLICATION_ASSIGN_PERMISSION =
+  "update:platform-business-application" as const
+
+export interface AppTypeOption {
+  id: string
+  key: string
+  name: { en: string; ar: string }
+  isActive: boolean
+}
+
+export interface ApplicationOption {
+  id: string
+  key: string
+  label: { en: string; ar: string }
+  /** Null = not classified yet (summary DTO field, slice 2b-1). */
+  appTypeId: string | null
+}
+
+export type ApplicationExclusion =
+  /** Application belongs to a different app type than the organisation. */
+  | "otherType"
+  /** Organisation has a type; this application is not classified yet. */
+  | "unclassifiedApplication"
+
+export interface PartitionedApplications {
+  offered: ApplicationOption[]
+  excluded: { application: ApplicationOption; reason: ApplicationExclusion }[]
+}
+
+/**
+ * The picker offers only applications of the organisation's app type, and the
+ * excluded ones are returned with a reason so the screen states why they are
+ * absent instead of hiding them silently (#1772 criterion 5).
+ *
+ * An unclassified organisation (null type) is offered everything: there is no
+ * type to constrain by yet, and assigning classifies it (creation coupling).
+ * An unclassified application is offered only to an unclassified organisation;
+ * to a typed one it cannot be shown to belong, so it is excluded with reason.
+ */
+export function partitionApplications(
+  organizationAppTypeId: string | null,
+  applications: readonly ApplicationOption[]
+): PartitionedApplications {
+  const offered: ApplicationOption[] = []
+  const excluded: PartitionedApplications["excluded"] = []
+  for (const application of applications) {
+    if (
+      organizationAppTypeId === null ||
+      application.appTypeId === organizationAppTypeId
+    ) {
+      offered.push(application)
+    } else {
+      excluded.push({
+        application,
+        reason:
+          application.appTypeId === null
+            ? "unclassifiedApplication"
+            : "otherType",
+      })
+    }
+  }
+  return { offered, excluded }
+}
+
+export type AppTypeChangeState =
+  { allowed: true; reasonKey: null } | { allowed: false; reasonKey: string }
+
+/**
+ * Setting the type on an organisation with no application assignment is
+ * allowed; changing it while an assignment exists is refused until the owner
+ * defines that case (server: ORGANIZATION_TYPE_CHANGE_UNDEFINED). Re-selecting
+ * the current type is a no-op and always allowed.
+ */
+export function appTypeChangeState(input: {
+  currentAppTypeId: string | null
+  nextAppTypeId: string | null
+  hasApplicationAssignment: boolean
+  canUpdate: boolean
+}): AppTypeChangeState {
+  if (!input.canUpdate) {
+    return {
+      allowed: false,
+      reasonKey: "organizations.appType.changeNeedsPermission",
+    }
+  }
+  if (input.nextAppTypeId === input.currentAppTypeId) {
+    return { allowed: true, reasonKey: null }
+  }
+  if (input.hasApplicationAssignment) {
+    return {
+      allowed: false,
+      reasonKey: "organizations.appType.changeUndefined",
+    }
+  }
+  return { allowed: true, reasonKey: null }
+}
+
+/** The assignment fields this screen reads (BaOrgAssignmentSummary). */
+export interface AssignmentSummary {
+  applicationId: string
+  status: string
+  isPrimary: boolean
+}
+
+/**
+ * Removed assignments are history, not a current carrying: the server's
+ * type-change guard counts active assignments only, so the screen does too.
+ */
+export function hasActiveAssignment(
+  assignments: readonly AssignmentSummary[]
+): boolean {
+  return assignments.some((a) => a.status === "active")
+}
+
+/** The primary active assignment's application, else the first active one. */
+export function primaryAssignedApplicationId(
+  assignments: readonly AssignmentSummary[]
+): string | null {
+  const active = assignments.filter((a) => a.status === "active")
+  return (active.find((a) => a.isPrimary) ?? active[0])?.applicationId ?? null
+}
+
+/**
+ * Assigning pins a published version; "assign this application" pins the
+ * latest published one. Null when nothing is published yet (drafts and
+ * retired versions are refused by the server).
+ */
+export function latestPublishedVersionId(
+  versions: readonly {
+    id: string
+    status: string
+    versionNumber: number | null
+  }[]
+): string | null {
+  const published = versions.filter((v) => v.status === "published")
+  if (published.length === 0) return null
+  return [...published].sort(
+    (a, b) => (b.versionNumber ?? 0) - (a.versionNumber ?? 0)
+  )[0]!.id
+}
+
+/** Server error code -> locale key, so refusals surface as words, not codes. */
+export function appTypeErrorKey(code: string | null | undefined): string {
+  switch (code) {
+    case "ORGANIZATION_TYPE_CHANGE_UNDEFINED":
+      return "organizations.appType.changeUndefined"
+    case "APPLICATION_TYPE_MISMATCH":
+      return "organizations.appType.applicationMismatch"
+    case "APP_TYPE_NOT_FOUND":
+      return "organizations.appType.notFound"
+    case "APP_TYPE_INACTIVE":
+      return "organizations.appType.inactive"
+    case "VERSION_NOT_PUBLISHED":
+      return "organizations.appType.noPublishedVersion"
+    default:
+      return "organizations.appType.failed"
+  }
+}

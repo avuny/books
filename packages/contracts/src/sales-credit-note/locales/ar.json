@@ -11,7 +11,10 @@
     "SALES_CREDIT_NOTE_EXCEEDS_OUTSTANDING": "مبلغ الإشعار أكبر من المتبقي على الفاتورة",
     "SALES_CREDIT_NOTE_POSTING_FAILED": "فشل ترحيل إشعار الدائن. لم يتم تغيير أي شيء. حاول مرة أخرى",
     "SALES_CREDIT_NOTE_TAX_REJECTED": "تعذر عكس ضريبة الفاتورة. لم يتم تغيير أي شيء. حاول مرة أخرى",
-    "SALES_CREDIT_NOTE_NUMBER_TAKEN": "تعذر تخصيص رقم لإشعار الدائن. حاول مرة أخرى"
+    "SALES_CREDIT_NOTE_NUMBER_TAKEN": "تعذر تخصيص رقم لإشعار الدائن. حاول مرة أخرى",
+    "SALES_CREDIT_NOTE_RETURN_NOT_FOUND": "مرتجع المبيعات غير موجود",
+    "SALES_CREDIT_NOTE_RETURN_NOT_POSTED": "يمكن إصدار إشعار دائن لمرتجعات المبيعات المرحّلة فقط",
+    "SALES_CREDIT_NOTE_RETURN_CUSTOMER_MISMATCH": "مرتجع المبيعات يخص عميلاً مختلفاً عن عميل الفاتورة"
   },
   "labels": {
     "status": {
@@ -37,6 +40,19 @@
     "date": "التاريخ",
     "reason": "السبب",
     "amount": "المبلغ",
+    "print": {
+      "action": "طباعة",
+      "title": "طباعة إشعار الدائن",
+      "description": "المعاينة هي المستند. عند الطباعة تصل هذه الصفحة وحدها إلى الطابعة.",
+      "documentTitle": "إشعار دائن",
+      "seller": "البائع",
+      "net": "الصافي",
+      "tax": "الضريبة",
+      "withheld": "المستقطع",
+      "total": "الإجمالي",
+      "notes": "ملاحظات",
+      "generatedAt": "أُنشئت في {date}"
+    },
     "status": "الحالة",
     "post": "ترحيل",
     "reverse": "عكس",

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest"
 import { and, eq } from "@avuny/db"
-import { planVersions, platformAuditEvents, plans } from "@avuny/db"
+import { planPrices, planVersions, platformAuditEvents, plans } from "@avuny/db"
 import {
   PLATFORM_AUDIT_ACTIONS,
   PLATFORM_AUTH_COOKIE_NAME,
@@ -267,6 +267,115 @@ describe("plan configurator (A2-02)", () => {
       cookie
     )
     expect(unknown.status).toBe(404)
+  })
+
+  // #1447: until the draft route could write a price, `planPrices` was only ever written by tests,
+  // so a purchasable plan could not be published at all. The price rule ships as a warning
+  // (`PRICE_REQUIRED_SEVERITY`) until the owner rules on hard error versus warning.
+  it("writes, replaces and removes draft prices, and a missing price only warns (#1447)", async () => {
+    const { cookie } = await signInSuperAdmin()
+    const [plan] = await db
+      .insert(plans)
+      .values({
+        code: `prices_${Date.now()}`,
+        name: "Priced plan",
+        tier: 1,
+        isPublic: true,
+        isPurchasable: true,
+      })
+      .returning()
+    const base = `/platform-plans/${plan!.id}`
+
+    // No price at all: the draft says so, and the publish is still allowed.
+    await patch(
+      `${base}/draft`,
+      { set: [{ key: "module.inventory", value: true }], remove: [] },
+      cookie
+    )
+    const warned = await post<{ issues: { code: string; severity?: string }[] }>(
+      `${base}/draft/validate`,
+      {},
+      cookie
+    )
+    expect(warned.body.data!.issues).toEqual([
+      expect.objectContaining({ code: "PRICE_REQUIRED", severity: "warning" }),
+    ])
+    const withoutPrice = await post<{ version: number }>(
+      `${base}/publish`,
+      {},
+      cookie
+    )
+    expect(withoutPrice.status, JSON.stringify(withoutPrice.body)).toBe(200)
+
+    // Set one price, replace its amount, add a second interval, then remove the first.
+    await patch(
+      `${base}/draft`,
+      {
+        setPrices: [
+          { currency: "egp", interval: "monthly", amountMinor: 10000 },
+        ],
+        removePrices: [],
+      },
+      cookie
+    )
+    await patch(
+      `${base}/draft`,
+      {
+        setPrices: [
+          { currency: "EGP", interval: "monthly", amountMinor: 12000 },
+          { currency: "EGP", interval: "yearly", amountMinor: 120000 },
+        ],
+        removePrices: [],
+      },
+      cookie
+    )
+    const removed = await patch(
+      `${base}/draft`,
+      { removePrices: [{ currency: "EGP", interval: "monthly" }] },
+      cookie
+    )
+    expect(removed.status, JSON.stringify(removed.body)).toBe(200)
+
+    const [draft] = await db
+      .select()
+      .from(planVersions)
+      .where(
+        and(eq(planVersions.planId, plan!.id), eq(planVersions.status, "draft"))
+      )
+    const draftPrices = await db
+      .select()
+      .from(planPrices)
+      .where(eq(planPrices.planVersionId, draft!.id))
+    expect(
+      draftPrices.map(
+        (p) => `${p.currency}:${p.interval}:${p.amountMinor}:${p.isActive}`
+      )
+    ).toEqual(["EGP:yearly:120000:true"])
+
+    const published = await post<{ version: number }>(
+      `${base}/publish`,
+      {},
+      cookie
+    )
+    expect(published.status, JSON.stringify(published.body)).toBe(200)
+    const [current] = await db
+      .select()
+      .from(planVersions)
+      .where(
+        and(
+          eq(planVersions.planId, plan!.id),
+          eq(planVersions.status, "published")
+        )
+      )
+    const livePrices = await db
+      .select()
+      .from(planPrices)
+      .where(eq(planPrices.planVersionId, current!.id))
+    expect(
+      livePrices.map(
+        (p) => `${p.currency}:${p.interval}:${p.amountMinor}:${p.isActive}`
+      )
+    ).toEqual(["EGP:yearly:120000:true"])
   })
 
   it("needs a signed-in admin", async () => {

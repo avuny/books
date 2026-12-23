@@ -22,7 +22,6 @@
     "ITEM_SKU_EXISTS": "An item with this SKU already exists.",
     "ITEM_TAX_CLASS_INVALID": "Choose a tax class from this organization",
     "ITEM_UNIT_COLLECTION_INVALID": "The selected unit collection does not exist.",
-
     "ITEM_UNIT_COLLECTION_SINGLE_ITEM": "That unit collection belongs to a single-unit item. Pick the item's unit instead.",
     "ITEM_UNIT_INVALID": "Choose an active base unit.",
     "ITEM_UNIT_MIGRATION_BLOCKED": "This item cannot be migrated yet. The blockers are listed on the preview.",
@@ -62,6 +61,9 @@
     "search": {
       "placeholder": "Search items",
       "clear": "Clear search"
+    },
+    "filter": {
+      "belowReorderPoint": "Below reorder point"
     }
   },
   "create": {
@@ -93,7 +95,8 @@
     },
     "unitCollection": {
       "createNew": "Create new unit collection"
-    }
+    },
+    "unitViaGlobalRule": "via global rule"
   },
   "fields": {
     "name": {
@@ -276,7 +279,9 @@
     "status": "Status",
     "availableStock": "Available stock",
     "actions": "Actions",
-    "actionsFor": "Actions for {name}"
+    "actionsFor": "Actions for {name}",
+    "belowReorderPoint": "Below reorder point",
+    "belowReorderPointTitle": "Below reorder point {{reorderPoint}}"
   },
   "empty": {
     "title": "No items found",

@@ -27,7 +27,7 @@
 | B5-SALES — Sales/Purchasing/fulfillment | [#662](https://github.com/avuny/books/issues/662) | [ ] Not started |
 | B5-ARAP — Customer/Vendor Payment allocations | [#663](https://github.com/avuny/books/issues/663) | [ ] Not started |
 | B5-PEOPLE-ASSETS-TAX — Expenses/Payroll/Assets/Tax | [#664](https://github.com/avuny/books/issues/664) | [ ] Not started |
-| B6 — shared branch UX across ERP | [#665](https://github.com/avuny/books/issues/665) | [~] Read-only integration matrix and test plan: [B6-UX-INTEGRATION-MATRIX.md](./B6-UX-INTEGRATION-MATRIX.md). No code |
+| B6 — shared branch UX across ERP | [#665](https://github.com/avuny/books/issues/665) | [~] Read-only integration matrix and test plan: [B6-UX-INTEGRATION-MATRIX.md](./B6-UX-INTEGRATION-MATRIX.md). Slice 1: unconnected shared-shell branch-context selector seam (`apps/web/src/features/branch-context-module`) behind a typed provider — loading/error/none/single/multiple states, en/ar + RTL tests; provider wiring waits on B1 (#658) contracts and B3 (#660) member scope. Slice 2: unconnected Settings → Operational Branches management seam in the same module — list with default/inactive markers, create/edit/deactivate/make-default entry points, server-resolved blockers and warehouse/member assignment views behind a typed provider, loading/error/empty/permission-denied states, en/ar + RTL tests; provider wiring waits on B1 (#658) / B3 (#660). Slice 3: unconnected per-module branch filter/column seam in the same module — all-branches vs single-branch filter states, branch column/badge with server-supplied warehouse-derived display, loading/error/empty/permission-denied states, en/ar + RTL tests; provider wiring waits on B4 (#661) / B5 (#662–#664) per-module reads. Slice 4: unconnected Settings create/edit branch form seam in the same module — name/code fields, OD-9 descriptive type select, optional address, required-field validation and localized server-error passthrough behind a typed provider, en/ar + RTL tests; provider wiring waits on B1 (#658) contracts |
 | B7 — Treasury/POS branch-account integration | [#666](https://github.com/avuny/books/issues/666) | [ ] Not started |
 | B8 — cross-module reconciliation/release | [#667](https://github.com/avuny/books/issues/667) | [ ] Not started |
 
@@ -71,7 +71,7 @@ Operational Branches is an organization-wide operating dimension. Its implementa
 | B3 | Member branch scope and API enforcement | Cross-branch API tests pass | [ ] #660 |
 | B4 | Inventory/transfers/costing | Stock/cost reconciliation passes | [ ] #661 |
 | B5 | Sales/Purchasing, AR/AP, people/assets/tax attribution | Branch reports reconcile | [ ] #662-#664 |
-| B6 | Shared branch Settings/context across ERP | Web e2e/RTL tests pass | [~] #665 — plan only, no code |
+| B6 | Shared branch Settings/context across ERP | Web e2e/RTL tests pass | [~] #665 — selector seam slice 1 (unconnected provider); Settings/filters await B1/B3 |
 | B7 | Treasury/POS branch-account integration | Cross-domain scope/reconciliation passes | [ ] #666 |
 | B8 | Migration hardening and release | Legacy migration/access check signed | [ ] #667 |
 

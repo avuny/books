@@ -97,6 +97,7 @@ export const PLATFORM_AUDIT_ACTIONS = {
   BA_ASSIGNMENT_BACKFILLED: "ba_assignment_backfilled",
   BA_ASSIGNMENT_BACKFILL_ROLLED_BACK: "ba_assignment_backfill_rolled_back",
   BA_ASSIGNMENT_ROLLED_BACK: "ba_assignment_rolled_back",
+  ORG_APP_TYPE_FILLED: "org_app_type_filled",
   LEGAL_DETAILS_UPDATED: "legal_details_updated",
   APP_TYPE_CREATED: "app_type_created",
   APP_TYPE_UPDATED: "app_type_updated",

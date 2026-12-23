@@ -40,6 +40,8 @@ export interface SalesCreditNoteRepository {
   deleteById(orgId: string, id: string, tx?: Tx): Promise<void>
   /** `lock` takes a row lock on the invoice so two credits or payments cannot over-settle it concurrently. */
   loadCreditableInvoice(orgId: string, invoiceId: string, opts: { excludeCreditNoteId?: string; lock?: boolean }, tx?: Tx): Promise<CreditableInvoice | null>
+  /** The return a credit note claims to come from (#967): existence, customer and posted state are checked in the service. */
+  findReturn(orgId: string, returnId: string, tx?: Tx): Promise<{ id: string; partyId: string; status: string } | null>
 }
 
 export interface AccountingPort {

@@ -1,3 +1,4 @@
+import { useMemo } from "react"
 import { useForm } from "react-hook-form"
 import { CreateOrganizationInvitationSchema } from "@avuny/contracts"
 
@@ -12,6 +13,7 @@ import {
 } from "@workspace/ui/blocks/form"
 
 import { createPreparedResolver } from "../lib"
+import type { ValidationMessageMap } from "@/features/lib/forms/validation-messages"
 import type { CreateOrganizationInvitationInput } from "../types"
 import type { InvitationFormCopy } from "./invitation-form-types"
 import {
@@ -21,12 +23,6 @@ import {
 } from "./invitation-form-values"
 
 export type CreateInvitationFormSubmit = CreateOrganizationInvitationInput
-
-// Validates the contract schema on the blank-cleaned values (see the resolver).
-const resolver = createPreparedResolver<
-  CreateInvitationFormValues,
-  CreateInvitationFormSubmit
->(CreateOrganizationInvitationSchema, toCreateInvitationInput)
 
 type CreateInvitationFormProps = {
   copy: InvitationFormCopy
@@ -39,6 +35,8 @@ type CreateInvitationFormProps = {
   isPending: boolean
   /** Already localized. Shown in the form-level alert. */
   errorMessage?: string | null
+  /** Already localized validation sentences, keyed by zod issue code (#1548). */
+  validationMessages?: ValidationMessageMap
 }
 
 // UI + validation only. No i18n, API, auth or navigation knowledge.
@@ -50,7 +48,17 @@ export function CreateInvitationForm({
   onSubmit,
   isPending,
   errorMessage,
+  validationMessages,
 }: CreateInvitationFormProps) {
+  // Validates the contract schema on the blank-cleaned values (see the resolver).
+  const resolver = useMemo(
+    () =>
+      createPreparedResolver<CreateInvitationFormValues,
+        CreateInvitationFormSubmit
+      >(CreateOrganizationInvitationSchema, toCreateInvitationInput, validationMessages),
+    [validationMessages]
+  )
+
   const form = useForm<
     CreateInvitationFormValues,
     unknown,

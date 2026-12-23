@@ -207,13 +207,23 @@
     "title": "Create role",
     "description": "Name the role and choose what it can do.",
     "submitLabel": "Create role",
-    "submittingLabel": "Creating…"
+    "submittingLabel": "Creating…",
+    "planUnavailable": {
+      "title": "Custom roles are not on this plan",
+      "description": "This organization's plan does not include custom roles, so there is nothing to name here. Your system roles still work as they are."
+    }
   },
   "update": {
     "title": "Edit role",
     "description": "Rename the role or change its permissions.",
     "submitLabel": "Save changes",
-    "submittingLabel": "Saving…"
+    "submittingLabel": "Saving…",
+    "planLocked": {
+      "title": "Editing is closed on this plan",
+      "description": "This organization's plan does not include custom roles, so this role can be viewed but not changed. Its permissions stay exactly as they are. Deleting it is still available from the roles list.",
+      "loading": "Loading the role's permissions…",
+      "loadFailed": "The role's permissions could not be loaded."
+    }
   },
   "fields": {
     "name": {

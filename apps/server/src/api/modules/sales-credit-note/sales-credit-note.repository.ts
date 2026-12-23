@@ -1,5 +1,5 @@
 import { and, desc, eq, sql } from "drizzle-orm"
-import { customerPaymentAllocations, customerPayments, salesCreditNotes, salesInvoices, type DB, type Tx } from "@avuny/db"
+import { customerPaymentAllocations, customerPayments, salesCreditNotes, salesInvoices, salesReturns, type DB, type Tx } from "@avuny/db"
 import { isUniqueViolation } from "../shared/pg-errors.js"
 import type { SalesCreditNoteRepository } from "./sales-credit-note.types.js"
 
@@ -114,6 +114,15 @@ export function createSalesCreditNoteRepository({ db }: { db: DB }): SalesCredit
           )
         )
       return { invoice, paidAmount: Number(pay?.amount ?? 0), creditedAmount: Number(cn?.amount ?? 0) }
+    },
+
+    async findReturn(orgId, returnId, tx) {
+      const [row] = await ex(tx)
+        .select({ id: salesReturns.id, partyId: salesReturns.partyId, status: salesReturns.status })
+        .from(salesReturns)
+        .where(and(eq(salesReturns.orgId, orgId), eq(salesReturns.id, returnId)))
+        .limit(1)
+      return row ?? null
     },
   }
 }

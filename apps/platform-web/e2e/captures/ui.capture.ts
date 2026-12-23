@@ -10,6 +10,7 @@ import { totpCode } from "./totp.ts"
 import {
   CAPTURE_API_URL,
   seedDocument,
+  seedOrganizationAppType,
   seedPublishedBusinessApplication,
 } from "./seeds.ts"
 
@@ -45,6 +46,50 @@ const waitForTableRow = async (page: Page) => {
     .locator("table tbody tr")
     .first()
     .waitFor({ state: "attached", timeout: READY_TIMEOUT_MS })
+}
+
+/**
+ * The organisation record's app-type section (#1772) is anchored on its
+ * selects: the heading renders while its queries are still in flight, so
+ * only the two selects prove the wired section loaded real data.
+ */
+const waitForAppTypeSection = async (page: Page) => {
+  await page
+    .getByRole("heading", { name: "App type and business application" })
+    .waitFor({ state: "visible", timeout: READY_TIMEOUT_MS })
+  await page
+    .locator("#org-app-type")
+    .waitFor({ state: "visible", timeout: READY_TIMEOUT_MS })
+  await page
+    .locator("#org-business-application")
+    .waitFor({ state: "visible", timeout: READY_TIMEOUT_MS })
+}
+
+/**
+ * The app-types list (#1772 criteria 2, 6, 7) is anchored on the seeded rows
+ * themselves: the populated Capture ERP type and the empty type's "No
+ * business applications yet" row, so the capture cannot pass while the list
+ * is still loading or the empty state renders as an error. The populated row
+ * anchors on its key cell, not its name: the name cell renders the English
+ * name and the Arabic name in one cell ("Capture ERP · …"), so no element's
+ * text is exactly "Capture ERP" and an exact-text anchor on the name can
+ * never match (the red on #1949 at c6abd361). The key cell holds only the
+ * key, and the empty-state text is the whole of its cell.
+ */
+const waitForAppTypesList = async (page: Page) => {
+  await page
+    .getByText("capture-erp", { exact: true })
+    .first()
+    .waitFor({ state: "visible", timeout: READY_TIMEOUT_MS })
+  // Scoped to the seeded empty row itself: the deploy-seeded gym/dental
+  // types are empty too, so an unscoped empty-state anchor would not prove
+  // the capture-empty row reads as empty.
+  await page
+    .locator("table tbody tr")
+    .filter({ hasText: "capture-empty" })
+    .getByText("No business applications yet", { exact: true })
+    .first()
+    .waitFor({ state: "visible", timeout: READY_TIMEOUT_MS })
 }
 
 /**
@@ -133,6 +178,8 @@ const SCREENS = [
   { slug: "site-matrix", path: "/site/matrix", ready: waitForTableRow },
   { slug: "plans", path: "/plans" },
   { slug: "business-applications", path: "/business-applications" },
+  // The app-types list (#1772): seeded rows, incl. an empty type, anchor it.
+  { slug: "app-types", path: "/app-types", ready: waitForAppTypesList },
   { slug: "organizations", path: "/organizations" },
   { slug: "subscriptions", path: "/subscriptions" },
 ] as const
@@ -255,10 +302,12 @@ test("capture the back office", async () => {
     await seedDocument(page.request, "newOrgDefaults")
 
     // A screen that never finishes loading would otherwise be captured as a spinner and read as
-    // "this is what the page looks like". Collect the API failures so a red run names the endpoint.
+    // "this is what the page looks like". Collect the failures so a red run names the endpoint:
+    // every failed response, not only /api/ ones — a hand-written call missing the /api prefix
+    // 404s outside /api/ and must not read as "failed API calls: none" (#1830).
     const failedRequests: string[] = []
     page.on("response", (response) => {
-      if (response.url().includes("/api/") && response.status() >= 400) {
+      if (response.status() >= 400) {
         failedRequests.push(
           `${response.status()} ${response.request().method()} ${new URL(response.url()).pathname}`
         )
@@ -270,6 +319,11 @@ test("capture the back office", async () => {
     // the id it seeded rather than guessing one.
     const { applicationId: seededApplicationId } =
       await seedPublishedBusinessApplication(page.request)
+    // The organisation record with its wired app-type section (#1772): seed
+    // the type, the classified application and the typed organisation, then
+    // photograph that record rather than the list it does not appear on.
+    const { organizationId: seededOrganizationId } =
+      await seedOrganizationAppType(page.request, seededApplicationId)
 
     const screens = [
       ...SCREENS,
@@ -300,6 +354,11 @@ test("capture the back office", async () => {
         slug: "business-application-editor",
         path: `/business-applications/${seededApplicationId}`,
         ready: waitForVersionsList,
+      },
+      {
+        slug: "organization-detail",
+        path: `/organizations/${seededOrganizationId}`,
+        ready: waitForAppTypeSection,
       },
       { slug: "plan-editor", path: planEditorHref },
       { slug: "site-editor", path: `/site/${seededPageId}` },
@@ -413,6 +472,7 @@ test("capture the back office", async () => {
     ]
 
     for (const screen of screens) {
+      const shotStartedAt = Date.now()
       failedRequests.length = 0
       // Load, then the spinner gate below decides whether the screen is ready to photograph.
       await page.goto(`${APP_URL}${screen.path}`, { waitUntil: "load" })
@@ -474,7 +534,9 @@ test("capture the back office", async () => {
       await page.screenshot({ path: resolve(OUT, file), fullPage: true })
       const { size } = await stat(resolve(OUT, file))
       shots.push({ file, screen: screen.slug, viewport: viewportName, bytes: size })
-      console.log(`captured ${viewportName} ${screen.slug} (${size} bytes)`)
+      console.log(
+        `captured ${viewportName} ${screen.slug} (${size} bytes) in ${Date.now() - shotStartedAt}ms`
+      )
     }
 
     await context.close()

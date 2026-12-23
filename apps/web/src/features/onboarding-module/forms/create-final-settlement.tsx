@@ -3,6 +3,8 @@ import { useState } from "react"
 import { parseApiError } from "@workspace/ui/lib/api-error"
 
 import { useCreateFinalSettlementMutation } from "../onboarding-api.js"
+import { useAsyncComboboxCopy } from "../../lib/options/use-async-combobox-copy.js"
+import { useEmployeeOptionsSource } from "../../lib/options/use-employee-options-source.js"
 import type { FinalSettlementDto } from "../types.js"
 import { FinalSettlementForm } from "./final-settlement-form.js"
 import {
@@ -25,6 +27,8 @@ export function CreateFinalSettlement({
   const [serverError, setServerError] = useState<string | null>(null)
   const createMutation = useCreateFinalSettlementMutation(orgId)
   const copy = useFinalSettlementFormCopy()
+  const employeeSource = useEmployeeOptionsSource(orgId)
+  const employeeCombobox = useAsyncComboboxCopy()
 
   const handleSubmit = async (values: FinalSettlementFormValues) => {
     setServerError(null)
@@ -43,6 +47,8 @@ export function CreateFinalSettlement({
     <FinalSettlementForm
       copy={copy}
       defaultValues={getCreateFinalSettlementDefaults()}
+      employeeSource={employeeSource}
+      employeeCombobox={employeeCombobox}
       onSubmit={handleSubmit}
       isPending={createMutation.isPending}
       errorMessage={serverError}

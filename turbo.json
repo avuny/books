@@ -67,7 +67,7 @@
     "@avuny/books-server#build": {
       "dependsOn": ["^build"],
       "inputs": ["$TURBO_DEFAULT$", ".env*"],
-      "outputs": ["dist/**", "openapi/**"]
+      "outputs": ["dist/**", "openapi/**", "src/api/openapi-document.generated.ts"]
     },
     "@avuny/books-web#build": {
       "dependsOn": ["^build", "api:generate"],

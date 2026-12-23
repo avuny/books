@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray } from "drizzle-orm"
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm"
 import {
   invoiceLines,
   invoices,
@@ -100,6 +100,13 @@ export async function getBillingOverview(
       s.sub.status
     )
   )
+  // A dead subscription is still the organisation's subscription (#1922): without it the shell has
+  // nothing to read, so a lapsed trial showed no notice at all while its writes were being refused.
+  // The newest dead row is what the screen explains; a live one always wins.
+  const dead = subs.find(
+    (s) => s.sub.status === "canceled" || s.sub.status === "expired"
+  )
+  const current = live ?? dead
   const graceEnd =
     live?.sub.status === "past_due" && live.sub.pastDueSince
       ? new Date(
@@ -109,14 +116,16 @@ export async function getBillingOverview(
       : null
   return ok({
     data: {
-      subscription: live
+      subscription: current
         ? {
-            planName: live.planName,
-            status: live.sub.status,
-            currentPeriodEnd: iso(live.sub.currentPeriodEnd),
-            trialEndsAt: iso(live.sub.trialEndsAt),
+            planId: current.sub.planId,
+            planName: current.planName,
+            status: current.sub.status,
+            currentPeriodEnd: iso(current.sub.currentPeriodEnd),
+            trialEndsAt: iso(current.sub.trialEndsAt),
+            trialLapsedAt: iso(current.sub.trialLapsedAt),
             graceEndsAt: iso(graceEnd),
-            cancelAtPeriodEnd: live.sub.cancelAtPeriodEnd,
+            cancelAtPeriodEnd: current.sub.cancelAtPeriodEnd,
           }
         : null,
       invoices: await toInvoiceDtos(db, orgId),
@@ -124,6 +133,19 @@ export async function getBillingOverview(
       providers: await listBuyerProviders(db, orgId, billingMode()),
     },
   })
+}
+
+/**
+ * #1060: the receipt select reads `name` from both the joined plan and the joined
+ * organization. Every joined column here carries an explicit output name so the
+ * generated SQL has one unambiguous label per column, per the joined-select rule in
+ * AGENTS.md.
+ */
+export const receiptSelect = {
+  inv: invoices,
+  planName: sql<string | null>`${plans.name}`.as("plan_name"),
+  orgName: sql<string>`${organizations.name}`.as("org_name"),
+  orgCode: sql<string>`${organizations.code}`.as("org_code"),
 }
 
 /**
@@ -136,12 +158,7 @@ export async function getBillingReceipt(
   invoiceId: string
 ): Promise<R<BillingReceipt>> {
   const [row] = await db
-    .select({
-      inv: invoices,
-      planName: plans.name,
-      orgName: organizations.name,
-      orgCode: organizations.code,
-    })
+    .select(receiptSelect)
     .from(invoices)
     .innerJoin(organizations, eq(organizations.id, invoices.orgId))
     .leftJoin(plans, eq(plans.id, invoices.planId))
@@ -279,9 +296,19 @@ export async function listBuyerProviders(
       continue
     if (r.code === "manual_transfer") {
       if (bank)
-        out.push({ code: r.code, name: r.name, kind: "manual_transfer" })
+        out.push({
+          code: r.code,
+          name: r.name,
+          kind: "manual_transfer",
+          currencies: r.currencies,
+        })
     } else if (gatewayFactories[r.code]) {
-      out.push({ code: r.code, name: r.name, kind: "redirect" })
+      out.push({
+        code: r.code,
+        name: r.name,
+        kind: "redirect",
+        currencies: r.currencies,
+      })
     }
   }
   return out

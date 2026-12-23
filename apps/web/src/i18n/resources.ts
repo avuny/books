@@ -217,6 +217,10 @@ import {
   workspaceTranslationsAr,
   workspaceTranslationsEn,
 } from "@avuny/contracts/navigation"
+import {
+  operationalBranchTranslationsAr,
+  operationalBranchTranslationsEn,
+} from "@avuny/contracts/operational-branch"
 
 export const resources = {
   en: {
@@ -280,6 +284,7 @@ export const resources = {
     "vendor-payment": vendorPaymentTranslationsEn,
     warehouse: warehouseTranslationsEn,
     "warehouse-location": warehouseLocationTranslationsEn,
+    "operational-branch": operationalBranchTranslationsEn,
     workspace: workspaceTranslationsEn,
   },
   ar: {
@@ -343,6 +348,7 @@ export const resources = {
     "vendor-payment": vendorPaymentTranslationsAr,
     warehouse: warehouseTranslationsAr,
     "warehouse-location": warehouseLocationTranslationsAr,
+    "operational-branch": operationalBranchTranslationsAr,
     workspace: workspaceTranslationsAr,
   },
 }

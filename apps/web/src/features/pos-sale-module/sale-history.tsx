@@ -83,6 +83,11 @@ export function SaleHistory({ orgId, onNewSale }: Props) {
   const isMobile = useIsMobile()
   const total = (s: (typeof items)[number]) =>
     s.total && s.currency ? `${formatMinor(s.total, currencyDigits(s.currency), i18n.language)} ${s.currency}` : "-"
+  // A cancelled sale's documents were reversed, so its total is history rather than a live figure: muted and
+  // struck, in both the card and the table (#1625 ruling). FAILED keeps its live total - that sale can still be
+  // retried or cancelled, which is the different next move the two labels have to keep apart.
+  const totalClass = (s: (typeof items)[number]) =>
+    s.status === "CANCELLED" ? "text-muted-foreground line-through" : undefined
   const customer = (s: (typeof items)[number]) => (s.isWalkIn ? t("ui.walkIn") : (s.customerName ?? "-"))
   const actions = (s: (typeof items)[number]) => (
     <div className="flex flex-wrap justify-end gap-2">
@@ -117,7 +122,12 @@ export function SaleHistory({ orgId, onNewSale }: Props) {
             <li key={s.id} className="rounded-md border p-3 text-sm">
               <div className="flex items-start justify-between gap-2">
                 <span className="font-medium">{fmt.format(new Date(s.createdAt))}</span>
-                <Badge variant={s.status === "COMPLETED" ? "secondary" : "outline"}>{t(`ui.status.${s.status}`)}</Badge>
+                <Badge
+                  variant={s.status === "COMPLETED" ? "secondary" : "outline"}
+                  className={s.status === "CANCELLED" ? "h-auto min-w-0 shrink whitespace-normal text-center" : undefined}
+                >
+                  {t(`ui.status.${s.status}`)}
+                </Badge>
               </div>
               <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1">
                 <dt className="text-muted-foreground">{t("ui.history.number")}</dt>
@@ -125,7 +135,7 @@ export function SaleHistory({ orgId, onNewSale }: Props) {
                 <dt className="text-muted-foreground">{t("ui.history.customer")}</dt>
                 <dd>{customer(s)}</dd>
                 <dt className="text-muted-foreground">{t("ui.history.total")}</dt>
-                <dd dir="ltr">{total(s)}</dd>
+                <dd dir="ltr" className={totalClass(s)}>{total(s)}</dd>
               </dl>
               <div className="mt-3">{actions(s)}</div>
             </li>
@@ -151,8 +161,17 @@ export function SaleHistory({ orgId, onNewSale }: Props) {
                   <td className="p-2">{fmt.format(new Date(s.createdAt))}</td>
                   <td className="p-2" dir="ltr">{s.invoiceNumber ?? "-"}</td>
                   <td className="p-2">{customer(s)}</td>
-                  <td className="p-2 text-end" dir="ltr">{total(s)}</td>
-                  <td className="p-2"><Badge variant={s.status === "COMPLETED" ? "secondary" : "outline"}>{t(`ui.status.${s.status}`)}</Badge></td>
+                  <td className={`p-2 text-end ${totalClass(s) ?? ""}`} dir="ltr">{total(s)}</td>
+                  <td className="p-2">
+                    <Badge
+                      variant={s.status === "COMPLETED" ? "secondary" : "outline"}
+                      className={
+                        s.status === "CANCELLED" ? "h-auto min-w-0 shrink whitespace-normal text-center" : undefined
+                      }
+                    >
+                      {t(`ui.status.${s.status}`)}
+                    </Badge>
+                  </td>
                   <td className="p-2 text-end">{actions(s)}</td>
                 </tr>
               ))}

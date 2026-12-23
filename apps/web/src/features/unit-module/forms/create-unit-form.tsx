@@ -36,6 +36,7 @@ export function CreateUnitForm({
     resolver: zodResolver(createUnitFormSchema),
     defaultValues: {
       name: "",
+      nameAr: "",
       symbol: "",
       type: "count",
     },
@@ -63,6 +64,13 @@ export function CreateUnitForm({
           copy={copy.fields.name}
           disabled={isPending}
           autoFocus
+        />
+
+        <InputField
+          control={form.control}
+          name="nameAr"
+          copy={copy.fields.nameAr}
+          disabled={isPending}
         />
 
         <InputField

@@ -90,6 +90,7 @@ export function useInventoryAdjustmentFormCopy(
     addLine: t("actions.addLine"),
     removeLine: t("actions.removeLine"),
     noLines: t("empty.description"),
+    saveFailed: t("errors.INVENTORY_ADJUSTMENT_SAVE_FAILED"),
     fields: {
       item: {
         label: t("fields.item"),

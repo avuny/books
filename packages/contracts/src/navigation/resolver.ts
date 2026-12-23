@@ -5,8 +5,6 @@ import { SYSTEM_PLANS } from "../entitlement/system-plans.js"
 import type { Localized } from "../modules/registry.js"
 import type { PermissionKey } from "../role/permission-catalog.js"
 import {
-  APP_MODES,
-  GLOBAL_DESTINATIONS,
   isDestinationReleased,
   productOfDestination,
   type AnyDestination,
@@ -177,8 +175,10 @@ function resolveMode(
  */
 export function resolveNavigation(
   input: NavigationResolverInput,
-  modes: readonly AppModeDef[] = APP_MODES,
-  globals: readonly GlobalDestinationDef[] = GLOBAL_DESTINATIONS
+  // No registry defaults (#625 slice 4): the caller names the modes this organization offers, so
+  // no call site can silently resolve against this build's fixed list as a competing truth.
+  modes: readonly AppModeDef[],
+  globals: readonly GlobalDestinationDef[]
 ): NavigationResolution {
   // Registry-level selectability over the registry passed in (mirrors isModeSelectable, so tests
   // can run against a fake registry): not planned/retired, platform-ready, one released destination.

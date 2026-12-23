@@ -1,6 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import { eq, inArray } from "@avuny/db"
 import {
+  appCatalogSnapshotModules,
+  appCatalogSnapshots,
+  appCatalogSnapshotWidgets,
   businessApplicationModes,
   businessApplicationVersionModes,
   businessApplicationVersions,
@@ -8,8 +11,10 @@ import {
   currencies,
   organizationBusinessApplications,
   organizations,
+  parties,
   platformAdmins,
   platformAuditEvents,
+  salesOrders,
   timezones,
   type PlatformAdmin,
 } from "@avuny/db"
@@ -21,6 +26,15 @@ import {
   previewRollout,
   rollbackOrganizationPin,
 } from "./organization-rollout.service.js"
+import {
+  publishVersion,
+  retireVersion,
+  revertVersion,
+} from "./platform-business-application.service.js"
+import {
+  APP_MODULE_CATALOG,
+  APP_WIDGET_CATALOG,
+} from "@avuny/contracts/app-catalog"
 
 /**
  * Issue #734 slice 3: rollout preview, explicit pin migration and rollback.
@@ -39,6 +53,7 @@ let v3 = ""
 let draft = ""
 let otherV1 = ""
 const orgs: string[] = []
+const extraApps: string[] = []
 
 const version = async (
   applicationId: string,
@@ -50,7 +65,7 @@ const version = async (
     .insert(businessApplicationVersions)
     .values({ applicationId, status, versionNumber: n })
     .returning()
-  for (const key of modes) {
+  for (const [index, key] of modes.entries()) {
     const existing = await db
       .select()
       .from(businessApplicationModes)
@@ -67,7 +82,8 @@ const version = async (
       labelEn: key,
       labelAr: key,
       icon: "app",
-      sortOrder: 0,
+      sortOrder: index,
+      isDefault: index === 0,
     })
   }
   return v!.id
@@ -98,6 +114,39 @@ const pin = async (org: string, applicationId = appId) =>
       .from(organizationBusinessApplications)
       .where(eq(organizationBusinessApplications.organizationId, org))
   ).find((r) => r.applicationId === applicationId)!
+
+/** Publish validates against the current catalog snapshot; seed one (#1976 walk). */
+const seedCurrentSnapshot = async () => {
+  await db
+    .update(appCatalogSnapshots)
+    .set({ isCurrent: false })
+    .where(eq(appCatalogSnapshots.isCurrent, true))
+  const [snap] = await db
+    .insert(appCatalogSnapshots)
+    .values({
+      version: `orl-${tag}-${Math.random().toString(36).slice(2)}`,
+      moduleCount: APP_MODULE_CATALOG.length,
+      widgetCount: APP_WIDGET_CATALOG.length,
+      isCurrent: true,
+    })
+    .returning()
+  await db.insert(appCatalogSnapshotModules).values(
+    APP_MODULE_CATALOG.map((m) => ({
+      snapshotId: snap!.id,
+      key: m.key,
+      status: m.status === "retired" ? "retired" : "released",
+      entry: m,
+    }))
+  )
+  await db.insert(appCatalogSnapshotWidgets).values(
+    APP_WIDGET_CATALOG.map((w) => ({
+      snapshotId: snap!.id,
+      key: w.key,
+      status: w.status === "retired" ? "retired" : "released",
+      entry: w,
+    }))
+  )
+}
 
 beforeAll(async () => {
   await db
@@ -146,7 +195,7 @@ afterAll(async () => {
   await db.delete(organizations).where(inArray(organizations.id, orgs))
   await db
     .delete(businessApplications)
-    .where(inArray(businessApplications.id, [appId, otherAppId]))
+    .where(inArray(businessApplications.id, [appId, otherAppId, ...extraApps]))
 })
 
 describe("rollout", () => {
@@ -302,5 +351,262 @@ describe("rollout", () => {
       named.success && named.data.skipped.map((s) => s.organizationId)
     ).toEqual([d!.id])
     expect((await pin(d!.id)).pinnedVersionId).toBe(v2)
+  })
+
+  /**
+   * #1976 (supersedes the #625 slice 3 G4-3 boundary): a retired previous pin no
+   * longer destroys recovery. Pin v1, roll out v2, retire v1: rollback to the
+   * previous pin is still refused, but version-revert now clones the retired v1
+   * into a draft (history never mutated); publishing that draft and re-pinning
+   * recovers, and from there rollback swaps again. Every step's assignment and
+   * audit row is asserted.
+   */
+  it("retired previous pin: rollback refuses, revert clones retired v1 to a draft, publish and re-pin recovers", async () => {
+    const [org] = await db
+      .insert(organizations)
+      .values({
+        code: `orlret${tag}`,
+        name: `Rollout retired ${tag}`,
+        defaultCurrency: "EGP",
+        timezone: "UTC",
+      })
+      .returning()
+    orgs.push(org!.id)
+    const retiredAppId = await app("retired-previous")
+    extraApps.push(retiredAppId)
+    const rv1 = await version(retiredAppId, "published", 1, [
+      "sales",
+      "reports",
+    ])
+    const rv2 = await version(retiredAppId, "published", 2, ["sales"])
+
+    await assign(org!.id, retiredAppId, rv1)
+    const migrated = await migrateRollout(
+      db,
+      admin,
+      retiredAppId,
+      rv2,
+      { organizationIds: [org!.id], dryRun: false },
+      ctx
+    )
+    expect(migrated.success && migrated.data.migrated).toHaveLength(1)
+    let row = await pin(org!.id, retiredAppId)
+    expect(row.pinnedVersionId).toBe(rv2)
+    expect(row.previousPinnedVersionId).toBe(rv1)
+
+    const retired = await retireVersion(db, admin, retiredAppId, rv1, ctx)
+    expect(retired.success).toBe(true)
+
+    const rollback = await rollbackOrganizationPin(
+      db,
+      admin,
+      org!.id,
+      retiredAppId,
+      ctx
+    )
+    expect(!rollback.success && rollback.error).toBe("VERSION_NOT_PUBLISHED")
+    row = await pin(org!.id, retiredAppId)
+    expect(row.pinnedVersionId).toBe(rv2)
+    expect(row.previousPinnedVersionId).toBe(rv1)
+
+    const revert = await revertVersion(
+      db,
+      admin,
+      retiredAppId,
+      rv1,
+      { reason: "recover retired previous pin" },
+      ctx
+    )
+    if (!revert.success) throw new Error(`retired revert failed: ${revert.msg}`)
+    expect(revert.data.version.status).toBe("draft")
+    expect(revert.data.version.versionNumber).toBeNull()
+    // The retired source is untouched: still retired, still number 1.
+    const sourceAfter = (
+      await db
+        .select()
+        .from(businessApplicationVersions)
+        .where(eq(businessApplicationVersions.id, rv1))
+    )[0]!
+    expect(sourceAfter.status).toBe("retired")
+    expect(sourceAfter.versionNumber).toBe(1)
+    const clonedModes = await db
+      .select()
+      .from(businessApplicationVersionModes)
+      .where(
+        eq(businessApplicationVersionModes.versionId, revert.data.version.id)
+      )
+    expect(clonedModes).toHaveLength(2)
+
+    // Recovery: publish the cloned draft as v3, then re-pin to it.
+    await seedCurrentSnapshot()
+    const published = await publishVersion(
+      db,
+      admin,
+      retiredAppId,
+      revert.data.version.id,
+      { reason: "recover retired previous pin" },
+      ctx
+    )
+    if (!published.success)
+      throw new Error(`publish after retired revert failed: ${published.msg}`)
+    expect(published.data.version.versionNumber).toBe(3)
+    const rv3 = published.data.version.id
+    const repinned = await assign(org!.id, retiredAppId, rv3)
+    expect(repinned.success).toBe(true)
+    row = await pin(org!.id, retiredAppId)
+    expect(row.pinnedVersionId).toBe(rv3)
+    expect(row.previousPinnedVersionId).toBe(rv2)
+
+    // Reversibility is restored: rollback swaps back to v2.
+    const back = await rollbackOrganizationPin(
+      db,
+      admin,
+      org!.id,
+      retiredAppId,
+      ctx
+    )
+    expect(back.success && back.data.assignment.pinnedVersionId).toBe(rv2)
+    expect(back.success && back.data.assignment.previousPinnedVersionId).toBe(
+      rv3
+    )
+
+    const audits = await db
+      .select()
+      .from(platformAuditEvents)
+      .where(eq(platformAuditEvents.adminId, admin.id))
+    const forAssignment = audits.filter((a) => a.resourceId === row.id)
+    expect(
+      forAssignment.some(
+        (a) => a.action === PLATFORM_AUDIT_ACTIONS.BA_ASSIGNMENT_MIGRATED
+      )
+    ).toBe(true)
+    expect(
+      forAssignment.some(
+        (a) => a.action === PLATFORM_AUDIT_ACTIONS.BA_ASSIGNMENT_SET
+      )
+    ).toBe(true)
+    expect(
+      forAssignment.some(
+        (a) => a.action === PLATFORM_AUDIT_ACTIONS.BA_ASSIGNMENT_ROLLED_BACK
+      )
+    ).toBe(true)
+    expect(
+      audits.some(
+        (a) =>
+          a.action === PLATFORM_AUDIT_ACTIONS.BA_VERSION_RETIRED &&
+          a.resourceId === rv1
+      )
+    ).toBe(true)
+    expect(
+      audits.some(
+        (a) =>
+          a.action === PLATFORM_AUDIT_ACTIONS.BA_VERSION_REVERTED &&
+          a.resourceId === rv3
+      )
+    ).toBe(true)
+  })
+})
+
+/**
+ * #624 criterion 7: "POS rollback does not discard durable transactions."
+ *
+ * The rollback above is proven to move the pin and to refuse safely; what no test said was that the
+ * business rows written while the newer version was live are still there afterwards. They are the
+ * reason the criterion exists: a cashier's sale is durable, and rolling an application version back
+ * is a configuration decision that must not reach it.
+ *
+ * The rollback service touches one assignment row and writes one audit row, in one transaction. This
+ * test writes a real sales order for the organisation first, rolls back, and then reads that order
+ * back field by field.
+ */
+describe("a rollback leaves durable transactions alone (#624 criterion 7)", () => {
+  const t2 = Date.now().toString(36)
+  let org = ""
+  let posApp = ""
+  let older = ""
+  let newer = ""
+  let partyId = ""
+  let orderId = ""
+
+  beforeAll(async () => {
+    const [o] = await db
+      .insert(organizations)
+      .values({
+        code: `orlpos${t2}`,
+        name: `Rollback durable ${t2}`,
+        defaultCurrency: "EGP",
+        timezone: "UTC",
+      })
+      .returning()
+    org = o!.id
+    orgs.push(org)
+    posApp = await app(`pos${t2}`)
+    extraApps.push(posApp)
+    older = await version(posApp, "published", 1, ["sales"])
+    newer = await version(posApp, "published", 2, ["sales", "pos"])
+    // Assign the older pin first, then move to the newer one, so the assignment carries the
+    // previous pin a rollback needs.
+    await assign(org, posApp, older)
+    await assign(org, posApp, newer)
+
+    const [party] = await db
+      .insert(parties)
+      .values({
+        orgId: org,
+        partyType: "PERSON",
+        displayName: `Cash sale ${t2}`,
+      })
+      .returning()
+    partyId = party!.id
+    const [order] = await db
+      .insert(salesOrders)
+      .values({
+        orgId: org,
+        number: `SO-${t2
+          .replace(/[^0-9]/g, "")
+          .slice(0, 6)
+          .padStart(6, "1")}`,
+        partyId,
+        orderDate: "2026-12-22",
+        currency: "EGP",
+        status: "DRAFT",
+      })
+      .returning()
+    orderId = order!.id
+  })
+
+  afterAll(async () => {
+    await db.delete(salesOrders).where(eq(salesOrders.orgId, org))
+    await db.delete(parties).where(eq(parties.orgId, org))
+  })
+
+  it("moves the pin back and leaves the sale exactly as it was written", async () => {
+    const before = (
+      await db.select().from(salesOrders).where(eq(salesOrders.id, orderId))
+    )[0]!
+    expect((await pin(org, posApp)).pinnedVersionId).toBe(newer)
+
+    const back = await rollbackOrganizationPin(db, admin, org, posApp, ctx)
+    expect(back.success).toBe(true)
+    expect((await pin(org, posApp)).pinnedVersionId).toBe(older)
+
+    const after = (
+      await db.select().from(salesOrders).where(eq(salesOrders.id, orderId))
+    )[0]!
+    // Field by field, not "still exists": a rewrite that kept the row but moved an amount or a
+    // status would pass a mere existence check and still have discarded the transaction.
+    expect(after).toMatchObject({
+      id: before.id,
+      orgId: before.orgId,
+      number: before.number,
+      partyId: before.partyId,
+      orderDate: before.orderDate,
+      status: before.status,
+      currency: before.currency,
+      totalAmount: before.totalAmount,
+      subtotalAmount: before.subtotalAmount,
+      taxAmount: before.taxAmount,
+      updatedAt: before.updatedAt,
+    })
   })
 })

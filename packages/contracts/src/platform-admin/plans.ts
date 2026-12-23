@@ -101,10 +101,27 @@ export type PlatformUpdateCatalogModule = z.infer<
 export const PlatformCatalogModuleSchema =
   PlatformCatalogSchema.shape.modules.element
 
-/** Sets and removes entries on the draft; opens the draft first when there is none. */
+/**
+ * One price row on the draft (#1447): minor units, no runtime exchange (R19). The amount is data -
+ * the owner decides what a plan costs - so this schema validates the shape and nothing else.
+ */
+export const PlatformPlanPriceSchema = z.object({
+  currency: z.string().trim().length(3).toUpperCase(),
+  interval: z.enum(["monthly", "yearly"]),
+  amountMinor: z.number().int().min(0),
+})
+export type PlatformPlanPriceInput = z.infer<typeof PlatformPlanPriceSchema>
+
+export const PlatformPlanPriceKeySchema = PlatformPlanPriceSchema.omit({
+  amountMinor: true,
+})
+
+/** Sets and removes entries and prices on the draft; opens the draft first when there is none. */
 export const PlatformUpdateDraftSchema = z.object({
   set: z.array(PlatformPlanEntrySchema).max(500).default([]),
   remove: z.array(z.string().min(1).max(100)).max(500).default([]),
+  setPrices: z.array(PlatformPlanPriceSchema).max(50).default([]),
+  removePrices: z.array(PlatformPlanPriceKeySchema).max(50).default([]),
 })
 export type PlatformUpdateDraftInput = z.infer<typeof PlatformUpdateDraftSchema>
 

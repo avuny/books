@@ -62,9 +62,11 @@ Avuny Books is a multi-tenant inventory, accounting, and business management pla
 
 ### 3.1 Tier Definitions
 
+> **Illustrative shape, not the seeded catalog.** The tiers below are a target catalog, not what the code ships. The seeded system plans are `free` (retired in place: not sold, not a starting state), `pro`, `max` and `legacy` (`SYSTEM_PLAN_CODES` in `packages/contracts/src/entitlement/system-plans.ts`); the `starter`, `business` and `enterprise` slugs do not exist in the code. No plan price is set in the database yet, and which plans are sold in EGP at what amounts is an open owner decision ([#1096](https://github.com/avuny/books/issues/1096)). Do not build against the amounts or the slugs below.
+
 | Tier | Code | Target | Price (USD/mo) | Billing |
 |------|------|--------|----------------|---------|
-| **Free** | `free` | Solo freelancers, evaluation | \$0 | — |
+| **Free** (retired) | `free` | Retired legacy row, not sold | — | — |
 | **Starter** | `starter` | Small businesses, 1-5 users | \$19 | Monthly / Annual (2 months free) |
 | **Pro** | `pro` | Growing businesses, 5-20 users | \$49 | Monthly / Annual |
 | **Business** | `business` | Mid-market, 20-50 users | \$99 | Monthly / Annual |

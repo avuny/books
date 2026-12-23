@@ -23,9 +23,16 @@ loadTestEnv()
 assertLocalTestDatabase(process.env.TEST_DATABASE_URL!)
 
 const { db } = await import("../db.js")
-const { writeNewOrgDefaults } = await import("@avuny/entitlements")
+const { loadNewOrgDefaults, writeNewOrgDefaults } = await import("@avuny/entitlements")
 
 const [planCode, trialDaysArg, appModeArg] = process.argv.slice(2)
+// Read mode (#1859): print the stored row as one JSON line, through the same accessor the
+// creation path uses, so a spec can assert a reset actually restored the suite default instead
+// of trusting that the write did not throw. Same local-test-database guards as the write.
+if (planCode === "--read") {
+  console.log(JSON.stringify(await loadNewOrgDefaults(db)))
+  process.exit(0)
+}
 if (!planCode) {
   console.error(
     "usage: set-new-org-defaults.ts <planCode> [trialDays] [appMode]"
