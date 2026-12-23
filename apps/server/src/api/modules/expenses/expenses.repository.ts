@@ -399,6 +399,108 @@ export function createExpensesRepository({ db }: { db: DB }) {
         .limit(f.limit)
     },
 
+    /**
+     * Settlement-source picker rows for loans (#2049). A loan carries no name
+     * or code, so the label is composed here: employee, principal with its
+     * currency, first due date. Keyset pages newest-first on (created_at, id),
+     * matching the loans list order; search matches the employee's names or the
+     * loan's purpose.
+     */
+    async listExpenseLoanOptions(
+      orgId: string,
+      f: {
+        search?: string
+        after: { createdAt: string; id: string } | null
+        status?: ExpenseLoanStatus
+        limit: number
+      },
+      tx?: Tx
+    ): Promise<Array<{ id: string; name: string; createdAt: Date }>> {
+      const conditions: SQL[] = [
+        eq(hrLoans.orgId, orgId),
+        isNull(hrLoans.deletedAt),
+        isNull(hrEmployees.deletedAt),
+      ]
+      if (f.status) conditions.push(eq(hrLoans.status, f.status))
+      if (f.search) {
+        const pattern = `%${escapeLike(f.search)}%`
+        const search = or(
+          ilike(hrEmployees.firstNameEn, pattern),
+          ilike(hrEmployees.lastNameEn, pattern),
+          ilike(hrEmployees.firstNameAr, pattern),
+          ilike(hrEmployees.lastNameAr, pattern),
+          ilike(hrLoans.purpose, pattern)
+        )
+        if (search) conditions.push(search)
+      }
+      if (f.after) {
+        conditions.push(
+          sql`(${hrLoans.createdAt}, ${hrLoans.id}) < (${f.after.createdAt}::timestamptz, ${f.after.id}::uuid)`
+        )
+      }
+      return exec(tx)
+        .select({
+          id: hrLoans.id,
+          createdAt: hrLoans.createdAt,
+          name: sql<string>`${hrEmployees.lastNameEn} || ' ' || ${hrEmployees.firstNameEn} || ' — ' || (${hrLoans.principalMinor} / 100.0)::text || ' ' || ${hrLoans.currency} || ' — ' || to_char(${hrLoans.firstDueDate}, 'YYYY-MM-DD')`,
+        })
+        .from(hrLoans)
+        .innerJoin(hrEmployees, eq(hrEmployees.id, hrLoans.employeeId))
+        .where(and(...conditions))
+        .orderBy(desc(hrLoans.createdAt), desc(hrLoans.id))
+        .limit(f.limit)
+    },
+
+    /**
+     * Settlement-source picker rows for advances (#2049), the loan query's
+     * twin: composed label, newest-first keyset on (created_at, id), search on
+     * the employee's names or the advance's purpose.
+     */
+    async listExpenseAdvanceOptions(
+      orgId: string,
+      f: {
+        search?: string
+        after: { createdAt: string; id: string } | null
+        status?: ExpenseAdvanceStatus
+        limit: number
+      },
+      tx?: Tx
+    ): Promise<Array<{ id: string; name: string; createdAt: Date }>> {
+      const conditions: SQL[] = [
+        eq(hrAdvances.orgId, orgId),
+        isNull(hrAdvances.deletedAt),
+        isNull(hrEmployees.deletedAt),
+      ]
+      if (f.status) conditions.push(eq(hrAdvances.status, f.status))
+      if (f.search) {
+        const pattern = `%${escapeLike(f.search)}%`
+        const search = or(
+          ilike(hrEmployees.firstNameEn, pattern),
+          ilike(hrEmployees.lastNameEn, pattern),
+          ilike(hrEmployees.firstNameAr, pattern),
+          ilike(hrEmployees.lastNameAr, pattern),
+          ilike(hrAdvances.purpose, pattern)
+        )
+        if (search) conditions.push(search)
+      }
+      if (f.after) {
+        conditions.push(
+          sql`(${hrAdvances.createdAt}, ${hrAdvances.id}) < (${f.after.createdAt}::timestamptz, ${f.after.id}::uuid)`
+        )
+      }
+      return exec(tx)
+        .select({
+          id: hrAdvances.id,
+          createdAt: hrAdvances.createdAt,
+          name: sql<string>`${hrEmployees.lastNameEn} || ' ' || ${hrEmployees.firstNameEn} || ' — ' || (${hrAdvances.amountMinor} / 100.0)::text || ' ' || ${hrAdvances.currency} || ' — ' || to_char(${hrAdvances.createdAt}, 'YYYY-MM-DD')`,
+        })
+        .from(hrAdvances)
+        .innerJoin(hrEmployees, eq(hrEmployees.id, hrAdvances.employeeId))
+        .where(and(...conditions))
+        .orderBy(desc(hrAdvances.createdAt), desc(hrAdvances.id))
+        .limit(f.limit)
+    },
+
     async updateExpenseCategory(
       orgId: string,
       id: string,
