@@ -101,6 +101,10 @@ export const advancePosSaleRoute = ({
         return c.json(body(Code.POS_SALE_STEP_FAILED, out.code, out.sale), 503) as never
       case "INVALID":
         return c.json(body(out.code, out.code), out.code === Code.POS_SALE_NOT_FOUND ? 404 : 422) as never
+      case "FORBIDDEN":
+        // Refused by the grant preflight before the step ran (#1858); the message names the missing
+        // grants in the shape the register already reads (#1888).
+        return c.json(body(out.code, compensatedMessage(out.code, out.detail)), 403) as never
       default:
         return c.json(body(Code.POS_SALE_COMPENSATED, compensatedMessage(out.code, out.detail), out.sale), 422) as never
     }

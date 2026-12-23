@@ -4,14 +4,19 @@ import { and, eq } from "drizzle-orm"
 import {
   customerPayments,
   itemUnitPrices,
+  organizationUserRoles,
+  organizationUsers,
   posSales,
+  rolePermissions,
+  roles,
   salesDeliveries,
   salesInvoices,
   salesOrders,
   unitConversions,
 } from "@avuny/db"
-import type { PosSaleTaxStatus } from "@avuny/contracts"
-import { createTestApp, createUserWithOrganization, expectFailure, expectOk, uniqueId, type TestApp } from "../../test-support/index.js"
+import { parsePermissionKey, type PermissionKey, type PosSaleTaxStatus } from "@avuny/contracts"
+import { createTestApp, createUser, createUserWithOrganization, expectFailure, expectOk, uniqueId, type TestApp } from "../../test-support/index.js"
+import { POS_SALE_REQUIRED_PERMISSIONS } from "./pos-sale.preflight.js"
 
 // #1549: DB_TIMING_LOG makes the request middleware (db-timing.ts) print httpCalls and txCalls for the
 // POST below. That count is the "before" number for the subrequest-budget fix; this file sets it so the
@@ -92,6 +97,25 @@ describe("pos-sale journey (integration)", { timeout: 120_000 }, () => {
       ...over,
     })
     return { owner, url, sale, org, category, item, unit, location }
+  }
+
+
+  /** A signed-in cashier whose only grants are the given keys, on a fresh role in this org (#1858). */
+  async function cashierWithGrants(orgId: string, keys: readonly PermissionKey[]) {
+    const db = (await import("../../db.js")).db
+    const user = await createUser(t.app)
+    const [member] = await db
+      .insert(organizationUsers)
+      .values({ orgId, userId: user.id, type: "managed", username: `m${uniqueId()}` })
+      .returning()
+    const [role] = await db.insert(roles).values({ orgId, name: `Cashier ${uniqueId()}` }).returning()
+    if (keys.length) {
+      await db.insert(rolePermissions).values(
+        keys.map((key) => ({ roleId: role!.id, effect: "allow" as const, ...parsePermissionKey(key) })) as never
+      )
+    }
+    await db.insert(organizationUserRoles).values({ orgId, orgUserId: member!.id, roleId: role!.id })
+    return { user, roleId: role!.id }
   }
 
   it("completes a cash sale: order, delivery, invoice and payment, walk-in customer", async () => {
@@ -631,4 +655,44 @@ describe("pos-sale journey (integration)", { timeout: 120_000 }, () => {
     const [after] = await db.select().from(posSales).where(and(eq(posSales.orgId, f.org.id), eq(posSales.id, sale.id)))
     expect(after?.status).toBe("COMPLETED")
   })
+
+  it("refuses a cashier missing confirm:sales-order up front, writing no order and no sale (#1858)", async () => {
+    const f = await fixture()
+    const db = (await import("../../db.js")).db
+    // Every selling-path grant except the one the QA role in #1858 lacked.
+    const cashier = await cashierWithGrants(
+      f.org.id,
+      POS_SALE_REQUIRED_PERMISSIONS.filter((key) => key !== "confirm:sales-order")
+    )
+    const res = await cashier.user.api.post(f.url, { json: f.sale() })
+    expectFailure(res, 403, "ROLE_PERMISSION_DENIED")
+    // The message names the missing grant in the shape the register reads (#1888).
+    expect((res.body as { message?: string }).message).toContain("(missing confirm:sales-order)")
+    // Refused before anything was written: no order document, and not even the sale row.
+    expect(await db.select().from(salesOrders).where(eq(salesOrders.orgId, f.org.id))).toEqual([])
+    expect(await db.select().from(posSales).where(eq(posSales.orgId, f.org.id))).toEqual([])
+  })
+
+  it("refuses advance when a grant is revoked between create and advance, writing no document (#1858)", async () => {
+    const f = await fixture()
+    const db = (await import("../../db.js")).db
+    const cashier = await cashierWithGrants(f.org.id, POS_SALE_REQUIRED_PERMISSIONS)
+    const created = expectOk(await cashier.user.api.post<Sale>(f.url, { json: f.sale() }), 201)
+    expect(created.status).toBe("PROCESSING")
+    expect(created.salesOrderId).toBeNull()
+    // The admin takes the confirm grant away while the sale is in flight.
+    const { action, resource } = parsePermissionKey("confirm:sales-order")
+    await db
+      .delete(rolePermissions)
+      .where(and(eq(rolePermissions.roleId, cashier.roleId), eq(rolePermissions.action, action), eq(rolePermissions.resource, resource)))
+    const res = await cashier.user.api.post(`${f.url}/${created.id}/advance`, {})
+    expectFailure(res, 403, "ROLE_PERMISSION_DENIED")
+    expect((res.body as { message?: string }).message).toContain("(missing confirm:sales-order)")
+    // The step never ran: no order document exists and the sale still waits at its first step.
+    expect(await db.select().from(salesOrders).where(eq(salesOrders.orgId, f.org.id))).toEqual([])
+    const [row] = await db.select().from(posSales).where(and(eq(posSales.orgId, f.org.id), eq(posSales.id, created.id)))
+    expect(row?.status).toBe("PROCESSING")
+    expect(row?.salesOrderId).toBeNull()
+  })
+
 })
