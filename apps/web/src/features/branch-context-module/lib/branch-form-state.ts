@@ -30,6 +30,9 @@ export type BranchFormViewState = {
   fieldErrors: Partial<Record<BranchFormField, BranchFormFieldError>>
   formError?: string
   submitting: boolean
+  /** No provider submit, or a submit is in flight: fields are disabled. */
+  readOnly: boolean
+  /** Values are valid and a submit would reach the provider. */
   canSubmit: boolean
 }
 
@@ -85,6 +88,7 @@ export function branchFormViewState(input: {
     fieldErrors,
     formError: input.showErrors ? input.serverErrors?.form : undefined,
     submitting: input.submitting ?? false,
+    readOnly: !input.hasSubmit || (input.submitting ?? false),
     canSubmit:
       input.hasSubmit && !input.submitting && Object.keys(local).length === 0,
   }

@@ -48,6 +48,7 @@ function render(
     showErrors?: boolean
     serverErrors?: { code?: string; form?: string }
     submitting?: boolean
+    hasSubmit?: boolean
   } = {}
 ) {
   return renderToString(
@@ -60,7 +61,7 @@ function render(
           submitting: options.submitting,
           serverErrors: options.serverErrors,
           showErrors: options.showErrors ?? false,
-          hasSubmit: true,
+          hasSubmit: options.hasSubmit ?? true,
         })}
         onChange={() => {}}
         onSubmit={() => {}}
@@ -133,6 +134,28 @@ describe("BranchFormView (#665 slice 4)", () => {
     expect(html).not.toContain(enJson.form.createTitle)
     expect(html).not.toContain(enJson.form.errors.nameRequired)
     expect(html).not.toContain(enJson.form.actions.create)
+  })
+
+  it("is truly read-only without a provider submit: fields disabled", () => {
+    const html = render(
+      enJson,
+      { kind: "edit", branchId: "b-main", initial: filled },
+      filled,
+      {
+        hasSubmit: false,
+      }
+    )
+    expect(html).toContain("<fieldset disabled")
+    // Every control inside the disabled fieldset is inert, submit too.
+    expect(html.match(/disabled/g)?.length).toBeGreaterThanOrEqual(2)
+  })
+
+  it("lets a blank form attempt submit so required errors can surface", () => {
+    const html = render(enJson, { kind: "create" }, blank)
+    expect(html).not.toContain("<fieldset disabled")
+    // Submit button carries no disabled attribute while invalid-but-editable.
+    const submit = html.match(/<button[^>]*type="submit"[^>]*>/)?.[0] ?? ""
+    expect(submit).not.toContain('disabled=""')
   })
 
   it("disables submit while submitting and names the state", () => {

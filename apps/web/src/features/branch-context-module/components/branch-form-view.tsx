@@ -121,64 +121,68 @@ export function BranchFormView({
           {state.formError}
         </p>
       ) : null}
-      {field("name", copy.name, (describedBy, invalid) => (
-        <Input
-          id="branch-form-name"
-          value={state.values.name}
-          onChange={(event) => onChange("name", event.target.value)}
-          aria-describedby={describedBy}
-          aria-invalid={invalid || undefined}
-          autoComplete="off"
-        />
-      ))}
-      {field(
-        "code",
-        copy.code,
-        (describedBy, invalid) => (
+      <fieldset disabled={state.readOnly} className="contents">
+        {field("name", copy.name, (describedBy, invalid) => (
           <Input
-            id="branch-form-code"
-            value={state.values.code}
-            onChange={(event) => onChange("code", event.target.value)}
+            id="branch-form-name"
+            value={state.values.name}
+            onChange={(event) => onChange("name", event.target.value)}
             aria-describedby={describedBy}
             aria-invalid={invalid || undefined}
             autoComplete="off"
-            dir="ltr"
           />
-        ),
-        copy.codeHint
-      )}
-      {field("type", copy.type, (describedBy, invalid) => (
-        <NativeSelect
-          id="branch-form-type"
-          className="w-full"
-          value={state.values.type}
-          onChange={(event) => onChange("type", event.target.value)}
-          aria-describedby={describedBy}
-          aria-invalid={invalid || undefined}
-        >
-          {BRANCH_TYPES.map((type) => (
-            <NativeSelectOption key={type} value={type}>
-              {copy.typeLabels[type]}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
-      ))}
-      {field(
-        "address",
-        `${copy.address} (${copy.optional})`,
-        (describedBy, invalid) => (
-          <Textarea
-            id="branch-form-address"
-            value={state.values.address}
-            onChange={(event) => onChange("address", event.target.value)}
+        ))}
+        {field(
+          "code",
+          copy.code,
+          (describedBy, invalid) => (
+            <Input
+              id="branch-form-code"
+              value={state.values.code}
+              onChange={(event) => onChange("code", event.target.value)}
+              aria-describedby={describedBy}
+              aria-invalid={invalid || undefined}
+              autoComplete="off"
+              dir="ltr"
+            />
+          ),
+          copy.codeHint
+        )}
+        {field("type", copy.type, (describedBy, invalid) => (
+          <NativeSelect
+            id="branch-form-type"
+            className="w-full"
+            value={state.values.type}
+            onChange={(event) => onChange("type", event.target.value)}
             aria-describedby={describedBy}
             aria-invalid={invalid || undefined}
-            rows={3}
-          />
-        )
-      )}
+          >
+            {BRANCH_TYPES.map((type) => (
+              <NativeSelectOption key={type} value={type}>
+                {copy.typeLabels[type]}
+              </NativeSelectOption>
+            ))}
+          </NativeSelect>
+        ))}
+        {field(
+          "address",
+          `${copy.address} (${copy.optional})`,
+          (describedBy, invalid) => (
+            <Textarea
+              id="branch-form-address"
+              value={state.values.address}
+              onChange={(event) => onChange("address", event.target.value)}
+              aria-describedby={describedBy}
+              aria-invalid={invalid || undefined}
+              rows={3}
+            />
+          )
+        )}
+      </fieldset>
       <div className="flex flex-wrap items-center gap-2">
-        <Button type="submit" disabled={!state.canSubmit}>
+        {/* Enabled while invalid so an attempt surfaces the errors;
+            the container only forwards valid values to the provider. */}
+        <Button type="submit" disabled={state.readOnly}>
           {state.submitting
             ? copy.saving
             : state.mode === "create"

@@ -95,6 +95,17 @@ describe("branch form state (#665 slice 4)", () => {
     expect(branchFormViewState({ ...base, hasSubmit: false }).canSubmit).toBe(
       false
     )
+    // Read-only is the field-disabling state, distinct from validity.
+    expect(branchFormViewState({ ...base, hasSubmit: true }).readOnly).toBe(
+      false
+    )
+    expect(branchFormViewState({ ...base, hasSubmit: false }).readOnly).toBe(
+      true
+    )
+    expect(
+      branchFormViewState({ ...base, hasSubmit: true, submitting: true })
+        .readOnly
+    ).toBe(true)
   })
 
   it("trims values as sent", () => {
