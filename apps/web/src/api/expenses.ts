@@ -1528,7 +1528,7 @@ export const getListExpenseLoanOptionsQueryKey = (
   params?: ListExpenseLoanOptionsParams,
 ) => {
   return [
-    `/api/expenses/organizations/${orgId}/hr/expense-loans/options`,
+    `/api/expenses/organizations/${orgId}/hr/loans/options`,
     ...(params ? [params] : []),
   ] as const
 }
@@ -1540,7 +1540,7 @@ export const listExpenseLoanOptions = (
 ): Promise<ExpenseLoanOptionsResponse> => {
   return customInstance<ExpenseLoanOptionsResponse>(
     {
-      url: `/api/expenses/organizations/${orgId}/hr/expense-loans/options`,
+      url: `/api/expenses/organizations/${orgId}/hr/loans/options`,
       method: "GET",
       params,
     },
@@ -1588,7 +1588,7 @@ export const getListExpenseAdvanceOptionsQueryKey = (
   params?: ListExpenseAdvanceOptionsParams,
 ) => {
   return [
-    `/api/expenses/organizations/${orgId}/hr/expense-advances/options`,
+    `/api/expenses/organizations/${orgId}/hr/advances/options`,
     ...(params ? [params] : []),
   ] as const
 }
@@ -1600,7 +1600,7 @@ export const listExpenseAdvanceOptions = (
 ): Promise<ExpenseAdvanceOptionsResponse> => {
   return customInstance<ExpenseAdvanceOptionsResponse>(
     {
-      url: `/api/expenses/organizations/${orgId}/hr/expense-advances/options`,
+      url: `/api/expenses/organizations/${orgId}/hr/advances/options`,
       method: "GET",
       params,
     },

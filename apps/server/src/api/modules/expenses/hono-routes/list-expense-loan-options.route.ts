@@ -24,7 +24,7 @@ export const listExpenseLoanOptionsRoute = ({ service, requireAuth }: RouteDeps)
 
   const route = createRoute({
     method: "get",
-    path: "/organizations/{orgId}/hr/expense-loans/options",
+    path: "/organizations/{orgId}/hr/loans/options",
     operationId: "listExpenseLoanOptions",
     tags: ["expenses"],
     summary:
