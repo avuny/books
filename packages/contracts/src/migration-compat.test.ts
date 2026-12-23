@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest"
 
 import {
   GRANDFATHERED,
+  columnsCreatedHere,
   compatMarker,
   incompatibleStatements,
 } from "./migration-compat.js"
@@ -48,6 +49,47 @@ describe("each incompatible shape is caught", () => {
   it("RENAME COLUMN and RENAME TO", () => {
     expect(kinds('ALTER TABLE "items" RENAME COLUMN "code" TO "sku";')).toEqual(["rename"])
     expect(kinds('ALTER TABLE "items" RENAME TO "catalog_items";')).toEqual(["rename"])
+  })
+
+  it("CHECK on a column an earlier release already writes (#1909)", () => {
+    // The shape #1909 adds: the constraint is new, the column is not, and the previous release
+    // writes it, so a value that release inserts can be rejected by the new constraint.
+    const sql =
+      'ALTER TABLE "items" ADD CONSTRAINT "ck_item_sku_len" CHECK ("items"."sku" is null or char_length("items"."sku") <= 100);'
+    const found = incompatibleStatements(sql, { earlierColumns: new Set(["items.sku"]) })
+    expect(found.map((f) => f.kind)).toEqual(["check_on_existing_column"])
+    expect(found[0]!.why).toMatch(/items\.sku/)
+  })
+
+  it("UNIQUE on a column an earlier release already writes (#1909)", () => {
+    const sql = 'ALTER TABLE "vendor_bill_lines" ADD CONSTRAINT "ux_vendor_bill_line_org_id" UNIQUE("org_id","id");'
+    const found = incompatibleStatements(sql, {
+      earlierColumns: new Set(["vendor_bill_lines.org_id"]),
+    })
+    expect(found.map((f) => f.kind)).toEqual(["unique_on_existing_column"])
+    expect(found[0]!.why).toMatch(/vendor_bill_lines\.org_id/)
+  })
+
+  it("neither fires on a column this migration creates (#1909 criterion 2)", () => {
+    const sql = [
+      'CREATE TABLE "widgets" (',
+      '  "id" uuid PRIMARY KEY,',
+      '  "kind" text NOT NULL',
+      ');',
+      '--> statement-breakpoint',
+      `ALTER TABLE "widgets" ADD CONSTRAINT "ck_widget_kind" CHECK ("widgets"."kind" in ('a', 'b'));`,
+      '--> statement-breakpoint',
+      `ALTER TABLE "items" ADD COLUMN "grade" text;`,
+      '--> statement-breakpoint',
+      `ALTER TABLE "items" ADD CONSTRAINT "ck_item_grade" CHECK ("items"."grade" in ('A', 'B'));`,
+    ].join("\n")
+    expect(incompatibleStatements(sql, { earlierColumns: new Set(["items.grade"]) })).toEqual([])
+  })
+
+  it("neither fires on a pre-existing column no earlier entry creates (#1909 criterion 2)", () => {
+    const sql =
+      'ALTER TABLE "items" ADD CONSTRAINT "ck_item_sku_len" CHECK ("items"."sku" is null or char_length("items"."sku") <= 100);'
+    expect(incompatibleStatements(sql, { earlierColumns: new Set(["items.other_column"]) })).toEqual([])
   })
 
   it("reports every statement, not only the first", () => {
@@ -111,12 +153,28 @@ describe("the real migrations", () => {
     entries: { tag: string }[]
   }
 
+  /**
+   * The columns each earlier journal entry creates, in journal order — the previous release's
+   * schema, and therefore the columns it can write (#1909). Built once and reused by the sweeps
+   * below so a CHECK or UNIQUE on an already-existing column is judged against the real journal
+   * rather than against a hand-kept list.
+   */
+  const earlierColumnsByTag = new Map<string, Set<string>>()
+  {
+    const earlier = new Set<string>()
+    for (const { tag } of journal.entries) {
+      earlierColumnsByTag.set(tag, new Set(earlier))
+      const sql = readFileSync(resolve(DRIZZLE_DIR, `${tag}.sql`), "utf8")
+      for (const key of columnsCreatedHere(sql)) earlier.add(key)
+    }
+  }
+
   it("every incompatible migration is either grandfathered or carries a reason", () => {
     const offenders: string[] = []
     for (const { tag } of journal.entries) {
       if (GRANDFATHERED[tag]) continue
       const sql = readFileSync(resolve(DRIZZLE_DIR, `${tag}.sql`), "utf8")
-      const found = incompatibleStatements(sql)
+      const found = incompatibleStatements(sql, { earlierColumns: earlierColumnsByTag.get(tag) })
       if (found.length === 0) continue
       const reason = compatMarker(sql)
       if (!reason || reason.length < 10) {
@@ -139,7 +197,10 @@ describe("the real migrations", () => {
     // list turns into a dumping ground.
     for (const tag of Object.keys(GRANDFATHERED)) {
       const sql = readFileSync(resolve(DRIZZLE_DIR, `${tag}.sql`), "utf8")
-      expect(incompatibleStatements(sql).length, `${tag} is in the grandfather list`).toBeGreaterThan(0)
+      expect(
+        incompatibleStatements(sql, { earlierColumns: earlierColumnsByTag.get(tag) }).length,
+        `${tag} is in the grandfather list`,
+      ).toBeGreaterThan(0)
     }
   })
 

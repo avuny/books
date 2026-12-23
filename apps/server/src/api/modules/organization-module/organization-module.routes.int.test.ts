@@ -1,6 +1,12 @@
 import { beforeAll, describe, expect, it } from "vitest"
-import { organizationEntitlementOverrides } from "@avuny/db"
+import { eq } from "drizzle-orm"
 import {
+  organizationEntitlementOverrides,
+  platformSettings,
+  subscriptions,
+} from "@avuny/db"
+import {
+  NEW_ORG_DEFAULTS_SETTING_KEY,
   recomputeEntitlements,
   setOrganizationModuleSwitch,
 } from "@avuny/entitlements"
@@ -17,6 +23,7 @@ import {
 
 type ListBody = {
   modules: { key: string; state: string; entitled: boolean }[]
+  planEnded: "trial" | "plan" | null
 }
 
 const stateOf = (body: ListBody, key: string) =>
@@ -58,16 +65,66 @@ describe(
 
     it("lists every module with the plan's state", async () => {
       const listed = expectOk(await owner.api.get<ListBody>(base()))
-      // A new organization is on Free: inventory and tax are in, CRM and HR are not.
+      // A new organization is on Pro since #1919: inventory, tax and the CRM/HR suite are in, and
+      // the paid modules the plan includes but nobody has switched on are `off`, not `locked`.
       expect(stateOf(listed, "inventory")).toBe("enabled")
-      expect(stateOf(listed, "crm")).toBe("locked")
-      expect(stateOf(listed, "hr_core")).toBe("locked")
+      expect(stateOf(listed, "crm")).toBe("enabled")
+      expect(stateOf(listed, "sales")).toBe("off")
+      // A live (free) subscription is not an ended one (#1995).
+      expect(listed.planEnded).toBeNull()
+    })
+
+    it("names a lapsed trial as ended once no live subscription remains (#1995)", async () => {
+      // The creation-path subscription is the live row; ending it as a lapsed trial is the state
+      // the Modules screen used to mislabel with free-plan wording.
+      const [live] = await db
+        .select({ id: subscriptions.id })
+        .from(subscriptions)
+        .where(eq(subscriptions.orgId, orgId))
+      expect(live).toBeDefined()
+      await db
+        .update(subscriptions)
+        .set({ status: "expired", trialLapsedAt: new Date() })
+        .where(eq(subscriptions.id, live!.id))
+      try {
+        const listed = expectOk(await owner.api.get<ListBody>(base()))
+        expect(listed.planEnded).toBe("trial")
+      } finally {
+        await db
+          .update(subscriptions)
+          .set({ status: "created", trialLapsedAt: null })
+          .where(eq(subscriptions.id, live!.id))
+      }
     })
 
     it("refuses a module the plan does not include", async () => {
-      const res = await owner.api.put(`${base()}/crm`, {
-        json: { enabled: true },
-      })
+      // Since #1919 a new organization starts on Pro, which includes every switchable module, so
+      // there is no refusal to observe on this organization. The case needs a plan that excludes
+      // one, and it states that rather than inheriting it: an organization created on Free.
+      await db
+        .insert(platformSettings)
+        .values({
+          key: NEW_ORG_DEFAULTS_SETTING_KEY,
+          value: { defaultPlanCode: "free", trialDays: 0, defaultAppMode: null },
+        })
+        .onConflictDoUpdate({
+          target: platformSettings.key,
+          set: { value: { defaultPlanCode: "free", trialDays: 0, defaultAppMode: null } },
+        })
+      let freeOrg: { orgId: string; owner: typeof owner }
+      try {
+        const made = await createUserWithOrganization(t.app)
+        freeOrg = { orgId: made.org.id, owner: made.owner }
+      } finally {
+        await db
+          .delete(platformSettings)
+          .where(eq(platformSettings.key, NEW_ORG_DEFAULTS_SETTING_KEY))
+      }
+
+      const res = await freeOrg.owner.api.put(
+        `/organizationModule/organizations/${freeOrg.orgId}/modules/crm`,
+        { json: { enabled: true } }
+      )
       expectFailure(res, 409)
     })
 
@@ -105,20 +162,28 @@ describe(
     })
 
     it("refuses a module whose dependency is not enabled, naming it", async () => {
-      await grant(["module.hr_core", "module.hr_leave"])
-
-      // The refusal names the first dependency in the module's own order that is not enabled, so
-      // the premises are set and asserted first: hr_core is switched on through the route, and
-      // hr_attendance is the one still missing.
-      const hrCoreOn = expectOk(
-        await owner.api.put<ListBody>(`${base()}/hr_core`, {
-          json: { enabled: true },
+      // The refusal names the first dependency in the module's own order that is not enabled.
+      // Since #1919 a new organization starts on Pro, which switches the HR core and attendance on,
+      // so the premise is set rather than inherited: everything that depends on the pair is switched
+      // off first, then the pair itself, leaving a real missing dependency to name. hr_payroll
+      // depends on hr_attendance and hr_leave, so it goes first or the switch-off is refused.
+      expectOk(
+        await owner.api.put<ListBody>(`${base()}/hr_payroll`, {
+          json: { enabled: false },
         })
       )
-      expect(stateOf(hrCoreOn, "hr_core")).toBe("enabled")
-      const before = expectOk(await owner.api.get<ListBody>(base()))
-      expect(stateOf(before, "hr_core")).toBe("enabled")
-      expect(stateOf(before, "hr_attendance")).not.toBe("enabled")
+      expectOk(
+        await owner.api.put<ListBody>(`${base()}/hr_leave`, {
+          json: { enabled: false },
+        })
+      )
+      const attendanceOff = expectOk(
+        await owner.api.put<ListBody>(`${base()}/hr_attendance`, {
+          json: { enabled: false },
+        })
+      )
+      // Off, or winding down while its data is retained: what matters is that it is not on.
+      expect(stateOf(attendanceOff, "hr_attendance")).not.toBe("enabled")
 
       const refused = await owner.api.put(`${base()}/hr_leave`, {
         json: { enabled: true },
@@ -130,8 +195,8 @@ describe(
       )
       expect((failure as { module?: string }).module).toBe("hr_attendance")
 
-      // Being entitled is not the same as being on: hr_attendance starts off until it is switched.
-      await grant(["module.hr_attendance"])
+      // Being entitled is not the same as being on: switching the dependency on first is what makes
+      // the dependent switch succeed.
       const attendanceOn = expectOk(
         await owner.api.put<ListBody>(`${base()}/hr_attendance`, {
           json: { enabled: true },

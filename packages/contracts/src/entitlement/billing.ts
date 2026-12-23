@@ -55,21 +55,37 @@ export const BillingInvoiceSchema = z.object({
 })
 export type BillingInvoice = z.infer<typeof BillingInvoiceSchema>
 
-/** A gateway the buyer can pay through, already filtered to their country and currency. */
+/**
+ * A gateway the buyer can pay through, already filtered to their country.
+ * `currencies` is what the gateway accepts (empty means any): the billing
+ * currency is the buyer's choice among the priced currencies a gateway
+ * accepts, never forced to the organisation's own currency (#1546), so an
+ * organisation whose currency has no plan prices can still upgrade paying
+ * in another currency.
+ */
 export const BillingProviderSchema = z.object({
   code: z.string(),
   name: z.string(),
   kind: z.enum(["redirect", "manual_transfer"]),
+  currencies: z.array(z.string()),
 })
 export type BillingProvider = z.infer<typeof BillingProviderSchema>
 
 export const BillingOverviewSchema = z.object({
   subscription: z
     .object({
+      /** The plan this subscription is on, so the plan grid can mark that card current (#1924). */
+      planId: z.string().uuid(),
       planName: z.string(),
       status: z.string(),
       currentPeriodEnd: z.string().nullable(),
       trialEndsAt: z.string().nullable(),
+      /**
+       * When a trial lapsed without payment (#1922). Set on the `trial_ended` transition, and the one
+       * field that separates a lapsed trial - read only whatever the organisation's size (#188) - from a
+       * cancelled paid plan, which is read only only when it exceeds the default plan.
+       */
+      trialLapsedAt: z.string().nullable(),
       /** When the grace period ends for a past_due subscription (from the admin-set grace days). Null otherwise. */
       graceEndsAt: z.string().nullable(),
       /** True once the buyer asked to cancel: access continues until `currentPeriodEnd`. */

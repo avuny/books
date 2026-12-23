@@ -2,6 +2,7 @@ import { baseUnitSellingPrice } from "@avuny/contracts"
 import type { ItemDto, ItemListItemDto, ItemSaleOption, UnitDto } from "@avuny/contracts"
 import type { Unit } from "@avuny/db"
 import type { ItemRow, SaleOptionRow } from "./item.repository.js"
+import { buildItemUnits } from "./item-units.rules.js"
 
 const toUnit = (unit: Unit): UnitDto => ({
   id: unit.id,
@@ -68,6 +69,22 @@ export function toItemDto(row: ItemRow): ItemDto {
   }
 }
 
+/**
+ * #992: below the item's own reorder point, decided here so every surface reads one answer.
+ *
+ * The rule is the dashboard's (#991/#1100): only an active, inventory tracked item with a reorder
+ * point can be below it, and "below" is strict. On hand is the row's on-hand for the scope the list
+ * was asked for; an item with no stock row reads zero on hand, the way the list already shows it.
+ */
+function isBelowReorderPoint(row: ItemRow): boolean {
+  const { item, settings } = row
+  const reorderPoint = settings?.reorderPoint
+  if (!item.isActive || !item.isInventoryTracked) return false
+  if (reorderPoint === null || reorderPoint === undefined) return false
+  const onHand = row.onHandQuantity ?? "0"
+  return Number(onHand) < Number(reorderPoint)
+}
+
 export function toItemListItemDto(row: ItemRow): ItemListItemDto {
   const { item } = row
   return {
@@ -83,6 +100,8 @@ export function toItemListItemDto(row: ItemRow): ItemListItemDto {
     isExpiryTracked: item.isExpiryTracked,
     isActive: item.isActive,
     availableQuantity: row.availableQuantity ?? (item.isInventoryTracked ? "0" : null),
+    reorderPoint: row.settings?.reorderPoint ?? null,
+    isBelowReorderPoint: isBelowReorderPoint(row),
     createdAt: item.createdAt.toISOString(),
     updatedAt: item.updatedAt.toISOString(),
   }
@@ -107,8 +126,31 @@ export function toItemSaleOption(row: SaleOptionRow): ItemSaleOption {
       symbol: u.unit.symbol,
       factor: trimDecimal(u.factor),
       isBase: false,
+      source: "collection" as const,
       sellingPrice: u.sellingPrice === null ? null : trimDecimal(u.sellingPrice),
     }))
+  // A single-unit item also sells in its globally convertible units (#570): the same #568
+  // rule the document lines read, so factor, direction and the base x factor price default
+  // have one implementation. A collection item offers its collection units only.
+  const globals = item.unitMode === "collection"
+    ? []
+    : buildItemUnits({
+        baseUnit: unit,
+        baseSellingPrice: basePrice,
+        unitMode: "single",
+        collectionUnits: null,
+        globalConversions: row.globalConversions,
+      })
+        .filter((u) => u.source === "global")
+        .map((u) => ({
+          unitId: u.unitId,
+          name: u.name,
+          symbol: u.symbol,
+          factor: u.factor,
+          isBase: false,
+          source: "global" as const,
+          sellingPrice: u.sellingPrice,
+        }))
   return {
     id: item.id,
     name: item.name,
@@ -119,8 +161,9 @@ export function toItemSaleOption(row: SaleOptionRow): ItemSaleOption {
     stockOnHand: row.stockOnHand,
     isInventoryTracked: item.isInventoryTracked,
     units: [
-      { unitId: unit.id, name: unit.name, symbol: unit.symbol, factor: "1", isBase: true, sellingPrice: item.sellingPrice === null ? basePrice : null },
+      { unitId: unit.id, name: unit.name, symbol: unit.symbol, factor: "1", isBase: true, source: "base" as const, sellingPrice: item.sellingPrice === null ? basePrice : null },
       ...others,
+      ...globals,
     ],
   }
 }

@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest"
 
 import type { ModeWorkspaceResponse } from "../types"
-import { modeIdForRoute, orgRelativePath, routeModeState } from "./mode-route"
+import {
+  defaultLandingMode,
+  modeIdForRoute,
+  orgRelativePath,
+  routeModeState,
+} from "./mode-route"
 import { modeSidebarState } from "./mode-sidebar-state"
 import { modeSwitcherState } from "./mode-switcher-state"
 
@@ -185,6 +190,118 @@ describe("routeModeState (#1866)", () => {
     })
   })
 
+  // #624 shell slice 1: entering a pos-layout mode through its workspace URL
+  // is entering the register; every other shell landing stays shell (#1866).
+  const withPos = (overrides: Partial<ModeWorkspaceResponse> = {}) =>
+    response({
+      selectedModeId: "pos",
+      availableModes: [
+        mode("inventory", "Inventory", [
+          destination("general.items", "/items"),
+        ]),
+        {
+          ...mode("pos", "Point of Sale", [
+            destination("pos.terminal", "/pos-sales/new"),
+          ]),
+          layout: "pos" as const,
+        },
+      ],
+      ...overrides,
+    })
+
+  it("names the pos-layout mode on explicit workspace entry the server honoured", () => {
+    expect(routeModeState(withPos(), "/workspace", "pos")).toEqual({
+      kind: "mode",
+      modeId: "pos",
+    })
+  })
+
+  it("keeps the workspace shell without an explicit entry, POS selected or not", () => {
+    expect(routeModeState(withPos(), "/workspace")).toEqual({ kind: "shell" })
+    expect(routeModeState(withPos(), "/workspace", undefined)).toEqual({
+      kind: "shell",
+    })
+  })
+
+  it("names an explicit standard mode the server honoured (#1917)", () => {
+    const data = withPos({ selectedModeId: "inventory" })
+    expect(routeModeState(data, "/workspace", "inventory")).toEqual({
+      kind: "mode",
+      modeId: "inventory",
+    })
+    // The sidebar then shows that mode's sections (catalog included) and the
+    // switcher names it, instead of the shell globals / outside-mode state.
+    const sidebar = modeSidebarState(
+      data,
+      routeModeState(data, "/workspace", "inventory")
+    )
+    expect(sidebar.source).toBe("mode")
+    if (sidebar.source === "mode") {
+      expect(sidebar.selectedModeId).toBe("inventory")
+      expect(
+        sidebar.sections.flatMap((section) =>
+          section.items.map((item) => item.route)
+        )
+      ).toContain("/items")
+    }
+    const switcher = modeSwitcherState(
+      data,
+      routeModeState(data, "/workspace", "inventory")
+    )
+    expect(switcher.visible && switcher.outsideMode).toBe(false)
+    expect(switcher.visible && switcher.selectedModeId).toBe("inventory")
+  })
+
+  it("keeps bare shell routes shell even when a mode is selected (#1866)", () => {
+    const data = withPos({ selectedModeId: "inventory" })
+    expect(routeModeState(data, "/workspace")).toEqual({ kind: "shell" })
+    expect(routeModeState(data, "/")).toEqual({ kind: "shell" })
+    expect(routeModeState(data, "/settings", "inventory")).toEqual({
+      kind: "shell",
+    })
+  })
+
+  it("keeps the workspace shell when the server did not honour the explicit POS request", () => {
+    expect(
+      routeModeState(
+        withPos({ selectedModeId: "inventory", fallbackApplied: true }),
+        "/workspace",
+        "pos"
+      )
+    ).toEqual({ kind: "shell" })
+    expect(
+      routeModeState(withPos({ fallbackApplied: true }), "/workspace", "pos")
+    ).toEqual({ kind: "shell" })
+  })
+
+  it("never lets an explicit POS request claim a shell or no-mode route", () => {
+    expect(routeModeState(withPos(), "/settings", "pos")).toEqual({
+      kind: "shell",
+    })
+    expect(routeModeState(withPos(), "/no-such-page", "pos")).toEqual({
+      kind: "none",
+    })
+    expect(routeModeState(withPos(), "/", "pos")).toEqual({ kind: "shell" })
+  })
+
+  it("names an explicit pos-layout mode by entry, whatever its id", () => {
+    const data = response({
+      selectedModeId: "till",
+      availableModes: [
+        {
+          ...mode("till", "Till", [
+            destination("pos.terminal", "/pos-sales/new"),
+          ]),
+          layout: "pos" as const,
+        },
+      ],
+    })
+    expect(routeModeState(data, "/workspace", "till")).toEqual({
+      kind: "mode",
+      modeId: "till",
+    })
+  })
+
   it("is undefined with no response, no available mode, or a non-org-relative path", () => {
     expect(routeModeState(undefined, "/customers")).toBeUndefined()
     expect(
@@ -195,6 +312,35 @@ describe("routeModeState (#1866)", () => {
     ).toBeUndefined()
     expect(routeModeState(response(), "customers")).toBeUndefined()
     expect(routeModeState(response(), "")).toBeUndefined()
+  })
+})
+
+describe("defaultLandingMode (#1917)", () => {
+  it("routes the creation landing into the server-selected default mode", () => {
+    expect(defaultLandingMode(response(), true, undefined)).toBe("inventory")
+  })
+
+  it("answers only for the landing arrival naming no mode", () => {
+    expect(defaultLandingMode(response(), false, undefined)).toBeUndefined()
+    expect(defaultLandingMode(response(), true, "sales")).toBeUndefined()
+    expect(defaultLandingMode(undefined, true, undefined)).toBeUndefined()
+  })
+
+  it("invents no mode when the server selected none available", () => {
+    expect(
+      defaultLandingMode(
+        response({ availableModes: [], selectedModeId: "" }),
+        true,
+        undefined
+      )
+    ).toBeUndefined()
+    expect(
+      defaultLandingMode(
+        response({ selectedModeId: "retired" }),
+        true,
+        undefined
+      )
+    ).toBeUndefined()
   })
 })
 

@@ -51,6 +51,13 @@ export function usePartyFormCopy(
       placeholder: t("fields.displayName.placeholder", {
         defaultValue: "e.g. Acme Corp or John Doe",
       }),
+      // The one contract-required scalar on the form (#1955): the marker
+      // and the client-side refusal both come from here, so an empty
+      // submit names the field instead of round-tripping to the server.
+      required: true,
+      requiredMessage: t("fields.displayName.required", {
+        defaultValue: "Display name is required",
+      }),
     },
     legalName: {
       label: t("fields.legalName.label", { defaultValue: "Legal Name" }),

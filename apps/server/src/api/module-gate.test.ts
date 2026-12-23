@@ -9,6 +9,7 @@ import {
   MODULE_ROUTE_GROUPS,
   SHARED_ROUTE_GROUPS,
   createModuleGate,
+  hasVerifiableAccessToken,
   isJournalReadExempt,
   isModuleEnabled,
 } from "./module-gate.js"
@@ -25,7 +26,10 @@ const portFor = (on: string[]): EntitlementPort =>
 
 const appWith = (modules: string[], on: string[]) => {
   const app = new Hono()
-  app.use("/x/*", createModuleGate(modules as never, portFor(on)))
+  app.use(
+    "/x/*",
+    createModuleGate(modules as never, portFor(on), undefined, () => true)
+  )
   app.get("/x/organizations/:id/things", (c) => c.json({ ok: true }))
   app.get("/x/other", (c) => c.json({ ok: true }))
   return app
@@ -71,8 +75,9 @@ describe("module gate", () => {
   })
 
   it("gates every mounted route group unless it is listed as ungated", () => {
-    // Groups that are always on (auth, billing, organization, sidebar and so on), CRM groups with
-    // their own service-level gate, and sync (offline checkpoint and promotion path, open on purpose).
+    // Groups that are always on (auth, billing, organization, sidebar and so on), groups with
+    // their own service-level gate (dashboard, CRM lead/opportunity/activity, self-service),
+    // and sync (offline checkpoint and promotion path, open on purpose).
     const UNGATED = new Set([
       "activity",
       "admin",
@@ -83,27 +88,46 @@ describe("module gate", () => {
       "geo",
       "lead",
       "opportunity",
+      // Core membership surface, always on like organizations/users/roles:
+      // invitations and member administration carry their own auth +
+      // permission checks and belong to no switchable product module.
+      "organization-invitations",
+      "organization-users",
       "organizationFeature",
       "organizationModule",
+      // The workspace routes mount here too; there is no /workspace prefix.
       "organizations",
       "otp",
       "roles",
+      // HR self-service self-gates in its service (dashboard-pattern
+      // snapshot gate on writes; reads deliberately ungated, H11), so the
+      // prefix carries no middleware gate.
+      "self-service",
       "sidebar",
       "sync",
       "users",
-      // Mounted on `dev` without an entry here: `workspace` was registered by the routes generator
-      // before this list was updated, so a regenerated `routes.ts` surfaces it. Its routes are not
-      // module-gated.
-      "workspace",
     ])
     const src = readFileSync(new URL("./routes.ts", import.meta.url), "utf8")
-    const mounted = [...src.matchAll(/app\.route\("\/(\w+)"/g)].map(
+    // Hyphenated prefixes are mounts too: a \w+ capture silently skipped
+    // organization-invitations, organization-users and self-service
+    // (#2018), leaving them classified by nobody.
+    const mounted = [...src.matchAll(/app\.route\("\/([\w-]+)"/g)].map(
       (m) => m[1] ?? ""
+    )
+    expect(mounted).toEqual(
+      expect.arrayContaining([
+        "organization-invitations",
+        "organization-users",
+        "self-service",
+      ])
     )
     const missing = mounted.filter(
       (p) => !(p in MODULE_ROUTE_GROUPS) && !UNGATED.has(p)
     )
     expect(missing).toEqual([])
+    // No stale classifications either: every ungated entry names a prefix
+    // that is actually mounted (the old "workspace" entry named none).
+    expect([...UNGATED].filter((p) => !mounted.includes(p))).toEqual([])
   })
   it("gates the assembly, costing and POS sale groups", () => {
     expect(MODULE_ROUTE_GROUPS.assemblyOrder).toEqual(["inventory"])
@@ -119,7 +143,7 @@ describe("journal read exemption (#1151)", () => {
     const app = new Hono()
     app.use(
       "/accounting/*",
-      createModuleGate(["accounting"], portFor([]), isJournalReadExempt)
+      createModuleGate(["accounting"], portFor([]), isJournalReadExempt, () => true)
     )
     app.get("/accounting/organizations/:id/journal-entries", (c) =>
       c.json({ ok: true })
@@ -219,7 +243,7 @@ describe("journal read exemption (#1151)", () => {
     const app = new Hono().basePath("/api")
     app.use(
       "/accounting/*",
-      createModuleGate(["accounting"], portFor([]), isJournalReadExempt)
+      createModuleGate(["accounting"], portFor([]), isJournalReadExempt, () => true)
     )
     app.get("/accounting/organizations/:id/journal-entries", (c) =>
       c.json({ ok: true })
@@ -235,7 +259,10 @@ describe("journal read exemption (#1151)", () => {
 
   it("without the exemption the journal reads stay gated (exemption is opt-in)", async () => {
     const app = new Hono()
-    app.use("/accounting/*", createModuleGate(["accounting"], portFor([])))
+    app.use(
+      "/accounting/*",
+      createModuleGate(["accounting"], portFor([]), undefined, () => true)
+    )
     app.get("/accounting/organizations/:id/journal-entries", (c) =>
       c.json({ ok: true })
     )
@@ -303,5 +330,62 @@ describe("shared route groups (issue #689)", () => {
       },
     } as unknown as EntitlementPort
     expect(await isModuleEnabled(ORG, "inventory", broken)).toBe(true)
+  })
+})
+
+describe("anonymous requests (#2004)", () => {
+  const countingPort = () => {
+    let calls = 0
+    const port = {
+      isModuleEffective: async () => {
+        calls += 1
+        return { effective: false, reason: "locked" }
+      },
+    } as unknown as EntitlementPort
+    return { port, calls: () => calls }
+  }
+
+  it("does not pay an entitlement read without a verifiable token", async () => {
+    const { port, calls } = countingPort()
+    const app = new Hono()
+    app.use("/x/*", createModuleGate(["sales"] as never, port))
+    app.get("/x/organizations/:id/things", (c) =>
+      c.json({ code: "UNAUTHENTICATED" }, 401)
+    )
+    // No Authorization header, and a malformed one: the route's own auth answers
+    // 401 and the gate never touches the entitlement port.
+    const headerSets: Record<string, string>[] = [{}, { authorization: "Bearer not-a-token" }]
+    for (const headers of headerSets) {
+      const res = await app.request(`/x/organizations/${ORG}/things`, {
+        headers,
+      })
+      expect(res.status).toBe(401)
+    }
+    expect(calls()).toBe(0)
+  })
+
+  it("still gates a request whose token verifies", async () => {
+    const { port, calls } = countingPort()
+    const app = new Hono()
+    app.use(
+      "/x/*",
+      createModuleGate(["sales"] as never, port, undefined, () => true)
+    )
+    app.get("/x/organizations/:id/things", (c) => c.json({ ok: true }))
+    const res = await app.request(`/x/organizations/${ORG}/things`)
+    expect(res.status).toBe(403)
+    expect(calls()).toBe(1)
+  })
+
+  it("hasVerifiableAccessToken mirrors requireAuth's free checks", () => {
+    const withHeader = (authorization?: string) => ({
+      req: { header: () => authorization },
+    })
+    expect(hasVerifiableAccessToken(withHeader(undefined))).toBe(false)
+    expect(hasVerifiableAccessToken(withHeader("Basic abc"))).toBe(false)
+    expect(hasVerifiableAccessToken(withHeader("Bearer "))).toBe(false)
+    expect(hasVerifiableAccessToken(withHeader("Bearer not-a-token"))).toBe(
+      false
+    )
   })
 })

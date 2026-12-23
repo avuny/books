@@ -1,5 +1,6 @@
 import {
   activeApplication,
+  adoptApplicationType,
   and,
   asc,
   businessApplicationVersions,
@@ -238,6 +239,13 @@ export async function setOrganizationAssignment(
         .returning()
       saved = row!
     }
+    // The type travels with the application here too (#2022). Creation, the assignment backfill,
+    // the seed and this path are the ways an assignment is written without an admin choosing a
+    // type, and an organisation holding an application with no type is the state the type-change
+    // refusal exists to prevent. Only a null is filled, and only from an application that has a
+    // type: when neither side is classified, null stays null and the comment above still describes
+    // it correctly - this path fills from something, it never invents a classification.
+    await adoptApplicationType(tx, organizationId, app.value.appTypeId)
     await writePlatformAudit(tx, {
       adminId: admin.id,
       action: PLATFORM_AUDIT_ACTIONS.BA_ASSIGNMENT_SET,

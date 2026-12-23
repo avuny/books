@@ -194,6 +194,20 @@ jobs:
       # guard rather than a convention. Pure node, reads source only, about 300 ms.
       - run: node ./scripts/check-test-assertions.mjs
 
+      # No new fixed App Mode list consumer (#625 slice 4, criterion 6). The registry is
+      # derivation/seed input and, in named places, a labelled fallback or recorded
+      # exception; every production consumer is classified in the guard's allowlist and
+      # anything unlisted — or an allowlist entry whose consumer is gone — fails. Pure
+      # node, reads source only.
+      - run: node ./scripts/check-mode-registry-consumers.mjs
+
+      # No new per-language columns (#1932). Khaled froze the *_ar/*_en pattern on
+      # 2026-12-20 in favour of a scalable translations pattern; this fails if a schema
+      # column matching *_ar/*_en/*Ar/*En appears beyond the allowlist of the 61 columns
+      # that predate the freeze, and also fails if an allowlisted column disappears
+      # without the allowlist shrinking in the same change. Pure node, reads source only.
+      - run: node ./packages/db/scripts/check-i18n-columns.mjs
+
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
@@ -272,6 +286,16 @@ jobs:
       # The generated client needs the server's OpenAPI document, which the server build writes
       # (same order as the e2e job); without it api:generate fails on a fresh checkout.
       - run: pnpm --filter @avuny/books-server build
+
+      # A build that writes outside its task's declared outputs is a file a turbo cache hit
+      # cannot restore: it exists on a cold build and is missing on a replay, which is how
+      # #1894 killed the e2e tier while the replayed log still looked healthy. #1828 stopped
+      # committing the OpenAPI document, so the write is live and has to be declared (#1939).
+      # Runs the package's generator segments against the tree this job just built, so it sits
+      # after the build rather than with the pure-source guards at the top of the job.
+      - name: Build outputs a turbo cache hit can restore (#1939)
+        run: node ./scripts/check-build-outputs.mjs --package @avuny/books-server
+
       - run: pnpm --filter @avuny/books-web api:generate
       # Feature API files import the mutator, which refuses to load without VITE_API_URL;
       # unit tests never call it, but the import itself throws (21 files on the first run).
@@ -356,9 +380,16 @@ jobs:
       # workflow shapes GitHub accepts; a wrong reading there fails closed on every head (#1759).
       # scripts/check-worker-bindings.test.mjs guards the Worker bindings preflight (#1566): its
       # fail-closed paths must be exercised on every head, not only when someone remembers them.
+      # .github/scripts/capture-after-only.test.mjs guards the capture artifact shape: each
+      # capture job uploads only the current-head after/ set, with no base-commit before/
+      # pass implying a comparison across seeded organizations (#1319).
       # scripts/check-migration-ledger.test.mjs guards the deploy ledger membership check
       # (#1778) against fixture ledgers: extra, missing, swapped and duplicate rows.
-      - run: node --test .github/scripts/merge-gate.test.mjs .github/scripts/web-unit-ci.test.mjs .github/scripts/ci-watchdog.test.mjs .github/scripts/playwright-runner.test.mjs .github/scripts/capture-api-clients.test.mjs scripts/gate-required-checks.test.mjs scripts/check-worker-bindings.test.mjs scripts/lint-budgets.test.mjs scripts/deploy-startup-report.test.mjs scripts/check-migration-ledger.test.mjs
+      # scripts/deploy-rollout-result.test.mjs guards the expected-vs-active rollout result
+      # (#1907): retry-supersedes, split deployments, bounded poll, fail on mismatch.
+      # scripts/check-build-outputs.test.mjs guards the cache-restore check (#1939): the step
+      # above runs the guard on the real tree, and this proves the guard still fails a lost write.
+      - run: node --test .github/scripts/merge-gate.test.mjs .github/scripts/web-unit-ci.test.mjs .github/scripts/ci-watchdog.test.mjs .github/scripts/playwright-runner.test.mjs .github/scripts/capture-api-clients.test.mjs .github/scripts/capture-after-only.test.mjs .github/scripts/capture-merge.test.mjs scripts/check-build-outputs.test.mjs scripts/gate-required-checks.test.mjs scripts/check-worker-bindings.test.mjs scripts/lint-budgets.test.mjs scripts/deploy-startup-report.test.mjs scripts/check-migration-ledger.test.mjs scripts/deploy-rollout-result.test.mjs scripts/check-mode-registry-consumers.test.mjs
 
   schema-drift:
     name: Migrations match the schema
@@ -495,6 +526,11 @@ jobs:
 
       # The server imports the built workspace packages (contracts, db, utils, ...).
       - run: pnpm --filter "@avuny/books-server^..." build
+      # The integration project runs vitest directly, not through the package's `test` script, so
+      # it does not inherit that script's openapi:generate. The generated document is no longer
+      # committed (#1828) and routes.ts imports it, so without this every integration file fails
+      # at import - which is exactly what the first run of this branch showed.
+      - run: pnpm --filter @avuny/books-server openapi:generate
       - name: Check the int shard plan
         run: node scripts/int-shard-plan.mjs --check
 
@@ -658,9 +694,15 @@ jobs:
     if: needs.changes.outputs.e2e == 'true'
     # Pinned (#1260): ubuntu-26.04 archives lack the font packages playwright install-deps needs.
     runs-on: ubuntu-24.04
-    # Back to 30: with the two shards the slowest e2e job measured 15.1 minutes (12.5 of tests), so
-    # the 45-minute stopgap from #641 is no longer needed. Six shards take the worst job to about
-    # 10.4 minutes. #644 tracks the remaining stopgap, the 90-second test timeout from #643.
+    # 30 is an alarm with room behind it, not a budget the normal run spends (#1084). The issue
+    # was filed on the six-shard layout, where a 12-minute setup on a slow runner plus a
+    # 13.7-minute shard plan could reach this cap and read as a failing test. The ten-shard
+    # plan above is the fix the issue preferred (less work per job, not a longer cap): sampled
+    # 2026-12-20, the slowest recent shard job was 14.5 minutes wall clock including setup,
+    # about half this cap, with no cap cancellation in the sample. Raising the cap would only
+    # move the cliff and let a hung shard burn longer; if a shard again lands within a few
+    # minutes of 30, re-balance or widen the shard plan instead. #644 tracks the remaining
+    # stopgap, the 90-second test timeout from #643.
     timeout-minutes: 30
     strategy:
       fail-fast: false
@@ -759,3 +801,59 @@ jobs:
           name: playwright-report-${{ matrix.shard }}
           path: apps/web/playwright-report/
           retention-days: 7
+
+      # #1146: the local Neon HTTP proxy answers 500 "Control plane request failed" during some
+      # shards, and the run stays green because no assertion lands on the endpoint it hits - 3 of
+      # 36 shard jobs in one scan, always `/api/sidebar`, anywhere from 11 seconds to six minutes
+      # into a run. Nothing prints the proxy's own view: this job dumped its logs neither on
+      # success nor on failure, so the only occurrence that matters leaves no trace.
+      #
+      # This prints the facts that discriminate between the candidate causes, and prints them on
+      # every run rather than only on a red one: how many times each container has restarted
+      # (a restart would fail requests for the seconds it takes), how long the proxy has been up,
+      # and every error-shaped line it wrote. It asserts nothing, so it cannot turn a green run
+      # red; it exists so the next occurrence arrives with both sides of the failure.
+      - name: Neon proxy and Postgres health, always (#1146)
+        if: always()
+        run: |
+          set -uo pipefail
+          compose="apps/server/docker-compose.test.yml"
+          for service in neon-proxy postgres; do
+            container="$(docker compose -f "$compose" ps -q "$service" 2>/dev/null || true)"
+            if [ -z "$container" ]; then
+              echo "::warning::$service has no container; the stack was not up when this ran (#1146)."
+              continue
+            fi
+            fmt="$service restarts={{.RestartCount}} started={{.State.StartedAt}} status={{.State.Status}}"
+            docker inspect --format "$fmt" "$container" || true
+          done
+          docker compose -f "$compose" logs --no-color --no-log-prefix neon-proxy > proxy.log 2>&1 || true
+          echo "neon-proxy wrote $(wc -l < proxy.log) log lines."
+          # The proxy's own OpenTelemetry exporter cannot reach a collector on localhost:4318 in CI,
+          # so it writes an ExportError per batch. That is not #1146 and it dominates the log, so it
+          # is counted separately and kept out of the sample.
+          echo "OpenTelemetry export noise: $(grep -c 'BatchSpanProcessor\|opentelemetry_sdk' proxy.log || true) lines."
+          echo "control-plane 500s (#1146): $(grep -c 'Control plane request failed' proxy.log || true) lines."
+          # The sample below is capped at 60 lines so the job log stays readable, which means the
+          # sample cannot say how many there were. Count the whole class separately. `wc -l` reads
+          # to EOF, so unlike `head` it cannot die on SIGPIPE; the trailing `|| true` keeps a
+          # no-match grep (exit 1) from failing the step under the runner's `bash -e -o pipefail`,
+          # and `wc` still writes 0 on that path, so the counter is never empty.
+          errs=$(grep -inE 'error|fail|refus|timeout|control plane|panic' proxy.log \
+            | grep -v 'BatchSpanProcessor' \
+            | grep -v 'opentelemetry_sdk' \
+            | wc -l || true)
+          errs=${errs:-0}
+          echo "error-shaped lines (#1146): ${errs} total, OpenTelemetry noise excluded."
+          if [ "${errs}" -gt 0 ]; then
+            echo "::warning::neon-proxy wrote ${errs} error-shaped lines (#1146); the first 60:"
+            # `|| true` matters: a 288k-line log makes grep outlive `head -60`, grep dies on SIGPIPE,
+            # and `set -o pipefail` turns that into exit 141, which fails this step under the
+            # runner's `bash -e`. Verified both ways locally before this commit.
+            grep -inE 'error|fail|refus|timeout|control plane|panic' proxy.log \
+              | grep -v 'BatchSpanProcessor' \
+              | grep -v 'opentelemetry_sdk' \
+              | head -60 || true
+          else
+            echo "neon-proxy wrote no error-shaped lines on this run (#1146)."
+          fi

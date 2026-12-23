@@ -112,6 +112,15 @@ export const SCREENS: CaptureScreen[] = [
     path: ({ orgId }) => `/organization/${orgId}/settings/application`,
     ready: "h1",
   },
+  // #1546: the billing screen offers a payable currency distinct from the organization's own.
+  // Shot in the settings group after `seedBillingCapture` writes a priced currency a provider
+  // accepts, because the reference seed carries no plan prices or providers and the selector
+  // and pay buttons this change is about would not render at all.
+  {
+    slug: "billing",
+    path: ({ orgId }) => `/organization/${orgId}/settings/billing`,
+    ready: "h1",
+  },
 
   // The five inventory master-data lists (#1177). Each one now says a request failed and offers a
   // retry instead of rendering its first-run copy, so a change to that wiring has to be visible
@@ -170,6 +179,14 @@ export const SCREENS: CaptureScreen[] = [
   {
     slug: "sales-orders",
     path: ({ orgId }) => `/organization/${orgId}/sales-orders`,
+    ready: "h1",
+  },
+  // #1936: the customer statement screen. The API has served this report since it was written and no
+  // screen rendered it, so the screen is the new surface here; the document behind its Statement action
+  // gets its own capture once the screen is reviewed.
+  {
+    slug: "customer-statement",
+    path: ({ orgId }) => `/organization/${orgId}/ar-reports/customer-statement`,
     ready: "h1",
   },
   {
@@ -293,7 +310,7 @@ export const LOCALE_PROBE_COMBOS: Combo[] = [
  */
 export const GROUP_SCREENS = {
   shell: ["dashboard", "items", "workspace", "route-no-mode", "sales-invoices"],
-  settings: ["modules", "features", "application"],
+  settings: ["modules", "features", "application", "billing"],
   masterData: [
     "units",
     "unit-collections",
@@ -305,6 +322,7 @@ export const GROUP_SCREENS = {
   documents: [
     "purchase-orders",
     "sales-orders",
+    "customer-statement",
     "sales-credit-notes",
     "customer-payments",
     "boms",
@@ -414,6 +432,21 @@ export const EXTRA_CAPTURES = {
     combos: ALL_COMBOS,
     covers: ["features/pos-sale-module/receipt.tsx", "features/pos-sale-module/receipt-dialog.tsx"],
   },
+  // #1617: the printable invoice. No routed screen reaches it - it is the document behind the Print
+  // action on an invoice detail - so the capture opens that action and waits for
+  // `#sales-invoice-document`, the element the document prints itself from. Shot in every
+  // combination: the document follows the page direction, so Arabic is a different picture.
+  salesInvoicePrint: { screen: "sales-invoice-print", combos: ALL_COMBOS },
+  // #1936: the printable credit note. The note has no detail screen, so the capture opens the Print
+  // action on its list row and waits for `#sales-credit-note-document`, the element the document
+  // prints itself from. Shot in every combination: it follows the page direction, so Arabic is a
+  // different picture.
+  salesCreditNotePrint: { screen: "sales-credit-note-print", combos: ALL_COMBOS },
+  // #1936: the printable sales order. The detail screen prints it from a dialog, so the capture opens
+  // that action on a seeded confirmed order and waits for `#sales-order-document`, the element the
+  // document prints itself from. Shot in every combination: it follows the page direction, so Arabic
+  // is a different picture.
+  salesOrderPrint: { screen: "sales-order-print", combos: ALL_COMBOS },
   // #1549: the quick sale is now driven one document per request, so the cashier sees the document being
   // posted and can leave a sale unfinished. These are what a green e2e run cannot show: the charge button
   // naming the step mid-loop, the finished sale, and an abandoned sale still listed as PROCESSING with the
@@ -492,6 +525,20 @@ export const EXTRA_CAPTURES = {
   },
   workspaceStaleModeFallback: {
     screen: "workspace-stale-mode-fallback",
+    combos: ALL_COMBOS,
+  },
+  // #624 shell slice 1: the specialised POS layout frame. Entering the
+  // pos-layout mode replaces the sidebar with the minimal register frame
+  // (mode name, destinations, connectivity, exit switcher); the capture
+  // asserts the frame and the absent sidebar before shooting, in every
+  // locale/scheme/viewport because the frame is the whole shell.
+  posFrame: { screen: "pos-frame", combos: ALL_COMBOS },
+  // #1917: the post-creation landing in the server-selected default mode.
+  // Driven through `?landing=default` per combination and asserted (explicit
+  // `?mode=` entry, switcher naming the default, not outside app modes)
+  // before shooting, in en and ar.
+  workspaceDefaultLanding: {
+    screen: "workspace-default-landing",
     combos: ALL_COMBOS,
   },
   // #1425 (#1477): the draft leave-request and expense-claim details,
@@ -583,6 +630,13 @@ export const EXTRA_CAPTURES = {
     screen: "sales-invoice-detail-paid",
     combos: ALL_COMBOS,
   },
+  // #1936: the receipt a posted payment produces, opened from the invoice it settled. The surface is
+  // the document itself, so the frame has to show the payment block and the settled line, not just a
+  // dialog that happens to be open.
+  salesInvoiceReceipt: {
+    screen: "sales-invoice-receipt",
+    combos: ALL_COMBOS,
+  },
   // #1616: a posted invoice with a posted credit note against it - the
   // detail must show the credited amount so total/paid/credited/
   // outstanding reconcile on the screen.
@@ -636,6 +690,13 @@ export const EXTRA_CAPTURES = {
   sidebarMobileDrawer: {
     screen: "sidebar-mobile-drawer",
     combos: MOBILE_COMBOS,
+  },
+  // #1920: the organisation combobox open in the expanded sidebar. Closed, the overflow was
+  // the trigger wider than the sidebar; open, the popup also has to stay inside the viewport
+  // at sidebar width, in both languages.
+  sidebarOrgComboboxOpen: {
+    screen: "sidebar-org-combobox-open",
+    combos: DESKTOP_COMBOS,
   },
 } as const
 

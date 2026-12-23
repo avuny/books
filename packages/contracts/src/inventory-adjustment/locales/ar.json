@@ -32,7 +32,8 @@
     "INVENTORY_ADJUSTMENT_RESERVATION_VIOLATION": "ستنتهك التسوية حجوزات المخزون النشطة",
     "INVENTORY_ADJUSTMENT_NUMBER_TAKEN": "يوجد بالفعل تسوية مخزون بهذا الرقم",
     "INVENTORY_ADJUSTMENT_COST_NOT_DETERMINABLE": "تعذر تحديد تكلفة التقييم لتسوية الزيادة",
-    "INVENTORY_ADJUSTMENT_JOURNAL_FAILED": "تعذر ترحيل قيد المحاسبة، لذلك لم يتم تأكيد التسوية"
+    "INVENTORY_ADJUSTMENT_JOURNAL_FAILED": "تعذر ترحيل قيد المحاسبة، لذلك لم يتم تأكيد التسوية",
+    "INVENTORY_ADJUSTMENT_SAVE_FAILED": "لم يتم حفظ التسوية. لم يتغيّر شيء. حاول مرة أخرى."
   },
   "labels": {
     "status": {

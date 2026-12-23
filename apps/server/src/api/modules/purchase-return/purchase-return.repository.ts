@@ -19,6 +19,19 @@ import {
 import { isUniqueViolation } from "../shared/pg-errors.js"
 import type { PurchaseReturnRepository, ReceiptLineQuantities } from "./purchase-return.types.js"
 
+/**
+ * #1060: the return detail-lines select reads `name` from both the joined item and the
+ * joined warehouse location. Every joined column here carries an explicit output name so
+ * the generated SQL has one unambiguous label per column, per the joined-select rule in
+ * AGENTS.md.
+ */
+export const detailLineSelect = {
+  line: purchaseReturnLines,
+  itemName: sql<string | null>`${items.name}`.as("item_name"),
+  unitSymbol: sql<string | null>`${units.symbol}`.as("unit_symbol"),
+  locationName: sql<string | null>`${warehouseLocations.name}`.as("location_name"),
+}
+
 export function createPurchaseReturnRepository({ db }: { db: DB }): PurchaseReturnRepository {
   const ex = (tx?: Tx) => tx ?? db
 
@@ -34,12 +47,7 @@ export function createPurchaseReturnRepository({ db }: { db: DB }): PurchaseRetu
 
   const detailLines = (exec: DB | Tx, orgId: string, returnId: string) =>
     exec
-      .select({
-        line: purchaseReturnLines,
-        itemName: items.name,
-        unitSymbol: units.symbol,
-        locationName: warehouseLocations.name,
-      })
+      .select(detailLineSelect)
       .from(purchaseReturnLines)
       .leftJoin(items, and(eq(items.orgId, purchaseReturnLines.orgId), eq(items.id, purchaseReturnLines.itemId)))
       .leftJoin(units, eq(units.id, purchaseReturnLines.unitId))

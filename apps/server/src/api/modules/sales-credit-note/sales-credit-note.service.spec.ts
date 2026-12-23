@@ -6,12 +6,13 @@ const ORG = "org-1"
 const ACTOR = "user-1"
 const CUSTOMER = "11111111-1111-4111-8111-111111111111"
 const INV = "22222222-2222-4222-8222-222222222222"
+const RET = "33333333-3333-4333-8333-333333333333"
 
 /** Invoice of 114000 minor: net 100000 + 14% VAT 14000. */
 const invoice = (over: Record<string, unknown> = {}, paidAmount = 0, creditedAmount = 0): CreditableInvoice =>
   ({ invoice: { id: INV, status: "POSTED", partyId: CUSTOMER, customerNameSnapshot: "Acme", totalAmount: 114000, withheldAmount: 0, taxAmount: 14000, currency: "EGP", ...over }, paidAmount, creditedAmount }) as unknown as CreditableInvoice
 
-function setup(opts: { allowed?: boolean; invoice?: CreditableInvoice | null; taxReversal?: SalesCreditNoteServiceDeps["taxReversal"] } = {}) {
+function setup(opts: { allowed?: boolean; invoice?: CreditableInvoice | null; taxReversal?: SalesCreditNoteServiceDeps["taxReversal"]; salesReturn?: { id: string; partyId: string; status: string } | null } = {}) {
   const notes = new Map<string, any>()
   const found = opts.invoice === undefined ? invoice() : opts.invoice
   const repository = {
@@ -28,6 +29,7 @@ function setup(opts: { allowed?: boolean; invoice?: CreditableInvoice | null; ta
     updateHeader: async (_o: string, id: string, patch: any) => void Object.assign(notes.get(id), patch),
     deleteById: async (_o: string, id: string) => void notes.delete(id),
     loadCreditableInvoice: async () => found,
+    findReturn: async (_o: string, id: string) => (opts.salesReturn === undefined ? { id, partyId: CUSTOMER, status: "POSTED" } : opts.salesReturn),
   } as unknown as SalesCreditNoteRepository
   const postBusinessEvent = vi.fn(async () => ({ success: true, data: { id: "je-1" } }))
   const reverseJournalEntry = vi.fn(async () => ({ success: true, data: { id: "je-2" } }))
@@ -179,5 +181,40 @@ describe("sales credit note service", () => {
     const over = await service.create(ACTOR, ORG, { ...input, amountMinor: "57001" })
     expect(over.success).toBe(false)
     if (!over.success) expect(over.error).toBe("SALES_CREDIT_NOTE_EXCEEDS_OUTSTANDING")
+  })
+
+  it("#967: a credit note created from a return persists the link", async () => {
+    const { service, notes } = setup()
+    const res = await service.create(ACTOR, ORG, { ...input, salesReturnId: RET })
+    expect(res.success).toBe(true)
+    if (res.success) {
+      expect(res.data.salesReturnId).toBe(RET)
+      expect(notes.get(res.data.id).salesReturnId).toBe(RET)
+    }
+    const unlinked = await service.create(ACTOR, ORG, input)
+    if (unlinked.success) expect(unlinked.data.salesReturnId).toBeNull()
+  })
+
+  it("#967: refuses a missing, unposted or other-customer return link", async () => {
+    const missing = await setup({ salesReturn: null }).service.create(ACTOR, ORG, { ...input, salesReturnId: RET })
+    if (!missing.success) expect(missing.error).toBe("SALES_CREDIT_NOTE_RETURN_NOT_FOUND")
+    expect(missing.success).toBe(false)
+    const draft = await setup({ salesReturn: { id: RET, partyId: CUSTOMER, status: "DRAFT" } }).service.create(ACTOR, ORG, { ...input, salesReturnId: RET })
+    if (!draft.success) expect(draft.error).toBe("SALES_CREDIT_NOTE_RETURN_NOT_POSTED")
+    expect(draft.success).toBe(false)
+    const other = await setup({ salesReturn: { id: RET, partyId: "99999999-9999-4999-8999-999999999999", status: "POSTED" } }).service.create(ACTOR, ORG, { ...input, salesReturnId: RET })
+    if (!other.success) expect(other.error).toBe("SALES_CREDIT_NOTE_RETURN_CUSTOMER_MISMATCH")
+    expect(other.success).toBe(false)
+  })
+
+  it("#967: a draft can be linked to a return on update, and unlinked", async () => {
+    const { service } = setup()
+    const created = await service.create(ACTOR, ORG, input)
+    if (!created.success) throw new Error("setup")
+    const linked = await service.update(ACTOR, ORG, created.data.id, { salesReturnId: RET })
+    expect(linked.success).toBe(true)
+    if (linked.success) expect(linked.data.salesReturnId).toBe(RET)
+    const unlinked = await service.update(ACTOR, ORG, created.data.id, { salesReturnId: null })
+    if (unlinked.success) expect(unlinked.data.salesReturnId).toBeNull()
   })
 })

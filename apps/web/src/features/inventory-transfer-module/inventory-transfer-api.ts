@@ -8,9 +8,8 @@ import type { InventoryTransferDto, InventoryTransferListItemDto } from "@avuny/
 
 import {
   getGetInventoryTransferQueryKey,
-  getItem,
+  getItemUnits,
   getListInventoryTransfersQueryKey,
-  getUnitCollection,
   listItemOptions,
   useCancelInventoryTransfer,
   useCloseShortInventoryTransfer,
@@ -27,6 +26,7 @@ import {
   useReverseInventoryTransfer,
   useReverseInventoryTransferReceipt,
 } from "@/api"
+import { buildItemUnitOptions } from "../item-module/lib/item-unit-options"
 
 export type { InventoryTransferDto, InventoryTransferListItemDto }
 
@@ -134,15 +134,18 @@ export async function fetchItemOptions(orgId: string, search: string): Promise<O
   }
 }
 
-/** Units the item can be transferred in: its base unit plus its unit collection. */
-export async function fetchItemUnits(orgId: string, itemId: string): Promise<Option[]> {
+/**
+ * Units the item can be transferred in, from the #568 lookup: base, then collection units
+ * or globally convertible units marked with the caller's localized label (#570).
+ */
+export async function fetchItemUnits(
+  orgId: string,
+  itemId: string,
+  viaGlobalRuleLabel = ""
+): Promise<Option[]> {
   try {
-    const item = (await getItem(orgId, itemId)).data as any
-    const base = { value: item.baseUnit.id as string, label: `${item.baseUnit.name} (${item.baseUnit.symbol})` }
-    if (!item.unitCollectionId) return [base]
-    const coll = (await getUnitCollection(orgId, item.unitCollectionId)).data as any
-    const units: Option[] = (coll.units ?? []).map((u: any) => ({ value: u.id, label: `${u.name} (${u.symbol})` }))
-    return units.some((u) => u.value === base.value) ? units : [base, ...units]
+    const lookup = (await getItemUnits(orgId, itemId)).data
+    return buildItemUnitOptions(lookup.units, viaGlobalRuleLabel).options
   } catch {
     return []
   }

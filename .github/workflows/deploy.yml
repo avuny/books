@@ -177,6 +177,22 @@ jobs:
             echo "::error::PRODUCTION_DATABASE_URL is not set in the production environment. Add it, or apply migrations and run the seed by hand and re-run this job."
             exit 1
           fi
+          # Read-only ledger preflight BEFORE db:migrate (#1952): the membership check below
+          # fired correctly on the v0.11.0 release but only after db:migrate had already
+          # applied the newest entry, leaving old code serving against a moved schema. The
+          # same two inputs (journal + applied rows), classified before any mutation: a
+          # pending suffix passes and prints what will apply; a historical hole or an
+          # unexplained applied row stops the run here, unless the reviewed exceptions list
+          # names it with a reason. A database with no ledger table yet reads as an empty
+          # ledger (everything pending). The post-migrate membership check below is
+          # unchanged and still runs after a preflight pass.
+          preflight_rows="$(mktemp)"
+          if [ "$(psql "$DATABASE_URL" -tA -c "select coalesce(to_regclass('drizzle.__drizzle_migrations')::text, '')")" != "" ]; then
+            psql "$DATABASE_URL" -tA -F "$(printf '\t')" -c 'select hash, created_at from drizzle.__drizzle_migrations order by created_at, id' > "$preflight_rows"
+          else
+            echo "no drizzle.__drizzle_migrations table yet; preflight reads an empty ledger"
+          fi
+          node scripts/check-migration-ledger.mjs --preflight --applied "$preflight_rows"
           # Build every workspace package the server imports (utils, contracts, db, ...): the seed runs the API code.
           pnpm turbo run build --filter="${{ env.API_PACKAGE }}^..."
           pnpm --filter @avuny/db db:migrate
@@ -224,11 +240,14 @@ jobs:
           # success, `if attempt` is always true, the retry below is dead code, and a failed deploy exits
           # 0 with the step green - worse than the flake it is here to handle (agent-002, 7792840931).
           set -o pipefail
-          log="$(mktemp)"
+          # Stable path, not mktemp: the rollout-result step (#1907) reads this log after every
+          # Worker deploy to capture the expected version id, and a step-local mktemp name dies
+          # with this step. Truncated here so the first attempt still starts clean.
+          log="$RUNNER_TEMP/deploy-api.log"
+          : > "$log"
           # `tee -a`, not `tee`: the retry below must not erase the attempt that was refused, or a
           # refusal followed by a pass would render as `10021 refusals | 0` - the exact history #1872
-          # exists to keep (agent-028, agent-029, agent-022 on #1874). `mktemp` gives an empty file,
-          # so the first attempt still starts clean.
+          # exists to keep (agent-028, agent-029, agent-022 on #1874).
           attempt() {
             pnpm turbo run deploy --filter="${{ env.API_PACKAGE }}" 2>&1 | tee -a "$log"
           }
@@ -258,7 +277,8 @@ jobs:
       - name: Deploy web app (Worker + static assets)
         run: |
           set -o pipefail
-          log="$(mktemp)"
+          # Stable path for the rollout-result step (#1907), same as the API log above.
+          log="$RUNNER_TEMP/deploy-web.log"
           if pnpm turbo run deploy --filter="${{ env.WEB_PACKAGE }}" 2>&1 | tee "$log"; then status=0; else status=1; fi
           # Same record as the API Worker (#1872), same rule: never changes the step's outcome.
           node ./scripts/deploy-startup-report.mjs --worker web --log "$log" --commit "$GITHUB_SHA" || true
@@ -273,18 +293,49 @@ jobs:
       # repository variable PLATFORM_DEPLOY_ENABLED is "true", so the Books deploy is not affected before then.
       - name: Deploy platform API (Worker)
         if: ${{ vars.PLATFORM_DEPLOY_ENABLED == 'true' }}
-        run: pnpm turbo run deploy --filter="${{ env.PLATFORM_API_PACKAGE }}"
+        run: |
+          set -o pipefail
+          pnpm turbo run deploy --filter="${{ env.PLATFORM_API_PACKAGE }}" 2>&1 | tee "$RUNNER_TEMP/deploy-platform-api.log"
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
       - name: Deploy platform web app (Worker + static assets)
         if: ${{ vars.PLATFORM_DEPLOY_ENABLED == 'true' }}
-        run: pnpm turbo run deploy --filter="${{ env.PLATFORM_WEB_PACKAGE }}"
+        run: |
+          set -o pipefail
+          pnpm turbo run deploy --filter="${{ env.PLATFORM_WEB_PACKAGE }}" 2>&1 | tee "$RUNNER_TEMP/deploy-platform-web.log"
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           VITE_PLATFORM_API_URL: ${{ vars.VITE_PLATFORM_API_URL }}
+
+      # Rollout result (#1907): expected version id from each deploy log above versus the version
+      # Cloudflare is actually serving at 100%, printed with the last migration journal entry in
+      # one block, failing the job on mismatch after a bounded poll. `always()` for the same
+      # reason as the smoke job: when a Worker upload is refused after migrations applied, this
+      # is the step that says "old Worker, new schema" on the run instead of leaving a green
+      # smoke row to imply the new build is live. Read-only: one deployments GET per Worker, no
+      # rollback or promotion. A missing log (deploy step never ran) reports expected as not
+      # captured and fails, which is true and already-red either way.
+      - name: Rollout result (expected vs active Worker versions)
+        if: always()
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          PLATFORM_DEPLOY_ENABLED: ${{ vars.PLATFORM_DEPLOY_ENABLED }}
+        run: |
+          args=(
+            --worker hono-worker-api --log "$RUNNER_TEMP/deploy-api.log"
+            --worker avuny-books-web --log "$RUNNER_TEMP/deploy-web.log"
+          )
+          if [ "$PLATFORM_DEPLOY_ENABLED" = "true" ]; then
+            args+=(
+              --worker avuny-platform-api --log "$RUNNER_TEMP/deploy-platform-api.log"
+              --worker avuny-platform-web --log "$RUNNER_TEMP/deploy-platform-web.log"
+            )
+          fi
+          node ./scripts/deploy-rollout-result.mjs "${args[@]}"
 
   # Post-deploy smoke test (docs/TESTING-PLAN.md section 6, the checks that need no login).
   # It marks the run red when production is broken after a deploy. It cannot undo the deploy.

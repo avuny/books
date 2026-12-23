@@ -7,9 +7,12 @@ token.
 
 ## What runs
 
-`.github/workflows/captures.yml` runs on any pull request that touches `apps/web`,
-`apps/platform-web`, either API or `packages`. Each job starts the test database the e2e job
-already uses, resets and seeds it, starts the real API and the app, and then runs a capture spec
+`.github/workflows/captures.yml` does not run on every push (#1022). It runs for a pull
+request that touches `apps/web`, `apps/platform-web`, either API or `packages` only when
+captures are asked for - the `ui-captures` label, a labelled draft marked ready for review,
+or a manual dispatch; see "Getting captures for a pull request" below. Each job starts
+the test database the e2e job already uses, resets and seeds it, starts the real API and
+the app, and then runs a capture spec
 that signs in, visits every screen a UI PR can change, and screenshots each one in every
 combination.
 
@@ -24,19 +27,33 @@ The back office captures three viewports - 1440, 1280 and 390 - because its admi
 row that can run out of room between the two desktop widths (#1008), so a capture at one desktop
 width would not show a destination being clipped at the other.
 
-The artifact holds the images plus `index.md`, which lists every file with its screen, locale,
+The artifact holds the `after/` images plus `after/index.md`, which lists every file with its screen, locale,
 scheme and viewport. Link the artifact from the pull request and name the images you inspected;
 "inspected the artifact" with no image named is not a review.
+
+The tenant matrix is sharded (#1963). In one job the pass measured 23.9 to 41.6 minutes with
+no intermediate output, so a slow job and a hung job read the same from outside: twice called
+a stall on 2026-12-21. Six shards now run the same group tests in parallel, each on its own
+runner and database, and a final `Tenant app screenshots` job merges the partial artifacts
+into the one `ui-captures-tenant-app` artifact, writes `after/index.md` judged on the merged
+set against `expectedFiles`, verifies the artifact holds only the current-head set (#1319),
+uploads it, and only then fails on the recorded completeness verdict. The screens,
+combinations and file names are unchanged. Each group logs its start and wall time, and each
+routed-screen combination logs its own elapsed time, so the next slow screen is named in the
+log instead of guessed at. The back-office job keeps its single-job shape; its capture step
+is minutes, not tens of minutes.
 
 ## Getting captures for a pull request
 
 Captures do not run on every push. They run when:
 
-- the `ui-captures` label is added to the pull request, or
-- a draft that already carries the label is marked ready for review, or
+- the `ui-captures` label is added to a pull request that is ready for review, or
+- a draft that already carries the label is marked ready for review (labelling a draft
+  starts nothing, #1605: the ready event captures that head, so it is not captured twice),
+  or a labelled pull request is reopened, or
 - the workflow is dispatched on the branch: `gh workflow run captures.yml --ref <branch>`.
 
-That is deliberate. Two jobs of 30 to 45 minutes each, fired on every push across a dozen open pull
+That is deliberate. Capture runs fired on every push across a dozen open pull
 requests, is what filled the Actions queue on 2026-12-08: 19 runs waiting, the oldest stuck for
 three hours, and GitHub would not let them be cancelled because they had not started queueing.
 
@@ -67,49 +84,38 @@ screenshot nobody can trust is worse than no screenshot, because it reads as evi
 When a capture fails this way, fix the entry: point it at the route that exists, or drop it if the
 screen does not exist yet. Do not remove the check to make the job pass.
 
-## Before and after, in the same run - orientation, not a diff
+## Current head only - there is no before set (#1319)
 
-The artifact has two sets. `after/` is the pull request's own head. `before/` is the same screens
-rendered from the base commit, produced in a worktree of the base commit inside the same job and
-capturing again. Both are made by the run that belongs to the head SHA, so a later push cannot cancel the run
-that held the pair: the reviewer always has both in one place.
+The artifact holds one set: `after/`, the pull request's own head, with `index.md` naming every
+image. There is no base-commit `before/` pass, and that is deliberate.
 
-The pair is for orientation, not for a diff, and this is the part that has been read the wrong way.
-Each pass starts its own test database and seeds its own organization, so the two sides show
-different organizations, different ids, different row timestamps and a different signed-in user.
-Measured on run 48720009077 (#1310), tenant artifact 16491056926, the same screen on both sides:
+The job used to capture both sides in one run. Each pass seeded its own organization, so the two
+sides showed different organizations, different ids, different row timestamps and a different
+signed-in user. Measured on run 48720009077 (#1310), tenant artifact 16491056926, the same screen
+on both sides:
 
 - `before/en-light-desktop-units.png` - header `E2E Org mixl7l5k13a890`, footer user
   `E2E User mixk7hys5a...`
 - `after/en-light-desktop-units.png` - the same ten unit rows, header `E2E Org mxjvsc2b66a9f`,
   footer user `E2E User mxjvsv4ca9...`
 
-So a pixel comparison between the two sides reports a difference on every screen, including screens
-the pull request never touched. The pair cannot establish that a screen is unchanged, and a claim
-like "no visual regression" is not something this artifact supports.
+A pixel comparison between those sides reports a difference on every screen, including screens
+the pull request never touched, so the pair could not establish that a screen is unchanged and
+claims like "no visual regression" were never something the artifact supported. #1319 removed
+the base pass rather than keep an artifact that implies a comparison it cannot make. Pinning the
+seed so both sides render the same organization - the change that would make a pixel diff mean
+something - was priced in #1321 and is not being built: with no base pass there is no second side
+to pin against, and reintroducing one costs a deterministic seed, a fixed clock in the test
+server, and a third state for "the seed moved, so this pair is not comparable". If a pixel diff is
+ever needed, reopen that work with the third state rather than reviving an unpinned pair. The
+evidence is the inspected `after/` set on the exact head, and the reviewer names the images
+opened.
 
-What it does support: find the screen in `before/` to see what it used to look like, then inspect
-the `after/` image on the exact head and say which images you opened. That inspection is the review
-evidence, and it is what the rule asks for. Pinning the seed so both sides render the same
-organization - the change that would make a diff mean something - is tracked in #1319 with its
-cost; until that lands, do not cite the pair as proof that anything is the same.
-
-Four things to know about `before/`:
-
-- If the base commit predates the capture pipeline, or its own build fails, there is no before set.
-  The job does not fail for that: it writes `before/MISSING.md` into the artifact and says so, and
-  the reviewer says on the pull request that the comparison was not available. A base-side break is
-  not the pull request's fault, but a reviewer must not pretend the pair exists.
-- The base is captured with the base's own `SCREENS`, so a screen that only exists in the pull
-  request has no before image. That is correct: it did not exist before.
-- The base pass runs in its own `git worktree`, never as a checkout over the head tree. A checkout
-  restores the tracked files and leaves every ignored build output where the head pass put it,
-  `dist`, the generated API client, the generated route tree, so the base images could be rendered
-  partly by head code. The worktree gets its own install and build, and only the `before/` set is
-  copied back into the tree the artifact uploads from.
-- The two jobs, tenant app and back office, run on separate runners and each starts its own test
-  database, so the back office's `test:db:reset` cannot wipe rows out from under the tenant capture
-  while it is still shooting.
+Each capture job verifies before uploading that its captures tree holds only `after/`, with an
+index and images, and fails otherwise; `.github/scripts/capture-after-only.test.mjs` pins that
+shape so a base pass cannot creep back in unnoticed. The two jobs, tenant app and back office,
+run on separate runners and each starts its own test database, so the back office's
+`test:db:reset` cannot wipe rows out from under the tenant capture while it is still shooting.
 
 ## Adding a screen
 

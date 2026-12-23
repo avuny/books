@@ -69,16 +69,13 @@ on:
         required: true
         type: string
 
-# A dispatched evaluation must not share a cancel-in-progress group with the event-driven runs for
-# the same pull request. It did, and the cost was a merge: a record landed, the dispatch started, and
-# a `pull_request` run for the same pull request queued seconds later and cancelled the dispatch, so
-# the gate check on a head that was ready to merge stayed on its pre-record failure. The dispatch path
-# gets its own group and never cancels; the event-driven runs keep one shared group per pull request
-# and keep cancelling their superseded runs, which is what stops a stale evaluation from publishing
-# over a fresh one.
-concurrency:
-  group: merge-gate-${{ (github.event_name == 'workflow_dispatch' && 'dispatch') || 'event' }}-${{ inputs.pr || github.event.pull_request.number || github.event.issue.number }}
-  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
+# Concurrency lives on the gate job below, not on the workflow (#1605). At workflow level every
+# run shell enters the group, including the issue_comment shells whose only job the condition
+# below skips - 81 of the 85 comment-triggered runs in the 100 most recent Merge gate runs
+# (measured 2026-12-22) concluded skipped - and a shell entering the group with
+# cancel-in-progress can cancel a real evaluation of the same pull request that is still
+# running. A skipped job never enters a job-level group, so only evaluations that actually
+# run compete, and they keep cancelling their superseded selves exactly as before.
 
 permissions:
   contents: read
@@ -107,6 +104,18 @@ jobs:
       (github.event.action != 'labeled' && github.event.action != 'unlabeled') ||
       github.event.label.name == 'identity-exception' ||
       github.event.label.name == 'local')
+    # A dispatched evaluation must not share a cancel-in-progress group with the event-driven
+    # evaluations for the same pull request. It did, and the cost was a merge: a record landed,
+    # the dispatch started, and a `pull_request` run for the same pull request queued seconds
+    # later and cancelled the dispatch, so the gate check on a head that was ready to merge
+    # stayed on its pre-record failure. The dispatch path gets its own group and never cancels;
+    # the event-driven evaluations keep one shared group per pull request and keep cancelling
+    # their superseded selves, which is what stops a stale evaluation from publishing over a
+    # fresh one. Job-level, per the note above the permissions block, so skipped comment
+    # shells cannot cancel an evaluation either.
+    concurrency:
+      group: merge-gate-${{ (github.event_name == 'workflow_dispatch' && 'dispatch') || 'event' }}-${{ inputs.pr || github.event.pull_request.number || github.event.issue.number }}
+      cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

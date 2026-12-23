@@ -333,3 +333,45 @@ describe("the pos layout through the real derivation (#624 criterion 1)", () => 
     ).toEqual([])
   })
 })
+
+
+describe("readiness at publish (#625 criterion 2)", () => {
+  // TEST-PLAN §3: "Retired, unready or unsupported entries fail publishing."
+  // Readiness is per platform, so only ready-on-neither fails: every widget
+  // is mobile-unready today and web-only destinations are legitimate.
+  const moduleWith = (ready: { web: boolean; mobile: boolean }) =>
+    ({ ...APP_MODULE_CATALOG[0]!, ready }) as AppModuleCatalogEntry
+  const widgetWith = (ready: { web: boolean; mobile: boolean }) =>
+    ({ ...widget, ready }) as AppWidgetCatalogEntry
+
+  it("refuses a module ready on no platform", () => {
+    const entry = moduleWith({ web: false, mobile: false })
+    expect(
+      validateBaVersionComposition(valid(), [entry], [widget]).map(
+        (p) => p.problem
+      )
+    ).toContain("a catalog module ready on no platform cannot publish")
+  })
+
+  it("refuses a widget ready on no platform", () => {
+    const entry = widgetWith({ web: false, mobile: false })
+    expect(
+      validateBaVersionComposition(valid(), undefined, [entry]).map(
+        (p) => p.problem
+      )
+    ).toContain("a catalog widget ready on no platform cannot publish")
+  })
+
+  it("still publishes web-only and mobile-only entries", () => {
+    for (const ready of [
+      { web: true, mobile: false },
+      { web: false, mobile: true },
+    ]) {
+      expect(
+        validateBaVersionComposition(valid(), [moduleWith(ready)], [
+          widgetWith(ready),
+        ])
+      ).toEqual([])
+    }
+  })
+})

@@ -64,7 +64,7 @@ export function useMobileShell(options?: {
   selectMode: (modeId: string) => void;
   isStalePresentation: boolean;
 } {
-  const { t } = useTranslation('navigation');
+  const { t, i18n } = useTranslation('navigation');
   const { session } = useSession();
   const memberId = session?.userId;
   const orgId = session?.orgId;
@@ -140,6 +140,9 @@ export function useMobileShell(options?: {
   const workspace = useModeWorkspace(memberId, orgId, requested.mode, {
     enabled: ready && cacheReady,
     placeholderData: cache?.response,
+    // #1286: server-localised labels are per locale; a language
+    // switch must refetch rather than serve cached labels.
+    locale: i18n.language,
   });
 
   // Reject any response that does not belong to the current

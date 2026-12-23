@@ -1,0 +1,87 @@
+{
+  "context": {
+    "label": "الفرع",
+    "aria": "الفرع: {branch}. تبديل الفرع",
+    "singleAria": "الفرع: {branch}",
+    "loading": "جارٍ تحميل الفروع…",
+    "error": "تعذّر تحميل الفروع.",
+    "retry": "إعادة المحاولة",
+    "none": "لا يوجد فرع متاح",
+    "noneAria": "الفرع: لا يوجد فرع متاح لك",
+    "default": "الافتراضي"
+  },
+  "settings": {
+    "title": "الفروع التشغيلية",
+    "description": "الفروع هي مواقع التشغيل التي يُنسب إليها العمل. تُسند المخازن والأعضاء لكل فرع.",
+    "loading": "جارٍ تحميل الفروع…",
+    "error": "تعذّر تحميل الفروع.",
+    "retry": "إعادة المحاولة",
+    "permissionDenied": "ليس لديك صلاحية إدارة الفروع.",
+    "empty": {
+      "title": "لا توجد فروع بعد",
+      "description": "أنشئ أول فرع لنسب العمل إلى موقع تشغيل."
+    },
+    "actions": {
+      "create": "فرع جديد",
+      "edit": "تعديل",
+      "deactivate": "تعطيل",
+      "setDefault": "جعله الافتراضي",
+      "editAria": "تعديل {branch}",
+      "deactivateAria": "تعطيل {branch}",
+      "setDefaultAria": "جعل {branch} الفرع الافتراضي"
+    },
+    "labels": {
+      "default": "الافتراضي",
+      "inactive": "غير نشط",
+      "warehouses": "المخازن",
+      "members": "الأعضاء",
+      "noneAssigned": "لا يوجد إسناد",
+      "blockers": "لا يمكن تعطيله بعد"
+    }
+  },
+  "filter": {
+    "label": "تصفية حسب الفرع",
+    "all": "كل الفروع",
+    "loading": "جارٍ تحميل الفروع…",
+    "error": "تعذّر تحميل الفروع.",
+    "retry": "إعادة المحاولة",
+    "permissionDenied": "ليس لديك صلاحية عرض الفروع.",
+    "empty": "لا يوجد فرع متاح",
+    "singleAria": "الفرع: {branch}",
+    "optionAria": "عرض {branch}",
+    "unassigned": "بدون فرع",
+    "viaWarehouse": "عبر {warehouse}"
+  },
+  "form": {
+    "createTitle": "فرع جديد",
+    "editTitle": "تعديل الفرع",
+    "description": "الفرع هو موقع تشغيل يُنسب إليه العمل، ونوعه وصفي فقط.",
+    "fields": {
+      "name": "الاسم",
+      "code": "الرمز",
+      "codeHint": "معرّف قصير يظهر على المستندات، مثل MAIN.",
+      "type": "النوع",
+      "address": "العنوان"
+    },
+    "types": {
+      "store": "متجر",
+      "distributionCenter": "مركز توزيع",
+      "office": "مكتب",
+      "showroom": "صالة عرض",
+      "workshop": "ورشة",
+      "other": "أخرى"
+    },
+    "optional": "اختياري",
+    "errors": {
+      "nameRequired": "أدخل اسم الفرع.",
+      "codeRequired": "أدخل رمز الفرع.",
+      "typeInvalid": "اختر نوع الفرع."
+    },
+    "actions": {
+      "create": "إنشاء الفرع",
+      "save": "حفظ التغييرات",
+      "saving": "جارٍ الحفظ…",
+      "cancel": "إلغاء"
+    }
+  }
+}

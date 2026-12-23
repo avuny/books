@@ -428,6 +428,14 @@ export function validateBaVersionComposition(
     }
     if (entry.status === "retired")
       out.push({ path, problem: "a retired catalog module cannot publish" })
+    // Readiness is per platform and a web-only (or mobile-only) entry is legitimate;
+    // only an entry ready on neither platform can never resolve anywhere, so composing
+    // it publishes a destination no client can open (#625 criterion 2, TEST-PLAN §3).
+    if (!entry.ready.web && !entry.ready.mobile)
+      out.push({
+        path,
+        problem: "a catalog module ready on no platform cannot publish",
+      })
     if (!composition.moduleKeys.includes(a.moduleKey))
       out.push({
         path,
@@ -482,6 +490,11 @@ export function validateBaVersionComposition(
     }
     if (entry.status === "retired")
       out.push({ path, problem: "a retired catalog widget cannot publish" })
+    if (!entry.ready.web && !entry.ready.mobile)
+      out.push({
+        path,
+        problem: "a catalog widget ready on no platform cannot publish",
+      })
     if (!(entry.sizes as readonly string[]).includes(w.size))
       out.push({
         path,
@@ -608,3 +621,31 @@ export const BaBackfillRollbackReportSchema = z.object({
 export type BaBackfillRollbackReport = z.infer<
   typeof BaBackfillRollbackReportSchema
 >
+
+/* ---------- Organization type fill (#2022) ---------- */
+
+export const BaTypeFillReportSchema = z.object({
+  dryRun: z.boolean(),
+  /**
+   * Organizations with a null `app_type_id` whose own active assignments carry exactly one type:
+   * the only ones this run fills.
+   */
+  eligibleOrganizationIds: z.array(z.string().uuid()),
+  /** Filled this run (always 0 on a dry run). */
+  filled: z.number().int(),
+  /**
+   * Null type and no active assignment at all: the assignment backfill's business, not this one's.
+   */
+  skippedNoAssignment: z.number().int(),
+  /**
+   * Null type whose assigned application is itself unclassified. Nothing to adopt, so the
+   * organisation stays null and the existing warnings still describe it correctly.
+   */
+  skippedApplicationUntyped: z.number().int(),
+  /**
+   * Null type with active assignments carrying more than one type. Reported, never resolved:
+   * choosing between them is an admin decision this run has no standing to make.
+   */
+  skippedAmbiguous: z.number().int(),
+})
+export type BaTypeFillReport = z.infer<typeof BaTypeFillReportSchema>

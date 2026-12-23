@@ -52,7 +52,13 @@ export function ModeSwitcher({
   // last mode; choosing a mode still switches to its workspace as before.
   const state = modeSwitcherState(
     data,
-    routeModeState(data, orgRelativePath(location.pathname, orgId) ?? "")
+    routeModeState(
+      data,
+      orgRelativePath(location.pathname, orgId) ?? "",
+      // Explicit ?mode= entry into a pos-layout mode names it (#624); a
+      // remembered selection on a shell route does not (#1866).
+      mode.requested.source === "url" ? mode.requested.mode : undefined
+    )
   )
 
   if (!state.visible) return null

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import type { OrganizationUser, Role, Tx } from "@avuny/db"
-import { REGISTERED_MODE_IDS, type EffectivePermissions, type PermissionStatement } from "@avuny/contracts"
+import type { EffectivePermissions, PermissionStatement } from "@avuny/contracts"
 import { createRoleService } from "./role.service.js"
 import type { PermissionResolver } from "./role.permissions.js"
 import type { RoleRepository } from "./role.repository.js"
@@ -388,7 +388,7 @@ describe("roleService", () => {
       expect(t.repository.insertRole).not.toHaveBeenCalled()
     })
 
-    it("falls back to this build's registry when the catalog read fails (#1192)", async () => {
+    it("fails closed when the catalog read fails: no registry grant is accepted (#625 slice 4)", async () => {
       t.repository.insertRole.mockResolvedValue({ ok: true, row: role() })
       const withBrokenCatalog = createRoleService({
         repository: t.repository as unknown as RoleRepository,
@@ -405,8 +405,11 @@ describe("roleService", () => {
         name: "Warehouse",
         permissions: [modeAllow("inventory")],
       })
-      expect(res).toMatchObject({ success: true })
-      expect(t.repository.insertRole).toHaveBeenCalled()
+      // "inventory" is a registry mode, but the organization's catalog could not be read, so the
+      // fixed list must not become grantable truth: the save is refused, nothing is written.
+      expect(res).toMatchObject({ success: false, error: "ROLE_INVALID_PERMISSION" })
+      expect(JSON.stringify(res)).toContain("unknown_mode")
+      expect(t.repository.insertRole).not.toHaveBeenCalled()
     })
 
     it("accepts a mode id that exists only in the organization's catalog (#1192)", async () => {
@@ -581,7 +584,7 @@ describe("roleService", () => {
       expect(res).toMatchObject({ success: true, data: { modeSource: "catalog", modes: [] } })
     })
 
-    it("serves this build's registry marked as a fallback when the catalog read fails", async () => {
+    it("fails closed marked as a fallback when the catalog read fails: no modes offered (#625 slice 4)", async () => {
       const service = withCatalog({
         catalog: async () => {
           throw new Error("catalog read failed")
@@ -591,20 +594,12 @@ describe("roleService", () => {
       const res = await service.getModeCatalog("org-1")
       expect(res).toMatchObject({ success: true, data: { modeSource: "fallback" } })
       if (!res.success) throw new Error("expected ok")
-      // A failed read must never look like "this organization has no modes": that reading is what
-      // would strip grants on the next save.
-      expect(res.data.modes.length).toBeGreaterThan(0)
-      expect(res.data.modes.map((m) => m.id)).toContain("inventory")
-
-      // And the retired set is computed against that same registry rather than left empty, so a
-      // stored grant on a retired mode still renders instead of vanishing. With MODE_RETIRED_IDS
-      // empty at launch this pins the relationship (every registered id that is not offered is
-      // reported as retired, and none that is offered is) rather than a non-empty list, which is
-      // the strongest claim the current registry supports.
-      const offered = new Set(res.data.modes.map((m) => m.id))
-      expect(res.data.retiredModeIds).toEqual(
-        REGISTERED_MODE_IDS.filter((id) => !offered.has(id))
-      )
+      // A failed read offers nothing grantable — never this build's registry — while the
+      // "fallback" marker keeps it distinct from "this organization has no modes", which is
+      // what would strip grants on the next save. Stored statements are left untouched by the
+      // editor rendering this payload.
+      expect(res.data.modes).toEqual([])
+      expect(res.data.retiredModeIds).toEqual([])
     })
 
     it("returns the retired ids a stored grant may still name, apart from the offered modes", async () => {

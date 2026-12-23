@@ -63,13 +63,24 @@ export function workspaceErrorEvictsCache(error: unknown): boolean {
  * query key carries both: a different member in the same org is a
  * different query, never a cache hit on the previous member's
  * response (#623 slice 4 cure, agent-002 review on PR #1823).
+ * It is also per locale (#1286): the server localises the
+ * destination labels from Accept-Language, so a language switch
+ * is a different query and refetches instead of serving the
+ * previous language's More-row labels from cache.
  */
 export function modeWorkspaceQueryKey(
   memberId: string | undefined,
   orgId: string | undefined,
   mode: string | undefined,
+  locale?: string,
 ) {
-  return ['mode-workspace', memberId ?? null, orgId ?? null, mode ?? null] as const;
+  return [
+    'mode-workspace',
+    memberId ?? null,
+    orgId ?? null,
+    mode ?? null,
+    locale ?? null,
+  ] as const;
 }
 
 /**
@@ -129,10 +140,12 @@ export function useModeWorkspace(
   options?: {
     enabled?: boolean;
     placeholderData?: ModeWorkspaceResponse;
+    /** App locale; part of the query key (#1286), see above. */
+    locale?: string;
   },
 ) {
   return useQuery({
-    queryKey: modeWorkspaceQueryKey(memberId, orgId, mode),
+    queryKey: modeWorkspaceQueryKey(memberId, orgId, mode, options?.locale),
     queryFn: () => fetchModeWorkspace(orgId as string, mode),
     enabled: !!memberId && !!orgId && (options?.enabled ?? true),
     staleTime: 0,

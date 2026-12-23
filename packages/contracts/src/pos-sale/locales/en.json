@@ -54,6 +54,7 @@
     "retryHint": "The sale was not finished. Press the button again to retry. It will not be charged twice.",
     "terminalHint": "The sale was reversed and cannot be retried. Start a new sale.",
     "permissionDenied": "This sale needs a permission your role does not have: {permission}. Ask an administrator to add it.",
+    "noChargePermission": "Your role cannot create sales, so this register cannot charge. Ask an administrator for the sale permission.",
     "outcomeUnknown": "We could not confirm whether this sale was made. Press the button again: it resumes the same sale and cannot charge twice. If the customer is waiting, check the sales history for an order before ringing a new sale.",
     "cartLocked": "This sale is not confirmed yet. Finish it before changing the cart.",
     "doneTitle": "Sale complete",
@@ -102,7 +103,7 @@
       "COMPLETED": "Completed",
       "FAILED": "Not finished",
       "COMPENSATED": "Reversed",
-      "CANCELLED": "Cancelled"
+      "CANCELLED": "Cancelled — documents reversed"
     },
     "omniLabel": "Scan or search an item",
     "omniPlaceholder": "Scan a barcode or type a name or SKU",
@@ -131,6 +132,14 @@
       "body": "Every document this sale already posted is reversed, then the sale is marked Cancelled. A cancelled sale cannot be finished.",
       "confirm": "Cancel the sale",
       "dismiss": "Keep it"
-    }
+    },
+    "parkTitle": "This sale has items",
+    "parkDescription": "Leaving keeps the cart on this device so you can come back to it.",
+    "parkPreserve": "Keep the cart and leave",
+    "parkDiscard": "Discard the cart and leave",
+    "parkStay": "Stay on this screen",
+    "cartRestored": "Your saved sale was restored.",
+    "cartRestoredPartial": "{count} line(s) could not be restored and were dropped.",
+    "cartRestoreDropped": "Your saved sale was discarded because its stock location is no longer available."
   }
 }

@@ -31,8 +31,23 @@ import {
 } from "./pos-sale-api"
 import { OmniField } from "./omni-field"
 import { ChargeFailure } from "./charge-failure"
+import {
+  clearCart as clearSavedCart,
+  readCart,
+  restoreOutcome,
+  restoreTargetWarehouse,
+  restoreWarehouseGate,
+  type StoredCart,
+  writeCart,
+  type CartStorage,
+} from "./cart-persistence"
+import { ParkDialog, type ParkChoice } from "./park-dialog"
+import { useLeaveGuard } from "@/features/workspace-module/components/use-leave-guard"
+import { useModePreferenceMember } from "@/features/workspace-module/workspace-api"
 import { afterChargeFailure } from "./charge-outcome"
 import { posSaleErrorMessage, posSaleMissingPermission } from "./pos-sale-error"
+import { chargeGate } from "./pos-sale-permissions"
+import { usePosSaleAbilities } from "./use-pos-sale-abilities"
 import { nextStep, type SaleProgress, type SaleStep } from "./pos-sale-steps"
 import { ReceiptDialog } from "./receipt-dialog"
 
@@ -54,11 +69,22 @@ export function NewSale({ orgId, onOpenHistory }: Props) {
   const { currency } = usePosDefaults(orgId)
   const digits = useMemo(() => currencyDigits(currency ?? "USD"), [currency])
   const [warehouseId, setWarehouseId] = useState("")
-  const { warehouses, activeWarehouse, locations } = usePosLocations(orgId, warehouseId)
+  const { warehouses, activeWarehouse, locations, readiness, warehouseReadiness } = usePosLocations(orgId, warehouseId)
   const [locationId, setLocationId] = useState("")
   const effectiveLocation = locationId && locations.some((l) => l.value === locationId) ? locationId : (locations[0]?.value ?? "")
 
+  const { memberId } = useModePreferenceMember()
+  const storage = useMemo<CartStorage | null>(() => {
+    try {
+      return typeof window === "undefined" ? null : window.localStorage
+    } catch {
+      return null
+    }
+  }, [])
   const [cart, setCart] = useState<CartLine[]>([])
+  const [restoreNotice, setRestoreNotice] = useState<string | null>(null)
+  const [parkOpen, setParkOpen] = useState(false)
+  const leaveResolver = useRef<((ok: boolean) => void) | null>(null)
   const [method, setMethod] = useState<"CASH" | "CARD">("CASH")
   const [error, setError] = useState<string | null>(null)
   const [retry, setRetry] = useState(false)
@@ -117,6 +143,130 @@ export function NewSale({ orgId, onOpenHistory }: Props) {
 
   useEffect(() => () => clearTimeout(flashTimer.current), [])
 
+  /**
+   * Restore a preserved cart once per mount, keyed by member + organization, and only then
+   * check it still fits this context. The two halves are deliberately separate: the restore can
+   * happen before the location list has loaded, and the check must not run against an empty
+   * list and throw away a good cart (#624 criterion 4).
+   */
+  const restoredRef = useRef(false)
+  const savedRef = useRef<StoredCart | null>(null)
+  const [checkRestored, setCheckRestored] = useState(false)
+  /**
+   * False until the saved cart has been read and decided on. The write effect is gated on it:
+   * writing before the read resolves means writing the initial empty cart, and `writeCart`
+   * clears the key for an empty cart, which destroys the parked cart the read was about to
+   * restore. That is not a race in theory - on mount the write effect runs with cart = []
+   * before any restore has happened.
+   */
+  const [restoreResolved, setRestoreResolved] = useState(false)
+  useEffect(() => {
+    if (restoredRef.current || !memberId || !storage) return
+    restoredRef.current = true
+    // One read of this device's storage on mount; the decision about what to do with it waits
+    // for the location list, because a cart is only restored into a location that still exists.
+    savedRef.current = readCart(storage, memberId, orgId, digits)
+    if (!savedRef.current) {
+      // Nothing parked: the write effect may run from the first render.
+      setRestoreResolved(true)
+      return
+    }
+    // The saved cart was parked in one stock location, and the location list on screen belongs to the
+    // warehouse currently selected - on a fresh load the organization's first one, which need not be the
+    // warehouse the cart came from. Select the saved warehouse first, so the list the check reads is the
+    // list the cart would actually be charged from. Without this the check compares a good cart against
+    // another warehouse's bins and drops it (#624 criterion 4).
+    const target = restoreTargetWarehouse(savedRef.current)
+    if (target) setWarehouseId(target)
+    setCheckRestored(true)
+  }, [memberId, storage, orgId, digits])
+
+  useEffect(() => {
+    if (!checkRestored) return
+    // The cart's own warehouse decides what the list in hand is worth: another warehouse's answer is
+    // "not yet", and a warehouse the organization no longer has is a decision, not patience (#1912).
+    const gate = restoreWarehouseGate(
+      savedRef.current,
+      activeWarehouse,
+      warehouses.map((w) => w.value),
+      warehouseReadiness
+    )
+    if (gate === "wait") return
+    if (gate === "drop") {
+      setCheckRestored(false)
+      setRestoreResolved(true)
+      savedRef.current = null
+      if (storage && memberId) clearSavedCart(storage, memberId, orgId)
+      setRestoreNotice(t("ui.cartRestoreDropped"))
+      return
+    }
+    // One decision, made when the location list is trustworthy. Nothing here is derivable from
+    // render state: the read happens before the list exists, and the answer decides whether the
+    // saved cart survives at all. A pending or failed list is not an answer - it waits, touching
+    // neither the cart nor the saved copy, because treating it as empty would drop a good cart.
+    const outcome = restoreOutcome(
+      savedRef.current,
+      locations.map((l) => l.value),
+      readiness
+    )
+    if (outcome.action === "wait") return
+    setCheckRestored(false)
+    setRestoreResolved(true)
+    savedRef.current = null
+    if (outcome.action === "none") return
+    if (outcome.action === "drop") {
+      // The context that would post this sale is gone: say so rather than restore the cart into
+      // whatever location happens to be first, and rather than discarding it without a word.
+      if (storage && memberId) clearSavedCart(storage, memberId, orgId)
+      setRestoreNotice(t("ui.cartRestoreDropped"))
+      return
+    }
+    setCart(outcome.cart)
+    if (outcome.warehouseId) setWarehouseId(outcome.warehouseId)
+    setLocationId(outcome.locationId)
+    setRestoreNotice(
+      outcome.dropped > 0
+        ? t("ui.cartRestoredPartial", { count: outcome.dropped })
+        : t("ui.cartRestored")
+    )
+  }, [checkRestored, activeWarehouse, warehouses, warehouseReadiness, locations, readiness, storage, memberId, orgId, t])
+
+  // Keep the device copy in step with the cart, but never before the restore has resolved: an
+  // early write carries the initial empty cart, and writeCart clears the key for an empty cart,
+  // which would delete the parked cart this screen is about to restore.
+  useEffect(() => {
+    if (!storage || !memberId || !restoreResolved) return
+    writeCart(storage, memberId, orgId, cart, activeWarehouse, effectiveLocation)
+  }, [storage, memberId, orgId, cart, activeWarehouse, effectiveLocation, restoreResolved])
+
+  /**
+   * Criterion 3: a non-empty cart is never left silently. The shell asks this guard before a
+   * mode switch, an organization switch or sidebar navigation, and the guard answers with the
+   * cashier's choice. An empty cart answers immediately and shows nothing.
+   */
+  const guard = useCallback(
+    () => {
+      if (cart.length === 0) return true
+      return new Promise<boolean>((resolve) => {
+        leaveResolver.current = resolve
+        setParkOpen(true)
+      })
+    },
+    [cart.length]
+  )
+  useLeaveGuard(guard)
+
+  const choosePark = (choice: ParkChoice) => {
+    const resolve = leaveResolver.current
+    leaveResolver.current = null
+    setParkOpen(false)
+    if (choice === "discard") {
+      setCart([])
+      if (storage && memberId) clearSavedCart(storage, memberId, orgId)
+    }
+    resolve?.(choice !== "stay")
+  }
+
   const patch = (key: string, p: Partial<CartLine>) => {
     if (unresolved) return
     setCart((prev) => prev.map((l) => (l.key === key ? { ...l, ...p } : l)))
@@ -162,6 +312,8 @@ export function NewSale({ orgId, onOpenHistory }: Props) {
       setUnresolved(false)
       setMissingPermission(null)
       setDoneSaleId(sale?.id ?? null)
+      // The sale is posted; a reload must not bring its cart back as if it were still pending.
+      if (storage && memberId) clearSavedCart(storage, memberId, orgId)
     } catch (e) {
       setStep(null)
       // An unknown outcome keeps the key and says so: the next press resumes the same sale and adopts the
@@ -204,7 +356,17 @@ export function NewSale({ orgId, onOpenHistory }: Props) {
   }
 
   const pending = mutation.isPending || advance.isPending
-  const canCharge = cart.length > 0 && cart.every((l) => l.price !== "") && totals.valid && Boolean(effectiveLocation) && !pending
+  const saleAbilities = usePosSaleAbilities(orgId)
+  const gate = chargeGate({
+    canCreateSale: saleAbilities.canCreateSale,
+    permissionsLoading: saleAbilities.loading,
+    lineCount: cart.length,
+    everyLinePriced: cart.every((l) => l.price !== ""),
+    totalsValid: totals.valid,
+    hasLocation: Boolean(effectiveLocation),
+    pending,
+  })
+  const canCharge = gate.canCharge
 
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 p-4">
@@ -303,6 +465,15 @@ export function NewSale({ orgId, onOpenHistory }: Props) {
             retry={retry}
           />
 
+          {/* #2007: the register says the missing permission up front and keeps the screen usable. The
+              action is locked, not hidden, so a cashier sees the sale they could make and the one thing
+              standing in the way, instead of building a cart and meeting a 403 at the last step. */}
+          {gate.blockedBy === "permission" ? (
+            <p className="text-sm text-destructive" role="status" data-testid="pos-no-charge-permission">
+              {t("ui.noChargePermission")}
+            </p>
+          ) : null}
+
           <Button size="lg" onClick={submit} disabled={!canCharge} loading={pending}>
             {pending
               ? step === "ORDER"
@@ -318,6 +489,17 @@ export function NewSale({ orgId, onOpenHistory }: Props) {
           </Button>
         </div>
       </div>
+
+      {restoreNotice ? (
+        <div className="flex items-start justify-between gap-2 rounded-md border bg-muted px-3 py-2 text-sm" data-testid="pos-restore-notice">
+          <span>{restoreNotice}</span>
+          <Button variant="ghost" size="sm" onClick={() => setRestoreNotice(null)} aria-label={t("ui.close")}>
+            {t("ui.close")}
+          </Button>
+        </div>
+      ) : null}
+
+      <ParkDialog open={parkOpen} onChoose={choosePark} />
 
       <ReceiptDialog orgId={orgId} saleId={doneSaleId} completed onClose={startNew} onNewSale={startNew} />
     </div>

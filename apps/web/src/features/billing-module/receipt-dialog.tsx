@@ -13,10 +13,11 @@ import { Skeleton } from "@workspace/ui/components/skeleton"
 
 import { useBillingReceipt } from "./billing-api"
 
-const money = (minor: number, currency: string) =>
-  `${(minor / 100).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${currency}`
-const day = (iso: string | null) =>
-  iso ? new Date(iso).toLocaleDateString() : ""
+/** Money digits stay Latin (the app's convention); grouping and fraction digits follow the interface. */
+const money = (minor: number, currency: string, language: string) =>
+  `${(minor / 100).toLocaleString(`${language.split("-")[0]}-u-nu-latn`, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${currency}`
+const day = (iso: string | null, language: string) =>
+  iso ? new Date(iso).toLocaleDateString(language) : ""
 
 /** Printable receipt for a paid invoice. Seller details come from the admin app and may be empty. */
 export function ReceiptDialog({
@@ -26,7 +27,8 @@ export function ReceiptDialog({
   orgId: string
   invoiceId: string
 }) {
-  const { t } = useTranslation("organization")
+  const { t, i18n } = useTranslation("organization")
+  const language = i18n.resolvedLanguage ?? i18n.language
   const [open, setOpen] = useState(false)
   const { receipt, isLoading, isError } = useBillingReceipt(
     orgId,
@@ -82,7 +84,7 @@ export function ReceiptDialog({
                   <div className="font-medium">{receipt.buyer.name}</div>
                   <div>{receipt.number}</div>
                   <div>
-                    {t("billing.receiptView.paidOn")}: {day(receipt.paidAt)}
+                    {t("billing.receiptView.paidOn")}: {day(receipt.paidAt, language)}
                   </div>
                   {receipt.paymentMethod && (
                     <div>
@@ -117,7 +119,7 @@ export function ReceiptDialog({
                       <td className="py-1">{l.description}</td>
                       <td className="py-1 text-end">{l.quantity}</td>
                       <td className="py-1 text-end">
-                        {money(l.amountMinor, receipt.currency)}
+                        {money(l.amountMinor, receipt.currency, language)}
                       </td>
                     </tr>
                   ))}
@@ -126,15 +128,15 @@ export function ReceiptDialog({
               <div className="ms-auto w-56 space-y-0.5">
                 <div className="flex justify-between">
                   <span>{t("billing.receiptView.subtotal")}</span>
-                  <span>{money(receipt.subtotalMinor, receipt.currency)}</span>
+                  <span>{money(receipt.subtotalMinor, receipt.currency, language)}</span>
                 </div>
                 <div className="flex justify-between">
                   <span>{t("billing.receiptView.tax")}</span>
-                  <span>{money(receipt.taxMinor, receipt.currency)}</span>
+                  <span>{money(receipt.taxMinor, receipt.currency, language)}</span>
                 </div>
                 <div className="flex justify-between font-semibold">
                   <span>{t("billing.receiptView.total")}</span>
-                  <span>{money(receipt.totalMinor, receipt.currency)}</span>
+                  <span>{money(receipt.totalMinor, receipt.currency, language)}</span>
                 </div>
               </div>
               {receipt.seller.footerNote && (

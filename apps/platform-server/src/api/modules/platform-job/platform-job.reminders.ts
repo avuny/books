@@ -1,4 +1,4 @@
-import { and, desc, eq, isNotNull } from "@avuny/db"
+import { and, desc, eq, isNotNull, sql } from "@avuny/db"
 import {
   invoices,
   organizationUsers,
@@ -15,6 +15,36 @@ import type { NotificationSender } from "../platform-notification/platform-notif
 import type { JobDefinition } from "./platform-job.dispatcher.js"
 
 const DAY_MS = 86_400_000
+
+/**
+ * #1060: each reminder select below reads `name` from both the joined organization and
+ * the joined plan. Every joined column here carries an explicit output name so the
+ * generated SQL has one unambiguous label per column, per the joined-select rule in
+ * AGENTS.md.
+ */
+export const trialEndingSelect = {
+  id: subscriptions.id,
+  orgId: subscriptions.orgId,
+  orgName: sql<string>`${organizations.name}`.as("org_name"),
+  planName: sql<string>`${plans.name}`.as("plan_name"),
+  trialEndsAt: subscriptions.trialEndsAt,
+}
+
+export const renewalSelect = {
+  id: subscriptions.id,
+  orgId: subscriptions.orgId,
+  orgName: sql<string>`${organizations.name}`.as("org_name"),
+  planName: sql<string>`${plans.name}`.as("plan_name"),
+  periodEnd: subscriptions.currentPeriodEnd,
+}
+
+export const dunningSelect = {
+  id: subscriptions.id,
+  orgId: subscriptions.orgId,
+  orgName: sql<string>`${organizations.name}`.as("org_name"),
+  planName: sql<string>`${plans.name}`.as("plan_name"),
+  pastDueSince: subscriptions.pastDueSince,
+}
 
 /** Days before the date, each one a reminder. Edited in the admin app (PLATFORM-ADMIN-SPEC 7.2). */
 const reminderParams = (defaults: number[]) =>
@@ -70,13 +100,7 @@ export async function sendTrialEndingReminders(
   p: ReminderParams
 ): Promise<number> {
   const rows = await db
-    .select({
-      id: subscriptions.id,
-      orgId: subscriptions.orgId,
-      orgName: organizations.name,
-      planName: plans.name,
-      trialEndsAt: subscriptions.trialEndsAt,
-    })
+    .select(trialEndingSelect)
     .from(subscriptions)
     .innerJoin(organizations, eq(organizations.id, subscriptions.orgId))
     .innerJoin(plans, eq(plans.id, subscriptions.planId))
@@ -118,13 +142,7 @@ export async function sendRenewalReminders(
   p: ReminderParams
 ): Promise<number> {
   const rows = await db
-    .select({
-      id: subscriptions.id,
-      orgId: subscriptions.orgId,
-      orgName: organizations.name,
-      planName: plans.name,
-      periodEnd: subscriptions.currentPeriodEnd,
-    })
+    .select(renewalSelect)
     .from(subscriptions)
     .innerJoin(organizations, eq(organizations.id, subscriptions.orgId))
     .innerJoin(plans, eq(plans.id, subscriptions.planId))
@@ -187,13 +205,7 @@ export async function sendDunningMessages(
 ): Promise<number> {
   const { graceDays } = await loadLifecyclePolicy(db)
   const rows = await db
-    .select({
-      id: subscriptions.id,
-      orgId: subscriptions.orgId,
-      orgName: organizations.name,
-      planName: plans.name,
-      pastDueSince: subscriptions.pastDueSince,
-    })
+    .select(dunningSelect)
     .from(subscriptions)
     .innerJoin(organizations, eq(organizations.id, subscriptions.orgId))
     .innerJoin(plans, eq(plans.id, subscriptions.planId))

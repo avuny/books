@@ -16,6 +16,7 @@
       "payments": "Payments",
       "audit": "Audit log",
       "businessApplications": "Business applications",
+      "appTypes": "App types",
       "dashboard": "Dashboard",
       "site": "Landing site",
       "publish": "Publish",
@@ -558,6 +559,31 @@
       "suspendNote": "Suspension is for fraud or abuse only, never for a money problem. The owner keeps their data and sees a notice.",
       "suspended": "Organization suspended.",
       "unsuspended": "Suspension lifted."
+    },
+    "appType": {
+      "title": "App type and business application",
+      "current": "App type",
+      "notClassified": "Not classified yet",
+      "note": "The app type is the category (ERP, GYM, Dental). It decides which business applications this organization may be given; it grants nothing - the plan grants modules.",
+      "setType": "Set app type",
+      "saveType": "Save app type",
+      "inactiveSuffix": "inactive",
+      "assignApplication": "Business application",
+      "chooseApplication": "Choose a business application",
+      "assign": "Assign",
+      "assignedSuffix": "assigned",
+      "noApplicationsForType": "No business application belongs to the {{type}} app type yet, so there is nothing to assign. An app type with no applications is a valid state, not an error.",
+      "excludedOtherType": "{{application}} is not offered: it belongs to the {{type}} app type, and this organization carries {{organizationType}}.",
+      "excludedUnclassified": "{{application}} is not offered: it is not classified into an app type yet.",
+      "changeUndefined": "This organization's app type cannot be changed while a business application is assigned. The rule for that case is not defined yet, so the change is refused rather than half-applied.",
+      "changeNeedsPermission": "You do not hold the permission to change this organization's app type.",
+      "applicationMismatch": "That business application belongs to a different app type than this organization, so it cannot be assigned.",
+      "notFound": "That app type no longer exists.",
+      "inactive": "That app type is inactive.",
+      "failed": "The app type change failed.",
+      "loadFailed": "The app type section could not be loaded.",
+      "retry": "Retry",
+      "noPublishedVersion": "That business application has no published version yet, so it cannot be assigned."
     }
   },
   "users": {
@@ -847,7 +873,7 @@
       "revertReason": "Why revert (recorded in the audit log)",
       "revertNeedsPermission": "Reverting needs the publish permission.",
       "revertBlockedByDraft": "Finish or discard the open draft first: a revert starts a new draft.",
-      "revertNeedsPublished": "Only a published version can be reverted to.",
+      "revertNeedsPublished": "Only a published or retired version can be reverted to.",
       "revertNeedsReason": "Enter a reason to enable the revert."
     },
     "allowList": {
@@ -1087,5 +1113,51 @@
     "saving": "Saving…",
     "discard": "Discard changes",
     "loadFailed": "The new organization defaults could not be loaded."
+  },
+  "appTypes": {
+    "title": "App types",
+    "hint": "An app type is the category - ERP, GYM, Dental. A business application sits inside a type. The type grants nothing; the plan grants modules.",
+    "empty": "No app types yet.",
+    "cancel": "Cancel",
+    "noApplications": "No business applications yet",
+    "applicationCount": "{{count}} business applications",
+    "columns": {
+      "key": "Key",
+      "name": "Name",
+      "applications": "Business applications",
+      "status": "Status"
+    },
+    "status": {
+      "active": "Active",
+      "inactive": "Inactive"
+    },
+    "create": {
+      "open": "New app type",
+      "title": "New app type",
+      "submit": "Create app type"
+    },
+    "edit": {
+      "open": "Edit",
+      "title": "Edit app type {{key}}",
+      "submit": "Save app type"
+    },
+    "fields": {
+      "key": "Key",
+      "keyHint": "Keys are lowercase letters, digits and hyphens, start with a letter, and are never reused.",
+      "nameEn": "Name (English)",
+      "nameAr": "Name (Arabic)",
+      "isActive": "Active",
+      "isActiveHint": "Deactivating a type keeps its business applications; it only stops the type being newly chosen."
+    },
+    "application": {
+      "title": "App type",
+      "current": "This business application belongs to {{name}}.",
+      "notClassified": "This business application is not classified into an app type yet.",
+      "notClassifiedOption": "Not classified",
+      "inactiveOption": "{{name}} (inactive)",
+      "selectLabel": "App type",
+      "save": "Save app type",
+      "hint": "An organisation can only be given a business application of its own app type. The type grants nothing; the plan grants modules."
+    }
   }
 }
