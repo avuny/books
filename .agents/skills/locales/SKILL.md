@@ -82,6 +82,12 @@ Server messages are already localized: show `parseApiError(e).message`, never ma
 
 ## Parity check (run before finishing)
 
+CI enforces this over the whole tree now: `scripts/check-translation-parity.mjs` compares every
+namespace's `en.json` against `ar.json` and fails on any drift beyond the gap recorded in
+`scripts/translation-parity.baseline.json`. Run the same guard locally with
+`pnpm check:translation-parity`; the per-directory script below is still the faster loop while
+you are editing one module.
+
 ```bash
 node .agents/skills/locales/scripts/check-locale-parity.mjs packages/contracts/src/project/locales
 ```
