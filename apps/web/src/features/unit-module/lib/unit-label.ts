@@ -10,7 +10,10 @@ type LocalizableUnit = Pick<UnitDto, "name"> & {
  * exact tag, then the language-only tag (`ar-EG` -> `ar`), then the legacy
  * `nameAr` column while it still exists, then the base `name`.
  */
-function localizedName(unit: LocalizableUnit, locale?: string): string | undefined {
+function localizedName(
+  unit: LocalizableUnit,
+  locale?: string
+): string | undefined {
   if (!locale) return undefined
   const tag = locale.toLowerCase()
   const language = tag.split("-")[0] ?? tag
@@ -18,7 +21,10 @@ function localizedName(unit: LocalizableUnit, locale?: string): string | undefin
   return map[tag] ?? map[language]
 }
 
-export function unitDisplayName(unit: LocalizableUnit, locale?: string): string {
+export function unitDisplayName(
+  unit: LocalizableUnit,
+  locale?: string
+): string {
   const fromMap = localizedName(unit, locale)
   if (fromMap) return fromMap
   const language = locale?.toLowerCase().split("-")[0]

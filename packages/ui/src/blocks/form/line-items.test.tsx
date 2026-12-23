@@ -177,7 +177,11 @@ describe("LineItems", () => {
             control={form.control}
             name="lines"
             blankLine={{ itemId: "", quantity: "1" }}
-            copy={{ title: "Items", addLine: "Add row", removeLine: "Remove row" }}
+            copy={{
+              title: "Items",
+              addLine: "Add row",
+              removeLine: "Remove row",
+            }}
             itemSource={mockSource}
             itemComboboxCopy={mockComboboxCopy}
             renderFields={({ index, disabled }) => (
