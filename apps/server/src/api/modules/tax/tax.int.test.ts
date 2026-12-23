@@ -148,13 +148,13 @@ describe("tax storage and service (integration)", { timeout: 120_000 }, () => {
       .returning()
     const [order] = await db
       .insert(salesOrders)
-      .values({ orgId: orgA, number: `SO-2075-${suffix}`, partyId: party!.id, orderDate: "2026-03-01", currency: currencyA })
+      .values({ orgId: orgA, number: "SO-002075", partyId: party!.id, orderDate: "2026-03-01", currency: currencyA })
       .returning()
     const [invoice] = await db
       .insert(salesInvoices)
       .values({
         orgId: orgA,
-        number: `INV-2075-${suffix}`,
+        number: "INV-002075",
         salesOrderId: order!.id,
         partyId: party!.id,
         invoiceDate: "2026-03-01",
