@@ -21,17 +21,17 @@ export function isKnownModuleKey(key: string): boolean {
   return MODULE_OVERRIDE_KEYS.includes(key)
 }
 
-const NAME_MAX = 80
-const DESCRIPTION_MAX = 240
+export const MODULE_OVERRIDE_NAME_MAX = 80
+export const MODULE_OVERRIDE_DESCRIPTION_MAX = 240
 
 export const ModuleOverrideSchema = z.object({
   /** Registry module key. */
   module: z.string().min(1),
-  nameEn: z.string().trim().min(1).max(NAME_MAX).nullable(),
-  nameAr: z.string().trim().min(1).max(NAME_MAX).nullable(),
+  nameEn: z.string().trim().min(1).max(MODULE_OVERRIDE_NAME_MAX).nullable(),
+  nameAr: z.string().trim().min(1).max(MODULE_OVERRIDE_NAME_MAX).nullable(),
   /** Null falls back to the registry value, which is empty for descriptions. */
-  descriptionEn: z.string().trim().max(DESCRIPTION_MAX).nullable(),
-  descriptionAr: z.string().trim().max(DESCRIPTION_MAX).nullable(),
+  descriptionEn: z.string().trim().max(MODULE_OVERRIDE_DESCRIPTION_MAX).nullable(),
+  descriptionAr: z.string().trim().max(MODULE_OVERRIDE_DESCRIPTION_MAX).nullable(),
 })
 export type ModuleOverride = z.infer<typeof ModuleOverrideSchema>
 
