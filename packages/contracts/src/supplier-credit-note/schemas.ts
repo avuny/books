@@ -95,6 +95,24 @@ export const UpdateSupplierCreditNoteSchema = z
   .refine((v) => Object.keys(v).length > 0, "At least one field must be provided for update")
 export type UpdateSupplierCreditNoteInput = z.infer<typeof UpdateSupplierCreditNoteSchema>
 
+/** Apply part or all of the unapplied supplier credit to another open bill of the same supplier (#968). */
+export const ApplySupplierCreditNoteSchema = z.object({
+  vendorBillId: id,
+  amountMinor: minorAmount,
+})
+export type ApplySupplierCreditNoteInput = z.infer<typeof ApplySupplierCreditNoteSchema>
+
+/** The supplier pays back part or all of the unapplied credit (#968). */
+export const RefundSupplierCreditNoteSchema = z.object({
+  amountMinor: minorAmount,
+  method: z.enum(["cash", "bank"]),
+  paymentAccountId: id.optional(),
+  refundDate: date,
+  /** Client-generated UUID reused on retry: the same key returns the first refund instead of paying twice. */
+  idempotencyKey: id.optional(),
+})
+export type RefundSupplierCreditNoteInput = z.infer<typeof RefundSupplierCreditNoteSchema>
+
 export const ReverseSupplierCreditNoteSchema = z.object({
   reason: text(SUPPLIER_CREDIT_NOTE_REASON_MAX_LENGTH).min(1, "A reason is required"),
 })
@@ -119,9 +137,11 @@ export const SupplierCreditNoteDtoSchema = z.object({
   /** Withholding reversed by this credit (#972): applied to the withholding payable, never to a bill. */
   withheldAmount: z.string(),
   engineCostAmount: z.string(),
-  /** Part of the total applied to the original bills. */
+  /** Part of the total applied to bills (see allocations). */
   allocatedAmount: z.string(),
-  /** Part of the total neither applied to a bill nor withheld (the bill was already paid): a supplier credit. */
+  /** Part of the total the supplier paid back in cash/bank (#968). */
+  refundedAmount: z.string(),
+  /** Part neither applied, withheld nor refunded (the bill was already paid): a supplier credit. Allocated + withheld + refunded + unapplied = total. */
   unappliedAmount: z.string(),
   allocations: z.array(SupplierCreditNoteAllocationDtoSchema),
   journalEntryId: id.nullable(),

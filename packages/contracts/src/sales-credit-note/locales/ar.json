@@ -14,7 +14,10 @@
     "SALES_CREDIT_NOTE_NUMBER_TAKEN": "تعذر تخصيص رقم لإشعار الدائن. حاول مرة أخرى",
     "SALES_CREDIT_NOTE_RETURN_NOT_FOUND": "مرتجع المبيعات غير موجود",
     "SALES_CREDIT_NOTE_RETURN_NOT_POSTED": "يمكن إصدار إشعار دائن لمرتجعات المبيعات المرحّلة فقط",
-    "SALES_CREDIT_NOTE_RETURN_CUSTOMER_MISMATCH": "مرتجع المبيعات يخص عميلاً مختلفاً عن عميل الفاتورة"
+    "SALES_CREDIT_NOTE_RETURN_CUSTOMER_MISMATCH": "مرتجع المبيعات يخص عميلاً مختلفاً عن عميل الفاتورة",
+    "SALES_CREDIT_NOTE_NOT_REFUNDABLE": "لا يوجد مبلغ قابل للرد في إشعار الدائن هذا: لم تُدفع الفاتورة بما يتجاوز قيمة الإشعار",
+    "SALES_CREDIT_NOTE_REFUND_EXCEEDS": "مبلغ الرد أكبر من المبلغ القابل للرد في إشعار الدائن هذا",
+    "SALES_CREDIT_NOTE_REFUNDED": "تم رد إشعار الدائن هذا بالفعل ولا يمكن عكسه"
   },
   "labels": {
     "status": {

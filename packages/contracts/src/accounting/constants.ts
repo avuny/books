@@ -146,6 +146,8 @@ export const ACCOUNTING_SOURCE_TYPES = {
   SUPPLIER_PAYMENT: "supplier_payment",
   CUSTOMER_ADVANCE: "customer_advance",
   SUPPLIER_ADVANCE: "supplier_advance",
+  CUSTOMER_REFUND: "customer_refund",
+  SUPPLIER_REFUND: "supplier_refund",
   ASSEMBLY_COST: "assembly_cost",
   // HR expenses (issue #470, docs/modules/hr/ACCOUNTING.md §3.4).
   EXPENSE_CLAIM_APPROVED: "expense_claim_approved",

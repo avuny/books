@@ -19,4 +19,6 @@ export const SUPPLIER_CREDIT_NOTE_AUDIT_EVENTS = {
   DELETED: "supplier_credit_note.deleted",
   POSTED: "supplier_credit_note.posted",
   REVERSED: "supplier_credit_note.reversed",
+  APPLIED: "supplier_credit_note.applied",
+  REFUNDED: "supplier_credit_note.refunded",
 } as const

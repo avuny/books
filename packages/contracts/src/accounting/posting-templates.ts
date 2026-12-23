@@ -280,6 +280,24 @@ export function buildPostingTemplate(event: PostBusinessEventInput): PostingTemp
       ])
     }
 
+    case "customer_refund": {
+      const refunded = amt(event.amountMinor)
+      if (refunded === null) return invalid("Invalid refund amount")
+      return done(ACCOUNTING_SOURCE_TYPES.CUSTOMER_REFUND, "Customer refund", [
+        dr("ACCOUNTS_RECEIVABLE", refunded),
+        cr(cashOrBank(event.method), refunded),
+      ])
+    }
+
+    case "supplier_refund": {
+      const refunded = amt(event.amountMinor)
+      if (refunded === null) return invalid("Invalid refund amount")
+      return done(ACCOUNTING_SOURCE_TYPES.SUPPLIER_REFUND, "Supplier refund", [
+        dr(cashOrBank(event.method), refunded),
+        cr("ACCOUNTS_PAYABLE", refunded),
+      ])
+    }
+
     case "customer_advance": {
       const paid = amt(event.amountMinor)
       if (paid === null) return invalid("Invalid advance amount")

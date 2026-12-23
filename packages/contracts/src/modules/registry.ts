@@ -1044,6 +1044,8 @@ export const MODULES = {
       ...CRUD,
       post: { permission: true, event: "posted" },
       reverse: { permission: true, event: "reversed" },
+      apply: { event: "applied" },
+      refund: { event: "refunded" },
     },
   },
   purchase_return: {
@@ -1090,6 +1092,7 @@ export const MODULES = {
       ...CRUD,
       post: { permission: true, event: "posted" },
       reverse: { permission: true, event: "reversed" },
+      refund: { event: "refunded" },
     },
   },
   sales_return: {

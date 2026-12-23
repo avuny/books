@@ -20,7 +20,12 @@
     "SUPPLIER_CREDIT_NOTE_REFERENCE_TAKEN": "مرجع إشعار المورد مسجل بالفعل لهذا المورد",
     "SUPPLIER_CREDIT_NOTE_POSTING_FAILED": "فشل ترحيل الإشعار. لم يتغير شيء. حاول مرة أخرى",
     "SUPPLIER_CREDIT_NOTE_TAX_REJECTED": "تعذر عكس ضريبة الفاتورة. لم يتغير شيء. حاول مرة أخرى",
-    "SUPPLIER_CREDIT_NOTE_NUMBER_TAKEN": "تعذر إنشاء رقم للإشعار. حاول مرة أخرى"
+    "SUPPLIER_CREDIT_NOTE_NUMBER_TAKEN": "تعذر إنشاء رقم للإشعار. حاول مرة أخرى",
+    "SUPPLIER_CREDIT_NOTE_NO_UNAPPLIED": "لا يوجد رصيد دائن غير مطبق متبقٍ في إشعار الدائن هذا",
+    "SUPPLIER_CREDIT_NOTE_EXCEEDS_UNAPPLIED": "المبلغ أكبر من الرصيد الدائن غير المطبق لدى المورد",
+    "SUPPLIER_CREDIT_NOTE_APPLY_BILL_INVALID": "لا يمكن تطبيق الرصيد إلا على فاتورة مرحّلة لنفس المورد وبنفس العملة",
+    "SUPPLIER_CREDIT_NOTE_EXCEEDS_BILL_OUTSTANDING": "المبلغ أكبر مما لا يزال مستحقًا على تلك الفاتورة",
+    "SUPPLIER_CREDIT_NOTE_SETTLED": "تم تطبيق إشعار الدائن هذا أو رده بالفعل ولا يمكن عكسه"
   },
   "labels": {
     "status": {

@@ -40,6 +40,17 @@ export const UpdateSalesCreditNoteSchema = z
   .refine((v) => Object.keys(v).length > 0, "At least one field must be provided for update")
 export type UpdateSalesCreditNoteInput = z.infer<typeof UpdateSalesCreditNoteSchema>
 
+/** Money back to the customer for a posted credit on a paid invoice (#968); never a backdated payment reversal. */
+export const RefundSalesCreditNoteSchema = z.object({
+  amountMinor: minor,
+  method: z.enum(["cash", "bank"]),
+  paymentAccountId: id.optional(),
+  refundDate: date,
+  /** Client-generated UUID reused on retry: the same key returns the first refund instead of paying twice. */
+  idempotencyKey: id.optional(),
+})
+export type RefundSalesCreditNoteInput = z.infer<typeof RefundSalesCreditNoteSchema>
+
 export const ReverseSalesCreditNoteSchema = z.object({
   reason: text(SALES_CREDIT_NOTE_REASON_MAX_LENGTH).min(1, "A reason is required"),
 })
@@ -62,6 +73,8 @@ export const SalesCreditNoteDtoSchema = z.object({
   taxAmount: z.string(),
   /** Withholding reversed by this credit (#972). Total is net + tax; the receivable settles total minus withheld. */
   withheldAmount: z.string(),
+  /** Money already refunded to the customer against this note (#968); the receivable share is total minus withheld. */
+  refundedAmount: z.string(),
   total: z.string(),
   journalEntryId: id.nullable(),
   postedAt: timestamp.nullable(),
