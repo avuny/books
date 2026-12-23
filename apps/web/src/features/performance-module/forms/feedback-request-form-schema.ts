@@ -52,7 +52,7 @@ export function getCreateFeedbackRequestDefaults(): FeedbackRequestFormInput {
 }
 
 export function getRespondFeedbackRequestDefaults(
-  request: FeedbackRequestDto,
+  request: FeedbackRequestDto
 ): RespondFeedbackRequestFormInput {
   return {
     response: {
@@ -64,7 +64,7 @@ export function getRespondFeedbackRequestDefaults(
 }
 
 export function toCreateFeedbackRequestInput(
-  values: FeedbackRequestFormValues,
+  values: FeedbackRequestFormValues
 ): CreateFeedbackRequestInput {
   return {
     respondentId: values.respondentId,
@@ -73,7 +73,7 @@ export function toCreateFeedbackRequestInput(
 }
 
 export function toRespondFeedbackRequestInput(
-  values: RespondFeedbackRequestFormValues,
+  values: RespondFeedbackRequestFormValues
 ): UpdateFeedbackRequestInput {
   return {
     // Responding IS the transition (D-PERF-17): the PATCH always
@@ -81,9 +81,7 @@ export function toRespondFeedbackRequestInput(
     status: "SUBMITTED",
     response: {
       rating:
-        values.response.rating === ""
-          ? null
-          : (values.response.rating ?? null),
+        values.response.rating === "" ? null : (values.response.rating ?? null),
       text: values.response.text ? values.response.text : null,
     },
     isAnonymous: values.isAnonymous,

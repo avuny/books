@@ -1,11 +1,20 @@
 import type { PreviewAssemblyOrder200Data } from "@/api/model"
 import { useTranslation } from "react-i18next"
-import { AsyncCombobox, type AsyncComboboxCopy, type AsyncOptionsSource } from "@workspace/ui/blocks/form"
+import {
+  AsyncCombobox,
+  type AsyncComboboxCopy,
+  type AsyncOptionsSource,
+} from "@workspace/ui/blocks/form"
 import { Button } from "@workspace/ui/components/button"
 import { Input } from "@workspace/ui/components/input"
 
 /** One component line as the form holds it: the item, where it comes from, its unit and planned qty. */
-export type ComponentDraft = { itemId: string; fromLocationId: string; unitId: string; quantity: string }
+export type ComponentDraft = {
+  itemId: string
+  fromLocationId: string
+  unitId: string
+  quantity: string
+}
 /** One additional-cost line as the form holds it: money stays text until the payload is built. */
 export type CostDraft = {
   costTypeId: string
@@ -24,7 +33,12 @@ export type OutputDraft = {
   batchNumber: string
   expiresOn: string
 }
-export type HeaderDraft = { warehouseId: string; assemblyDate: string; bomId: string; notes: string }
+export type HeaderDraft = {
+  warehouseId: string
+  assemblyDate: string
+  bomId: string
+  notes: string
+}
 export type SelectOption = { value: string; label: string }
 
 export type AssemblyOrderFormViewProps = {
@@ -101,7 +115,9 @@ export function AssemblyOrderFormView(props: AssemblyOrderFormViewProps) {
   return (
     <div className="flex flex-col gap-4">
       <div>
-        <h1 className="text-xl font-semibold text-foreground">{orderId ? t("page.edit") : t("page.new")}</h1>
+        <h1 className="text-xl font-semibold text-foreground">
+          {orderId ? t("page.edit") : t("page.new")}
+        </h1>
         <p className="text-sm text-muted-foreground">{t("page.description")}</p>
       </div>
 
@@ -151,13 +167,19 @@ export function AssemblyOrderFormView(props: AssemblyOrderFormViewProps) {
         </label>
         <label className={fieldClass}>
           {t("page.notes")}
-          <Input value={header.notes} onChange={(e) => onHeaderChange({ notes: e.target.value })} disabled={pending} />
+          <Input
+            value={header.notes}
+            onChange={(e) => onHeaderChange({ notes: e.target.value })}
+            disabled={pending}
+          />
         </label>
       </div>
 
       <div className="grid grid-cols-1 gap-3 rounded-md border p-3 sm:grid-cols-6">
         <div className="sm:col-span-2">
-          <label className="mb-1 block text-xs text-muted-foreground">{t("page.outputItem")}</label>
+          <label className="mb-1 block text-xs text-muted-foreground">
+            {t("page.outputItem")}
+          </label>
           <AsyncCombobox
             value={output.itemId || null}
             onValueChange={(v) => onOutputItemChange(v ?? "")}
@@ -185,7 +207,11 @@ export function AssemblyOrderFormView(props: AssemblyOrderFormViewProps) {
         </label>
         <label className={fieldClass}>
           {t("page.outputQty")}
-          <Input value={output.quantity} onChange={(e) => onOutputChange({ quantity: e.target.value })} disabled={pending} />
+          <Input
+            value={output.quantity}
+            onChange={(e) => onOutputChange({ quantity: e.target.value })}
+            disabled={pending}
+          />
         </label>
         <label className={fieldClass}>
           {t("page.location")}
@@ -226,12 +252,20 @@ export function AssemblyOrderFormView(props: AssemblyOrderFormViewProps) {
       <div className="flex flex-col gap-2 rounded-md border p-3">
         <div className="flex items-center justify-between">
           <h2 className="text-sm font-medium">{t("page.components")}</h2>
-          <Button size="sm" variant="outline" onClick={onAddComponent} disabled={pending}>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={onAddComponent}
+            disabled={pending}
+          >
             {t("page.addComponent")}
           </Button>
         </div>
         {components.map((c, i) => (
-          <div key={i} className="grid grid-cols-2 items-end gap-2 sm:grid-cols-12">
+          <div
+            key={i}
+            className="grid grid-cols-2 items-end gap-2 sm:grid-cols-12"
+          >
             <div className="col-span-2 sm:col-span-4">
               <AsyncCombobox
                 value={c.itemId || null}
@@ -245,7 +279,9 @@ export function AssemblyOrderFormView(props: AssemblyOrderFormViewProps) {
             <select
               className={`${selectClass} sm:col-span-3`}
               value={c.fromLocationId}
-              onChange={(e) => onComponentChange(i, { fromLocationId: e.target.value })}
+              onChange={(e) =>
+                onComponentChange(i, { fromLocationId: e.target.value })
+              }
               disabled={pending}
               aria-label={t("page.location")}
             >
@@ -273,7 +309,9 @@ export function AssemblyOrderFormView(props: AssemblyOrderFormViewProps) {
             <Input
               className="sm:col-span-2"
               value={c.quantity}
-              onChange={(e) => onComponentChange(i, { quantity: e.target.value })}
+              onChange={(e) =>
+                onComponentChange(i, { quantity: e.target.value })
+              }
               placeholder={t("page.plannedQuantity")}
               aria-label={t("page.quantity")}
               disabled={pending}
@@ -294,12 +332,20 @@ export function AssemblyOrderFormView(props: AssemblyOrderFormViewProps) {
       <div className="flex flex-col gap-2 rounded-md border p-3">
         <div className="flex items-center justify-between">
           <h2 className="text-sm font-medium">{t("page.costLines")}</h2>
-          <Button size="sm" variant="outline" onClick={onAddCostLine} disabled={pending}>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={onAddCostLine}
+            disabled={pending}
+          >
             {t("page.addCostLine")}
           </Button>
         </div>
         {costLines.map((c, i) => (
-          <div key={i} className="grid grid-cols-2 items-end gap-2 sm:grid-cols-12">
+          <div
+            key={i}
+            className="grid grid-cols-2 items-end gap-2 sm:grid-cols-12"
+          >
             <select
               className={`${selectClass} sm:col-span-3`}
               value={c.costTypeId}
@@ -346,7 +392,9 @@ export function AssemblyOrderFormView(props: AssemblyOrderFormViewProps) {
               <input
                 type="checkbox"
                 checked={c.scalesWithQty}
-                onChange={(e) => onCostChange(i, { scalesWithQty: e.target.checked })}
+                onChange={(e) =>
+                  onCostChange(i, { scalesWithQty: e.target.checked })
+                }
               />
               ×
             </label>
@@ -358,25 +406,40 @@ export function AssemblyOrderFormView(props: AssemblyOrderFormViewProps) {
         <div className="flex flex-col gap-2 rounded-md border p-3 text-sm">
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-medium">{t("page.preview")}</h2>
-            <p className="text-xs text-muted-foreground">{t("page.estimateNote")}</p>
+            <p className="text-xs text-muted-foreground">
+              {t("page.estimateNote")}
+            </p>
           </div>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <div>
-              <p className="text-xs text-muted-foreground">{t("page.materialCost")}</p>
-              <p className="tabular-nums">{preview.estimatedMaterialCostMinor}</p>
+              <p className="text-xs text-muted-foreground">
+                {t("page.materialCost")}
+              </p>
+              <p className="tabular-nums">
+                {preview.estimatedMaterialCostMinor}
+              </p>
             </div>
             <div>
-              <p className="text-xs text-muted-foreground">{t("page.additionalCost")}</p>
-              <p className="tabular-nums">{preview.estimatedAdditionalCostMinor}</p>
+              <p className="text-xs text-muted-foreground">
+                {t("page.additionalCost")}
+              </p>
+              <p className="tabular-nums">
+                {preview.estimatedAdditionalCostMinor}
+              </p>
             </div>
             <div>
-              <p className="text-xs text-muted-foreground">{t("page.totalCost")}</p>
+              <p className="text-xs text-muted-foreground">
+                {t("page.totalCost")}
+              </p>
               <p className="tabular-nums">{preview.estimatedTotalCostMinor}</p>
             </div>
             <div>
-              <p className="text-xs text-muted-foreground">{t("page.available")}</p>
+              <p className="text-xs text-muted-foreground">
+                {t("page.available")}
+              </p>
               <p className="tabular-nums">
-                {preview.components.filter((c) => c.isAvailable).length}/{preview.components.length}
+                {preview.components.filter((c) => c.isAvailable).length}/
+                {preview.components.length}
               </p>
             </div>
           </div>
@@ -394,7 +457,11 @@ export function AssemblyOrderFormView(props: AssemblyOrderFormViewProps) {
         </Button>
         {canWrite ? (
           <Button loading={saving} onClick={onSave}>
-            {pending ? t("page.saving") : orderId ? t("page.save") : t("page.saveDraft")}
+            {pending
+              ? t("page.saving")
+              : orderId
+                ? t("page.save")
+                : t("page.saveDraft")}
           </Button>
         ) : null}
         <Button variant="outline" onClick={onCancel}>

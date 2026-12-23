@@ -35,7 +35,7 @@ export function RespondFeedbackRequest({
   const { request, isLoading, isError } = useFeedbackRequest(
     orgId,
     reviewId,
-    requestId,
+    requestId
   )
   const updateMutation = useUpdateFeedbackRequestMutation(orgId)
   const copy = useFeedbackRequestFormCopy("respond")

@@ -1,4 +1,3 @@
-
 import { useCallback, useEffect, useMemo, useState } from "react"
 import type { PaginationState } from "@tanstack/react-table"
 import { Eye } from "lucide-react"
@@ -67,7 +66,7 @@ export function MyCertificatesList({
 
   const resetPage = useCallback(
     () => setPagination((c) => ({ ...c, pageIndex: 0 })),
-    [],
+    []
   )
 
   const { certifications, total, isLoading, isError, error, refetch } =
@@ -83,15 +82,11 @@ export function MyCertificatesList({
       pickName(certification.nameEn, certification.nameAr) ??
       certification.courseCode ??
       t("table.unknownCourse"),
-    [pickName, t],
+    [pickName, t]
   )
 
   useEffect(() => {
-    if (
-      !isLoading &&
-      certifications.length === 0 &&
-      pagination.pageIndex > 0
-    ) {
+    if (!isLoading && certifications.length === 0 && pagination.pageIndex > 0) {
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setPagination((c) => ({ ...c, pageIndex: c.pageIndex - 1 }))
     }
@@ -106,7 +101,7 @@ export function MyCertificatesList({
         onSelect: () => onViewCertification(certification.id),
       },
     ],
-    [t, onViewCertification],
+    [t, onViewCertification]
   )
 
   const columnsCopy: CertificationColumnsCopy = useMemo(
@@ -125,12 +120,12 @@ export function MyCertificatesList({
       formatDate,
       unknownEmployee: t("table.unknownEmployee"),
     }),
-    [t, getValidityLabel, getCertificationName, formatDate],
+    [t, getValidityLabel, getCertificationName, formatDate]
   )
 
   const columns = useMemo(
     () => createCertificationColumns({ copy: columnsCopy, getActions }),
-    [columnsCopy, getActions],
+    [columnsCopy, getActions]
   )
 
   const table = useDataTable<CertificationListItemDto>({
@@ -206,7 +201,6 @@ export function MyCertificatesList({
             </p>
           </div>
         }
-
       />
 
       <DataTablePagination
@@ -229,7 +223,6 @@ export function MyCertificatesList({
             t("pagination.goTo").replace("{page}", String(page)),
         }}
       />
-
     </div>
   )
 }

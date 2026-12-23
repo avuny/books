@@ -65,18 +65,12 @@ test.describe("export history filters (real browser, real API, real database)", 
       const p = (n: number) => String(n).padStart(2, "0")
       return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
     }
-    await page
-      .getByLabel(t("export.filterTo"), { exact: true })
-      .fill(day(-1))
+    await page.getByLabel(t("export.filterTo"), { exact: true }).fill(day(-1))
     await expect(page.getByText(t("export.emptyFiltered"))).toBeVisible({
       timeout: 15_000,
     })
-    await page
-      .getByLabel(t("export.filterTo"), { exact: true })
-      .fill(day(1))
-    await page
-      .getByLabel(t("export.filterFrom"), { exact: true })
-      .fill(day(0))
+    await page.getByLabel(t("export.filterTo"), { exact: true }).fill(day(1))
+    await page.getByLabel(t("export.filterFrom"), { exact: true }).fill(day(0))
     await expect(rows).toHaveCount(1)
 
     // Clear filters.

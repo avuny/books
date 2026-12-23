@@ -34,13 +34,17 @@ const variants = [
 
 async function expectClean(page: Page, exclude: string[] = []) {
   const overflow = await page.evaluate(
-    () => document.documentElement.scrollWidth - document.documentElement.clientWidth
+    () =>
+      document.documentElement.scrollWidth -
+      document.documentElement.clientWidth
   )
   expect(overflow, "page does not scroll sideways").toBeLessThanOrEqual(1)
   const builder = new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"])
   for (const selector of exclude) builder.exclude(selector)
   const axe = await builder.analyze()
-  expect(axe.violations.map((v) => ({ id: v.id, first: v.nodes[0]?.target }))).toEqual([])
+  expect(
+    axe.violations.map((v) => ({ id: v.id, first: v.nodes[0]?.target }))
+  ).toEqual([])
 }
 
 // The brand primary in dark mode fails WCAG AA on text links app-wide (same class on the BOM and
@@ -57,7 +61,9 @@ async function attach(page: Page, testInfo: TestInfo, name: string) {
 
 for (const v of variants) {
   const t =
-    v.locale === "ar" ? copyLocale("assembly-order", "ar") : copy("assembly-order")
+    v.locale === "ar"
+      ? copyLocale("assembly-order", "ar")
+      : copy("assembly-order")
 
   test.describe(`assembly order, ${v.name}`, () => {
     test.use({ viewport: v.viewport })
@@ -72,23 +78,37 @@ for (const v of variants) {
       )
     })
 
-    test("list shows the draft and the new-order form renders", async ({ signedInPage: page, account, request }, testInfo) => {
+    test("list shows the draft and the new-order form renders", async ({
+      signedInPage: page,
+      account,
+      request,
+    }, testInfo) => {
       const org = await createOrganization(request, account)
       const seed = await seedAssemblyOrders(request, account, org.id)
 
       await page.goto(`/organization/${org.id}/assembly-orders`)
-      await expect(page.getByRole("heading", { level: 1, name: t("page.title") })).toBeVisible(BOOT)
-      await expect(page.getByRole("link", { name: seed.draftNumber })).toBeVisible()
+      await expect(
+        page.getByRole("heading", { level: 1, name: t("page.title") })
+      ).toBeVisible(BOOT)
+      await expect(
+        page.getByRole("link", { name: seed.draftNumber })
+      ).toBeVisible()
       await expectClean(page, v.theme === "dark" ? darkExcludes : [])
       await attach(page, testInfo, `list-${v.name}`)
 
       await page.goto(`/organization/${org.id}/assembly-orders/new`)
-      await expect(page.getByRole("heading", { level: 1, name: t("page.new") })).toBeVisible(BOOT)
+      await expect(
+        page.getByRole("heading", { level: 1, name: t("page.new") })
+      ).toBeVisible(BOOT)
       await expectClean(page, v.theme === "dark" ? darkExcludes : [])
       await attach(page, testInfo, `form-${v.name}`)
     })
 
-    test("post lands on the trace view and reverse lands on the reversed detail", async ({ signedInPage: page, account, request }, testInfo) => {
+    test("post lands on the trace view and reverse lands on the reversed detail", async ({
+      signedInPage: page,
+      account,
+      request,
+    }, testInfo) => {
       // Four full-page screenshots, two mutations and two cold app boots do not fit the 30s
       // default on a loaded runner; the flow itself is fine, it just needs the room.
       test.setTimeout(120_000)
@@ -97,7 +117,10 @@ for (const v of variants) {
 
       await page.goto(`/organization/${org.id}/assembly-orders/${seed.draftId}`)
       await expect(
-        page.getByRole("heading", { level: 1, name: `${seed.draftNumber} · ${t("page.draft")}` })
+        page.getByRole("heading", {
+          level: 1,
+          name: `${seed.draftNumber} · ${t("page.draft")}`,
+        })
       ).toBeVisible(BOOT)
       await expect(page.getByText(t("page.costLines"))).toBeVisible()
       await expectClean(page, v.theme === "dark" ? darkExcludes : [])
@@ -106,14 +129,20 @@ for (const v of variants) {
       // The post action confirms through window.confirm, the reverse asks its reason through
       // window.prompt; accept both before driving the buttons.
       page.on("dialog", (dialog) => {
-        if (dialog.type() === "prompt") void dialog.accept(`Reversed in e2e ${v.name}`)
+        if (dialog.type() === "prompt")
+          void dialog.accept(`Reversed in e2e ${v.name}`)
         else void dialog.accept()
       })
 
-      await page.goto(`/organization/${org.id}/assembly-orders/${seed.postableId}`)
+      await page.goto(
+        `/organization/${org.id}/assembly-orders/${seed.postableId}`
+      )
       await page.getByRole("button", { name: t("page.post") }).click()
       await expect(
-        page.getByRole("heading", { level: 1, name: `${seed.postableNumber} · ${t("page.posted")}` })
+        page.getByRole("heading", {
+          level: 1,
+          name: `${seed.postableNumber} · ${t("page.posted")}`,
+        })
       ).toBeVisible(BOOT)
       await expect(page.getByText(t("page.trace"))).toBeVisible()
       await expect(page.getByText(seed.componentName).first()).toBeVisible()
@@ -122,7 +151,10 @@ for (const v of variants) {
 
       await page.getByRole("button", { name: t("page.reverse") }).click()
       await expect(
-        page.getByRole("heading", { level: 1, name: `${seed.postableNumber} · ${t("page.reversed")}` })
+        page.getByRole("heading", {
+          level: 1,
+          name: `${seed.postableNumber} · ${t("page.reversed")}`,
+        })
       ).toBeVisible(BOOT)
       await expectClean(page, v.theme === "dark" ? darkExcludes : [])
       await attach(page, testInfo, `detail-reversed-${v.name}`)

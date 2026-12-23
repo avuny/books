@@ -11,7 +11,10 @@ import { resources } from "../../i18n/resources"
 const state = vi.hoisted(() => ({ sub: null as unknown }))
 
 vi.mock("react-i18next", () => ({
-  useTranslation: () => ({ t: (key: string) => key, i18n: { language: "en", dir: () => "ltr" } }),
+  useTranslation: () => ({
+    t: (key: string) => key,
+    i18n: { language: "en", dir: () => "ltr" },
+  }),
 }))
 
 vi.mock("./billing-api", () => ({
@@ -22,9 +25,15 @@ vi.mock("@tanstack/react-router", () => ({
   Link: ({ children }: { children: unknown }) => children,
 }))
 
-import { BillingBanner, planNotice, type SubscriptionNoticeInput } from "./billing-banner"
+import {
+  BillingBanner,
+  planNotice,
+  type SubscriptionNoticeInput,
+} from "./billing-banner"
 
-const sub = (over: Partial<SubscriptionNoticeInput> = {}): SubscriptionNoticeInput => ({
+const sub = (
+  over: Partial<SubscriptionNoticeInput> = {}
+): SubscriptionNoticeInput => ({
   status: "active",
   currentPeriodEnd: "2026-12-31T00:00:00.000Z",
   trialEndsAt: null,
@@ -39,14 +48,25 @@ const NOW = new Date("2026-12-20T00:00:00.000Z").getTime()
 describe("plan notice", () => {
   it("says the trial ended, and that the organisation is read-only, for a lapsed trial", () => {
     const notice = planNotice(
-      sub({ status: "canceled", trialEndsAt: "2026-12-15T00:00:00.000Z", trialLapsedAt: "2026-12-15T00:00:00.000Z" }),
+      sub({
+        status: "canceled",
+        trialEndsAt: "2026-12-15T00:00:00.000Z",
+        trialLapsedAt: "2026-12-15T00:00:00.000Z",
+      }),
       NOW
     )
-    expect(notice).toMatchObject({ key: "trialEnded", tone: "warn", renew: true })
+    expect(notice).toMatchObject({
+      key: "trialEnded",
+      tone: "warn",
+      renew: true,
+    })
   })
 
   it("does not claim read-only for a cancelled plan that never was a trial", () => {
-    const notice = planNotice(sub({ status: "canceled", trialEndsAt: null, trialLapsedAt: null }), NOW)
+    const notice = planNotice(
+      sub({ status: "canceled", trialEndsAt: null, trialLapsedAt: null }),
+      NOW
+    )
     // Read only only above the default plan (subscription-machine.ts:253-256), so the sentence is
     // about the plan ending, not about writes being refused.
     expect(notice).toMatchObject({ key: "planEnded", renew: true })
@@ -54,21 +74,40 @@ describe("plan notice", () => {
   })
 
   it("treats an expired subscription the same way as a cancelled one", () => {
-    expect(planNotice(sub({ status: "expired", trialLapsedAt: null }), NOW)).toMatchObject({ key: "planEnded" })
     expect(
-      planNotice(sub({ status: "expired", trialLapsedAt: "2026-12-15T00:00:00.000Z" }), NOW)
+      planNotice(sub({ status: "expired", trialLapsedAt: null }), NOW)
+    ).toMatchObject({ key: "planEnded" })
+    expect(
+      planNotice(
+        sub({ status: "expired", trialLapsedAt: "2026-12-15T00:00:00.000Z" }),
+        NOW
+      )
     ).toMatchObject({ key: "trialEnded" })
   })
 
   it("keeps the states the banner already carried", () => {
-    expect(planNotice(sub({ status: "past_due", graceEndsAt: "2026-12-22T00:00:00.000Z" }), NOW)).toMatchObject({
+    expect(
+      planNotice(
+        sub({ status: "past_due", graceEndsAt: "2026-12-22T00:00:00.000Z" }),
+        NOW
+      )
+    ).toMatchObject({
       key: "pastDueUntil",
       tone: "warn",
       date: "2026-12-22T00:00:00.000Z",
     })
-    expect(planNotice(sub({ status: "past_due" }), NOW)).toMatchObject({ key: "pastDue" })
-    expect(planNotice(sub({ status: "canceling" }), NOW)).toMatchObject({ key: "canceling" })
-    expect(planNotice(sub({ status: "trialing", trialEndsAt: "2026-12-22T00:00:00.000Z" }), NOW)).toMatchObject({
+    expect(planNotice(sub({ status: "past_due" }), NOW)).toMatchObject({
+      key: "pastDue",
+    })
+    expect(planNotice(sub({ status: "canceling" }), NOW)).toMatchObject({
+      key: "canceling",
+    })
+    expect(
+      planNotice(
+        sub({ status: "trialing", trialEndsAt: "2026-12-22T00:00:00.000Z" }),
+        NOW
+      )
+    ).toMatchObject({
       key: "trialEnds",
     })
   })
@@ -77,11 +116,25 @@ describe("plan notice", () => {
     expect(planNotice(sub(), NOW)).toBeNull()
     expect(planNotice(sub({ status: "created" }), NOW)).toBeNull()
     // A trial with more than the notice window left is not a notice.
-    expect(planNotice(sub({ status: "trialing", trialEndsAt: "2027-01-20T00:00:00.000Z" }), NOW)).toBeNull()
+    expect(
+      planNotice(
+        sub({ status: "trialing", trialEndsAt: "2027-01-20T00:00:00.000Z" }),
+        NOW
+      )
+    ).toBeNull()
   })
 
   it("prefers the lapsed sentence over the cancel-at-period-end one", () => {
-    expect(planNotice(sub({ status: "canceled", cancelAtPeriodEnd: true, trialLapsedAt: null }), NOW)).toMatchObject({
+    expect(
+      planNotice(
+        sub({
+          status: "canceled",
+          cancelAtPeriodEnd: true,
+          trialLapsedAt: null,
+        }),
+        NOW
+      )
+    ).toMatchObject({
       key: "planEnded",
     })
   })
@@ -89,7 +142,10 @@ describe("plan notice", () => {
 
 describe("the banner as it renders", () => {
   it("draws the lapsed-trial sentence and a renew link", () => {
-    state.sub = sub({ status: "canceled", trialLapsedAt: "2026-12-15T00:00:00.000Z" })
+    state.sub = sub({
+      status: "canceled",
+      trialLapsedAt: "2026-12-15T00:00:00.000Z",
+    })
     const html = renderToString(<BillingBanner orgId="org-1" />)
     expect(html).toContain("billing.banner.trialEnded")
     expect(html).toContain("billing.banner.renew")
@@ -108,11 +164,16 @@ describe("the banner as it renders", () => {
 
   it("has the copy both locales need", () => {
     for (const locale of ["en", "ar"] as const) {
-      const banner = resources[locale]["organization"].billing.banner as Record<string, string>
+      const banner = resources[locale]["organization"].billing.banner as Record<
+        string,
+        string
+      >
       expect(banner.trialEnded).toBeTruthy()
       expect(banner.planEnded).toBeTruthy()
       expect(banner.renew).toBeTruthy()
     }
-    expect(resources.en.organization.billing.banner.trialEnded).toMatch(/read-only/i)
+    expect(resources.en.organization.billing.banner.trialEnded).toMatch(
+      /read-only/i
+    )
   })
 })

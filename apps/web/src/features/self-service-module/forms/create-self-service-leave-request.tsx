@@ -52,8 +52,14 @@ export function CreateSelfServiceLeaveRequest({
   }
 
   const halfDayOptions = [
-    { value: "full" as const, label: t("leaveForm.fields.startHalfDay.options.full") },
-    { value: "half" as const, label: t("leaveForm.fields.startHalfDay.options.half") },
+    {
+      value: "full" as const,
+      label: t("leaveForm.fields.startHalfDay.options.full"),
+    },
+    {
+      value: "half" as const,
+      label: t("leaveForm.fields.startHalfDay.options.half"),
+    },
   ]
 
   return (

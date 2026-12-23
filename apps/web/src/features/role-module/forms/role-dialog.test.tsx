@@ -12,7 +12,13 @@ const state = vi.hoisted(() => ({
     role: {
       id: "role-1",
       permissions: [
-        { id: "s1", effect: "allow", resource: "role", action: "read", resourceId: "*" },
+        {
+          id: "s1",
+          effect: "allow",
+          resource: "role",
+          action: "read",
+          resourceId: "*",
+        },
       ],
     } as { id: string; permissions: unknown[] } | null,
     isLoading: false,
@@ -43,7 +49,9 @@ vi.mock("@workspace/ui/components/dialog", () => ({
 
 vi.mock("../lib", () => ({
   useRolePlan: () => state.plan,
-  groupStatementsByResource: (statements: unknown[]) => [{ resource: "role", entries: statements }],
+  groupStatementsByResource: (statements: unknown[]) => [
+    { resource: "role", entries: statements },
+  ],
   usePermissionLabels: () => ({
     getResourceLabel: (r: string) => r,
     getActionLabel: (a: string) => a,
@@ -101,7 +109,14 @@ describe("RoleDialog create branch and the plan's entitlement (#1956)", () => {
   it("shows an existing role read-only instead of an editable matrix (#1959)", () => {
     state.plan = { known: true, allowed: false, pending: false }
     const html = renderToString(
-      (<RoleDialog orgId="org-1" roleId="role-1" open onOpenChange={() => {}} />) as ReactNode
+      (
+        <RoleDialog
+          orgId="org-1"
+          roleId="role-1"
+          open
+          onOpenChange={() => {}}
+        />
+      ) as ReactNode
     )
     expect(html).toContain("update.planLocked.title")
     expect(html).not.toContain("matrix")
@@ -110,7 +125,14 @@ describe("RoleDialog create branch and the plan's entitlement (#1956)", () => {
   it("draws neither editor on the update branch while the plan answer is pending", () => {
     state.plan = { known: false, allowed: false, pending: true }
     const html = renderToString(
-      (<RoleDialog orgId="org-1" roleId="role-1" open onOpenChange={() => {}} />) as ReactNode
+      (
+        <RoleDialog
+          orgId="org-1"
+          roleId="role-1"
+          open
+          onOpenChange={() => {}}
+        />
+      ) as ReactNode
     )
     expect(html).not.toContain("matrix")
     expect(html).not.toContain("update.planLocked.title")
@@ -120,11 +142,29 @@ describe("RoleDialog create branch and the plan's entitlement (#1956)", () => {
     state.plan = { known: true, allowed: false, pending: false }
     state.role = { role: null, isLoading: true, error: null }
     const html = renderToString(
-      (<RoleDialog orgId="org-1" roleId="role-1" open onOpenChange={() => {}} />) as ReactNode
+      (
+        <RoleDialog
+          orgId="org-1"
+          roleId="role-1"
+          open
+          onOpenChange={() => {}}
+        />
+      ) as ReactNode
     )
     expect(html).toContain("update.planLocked.loading")
     state.role = {
-      role: { id: "role-1", permissions: [{ id: "s1", effect: "allow", resource: "role", action: "read", resourceId: "*" }] },
+      role: {
+        id: "role-1",
+        permissions: [
+          {
+            id: "s1",
+            effect: "allow",
+            resource: "role",
+            action: "read",
+            resourceId: "*",
+          },
+        ],
+      },
       isLoading: false,
       error: null,
     }
@@ -134,11 +174,29 @@ describe("RoleDialog create branch and the plan's entitlement (#1956)", () => {
     state.plan = { known: true, allowed: false, pending: false }
     state.role = { role: null, isLoading: false, error: { message: "boom" } }
     const html = renderToString(
-      (<RoleDialog orgId="org-1" roleId="role-1" open onOpenChange={() => {}} />) as ReactNode
+      (
+        <RoleDialog
+          orgId="org-1"
+          roleId="role-1"
+          open
+          onOpenChange={() => {}}
+        />
+      ) as ReactNode
     )
     expect(html).toContain("alert")
     state.role = {
-      role: { id: "role-1", permissions: [{ id: "s1", effect: "allow", resource: "role", action: "read", resourceId: "*" }] },
+      role: {
+        id: "role-1",
+        permissions: [
+          {
+            id: "s1",
+            effect: "allow",
+            resource: "role",
+            action: "read",
+            resourceId: "*",
+          },
+        ],
+      },
       isLoading: false,
       error: null,
     }
@@ -147,7 +205,14 @@ describe("RoleDialog create branch and the plan's entitlement (#1956)", () => {
   it("still draws the editable update form when the plan has custom roles", () => {
     state.plan = { known: true, allowed: true, pending: false }
     const html = renderToString(
-      (<RoleDialog orgId="org-1" roleId="role-1" open onOpenChange={() => {}} />) as ReactNode
+      (
+        <RoleDialog
+          orgId="org-1"
+          roleId="role-1"
+          open
+          onOpenChange={() => {}}
+        />
+      ) as ReactNode
     )
     expect(html).toContain("matrix")
     expect(html).not.toContain("update.planLocked.title")

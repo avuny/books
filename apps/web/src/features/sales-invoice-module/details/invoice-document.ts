@@ -29,7 +29,10 @@ export type InvoiceDocumentTotalLabel =
   | "paid"
   | "outstanding"
 
-export type InvoiceDocumentTotalRow = { label: InvoiceDocumentTotalLabel; amount: string }
+export type InvoiceDocumentTotalRow = {
+  label: InvoiceDocumentTotalLabel
+  amount: string
+}
 
 type Totals = Pick<
   SalesInvoiceDto,
@@ -52,17 +55,24 @@ const isZero = (amount: string) => BigInt(amount || "0") === 0n
  * due directly under its total instead of hiding it. Amounts are passed through untouched: formatting is
  * the caller's, and no figure is recomputed here.
  */
-export function invoiceDocumentTotals(invoice: Totals): InvoiceDocumentTotalRow[] {
-  const rows: InvoiceDocumentTotalRow[] = [{ label: "subtotal", amount: invoice.subtotal }]
-  if (!isZero(invoice.discountAmount)) rows.push({ label: "discount", amount: invoice.discountAmount })
+export function invoiceDocumentTotals(
+  invoice: Totals
+): InvoiceDocumentTotalRow[] {
+  const rows: InvoiceDocumentTotalRow[] = [
+    { label: "subtotal", amount: invoice.subtotal },
+  ]
+  if (!isZero(invoice.discountAmount))
+    rows.push({ label: "discount", amount: invoice.discountAmount })
   rows.push({ label: "tax", amount: invoice.taxAmount })
   rows.push({ label: "total", amount: invoice.total })
   if (!isZero(invoice.withheldAmount)) {
     rows.push({ label: "withheld", amount: invoice.withheldAmount })
     rows.push({ label: "netDue", amount: invoice.netDue })
   }
-  if (!isZero(invoice.creditedAmount)) rows.push({ label: "credited", amount: invoice.creditedAmount })
-  if (!isZero(invoice.paidAmount)) rows.push({ label: "paid", amount: invoice.paidAmount })
+  if (!isZero(invoice.creditedAmount))
+    rows.push({ label: "credited", amount: invoice.creditedAmount })
+  if (!isZero(invoice.paidAmount))
+    rows.push({ label: "paid", amount: invoice.paidAmount })
   rows.push({ label: "outstanding", amount: invoice.outstandingAmount })
   return rows
 }

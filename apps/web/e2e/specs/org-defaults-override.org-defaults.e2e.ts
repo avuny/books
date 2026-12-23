@@ -34,7 +34,9 @@ const outcome = async (run: () => Promise<void>): Promise<string> =>
 test("the defaults override can be set, reset and set again", async () => {
   // A plan that is not the suite default, so the override is a real write rather than a no-op.
   expect(
-    await outcome(() => setNewOrgDefaults({ defaultPlanCode: "free", trialDays: 0 })),
+    await outcome(() =>
+      setNewOrgDefaults({ defaultPlanCode: "free", trialDays: 0 })
+    ),
     "setting the defaults takes the lock and writes"
   ).toBe("ok")
 
@@ -54,7 +56,9 @@ test("the defaults override can be set, reset and set again", async () => {
   ).toEqual(SUITE_DEFAULTS)
 
   expect(
-    await outcome(() => setNewOrgDefaults({ defaultPlanCode: "free", trialDays: 0 })),
+    await outcome(() =>
+      setNewOrgDefaults({ defaultPlanCode: "free", trialDays: 0 })
+    ),
     "the lock was released, so the next spec can take it"
   ).toBe("ok")
 })

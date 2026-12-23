@@ -31,21 +31,32 @@ export const RULE_DIRECTION_OPTIONS: readonly RuleDirectionValue[] = [
 export const RULE_DIRECTION_DEFAULT: RuleDirectionValue = "SALES"
 
 /** What the form sends: "" becomes null, everything else passes through untouched. */
-export function ruleDirectionPayload(value: RuleDirectionValue): TaxDirection | null {
+export function ruleDirectionPayload(
+  value: RuleDirectionValue
+): TaxDirection | null {
   return value === "" ? null : value
 }
 
 /** What the form opens with: a stored null becomes "", and a stored BOTH is preserved so it is not rewritten. */
 export function ruleDirectionValue(stored: string | null): RuleDirectionValue {
   if (stored === null) return ""
-  if (stored === "SALES" || stored === "PURCHASES" || stored === "PAYROLL" || stored === "BOTH") {
+  if (
+    stored === "SALES" ||
+    stored === "PURCHASES" ||
+    stored === "PAYROLL" ||
+    stored === "BOTH"
+  ) {
     return stored
   }
   return ""
 }
 
 /** The options to render: the normal ones, plus BOTH only when the rule being edited already carries it. */
-export function ruleDirectionChoices(stored: string | null): readonly RuleDirectionValue[] {
+export function ruleDirectionChoices(
+  stored: string | null
+): readonly RuleDirectionValue[] {
   const value = ruleDirectionValue(stored)
-  return value === "BOTH" ? ["", "SALES", "PURCHASES", "PAYROLL", "BOTH"] : RULE_DIRECTION_OPTIONS
+  return value === "BOTH"
+    ? ["", "SALES", "PURCHASES", "PAYROLL", "BOTH"]
+    : RULE_DIRECTION_OPTIONS
 }

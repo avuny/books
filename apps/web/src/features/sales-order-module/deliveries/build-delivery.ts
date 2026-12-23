@@ -1,4 +1,9 @@
-import { CreateSalesDeliverySchema, cmpQty, mulQty, type CreateSalesDeliveryInput } from "@avuny/contracts"
+import {
+  CreateSalesDeliverySchema,
+  cmpQty,
+  mulQty,
+  type CreateSalesDeliveryInput,
+} from "@avuny/contracts"
 
 import type { SalesOrderDto, SalesOrderLineDto } from "../types"
 
@@ -14,11 +19,21 @@ export function openQtyInUnit(line: SalesOrderLineDto): string {
   return String(Math.round(v * 1e6) / 1e6)
 }
 
-export type DeliveryFormHeader = { date: string; carrier: string; trackingNumber: string; notes: string }
+export type DeliveryFormHeader = {
+  date: string
+  carrier: string
+  trackingNumber: string
+  notes: string
+}
 
 export type BuildDeliveryResult =
   | { ok: true; data: CreateSalesDeliveryInput }
-  | { ok: false; reason: "quantity" | "empty" | "invalid"; message: string; code?: string }
+  | {
+      ok: false
+      reason: "quantity" | "empty" | "invalid"
+      message: string
+      code?: string
+    }
 
 const DECIMAL = /^\d+(\.\d+)?$/
 
@@ -36,12 +51,21 @@ export function buildDeliveryPayload(
   for (const l of open) {
     const qty = (rows[l.id] ?? "").trim()
     if (qty === "" || Number(qty) === 0) continue
-    if (!DECIMAL.test(qty) || cmpQty(mulQty(qty, l.baseUnitFactor), l.openToDeliverBaseQty) > 0) {
+    if (
+      !DECIMAL.test(qty) ||
+      cmpQty(mulQty(qty, l.baseUnitFactor), l.openToDeliverBaseQty) > 0
+    ) {
       return { ok: false, reason: "quantity", message: "quantity" }
     }
-    lines.push({ salesOrderLineId: l.id, unitId: l.unitId, locationId: l.locationId, quantity: qty })
+    lines.push({
+      salesOrderLineId: l.id,
+      unitId: l.unitId,
+      locationId: l.locationId,
+      quantity: qty,
+    })
   }
-  if (lines.length === 0) return { ok: false, reason: "empty", message: "empty" }
+  if (lines.length === 0)
+    return { ok: false, reason: "empty", message: "empty" }
   const parsed = CreateSalesDeliverySchema.safeParse({
     deliveryDate: header.date || today,
     carrier: header.carrier.trim() || null,
@@ -49,6 +73,12 @@ export function buildDeliveryPayload(
     notes: header.notes.trim() || null,
     lines,
   })
-  if (!parsed.success) return { ok: false, reason: "invalid", message: parsed.error.issues[0]?.message ?? "invalid", code: parsed.error.issues[0]?.code ?? "custom" }
+  if (!parsed.success)
+    return {
+      ok: false,
+      reason: "invalid",
+      message: parsed.error.issues[0]?.message ?? "invalid",
+      code: parsed.error.issues[0]?.code ?? "custom",
+    }
   return { ok: true, data: parsed.data }
 }

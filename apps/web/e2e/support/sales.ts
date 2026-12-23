@@ -499,8 +499,21 @@ export async function seedTaxedOrder(
 ): Promise<TaxedOrderSeed> {
   const c = await seedCatalog(request, account, orgId)
   const { org, tag } = c
-  const vat = await createActiveTestTaxCode(request, account, orgId, `TEST-VAT-${tag}`, 1000)
-  const wht = await createActiveTestTaxCode(request, account, orgId, `TEST-WHT-${tag}`, 500, "WITHHELD")
+  const vat = await createActiveTestTaxCode(
+    request,
+    account,
+    orgId,
+    `TEST-VAT-${tag}`,
+    1000
+  )
+  const wht = await createActiveTestTaxCode(
+    request,
+    account,
+    orgId,
+    `TEST-WHT-${tag}`,
+    500,
+    "WITHHELD"
+  )
   // #1390: the order path now asks the classifier instead of trusting the code on the line, and an organization
   // with tax codes but no rule has nothing to classify with, so the order is refused with TAX_CLASS_UNRESOLVED.
   // A real organization gets its rules with the tax profile, so the arrange creates the one a profile would: no
@@ -511,11 +524,17 @@ export async function seedTaxedOrder(
     direction: "SALES",
     resultTaxCodeId: vat.id,
   })
-  const customer = await call<IdOnly>(request, account, "POST", `/party${org}/parties`, {
-    roles: ["CUSTOMER"],
-    partyType: "ORGANIZATION",
-    displayName: `Customer ${tag}`,
-  })
+  const customer = await call<IdOnly>(
+    request,
+    account,
+    "POST",
+    `/party${org}/parties`,
+    {
+      roles: ["CUSTOMER"],
+      partyType: "ORGANIZATION",
+      displayName: `Customer ${tag}`,
+    }
+  )
   const today = new Date().toISOString().slice(0, 10)
   const line = (taxCodeId: string) => ({
     itemId: c.itemId,
@@ -528,16 +547,32 @@ export async function seedTaxedOrder(
     taxRateBps: 0,
     taxCodeId,
   })
-  const order = await call<{ id: string; number: string }>(request, account, "POST", `/salesOrder${org}/sales-orders`, {
-    partyId: customer.id,
-    orderDate: today,
-    warehouseId: c.warehouseId,
-    lines: [line(vat.id), line(wht.id)],
-  })
+  const order = await call<{ id: string; number: string }>(
+    request,
+    account,
+    "POST",
+    `/salesOrder${org}/sales-orders`,
+    {
+      partyId: customer.id,
+      orderDate: today,
+      warehouseId: c.warehouseId,
+      lines: [line(vat.id), line(wht.id)],
+    }
+  )
   if (opts.confirm) {
-    await call<unknown>(request, account, "POST", `/salesOrder${org}/sales-orders/${order.id}/confirm`)
+    await call<unknown>(
+      request,
+      account,
+      "POST",
+      `/salesOrder${org}/sales-orders/${order.id}/confirm`
+    )
   }
-  return { orderId: order.id, orderNumber: order.number, vatCode: vat.code, whtCode: wht.code }
+  return {
+    orderId: order.id,
+    orderNumber: order.number,
+    vatCode: vat.code,
+    whtCode: wht.code,
+  }
 }
 
 export interface TaxedPurchaseSeed {
@@ -563,13 +598,35 @@ export async function seedTaxedPurchase(
 ): Promise<TaxedPurchaseSeed> {
   const c = await seedCatalog(request, account, orgId)
   const { org, tag } = c
-  const vat = await createActiveTestTaxCode(request, account, orgId, `TEST-VAT-${tag}`, 1000, "ADDED", "PURCHASES")
-  const wht = await createActiveTestTaxCode(request, account, orgId, `TEST-WHT-${tag}`, 500, "WITHHELD", "PURCHASES")
-  const vendor = await call<IdOnly>(request, account, "POST", `/party${org}/parties`, {
-    roles: ["VENDOR"],
-    partyType: "ORGANIZATION",
-    displayName: `Vendor ${tag}`,
-  })
+  const vat = await createActiveTestTaxCode(
+    request,
+    account,
+    orgId,
+    `TEST-VAT-${tag}`,
+    1000,
+    "ADDED",
+    "PURCHASES"
+  )
+  const wht = await createActiveTestTaxCode(
+    request,
+    account,
+    orgId,
+    `TEST-WHT-${tag}`,
+    500,
+    "WITHHELD",
+    "PURCHASES"
+  )
+  const vendor = await call<IdOnly>(
+    request,
+    account,
+    "POST",
+    `/party${org}/parties`,
+    {
+      roles: ["VENDOR"],
+      partyType: "ORGANIZATION",
+      displayName: `Vendor ${tag}`,
+    }
+  )
   const today = new Date().toISOString().slice(0, 10)
   const line = (taxCodeId: string) => ({
     itemId: c.itemId,
@@ -582,33 +639,68 @@ export async function seedTaxedPurchase(
     taxRateBps: 0,
     taxCodeId,
   })
-  const order = await call<{ id: string; number: string; lines: IdOnly[] }>(request, account, "POST", `/purchaseOrder${org}/purchase-orders`, {
-    partyId: vendor.id,
-    orderDate: today,
-    warehouseId: c.warehouseId,
-    lines: [line(vat.id), line(wht.id)],
-  })
+  const order = await call<{ id: string; number: string; lines: IdOnly[] }>(
+    request,
+    account,
+    "POST",
+    `/purchaseOrder${org}/purchase-orders`,
+    {
+      partyId: vendor.id,
+      orderDate: today,
+      warehouseId: c.warehouseId,
+      lines: [line(vat.id), line(wht.id)],
+    }
+  )
   let bill = { id: "", number: "" }
   if (opts.confirm || opts.withBill) {
-    await call<unknown>(request, account, "POST", `/purchaseOrder${org}/purchase-orders/${order.id}/confirm`)
+    await call<unknown>(
+      request,
+      account,
+      "POST",
+      `/purchaseOrder${org}/purchase-orders/${order.id}/confirm`
+    )
   }
   if (opts.withBill) {
-    const receipt = await call<IdOnly>(request, account, "POST", `/purchaseReceipt${org}/purchase-orders/${order.id}/receipts`, {
-      receiptDate: today,
-      lines: order.lines.map((l) => ({
-        purchaseOrderLineId: l.id,
-        unitId: c.unitId,
-        locationId: c.locationId,
-        receivedQty: "2",
-        acceptedQty: "2",
-        isDirect: true,
-      })),
-    })
-    await call<unknown>(request, account, "POST", `/purchaseReceipt${org}/purchase-receipts/${receipt.id}/post`)
-    bill = await call<{ id: string; number: string }>(request, account, "POST", `/vendorBill${org}/vendor-bills/from-receipt`, {
-      purchaseReceiptId: receipt.id,
-      invoiceDate: today,
-    })
+    const receipt = await call<IdOnly>(
+      request,
+      account,
+      "POST",
+      `/purchaseReceipt${org}/purchase-orders/${order.id}/receipts`,
+      {
+        receiptDate: today,
+        lines: order.lines.map((l) => ({
+          purchaseOrderLineId: l.id,
+          unitId: c.unitId,
+          locationId: c.locationId,
+          receivedQty: "2",
+          acceptedQty: "2",
+          isDirect: true,
+        })),
+      }
+    )
+    await call<unknown>(
+      request,
+      account,
+      "POST",
+      `/purchaseReceipt${org}/purchase-receipts/${receipt.id}/post`
+    )
+    bill = await call<{ id: string; number: string }>(
+      request,
+      account,
+      "POST",
+      `/vendorBill${org}/vendor-bills/from-receipt`,
+      {
+        purchaseReceiptId: receipt.id,
+        invoiceDate: today,
+      }
+    )
   }
-  return { orderId: order.id, orderNumber: order.number, billId: bill.id, billNumber: bill.number, vatCode: vat.code, whtCode: wht.code }
+  return {
+    orderId: order.id,
+    orderNumber: order.number,
+    billId: bill.id,
+    billNumber: bill.number,
+    vatCode: vat.code,
+    whtCode: wht.code,
+  }
 }

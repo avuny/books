@@ -116,7 +116,8 @@ export function NewOrgDefaultsSettings() {
           onChange={(event) =>
             setDraft({
               ...value,
-              defaultPlanCode: event.target.value === "" ? null : event.target.value,
+              defaultPlanCode:
+                event.target.value === "" ? null : event.target.value,
             })
           }
         >
@@ -127,7 +128,9 @@ export function NewOrgDefaultsSettings() {
             </option>
           ))}
         </select>
-        <p className="text-xs text-muted-foreground">{t("settings.planHint")}</p>
+        <p className="text-xs text-muted-foreground">
+          {t("settings.planHint")}
+        </p>
       </div>
 
       <div className="space-y-1">
@@ -179,7 +182,9 @@ export function NewOrgDefaultsSettings() {
             </option>
           ))}
         </select>
-        <p className="text-xs text-muted-foreground">{t("settings.appModeHint")}</p>
+        <p className="text-xs text-muted-foreground">
+          {t("settings.appModeHint")}
+        </p>
       </div>
 
       <div className="flex gap-2">

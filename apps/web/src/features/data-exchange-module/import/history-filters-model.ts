@@ -21,16 +21,27 @@ const isRealDay = (v: string) => {
  * Reads the raw URL search into a clean filter set. Anything unknown, malformed or out of range is
  * dropped rather than thrown, so a hand-edited or stale link opens the unfiltered list.
  */
-export function parseHistorySearch(raw: Record<string, unknown>): HistorySearch {
+export function parseHistorySearch(
+  raw: Record<string, unknown>
+): HistorySearch {
   const out: HistorySearch = {}
-  if (typeof raw.entity === "string" && raw.entity !== "") out.entity = raw.entity
-  if (typeof raw.status === "string" && (IMPORT_JOB_STATUSES as readonly string[]).includes(raw.status)) {
+  if (typeof raw.entity === "string" && raw.entity !== "")
+    out.entity = raw.entity
+  if (
+    typeof raw.status === "string" &&
+    (IMPORT_JOB_STATUSES as readonly string[]).includes(raw.status)
+  ) {
     out.status = raw.status
   }
   if (typeof raw.from === "string" && isRealDay(raw.from)) out.from = raw.from
   if (typeof raw.to === "string" && isRealDay(raw.to)) out.to = raw.to
   if (out.from && out.to && out.from > out.to) delete out.to
-  const page = typeof raw.page === "number" ? raw.page : typeof raw.page === "string" ? Number(raw.page) : NaN
+  const page =
+    typeof raw.page === "number"
+      ? raw.page
+      : typeof raw.page === "string"
+        ? Number(raw.page)
+        : NaN
   if (Number.isInteger(page) && page > 1) out.page = page
   return out
 }
@@ -48,11 +59,15 @@ export function withFilter(
   return next
 }
 
-export const withPage = (current: HistorySearch, page: number): HistorySearch => {
+export const withPage = (
+  current: HistorySearch,
+  page: number
+): HistorySearch => {
   const { page: _page, ...rest } = current
   return page > 1 ? { ...rest, page } : rest
 }
 
-export const hasFilters = (s: HistorySearch) => Boolean(s.entity || s.status || s.from || s.to)
+export const hasFilters = (s: HistorySearch) =>
+  Boolean(s.entity || s.status || s.from || s.to)
 
 export const clearFilters = (): HistorySearch => ({})

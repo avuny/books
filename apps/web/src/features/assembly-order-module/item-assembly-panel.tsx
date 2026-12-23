@@ -1,11 +1,20 @@
 import { Link } from "@tanstack/react-router"
 import { useTranslation } from "react-i18next"
 
-import { useAssemblyOrderAbilities, useItemAssemblyOrders } from "./assembly-order-api"
+import {
+  useAssemblyOrderAbilities,
+  useItemAssemblyOrders,
+} from "./assembly-order-api"
 import { statusLabel } from "./lib/labels"
 
 /** "Assembly orders" section on the item detail overview: what was built from or into this item. */
-export function ItemAssemblyPanel({ orgId, itemId }: { orgId: string; itemId: string }) {
+export function ItemAssemblyPanel({
+  orgId,
+  itemId,
+}: {
+  orgId: string
+  itemId: string
+}) {
   const { t } = useTranslation("assembly-order")
   const abilities = useAssemblyOrderAbilities(orgId)
   const items = useItemAssemblyOrders(orgId, itemId, abilities.canRead)
@@ -28,8 +37,11 @@ export function ItemAssemblyPanel({ orgId, itemId }: { orgId: string; itemId: st
                 {order.number}
               </Link>
               <span className="ms-2 text-xs text-muted-foreground">
-                {order.assemblyDate} · {order.outputQty ?? ""} · {statusLabel(t, order.status)}
-                {order.totalCostMinor === null ? "" : ` · ${order.totalCostMinor}`}
+                {order.assemblyDate} · {order.outputQty ?? ""} ·{" "}
+                {statusLabel(t, order.status)}
+                {order.totalCostMinor === null
+                  ? ""
+                  : ` · ${order.totalCostMinor}`}
               </span>
             </li>
           ))}

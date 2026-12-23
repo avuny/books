@@ -24,7 +24,7 @@ export function AddressRow({
   const errors = form.formState.errors.addresses?.[index]
 
   return (
-    <div className="bg-card text-card-foreground border-border space-y-3 rounded-lg border p-3">
+    <div className="space-y-3 rounded-lg border border-border bg-card p-3 text-card-foreground">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-1 items-center gap-2">
           <Input
@@ -42,7 +42,7 @@ export function AddressRow({
               name="primary-address-radio"
               checked={Boolean(isPrimary)}
               onChange={onSetPrimary}
-              className="text-primary size-4"
+              className="size-4 text-primary"
               aria-label={`${copy.primary} ${index + 1}`}
             />
             <span className="text-muted-foreground">{copy.primary}</span>
@@ -52,7 +52,7 @@ export function AddressRow({
             type="button"
             variant="ghost"
             size="icon"
-            className="text-muted-foreground hover:text-destructive size-8"
+            className="size-8 text-muted-foreground hover:text-destructive"
             aria-label={copy.remove}
             onClick={onRemove}
           >
@@ -69,7 +69,7 @@ export function AddressRow({
             {...form.register(`addresses.${index}.addressLine1`)}
           />
           {errors?.addressLine1 ? (
-            <span className="text-destructive text-xs">
+            <span className="text-xs text-destructive">
               {errors.addressLine1.message}
             </span>
           ) : null}
@@ -90,7 +90,7 @@ export function AddressRow({
             {...form.register(`addresses.${index}.city`)}
           />
           {errors?.city ? (
-            <span className="text-destructive text-xs">
+            <span className="text-xs text-destructive">
               {errors.city.message}
             </span>
           ) : null}
@@ -117,7 +117,7 @@ export function AddressRow({
             {...form.register(`addresses.${index}.countryCode`)}
           />
           {errors?.countryCode ? (
-            <span className="text-destructive text-xs">
+            <span className="text-xs text-destructive">
               {errors.countryCode.message}
             </span>
           ) : null}

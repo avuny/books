@@ -42,7 +42,9 @@ export function HolidayDialog({
         {/* The form's own heading is visible; this one names the dialog for screen readers. */}
         <DialogHeader className="sr-only">
           <DialogTitle>{t(`holiday.${mode}.title`)}</DialogTitle>
-          <DialogDescription>{t(`holiday.${mode}.description`)}</DialogDescription>
+          <DialogDescription>
+            {t(`holiday.${mode}.description`)}
+          </DialogDescription>
         </DialogHeader>
 
         {holidayId ? (

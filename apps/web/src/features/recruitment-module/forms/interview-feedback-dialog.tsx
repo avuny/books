@@ -11,11 +11,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@workspace/ui/components/dialog"
-import {
-  FormShell,
-  InputField,
-  SubmitButton,
-} from "@workspace/ui/blocks/form"
+import { FormShell, InputField, SubmitButton } from "@workspace/ui/blocks/form"
 import { parseApiError } from "@workspace/ui/lib/api-error"
 
 import { useSubmitInterviewFeedbackMutation } from "../recruitment-api.js"
@@ -81,7 +77,9 @@ export function InterviewFeedbackDialog({
       <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
         <DialogHeader className="sr-only">
           <DialogTitle>{t("interview.feedback.create.title")}</DialogTitle>
-          <DialogDescription>{t("interview.feedback.create.description")}</DialogDescription>
+          <DialogDescription>
+            {t("interview.feedback.create.description")}
+          </DialogDescription>
         </DialogHeader>
         <FormShell
           title={t("interview.feedback.create.title")}

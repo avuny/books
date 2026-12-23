@@ -38,7 +38,10 @@ export function SettleExpenseAdvanceForm({
 }: SettleExpenseAdvanceFormProps) {
   const form = useForm<SettleExpenseAdvanceFormValues>({
     resolver: zodResolver(
-      useMemo(() => createSettleExpenseAdvanceFormSchema(copy.validation), [copy.validation]),
+      useMemo(
+        () => createSettleExpenseAdvanceFormSchema(copy.validation),
+        [copy.validation]
+      )
     ),
     defaultValues,
     mode: "onSubmit",
@@ -52,39 +55,35 @@ export function SettleExpenseAdvanceForm({
       description={copy.formDescription}
       errorMessage={serverError}
     >
-      <form
-        onSubmit={handleSubmit(onSubmit)}
-        noValidate
-        className="space-y-6"
-      >
-      <div className="grid gap-4 sm:grid-cols-2">
-        <InputField
+      <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-6">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <InputField
+            control={control}
+            name="amount"
+            copy={copy.amount}
+            inputMode="decimal"
+          />
+          <InputField
+            control={control}
+            name="expenseDate"
+            copy={copy.expenseDate}
+            type="date"
+          />
+        </div>
+        <AsyncComboboxField
           control={control}
-          name="amount"
-          copy={copy.amount}
-          inputMode="decimal"
+          name="categoryId"
+          copy={copy.categoryId}
+          comboboxCopy={comboboxCopy}
+          source={categorySource}
+          placeholder={copy.categoryId.placeholder}
+          disabled={isSubmitting}
         />
         <InputField
           control={control}
-          name="expenseDate"
-          copy={copy.expenseDate}
-          type="date"
+          name="description"
+          copy={copy.description}
         />
-      </div>
-      <AsyncComboboxField
-        control={control}
-        name="categoryId"
-        copy={copy.categoryId}
-        comboboxCopy={comboboxCopy}
-        source={categorySource}
-        placeholder={copy.categoryId.placeholder}
-        disabled={isSubmitting}
-      />
-      <InputField
-        control={control}
-        name="description"
-        copy={copy.description}
-      />
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           {onCancel ? (
             <Button

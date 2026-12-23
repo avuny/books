@@ -25,13 +25,18 @@ export const SALES_ORDER_DOCUMENT_PRINT_CSS = `
 }
 `
 
-export type SalesOrderTotalLabel = "subtotal" | "discount" | "tax" | "total" | "withheld" | "netDue"
+export type SalesOrderTotalLabel =
+  "subtotal" | "discount" | "tax" | "total" | "withheld" | "netDue"
 
 export type SalesOrderTotalRow = { label: SalesOrderTotalLabel; amount: string }
 
 type Amounts = Pick<
   SalesOrderDto,
-  "subtotalAmount" | "discountAmount" | "taxAmount" | "totalAmount" | "withheldAmount"
+  | "subtotalAmount"
+  | "discountAmount"
+  | "taxAmount"
+  | "totalAmount"
+  | "withheldAmount"
 >
 
 const isZero = (amount: string) => BigInt(amount || "0") === 0n
@@ -46,15 +51,20 @@ const isZero = (amount: string) => BigInt(amount || "0") === 0n
  * does the same subtraction, so paper and screen cannot disagree.
  */
 export function salesOrderDocumentTotals(order: Amounts): SalesOrderTotalRow[] {
-  const rows: SalesOrderTotalRow[] = [{ label: "subtotal", amount: order.subtotalAmount }]
-  if (!isZero(order.discountAmount)) rows.push({ label: "discount", amount: order.discountAmount })
+  const rows: SalesOrderTotalRow[] = [
+    { label: "subtotal", amount: order.subtotalAmount },
+  ]
+  if (!isZero(order.discountAmount))
+    rows.push({ label: "discount", amount: order.discountAmount })
   rows.push({ label: "tax", amount: order.taxAmount })
   rows.push({ label: "total", amount: order.totalAmount })
   if (!isZero(order.withheldAmount)) {
     rows.push({ label: "withheld", amount: order.withheldAmount })
     rows.push({
       label: "netDue",
-      amount: (BigInt(order.totalAmount || "0") - BigInt(order.withheldAmount || "0")).toString(),
+      amount: (
+        BigInt(order.totalAmount || "0") - BigInt(order.withheldAmount || "0")
+      ).toString(),
     })
   }
   return rows

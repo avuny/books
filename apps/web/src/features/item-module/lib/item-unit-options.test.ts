@@ -78,7 +78,15 @@ describe("buildItemUnitOptions", () => {
 
   it("omits the marker when the caller passes no label", () => {
     const result = buildItemUnitOptions(
-      [unit({ unitId: "u2", name: "Dozen", symbol: "dz", isBase: false, source: "global" })],
+      [
+        unit({
+          unitId: "u2",
+          name: "Dozen",
+          symbol: "dz",
+          isBase: false,
+          source: "global",
+        }),
+      ],
       ""
     )
     expect(result.options[0]?.label).toBe("Dozen (dz)")

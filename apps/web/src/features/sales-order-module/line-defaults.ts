@@ -41,7 +41,8 @@ function multiplyDecimal(a: string, b: string): string | null {
   if (!pa || !pb) return null
   const scale = pa.scale + pb.scale
   const digits = (pa.n * pb.n).toString().padStart(scale + 1, "0")
-  const body = scale === 0 ? digits : `${digits.slice(0, -scale)}.${digits.slice(-scale)}`
+  const body =
+    scale === 0 ? digits : `${digits.slice(0, -scale)}.${digits.slice(-scale)}`
   return body.includes(".") ? body.replace(/0+$/, "").replace(/\.$/, "") : body
 }
 
@@ -75,7 +76,11 @@ export function isAutoSellingPrice(
   const v = (typed ?? "").trim()
   if (!v || Number(v) === 0) return true
   if (!p) return false
-  const unitIds = new Set([p.baseUnitId, ...Object.keys(p.byUnit), ...Object.keys(p.factorByUnit)])
+  const unitIds = new Set([
+    p.baseUnitId,
+    ...Object.keys(p.byUnit),
+    ...Object.keys(p.factorByUnit),
+  ])
   for (const unitId of unitIds) {
     const known = pickUnitSellingPrice(p, unitId)
     if (known !== null && Number(known) === Number(v)) return true

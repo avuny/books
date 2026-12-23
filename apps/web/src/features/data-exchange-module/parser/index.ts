@@ -22,16 +22,32 @@ export interface ParsedFile {
 /** Detects settings for a CSV file; the user can change any of them and call `parseCsvBytes` again. */
 export function detectCsvSettings(bytes: Uint8Array): ParseSettings {
   const { encoding, text } = decodeBytes(bytes)
-  return { format: "csv", encoding, delimiter: detectDelimiter(text), quote: '"', headerRow: 1 }
+  return {
+    format: "csv",
+    encoding,
+    delimiter: detectDelimiter(text),
+    quote: '"',
+    headerRow: 1,
+  }
 }
 
-export function parseCsvBytes(bytes: Uint8Array, settings: ParseSettings): ParsedFile {
-  if (bytes.length > PARSE_LIMITS.fileBytes) throw new ParseError("FILE_TOO_LARGE", { size: bytes.length })
+export function parseCsvBytes(
+  bytes: Uint8Array,
+  settings: ParseSettings
+): ParsedFile {
+  if (bytes.length > PARSE_LIMITS.fileBytes)
+    throw new ParseError("FILE_TOO_LARGE", { size: bytes.length })
   const { text } = decodeBytes(bytes, settings.encoding)
-  return split(parseCsv(text, { delimiter: settings.delimiter, quote: settings.quote }), settings)
+  return split(
+    parseCsv(text, { delimiter: settings.delimiter, quote: settings.quote }),
+    settings
+  )
 }
 
-export async function parseXlsxFile(file: Blob, settings: ParseSettings): Promise<ParsedFile> {
+export async function parseXlsxFile(
+  file: Blob,
+  settings: ParseSettings
+): Promise<ParsedFile> {
   return split(await parseXlsx(file, settings.sheet), settings)
 }
 
@@ -48,8 +64,12 @@ export function split(all: string[][], settings: ParseSettings): ParsedFile {
 }
 
 /** Splits rows into pages of at most 500 for `appendImportRows`. */
-export function toPages(rows: string[][], size: number = 500): { startRowNo: number; rows: string[][] }[] {
+export function toPages(
+  rows: string[][],
+  size: number = 500
+): { startRowNo: number; rows: string[][] }[] {
   const pages: { startRowNo: number; rows: string[][] }[] = []
-  for (let i = 0; i < rows.length; i += size) pages.push({ startRowNo: i + 1, rows: rows.slice(i, i + size) })
+  for (let i = 0; i < rows.length; i += size)
+    pages.push({ startRowNo: i + 1, rows: rows.slice(i, i + size) })
   return pages
 }

@@ -45,7 +45,11 @@ export function AuditLog() {
     ...(from ? { from: dayStart(from) } : {}),
     ...(to ? { to: dayEnd(to) } : {}),
   }
-  const query = usePlatformListAudit({ ...filters, ...(before ? { before } : {}), limit: 50 })
+  const query = usePlatformListAudit({
+    ...filters,
+    ...(before ? { before } : {}),
+    limit: 50,
+  })
   const items = (query.data?.data.items ?? []) as AuditItem[]
   const next = query.data?.data.nextBefore ?? null
 

@@ -31,7 +31,7 @@ export function CreateExpenseClaim({
     t("create.submit"),
     t("create.submitting"),
     t("create.title"),
-    "",
+    ""
   )
   const [serverError, setServerError] = useState<string | null>(null)
   const create = useCreateExpenseClaimMutation(orgId)
@@ -50,7 +50,7 @@ export function CreateExpenseClaim({
       setServerError(
         resolveErrorMessage(parseApiError(error), {
           fallback: t("create.failed"),
-        }),
+        })
       )
     }
   }

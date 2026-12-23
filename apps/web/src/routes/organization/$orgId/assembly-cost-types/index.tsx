@@ -2,7 +2,9 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router"
 
 import { AssemblyCostTypeList } from "@/features/assembly-cost-type-module"
 
-export const Route = createFileRoute("/organization/$orgId/assembly-cost-types/")({
+export const Route = createFileRoute(
+  "/organization/$orgId/assembly-cost-types/"
+)({
   component: AssemblyCostTypesPage,
 })
 

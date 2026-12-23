@@ -13,7 +13,10 @@ function NewBomRoute() {
     <BomForm
       orgId={orgId}
       onSaved={(id) =>
-        navigate({ to: "/organization/$orgId/boms/$bomId", params: { orgId, bomId: id } })
+        navigate({
+          to: "/organization/$orgId/boms/$bomId",
+          params: { orgId, bomId: id },
+        })
       }
       onCancel={() =>
         navigate({ to: "/organization/$orgId/boms", params: { orgId } })

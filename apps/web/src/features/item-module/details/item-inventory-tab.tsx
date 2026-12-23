@@ -114,10 +114,13 @@ export function ItemInventoryTab({
   // The item summary endpoint has no warehouse/location filter. When a filter is on,
   // build the cards from the filtered balance rows so they follow the filter.
   // In transit is not tracked per location, so it is not shown while filtered.
-  const isFiltered = filter.warehouseIds.length > 0 || filter.locationIds.length > 0
+  const isFiltered =
+    filter.warehouseIds.length > 0 || filter.locationIds.length > 0
   const kpi = isFiltered
     ? {
-        available: sumQuantities(balances.map((b) => b.availableQty ?? b.quantity)),
+        available: sumQuantities(
+          balances.map((b) => b.availableQty ?? b.quantity)
+        ),
         onHand: sumQuantities(balances.map((b) => b.onHandQty ?? b.quantity)),
         reserved: sumQuantities(balances.map((b) => b.reservedQty)),
         onOrder: sumQuantities(balances.map((b) => b.onOrderQty)),
@@ -346,12 +349,14 @@ export function ItemInventoryTab({
 
                     {/* Available */}
                     <TableCell className="text-end font-mono font-semibold text-foreground tabular-nums">
-                      {formatQuantity(b.availableQty ?? b.quantity)} {baseUnitSymbol}
+                      {formatQuantity(b.availableQty ?? b.quantity)}{" "}
+                      {baseUnitSymbol}
                     </TableCell>
 
                     {/* On Hand */}
                     <TableCell className="text-end font-mono text-foreground tabular-nums">
-                      {formatQuantity(b.onHandQty ?? b.quantity)} {baseUnitSymbol}
+                      {formatQuantity(b.onHandQty ?? b.quantity)}{" "}
+                      {baseUnitSymbol}
                     </TableCell>
 
                     {/* Reserved */}

@@ -43,9 +43,7 @@ export function createExpenseCategoryColumns({
       header: copy.code,
       enableSorting: false,
       cell: ({ row }) => (
-        <div className="font-medium text-foreground">
-          {row.original.code}
-        </div>
+        <div className="font-medium text-foreground">{row.original.code}</div>
       ),
     },
     {

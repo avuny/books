@@ -39,7 +39,7 @@ export function ReportSelector({
             type="button"
             aria-pressed={isSelected}
             onClick={() => onSelect(entry.reportKey)}
-            className={`flex flex-col items-start gap-1 rounded-lg border p-3 text-start transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+            className={`flex flex-col items-start gap-1 rounded-lg border p-3 text-start transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${
               isSelected
                 ? "border-primary bg-primary/5 text-foreground"
                 : "border-border bg-card text-card-foreground hover:bg-muted/50"

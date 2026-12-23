@@ -21,4 +21,5 @@ export type {
 }
 
 // UI-only types
-export type PurchaseOrderScope = "all" | "DRAFT" | "CONFIRMED" | "CLOSED" | "CANCELLED"
+export type PurchaseOrderScope =
+  "all" | "DRAFT" | "CONFIRMED" | "CLOSED" | "CANCELLED"

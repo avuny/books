@@ -4,11 +4,7 @@ import { CHECKLIST_ITEM_NOTE_MAX_LENGTH } from "@avuny/contracts/onboarding"
 import type { CompleteChecklistInstanceItemInput } from "../types.js"
 
 export const CompleteChecklistInstanceItemFormSchema = z.object({
-  note: z
-    .string()
-    .trim()
-    .max(CHECKLIST_ITEM_NOTE_MAX_LENGTH)
-    .nullish(),
+  note: z.string().trim().max(CHECKLIST_ITEM_NOTE_MAX_LENGTH).nullish(),
 })
 
 export type CompleteChecklistInstanceItemFormInput = z.input<
@@ -23,7 +19,7 @@ export function getCompleteChecklistInstanceItemDefaults(): CompleteChecklistIns
 }
 
 export function toCompleteChecklistInstanceItemInput(
-  values: CompleteChecklistInstanceItemFormValues,
+  values: CompleteChecklistInstanceItemFormValues
 ): CompleteChecklistInstanceItemInput {
   return { note: values.note ?? null }
 }

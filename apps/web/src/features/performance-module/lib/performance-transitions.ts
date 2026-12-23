@@ -29,14 +29,12 @@ export function canDeleteGoal(status: GoalStatus): boolean {
  * value instead of the placeholder. Re-selecting the current status
  * sends no status (the mappers strip it).
  */
-export function goalStatusOptions(
-  status: GoalStatus,
-): readonly GoalStatus[] {
+export function goalStatusOptions(status: GoalStatus): readonly GoalStatus[] {
   return [status, ...allowedGoalStatusTargets(status)]
 }
 
 export function allowedGoalStatusTargets(
-  status: GoalStatus,
+  status: GoalStatus
 ): readonly GoalStatus[] {
   switch (status) {
     case "DRAFT":
@@ -71,13 +69,13 @@ export function canCloseReviewCycle(status: ReviewCycleStatus): boolean {
 }
 
 export function reviewCycleStatusOptions(
-  status: ReviewCycleStatus,
+  status: ReviewCycleStatus
 ): readonly ReviewCycleStatus[] {
   return [status, ...allowedReviewCycleStatusTargets(status)]
 }
 
 export function allowedReviewCycleStatusTargets(
-  status: ReviewCycleStatus,
+  status: ReviewCycleStatus
 ): readonly ReviewCycleStatus[] {
   return status === "DRAFT" ? ["OPEN"] : []
 }
@@ -92,7 +90,7 @@ export function canEditReviewTemplate(cycleStatus: ReviewCycleStatus): boolean {
 }
 
 export function canDeleteReviewTemplate(
-  cycleStatus: ReviewCycleStatus,
+  cycleStatus: ReviewCycleStatus
 ): boolean {
   return cycleStatus !== "CLOSED"
 }
@@ -112,7 +110,7 @@ export function canEditReview(status: ReviewStatus): boolean {
  */
 export function canDeleteReview(
   status: ReviewStatus,
-  cycleStatus?: ReviewCycleStatus | null,
+  cycleStatus?: ReviewCycleStatus | null
 ): boolean {
   return status !== "CLOSED" && cycleStatus !== "CLOSED"
 }
@@ -123,13 +121,13 @@ export function canCloseReview(status: ReviewStatus): boolean {
 }
 
 export function reviewStatusOptions(
-  status: ReviewStatus,
+  status: ReviewStatus
 ): readonly ReviewStatus[] {
   return [status, ...allowedReviewStatusTargets(status)]
 }
 
 export function allowedReviewStatusTargets(
-  status: ReviewStatus,
+  status: ReviewStatus
 ): readonly ReviewStatus[] {
   switch (status) {
     case "DRAFT":
@@ -153,7 +151,7 @@ export function allowedReviewStatusTargets(
 export type ReviewTransitionAction = "start" | "submit" | "markReviewed"
 
 export function reviewTransitionAction(
-  status: ReviewStatus,
+  status: ReviewStatus
 ): { action: ReviewTransitionAction; target: ReviewStatus } | null {
   switch (status) {
     case "DRAFT":
@@ -169,13 +167,13 @@ export function reviewTransitionAction(
 
 /** Feedback: INVITED → SUBMITTED carries the response (D-PERF-17). */
 export function canRespondFeedbackRequest(
-  status: FeedbackRequestStatus,
+  status: FeedbackRequestStatus
 ): boolean {
   return status === "INVITED"
 }
 
 export function allowedFeedbackRequestStatusTargets(
-  status: FeedbackRequestStatus,
+  status: FeedbackRequestStatus
 ): readonly FeedbackRequestStatus[] {
   return status === "INVITED" ? ["SUBMITTED"] : []
 }

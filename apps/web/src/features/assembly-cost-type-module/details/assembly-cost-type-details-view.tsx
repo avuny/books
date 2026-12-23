@@ -95,11 +95,15 @@ export function AssemblyCostTypeDetailsView({
 
           <dl className="grid grid-cols-1 gap-4 text-sm sm:grid-cols-3">
             <div>
-              <dt className="text-xs text-muted-foreground">{copy.kindLabel}</dt>
+              <dt className="text-xs text-muted-foreground">
+                {copy.kindLabel}
+              </dt>
               <dd className="text-foreground">{kindText}</dd>
             </div>
             <div>
-              <dt className="text-xs text-muted-foreground">{copy.rateLabel}</dt>
+              <dt className="text-xs text-muted-foreground">
+                {copy.rateLabel}
+              </dt>
               <dd className="text-foreground tabular-nums">{rateText}</dd>
             </div>
             <div>
@@ -139,7 +143,7 @@ export function AssemblyCostTypeDetailsView({
               <h2 className="text-sm font-medium text-foreground">
                 {copy.notesLabel}
               </h2>
-              <p className="whitespace-pre-wrap text-sm text-muted-foreground">
+              <p className="text-sm whitespace-pre-wrap text-muted-foreground">
                 {costType.notes}
               </p>
             </section>

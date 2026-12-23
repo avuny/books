@@ -11,7 +11,10 @@ export function RolePlanUnavailable() {
   const { t } = useTranslation("role")
 
   return (
-    <div role="status" className="space-y-2 rounded-md border border-border p-4">
+    <div
+      role="status"
+      className="space-y-2 rounded-md border border-border p-4"
+    >
       <p className="font-medium text-foreground">
         {t("create.planUnavailable.title")}
       </p>

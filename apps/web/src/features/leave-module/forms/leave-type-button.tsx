@@ -27,9 +27,7 @@ export function LeaveTypeButton({
   const [open, setOpen] = useState(false)
   const isUpdate = Boolean(leaveTypeId)
 
-  const label = isUpdate
-    ? t("actions.edit")
-    : t("leaveTypes.create.title")
+  const label = isUpdate ? t("actions.edit") : t("leaveTypes.create.title")
   const Icon = isUpdate ? Pencil : Plus
 
   return (

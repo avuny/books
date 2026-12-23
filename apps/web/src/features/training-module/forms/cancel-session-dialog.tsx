@@ -1,4 +1,3 @@
-
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
@@ -59,7 +58,7 @@ export function CancelSessionDialog({
       title={t("session.cancel.title")}
       description={t("session.cancel.description").replace(
         "{name}",
-        sessionName,
+        sessionName
       )}
       confirmLabel={t("session.cancel.submitLabel")}
       cancelLabel={t("actions.cancel")}

@@ -3,7 +3,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router"
 import { FinalSettlementDetails } from "@/features/onboarding-module"
 
 export const Route = createFileRoute(
-  "/organization/$orgId/hr/settlements/$settlementId",
+  "/organization/$orgId/hr/settlements/$settlementId"
 )({
   component: SettlementDetailsRoute,
 })
@@ -17,7 +17,10 @@ function SettlementDetailsRoute() {
       orgId={orgId}
       settlementId={settlementId}
       onBack={() =>
-        navigate({ to: "/organization/$orgId/hr/settlements", params: { orgId } })
+        navigate({
+          to: "/organization/$orgId/hr/settlements",
+          params: { orgId },
+        })
       }
     />
   )

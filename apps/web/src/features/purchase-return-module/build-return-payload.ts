@@ -1,9 +1,14 @@
 import type { CreatePurchaseReturnInput } from "@avuny/contracts/purchase-return"
 
-export type ReturnLineInput = { quantity: string; against: "UNBILLED" | "BILLED" }
+export type ReturnLineInput = {
+  quantity: string
+  against: "UNBILLED" | "BILLED"
+}
 
 type ReceiptLine = { id: string; locationId: string }
-type Result = { ok: true; data: CreatePurchaseReturnInput } | { ok: false; reason: "quantity" | "empty" }
+type Result =
+  | { ok: true; data: CreatePurchaseReturnInput }
+  | { ok: false; reason: "quantity" | "empty" }
 
 const QTY = /^\d+(\.\d+)?$/
 
@@ -18,10 +23,19 @@ export function buildReturnPayload(
     const row = rows[line.id]
     const qty = row?.quantity.trim() ?? ""
     if (!row || qty === "") continue
-    if (!QTY.test(qty) || Number(qty) <= 0) return { ok: false, reason: "quantity" }
-    lines.push({ purchaseReceiptLineId: line.id, locationId: line.locationId, quantity: qty, against: row.against })
+    if (!QTY.test(qty) || Number(qty) <= 0)
+      return { ok: false, reason: "quantity" }
+    lines.push({
+      purchaseReceiptLineId: line.id,
+      locationId: line.locationId,
+      quantity: qty,
+      against: row.against,
+    })
   }
   if (lines.length === 0) return { ok: false, reason: "empty" }
   const reason = header.reason.trim()
-  return { ok: true, data: { returnDate: header.date, ...(reason ? { reason } : {}), lines } }
+  return {
+    ok: true,
+    data: { returnDate: header.date, ...(reason ? { reason } : {}), lines },
+  }
 }

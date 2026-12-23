@@ -28,37 +28,64 @@ export function InvoiceDocumentView({
   organizationName?: string | null
 }) {
   const { t, i18n } = useTranslation("sales-invoice")
-  const money = (value: string) => formatMinorAmount(value, invoice.currency, i18n.language)
+  const money = (value: string) =>
+    formatMinorAmount(value, invoice.currency, i18n.language)
   const taxStatus = documentTaxStatus(invoice.lines)
-  const generatedAt = new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeStyle: "short" }).format(new Date())
+  const generatedAt = new Intl.DateTimeFormat(i18n.language, {
+    dateStyle: "medium",
+    timeStyle: "short",
+  }).format(new Date())
 
   return (
     <>
       <style>{INVOICE_DOCUMENT_PRINT_CSS}</style>
-      <div id={INVOICE_DOCUMENT_ID} className="mx-auto w-full min-w-0 max-w-full space-y-4 bg-white p-4 text-sm text-black">
+      <div
+        id={INVOICE_DOCUMENT_ID}
+        className="mx-auto w-full max-w-full min-w-0 space-y-4 bg-white p-4 text-sm text-black"
+      >
         {/* Same header shape as the credit note, and the same defect at 390px: a `justify-between` row
             that only wraps when the blocks do not fit makes the layout depend on the organisation's name.
             Stacked on a phone, two columns from `sm` up. */}
         <header className="flex flex-col gap-2 border-b border-black pb-3 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between">
           <div className="space-y-0.5">
-            {organizationName ? <div className="text-base font-bold">{organizationName}</div> : null}
+            {organizationName ? (
+              <div className="text-base font-bold">{organizationName}</div>
+            ) : null}
             <div className="text-xs text-black/70">{t("ui.print.seller")}</div>
           </div>
           <div className="space-y-0.5 text-start sm:text-end">
-            <div className="text-base font-bold">{t("ui.print.documentTitle")}</div>
+            <div className="text-base font-bold">
+              {t("ui.print.documentTitle")}
+            </div>
             {/* The digits stay LTR; the block still aligns to the document start, so the stacked phone header
                 does not throw the number to the opposite edge from the title and status. */}
-            <div className="text-xs"><span dir="ltr">{invoice.number}</span></div>
-            <div className="text-xs">{t(`labels.status.${invoice.status}`)}</div>
+            <div className="text-xs">
+              <span dir="ltr">{invoice.number}</span>
+            </div>
+            <div className="text-xs">
+              {t(`labels.status.${invoice.status}`)}
+            </div>
           </div>
         </header>
 
         <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs sm:grid-cols-4">
-          <DocumentField label={t("ui.customer")} value={invoice.customerName} />
-          <DocumentField label={t("ui.order")} value={invoice.salesOrderNumber} />
-          <DocumentField label={t("ui.invoiceDate")} value={invoice.invoiceDate} />
+          <DocumentField
+            label={t("ui.customer")}
+            value={invoice.customerName}
+          />
+          <DocumentField
+            label={t("ui.order")}
+            value={invoice.salesOrderNumber}
+          />
+          <DocumentField
+            label={t("ui.invoiceDate")}
+            value={invoice.invoiceDate}
+          />
           <DocumentField label={t("ui.dueDate")} value={invoice.dueDate} />
-          <DocumentField label={t("ui.paymentTerm")} value={invoice.paymentTermName} />
+          <DocumentField
+            label={t("ui.paymentTerm")}
+            value={invoice.paymentTermName}
+          />
         </dl>
 
         {/* A4 is wide enough for seven columns, a 390px phone is not: the table keeps a minimum
@@ -67,39 +94,66 @@ export function InvoiceDocumentView({
             `min-w-0` is load-bearing: without it the table's min-content width stretches every
             ancestor, the dialog grows past the viewport, and the totals block gets clipped too. */}
         <div className="w-full min-w-0 overflow-x-auto">
-        <table className="w-full min-w-[640px] border-collapse text-xs">
-          <thead>
-            <tr className="border-b border-black">
-              <th className="w-8 py-1 text-start font-semibold">{t("ui.print.lineNo")}</th>
-              <th className="py-1 text-start font-semibold">{t("ui.item")}</th>
-              <th className="w-20 py-1 text-center font-semibold">{t("ui.qty")}</th>
-              <th className="w-24 py-1 text-end font-semibold">{t("ui.unitPrice")}</th>
-              <th className="w-24 py-1 text-end font-semibold">{t("ui.net")}</th>
-              <th className="w-24 py-1 text-end font-semibold">{t("ui.tax")}</th>
-              <th className="w-24 py-1 text-end font-semibold">{t("ui.lineTotal")}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {invoice.lines.map((line) => (
-              <tr key={line.id} className="border-b border-black/20 align-top">
-                <td className="py-1 text-start">{line.lineNo}</td>
-                <td className="py-1">
-                  <div>{invoiceDocumentLineLabel(line)}</div>
-                  {line.itemName && line.description ? (
-                    <div className="text-[11px] text-black/70">{line.description}</div>
-                  ) : null}
-                </td>
-                <td className="whitespace-nowrap py-1 text-center">
-                  {formatQuantity(line.quantity)} {line.unitSymbol ?? ""}
-                </td>
-                <td className="whitespace-nowrap py-1 text-end">{money(line.unitPrice)}</td>
-                <td className="whitespace-nowrap py-1 text-end">{money(line.netAmount)}</td>
-                <td className="whitespace-nowrap py-1 text-end">{taxFigure(line.documentTaxStatus, line.taxAmount, money)}</td>
-                <td className="whitespace-nowrap py-1 text-end font-semibold">{money(line.lineTotal)}</td>
+          <table className="w-full min-w-[640px] border-collapse text-xs">
+            <thead>
+              <tr className="border-b border-black">
+                <th className="w-8 py-1 text-start font-semibold">
+                  {t("ui.print.lineNo")}
+                </th>
+                <th className="py-1 text-start font-semibold">
+                  {t("ui.item")}
+                </th>
+                <th className="w-20 py-1 text-center font-semibold">
+                  {t("ui.qty")}
+                </th>
+                <th className="w-24 py-1 text-end font-semibold">
+                  {t("ui.unitPrice")}
+                </th>
+                <th className="w-24 py-1 text-end font-semibold">
+                  {t("ui.net")}
+                </th>
+                <th className="w-24 py-1 text-end font-semibold">
+                  {t("ui.tax")}
+                </th>
+                <th className="w-24 py-1 text-end font-semibold">
+                  {t("ui.lineTotal")}
+                </th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {invoice.lines.map((line) => (
+                <tr
+                  key={line.id}
+                  className="border-b border-black/20 align-top"
+                >
+                  <td className="py-1 text-start">{line.lineNo}</td>
+                  <td className="py-1">
+                    <div>{invoiceDocumentLineLabel(line)}</div>
+                    {line.itemName && line.description ? (
+                      <div className="text-[11px] text-black/70">
+                        {line.description}
+                      </div>
+                    ) : null}
+                  </td>
+                  <td className="py-1 text-center whitespace-nowrap">
+                    {formatQuantity(line.quantity)} {line.unitSymbol ?? ""}
+                  </td>
+                  <td className="py-1 text-end whitespace-nowrap">
+                    {money(line.unitPrice)}
+                  </td>
+                  <td className="py-1 text-end whitespace-nowrap">
+                    {money(line.netAmount)}
+                  </td>
+                  <td className="py-1 text-end whitespace-nowrap">
+                    {taxFigure(line.documentTaxStatus, line.taxAmount, money)}
+                  </td>
+                  <td className="py-1 text-end font-semibold whitespace-nowrap">
+                    {money(line.lineTotal)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
 
         <div className="flex justify-end">
@@ -115,7 +169,9 @@ export function InvoiceDocumentView({
               >
                 <dt>{t(`ui.${row.label}`)}</dt>
                 <dd className="text-end">
-                  {row.label === "tax" ? taxFigure(taxStatus, row.amount, money) : money(row.amount)}
+                  {row.label === "tax"
+                    ? taxFigure(taxStatus, row.amount, money)
+                    : money(row.amount)}
                 </dd>
               </div>
             ))}
@@ -124,7 +180,10 @@ export function InvoiceDocumentView({
 
         <TaxStatusNote
           status={taxStatus}
-          copy={{ notConfigured: t("ui.taxNotConfigured"), unknown: t("ui.taxStatusUnknown") }}
+          copy={{
+            notConfigured: t("ui.taxNotConfigured"),
+            unknown: t("ui.taxStatusUnknown"),
+          }}
         />
 
         {invoice.notes ? (

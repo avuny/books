@@ -110,10 +110,12 @@ export function PageEditor({ pageId }: { pageId: string }) {
           {t("site.editor.back")}
         </Link>
         <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <h1 className="min-w-0 break-words text-lg font-semibold text-foreground">
+          <h1 className="min-w-0 text-lg font-semibold break-words text-foreground">
             {page.key}
           </h1>
-          <Badge variant={page.status === "published" ? "default" : "secondary"}>
+          <Badge
+            variant={page.status === "published" ? "default" : "secondary"}
+          >
             {t(`site.status.${page.status}`)}
           </Badge>
         </div>
@@ -130,154 +132,159 @@ export function PageEditor({ pageId }: { pageId: string }) {
       ) : null}
 
       <FormColumn className="space-y-6">
-      <div className="flex flex-wrap items-end gap-2">
-        <div className="space-y-1">
-          <Label htmlFor="block-type">{t("site.editor.blockType")}</Label>
-          <select
-            id="block-type"
-            className="h-9 rounded-md border border-input bg-background px-2 text-sm"
-            value={blockType}
-            onChange={(event) => setBlockType(event.target.value)}
-          >
-            {SITE_BLOCK_TYPES.map((type) => (
-              <option key={type} value={type}>
-                {type}
-              </option>
-            ))}
-          </select>
-        </div>
-        <Button
-          type="button"
-          size="sm"
-          disabled={busy || !blockType}
-          onClick={() => createBlock.mutate({ pageId, data: { type: blockType } })}
-        >
-          {t("site.editor.addBlock")}
-        </Button>
-      </div>
-
-      {page.blocks.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{t("site.editor.noBlocks")}</p>
-      ) : (
-        <ol className="space-y-2">
-          {page.blocks.map((block, index) => (
-            <li
-              key={block.id}
-              className="rounded-md border border-border px-3 py-2"
+        <div className="flex flex-wrap items-end gap-2">
+          <div className="space-y-1">
+            <Label htmlFor="block-type">{t("site.editor.blockType")}</Label>
+            <select
+              id="block-type"
+              className="h-9 rounded-md border border-input bg-background px-2 text-sm"
+              value={blockType}
+              onChange={(event) => setBlockType(event.target.value)}
             >
-              <StackedRow
-                leading={
-                  <>
-                    <span className="w-6 text-xs text-muted-foreground">
-                      {index + 1}
-                    </span>
-                    <span className="font-mono text-xs">{block.type}</span>
-                    {hasBlockForm(block.type) || block.type === "rich_text" ? (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        disabled={busy}
-                        onClick={() =>
-                          setEditing(editing === block.id ? null : block.id)
-                        }
-                      >
-                        {editing === block.id
-                          ? t("site.editor.cancel")
-                          : t("site.editor.edit")}
-                      </Button>
-                    ) : (
-                      <span className="min-w-0 text-xs text-muted-foreground">
-                        {t("site.editor.noForm")}
+              {SITE_BLOCK_TYPES.map((type) => (
+                <option key={type} value={type}>
+                  {type}
+                </option>
+              ))}
+            </select>
+          </div>
+          <Button
+            type="button"
+            size="sm"
+            disabled={busy || !blockType}
+            onClick={() =>
+              createBlock.mutate({ pageId, data: { type: blockType } })
+            }
+          >
+            {t("site.editor.addBlock")}
+          </Button>
+        </div>
+
+        {page.blocks.length === 0 ? (
+          <p className="text-sm text-muted-foreground">
+            {t("site.editor.noBlocks")}
+          </p>
+        ) : (
+          <ol className="space-y-2">
+            {page.blocks.map((block, index) => (
+              <li
+                key={block.id}
+                className="rounded-md border border-border px-3 py-2"
+              >
+                <StackedRow
+                  leading={
+                    <>
+                      <span className="w-6 text-xs text-muted-foreground">
+                        {index + 1}
                       </span>
-                    )}
-                  </>
-                }
-                controls={
-                  <>
-                    <label className="flex items-center gap-2 text-xs text-muted-foreground">
-                      <Checkbox
-                        checked={block.isVisible}
-                        disabled={busy}
-                        onCheckedChange={(checked) =>
-                          updateBlock.mutate({
-                            pageId,
-                            blockId: block.id,
-                            data: { isVisible: checked === true },
-                          })
-                        }
-                      />
-                      {t("site.editor.visible")}
-                    </label>
-                    <div className="flex items-center gap-1">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        aria-label={t("site.editor.moveUp")}
-                        disabled={busy || index === 0}
-                        onClick={() => move(index, index - 1)}
-                      >
-                        <ArrowUp className="size-4" />
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        aria-label={t("site.editor.moveDown")}
-                        disabled={busy || index === page.blocks.length - 1}
-                        onClick={() => move(index, index + 1)}
-                      >
-                        <ArrowDown className="size-4" />
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        aria-label={t("site.editor.remove")}
-                        disabled={busy}
-                        onClick={() =>
-                          deleteBlock.mutate({ pageId, blockId: block.id })
-                        }
-                      >
-                        <Trash2 className="size-4" />
-                      </Button>
-                    </div>
-                  </>
-                }
-              />
-              {editing === block.id ? (
-                block.type === "rich_text" ? (
-                  <RichTextEditor
-                    data={block.data}
-                    disabled={busy}
-                    onCancel={() => setEditing(null)}
-                    onSave={(next) => {
-                      updateBlock.mutate(
-                        { pageId, blockId: block.id, data: { data: next } },
-                        { onSuccess: () => setEditing(null) }
-                      )
-                    }}
-                  />
-                ) : (
-                  <BlockForm
-                    type={block.type}
-                    data={block.data}
-                    disabled={busy}
-                    onCancel={() => setEditing(null)}
-                    onSave={(next) => {
-                      updateBlock.mutate(
-                        { pageId, blockId: block.id, data: { data: next } },
-                        { onSuccess: () => setEditing(null) }
-                      )
-                    }}
-                  />
-                )
-              ) : null}
-            </li>
-          ))}
-        </ol>
-      )}
+                      <span className="font-mono text-xs">{block.type}</span>
+                      {hasBlockForm(block.type) ||
+                      block.type === "rich_text" ? (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          disabled={busy}
+                          onClick={() =>
+                            setEditing(editing === block.id ? null : block.id)
+                          }
+                        >
+                          {editing === block.id
+                            ? t("site.editor.cancel")
+                            : t("site.editor.edit")}
+                        </Button>
+                      ) : (
+                        <span className="min-w-0 text-xs text-muted-foreground">
+                          {t("site.editor.noForm")}
+                        </span>
+                      )}
+                    </>
+                  }
+                  controls={
+                    <>
+                      <label className="flex items-center gap-2 text-xs text-muted-foreground">
+                        <Checkbox
+                          checked={block.isVisible}
+                          disabled={busy}
+                          onCheckedChange={(checked) =>
+                            updateBlock.mutate({
+                              pageId,
+                              blockId: block.id,
+                              data: { isVisible: checked === true },
+                            })
+                          }
+                        />
+                        {t("site.editor.visible")}
+                      </label>
+                      <div className="flex items-center gap-1">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          aria-label={t("site.editor.moveUp")}
+                          disabled={busy || index === 0}
+                          onClick={() => move(index, index - 1)}
+                        >
+                          <ArrowUp className="size-4" />
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          aria-label={t("site.editor.moveDown")}
+                          disabled={busy || index === page.blocks.length - 1}
+                          onClick={() => move(index, index + 1)}
+                        >
+                          <ArrowDown className="size-4" />
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          aria-label={t("site.editor.remove")}
+                          disabled={busy}
+                          onClick={() =>
+                            deleteBlock.mutate({ pageId, blockId: block.id })
+                          }
+                        >
+                          <Trash2 className="size-4" />
+                        </Button>
+                      </div>
+                    </>
+                  }
+                />
+                {editing === block.id ? (
+                  block.type === "rich_text" ? (
+                    <RichTextEditor
+                      data={block.data}
+                      disabled={busy}
+                      onCancel={() => setEditing(null)}
+                      onSave={(next) => {
+                        updateBlock.mutate(
+                          { pageId, blockId: block.id, data: { data: next } },
+                          { onSuccess: () => setEditing(null) }
+                        )
+                      }}
+                    />
+                  ) : (
+                    <BlockForm
+                      type={block.type}
+                      data={block.data}
+                      disabled={busy}
+                      onCancel={() => setEditing(null)}
+                      onSave={(next) => {
+                        updateBlock.mutate(
+                          { pageId, blockId: block.id, data: { data: next } },
+                          { onSuccess: () => setEditing(null) }
+                        )
+                      }}
+                    />
+                  )
+                ) : null}
+              </li>
+            ))}
+          </ol>
+        )}
       </FormColumn>
     </div>
   )

@@ -5,10 +5,7 @@ import {
   reviewCycleStatusOptions,
   reviewStatusOptions,
 } from "../lib/performance-transitions.js"
-import {
-  getUpdateGoalDefaults,
-  toUpdateGoalInput,
-} from "./goal-form-schema.js"
+import { getUpdateGoalDefaults, toUpdateGoalInput } from "./goal-form-schema.js"
 import {
   getUpdateReviewCycleDefaults,
   toUpdateReviewCycleInput,
@@ -38,16 +35,12 @@ describe("performance edit-dialog status defaults (#1352)", () => {
     })
     expect(defaults.status).toBe("ACTIVE")
     expect(
-      toUpdateGoalInput({ status: "ACTIVE" }, "ACTIVE").status,
+      toUpdateGoalInput({ status: "ACTIVE" }, "ACTIVE").status
     ).toBeUndefined()
-    expect(
-      toUpdateGoalInput({ status: "COMPLETED" }, "ACTIVE").status,
-    ).toBe("COMPLETED")
-    expect(goalStatusOptions("DRAFT")).toEqual([
-      "DRAFT",
-      "ACTIVE",
-      "CANCELLED",
-    ])
+    expect(toUpdateGoalInput({ status: "COMPLETED" }, "ACTIVE").status).toBe(
+      "COMPLETED"
+    )
+    expect(goalStatusOptions("DRAFT")).toEqual(["DRAFT", "ACTIVE", "CANCELLED"])
     expect(goalStatusOptions("ACTIVE")).toEqual([
       "ACTIVE",
       "COMPLETED",
@@ -65,11 +58,11 @@ describe("performance edit-dialog status defaults (#1352)", () => {
     })
     expect(defaults.status).toBe("OPEN")
     expect(
-      toUpdateReviewCycleInput({ status: "OPEN" }, "OPEN").status,
+      toUpdateReviewCycleInput({ status: "OPEN" }, "OPEN").status
     ).toBeUndefined()
-    expect(
-      toUpdateReviewCycleInput({ status: "OPEN" }, "DRAFT").status,
-    ).toBe("OPEN")
+    expect(toUpdateReviewCycleInput({ status: "OPEN" }, "DRAFT").status).toBe(
+      "OPEN"
+    )
     expect(reviewCycleStatusOptions("DRAFT")).toEqual(["DRAFT", "OPEN"])
     expect(reviewCycleStatusOptions("OPEN")).toEqual(["OPEN"])
   })
@@ -85,11 +78,11 @@ describe("performance edit-dialog status defaults (#1352)", () => {
     const sections = { selfSections: [], managerSections: [] }
     expect(
       toUpdateReviewInput({ ...sections, status: "SUBMITTED" }, "SUBMITTED")
-        .status,
+        .status
     ).toBeUndefined()
     expect(
       toUpdateReviewInput({ ...sections, status: "REVIEWED" }, "SUBMITTED")
-        .status,
+        .status
     ).toBe("REVIEWED")
     expect(reviewStatusOptions("DRAFT")).toEqual(["DRAFT", "IN_PROGRESS"])
     expect(reviewStatusOptions("REVIEWED")).toEqual(["REVIEWED"])

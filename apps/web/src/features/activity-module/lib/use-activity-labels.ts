@@ -9,13 +9,13 @@ export function useActivityLabels() {
   const getTypeLabel = useCallback(
     (type: ActivityType | string) =>
       t(`labels.types.${type}`, { defaultValue: type }),
-    [t],
+    [t]
   )
 
   const getStatusLabel = useCallback(
     (status: ActivityStatus | string) =>
       t(`labels.statuses.${status}`, { defaultValue: status }),
-    [t],
+    [t]
   )
 
   return { getTypeLabel, getStatusLabel }

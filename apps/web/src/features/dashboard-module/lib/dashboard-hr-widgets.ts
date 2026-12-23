@@ -20,9 +20,7 @@ export const HrHeadcountWidgetDataSchema = z.object({
   netMovement: z.number().int(),
   asOf: z.string().nullable(),
 })
-export type HrHeadcountWidgetData = z.infer<
-  typeof HrHeadcountWidgetDataSchema
->
+export type HrHeadcountWidgetData = z.infer<typeof HrHeadcountWidgetDataSchema>
 
 export const HrAbsenceWidgetDataSchema = z.object({
   absentDays: count,
@@ -55,9 +53,7 @@ export function formatHrHalfUnits(halfUnits: number): string {
 }
 
 /** Percent from basis points; null (zero denominator) is an em dash. */
-export function formatHrBasisPoints(
-  basisPoints: number | null,
-): string {
+export function formatHrBasisPoints(basisPoints: number | null): string {
   if (basisPoints === null) return "—"
   const whole = Math.trunc(basisPoints / 100)
   const fraction = String(Math.abs(basisPoints % 100)).padStart(2, "0")

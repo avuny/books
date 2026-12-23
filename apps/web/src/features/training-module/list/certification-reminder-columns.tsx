@@ -1,4 +1,3 @@
-
 import type { ColumnDef } from "@tanstack/react-table"
 
 import { ReminderStatusBadge } from "../components/index.js"
@@ -54,7 +53,7 @@ export function createCertificationReminderColumns({
       header: copy.leadDays,
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-muted-foreground text-sm tabular-nums">
+        <span className="text-sm text-muted-foreground tabular-nums">
           {row.original.leadDays}
         </span>
       ),
@@ -64,7 +63,7 @@ export function createCertificationReminderColumns({
       header: copy.expires,
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-muted-foreground text-sm tabular-nums">
+        <span className="text-sm text-muted-foreground tabular-nums">
           {copy.formatDate(row.original.expiresOn)}
         </span>
       ),
@@ -85,7 +84,7 @@ export function createCertificationReminderColumns({
       header: copy.created,
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-muted-foreground text-xs tabular-nums">
+        <span className="text-xs text-muted-foreground tabular-nums">
           {copy.formatDate(row.original.createdAt)}
         </span>
       ),

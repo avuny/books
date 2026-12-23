@@ -23,8 +23,12 @@ describe("inventory adjustment dates follow the interface language (#1262)", () 
   it("binds the interface language in the hook rather than leaving the runtime default", () => {
     // The fix: the hook's formatters take the locale from i18n, not from the browser.
     expect(hookSource).toContain("i18n.language")
-    expect(hookSource).toMatch(/formatDateOnly\(\s*value,\s*i18n\.language\s*\)/)
-    expect(hookSource).toMatch(/formatDateTimeWithLocale\(\s*value,\s*i18n\.language\s*\)/)
+    expect(hookSource).toMatch(
+      /formatDateOnly\(\s*value,\s*i18n\.language\s*\)/
+    )
+    expect(hookSource).toMatch(
+      /formatDateTimeWithLocale\(\s*value,\s*i18n\.language\s*\)/
+    )
   })
 
   it("leaves no call site on the runtime default", () => {
@@ -37,7 +41,10 @@ describe("inventory adjustment dates follow the interface language (#1262)", () 
       // `formatDate`/`formatDateTime` from the hook are already bound to the interface language;
       // what must never appear is the raw helper without its locale.
       expect(bareFormatterCalls(source, "formatDateOnly"), file).toEqual([])
-      expect(bareFormatterCalls(source, "formatDateTimeWithLocale"), file).toEqual([])
+      expect(
+        bareFormatterCalls(source, "formatDateTimeWithLocale"),
+        file
+      ).toEqual([])
     }
   })
 

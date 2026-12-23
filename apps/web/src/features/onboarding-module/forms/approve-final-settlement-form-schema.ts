@@ -23,7 +23,7 @@ export function getApproveFinalSettlementDefaults(): ApproveFinalSettlementFormI
 }
 
 export function toApproveFinalSettlementInput(
-  values: ApproveFinalSettlementFormValues,
+  values: ApproveFinalSettlementFormValues
 ): ApproveFinalSettlementInput {
   return { approvalNote: values.approvalNote ?? null }
 }

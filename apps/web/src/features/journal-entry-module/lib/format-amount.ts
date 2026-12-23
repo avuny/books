@@ -21,9 +21,7 @@ function currencySymbol(currency: string, localeSymbol: string): string {
     })
       .formatToParts(0)
       .find((part) => part.type === "currency")?.value
-    return english && /^[^A-Za-z0-9\s]$/.test(english)
-      ? english
-      : localeSymbol
+    return english && /^[^A-Za-z0-9\s]$/.test(english) ? english : localeSymbol
   } catch {
     return localeSymbol
   }

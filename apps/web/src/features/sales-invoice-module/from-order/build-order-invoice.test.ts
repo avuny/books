@@ -1,9 +1,16 @@
 import { describe, expect, it } from "vitest"
 import type { InvoiceableDeliveryLineDto } from "@avuny/contracts"
 
-import { buildOrderInvoiceLines, defaultQuantities, groupByDelivery, trimQty } from "./build-order-invoice"
+import {
+  buildOrderInvoiceLines,
+  defaultQuantities,
+  groupByDelivery,
+  trimQty,
+} from "./build-order-invoice"
 
-const line = (over: Partial<InvoiceableDeliveryLineDto>): InvoiceableDeliveryLineDto => ({
+const line = (
+  over: Partial<InvoiceableDeliveryLineDto>
+): InvoiceableDeliveryLineDto => ({
   salesDeliveryId: "d1",
   salesDeliveryNumber: "DEL-000001",
   salesDeliveryLineId: "l1",
@@ -17,7 +24,15 @@ const line = (over: Partial<InvoiceableDeliveryLineDto>): InvoiceableDeliveryLin
   ...over,
 })
 
-const two = [line({}), line({ salesDeliveryId: "d2", salesDeliveryNumber: "DEL-000002", salesDeliveryLineId: "l2", uninvoicedQuantity: "5" })]
+const two = [
+  line({}),
+  line({
+    salesDeliveryId: "d2",
+    salesDeliveryNumber: "DEL-000002",
+    salesDeliveryLineId: "l2",
+    uninvoicedQuantity: "5",
+  }),
+]
 
 describe("buildOrderInvoiceLines", () => {
   it("starts every line at what is left to bill", () => {
@@ -39,16 +54,31 @@ describe("buildOrderInvoiceLines", () => {
     const res = buildOrderInvoiceLines(two, { l1: "", l2: "0" })
     expect(res).toEqual({ ok: false, reason: "none" })
     const some = buildOrderInvoiceLines(two, { l1: "3", l2: "0.0" })
-    expect(some).toEqual({ ok: true, lines: [{ salesDeliveryLineId: "l1", quantity: "3" }] })
+    expect(some).toEqual({
+      ok: true,
+      lines: [{ salesDeliveryLineId: "l1", quantity: "3" }],
+    })
   })
 
   it("refuses more than is left and names the line", () => {
-    expect(buildOrderInvoiceLines(two, { l1: "7" })).toEqual({ ok: false, reason: "tooMuch", lineId: "l1" })
+    expect(buildOrderInvoiceLines(two, { l1: "7" })).toEqual({
+      ok: false,
+      reason: "tooMuch",
+      lineId: "l1",
+    })
   })
 
   it("refuses text and negative numbers", () => {
-    expect(buildOrderInvoiceLines(two, { l1: "abc" })).toEqual({ ok: false, reason: "invalid", lineId: "l1" })
-    expect(buildOrderInvoiceLines(two, { l2: "-1" })).toEqual({ ok: false, reason: "invalid", lineId: "l2" })
+    expect(buildOrderInvoiceLines(two, { l1: "abc" })).toEqual({
+      ok: false,
+      reason: "invalid",
+      lineId: "l1",
+    })
+    expect(buildOrderInvoiceLines(two, { l2: "-1" })).toEqual({
+      ok: false,
+      reason: "invalid",
+      lineId: "l2",
+    })
   })
 })
 
@@ -61,14 +91,21 @@ describe("trimQty", () => {
   })
 
   it("starts a padded line at its trimmed quantity", () => {
-    expect(defaultQuantities([line({ uninvoicedQuantity: "6.000000" })])).toEqual({ l1: "6" })
+    expect(
+      defaultQuantities([line({ uninvoicedQuantity: "6.000000" })])
+    ).toEqual({ l1: "6" })
   })
 })
 
 describe("groupByDelivery", () => {
   it("groups by delivery in API order", () => {
-    const groups = groupByDelivery([...two, line({ salesDeliveryLineId: "l3", lineNo: 2 })])
-    expect(groups.map((g) => [g.number, g.lines.map((l) => l.salesDeliveryLineId)])).toEqual([
+    const groups = groupByDelivery([
+      ...two,
+      line({ salesDeliveryLineId: "l3", lineNo: 2 }),
+    ])
+    expect(
+      groups.map((g) => [g.number, g.lines.map((l) => l.salesDeliveryLineId)])
+    ).toEqual([
       ["DEL-000001", ["l1", "l3"]],
       ["DEL-000002", ["l2"]],
     ])

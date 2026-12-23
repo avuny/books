@@ -246,7 +246,8 @@ const waitForOtp = async (identifier: string, timeoutMs = 20_000) => {
       .split("\n")
       .filter(Boolean)
       .map(
-        (line) => JSON.parse(line) as { kind: string; to: string; code?: string }
+        (line) =>
+          JSON.parse(line) as { kind: string; to: string; code?: string }
       )
       .filter((m) => m.kind === "otp" && m.to.toLowerCase() === to)
       .at(-1)?.code
@@ -346,7 +347,9 @@ const createOrganizationThroughTheApp = async (
   }
   const orgId = /\/organization\/([0-9a-f-]{36})/.exec(page.url())?.[1]
   if (!orgId)
-    throw new Error(`creating the organization did not land on one: ${page.url()}`)
+    throw new Error(
+      `creating the organization did not land on one: ${page.url()}`
+    )
   return { orgId, email, tenantPage: page, close }
 }
 
@@ -356,9 +359,11 @@ const setDefaults = async (
   values: { plan: string; trialDays: number; mode: string }
 ) => {
   await page.goto(`${APP_URL}/settings`)
-  await expect(page.getByText("New organization defaults").first()).toBeVisible({
-    timeout: STEP_TIMEOUT_MS,
-  })
+  await expect(page.getByText("New organization defaults").first()).toBeVisible(
+    {
+      timeout: STEP_TIMEOUT_MS,
+    }
+  )
   await page.locator("#new-org-default-plan").selectOption(values.plan)
   await page.locator("#new-org-default-trial").fill(String(values.trialDays))
   await page.locator("#new-org-default-mode").selectOption(values.mode)
@@ -373,7 +378,9 @@ const subscriptionOf = async (page: Page, orgId: string) => {
     `${API_URL}/api/platform-organizations/${orgId}`
   )
   if (!res.ok())
-    throw new Error(`organization ${orgId}: ${res.status()} ${await res.text()}`)
+    throw new Error(
+      `organization ${orgId}: ${res.status()} ${await res.text()}`
+    )
   const body = (await res.json()) as {
     data?: {
       subscription?: { status?: string; planCode?: string }
@@ -398,7 +405,22 @@ const ageTheTrial = (orgId: string) => {
     `where org_id = '${orgId}' and status = 'trialing' returning status, trial_ends_at`
   const out = execFileSync(
     "docker",
-    [...COMPOSE, "exec", "-T", "postgres", "psql", "-U", "postgres", "-d", "avuny_test", "-tA", "-F", "|", "-c", sql],
+    [
+      ...COMPOSE,
+      "exec",
+      "-T",
+      "postgres",
+      "psql",
+      "-U",
+      "postgres",
+      "-d",
+      "avuny_test",
+      "-tA",
+      "-F",
+      "|",
+      "-c",
+      sql,
+    ],
     { cwd: REPO_ROOT, encoding: "utf8" }
   ).trim()
   if (!out.includes("trialing"))
@@ -498,7 +520,9 @@ const expectVisibleText = async (page: Page, text: string, where: string) => {
 const enableModule = async (page: Page, orgId: string, name: string) => {
   await page.goto(`${TENANT_URL}/organization/${orgId}/settings/modules`)
   await page.waitForLoadState("networkidle")
-  const toggle = page.getByRole("switch", { name: new RegExp(name, "i") }).first()
+  const toggle = page
+    .getByRole("switch", { name: new RegExp(name, "i") })
+    .first()
   if ((await toggle.count()) === 0) {
     const said = (await page.locator("body").innerText())
       .replace(/\s+/g, " ")
@@ -552,9 +576,7 @@ test("a lapsed trial keeps its data readable and refuses writes (@tenant @lapsed
     CUSTOMER_NAME
   )
   await created.waitFor({ state: "detached", timeout: STEP_TIMEOUT_MS })
-  await org.tenantPage.goto(
-    `${TENANT_URL}/organization/${org.orgId}/customers`
-  )
+  await org.tenantPage.goto(`${TENANT_URL}/organization/${org.orgId}/customers`)
   await org.tenantPage.waitForLoadState("networkidle")
   await expect(
     org.tenantPage.getByText(CUSTOMER_NAME, { exact: false }).first()

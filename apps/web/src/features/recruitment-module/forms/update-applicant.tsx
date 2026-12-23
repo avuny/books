@@ -2,10 +2,7 @@ import { useState } from "react"
 
 import { parseApiError } from "@workspace/ui/lib/api-error"
 
-import {
-  useApplicant,
-  useUpdateApplicantMutation,
-} from "../recruitment-api.js"
+import { useApplicant, useUpdateApplicantMutation } from "../recruitment-api.js"
 import type { ApplicantDto } from "../types.js"
 import { ApplicantForm } from "./applicant-form.js"
 import {

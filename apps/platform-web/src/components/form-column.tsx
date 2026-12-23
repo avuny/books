@@ -17,7 +17,11 @@ export function FormColumn({
   className?: string
 }) {
   return (
-    <div className={className ? `w-full max-w-[760px] ${className}` : "w-full max-w-[760px]"}>
+    <div
+      className={
+        className ? `w-full max-w-[760px] ${className}` : "w-full max-w-[760px]"
+      }
+    >
       {children}
     </div>
   )

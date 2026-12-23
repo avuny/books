@@ -86,7 +86,7 @@ describe("#2049 payout payment-account picker", () => {
         onSubmit={() => {}}
         paymentAccountSource={source}
         paymentAccountCombobox={comboboxCopy}
-      />,
+      />
     )
     expect(html).toMatch(/id="paymentAccountId"[^>]*role="combobox"/)
     expect(html).toContain('placeholder="Select a payment account"')
@@ -100,7 +100,7 @@ describe("#2049 payout payment-account picker", () => {
         serverError={null}
         isSubmitting={false}
         onSubmit={() => {}}
-      />,
+      />
     )
     expect(html).toContain('id="paymentAccountId"')
     expect(html).not.toMatch(/id="paymentAccountId"[^>]*role="combobox"/)

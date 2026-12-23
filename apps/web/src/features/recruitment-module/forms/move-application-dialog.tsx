@@ -59,7 +59,11 @@ export function MoveApplicationDialog({
   const { getApplicationStageLabel } = useRecruitmentLabels()
 
   const allowed = allowedApplicationStages(application.stage)
-  const form = useForm<MoveApplicationFormInput, unknown, MoveApplicationFormValues>({
+  const form = useForm<
+    MoveApplicationFormInput,
+    unknown,
+    MoveApplicationFormValues
+  >({
     resolver: zodResolver(MoveApplicationFormSchema),
     defaultValues: { stage: allowed[0], reason: null },
   })
@@ -88,7 +92,9 @@ export function MoveApplicationDialog({
       <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
         <DialogHeader className="sr-only">
           <DialogTitle>{t("application.move.title")}</DialogTitle>
-          <DialogDescription>{t("application.move.description")}</DialogDescription>
+          <DialogDescription>
+            {t("application.move.description")}
+          </DialogDescription>
         </DialogHeader>
         <FormShell
           title={t("application.move.title")}

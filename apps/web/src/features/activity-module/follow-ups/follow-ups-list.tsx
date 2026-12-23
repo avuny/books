@@ -55,13 +55,13 @@ export function FollowUps({
         dateStyle: "medium",
         timeStyle: "short",
       }).format(new Date(iso)),
-    [i18n.language],
+    [i18n.language]
   )
 
   const getAssigneeName = useCallback(
     (assigneeId: string) =>
       getMemberName(assigneeId) ?? t("table.unknownAssignee"),
-    [getMemberName, t],
+    [getMemberName, t]
   )
 
   const getParent = useCallback(
@@ -76,15 +76,16 @@ export function FollowUps({
       }
       return null
     },
-    [getLeadName, getOpportunityName],
+    [getLeadName, getOpportunityName]
   )
 
   const handleViewParent = useCallback(
     (activity: ActivityListItemDto) => {
       if (activity.leadId) onViewLead?.(activity.leadId)
-      else if (activity.opportunityId) onViewOpportunity?.(activity.opportunityId)
+      else if (activity.opportunityId)
+        onViewOpportunity?.(activity.opportunityId)
     },
-    [onViewLead, onViewOpportunity],
+    [onViewLead, onViewOpportunity]
   )
 
   return (

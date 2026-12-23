@@ -130,7 +130,9 @@ test.describe("blank cell on update keeps the value (real browser, real API, rea
         `TAX-${role}-${id},,New ${role} ${id}`,
       ].join("\n")
       await page.goto(`/organization/${org.id}/data/import`)
-      await page.getByLabel(t("import.entity")).selectOption({ label: entityLabel })
+      await page
+        .getByLabel(t("import.entity"))
+        .selectOption({ label: entityLabel })
       await chooseFile(page, fileName, "text/csv", csv)
       await page
         .locator("#import-mode")
@@ -139,7 +141,9 @@ test.describe("blank cell on update keeps the value (real browser, real API, rea
       await expect(
         page.getByText(fill(t("import.run.valid"), { count: 1 }))
       ).toBeVisible()
-      await page.getByRole("checkbox", { name: t("import.run.confirm") }).check()
+      await page
+        .getByRole("checkbox", { name: t("import.run.confirm") })
+        .check()
       await page.getByRole("button", { name: t("import.run.start") }).click()
       await expect(page.getByText(t("import.run.done"))).toBeVisible({
         timeout: 30_000,

@@ -74,7 +74,8 @@ export function readStoredLine(raw: unknown, digits: number): CartLine | null {
   const line = row as unknown as CartLine
   if (parseQty(line.qty) === null) return null
   if (line.price !== "" && parseMoney(line.price, digits) === null) return null
-  if (line.discount !== "" && parseMoney(line.discount, digits) === null) return null
+  if (line.discount !== "" && parseMoney(line.discount, digits) === null)
+    return null
   return {
     key: line.key,
     itemId: line.itemId,
@@ -144,7 +145,12 @@ export function writeCart(
   try {
     storage.setItem(
       cartStorageKey(memberId, orgId),
-      JSON.stringify({ version: CART_PAYLOAD_VERSION, cart, warehouseId, locationId })
+      JSON.stringify({
+        version: CART_PAYLOAD_VERSION,
+        cart,
+        warehouseId,
+        locationId,
+      })
     )
     return true
   } catch {
@@ -215,7 +221,9 @@ export type RestoreOutcome =
   | { action: "drop"; dropped: number }
 
 /** The warehouse a saved cart has to be checked against, or null when the payload named none. */
-export function restoreTargetWarehouse(stored: Pick<StoredCart, "warehouseId"> | null): string | null {
+export function restoreTargetWarehouse(
+  stored: Pick<StoredCart, "warehouseId"> | null
+): string | null {
   if (!stored || !stored.warehouseId) return null
   return stored.warehouseId
 }
@@ -255,7 +263,8 @@ export function restoreOutcome(
 ): RestoreOutcome {
   if (!stored) return { action: "none" }
   if (readiness !== "ready") return { action: "wait" }
-  if (stored.cart.length === 0) return { action: "drop", dropped: stored.dropped }
+  if (stored.cart.length === 0)
+    return { action: "drop", dropped: stored.dropped }
   if (!restoredCartFitsContext(stored, availableLocationIds))
     return { action: "drop", dropped: stored.dropped }
   return {

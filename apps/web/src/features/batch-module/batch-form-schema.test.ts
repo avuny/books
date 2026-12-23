@@ -21,7 +21,9 @@ const base = {
 
 function issuePaths(input: unknown) {
   const result = schema.safeParse(input)
-  return result.success ? [] : result.error.issues.map((issue) => issue.path.join("."))
+  return result.success
+    ? []
+    : result.error.issues.map((issue) => issue.path.join("."))
 }
 
 describe("batch form schema", () => {

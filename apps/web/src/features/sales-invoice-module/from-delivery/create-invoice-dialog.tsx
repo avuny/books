@@ -25,7 +25,13 @@ type Props = {
 const today = () => new Date().toISOString().slice(0, 10)
 
 /** Creates a draft invoice for what one posted delivery has not billed yet. */
-export function CreateInvoiceFromDeliveryDialog({ orgId, deliveryId, deliveryNumber, onClose, onCreated }: Props) {
+export function CreateInvoiceFromDeliveryDialog({
+  orgId,
+  deliveryId,
+  deliveryNumber,
+  onClose,
+  onCreated,
+}: Props) {
   const { t } = useTranslation("sales-invoice")
   const mutation = useCreateInvoiceFromDeliveryMutation(orgId)
   const [invoiceDate, setInvoiceDate] = useState(today())
@@ -53,19 +59,41 @@ export function CreateInvoiceFromDeliveryDialog({ orgId, deliveryId, deliveryNum
     <Dialog open={Boolean(deliveryId)} onOpenChange={(o) => !o && onClose()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{t("ui.fromDelivery.title", { number: deliveryNumber })}</DialogTitle>
-          <DialogDescription>{error ?? t("ui.fromDelivery.description")}</DialogDescription>
+          <DialogTitle>
+            {t("ui.fromDelivery.title", { number: deliveryNumber })}
+          </DialogTitle>
+          <DialogDescription>
+            {error ?? t("ui.fromDelivery.description")}
+          </DialogDescription>
         </DialogHeader>
         <div className="flex flex-col gap-3">
-          <Input type="date" value={invoiceDate} onChange={(e) => setInvoiceDate(e.target.value)} aria-label={t("ui.fromDelivery.invoiceDate")} title={t("ui.fromDelivery.invoiceDate")} />
-          <Input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} aria-label={t("ui.fromDelivery.dueDate")} title={t("ui.fromDelivery.dueDate")} />
+          <Input
+            type="date"
+            value={invoiceDate}
+            onChange={(e) => setInvoiceDate(e.target.value)}
+            aria-label={t("ui.fromDelivery.invoiceDate")}
+            title={t("ui.fromDelivery.invoiceDate")}
+          />
+          <Input
+            type="date"
+            value={dueDate}
+            onChange={(e) => setDueDate(e.target.value)}
+            aria-label={t("ui.fromDelivery.dueDate")}
+            title={t("ui.fromDelivery.dueDate")}
+          />
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>
             {t("ui.cancel")}
           </Button>
-          <Button loading={mutation.isPending} onClick={submit} disabled={mutation.isPending || !invoiceDate}>
-            {mutation.isPending ? t("ui.fromDelivery.creating") : t("ui.fromDelivery.create")}
+          <Button
+            loading={mutation.isPending}
+            onClick={submit}
+            disabled={mutation.isPending || !invoiceDate}
+          >
+            {mutation.isPending
+              ? t("ui.fromDelivery.creating")
+              : t("ui.fromDelivery.create")}
           </Button>
         </DialogFooter>
       </DialogContent>

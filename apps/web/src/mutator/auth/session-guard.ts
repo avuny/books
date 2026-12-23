@@ -12,7 +12,10 @@ function readExpiry(token: string): number | null {
   if (!payload) return null
   try {
     const base64 = payload.replace(/-/g, "+").replace(/_/g, "/")
-    const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), "=")
+    const padded = base64.padEnd(
+      base64.length + ((4 - (base64.length % 4)) % 4),
+      "="
+    )
     const json = JSON.parse(atob(padded)) as JwtPayload
     return typeof json.exp === "number" ? json.exp : null
   } catch {

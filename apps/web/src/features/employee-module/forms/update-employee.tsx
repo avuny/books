@@ -37,14 +37,18 @@ export type UpdateEmployeeProps = {
 }
 
 // Composition only: strings + API behavior wired into the pure form.
-export function UpdateEmployee({ orgId, employeeId, onSuccess }: UpdateEmployeeProps) {
+export function UpdateEmployee({
+  orgId,
+  employeeId,
+  onSuccess,
+}: UpdateEmployeeProps) {
   const [serverError, setServerError] = useState<string | null>(null)
   const { employee, isLoading, error } = useEmployee(orgId, employeeId)
   const updateMutation = useUpdateEmployeeMutation(orgId)
   const abilities = useEmployeeAbilities(orgId)
   const copy = useEmployeeFormCopy(
     "update",
-    employee ? allowedStatusOptions(employee.status) : [],
+    employee ? allowedStatusOptions(employee.status) : []
   )
   const managerSource = useEmployeeManagerOptions(orgId)
   const managerCombobox = useAsyncComboboxCopy()

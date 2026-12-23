@@ -62,7 +62,12 @@ export function BomDetails({
   }
 
   const [estimateQty, setEstimateQty] = useState("")
-  const { estimate } = useBomEstimate(orgId, bomId, estimateQty, Boolean(bom?.isActive))
+  const { estimate } = useBomEstimate(
+    orgId,
+    bomId,
+    estimateQty,
+    Boolean(bom?.isActive)
+  )
 
   const { options: warehouseOptions } = useWarehouseOptions(orgId)
   const [warehouseId, setWarehouseId] = useState("")
@@ -160,7 +165,9 @@ export function BomDetails({
                   }
                 >
                   <Power className="size-4" aria-hidden />
-                  {bom.isActive ? t("actions.deactivate") : t("actions.activate")}
+                  {bom.isActive
+                    ? t("actions.deactivate")
+                    : t("actions.activate")}
                 </Button>
               </>
             ) : null}

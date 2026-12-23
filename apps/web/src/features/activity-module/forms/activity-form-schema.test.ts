@@ -247,9 +247,9 @@ describe("activity validation copy (#1176)", () => {
     expect(messages(cancel.safeParse({ reason: overBound }))).toEqual([
       EN.reasonTooLong,
     ])
-    expect(
-      CancelActivitySchema.safeParse({ reason: overBound }).success
-    ).toBe(false)
+    expect(CancelActivitySchema.safeParse({ reason: overBound }).success).toBe(
+      false
+    )
   })
 
   it("renders the Arabic messages from the real locale file", () => {

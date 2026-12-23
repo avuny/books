@@ -39,7 +39,9 @@ describe("requestInterceptor session guard (#1572)", () => {
 
   it("checks the session before a write and stops it when it cannot be revived", async () => {
     vi.mocked(ensureLiveSession).mockResolvedValueOnce(false)
-    await expect(requestInterceptor(config("post"))).rejects.toThrow(/session expired/)
+    await expect(requestInterceptor(config("post"))).rejects.toThrow(
+      /session expired/
+    )
     expect(ensureLiveSession).toHaveBeenCalledTimes(1)
   })
 

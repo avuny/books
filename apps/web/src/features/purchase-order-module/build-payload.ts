@@ -1,4 +1,7 @@
-import { CreatePurchaseOrderSchema, type CreatePurchaseOrderInput } from "@avuny/contracts"
+import {
+  CreatePurchaseOrderSchema,
+  type CreatePurchaseOrderInput,
+} from "@avuny/contracts"
 import { percentToBps, toMinorUnits } from "./lib/money-input"
 
 export type PurchaseOrderFormLine = {
@@ -34,7 +37,16 @@ export type PurchaseOrderFormValues = {
 
 export type BuildResult =
   | { ok: true; data: CreatePurchaseOrderInput }
-  | { ok: false; message: "invalid-money" | "invalid-rate" | "rate-conflict" | "tax-conflict" | string; code?: string }
+  | {
+      ok: false
+      message:
+        | "invalid-money"
+        | "invalid-rate"
+        | "rate-conflict"
+        | "tax-conflict"
+        | string
+      code?: string
+    }
 
 /** Turn form values into the API payload: drop blank lines, convert money, validate with the contract schema. */
 export function buildPurchaseOrderPayload(
@@ -58,7 +70,8 @@ export function buildPurchaseOrderPayload(
       return { ok: false, message: "rate-conflict" }
     }
     // A line carries a tax code or a legacy rate, never both.
-    if (l.taxCodeId && taxRateBps > 0) return { ok: false, message: "tax-conflict" }
+    if (l.taxCodeId && taxRateBps > 0)
+      return { ok: false, message: "tax-conflict" }
     converted.push({
       itemId: l.itemId,
       locationId: l.locationId,
@@ -85,7 +98,11 @@ export function buildPurchaseOrderPayload(
     lines: converted,
   })
   if (!parsed.success) {
-    return { ok: false, message: parsed.error.issues[0]?.message ?? "invalid", code: parsed.error.issues[0]?.code ?? "custom" }
+    return {
+      ok: false,
+      message: parsed.error.issues[0]?.message ?? "invalid",
+      code: parsed.error.issues[0]?.code ?? "custom",
+    }
   }
   return { ok: true, data: parsed.data }
 }

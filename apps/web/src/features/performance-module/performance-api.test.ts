@@ -8,7 +8,7 @@ describe("normalizeStatement", () => {
       normalizeStatement({
         resource: "hr-goal",
         action: "list",
-      }),
+      })
     ).toEqual({
       effect: "allow",
       resource: "hr-goal",
@@ -24,7 +24,7 @@ describe("normalizeStatement", () => {
         resource: "hr-review",
         action: "read_all",
         resourceId: "review-1",
-      }),
+      })
     ).toEqual({
       effect: "deny",
       resource: "hr-review",

@@ -16,11 +16,18 @@ export const normalizeRoute = (path: string): string => {
  */
 export const routesFrom = (source: string): string[] => {
   const block = /fullPaths:\s*\n((?:\s*\| '[^']*'\n)+)/.exec(source)
-  if (!block) throw new Error("no `fullPaths:` union in the route tree: the generator changed, fix this check")
-  const paths = [...block[1].matchAll(/\| '([^']*)'/g)].map((m) => normalizeRoute(m[1]!))
+  if (!block)
+    throw new Error(
+      "no `fullPaths:` union in the route tree: the generator changed, fix this check"
+    )
+  const paths = [...block[1].matchAll(/\| '([^']*)'/g)].map((m) =>
+    normalizeRoute(m[1]!)
+  )
   const unique = [...new Set(paths)]
   if (unique.length < 20)
-    throw new Error(`read only ${unique.length} routes from the route tree, which cannot be right`)
+    throw new Error(
+      `read only ${unique.length} routes from the route tree, which cannot be right`
+    )
   return unique.sort()
 }
 
@@ -47,15 +54,26 @@ const lastIdentifier = (expression: string): string => {
  * every label-triggered capture run before a single picture was taken. Every interpolation is
  * normalised to the generated tree's `$name` form, not just `orgId`.
  */
-export const capturesFrom = (source: string): { screens: string[]; exemptions: string[] } => {
-  const screens = [...source.matchAll(/path:\s*\([^)]*\)\s*=>\s*`([^`]*)`/g)].map((m) =>
+export const capturesFrom = (
+  source: string
+): { screens: string[]; exemptions: string[] } => {
+  const screens = [
+    ...source.matchAll(/path:\s*\([^)]*\)\s*=>\s*`([^`]*)`/g),
+  ].map((m) =>
     normalizeRoute(
-      m[1]!.replace(/\$\{([^}]*)\}/g, (_, expression: string) => "$" + lastIdentifier(expression))
+      m[1]!.replace(
+        /\$\{([^}]*)\}/g,
+        (_, expression: string) => "$" + lastIdentifier(expression)
+      )
     )
   )
-  const exemptions = [...source.matchAll(/prefix: "([^"]+)"/g)].map((m) => normalizeRoute(m[1]!))
+  const exemptions = [...source.matchAll(/prefix: "([^"]+)"/g)].map((m) =>
+    normalizeRoute(m[1]!)
+  )
   if (screens.length === 0)
-    throw new Error("read no screens from the capture list: its shape changed, fix this check")
+    throw new Error(
+      "read no screens from the capture list: its shape changed, fix this check"
+    )
   return { screens, exemptions }
 }
 
@@ -68,7 +86,9 @@ export const uncovered = (input: {
   input.routes.filter(
     (route) =>
       !input.screens.includes(route) &&
-      !input.exemptions.some((prefix) => route === prefix || route.startsWith(prefix + "/"))
+      !input.exemptions.some(
+        (prefix) => route === prefix || route.startsWith(prefix + "/")
+      )
   )
 
 /** A file this app renders: a `.tsx` surface under `features/` or `routes/`, never a test. */
@@ -83,7 +103,9 @@ export const mappedDirectory = (glob: string): string => {
 
 const globToRegExp = (glob: string): RegExp => {
   const escaped = glob.replace(/[.+^${}()|[\]\\]/g, "\\$&")
-  const pattern = escaped.replace(/\*\*|\*/g, (match) => (match === "**" ? ".*" : "[^/]*"))
+  const pattern = escaped.replace(/\*\*|\*/g, (match) =>
+    match === "**" ? ".*" : "[^/]*"
+  )
   return new RegExp(`^${pattern}$`)
 }
 
@@ -131,6 +153,8 @@ export const uncoveredSurfaces = (input: {
     ),
   ]
   return [...new Set(judged)]
-    .filter((file) => !coveredBy(file, input.covers) && !coveredBy(file, input.exempt))
+    .filter(
+      (file) => !coveredBy(file, input.covers) && !coveredBy(file, input.exempt)
+    )
     .sort()
 }

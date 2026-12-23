@@ -15,22 +15,36 @@ const MAX = "22222222-2222-4222-8222-222222222222"
 describe("isCurrentPaidPlan", () => {
   it("marks the plan an active subscription is on", () => {
     expect(isCurrentPaidPlan({ planId: PRO, status: "active" }, PRO)).toBe(true)
-    expect(isCurrentPaidPlan({ planId: PRO, status: "active" }, MAX)).toBe(false)
+    expect(isCurrentPaidPlan({ planId: PRO, status: "active" }, MAX)).toBe(
+      false
+    )
   })
 
   it("marks a canceling plan current while access continues", () => {
-    expect(isCurrentPaidPlan({ planId: PRO, status: "canceling" }, PRO)).toBe(true)
+    expect(isCurrentPaidPlan({ planId: PRO, status: "canceling" }, PRO)).toBe(
+      true
+    )
   })
 
   it("keeps the buy path for a lapsed or cancelled plan", () => {
-    expect(isCurrentPaidPlan({ planId: PRO, status: "canceled" }, PRO)).toBe(false)
-    expect(isCurrentPaidPlan({ planId: PRO, status: "expired" }, PRO)).toBe(false)
+    expect(isCurrentPaidPlan({ planId: PRO, status: "canceled" }, PRO)).toBe(
+      false
+    )
+    expect(isCurrentPaidPlan({ planId: PRO, status: "expired" }, PRO)).toBe(
+      false
+    )
   })
 
   it("keeps the buy path for trialing, created and past_due subscriptions", () => {
-    expect(isCurrentPaidPlan({ planId: PRO, status: "trialing" }, PRO)).toBe(false)
-    expect(isCurrentPaidPlan({ planId: PRO, status: "created" }, PRO)).toBe(false)
-    expect(isCurrentPaidPlan({ planId: PRO, status: "past_due" }, PRO)).toBe(false)
+    expect(isCurrentPaidPlan({ planId: PRO, status: "trialing" }, PRO)).toBe(
+      false
+    )
+    expect(isCurrentPaidPlan({ planId: PRO, status: "created" }, PRO)).toBe(
+      false
+    )
+    expect(isCurrentPaidPlan({ planId: PRO, status: "past_due" }, PRO)).toBe(
+      false
+    )
   })
 
   it("marks nothing current without a subscription", () => {

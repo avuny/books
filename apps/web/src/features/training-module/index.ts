@@ -1,4 +1,3 @@
-
 export { CertificationsPage } from "./pages/certifications-page.js"
 export { TrainingPage } from "./pages/training-page.js"
 export { CertificationDetails, CourseDetails } from "./details/index.js"

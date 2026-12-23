@@ -7,7 +7,7 @@ import type { LeadAbilities } from "../types.js"
  * server enforces every lead permission.
  */
 export function deriveLeadAbilities(
-  snapshot: PermissionSnapshot,
+  snapshot: PermissionSnapshot
 ): LeadAbilities {
   return {
     canCreate: hasPermission(snapshot, "create:lead"),

@@ -79,14 +79,16 @@ export function StockMovementMobileCard({
         {!hideItemColumn && (
           <div className="flex items-center justify-between border-t border-border/50 pt-1.5">
             <span className="text-muted-foreground">{copy.item}:</span>
-            <span className="font-medium text-foreground truncate max-w-[180px]">
+            <span className="max-w-[180px] truncate font-medium text-foreground">
               {item.itemName || item.itemId}
             </span>
           </div>
         )}
 
         <div className="flex items-center justify-between">
-          <span className="text-muted-foreground">{copy.warehouseLocation}:</span>
+          <span className="text-muted-foreground">
+            {copy.warehouseLocation}:
+          </span>
           <span className="text-foreground">{warehouseLocation}</span>
         </div>
 

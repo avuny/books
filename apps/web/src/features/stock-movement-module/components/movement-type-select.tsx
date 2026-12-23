@@ -1,5 +1,8 @@
 import { useTranslation } from "react-i18next"
-import { NativeSelect, NativeSelectOption } from "@workspace/ui/components/native-select"
+import {
+  NativeSelect,
+  NativeSelectOption,
+} from "@workspace/ui/components/native-select"
 import { cn } from "@workspace/ui/lib/utils"
 import type { StockMovementType } from "../types"
 

@@ -7,7 +7,10 @@ const t = copy("data-exchange")
 
 // Fill a "{name}" placeholder the way the app does, so the spec reads the locale file.
 const fill = (text: string, vars: Record<string, string | number>) =>
-  Object.entries(vars).reduce((s, [k, v]) => s.replace(`{${k}}`, String(v)), text)
+  Object.entries(vars).reduce(
+    (s, [k, v]) => s.replace(`{${k}}`, String(v)),
+    text
+  )
 
 interface UnitRow {
   name: string

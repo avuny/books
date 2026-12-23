@@ -107,7 +107,7 @@ export function SnapshotList({ orgId }: { orgId: string }) {
               >
                 {formatCount(pageNumber)}
               </Button>
-            ),
+            )
           )}
         </nav>
       ) : null}

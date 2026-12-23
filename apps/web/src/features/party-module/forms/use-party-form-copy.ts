@@ -66,7 +66,9 @@ export function usePartyFormCopy(
       }),
     },
     taxNumber: {
-      label: t("fields.taxNumber.label", { defaultValue: "Tax Number / VAT ID" }),
+      label: t("fields.taxNumber.label", {
+        defaultValue: "Tax Number / VAT ID",
+      }),
       placeholder: t("fields.taxNumber.placeholder", {
         defaultValue: "e.g. 123456789",
       }),
@@ -85,7 +87,8 @@ export function usePartyFormCopy(
     },
     alsoAddOpposite: {
       label: t(`create.alsoAdd.${opp}`, {
-        defaultValue: opp === "CUSTOMER" ? "Also add as Customer" : "Also add as Vendor",
+        defaultValue:
+          opp === "CUSTOMER" ? "Also add as Customer" : "Also add as Vendor",
       }),
     },
     emails: {
@@ -127,7 +130,9 @@ export function usePartyFormCopy(
     addresses: {
       title: t("contacts.addresses.title", { defaultValue: "Addresses" }),
       add: t("contacts.addresses.add", { defaultValue: "Add address" }),
-      remove: t("contacts.addresses.remove", { defaultValue: "Remove address" }),
+      remove: t("contacts.addresses.remove", {
+        defaultValue: "Remove address",
+      }),
       primary: t("contacts.addresses.primary", { defaultValue: "Primary" }),
       label: {
         label: t("fields.label.label", { defaultValue: "Label" }),
@@ -136,13 +141,17 @@ export function usePartyFormCopy(
         }),
       },
       addressLine1: {
-        label: t("fields.addressLine1.label", { defaultValue: "Address Line 1" }),
+        label: t("fields.addressLine1.label", {
+          defaultValue: "Address Line 1",
+        }),
         placeholder: t("fields.addressLine1.placeholder", {
           defaultValue: "Street address, P.O. box",
         }),
       },
       addressLine2: {
-        label: t("fields.addressLine2.label", { defaultValue: "Address Line 2" }),
+        label: t("fields.addressLine2.label", {
+          defaultValue: "Address Line 2",
+        }),
         placeholder: t("fields.addressLine2.placeholder", {
           defaultValue: "Apartment, suite, unit",
         }),

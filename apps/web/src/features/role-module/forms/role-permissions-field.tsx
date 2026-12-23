@@ -187,7 +187,6 @@ export function displayState(state: string): "inherit" | "allow" | "deny" {
   return "inherit"
 }
 
-
 interface ModeAccessRowsProps {
   copy: RolePermissionsFieldCopy
   rows: RoleModeRowOption[]
@@ -227,7 +226,9 @@ function ModeAccessRows({
   // The editor's statements arrive as the API's DTO, whose `resource` and `action` are plain
   // strings; the shared helpers take the typed statement. Narrowing once here keeps every call
   // below honest instead of casting each result.
-  const asStatements = (list: PermissionStatementDto[]): PermissionStatement[] =>
+  const asStatements = (
+    list: PermissionStatementDto[]
+  ): PermissionStatement[] =>
     list.map((s) => ({
       effect: s.effect,
       resource: s.resource as PermissionStatement["resource"],
@@ -240,7 +241,8 @@ function ModeAccessRows({
     onChange(setModeAccess(asStatements(value), modeId, choice))
   }
 
-  const shownState = (modeId: string) => modeAccessState(asStatements(value), modeId)
+  const shownState = (modeId: string) =>
+    modeAccessState(asStatements(value), modeId)
 
   return (
     <div
@@ -248,12 +250,19 @@ function ModeAccessRows({
       data-testid="role-mode-access"
     >
       <div className="grid gap-1">
-        <p className="text-sm font-medium text-foreground">{copy.modes.label}</p>
-        <p className="text-xs text-muted-foreground">{copy.modes.description}</p>
+        <p className="text-sm font-medium text-foreground">
+          {copy.modes.label}
+        </p>
+        <p className="text-xs text-muted-foreground">
+          {copy.modes.description}
+        </p>
       </div>
 
       {modeSource === "fallback" ? (
-        <p role="status" className="rounded-md bg-muted p-2 text-xs text-muted-foreground">
+        <p
+          role="status"
+          className="rounded-md bg-muted p-2 text-xs text-muted-foreground"
+        >
           {copy.modes.fallback}
         </p>
       ) : null}
@@ -276,40 +285,42 @@ function ModeAccessRows({
               ) : null}
               <ul className="grid gap-2">
                 {group.rows.map((row) => (
-            <li
-              key={row.id}
-              className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-card p-2"
-            >
-              <span className="text-sm text-foreground">
-                {row.label}
-                {row.retired ? (
-                  <span className="ms-2 text-xs text-muted-foreground">
-                    {copy.modes.retired}
-                  </span>
-                ) : null}
-              </span>
-              {shownState(row.id) === "wildcard-deny" ? (
-                <p className="basis-full text-xs text-muted-foreground">
-                  {copy.modes.wildcardDeny}
-                </p>
-              ) : null}
-              <select
-                className="h-8 rounded-md border border-input bg-background px-2 text-sm"
-                aria-label={row.label}
-                value={displayState(shownState(row.id))}
-                disabled={disabled || row.retired}
-                onChange={(e) => choose(row.id, e.target.value)}
-              >
-                <option value="inherit">{copy.modes.state.inherit}</option>
-                <option
-                  value="allow"
-                  disabled={shownState(row.id) === "wildcard-deny"}
-                >
-                  {copy.modes.state.allow}
-                </option>
-                <option value="deny">{copy.modes.state.deny}</option>
-              </select>
-            </li>
+                  <li
+                    key={row.id}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-card p-2"
+                  >
+                    <span className="text-sm text-foreground">
+                      {row.label}
+                      {row.retired ? (
+                        <span className="ms-2 text-xs text-muted-foreground">
+                          {copy.modes.retired}
+                        </span>
+                      ) : null}
+                    </span>
+                    {shownState(row.id) === "wildcard-deny" ? (
+                      <p className="basis-full text-xs text-muted-foreground">
+                        {copy.modes.wildcardDeny}
+                      </p>
+                    ) : null}
+                    <select
+                      className="h-8 rounded-md border border-input bg-background px-2 text-sm"
+                      aria-label={row.label}
+                      value={displayState(shownState(row.id))}
+                      disabled={disabled || row.retired}
+                      onChange={(e) => choose(row.id, e.target.value)}
+                    >
+                      <option value="inherit">
+                        {copy.modes.state.inherit}
+                      </option>
+                      <option
+                        value="allow"
+                        disabled={shownState(row.id) === "wildcard-deny"}
+                      >
+                        {copy.modes.state.allow}
+                      </option>
+                      <option value="deny">{copy.modes.state.deny}</option>
+                    </select>
+                  </li>
                 ))}
               </ul>
             </li>

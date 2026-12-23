@@ -9,7 +9,7 @@ export function useEmployeeLabels() {
   const getStatusLabel = useCallback(
     (status: EmployeeStatus | string) =>
       t(`labels.statuses.${status}`, { defaultValue: status }),
-    [t],
+    [t]
   )
 
   return { getStatusLabel }

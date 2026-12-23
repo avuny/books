@@ -49,7 +49,7 @@ export function createHolidayColumns({
       header: copy.calendar,
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-muted-foreground text-sm">
+        <span className="text-sm text-muted-foreground">
           {copy.getCalendarName(row.original.calendarId) ??
             copy.unknownCalendar}
         </span>
@@ -60,7 +60,7 @@ export function createHolidayColumns({
       header: copy.date,
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-muted-foreground text-sm tabular-nums">
+        <span className="text-sm text-muted-foreground tabular-nums">
           {row.original.date}
         </span>
       ),
@@ -70,7 +70,7 @@ export function createHolidayColumns({
       header: copy.paid,
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-muted-foreground text-sm">
+        <span className="text-sm text-muted-foreground">
           {row.original.paid ? copy.paidYes : copy.paidNo}
         </span>
       ),
@@ -80,7 +80,7 @@ export function createHolidayColumns({
       header: copy.created,
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-muted-foreground text-xs tabular-nums">
+        <span className="text-xs text-muted-foreground tabular-nums">
           {copy.formatDate(row.original.createdAt)}
         </span>
       ),

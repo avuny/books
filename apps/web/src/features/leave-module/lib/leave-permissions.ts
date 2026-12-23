@@ -10,7 +10,7 @@ import type { LeaveAbilities } from "../types.js"
  * `types.ts`).
  */
 export function deriveLeaveAbilities(
-  snapshot: PermissionSnapshot,
+  snapshot: PermissionSnapshot
 ): LeaveAbilities {
   return {
     canListRequests: hasPermission(snapshot, "list:hr_leave_request"),

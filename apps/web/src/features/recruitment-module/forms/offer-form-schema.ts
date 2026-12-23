@@ -1,9 +1,6 @@
 import { z } from "@avuny/zod"
 
-import type {
-  CreateOfferInput,
-  UpdateOfferInput,
-} from "../types.js"
+import type { CreateOfferInput, UpdateOfferInput } from "../types.js"
 
 export const OfferFormSchema = z.object({
   salaryAmount: z.coerce.number().int().min(0).nullable().optional(),

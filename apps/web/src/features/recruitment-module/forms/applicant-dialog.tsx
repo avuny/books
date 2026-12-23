@@ -42,7 +42,9 @@ export function ApplicantDialog({
         {/* The form's own heading is visible; this one names the dialog for screen readers. */}
         <DialogHeader className="sr-only">
           <DialogTitle>{t(`applicant.${mode}.title`)}</DialogTitle>
-          <DialogDescription>{t(`applicant.${mode}.description`)}</DialogDescription>
+          <DialogDescription>
+            {t(`applicant.${mode}.description`)}
+          </DialogDescription>
         </DialogHeader>
 
         {applicantId ? (

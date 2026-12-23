@@ -19,7 +19,7 @@ import type { SelfServiceAbilities } from "../types.js"
  * those) and offered them to actors the /me routes refuse (#1431).
  */
 export function deriveSelfServiceAbilities(
-  snapshot: PermissionSnapshot,
+  snapshot: PermissionSnapshot
 ): SelfServiceAbilities {
   const canRequestChange = hasPermission(snapshot, "request_change:hr-self")
   return {

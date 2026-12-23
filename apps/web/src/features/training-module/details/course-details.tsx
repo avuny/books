@@ -1,4 +1,3 @@
-
 import { useState } from "react"
 import { Trash2 } from "lucide-react"
 import { useTranslation } from "react-i18next"
@@ -34,12 +33,8 @@ export function CourseDetails({ orgId, courseId, onBack }: CourseDetailsProps) {
 
   const { course, isLoading, isError } = useCourse(orgId, courseId)
   const abilities = useTrainingAbilities(orgId)
-  const {
-    getCourseStatusLabel,
-    getMandatoryLabel,
-    pickName,
-    formatDateTime,
-  } = useTrainingLabels()
+  const { getCourseStatusLabel, getMandatoryLabel, pickName, formatDateTime } =
+    useTrainingLabels()
   const deleteMutation = useDeleteCourseMutation(orgId)
 
   if (isLoading) return null
@@ -51,8 +46,7 @@ export function CourseDetails({ orgId, courseId, onBack }: CourseDetailsProps) {
     )
   }
 
-  const courseName =
-    pickName(course.nameEn, course.nameAr) ?? course.code
+  const courseName = pickName(course.nameEn, course.nameAr) ?? course.code
   const description = pickName(course.descriptionEn, course.descriptionAr)
 
   const handleDelete = async () => {
@@ -88,9 +82,7 @@ export function CourseDetails({ orgId, courseId, onBack }: CourseDetailsProps) {
           <dd className="text-foreground">{courseName}</dd>
         </div>
         <div className="flex gap-2">
-          <dt className="text-muted-foreground">
-            {t("details.statusTitle")}
-          </dt>
+          <dt className="text-muted-foreground">{t("details.statusTitle")}</dt>
           <dd>
             <CourseStatusBadge
               status={course.status}
@@ -177,7 +169,7 @@ export function CourseDetails({ orgId, courseId, onBack }: CourseDetailsProps) {
         title={t("course.delete.title")}
         description={t("course.delete.description").replace(
           "{name}",
-          courseName,
+          courseName
         )}
         confirmLabel={t("actions.delete")}
         cancelLabel={t("actions.cancel")}

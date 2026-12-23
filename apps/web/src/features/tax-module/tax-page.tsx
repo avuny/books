@@ -11,7 +11,15 @@ import { TaxProfilesTab } from "./tax-profiles-tab"
 import { TaxRulesTab } from "./tax-rules-tab"
 import type { TaxTab } from "./types"
 
-const TABS: TaxTab[] = ["codes", "groups", "classes", "rules", "profiles", "policy", "calculate"]
+const TABS: TaxTab[] = [
+  "codes",
+  "groups",
+  "classes",
+  "rules",
+  "profiles",
+  "policy",
+  "calculate",
+]
 
 export function TaxPage({ orgId }: { orgId: string }) {
   const { t } = useTranslation("tax")
@@ -20,7 +28,9 @@ export function TaxPage({ orgId }: { orgId: string }) {
   return (
     <div className="flex flex-col gap-4" data-testid="tax-page">
       <div>
-        <h1 className="text-xl font-semibold text-foreground">{t("page.title")}</h1>
+        <h1 className="text-xl font-semibold text-foreground">
+          {t("page.title")}
+        </h1>
         <p className="text-sm text-muted-foreground">{t("page.description")}</p>
       </div>
       <TaxCoverageNotice
@@ -28,7 +38,11 @@ export function TaxPage({ orgId }: { orgId: string }) {
         direction="SALES"
         onReview={() => setTab("rules")}
       />
-      <div className="flex flex-wrap gap-1 border-b" role="tablist" aria-label={t("page.title")}>
+      <div
+        className="flex flex-wrap gap-1 border-b"
+        role="tablist"
+        aria-label={t("page.title")}
+      >
         {TABS.map((key) => (
           <button
             key={key}

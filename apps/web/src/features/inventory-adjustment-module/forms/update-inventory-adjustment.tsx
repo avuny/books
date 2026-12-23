@@ -175,7 +175,9 @@ export function UpdateInventoryAdjustment({
             notes: l.notes?.trim() || null,
             unitCost: l.unitCost?.trim() || null,
             zeroCostReason:
-              l.unitCost?.trim() && Number(l.unitCost) === 0 ? l.zeroCostReason || null : null,
+              l.unitCost?.trim() && Number(l.unitCost) === 0
+                ? l.zeroCostReason || null
+                : null,
             proposedUnitCost: l.proposedUnitCost || null,
           })),
         },

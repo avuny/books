@@ -48,7 +48,7 @@ export function ExpenseAdvanceDetails({
   // must show the new state (status badge, action buttons) right away.
   const { advance, isLoading, error, refetch } = useExpenseAdvance(
     orgId,
-    expenseAdvanceId,
+    expenseAdvanceId
   )
   const abilities = useExpenseAbilities(orgId)
   const { getAdvanceStatusLabel } = useExpenseLabels()
@@ -78,13 +78,13 @@ export function ExpenseAdvanceDetails({
         return iso
       }
     },
-    [i18n.language],
+    [i18n.language]
   )
 
   const formatMoney = useCallback(
     (amountMinor: string, currency: string) =>
       formatMinorAmount(amountMinor, currency),
-    [],
+    []
   )
 
   // A decision shows the approver's permitted display name, a localized
@@ -95,9 +95,9 @@ export function ExpenseAdvanceDetails({
       formatApproverName(
         decidedBy,
         getApproverName,
-        t("table.approverNameNotShown"),
+        t("table.approverNameNotShown")
       ),
-    [getApproverName, t],
+    [getApproverName, t]
   )
 
   const copy: ExpenseAdvanceDetailsViewCopy = useMemo(
@@ -123,7 +123,7 @@ export function ExpenseAdvanceDetails({
       formatMoney,
       formatApprover,
     }),
-    [t, getAdvanceStatusLabel, formatMoney, formatApprover],
+    [t, getAdvanceStatusLabel, formatMoney, formatApprover]
   )
 
   const allowed = advance ? allowedExpenseAdvanceActions(advance.status) : null
@@ -165,7 +165,11 @@ export function ExpenseAdvanceDetails({
   const actions = advance ? (
     <div className="flex flex-wrap gap-2">
       {abilities.canUpdateAdvance && allowed?.canEdit ? (
-        <Button type="button" onClick={() => setIsEditOpen(true)} disabled={busy}>
+        <Button
+          type="button"
+          onClick={() => setIsEditOpen(true)}
+          disabled={busy}
+        >
           {t("actions.edit")}
         </Button>
       ) : null}
@@ -250,7 +254,9 @@ export function ExpenseAdvanceDetails({
         copy={copy}
         statusLabel={advance ? getAdvanceStatusLabel(advance.status) : ""}
         employeeName={advance ? getEmployeeName(advance.employeeId) : null}
-        decidedAt={advance?.decidedAt ? formatDateTime(advance.decidedAt) : null}
+        decidedAt={
+          advance?.decidedAt ? formatDateTime(advance.decidedAt) : null
+        }
         givenAt={advance?.givenAt ? formatDateTime(advance.givenAt) : null}
         settledAt={
           advance?.settledAt ? formatDateTime(advance.settledAt) : null

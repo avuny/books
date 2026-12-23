@@ -42,7 +42,7 @@ export function GiveExpenseAdvanceDialog({
     t("advance.give.submit"),
     t("advance.give.submitting"),
     t("advance.give.title"),
-    t("give.description"),
+    t("give.description")
   )
   // #2049: the payout picks the ledger account the money moves through.
   const paymentAccountSource = usePaymentAccountOptions(orgId)
@@ -64,7 +64,7 @@ export function GiveExpenseAdvanceDialog({
       setServerError(
         resolveErrorMessage(parseApiError(error), {
           fallback: t("advance.give.failed"),
-        }),
+        })
       )
     }
   }

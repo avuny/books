@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest"
 
-import { statementDocumentLines, statementHasActivity, statementLineKindKey } from "./customer-statement-document"
+import {
+  statementDocumentLines,
+  statementHasActivity,
+  statementLineKindKey,
+} from "./customer-statement-document"
 
 const line = {
   kind: "INVOICE" as const,
@@ -14,8 +18,21 @@ const line = {
 
 describe("customer statement document", () => {
   it("prints the server's lines in the order the server sent them", () => {
-    const lines = [line, { ...line, kind: "PAYMENT" as const, number: "PAY-1", charge: "0", payment: "10000", balance: "30000" }]
-    expect(statementDocumentLines({ lines }).map((l) => l.number)).toEqual(["INV-000001", "PAY-1"])
+    const lines = [
+      line,
+      {
+        ...line,
+        kind: "PAYMENT" as const,
+        number: "PAY-1",
+        charge: "0",
+        payment: "10000",
+        balance: "30000",
+      },
+    ]
+    expect(statementDocumentLines({ lines }).map((l) => l.number)).toEqual([
+      "INV-000001",
+      "PAY-1",
+    ])
   })
 
   it("does not recompute the running balance", () => {
@@ -30,6 +47,8 @@ describe("customer statement document", () => {
 
   it("maps each kind to its own copy key rather than printing the enum", () => {
     expect(statementLineKindKey("INVOICE")).toBe("ui.statement.kind.INVOICE")
-    expect(statementLineKindKey("CREDIT_NOTE")).toBe("ui.statement.kind.CREDIT_NOTE")
+    expect(statementLineKindKey("CREDIT_NOTE")).toBe(
+      "ui.statement.kind.CREDIT_NOTE"
+    )
   })
 })

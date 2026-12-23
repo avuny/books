@@ -2,7 +2,9 @@ import { useTranslation } from "react-i18next"
 
 import type { JobOpeningFormCopy } from "./job-opening-form-types.js"
 
-export function useJobOpeningFormCopy(mode: "create" | "update"): JobOpeningFormCopy {
+export function useJobOpeningFormCopy(
+  mode: "create" | "update"
+): JobOpeningFormCopy {
   const { t } = useTranslation("recruitment")
   return {
     title: t(`jobOpening.${mode}.title`),

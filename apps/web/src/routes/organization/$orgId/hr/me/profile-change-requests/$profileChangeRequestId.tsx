@@ -3,7 +3,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router"
 import { ProfileChangeRequestDetail } from "@/features/self-service-module"
 
 export const Route = createFileRoute(
-  "/organization/$orgId/hr/me/profile-change-requests/$profileChangeRequestId",
+  "/organization/$orgId/hr/me/profile-change-requests/$profileChangeRequestId"
 )({
   component: ProfileChangeRequestDetailPage,
 })

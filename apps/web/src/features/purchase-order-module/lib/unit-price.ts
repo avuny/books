@@ -21,7 +21,8 @@ function multiplyDecimal(a: string, b: string): string | null {
   if (!pa || !pb) return null
   const scale = pa.scale + pb.scale
   const digits = (pa.n * pb.n).toString().padStart(scale + 1, "0")
-  const body = scale === 0 ? digits : `${digits.slice(0, -scale)}.${digits.slice(-scale)}`
+  const body =
+    scale === 0 ? digits : `${digits.slice(0, -scale)}.${digits.slice(-scale)}`
   return body.includes(".") ? body.replace(/0+$/, "").replace(/\.$/, "") : body
 }
 
@@ -30,7 +31,10 @@ function multiplyDecimal(a: string, b: string): string | null {
  * base cost x the unit's factor — a global unit carries no stored cost, so its default is the
  * base cost scaled (#570), editable on the line. Null when unknown.
  */
-export function pickUnitPrice(p: ItemUnitPrices | undefined, unitId: string): string | null {
+export function pickUnitPrice(
+  p: ItemUnitPrices | undefined,
+  unitId: string
+): string | null {
   if (!p || !unitId) return null
   if (p.byUnit[unitId]) return p.byUnit[unitId]
   if (unitId === p.baseUnitId) return p.costPrice
@@ -40,13 +44,18 @@ export function pickUnitPrice(p: ItemUnitPrices | undefined, unitId: string): st
 }
 
 /** True when the price field may be overwritten: empty, zero, or still one of the item's own prices (not typed by the user). */
-export function isAutoPrice(p: ItemUnitPrices | undefined, typed: string | undefined): boolean {
+export function isAutoPrice(
+  p: ItemUnitPrices | undefined,
+  typed: string | undefined
+): boolean {
   const v = (typed ?? "").trim()
   if (!v || Number(v) === 0) return true
   if (!p) return false
   const derived = Object.keys(p.factorByUnit ?? {})
     .map((unitId) => pickUnitPrice(p, unitId))
     .filter((x): x is string => Boolean(x))
-  const known = [p.costPrice, ...Object.values(p.byUnit), ...derived].filter((x): x is string => Boolean(x))
+  const known = [p.costPrice, ...Object.values(p.byUnit), ...derived].filter(
+    (x): x is string => Boolean(x)
+  )
   return known.some((k) => Number(k) === Number(v))
 }

@@ -1,4 +1,3 @@
-
 import { describe, expect, it } from "vitest"
 
 import {
@@ -29,15 +28,15 @@ describe("training transitions", () => {
   })
 
   it("course delete hides while sessions or certifications reference it", () => {
-    expect(
-      canDeleteCourse({ sessionCount: 0, certificationCount: 0 }),
-    ).toBe(true)
-    expect(
-      canDeleteCourse({ sessionCount: 1, certificationCount: 0 }),
-    ).toBe(false)
-    expect(
-      canDeleteCourse({ sessionCount: 0, certificationCount: 2 }),
-    ).toBe(false)
+    expect(canDeleteCourse({ sessionCount: 0, certificationCount: 0 })).toBe(
+      true
+    )
+    expect(canDeleteCourse({ sessionCount: 1, certificationCount: 0 })).toBe(
+      false
+    )
+    expect(canDeleteCourse({ sessionCount: 0, certificationCount: 2 })).toBe(
+      false
+    )
   })
 
   it("sessions edit/cancel while DRAFT or SCHEDULED, delete only empty DRAFT", () => {
@@ -47,15 +46,11 @@ describe("training transitions", () => {
     expect(canEditSession("CANCELLED")).toBe(false)
     expect(canCancelSession("SCHEDULED")).toBe(true)
     expect(canCancelSession("COMPLETED")).toBe(false)
-    expect(canDeleteSession({ status: "DRAFT", enrolledCount: 0 })).toBe(
-      true,
+    expect(canDeleteSession({ status: "DRAFT", enrolledCount: 0 })).toBe(true)
+    expect(canDeleteSession({ status: "DRAFT", enrolledCount: 1 })).toBe(false)
+    expect(canDeleteSession({ status: "SCHEDULED", enrolledCount: 0 })).toBe(
+      false
     )
-    expect(canDeleteSession({ status: "DRAFT", enrolledCount: 1 })).toBe(
-      false,
-    )
-    expect(
-      canDeleteSession({ status: "SCHEDULED", enrolledCount: 0 }),
-    ).toBe(false)
     // CANCELLED is reached through the cancel dialog, never the select.
     expect(allowedSessionStatusTargets("DRAFT")).toEqual(["SCHEDULED"])
     expect(allowedSessionStatusTargets("SCHEDULED")).toEqual(["COMPLETED"])

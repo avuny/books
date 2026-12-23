@@ -8,16 +8,27 @@ import { Label } from "@workspace/ui/components/label"
 import { apiErrorMessage, fill } from "@workspace/ui/lib/api-error"
 import type { ImportJobDto, OpeningBalancesPreview } from "@avuny/contracts"
 
-import { fetchOpeningBalancesPreview, postOpeningBalances, runValidation } from "./import-api"
+import {
+  fetchOpeningBalancesPreview,
+  postOpeningBalances,
+  runValidation,
+} from "./import-api"
 
 type Phase = "validating" | "review" | "posting" | "done"
 
 const today = () => new Date().toISOString().slice(0, 10)
 
 /** Validate, show the totals and the balancing line, then post only after the phrase is typed. */
-export function OpeningBalancesStep({ orgId, jobId }: { orgId: string; jobId: string }) {
+export function OpeningBalancesStep({
+  orgId,
+  jobId,
+}: {
+  orgId: string
+  jobId: string
+}) {
   const { t } = useTranslation("data-exchange")
-  const o = (k: string, v?: Record<string, string | number>) => fill(String(t(`import.openingBalances.${k}` as never)), v ?? {})
+  const o = (k: string, v?: Record<string, string | number>) =>
+    fill(String(t(`import.openingBalances.${k}` as never)), v ?? {})
   const [phase, setPhase] = useState<Phase>("validating")
   const [job, setJob] = useState<ImportJobDto | null>(null)
   const [preview, setPreview] = useState<OpeningBalancesPreview | null>(null)
@@ -34,7 +45,9 @@ export function OpeningBalancesStep({ orgId, jobId }: { orgId: string; jobId: st
   }, [])
 
   const fail = useCallback(
-    (e: unknown) => alive.current && setError(apiErrorMessage(e, { fallback: t("import.genericError") })),
+    (e: unknown) =>
+      alive.current &&
+      setError(apiErrorMessage(e, { fallback: t("import.genericError") })),
     [t]
   )
 
@@ -61,7 +74,10 @@ export function OpeningBalancesStep({ orgId, jobId }: { orgId: string; jobId: st
     setError(null)
     setPhase("posting")
     try {
-      const r = await postOpeningBalances(orgId, jobId, { date, confirmation: phrase })
+      const r = await postOpeningBalances(orgId, jobId, {
+        date,
+        confirmation: phrase,
+      })
       if (!alive.current) return
       setJob(r.job)
       setPhase("done")
@@ -71,17 +87,23 @@ export function OpeningBalancesStep({ orgId, jobId }: { orgId: string; jobId: st
     }
   }
 
-  const matches = preview !== null && phrase.trim() === preview.confirmationPhrase
+  const matches =
+    preview !== null && phrase.trim() === preview.confirmationPhrase
 
   return (
-    <div className="space-y-4" aria-busy={phase === "validating" || phase === "posting"}>
+    <div
+      className="space-y-4"
+      aria-busy={phase === "validating" || phase === "posting"}
+    >
       <h2 className="text-lg font-medium">{o("title")}</h2>
       {error ? (
         <Alert variant="destructive" role="alert">
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       ) : null}
-      {phase === "validating" ? <p>{String(t("import.run.validating"))}</p> : null}
+      {phase === "validating" ? (
+        <p>{String(t("import.run.validating"))}</p>
+      ) : null}
       {phase === "review" && preview ? (
         <div className="space-y-3">
           <p>{o("intro")}</p>
@@ -91,10 +113,21 @@ export function OpeningBalancesStep({ orgId, jobId }: { orgId: string; jobId: st
           <p>
             {preview.equitySide === "NONE"
               ? o("equityNone")
-              : o(preview.equitySide === "DEBIT" ? "equityDebit" : "equityCredit", { amount: preview.equityAmount })}
+              : o(
+                  preview.equitySide === "DEBIT"
+                    ? "equityDebit"
+                    : "equityCredit",
+                  { amount: preview.equityAmount }
+                )}
           </p>
           <p className="text-sm text-muted-foreground">{o("amountsNote")}</p>
-          {job && job.invalidRows > 0 ? <p>{fill(String(t("import.run.invalid")), { count: job.invalidRows })}</p> : null}
+          {job && job.invalidRows > 0 ? (
+            <p>
+              {fill(String(t("import.run.invalid")), {
+                count: job.invalidRows,
+              })}
+            </p>
+          ) : null}
           {preview.blockers.length > 0 ? (
             <Alert role="alert">
               <AlertDescription>
@@ -110,11 +143,23 @@ export function OpeningBalancesStep({ orgId, jobId }: { orgId: string; jobId: st
             <div className="space-y-3">
               <div className="space-y-1">
                 <Label htmlFor="ob-date">{o("date")}</Label>
-                <Input id="ob-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+                <Input
+                  id="ob-date"
+                  type="date"
+                  value={date}
+                  onChange={(e) => setDate(e.target.value)}
+                />
               </div>
               <div className="space-y-1">
-                <Label htmlFor="ob-phrase">{o("typePhrase", { phrase: preview.confirmationPhrase })}</Label>
-                <Input id="ob-phrase" value={phrase} autoComplete="off" onChange={(e) => setPhrase(e.target.value)} />
+                <Label htmlFor="ob-phrase">
+                  {o("typePhrase", { phrase: preview.confirmationPhrase })}
+                </Label>
+                <Input
+                  id="ob-phrase"
+                  value={phrase}
+                  autoComplete="off"
+                  onChange={(e) => setPhrase(e.target.value)}
+                />
               </div>
               <Button onClick={() => void post()} disabled={!matches || !date}>
                 {o("post")}
@@ -123,7 +168,9 @@ export function OpeningBalancesStep({ orgId, jobId }: { orgId: string; jobId: st
           )}
         </div>
       ) : null}
-      {phase === "posting" ? <p>{String(t("import.run.importing", { remaining: 0 } as never))}</p> : null}
+      {phase === "posting" ? (
+        <p>{String(t("import.run.importing", { remaining: 0 } as never))}</p>
+      ) : null}
       {phase === "done" ? <p className="font-medium">{o("posted")}</p> : null}
     </div>
   )

@@ -42,7 +42,7 @@ export function DisburseExpenseLoanDialog({
     t("loan.disburse.submit"),
     t("loan.disburse.submitting"),
     t("loan.disburse.title"),
-    t("disburse.description"),
+    t("disburse.description")
   )
   // #2049: the payout picks the ledger account the money moves through.
   const paymentAccountSource = usePaymentAccountOptions(orgId)
@@ -64,7 +64,7 @@ export function DisburseExpenseLoanDialog({
       setServerError(
         resolveErrorMessage(parseApiError(error), {
           fallback: t("loan.disburse.failed"),
-        }),
+        })
       )
     }
   }

@@ -101,7 +101,8 @@ export function normalizeStatement(s: {
 }): PermissionSnapshot["statements"][number] {
   return {
     effect: s.effect === "deny" ? ("deny" as const) : ("allow" as const),
-    resource: s.resource as PermissionSnapshot["statements"][number]["resource"],
+    resource:
+      s.resource as PermissionSnapshot["statements"][number]["resource"],
     action: s.action as PermissionSnapshot["statements"][number]["action"],
     resourceId: s.resourceId ?? "*",
   }
@@ -120,7 +121,7 @@ export interface GoalListParams {
 
 export function useGoalListQuery(
   orgId: string,
-  { page, pageSize, scope, search, employeeId, cycleId }: GoalListParams,
+  { page, pageSize, scope, search, employeeId, cycleId }: GoalListParams
 ) {
   const trimmed = search.trim()
   const query = useListGoals(
@@ -133,7 +134,7 @@ export function useGoalListQuery(
       employeeId: employeeId || undefined,
       cycleId: cycleId || undefined,
     },
-    { query: { placeholderData: keepPreviousData } },
+    { query: { placeholderData: keepPreviousData } }
   )
 
   const responseData = query.data?.data
@@ -142,7 +143,7 @@ export function useGoalListQuery(
       responseData?.items
         ? (responseData.items as unknown as GoalDto[])
         : NO_GOALS,
-    [responseData],
+    [responseData]
   )
 
   return {
@@ -176,7 +177,7 @@ export interface MyGoalsParams {
 
 export function useMyGoalsQuery(
   orgId: string,
-  { page, pageSize, scope }: MyGoalsParams,
+  { page, pageSize, scope }: MyGoalsParams
 ) {
   const query = useListMyGoals(
     orgId,
@@ -185,7 +186,7 @@ export function useMyGoalsQuery(
       pageSize,
       status: scope === "all" ? undefined : scope,
     },
-    { query: { placeholderData: keepPreviousData } },
+    { query: { placeholderData: keepPreviousData } }
   )
   const responseData = query.data?.data
   const normalizedItems = useMemo(
@@ -193,7 +194,7 @@ export function useMyGoalsQuery(
       responseData?.items
         ? (responseData.items as unknown as GoalDto[])
         : NO_GOALS,
-    [responseData],
+    [responseData]
   )
   return {
     goals: normalizedItems,
@@ -214,7 +215,7 @@ export interface ReviewCycleListParams {
 
 export function useReviewCycleListQuery(
   orgId: string,
-  { page, pageSize, scope, search }: ReviewCycleListParams,
+  { page, pageSize, scope, search }: ReviewCycleListParams
 ) {
   const trimmed = search.trim()
   const query = useListReviewCycles(
@@ -225,7 +226,7 @@ export function useReviewCycleListQuery(
       status: scope === "all" ? undefined : scope,
       search: trimmed ? trimmed : undefined,
     },
-    { query: { placeholderData: keepPreviousData } },
+    { query: { placeholderData: keepPreviousData } }
   )
 
   const responseData = query.data?.data
@@ -234,7 +235,7 @@ export function useReviewCycleListQuery(
       responseData?.items
         ? (responseData.items as unknown as ReviewCycleDto[])
         : NO_CYCLES,
-    [responseData],
+    [responseData]
   )
 
   return {
@@ -265,7 +266,7 @@ export function useReviewTemplateListQuery(
   cycleId: string,
   page = 1,
   pageSize = 100,
-  search = "",
+  search = ""
 ) {
   const trimmed = search.trim()
   const query = useListReviewTemplates(
@@ -276,7 +277,7 @@ export function useReviewTemplateListQuery(
       pageSize,
       search: trimmed ? trimmed : undefined,
     },
-    { query: { placeholderData: keepPreviousData } },
+    { query: { placeholderData: keepPreviousData } }
   )
   const responseData = query.data?.data
   const normalizedItems = useMemo(
@@ -284,7 +285,7 @@ export function useReviewTemplateListQuery(
       responseData?.items
         ? (responseData.items as unknown as ReviewTemplateDto[])
         : NO_TEMPLATES,
-    [responseData],
+    [responseData]
   )
   return {
     templates: normalizedItems,
@@ -299,7 +300,7 @@ export function useReviewTemplateListQuery(
 export function useReviewTemplate(
   orgId: string,
   cycleId: string,
-  templateId: string,
+  templateId: string
 ) {
   const query = useGetReviewTemplate(orgId, cycleId, templateId, {
     query: {
@@ -325,7 +326,7 @@ export interface ReviewListParams {
 
 export function useReviewListQuery(
   orgId: string,
-  { page, pageSize, scope, cycleId, employeeId }: ReviewListParams,
+  { page, pageSize, scope, cycleId, employeeId }: ReviewListParams
 ) {
   const query = useListReviews(
     orgId,
@@ -336,7 +337,7 @@ export function useReviewListQuery(
       cycleId: cycleId || undefined,
       employeeId: employeeId || undefined,
     },
-    { query: { placeholderData: keepPreviousData } },
+    { query: { placeholderData: keepPreviousData } }
   )
 
   const responseData = query.data?.data
@@ -345,7 +346,7 @@ export function useReviewListQuery(
       responseData?.items
         ? (responseData.items as unknown as ReviewDto[])
         : NO_REVIEWS,
-    [responseData],
+    [responseData]
   )
 
   return {
@@ -380,7 +381,7 @@ export interface FeedbackRequestListParams {
 export function useFeedbackRequestListQuery(
   orgId: string,
   reviewId: string,
-  { page, pageSize, scope }: FeedbackRequestListParams,
+  { page, pageSize, scope }: FeedbackRequestListParams
 ) {
   const query = useListFeedbackRequests(
     orgId,
@@ -390,7 +391,7 @@ export function useFeedbackRequestListQuery(
       pageSize,
       status: scope === "all" ? undefined : scope,
     },
-    { query: { placeholderData: keepPreviousData } },
+    { query: { placeholderData: keepPreviousData } }
   )
   const responseData = query.data?.data
   const normalizedItems = useMemo(
@@ -398,7 +399,7 @@ export function useFeedbackRequestListQuery(
       responseData?.items
         ? (responseData.items as unknown as FeedbackRequestDto[])
         : NO_FEEDBACK_REQUESTS,
-    [responseData],
+    [responseData]
   )
   return {
     requests: normalizedItems,
@@ -413,7 +414,7 @@ export function useFeedbackRequestListQuery(
 export function useFeedbackRequest(
   orgId: string,
   reviewId: string,
-  requestId: string,
+  requestId: string
 ) {
   const query = useGetFeedbackRequest(orgId, reviewId, requestId, {
     query: {
@@ -433,13 +434,13 @@ export function useReviewRevisionListQuery(
   orgId: string,
   reviewId: string,
   page = 1,
-  pageSize = 100,
+  pageSize = 100
 ) {
   const query = useListReviewRevisions(
     orgId,
     reviewId,
     { page, pageSize },
-    { query: { placeholderData: keepPreviousData } },
+    { query: { placeholderData: keepPreviousData } }
   )
   const responseData = query.data?.data
   const normalizedItems = useMemo(
@@ -447,7 +448,7 @@ export function useReviewRevisionListQuery(
       responseData?.items
         ? (responseData.items as unknown as ReviewRevisionDto[])
         : NO_REVISIONS,
-    [responseData],
+    [responseData]
   )
   return {
     revisions: normalizedItems,
@@ -510,7 +511,7 @@ export function useCycleNames(orgId: string): {
   const query = useListReviewCycles(
     orgId,
     { page: 1, pageSize: 100 },
-    { query: { placeholderData: keepPreviousData } },
+    { query: { placeholderData: keepPreviousData } }
   )
   const byId = useMemo(() => {
     const map = new Map<string, string>()
@@ -521,7 +522,7 @@ export function useCycleNames(orgId: string): {
   }, [query.data])
   const getCycleName = useCallback(
     (cycleId: string) => byId.get(cycleId) ?? null,
-    [byId],
+    [byId]
   )
   return { getCycleName }
 }
@@ -532,7 +533,7 @@ export function useCycleNames(orgId: string): {
  */
 export function useReviewTemplateNames(
   orgId: string,
-  cycleId: string,
+  cycleId: string
 ): {
   getReviewTemplateName: (templateId: string) => string | null
 } {
@@ -540,7 +541,7 @@ export function useReviewTemplateNames(
     orgId,
     cycleId,
     { page: 1, pageSize: 100 },
-    { query: { placeholderData: keepPreviousData, enabled: Boolean(cycleId) } },
+    { query: { placeholderData: keepPreviousData, enabled: Boolean(cycleId) } }
   )
   const byId = useMemo(() => {
     const map = new Map<string, string>()
@@ -551,7 +552,7 @@ export function useReviewTemplateNames(
   }, [query.data])
   const getReviewTemplateName = useCallback(
     (templateId: string) => byId.get(templateId) ?? null,
-    [byId],
+    [byId]
   )
   return { getReviewTemplateName }
 }
@@ -588,7 +589,7 @@ export function useReviewCycleOptions(orgId: string): AsyncOptionsSource {
       setOpen(next)
       if (!next) onSearchChange("")
     },
-    [onSearchChange],
+    [onSearchChange]
   )
 
   const query = useInfiniteQuery({
@@ -605,7 +606,7 @@ export function useReviewCycleOptions(orgId: string): AsyncOptionsSource {
           pageSize: REVIEW_CYCLE_OPTIONS_PAGE_SIZE,
           search: committed || undefined,
         },
-        { signal },
+        { signal }
       )
       return res.data
     },
@@ -614,7 +615,7 @@ export function useReviewCycleOptions(orgId: string): AsyncOptionsSource {
       const total = lastPage?.total ?? 0
       const loaded = allPages.reduce(
         (count, page) => count + (page?.items.length ?? 0),
-        0,
+        0
       )
       return loaded < total ? allPages.length + 1 : undefined
     },
@@ -627,9 +628,9 @@ export function useReviewCycleOptions(orgId: string): AsyncOptionsSource {
         (page?.items ?? []).map((item) => ({
           id: item.id,
           name: item.name,
-        })),
+        }))
       ),
-    [query.data],
+    [query.data]
   )
 
   return {
@@ -657,7 +658,7 @@ const REVIEW_TEMPLATE_OPTIONS_PAGE_SIZE = 20
  */
 export function useReviewTemplateOptions(
   orgId: string,
-  cycleId: string,
+  cycleId: string
 ): AsyncOptionsSource {
   const { i18n } = useTranslation("performance")
   const locale = i18n.language.startsWith("ar") ? "ar" : "en"
@@ -681,7 +682,7 @@ export function useReviewTemplateOptions(
       setOpen(next)
       if (!next) onSearchChange("")
     },
-    [onSearchChange],
+    [onSearchChange]
   )
 
   const query = useInfiniteQuery({
@@ -699,7 +700,7 @@ export function useReviewTemplateOptions(
           pageSize: REVIEW_TEMPLATE_OPTIONS_PAGE_SIZE,
           search: committed || undefined,
         },
-        { signal },
+        { signal }
       )
       return res.data
     },
@@ -708,7 +709,7 @@ export function useReviewTemplateOptions(
       const total = lastPage?.total ?? 0
       const loaded = allPages.reduce(
         (count, page) => count + (page?.items.length ?? 0),
-        0,
+        0
       )
       return loaded < total ? allPages.length + 1 : undefined
     },
@@ -721,9 +722,9 @@ export function useReviewTemplateOptions(
         (page?.items ?? []).map((item) => ({
           id: item.id,
           name: item.name,
-        })),
+        }))
       ),
-    [query.data],
+    [query.data]
   )
 
   return {
@@ -791,7 +792,7 @@ function useInvalidatePerformance(orgId: string) {
             })
           : Promise.resolve(),
       ]),
-    [queryClient, orgId],
+    [queryClient, orgId]
   )
 }
 

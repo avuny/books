@@ -36,9 +36,7 @@ export function AttendanceSection({ orgId, present }: AttendanceSectionProps) {
   const clockIn = useClockInSelfServiceMutation(orgId)
   const clockOut = useClockOutSelfServiceMutation(orgId)
 
-  const errorCode = query.isError
-    ? (parseApiError(query.error).code ?? "")
-    : ""
+  const errorCode = query.isError ? (parseApiError(query.error).code ?? "") : ""
   const moduleOff =
     errorCode === "HR_ATTENDANCE_MODULE_DISABLED" ||
     errorCode === "MODULE_NOT_ENABLED"

@@ -41,7 +41,11 @@ export function PermissionMatrix({
     )
   }
 
-  const toggleResource = (resource: string, actions: readonly string[], checked: boolean) => {
+  const toggleResource = (
+    resource: string,
+    actions: readonly string[],
+    checked: boolean
+  ) => {
     const keys = actions.map((action) => `${action}:${resource}`)
     onChange(
       checked

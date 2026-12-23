@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest"
 import { taxClassText } from "./tax-class"
 
-const STD = { id: "c-1", code: "STD", nameEn: "Standard goods", nameAr: "بضائع قياسية" }
+const STD = {
+  id: "c-1",
+  code: "STD",
+  nameEn: "Standard goods",
+  nameAr: "بضائع قياسية",
+}
 
 describe("taxClassText (#1839)", () => {
   it("says the item has none rather than leaving the row blank", () => {

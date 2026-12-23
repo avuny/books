@@ -14,7 +14,9 @@ export type Translate = (key: string) => string
  * this returns exactly the keys the shared Calculator will ask for, and `calculator-copy.test.ts`
  * checks every one of them against both locale files.
  */
-export function inventoryAdjustmentCalculatorCopy(t: Translate): CalculatorCopy {
+export function inventoryAdjustmentCalculatorCopy(
+  t: Translate
+): CalculatorCopy {
   return {
     title: t("calculator.title"),
     expressionLabel: t("calculator.expressionLabel"),

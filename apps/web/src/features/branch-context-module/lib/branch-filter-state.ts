@@ -7,8 +7,7 @@ import type {
 } from "../types"
 
 export type BranchFilterOption =
-  | { kind: "all" }
-  | { kind: "branch"; branch: BranchContextOption }
+  { kind: "all" } | { kind: "branch"; branch: BranchContextOption }
 
 export type BranchFilterViewState =
   | { kind: "loading" }
@@ -53,8 +52,9 @@ export function branchFilterViewState(
     ? { kind: "all" }
     : {
         kind: "branch",
-        branchId: (load.branches.find((branch) => branch.isDefault) ??
-          load.branches[0]).id,
+        branchId: (
+          load.branches.find((branch) => branch.isDefault) ?? load.branches[0]
+        ).id,
       }
   return {
     kind: "ready",

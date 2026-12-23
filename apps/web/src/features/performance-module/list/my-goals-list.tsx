@@ -14,10 +14,7 @@ import {
 import { ApiErrorState } from "@/components/query-error-state"
 
 import { usePerformanceLabels } from "../lib/use-performance-labels.js"
-import {
-  useCycleNames,
-  useMyGoalsQuery,
-} from "../performance-api.js"
+import { useCycleNames, useMyGoalsQuery } from "../performance-api.js"
 import { GOAL_STATUSES } from "../types.js"
 import type { GoalDto, GoalStatus, MyGoalScope } from "../types.js"
 import {
@@ -61,16 +58,18 @@ export function MyGoalsList({
 
   const resetPage = useCallback(
     () => setPagination((c) => ({ ...c, pageIndex: 0 })),
-    [],
+    []
   )
 
   /* data */
-  const { goals, total, isLoading, isError, error, refetch } =
-    useMyGoalsQuery(orgId, {
+  const { goals, total, isLoading, isError, error, refetch } = useMyGoalsQuery(
+    orgId,
+    {
       page: pagination.pageIndex + 1,
       pageSize: pagination.pageSize,
       scope,
-    })
+    }
+  )
   const { getGoalStatusLabel, formatDate } = usePerformanceLabels()
   const { getCycleName } = useCycleNames(orgId)
 
@@ -91,7 +90,7 @@ export function MyGoalsList({
         onSelect: () => onViewGoal(goal.id),
       },
     ],
-    [t, onViewGoal],
+    [t, onViewGoal]
   )
 
   /* columns + table */
@@ -110,12 +109,12 @@ export function MyGoalsList({
       getCycleName,
       unknownCycle: t("table.unknownCycle"),
     }),
-    [t, getGoalStatusLabel, formatDate, getCycleName],
+    [t, getGoalStatusLabel, formatDate, getCycleName]
   )
 
   const columns = useMemo(
     () => createMyGoalsColumns({ copy: columnsCopy, getActions }),
-    [columnsCopy, getActions],
+    [columnsCopy, getActions]
   )
 
   const table = useDataTable<GoalDto>({

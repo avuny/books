@@ -38,21 +38,40 @@ async function savedCarts(page: Page): Promise<string> {
     const rows: string[] = []
     for (let i = 0; i < localStorage.length; i += 1) {
       const key = localStorage.key(i)
-      if (key && key.startsWith("avuny:pos-cart:")) rows.push(`${key}=${localStorage.getItem(key) ?? ""}`)
+      if (key && key.startsWith("avuny:pos-cart:"))
+        rows.push(`${key}=${localStorage.getItem(key) ?? ""}`)
     }
     return rows.join("\n")
   })
 }
 
-async function pickSeedWarehouse(page: Page, seed: { warehouseId: string; locationId: string }) {
+async function pickSeedWarehouse(
+  page: Page,
+  seed: { warehouseId: string; locationId: string }
+) {
   const warehouseOption = page.locator(`option[value="${seed.warehouseId}"]`)
-  if (await warehouseOption.waitFor({ state: "attached", timeout: 30_000 }).then(() => true, () => false)) {
-    await page.locator("select").filter({ has: warehouseOption }).first().selectOption(seed.warehouseId)
+  if (
+    await warehouseOption.waitFor({ state: "attached", timeout: 30_000 }).then(
+      () => true,
+      () => false
+    )
+  ) {
+    await page
+      .locator("select")
+      .filter({ has: warehouseOption })
+      .first()
+      .selectOption(seed.warehouseId)
   }
   const binOption = page.locator(`option[value="${seed.locationId}"]`)
-  if (await binOption.waitFor({ state: "attached", timeout: 3_000 }).then(() => true, () => false)) {
+  if (
+    await binOption.waitFor({ state: "attached", timeout: 3_000 }).then(
+      () => true,
+      () => false
+    )
+  ) {
     const bin = page.locator("select").filter({ has: binOption }).first()
-    if ((await bin.inputValue()) !== seed.locationId) await bin.selectOption(seed.locationId)
+    if ((await bin.inputValue()) !== seed.locationId)
+      await bin.selectOption(seed.locationId)
   }
 }
 
@@ -73,24 +92,34 @@ test.describe("quick sale cart survives a reload (#624)", () => {
 
     const cart = page.getByTestId("pos-cart")
     await expect(cart).toContainText(seed.itemName)
-    await expect(cart.getByRole("textbox", { name: t("ui.qtyColumn") })).toHaveValue("1")
+    await expect(
+      cart.getByRole("textbox", { name: t("ui.qtyColumn") })
+    ).toHaveValue("1")
 
     // The write has to land before the reload means anything: an empty cart after a reload is either a
     // lost write or a refused restore, and this names which.
-    await expect.poll(() => savedCarts(page), { timeout: 15_000 }).toContain(seed.itemName)
+    await expect
+      .poll(() => savedCarts(page), { timeout: 15_000 })
+      .toContain(seed.itemName)
 
     // The reload is the test. Everything above could pass with nothing written to the device.
     await page.reload()
 
     await expect(cart).toContainText(seed.itemName, { timeout: 30_000 })
-    await expect(cart.getByRole("textbox", { name: t("ui.qtyColumn") })).toHaveValue("1")
-    await expect(page.getByTestId("pos-restore-notice")).toContainText(t("ui.cartRestored"))
+    await expect(
+      cart.getByRole("textbox", { name: t("ui.qtyColumn") })
+    ).toHaveValue("1")
+    await expect(page.getByTestId("pos-restore-notice")).toContainText(
+      t("ui.cartRestored")
+    )
 
     // And it survives a second reload, which is the one that exposed the write-before-restore
     // bug: the first can restore from memory even when the saved copy is already gone.
     await page.reload()
     await expect(cart).toContainText(seed.itemName, { timeout: 30_000 })
-    await expect(cart.getByRole("textbox", { name: t("ui.qtyColumn") })).toHaveValue("1")
+    await expect(
+      cart.getByRole("textbox", { name: t("ui.qtyColumn") })
+    ).toHaveValue("1")
   })
 
   test("a cart is restored even when the location list is slow to arrive", async ({
@@ -109,7 +138,9 @@ test.describe("quick sale cart survives a reload (#624)", () => {
     const cart = page.getByTestId("pos-cart")
     await expect(cart).toContainText(seed.itemName)
 
-    await expect.poll(() => savedCarts(page), { timeout: 15_000 }).toContain(seed.itemName)
+    await expect
+      .poll(() => savedCarts(page), { timeout: 15_000 })
+      .toContain(seed.itemName)
 
     // Hold the location list for two seconds, then let it through. The reload therefore finishes
     // with the list in flight: the screen must wait rather than decide, and must still restore once
@@ -120,11 +151,19 @@ test.describe("quick sale cart survives a reload (#624)", () => {
     })
     await page.reload()
 
-    await expect(page.getByTestId("pos-cart")).toContainText(seed.itemName, { timeout: 30_000 })
-    await expect(page.getByTestId("pos-restore-notice")).toContainText(t("ui.cartRestored"))
+    await expect(page.getByTestId("pos-cart")).toContainText(seed.itemName, {
+      timeout: 30_000,
+    })
+    await expect(page.getByTestId("pos-restore-notice")).toContainText(
+      t("ui.cartRestored")
+    )
   })
 
-  test("an emptied cart leaves nothing to restore", async ({ signedInPage: page, account, request }) => {
+  test("an emptied cart leaves nothing to restore", async ({
+    signedInPage: page,
+    account,
+    request,
+  }) => {
     const org = await createOrganization(request, account)
     const seed = await seedCatalog(request, account, org.id)
 
@@ -141,7 +180,10 @@ test.describe("quick sale cart survives a reload (#624)", () => {
 
     await page.reload()
     // Nothing restored, and no notice claiming something was: an empty cart is not a parked one.
-    await expect(page.getByTestId("pos-cart")).toContainText(t("ui.emptyCart"), { timeout: 30_000 })
+    await expect(page.getByTestId("pos-cart")).toContainText(
+      t("ui.emptyCart"),
+      { timeout: 30_000 }
+    )
     await expect(page.getByTestId("pos-restore-notice")).toHaveCount(0)
   })
 
@@ -171,7 +213,9 @@ test.describe("quick sale cart survives a reload (#624)", () => {
 
     const cart = page.getByTestId("pos-cart")
     await expect(cart).toContainText(seed.itemName)
-    await expect.poll(() => savedCarts(page), { timeout: 15_000 }).toContain(seed.itemName)
+    await expect
+      .poll(() => savedCarts(page), { timeout: 15_000 })
+      .toContain(seed.itemName)
 
     const rewritten = await page.evaluate(() => {
       let changed = 0
@@ -190,7 +234,10 @@ test.describe("quick sale cart survives a reload (#624)", () => {
     await page.reload()
 
     // Dropped out loud, in the notice the drop path already uses for a location that is gone...
-    await expect(page.getByTestId("pos-restore-notice")).toContainText(t("ui.cartRestoreDropped"), { timeout: 30_000 })
+    await expect(page.getByTestId("pos-restore-notice")).toContainText(
+      t("ui.cartRestoreDropped"),
+      { timeout: 30_000 }
+    )
     await expect(cart).toContainText(t("ui.emptyCart"))
     // ...and the payload is cleared, so the same dead cart is not met again on the next load.
     await expect.poll(() => savedCarts(page), { timeout: 15_000 }).toBe("")
@@ -218,7 +265,8 @@ test.describe("quick sale cart survives a reload (#624)", () => {
     // this test would then be the reload test under another name - which is exactly the substitution
     // it exists to rule out.
     await page.evaluate(() => {
-      ;(window as unknown as { __posNavMarker?: string }).__posNavMarker = "kept"
+      ;(window as unknown as { __posNavMarker?: string }).__posNavMarker =
+        "kept"
     })
 
     await page.getByRole("button", { name: t("ui.newSale") }).click()
@@ -231,7 +279,9 @@ test.describe("quick sale cart survives a reload (#624)", () => {
 
     const cart = page.getByTestId("pos-cart")
     await expect(cart).toContainText(seed.itemName)
-    await expect.poll(() => savedCarts(page), { timeout: 15_000 }).toContain(seed.itemName)
+    await expect
+      .poll(() => savedCarts(page), { timeout: 15_000 })
+      .toContain(seed.itemName)
 
     // Leave the way a cashier does, and come back the same way: history out, the button back in.
     await page.goBack()
@@ -247,6 +297,8 @@ test.describe("quick sale cart survives a reload (#624)", () => {
     ).toBe("kept")
 
     await expect(cart).toContainText(seed.itemName, { timeout: 30_000 })
-    await expect(page.getByTestId("pos-restore-notice")).toContainText(t("ui.cartRestored"))
+    await expect(page.getByTestId("pos-restore-notice")).toContainText(
+      t("ui.cartRestored")
+    )
   })
 })

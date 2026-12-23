@@ -44,7 +44,10 @@ export function ExpenseClaimDetails({
   // Refetch the detail explicitly after each action dialog succeeds:
   // the mutation wrappers invalidate the detail query, but the page
   // must show the new state (status badge, action buttons) right away.
-  const { claim, isLoading, error, refetch } = useExpenseClaim(orgId, expenseClaimId)
+  const { claim, isLoading, error, refetch } = useExpenseClaim(
+    orgId,
+    expenseClaimId
+  )
   const abilities = useExpenseAbilities(orgId)
   const { getClaimStatusLabel } = useExpenseLabels()
   const { getEmployeeName } = useEmployeeNames(orgId)
@@ -70,7 +73,7 @@ export function ExpenseClaimDetails({
         return iso
       }
     },
-    [i18n.language],
+    [i18n.language]
   )
 
   const formatDateTime = useCallback(
@@ -84,13 +87,13 @@ export function ExpenseClaimDetails({
         return iso
       }
     },
-    [i18n.language],
+    [i18n.language]
   )
 
   const formatMoney = useCallback(
     (amountMinor: string, currency: string) =>
       formatMinorAmount(amountMinor, currency),
-    [],
+    []
   )
 
   const copy: ExpenseClaimDetailsViewCopy = useMemo(
@@ -126,7 +129,7 @@ export function ExpenseClaimDetails({
       formatDate,
       formatMoney,
     }),
-    [t, getClaimStatusLabel, getExpenseCategoryName, formatDate, formatMoney],
+    [t, getClaimStatusLabel, getExpenseCategoryName, formatDate, formatMoney]
   )
 
   const allowed = claim ? allowedExpenseClaimActions(claim.status) : null
@@ -165,11 +168,16 @@ export function ExpenseClaimDetails({
   const actions = claim ? (
     <div className="flex flex-wrap gap-2">
       {abilities.canUpdateClaim && allowed?.canEdit ? (
-        <Button type="button" onClick={() => setIsEditOpen(true)} disabled={busy}>
+        <Button
+          type="button"
+          onClick={() => setIsEditOpen(true)}
+          disabled={busy}
+        >
           {t("actions.edit")}
         </Button>
       ) : null}
-      {(abilities.canCreateClaim || abilities.canUpdateClaim) && allowed?.canSubmit ? (
+      {(abilities.canCreateClaim || abilities.canUpdateClaim) &&
+      allowed?.canSubmit ? (
         <Button
           type="button"
           variant="outline"
@@ -208,7 +216,8 @@ export function ExpenseClaimDetails({
           {t("actions.reimburse")}
         </Button>
       ) : null}
-      {(abilities.canCreateClaim || abilities.canUpdateClaim) && allowed?.canCancel ? (
+      {(abilities.canCreateClaim || abilities.canUpdateClaim) &&
+      allowed?.canCancel ? (
         <Button
           type="button"
           variant="outline"

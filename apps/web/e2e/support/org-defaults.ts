@@ -37,7 +37,7 @@ function assertLocalTestDatabase(): void {
     !hostname.endsWith(".localtest.me")
   ) {
     throw new Error(
-      `Refusing to write the new-organization defaults: TEST_DATABASE_URL points at non-local host "${hostname}".`,
+      `Refusing to write the new-organization defaults: TEST_DATABASE_URL points at non-local host "${hostname}".`
     )
   }
 }
@@ -91,7 +91,9 @@ async function acquireOverrideLock(): Promise<void> {
       return
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error
-      const holder = Number(await readFile(OVERRIDE_LOCK, "utf8").catch(() => ""))
+      const holder = Number(
+        await readFile(OVERRIDE_LOCK, "utf8").catch(() => "")
+      )
       if (holderIsAlive(holder)) {
         throw new Error(
           `Another spec is holding the new-organization defaults override (pid ${holder}). ` +
@@ -145,7 +147,7 @@ async function writeDefaults(defaults: Defaults): Promise<void> {
         String(defaults.trialDays ?? 0),
         ...(defaults.defaultAppMode ? [defaults.defaultAppMode] : []),
       ],
-      { cwd: REPO_ROOT, timeout: 120_000 },
+      { cwd: REPO_ROOT, timeout: 120_000 }
     )
     if (stdout.trim()) console.log(stdout.trim())
     if (stderr.trim()) console.log(stderr.trim())
@@ -157,7 +159,7 @@ async function writeDefaults(defaults: Defaults): Promise<void> {
           error.message
         : String(error)
     throw new Error(
-      `Failed to write the new-organization defaults: ${String(detail).trim()}`,
+      `Failed to write the new-organization defaults: ${String(detail).trim()}`
     )
   }
 }
@@ -207,7 +209,7 @@ export async function resetNewOrgDefaults(): Promise<void> {
       throw new Error(
         "Refusing to reset the new-organization defaults: this process does not hold the override " +
           "lock, so writing here could overwrite another spec's live override. Call " +
-          "setNewOrgDefaults() first, and guard a teardown with holdsOrgDefaultsOverride().",
+          "setNewOrgDefaults() first, and guard a teardown with holdsOrgDefaultsOverride()."
       )
     assertLocalTestDatabase()
     await writeDefaults(SUITE_DEFAULTS)
@@ -239,7 +241,7 @@ export async function readNewOrgDefaults(): Promise<{
       "src/api/test-support/set-new-org-defaults.ts",
       "--read",
     ],
-    { cwd: REPO_ROOT, timeout: 120_000 },
+    { cwd: REPO_ROOT, timeout: 120_000 }
   )
   const line = stdout.trim().split("\n").at(-1) ?? ""
   return JSON.parse(line) as {

@@ -31,7 +31,7 @@ export function CreateExpenseAdvance({
     t("advance.create.submit"),
     t("advance.create.submitting"),
     t("advance.create.title"),
-    "",
+    ""
   )
   const [serverError, setServerError] = useState<string | null>(null)
   const create = useCreateExpenseAdvanceMutation(orgId)
@@ -50,7 +50,7 @@ export function CreateExpenseAdvance({
       setServerError(
         resolveErrorMessage(parseApiError(error), {
           fallback: t("advance.create.failed"),
-        }),
+        })
       )
     }
   }

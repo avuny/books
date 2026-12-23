@@ -36,9 +36,11 @@ export function EditMemberForm({
   // Validates the contract schema on the blank-cleaned values (see the resolver).
   const resolver = useMemo(
     () =>
-      createPreparedResolver<EditMemberFormValues,
-        UpdateOrganizationUserInput
-      >(UpdateOrganizationUserSchema, toEditMemberInput, validationMessages),
+      createPreparedResolver<EditMemberFormValues, UpdateOrganizationUserInput>(
+        UpdateOrganizationUserSchema,
+        toEditMemberInput,
+        validationMessages
+      ),
     [validationMessages]
   )
 

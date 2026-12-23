@@ -29,7 +29,10 @@ export type CreditNoteTotalLabel = "net" | "tax" | "withheld" | "total"
 
 export type CreditNoteTotalRow = { label: CreditNoteTotalLabel; amount: string }
 
-type Amounts = Pick<SalesCreditNoteDto, "netAmount" | "taxAmount" | "withheldAmount" | "total">
+type Amounts = Pick<
+  SalesCreditNoteDto,
+  "netAmount" | "taxAmount" | "withheldAmount" | "total"
+>
 
 const isZero = (amount: string) => BigInt(amount || "0") === 0n
 
@@ -43,7 +46,8 @@ export function creditNoteDocumentTotals(note: Amounts): CreditNoteTotalRow[] {
     { label: "net", amount: note.netAmount },
     { label: "tax", amount: note.taxAmount },
   ]
-  if (!isZero(note.withheldAmount)) rows.push({ label: "withheld", amount: note.withheldAmount })
+  if (!isZero(note.withheldAmount))
+    rows.push({ label: "withheld", amount: note.withheldAmount })
   rows.push({ label: "total", amount: note.total })
   return rows
 }

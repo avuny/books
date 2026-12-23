@@ -138,7 +138,11 @@ describe("costFieldsForDirection", () => {
         zeroCostReason: "SAMPLE",
         proposedUnitCost: null,
       })
-    ).toEqual({ unitCost: "0", zeroCostReason: "SAMPLE", proposedUnitCost: null })
+    ).toEqual({
+      unitCost: "0",
+      zeroCostReason: "SAMPLE",
+      proposedUnitCost: null,
+    })
     expect(costFieldsForDirection("INCREASE", {})).toEqual({
       unitCost: null,
       zeroCostReason: null,

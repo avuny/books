@@ -97,7 +97,10 @@ describe("toApplicationView", () => {
   it("keeps the `creation` origin of an application assigned by the configured default", () => {
     // #1551 writes this origin on organization creation. The screen must say so rather than
     // falling back to "assigned by an administrator", which would be a false statement.
-    const created: AssignedBusinessApplication = { ...application, source: "creation" }
+    const created: AssignedBusinessApplication = {
+      ...application,
+      source: "creation",
+    }
     const view = toApplicationView(created, "en")
     expect(view.source).toBe("creation")
   })

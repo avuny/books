@@ -24,7 +24,8 @@ export function RoleLockedView({
 }) {
   const { t } = useTranslation("role")
   const { role, isLoading, error } = useRole(orgId, roleId)
-  const { getResourceLabel, getActionLabel, getEffectLabel } = usePermissionLabels()
+  const { getResourceLabel, getActionLabel, getEffectLabel } =
+    usePermissionLabels()
 
   const groups = useMemo(
     () => groupStatementsByResource(role?.permissions ?? []),
@@ -33,7 +34,10 @@ export function RoleLockedView({
 
   return (
     <div className="space-y-4">
-      <div role="status" className="space-y-2 rounded-md border border-border p-4">
+      <div
+        role="status"
+        className="space-y-2 rounded-md border border-border p-4"
+      >
         <p className="font-medium text-foreground">
           {t("update.planLocked.title")}
         </p>

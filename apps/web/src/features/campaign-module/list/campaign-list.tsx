@@ -79,16 +79,14 @@ export function CampaignList({ orgId, onViewCampaign }: CampaignListProps) {
   )
 
   /* data */
-  const { campaigns, total, isLoading, isError, error, refetch } = useCampaignListQuery(
-    orgId,
-    {
+  const { campaigns, total, isLoading, isError, error, refetch } =
+    useCampaignListQuery(orgId, {
       page: pagination.pageIndex + 1,
       pageSize: pagination.pageSize,
       scope,
       channel: channel || undefined,
       search,
-    }
-  )
+    })
   const abilities = useCampaignAbilities(orgId)
   const { getStatusLabel, getChannelLabel } = useCampaignLabels()
   const { getOwnerName } = useMemberNames(orgId)

@@ -18,14 +18,53 @@ function translate(key: string): string {
 }
 
 vi.mock("react-i18next", () => ({
-  useTranslation: () => ({ t: (key: string) => translate(key), i18n: { language: "en", dir: () => "ltr" } }),
+  useTranslation: () => ({
+    t: (key: string) => translate(key),
+    i18n: { language: "en", dir: () => "ltr" },
+  }),
 }))
 
 const sales = [
-  { id: "sale-processing", invoiceNumber: null, customerName: null, isWalkIn: true, total: "10000", currency: "EGP", status: "PROCESSING", createdAt: "2026-12-12T10:00:00.000Z" },
-  { id: "sale-done", invoiceNumber: "INV-1", customerName: null, isWalkIn: true, total: "10000", currency: "EGP", status: "COMPLETED", createdAt: "2026-12-12T09:00:00.000Z" },
-  { id: "sale-cancelled", invoiceNumber: null, customerName: null, isWalkIn: true, total: "10000", currency: "EGP", status: "CANCELLED", createdAt: "2026-12-12T08:00:00.000Z" },
-  { id: "sale-failed", invoiceNumber: null, customerName: null, isWalkIn: true, total: "10000", currency: "EGP", status: "FAILED", createdAt: "2026-12-12T07:00:00.000Z" },
+  {
+    id: "sale-processing",
+    invoiceNumber: null,
+    customerName: null,
+    isWalkIn: true,
+    total: "10000",
+    currency: "EGP",
+    status: "PROCESSING",
+    createdAt: "2026-12-12T10:00:00.000Z",
+  },
+  {
+    id: "sale-done",
+    invoiceNumber: "INV-1",
+    customerName: null,
+    isWalkIn: true,
+    total: "10000",
+    currency: "EGP",
+    status: "COMPLETED",
+    createdAt: "2026-12-12T09:00:00.000Z",
+  },
+  {
+    id: "sale-cancelled",
+    invoiceNumber: null,
+    customerName: null,
+    isWalkIn: true,
+    total: "10000",
+    currency: "EGP",
+    status: "CANCELLED",
+    createdAt: "2026-12-12T08:00:00.000Z",
+  },
+  {
+    id: "sale-failed",
+    invoiceNumber: null,
+    customerName: null,
+    isWalkIn: true,
+    total: "10000",
+    currency: "EGP",
+    status: "FAILED",
+    createdAt: "2026-12-12T07:00:00.000Z",
+  },
 ]
 
 vi.mock("./pos-sale-api", () => ({
@@ -44,7 +83,8 @@ vi.mock("../../hooks/use-mobile", () => ({ useIsMobile: () => state.isMobile }))
 
 import { SaleHistory } from "./sale-history"
 
-const render = () => renderToString(<SaleHistory orgId="org-1" onNewSale={() => {}} />)
+const render = () =>
+  renderToString(<SaleHistory orgId="org-1" onNewSale={() => {}} />)
 const finishLabel = translate("ui.history.finish")
 
 describe("SaleHistory finish action", () => {
@@ -93,7 +133,9 @@ describe("SaleHistory cancel action", () => {
     const html = render()
     expect(html).toContain(translate("ui.status.CANCELLED"))
     // Nothing to finish, reprint or cancel on that row: its documents are already reversed.
-    const cancelledRow = html.slice(html.indexOf(translate("ui.status.CANCELLED")))
+    const cancelledRow = html.slice(
+      html.indexOf(translate("ui.status.CANCELLED"))
+    )
     expect(cancelledRow).not.toContain(finishLabel)
   })
 
@@ -102,7 +144,9 @@ describe("SaleHistory cancel action", () => {
   it("labels a cancelled sale as documents reversed and strikes only its total", () => {
     state.canCreate = true
     const html = render()
-    expect(translate("ui.status.CANCELLED")).toBe("Cancelled — documents reversed")
+    expect(translate("ui.status.CANCELLED")).toBe(
+      "Cancelled — documents reversed"
+    )
     expect(html).toContain("Cancelled — documents reversed")
     expect(html).toContain(translate("ui.status.FAILED"))
     expect(html.split("line-through").length - 1).toBe(1)

@@ -13,7 +13,7 @@ export function getOrgDisplayName(
     nameTranslations?: Record<string, string> | null
     code: string
   },
-  locale?: string,
+  locale?: string
 ): string {
   const single = (item.name ?? "").trim()
   if (single) return single
@@ -61,7 +61,7 @@ export function getPositionDisplayName(item: {
  */
 export function computeVacancy(
   vacancyCount: number | null,
-  headcountExceeded: boolean,
+  headcountExceeded: boolean
 ): { vacancy: number | null; exceeded: boolean } {
   return {
     vacancy: vacancyCount,
@@ -125,9 +125,9 @@ export type DepartmentTreeNode<T> = T & {
 }
 
 /** A flat department list, nested into a tree by parentId (roots first). */
-export function buildDepartmentTree<T extends { id: string; parentId: string | null }>(
-  departments: readonly T[],
-): DepartmentTreeNode<T>[] {
+export function buildDepartmentTree<
+  T extends { id: string; parentId: string | null },
+>(departments: readonly T[]): DepartmentTreeNode<T>[] {
   const byId = new Map<string, DepartmentTreeNode<T>>()
   for (const department of departments) {
     byId.set(department.id, { ...department, children: [] })

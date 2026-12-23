@@ -18,10 +18,16 @@ describe("endedCopyKey", () => {
 
   it("says the trial ended when the dead row carries the lapse stamp", () => {
     expect(
-      endedCopyKey({ status: "canceled", trialLapsedAt: "2026-12-20T00:00:00.000Z" })
+      endedCopyKey({
+        status: "canceled",
+        trialLapsedAt: "2026-12-20T00:00:00.000Z",
+      })
     ).toBe("billing.banner.trialEnded")
     expect(
-      endedCopyKey({ status: "expired", trialLapsedAt: "2026-12-20T00:00:00.000Z" })
+      endedCopyKey({
+        status: "expired",
+        trialLapsedAt: "2026-12-20T00:00:00.000Z",
+      })
     ).toBe("billing.banner.trialEnded")
   })
 

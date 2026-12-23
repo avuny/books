@@ -15,7 +15,9 @@ describe("pickCurrency (audit B10)", () => {
 
 describe("pickTimezone (audit B10)", () => {
   it("switches UTC to the country's first timezone", () => {
-    expect(pickTimezone([{ value: "Africa/Cairo" }], "UTC")).toBe("Africa/Cairo")
+    expect(pickTimezone([{ value: "Africa/Cairo" }], "UTC")).toBe(
+      "Africa/Cairo"
+    )
   })
   it("keeps a timezone that already belongs to the country", () => {
     const zones = [{ value: "America/New_York" }, { value: "America/Chicago" }]

@@ -1,6 +1,7 @@
 import { and, asc, eq, ilike, inArray, isNull, or, sql, type SQL } from "drizzle-orm"
 import {
   items,
+  mergeTranslationPatch,
   unitCollectionUnits,
   units,
   type DB,
@@ -147,7 +148,15 @@ export function createUnitRepository({ db }: { db: DB }) {
     },
 
     async insertUnit(
-      values: { orgId: string; name: string; nameAr?: string | null; symbol: string; type: UnitType },
+      values: {
+        orgId: string
+        name: string
+        nameAr?: string | null
+        /** Non-base locale names (#2071); the base stays in `name`. */
+        nameTranslations?: Record<string, string>
+        symbol: string
+        type: UnitType
+      },
       tx?: Tx
     ): Promise<Unit> {
       const [row] = await exec(tx).insert(units).values(values).returning()
@@ -155,14 +164,33 @@ export function createUnitRepository({ db }: { db: DB }) {
       return row
     },
 
+    /**
+     * A supplied `nameTranslations` map is merged in one statement
+     * (`mergeTranslationPatch`), so two writers touching different locales both
+     * land. Reading the map into application code and writing it back is the
+     * review rejection #1946 names.
+     */
     async updateUnit(
       id: string,
-      patch: { name?: string; nameAr?: string | null; symbol?: string; isActive?: boolean },
+      patch: {
+        name?: string
+        nameAr?: string | null
+        nameTranslations?: Record<string, string>
+        symbol?: string
+        isActive?: boolean
+      },
       tx?: Tx
     ): Promise<Unit | null> {
+      const { nameTranslations, ...rest } = patch
       const [row] = await exec(tx)
         .update(units)
-        .set({ ...patch, updatedAt: new Date() })
+        .set({
+          ...rest,
+          ...(nameTranslations && Object.keys(nameTranslations).length > 0
+            ? { nameTranslations: mergeTranslationPatch(units.nameTranslations, nameTranslations) }
+            : {}),
+          updatedAt: new Date(),
+        })
         .where(eq(units.id, id))
         .returning()
       return row ?? null

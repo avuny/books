@@ -10,10 +10,7 @@ import type {
   LeadStatus,
   UpdateLeadInput,
 } from "@avuny/contracts/lead"
-import {
-  LEAD_SOURCES,
-  LEAD_STATUSES,
-} from "@avuny/contracts/lead"
+import { LEAD_SOURCES, LEAD_STATUSES } from "@avuny/contracts/lead"
 
 export type {
   CreateLeadInput,

@@ -9,12 +9,20 @@ import {
 describe("contact-primary (WT-PRIMARY)", () => {
   it("findPrimaryIndex finds the primary item or -1", () => {
     expect(findPrimaryIndex([])).toBe(-1)
-    expect(findPrimaryIndex([{ isPrimary: false }, { isPrimary: true }])).toBe(1)
-    expect(findPrimaryIndex([{ isPrimary: false }, { isPrimary: false }])).toBe(-1)
+    expect(findPrimaryIndex([{ isPrimary: false }, { isPrimary: true }])).toBe(
+      1
+    )
+    expect(findPrimaryIndex([{ isPrimary: false }, { isPrimary: false }])).toBe(
+      -1
+    )
   })
 
   it("setPrimaryIndex makes only the target index primary", () => {
-    const items = [{ isPrimary: true }, { isPrimary: false }, { isPrimary: false }]
+    const items = [
+      { isPrimary: true },
+      { isPrimary: false },
+      { isPrimary: false },
+    ]
     const updated = setPrimaryIndex(items, 2)
     expect(updated[0]?.isPrimary).toBe(false)
     expect(updated[1]?.isPrimary).toBe(false)

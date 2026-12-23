@@ -24,7 +24,12 @@ export type ClockOutProps = {
 }
 
 // Composition only: strings + API behavior wired into the pure form.
-export function ClockOut({ orgId, recordId, workDate, onSuccess }: ClockOutProps) {
+export function ClockOut({
+  orgId,
+  recordId,
+  workDate,
+  onSuccess,
+}: ClockOutProps) {
   const [serverError, setServerError] = useState<string | null>(null)
   const clockOutMutation = useClockOutMutation(orgId)
   const copy = useClockOutFormCopy()

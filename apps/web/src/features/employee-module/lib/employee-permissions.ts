@@ -7,7 +7,7 @@ import type { EmployeeAbilities } from "../types.js"
  * the server enforces every employee permission.
  */
 export function deriveEmployeeAbilities(
-  snapshot: PermissionSnapshot,
+  snapshot: PermissionSnapshot
 ): EmployeeAbilities {
   return {
     canList: hasPermission(snapshot, "list:employee"),

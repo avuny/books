@@ -9,7 +9,6 @@ import { z } from "zod"
 import { currencyDigits, toMinorUnits } from "../lib/index.js"
 import type { ExpensesFormValidationStrings } from "./expenses-form-validation.js"
 
-
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -33,67 +32,67 @@ function isValidDate(value: string) {
  * The advance currency is fixed (shown, not editable).
  */
 export const createSettleExpenseAdvanceFormSchema = (
-  validation: ExpensesFormValidationStrings,
+  validation: ExpensesFormValidationStrings
 ) =>
   z
-  .object({
-    amount: z.string(),
-    categoryId: z.string(),
-    expenseDate: z.string(),
-    description: z.string(),
-    currency: z.string(),
-  })
-  .superRefine((values, ctx) => {
-    const digits = currencyDigits(values.currency)
-    if (!DECIMAL_PATTERN.test(values.amount.trim())) {
-      ctx.addIssue({
-        code: "custom",
-        message: validation.amountNumber,
-        path: ["amount"],
-      })
-    } else {
-      const fraction = values.amount.trim().split(".")[1] ?? ""
-      const minor = toMinorUnits(values.amount.trim(), digits)
-      if (fraction.length > digits || minor === null || BigInt(minor) <= 0n) {
+    .object({
+      amount: z.string(),
+      categoryId: z.string(),
+      expenseDate: z.string(),
+      description: z.string(),
+      currency: z.string(),
+    })
+    .superRefine((values, ctx) => {
+      const digits = currencyDigits(values.currency)
+      if (!DECIMAL_PATTERN.test(values.amount.trim())) {
         ctx.addIssue({
           code: "custom",
-          message: validation.amountPositive,
+          message: validation.amountNumber,
           path: ["amount"],
         })
+      } else {
+        const fraction = values.amount.trim().split(".")[1] ?? ""
+        const minor = toMinorUnits(values.amount.trim(), digits)
+        if (fraction.length > digits || minor === null || BigInt(minor) <= 0n) {
+          ctx.addIssue({
+            code: "custom",
+            message: validation.amountPositive,
+            path: ["amount"],
+          })
+        }
       }
-    }
-    if (!UUID_PATTERN.test(values.categoryId)) {
-      ctx.addIssue({
-        code: "custom",
-        message: validation.categoryRequired,
-        path: ["categoryId"],
-      })
-    }
-    if (!isValidDate(values.expenseDate)) {
-      ctx.addIssue({
-        code: "custom",
-        message: validation.dateRequired,
-        path: ["expenseDate"],
-      })
-    }
-    if (
-      values.description.trim().length < EXPENSE_DESCRIPTION_MIN_LENGTH ||
-      values.description.trim().length > EXPENSE_DESCRIPTION_MAX_LENGTH
-    ) {
-      ctx.addIssue({
-        code: "custom",
-        message: validation.descriptionLength,
-        path: ["description"],
-      })
-    }
-  })
+      if (!UUID_PATTERN.test(values.categoryId)) {
+        ctx.addIssue({
+          code: "custom",
+          message: validation.categoryRequired,
+          path: ["categoryId"],
+        })
+      }
+      if (!isValidDate(values.expenseDate)) {
+        ctx.addIssue({
+          code: "custom",
+          message: validation.dateRequired,
+          path: ["expenseDate"],
+        })
+      }
+      if (
+        values.description.trim().length < EXPENSE_DESCRIPTION_MIN_LENGTH ||
+        values.description.trim().length > EXPENSE_DESCRIPTION_MAX_LENGTH
+      ) {
+        ctx.addIssue({
+          code: "custom",
+          message: validation.descriptionLength,
+          path: ["description"],
+        })
+      }
+    })
 
 export type SettleExpenseAdvanceFormValues = z.infer<
   ReturnType<typeof createSettleExpenseAdvanceFormSchema>
 >
 
 export function getSettleExpenseAdvanceDefaults(
-  currency: string,
+  currency: string
 ): SettleExpenseAdvanceFormValues {
   return {
     amount: "",
@@ -109,11 +108,11 @@ export type BuildSettleExpenseAdvancePayloadResult =
   | { ok: false; message: "invalid-money" | "invalid-input" }
 
 export function buildSettleExpenseAdvancePayload(
-  values: SettleExpenseAdvanceFormValues,
+  values: SettleExpenseAdvanceFormValues
 ): BuildSettleExpenseAdvancePayloadResult {
   const amountMinor = toMinorUnits(
     values.amount.trim(),
-    currencyDigits(values.currency),
+    currencyDigits(values.currency)
   )
   if (amountMinor === null) return { ok: false, message: "invalid-money" }
   const parsed = SettleExpenseAdvanceSchema.safeParse({

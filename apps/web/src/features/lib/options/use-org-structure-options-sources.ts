@@ -83,7 +83,7 @@ export function useDepartmentNames(orgId: string): {
   const query = useDepartmentOptions(
     orgId,
     { limit: ORG_STRUCTURE_OPTION_MAX_LIMIT },
-    { query: { placeholderData: keepPreviousData } },
+    { query: { placeholderData: keepPreviousData } }
   )
   const byId = useMemo(() => {
     const map = new Map<string, string>()
@@ -94,7 +94,7 @@ export function useDepartmentNames(orgId: string): {
   }, [query.data])
   const getDepartmentName = useCallback(
     (departmentId: string) => byId.get(departmentId) ?? null,
-    [byId],
+    [byId]
   )
   return { getDepartmentName }
 }
@@ -106,7 +106,7 @@ export function usePositionNames(orgId: string): {
   const query = usePositionOptions(
     orgId,
     { limit: ORG_STRUCTURE_OPTION_MAX_LIMIT },
-    { query: { placeholderData: keepPreviousData } },
+    { query: { placeholderData: keepPreviousData } }
   )
   const byId = useMemo(() => {
     const map = new Map<string, string>()
@@ -117,7 +117,7 @@ export function usePositionNames(orgId: string): {
   }, [query.data])
   const getPositionName = useCallback(
     (positionId: string) => byId.get(positionId) ?? null,
-    [byId],
+    [byId]
   )
   return { getPositionName }
 }
@@ -129,7 +129,7 @@ export function useBranchNames(orgId: string): {
   const query = useBranchOptions(
     orgId,
     { limit: ORG_STRUCTURE_OPTION_MAX_LIMIT },
-    { query: { placeholderData: keepPreviousData } },
+    { query: { placeholderData: keepPreviousData } }
   )
   const byId = useMemo(() => {
     const map = new Map<string, string>()
@@ -140,7 +140,7 @@ export function useBranchNames(orgId: string): {
   }, [query.data])
   const getBranchName = useCallback(
     (branchId: string) => byId.get(branchId) ?? null,
-    [byId],
+    [byId]
   )
   return { getBranchName }
 }

@@ -2,7 +2,9 @@
  * Add decimal quantity strings (up to 6 decimals) without float errors.
  * Missing or invalid values count as 0. Returns a plain decimal string, e.g. "12.5".
  */
-export function sumQuantities(values: Array<string | null | undefined>): string {
+export function sumQuantities(
+  values: Array<string | null | undefined>
+): string {
   const SCALE = 6
   let total = 0n
   for (const v of values) {

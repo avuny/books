@@ -45,12 +45,13 @@ export function WarehouseList({ orgId, onViewWarehouse }: WarehouseListProps) {
   )
 
   /* data */
-  const { warehouses, total, isLoading, isError, error, refetch } = useWarehouseList(orgId, {
-    page: pagination.pageIndex + 1,
-    pageSize: pagination.pageSize,
-    scope,
-    search,
-  })
+  const { warehouses, total, isLoading, isError, error, refetch } =
+    useWarehouseList(orgId, {
+      page: pagination.pageIndex + 1,
+      pageSize: pagination.pageSize,
+      scope,
+      search,
+    })
   const { getTypeLabel } = useWarehouseLabels()
   const { abilities, getActions, dialogs, actionError, clearActionError } =
     useWarehouseActions(orgId)

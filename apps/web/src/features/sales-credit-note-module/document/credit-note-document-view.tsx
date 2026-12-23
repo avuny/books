@@ -22,27 +22,40 @@ export function CreditNoteDocumentView({
   organizationName?: string | null
 }) {
   const { t, i18n } = useTranslation("sales-credit-note")
-  const money = (value: string) => formatMinorAmount(value, note.currency, i18n.language)
-  const generatedAt = new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeStyle: "short" }).format(new Date())
+  const money = (value: string) =>
+    formatMinorAmount(value, note.currency, i18n.language)
+  const generatedAt = new Intl.DateTimeFormat(i18n.language, {
+    dateStyle: "medium",
+    timeStyle: "short",
+  }).format(new Date())
 
   return (
     <>
       <style>{CREDIT_NOTE_DOCUMENT_PRINT_CSS}</style>
-      <div id={CREDIT_NOTE_DOCUMENT_ID} className="mx-auto w-full min-w-0 max-w-full space-y-4 bg-white p-4 text-sm text-black">
+      <div
+        id={CREDIT_NOTE_DOCUMENT_ID}
+        className="mx-auto w-full max-w-full min-w-0 space-y-4 bg-white p-4 text-sm text-black"
+      >
         {/* Stacked on a phone, two columns from `sm` up. A `justify-between` row alone only wraps when
             the two blocks happen not to fit, so a short organisation name put the seller and the title
             on one line and a long one split them: the header's shape depended on the data. At 390px the
             document now always reads organisation first, then the title beneath it. */}
         <header className="flex flex-col gap-2 border-b border-black pb-3 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between">
           <div className="space-y-0.5">
-            {organizationName ? <div className="text-base font-bold">{organizationName}</div> : null}
+            {organizationName ? (
+              <div className="text-base font-bold">{organizationName}</div>
+            ) : null}
             <div className="text-xs text-black/70">{t("ui.print.seller")}</div>
           </div>
           <div className="space-y-0.5 text-start sm:text-end">
-            <div className="text-base font-bold">{t("ui.print.documentTitle")}</div>
+            <div className="text-base font-bold">
+              {t("ui.print.documentTitle")}
+            </div>
             {/* The digits stay LTR; the block still aligns to the document start, so the stacked phone header
                 does not throw the number to the opposite edge from the title and status. */}
-            <div className="text-xs"><span dir="ltr">{note.number}</span></div>
+            <div className="text-xs">
+              <span dir="ltr">{note.number}</span>
+            </div>
             <div className="text-xs">{t(`labels.status.${note.status}`)}</div>
           </div>
         </header>
@@ -50,7 +63,10 @@ export function CreditNoteDocumentView({
         <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs sm:grid-cols-4">
           <DocumentField label={t("ui.customer")} value={note.customerName} />
           <DocumentField label={t("ui.date")} value={note.creditDate} />
-          <DocumentField label={t("ui.invoice")} value={note.salesInvoiceNumber ?? note.salesInvoiceId} />
+          <DocumentField
+            label={t("ui.invoice")}
+            value={note.salesInvoiceNumber ?? note.salesInvoiceId}
+          />
           <DocumentField label={t("ui.reason")} value={note.reason} />
         </dl>
 
@@ -66,7 +82,9 @@ export function CreditNoteDocumentView({
                 }
               >
                 <dt>{t(`ui.print.${row.label}`)}</dt>
-                <dd className="whitespace-nowrap text-end">{money(row.amount)}</dd>
+                <dd className="text-end whitespace-nowrap">
+                  {money(row.amount)}
+                </dd>
               </div>
             ))}
           </dl>

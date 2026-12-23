@@ -10,10 +10,7 @@ import type { ApplicationLocale } from "./application-view"
  * `sales_order`. A key the registry does not know, or a module with no sidebar entry, falls back to
  * the key itself: showing the raw key is honest, and inventing a label for it would not be.
  */
-export const moduleLabel = (
-  key: string,
-  locale: ApplicationLocale
-): string => {
+export const moduleLabel = (key: string, locale: ApplicationLocale): string => {
   const spec = (
     MODULES as Record<
       string,
@@ -25,5 +22,5 @@ export const moduleLabel = (
   const primary = locale === "ar" ? label.ar : label.en
   const fallback = locale === "ar" ? label.en : label.ar
   const trimmed = primary?.trim() ?? ""
-  return trimmed.length > 0 ? trimmed : (fallback?.trim() || key)
+  return trimmed.length > 0 ? trimmed : fallback?.trim() || key
 }

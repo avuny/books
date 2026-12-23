@@ -74,8 +74,12 @@ export function RolesList() {
   const resources = t("roles.permissions.resources", { returnObjects: true })
   const actions = t("roles.permissions.actions", { returnObjects: true })
   const permissionLabels = {
-    resources: typeof resources === "object" ? (resources as Record<string, string>) : {},
-    actions: typeof actions === "object" ? (actions as Record<string, string>) : {},
+    resources:
+      typeof resources === "object"
+        ? (resources as Record<string, string>)
+        : {},
+    actions:
+      typeof actions === "object" ? (actions as Record<string, string>) : {},
   }
 
   const copy = (ns: "create" | "edit" | "clone"): RoleFormDialogCopy => ({
@@ -96,7 +100,9 @@ export function RolesList() {
   })
 
   const invalidate = async () => {
-    await queryClient.invalidateQueries({ queryKey: getPlatformListRolesQueryKey() })
+    await queryClient.invalidateQueries({
+      queryKey: getPlatformListRolesQueryKey(),
+    })
   }
 
   const run = async (action: () => Promise<unknown>): Promise<boolean> => {
@@ -123,7 +129,9 @@ export function RolesList() {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <h1 className="text-lg font-semibold text-foreground">{t("roles.title")}</h1>
+        <h1 className="text-lg font-semibold text-foreground">
+          {t("roles.title")}
+        </h1>
         {canCreate && (
           <Button size="sm" onClick={() => setCreateOpen(true)}>
             <Plus className="size-4" />

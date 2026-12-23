@@ -63,7 +63,9 @@ export function normalizeStatement(s: {
   }
 }
 
-export function normalizeInventoryAdjustment(data: any): InventoryAdjustmentDto {
+export function normalizeInventoryAdjustment(
+  data: any
+): InventoryAdjustmentDto {
   return {
     id: data.id,
     number: data.number,
@@ -156,7 +158,8 @@ export function useInventoryAdjustmentList(
   )
 
   const items = useMemo(() => {
-    return (query.data?.data?.items ?? NO_ADJUSTMENTS) as InventoryAdjustmentListItemDto[]
+    return (query.data?.data?.items ??
+      NO_ADJUSTMENTS) as InventoryAdjustmentListItemDto[]
   }, [query.data])
 
   return {
@@ -189,7 +192,8 @@ export function useInventoryAdjustment(orgId: string, id: string) {
 export function useInventoryAdjustmentReasons(orgId: string) {
   const query = useListInventoryAdjustmentReasons(orgId)
   const reasons = useMemo(() => {
-    return (query.data?.data?.items ?? NO_REASONS) as InventoryAdjustmentReasonDto[]
+    return (query.data?.data?.items ??
+      NO_REASONS) as InventoryAdjustmentReasonDto[]
   }, [query.data])
 
   return {
@@ -199,10 +203,21 @@ export function useInventoryAdjustmentReasons(orgId: string) {
   }
 }
 
-export function useStockSnapshot(orgId: string, queryParams: StockSnapshotQuery, enabled: boolean = true) {
+export function useStockSnapshot(
+  orgId: string,
+  queryParams: StockSnapshotQuery,
+  enabled: boolean = true
+) {
   const query = useGetInventoryAdjustmentSnapshot(orgId, queryParams, {
     query: {
-      enabled: enabled && Boolean(queryParams.warehouseId && queryParams.locationId && queryParams.itemId && queryParams.unitId),
+      enabled:
+        enabled &&
+        Boolean(
+          queryParams.warehouseId &&
+          queryParams.locationId &&
+          queryParams.itemId &&
+          queryParams.unitId
+        ),
     },
   })
 
@@ -256,7 +271,10 @@ export function useWarehouseOptions(orgId: string) {
   return { options, isLoading: query.isLoading }
 }
 
-export function useWarehouseLocationOptions(orgId: string, warehouseId?: string) {
+export function useWarehouseLocationOptions(
+  orgId: string,
+  warehouseId?: string
+) {
   const query = useListWarehouseLocationOptions(
     orgId,
     {
@@ -285,7 +303,8 @@ export function useItemOptions(orgId: string) {
   return useCursorOptions({
     queryKey: getListItemOptionsQueryKey(orgId),
     fetchPage: async ({ cursor, search, limit, signal }) =>
-      (await listItemOptions(orgId, { cursor, search, limit }, { signal })).data,
+      (await listItemOptions(orgId, { cursor, search, limit }, { signal }))
+        .data,
     enabled: Boolean(orgId),
   })
 }

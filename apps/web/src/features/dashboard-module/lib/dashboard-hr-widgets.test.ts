@@ -19,7 +19,7 @@ describe("HR widget data schemas", () => {
         terminations: 0,
         netMovement: 0,
         asOf: null,
-      }),
+      })
     ).toMatchObject({ total: 0 })
   })
 
@@ -33,10 +33,10 @@ describe("HR widget data schemas", () => {
         lateCount: 0,
         from: null,
         to: null,
-      }),
+      })
     ).toBeNull()
     expect(
-      parseWith(HrLeaveLiabilityWidgetDataSchema, { totalHalfUnits: 5 }),
+      parseWith(HrLeaveLiabilityWidgetDataSchema, { totalHalfUnits: 5 })
     ).toBeNull()
   })
 
@@ -49,7 +49,7 @@ describe("HR widget data schemas", () => {
         lateCount: 0,
         from: "2026-11-01",
         to: "2026-11-30",
-      }),
+      })
     ).toMatchObject({ absenceBasisPoints: null })
   })
 })

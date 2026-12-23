@@ -28,9 +28,22 @@ type Draft = {
   sourceRef: string
 }
 
-const KINDS = ["VAT", "WITHHOLDING", "INCOME", "TABLE", "STAMP", "OTHER"] as const
+const KINDS = [
+  "VAT",
+  "WITHHOLDING",
+  "INCOME",
+  "TABLE",
+  "STAMP",
+  "OTHER",
+] as const
 const DIRECTIONS = ["SALES", "PURCHASES", "BOTH", "PAYROLL"] as const
-const BEHAVIORS = ["ADDED", "INCLUDED", "WITHHELD", "EXEMPT", "ZERO_RATED"] as const
+const BEHAVIORS = [
+  "ADDED",
+  "INCLUDED",
+  "WITHHELD",
+  "EXEMPT",
+  "ZERO_RATED",
+] as const
 const BASES = ["NET", "GROSS"] as const
 
 const EMPTY: Draft = {
@@ -73,13 +86,19 @@ function RatesPanel({ orgId, code }: { orgId: string; code: TaxCode }) {
   const abilities = useTaxAbilities(orgId)
   const { rates } = useTaxRates(orgId, code.id)
   const { create } = useTaxRateMutations(orgId, code.id)
-  const [draft, setDraft] = useState<{ rateBps: string; effectiveFrom: string; note: string } | null>(null)
+  const [draft, setDraft] = useState<{
+    rateBps: string
+    effectiveFrom: string
+    note: string
+  } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const signedOff = code.signedOffBy != null
   // A statutory ACTIVE code is the case that loses its status, not only its sign-off, so the
   // warning has to say which of the two is about to happen rather than hedge between them.
   const dropsToDraft =
-    signedOff && code.status === "ACTIVE" && (TAX_STATUTORY_KINDS as readonly string[]).includes(code.kind)
+    signedOff &&
+    code.status === "ACTIVE" &&
+    (TAX_STATUTORY_KINDS as readonly string[]).includes(code.kind)
   const [confirmingRevoke, setConfirmingRevoke] = useState(false)
   // Which revocation the last save performed, captured at save time: the code refetches to DRAFT
   // afterwards, and a message derived from the live row would then understate what happened.
@@ -132,7 +151,10 @@ function RatesPanel({ orgId, code }: { orgId: string; code: TaxCode }) {
   }
 
   return (
-    <div className="flex flex-col gap-2 rounded-md border border-dashed p-3" data-testid={`rates-${code.code}`}>
+    <div
+      className="flex flex-col gap-2 rounded-md border border-dashed p-3"
+      data-testid={`rates-${code.code}`}
+    >
       <div className="flex items-center justify-between">
         <h3 className="text-sm font-medium">{t("codes.rates")}</h3>
         {abilities.canCreate ? (
@@ -142,12 +164,21 @@ function RatesPanel({ orgId, code }: { orgId: string; code: TaxCode }) {
         ) : null}
       </div>
       {signedOff ? (
-        <p className="text-sm text-muted-foreground" data-testid={`rate-signoff-rule-${code.code}`}>
-          {dropsToDraft ? t("codes.rateSignoffRuleDraft") : t("codes.rateSignoffRuleOnly")}
+        <p
+          className="text-sm text-muted-foreground"
+          data-testid={`rate-signoff-rule-${code.code}`}
+        >
+          {dropsToDraft
+            ? t("codes.rateSignoffRuleDraft")
+            : t("codes.rateSignoffRuleOnly")}
         </p>
       ) : null}
       {revoked ? (
-        <p className="text-sm font-medium" role="status" data-testid={`rate-signoff-revoked-${code.code}`}>
+        <p
+          className="text-sm font-medium"
+          role="status"
+          data-testid={`rate-signoff-revoked-${code.code}`}
+        >
           {revoked === "draft"
             ? t("codes.rateRevokedDraft", { code: code.code })
             : t("codes.rateRevokedOnly", { code: code.code })}
@@ -156,27 +187,55 @@ function RatesPanel({ orgId, code }: { orgId: string; code: TaxCode }) {
       {error ? <p className="text-sm text-destructive">{error}</p> : null}
       {draft ? (
         <div className="flex flex-wrap items-end gap-2">
-          <Input className="w-32" value={draft.rateBps} onChange={(e) => setDraft({ ...draft, rateBps: e.target.value })}
-            placeholder={t("codes.rateBps")} aria-label={t("codes.rateBps")} inputMode="numeric" />
-          <Input className="w-40" type="date" value={draft.effectiveFrom}
-            onChange={(e) => setDraft({ ...draft, effectiveFrom: e.target.value })} aria-label={t("codes.effectiveFrom")} />
-          <Input className="w-48" value={draft.note} onChange={(e) => setDraft({ ...draft, note: e.target.value })}
-            placeholder={t("codes.note")} aria-label={t("codes.note")} />
+          <Input
+            className="w-32"
+            value={draft.rateBps}
+            onChange={(e) => setDraft({ ...draft, rateBps: e.target.value })}
+            placeholder={t("codes.rateBps")}
+            aria-label={t("codes.rateBps")}
+            inputMode="numeric"
+          />
+          <Input
+            className="w-40"
+            type="date"
+            value={draft.effectiveFrom}
+            onChange={(e) =>
+              setDraft({ ...draft, effectiveFrom: e.target.value })
+            }
+            aria-label={t("codes.effectiveFrom")}
+          />
+          <Input
+            className="w-48"
+            value={draft.note}
+            onChange={(e) => setDraft({ ...draft, note: e.target.value })}
+            placeholder={t("codes.note")}
+            aria-label={t("codes.note")}
+          />
           {confirmingRevoke ? null : (
-            <Button variant="outline" size="sm" onClick={save}>{t("common.save")}</Button>
+            <Button variant="outline" size="sm" onClick={save}>
+              {t("common.save")}
+            </Button>
           )}
           <Button
             size="sm"
             variant="ghost"
-            onClick={() => (confirmingRevoke ? setConfirmingRevoke(false) : setDraft(null))}
+            onClick={() =>
+              confirmingRevoke ? setConfirmingRevoke(false) : setDraft(null)
+            }
           >
             {t("common.cancel")}
           </Button>
         </div>
       ) : null}
       {draft && confirmingRevoke ? (
-        <div role="alert" className="flex flex-col gap-2 rounded-md border border-destructive/40 bg-destructive/5 p-2">
-          <p className="text-sm" data-testid={`rate-signoff-confirm-${code.code}`}>
+        <div
+          role="alert"
+          className="flex flex-col gap-2 rounded-md border border-destructive/40 bg-destructive/5 p-2"
+        >
+          <p
+            className="text-sm"
+            data-testid={`rate-signoff-confirm-${code.code}`}
+          >
             {dropsToDraft
               ? t("codes.rateRevokeConfirmDraft", { code: code.code })
               : t("codes.rateRevokeConfirmOnly", { code: code.code })}
@@ -185,7 +244,11 @@ function RatesPanel({ orgId, code }: { orgId: string; code: TaxCode }) {
             <Button variant="destructive" size="sm" onClick={save}>
               {t("codes.saveRateAndRevoke")}
             </Button>
-            <Button size="sm" variant="ghost" onClick={() => setConfirmingRevoke(false)}>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => setConfirmingRevoke(false)}
+            >
               {t("common.cancel")}
             </Button>
           </div>
@@ -199,8 +262,12 @@ function RatesPanel({ orgId, code }: { orgId: string; code: TaxCode }) {
             <li key={r.id} className="flex gap-3 py-0.5">
               <span className="font-mono">{(r.rateBps / 100).toFixed(2)}%</span>
               <span>{r.effectiveFrom}</span>
-              <span className="text-muted-foreground">{r.effectiveTo ?? "…"}</span>
-              {r.note ? <span className="text-muted-foreground">{r.note}</span> : null}
+              <span className="text-muted-foreground">
+                {r.effectiveTo ?? "…"}
+              </span>
+              {r.note ? (
+                <span className="text-muted-foreground">{r.note}</span>
+              ) : null}
             </li>
           ))}
         </ul>
@@ -232,7 +299,11 @@ export function TaxCodesTab({ orgId }: { orgId: string }) {
   const save = async () => {
     if (!draft) return
     setError(null)
-    if (!draft.nameEn.trim() || !draft.nameAr.trim() || (!draft.id && !draft.code.trim())) {
+    if (
+      !draft.nameEn.trim() ||
+      !draft.nameAr.trim() ||
+      (!draft.id && !draft.code.trim())
+    ) {
       return setError(t("codes.invalid", "Fill code and both names"))
     }
     try {
@@ -257,7 +328,10 @@ export function TaxCodesTab({ orgId }: { orgId: string }) {
             kind: draft.kind as (typeof KINDS)[number],
             direction: draft.direction as (typeof DIRECTIONS)[number],
             behavior: draft.behavior as (typeof BEHAVIORS)[number],
-            withholdingBase: draft.behavior === "WITHHELD" ? (draft.withholdingBase as (typeof BASES)[number]) : undefined,
+            withholdingBase:
+              draft.behavior === "WITHHELD"
+                ? (draft.withholdingBase as (typeof BASES)[number])
+                : undefined,
             recoverable: draft.recoverable,
             sourceRef: draft.sourceRef || undefined,
           },
@@ -274,52 +348,129 @@ export function TaxCodesTab({ orgId }: { orgId: string }) {
   return (
     <div className="flex flex-col gap-4" data-testid="tax-codes-tab">
       <div className="flex items-start justify-between gap-3">
-        <h2 className="text-lg font-semibold text-foreground">{t("codes.title")}</h2>
-        {abilities.canCreate ? <Button variant="outline" onClick={() => setDraft(EMPTY)}>{t("codes.new")}</Button> : null}
+        <h2 className="text-lg font-semibold text-foreground">
+          {t("codes.title")}
+        </h2>
+        {abilities.canCreate ? (
+          <Button variant="outline" onClick={() => setDraft(EMPTY)}>
+            {t("codes.new")}
+          </Button>
+        ) : null}
       </div>
       {error ? <p className="text-sm text-destructive">{error}</p> : null}
 
       {draft ? (
-        <div className="flex flex-wrap items-end gap-2 rounded-md border p-3" data-testid="tax-code-form">
+        <div
+          className="flex flex-wrap items-end gap-2 rounded-md border p-3"
+          data-testid="tax-code-form"
+        >
           {!draft.id ? (
-            <Input className="w-32" value={draft.code} onChange={(e) => setDraft({ ...draft, code: e.target.value })}
-              placeholder={t("common.code")} aria-label={t("common.code")} />
+            <Input
+              className="w-32"
+              value={draft.code}
+              onChange={(e) => setDraft({ ...draft, code: e.target.value })}
+              placeholder={t("common.code")}
+              aria-label={t("common.code")}
+            />
           ) : null}
-          <Input className="w-48" value={draft.nameEn} onChange={(e) => setDraft({ ...draft, nameEn: e.target.value })}
-            placeholder={t("common.nameEn")} aria-label={t("common.nameEn")} />
-          <Input className="w-48" value={draft.nameAr} onChange={(e) => setDraft({ ...draft, nameAr: e.target.value })}
-            placeholder={t("common.nameAr")} aria-label={t("common.nameAr")} dir="rtl" />
+          <Input
+            className="w-48"
+            value={draft.nameEn}
+            onChange={(e) => setDraft({ ...draft, nameEn: e.target.value })}
+            placeholder={t("common.nameEn")}
+            aria-label={t("common.nameEn")}
+          />
+          <Input
+            className="w-48"
+            value={draft.nameAr}
+            onChange={(e) => setDraft({ ...draft, nameAr: e.target.value })}
+            placeholder={t("common.nameAr")}
+            aria-label={t("common.nameAr")}
+            dir="rtl"
+          />
           {!draft.id ? (
             <>
-              <select className={selectCls} value={draft.kind} onChange={(e) => setDraft({ ...draft, kind: e.target.value })}
-                aria-label={t("codes.kind")}>
-                {KINDS.map((k) => <option key={k} value={k}>{labels.kinds[k]}</option>)}
+              <select
+                className={selectCls}
+                value={draft.kind}
+                onChange={(e) => setDraft({ ...draft, kind: e.target.value })}
+                aria-label={t("codes.kind")}
+              >
+                {KINDS.map((k) => (
+                  <option key={k} value={k}>
+                    {labels.kinds[k]}
+                  </option>
+                ))}
               </select>
-              <select className={selectCls} value={draft.direction} onChange={(e) => setDraft({ ...draft, direction: e.target.value })}
-                aria-label={t("codes.direction")}>
-                {DIRECTIONS.map((d) => <option key={d} value={d}>{labels.directions[d]}</option>)}
+              <select
+                className={selectCls}
+                value={draft.direction}
+                onChange={(e) =>
+                  setDraft({ ...draft, direction: e.target.value })
+                }
+                aria-label={t("codes.direction")}
+              >
+                {DIRECTIONS.map((d) => (
+                  <option key={d} value={d}>
+                    {labels.directions[d]}
+                  </option>
+                ))}
               </select>
-              <select className={selectCls} value={draft.behavior} onChange={(e) => setDraft({ ...draft, behavior: e.target.value })}
-                aria-label={t("codes.behavior")}>
-                {BEHAVIORS.map((b) => <option key={b} value={b}>{labels.behaviors[b]}</option>)}
+              <select
+                className={selectCls}
+                value={draft.behavior}
+                onChange={(e) =>
+                  setDraft({ ...draft, behavior: e.target.value })
+                }
+                aria-label={t("codes.behavior")}
+              >
+                {BEHAVIORS.map((b) => (
+                  <option key={b} value={b}>
+                    {labels.behaviors[b]}
+                  </option>
+                ))}
               </select>
               {draft.behavior === "WITHHELD" ? (
-                <select className={selectCls} value={draft.withholdingBase}
-                  onChange={(e) => setDraft({ ...draft, withholdingBase: e.target.value })} aria-label={t("codes.withholdingBase")}>
-                  {BASES.map((b) => <option key={b} value={b}>{labels.withholdingBases[b]}</option>)}
+                <select
+                  className={selectCls}
+                  value={draft.withholdingBase}
+                  onChange={(e) =>
+                    setDraft({ ...draft, withholdingBase: e.target.value })
+                  }
+                  aria-label={t("codes.withholdingBase")}
+                >
+                  {BASES.map((b) => (
+                    <option key={b} value={b}>
+                      {labels.withholdingBases[b]}
+                    </option>
+                  ))}
                 </select>
               ) : null}
             </>
           ) : null}
           <label className="flex items-center gap-1.5 text-sm">
-            <input type="checkbox" checked={draft.recoverable}
-              onChange={(e) => setDraft({ ...draft, recoverable: e.target.checked })} />
+            <input
+              type="checkbox"
+              checked={draft.recoverable}
+              onChange={(e) =>
+                setDraft({ ...draft, recoverable: e.target.checked })
+              }
+            />
             {t("codes.recoverable")}
           </label>
-          <Input className="w-40" value={draft.sourceRef} onChange={(e) => setDraft({ ...draft, sourceRef: e.target.value })}
-            placeholder={t("codes.sourceRef")} aria-label={t("codes.sourceRef")} />
-          <Button variant="outline" onClick={save}>{t("common.save")}</Button>
-          <Button variant="ghost" onClick={() => setDraft(null)}>{t("common.cancel")}</Button>
+          <Input
+            className="w-40"
+            value={draft.sourceRef}
+            onChange={(e) => setDraft({ ...draft, sourceRef: e.target.value })}
+            placeholder={t("codes.sourceRef")}
+            aria-label={t("codes.sourceRef")}
+          />
+          <Button variant="outline" onClick={save}>
+            {t("common.save")}
+          </Button>
+          <Button variant="ghost" onClick={() => setDraft(null)}>
+            {t("common.cancel")}
+          </Button>
         </div>
       ) : null}
 
@@ -328,62 +479,118 @@ export function TaxCodesTab({ orgId }: { orgId: string }) {
       ) : (
         <ul className="flex flex-col gap-2">
           {codes.map((code) => (
-            <li key={code.id} className="rounded-md border p-3" data-testid={`tax-code-${code.code}`}>
+            <li
+              key={code.id}
+              className="rounded-md border p-3"
+              data-testid={`tax-code-${code.code}`}
+            >
               <div className="flex flex-wrap items-center gap-3">
                 <span className="font-mono text-sm">{code.code}</span>
-                <span className="text-sm font-medium">{isAr ? code.nameAr : code.nameEn}</span>
-                <span className="text-xs text-muted-foreground">{labels.kinds[code.kind]}</span>
-                <span className="text-xs text-muted-foreground">{labels.directions[code.direction]}</span>
+                <span className="text-sm font-medium">
+                  {isAr ? code.nameAr : code.nameEn}
+                </span>
+                <span className="text-xs text-muted-foreground">
+                  {labels.kinds[code.kind]}
+                </span>
+                <span className="text-xs text-muted-foreground">
+                  {labels.directions[code.direction]}
+                </span>
                 <StatusBadge status={code.status} />
                 <span className="ms-auto flex gap-1.5">
-                  <Button size="sm" variant="outline" onClick={() => setRatesFor(ratesFor === code.id ? null : code.id)}>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() =>
+                      setRatesFor(ratesFor === code.id ? null : code.id)
+                    }
+                  >
                     {t("codes.rates")}
                   </Button>
                   {abilities.canUpdate ? (
-                    <Button size="sm" variant="outline" onClick={() =>
-                      setDraft({
-                        id: code.id,
-                        code: code.code,
-                        nameEn: code.nameEn,
-                        nameAr: code.nameAr,
-                        kind: code.kind,
-                        direction: code.direction,
-                        behavior: code.behavior,
-                        withholdingBase: code.withholdingBase ?? "NET",
-                        recoverable: code.recoverable,
-                        sourceRef: code.sourceRef ?? "",
-                      })
-                    }>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() =>
+                        setDraft({
+                          id: code.id,
+                          code: code.code,
+                          nameEn: code.nameEn,
+                          nameAr: code.nameAr,
+                          kind: code.kind,
+                          direction: code.direction,
+                          behavior: code.behavior,
+                          withholdingBase: code.withholdingBase ?? "NET",
+                          recoverable: code.recoverable,
+                          sourceRef: code.sourceRef ?? "",
+                        })
+                      }
+                    >
                       {t("codes.edit")}
                     </Button>
                   ) : null}
-                  {abilities.canSignoff && code.status === "DRAFT" && !code.signedOffAt ? (
-                    <Button size="sm" variant="outline"
-                      onClick={run(() => mutations.signoff.mutateAsync({ orgId, codeId: code.id }))}>
+                  {abilities.canSignoff &&
+                  code.status === "DRAFT" &&
+                  !code.signedOffAt ? (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={run(() =>
+                        mutations.signoff.mutateAsync({
+                          orgId,
+                          codeId: code.id,
+                        })
+                      )}
+                    >
                       {t("common.signoff")}
                     </Button>
                   ) : null}
                   {abilities.canUpdate && code.status !== "ACTIVE" ? (
-                    <Button size="sm" variant="outline"
-                      onClick={run(() => mutations.activate.mutateAsync({ orgId, codeId: code.id }))}>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={run(() =>
+                        mutations.activate.mutateAsync({
+                          orgId,
+                          codeId: code.id,
+                        })
+                      )}
+                    >
                       {t("common.activate")}
                     </Button>
                   ) : null}
                   {abilities.canUpdate && code.status === "ACTIVE" ? (
-                    <Button size="sm" variant="outline"
-                      onClick={run(() => mutations.deactivate.mutateAsync({ orgId, codeId: code.id }))}>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={run(() =>
+                        mutations.deactivate.mutateAsync({
+                          orgId,
+                          codeId: code.id,
+                        })
+                      )}
+                    >
                       {t("common.deactivate")}
                     </Button>
                   ) : null}
                   {abilities.canDelete && code.status === "DRAFT" ? (
-                    <Button size="sm" variant="destructive" title={t("codes.deleteDraftOnly")}
-                      onClick={run(() => mutations.remove.mutateAsync({ orgId, codeId: code.id }))}>
+                    <Button
+                      size="sm"
+                      variant="destructive"
+                      title={t("codes.deleteDraftOnly")}
+                      onClick={run(() =>
+                        mutations.remove.mutateAsync({ orgId, codeId: code.id })
+                      )}
+                    >
                       {t("common.delete")}
                     </Button>
                   ) : null}
                 </span>
               </div>
-              {ratesFor === code.id ? <div className="mt-3"><RatesPanel orgId={orgId} code={code} /></div> : null}
+              {ratesFor === code.id ? (
+                <div className="mt-3">
+                  <RatesPanel orgId={orgId} code={code} />
+                </div>
+              ) : null}
             </li>
           ))}
         </ul>

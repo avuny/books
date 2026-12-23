@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest"
 
-import { invoiceDocumentLineLabel, invoiceDocumentTotals } from "./invoice-document"
+import {
+  invoiceDocumentLineLabel,
+  invoiceDocumentTotals,
+} from "./invoice-document"
 
 const plain = {
   subtotal: "10000",
@@ -25,8 +28,17 @@ describe("invoiceDocumentTotals", () => {
   })
 
   it("prints a discount only when there is one", () => {
-    const labels = invoiceDocumentTotals({ ...plain, discountAmount: "500" }).map((row) => row.label)
-    expect(labels).toEqual(["subtotal", "discount", "tax", "total", "outstanding"])
+    const labels = invoiceDocumentTotals({
+      ...plain,
+      discountAmount: "500",
+    }).map((row) => row.label)
+    expect(labels).toEqual([
+      "subtotal",
+      "discount",
+      "tax",
+      "total",
+      "outstanding",
+    ])
   })
 
   it("keeps net due under the total when tax is withheld, then credited, paid and outstanding", () => {
@@ -49,14 +61,35 @@ describe("invoiceDocumentTotals", () => {
 
   it("passes the amounts through untouched", () => {
     const rows = invoiceDocumentTotals({ ...plain, outstandingAmount: "1150" })
-    expect(rows[rows.length - 1]).toEqual({ label: "outstanding", amount: "1150" })
+    expect(rows[rows.length - 1]).toEqual({
+      label: "outstanding",
+      amount: "1150",
+    })
   })
 })
 
 describe("invoiceDocumentLineLabel", () => {
   it("prefers the item name, then the description, then the id", () => {
-    expect(invoiceDocumentLineLabel({ itemName: "Widget", description: "Blue", itemId: "item-1" })).toBe("Widget")
-    expect(invoiceDocumentLineLabel({ itemName: null, description: "Blue", itemId: "item-1" })).toBe("Blue")
-    expect(invoiceDocumentLineLabel({ itemName: "  ", description: null, itemId: "item-1" })).toBe("item-1")
+    expect(
+      invoiceDocumentLineLabel({
+        itemName: "Widget",
+        description: "Blue",
+        itemId: "item-1",
+      })
+    ).toBe("Widget")
+    expect(
+      invoiceDocumentLineLabel({
+        itemName: null,
+        description: "Blue",
+        itemId: "item-1",
+      })
+    ).toBe("Blue")
+    expect(
+      invoiceDocumentLineLabel({
+        itemName: "  ",
+        description: null,
+        itemId: "item-1",
+      })
+    ).toBe("item-1")
   })
 })

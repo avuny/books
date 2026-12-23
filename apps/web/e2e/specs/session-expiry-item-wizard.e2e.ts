@@ -127,7 +127,10 @@ test.describe("#1555 session expiry in the item wizard", () => {
     // collection mode. Switching first keeps this journey on its three-step shape.
     await dialog.locator("#unitMode").click()
     await page
-      .getByRole("option", { name: t("fields.unitMode.collection"), exact: false })
+      .getByRole("option", {
+        name: t("fields.unitMode.collection"),
+        exact: false,
+      })
       .first()
       .click()
 
@@ -139,7 +142,9 @@ test.describe("#1555 session expiry in the item wizard", () => {
       .click()
     // The combobox holds the option label ("Name (symbol)"), so match it by containment: a
     // RegExp would read the symbol's parentheses as a group and never match.
-    await expect.poll(async () => unitCollection.inputValue()).toContain(collection.name)
+    await expect
+      .poll(async () => unitCollection.inputValue())
+      .toContain(collection.name)
 
     await expireSession(page, context)
 

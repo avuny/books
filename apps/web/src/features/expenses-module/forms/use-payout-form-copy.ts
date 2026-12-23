@@ -9,7 +9,7 @@ export function usePayoutFormCopy(
   submitLabel: string,
   submittingLabel: string,
   title: string,
-  description: string,
+  description: string
 ): PayoutFormCopy {
   const { t } = useTranslation("expenses")
   return {

@@ -52,20 +52,26 @@ export function BranchList({ orgId }: BranchListProps) {
     pageIndex: 0,
     pageSize: 20,
   })
-  const [branchToEdit, setBranchToEdit] = useState<BranchListItemDto | null>(null)
-  const [branchToDelete, setBranchToDelete] = useState<BranchListItemDto | null>(null)
+  const [branchToEdit, setBranchToEdit] = useState<BranchListItemDto | null>(
+    null
+  )
+  const [branchToDelete, setBranchToDelete] =
+    useState<BranchListItemDto | null>(null)
   const [deleteError, setDeleteError] = useState<string | null>(null)
 
   const resetPage = useCallback(
     () => setPagination((c) => ({ ...c, pageIndex: 0 })),
-    [],
+    []
   )
 
   /* data */
-  const { branches, total, isLoading, isError, error, refetch } = useBranchListQuery(
-    orgId,
-    { page: pagination.pageIndex + 1, pageSize: pagination.pageSize, scope, search },
-  )
+  const { branches, total, isLoading, isError, error, refetch } =
+    useBranchListQuery(orgId, {
+      page: pagination.pageIndex + 1,
+      pageSize: pagination.pageSize,
+      scope,
+      search,
+    })
   const abilities = useBranchAbilities(orgId)
   const { getStatusLabel } = useOrgStructureLabels()
   const deleteMutation = useDeleteBranchMutation(orgId)
@@ -88,7 +94,7 @@ export function BranchList({ orgId }: BranchListProps) {
         return iso
       }
     },
-    [i18n.language],
+    [i18n.language]
   )
 
   /* row actions: edit → delete (destructive, separated) */
@@ -116,7 +122,7 @@ export function BranchList({ orgId }: BranchListProps) {
       }
       return actions
     },
-    [t, abilities.canUpdate, abilities.canDelete],
+    [t, abilities.canUpdate, abilities.canDelete]
   )
 
   /* columns + table */
@@ -132,12 +138,12 @@ export function BranchList({ orgId }: BranchListProps) {
       getStatusLabel,
       formatDate,
     }),
-    [t, getStatusLabel, formatDate],
+    [t, getStatusLabel, formatDate]
   )
 
   const columns = useMemo(
     () => createBranchColumns({ copy: columnsCopy, getActions }),
-    [columnsCopy, getActions],
+    [columnsCopy, getActions]
   )
 
   const table = useDataTable<BranchListItemDto>({

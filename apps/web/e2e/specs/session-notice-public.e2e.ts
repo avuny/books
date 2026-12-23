@@ -28,23 +28,30 @@ for (const [locale, notice] of Object.entries(EXPIRED_NOTICE)) {
       localStorage.setItem("i18nextLng", lng)
     }, locale)
 
-    const meResponse = page.waitForResponse((response) => response.url().includes("/api/users/me"), {
-      timeout: 30_000,
-    })
+    const meResponse = page.waitForResponse(
+      (response) => response.url().includes("/api/users/me"),
+      {
+        timeout: 30_000,
+      }
+    )
 
     await page.goto("/")
 
     // The app mounted and ran its bootstrap: the current-user request went out and was refused.
-    expect((await meResponse).status(), "a signed-out visitor's /api/users/me must answer 401").toBe(
-      401
-    )
+    expect(
+      (await meResponse).status(),
+      "a signed-out visitor's /api/users/me must answer 401"
+    ).toBe(401)
 
     // The interceptor follows that with a refresh attempt. Wait for it so the notice would already
     // be on screen by now if this build still showed it, then assert it is not.
     await settled(
-      page.waitForResponse((response) => response.url().includes("/api/auth/refresh"), {
-        timeout: 30_000,
-      })
+      page.waitForResponse(
+        (response) => response.url().includes("/api/auth/refresh"),
+        {
+          timeout: 30_000,
+        }
+      )
     )
 
     await expect(page.getByText(notice)).toHaveCount(0)

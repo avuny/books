@@ -16,7 +16,8 @@ const stmt = (
   resource: string,
   action: string,
   resourceId = "*"
-): PermissionStatement => ({ effect, resource, action, resourceId }) as PermissionStatement
+): PermissionStatement =>
+  ({ effect, resource, action, resourceId }) as PermissionStatement
 
 const base: PermissionStatement[] = [
   stmt("allow", "warehouse", "read"),
@@ -33,7 +34,12 @@ describe("setModeAccess, as the role editor needs it (#735 step b)", () => {
     expect(
       out.filter((s) => s.resource === "mode" && s.resourceId === "inventory")
     ).toEqual([
-      { effect: "deny", resource: "mode", action: "access", resourceId: "inventory" },
+      {
+        effect: "deny",
+        resource: "mode",
+        action: "access",
+        resourceId: "inventory",
+      },
     ])
   })
 
