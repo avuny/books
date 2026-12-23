@@ -32,6 +32,7 @@ export function toDepartmentDto(row: HrDepartment): DepartmentDto {
     status: row.status as OrgStructureStatus,
     nameEn: row.nameEn,
     nameAr: row.nameAr,
+    nameTranslations: row.nameTranslations ?? {},
     parentId: row.parentId,
     headEmployeeId: row.headEmployeeId,
     createdAt: row.createdAt.toISOString(),

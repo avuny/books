@@ -1,5 +1,5 @@
 import { z } from "@avuny/zod"
-import { TranslationWriteMapSchema } from "../translations/schemas.js"
+import { TranslationMapSchema, TranslationWriteMapSchema } from "../translations/schemas.js"
 import {
   ORG_CHART_MAX_DEPTH,
   ORG_STRUCTURE_ADDRESS_MAX_LENGTH,
@@ -162,6 +162,12 @@ export const DepartmentDtoSchema = z.object({
   status: OrgStructureStatusSchema,
   nameEn: z.string(),
   nameAr: z.string(),
+  /**
+   * The stored translation map (#1946 pilot). Always present on a row because the
+   * column is notNull with a default; a reader resolves through it with
+   * `resolveTranslation`, and `nameAr` stays as the legacy mirror.
+   */
+  nameTranslations: TranslationMapSchema,
   parentId: z.string().uuid().nullable(),
   headEmployeeId: z.string().uuid().nullable(),
   createdAt: z.string().datetime(),
