@@ -15,6 +15,13 @@ import {
 } from "./payout-form-schema.js"
 import type { PayoutFormCopy } from "./payout-form-types.js"
 
+// #2046 boundary, `paymentAccountId`: a payout is settled into a ledger
+// account marked as a payment account (the server validates it through the
+// payment-account port, F1 #669), but the web client has no
+// `payment-accounts-options` endpoint and no accounting/treasury feature
+// module to host a picker, so the id is typed here and the boundary is
+// named rather than guessed at. When that endpoint exists this becomes an
+// AsyncComboboxField fed by it.
 export interface PayoutFormProps {
   copy: PayoutFormCopy
   defaultValues: PayoutFormValues
