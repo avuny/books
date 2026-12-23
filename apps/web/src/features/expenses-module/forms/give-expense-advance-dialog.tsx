@@ -18,6 +18,8 @@ import {
   type PayoutFormValues,
 } from "./payout-form-schema.js"
 import { usePayoutFormCopy } from "./use-payout-form-copy.js"
+import { useAsyncComboboxCopy } from "../../lib/options/use-async-combobox-copy.js"
+import { usePaymentAccountOptions } from "../../lib/options/use-payment-account-options-source.js"
 
 export interface GiveExpenseAdvanceDialogProps {
   orgId: string
@@ -42,6 +44,9 @@ export function GiveExpenseAdvanceDialog({
     t("advance.give.title"),
     t("give.description"),
   )
+  // #2049: the payout picks the ledger account the money moves through.
+  const paymentAccountSource = usePaymentAccountOptions(orgId)
+  const paymentAccountCombobox = useAsyncComboboxCopy()
   const [serverError, setServerError] = useState<string | null>(null)
   const give = useGiveExpenseAdvanceMutation(orgId)
 
@@ -79,6 +84,8 @@ export function GiveExpenseAdvanceDialog({
           isSubmitting={give.isPending}
           onSubmit={handleSubmit}
           onCancel={() => onOpenChange(false)}
+          paymentAccountSource={paymentAccountSource}
+          paymentAccountCombobox={paymentAccountCombobox}
         />
       </DialogContent>
     </Dialog>
