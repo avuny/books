@@ -101,6 +101,7 @@
     "src/api/modules/item/item-batch-flag.routes.int.test.ts": 9.5,
     "src/api/modules/item/item-list-below-reorder.int.test.ts": 6.5,
     "src/api/modules/item/item-lookup.routes.int.test.ts": 9.9,
+    "src/api/modules/item/item-opening-stock-value.int.test.ts": 6.5,
     "src/api/modules/item/item-sku-barcode.routes.int.test.ts": 18.6,
     "src/api/modules/item/item-unit-lock.routes.int.test.ts": 15.4,
     "src/api/modules/item/item-unit-migration.routes.int.test.ts": 30.4,
