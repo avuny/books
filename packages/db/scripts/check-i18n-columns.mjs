@@ -69,4 +69,35 @@ if (removed.length) {
   for (const c of removed) console.error(`  - ${key(c)}`)
 }
 if (added.length || removed.length) process.exit(1)
-console.log(`i18n column guard: ${current.length} per-language columns, all allowlisted.`)
+
+// The map side of the same freeze (#1946 Phase 0): a `*_translations` column must be JSONB, because
+// the shared merge primitive (`mergeTranslationPatch` in packages/db/src/translations.ts) merges with
+// a JSONB `||` expression. A text column named `_translations` would pass the per-language check
+// above and then fail at the first merge, so it fails here instead, where the mistake is cheap.
+const TRANSLATION_COLUMN =
+  /\n\s*([A-Za-z0-9_]+)\s*:\s*([A-Za-z0-9_]+)\(\s*"([A-Za-z0-9_]*translations)"/g
+
+function scanTranslationColumns(root = schemaRoot) {
+  const found = []
+  for (const file of walk(root)) {
+    const source = readFileSync(file, "utf8")
+    for (const m of source.matchAll(TRANSLATION_COLUMN)) {
+      found.push({ column: m[3], type: m[2], file: relative(join(here, "..", "..", ".."), file) })
+    }
+  }
+  return found
+}
+
+const translationColumns = scanTranslationColumns()
+const mistyped = translationColumns.filter((c) => c.type !== "jsonb")
+if (mistyped.length > 0) {
+  console.error("Translation-map column(s) that are not jsonb:")
+  for (const c of mistyped) console.error(`  ! ${c.column} is ${c.type}()  (${c.file})`)
+  console.error("Use jsonb(): the shared merge primitive is a JSONB merge.")
+  process.exit(1)
+}
+
+console.log(
+  `i18n column guard: ${current.length} per-language columns, all allowlisted; ` +
+    `${translationColumns.length} translation-map column(s), all jsonb.`
+)

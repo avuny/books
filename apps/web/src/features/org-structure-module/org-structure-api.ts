@@ -125,6 +125,7 @@ export type RawDepartment = {
   code: string
   nameEn: string
   nameAr?: string | null
+  nameTranslations?: Record<string, string> | null
   parentId?: string | null
   headEmployeeId?: string | null
   status: OrgStructureStatus
@@ -142,6 +143,7 @@ export function normalizeDepartment(data: RawDepartment): DepartmentDto {
     // malformed payload, never a real value.
     nameEn: data.nameEn,
     nameAr: data.nameAr ?? "",
+    nameTranslations: data.nameTranslations ?? {},
     parentId: data.parentId ?? null,
     headEmployeeId: data.headEmployeeId ?? null,
     status: data.status,

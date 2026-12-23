@@ -17,6 +17,8 @@ import {
   type PayoutFormValues,
 } from "./payout-form-schema.js"
 import { usePayoutFormCopy } from "./use-payout-form-copy.js"
+import { useAsyncComboboxCopy } from "../../lib/options/use-async-combobox-copy.js"
+import { usePaymentAccountOptions } from "../../lib/options/use-payment-account-options-source.js"
 
 export interface RecoverExpenseAdvanceDialogProps {
   orgId: string
@@ -44,6 +46,9 @@ export function RecoverExpenseAdvanceDialog({
     t("advance.recover.title"),
     "",
   )
+  // #2049: the payout picks the ledger account the money moves through.
+  const paymentAccountSource = usePaymentAccountOptions(orgId)
+  const paymentAccountCombobox = useAsyncComboboxCopy()
   const [serverError, setServerError] = useState<string | null>(null)
   const recover = useRecoverExpenseAdvanceMutation(orgId)
 
@@ -80,6 +85,8 @@ export function RecoverExpenseAdvanceDialog({
           isSubmitting={recover.isPending}
           onSubmit={handleSubmit}
           onCancel={() => onOpenChange(false)}
+          paymentAccountSource={paymentAccountSource}
+          paymentAccountCombobox={paymentAccountCombobox}
         />
       </DialogContent>
     </Dialog>

@@ -1,4 +1,5 @@
 import { fail, ok } from "@avuny/utils"
+import { decodeCursor, toCursorPage } from "@avuny/utils"
 import {
   ACCOUNT_MAPPING_KEYS,
   ACCOUNTING_SOURCE_TYPES,
@@ -6,6 +7,7 @@ import {
   ActivityLogAction,
   DEFAULT_ACCOUNT_MAPPINGS,
   DEFAULT_ACCOUNTS,
+  PaymentAccountOptionCursorSchema,
   buildInventoryOpeningTemplate,
   buildPostingTemplate,
   buildBalanceSheet,
@@ -38,6 +40,7 @@ import {
   type GeneralLedgerResponse,
   type JournalEntryOffsetListQuery,
   type JournalEntryOffsetListResponse,
+  type PaymentAccountOptionsQuery,
   type PostBusinessEventInput,
   type PostInventoryOpeningBalanceInput,
   type PostOpeningBalancesInput,
@@ -489,6 +492,32 @@ export const createAccountingService = ({
           pageSize: query.pageSize,
           total,
         } satisfies AccountOffsetListResponse,
+      })
+    },
+
+    /**
+     * Payment-account picker (#2049): cursor-paginated, newest first, over the
+     * accounts the organization marked as cash or bank. Read-only and org-scoped;
+     * the route gates it on `read:accounting`, the same permission as the account
+     * list it draws from.
+     */
+    async listPaymentAccountOptions(orgId: string, query: PaymentAccountOptionsQuery) {
+      const after = decodeCursor(query.cursor, PaymentAccountOptionCursorSchema)
+      const rows = await repo.listPaymentAccountOptions(orgId, {
+        limit: query.limit + 1,
+        after,
+        search: query.search,
+        kind: query.kind,
+      })
+      const page = toCursorPage(rows, query.limit, (row) => ({
+        createdAt: row.createdAt.toISOString(),
+        id: row.id,
+      }))
+      return ok({
+        data: {
+          items: page.items.map((row) => ({ id: row.id, name: row.name })),
+          nextCursor: page.nextCursor,
+        },
       })
     },
 

@@ -29,6 +29,7 @@ describe("org-structure-api normalization", () => {
       code: "HR-DEPT-000001",
       nameEn: "Finance",
       nameAr: "",
+      nameTranslations: {},
       parentId: null,
       headEmployeeId: null,
       status: "ACTIVE",

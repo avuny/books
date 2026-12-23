@@ -5,6 +5,7 @@ import { customerPaymentService } from "../customer-payment/index.js"
 import { salesDeliveryService } from "../sales-delivery/deps.js"
 import { salesInvoiceService } from "../sales-invoice/deps.js"
 import { orgSettingsAdapter, salesOrderService } from "../sales-order/deps.js"
+import { permissionResolver } from "../role/index.js"
 import { createPosSaleService, type PosSaleService } from "./pos-sale.service.js"
 
 
@@ -65,6 +66,7 @@ export function getPosSaleService(): PosSaleService {
       payments: customerPaymentService,
       probe,
     } as never,
+    permissions: permissionResolver,
     orgSettings: orgSettingsAdapter,
   }))
 }

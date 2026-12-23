@@ -29,6 +29,7 @@ import {
 } from "@avuny/contracts"
 import type { Tx } from "@avuny/db"
 import { fail, ok, type Result } from "@avuny/utils"
+import { unitQtyFromBase } from "../unit-conversion/unit-conversion.rules.js"
 import { toVendorBillDto } from "./vendor-bill.mapper.js"
 import { VENDOR_BILL_PERMISSIONS as P } from "./vendor-bill.permissions.js"
 import type {
@@ -303,7 +304,7 @@ export function createVendorBillService(deps: VendorBillServiceDeps) {
         if (!isPositiveQty(left)) continue
         // Bill in the receipt line's own unit: base quantity / factor, and the value pro rata to the accepted quantity.
         const factor = r.line.baseUnitFactorSnapshot
-        const billedQty = cmpQty(left, r.line.acceptedBaseQty) === 0 ? r.line.acceptedQty : mulQty(left, divFactor(factor))
+        const billedQty = cmpQty(left, r.line.acceptedBaseQty) === 0 ? r.line.acceptedQty : unitQtyFromBase(left, factor)
         const net = computeMatchedValue(left, r.line.acceptedBaseQty, String(r.line.receiptValue))
         if (net <= 0n) continue
         lines.push({ purchaseReceiptLineId: r.line.id, billedQty, netAmountMinor: String(net), taxRateBps: r.taxCodeId ? 0 : r.taxRateBps, taxCodeId: r.taxCodeId })
@@ -543,12 +544,6 @@ export function createVendorBillService(deps: VendorBillServiceDeps) {
       return loadDto(orgId, id)
     },
   }
-}
-
-/** 1 / factor as a decimal string with 6 decimals (units per base unit). */
-function divFactor(factor: string): string {
-  const f = Number(factor)
-  return f > 0 ? (1 / f).toFixed(6) : "1"
 }
 
 export type VendorBillService = ReturnType<typeof createVendorBillService>

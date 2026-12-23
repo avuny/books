@@ -13,6 +13,14 @@ import {
 } from "../employee-api.js"
 import { allowedStatusOptions } from "../lib/employee-transitions.js"
 import { useAsyncComboboxCopy } from "../../lib/options/use-async-combobox-copy.js"
+import {
+  useBranchNames,
+  useBranchOptionsSource,
+  useDepartmentNames,
+  useDepartmentOptionsSource,
+  usePositionNames,
+  usePositionOptionsSource,
+} from "../../lib/options/use-org-structure-options-sources.js"
 import type { EmployeeDto } from "../types.js"
 import { EmployeeForm } from "./employee-form.js"
 import {
@@ -40,9 +48,25 @@ export function UpdateEmployee({ orgId, employeeId, onSuccess }: UpdateEmployeeP
   )
   const managerSource = useEmployeeManagerOptions(orgId)
   const managerCombobox = useAsyncComboboxCopy()
+  const departmentSource = useDepartmentOptionsSource(orgId)
+  const positionSource = usePositionOptionsSource(orgId)
+  const branchSource = useBranchOptionsSource(orgId)
+  const orgStructureCombobox = useAsyncComboboxCopy()
+  const { getDepartmentName } = useDepartmentNames(orgId)
+  const { getPositionName } = usePositionNames(orgId)
+  const { getBranchName } = useBranchNames(orgId)
   const { getEmployeeName } = useEmployeeNames(orgId)
   const managerName = employee?.managerId
     ? getEmployeeName(employee.managerId)
+    : null
+  const departmentName = employee?.departmentId
+    ? getDepartmentName(employee.departmentId)
+    : null
+  const positionName = employee?.positionId
+    ? getPositionName(employee.positionId)
+    : null
+  const branchName = employee?.branchId
+    ? getBranchName(employee.branchId)
     : null
 
   const handleSubmit = async (values: EmployeeFormValues) => {
@@ -93,6 +117,25 @@ export function UpdateEmployee({ orgId, employeeId, onSuccess }: UpdateEmployeeP
       managerInitialOption={
         employee.managerId && managerName
           ? { id: employee.managerId, name: managerName }
+          : null
+      }
+      departmentSource={departmentSource}
+      positionSource={positionSource}
+      branchSource={branchSource}
+      orgStructureCombobox={orgStructureCombobox}
+      departmentInitialOption={
+        employee.departmentId && departmentName
+          ? { id: employee.departmentId, name: departmentName }
+          : null
+      }
+      positionInitialOption={
+        employee.positionId && positionName
+          ? { id: employee.positionId, name: positionName }
+          : null
+      }
+      branchInitialOption={
+        employee.branchId && branchName
+          ? { id: employee.branchId, name: branchName }
           : null
       }
       onSubmit={handleSubmit}

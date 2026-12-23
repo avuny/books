@@ -1,0 +1,8 @@
+{
+  "errors": {
+    "TRANSLATION_MAP_INVALID": "The translation map is not valid",
+    "TRANSLATION_LOCALE_UNSUPPORTED": "This language is not enabled for this field",
+    "TRANSLATION_VALUE_INVALID": "A translation must be a non-empty text",
+    "TRANSLATION_BASE_LOCALE_INVALID": "The base language cannot be stored as a translation"
+  }
+}

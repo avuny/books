@@ -1,0 +1,8 @@
+{
+  "errors": {
+    "TRANSLATION_MAP_INVALID": "خريطة الترجمات غير صالحة",
+    "TRANSLATION_LOCALE_UNSUPPORTED": "هذه اللغة غير مفعّلة لهذا الحقل",
+    "TRANSLATION_VALUE_INVALID": "يجب أن تكون الترجمة نصًا غير فارغ",
+    "TRANSLATION_BASE_LOCALE_INVALID": "لا يمكن تخزين لغة الأساس كترجمة"
+  }
+}

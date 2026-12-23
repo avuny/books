@@ -25,6 +25,7 @@ import { ExpenseErrorCode } from "@avuny/contracts/expenses"
 import type { EmployeeDto } from "@avuny/contracts/employee"
 import {
   hrAdvances,
+  hrEmployees,
   hrExpenseClaimLines,
   hrExpenseClaims,
   hrLoans,
@@ -355,6 +356,8 @@ describe("expenses routes (integration)", { timeout: 120_000 }, () => {
       expectFailure(await t.anonymous.post(`${b}/loans/${id}/cancel`, { json: {} }), 401)
       expectFailure(await t.anonymous.post(`${b}/loans/${id}/disburse`, { json: {} }), 401)
       expectFailure(await t.anonymous.get(`${b}/loans/${id}/installments`), 401)
+      expectFailure(await t.anonymous.get(`${b}/loans/options`), 401)
+      expectFailure(await t.anonymous.get(`${b}/advances/options`), 401)
       // Categories + balances
       expectFailure(await t.anonymous.get(`${b}/expense-categories`), 401)
       expectFailure(await t.anonymous.post(`${b}/expense-categories`, { json: {} }), 401)
@@ -387,6 +390,8 @@ describe("expenses routes (integration)", { timeout: 120_000 }, () => {
       expectFailure(await outsider.api.get(`${b}/loans`), 403)
       expectFailure(await outsider.api.get(`${b}/loans/${loan.id}`), 403)
       expectFailure(await outsider.api.get(`${b}/loans/${loan.id}/installments`), 403)
+      expectFailure(await outsider.api.get(`${b}/loans/options`), 403)
+      expectFailure(await outsider.api.get(`${b}/advances/options`), 403)
       expectFailure(await outsider.api.get(`${b}/expense-categories`), 403)
       expectFailure(await outsider.api.get(`${b}/expense-categories/options`), 403)
       expectFailure(await outsider.api.get(`${b}/expense-categories/${category.id}`), 403)
@@ -732,6 +737,149 @@ describe("expenses routes (integration)", { timeout: 120_000 }, () => {
         }>(`${b}/expense-categories/options?search=alp`)
       )
       expect(searched.items.map((i) => i.name)).toEqual(["Alpha"])
+    })
+  })
+
+  /* ---------------------------------------- Settlement-source options (#2049) */
+  describe("settlement-source options", () => {
+    type OptionsPage = {
+      items: Array<{ id: string; name: string }>
+      nextCursor: string | null
+    }
+
+    it("pages loan options newest first with a composed label", async () => {
+      const { owner, org } = await createHrTenant()
+      const b = base(org.id)
+      const mona = await createEmployee(owner, org, {
+        firstNameEn: "Mona",
+        lastNameEn: "Adel",
+      })
+      const rami = await createEmployee(owner, org, {
+        firstNameEn: "Rami",
+        lastNameEn: "Fahmy",
+      })
+      const oldest = await createLoan(owner, org, mona.id, {
+        principalMinor: "120000",
+        purpose: "Emergency loan",
+      })
+      const middle = await createLoan(owner, org, rami.id, {
+        principalMinor: "120050",
+        purpose: "Relocation",
+      })
+      const newest = await createLoan(owner, org, mona.id, {
+        principalMinor: "5000",
+        purpose: "Medical",
+      })
+
+      const first = expectOk(
+        await owner.api.get<OptionsPage>(`${b}/loans/options?limit=2`)
+      )
+      expect(first.items.map((i) => i.id)).toEqual([newest.id, middle.id])
+      // The label is composed in SQL: employee, principal with the minor unit
+      // trimmed (not `50.0000`), currency, first due date.
+      expect(first.items[0]?.name).toBe("Adel Mona — 50 USD — 2026-02-01")
+      expect(first.items[1]?.name).toBe("Fahmy Rami — 1200.5 USD — 2026-02-01")
+      expect(first.nextCursor).not.toBeNull()
+
+      const second = expectOk(
+        await owner.api.get<OptionsPage>(
+          `${b}/loans/options?limit=2&cursor=${first.nextCursor}`
+        )
+      )
+      expect(second.items.map((i) => i.id)).toEqual([oldest.id])
+      expect(second.nextCursor).toBeNull()
+
+      // Search covers the employee's names and the record's purpose.
+      const byName = expectOk(
+        await owner.api.get<OptionsPage>(`${b}/loans/options?search=mona`)
+      )
+      expect(byName.items.map((i) => i.id)).toEqual([newest.id, oldest.id])
+      const byPurpose = expectOk(
+        await owner.api.get<OptionsPage>(`${b}/loans/options?search=relocation`)
+      )
+      expect(byPurpose.items.map((i) => i.id)).toEqual([middle.id])
+
+      // Status narrows the picker; a new loan is DRAFT.
+      const drafts = expectOk(
+        await owner.api.get<OptionsPage>(`${b}/loans/options?status=DRAFT`)
+      )
+      expect(drafts.items).toHaveLength(3)
+      const approved = expectOk(
+        await owner.api.get<OptionsPage>(`${b}/loans/options?status=APPROVED`)
+      )
+      expect(approved.items).toEqual([])
+    })
+
+    it("hides a loan whose record or whose employee is soft-deleted", async () => {
+      const { owner, org } = await createHrTenant()
+      const b = base(org.id)
+      const kept = await createEmployee(owner, org, {
+        firstNameEn: "Nour",
+        lastNameEn: "Sami",
+      })
+      const gone = await createEmployee(owner, org, {
+        firstNameEn: "Hany",
+        lastNameEn: "Zaki",
+      })
+      const visible = await createLoan(owner, org, kept.id)
+      await createLoan(owner, org, gone.id)
+      const deletedLoan = await createLoan(owner, org, kept.id)
+
+      await db
+        .update(hrLoans)
+        .set({ deletedAt: new Date() })
+        .where(eq(hrLoans.id, deletedLoan.id))
+      await db
+        .update(hrEmployees)
+        .set({ deletedAt: new Date() })
+        .where(eq(hrEmployees.id, gone.id))
+
+      const page = expectOk(
+        await owner.api.get<OptionsPage>(`${b}/loans/options`)
+      )
+      expect(page.items.map((i) => i.id)).toEqual([visible.id])
+    })
+
+    it("pages advance options the same way, labelled with the amount and the request date", async () => {
+      const { owner, org } = await createHrTenant()
+      const b = base(org.id)
+      const employee = await createEmployee(owner, org, {
+        firstNameEn: "Salma",
+        lastNameEn: "Kamal",
+      })
+      const older = await createAdvance(owner, org, employee.id, {
+        amountMinor: "50000",
+        purpose: "Conference travel float",
+      })
+      const newer = await createAdvance(owner, org, employee.id, {
+        amountMinor: "75025",
+        purpose: "Site visit",
+      })
+
+      const first = expectOk(
+        await owner.api.get<OptionsPage>(`${b}/advances/options?limit=1`)
+      )
+      expect(first.items.map((i) => i.id)).toEqual([newer.id])
+      expect(first.items[0]?.name).toMatch(
+        /^Kamal Salma — 750\.25 USD — \d{4}-\d{2}-\d{2}$/
+      )
+      expect(first.nextCursor).not.toBeNull()
+
+      const second = expectOk(
+        await owner.api.get<OptionsPage>(
+          `${b}/advances/options?limit=1&cursor=${first.nextCursor}`
+        )
+      )
+      expect(second.items.map((i) => i.id)).toEqual([older.id])
+      expect(second.items[0]?.name).toMatch(
+        /^Kamal Salma — 500 USD — \d{4}-\d{2}-\d{2}$/
+      )
+      expect(second.nextCursor).toBeNull()
+
+      const byPurpose = expectOk(
+        await owner.api.get<OptionsPage>(`${b}/advances/options?search=site`)
+      )
+      expect(byPurpose.items.map((i) => i.id)).toEqual([newer.id])
     })
   })
 

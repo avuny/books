@@ -1,10 +1,18 @@
-import { useState } from "react"
+import { useMemo, useState } from "react"
 
 import { parseApiError } from "@workspace/ui/lib/api-error"
 
+import {
+  useExpenseAdvanceOptions,
+  useExpenseLoanOptions,
+} from "../../expenses-module/expenses-api.js"
+import { useAsyncComboboxCopy } from "../../lib/options/use-async-combobox-copy.js"
 import { useCreateFinalSettlementLineMutation } from "../onboarding-api.js"
 import type { FinalSettlementLineDto } from "../types.js"
-import { FinalSettlementLineForm } from "./final-settlement-line-form.js"
+import {
+  FinalSettlementLineForm,
+  type FinalSettlementLineSourceOptions,
+} from "./final-settlement-line-form.js"
 import {
   getCreateFinalSettlementLineDefaults,
   toCreateFinalSettlementLineInput,
@@ -27,6 +35,20 @@ export function CreateFinalSettlementLine({
   const [serverError, setServerError] = useState<string | null>(null)
   const createMutation = useCreateFinalSettlementLineMutation(orgId)
   const copy = useFinalSettlementLineFormCopy("create")
+  // #2049: the settlement's source picker. Loans and advances are the two
+  // types with a source row and an options endpoint; the leave type keeps
+  // its text field until the leave module's source is wired here, and
+  // MANUAL has no source row at all.
+  const loanOptions = useExpenseLoanOptions(orgId)
+  const advanceOptions = useExpenseAdvanceOptions(orgId)
+  const comboboxCopy = useAsyncComboboxCopy()
+  const sourceOptions = useMemo<FinalSettlementLineSourceOptions>(
+    () => ({
+      comboboxCopy,
+      sources: { LOAN: loanOptions, ADVANCE: advanceOptions },
+    }),
+    [advanceOptions, comboboxCopy, loanOptions],
+  )
 
   const handleSubmit = async (values: FinalSettlementLineFormValues) => {
     setServerError(null)
@@ -49,6 +71,7 @@ export function CreateFinalSettlementLine({
       onSubmit={handleSubmit}
       isPending={createMutation.isPending}
       errorMessage={serverError}
+      sourceOptions={sourceOptions}
     />
   )
 }

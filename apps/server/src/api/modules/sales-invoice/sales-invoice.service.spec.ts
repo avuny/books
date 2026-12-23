@@ -122,6 +122,25 @@ describe("sales invoice service", () => {
       expect(res.data.lines[0]?.unitSymbol).toBe("pc")
     })
 
+    it("converts an uninvoiced base quantity back with the decimal reciprocal, not a float", async () => {
+      // #1379: the old helper did (1 / Number(factor)).toFixed(6), so 2 base units at a factor of 3
+      // came back as 0.666666 - a float truncated to six decimals and then multiplied. unitQtyFromBase
+      // divides once, exactly, and cuts the result at the document quantity scale: the same 0.666666
+      // here, and 1 instead of 0.999999 when the factor divides evenly.
+      const { service } = setup({
+        lines: [
+          deliveryLine({
+            line: { ...deliveryLine().line, baseUnitFactorSnapshot: "3", quantity: "1", baseQuantity: "3" },
+            invoicedBaseQty: "1",
+          }),
+        ],
+      })
+      const res = await service.listInvoiceableLines(ACTOR, ORG, SO)
+      expect(res.success).toBe(true)
+      if (!res.success) return
+      expect(res.data.lines.map((l) => l.uninvoicedQuantity)).toEqual(["0.666666"])
+    })
+
     it("leaves out lines that are fully invoiced", async () => {
       const { service } = setup({ lines: [deliveryLine({ invoicedBaseQty: "10" }), second()] })
       const res = await service.listInvoiceableLines(ACTOR, ORG, SO)

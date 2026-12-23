@@ -18,6 +18,8 @@ import {
   type PayoutFormValues,
 } from "./payout-form-schema.js"
 import { usePayoutFormCopy } from "./use-payout-form-copy.js"
+import { useAsyncComboboxCopy } from "../../lib/options/use-async-combobox-copy.js"
+import { usePaymentAccountOptions } from "../../lib/options/use-payment-account-options-source.js"
 
 export interface ReimburseExpenseClaimDialogProps {
   orgId: string
@@ -45,6 +47,9 @@ export function ReimburseExpenseClaimDialog({
     t("reimburse.title"),
     t("reimburse.description"),
   )
+  // #2049: the payout picks the ledger account the money moves through.
+  const paymentAccountSource = usePaymentAccountOptions(orgId)
+  const paymentAccountCombobox = useAsyncComboboxCopy()
   const [serverError, setServerError] = useState<string | null>(null)
   const reimburse = useReimburseExpenseClaimMutation(orgId)
 
@@ -82,6 +87,8 @@ export function ReimburseExpenseClaimDialog({
           isSubmitting={reimburse.isPending}
           onSubmit={handleSubmit}
           onCancel={() => onOpenChange(false)}
+          paymentAccountSource={paymentAccountSource}
+          paymentAccountCombobox={paymentAccountCombobox}
         />
       </DialogContent>
     </Dialog>

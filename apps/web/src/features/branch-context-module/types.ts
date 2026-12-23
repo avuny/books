@@ -191,3 +191,127 @@ export type BranchFormProvider = {
   submit?: (values: BranchFormValues) => void
   cancel?: () => void
 }
+
+/* ------------- Lifecycle/assignment actions seam (#665 slice 5) ------------- */
+
+/** Settings lifecycle actions B6 confirms before the server performs them. */
+export type BranchLifecycleAction = "deactivate" | "reactivate" | "set-default"
+
+/**
+ * One deactivation blocker, resolved by the server/provider: `checkLabel`
+ * names the registered check kind that blocked it, `message` the localized
+ * reason. The seam invents neither (B6 matrix §3/§5).
+ */
+export type BranchBlocker = {
+  checkLabel: string
+  message: string
+}
+
+/**
+ * One warehouse/member assignment option. `assigned` is the server's current
+ * state; `disabledReason` is a localized server refusal to change it (for
+ * example a virtual warehouse), shown rather than hidden.
+ */
+export type BranchAssignmentOption = {
+  id: string
+  label: string
+  assigned: boolean
+  disabledReason?: string
+}
+
+/**
+ * What a connected lifecycle/assignment provider must supply. Every callback
+ * is optional: absent, the surface renders read-only rather than guessing a
+ * B1/B2/B3 endpoint. `registeredCheckLabels` names the deactivation checks
+ * the server actually ran — an empty blocker list with no registered checks
+ * is rendered as "no registered checks", never as "safe to deactivate".
+ * `canManage` is cosmetic only; the server enforces (B3).
+ */
+export type BranchSettingsActionsProvider = {
+  action: BranchLifecycleAction
+  branch: Pick<
+    BranchSettingsBranch,
+    "id" | "label" | "code" | "isDefault" | "isActive"
+  >
+  canManage: boolean
+  blockers?: BranchBlocker[]
+  registeredCheckLabels?: string[]
+  warehouses?: BranchAssignmentOption[]
+  members?: BranchAssignmentOption[]
+  submitting?: boolean
+  /** Localized whole-action refusal from the server, shown verbatim. */
+  serverError?: string
+  confirm?: () => void
+  cancel?: () => void
+  toggleWarehouse?: (warehouseId: string, assigned: boolean) => void
+  toggleMember?: (memberId: string, assigned: boolean) => void
+}
+
+/* ------------- Settings audit/history seam (#665 slice 6) ------------- */
+
+/**
+ * Material branch changes the history shows (B6 matrix §5, #914 principle
+ * 5). A closed descriptive set: it names what happened, it grants nothing,
+ * and B1 (#658) plus the platform audit read own the contract behind it.
+ */
+export type BranchHistoryEventKind =
+  | "created"
+  | "updated"
+  | "deactivated"
+  | "reactivated"
+  | "set-default"
+  | "warehouse-assigned"
+  | "warehouse-unassigned"
+  | "member-assigned"
+  | "member-unassigned"
+
+/**
+ * One changed field on a history entry. Labels and values arrive resolved
+ * in the reader's language from the provider/server; an absent
+ * `previousValue` means the platform recorded none — the seam shows that
+ * plainly rather than inventing a previous value.
+ */
+export type BranchHistoryChange = {
+  fieldLabel: string
+  previousValue?: string
+  newValue?: string
+}
+
+/**
+ * One audit/history entry: what happened, who did it, when, and the
+ * previous values where the platform recorded them. `actorLabel` is absent
+ * for a system change the platform attributes to no member.
+ */
+export type BranchHistoryEntry = {
+  id: string
+  kind: BranchHistoryEventKind
+  actorLabel?: string
+  /** ISO timestamp from the platform audit read. */
+  occurredAt: string
+  changes?: BranchHistoryChange[]
+}
+
+export type BranchHistoryLoadState =
+  | { status: "loading" }
+  | { status: "error" }
+  | { status: "permission-denied" }
+  | {
+      status: "ready"
+      entries: BranchHistoryEntry[]
+      /** Older entries exist beyond this page, per the provider. */
+      hasMore?: boolean
+    }
+
+/**
+ * What a connected history provider must supply. B6 invents no audit
+ * store: entries are read from what the platform layer provides, already
+ * scoped to what the member may see (B3). `loadMore` is optional — absent,
+ * no older-entries control is offered rather than guessing a cursor.
+ */
+export type BranchHistoryProvider = {
+  branch: Pick<BranchSettingsBranch, "id" | "label" | "code">
+  state: BranchHistoryLoadState
+  loadingMore?: boolean
+  loadMore?: () => void
+  retry?: () => void
+}

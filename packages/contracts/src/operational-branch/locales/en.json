@@ -113,5 +113,68 @@
       "saving": "Saving…",
       "cancel": "Cancel"
     }
+  },
+  "actions": {
+    "deactivate": {
+      "title": "Deactivate branch",
+      "description": "The branch stops being offered for new work. Existing records stay readable.",
+      "confirm": "Deactivate branch"
+    },
+    "reactivate": {
+      "title": "Reactivate branch",
+      "description": "The branch is offered for new work again.",
+      "confirm": "Reactivate branch"
+    },
+    "setDefault": {
+      "title": "Make default branch",
+      "description": "New work defaults to this branch. Exactly one branch is the default.",
+      "confirm": "Make default"
+    },
+    "confirming": "Saving…",
+    "cancel": "Cancel",
+    "registeredChecks": "Checks run",
+    "noRegisteredChecks": "No deactivation checks are registered yet, so nothing has verified this branch can be deactivated.",
+    "assigned": "Assigned",
+    "notAssigned": "Not assigned",
+    "refusals": {
+      "permission": "You do not have permission to manage branches.",
+      "readOnly": "This action is read-only here.",
+      "alreadyDefault": "This branch is already the default.",
+      "defaultBranch": "The default branch cannot be deactivated. Make another branch the default first.",
+      "inactive": "This branch is inactive.",
+      "alreadyActive": "This branch is already active.",
+      "blocked": "Resolve the blockers above before deactivating."
+    },
+    "toggleWarehouseAria": "Assign warehouse {warehouse} to {branch}",
+    "toggleMemberAria": "Assign member {member} to {branch}"
+  },
+  "history": {
+    "title": "Branch history",
+    "description": "Material changes to this branch, with who made them, when, and the previous value where one was recorded.",
+    "loading": "Loading branch history…",
+    "error": "Branch history could not be loaded.",
+    "retry": "Retry",
+    "permissionDenied": "You do not have permission to view the history of this branch.",
+    "empty": "No changes recorded for this branch yet.",
+    "kinds": {
+      "created": "Branch created",
+      "updated": "Branch updated",
+      "deactivated": "Branch deactivated",
+      "reactivated": "Branch reactivated",
+      "setDefault": "Made the default branch",
+      "warehouseAssigned": "Warehouse assigned",
+      "warehouseUnassigned": "Warehouse unassigned",
+      "memberAssigned": "Member assigned",
+      "memberUnassigned": "Member unassigned"
+    },
+    "actor": "Changed by",
+    "systemActor": "System",
+    "time": "When",
+    "timeUnknown": "Time not recorded",
+    "previousValue": "Previous value",
+    "newValue": "New value",
+    "previousValueMissing": "No previous value was recorded for this change.",
+    "loadMore": "Show older changes",
+    "loadingMore": "Loading older changes…"
   }
 }

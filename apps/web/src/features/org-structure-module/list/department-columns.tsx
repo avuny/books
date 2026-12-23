@@ -30,11 +30,14 @@ export type DepartmentColumnsCopy = {
 type DepartmentColumnsOptions = {
   copy: DepartmentColumnsCopy
   getActions: (department: DepartmentListItemDto) => RowAction[]
+  /** Active UI locale, so a translated department name resolves (#1946 pilot). */
+  locale?: string
 }
 
 export function createDepartmentColumns({
   copy,
   getActions,
+  locale,
 }: DepartmentColumnsOptions): ColumnDef<DepartmentListItemDto>[] {
   return [
     {
@@ -43,7 +46,7 @@ export function createDepartmentColumns({
       enableSorting: false,
       cell: ({ row }) => (
         <div className="font-medium text-foreground">
-          {getOrgDisplayName(row.original)}
+          {getOrgDisplayName(row.original, locale)}
         </div>
       ),
     },
@@ -105,7 +108,7 @@ export function createDepartmentColumns({
     createActionsColumn<DepartmentListItemDto>({
       headerLabel: copy.actions,
       triggerLabel: (department) =>
-        copy.actionsFor(getOrgDisplayName(department)),
+        copy.actionsFor(getOrgDisplayName(department, locale)),
       getActions,
     }),
   ]

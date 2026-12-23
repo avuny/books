@@ -113,6 +113,35 @@ export const NOT_CAPTURED: { prefix: string; reason: string }[] = [
 ]
 
 /**
+ * Files under `apps/web/src` that render a screen the artifact deliberately does not photograph,
+ * each with the reason there is no picture (#1385). The surface-side twin of `NOT_CAPTURED`: a
+ * changed file in a module that already declares `covers` globs is a failure unless an entry covers
+ * it or a `glob` here says why not, so the decision is written down once instead of remembered.
+ */
+export const UNPHOTOGRAPHED: { glob: string; reason: string }[] = [
+  {
+    glob: "features/pos-sale-module/cart.ts",
+    reason:
+      "not a surface: the cart is arithmetic, not a component. Listed here so the twin check has a worked example of a file that sits beside captured screens and renders nothing.",
+  },
+  {
+    glob: "features/pos-sale-module/park-dialog.tsx",
+    reason:
+      "the park/preserve/cancel choice only exists while a non-empty cart is being left (#624 criterion 3), so no routed path reaches it and the capture harness has no seeded parked cart to open it on. A change here needs a named visual check that is not the artifact - a rendered assertion on the dialog's three choices in the pos-sale journey, or a manual check stated in the review record - until a capture lands. Writing that capture is the follow-up: it needs a seeded non-empty cart plus the leave action, which is the shape posSaleCancelConfirm already uses.",
+  },
+  {
+    glob: "features/branch-context-module/components/branch-history*.tsx",
+    reason:
+      "the #665 slice 6 branch audit/history seam is deliberately unmounted: no route renders it yet, so there is no screen to photograph. The slice that mounts it in Settings must add a capture entry for that screen and remove this exemption.",
+  },
+  {
+    glob: "features/branch-context-module/components/branch-settings-actions*.tsx",
+    reason:
+      "the #665 slice 5 branch lifecycle/assignment actions seam is deliberately unmounted: no route renders it yet, so there is no screen to photograph. The slice that mounts it in Settings must add a capture entry for that screen and remove this exemption.",
+  },
+]
+
+/**
  * One capture test per group of screens (#1291). The set used to be a single test, so a slow
  * screen could eat the whole budget and leave an artifact with its last images missing and
  * nothing saying so (run 48634090536: 13.6 MB against 15.2 MB, every screen through the

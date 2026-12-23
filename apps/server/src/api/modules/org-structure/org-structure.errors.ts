@@ -1,4 +1,5 @@
 import { OrgStructureErrorCode } from "@avuny/contracts/org-structure"
+import { TranslationErrorCode } from "@avuny/contracts/translations"
 import type { ErrorMeta } from "@avuny/utils"
 
 export { OrgStructureErrorCode }
@@ -102,3 +103,26 @@ export const orgStructureErrorsHttpMap = {
     responseMessage: "HR is disabled for this organization",
   },
 } as const satisfies Record<OrgStructureErrorCode, ErrorMeta>
+
+/**
+ * Translation write refusals (#1946 pilot): every one is a 422 and
+ * nothing is written, so the stored map keeps its previous value.
+ */
+export const translationErrorsHttpMap = {
+  TRANSLATION_MAP_INVALID: {
+    statusCode: 422,
+    responseMessage: "The name translations are not valid",
+  },
+  TRANSLATION_LOCALE_UNSUPPORTED: {
+    statusCode: 422,
+    responseMessage: "That locale is not enabled for this field",
+  },
+  TRANSLATION_VALUE_INVALID: {
+    statusCode: 422,
+    responseMessage: "A name translation value is not valid",
+  },
+  TRANSLATION_BASE_LOCALE_INVALID: {
+    statusCode: 422,
+    responseMessage: "The base locale belongs in the base name field",
+  },
+} as const satisfies Record<TranslationErrorCode, ErrorMeta>

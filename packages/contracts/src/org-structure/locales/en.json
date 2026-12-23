@@ -300,6 +300,10 @@
       "label": "Name (Arabic)",
       "placeholder": "e.g. المالية"
     },
+    "nameTranslations": {
+      "label": "Name (other languages)",
+      "placeholder": "e.g. Finance"
+    },
     "titleEn": {
       "label": "Title (English)",
       "placeholder": "e.g. Accountant"
