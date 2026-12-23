@@ -26,6 +26,7 @@
     "check:error-maps": "node ./scripts/check-error-maps.mjs",
     "check:test-assertions": "node ./scripts/check-test-assertions.mjs",
     "check:mode-registry-consumers": "node ./scripts/check-mode-registry-consumers.mjs",
+    "check:translation-parity": "node ./scripts/check-translation-parity.mjs",
     "diff:copy": "bash scripts/diff-copy.sh",
     "release": "bash scripts/release.sh"
   },

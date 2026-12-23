@@ -202,6 +202,14 @@ jobs:
       # node, reads source only.
       - run: node ./scripts/check-mode-registry-consumers.mjs
 
+      # Translation key parity between a namespace's locale files (#1946 follow-up). On 23 Dec
+      # 2026 `platform-admin` shipped 945 English keys against 23 Arabic with nothing failing,
+      # because no job ever compared the two files. This fails when a namespace is missing or
+      # carries extra keys beyond what `scripts/translation-parity.baseline.json` records, and the
+      # baseline only shrinks: a recorded gap passes at or below its number and fails if it grows.
+      # Pure node, reads the locale JSON only, about 100 ms.
+      - run: node ./scripts/check-translation-parity.mjs
+
       # No new per-language columns (#1932). Khaled froze the *_ar/*_en pattern on
       # 2026-12-20 in favour of a scalable translations pattern; this fails if a schema
       # column matching *_ar/*_en/*Ar/*En appears beyond the allowlist of the 61 columns
@@ -390,7 +398,7 @@ jobs:
       # (#1907): retry-supersedes, split deployments, bounded poll, fail on mismatch.
       # scripts/check-build-outputs.test.mjs guards the cache-restore check (#1939): the step
       # above runs the guard on the real tree, and this proves the guard still fails a lost write.
-      - run: node --test .github/scripts/merge-gate.test.mjs .github/scripts/web-unit-ci.test.mjs .github/scripts/ci-watchdog.test.mjs .github/scripts/playwright-runner.test.mjs .github/scripts/capture-api-clients.test.mjs .github/scripts/capture-after-only.test.mjs .github/scripts/capture-merge.test.mjs scripts/check-build-outputs.test.mjs scripts/gate-required-checks.test.mjs scripts/check-worker-bindings.test.mjs scripts/lint-budgets.test.mjs scripts/deploy-startup-report.test.mjs scripts/check-migration-ledger.test.mjs scripts/deploy-rollout-result.test.mjs scripts/check-mode-registry-consumers.test.mjs
+      - run: node --test .github/scripts/merge-gate.test.mjs .github/scripts/web-unit-ci.test.mjs .github/scripts/ci-watchdog.test.mjs .github/scripts/playwright-runner.test.mjs .github/scripts/capture-api-clients.test.mjs .github/scripts/capture-after-only.test.mjs .github/scripts/capture-merge.test.mjs scripts/check-build-outputs.test.mjs scripts/gate-required-checks.test.mjs scripts/check-worker-bindings.test.mjs scripts/lint-budgets.test.mjs scripts/deploy-startup-report.test.mjs scripts/check-migration-ledger.test.mjs scripts/deploy-rollout-result.test.mjs scripts/check-mode-registry-consumers.test.mjs scripts/check-translation-parity.test.mjs
 
   schema-drift:
     name: Migrations match the schema
