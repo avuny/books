@@ -442,7 +442,7 @@ export function createExpensesRepository({ db }: { db: DB }) {
         .select({
           id: hrLoans.id,
           createdAt: hrLoans.createdAt,
-          name: sql<string>`${hrEmployees.lastNameEn} || ' ' || ${hrEmployees.firstNameEn} || ' — ' || (${hrLoans.principalMinor} / 100.0)::text || ' ' || ${hrLoans.currency} || ' — ' || to_char(${hrLoans.firstDueDate}, 'YYYY-MM-DD')`,
+          name: sql<string>`${hrEmployees.lastNameEn} || ' ' || ${hrEmployees.firstNameEn} || ' — ' || trim_scale(${hrLoans.principalMinor} / 100.0)::text || ' ' || ${hrLoans.currency} || ' — ' || to_char(${hrLoans.firstDueDate}, 'YYYY-MM-DD')`,
         })
         .from(hrLoans)
         .innerJoin(hrEmployees, eq(hrEmployees.id, hrLoans.employeeId))
@@ -492,7 +492,7 @@ export function createExpensesRepository({ db }: { db: DB }) {
         .select({
           id: hrAdvances.id,
           createdAt: hrAdvances.createdAt,
-          name: sql<string>`${hrEmployees.lastNameEn} || ' ' || ${hrEmployees.firstNameEn} || ' — ' || (${hrAdvances.amountMinor} / 100.0)::text || ' ' || ${hrAdvances.currency} || ' — ' || to_char(${hrAdvances.createdAt}, 'YYYY-MM-DD')`,
+          name: sql<string>`${hrEmployees.lastNameEn} || ' ' || ${hrEmployees.firstNameEn} || ' — ' || trim_scale(${hrAdvances.amountMinor} / 100.0)::text || ' ' || ${hrAdvances.currency} || ' — ' || to_char(${hrAdvances.createdAt}, 'YYYY-MM-DD')`,
         })
         .from(hrAdvances)
         .innerJoin(hrEmployees, eq(hrEmployees.id, hrAdvances.employeeId))
