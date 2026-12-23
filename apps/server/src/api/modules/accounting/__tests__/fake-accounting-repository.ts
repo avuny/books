@@ -30,6 +30,14 @@ export interface FakeAccountingRepository extends AccountingRepository {
 
 interface State {
   accounts: Account[]
+  /** Markings only: which accounts the organization flagged as cash or bank, and when. */
+  paymentAccounts: Array<{
+    id: string
+    orgId: string
+    accountId: string
+    kind: string
+    createdAt: Date
+  }>
   mappings: AccountMapping[]
   entries: JournalEntry[]
   lines: JournalEntryLine[]
@@ -39,12 +47,20 @@ interface State {
 const NOW = new Date("2026-11-15T10:00:00Z")
 
 export function createFakeAccountingRepository(): FakeAccountingRepository {
-  let state: State = { accounts: [], mappings: [], entries: [], lines: [], periods: [] }
+  let state: State = {
+    accounts: [],
+    paymentAccounts: [],
+    mappings: [],
+    entries: [],
+    lines: [],
+    periods: [],
+  }
   const orgs = new Map<string, { id: string; defaultCurrency: string; timezone: string }>()
   let counter = 0
   const newId = () => `00000000-0000-4000-8000-${String(++counter).padStart(12, "0")}`
   const clone = (s: State): State => ({
     accounts: s.accounts.map((r) => ({ ...r })),
+    paymentAccounts: s.paymentAccounts.map((r) => ({ ...r })),
     mappings: s.mappings.map((r) => ({ ...r })),
     entries: s.entries.map((r) => ({ ...r })),
     lines: s.lines.map((r) => ({ ...r })),
@@ -138,6 +154,41 @@ export function createFakeAccountingRepository(): FakeAccountingRepository {
         .sort((a, b) => a.code.localeCompare(b.code))
       const start = (q.page - 1) * q.pageSize
       return { rows: all.slice(start, start + q.pageSize), total: all.length }
+    },
+    async listPaymentAccountOptions(orgId, f) {
+      const needle = f.search?.toLowerCase()
+      const rows: Array<{ id: string; createdAt: Date; name: string }> = []
+      for (const marking of state.paymentAccounts) {
+        if (marking.orgId !== orgId) continue
+        const account = state.accounts.find((a) => a.id === marking.accountId)
+        if (!account || account.orgId !== orgId || !account.isActive) continue
+        // Clearing accounts are system-managed and never a payout target.
+        if (f.kind ? marking.kind !== f.kind : marking.kind === "clearing") continue
+        if (
+          needle &&
+          !account.code.toLowerCase().includes(needle) &&
+          !account.name.toLowerCase().includes(needle)
+        ) {
+          continue
+        }
+        rows.push({
+          id: account.id,
+          createdAt: marking.createdAt,
+          name: `${account.name} — ${account.code}`,
+        })
+      }
+      // Newest first on (created_at, id): the order the SQL keyset pages in.
+      rows.sort(
+        (x, y) => y.createdAt.getTime() - x.createdAt.getTime() || y.id.localeCompare(x.id)
+      )
+      const after = f.after
+      const page = after
+        ? rows.filter((r) => {
+            const createdAt = r.createdAt.toISOString()
+            return createdAt === after.createdAt ? r.id < after.id : createdAt < after.createdAt
+          })
+        : rows
+      return page.slice(0, f.limit)
     },
     async insertAccount(values): Promise<AccountWriteResult> {
       if (state.accounts.some((a) => a.orgId === values.orgId && sameCode(a.code, values.code))) {
