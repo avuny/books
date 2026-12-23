@@ -1,3 +1,4 @@
+-- migration-compat: refunded_amount defaults to 0 and the previous release already writes allocated + withheld + unapplied = total (supplier) and total >= withheld (sales), so every row it inserts satisfies both new checks (#968)
 ALTER TABLE "supplier_credit_notes" DROP CONSTRAINT "ck_supplier_credit_note_applied";--> statement-breakpoint
 ALTER TABLE "supplier_credit_notes" ADD COLUMN "refunded_amount" bigint DEFAULT 0 NOT NULL;--> statement-breakpoint
 ALTER TABLE "sales_credit_notes" ADD COLUMN "refunded_amount" bigint DEFAULT 0 NOT NULL;--> statement-breakpoint
