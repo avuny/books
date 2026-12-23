@@ -62,62 +62,74 @@
       "tierGated": false
     },
     {
-      "name": "Web e2e tests (1/10)",
-      "template": "Web e2e tests (${{ matrix.shard }}/10)",
+      "name": "Web e2e tests (1/12)",
+      "template": "Web e2e tests (${{ matrix.shard }}/12)",
       "workflow": "tests.yml",
       "tierGated": true
     },
     {
-      "name": "Web e2e tests (10/10)",
-      "template": "Web e2e tests (${{ matrix.shard }}/10)",
+      "name": "Web e2e tests (10/12)",
+      "template": "Web e2e tests (${{ matrix.shard }}/12)",
       "workflow": "tests.yml",
       "tierGated": true
     },
     {
-      "name": "Web e2e tests (2/10)",
-      "template": "Web e2e tests (${{ matrix.shard }}/10)",
+      "name": "Web e2e tests (11/12)",
+      "template": "Web e2e tests (${{ matrix.shard }}/12)",
       "workflow": "tests.yml",
       "tierGated": true
     },
     {
-      "name": "Web e2e tests (3/10)",
-      "template": "Web e2e tests (${{ matrix.shard }}/10)",
+      "name": "Web e2e tests (12/12)",
+      "template": "Web e2e tests (${{ matrix.shard }}/12)",
       "workflow": "tests.yml",
       "tierGated": true
     },
     {
-      "name": "Web e2e tests (4/10)",
-      "template": "Web e2e tests (${{ matrix.shard }}/10)",
+      "name": "Web e2e tests (2/12)",
+      "template": "Web e2e tests (${{ matrix.shard }}/12)",
       "workflow": "tests.yml",
       "tierGated": true
     },
     {
-      "name": "Web e2e tests (5/10)",
-      "template": "Web e2e tests (${{ matrix.shard }}/10)",
+      "name": "Web e2e tests (3/12)",
+      "template": "Web e2e tests (${{ matrix.shard }}/12)",
       "workflow": "tests.yml",
       "tierGated": true
     },
     {
-      "name": "Web e2e tests (6/10)",
-      "template": "Web e2e tests (${{ matrix.shard }}/10)",
+      "name": "Web e2e tests (4/12)",
+      "template": "Web e2e tests (${{ matrix.shard }}/12)",
       "workflow": "tests.yml",
       "tierGated": true
     },
     {
-      "name": "Web e2e tests (7/10)",
-      "template": "Web e2e tests (${{ matrix.shard }}/10)",
+      "name": "Web e2e tests (5/12)",
+      "template": "Web e2e tests (${{ matrix.shard }}/12)",
       "workflow": "tests.yml",
       "tierGated": true
     },
     {
-      "name": "Web e2e tests (8/10)",
-      "template": "Web e2e tests (${{ matrix.shard }}/10)",
+      "name": "Web e2e tests (6/12)",
+      "template": "Web e2e tests (${{ matrix.shard }}/12)",
       "workflow": "tests.yml",
       "tierGated": true
     },
     {
-      "name": "Web e2e tests (9/10)",
-      "template": "Web e2e tests (${{ matrix.shard }}/10)",
+      "name": "Web e2e tests (7/12)",
+      "template": "Web e2e tests (${{ matrix.shard }}/12)",
+      "workflow": "tests.yml",
+      "tierGated": true
+    },
+    {
+      "name": "Web e2e tests (8/12)",
+      "template": "Web e2e tests (${{ matrix.shard }}/12)",
+      "workflow": "tests.yml",
+      "tierGated": true
+    },
+    {
+      "name": "Web e2e tests (9/12)",
+      "template": "Web e2e tests (${{ matrix.shard }}/12)",
       "workflow": "tests.yml",
       "tierGated": true
     }
