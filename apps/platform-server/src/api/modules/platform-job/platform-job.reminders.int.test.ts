@@ -16,9 +16,12 @@ import type {
   OutgoingMessage,
 } from "../platform-notification/platform-notification.sender.js"
 import {
+  dunningSelect,
+  renewalSelect,
   sendDunningMessages,
   sendRenewalReminders,
   sendTrialEndingReminders,
+  trialEndingSelect,
 } from "./platform-job.reminders.js"
 
 /** PAC10 for reminder jobs: right day, verified owner email only, once per period. */
@@ -110,6 +113,12 @@ describe("reminder jobs", () => {
     expect(mine()).toHaveLength(1)
     expect(mine()[0]!.subject).toContain("3")
     expect(mine()[0]!.body).toContain("https://billing.example")
+    // #1060 value-shape through the real join: org and plan names are distinct
+    // seeded values and each lands in its own template variable. (The mapped
+    // Drizzle path maps by position, so this alone would pass on the old
+    // select too; the generated-SQL assertion below is the regression test.)
+    expect(mine()[0]!.body).toContain(`Rem ${tag}`)
+    expect(mine()[0]!.body).toContain(`Plan ${tag}`)
   })
 
   it("stays quiet on other days", async () => {
@@ -170,5 +179,16 @@ describe("reminder jobs", () => {
       .where(eq(subscriptions.id, subId))
     await sendDunningMessages(db, sender, new Date(NOW.getTime() + 3 * DAY), D)
     expect(mine()).toHaveLength(before + 1)
+  })
+
+  it("the generated SQL carries an explicit alias for every joined column", () => {
+    // #1060: built from the reminders module's own select objects (not copies),
+    // so removing an alias there fails this. toSQL() renders without executing.
+    for (const select of [trialEndingSelect, renewalSelect, dunningSelect]) {
+      const sqlText = db.select(select).from(subscriptions).toSQL().sql
+      for (const alias of ["org_name", "plan_name"]) {
+        expect(sqlText).toContain(`as "${alias}"`)
+      }
+    }
   })
 })
