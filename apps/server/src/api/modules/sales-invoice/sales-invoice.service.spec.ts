@@ -129,15 +129,7 @@ describe("sales invoice service", () => {
       const { service } = setup({
         lines: [
           deliveryLine({
-            line: {
-              id: DL1,
-              lineNo: 1,
-              itemId: "item-1",
-              unitId: "unit-1",
-              baseUnitFactorSnapshot: "3",
-              quantity: "1",
-              baseQuantity: "3",
-            } as any,
+            line: { ...deliveryLine().line, baseUnitFactorSnapshot: "3", quantity: "1", baseQuantity: "3" },
             invoicedBaseQty: "1",
           }),
         ],

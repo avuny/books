@@ -120,15 +120,7 @@ describe("vendor bill service", () => {
     const { service } = setup({
       lines: [
         receiptLine({
-          line: {
-            id: RL1,
-            itemId: "item-1",
-            unitId: "unit-1",
-            baseUnitFactorSnapshot: "3",
-            acceptedQty: "1",
-            acceptedBaseQty: "3",
-            receiptValue: 50000,
-          } as any,
+          line: { ...receiptLine().line, baseUnitFactorSnapshot: "3", acceptedQty: "1", acceptedBaseQty: "3" },
           billedBaseQty: "1",
         }),
       ],
