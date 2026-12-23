@@ -183,9 +183,10 @@ const arabicNameTranslations = (
 }
 
 export function toCreateDepartmentInput(
-  values: DepartmentFormValues
+  // The create schema has no status, the update schema does; both reach this mapper.
+  values: DepartmentFormValues | Omit<DepartmentFormValues, "status">
 ): CreateDepartmentInput {
-  const { status: _status, ...create } = values
+  const { status: _status, ...create } = values as DepartmentFormValues
   return { ...create, ...arabicNameTranslations(create.nameAr) }
 }
 

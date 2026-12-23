@@ -118,7 +118,7 @@ describe("createDepartmentFormSchema", () => {
       nameEn: "Operations",
       nameAr: "   ",
     }
-    expect(toCreateDepartmentInput(values as never)).not.toHaveProperty(
+    expect(toCreateDepartmentInput(values)).not.toHaveProperty(
       "nameTranslations"
     )
   })
