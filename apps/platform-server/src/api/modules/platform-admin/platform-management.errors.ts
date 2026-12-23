@@ -106,8 +106,8 @@ export const platformPlanErrorsHttpMap = {
   },
 } as const
 
-/** Translation-map refusals on override writes (#2073): all 422, nothing written. */
-const overrideTranslationErrorsHttpMap = {
+/** Translation-map refusals on override and catalog writes (#2073): all 422, nothing written. */
+const translationErrorsHttpMap = {
   [TranslationErrorCode.TRANSLATION_MAP_INVALID]: {
     statusCode: 422,
     responseMessage: "The translation map is not valid",
@@ -128,7 +128,7 @@ const overrideTranslationErrorsHttpMap = {
 
 /** HTTP mapping for sidebar override errors (A3-02). */
 export const platformSidebarOverrideErrorsHttpMap = {
-  ...overrideTranslationErrorsHttpMap,
+  ...translationErrorsHttpMap,
   [PlatformSidebarOverrideErrorCode.UNKNOWN_KEY]: {
     statusCode: 422,
     responseMessage: "That key is not in the registry",
@@ -141,7 +141,7 @@ export const platformSidebarOverrideErrorsHttpMap = {
 
 /** HTTP mapping for module display override errors (A3-02 follow-up). */
 export const platformModuleOverrideErrorsHttpMap = {
-  ...overrideTranslationErrorsHttpMap,
+  ...translationErrorsHttpMap,
   [PlatformModuleOverrideErrorCode.UNKNOWN_MODULE]: {
     statusCode: 422,
     responseMessage: "That key is not a module in the registry",
@@ -405,6 +405,7 @@ export const platformPaymentErrorsHttpMap = {
 
 /** HTTP mapping for the Business Application editor (#733). */
 export const platformBusinessApplicationErrorsHttpMap = {
+  ...translationErrorsHttpMap,
   [PlatformBusinessApplicationErrorCode.APPLICATION_NOT_FOUND]: {
     statusCode: 404,
     responseMessage: "Business Application not found",
@@ -543,6 +544,7 @@ export const platformBusinessApplicationErrorsHttpMap = {
  * an entry here `handleResult` would answer 500 with a domain code in the body.
  */
 export const platformAppTypeErrorsHttpMap = {
+  ...translationErrorsHttpMap,
   [PlatformAppTypeErrorCode.APP_TYPE_NOT_FOUND]: {
     statusCode: 404,
     responseMessage: "App type not found",

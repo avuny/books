@@ -22,6 +22,8 @@ import {
   type AppWidgetCatalogEntry,
 } from "@avuny/contracts/app-catalog"
 import {
+  BA_DESCRIPTION_MAX_LENGTH,
+  BA_LABEL_MAX_LENGTH,
   PLATFORM_AUDIT_ACTIONS,
   PlatformBusinessApplicationErrorCode as Code,
   validateBaVersionComposition,
@@ -38,6 +40,8 @@ import {
   type PlatformBaApplicationUpdate,
 } from "@avuny/contracts/platform-admin"
 import { fail, ok, type Result } from "@avuny/utils"
+import type { TranslationErrorCode } from "@avuny/contracts/translations"
+import { planCatalogFieldWrite } from "../platform-admin/platform-catalog-translations.js"
 import { writePlatformAudit } from "../platform-auth/platform-auth.audit.js"
 import type { RequestContext } from "../platform-auth/platform-auth.service.js"
 
@@ -51,7 +55,7 @@ import type { RequestContext } from "../platform-auth/platform-auth.service.js"
  * seeded by #785) and pins its id on the version; drafts keep no pin.
  */
 
-type R<T> = Result<T, Code>
+type R<T> = Result<T, Code | TranslationErrorCode>
 
 const Ctx = { resource: "platform-business-application" }
 
@@ -62,8 +66,14 @@ const toApplicationSummary = (
 ): BaApplicationSummary => ({
   id: r.id,
   key: r.key,
-  label: { en: r.labelEn, ar: r.labelAr },
-  description: { en: r.descriptionEn, ar: r.descriptionAr },
+  // Map first, legacy column as fallback through the switch (#2073).
+  label: { en: r.labelEn, ar: r.labelTranslations?.ar ?? r.labelAr },
+  description: {
+    en: r.descriptionEn,
+    ar: r.descriptionTranslations?.ar ?? r.descriptionAr,
+  },
+  labelTranslations: r.labelTranslations ?? {},
+  descriptionTranslations: r.descriptionTranslations ?? {},
   icon: r.icon,
   status: r.status,
   appTypeId: r.appTypeId,
@@ -305,16 +315,35 @@ export async function createApplication(
     })
   const typeCheck = await checkAppType(db, input.appTypeId)
   if (!typeCheck.success) return typeCheck
+  const label = planCatalogFieldWrite({
+    base: input.label.en,
+    legacyAr: input.label.ar,
+    map: input.labelTranslations,
+    maxLength: BA_LABEL_MAX_LENGTH,
+    field: "label",
+  })
+  if (!label.ok) return fail({ error: label.error, msg: label.msg })
+  const description = planCatalogFieldWrite({
+    base: input.description.en,
+    legacyAr: input.description.ar,
+    map: input.descriptionTranslations,
+    maxLength: BA_DESCRIPTION_MAX_LENGTH,
+    field: "description",
+  })
+  if (!description.ok)
+    return fail({ error: description.error, msg: description.msg })
 
   const out = await db.transaction(async (tx) => {
     const [app] = await tx
       .insert(businessApplications)
       .values({
         key: input.key,
-        labelEn: input.label.en,
-        labelAr: input.label.ar,
-        descriptionEn: input.description.en,
-        descriptionAr: input.description.ar,
+        labelEn: label.base,
+        labelAr: label.legacyAr,
+        labelTranslations: label.translations,
+        descriptionEn: description.base,
+        descriptionAr: description.legacyAr,
+        descriptionTranslations: description.translations,
         icon: input.icon,
         appTypeId: input.appTypeId ?? null,
         createdBy: admin.id,
@@ -364,14 +393,35 @@ export async function updateApplication(
     })
   const typeCheck = await checkAppType(db, input.appTypeId)
   if (!typeCheck.success) return typeCheck
+  const label = planCatalogFieldWrite({
+    base: input.label.en,
+    legacyAr: input.label.ar,
+    map: input.labelTranslations,
+    existing: app.labelTranslations ?? {},
+    maxLength: BA_LABEL_MAX_LENGTH,
+    field: "label",
+  })
+  if (!label.ok) return fail({ error: label.error, msg: label.msg })
+  const description = planCatalogFieldWrite({
+    base: input.description.en,
+    legacyAr: input.description.ar,
+    map: input.descriptionTranslations,
+    existing: app.descriptionTranslations ?? {},
+    maxLength: BA_DESCRIPTION_MAX_LENGTH,
+    field: "description",
+  })
+  if (!description.ok)
+    return fail({ error: description.error, msg: description.msg })
   const before = toApplicationSummary(app)
   const [updated] = await db
     .update(businessApplications)
     .set({
-      labelEn: input.label.en,
-      labelAr: input.label.ar,
-      descriptionEn: input.description.en,
-      descriptionAr: input.description.ar,
+      labelEn: label.base,
+      labelAr: label.legacyAr,
+      labelTranslations: label.translations,
+      descriptionEn: description.base,
+      descriptionAr: description.legacyAr,
+      descriptionTranslations: description.translations,
       icon: input.icon,
       // Omitted leaves the type alone; null clears it (#1772).
       ...(input.appTypeId !== undefined ? { appTypeId: input.appTypeId } : {}),
@@ -508,15 +558,27 @@ export async function cloneApplication(
     ).at(-1) ??
     null
 
+  const label = planCatalogFieldWrite({
+    base: input.label.en,
+    legacyAr: input.label.ar,
+    map: input.labelTranslations,
+    maxLength: BA_LABEL_MAX_LENGTH,
+    field: "label",
+  })
+  if (!label.ok) return fail({ error: label.error, msg: label.msg })
+
   const out = await db.transaction(async (tx) => {
     const [app] = await tx
       .insert(businessApplications)
       .values({
         key: input.key,
-        labelEn: input.label.en,
-        labelAr: input.label.ar,
+        labelEn: label.base,
+        labelAr: label.legacyAr,
+        labelTranslations: label.translations,
         descriptionEn: source.descriptionEn,
         descriptionAr: source.descriptionAr,
+        // The clone carries the source description, map included (#2073).
+        descriptionTranslations: source.descriptionTranslations ?? {},
         icon: source.icon,
         createdBy: admin.id,
       })

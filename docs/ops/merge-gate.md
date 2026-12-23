@@ -1,7 +1,7 @@
 # The merge gate
 
 A pull request on `dev` merges only when a review record exists on the head that is being merged, and
-every ask on that record is resolved. The gate is `.github/workflows/merge-gate.yml`, a check named
+every ask on that record is resolved. The gate is `.github/workflows/merge-gate.yml` running `.github/scripts/merge-gate.cjs`, a check named
 `Merge gate`. It exists because asking nicely did not work: sixteen merges to dev in one night, none of
 them on a head anyone had read, and fourteen open pull requests with zero review records the next
 morning after three separate reminders.
@@ -68,8 +68,14 @@ author half. What the pull request claims decides what is expected, so the App t
 agree with its single `agent:avuny-agent-NNN` label.
 
 The rule lives in `.github/scripts/commit-identity.cjs`, which the gate script loads with `require`:
-the gate script itself is close to GitHub's 21,000-character limit for a workflow's expressions, and a
-rule in its own file can be exercised without running the whole gate.
+a rule in its own file can be exercised without running the whole gate. The gate script itself
+lives in `.github/scripts/merge-gate.cjs` for a harder reason: inline in the workflow it exceeded
+GitHub's 21,000-character limit for a workflow's expressions once the shard-set cure landed
+(#2082 took it from 20,347 to 23,238 characters), and dispatching the workflow from `dev` then
+failed to parse with HTTP 422 - the cure could not be dispatched from the only ref that carried
+it, and #2076 stayed blocked on a red gate no ref could clear. The workflow keeps a short stub
+that loads the script from the base-branch checkout, the same trust boundary as the
+required-check list: the policy is the base branch's, never the head's.
 
 The failure names each offending sha, the identity it expected, and the author name it found. It never
 prints an author email address: the repository is public and check output is kept, so an address in
@@ -92,6 +98,17 @@ nobody else's.
 
 History on `dev` is never rewritten for this. A branch is re-authored and force-pushed; a merge that
 already happened is covered by the label, not by a rebase.
+
+## The Web e2e shard count can move (#1605)
+
+The required checks are read from the workflows on the base branch, so a head that renames the Web
+e2e shards — ten to twelve — produces only `(N/12)` names while the policy still requires `(N/10)`,
+and requiring the exact names would deadlock the very pull request that moves the count. The gate
+therefore accepts either complete set, all of 1..10 or all of 1..12 successful, in place of the
+required one. A partial set still fails, a mixed set (some of each, neither complete) still fails,
+and the alternative only substitutes when the required names produced no runs at all, so it can
+never excuse a required shard that ran and failed. Once the twelve-shard head merges, the same rule
+lets heads cut before it pass on their complete ten-shard set.
 
 ## How the check is published
 
@@ -142,12 +159,16 @@ Two consequences, and the second is the one that matters in practice:
   evaluates that head and republishes the check, so a comment record takes effect with no formal
   review and no body edit. The merge tool does this itself before merging: it reads the newest record,
   dispatches the gate, waits for the fresh check on the head, and refuses if the fresh verdict is red.
-- **Dispatch from the pull request's own branch**, `gh workflow run merge-gate.yml --ref <branch>
-  -f pr=<number>`. The published `Merge gate` lands on the head sha either way, but the run's own
-  check attaches to the dispatch ref, so a dispatch with `--ref dev` leaves a `Gate evaluation (PR
-  #N)` row on `dev`'s head. The name says which pull request it is about, so that row cannot be read
-  as a verdict on `dev`, and the job warns when the ref is not the branch - but a row that is not
-  there at all beats a row that is labelled (#1413).
+- **Dispatch from the base branch**, `gh workflow run merge-gate.yml --ref dev -f pr=<number>`.
+  A dispatch takes its workflow file from the dispatch ref, so dispatching from the pull
+  request's own branch runs the head's copy of the workflow - stale the moment a gate cure lands
+  on `dev` (#2076's branch predates the shard-set cure, so a branch dispatch demanded the old
+  shard names), and the head judging itself in the worst case. The published `Merge gate` lands
+  on the head sha either way; the run's own check attaches to the dispatch ref, so a `--ref dev`
+  dispatch leaves a `Gate evaluation (PR #N)` row on `dev`'s head. The name says which pull
+  request it is about, so that row cannot be read as a verdict on `dev`, and the job warns when
+  the dispatch ref is not the base branch. A current gate with a labelled row beats a stale
+  gate with none.
 
 `merge-gate.yml` reached `main` with v0.8.0, so the `issue_comment` trigger does fire now (measured
 2026-12-15: 323 of the newest 500 runs), which is what the workflow header describes. That moved the
@@ -174,8 +195,8 @@ it overwrites a correct verdict with a stale one.
 
 Two practices while the gap is open:
 
-1. **Dispatch as the last action on the head**, after the record: `gh workflow run merge-gate.yml --ref
-   <branch> -f pr=<number>` (or `--ref dev`), then read the row that dispatch publishes.
+1. **Dispatch as the last action on the head**, after the record: `gh workflow run merge-gate.yml
+   --ref dev -f pr=<number>`, then read the row that dispatch publishes.
 2. **Tell the two apart in the run log.** `main`'s copy has no `policy ref:` step at all; a dispatch
    prints `policy ref: dev`. A red row whose run printed no `policy ref:` is about the workflow's own
    stale policy, not about the head.

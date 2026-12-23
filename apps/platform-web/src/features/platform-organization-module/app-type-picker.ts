@@ -1,3 +1,5 @@
+import { resolveTranslation } from "@avuny/contracts/translations"
+
 /**
  * Organisation app type + business application picker rules (#1772, slice 2b-3).
  *
@@ -22,6 +24,8 @@ export interface AppTypeOption {
   id: string
   key: string
   name: { en: string; ar: string }
+  /** Stored translation map (#2073); absent on older payloads. */
+  nameTranslations?: Record<string, string>
   isActive: boolean
 }
 
@@ -29,9 +33,37 @@ export interface ApplicationOption {
   id: string
   key: string
   label: { en: string; ar: string }
+  /** Stored translation map (#2073); absent on older payloads. */
+  labelTranslations?: Record<string, string>
   /** Null = not classified yet (summary DTO field, slice 2b-1). */
   appTypeId: string | null
 }
+
+/**
+ * Resolved display label for one locale (#2073): the shared resolver over the
+ * stored map, with the legacy Arabic value folded in as the `ar` entry when
+ * the map has none (rows written before the dual-write), and the English
+ * base as the final fallback. Never a hand-rolled locale pick.
+ */
+export function resolvedCatalogLabel(
+  localized: { en: string; ar: string },
+  translations: Record<string, string> | undefined,
+  locale: string
+): string {
+  const map = { ar: localized.ar, ...translations }
+  return resolveTranslation(map, locale, localized.en)
+}
+
+export const resolvedAppTypeName = (
+  option: AppTypeOption,
+  locale: string
+): string => resolvedCatalogLabel(option.name, option.nameTranslations, locale)
+
+export const resolvedApplicationLabel = (
+  option: ApplicationOption,
+  locale: string
+): string =>
+  resolvedCatalogLabel(option.label, option.labelTranslations, locale)
 
 export type ApplicationExclusion =
   /** Application belongs to a different app type than the organisation. */

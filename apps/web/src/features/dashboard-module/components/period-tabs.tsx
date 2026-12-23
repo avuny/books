@@ -36,10 +36,14 @@ export function PeriodTabs({ value, onChange }: Props) {
     `${PILL} ${active ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`
   return (
     <div className="flex max-w-full min-w-0 flex-wrap items-center gap-2">
+      {/* #1067: at 390px the five pills are wider than the viewport, so the strip scrolled
+          sideways and clipped "This year" to "Th" with nothing on screen saying it scrolled.
+          Below `sm` the pills wrap onto a second line instead, and every label stays whole;
+          from `sm` up the strip is one line again, where the scroll is the ordinary case. */}
       <div
         role="radiogroup"
         aria-label={t("ui.range.label")}
-        className="inline-flex max-w-full gap-1 overflow-x-auto rounded-full bg-muted p-1"
+        className="inline-flex max-w-full flex-wrap gap-1 rounded-full bg-muted p-1 sm:flex-nowrap sm:overflow-x-auto"
       >
         {HEADER_RANGE_PRESETS.map((r) => (
           <button

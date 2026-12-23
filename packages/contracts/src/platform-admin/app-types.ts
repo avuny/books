@@ -1,4 +1,5 @@
 import { z } from "@avuny/zod"
+import { TranslationWriteMapSchema } from "../translations/schemas.js"
 
 /**
  * APP TYPES (#1772). The category a business application belongs to: ERP, GYM, Dental.
@@ -25,9 +26,24 @@ export const APP_TYPE_NAME_MAX_LENGTH = 80
  * a fourth, and renaming a type changes its names, never its code.
  */
 export const APP_TYPE_SEEDS = [
-  { key: "erp", nameEn: "ERP", nameAr: "تخطيط موارد المؤسسات" },
-  { key: "gym", nameEn: "GYM", nameAr: "نادٍ رياضي" },
-  { key: "dental", nameEn: "Dental", nameAr: "عيادة أسنان" },
+  {
+    key: "erp",
+    nameEn: "ERP",
+    nameAr: "تخطيط موارد المؤسسات",
+    nameTranslations: { ar: "تخطيط موارد المؤسسات" },
+  },
+  {
+    key: "gym",
+    nameEn: "GYM",
+    nameAr: "نادٍ رياضي",
+    nameTranslations: { ar: "نادٍ رياضي" },
+  },
+  {
+    key: "dental",
+    nameEn: "Dental",
+    nameAr: "عيادة أسنان",
+    nameTranslations: { ar: "عيادة أسنان" },
+  },
 ] as const
 
 export type AppTypeSeedKey = (typeof APP_TYPE_SEEDS)[number]["key"]
@@ -75,11 +91,18 @@ export const PlatformAppTypeCreateSchema = z.object({
     .regex(APP_TYPE_KEY_PATTERN)
     .max(APP_TYPE_KEY_MAX_LENGTH),
   name: AppTypeNameSchema,
+  /**
+   * Translation map (#2073 dual-write): non-English locales; `en` in a write map
+   * means the English base. Optional for older clients; when sent it must agree
+   * with `name`, and the legacy `name_ar` column stays written alongside it.
+   */
+  nameTranslations: TranslationWriteMapSchema.optional(),
 })
 export type PlatformAppTypeCreate = z.infer<typeof PlatformAppTypeCreateSchema>
 
 export const PlatformAppTypeUpdateSchema = z.object({
   name: AppTypeNameSchema,
+  nameTranslations: TranslationWriteMapSchema.optional(),
   isActive: z.boolean(),
 })
 export type PlatformAppTypeUpdate = z.infer<typeof PlatformAppTypeUpdateSchema>
@@ -101,6 +124,8 @@ export const PlatformAppTypeSchema = z.object({
   id: z.string().uuid(),
   key: z.string(),
   name: AppTypeNameSchema,
+  /** Stored translation map (#2073); the service always emits it. */
+  nameTranslations: TranslationWriteMapSchema.optional(),
   isActive: z.boolean(),
   /** Applications inside this type. Zero is a valid state: a market with no product yet. */
   applicationCount: z.number().int(),
