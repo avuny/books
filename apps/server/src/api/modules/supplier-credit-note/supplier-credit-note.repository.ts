@@ -1,6 +1,8 @@
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm"
 import {
   items,
+  journalEntries,
+  journalEntryLines,
   parties,
   purchaseReceiptLines,
   purchaseReceipts,
@@ -420,6 +422,59 @@ export function createSupplierCreditNoteRepository({ db }: { db: DB }): Supplier
         out.set(b.id, left > 0n ? left : 0n)
       }
       return out
+    },
+
+    async lockNote(orgId, id, tx) {
+      const [row] = await tx
+        .select()
+        .from(supplierCreditNotes)
+        .where(and(eq(supplierCreditNotes.orgId, orgId), eq(supplierCreditNotes.id, id)))
+        .limit(1)
+        .for("update")
+      return row ?? null
+    },
+
+    async loadBillForApply(orgId, billId, tx) {
+      const [row] = await tx
+        .select({ id: vendorBills.id, partyId: vendorBills.partyId, status: vendorBills.status, currency: vendorBills.currency })
+        .from(vendorBills)
+        .where(and(eq(vendorBills.orgId, orgId), eq(vendorBills.id, billId)))
+        .limit(1)
+      return row ?? null
+    },
+
+    async addAllocation(orgId, id, vendorBillId, allocatedAmount, tx) {
+      await tx
+        .insert(supplierCreditNoteAllocations)
+        .values({ orgId, supplierCreditNoteId: id, vendorBillId, allocatedAmount })
+        .onConflictDoUpdate({
+          target: [supplierCreditNoteAllocations.supplierCreditNoteId, supplierCreditNoteAllocations.vendorBillId],
+          set: { allocatedAmount: sql`${supplierCreditNoteAllocations.allocatedAmount} + ${allocatedAmount}` },
+        })
+    },
+
+    async findRefundJournal(orgId, sourceId, tx) {
+      const [row] = await tx
+        .select({
+          sourceRef: journalEntries.sourceRef,
+          amount: sql<string>`coalesce(sum(${journalEntryLines.debit}), 0)::text`,
+        })
+        .from(journalEntries)
+        .innerJoin(
+          journalEntryLines,
+          and(eq(journalEntryLines.orgId, journalEntries.orgId), eq(journalEntryLines.journalEntryId, journalEntries.id))
+        )
+        .where(
+          and(
+            eq(journalEntries.orgId, orgId),
+            eq(journalEntries.sourceType, "supplier_refund"),
+            eq(journalEntries.sourceId, sourceId),
+            eq(journalEntries.status, "POSTED"),
+            sql`${journalEntries.reversalOfId} is null`
+          )
+        )
+        .groupBy(journalEntries.sourceRef)
+      return row ? { sourceRef: row.sourceRef, amount: Number(row.amount) } : null
     },
   }
 }

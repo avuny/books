@@ -8,6 +8,7 @@ import {
   splitCreditAmount,
   type ActivityLogAction,
   type CreateSalesCreditNoteInput,
+  type RefundSalesCreditNoteInput,
   type ReverseSalesCreditNoteInput,
   type SalesCreditNoteDto,
   type SalesCreditNoteListResponse,
@@ -50,7 +51,7 @@ export function createSalesCreditNoteService(deps: SalesCreditNoteServiceDeps) {
     return ok({ data: toSalesCreditNoteDto(row) })
   }
 
-  /** The invoice must be posted and the credit must fit in what is still owed after payments and other credits. */
+  /** The invoice must be posted and cumulative credits must fit in the invoice total (#968: a paid invoice can be credited; the overpaid part is refundable, never a backdated payment reversal). */
   const checkAgainstInvoice = async (
     orgId: string,
     invoiceId: string,
@@ -65,13 +66,9 @@ export function createSalesCreditNoteService(deps: SalesCreditNoteServiceDeps) {
     if (gross <= 0n) return failWith(Err.SALES_CREDIT_NOTE_AMOUNT_NOT_POSITIVE)
     const total = BigInt(found.invoice.totalAmount)
     const withheldTotal = BigInt(found.invoice.withheldAmount)
-    const netDue = total - withheldTotal
-    // The credit amount is gross (net + tax, #972). Its share of the document plus the share already credited
-    // plus the share settled by payments (payments settle the receivable, total minus withheld) cannot exceed
-    // the whole invoice: (gross + credited) / total + paid / netDue <= 1, in integers.
-    const creditedShare = (gross + BigInt(found.creditedAmount)) * netDue
-    const paidShare = BigInt(found.paidAmount) * total
-    if (netDue <= 0n || creditedShare + paidShare > total * netDue) return failWith(Err.SALES_CREDIT_NOTE_EXCEEDS_OUTSTANDING)
+    // The credit amount is gross (net + tax, #972). Cumulative credits cannot exceed the invoice
+    // total; payments no longer shrink the cap (#968), they make the credited part refundable instead.
+    if (gross + BigInt(found.creditedAmount) > total) return failWith(Err.SALES_CREDIT_NOTE_EXCEEDS_OUTSTANDING)
     const { net, tax } = splitCreditAmount(String(found.invoice.taxAmount), String(found.invoice.totalAmount), grossMinor)
     // Draft estimate of the withheld share; posting replaces it with the snapshot share when one exists.
     const withheld = total > 0n ? (gross * withheldTotal * 2n + total) / (total * 2n) : 0n
@@ -112,6 +109,7 @@ export function createSalesCreditNoteService(deps: SalesCreditNoteServiceDeps) {
           netAmount: checked.data.net,
           taxAmount: checked.data.tax,
           withheldAmount: checked.data.withheld,
+          refundedAmount: 0,
           totalAmount: checked.data.total,
           status: "DRAFT",
           createdBy: actorId,
@@ -247,14 +245,83 @@ export function createSalesCreditNoteService(deps: SalesCreditNoteServiceDeps) {
       return loadDto(orgId, id)
     },
 
+    /**
+     * Money back to the customer for a posted credit on a paid invoice (#968): Dr Accounts Receivable,
+     * Cr Cash/Bank, dated the refund date. Refundable is what the customer paid beyond what they still
+     * owe after credits, capped at this note's receivable share not yet refunded.
+     */
+    async refund(actorId: string, orgId: string, id: string, input: RefundSalesCreditNoteInput): Promise<Result<SalesCreditNoteDto, Code>> {
+      if (!(await can(actorId, P.POST, orgId))) return forbidden()
+      const amount = BigInt(input.amountMinor)
+      if (amount <= 0n) return failWith(Err.SALES_CREDIT_NOTE_AMOUNT_NOT_POSITIVE)
+      let replayed = false
+      try {
+        await repo.transaction(async (tx) => {
+          const current = await repo.lockNote(orgId, id, tx)
+          if (!current) throw new PostingAbort(Err.SALES_CREDIT_NOTE_NOT_FOUND)
+          if (current.status !== "POSTED") throw new PostingAbort(Err.SALES_CREDIT_NOTE_NOT_POSTED)
+          // Idempotent retry (#968): the same key already posted this refund; return it, never pay twice.
+          if (input.idempotencyKey) {
+            const existing = await repo.findRefundJournal(orgId, input.idempotencyKey, tx)
+            if (existing) {
+              if (existing.sourceRef !== current.number || BigInt(existing.amount) !== amount) {
+                throw new PostingAbort(Err.SALES_CREDIT_NOTE_POSTING_FAILED)
+              }
+              replayed = true
+              return
+            }
+          }
+          const found = await repo.loadCreditableInvoice(orgId, current.salesInvoiceId, { lock: true }, tx)
+          if (!found) throw new PostingAbort(Err.SALES_CREDIT_NOTE_INVOICE_NOT_FOUND)
+          const netDue = BigInt(found.invoice.totalAmount) - BigInt(found.invoice.withheldAmount)
+          const creditedNet = BigInt(found.creditedAmount) - BigInt(found.creditedWithheldAmount)
+          const refundableOnInvoice = BigInt(found.paidAmount) + creditedNet - netDue - BigInt(found.refundedAmount)
+          const noteNet = BigInt(current.totalAmount) - BigInt(current.withheldAmount)
+          const refundableOnNote = noteNet - BigInt(current.refundedAmount)
+          const refundable = refundableOnInvoice < refundableOnNote ? refundableOnInvoice : refundableOnNote
+          if (refundable <= 0n) throw new PostingAbort(Err.SALES_CREDIT_NOTE_NOT_REFUNDABLE)
+          if (amount > refundable) throw new PostingAbort(Err.SALES_CREDIT_NOTE_REFUND_EXCEEDS)
+          const journal = await deps.accounting.postBusinessEvent(
+            actorId,
+            orgId,
+            {
+              event: "customer_refund",
+              amountMinor: amount.toString(),
+              method: input.method,
+              paymentAccountId: input.paymentAccountId,
+              // One refund journal per operation; the note and invoice row locks and the refunded
+              // column are what stop the total refunded exceeding the refundable amount. The
+              // idempotency key, when given, is the journal source id the unique index guards.
+              sourceId: input.idempotencyKey ?? globalThis.crypto.randomUUID(),
+              sourceRef: current.number,
+              date: input.refundDate,
+            },
+            tx
+          )
+          if (!journal.success) throw new PostingAbort(Err.SALES_CREDIT_NOTE_POSTING_FAILED)
+          await repo.updateHeader(orgId, id, { refundedAmount: current.refundedAmount + Number(amount) }, tx)
+        })
+      } catch (err) {
+        if (err instanceof PostingAbort) return failWith(err.code)
+        throw err
+      }
+      if (!replayed) {
+        await audit(orgId, actorId, SALES_CREDIT_NOTE_AUDIT_EVENTS.REFUNDED, id, { amountMinor: input.amountMinor, method: input.method })
+      }
+      return loadDto(orgId, id)
+    },
+
     /** POSTED -> REVERSED: the journal is reversed and the invoice owes the credited amount again. */
     async reverse(actorId: string, orgId: string, id: string, input: ReverseSalesCreditNoteInput): Promise<Result<SalesCreditNoteDto, Code>> {
       if (!(await can(actorId, P.REVERSE, orgId))) return forbidden()
       try {
         await repo.transaction(async (tx) => {
-          const current = await repo.findById(orgId, id, tx)
+          const current = await repo.lockNote(orgId, id, tx)
           if (!current) throw new PostingAbort(Err.SALES_CREDIT_NOTE_NOT_FOUND)
           if (current.status !== "POSTED") throw new PostingAbort(Err.SALES_CREDIT_NOTE_NOT_POSTED)
+          // Money already went back to the customer (#968): reversing the credit would debit the
+          // receivable twice. The refund journal would have to be reversed first.
+          if (current.refundedAmount > 0) throw new PostingAbort(Err.SALES_CREDIT_NOTE_REFUNDED)
           if (current.journalEntryId) {
             const journal = await deps.accounting.reverseJournalEntry(
               actorId,

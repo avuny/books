@@ -43,6 +43,7 @@ export const toSupplierCreditNoteDto = (d: SupplierCreditNoteDetail): SupplierCr
     withheldAmount: String(r.withheldAmount ?? 0),
     engineCostAmount: String(r.engineCostAmount),
     allocatedAmount: String(r.allocatedAmount),
+    refundedAmount: String(r.refundedAmount ?? 0),
     unappliedAmount: String(r.unappliedAmount),
     allocations: d.allocations.map((a) => ({
       vendorBillId: a.vendorBillId,

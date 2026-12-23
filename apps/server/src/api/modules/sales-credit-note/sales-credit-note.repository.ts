@@ -1,5 +1,5 @@
 import { and, desc, eq, sql } from "drizzle-orm"
-import { customerPaymentAllocations, customerPayments, salesCreditNotes, salesInvoices, salesReturns, type DB, type Tx } from "@avuny/db"
+import { customerPaymentAllocations, customerPayments, journalEntries, journalEntryLines, salesCreditNotes, salesInvoices, salesReturns, type DB, type Tx } from "@avuny/db"
 import { isUniqueViolation } from "../shared/pg-errors.js"
 import type { SalesCreditNoteRepository } from "./sales-credit-note.types.js"
 
@@ -103,7 +103,11 @@ export function createSalesCreditNoteRepository({ db }: { db: DB }): SalesCredit
           )
         )
       const [cn] = await exec
-        .select({ amount: sql<string>`coalesce(sum(${salesCreditNotes.totalAmount}), 0)::text` })
+        .select({
+          amount: sql<string>`coalesce(sum(${salesCreditNotes.totalAmount}), 0)::text`,
+          withheld: sql<string>`coalesce(sum(${salesCreditNotes.withheldAmount}), 0)::text`,
+          refunded: sql<string>`coalesce(sum(${salesCreditNotes.refundedAmount}), 0)::text`,
+        })
         .from(salesCreditNotes)
         .where(
           and(
@@ -113,7 +117,47 @@ export function createSalesCreditNoteRepository({ db }: { db: DB }): SalesCredit
             opts.excludeCreditNoteId ? sql`${salesCreditNotes.id} <> ${opts.excludeCreditNoteId}` : undefined
           )
         )
-      return { invoice, paidAmount: Number(pay?.amount ?? 0), creditedAmount: Number(cn?.amount ?? 0) }
+      return {
+        invoice,
+        paidAmount: Number(pay?.amount ?? 0),
+        creditedAmount: Number(cn?.amount ?? 0),
+        creditedWithheldAmount: Number(cn?.withheld ?? 0),
+        refundedAmount: Number(cn?.refunded ?? 0),
+      }
+    },
+
+    async lockNote(orgId, id, tx) {
+      const [row] = await tx
+        .select()
+        .from(salesCreditNotes)
+        .where(and(eq(salesCreditNotes.orgId, orgId), eq(salesCreditNotes.id, id)))
+        .limit(1)
+        .for("update")
+      return row ?? null
+    },
+
+    async findRefundJournal(orgId, sourceId, tx) {
+      const [row] = await tx
+        .select({
+          sourceRef: journalEntries.sourceRef,
+          amount: sql<string>`coalesce(sum(${journalEntryLines.debit}), 0)::text`,
+        })
+        .from(journalEntries)
+        .innerJoin(
+          journalEntryLines,
+          and(eq(journalEntryLines.orgId, journalEntries.orgId), eq(journalEntryLines.journalEntryId, journalEntries.id))
+        )
+        .where(
+          and(
+            eq(journalEntries.orgId, orgId),
+            eq(journalEntries.sourceType, "customer_refund"),
+            eq(journalEntries.sourceId, sourceId),
+            eq(journalEntries.status, "POSTED"),
+            sql`${journalEntries.reversalOfId} is null`
+          )
+        )
+        .groupBy(journalEntries.sourceRef)
+      return row ? { sourceRef: row.sourceRef, amount: Number(row.amount) } : null
     },
 
     async findReturn(orgId, returnId, tx) {

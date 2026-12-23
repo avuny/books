@@ -23,4 +23,9 @@ export const supplierCreditNoteErrorsHttpMap = {
   SUPPLIER_CREDIT_NOTE_TAX_REJECTED: { statusCode: 409, responseMessage: "The tax of the bill could not be credited. Nothing was changed. Please try again" },
   SUPPLIER_CREDIT_NOTE_POSTING_FAILED: { statusCode: 409, responseMessage: "Posting the credit note to accounting failed" },
   SUPPLIER_CREDIT_NOTE_NUMBER_TAKEN: { statusCode: 409, responseMessage: "Could not allocate a credit note number. Please try again" },
+  SUPPLIER_CREDIT_NOTE_NO_UNAPPLIED: { statusCode: 409, responseMessage: "This credit note has no unapplied supplier credit left" },
+  SUPPLIER_CREDIT_NOTE_EXCEEDS_UNAPPLIED: { statusCode: 409, responseMessage: "The amount is more than the unapplied supplier credit" },
+  SUPPLIER_CREDIT_NOTE_APPLY_BILL_INVALID: { statusCode: 422, responseMessage: "Credit can only be applied to a posted bill of the same supplier in the same currency" },
+  SUPPLIER_CREDIT_NOTE_EXCEEDS_BILL_OUTSTANDING: { statusCode: 409, responseMessage: "The amount is more than what is still owed on that bill" },
+  SUPPLIER_CREDIT_NOTE_SETTLED: { statusCode: 409, responseMessage: "This credit note was already applied or refunded and cannot be reversed" },
 } as const satisfies Record<SupplierCreditNoteErrorCode, ErrorMeta>

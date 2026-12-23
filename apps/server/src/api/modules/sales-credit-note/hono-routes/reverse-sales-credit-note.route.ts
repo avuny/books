@@ -21,6 +21,7 @@ const rawErrorMap = {
   SALES_CREDIT_NOTE_NOT_FOUND: errors.SALES_CREDIT_NOTE_NOT_FOUND,
   SALES_CREDIT_NOTE_NOT_POSTED: errors.SALES_CREDIT_NOTE_NOT_POSTED,
   SALES_CREDIT_NOTE_POSTING_FAILED: errors.SALES_CREDIT_NOTE_POSTING_FAILED,
+  SALES_CREDIT_NOTE_REFUNDED: errors.SALES_CREDIT_NOTE_REFUNDED,
 } as const
 
 const errorMap = rawErrorMap as unknown as Record<Code | RoleErrorCode, (typeof rawErrorMap)[keyof typeof rawErrorMap]>
@@ -52,6 +53,7 @@ export const reverseSalesCreditNoteRoute = ({
       409: jsonError("Conflict", [
         Code.SALES_CREDIT_NOTE_NOT_POSTED,
         Code.SALES_CREDIT_NOTE_POSTING_FAILED,
+        Code.SALES_CREDIT_NOTE_REFUNDED,
       ]),
       ...globalErrorResponses,
     },

@@ -17,6 +17,7 @@ export const toSalesCreditNoteDto = (r: SalesCreditNoteDetailRow): SalesCreditNo
   netAmount: String(r.netAmount),
   taxAmount: String(r.taxAmount),
   withheldAmount: String(r.withheldAmount ?? 0),
+  refundedAmount: String(r.refundedAmount ?? 0),
   total: String(r.totalAmount),
   journalEntryId: r.journalEntryId ?? null,
   postedAt: r.postedAt?.toISOString() ?? null,
