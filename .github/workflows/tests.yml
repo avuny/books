@@ -738,15 +738,20 @@ jobs:
         run: docker compose -f apps/server/docker-compose.test.yml logs
 
   e2e:
-    # Ten shards, each on its own runner with its own database and two workers (#644, #1605). The
-    # suite used to be a single ~36-minute job; two shards halved it, four halved it again, and six
-    # left a 107.1-minute duration table, so ten shards of about 10.7 minutes each are what the plan
-    # balances to. Measured on the six-shard layout (18 shard jobs across three runs, 2026-12-16): a
-    # shard job ran 12.7 minutes at the median, 9.7 of them tests and 3.1 the fixed setup every
-    # shard repeats (install, server build, api:generate, browser cache). Ten shards leave about
-    # 5.8 minutes of tests in a job, so that 3.1-minute setup bounds the win and going wider buys
-    # little. Workers stay at two: a third one saturates the import staging step on one runner,
-    # which #894 measured, and four failed the import specs (#700), so sharding is the lever.
+    # Twelve shards, each on its own runner with its own database and two workers (#644, #1605).
+    # The suite used to be a single ~36-minute job; two shards halved it, four halved it again, six
+    # left a 107.1-minute duration table and ten balanced to about 10.7 minutes each. The table has
+    # since grown to 117.75 minutes across 95 specs, so ten shards hold 11.8 minutes each and the
+    # slowest shard job measured 14.3-16.3 minutes across the ten criterion-7 samples on #1605
+    # (2026-12-23, ready-head median 18.8 minutes against the ~15 target, with Web e2e start
+    # stagger up to 13.4 minutes under fleet queueing). Twelve shards hold about 9.8 minutes each:
+    # the tail shard carries roughly two minutes less test work, which is what a queued run waits
+    # for once its last shard finally starts. The cost is two more jobs in the queue and two more
+    # copies of the fixed setup (about 1.6 minutes on a turbo cache hit, 3.3 on a miss, measured
+    # on runs 51338218441 and 51316835673); that trade is named rather than hidden, and the
+    # criterion-7 samples after this lands are the verdict. Workers stay at two: a third one
+    # saturates the import staging step on one runner, which #894 measured, and four failed the
+    # import specs (#700), so sharding is the lever.
     #
     # The shards are assigned by measured duration, not by Playwright's own --shard, because that
     # splits the ordered test list into contiguous chunks of equal test count: the alphabet's first
@@ -754,11 +759,11 @@ jobs:
     # and the run waits for it. Measured on run 47696451100 (62 specs, 68.3 minutes of tests) the
     # four shards held 18.2, 27.2, 10.3 and 12.5 minutes. apps/web/e2e/shard-plan.json holds the
     # per-spec durations and scripts/e2e-shard-plan.mjs hands each shard its own file list,
-    # longest-first into the emptiest shard, which puts every shard at about 10.7 minutes.
+    # longest-first into the emptiest shard, which puts every shard at about 9.8 minutes.
     #
     # A new spec file fails the "Check the e2e shard plan" step until its duration is recorded, so a
     # spec can never silently stop running.
-    name: Web e2e tests (${{ matrix.shard }}/10)
+    name: Web e2e tests (${{ matrix.shard }}/12)
     # Not on a push to dev: that run repeats the shard matrix the pull request just passed on the
     # same tree, and the shards are what make a dev push expensive. A dev push keeps the affected
     # database jobs for the diff it brought in (#1605); the nightly full run on dev is
@@ -784,7 +789,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -807,8 +812,14 @@ jobs:
       # through turbo so the packages that did not change are restored from the cache instead of
       # rebuilt: the build is 1.5 of the 3.1 minutes a shard spends on setup, and every shard
       # repeats it for the same tree (#1605). A cache miss behaves exactly like the plain build.
+      # Restore on every shard, save on shard 1 only (#1605). With actions/cache every shard
+      # raced to save the same per-sha key in its post step: the repository cache sat at 10.77 GB
+      # against the 10 GB limit on 2026-12-23, so saves evicted each other and a shard that should
+      # have restored the server build rebuilt it instead (106 seconds on run 51316835673 against
+      # 1 second on a hit on run 51338218441). One saver keeps the cache warm without the churn;
+      # a miss still behaves exactly like the plain build.
       - name: Cache turbo
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           # turbo 2 keeps its local cache in .turbo/cache; the second path covers turbo 1.x.
           path: |
@@ -818,6 +829,15 @@ jobs:
           restore-keys: |
             turbo-e2e-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-
       - run: pnpm turbo build --filter=@avuny/books-server...
+
+      - name: Save the turbo cache (shard 1 only)
+        if: matrix.shard == 1
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            .turbo/cache
+            node_modules/.cache/turbo
+          key: turbo-e2e-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
 
       # The web app needs the generated API client, which needs the server's OpenAPI document.
       - run: pnpm --filter @avuny/books-web api:generate
