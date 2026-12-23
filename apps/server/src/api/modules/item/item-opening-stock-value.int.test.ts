@@ -63,9 +63,11 @@ describe("opening stock line value in minor units (integration)", { timeout: 120
 
     const layers = await db.select().from(inventoryCostLayers).where(and(eq(inventoryCostLayers.orgId, org.id), eq(inventoryCostLayers.itemId, created.id)))
     expect(layers).toHaveLength(1)
+    const layer = layers[0]!
     // 10 units at 10.00 = 100.00 = 10000 minor. The exponent-0 bug stored 100.
-    expect(layers[0]!.receivedValue).toBe(10_000n)
-    expect(layers[0]!.remainingValue).toBe(10_000n)
+    expect(layer.receivedValue).toBe(10_000)
+    expect(layer.remainingValue).toBe(10_000)
+    expect(layer.currency).toBe("USD")
 
     // A one-unit delivery takes exactly a tenth of the layer, so the 100x error cannot hide in the ratio.
     const issued = await stock.post(owner.id, org.id, {
@@ -77,11 +79,11 @@ describe("opening stock line value in minor units (integration)", { timeout: 120
     const allocations = await db
       .select()
       .from(inventoryCostAllocations)
-      .where(and(eq(inventoryCostAllocations.orgId, org.id), eq(inventoryCostAllocations.itemId, created.id)))
-    const issuedValue = allocations.reduce((n, a) => n + a.allocatedValue, 0n)
-    expect(issuedValue).toBe(1_000n)
+      .where(and(eq(inventoryCostAllocations.orgId, org.id), eq(inventoryCostAllocations.costLayerId, layer.id)))
+    const issuedValue = allocations.reduce((n, a) => n + a.allocatedValue, 0)
+    expect(issuedValue).toBe(1_000)
 
     const after = await db.select().from(inventoryCostLayers).where(and(eq(inventoryCostLayers.orgId, org.id), eq(inventoryCostLayers.itemId, created.id)))
-    expect(after[0]!.remainingValue).toBe(9_000n)
+    expect(after[0]!.remainingValue).toBe(9_000)
   })
 })
