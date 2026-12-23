@@ -377,8 +377,70 @@ jobs:
                   `decided from the file list)`
               )
             }
+            // The Web e2e shard count is itself a change a head can carry (#1605): a head that
+            // renames the shards from ten to twelve produces only `(N/12)` names, while the
+            // policy on `dev` still requires `(N/10)`, so requiring the exact names deadlocks
+            // the very pull request that moves the count - and, once it merges, every head cut
+            // before it. The gate therefore accepts either complete set, all of 1..10 or all
+            // of 1..12 successful, in place of the required one. This is not a weakening: a
+            // partial set still fails, a mixed set (some of each, neither complete) still
+            // fails, and the alternative only substitutes when the required names produced no
+            // runs at all, so it can never excuse a required shard that ran and failed, was
+            // cancelled, or is still going. The excluded list is untouched.
+            const e2eRequired = required.filter((req) =>
+              /^Web e2e tests \(\d+\/(10|12)\)$/.test(req.name)
+            )
+            const e2eTotals = [...new Set(e2eRequired.map((req) => Number(req.name.match(/\/(\d+)\)$/)[1])))]
+            let e2eAlternative = null
+            if (e2eTotals.length === 1 && e2eRequired.length === e2eTotals[0]) {
+              const requiredTotal = e2eTotals[0]
+              const alternativeTotal = requiredTotal === 10 ? 12 : 10
+              const alternativeNames = Array.from(
+                { length: alternativeTotal },
+                (_, i) => `Web e2e tests (${i + 1}/${alternativeTotal})`
+              )
+              const requiredPresent = e2eRequired.some(
+                (req) => newestByName.has(req.name) || cancelledOnly.has(req.name)
+              )
+              const alternativePresent = alternativeNames.some(
+                (name) => newestByName.has(name) || cancelledOnly.has(name)
+              )
+              if (!requiredPresent && alternativePresent) {
+                e2eAlternative = { requiredTotal, alternativeTotal, alternativeNames }
+              }
+            }
             const incomplete = []
+            if (e2eAlternative) {
+              const { requiredTotal, alternativeTotal, alternativeNames } = e2eAlternative
+              const alternativeIncomplete = []
+              for (const name of alternativeNames) {
+                const run = newestByName.get(name)
+                if (!run) {
+                  alternativeIncomplete.push({
+                    kind: 'broken',
+                    text: cancelledOnly.has(name)
+                      ? `${name} - cancelled, no successful run on this head`
+                      : `${name} - no run on this head`,
+                  })
+                } else if (run.status !== 'completed') {
+                  alternativeIncomplete.push({ kind: 'waiting', text: `${name} - ${run.status}` })
+                } else if (run.conclusion !== 'success') {
+                  alternativeIncomplete.push({ kind: 'broken', text: `${name} - ${run.conclusion}` })
+                }
+              }
+              if (alternativeIncomplete.length === 0) {
+                notes.push(
+                  `Web e2e tests: complete ${alternativeTotal}-shard set accepted in place of ` +
+                    `the required ${requiredTotal}-shard set (#1605)`
+                )
+              } else {
+                // A partial alternative set is reported as itself, not as ten missing
+                // required names the head was never going to produce.
+                incomplete.push(...alternativeIncomplete)
+              }
+            }
             for (const req of required) {
+              if (e2eAlternative && e2eRequired.includes(req)) continue
               // A skipped job never expands its matrix, so GitHub publishes one check under the
               // template name (`Web e2e tests (${{ matrix.shard }}/6)`) rather than six under the
               // expanded names. On a docs tier every matrix job is skipped, so a name that is

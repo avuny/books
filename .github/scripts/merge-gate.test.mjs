@@ -458,6 +458,73 @@ test("a head missing a required check fails, and the message names it", async ()
   assert.ok(out.text.includes(`${e2eCheck(3)} - no run on this head`), out.text)
 })
 
+// #1605: the shard count is a change a head can carry. A head that renames the Web e2e shards
+// (ten to twelve, or a head cut before that merge once twelve is required) produces only the
+// other set's names, so the gate accepts either complete set. Partial and mixed sets fail.
+const ALT_E2E_SHARDS = E2E_SHARDS === 10 ? 12 : 10
+const altE2eCheck = (n) => `Web e2e tests (${n}/${ALT_E2E_SHARDS})`
+const withoutE2e = greenChecks.filter((check) => !check.name.startsWith("Web e2e tests ("))
+const altE2eChecks = (count = ALT_E2E_SHARDS) =>
+  Array.from({ length: count }, (_, i) => ({
+    name: altE2eCheck(i + 1),
+    status: "completed",
+    conclusion: "success",
+    app: ACTIONS_APP,
+  }))
+
+test("a complete alternative Web e2e shard set passes in place of the required set (#1605)", async () => {
+  const out = await run(pull(), {
+    comments: [record()],
+    checkRuns: [...withoutE2e, ...altE2eChecks()],
+  })
+  assert.equal(out.conclusion, "success", out.text)
+  assert.match(
+    out.text,
+    new RegExp(`complete ${ALT_E2E_SHARDS}-shard set accepted in place of the required ${E2E_SHARDS}-shard set`)
+  )
+})
+
+test("a partial alternative Web e2e shard set fails, and names the missing shard (#1605)", async () => {
+  const out = await run(pull(), {
+    comments: [record()],
+    checkRuns: [...withoutE2e, ...altE2eChecks(ALT_E2E_SHARDS - 1)],
+  })
+  assert.equal(out.conclusion, "failure")
+  assert.match(out.text, /The suite is not complete on head/)
+  assert.ok(out.text.includes(`${altE2eCheck(ALT_E2E_SHARDS)} - no run on this head`), out.text)
+})
+
+test("a failed shard in the alternative set fails (#1605)", async () => {
+  const checks = altE2eChecks()
+  checks[2] = { ...checks[2], conclusion: "failure" }
+  const out = await run(pull(), { comments: [record()], checkRuns: [...withoutE2e, ...checks] })
+  assert.equal(out.conclusion, "failure")
+  assert.ok(out.text.includes(`${altE2eCheck(3)} - failure`), out.text)
+})
+
+test("a mixed Web e2e shard set, neither complete, fails (#1605)", async () => {
+  const mixed = [
+    ...greenChecks.filter((check) => check.name === e2eCheck(1) || check.name === e2eCheck(2)),
+    ...altE2eChecks(ALT_E2E_SHARDS - 1),
+  ]
+  const out = await run(pull(), { comments: [record()], checkRuns: [...withoutE2e, ...mixed] })
+  assert.equal(out.conclusion, "failure")
+  assert.match(out.text, /The suite is not complete on head/)
+})
+
+test("a complete alternative set does not excuse a required shard that ran and failed (#1605)", async () => {
+  const out = await run(pull(), {
+    comments: [record()],
+    checkRuns: [
+      ...withoutE2e,
+      { name: e2eCheck(1), status: "completed", conclusion: "failure", app: ACTIONS_APP },
+      ...altE2eChecks(),
+    ],
+  })
+  assert.equal(out.conclusion, "failure")
+  assert.ok(out.text.includes(`${e2eCheck(1)} - failure`), out.text)
+})
+
 test("a job whose only run was cancelled fails, and says so rather than calling it absent", async () => {
   const out = await run(pull(), {
     comments: [record()],
