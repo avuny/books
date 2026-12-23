@@ -52,6 +52,12 @@ export const updateUnitRoute = ({
         UnitErrorCode.UNIT_NAME_TAKEN,
         UnitErrorCode.UNIT_SYMBOL_TAKEN,
       ]),
+      422: jsonError("Unprocessable entity", [
+        TranslationErrorCode.TRANSLATION_MAP_INVALID,
+        TranslationErrorCode.TRANSLATION_LOCALE_UNSUPPORTED,
+        TranslationErrorCode.TRANSLATION_VALUE_INVALID,
+        TranslationErrorCode.TRANSLATION_BASE_LOCALE_INVALID,
+      ]),
       ...globalErrorResponses,
     },
   })
