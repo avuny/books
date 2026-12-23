@@ -226,4 +226,78 @@ describe("module overrides (A3-02 follow-up)", () => {
       list.body.data!.overrides.find((o) => o.module === MODULE)
     ).toBeUndefined()
   })
+  it("dual-writes translation maps, refuses disagreement and disabled locales, clears one locale only (#2073)", async () => {
+    const { cookie } = await signInSuperAdmin()
+
+    // Legacy-only write dual-writes the map.
+    const legacy = await put(
+      "/platform-module-overrides",
+      { module: MODULE, ...empty, nameEn: "Products", nameAr: "منتجات" },
+      cookie
+    )
+    expect(legacy.status, JSON.stringify(legacy.body)).toBe(200)
+    let list = await get<PlatformModuleOverrides>(
+      "/platform-module-overrides",
+      cookie
+    )
+    let mine = list.body.data!.overrides.find((o) => o.module === MODULE)!
+    expect(mine.nameTranslations).toEqual({ ar: "منتجات" })
+
+    // Map-only write dual-writes the legacy column.
+    const mapped = await put(
+      "/platform-module-overrides",
+      {
+        module: MODULE,
+        ...empty,
+        nameTranslations: { en: "Goods", ar: "بضاعة" },
+      },
+      cookie
+    )
+    expect(mapped.status, JSON.stringify(mapped.body)).toBe(200)
+    list = await get<PlatformModuleOverrides>("/platform-module-overrides", cookie)
+    mine = list.body.data!.overrides.find((o) => o.module === MODULE)!
+    expect(mine.nameEn).toBe("Goods")
+    expect(mine.nameAr).toBe("بضاعة")
+    expect(mine.nameTranslations).toEqual({ ar: "بضاعة" })
+
+    // Disagreement is refused and nothing is written.
+    const clash = await put(
+      "/platform-module-overrides",
+      {
+        module: MODULE,
+        ...empty,
+        nameAr: "أخرى",
+        nameTranslations: { ar: "بضاعة" },
+      },
+      cookie
+    )
+    expect(clash.status).toBe(422)
+    expect(clash.body.code).toBe("TRANSLATION_VALUE_INVALID")
+
+    // A disabled locale is refused and the stored map is preserved.
+    const disabled = await put(
+      "/platform-module-overrides",
+      { module: MODULE, ...empty, nameTranslations: { fr: "Produits" } },
+      cookie
+    )
+    expect(disabled.status).toBe(422)
+    expect(disabled.body.code).toBe("TRANSLATION_LOCALE_UNSUPPORTED")
+    list = await get<PlatformModuleOverrides>("/platform-module-overrides", cookie)
+    mine = list.body.data!.overrides.find((o) => o.module === MODULE)!
+    expect(mine.nameTranslations).toEqual({ ar: "بضاعة" })
+
+    // Clearing Arabic removes only its key; the English base stays.
+    const cleared = await put(
+      "/platform-module-overrides",
+      { module: MODULE, ...empty, nameEn: "Goods", nameTranslations: {} },
+      cookie
+    )
+    expect(cleared.status, JSON.stringify(cleared.body)).toBe(200)
+    list = await get<PlatformModuleOverrides>("/platform-module-overrides", cookie)
+    mine = list.body.data!.overrides.find((o) => o.module === MODULE)!
+    expect(mine.nameEn).toBe("Goods")
+    expect(mine.nameAr).toBeNull()
+    expect(mine.nameTranslations).toEqual({})
+  })
+
 })
