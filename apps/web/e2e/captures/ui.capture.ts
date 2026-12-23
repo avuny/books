@@ -124,6 +124,11 @@ export const UNPHOTOGRAPHED: { glob: string; reason: string }[] = [
     reason:
       "not a surface: the cart is arithmetic, not a component. Listed here so the twin check has a worked example of a file that sits beside captured screens and renders nothing.",
   },
+  {
+    glob: "features/branch-context-module/components/branch-settings-actions*.tsx",
+    reason:
+      "the #665 slice 5 branch lifecycle/assignment actions seam is deliberately unmounted: no route renders it yet, so there is no screen to photograph. The slice that mounts it in Settings must add a capture entry for that screen and remove this exemption.",
+  },
 ]
 
 /**
