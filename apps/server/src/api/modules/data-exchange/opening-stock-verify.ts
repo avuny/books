@@ -6,9 +6,11 @@ import { fromScaled, toScaled, VALUE_TOLERANCE_MINOR } from "./stock-reconciliat
  * asked for with what the stock side and the journal hold, per item and warehouse. It reads nothing and changes
  * nothing, and never reverses or deletes a posting: a difference is a line to investigate.
  *
- * Value uses the same arithmetic as the posting (`computeLineValueMinor(quantity, cost, 0)`). The ledger is
- * compared with the value the STOCK side recorded (the cost layer), exactly (no tolerance): the journal and the
- * stock must agree with each other.
+ * Value uses the same arithmetic as the posting (`computeLineValueMinor(quantity, cost, exponent)`), with the
+ * exponent of the organization currency passed in by the caller (#2094). A constant 0 here would reproduce the
+ * posting's own mistake and report agreement while the ledger stayed 100x small. The ledger is compared with the
+ * value the STOCK side recorded (the cost layer), exactly (no tolerance): the journal and the stock must agree
+ * with each other.
  */
 
 export interface VerifyRow {
@@ -62,7 +64,12 @@ export interface VerifyLine {
 
 const sum = (xs: readonly bigint[]) => xs.reduce((a, b) => a + b, 0n)
 
-export function verifyOpeningStock(rows: readonly VerifyRow[], posted: ReadonlyMap<string, PostedOpening>): VerifyLine[] {
+export function verifyOpeningStock(
+  rows: readonly VerifyRow[],
+  posted: ReadonlyMap<string, PostedOpening>,
+  /** Minor unit exponent of the organization currency (2 for EGP/USD, 0 for JPY, 3 for KWD). */
+  currencyExponent: number
+): VerifyLine[] {
   const out: VerifyLine[] = []
   for (const r of rows) {
     const p = posted.get(r.sourceId)
@@ -77,7 +84,7 @@ export function verifyOpeningStock(rows: readonly VerifyRow[], posted: ReadonlyM
     const line = (check: ReconciliationCheck, state: ReconciliationState, expected: string | null, postedV: string | null, reason: string | null) =>
       out.push({ check, state, ...where, expected, posted: postedV, reason })
 
-    const expectedValue = computeLineValueMinor(r.quantity.trim(), r.unitCost.trim(), 0)
+    const expectedValue = computeLineValueMinor(r.quantity.trim(), r.unitCost.trim(), currencyExponent)
     if (!p?.stock) {
       line("QUANTITY", "MISMATCH", r.unitId ? null : r.quantity.trim(), null, "NOT_POSTED")
       line("VALUE", "MISMATCH", expectedValue?.toString() ?? null, null, "NOT_POSTED")

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { summarize, verifyOpeningStock, type PostedJournal, type PostedOpening, type VerifyRow } from "./opening-stock-verify.js"
+import { summarize, verifyOpeningStock as verifyAt, type PostedJournal, type PostedOpening, type VerifyRow } from "./opening-stock-verify.js"
 
 const row = (over: Partial<VerifyRow> = {}): VerifyRow => ({ rowNo: 1, sourceId: "s1", itemId: "i1", locationId: "l1", quantity: "10", unitId: null, unitCost: "500", ...over })
 const journal = (over: Partial<PostedJournal> = {}): PostedJournal => ({ status: "POSTED", totalDebit: 5000n, totalCredit: 5000n, inventoryDebit: 5000n, equityCredit: 5000n, ...over })
@@ -8,7 +8,9 @@ const posted = (over: Partial<PostedOpening> = {}): PostedOpening => ({
   journal: journal(),
   ...over,
 })
-const run = (r: VerifyRow, p?: PostedOpening) => verifyOpeningStock([r], new Map(p ? [[r.sourceId, p]] : []))
+/** Existing cases are written in whole units (exponent 0); the currency cases below pass 2 or 3 explicitly. */
+const run = (r: VerifyRow, p?: PostedOpening, currencyExponent = 0) =>
+  verifyAt([r], new Map(p ? [[r.sourceId, p]] : []), currencyExponent)
 const by = (lines: ReturnType<typeof run>, check: string) => lines.find((l) => l.check === check)!
 
 describe("verifyOpeningStock", () => {
@@ -64,5 +66,26 @@ describe("verifyOpeningStock", () => {
   })
   it("nothing to check is NOT_VERIFIED", () => {
     expect(summarize([]).status).toBe("NOT_VERIFIED")
+  })
+})
+
+describe("verifyOpeningStock reads the currency exponent (#2094)", () => {
+  it("expects minor units for a two-decimal currency, so a 100x-small posting is a MISMATCH", () => {
+    // 10 x 500 = 5000.00 -> 500000 minor. A posting written with exponent 0 stored 5000.
+    const small = run(row(), posted({ stock: { lines: [{ itemId: "i1", locationId: "l1", warehouseId: "w1", quantity: "10", valueMinor: 5000n }] } }), 2)
+    expect(by(small, "VALUE").state).toBe("MISMATCH")
+    expect(by(small, "VALUE")).toMatchObject({ expected: "500000", posted: "5000" })
+  })
+
+  it("passes when the posting and the journal hold the same minor units", () => {
+    const lines = run(
+      row(),
+      posted({
+        stock: { lines: [{ itemId: "i1", locationId: "l1", warehouseId: "w1", quantity: "10", valueMinor: 500000n }] },
+        journal: journal({ totalDebit: 500000n, totalCredit: 500000n, inventoryDebit: 500000n, equityCredit: 500000n }),
+      }),
+      2
+    )
+    expect(lines.map((l) => [l.check, l.state])).toEqual([["QUANTITY", "PASSED"], ["VALUE", "PASSED"], ["LEDGER", "PASSED"]])
   })
 })

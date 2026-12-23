@@ -66,7 +66,7 @@ describe("posted opening stock reader (integration)", { timeout: 120_000 }, () =
       sourceType: "item_opening",
       sourceId,
       sourceRef: "import reconciliation test",
-      lines: [{ itemId: item.id, toLocationId: bin!.id, quantity: "10", cost: { source: "DOCUMENT", totalValueMinor: "50" } }],
+      lines: [{ itemId: item.id, toLocationId: bin!.id, quantity: "10", cost: { source: "DOCUMENT", totalValueMinor: "5000" } }],
     } as never)
     expect(posted.success, JSON.stringify(posted)).toBe(true)
 
@@ -74,15 +74,20 @@ describe("posted opening stock reader (integration)", { timeout: 120_000 }, () =
     const missing = crypto.randomUUID()
     const totals = await read(org.id, [sourceId, missing])
     expect(totals.has(missing)).toBe(false)
-    expect(totals.get(sourceId)).toMatchObject({ valueMinor: 50n })
+    expect(totals.get(sourceId)).toMatchObject({ valueMinor: 5000n })
     expect(Number(totals.get(sourceId)!.quantity)).toBe(10)
 
     // Same file row as the one posted: matches. A different cost in the file does not.
-    const ok = reconcileOpeningStock([{ rowNo: 1, sourceId, quantity: "10", unitId: null, unitCost: "5" }, { rowNo: 2, sourceId: missing, quantity: "1", unitId: null, unitCost: "1" }], totals)
-    expect(ok.mismatches).toEqual([{ rowNo: 2, field: "NOT_POSTED", expected: "1", posted: null }])
+    // The organization is USD, so the file's major-unit cost is compared in 2-decimal minor units (#2094).
+    const ok = reconcileOpeningStock(
+      [{ rowNo: 1, sourceId, quantity: "10", unitId: null, unitCost: "5" }, { rowNo: 2, sourceId: missing, quantity: "1", unitId: null, unitCost: "1" }],
+      totals,
+      2
+    )
+    expect(ok.mismatches).toEqual([{ rowNo: 2, field: "NOT_POSTED", expected: "100", posted: null }])
     expect(ok.rowsMatched).toBe(1)
-    const bad = reconcileOpeningStock([{ rowNo: 1, sourceId, quantity: "10", unitId: null, unitCost: "9" }], totals)
-    expect(bad.mismatches[0]).toMatchObject({ field: "VALUE", expected: "90", posted: "50" })
+    const bad = reconcileOpeningStock([{ rowNo: 1, sourceId, quantity: "10", unitId: null, unitCost: "9" }], totals, 2)
+    expect(bad.mismatches[0]).toMatchObject({ field: "VALUE", expected: "9000", posted: "5000" })
 
     // Another organization never sees it.
     const other = await createUserWithOrganization(t.app)

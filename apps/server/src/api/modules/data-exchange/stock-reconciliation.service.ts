@@ -23,6 +23,9 @@ interface Deps {
   postedOpeningTotals?: (orgId: string, sourceIds: readonly string[]) => Promise<Map<string, PostedTotals>>
   /** Read only: stock lines and journal entries of these postings, for the persisted verification. */
   postedOpening?: (orgId: string, sourceIds: readonly string[]) => Promise<Map<string, PostedOpening>>
+  /** Minor unit exponent of the organization currency, so the file's major-unit values are compared in the same
+   * units the posting wrote (#2094). Defaults to 2. */
+  currencyExponent?: (orgId: string) => Promise<number>
   /** Read only display names for the lines of a run. */
   names?: import("./reconciliation-names.js").NameReader
   /** Append only storage of reconciliation runs. Absent: verification is not available. */
@@ -94,7 +97,8 @@ export function createStockReconciliationMethods(d: Deps) {
         after = page[page.length - 1]!.rowNo
       }
       const posted = await d.postedOpening(orgId, rows.map((r) => r.sourceId))
-      const lines = verifyOpeningStock(rows, posted)
+      const currencyExponent = (await d.currencyExponent?.(orgId)) ?? 2
+      const lines = verifyOpeningStock(rows, posted, currencyExponent)
       const run = await d.reconciliation.insertRun({
         orgId,
         subjectType: "import_job",
@@ -144,7 +148,8 @@ export function createStockReconciliationMethods(d: Deps) {
         after = page[page.length - 1]!.rowNo
       }
       const posted = await d.postedOpeningTotals(orgId, rows.map((r) => r.sourceId))
-      const data: StockReconciliation = reconcileOpeningStock(rows, posted)
+      const currencyExponent = (await d.currencyExponent?.(orgId)) ?? 2
+      const data: StockReconciliation = reconcileOpeningStock(rows, posted, currencyExponent)
       return ok({ data })
     },
   }
