@@ -58,7 +58,7 @@ function setup() {
     countAssignments: vi.fn(async () => 0),
     countOrgAssignments: vi.fn(async () => 0),
     findMember: vi.fn(),
-    findMembership: vi.fn(async () => null),
+    findMembership: vi.fn(async (): Promise<OrganizationUser | null> => null),
     listMemberRoles: vi.fn(async () => [] as Role[]),
     applyMemberRoles: vi.fn(async () => {}),
   }

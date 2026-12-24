@@ -466,7 +466,12 @@ export function createRoleService(deps: RoleServiceDeps) {
           const changed = rawStatements.filter((s) => !storedKeys.has(keyOf(s)))
           const invalid = invalidPermission(changed, knownModeIds)
           if (invalid) return invalid
-          const minted = await mintViolation({ orgId, actorId, statements: changed, actor })
+          const minted = await mintViolation({
+            orgId,
+            actorId,
+            statements: changed as PermissionStatement[],
+            actor,
+          })
           if (minted) return minted
         }
 
