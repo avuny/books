@@ -623,7 +623,13 @@
         "DRAFT": "Draft",
         "ACTIVE": "Active",
         "INACTIVE": "Inactive"
-      }
+      },
+      "onlyUnsigned": "Needs sign-off ({count})",
+      "noneUnsigned": "Nothing is waiting for sign-off.",
+      "missing": "Missing: {items}",
+      "missingSource": "source reference",
+      "missingSigner": "signer",
+      "missingRate": "any rate row"
     }
   },
   "users": {

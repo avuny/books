@@ -26,6 +26,7 @@ export function OrganizationTaxSection({ orgId }: { orgId: string }) {
   const { t } = useTranslation("platform-admin")
   const { hasPermission } = useCurrentAdmin()
   const [openCodeId, setOpenCodeId] = useState<string | null>(null)
+  const [onlyUnsigned, setOnlyUnsigned] = useState(false)
   const codesQuery = usePlatformListTaxCodes(orgId)
 
   if (!hasPermission(TAX_READ_PERMISSION)) return null
@@ -58,7 +59,20 @@ export function OrganizationTaxSection({ orgId }: { orgId: string }) {
     )
   }
 
-  const codes = codesQuery.data?.data.items ?? []
+  const allCodes = codesQuery.data?.data.items ?? []
+  // "Unsigned" is the CODE's state, not a rate's: a rate row carries no status at all, so a code
+  // still in DRAFT without a signer is what the original ask called an unsigned draft.
+  const unsigned = allCodes.filter(
+    (code) => code.status === "DRAFT" && !code.signedOffAt
+  )
+  const codes = onlyUnsigned ? unsigned : allCodes
+  const missingFor = (code: (typeof allCodes)[number]): string[] => {
+    const missing: string[] = []
+    if (!code.sourceRef) missing.push(t("organizations.tax.missingSource"))
+    if (!code.signedOffAt) missing.push(t("organizations.tax.missingSigner"))
+    if (code.rateCount === 0) missing.push(t("organizations.tax.missingRate"))
+    return missing
+  }
 
   return (
     <section className="space-y-3">
@@ -66,9 +80,21 @@ export function OrganizationTaxSection({ orgId }: { orgId: string }) {
       <p className="text-sm text-muted-foreground">
         {t("organizations.tax.note")}
       </p>
+      {allCodes.length > 0 ? (
+        <Button
+          variant={onlyUnsigned ? "secondary" : "ghost"}
+          size="sm"
+          aria-pressed={onlyUnsigned}
+          onClick={() => setOnlyUnsigned(!onlyUnsigned)}
+        >
+          {t("organizations.tax.onlyUnsigned", { count: unsigned.length })}
+        </Button>
+      ) : null}
       {codes.length === 0 ? (
         <p className="text-sm text-muted-foreground">
-          {t("organizations.tax.empty")}
+          {onlyUnsigned
+            ? t("organizations.tax.noneUnsigned")
+            : t("organizations.tax.empty")}
         </p>
       ) : (
         <ul className="divide-y divide-border rounded-lg border border-border">
@@ -111,6 +137,13 @@ export function OrganizationTaxSection({ orgId }: { orgId: string }) {
                     </dd>
                   </div>
                 </dl>
+                {missingFor(code).length > 0 ? (
+                  <p className="text-xs text-muted-foreground">
+                    {t("organizations.tax.missing", {
+                      items: missingFor(code).join(", "),
+                    })}
+                  </p>
+                ) : null}
                 {code.rateCount > 0 ? (
                   <Button
                     variant="ghost"

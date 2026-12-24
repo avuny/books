@@ -48,7 +48,13 @@
         "DRAFT": "مسودة",
         "ACTIVE": "ساري",
         "INACTIVE": "موقوف"
-      }
+      },
+      "onlyUnsigned": "بحاجة إلى اعتماد ({count})",
+      "noneUnsigned": "لا شيء بانتظار الاعتماد.",
+      "missing": "الناقص: {items}",
+      "missingSource": "المرجع القانوني",
+      "missingSigner": "المعتمِد",
+      "missingRate": "أي صف سعر"
     }
   },
   "plans": {
