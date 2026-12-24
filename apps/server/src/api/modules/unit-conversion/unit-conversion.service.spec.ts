@@ -8,6 +8,8 @@ const unit = (id: string, symbol: string, type: Unit["type"] = "weight"): Unit =
   id,
   orgId: null,
   name: symbol,
+  nameAr: null,
+  nameTranslations: {},
   symbol,
   type,
   isActive: true,

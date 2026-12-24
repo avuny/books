@@ -2,8 +2,10 @@
 export function currencyDigits(currency: string): number {
   try {
     return (
-      new Intl.NumberFormat("en", { style: "currency", currency }).resolvedOptions()
-        .maximumFractionDigits ?? 2
+      new Intl.NumberFormat("en", {
+        style: "currency",
+        currency,
+      }).resolvedOptions().maximumFractionDigits ?? 2
     )
   } catch {
     return 2
@@ -26,7 +28,10 @@ export function majorToMinorCost(input: string, digits: number): string | null {
   if (!/^\d+(\.\d+)?$/.test(cleaned)) return null
   const [whole = "0", frac = ""] = cleaned.split(".")
   const paddedFrac = frac.padEnd(digits, "0")
-  const wholeMinor = (whole + paddedFrac.slice(0, digits)).replace(/^0+(?=\d)/, "")
+  const wholeMinor = (whole + paddedFrac.slice(0, digits)).replace(
+    /^0+(?=\d)/,
+    ""
+  )
   const fracMinor = paddedFrac.slice(digits)
   return fracMinor ? `${wholeMinor}.${fracMinor}` : wholeMinor
 }

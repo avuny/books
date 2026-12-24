@@ -9,7 +9,7 @@ export function useSettleExpenseAdvanceFormCopy(
   submitLabel: string,
   submittingLabel: string,
   title: string,
-  formDescription: string,
+  formDescription: string
 ): SettleExpenseAdvanceFormCopy {
   const { t } = useTranslation("expenses")
   return {

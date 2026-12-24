@@ -69,7 +69,7 @@ describe("deriveLeaveAbilities", () => {
             resourceId: "*",
           },
         ],
-      }),
+      })
     ).toEqual({
       canListRequests: true,
       canCreateRequest: false,
@@ -105,7 +105,7 @@ describe("deriveLeaveAbilities", () => {
             resourceId: "*",
           },
         ],
-      }).canApproveRequest,
+      }).canApproveRequest
     ).toBe(false)
   })
 })

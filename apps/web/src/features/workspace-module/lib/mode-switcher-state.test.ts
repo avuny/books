@@ -59,6 +59,7 @@ describe("modeSwitcherState (#622 slice 1)", () => {
       modeSwitcherState(response({ selectedModeId: "inventory" }))
     ).toEqual({
       visible: true,
+      outsideMode: false,
       selectedModeId: "inventory",
       selectedLabel: "Inventory",
       options: [
@@ -115,6 +116,56 @@ describe("modeSwitcherState (#622 slice 1)", () => {
     expect(
       modeSwitcherState(response({ selectedModeId: "", availableModes: [pos] }))
     ).toMatchObject({ visible: true, selectedModeId: "pos" })
+  })
+})
+
+describe("modeSwitcherState route state (#1866)", () => {
+  it("selects the route-owning mode over the server selection", () => {
+    expect(
+      modeSwitcherState(response(), { kind: "mode", modeId: "inventory" })
+    ).toMatchObject({
+      visible: true,
+      outsideMode: false,
+      selectedModeId: "inventory",
+      selectedLabel: "Inventory",
+    })
+  })
+
+  it.each([{ kind: "shell" } as const, { kind: "none" } as const])(
+    "selects nothing outside a mode ($kind), with every option inactive",
+    (routeState) => {
+      expect(modeSwitcherState(response(), routeState)).toEqual({
+        visible: true,
+        outsideMode: true,
+        selectedModeId: null,
+        selectedLabel: null,
+        options: [
+          {
+            modeId: "sales",
+            label: "Sales",
+            applicationKey: "general-business",
+            active: false,
+          },
+          {
+            modeId: "inventory",
+            label: "Inventory",
+            applicationKey: "general-business",
+            active: false,
+          },
+        ],
+      })
+    }
+  )
+
+  it("still hides with no response or no mode, whatever the route state", () => {
+    expect(modeSwitcherState(undefined, { kind: "shell" })).toEqual({
+      visible: false,
+    })
+    expect(
+      modeSwitcherState(response({ availableModes: [], selectedModeId: "" }), {
+        kind: "none",
+      })
+    ).toEqual({ visible: false })
   })
 })
 

@@ -27,7 +27,11 @@ export type UpdateHolidayProps = {
 }
 
 // Composition only: strings + API behavior wired into the pure form.
-export function UpdateHoliday({ orgId, holidayId, onSuccess }: UpdateHolidayProps) {
+export function UpdateHoliday({
+  orgId,
+  holidayId,
+  onSuccess,
+}: UpdateHolidayProps) {
   const [serverError, setServerError] = useState<string | null>(null)
   const { holiday, isLoading, error } = useHoliday(orgId, holidayId)
   const updateMutation = useUpdateHolidayMutation(orgId)

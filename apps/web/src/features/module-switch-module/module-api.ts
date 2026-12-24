@@ -46,12 +46,16 @@ export interface ModuleRefusal {
   blockers?: { code: string; message: string }[]
 }
 
+/** Why the plan's modules are locked when the subscription is over (#1995); null while live. */
+export type PlanEnded = "trial" | "plan" | null
+
 export function useModuleData(orgId: string) {
   const q = useListOrganizationModules(orgId)
   return {
     isLoading: q.isLoading,
     isError: q.isError,
     modules: (q.data?.data?.modules ?? []) as ModuleView[],
+    planEnded: (q.data?.data?.planEnded ?? null) as PlanEnded,
   }
 }
 

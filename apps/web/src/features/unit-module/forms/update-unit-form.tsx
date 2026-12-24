@@ -38,6 +38,7 @@ export function UpdateUnitForm({
     ) as Resolver<UpdateUnitFormValues>,
     defaultValues: {
       name: unit.name,
+      nameAr: unit.nameAr ?? "",
       symbol: unit.symbol,
       isActive: unit.isActive,
     },
@@ -58,6 +59,13 @@ export function UpdateUnitForm({
           control={form.control}
           name="name"
           copy={copy.fields.name}
+          disabled={isPending}
+        />
+
+        <InputField
+          control={form.control}
+          name="nameAr"
+          copy={copy.fields.nameAr}
           disabled={isPending}
         />
 

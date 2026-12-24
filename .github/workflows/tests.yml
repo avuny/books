@@ -68,6 +68,7 @@ jobs:
       integration: ${{ steps.tier.outputs.integration }}
       integration_files: ${{ steps.tier.outputs.integration_files }}
       integration_shards: ${{ steps.tier.outputs.integration_shards }}
+      integration_exclusive: ${{ steps.tier.outputs.integration_exclusive }}
       e2e: ${{ steps.tier.outputs.e2e }}
     steps:
       - uses: actions/checkout@v4
@@ -194,6 +195,28 @@ jobs:
       # guard rather than a convention. Pure node, reads source only, about 300 ms.
       - run: node ./scripts/check-test-assertions.mjs
 
+      # No new fixed App Mode list consumer (#625 slice 4, criterion 6). The registry is
+      # derivation/seed input and, in named places, a labelled fallback or recorded
+      # exception; every production consumer is classified in the guard's allowlist and
+      # anything unlisted — or an allowlist entry whose consumer is gone — fails. Pure
+      # node, reads source only.
+      - run: node ./scripts/check-mode-registry-consumers.mjs
+
+      # Translation key parity between a namespace's locale files (#1946 follow-up). On 23 Dec
+      # 2026 `platform-admin` shipped 945 English keys against 23 Arabic with nothing failing,
+      # because no job ever compared the two files. This fails when a namespace is missing or
+      # carries extra keys beyond what `scripts/translation-parity.baseline.json` records, and the
+      # baseline only shrinks: a recorded gap passes at or below its number and fails if it grows.
+      # Pure node, reads the locale JSON only, about 100 ms.
+      - run: node ./scripts/check-translation-parity.mjs
+
+      # No new per-language columns (#1932). Khaled froze the *_ar/*_en pattern on
+      # 2026-12-20 in favour of a scalable translations pattern; this fails if a schema
+      # column matching *_ar/*_en/*Ar/*En appears beyond the allowlist of the 61 columns
+      # that predate the freeze, and also fails if an allowlisted column disappears
+      # without the allowlist shrinking in the same change. Pure node, reads source only.
+      - run: node ./packages/db/scripts/check-i18n-columns.mjs
+
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
@@ -216,7 +239,16 @@ jobs:
       # would take a runner slot on every head to do work that costs a couple of minutes here.
       - name: Lint (report-only, #1462)
         continue-on-error: true
-        run: node ./scripts/lint-report.mjs
+        # The JSON is for the budget step below, which reads it instead of running lint twice.
+        run: node ./scripts/lint-report.mjs --json-out "$RUNNER_TEMP/lint-report.json"
+
+      # The budget ratchet (#1841, option 3 as ruled at 7842602570). This step CAN fail, and only
+      # on a regression: a package over the budget recorded for it, a package with a lint script and
+      # no budget, a lint script that cannot run, or a missing report (which means the step above did
+      # not run). Findings within budget still pass, so the problems that predate the ratchet stay
+      # report-only and a package may only get better.
+      - name: Lint budgets (a package may not get worse, #1841)
+        run: node ./scripts/lint-report.mjs --check-budgets --from "$RUNNER_TEMP/lint-report.json"
 
       # Error-map parity (#1285). Every `<module>.error-map.ts` declares
       # `satisfies Record<XErrorCode | "EXTRA", ...>`, which the compiler only checks once a full
@@ -263,6 +295,16 @@ jobs:
       # The generated client needs the server's OpenAPI document, which the server build writes
       # (same order as the e2e job); without it api:generate fails on a fresh checkout.
       - run: pnpm --filter @avuny/books-server build
+
+      # A build that writes outside its task's declared outputs is a file a turbo cache hit
+      # cannot restore: it exists on a cold build and is missing on a replay, which is how
+      # #1894 killed the e2e tier while the replayed log still looked healthy. #1828 stopped
+      # committing the OpenAPI document, so the write is live and has to be declared (#1939).
+      # Runs the package's generator segments against the tree this job just built, so it sits
+      # after the build rather than with the pure-source guards at the top of the job.
+      - name: Build outputs a turbo cache hit can restore (#1939)
+        run: node ./scripts/check-build-outputs.mjs --package @avuny/books-server
+
       - run: pnpm --filter @avuny/books-web api:generate
       # Feature API files import the mutator, which refuses to load without VITE_API_URL;
       # unit tests never call it, but the import itself throws (21 files on the first run).
@@ -345,7 +387,18 @@ jobs:
       # rules to drift from the real ones (#1076).
       # scripts/gate-required-checks.test.mjs exercises the required-check generator against the
       # workflow shapes GitHub accepts; a wrong reading there fails closed on every head (#1759).
-      - run: node --test .github/scripts/merge-gate.test.mjs .github/scripts/web-unit-ci.test.mjs .github/scripts/ci-watchdog.test.mjs .github/scripts/playwright-runner.test.mjs scripts/gate-required-checks.test.mjs
+      # scripts/check-worker-bindings.test.mjs guards the Worker bindings preflight (#1566): its
+      # fail-closed paths must be exercised on every head, not only when someone remembers them.
+      # .github/scripts/capture-after-only.test.mjs guards the capture artifact shape: each
+      # capture job uploads only the current-head after/ set, with no base-commit before/
+      # pass implying a comparison across seeded organizations (#1319).
+      # scripts/check-migration-ledger.test.mjs guards the deploy ledger membership check
+      # (#1778) against fixture ledgers: extra, missing, swapped and duplicate rows.
+      # scripts/deploy-rollout-result.test.mjs guards the expected-vs-active rollout result
+      # (#1907): retry-supersedes, split deployments, bounded poll, fail on mismatch.
+      # scripts/check-build-outputs.test.mjs guards the cache-restore check (#1939): the step
+      # above runs the guard on the real tree, and this proves the guard still fails a lost write.
+      - run: node --test .github/scripts/merge-gate.test.mjs .github/scripts/web-unit-ci.test.mjs .github/scripts/ci-watchdog.test.mjs .github/scripts/playwright-runner.test.mjs .github/scripts/capture-api-clients.test.mjs .github/scripts/capture-after-only.test.mjs .github/scripts/capture-merge.test.mjs scripts/check-build-outputs.test.mjs scripts/gate-required-checks.test.mjs scripts/check-worker-bindings.test.mjs scripts/lint-budgets.test.mjs scripts/deploy-startup-report.test.mjs scripts/check-migration-ledger.test.mjs scripts/deploy-rollout-result.test.mjs scripts/check-mode-registry-consumers.test.mjs scripts/check-translation-parity.test.mjs
 
   schema-drift:
     name: Migrations match the schema
@@ -422,12 +475,13 @@ jobs:
   # shard. A new integration file fails the "Check the int shard plan" step until its duration is
   # recorded, so a file cannot silently stop running.
   #
-  # One file runs alone: apps/server/int-shard-plan.json lists it under "exclusive", and the step
-  # before a shard's own files runs it in its own vitest process on shard 1. It clears a committed
-  # global (the default-plan flag) that the product reads while it creates an organization, so any
-  # file creating one inside that window comes out with no plan and fails for an unrelated reason
-  # (#1249). Each shard has its own database, so a separate process on one shard is enough; the
-  # exclusive file is in no shard's list.
+  # Some files run alone: apps/server/int-shard-plan.json lists them under "exclusive", and the
+  # integration-exclusive job below runs each in its own vitest process. They clear or write
+  # committed globals the product reads while it creates an organization, so any file creating
+  # one inside that window comes out wrong for an unrelated reason (#1249). They used to run as
+  # a step on shard 1 before its own files, serialising ten extra processes onto the shard that
+  # already carries the subset tier; their own job runs in parallel with the shards instead
+  # (#1605). The exclusive files are in no shard's list.
   integration:
     name: API integration tests (${{ matrix.shard }}/4)
     needs: [changes, mirror-test-images]
@@ -482,15 +536,120 @@ jobs:
 
       # The server imports the built workspace packages (contracts, db, utils, ...).
       - run: pnpm --filter "@avuny/books-server^..." build
+      # The integration project runs vitest directly, not through the package's `test` script, so
+      # it does not inherit that script's openapi:generate. The generated document is no longer
+      # committed (#1828) and routes.ts imports it, so without this every integration file fails
+      # at import - which is exactly what the first run of this branch showed.
+      - run: pnpm --filter @avuny/books-server openapi:generate
       - name: Check the int shard plan
         run: node scripts/int-shard-plan.mjs --check
 
-      # The files that hold a committed global the product reads while it creates an organization
-      # run here, alone, before the shard's own files: nothing else is running in this job while the
-      # window is open (#1249). --check already failed if one of them is missing or unmeasured, so
-      # this step cannot quietly run nothing.
+      - name: API integration tests
+        run: |
+          if [ "$INTEGRATION_MODE" = "subset" ]; then
+            # Affected tier: only the touched modules' files, minus any exclusive file the
+            # integration-exclusive job runs alone. An empty remainder means every subset file
+            # was exclusive, which is a completed run, not a missing one.
+            exclusive=$(node scripts/int-shard-plan.mjs --exclusive)
+            files=""
+            for file in $(echo "$INTEGRATION_FILES" | tr ',' ' '); do
+              if ! printf '%s\n' "$exclusive" | grep -qx "$file"; then
+                files="$files $file"
+              fi
+            done
+            if [ -z "$(echo "$files" | tr -d ' ')" ]; then
+              echo "Every affected file runs alone in the exclusive job; nothing left for this step."
+              exit 0
+            fi
+          else
+            files=$(node scripts/int-shard-plan.mjs --files ${{ matrix.shard }} | tr '\n' ' ')
+          fi
+          echo "Shard ${{ matrix.shard }} ($INTEGRATION_MODE): $(echo "$files" | wc -w) test files"
+          pnpm --filter @avuny/books-server exec vitest run --project integration $files \
+            --reporter=default --reporter=json --outputFile.json=int-report-${{ matrix.shard }}.json
+        env:
+          # Real BEGIN/COMMIT/ROLLBACK and row locks through the wsproxy service (see docs/TESTING.md).
+          LOCAL_NEON_WS_PORT: "5433"
+          INTEGRATION_MODE: ${{ needs.changes.outputs.integration }}
+          INTEGRATION_FILES: ${{ needs.changes.outputs.integration_files }}
+
+      # #1440: the shard plan is only as good as the numbers in it, and there was no way to
+      # re-measure them - `scripts/int-shard-plan.mjs --write` reads vitest JSON reports and this
+      # job produced none, so 19 of its 128 files still carry the median as a placeholder. The e2e
+      # half already does this with Playwright's `--reporter=html,json` (#644).
+      - name: Upload the vitest report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: int-report-${{ matrix.shard }}
+          path: apps/server/int-report-*.json
+          retention-days: 7
+
+      - name: Database logs
+        if: failure()
+        run: docker compose -f apps/server/docker-compose.test.yml logs
+
+  # The run-alone files on their own runner, in parallel with the shards (#1605). The tier job
+  # decides whether this job exists at all: always on the full tier, and on the subset tier only
+  # when a touched module owns an exclusive file, so an iteration run that touches none does not
+  # pay a whole extra job's setup. One process per file is preserved inside the job.
+  integration-exclusive:
+    name: API integration tests (exclusive)
+    needs: [changes, mirror-test-images]
+    if: needs.changes.outputs.integration_exclusive == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      # The test images come from our own registry namespace, and the pull is authenticated with
+      # this workflow's token so the quota is ours rather than a public pool shared with the
+      # internet (#1751). Without this the suite dies in `compose up` before a test runs.
+      - name: Log in to the container registry
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      - name: Start the test database
+        run: docker compose -f apps/server/docker-compose.test.yml up -d --wait
+
+      # The test database has fixed credentials, so it must listen on loopback only - and it must
+      # actually be listening. The check used to end its first line with `|| true`, which meant a
+      # port that never opened passed silently: the second line then had nothing to reject. A
+      # database that did not start is exactly the state this step exists to catch, so it fails on
+      # a missing port and says which ones it saw.
+      - name: Check the test database ports are up and loopback only
+        run: |
+          listening=$(ss -ltnH | grep -E ':(5432|4444|5433)\s' || true)
+          echo "$listening"
+          for port in 5432 4444 5433; do
+            if ! printf '%s\n' "$listening" | grep -q ":$port\s"; then
+              echo "The test database port $port is not listening; docker compose did not come up" >&2
+              exit 1
+            fi
+          done
+          if printf '%s\n' "$listening" | grep -vE '127\.0\.0\.1:'; then
+            echo "A test database port listens on a non-loopback address" >&2
+            exit 1
+          fi
+
+      # The server imports the built workspace packages (contracts, db, utils, ...).
+      - run: pnpm --filter "@avuny/books-server^..." build
+      # The integration project runs vitest directly, not through the package's `test` script, so
+      # it does not inherit that script's openapi:generate. The generated document is no longer
+      # committed (#1828) and routes.ts imports it, so without this every integration file fails
+      # at import - which is exactly what the first run of this branch showed.
+      - run: pnpm --filter @avuny/books-server openapi:generate
+      - name: Check the int shard plan
+        run: node scripts/int-shard-plan.mjs --check
+
+      # --check already failed if one of them is missing or unmeasured, so this step cannot
+      # quietly run nothing.
       - name: API integration tests (run alone)
-        if: matrix.shard == 1
         run: |
           files=$(node scripts/int-shard-plan.mjs --exclusive)
           if [ "$INTEGRATION_MODE" = "subset" ]; then
@@ -528,45 +687,12 @@ jobs:
           INTEGRATION_MODE: ${{ needs.changes.outputs.integration }}
           INTEGRATION_FILES: ${{ needs.changes.outputs.integration_files }}
 
-      - name: API integration tests
-        run: |
-          if [ "$INTEGRATION_MODE" = "subset" ]; then
-            # Affected tier: only the touched modules' files, minus any exclusive file the
-            # step above already ran alone. An empty remainder means every subset file was
-            # exclusive, which is a completed run, not a missing one.
-            exclusive=$(node scripts/int-shard-plan.mjs --exclusive)
-            files=""
-            for file in $(echo "$INTEGRATION_FILES" | tr ',' ' '); do
-              if ! printf '%s\n' "$exclusive" | grep -qx "$file"; then
-                files="$files $file"
-              fi
-            done
-            if [ -z "$(echo "$files" | tr -d ' ')" ]; then
-              echo "Every affected file ran alone above; nothing left for this step."
-              exit 0
-            fi
-          else
-            files=$(node scripts/int-shard-plan.mjs --files ${{ matrix.shard }} | tr '\n' ' ')
-          fi
-          echo "Shard ${{ matrix.shard }} ($INTEGRATION_MODE): $(echo "$files" | wc -w) test files"
-          pnpm --filter @avuny/books-server exec vitest run --project integration $files \
-            --reporter=default --reporter=json --outputFile.json=int-report-${{ matrix.shard }}.json
-        env:
-          # Real BEGIN/COMMIT/ROLLBACK and row locks through the wsproxy service (see docs/TESTING.md).
-          LOCAL_NEON_WS_PORT: "5433"
-          INTEGRATION_MODE: ${{ needs.changes.outputs.integration }}
-          INTEGRATION_FILES: ${{ needs.changes.outputs.integration_files }}
-
-      # #1440: the shard plan is only as good as the numbers in it, and there was no way to
-      # re-measure them - `scripts/int-shard-plan.mjs --write` reads vitest JSON reports and this
-      # job produced none, so 19 of its 128 files still carry the median as a placeholder. The e2e
-      # half already does this with Playwright's `--reporter=html,json` (#644).
       - name: Upload the vitest report
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: int-report-${{ matrix.shard }}
-          path: apps/server/int-report-*.json
+          name: int-report-exclusive
+          path: apps/server/int-report-exclusive-*.json
           retention-days: 7
 
       - name: Database logs
@@ -612,15 +738,20 @@ jobs:
         run: docker compose -f apps/server/docker-compose.test.yml logs
 
   e2e:
-    # Ten shards, each on its own runner with its own database and two workers (#644, #1605). The
-    # suite used to be a single ~36-minute job; two shards halved it, four halved it again, and six
-    # left a 107.1-minute duration table, so ten shards of about 10.7 minutes each are what the plan
-    # balances to. Measured on the six-shard layout (18 shard jobs across three runs, 2026-12-16): a
-    # shard job ran 12.7 minutes at the median, 9.7 of them tests and 3.1 the fixed setup every
-    # shard repeats (install, server build, api:generate, browser cache). Ten shards leave about
-    # 5.8 minutes of tests in a job, so that 3.1-minute setup bounds the win and going wider buys
-    # little. Workers stay at two: a third one saturates the import staging step on one runner,
-    # which #894 measured, and four failed the import specs (#700), so sharding is the lever.
+    # Twelve shards, each on its own runner with its own database and two workers (#644, #1605).
+    # The suite used to be a single ~36-minute job; two shards halved it, four halved it again, six
+    # left a 107.1-minute duration table and ten balanced to about 10.7 minutes each. The table has
+    # since grown to 117.75 minutes across 95 specs, so ten shards hold 11.8 minutes each and the
+    # slowest shard job measured 14.3-16.3 minutes across the ten criterion-7 samples on #1605
+    # (2026-12-23, ready-head median 18.8 minutes against the ~15 target, with Web e2e start
+    # stagger up to 13.4 minutes under fleet queueing). Twelve shards hold about 9.8 minutes each:
+    # the tail shard carries roughly two minutes less test work, which is what a queued run waits
+    # for once its last shard finally starts. The cost is two more jobs in the queue and two more
+    # copies of the fixed setup (about 1.6 minutes on a turbo cache hit, 3.3 on a miss, measured
+    # on runs 51338218441 and 51316835673); that trade is named rather than hidden, and the
+    # criterion-7 samples after this lands are the verdict. Workers stay at two: a third one
+    # saturates the import staging step on one runner, which #894 measured, and four failed the
+    # import specs (#700), so sharding is the lever.
     #
     # The shards are assigned by measured duration, not by Playwright's own --shard, because that
     # splits the ordered test list into contiguous chunks of equal test count: the alphabet's first
@@ -628,11 +759,11 @@ jobs:
     # and the run waits for it. Measured on run 47696451100 (62 specs, 68.3 minutes of tests) the
     # four shards held 18.2, 27.2, 10.3 and 12.5 minutes. apps/web/e2e/shard-plan.json holds the
     # per-spec durations and scripts/e2e-shard-plan.mjs hands each shard its own file list,
-    # longest-first into the emptiest shard, which puts every shard at about 10.7 minutes.
+    # longest-first into the emptiest shard, which puts every shard at about 9.8 minutes.
     #
     # A new spec file fails the "Check the e2e shard plan" step until its duration is recorded, so a
     # spec can never silently stop running.
-    name: Web e2e tests (${{ matrix.shard }}/10)
+    name: Web e2e tests (${{ matrix.shard }}/12)
     # Not on a push to dev: that run repeats the shard matrix the pull request just passed on the
     # same tree, and the shards are what make a dev push expensive. A dev push keeps the affected
     # database jobs for the diff it brought in (#1605); the nightly full run on dev is
@@ -645,14 +776,20 @@ jobs:
     if: needs.changes.outputs.e2e == 'true'
     # Pinned (#1260): ubuntu-26.04 archives lack the font packages playwright install-deps needs.
     runs-on: ubuntu-24.04
-    # Back to 30: with the two shards the slowest e2e job measured 15.1 minutes (12.5 of tests), so
-    # the 45-minute stopgap from #641 is no longer needed. Six shards take the worst job to about
-    # 10.4 minutes. #644 tracks the remaining stopgap, the 90-second test timeout from #643.
+    # 30 is an alarm with room behind it, not a budget the normal run spends (#1084). The issue
+    # was filed on the six-shard layout, where a 12-minute setup on a slow runner plus a
+    # 13.7-minute shard plan could reach this cap and read as a failing test. The ten-shard
+    # plan above is the fix the issue preferred (less work per job, not a longer cap): sampled
+    # 2026-12-20, the slowest recent shard job was 14.5 minutes wall clock including setup,
+    # about half this cap, with no cap cancellation in the sample. Raising the cap would only
+    # move the cliff and let a hung shard burn longer; if a shard again lands within a few
+    # minutes of 30, re-balance or widen the shard plan instead. #644 tracks the remaining
+    # stopgap, the 90-second test timeout from #643.
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -675,8 +812,14 @@ jobs:
       # through turbo so the packages that did not change are restored from the cache instead of
       # rebuilt: the build is 1.5 of the 3.1 minutes a shard spends on setup, and every shard
       # repeats it for the same tree (#1605). A cache miss behaves exactly like the plain build.
+      # Restore on every shard, save on shard 1 only (#1605). With actions/cache every shard
+      # raced to save the same per-sha key in its post step: the repository cache sat at 10.77 GB
+      # against the 10 GB limit on 2026-12-23, so saves evicted each other and a shard that should
+      # have restored the server build rebuilt it instead (106 seconds on run 51316835673 against
+      # 1 second on a hit on run 51338218441). One saver keeps the cache warm without the churn;
+      # a miss still behaves exactly like the plain build.
       - name: Cache turbo
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           # turbo 2 keeps its local cache in .turbo/cache; the second path covers turbo 1.x.
           path: |
@@ -686,6 +829,15 @@ jobs:
           restore-keys: |
             turbo-e2e-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-
       - run: pnpm turbo build --filter=@avuny/books-server...
+
+      - name: Save the turbo cache (shard 1 only)
+        if: matrix.shard == 1
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            .turbo/cache
+            node_modules/.cache/turbo
+          key: turbo-e2e-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
 
       # The web app needs the generated API client, which needs the server's OpenAPI document.
       - run: pnpm --filter @avuny/books-web api:generate
@@ -709,9 +861,23 @@ jobs:
       - name: Install Playwright browsers
         if: steps.pw-cache.outputs.cache-hit != 'true'
         run: pnpm --filter @avuny/books-web exec playwright install --with-deps chromium
+      # Guard (#1605): on a browser-cache hit this step used to run apt unconditionally.
+      # In the R1/R2 ready-matrix samples (2026-12-23) exactly 1 of 12 shards paid
+      # 4.5/5.2 minutes here against 0.2-0.6 for the other 11, and that shard was the
+      # tail in both runs, so apt, not spec load, set the wall. Run apt only when a
+      # library the cached Chromium actually links is missing (or the binary cannot
+      # be found / checked, in which case fall back to the old behaviour); the
+      # cache-miss path above is unchanged.
       - name: Install Playwright system dependencies
         if: steps.pw-cache.outputs.cache-hit == 'true'
-        run: pnpm --filter @avuny/books-web exec playwright install-deps chromium
+        run: |
+          chrome=$(find "$HOME/.cache/ms-playwright" -type f \( -name chrome -o -name headless_shell \) -perm -u+x 2>/dev/null | head -n 1)
+          if [ -n "$chrome" ] && command -v ldd >/dev/null 2>&1 && ! ldd "$chrome" 2>/dev/null | grep -q "not found"; then
+            echo "All libraries $chrome links are present; skipping playwright install-deps (#1605)."
+          else
+            echo "A required library is missing or Chromium could not be checked; running playwright install-deps."
+            pnpm --filter @avuny/books-web exec playwright install-deps chromium
+          fi
       # The JSON report is what makes a shard's cost visible: the console only prints "N passed
       # (12.0m)", so a regression has nowhere to show up until the job gets slow (#644).
       - name: Check the e2e shard plan
@@ -721,13 +887,23 @@ jobs:
         run: |
           files=$(node scripts/e2e-shard-plan.mjs --files ${{ matrix.shard }} | tr '\n' ' ')
           echo "Shard ${{ matrix.shard }}: $(echo "$files" | wc -w) spec files"
-          pnpm --filter @avuny/books-web exec playwright test $files --reporter=html,json
+          pnpm --filter @avuny/books-web exec playwright test $files --project=chromium --reporter=html,json
+          # The org-defaults project runs afterwards, alone (#1736). Those specs set the
+          # platform-wide new-organization defaults row, so nothing else may be creating
+          # organisations while it is set: a neighbouring spec would silently get the overridden
+          # plan and could pass by luck. `workers` is run-wide rather than per-project, so the only
+          # way to hold that is a second invocation on one worker. --pass-with-no-tests because
+          # most shards carry none of these files.
+          PLAYWRIGHT_JSON_OUTPUT_NAME=playwright-report/results-org-defaults.json \
+            pnpm --filter @avuny/books-web exec playwright test $files --project=chromium-org-defaults --workers=1 --pass-with-no-tests --reporter=json
         env:
           PLAYWRIGHT_JSON_OUTPUT_NAME: playwright-report/results.json
 
       - name: Summarise e2e durations
         if: always()
-        run: node scripts/e2e-slowest.mjs apps/web/playwright-report/results.json
+        run: |
+          node scripts/e2e-slowest.mjs apps/web/playwright-report/results.json
+          node scripts/e2e-slowest.mjs apps/web/playwright-report/results-org-defaults.json
 
       - name: Upload Playwright report
         if: always()
@@ -736,3 +912,59 @@ jobs:
           name: playwright-report-${{ matrix.shard }}
           path: apps/web/playwright-report/
           retention-days: 7
+
+      # #1146: the local Neon HTTP proxy answers 500 "Control plane request failed" during some
+      # shards, and the run stays green because no assertion lands on the endpoint it hits - 3 of
+      # 36 shard jobs in one scan, always `/api/sidebar`, anywhere from 11 seconds to six minutes
+      # into a run. Nothing prints the proxy's own view: this job dumped its logs neither on
+      # success nor on failure, so the only occurrence that matters leaves no trace.
+      #
+      # This prints the facts that discriminate between the candidate causes, and prints them on
+      # every run rather than only on a red one: how many times each container has restarted
+      # (a restart would fail requests for the seconds it takes), how long the proxy has been up,
+      # and every error-shaped line it wrote. It asserts nothing, so it cannot turn a green run
+      # red; it exists so the next occurrence arrives with both sides of the failure.
+      - name: Neon proxy and Postgres health, always (#1146)
+        if: always()
+        run: |
+          set -uo pipefail
+          compose="apps/server/docker-compose.test.yml"
+          for service in neon-proxy postgres; do
+            container="$(docker compose -f "$compose" ps -q "$service" 2>/dev/null || true)"
+            if [ -z "$container" ]; then
+              echo "::warning::$service has no container; the stack was not up when this ran (#1146)."
+              continue
+            fi
+            fmt="$service restarts={{.RestartCount}} started={{.State.StartedAt}} status={{.State.Status}}"
+            docker inspect --format "$fmt" "$container" || true
+          done
+          docker compose -f "$compose" logs --no-color --no-log-prefix neon-proxy > proxy.log 2>&1 || true
+          echo "neon-proxy wrote $(wc -l < proxy.log) log lines."
+          # The proxy's own OpenTelemetry exporter cannot reach a collector on localhost:4318 in CI,
+          # so it writes an ExportError per batch. That is not #1146 and it dominates the log, so it
+          # is counted separately and kept out of the sample.
+          echo "OpenTelemetry export noise: $(grep -c 'BatchSpanProcessor\|opentelemetry_sdk' proxy.log || true) lines."
+          echo "control-plane 500s (#1146): $(grep -c 'Control plane request failed' proxy.log || true) lines."
+          # The sample below is capped at 60 lines so the job log stays readable, which means the
+          # sample cannot say how many there were. Count the whole class separately. `wc -l` reads
+          # to EOF, so unlike `head` it cannot die on SIGPIPE; the trailing `|| true` keeps a
+          # no-match grep (exit 1) from failing the step under the runner's `bash -e -o pipefail`,
+          # and `wc` still writes 0 on that path, so the counter is never empty.
+          errs=$(grep -inE 'error|fail|refus|timeout|control plane|panic' proxy.log \
+            | grep -v 'BatchSpanProcessor' \
+            | grep -v 'opentelemetry_sdk' \
+            | wc -l || true)
+          errs=${errs:-0}
+          echo "error-shaped lines (#1146): ${errs} total, OpenTelemetry noise excluded."
+          if [ "${errs}" -gt 0 ]; then
+            echo "::warning::neon-proxy wrote ${errs} error-shaped lines (#1146); the first 60:"
+            # `|| true` matters: a 288k-line log makes grep outlive `head -60`, grep dies on SIGPIPE,
+            # and `set -o pipefail` turns that into exit 141, which fails this step under the
+            # runner's `bash -e`. Verified both ways locally before this commit.
+            grep -inE 'error|fail|refus|timeout|control plane|panic' proxy.log \
+              | grep -v 'BatchSpanProcessor' \
+              | grep -v 'opentelemetry_sdk' \
+              | head -60 || true
+          else
+            echo "neon-proxy wrote no error-shaped lines on this run (#1146)."
+          fi

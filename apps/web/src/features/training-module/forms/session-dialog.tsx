@@ -1,4 +1,3 @@
-
 import { useTranslation } from "react-i18next"
 
 import {
@@ -51,9 +50,18 @@ export function SessionDialog({
         </DialogHeader>
 
         {sessionId ? (
-          <UpdateSession key={sessionId} orgId={orgId} sessionId={sessionId} onSuccess={handleSuccess} />
+          <UpdateSession
+            key={sessionId}
+            orgId={orgId}
+            sessionId={sessionId}
+            onSuccess={handleSuccess}
+          />
         ) : (
-          <CreateSession orgId={orgId} onSuccess={handleSuccess} initialCourseId={initialCourseId} />
+          <CreateSession
+            orgId={orgId}
+            onSuccess={handleSuccess}
+            initialCourseId={initialCourseId}
+          />
         )}
       </DialogContent>
     </Dialog>

@@ -90,19 +90,13 @@ for (const v of variants) {
         })
         await expect(card).toBeVisible()
         await expect(card.getByText(route, { exact: true })).toBeVisible()
-        await expect(
-          card.getByText(t("labels.status.RECEIVED"))
-        ).toBeVisible()
+        await expect(card.getByText(t("labels.status.RECEIVED"))).toBeVisible()
         openDetail = () => card.click()
       } else {
         const row = page.getByRole("row", { name: transfer.transferNumber })
         await expect(row).toBeVisible()
-        await expect(
-          row.getByRole("cell", { name: route })
-        ).toBeVisible()
-        await expect(
-          row.getByText(t("labels.status.RECEIVED"))
-        ).toBeVisible()
+        await expect(row.getByRole("cell", { name: route })).toBeVisible()
+        await expect(row.getByText(t("labels.status.RECEIVED"))).toBeVisible()
         openDetail = () => row.click()
       }
       await attach(page, testInfo, `inventory-transfers-list-${v.name}`)
@@ -139,10 +133,9 @@ for (const v of variants) {
         // matches both the mobile card and that hidden cell.
         await expect(
           page
-            .getByText(
-              `${transfer.requestedQuantity} ${transfer.unitSymbol}`,
-              { exact: true }
-            )
+            .getByText(`${transfer.requestedQuantity} ${transfer.unitSymbol}`, {
+              exact: true,
+            })
             .filter({ visible: true })
         ).toBeVisible()
       } else {

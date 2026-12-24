@@ -1,5 +1,6 @@
 import {
   ITEM_AUDIT_EVENTS,
+  baseUnitSellingPrice,
   UNIT_BASE_CONVERSION_FACTOR,
   itemOptionCursorSchema,
   type CreateItemInput,
@@ -49,6 +50,8 @@ const MSG = {
   barcodeExists: "An item with this barcode already exists",
   unitRequired: "Provide a base unit or a unit collection",
   collectionInvalid: "The selected unit collection does not exist",
+  collectionSingleItem:
+    "That unit collection belongs to a single-unit item. Pick the item's unit instead",
   unitPriceInvalid: "Unit prices can only be set for other units of the item's unit collection",
 } as const
 
@@ -68,6 +71,19 @@ export function createItemService(deps: ItemServiceDeps) {
   const permissions = deps.permissions ?? new DummyPermissionChecker()
   const unitRepo = deps.unitRepository
   const categoryRepo = deps.categoryRepository
+  const taxClassRepo = deps.taxClassRepository
+
+  /**
+   * #1654: a tax class named on the way in must belong to this organization.
+   * Mirrors the category check, so a bad id answers with a named code instead of
+   * failing the foreign key. No repository means a caller that never sets a
+   * class (the tests that predate it), so nothing is rejected there.
+   */
+  const checkTaxClass = async (orgId: string, taxClassId: string | null | undefined) => {
+    if (!taxClassId || !taxClassRepo) return null
+    const result = rules.requireTaxClass(await taxClassRepo.findClass(orgId, taxClassId))
+    return result.ok ? null : result
+  }
   const stock = deps.stockHistory ?? new DummyStockHistory()
   const bomUsage = deps.bomUsage
   const hasAnyTransaction = (orgId: string, itemId: string, tx?: Tx) =>
@@ -181,8 +197,17 @@ export function createItemService(deps: ItemServiceDeps) {
           itemId,
           units: buildItemUnits({
             baseUnit: facts.baseUnit,
+            // One base-price rule everywhere (bug #995): the item column wins, a stored
+            // base row in item_unit_prices is the fallback.
+            baseSellingPrice: baseUnitSellingPrice(
+              facts.item.sellingPrice,
+              facts.unitPrices.find((p) => p.unitId === facts.item.baseUnitId)?.sellingPrice
+            ),
             unitMode: facts.item.unitMode as "single" | "collection",
-            collectionUnits: facts.collectionUnits,
+            collectionUnits: facts.collectionUnits?.map((row) => ({
+              ...row,
+              sellingPrice: facts.unitPrices.find((p) => p.unitId === row.unit.id)?.sellingPrice ?? null,
+            })) ?? null,
             globalConversions: facts.globalConversions,
           }),
         },
@@ -200,6 +225,7 @@ export function createItemService(deps: ItemServiceDeps) {
         categoryId: query.categoryId,
         includeSubcategories: query.includeSubcategories,
         isActive: query.isActive,
+        belowReorderPoint: query.belowReorderPoint,
         warehouseId: query.warehouseId,
         locationId: query.locationId,
         page: query.page,
@@ -316,6 +342,8 @@ export function createItemService(deps: ItemServiceDeps) {
           // checks first (reads only) ...
           const category = rules.requireCategory(await categoryRepo.findById(orgId, input.categoryId, tx))
           if (!category.ok) return fromViolation(category.violation)
+          const badTaxClass = await checkTaxClass(orgId, input.taxClassId)
+          if (badTaxClass) return fromViolation(badTaxClass.violation)
           if (await repo.nameTaken(orgId, input.name, undefined, tx))
             return failure(Err.ITEM_NAME_TAKEN, MSG.nameTaken)
           if (input.sku && (await repo.skuTaken(orgId, input.sku, undefined, tx)))
@@ -333,7 +361,9 @@ export function createItemService(deps: ItemServiceDeps) {
           if (source.kind === "collection") {
             // The hidden one-unit collection of a single-unit item is never a user choice.
             if (await repo.collectionBacksSingleItem(orgId, source.collectionId, tx))
-              return failure(Err.ITEM_UNIT_COLLECTION_INVALID, MSG.collectionInvalid)
+              // It exists; it is simply not a legal choice. Saying "does not exist" about a
+              // collection the user can see is what #1843 reported.
+              return failure(Err.ITEM_UNIT_COLLECTION_SINGLE_ITEM, MSG.collectionSingleItem)
             const collection = await unitRepo.findCollection(orgId, source.collectionId, tx)
             if (collection) {
               baseUnitId = collection.baseUnitId
@@ -371,6 +401,7 @@ export function createItemService(deps: ItemServiceDeps) {
               sku: input.sku ?? null,
               barcode: input.barcode ?? null,
               categoryId: input.categoryId,
+              taxClassId: input.taxClassId ?? null,
               baseUnitId: unit.baseUnitId,
               unitCollectionId: unit.unitCollectionId,
               unitMode,
@@ -563,6 +594,8 @@ export function createItemService(deps: ItemServiceDeps) {
             const category = rules.requireCategory(await categoryRepo.findById(orgId, input.categoryId, tx))
             if (!category.ok) return fromViolation(category.violation)
           }
+          const badTaxClass = await checkTaxClass(orgId, input.taxClassId)
+          if (badTaxClass) return fromViolation(badTaxClass.violation)
           if (
             input.name !== undefined &&
             input.name !== current.name &&
@@ -630,6 +663,7 @@ export function createItemService(deps: ItemServiceDeps) {
               ...(input.sku !== undefined && { sku: input.sku }),
               ...(input.barcode !== undefined && { barcode: input.barcode }),
               ...(input.categoryId !== undefined && { categoryId: input.categoryId }),
+              ...(input.taxClassId !== undefined && { taxClassId: input.taxClassId }),
               ...(input.canAssembled !== undefined && { canAssembled: input.canAssembled }),
               ...(input.isReturnable !== undefined && { isReturnable: input.isReturnable }),
               ...(input.costPrice !== undefined && { costPrice: input.costPrice }),

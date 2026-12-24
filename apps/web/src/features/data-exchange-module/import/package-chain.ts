@@ -1,5 +1,19 @@
-import type { AdvanceImportResponse, ImportAnalysis, ImportJobDto, SaveImportMappingResponse, SuggestImportMappingResponse, ValidateImportResponse } from "@avuny/contracts"
-import { blockers, buildMappingDefinition, mappableFields, picksFromSuggestion, type FieldDto, type NumberOptions } from "./mapping-model"
+import type {
+  AdvanceImportResponse,
+  ImportAnalysis,
+  ImportJobDto,
+  SaveImportMappingResponse,
+  SuggestImportMappingResponse,
+  ValidateImportResponse,
+} from "@avuny/contracts"
+import {
+  blockers,
+  buildMappingDefinition,
+  mappableFields,
+  picksFromSuggestion,
+  type FieldDto,
+  type NumberOptions,
+} from "./mapping-model"
 
 export interface ChainEntity {
   key: string
@@ -14,7 +28,10 @@ export interface ChainJob {
 export interface ChainApi {
   analysis(jobId: string): Promise<ImportAnalysis>
   suggestion(jobId: string): Promise<SuggestImportMappingResponse>
-  saveMapping(jobId: string, definition: Record<string, unknown>): Promise<SaveImportMappingResponse>
+  saveMapping(
+    jobId: string,
+    definition: Record<string, unknown>
+  ): Promise<SaveImportMappingResponse>
   validate(jobId: string, cursor?: number): Promise<ValidateImportResponse>
   begin(jobId: string): Promise<{ job: ImportJobDto }>
   advance(jobId: string): Promise<AdvanceImportResponse>
@@ -41,14 +58,33 @@ const NUM: NumberOptions = { decimalSeparator: ".", thousands: "" }
  * has to look: a mapping that is not fully confirmed, a mapping the server refuses, any rejected row, or
  * nothing valid. Only a job with every row valid is started.
  */
-async function runOne(api: ChainApi, entity: ChainEntity, jobId: string, onProgress: (p: string) => void): Promise<{ ok: true; rows: number } | ({ ok: false } & ChainStop)> {
+async function runOne(
+  api: ChainApi,
+  entity: ChainEntity,
+  jobId: string,
+  onProgress: (p: string) => void
+): Promise<{ ok: true; rows: number } | ({ ok: false } & ChainStop)> {
   onProgress("mapping")
   const analysis = await api.analysis(jobId)
-  const picks = picksFromSuggestion(await api.suggestion(jobId), analysis, entity.fields)
-  const missing = mappableFields(entity.fields).filter((f) => f.required && !picks[f.key]?.column).map((f) => f.key)
+  const picks = picksFromSuggestion(
+    await api.suggestion(jobId),
+    analysis,
+    entity.fields
+  )
+  const missing = mappableFields(entity.fields)
+    .filter((f) => f.required && !picks[f.key]?.column)
+    .map((f) => f.key)
   const unsure = blockers(picks, entity.fields, analysis)
-  if (missing.length > 0 || unsure.length > 0) return { ok: false, reason: "mapping-needs-you", fields: [...missing, ...unsure] }
-  const saved = await api.saveMapping(jobId, buildMappingDefinition(entity.key, entity.fields, picks, NUM))
+  if (missing.length > 0 || unsure.length > 0)
+    return {
+      ok: false,
+      reason: "mapping-needs-you",
+      fields: [...missing, ...unsure],
+    }
+  const saved = await api.saveMapping(
+    jobId,
+    buildMappingDefinition(entity.key, entity.fields, picks, NUM)
+  )
   if (!saved.saved) return { ok: false, reason: "mapping-rejected" }
 
   onProgress("validating")
@@ -60,7 +96,8 @@ async function runOne(api: ChainApi, entity: ChainEntity, jobId: string, onProgr
     if (r.cursor === null) break
     cursor = r.cursor
   }
-  if (job.invalidRows > 0) return { ok: false, reason: "rows-rejected", invalid: job.invalidRows }
+  if (job.invalidRows > 0)
+    return { ok: false, reason: "rows-rejected", invalid: job.invalidRows }
   if (job.validRows === 0) return { ok: false, reason: "nothing-valid" }
 
   onProgress("importing")
@@ -103,7 +140,9 @@ export async function runPackageChain(
       continue
     }
     try {
-      const r = await runOne(api, entity, j.jobId, (p) => onProgress(j.entity, p))
+      const r = await runOne(api, entity, j.jobId, (p) =>
+        onProgress(j.entity, p)
+      )
       if (r.ok) out.push({ ...j, status: "imported", rows: r.rows })
       else {
         const { ok: _ok, ...stop } = r

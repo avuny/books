@@ -9,6 +9,11 @@ import {
   useEmployeeManagerOptions,
 } from "../employee-api.js"
 import { useAsyncComboboxCopy } from "../../lib/options/use-async-combobox-copy.js"
+import {
+  useBranchOptionsSource,
+  useDepartmentOptionsSource,
+  usePositionOptionsSource,
+} from "../../lib/options/use-org-structure-options-sources.js"
 import type { EmployeeDto } from "../types.js"
 import { EmployeeForm } from "./employee-form.js"
 import {
@@ -30,6 +35,10 @@ export function CreateEmployee({ orgId, onSuccess }: CreateEmployeeProps) {
   const copy = useEmployeeFormCopy("create")
   const managerSource = useEmployeeManagerOptions(orgId)
   const managerCombobox = useAsyncComboboxCopy()
+  const departmentSource = useDepartmentOptionsSource(orgId)
+  const positionSource = usePositionOptionsSource(orgId)
+  const branchSource = useBranchOptionsSource(orgId)
+  const orgStructureCombobox = useAsyncComboboxCopy()
   const abilities = useEmployeeAbilities(orgId)
 
   const handleSubmit = async (values: EmployeeFormValues) => {
@@ -51,6 +60,10 @@ export function CreateEmployee({ orgId, onSuccess }: CreateEmployeeProps) {
       defaultValues={getCreateEmployeeDefaults()}
       managerSource={managerSource}
       managerCombobox={managerCombobox}
+      departmentSource={departmentSource}
+      positionSource={positionSource}
+      branchSource={branchSource}
+      orgStructureCombobox={orgStructureCombobox}
       onSubmit={handleSubmit}
       isPending={createMutation.isPending}
       sensitiveLocked={!abilities.canReadSensitive}

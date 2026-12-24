@@ -17,6 +17,9 @@ const STATUS_VARIANT: Record<
   CANCELLED: "destructive",
 }
 
-export function ActivityStatusBadge({ status, label }: ActivityStatusBadgeProps) {
+export function ActivityStatusBadge({
+  status,
+  label,
+}: ActivityStatusBadgeProps) {
   return <Badge variant={STATUS_VARIANT[status]}>{label}</Badge>
 }

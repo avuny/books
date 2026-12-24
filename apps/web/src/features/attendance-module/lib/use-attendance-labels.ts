@@ -15,37 +15,37 @@ export function useAttendanceLabels() {
   const getStatusLabel = useCallback(
     (status: AttendanceStatus | string) =>
       t(`labels.statuses.${status}`, { defaultValue: status }),
-    [t],
+    [t]
   )
 
   const getRecordStatusLabel = useCallback(
     (status: AttendanceRecordStatus | string) =>
       t(`labels.recordStatuses.${status}`, { defaultValue: status }),
-    [t],
+    [t]
   )
 
   const getCorrectionStatusLabel = useCallback(
     (status: AttendanceCorrectionStatus | string) =>
       t(`labels.correctionStatuses.${status}`, { defaultValue: status }),
-    [t],
+    [t]
   )
 
   const getSourceLabel = useCallback(
     (source: AttendanceSource | string) =>
       t(`labels.sources.${source}`, { defaultValue: source }),
-    [t],
+    [t]
   )
 
   const getDayTypeLabel = useCallback(
     (dayType: AttendanceDayType | string) =>
       t(`labels.dayTypes.${dayType}`, { defaultValue: dayType }),
-    [t],
+    [t]
   )
 
   const getWeekdayLabel = useCallback(
     (weekday: number) =>
       t(`labels.weekdays.${weekday}`, { defaultValue: String(weekday) }),
-    [t],
+    [t]
   )
 
   return {

@@ -1,12 +1,8 @@
-
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { parseApiError } from "@workspace/ui/lib/api-error"
-import {
-  Field,
-  FieldLabel,
-} from "@workspace/ui/components/field"
+import { Field, FieldLabel } from "@workspace/ui/components/field"
 import { Textarea } from "@workspace/ui/components/textarea"
 
 import { useUpdateCertificationMutation } from "../training-api.js"
@@ -72,7 +68,7 @@ export function RevokeCertificationDialog({
       title={t("certification.revoke.title")}
       description={t("certification.revoke.description").replace(
         "{name}",
-        certificationName,
+        certificationName
       )}
       confirmLabel={t("certification.revoke.submitLabel")}
       cancelLabel={t("actions.cancel")}

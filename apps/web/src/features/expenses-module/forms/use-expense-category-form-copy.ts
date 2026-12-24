@@ -9,7 +9,7 @@ export function useExpenseCategoryFormCopy(
   submitLabel: string,
   submittingLabel: string,
   title: string,
-  description: string,
+  description: string
 ): ExpenseCategoryFormCopy {
   const { t } = useTranslation("expenses")
   return {

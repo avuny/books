@@ -41,6 +41,21 @@ export const PlatformPlanListItemSchema = z.object({
 })
 export type PlatformPlanListItem = z.infer<typeof PlatformPlanListItemSchema>
 
+/**
+ * One price row on the draft (#1447): minor units, no runtime exchange (R19). The amount is data -
+ * the owner decides what a plan costs - so this schema validates the shape and nothing else.
+ */
+export const PlatformPlanPriceSchema = z.object({
+  currency: z.string().trim().length(3).toUpperCase(),
+  interval: z.enum(["monthly", "yearly"]),
+  amountMinor: z.number().int().min(0),
+})
+export type PlatformPlanPriceInput = z.infer<typeof PlatformPlanPriceSchema>
+
+export const PlatformPlanPriceKeySchema = PlatformPlanPriceSchema.omit({
+  amountMinor: true,
+})
+
 export const PlatformPlanVersionSchema = z.object({
   version: z.number().int(),
   status: z.string(),
@@ -52,6 +67,13 @@ export const PlatformPlanDetailSchema = PlatformPlanListItemSchema.extend({
   versions: z.array(PlatformPlanVersionSchema),
   published: z.array(PlatformPlanEntrySchema).nullable(),
   draft: z.array(PlatformPlanEntrySchema).nullable(),
+  /**
+   * Active prices of the published version and of the open draft (#2095). The editor has to read
+   * what a plan costs before it can change it: without these a price screen would start empty and
+   * re-send or drop rows it never saw.
+   */
+  publishedPrices: z.array(PlatformPlanPriceSchema).nullable(),
+  draftPrices: z.array(PlatformPlanPriceSchema).nullable(),
 })
 export type PlatformPlanDetail = z.infer<typeof PlatformPlanDetailSchema>
 
@@ -101,10 +123,12 @@ export type PlatformUpdateCatalogModule = z.infer<
 export const PlatformCatalogModuleSchema =
   PlatformCatalogSchema.shape.modules.element
 
-/** Sets and removes entries on the draft; opens the draft first when there is none. */
+/** Sets and removes entries and prices on the draft; opens the draft first when there is none. */
 export const PlatformUpdateDraftSchema = z.object({
   set: z.array(PlatformPlanEntrySchema).max(500).default([]),
   remove: z.array(z.string().min(1).max(100)).max(500).default([]),
+  setPrices: z.array(PlatformPlanPriceSchema).max(50).default([]),
+  removePrices: z.array(PlatformPlanPriceKeySchema).max(50).default([]),
 })
 export type PlatformUpdateDraftInput = z.infer<typeof PlatformUpdateDraftSchema>
 

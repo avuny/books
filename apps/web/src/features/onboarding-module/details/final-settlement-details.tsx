@@ -52,7 +52,7 @@ export function FinalSettlementDetails({
 }: FinalSettlementDetailsProps) {
   const { t } = useTranslation("onboarding")
   const [lineToEdit, setLineToEdit] = useState<FinalSettlementLineDto | null>(
-    null,
+    null
   )
   const [lineToDelete, setLineToDelete] =
     useState<FinalSettlementLineDto | null>(null)
@@ -64,13 +64,13 @@ export function FinalSettlementDetails({
 
   const { settlement, isLoading, isError } = useFinalSettlement(
     orgId,
-    settlementId,
+    settlementId
   )
   // Lines are present on the detail DTO; the line list is the same rows
   // paginated, used here so line edits refresh without a full reload.
   const { lines, total: lineTotal } = useFinalSettlementLineListQuery(
     orgId,
-    settlementId,
+    settlementId
   )
   const abilities = useOnboardingAbilities(orgId)
   const {
@@ -95,7 +95,8 @@ export function FinalSettlementDetails({
   const amountsMasked =
     !abilities.canReadSensitiveSettlement && settlement.netMinor === null
   const canEditLines =
-    abilities.canUpdateSettlement && canEditFinalSettlementLine(settlement.status)
+    abilities.canUpdateSettlement &&
+    canEditFinalSettlementLine(settlement.status)
 
   const handleDelete = async () => {
     setActionError(null)

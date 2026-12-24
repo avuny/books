@@ -43,7 +43,12 @@ export type BomDetailsViewCopy = {
 export type BomAvailabilityView = {
   maxBuildableQty: string
   limitingItemName: string | null
-  lines: { itemId: string; itemName: string | null; availableBaseQty: string; neededPerOutputBaseUnit: string }[]
+  lines: {
+    itemId: string
+    itemName: string | null
+    availableBaseQty: string
+    neededPerOutputBaseUnit: string
+  }[]
 }
 
 export type BomDetailsViewProps = {
@@ -115,8 +120,9 @@ export function BomDetailsView({
                 {bom.code} · {bom.name}
               </h1>
               <p className="text-sm text-muted-foreground">
-                {copy.outputItemLabel}: {bom.outputItemName ?? bom.outputItemId} ·{" "}
-                {copy.outputQtyLabel}: {bom.outputQty} {bom.outputUnitSymbol ?? ""} ·{" "}
+                {copy.outputItemLabel}: {bom.outputItemName ?? bom.outputItemId}{" "}
+                · {copy.outputQtyLabel}: {bom.outputQty}{" "}
+                {bom.outputUnitSymbol ?? ""} ·{" "}
                 {bom.isDefault
                   ? copy.statusDefault
                   : bom.isActive
@@ -140,7 +146,12 @@ export function BomDetailsView({
             <h2 className="border-b border-border bg-muted/50 px-3 py-2 text-sm font-medium text-foreground">
               {copy.componentsTitle}
             </h2>
-            <div className="overflow-x-auto" tabIndex={0} role="region" aria-label={copy.componentsTitle}>
+            <div
+              className="overflow-x-auto"
+              tabIndex={0}
+              role="region"
+              aria-label={copy.componentsTitle}
+            >
               <table className="w-full text-sm">
                 <thead className="text-xs text-muted-foreground">
                   <tr>
@@ -170,7 +181,9 @@ export function BomDetailsView({
                           </span>
                         ) : null}
                       </td>
-                      <td className="px-3 py-2 tabular-nums">{line.quantity}</td>
+                      <td className="px-3 py-2 tabular-nums">
+                        {line.quantity}
+                      </td>
                       <td className="px-3 py-2 text-muted-foreground">
                         {line.unitSymbol ?? ""}
                       </td>
@@ -189,7 +202,12 @@ export function BomDetailsView({
               <h2 className="border-b border-border bg-muted/50 px-3 py-2 text-sm font-medium text-foreground">
                 {copy.costLinesTitle}
               </h2>
-              <div className="overflow-x-auto" tabIndex={0} role="region" aria-label={copy.costLinesTitle}>
+              <div
+                className="overflow-x-auto"
+                tabIndex={0}
+                role="region"
+                aria-label={copy.costLinesTitle}
+              >
                 <table className="w-full text-sm">
                   <thead className="text-xs text-muted-foreground">
                     <tr>
@@ -253,7 +271,9 @@ export function BomDetailsView({
                 <tbody>
                   {estimate.lines.map((line) => (
                     <tr key={line.itemId} className="border-t border-border">
-                      <td className="px-2 py-1">{line.itemName ?? line.itemId}</td>
+                      <td className="px-2 py-1">
+                        {line.itemName ?? line.itemId}
+                      </td>
                       <td className="px-2 py-1 tabular-nums">
                         {line.consumedQty} {line.unitSymbol ?? ""}
                       </td>
@@ -322,7 +342,12 @@ export function BomDetailsView({
               ) : null}
             </div>
             {availability ? (
-              <div className="overflow-x-auto" tabIndex={0} role="region" aria-label={copy.availabilityTitle}>
+              <div
+                className="overflow-x-auto"
+                tabIndex={0}
+                role="region"
+                aria-label={copy.availabilityTitle}
+              >
                 <table className="w-full text-sm">
                   <thead className="text-xs text-muted-foreground">
                     <tr>

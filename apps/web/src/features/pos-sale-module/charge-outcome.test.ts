@@ -83,4 +83,26 @@ describe("what the screen does after a failed charge", () => {
       true
     )
   })
+
+  it("marks a compensated sale terminal, so the screen offers a new sale instead of a retry (#1855)", () => {
+    const failure = afterChargeFailure(
+      KEY,
+      httpError(422, "POS_SALE_COMPENSATED"),
+      makeKey
+    )
+    // The server reversed what it posted: there is nothing left to resume, and "press again" is the wrong advice.
+    expect(failure.terminal).toBe(true)
+    expect(failure.retry).toBe(false)
+    expect(failure.unresolved).toBe(false)
+  })
+
+  it("does not call an ordinary refusal terminal", () => {
+    const failure = afterChargeFailure(
+      KEY,
+      httpError(422, "TAX_CLASS_UNRESOLVED"),
+      makeKey
+    )
+    expect(failure.terminal).toBe(false)
+    expect(failure.retry).toBe(true)
+  })
 })

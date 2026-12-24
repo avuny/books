@@ -260,3 +260,23 @@ required names from the inline matrix list, so the gate needs no code change. It
 idea of "the suite ran" is regenerated deliberately with `--write` rather than drifting away from the
 suite. No test changed, skipped or retimed: `node scripts/e2e-shard-plan.mjs --check` reports 84 specs across ten shards at 10.6 to
 10.7 minutes each.
+
+## Twelve shards, and one turbo cache saver (23 December 2026)
+
+The duration table grew again: 117.75 minutes across 95 specs, so ten shards hold 11.8 minutes
+each. Ten criterion-7 samples on #1605 (ready heads, 23 December) put the median ready run at
+18.8 minutes against the ~15 target; the slowest shard job ran 14.3 to 16.3 minutes and Web e2e
+start stagger reached 13.4 minutes under fleet queueing (run 51338218441). The queue is fleet-wide
+and this change does not pretend otherwise; what it cuts is the work the last-started shard still
+carries. Twelve shards hold about 9.8 minutes each, roughly two minutes less test work on the
+tail shard. The cost is two more jobs in the queue and two more copies of the fixed setup, about
+1.6 minutes on a turbo cache hit and 3.3 on a miss (runs 51338218441 and 51316835673). The
+samples after this lands are the verdict, and if the median does not move the remaining queue
+source is named with that data, per #1605 criterion 7.
+
+The same change stops every shard racing to save the same per-sha turbo cache key. The repository
+cache sat at 10.77 GB against the 10 GB limit, so saves evicted each other and shards rebuilt the
+server instead of restoring it (106 seconds against 1 second on a hit). Every shard now restores;
+only shard 1 saves. No test changed, skipped or retimed: `node scripts/e2e-shard-plan.mjs --check`
+reports 95 specs across twelve shards at 9.8 to 9.9 minutes each, and the gate's required-check
+expectation was regenerated deliberately for the `(N/12)` names.

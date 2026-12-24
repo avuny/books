@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest"
-import { buildSalesOrderPayload, type SalesOrderFormValues } from "./build-payload"
+import {
+  buildSalesOrderPayload,
+  type SalesOrderFormValues,
+} from "./build-payload"
 
-const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`
+const id = (n: number) =>
+  `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`
 
 const base = (): SalesOrderFormValues => ({
   partyId: id(1),
@@ -24,7 +28,18 @@ const base = (): SalesOrderFormValues => ({
       requestedDeliveryDate: "",
       notes: "",
     },
-    { itemId: "", locationId: "", unitId: "", orderedQty: "", unitPrice: "", discountAmount: "", discountRate: "", taxRate: "", requestedDeliveryDate: "", notes: "" },
+    {
+      itemId: "",
+      locationId: "",
+      unitId: "",
+      orderedQty: "",
+      unitPrice: "",
+      discountAmount: "",
+      discountRate: "",
+      taxRate: "",
+      requestedDeliveryDate: "",
+      notes: "",
+    },
   ],
 })
 
@@ -34,14 +49,21 @@ describe("buildSalesOrderPayload", () => {
     expect(r.ok).toBe(true)
     if (!r.ok) return
     expect(r.data.lines).toHaveLength(1)
-    expect(r.data.lines[0]).toMatchObject({ unitPrice: "1250", discountAmount: "0", orderedQty: "10" })
+    expect(r.data.lines[0]).toMatchObject({
+      unitPrice: "1250",
+      discountAmount: "0",
+      orderedQty: "10",
+    })
     expect(r.data.customerReference).toBeNull()
     expect(r.data.paymentTermId).toBeNull()
   })
   it("fails on bad money", () => {
     const v = base()
     v.lines[0]!.unitPrice = "1.234"
-    expect(buildSalesOrderPayload(v, 2)).toEqual({ ok: false, message: "invalid-money" })
+    expect(buildSalesOrderPayload(v, 2)).toEqual({
+      ok: false,
+      message: "invalid-money",
+    })
   })
   it("fails when there are no lines", () => {
     const v = base()
@@ -55,16 +77,26 @@ describe("buildSalesOrderPayload", () => {
     const r = buildSalesOrderPayload(v, 2)
     expect(r.ok).toBe(true)
     if (!r.ok) return
-    expect(r.data.lines[0]).toMatchObject({ discountRateBps: 1000, taxRateBps: 1450, discountAmount: "0" })
+    expect(r.data.lines[0]).toMatchObject({
+      discountRateBps: 1000,
+      taxRateBps: 1450,
+      discountAmount: "0",
+    })
   })
   it("rejects bad rates and a rate plus an amount", () => {
     const v = base()
     v.lines[0]!.taxRate = "101"
-    expect(buildSalesOrderPayload(v, 2)).toEqual({ ok: false, message: "invalid-rate" })
+    expect(buildSalesOrderPayload(v, 2)).toEqual({
+      ok: false,
+      message: "invalid-rate",
+    })
     const w = base()
     w.lines[0]!.discountRate = "10"
     w.lines[0]!.discountAmount = "5"
-    expect(buildSalesOrderPayload(w, 2)).toEqual({ ok: false, message: "rate-conflict" })
+    expect(buildSalesOrderPayload(w, 2)).toEqual({
+      ok: false,
+      message: "rate-conflict",
+    })
   })
 })
 
@@ -93,20 +125,40 @@ describe("tax code on a line (tax module M1)", () => {
   })
 
   it("sends the code and no rate", () => {
-    const r = buildSalesOrderPayload({ ...base, lines: [line({ taxCodeId: "55555555-5555-4555-8555-555555555555" })] } as never, 2)
-    expect(r.ok && r.data.lines[0]).toMatchObject({ taxCodeId: "55555555-5555-4555-8555-555555555555", taxRateBps: 0 })
+    const r = buildSalesOrderPayload(
+      {
+        ...base,
+        lines: [line({ taxCodeId: "55555555-5555-4555-8555-555555555555" })],
+      } as never,
+      2
+    )
+    expect(r.ok && r.data.lines[0]).toMatchObject({
+      taxCodeId: "55555555-5555-4555-8555-555555555555",
+      taxRateBps: 0,
+    })
   })
 
   it("refuses a code together with a rate", () => {
     const r = buildSalesOrderPayload(
-      { ...base, lines: [line({ taxCodeId: "55555555-5555-4555-8555-555555555555", taxRate: "14" })] } as never,
+      {
+        ...base,
+        lines: [
+          line({
+            taxCodeId: "55555555-5555-4555-8555-555555555555",
+            taxRate: "14",
+          }),
+        ],
+      } as never,
       2
     )
     expect(r).toEqual({ ok: false, message: "tax-conflict" })
   })
 
   it("keeps the legacy rate when no code is chosen", () => {
-    const r = buildSalesOrderPayload({ ...base, lines: [line({ taxRate: "14" })] } as never, 2)
+    const r = buildSalesOrderPayload(
+      { ...base, lines: [line({ taxRate: "14" })] } as never,
+      2
+    )
     expect(r.ok && r.data.lines[0]).toMatchObject({ taxRateBps: 1400 })
     expect(r.ok && "taxCodeId" in r.data.lines[0]!).toBe(false)
   })

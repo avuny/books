@@ -76,17 +76,16 @@ export function OrgChartTreeView({
         <Button type="button" variant="outline" size="sm" onClick={expandAll}>
           {copy.expandAllLabel}
         </Button>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={collapseAll}
-        >
+        <Button type="button" variant="outline" size="sm" onClick={collapseAll}>
           {copy.collapseAllLabel}
         </Button>
       </div>
 
-      <ul role="tree" aria-label={copy.treeLabel} className="flex flex-col gap-1">
+      <ul
+        role="tree"
+        aria-label={copy.treeLabel}
+        className="flex flex-col gap-1"
+      >
         {nodes.map((node) => (
           <OrgTreeNodeItem
             key={node.id}
@@ -124,7 +123,11 @@ function OrgTreeNodeItem({
     : copy.leafLabel(node.label)
 
   return (
-    <li role="treeitem" aria-expanded={hasChildren ? expanded : undefined} aria-level={level}>
+    <li
+      role="treeitem"
+      aria-expanded={hasChildren ? expanded : undefined}
+      aria-level={level}
+    >
       <div className="flex items-center gap-1">
         {hasChildren ? (
           <Button
@@ -161,11 +164,16 @@ function OrgTreeNodeItem({
           </span>
         )}
         {node.secondary ? (
-          <span className="text-xs text-muted-foreground">{node.secondary}</span>
+          <span className="text-xs text-muted-foreground">
+            {node.secondary}
+          </span>
         ) : null}
       </div>
       {hasChildren && expanded ? (
-        <ul role="group" className="ms-6 flex flex-col gap-1 border-s border-border ps-3">
+        <ul
+          role="group"
+          className="ms-6 flex flex-col gap-1 border-s border-border ps-3"
+        >
           {node.children.map((child) => (
             <OrgTreeNodeItem
               key={child.id}

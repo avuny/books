@@ -187,12 +187,15 @@ describe("the advance and loan lists and mobile cards", () => {
     ["loan desktop cell", loanCell],
     ["advance mobile card", advanceCard],
     ["loan mobile card", loanCard],
-  ])("render the fallback in the %s when the name is unresolved", (_l, render) => {
-    resolved = {}
-    const html = render(APPROVER_USER_ID)
-    expect(html).toContain(notShownEn)
-    expect(html).not.toContain(APPROVER_USER_ID)
-  })
+  ])(
+    "render the fallback in the %s when the name is unresolved",
+    (_l, render) => {
+      resolved = {}
+      const html = render(APPROVER_USER_ID)
+      expect(html).toContain(notShownEn)
+      expect(html).not.toContain(APPROVER_USER_ID)
+    }
+  )
 
   it.each([
     ["advance desktop cell", advanceCell],

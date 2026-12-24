@@ -13,6 +13,7 @@ import {
 import type { AnyPgColumn } from "drizzle-orm/pg-core"
 import {
   hrBranches,
+  mergeTranslationPatch,
   hrDepartments,
   hrEmployees,
   hrGrades,
@@ -78,7 +79,15 @@ export type DepartmentPatch = Partial<
     NewHrDepartment,
     "code" | "nameEn" | "nameAr" | "parentId" | "headEmployeeId" | "status"
   >
->
+> & {
+  /**
+   * Locales this write changes (#1946 pilot). A merge patch, never the
+   * whole map: the repository applies it with the shared atomic merge
+   * (`mergeTranslationPatch`), so concurrent writes to different
+   * locales both survive.
+   */
+  nameTranslations?: Record<string, string>
+}
 export type PositionPatch = Partial<
   Pick<
     NewHrPosition,
@@ -142,6 +151,30 @@ function searchCondition(
   if (table.name) parts.push(ilike(table.name, pattern))
   return or(...parts)
 }
+
+/**
+ * Department search (#1946 pilot): code and the English base, plus the
+ * resolved Arabic name — the map's `ar` entry, falling back to the
+ * legacy `name_ar` mirror for rows written before the pilot. Org-scoped
+ * by the caller; the expression matches the pilot's index shape.
+ */
+function departmentSearchCondition(
+  search: string | undefined
+): SQL | undefined {
+  if (!search) return undefined
+  const pattern = `%${escapeLike(search)}%`
+  return or(
+    ilike(hrDepartments.code, pattern),
+    ilike(hrDepartments.nameEn, pattern),
+    sql`coalesce(${hrDepartments.nameTranslations}->>'ar', ${hrDepartments.nameAr}) ilike ${pattern}`
+  )
+}
+
+/**
+ * Department sort key (#1946 pilot decision): the resolved Arabic name,
+ * backed by `ix_hr_department_org_name_ar`.
+ */
+const departmentSortKey = sql<string>`lower(coalesce(${hrDepartments.nameTranslations}->>'ar', ${hrDepartments.nameEn}))`
 
 async function countWhere(
   exec: DB | Tx,
@@ -220,7 +253,7 @@ export function createOrgStructureRepository({ db }: { db: DB }) {
       filters: DepartmentListFilters,
       tx?: Tx
     ): Promise<{ rows: HrDepartment[]; total: number }> {
-      const search = searchCondition(hrDepartments, filters.search)
+      const search = departmentSearchCondition(filters.search)
       const where = and(
         aliveDepartment(orgId),
         filters.status ? eq(hrDepartments.status, filters.status) : undefined,
@@ -251,8 +284,8 @@ export function createOrgStructureRepository({ db }: { db: DB }) {
       filters: OrgStructureOptionsFilters,
       tx?: Tx
     ): Promise<OrgStructureOptionRow[]> {
-      const sortKey = sql<string>`lower(${hrDepartments.nameEn})`
-      const search = searchCondition(hrDepartments, filters.search)
+      const sortKey = departmentSortKey
+      const search = departmentSearchCondition(filters.search)
       const afterCursor = filters.after
         ? sql`(${sortKey}, ${hrDepartments.id}) > (${filters.after.name}::text, ${filters.after.id}::uuid)`
         : undefined
@@ -271,9 +304,22 @@ export function createOrgStructureRepository({ db }: { db: DB }) {
       patch: DepartmentPatch,
       tx?: Tx
     ): Promise<HrDepartment | null> {
+      const { nameTranslations, ...rest } = patch
       const [row] = await exec(tx)
         .update(hrDepartments)
-        .set({ ...patch, updatedAt: new Date() })
+        .set({
+          ...rest,
+          ...(nameTranslations &&
+          Object.keys(nameTranslations).length > 0
+            ? {
+                nameTranslations: mergeTranslationPatch(
+                  hrDepartments.nameTranslations,
+                  nameTranslations
+                ),
+              }
+            : {}),
+          updatedAt: new Date(),
+        })
         .where(and(aliveDepartment(orgId), eq(hrDepartments.id, id)))
         .returning()
       return row ?? null
@@ -316,7 +362,7 @@ export function createOrgStructureRepository({ db }: { db: DB }) {
             inArray(hrDepartments.parentId, parentIds)
           )
         )
-        .orderBy(asc(hrDepartments.nameEn), asc(hrDepartments.id))
+        .orderBy(asc(departmentSortKey), asc(hrDepartments.id))
     },
 
     /** Top-level departments: the org chart's roots (level 0). */
@@ -327,7 +373,7 @@ export function createOrgStructureRepository({ db }: { db: DB }) {
         .where(
           and(aliveDepartment(orgId), isNull(hrDepartments.parentId))
         )
-        .orderBy(asc(hrDepartments.nameEn), asc(hrDepartments.id))
+        .orderBy(asc(departmentSortKey), asc(hrDepartments.id))
     },
 
     /** SPEC §4 R2 — employees referencing this department. */

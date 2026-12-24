@@ -16,6 +16,16 @@ import onboardingEn from "../../../../packages/contracts/src/onboarding/locales/
 import onboardingAr from "../../../../packages/contracts/src/onboarding/locales/ar.json?raw"
 import campaignEn from "../../../../packages/contracts/src/campaign/locales/en.json?raw"
 import campaignAr from "../../../../packages/contracts/src/campaign/locales/ar.json?raw"
+import employeeEn from "../../../../packages/contracts/src/employee/locales/en.json?raw"
+import employeeAr from "../../../../packages/contracts/src/employee/locales/ar.json?raw"
+import recruitmentEn from "../../../../packages/contracts/src/recruitment/locales/en.json?raw"
+import recruitmentAr from "../../../../packages/contracts/src/recruitment/locales/ar.json?raw"
+import assemblyCostTypeEn from "../../../../packages/contracts/src/assembly-cost-type/locales/en.json?raw"
+import assemblyCostTypeAr from "../../../../packages/contracts/src/assembly-cost-type/locales/ar.json?raw"
+import itemCategoryEn from "../../../../packages/contracts/src/item-category/locales/en.json?raw"
+import itemCategoryAr from "../../../../packages/contracts/src/item-category/locales/ar.json?raw"
+import unitCollectionEn from "../../../../packages/contracts/src/unit-collection/locales/en.json?raw"
+import unitCollectionAr from "../../../../packages/contracts/src/unit-collection/locales/ar.json?raw"
 
 import { describe, expect, it } from "vitest"
 
@@ -30,6 +40,27 @@ import { createChecklistInstanceFormSchema } from "./onboarding-module/forms/che
 import { createFinalSettlementLineFormSchema } from "./onboarding-module/forms/final-settlement-line-form-schema.js"
 import { createOpportunityFormSchema } from "./opportunity-module/forms/opportunity-form-schema.js"
 import { createAdjustLeaveBalanceFormSchema } from "./leave-module/forms/adjust-leave-balance-form-schema.js"
+import {
+  createEmployeeFormSchema,
+  getCreateEmployeeDefaults,
+} from "./employee-module/forms/employee-form-schema.js"
+import { createApplicantFormSchema } from "./recruitment-module/forms/applicant-form-schema.js"
+import {
+  createChecklistTemplateFormSchema,
+  getCreateChecklistTemplateDefaults,
+} from "./onboarding-module/forms/checklist-template-form-schema.js"
+import {
+  createAssemblyCostTypeFormSchema,
+  getCreateAssemblyCostTypeDefaults,
+} from "./assembly-cost-type-module/forms/assembly-cost-type-form-schema.js"
+import {
+  createItemCategoryFormSchema,
+  getCreateItemCategoryDefaults,
+} from "./item-category-module/forms/item-category-form-schema.js"
+import {
+  createUnitCollectionFormSchema,
+  getCreateUnitCollectionDefaults,
+} from "./unit-collection-module/forms/unit-collection-form-schema.js"
 
 const EMPLOYEE = "11111111-1111-4111-8111-111111111111"
 const COURSE = "22222222-2222-4222-8222-222222222222"
@@ -219,6 +250,11 @@ describe("the locale files carry the copy both forms use (#1176)", () => {
     training: { en: trainingEn, ar: trainingAr },
     performance: { en: performanceEn, ar: performanceAr },
     onboarding: { en: onboardingEn, ar: onboardingAr },
+    employee: { en: employeeEn, ar: employeeAr },
+    recruitment: { en: recruitmentEn, ar: recruitmentAr },
+    "assembly-cost-type": { en: assemblyCostTypeEn, ar: assemblyCostTypeAr },
+    "item-category": { en: itemCategoryEn, ar: itemCategoryAr },
+    "unit-collection": { en: unitCollectionEn, ar: unitCollectionAr },
   }
   const locale = (module: string, language: "en" | "ar") =>
     JSON.parse(RAW[module][language]) as { validation?: Record<string, string> }
@@ -254,8 +290,19 @@ describe("the locale files carry the copy both forms use (#1176)", () => {
       "dateFormat",
       "employeeRequired",
       "labelRequired",
+      "nameRequired",
       "templateRequired",
     ],
+    employee: [
+      "dateFormat",
+      "firstNameRequired",
+      "idFormat",
+      "lastNameRequired",
+    ],
+    recruitment: ["emailInvalid", "fullNameRequired"],
+    "assembly-cost-type": ["nameRequired"],
+    "item-category": ["nameRequired"],
+    "unit-collection": ["baseUnitRequired", "tooManyUnits"],
   }
 
   for (const [module, keys] of Object.entries(expected)) {
@@ -271,6 +318,79 @@ describe("the locale files carry the copy both forms use (#1176)", () => {
       }
     })
   }
+})
+
+describe("the #1788 conversions take their messages from the copy", () => {
+  // Same shape as the blocks above: a sentinel per key, and the schema has to
+  // hand it back. Each of these six answered an untouched submit with zod's
+  // own English before the conversion.
+  const employee = createEmployeeFormSchema({
+    dateFormat: "S_EMP_DATE",
+    firstNameRequired: "S_EMP_FIRST",
+    idFormat: "S_EMP_ID",
+    lastNameRequired: "S_EMP_LAST",
+  })
+  const applicant = createApplicantFormSchema({
+    emailInvalid: "S_APP_EMAIL",
+    fullNameRequired: "S_APP_NAME",
+  })
+  const template = createChecklistTemplateFormSchema({
+    nameRequired: "S_TPL_NAME",
+  })
+  const assembly = createAssemblyCostTypeFormSchema({
+    nameRequired: "S_ASM_NAME",
+  })
+  const category = createItemCategoryFormSchema({
+    nameRequired: "S_CAT_NAME",
+  })
+  const collection = createUnitCollectionFormSchema({
+    baseUnitRequired: "S_UNIT_BASE",
+    tooManyUnits: "S_UNIT_MANY",
+  })
+
+  it("employee: four name bounds, the date and the id", () => {
+    expect(
+      messagesOf(employee.safeParse(getCreateEmployeeDefaults())).sort()
+    ).toEqual([
+      "S_EMP_DATE",
+      "S_EMP_FIRST",
+      "S_EMP_FIRST",
+      "S_EMP_LAST",
+      "S_EMP_LAST",
+    ])
+  })
+
+  it("applicant: the full name and the email shape", () => {
+    expect(
+      messagesOf(applicant.safeParse({ fullName: "", email: "nope" })).sort()
+    ).toEqual(["S_APP_EMAIL", "S_APP_NAME"])
+  })
+
+  it("checklist template: both names", () => {
+    expect(
+      messagesOf(
+        template.safeParse(getCreateChecklistTemplateDefaults())
+      ).sort()
+    ).toEqual(["S_TPL_NAME", "S_TPL_NAME"])
+  })
+
+  it("assembly cost type: the name", () => {
+    expect(
+      messagesOf(assembly.safeParse(getCreateAssemblyCostTypeDefaults()))
+    ).toEqual(["S_ASM_NAME"])
+  })
+
+  it("item category: the name", () => {
+    expect(
+      messagesOf(category.safeParse(getCreateItemCategoryDefaults()))
+    ).toEqual(["S_CAT_NAME"])
+  })
+
+  it("unit collection: the base unit", () => {
+    expect(
+      messagesOf(collection.safeParse(getCreateUnitCollectionDefaults()))
+    ).toEqual(["S_UNIT_BASE"])
+  })
 })
 
 describe("the mapper guards stay unreachable after validation (#1176)", () => {

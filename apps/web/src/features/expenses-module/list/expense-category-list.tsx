@@ -84,7 +84,7 @@ export function ExpenseCategoryList({
 
   const resetPage = useCallback(
     () => setPagination((c) => ({ ...c, pageIndex: 0 })),
-    [],
+    []
   )
 
   /* data */
@@ -117,25 +117,25 @@ export function ExpenseCategoryList({
         return iso
       }
     },
-    [i18n.language],
+    [i18n.language]
   )
 
   // Categories carry no currency of their own; thresholds display with
   // 2 decimals (USD).
   const formatMoney = useCallback(
     (amountMinor: string) => formatMinorAmount(amountMinor, "USD"),
-    [],
+    []
   )
 
   const getCategoryDisplayName = useCallback(
     (category: ExpenseCategoryDto) =>
       getExpenseCategoryDisplayName(category, i18n.language),
-    [i18n.language],
+    [i18n.language]
   )
 
   const describeCategory = useCallback(
     (category: ExpenseCategoryDto) => getCategoryDisplayName(category),
-    [getCategoryDisplayName],
+    [getCategoryDisplayName]
   )
 
   /* row actions: edit → delete (categories are the only expenses
@@ -161,7 +161,7 @@ export function ExpenseCategoryList({
       }
       return actions
     },
-    [t, abilities.canUpdateCategory, abilities.canDeleteCategory],
+    [t, abilities.canUpdateCategory, abilities.canDeleteCategory]
   )
 
   /* columns + table */
@@ -183,18 +183,12 @@ export function ExpenseCategoryList({
       no: t("category.table.no"),
       noThreshold: t("category.table.noThreshold"),
     }),
-    [
-      t,
-      getCategoryStatusLabel,
-      formatDate,
-      formatMoney,
-      getCategoryDisplayName,
-    ],
+    [t, getCategoryStatusLabel, formatDate, formatMoney, getCategoryDisplayName]
   )
 
   const columns = useMemo(
     () => createExpenseCategoryColumns({ copy: columnsCopy, getActions }),
-    [columnsCopy, getActions],
+    [columnsCopy, getActions]
   )
 
   const table = useDataTable<ExpenseCategoryDto>({
@@ -322,7 +316,7 @@ export function ExpenseCategoryList({
             actions={getActions(row.original)}
             actionsTriggerLabel={t("table.actionsFor").replace(
               "{name}",
-              describeCategory(row.original),
+              describeCategory(row.original)
             )}
           />
         )}
@@ -374,7 +368,7 @@ export function ExpenseCategoryList({
           actionError ??
           t("category.delete.description").replace(
             "{name}",
-            categoryToDelete ? describeCategory(categoryToDelete) : "",
+            categoryToDelete ? describeCategory(categoryToDelete) : ""
           )
         }
         confirmLabel={t("category.delete.submitLabel")}

@@ -27,25 +27,45 @@ const variants = [
 // The screen scopes stock to its default warehouse (warehouseList[0]), not the seed
 // warehouse the fixtures stock. Since #1577 a stocked item reads as zero-stock there and
 // is refused, so pick the seed warehouse (and its stockable bin) before adding.
-async function pickSeedWarehouse(page: Page, seed: { warehouseId: string; locationId: string }) {
+async function pickSeedWarehouse(
+  page: Page,
+  seed: { warehouseId: string; locationId: string }
+) {
   // Select by option value (the ids), not label: the rendered option text is not the seed
   // name the label lookup assumed, and selectOption({ label }) timed out waiting for it.
   // The selects render only when there is more than one warehouse/location; with one, the
   // screen already scopes stock to it, so a missing option is not a failure.
   const warehouseOption = page.locator(`option[value="${seed.warehouseId}"]`)
-  if (await warehouseOption.waitFor({ state: "attached", timeout: 30_000 }).then(() => true, () => false)) {
-    await page.locator("select").filter({ has: warehouseOption }).first().selectOption(seed.warehouseId)
+  if (
+    await warehouseOption.waitFor({ state: "attached", timeout: 30_000 }).then(
+      () => true,
+      () => false
+    )
+  ) {
+    await page
+      .locator("select")
+      .filter({ has: warehouseOption })
+      .first()
+      .selectOption(seed.warehouseId)
   }
   const binOption = page.locator(`option[value="${seed.locationId}"]`)
-  if (await binOption.waitFor({ state: "attached", timeout: 3_000 }).then(() => true, () => false)) {
+  if (
+    await binOption.waitFor({ state: "attached", timeout: 3_000 }).then(
+      () => true,
+      () => false
+    )
+  ) {
     const bin = page.locator("select").filter({ has: binOption }).first()
-    if ((await bin.inputValue()) !== seed.locationId) await bin.selectOption(seed.locationId)
+    if ((await bin.inputValue()) !== seed.locationId)
+      await bin.selectOption(seed.locationId)
   }
 }
 
 async function expectNoSidewaysScroll(page: Page) {
   const overflow = await page.evaluate(
-    () => document.documentElement.scrollWidth - document.documentElement.clientWidth
+    () =>
+      document.documentElement.scrollWidth -
+      document.documentElement.clientWidth
   )
   expect(overflow, "page does not scroll sideways").toBeLessThanOrEqual(1)
 }
@@ -79,17 +99,26 @@ for (const v of variants) {
       const t = copyLocale("pos-sale", v.locale)
       const org = await createOrganization(request, account)
       const seed = await seedCatalog(request, account, org.id)
-      const box = await call<{ id: string }>(request, account, "POST", `/unit${seed.org}/units`, {
-        name: `Box ${seed.tag}`,
-        symbol: `bx${seed.tag}`.slice(0, 8),
-        type: "count",
-      })
+      const box = await call<{ id: string }>(
+        request,
+        account,
+        "POST",
+        `/unit${seed.org}/units`,
+        {
+          name: `Box ${seed.tag}`,
+          symbol: `bx${seed.tag}`.slice(0, 8),
+          type: "count",
+        }
+      )
       const collection = await call<{ id: string }>(
         request,
         account,
         "POST",
         `/unitCollection${seed.org}/unit-collections`,
-        { baseUnitId: seed.unitId, units: [{ unitId: box.id, conversionFactor: "12" }] }
+        {
+          baseUnitId: seed.unitId,
+          units: [{ unitId: box.id, conversionFactor: "12" }],
+        }
       )
       const barcode = `572${seed.tag.replace(/\D/g, "").padEnd(9, "2").slice(0, 9)}`
       await call<unknown>(request, account, "POST", `/item${seed.org}/items`, {
@@ -112,19 +141,27 @@ for (const v of variants) {
       await expect(omni).toBeVisible()
 
       await omni.fill(seed.itemName)
-      await expect(page.getByTestId("pos-omni-option").first()).toContainText(seed.itemName)
+      await expect(page.getByTestId("pos-omni-option").first()).toContainText(
+        seed.itemName
+      )
       await expectNoSidewaysScroll(page)
       await attach(page, testInfo, `pos-omni-results-${v.name}`)
 
       await omni.fill("NO-SUCH-CODE-000")
       await omni.press("Enter")
-      await expect(page.getByTestId("pos-omni-notfound")).toContainText(t("ui.itemNotFound"))
+      await expect(page.getByTestId("pos-omni-notfound")).toContainText(
+        t("ui.itemNotFound")
+      )
       await expectNoSidewaysScroll(page)
       await attach(page, testInfo, `pos-omni-not-found-${v.name}`)
 
       await omni.fill(barcode)
       await omni.press("Enter")
-      await expect(page.getByRole("group", { name: t("ui.chooseUnit").replace("{name}", `Boxed ${seed.tag}`) })).toBeVisible()
+      await expect(
+        page.getByRole("group", {
+          name: t("ui.chooseUnit").replace("{name}", `Boxed ${seed.tag}`),
+        })
+      ).toBeVisible()
       await expectNoSidewaysScroll(page)
       await attach(page, testInfo, `pos-omni-unit-choice-${v.name}`)
     })

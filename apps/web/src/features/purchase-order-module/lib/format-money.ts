@@ -2,11 +2,19 @@
  * Contracts carry money as integer minor-unit strings ("12500" = 125.00).
  * Formatting is display only; never parse these into floats for arithmetic.
  */
-export function formatMinorAmount(minor: string, currency: string, locale?: string): string {
+export function formatMinorAmount(
+  minor: string,
+  currency: string,
+  locale?: string
+): string {
   const digits = (() => {
     try {
-      return new Intl.NumberFormat("en", { style: "currency", currency }).resolvedOptions()
-        .maximumFractionDigits ?? 2
+      return (
+        new Intl.NumberFormat("en", {
+          style: "currency",
+          currency,
+        }).resolvedOptions().maximumFractionDigits ?? 2
+      )
     } catch {
       return 2
     }

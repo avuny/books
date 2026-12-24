@@ -29,7 +29,8 @@ export function CreateAssemblyCostType({
 
   const createMutation = useCreateAssemblyCostTypeMutation(orgId)
   const digits = useAssemblyCostTypeCurrencyDigits(orgId)
-  const { options: expenseAccountOptions } = useAssemblyCostTypeExpenseAccounts(orgId)
+  const { options: expenseAccountOptions } =
+    useAssemblyCostTypeExpenseAccounts(orgId)
   const copy = useAssemblyCostTypeFormCopy("create", expenseAccountOptions)
 
   // Called only when Zod validation passes (react-hook-form guards the fields)

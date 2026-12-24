@@ -11,11 +11,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@workspace/ui/components/dialog"
-import {
-  FormShell,
-  InputField,
-  SubmitButton,
-} from "@workspace/ui/blocks/form"
+import { FormShell, InputField, SubmitButton } from "@workspace/ui/blocks/form"
 import { parseApiError } from "@workspace/ui/lib/api-error"
 
 import { useHireApplicationMutation } from "../recruitment-api.js"
@@ -60,7 +56,11 @@ export function HireApplicationDialog({
   const [serverError, setServerError] = useState<string | null>(null)
   const hireMutation = useHireApplicationMutation(orgId)
 
-  const form = useForm<HireApplicationFormInput, unknown, HireApplicationFormValues>({
+  const form = useForm<
+    HireApplicationFormInput,
+    unknown,
+    HireApplicationFormValues
+  >({
     resolver: zodResolver(HireApplicationFormSchema),
     defaultValues: {
       firstNameEn: "",
@@ -93,7 +93,10 @@ export function HireApplicationDialog({
           userId: values.userId ?? null,
         },
       })
-      const data = res.data as { application: ApplicationDto; employeeId: string }
+      const data = res.data as {
+        application: ApplicationDto
+        employeeId: string
+      }
       onOpenChange(false)
       onSuccess?.(data.application, data.employeeId)
     } catch (e) {
@@ -106,7 +109,9 @@ export function HireApplicationDialog({
       <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
         <DialogHeader className="sr-only">
           <DialogTitle>{t("application.hire.title")}</DialogTitle>
-          <DialogDescription>{t("application.hire.description")}</DialogDescription>
+          <DialogDescription>
+            {t("application.hire.description")}
+          </DialogDescription>
         </DialogHeader>
         <FormShell
           title={t("application.hire.title")}

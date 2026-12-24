@@ -102,7 +102,10 @@ describe("org-structure routes (integration)", { timeout: 120_000 }, () => {
     )
   }
 
-  /** Fresh tenant with the `hr_core` module enabled (fresh orgs have it locked). */
+  /**
+   * Fresh tenant with the `hr_core` module enabled. Since #1919 a fresh org starts on Pro, which
+   * includes the HR modules, so these tests set the state they test rather than inheriting it.
+   */
   async function createHrTenant(): Promise<{
     owner: TestUser
     org: TestOrganization
@@ -326,8 +329,10 @@ describe("org-structure routes (integration)", { timeout: 120_000 }, () => {
   /* ------------------------------------------------------------------ Entitlement */
   describe("entitlement", () => {
     it("blocks writes while hr_core is disabled but leaves reads open", async () => {
-      // Fresh org: hr_core is locked (no system plan includes it).
-      const { owner, org } = await createUserWithOrganization(t.app)
+      // Since #1919 a fresh org starts on Pro, which includes hr_core, so the module is disabled
+      // explicitly: this test is about the gate, not about what the starting plan happens to grant.
+      const { owner, org } = await createHrTenant()
+      await disableHrCore(org.id)
 
       await expectFailure(
         await owner.api.post(departmentBase(org.id), {

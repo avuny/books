@@ -1,12 +1,8 @@
-
 import { useState } from "react"
 
 import { parseApiError } from "@workspace/ui/lib/api-error"
 
-import {
-  useEnrollment,
-  useUpdateEnrollmentMutation,
-} from "../training-api.js"
+import { useEnrollment, useUpdateEnrollmentMutation } from "../training-api.js"
 import type { EnrollmentDto } from "../types.js"
 import { UpdateEnrollmentForm } from "./enrollment-form.js"
 import {

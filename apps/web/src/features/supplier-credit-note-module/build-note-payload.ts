@@ -3,8 +3,13 @@ import type { CreateSupplierCreditNoteInput } from "@avuny/contracts/supplier-cr
 import { toMinorUnits } from "../purchase-order-module/lib/money-input"
 
 export type NoteLineInput = { quantity: string; creditValue: string }
-export type NoteSourceLine = { purchaseReturnLineId: string; vendorBillLineId: string | null }
-type Result = { ok: true; data: CreateSupplierCreditNoteInput } | { ok: false; reason: "quantity" | "value" | "billLine" | "empty" }
+export type NoteSourceLine = {
+  purchaseReturnLineId: string
+  vendorBillLineId: string | null
+}
+type Result =
+  | { ok: true; data: CreateSupplierCreditNoteInput }
+  | { ok: false; reason: "quantity" | "value" | "billLine" | "empty" }
 
 const QTY = /^\d+(\.\d+)?$/
 
@@ -24,13 +29,28 @@ export function buildNotePayload(
     if (!row || row.creditValue.trim() === "") continue
     if (!src.vendorBillLineId) return { ok: false, reason: "billLine" }
     const qty = row.quantity.trim()
-    if (!QTY.test(qty) || Number(qty) <= 0) return { ok: false, reason: "quantity" }
+    if (!QTY.test(qty) || Number(qty) <= 0)
+      return { ok: false, reason: "quantity" }
     const minor = toMinorUnits(row.creditValue.trim(), currencyDigits)
-    if (minor === null || BigInt(minor) <= 0n) return { ok: false, reason: "value" }
-    lines.push({ purchaseReturnLineId: src.purchaseReturnLineId, vendorBillLineId: src.vendorBillLineId, quantity: qty, creditValue: minor })
+    if (minor === null || BigInt(minor) <= 0n)
+      return { ok: false, reason: "value" }
+    lines.push({
+      purchaseReturnLineId: src.purchaseReturnLineId,
+      vendorBillLineId: src.vendorBillLineId,
+      quantity: qty,
+      creditValue: minor,
+    })
   }
   if (lines.length === 0) return { ok: false, reason: "empty" }
   const ref = header.supplierReference.trim()
   const reason = header.reason.trim()
-  return { ok: true, data: { creditDate: header.date, ...(ref ? { supplierReference: ref } : {}), ...(reason ? { reason } : {}), lines } }
+  return {
+    ok: true,
+    data: {
+      creditDate: header.date,
+      ...(ref ? { supplierReference: ref } : {}),
+      ...(reason ? { reason } : {}),
+      lines,
+    },
+  }
 }

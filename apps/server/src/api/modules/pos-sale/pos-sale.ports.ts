@@ -6,7 +6,7 @@ import type {
   StepPortOptions,
 } from "./pos-sale.engine.js"
 
-type Res<T> = { success: true; data: T } | { success: false; error: string }
+type Res<T> = { success: true; data: T } | { success: false; error: string; msg?: string }
 
 /**
  * The slice of each document service the quick sale uses. The real services satisfy these shapes, tests pass fakes.
@@ -183,7 +183,8 @@ export interface PosSaleContext {
 }
 
 const REVERSE_REASON = "Quick sale reversed"
-const fail = (code: string): StepOutcome => ({ ok: false, code })
+const fail = (code: string, detail?: string): StepOutcome =>
+  detail ? { ok: false, code, detail } : { ok: false, code }
 
 /**
  * Quick sale ports over the existing sales documents. A step that leaves a half-made document behind removes it
@@ -204,7 +205,7 @@ export function createPosSalePorts(
       if (existing) {
         if (existing.status === "DRAFT") {
           const confirmed = await s.orders.confirm(a, o, documentId)
-          if (!confirmed.success) return fail(confirmed.error)
+          if (!confirmed.success) return fail(confirmed.error, confirmed.msg)
         }
         return { ok: true, id: documentId }
       }
@@ -230,11 +231,11 @@ export function createPosSalePorts(
         },
         { skipQuota: true, id: documentId }
       )
-      if (!created.success) return fail(created.error)
+      if (!created.success) return fail(created.error, created.msg)
       const confirmed = await s.orders.confirm(a, o, created.data.id)
       if (!confirmed.success) {
         await s.orders.delete(a, o, created.data.id)
-        return fail(confirmed.error)
+        return fail(confirmed.error, confirmed.msg)
       }
       return { ok: true, id: created.data.id }
     },
@@ -245,12 +246,12 @@ export function createPosSalePorts(
       if (existing) {
         if (existing.status === "DRAFT") {
           const posted = await s.deliveries.post(a, o, documentId)
-          if (!posted.success) return fail(posted.error)
+          if (!posted.success) return fail(posted.error, posted.msg)
         }
         return { ok: true, id: documentId }
       }
       const order = await s.orders.get(a, o, sale.salesOrderId)
-      if (!order.success) return fail(order.error)
+      if (!order.success) return fail(order.error, order.msg)
       const created = await s.deliveries.createForOrder(
         a,
         o,
@@ -264,11 +265,11 @@ export function createPosSalePorts(
         },
         { id: documentId }
       )
-      if (!created.success) return fail(created.error)
+      if (!created.success) return fail(created.error, created.msg)
       const posted = await s.deliveries.post(a, o, created.data.id)
       if (!posted.success) {
         await s.deliveries.delete(a, o, created.data.id)
-        return fail(posted.error)
+        return fail(posted.error, posted.msg)
       }
       return { ok: true, id: created.data.id }
     },
@@ -279,7 +280,7 @@ export function createPosSalePorts(
       if (existing) {
         if (existing.status === "DRAFT") {
           const posted = await s.invoices.post(a, o, documentId)
-          if (!posted.success) return fail(posted.error)
+          if (!posted.success) return fail(posted.error, posted.msg)
         }
         return { ok: true, id: documentId }
       }
@@ -294,11 +295,11 @@ export function createPosSalePorts(
         },
         { skipQuota: true, id: documentId }
       )
-      if (!created.success) return fail(created.error)
+      if (!created.success) return fail(created.error, created.msg)
       const posted = await s.invoices.post(a, o, created.data.id)
       if (!posted.success) {
         await s.invoices.delete(a, o, created.data.id)
-        return fail(posted.error)
+        return fail(posted.error, posted.msg)
       }
       return { ok: true, id: created.data.id }
     },
@@ -309,12 +310,12 @@ export function createPosSalePorts(
       if (existing) {
         if (existing.status !== "POSTED") {
           const posted = await s.payments.post(a, o, documentId)
-          if (!posted.success) return fail(posted.error)
+          if (!posted.success) return fail(posted.error, posted.msg)
         }
         return { ok: true, id: documentId }
       }
       const invoice = await s.invoices.get(a, o, sale.salesInvoiceId)
-      if (!invoice.success) return fail(invoice.error)
+      if (!invoice.success) return fail(invoice.error, invoice.msg)
       const draft = await s.payments.create(
         a,
         o,
@@ -334,11 +335,11 @@ export function createPosSalePorts(
         },
         { skipQuota: true, id: documentId }
       )
-      if (!draft.success) return fail(draft.error)
+      if (!draft.success) return fail(draft.error, draft.msg)
       const posted = await s.payments.post(a, o, draft.data.id)
       if (!posted.success) {
         await s.payments.delete(a, o, draft.data.id)
-        return fail(posted.error)
+        return fail(posted.error, posted.msg)
       }
       return { ok: true, id: draft.data.id }
     },

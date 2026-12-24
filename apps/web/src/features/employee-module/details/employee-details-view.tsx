@@ -102,13 +102,7 @@ function MaskedValue({
   )
 }
 
-function Field({
-  label,
-  children,
-}: {
-  label: string
-  children: ReactNode
-}) {
+function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div>
       <dt className="text-xs text-muted-foreground">{label}</dt>
@@ -118,9 +112,7 @@ function Field({
 }
 
 function TextValue({ value }: { value: string | null | undefined }) {
-  return (
-    <dd className="font-medium text-foreground">{value ? value : "—"}</dd>
-  )
+  return <dd className="font-medium text-foreground">{value ? value : "—"}</dd>
 }
 
 // UI only. No i18n, API, auth or navigation knowledge.
@@ -239,7 +231,7 @@ export function EmployeeDetailsView({
           role="tabpanel"
           className="rounded-lg border border-border bg-card p-5 text-card-foreground"
         >
-          <h2 className="mb-4 text-sm font-semibold uppercase tracking-wider text-muted-foreground">
+          <h2 className="mb-4 text-sm font-semibold tracking-wider text-muted-foreground uppercase">
             {copy.profileTitle}
           </h2>
           <dl className="grid grid-cols-1 gap-4 text-sm sm:grid-cols-2">
@@ -278,7 +270,7 @@ export function EmployeeDetailsView({
           role="tabpanel"
           className="rounded-lg border border-border bg-card p-5 text-card-foreground"
         >
-          <h2 className="mb-4 text-sm font-semibold uppercase tracking-wider text-muted-foreground">
+          <h2 className="mb-4 text-sm font-semibold tracking-wider text-muted-foreground uppercase">
             {copy.employmentTitle}
           </h2>
           <dl className="grid grid-cols-1 gap-4 text-sm sm:grid-cols-2">
@@ -296,9 +288,7 @@ export function EmployeeDetailsView({
             </Field>
             <Field label={copy.managerLabel}>
               <dd className="font-medium text-foreground">
-                {employee.managerId
-                  ? (managerName ?? unknownManager)
-                  : "—"}
+                {employee.managerId ? (managerName ?? unknownManager) : "—"}
               </dd>
             </Field>
             <Field label={copy.userLabel}>
@@ -325,7 +315,7 @@ export function EmployeeDetailsView({
           role="tabpanel"
           className="rounded-lg border border-border bg-card p-5 text-card-foreground"
         >
-          <h2 className="mb-4 text-sm font-semibold uppercase tracking-wider text-muted-foreground">
+          <h2 className="mb-4 text-sm font-semibold tracking-wider text-muted-foreground uppercase">
             {copy.historyTitle}
           </h2>
           <dl className="grid grid-cols-1 gap-4 text-sm sm:grid-cols-2">
@@ -341,9 +331,7 @@ export function EmployeeDetailsView({
               </dd>
             </Field>
           </dl>
-          <p className="mt-4 text-sm text-muted-foreground">
-            {copy.noHistory}
-          </p>
+          <p className="mt-4 text-sm text-muted-foreground">{copy.noHistory}</p>
         </div>
       ) : null}
 
@@ -352,7 +340,7 @@ export function EmployeeDetailsView({
           role="tabpanel"
           className="rounded-lg border border-border bg-card p-5 text-card-foreground"
         >
-          <h2 className="mb-4 text-sm font-semibold uppercase tracking-wider text-muted-foreground">
+          <h2 className="mb-4 text-sm font-semibold tracking-wider text-muted-foreground uppercase">
             {copy.contactsTitle}
           </h2>
           <p className="mt-4 text-sm text-muted-foreground">

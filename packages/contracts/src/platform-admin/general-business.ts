@@ -23,6 +23,8 @@ export interface GeneralBusinessSection {
   key: string
   labelEn: string
   labelAr: string
+  /** Dual-write map (#2073): `label_en` is the base, `label_ar` stays written. */
+  labelTranslations: Record<string, string>
   icon: string
   sortOrder: number
   moduleKeys: readonly string[]
@@ -33,6 +35,8 @@ export interface GeneralBusinessMode {
   key: string
   labelEn: string
   labelAr: string
+  /** Dual-write map (#2073); see `GeneralBusinessSection`. */
+  labelTranslations: Record<string, string>
   icon: string
   sortOrder: number
   layout: BaModeLayout
@@ -63,6 +67,7 @@ export function deriveGeneralBusinessComposition(): GeneralBusinessMode[] {
           key: section.id,
           labelEn: section.label.en,
           labelAr: section.label.ar,
+          labelTranslations: { ar: section.label.ar },
           icon: destinations[0]!.icon,
           sortOrder: sectionIndex + 1,
           moduleKeys,
@@ -74,6 +79,7 @@ export function deriveGeneralBusinessComposition(): GeneralBusinessMode[] {
       key: mode.id,
       labelEn: mode.label.en,
       labelAr: mode.label.ar,
+      labelTranslations: { ar: mode.label.ar },
       icon: mode.icon,
       sortOrder: mode.order,
       layout: mode.layout,

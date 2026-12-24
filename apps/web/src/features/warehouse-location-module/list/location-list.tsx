@@ -56,13 +56,14 @@ export function LocationList({
   )
 
   /* data */
-  const { locations, total, isLoading, isError, error, refetch } = useLocationList(orgId, {
-    warehouseId,
-    page: pagination.pageIndex + 1,
-    pageSize: pagination.pageSize,
-    scope,
-    search,
-  })
+  const { locations, total, isLoading, isError, error, refetch } =
+    useLocationList(orgId, {
+      warehouseId,
+      page: pagination.pageIndex + 1,
+      pageSize: pagination.pageSize,
+      scope,
+      search,
+    })
   const { getTypeLabel, getPurposeLabel } = useWarehouseLocationLabels()
 
   // Deleting the last row of the last page leaves an empty page: step back.

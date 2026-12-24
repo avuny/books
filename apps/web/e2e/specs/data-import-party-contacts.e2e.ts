@@ -64,7 +64,9 @@ test.describe("party contact columns import (real browser, real API, real databa
     ].join("\n")
 
     await page.goto(`/organization/${org.id}/data/import`)
-    await page.getByLabel(t("import.entity")).selectOption({ label: "Customers" })
+    await page
+      .getByLabel(t("import.entity"))
+      .selectOption({ label: "Customers" })
     await chooseFile(page, "customers-contacts.csv", "text/csv", csv)
     await uploadAndMap(page, 2, [
       "displayName",
@@ -96,7 +98,9 @@ test.describe("party contact columns import (real browser, real API, real databa
     )
     expect(res.ok(), await res.text()).toBe(true)
     const body = (await res.json()) as {
-      data: { id: string; displayName: string }[] | { items: { id: string; displayName: string }[] }
+      data:
+        | { id: string; displayName: string }[]
+        | { items: { id: string; displayName: string }[] }
     }
     const parties = Array.isArray(body.data) ? body.data : body.data.items
     for (const r of rows) {
@@ -110,10 +114,16 @@ test.describe("party contact columns import (real browser, real API, real databa
       expect(one.ok(), await one.text()).toBe(true)
       const detail = ((await one.json()) as { data: PartyDetail }).data
       expect(detail.emails.map((e) => e.email)).toContain(r.email)
-      expect(detail.emails.find((e) => e.email === r.email)?.isPrimary).toBe(true)
+      expect(detail.emails.find((e) => e.email === r.email)?.isPrimary).toBe(
+        true
+      )
       expect(detail.phones.map((p) => p.phone)).toContain(r.phone)
-      expect(detail.phones.find((p) => p.phone === r.phone)?.isPrimary).toBe(true)
-      const address = detail.addresses.find((a) => a.addressLine1 === r.addressLine1)
+      expect(detail.phones.find((p) => p.phone === r.phone)?.isPrimary).toBe(
+        true
+      )
+      const address = detail.addresses.find(
+        (a) => a.addressLine1 === r.addressLine1
+      )
       expect(address, `address of ${r.displayName} exists`).toBeTruthy()
       expect(address?.city).toBe(r.city)
       expect(address?.postalCode).toBe(r.postalCode)

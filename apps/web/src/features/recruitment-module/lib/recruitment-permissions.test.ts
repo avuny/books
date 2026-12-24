@@ -33,7 +33,7 @@ describe("deriveRecruitmentAbilities", () => {
         "hire:hr-application",
         "approve:hr-offer",
         "read_sensitive:hr-offer",
-      ]),
+      ])
     )
     expect(abilities.canListOpenings).toBe(true)
     expect(abilities.canCreateOpening).toBe(false)

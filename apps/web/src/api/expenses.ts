@@ -59,6 +59,7 @@ import type {
   DisburseExpenseLoanInput,
   DisburseExpenseLoanResponse,
   ExpenseAdvanceListResponse,
+  ExpenseAdvanceOptionsResponse,
   ExpenseAdvanceResponse,
   ExpenseAdvanceStatus,
   ExpenseCategoryListResponse,
@@ -72,6 +73,7 @@ import type {
   ExpenseLoanInstallmentListResponse,
   ExpenseLoanInstallmentStatus,
   ExpenseLoanListResponse,
+  ExpenseLoanOptionsResponse,
   ExpenseLoanResponse,
   ExpenseLoanStatus,
   GiveExpenseAdvanceInput,
@@ -134,6 +136,20 @@ export type ListExpenseCategoryOptionsParams = {
   cursor?: string
   search?: string
   status?: ExpenseCategoryStatus
+}
+
+export type ListExpenseLoanOptionsParams = {
+  limit?: number
+  cursor?: string
+  search?: string
+  status?: ExpenseLoanStatus
+}
+
+export type ListExpenseAdvanceOptionsParams = {
+  limit?: number
+  cursor?: string
+  search?: string
+  status?: ExpenseAdvanceStatus
 }
 
 export type GetExpenseEmployeeBalanceParams = {
@@ -1500,6 +1516,126 @@ export const useListExpenseCategoryOptions = <
 
   const query = useQuery<
     Awaited<ReturnType<typeof listExpenseCategoryOptions>>,
+    TError,
+    TData
+  >({ queryKey, queryFn, enabled: !!orgId, ...options?.query })
+
+  return { ...query, queryKey }
+}
+
+export const getListExpenseLoanOptionsQueryKey = (
+  orgId: string,
+  params?: ListExpenseLoanOptionsParams,
+) => {
+  return [
+    `/api/expenses/organizations/${orgId}/hr/loans/options`,
+    ...(params ? [params] : []),
+  ] as const
+}
+
+export const listExpenseLoanOptions = (
+  orgId: string,
+  params?: ListExpenseLoanOptionsParams,
+  options?: AxiosRequestConfig,
+): Promise<ExpenseLoanOptionsResponse> => {
+  return customInstance<ExpenseLoanOptionsResponse>(
+    {
+      url: `/api/expenses/organizations/${orgId}/hr/loans/options`,
+      method: "GET",
+      params,
+    },
+    options,
+  )
+}
+
+export const useListExpenseLoanOptions = <
+  TData = Awaited<ReturnType<typeof listExpenseLoanOptions>>,
+  TError = AxiosError<ApiErrorBody>,
+>(
+  orgId: string,
+  params?: ListExpenseLoanOptionsParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof listExpenseLoanOptions>>,
+        TError,
+        TData
+      >
+    >
+    axios?: AxiosRequestConfig
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } => {
+  const queryKey =
+    options?.query?.queryKey ??
+    getListExpenseLoanOptionsQueryKey(orgId, params)
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listExpenseLoanOptions>>
+  > = ({ signal }) =>
+    listExpenseLoanOptions(orgId, params, { signal, ...options?.axios })
+
+  const query = useQuery<
+    Awaited<ReturnType<typeof listExpenseLoanOptions>>,
+    TError,
+    TData
+  >({ queryKey, queryFn, enabled: !!orgId, ...options?.query })
+
+  return { ...query, queryKey }
+}
+
+export const getListExpenseAdvanceOptionsQueryKey = (
+  orgId: string,
+  params?: ListExpenseAdvanceOptionsParams,
+) => {
+  return [
+    `/api/expenses/organizations/${orgId}/hr/advances/options`,
+    ...(params ? [params] : []),
+  ] as const
+}
+
+export const listExpenseAdvanceOptions = (
+  orgId: string,
+  params?: ListExpenseAdvanceOptionsParams,
+  options?: AxiosRequestConfig,
+): Promise<ExpenseAdvanceOptionsResponse> => {
+  return customInstance<ExpenseAdvanceOptionsResponse>(
+    {
+      url: `/api/expenses/organizations/${orgId}/hr/advances/options`,
+      method: "GET",
+      params,
+    },
+    options,
+  )
+}
+
+export const useListExpenseAdvanceOptions = <
+  TData = Awaited<ReturnType<typeof listExpenseAdvanceOptions>>,
+  TError = AxiosError<ApiErrorBody>,
+>(
+  orgId: string,
+  params?: ListExpenseAdvanceOptionsParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof listExpenseAdvanceOptions>>,
+        TError,
+        TData
+      >
+    >
+    axios?: AxiosRequestConfig
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } => {
+  const queryKey =
+    options?.query?.queryKey ??
+    getListExpenseAdvanceOptionsQueryKey(orgId, params)
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listExpenseAdvanceOptions>>
+  > = ({ signal }) =>
+    listExpenseAdvanceOptions(orgId, params, { signal, ...options?.axios })
+
+  const query = useQuery<
+    Awaited<ReturnType<typeof listExpenseAdvanceOptions>>,
     TError,
     TData
   >({ queryKey, queryFn, enabled: !!orgId, ...options?.query })

@@ -12,6 +12,10 @@ export function useUnitFormCopy(): UnitFormCopy {
           label: t("fields.name.label"),
           placeholder: t("fields.name.placeholder"),
         },
+        nameAr: {
+          label: t("fields.nameAr.label"),
+          placeholder: t("fields.nameAr.placeholder"),
+        },
         symbol: {
           label: t("fields.symbol.label"),
           placeholder: t("fields.symbol.placeholder"),

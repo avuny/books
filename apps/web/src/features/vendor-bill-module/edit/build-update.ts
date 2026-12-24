@@ -30,7 +30,11 @@ export type BillEditValues = {
 
 export type BuildBillUpdateResult =
   | { ok: true; data: UpdateVendorBillInput }
-  | { ok: false; message: "invalid-money" | "invalid-rate" | string }
+  | {
+      ok: false
+      message: "invalid-money" | "invalid-rate" | string
+      code?: string
+    }
 
 /** Turn the edit form into the PATCH body. Lines with a blank or zero quantity are removed from the draft. */
 export function buildBillUpdate(
@@ -61,6 +65,10 @@ export function buildBillUpdate(
     lines,
   })
   if (!parsed.success)
-    return { ok: false, message: parsed.error.issues[0]?.message ?? "invalid" }
+    return {
+      ok: false,
+      message: parsed.error.issues[0]?.message ?? "invalid",
+      code: parsed.error.issues[0]?.code ?? "custom",
+    }
   return { ok: true, data: parsed.data }
 }

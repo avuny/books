@@ -40,6 +40,8 @@ export const SalesOrderErrorCode = {
   TAX_CLASS_UNRESOLVED: "TAX_CLASS_UNRESOLVED",
   TAX_RULE_UNRESOLVED: "TAX_RULE_UNRESOLVED",
   TAX_RULE_INVALID: "TAX_RULE_INVALID",
+  /** A regional tax rule applies and the document carries no jurisdiction (#1904). */
+  TAX_JURISDICTION_REQUIRED: "TAX_JURISDICTION_REQUIRED",
 } as const
 
 export type SalesOrderErrorCode =

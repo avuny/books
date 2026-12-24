@@ -1,4 +1,11 @@
-import { organizationModules, type DB, type Tx } from "@avuny/db"
+import { desc, eq } from "drizzle-orm"
+import {
+  organizationModules,
+  subscriptions,
+  type DB,
+  type Tx,
+} from "@avuny/db"
+import { SUBSCRIPTION_LIVE_STATUSES } from "@avuny/contracts/entitlement"
 import {
   PRODUCT_MODULES,
   PRODUCT_MODULE_KEYS,
@@ -153,4 +160,46 @@ export async function listOrganizationModules(
       dependsOn: spec.dependsOn,
     }
   })
+}
+
+/** Which ending locked the plan's modules, or `null` while a subscription is live (#1995). */
+export type OrganizationPlanEnded = "trial" | "plan" | null
+
+/**
+ * The ended state the modules screen explains, from the organization's subscriptions newest first.
+ * The rule is the billing overview's (#1922): a live subscription always wins, so a genuinely free
+ * organization (live `created` row) and a renewed one both read `null`; otherwise the newest dead
+ * row decides, and `trialLapsedAt` separates a lapsed trial from an ended paid plan. Pure, so the
+ * screen and the shell banner cannot disagree about what "ended" means.
+ */
+export function planEndedFromSubscriptions(
+  rows: readonly { status: string; trialLapsedAt: Date | null }[]
+): OrganizationPlanEnded {
+  if (
+    rows.some((r) =>
+      (SUBSCRIPTION_LIVE_STATUSES as readonly string[]).includes(r.status)
+    )
+  )
+    return null
+  const dead = rows.find(
+    (r) => r.status === "canceled" || r.status === "expired"
+  )
+  if (!dead) return null
+  return dead.trialLapsedAt ? "trial" : "plan"
+}
+
+/** {@link planEndedFromSubscriptions} over the stored rows, newest first. */
+export async function organizationPlanEnded(
+  tx: DB | Tx,
+  orgId: string
+): Promise<OrganizationPlanEnded> {
+  const rows = await tx
+    .select({
+      status: subscriptions.status,
+      trialLapsedAt: subscriptions.trialLapsedAt,
+    })
+    .from(subscriptions)
+    .where(eq(subscriptions.orgId, orgId))
+    .orderBy(desc(subscriptions.createdAt))
+  return planEndedFromSubscriptions(rows)
 }

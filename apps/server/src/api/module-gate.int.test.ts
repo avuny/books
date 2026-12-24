@@ -22,7 +22,12 @@ describe("module gate (real database)", () => {
 
   const appFor = (modules: Parameters<typeof createModuleGate>[0]) => {
     const app = new Hono()
-    app.use("/g/*", createModuleGate(modules))
+    app.use(
+      "/g/*",
+      // Authenticated caller: anonymous requests skip the gate (#2004) and are
+      // covered by the unit tests; this suite proves the entitlement read itself.
+      createModuleGate(modules, undefined, undefined, () => true)
+    )
     app.get("/g/organizations/:id/x", (c) => c.json({ ok: true }))
     return app
   }

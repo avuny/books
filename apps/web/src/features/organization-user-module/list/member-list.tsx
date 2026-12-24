@@ -1,6 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from "react"
 import type { PaginationState } from "@tanstack/react-table"
-import { Crown, Pencil, UserCheck, UserX } from "lucide-react"
+import {
+  Crown,
+  Pencil,
+  ShieldCheck,
+  Trash2,
+  UserCheck,
+  UserX,
+} from "lucide-react"
 import { useTranslation } from "react-i18next"
 
 import {
@@ -16,9 +23,15 @@ import { Input } from "@workspace/ui/components/input"
 import { parseApiError } from "@workspace/ui/lib/api-error"
 import { ApiErrorState } from "@/components/query-error-state"
 
-import { EditMemberDialog, TransferOwnershipDialog } from "../forms"
 import {
+  EditMemberDialog,
+  MemberRolesDialog,
+  TransferOwnershipDialog,
+} from "../forms"
+import {
+  canChangeMemberRoles,
   canEditMember,
+  canRemoveMember,
   canToggleMemberStatus,
   canTransferOwnershipTo,
   useDebouncedValue,
@@ -28,6 +41,7 @@ import {
 import {
   useMemberAbilities,
   useMemberList,
+  useRemoveMemberMutation,
   useSetMemberStatusMutation,
 } from "../organization-user-api"
 import type { MemberStatusFilter, OrganizationUserDto } from "../types"
@@ -56,7 +70,11 @@ export function OrganizationUserList({ orgId }: OrganizationUserListProps) {
   )
   const [memberToTransfer, setMemberToTransfer] =
     useState<OrganizationUserDto | null>(null)
+  const [memberToChangeRoles, setMemberToChangeRoles] =
+    useState<OrganizationUserDto | null>(null)
   const [memberToToggle, setMemberToToggle] =
+    useState<OrganizationUserDto | null>(null)
+  const [memberToRemove, setMemberToRemove] =
     useState<OrganizationUserDto | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
 
@@ -77,6 +95,7 @@ export function OrganizationUserList({ orgId }: OrganizationUserListProps) {
   const { getStatusLabel } = useMemberLabels()
   const formatDate = useFormatDate()
   const statusMutation = useSetMemberStatusMutation(orgId)
+  const removeMutation = useRemoveMemberMutation(orgId)
 
   // Deactivating the last row of a filtered last page leaves an empty page: step back.
   useEffect(() => {
@@ -102,6 +121,14 @@ export function OrganizationUserList({ orgId }: OrganizationUserListProps) {
           onSelect: () => setMemberToEdit(member),
         })
       }
+      if (abilities.canChangeRoles && canChangeMemberRoles(member)) {
+        actions.push({
+          id: "change-roles",
+          label: t("actions.changeRoles"),
+          icon: <ShieldCheck className="size-4" />,
+          onSelect: () => setMemberToChangeRoles(member),
+        })
+      }
       if (abilities.canUpdate && canToggleMemberStatus(member)) {
         const deactivating = member.isActive
         actions.push({
@@ -116,6 +143,16 @@ export function OrganizationUserList({ orgId }: OrganizationUserListProps) {
           onSelect: () => setMemberToToggle(member),
         })
       }
+      if (abilities.canRemove && canRemoveMember(member)) {
+        actions.push({
+          id: "remove",
+          label: t("actions.remove"),
+          icon: <Trash2 className="size-4" />,
+          variant: "destructive" as const,
+          separatorBefore: actions.length > 0,
+          onSelect: () => setMemberToRemove(member),
+        })
+      }
       if (abilities.canTransferOwnership && canTransferOwnershipTo(member)) {
         actions.push({
           id: "transfer",
@@ -127,7 +164,13 @@ export function OrganizationUserList({ orgId }: OrganizationUserListProps) {
       }
       return actions
     },
-    [t, abilities.canUpdate, abilities.canTransferOwnership]
+    [
+      t,
+      abilities.canUpdate,
+      abilities.canRemove,
+      abilities.canTransferOwnership,
+      abilities.canChangeRoles,
+    ]
   )
 
   /* --------------------------------- columns ------------------------------- */
@@ -186,6 +229,23 @@ export function OrganizationUserList({ orgId }: OrganizationUserListProps) {
 
   const toggleKind =
     memberToToggle?.isActive === false ? "activate" : "deactivate"
+
+  /* -------------------------------- removal -------------------------------- */
+  const closeRemoveDialog = () => {
+    setMemberToRemove(null)
+    setActionError(null)
+  }
+
+  const handleRemoveConfirm = async () => {
+    if (!memberToRemove) return
+    setActionError(null)
+    try {
+      await removeMutation.mutateAsync({ orgId, memberId: memberToRemove.id })
+      closeRemoveDialog()
+    } catch (e) {
+      setActionError(parseApiError(e).message || null)
+    }
+  }
 
   return (
     <div className="flex flex-col gap-4">
@@ -299,6 +359,15 @@ export function OrganizationUserList({ orgId }: OrganizationUserListProps) {
         onSuccess={() => setMemberToEdit(null)}
       />
 
+      <MemberRolesDialog
+        orgId={orgId}
+        member={memberToChangeRoles}
+        onOpenChange={(open) => {
+          if (!open) setMemberToChangeRoles(null)
+        }}
+        onSuccess={() => setMemberToChangeRoles(null)}
+      />
+
       <TransferOwnershipDialog
         orgId={orgId}
         member={memberToTransfer}
@@ -306,6 +375,19 @@ export function OrganizationUserList({ orgId }: OrganizationUserListProps) {
           if (!open) setMemberToTransfer(null)
         }}
         onSuccess={() => setMemberToTransfer(null)}
+      />
+
+      <ConfirmDialog
+        open={memberToRemove !== null}
+        onOpenChange={(open) => {
+          if (!open) closeRemoveDialog()
+        }}
+        title={t("remove.title", { name: memberToRemove?.username })}
+        description={actionError ?? t("remove.description")}
+        confirmLabel={t("remove.confirm")}
+        cancelLabel={t("actions.cancel")}
+        isLoading={removeMutation.isPending}
+        onConfirm={handleRemoveConfirm}
       />
 
       <ConfirmDialog

@@ -29,7 +29,8 @@ export function parseErrorMessageKey(error: unknown): string | null {
   if (!(error instanceof ParseError)) return null
   if (error.code === "UNSAFE_FILE") {
     const reason = error.detail?.reason
-    const group = typeof reason === "string" ? UNSAFE_REASON_GROUP[reason] : undefined
+    const group =
+      typeof reason === "string" ? UNSAFE_REASON_GROUP[reason] : undefined
     if (group) return `import.parseErrors.UNSAFE_FILE_REASONS.${group}`
   }
   return `import.parseErrors.${error.code}`
@@ -42,6 +43,8 @@ export function parseErrorMessageKey(error: unknown): string | null {
  * failed file's settings, so the next file was parsed with the previous file's format and a CSV that
  * had just worked failed as a workbook. Only a table that actually parsed opens the format step.
  */
-export function nextStepAfterParse(parsed: unknown | null): "format" | "upload" {
+export function nextStepAfterParse(
+  parsed: unknown | null
+): "format" | "upload" {
   return parsed ? "format" : "upload"
 }

@@ -8,6 +8,8 @@ const unit = (o: Partial<Unit> = {}): Unit => ({
   id: "u-1",
   orgId: "org-1",
   name: "Box",
+  nameAr: "صندوق",
+  nameTranslations: {},
   symbol: "bx",
   type: "count",
   isActive: true,
@@ -58,6 +60,62 @@ describe("unitService", () => {
     })
   })
 
+  it("createUnit: carries a supplied nameTranslations map through to the row", async () => {
+    t.repository.insertUnit.mockResolvedValue(unit())
+
+    const res = await t.service.createUnit("actor-1", "org-1", {
+      name: "Box",
+      nameTranslations: { ar: "صندوق" },
+      symbol: "bx",
+      type: "count",
+    })
+
+    expect(res.success).toBe(true)
+    expect(t.repository.insertUnit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        nameTranslations: { ar: "صندوق" },
+        nameAr: "صندوق",
+      })
+    )
+  })
+
+  it("createUnit: refuses a nameAr that disagrees with nameTranslations.ar", async () => {
+    const res = await t.service.createUnit("actor-1", "org-1", {
+      name: "Box",
+      nameAr: "علبة",
+      nameTranslations: { ar: "صندوق" },
+      symbol: "bx",
+      type: "count",
+    })
+
+    expect(res.success).toBe(false)
+    expect(t.repository.insertUnit).not.toHaveBeenCalled()
+  })
+
+  it("createUnit: refuses a base name that disagrees with nameTranslations.en", async () => {
+    const res = await t.service.createUnit("actor-1", "org-1", {
+      name: "Box",
+      nameTranslations: { en: "Crate" },
+      symbol: "bx",
+      type: "count",
+    })
+
+    expect(res.success).toBe(false)
+    expect(t.repository.insertUnit).not.toHaveBeenCalled()
+  })
+
+  it("createUnit: refuses a locale that is not enabled", async () => {
+    const res = await t.service.createUnit("actor-1", "org-1", {
+      name: "Box",
+      nameTranslations: { fr: "Boite" },
+      symbol: "bx",
+      type: "count",
+    })
+
+    expect(res.success).toBe(false)
+    expect(t.repository.insertUnit).not.toHaveBeenCalled()
+  })
+
   it("createUnit: creates a custom unit and logs an audit event", async () => {
     t.repository.insertUnit.mockResolvedValue(unit())
 
@@ -71,6 +129,8 @@ describe("unitService", () => {
     expect(t.repository.insertUnit).toHaveBeenCalledWith({
       orgId: "org-1",
       name: "Box",
+      nameAr: null,
+      nameTranslations: {},
       symbol: "bx",
       type: "count",
     })

@@ -9,6 +9,7 @@ import { Spinner } from "@workspace/ui/components/spinner"
 import { usePlatformGetOrganization } from "@/api"
 
 import { OrganizationActions } from "./organization-actions"
+import { OrganizationAppTypeSection } from "./organization-app-type-section"
 
 const Field = ({ label, value }: { label: string; value: React.ReactNode }) => (
   <div>
@@ -34,7 +35,8 @@ const EVENT_LABELS: Record<string, string> = {
   org_override_removed: "organizations.detail.events.org_override_removed",
 }
 
-/** One organization: members, subscription, modules, overrides, limits (A4-01). Read only. */
+/** One organization: members, subscription, modules, overrides, limits (A4-01), plus its app
+ * type and business application (#1772). */
 export function OrganizationDetail({ orgId }: { orgId: string }) {
   const { t } = useTranslation("platform-admin")
   const query = usePlatformGetOrganization(orgId)
@@ -288,6 +290,8 @@ export function OrganizationDetail({ orgId }: { orgId: string }) {
           {t("organizations.detail.usageNote")}
         </p>
       </section>
+
+      <OrganizationAppTypeSection orgId={orgId} appTypeId={o.appTypeId} />
 
       <OrganizationActions
         orgId={orgId}

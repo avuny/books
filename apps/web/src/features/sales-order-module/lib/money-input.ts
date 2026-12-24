@@ -16,8 +16,10 @@ export function toMinorUnits(input: string, digits: number): string | null {
 export function currencyDigits(currency: string): number {
   try {
     return (
-      new Intl.NumberFormat("en", { style: "currency", currency }).resolvedOptions()
-        .maximumFractionDigits ?? 2
+      new Intl.NumberFormat("en", {
+        style: "currency",
+        currency,
+      }).resolvedOptions().maximumFractionDigits ?? 2
     )
   } catch {
     return 2
@@ -40,7 +42,9 @@ export function percentToBps(input: string): number | null {
 /** Basis points back to the percentage shown in the UI ("1400" -> "14", 750 -> "7.5"). */
 export function bpsToPercent(bps: number): string {
   const whole = Math.trunc(bps / 100)
-  const frac = String(bps % 100).padStart(2, "0").replace(/0+$/, "")
+  const frac = String(bps % 100)
+    .padStart(2, "0")
+    .replace(/0+$/, "")
   return frac ? `${whole}.${frac}` : String(whole)
 }
 

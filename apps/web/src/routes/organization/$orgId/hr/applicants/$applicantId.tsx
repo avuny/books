@@ -3,7 +3,7 @@ import { createFileRoute } from "@tanstack/react-router"
 import { ApplicantDetails } from "@/features/recruitment-module"
 
 export const Route = createFileRoute(
-  "/organization/$orgId/hr/applicants/$applicantId",
+  "/organization/$orgId/hr/applicants/$applicantId"
 )({
   component: ApplicantDetailsRoute,
 })

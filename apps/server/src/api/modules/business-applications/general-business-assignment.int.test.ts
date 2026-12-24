@@ -1,8 +1,14 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest"
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
+import { logger } from "@avuny/logger"
 import { and, eq } from "drizzle-orm"
 import {
+  appTypes,
+  businessApplications,
+  businessApplicationVersions,
+  currencies,
   organizationBusinessApplications,
   organizations,
+  timezones,
 } from "@avuny/db"
 import { deriveGeneralBusinessComposition } from "@avuny/contracts/platform-admin"
 import type { AssignedBusinessApplication } from "@avuny/contracts/business-application"
@@ -52,6 +58,12 @@ describe("the assigned application reaches a tenant (#1269)", () => {
     // The counts are the derivation's, not literals: the catalog is code-owned and grows, so a
     // literal here would fail on a catalog change that has nothing to do with this seed.
     const derived = deriveGeneralBusinessComposition()
+    // Creation itself assigns the shipped default application when General Business is already
+    // published (#1785), which it is when an exclusive file seeded it earlier in the shard.
+    // Clear that row so the seed's `created` path below is exercised deterministically (#1965).
+    await db
+      .delete(organizationBusinessApplications)
+      .where(eq(organizationBusinessApplications.organizationId, orgId))
     expect({
       modes: composition.modes,
       sections: composition.sections,
@@ -101,6 +113,111 @@ describe("the assigned application reaches a tenant (#1269)", () => {
         )
       )
     expect(rows).toHaveLength(1)
+  })
+
+  it("warns on an unclassified application, then adopts its type on the unchanged re-run (#1965)", async () => {
+    // Own application/organisation rows, via the seed's applicationKey seam, so this never
+    // touches the General Business row other files own.
+    await db
+      .insert(currencies)
+      .values({ code: "EGP", name: "Egyptian pound" })
+      .onConflictDoNothing()
+    await db.insert(timezones).values({ name: "UTC" }).onConflictDoNothing()
+    const key = `gb-untyped-${tag}`
+    const code = `preview-untyped-${tag}`
+    const [app] = await db
+      .insert(businessApplications)
+      .values({
+        key,
+        labelEn: key,
+        labelAr: key,
+        descriptionEn: "fixture",
+        descriptionAr: "fixture",
+        icon: "box",
+        status: "active",
+      })
+      .returning({ id: businessApplications.id })
+    const [version] = await db
+      .insert(businessApplicationVersions)
+      .values({ applicationId: app!.id, versionNumber: 1, status: "published" })
+      .returning({ id: businessApplicationVersions.id })
+    const [org] = await db
+      .insert(organizations)
+      .values({
+        code,
+        name: `Untyped seed ${tag}`,
+        defaultCurrency: "EGP",
+        timezone: "UTC",
+      })
+      .returning({ id: organizations.id })
+    try {
+      const warn = vi.spyOn(logger, "warn")
+      try {
+        const first = await seedGeneralBusinessAssignment({
+          db,
+          organizationCode: code,
+          applicationKey: key,
+        })
+        expect(first.status).toBe("created")
+        const [untyped] = await db
+          .select({ appTypeId: organizations.appTypeId })
+          .from(organizations)
+          .where(eq(organizations.id, org!.id))
+        expect(
+          untyped!.appTypeId,
+          "an unclassified application leaves the organisation null"
+        ).toBeNull()
+        expect(warn).toHaveBeenCalledWith(
+          expect.objectContaining({
+            event: "organization.default_application_untyped",
+            orgId: org!.id,
+            applicationId: app!.id,
+          }),
+          expect.any(String)
+        )
+      } finally {
+        warn.mockRestore()
+      }
+
+      // Classification lands after the assignment was seeded (the QA-stack order behind #1965):
+      // the next seed pass returns `unchanged` for the assignment and must still fill the type.
+      const [type] = await db
+        .insert(appTypes)
+        .values({ key: `it-seed-type-${tag}`, nameEn: "IT seed type", nameAr: "IT seed type" })
+        .returning({ id: appTypes.id })
+      await db
+        .update(businessApplications)
+        .set({ appTypeId: type!.id })
+        .where(eq(businessApplications.id, app!.id))
+
+      const second = await seedGeneralBusinessAssignment({
+        db,
+        organizationCode: code,
+        applicationKey: key,
+      })
+      expect(second.status).toBe("unchanged")
+      expect(second.pinnedVersionId).toBe(version!.id)
+      const [typed] = await db
+        .select({ appTypeId: organizations.appTypeId })
+        .from(organizations)
+        .where(eq(organizations.id, org!.id))
+      expect(
+        typed!.appTypeId,
+        "the unchanged re-run adopts the now-classified application's type"
+      ).toBe(type!.id)
+    } finally {
+      await db
+        .delete(organizationBusinessApplications)
+        .where(eq(organizationBusinessApplications.organizationId, org!.id))
+      await db.delete(organizations).where(eq(organizations.id, org!.id))
+      await db
+        .delete(businessApplicationVersions)
+        .where(eq(businessApplicationVersions.applicationId, app!.id))
+      await db
+        .delete(businessApplications)
+        .where(eq(businessApplications.id, app!.id))
+      // The app_types row stays: nothing resolves a type by name and a leftover is inert.
+    }
   })
 
   it("returns the modes, the sections and the module assignments through the route", async () => {

@@ -34,9 +34,14 @@ function CreateOrganizationRoute() {
       <div className="flex-1 overflow-auto p-6 md:p-8">
         <CreateOrganization
           onSuccess={(org) => {
+            // Post-creation landing (#1917, ruling option (a)): land in the
+            // server-selected default mode, not the modeless shell. The
+            // workspace arrival names no mode; it routes into the default
+            // the server selects, catalog present, no by-hand switch.
             void navigate({
-              to: "/organization/$orgId",
+              to: "/organization/$orgId/workspace",
               params: { orgId: org.id },
+              search: { landing: "default" },
             })
           }}
           onClickOnCancelButton={() => {

@@ -2,7 +2,6 @@ import { z } from "zod"
 
 import type { ExpensesFormValidationStrings } from "./expenses-form-validation.js"
 
-
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -12,26 +11,26 @@ const UUID_PATTERN =
  * refuses it until #469 (payroll) merges (AC4 open item).
  */
 export const createPayoutFormSchema = (
-  validation: ExpensesFormValidationStrings,
+  validation: ExpensesFormValidationStrings
 ) =>
   z
-  .object({
-    method: z.enum(["CASH", "BANK"]),
-    paymentAccountId: z.string().optional(),
-  })
-  .superRefine((values, ctx) => {
-    if (
-      values.paymentAccountId !== undefined &&
-      values.paymentAccountId.trim() !== "" &&
-      !UUID_PATTERN.test(values.paymentAccountId.trim())
-    ) {
-      ctx.addIssue({
-        code: "custom",
-        message: validation.paymentAccountId,
-        path: ["paymentAccountId"],
-      })
-    }
-  })
+    .object({
+      method: z.enum(["CASH", "BANK"]),
+      paymentAccountId: z.string().optional(),
+    })
+    .superRefine((values, ctx) => {
+      if (
+        values.paymentAccountId !== undefined &&
+        values.paymentAccountId.trim() !== "" &&
+        !UUID_PATTERN.test(values.paymentAccountId.trim())
+      ) {
+        ctx.addIssue({
+          code: "custom",
+          message: validation.paymentAccountId,
+          path: ["paymentAccountId"],
+        })
+      }
+    })
 
 export type PayoutFormValues = z.infer<
   ReturnType<typeof createPayoutFormSchema>

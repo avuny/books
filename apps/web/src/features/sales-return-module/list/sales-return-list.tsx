@@ -48,7 +48,15 @@ export function SalesReturnList({ orgId }: Props) {
 
   const reverse = async () => {
     if (!reversing) return
-    if (await run(() => reverseMutation.mutateAsync({ orgId, id: reversing.id, data: { reason: reason.trim() } }))) {
+    if (
+      await run(() =>
+        reverseMutation.mutateAsync({
+          orgId,
+          id: reversing.id,
+          data: { reason: reason.trim() },
+        })
+      )
+    ) {
       setReversing(null)
       setReason("")
     }
@@ -60,7 +68,9 @@ export function SalesReturnList({ orgId }: Props) {
         <h1 className="text-xl font-semibold">{t("ui.title")}</h1>
         <p className="text-sm text-muted-foreground">{t("ui.description")}</p>
       </div>
-      {error && !reversing ? <p className="text-sm text-destructive">{error}</p> : null}
+      {error && !reversing ? (
+        <p className="text-sm text-destructive">{error}</p>
+      ) : null}
       {isLoading ? (
         <p className="text-sm text-muted-foreground">…</p>
       ) : (
@@ -68,15 +78,31 @@ export function SalesReturnList({ orgId }: Props) {
           <table className="w-full text-sm">
             <thead className="bg-muted/50 text-xs text-muted-foreground">
               <tr>
-                {[t("ui.number"), t("ui.customer"), t("ui.date"), t("ui.delivery"), t("ui.lines"), t("ui.totalCost"), t("ui.status"), ""].map((h, i) => (
-                  <th key={i} className="px-3 py-2 text-start font-medium">{h}</th>
+                {[
+                  t("ui.number"),
+                  t("ui.customer"),
+                  t("ui.date"),
+                  t("ui.delivery"),
+                  t("ui.lines"),
+                  t("ui.totalCost"),
+                  t("ui.status"),
+                  "",
+                ].map((h, i) => (
+                  <th key={i} className="px-3 py-2 text-start font-medium">
+                    {h}
+                  </th>
                 ))}
               </tr>
             </thead>
             <tbody>
               {returns.length === 0 ? (
                 <tr className="border-t">
-                  <td colSpan={8} className="px-3 py-6 text-center text-muted-foreground">{t("ui.none")}</td>
+                  <td
+                    colSpan={8}
+                    className="px-3 py-6 text-center text-muted-foreground"
+                  >
+                    {t("ui.none")}
+                  </td>
                 </tr>
               ) : null}
               {returns.map((r) => (
@@ -84,25 +110,59 @@ export function SalesReturnList({ orgId }: Props) {
                   <td className="px-3 py-2 font-medium">{r.number}</td>
                   <td className="px-3 py-2">{r.customerName ?? ""}</td>
                   <td className="px-3 py-2">{r.returnDate}</td>
-                  <td className="px-3 py-2">{r.salesDeliveryNumber ?? r.salesDeliveryId}</td>
+                  <td className="px-3 py-2">
+                    {r.salesDeliveryNumber ?? r.salesDeliveryId}
+                  </td>
                   <td className="px-3 py-2 tabular-nums">{r.lines.length}</td>
                   <td className="px-3 py-2 tabular-nums">
-                    {r.totalCost !== undefined ? formatMinorAmount(r.totalCost, r.currency, i18n.language) : "—"}
+                    {r.totalCost !== undefined
+                      ? formatMinorAmount(
+                          r.totalCost,
+                          r.currency,
+                          i18n.language
+                        )
+                      : "—"}
                   </td>
-                  <td className="px-3 py-2">{t(`labels.status.${r.status}`)}</td>
+                  <td className="px-3 py-2">
+                    {t(`labels.status.${r.status}`)}
+                  </td>
                   <td className="flex gap-2 px-3 py-2">
                     {r.status === "DRAFT" && abilities.canPostReturn ? (
-                      <Button loading={postMutation.isPending} size="sm" variant="outline" disabled={postMutation.isPending} onClick={() => run(() => postMutation.mutateAsync({ orgId, id: r.id }))}>
+                      <Button
+                        loading={postMutation.isPending}
+                        size="sm"
+                        variant="outline"
+                        disabled={postMutation.isPending}
+                        onClick={() =>
+                          run(() =>
+                            postMutation.mutateAsync({ orgId, id: r.id })
+                          )
+                        }
+                      >
                         {t("ui.post")}
                       </Button>
                     ) : null}
                     {r.status === "DRAFT" && abilities.canDeleteReturn ? (
-                      <Button loading={deleteMutation.isPending} size="sm" variant="outline" disabled={deleteMutation.isPending} onClick={() => run(() => deleteMutation.mutateAsync({ orgId, id: r.id }))}>
+                      <Button
+                        loading={deleteMutation.isPending}
+                        size="sm"
+                        variant="outline"
+                        disabled={deleteMutation.isPending}
+                        onClick={() =>
+                          run(() =>
+                            deleteMutation.mutateAsync({ orgId, id: r.id })
+                          )
+                        }
+                      >
                         {t("ui.delete")}
                       </Button>
                     ) : null}
                     {r.status === "POSTED" && abilities.canReverseReturn ? (
-                      <Button size="sm" variant="outline" onClick={() => setReversing(r)}>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setReversing(r)}
+                      >
                         {t("ui.reverse")}
                       </Button>
                     ) : null}
@@ -113,16 +173,34 @@ export function SalesReturnList({ orgId }: Props) {
           </table>
         </div>
       )}
-      <Dialog open={Boolean(reversing)} onOpenChange={(o) => !o && setReversing(null)}>
+      <Dialog
+        open={Boolean(reversing)}
+        onOpenChange={(o) => !o && setReversing(null)}
+      >
         <DialogContent>
           <DialogHeader>
             <DialogTitle>{t("ui.reverseTitle")}</DialogTitle>
-            <DialogDescription>{error ?? t("ui.reverseDescription")}</DialogDescription>
+            <DialogDescription>
+              {error ?? t("ui.reverseDescription")}
+            </DialogDescription>
           </DialogHeader>
-          <Textarea value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t("ui.reason")} aria-label={t("ui.reason")} />
+          <Textarea
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            placeholder={t("ui.reason")}
+            aria-label={t("ui.reason")}
+          />
           <DialogFooter>
-            <Button variant="outline" onClick={() => setReversing(null)}>{t("ui.cancel")}</Button>
-            <Button loading={reverseMutation.isPending} onClick={reverse} disabled={reverseMutation.isPending || !reason.trim()}>{t("ui.reverse")}</Button>
+            <Button variant="outline" onClick={() => setReversing(null)}>
+              {t("ui.cancel")}
+            </Button>
+            <Button
+              loading={reverseMutation.isPending}
+              onClick={reverse}
+              disabled={reverseMutation.isPending || !reason.trim()}
+            >
+              {t("ui.reverse")}
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

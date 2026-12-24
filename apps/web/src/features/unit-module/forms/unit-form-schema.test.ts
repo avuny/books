@@ -71,6 +71,24 @@ describe("form values → API input", () => {
     })
   })
 
+  it("blank Arabic name maps to absent on create and null on update (#1223)", () => {
+    const created = createUnitFormSchema.parse({
+      name: "Crate",
+      nameAr: "",
+      symbol: "crt",
+      type: "count",
+    })
+    expect(toCreateUnitInput(created)).toEqual({
+      name: "Crate",
+      symbol: "crt",
+      type: "count",
+    })
+    const updated = updateUnitFormSchema.parse({ nameAr: "  " })
+    expect(toUpdateUnitInput(updated)).toEqual({ nameAr: null })
+    const named = updateUnitFormSchema.parse({ nameAr: " صندوق " })
+    expect(toUpdateUnitInput(named)).toEqual({ nameAr: "صندوق" })
+  })
+
   it("toUpdateUnitInput trims whitespace and keeps isActive", () => {
     const values = updateUnitFormSchema.parse({
       name: "  Gram  ",

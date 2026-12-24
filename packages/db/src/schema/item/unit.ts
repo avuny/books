@@ -4,6 +4,7 @@ import {
     boolean,
     check,
     index,
+    jsonb,
     pgEnum,
     pgTable,
     text,
@@ -43,6 +44,16 @@ export const units = pgTable(
         id: pk(),
         orgId: uuid("org_id").references((): AnyPgColumn => organizations.id, { onDelete: "cascade" }),
         name: text("name").notNull(),
+        // Arabic display name (#1223). Seeded for system units; optional for
+        // custom units, whose Arabic readers fall back to `name` until set.
+        nameAr: text("name_ar"),
+        // Scalable translations map (#1932 / #2071). Holds non-base locales only;
+        // `name` stays the canonical base. `name_ar` is the legacy column and is
+        // still written and read until the drop slice.
+        nameTranslations: jsonb("name_translations")
+            .$type<Record<string, string>>()
+            .notNull()
+            .default({}),
         symbol: text("symbol").notNull(),
         type: unitTypeEnum("type").notNull(),
         isActive: boolean("is_active").notNull().default(true),
@@ -62,9 +73,19 @@ export const units = pgTable(
             .on(t.orgId, sql`lower(${t.name})`)
             .where(sql`${t.orgId} IS NOT NULL`),
         index("ix_unit_org_id").on(t.orgId),
+        // Read path for a display name in a locale (#2071): the Arabic name if the
+        // map has one, otherwise the base name. Mirrors the HR pilot's index.
+        index("ix_unit_org_name_ar").on(
+            t.orgId,
+            sql`lower(coalesce(${t.nameTranslations}->>'ar', ${t.name}))`
+        ),
         check(
             "ck_unit_name_len",
             lengthBetween(t.name, UNIT_NAME_MIN_LENGTH, UNIT_NAME_MAX_LENGTH)
+        ),
+        check(
+            "ck_unit_name_ar_len",
+            sql`${t.nameAr} IS NULL OR ${lengthBetween(t.nameAr, UNIT_NAME_MIN_LENGTH, UNIT_NAME_MAX_LENGTH)}`
         ),
         check(
             "ck_unit_symbol_len",

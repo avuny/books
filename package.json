@@ -5,6 +5,7 @@
   "scripts": {
     "build": "turbo build",
     "dev": "turbo dev --concurrency=20",
+    "dev:platform": "turbo dev --filter=@avuny/platform-server --filter=@avuny/platform-web --concurrency=20",
     "lint": "turbo lint",
     "format": "turbo format",
     "typecheck": "turbo typecheck",
@@ -24,6 +25,8 @@
     "print-files": "node ./scripts/print-files.js",
     "check:error-maps": "node ./scripts/check-error-maps.mjs",
     "check:test-assertions": "node ./scripts/check-test-assertions.mjs",
+    "check:mode-registry-consumers": "node ./scripts/check-mode-registry-consumers.mjs",
+    "check:translation-parity": "node ./scripts/check-translation-parity.mjs",
     "diff:copy": "bash scripts/diff-copy.sh",
     "release": "bash scripts/release.sh"
   },

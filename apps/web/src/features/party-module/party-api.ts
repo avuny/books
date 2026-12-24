@@ -84,7 +84,9 @@ export function normalizeParty(data: RawParty): PartyDto {
   }
 }
 
-export function normalizePartyListItem(data: RawPartyListItem): PartyListItemDto {
+export function normalizePartyListItem(
+  data: RawPartyListItem
+): PartyListItemDto {
   return {
     id: data.id,
     displayName: data.displayName,
@@ -183,7 +185,8 @@ export function useParty(orgId: string, partyId: string, role: PartyRole) {
 
   const rawParty = query.data?.data
   const party = useMemo(
-    () => (rawParty ? normalizeParty(rawParty as unknown as PartyDto) : undefined),
+    () =>
+      rawParty ? normalizeParty(rawParty as unknown as PartyDto) : undefined,
     [rawParty]
   )
 
@@ -235,14 +238,14 @@ export function usePartyOptions(orgId: string, role: PartyRole) {
   })
 }
 
-export function usePartyAbilities(orgId: string, role: PartyRole): PartyAbilities {
+export function usePartyAbilities(
+  orgId: string,
+  role: PartyRole
+): PartyAbilities {
   const query = useGetMyPermissions(orgId)
   const snapshot = query.data?.data
 
-  return useMemo(
-    () => derivePartyAbilities(snapshot, role),
-    [snapshot, role]
-  )
+  return useMemo(() => derivePartyAbilities(snapshot, role), [snapshot, role])
 }
 
 /* -------------------------------- mutations -------------------------------- */

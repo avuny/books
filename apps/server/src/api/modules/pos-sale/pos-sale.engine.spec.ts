@@ -199,6 +199,20 @@ describe("pos-sale engine", () => {
     expect(calls).toHaveLength(3)
   })
 
+  it("a compensated sale carries the failing step detail, and only on the run that failed (#1855)", async () => {
+    const s = new MemStore()
+    const detail = "You do not have permission to perform this action (missing confirm:sales-order)"
+    const { p } = ports({ ORDER: [{ ok: false, code: "ROLE_PERMISSION_DENIED", detail }] })
+    const e = createPosSaleEngine(s, p)
+    const r = await e.run("o", "key-12345", H)
+    expect(r).toMatchObject({ kind: "COMPENSATED", code: "ROLE_PERMISSION_DENIED", detail })
+    // The row keeps the code, not the message, so a replay answers from what is stored and says so by omission
+    // rather than inventing a detail it never recorded.
+    const again = await e.run("o", "key-12345", H)
+    expect(again.kind).toBe("COMPENSATED")
+    expect(again).not.toHaveProperty("detail")
+  })
+
   it("a failed compensation reversal is surfaced and the sale is never marked compensated", async () => {
     const s = new MemStore()
     const { p, calls } = ports(

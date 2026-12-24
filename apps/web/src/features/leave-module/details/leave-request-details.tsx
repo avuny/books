@@ -5,10 +5,7 @@ import { ConfirmDialog } from "@workspace/ui/blocks/data-table"
 import { Button } from "@workspace/ui/components/button"
 import { parseApiError } from "@workspace/ui/lib/api-error"
 
-import {
-  LeaveRequestButton,
-  RejectLeaveRequestDialog,
-} from "../forms/index.js"
+import { LeaveRequestButton, RejectLeaveRequestDialog } from "../forms/index.js"
 import {
   useCancelLeaveRequestMutation,
   useDecideLeaveRequestMutation,
@@ -73,7 +70,7 @@ export function LeaveRequestDetails({
         return iso
       }
     },
-    [i18n.language],
+    [i18n.language]
   )
 
   const formatDateTime = useCallback(
@@ -87,12 +84,12 @@ export function LeaveRequestDetails({
         return iso
       }
     },
-    [i18n.language],
+    [i18n.language]
   )
 
   const formatDays = useCallback(
     (halfUnits: number) => formatLeaveDays(halfUnits, i18n.language),
-    [i18n.language],
+    [i18n.language]
   )
 
   const copy: LeaveRequestDetailsViewCopy = useMemo(
@@ -120,7 +117,7 @@ export function LeaveRequestDetails({
       unknownType: t("table.unknownType"),
       getLedgerKindLabel,
     }),
-    [t, getLedgerKindLabel],
+    [t, getLedgerKindLabel]
   )
 
   const allowed = request ? allowedLeaveRequestActions(request.status) : null
@@ -226,17 +223,11 @@ export function LeaveRequestDetails({
       <LeaveRequestDetailsView
         request={request}
         isLoading={isLoading}
-        errorMessage={
-          error ? (parseApiError(error).message ?? null) : null
-        }
+        errorMessage={error ? (parseApiError(error).message ?? null) : null}
         copy={copy}
         statusLabel={request ? getStatusLabel(request.status) : ""}
-        employeeName={
-          request ? getEmployeeName(request.employeeId) : null
-        }
-        leaveTypeName={
-          request ? getLeaveTypeName(request.leaveTypeId) : null
-        }
+        employeeName={request ? getEmployeeName(request.employeeId) : null}
+        leaveTypeName={request ? getLeaveTypeName(request.leaveTypeId) : null}
         dates={
           request
             ? request.startDate === request.endDate
@@ -245,7 +236,9 @@ export function LeaveRequestDetails({
             : ""
         }
         days={request ? formatDays(request.daysHalfUnits) : ""}
-        decidedAt={request?.decidedAt ? formatDateTime(request.decidedAt) : null}
+        decidedAt={
+          request?.decidedAt ? formatDateTime(request.decidedAt) : null
+        }
         createdAt={request ? formatDateTime(request.createdAt) : ""}
         updatedAt={request ? formatDateTime(request.updatedAt) : ""}
         ledgerEntries={ledger.entries}
@@ -283,8 +276,7 @@ export function LeaveRequestDetails({
         }}
         title={t("approve.title")}
         description={
-          actionError ??
-          t("approve.description").replace("{name}", requestName)
+          actionError ?? t("approve.description").replace("{name}", requestName)
         }
         confirmLabel={t("approve.submitLabel")}
         cancelLabel={t("actions.cancel")}
@@ -299,8 +291,7 @@ export function LeaveRequestDetails({
         }}
         title={t("submit.title")}
         description={
-          actionError ??
-          t("submit.description").replace("{name}", requestName)
+          actionError ?? t("submit.description").replace("{name}", requestName)
         }
         confirmLabel={t("submit.submitLabel")}
         cancelLabel={t("actions.cancel")}
@@ -315,15 +306,13 @@ export function LeaveRequestDetails({
         }}
         title={t("cancel.title")}
         description={
-          actionError ??
-          t("cancel.description").replace("{name}", requestName)
+          actionError ?? t("cancel.description").replace("{name}", requestName)
         }
         confirmLabel={t("cancel.submitLabel")}
         cancelLabel={t("actions.cancel")}
         isLoading={cancelMutation.isPending}
         onConfirm={handleCancel}
       />
-
     </>
   )
 }

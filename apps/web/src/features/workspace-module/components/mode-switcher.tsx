@@ -2,7 +2,12 @@
 import { useLocation, useNavigate } from "@tanstack/react-router"
 import { useTranslation } from "react-i18next"
 
-import { modeSwitcherState, runLeaveGuards } from "../lib"
+import {
+  routeModeState,
+  modeSwitcherState,
+  orgRelativePath,
+  runLeaveGuards,
+} from "../lib"
 import { useModeWorkspace } from "../workspace-api"
 import { ModeSwitcherView } from "./mode-switcher-view"
 import { useClearStaleSavedMode, useRequestedMode } from "./use-requested-mode"
@@ -20,7 +25,17 @@ import { useClearStaleSavedMode, useRequestedMode } from "./use-requested-mode"
  * preserve/park/cancel dialog before any navigation happens. With no guard registered the leave
  * proceeds immediately, exactly as a plain link would.
  */
-export function ModeSwitcher({ orgId }: { orgId: string }) {
+export function ModeSwitcher({
+  orgId,
+  compact = false,
+  quiet = false,
+}: {
+  orgId: string
+  /** Icon-only rendering for the collapsed sidebar (#1786 follow-up). */
+  compact?: boolean
+  /** Quieter rendering for the sidebar head (#1804); see ModeSwitcherView. */
+  quiet?: boolean
+}) {
   const { t } = useTranslation("workspace")
   const location = useLocation()
   const navigate = useNavigate()
@@ -31,8 +46,19 @@ export function ModeSwitcher({ orgId }: { orgId: string }) {
     enabled: mode.ready,
   })
   useClearStaleSavedMode(mode, workspace.isError ? undefined : workspace.data)
+  const data = workspace.isError ? undefined : workspace.data
+  // Deep link into another mode's route: show the route-owning mode (#1809). A shell
+  // destination or a route in no mode reads as outside app modes (#1866), never the
+  // last mode; choosing a mode still switches to its workspace as before.
   const state = modeSwitcherState(
-    workspace.isError ? undefined : workspace.data
+    data,
+    routeModeState(
+      data,
+      orgRelativePath(location.pathname, orgId) ?? "",
+      // Explicit ?mode= entry into a pos-layout mode names it (#624); a
+      // remembered selection on a shell route does not (#1866).
+      mode.requested.source === "url" ? mode.requested.mode : undefined
+    )
   )
 
   if (!state.visible) return null
@@ -62,11 +88,15 @@ export function ModeSwitcher({ orgId }: { orgId: string }) {
 
   return (
     <ModeSwitcherView
+      compact={compact}
+      quiet={quiet}
       copy={{
         label: t("switcherLabel"),
-        ariaLabel: t("switcherAria").replace("{mode}", state.selectedLabel),
+        ariaLabel: state.outsideMode
+          ? t("outsideModeAria")
+          : t("switcherAria").replace("{mode}", state.selectedLabel ?? ""),
       }}
-      selectedLabel={state.selectedLabel}
+      selectedLabel={state.selectedLabel ?? t("outsideMode")}
       options={state.options.map((option) => ({
         ...option,
         href: `/organization/${orgId}/workspace?mode=${encodeURIComponent(option.modeId)}`,

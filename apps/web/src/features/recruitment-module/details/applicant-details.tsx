@@ -4,10 +4,7 @@ import { useTranslation } from "react-i18next"
 import { Button } from "@workspace/ui/components/button"
 import { parseApiError } from "@workspace/ui/lib/api-error"
 
-import {
-  ApplicationStageBadge,
-  OfferStatusBadge,
-} from "../components/index.js"
+import { ApplicationStageBadge, OfferStatusBadge } from "../components/index.js"
 import { canEditOfferTerms } from "../lib/recruitment-transitions.js"
 import { useRecruitmentLabels } from "../lib/use-recruitment-labels.js"
 import {
@@ -24,11 +21,7 @@ import {
   usePositionNames,
   useRecruitmentAbilities,
 } from "../recruitment-api.js"
-import type {
-  ApplicationDto,
-  InterviewDto,
-  OfferDto,
-} from "../types.js"
+import type { ApplicationDto, InterviewDto, OfferDto } from "../types.js"
 import {
   InterviewButton,
   InterviewFeedbackDialog,
@@ -51,7 +44,10 @@ const TABS: readonly ApplicantTab[] = ["applications", "interviews", "offers"]
  * visible only to listed interviewers or HR (D-REC-5); offer terms only
  * with read_sensitive:hr-offer (D-REC-4) — both enforced by the server.
  */
-export function ApplicantDetails({ orgId, applicantId }: ApplicantDetailsProps) {
+export function ApplicantDetails({
+  orgId,
+  applicantId,
+}: ApplicantDetailsProps) {
   const { t } = useTranslation("recruitment")
   const [tab, setTab] = useState<ApplicantTab>("applications")
 
@@ -78,7 +74,11 @@ export function ApplicantDetails({ orgId, applicantId }: ApplicantDetailsProps) 
         </p>
       </div>
 
-      <div role="tablist" aria-label={t("applicant.details.tabs.aria")} className="flex flex-wrap gap-1">
+      <div
+        role="tablist"
+        aria-label={t("applicant.details.tabs.aria")}
+        className="flex flex-wrap gap-1"
+      >
         {TABS.map((item) => (
           <Button
             key={item}
@@ -256,7 +256,10 @@ function InterviewList({
     <div className="flex flex-col gap-2">
       <div className="flex items-center gap-2">
         <h2 className="text-sm font-medium text-foreground">
-          {t("list.interviews.forApplication").replace("{id}", application.id.slice(0, 8))}
+          {t("list.interviews.forApplication").replace(
+            "{id}",
+            application.id.slice(0, 8)
+          )}
         </h2>
         {canCreate ? (
           <InterviewButton orgId={orgId} applicationId={application.id} />
@@ -274,7 +277,7 @@ function InterviewList({
             <span className="text-xs text-muted-foreground">
               {t("list.interviews.interviewers").replace(
                 "{count}",
-                String(interview.interviewerIds.length),
+                String(interview.interviewerIds.length)
               )}
             </span>
             <span className="ms-auto flex flex-wrap gap-2">
@@ -390,7 +393,11 @@ function OfferTab({
         />
       ))}
       {outcomeFor ? (
-        <OfferOutcomeDialog orgId={orgId} offerId={outcomeFor} onClose={() => setOutcomeFor(null)} />
+        <OfferOutcomeDialog
+          orgId={orgId}
+          offerId={outcomeFor}
+          onClose={() => setOutcomeFor(null)}
+        />
       ) : null}
     </div>
   )
@@ -427,7 +434,10 @@ function OfferList({
     <div className="flex flex-col gap-2">
       <div className="flex items-center gap-2">
         <h2 className="text-sm font-medium text-foreground">
-          {t("list.offers.forApplication").replace("{id}", application.id.slice(0, 8))}
+          {t("list.offers.forApplication").replace(
+            "{id}",
+            application.id.slice(0, 8)
+          )}
         </h2>
         {canCreate ? (
           <OfferButton orgId={orgId} applicationId={application.id} />
@@ -443,7 +453,11 @@ function OfferList({
               status={offer.status}
               label={getOfferStatusLabel(offer.status)}
             />
-            <OfferTerms orgId={orgId} offerId={offer.id} canReadSensitive={canReadSensitive} />
+            <OfferTerms
+              orgId={orgId}
+              offerId={offer.id}
+              canReadSensitive={canReadSensitive}
+            />
             <span className="text-xs text-muted-foreground tabular-nums">
               {formatDate(offer.createdAt)}
             </span>
@@ -469,7 +483,11 @@ function OfferList({
                 </Button>
               ) : null}
               {canUpdate && canEditOfferTerms(offer.status) ? (
-                <OfferButton orgId={orgId} offer={offer as OfferDto} display="icon" />
+                <OfferButton
+                  orgId={orgId}
+                  offer={offer as OfferDto}
+                  display="icon"
+                />
               ) : null}
               {canDelete && offer.status === "DRAFT" ? (
                 <Button

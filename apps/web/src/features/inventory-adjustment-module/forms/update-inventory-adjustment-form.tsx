@@ -128,7 +128,8 @@ export function UpdateInventoryAdjustmentForm({
         notes: l.notes ?? "",
         // stored as numeric(30,10): show it without trailing zeros
         unitCost: trimZeros(l.unitCost),
-        zeroCostReason: (l.zeroCostReason ?? null) as "SAMPLE" | "PROMOTION" | "FREE_ISSUE" | "OTHER" | null,
+        zeroCostReason: (l.zeroCostReason ?? null) as
+          "SAMPLE" | "PROMOTION" | "FREE_ISSUE" | "OTHER" | null,
         proposedUnitCost: trimZeros(l.proposedUnitCost),
       })),
     },
@@ -374,16 +375,16 @@ export function UpdateInventoryAdjustmentForm({
                   {direction === "INCREASE" &&
                     String(lineData?.unitCost ?? "").trim() !== "" &&
                     Number(lineData?.unitCost) === 0 && (
-                        <div className="sm:col-span-3">
-                          <SelectField
-                            control={form.control}
-                            name={`lines.${index}.zeroCostReason` as const}
-                            copy={copy.fields.zeroCostReason}
-                            options={copy.fields.zeroCostReasons}
-                            disabled={disabled}
-                          />
-                        </div>
-                      )}
+                      <div className="sm:col-span-3">
+                        <SelectField
+                          control={form.control}
+                          name={`lines.${index}.zeroCostReason` as const}
+                          copy={copy.fields.zeroCostReason}
+                          options={copy.fields.zeroCostReasons}
+                          disabled={disabled}
+                        />
+                      </div>
+                    )}
                 </>
 
                 <div className="sm:col-span-6">

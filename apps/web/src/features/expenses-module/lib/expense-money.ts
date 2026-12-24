@@ -13,7 +13,7 @@
 export function formatMinorAmount(
   minor: string,
   currency: string,
-  locale?: string,
+  locale?: string
 ): string {
   const digits = currencyDigits(currency)
   const negative = minor.startsWith("-")
@@ -45,8 +45,10 @@ export function toMinorUnits(input: string, digits: number): string | null {
 export function currencyDigits(currency: string): number {
   try {
     return (
-      new Intl.NumberFormat("en", { style: "currency", currency })
-        .resolvedOptions().maximumFractionDigits ?? 2
+      new Intl.NumberFormat("en", {
+        style: "currency",
+        currency,
+      }).resolvedOptions().maximumFractionDigits ?? 2
     )
   } catch {
     return 2
@@ -62,7 +64,5 @@ export function fromMinorUnits(minor: string, digits: number): string {
 
 /** Sum minor-unit strings exactly (BigInt; never Number). */
 export function sumMinorUnits(amounts: readonly string[]): string {
-  return amounts
-    .reduce((acc, amount) => acc + BigInt(amount), 0n)
-    .toString()
+  return amounts.reduce((acc, amount) => acc + BigInt(amount), 0n).toString()
 }

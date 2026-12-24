@@ -39,11 +39,30 @@ export interface CatalogSnapshot {
 export type PlanVersionIssueCode =
   "KEY_UNKNOWN" | "VALUE_INVALID" | "DEPENDENCY_MISSING" | "PRICE_REQUIRED"
 
+/**
+ * A `warning` is reported by the draft validator and does not stop a publish; an `error` does.
+ * Undefined means `error`, so every rule that existed before this type stays blocking.
+ */
+export type PlanVersionIssueSeverity = "warning" | "error"
+
 export interface PlanVersionIssue {
   code: PlanVersionIssueCode
   key?: string
   message: string
+  severity?: PlanVersionIssueSeverity
 }
+
+/**
+ * Severity of the `PRICE_REQUIRED` rule (#1447, PA-R10).
+ *
+ * PA-R10 makes an active price a publish requirement, and until the draft-price write landed there
+ * was no surface that could enter one - so a purchasable plan could not be published at all. The
+ * owner has not ruled whether "purchasable with no price" is a hard publish error or a warning, so
+ * it ships as a **warning**: the draft still reports `PRICE_REQUIRED`, and publishing proceeds.
+ * Flipping this one constant to `"error"` restores the hard block; that is the whole switch and it
+ * is deliberately the only line to change.
+ */
+export const PRICE_REQUIRED_SEVERITY: PlanVersionIssueSeverity = "warning"
 
 export interface ValidateInput {
   entries: readonly DraftEntry[]
@@ -132,6 +151,7 @@ export function validatePlanVersion(input: ValidateInput): PlanVersionIssue[] {
     issues.push({
       code: "PRICE_REQUIRED",
       message: "A purchasable plan needs at least one active price",
+      severity: PRICE_REQUIRED_SEVERITY,
     })
   }
   return issues
@@ -320,6 +340,71 @@ export async function removeDraftEntries(
     )
 }
 
+/** One price a draft carries: minor units, no runtime exchange (R19). */
+export interface DraftPrice {
+  currency: string
+  interval: "monthly" | "yearly"
+  amountMinor: number
+}
+
+/** A draft price to remove: the same row identity without the amount. */
+export type DraftPriceKey = Omit<DraftPrice, "amountMinor">
+
+/**
+ * Sets or replaces prices on the draft (#1447). Until this existed, `planPrices` could only be
+ * written by tests, so a purchasable plan had no way to get the price PA-R10 requires. Upserts on
+ * the `(planVersionId, currency, interval)` unique index and sets `isActive`, so a replaced row is
+ * live again.
+ */
+export async function setDraftPrices(
+  tx: Exec,
+  planId: string,
+  prices: readonly DraftPrice[]
+): Promise<void> {
+  if (!prices.length) return
+  const draft = await getDraft(tx, planId)
+  for (const p of prices) {
+    await tx
+      .insert(planPrices)
+      .values({
+        planVersionId: draft.id,
+        currency: p.currency,
+        interval: p.interval,
+        amountMinor: p.amountMinor,
+        isActive: true,
+      })
+      .onConflictDoUpdate({
+        target: [
+          planPrices.planVersionId,
+          planPrices.currency,
+          planPrices.interval,
+        ],
+        set: { amountMinor: p.amountMinor, isActive: true },
+      })
+  }
+}
+
+/** Removes prices from the draft by currency and interval (#1447). */
+export async function removeDraftPrices(
+  tx: Exec,
+  planId: string,
+  prices: readonly DraftPriceKey[]
+): Promise<void> {
+  if (!prices.length) return
+  const draft = await getDraft(tx, planId)
+  for (const p of prices) {
+    await tx
+      .delete(planPrices)
+      .where(
+        and(
+          eq(planPrices.planVersionId, draft.id),
+          eq(planPrices.currency, p.currency),
+          eq(planPrices.interval, p.interval)
+        )
+      )
+  }
+}
+
 export interface PublishOptions {
   publishedBy?: string | null
   reason?: string | null
@@ -369,7 +454,8 @@ export async function publishDraft(
   propagation: PropagateResult
 }> {
   const issues = await validateDraft(tx, planId, options.moduleDependsOn)
-  if (issues.length)
+  const blocking = issues.filter((i) => (i.severity ?? "error") !== "warning")
+  if (blocking.length)
     throw new PlanVersionError("INVALID", "The draft has problems", issues)
   const draft = await getDraft(tx, planId)
   const [current] = await tx

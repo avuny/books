@@ -10,15 +10,25 @@ describe("buildConvertPreview", () => {
         contactName: "Jane Smith",
         email: "jane@acme.test",
         phone: "+1 234 567 8900",
-      }),
+      })
     ).toEqual({
       displayName: "Acme Corp",
       partyType: "ORGANIZATION",
       emails: [
-        { id: "preview-email", email: "jane@acme.test", label: null, isPrimary: true },
+        {
+          id: "preview-email",
+          email: "jane@acme.test",
+          label: null,
+          isPrimary: true,
+        },
       ],
       phones: [
-        { id: "preview-phone", phone: "+1 234 567 8900", label: null, isPrimary: true },
+        {
+          id: "preview-phone",
+          phone: "+1 234 567 8900",
+          label: null,
+          isPrimary: true,
+        },
       ],
     })
   })
@@ -30,7 +40,7 @@ describe("buildConvertPreview", () => {
         contactName: "Jane Smith",
         email: null,
         phone: null,
-      }),
+      })
     ).toEqual({
       displayName: "Jane Smith",
       partyType: "PERSON",

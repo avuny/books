@@ -43,7 +43,10 @@ export function ExpenseAdvanceForm({
 }: ExpenseAdvanceFormProps) {
   const form = useForm<ExpenseAdvanceFormValues>({
     resolver: zodResolver(
-      useMemo(() => createExpenseAdvanceFormSchema(copy.validation), [copy.validation]),
+      useMemo(
+        () => createExpenseAdvanceFormSchema(copy.validation),
+        [copy.validation]
+      )
     ),
     defaultValues,
     mode: "onSubmit",
@@ -57,36 +60,32 @@ export function ExpenseAdvanceForm({
       description={copy.description}
       errorMessage={serverError}
     >
-      <form
-        onSubmit={handleSubmit(onSubmit)}
-        noValidate
-        className="space-y-6"
-      >
-      <AsyncComboboxField
-        control={control}
-        name="employeeId"
-        copy={copy.employeeId}
-        comboboxCopy={comboboxCopy}
-        source={employeeSource}
-        initialOption={employeeInitialOption}
-        disabled={isSubmitting}
-        placeholder={copy.employeeId.placeholder}
-      />
-      <div className="grid gap-4 sm:grid-cols-2">
-        <InputField
+      <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-6">
+        <AsyncComboboxField
           control={control}
-          name="amount"
-          copy={copy.amount}
-          inputMode="decimal"
+          name="employeeId"
+          copy={copy.employeeId}
+          comboboxCopy={comboboxCopy}
+          source={employeeSource}
+          initialOption={employeeInitialOption}
+          disabled={isSubmitting}
+          placeholder={copy.employeeId.placeholder}
         />
-        <InputField
-          control={control}
-          name="currency"
-          copy={copy.currency}
-          autoComplete="off"
-        />
-      </div>
-      <InputField control={control} name="purpose" copy={copy.purpose} />
+        <div className="grid gap-4 sm:grid-cols-2">
+          <InputField
+            control={control}
+            name="amount"
+            copy={copy.amount}
+            inputMode="decimal"
+          />
+          <InputField
+            control={control}
+            name="currency"
+            copy={copy.currency}
+            autoComplete="off"
+          />
+        </div>
+        <InputField control={control} name="purpose" copy={copy.purpose} />
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           {onCancel ? (
             <Button

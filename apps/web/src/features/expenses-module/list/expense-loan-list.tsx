@@ -1,13 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react"
 import type { PaginationState } from "@tanstack/react-table"
-import {
-  Banknote,
-  Check,
-  Eye,
-  Pencil,
-  Send,
-  X,
-} from "lucide-react"
+import { Banknote, Check, Eye, Pencil, Send, X } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
 import {
@@ -102,13 +95,14 @@ export function ExpenseLoanList({
     loan: ExpenseLoanDto
     decision: "APPROVED" | "REJECTED"
   } | null>(null)
-  const [loanToDisburse, setLoanToDisburse] =
-    useState<ExpenseLoanDto | null>(null)
+  const [loanToDisburse, setLoanToDisburse] = useState<ExpenseLoanDto | null>(
+    null
+  )
   const [actionError, setActionError] = useState<string | null>(null)
 
   const resetPage = useCallback(
     () => setPagination((c) => ({ ...c, pageIndex: 0 })),
-    [],
+    []
   )
 
   /* data */
@@ -145,13 +139,13 @@ export function ExpenseLoanList({
         return iso
       }
     },
-    [i18n.language],
+    [i18n.language]
   )
 
   const formatMoney = useCallback(
     (amountMinor: string, currency: string) =>
       formatMinorAmount(amountMinor, currency),
-    [],
+    []
   )
 
   const hasActiveFilters = employeeIdFilter === undefined && employeeId !== ""
@@ -168,15 +162,15 @@ export function ExpenseLoanList({
       formatApproverName(
         decidedBy,
         getApproverName,
-        t("table.approverNameNotShown"),
+        t("table.approverNameNotShown")
       ),
-    [getApproverName, t],
+    [getApproverName, t]
   )
 
   const describeLoan = useCallback(
     (loan: ExpenseLoanDto) =>
       getEmployeeName(loan.employeeId) ?? loan.employeeId,
-    [getEmployeeName],
+    [getEmployeeName]
   )
 
   /* row actions: view → submit / edit → approve / reject → disburse → cancel (no delete: D-EXP-1) */
@@ -239,12 +233,7 @@ export function ExpenseLoanList({
       }
       return actions
     },
-    [
-      t,
-      onViewLoan,
-      abilities.canUpdateLoan,
-      abilities.canApproveLoan,
-    ],
+    [t, onViewLoan, abilities.canUpdateLoan, abilities.canApproveLoan]
   )
 
   /* columns + table */
@@ -266,12 +255,19 @@ export function ExpenseLoanList({
       unknownEmployee: t("table.unknownEmployee"),
       formatApprover,
     }),
-    [t, getLoanStatusLabel, formatDate, formatMoney, getEmployeeName, formatApprover],
+    [
+      t,
+      getLoanStatusLabel,
+      formatDate,
+      formatMoney,
+      getEmployeeName,
+      formatApprover,
+    ]
   )
 
   const columns = useMemo(
     () => createExpenseLoanColumns({ copy: columnsCopy, getActions }),
-    [columnsCopy, getActions],
+    [columnsCopy, getActions]
   )
 
   const table = useDataTable<ExpenseLoanDto>({
@@ -449,7 +445,7 @@ export function ExpenseLoanList({
             actions={getActions(row.original)}
             actionsTriggerLabel={t("table.actionsFor").replace(
               "{name}",
-              describeLoan(row.original),
+              describeLoan(row.original)
             )}
             onClick={() => onViewLoan(row.original.id)}
           />
@@ -528,11 +524,11 @@ export function ExpenseLoanList({
           (confirmKind === "cancel"
             ? t("loan.cancel.description").replace(
                 "{name}",
-                confirmLoan ? describeLoan(confirmLoan) : "",
+                confirmLoan ? describeLoan(confirmLoan) : ""
               )
             : t("loan.submit.description").replace(
                 "{name}",
-                confirmLoan ? describeLoan(confirmLoan) : "",
+                confirmLoan ? describeLoan(confirmLoan) : ""
               ))
         }
         confirmLabel={

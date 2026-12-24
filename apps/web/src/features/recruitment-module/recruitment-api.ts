@@ -106,7 +106,8 @@ export function normalizeStatement(s: {
 }): PermissionSnapshot["statements"][number] {
   return {
     effect: s.effect === "deny" ? ("deny" as const) : ("allow" as const),
-    resource: s.resource as PermissionSnapshot["statements"][number]["resource"],
+    resource:
+      s.resource as PermissionSnapshot["statements"][number]["resource"],
     action: s.action as PermissionSnapshot["statements"][number]["action"],
     resourceId: s.resourceId ?? "*",
   }
@@ -124,7 +125,7 @@ export interface JobOpeningListParams {
 
 export function useJobOpeningListQuery(
   orgId: string,
-  { page, pageSize, scope, search, positionId }: JobOpeningListParams,
+  { page, pageSize, scope, search, positionId }: JobOpeningListParams
 ) {
   const trimmed = search.trim()
   const query = useListJobOpenings(
@@ -136,7 +137,7 @@ export function useJobOpeningListQuery(
       positionId: positionId || undefined,
       search: trimmed ? trimmed : undefined,
     },
-    { query: { placeholderData: keepPreviousData } },
+    { query: { placeholderData: keepPreviousData } }
   )
 
   const responseData = query.data?.data
@@ -145,7 +146,7 @@ export function useJobOpeningListQuery(
       responseData?.items
         ? (responseData.items as unknown as JobOpeningListItemDto[])
         : NO_OPENINGS,
-    [responseData],
+    [responseData]
   )
 
   return {
@@ -180,7 +181,7 @@ export interface ApplicantListParams {
 
 export function useApplicantListQuery(
   orgId: string,
-  { page, pageSize, scope, search }: ApplicantListParams,
+  { page, pageSize, scope, search }: ApplicantListParams
 ) {
   const trimmed = search.trim()
   const query = useListApplicants(
@@ -191,7 +192,7 @@ export function useApplicantListQuery(
       status: scope === "all" ? undefined : scope,
       search: trimmed ? trimmed : undefined,
     },
-    { query: { placeholderData: keepPreviousData } },
+    { query: { placeholderData: keepPreviousData } }
   )
 
   const responseData = query.data?.data
@@ -200,7 +201,7 @@ export function useApplicantListQuery(
       responseData?.items
         ? (responseData.items as unknown as ApplicantListItemDto[])
         : NO_APPLICANTS,
-    [responseData],
+    [responseData]
   )
 
   return {
@@ -236,7 +237,7 @@ export interface ApplicationListParams {
 
 export function useApplicationListQuery(
   orgId: string,
-  { page, pageSize, scope, openingId, applicantId }: ApplicationListParams,
+  { page, pageSize, scope, openingId, applicantId }: ApplicationListParams
 ) {
   const query = useListApplications(
     orgId,
@@ -247,7 +248,7 @@ export function useApplicationListQuery(
       openingId: openingId || undefined,
       applicantId: applicantId || undefined,
     },
-    { query: { placeholderData: keepPreviousData } },
+    { query: { placeholderData: keepPreviousData } }
   )
 
   const responseData = query.data?.data
@@ -256,7 +257,7 @@ export function useApplicationListQuery(
       responseData?.items
         ? (responseData.items as unknown as ApplicationListItemDto[])
         : NO_APPLICATIONS,
-    [responseData],
+    [responseData]
   )
 
   return {
@@ -272,13 +273,13 @@ export function useOpeningApplications(
   orgId: string,
   jobOpeningId: string,
   page = 1,
-  pageSize = 100,
+  pageSize = 100
 ) {
   const query = useListOpeningApplications(
     orgId,
     jobOpeningId,
     { page, pageSize },
-    { query: { placeholderData: keepPreviousData } },
+    { query: { placeholderData: keepPreviousData } }
   )
   const responseData = query.data?.data
   const normalizedItems = useMemo(
@@ -286,7 +287,7 @@ export function useOpeningApplications(
       responseData?.items
         ? (responseData.items as unknown as ApplicationListItemDto[])
         : NO_APPLICATIONS,
-    [responseData],
+    [responseData]
   )
   return {
     applications: normalizedItems,
@@ -314,13 +315,13 @@ export function useInterviewListQuery(
   orgId: string,
   applicationId: string,
   page = 1,
-  pageSize = 100,
+  pageSize = 100
 ) {
   const query = useListInterviews(
     orgId,
     applicationId,
     { page, pageSize },
-    { query: { placeholderData: keepPreviousData } },
+    { query: { placeholderData: keepPreviousData } }
   )
   const responseData = query.data?.data
   const normalizedItems = useMemo(
@@ -328,7 +329,7 @@ export function useInterviewListQuery(
       responseData?.items
         ? (responseData.items as unknown as InterviewListItemDto[])
         : NO_INTERVIEWS,
-    [responseData],
+    [responseData]
   )
   return {
     interviews: normalizedItems,
@@ -354,7 +355,7 @@ export function useInterview(orgId: string, interviewId: string) {
 
 export function useInterviewFeedbackListQuery(
   orgId: string,
-  interviewId: string,
+  interviewId: string
 ) {
   const query = useListInterviewFeedback(orgId, interviewId, {
     query: { placeholderData: keepPreviousData },
@@ -364,7 +365,7 @@ export function useInterviewFeedbackListQuery(
       query.data?.data.items
         ? (query.data.data.items as unknown as InterviewFeedbackDto[])
         : NO_FEEDBACK,
-    [query.data],
+    [query.data]
   )
   return {
     feedback: items,
@@ -378,13 +379,13 @@ export function useOfferListQuery(
   orgId: string,
   applicationId: string,
   page = 1,
-  pageSize = 100,
+  pageSize = 100
 ) {
   const query = useListOffers(
     orgId,
     applicationId,
     { page, pageSize },
-    { query: { placeholderData: keepPreviousData } },
+    { query: { placeholderData: keepPreviousData } }
   )
   const responseData = query.data?.data
   const normalizedItems = useMemo(
@@ -392,7 +393,7 @@ export function useOfferListQuery(
       responseData?.items
         ? (responseData.items as unknown as OfferListItemDto[])
         : NO_OFFERS,
-    [responseData],
+    [responseData]
   )
   return {
     offers: normalizedItems,
@@ -499,7 +500,7 @@ export function usePositionNames(orgId: string): {
   const query = useListPositions(
     orgId,
     { page: 1, pageSize: 100 },
-    { query: { placeholderData: keepPreviousData } },
+    { query: { placeholderData: keepPreviousData } }
   )
   const byId = useMemo(() => {
     const map = new Map<string, string>()
@@ -510,7 +511,7 @@ export function usePositionNames(orgId: string): {
   }, [query.data, localeAr])
   const getPositionName = useCallback(
     (positionId: string) => byId.get(positionId) ?? null,
-    [byId],
+    [byId]
   )
   return { getPositionName }
 }
@@ -547,7 +548,7 @@ export function usePositionOptions(orgId: string): AsyncOptionsSource {
       setOpen(next)
       if (!next) onSearchChange("")
     },
-    [onSearchChange],
+    [onSearchChange]
   )
 
   const query = useInfiniteQuery({
@@ -564,7 +565,7 @@ export function usePositionOptions(orgId: string): AsyncOptionsSource {
           pageSize: POSITION_OPTIONS_PAGE_SIZE,
           search: committed || undefined,
         },
-        { signal },
+        { signal }
       )
       return res.data
     },
@@ -573,7 +574,7 @@ export function usePositionOptions(orgId: string): AsyncOptionsSource {
       const total = lastPage?.total ?? 0
       const loaded = allPages.reduce(
         (count, page) => count + (page?.items.length ?? 0),
-        0,
+        0
       )
       return loaded < total ? allPages.length + 1 : undefined
     },
@@ -586,9 +587,9 @@ export function usePositionOptions(orgId: string): AsyncOptionsSource {
         (page?.items ?? []).map((item) => ({
           id: item.id,
           name: locale === "ar" ? item.titleAr : item.titleEn,
-        })),
+        }))
       ),
-    [query.data, locale],
+    [query.data, locale]
   )
 
   return {
@@ -611,7 +612,13 @@ export function usePositionOptions(orgId: string): AsyncOptionsSource {
 function useInvalidateRecruitment(orgId: string) {
   const queryClient = useQueryClient()
   return useCallback(
-    (jobOpeningId?: string, applicantId?: string, applicationId?: string, interviewId?: string, offerId?: string) =>
+    (
+      jobOpeningId?: string,
+      applicantId?: string,
+      applicationId?: string,
+      interviewId?: string,
+      offerId?: string
+    ) =>
       Promise.all([
         queryClient.invalidateQueries({
           queryKey: getListJobOpeningsQueryKey(orgId),
@@ -658,7 +665,7 @@ function useInvalidateRecruitment(orgId: string) {
             })
           : Promise.resolve(),
       ]),
-    [queryClient, orgId],
+    [queryClient, orgId]
   )
 }
 
@@ -764,7 +771,8 @@ export function useMoveApplicationMutation(orgId: string) {
   const invalidate = useInvalidateRecruitment(orgId)
   return useMoveApplication({
     mutation: {
-      onSuccess: (_res, vars) => invalidate(undefined, undefined, vars.applicationId),
+      onSuccess: (_res, vars) =>
+        invalidate(undefined, undefined, vars.applicationId),
     },
   })
 }
@@ -774,7 +782,8 @@ export function useHireApplicationMutation(orgId: string) {
   const invalidate = useInvalidateRecruitment(orgId)
   return useHireApplication({
     mutation: {
-      onSuccess: (_res, vars) => invalidate(undefined, undefined, vars.applicationId),
+      onSuccess: (_res, vars) =>
+        invalidate(undefined, undefined, vars.applicationId),
     },
   })
 }
@@ -796,7 +805,8 @@ export function useUpdateInterviewMutation(orgId: string) {
   const invalidate = useInvalidateRecruitment(orgId)
   return useUpdateInterview({
     mutation: {
-      onSuccess: (_res, vars) => invalidate(undefined, undefined, undefined, vars.interviewId),
+      onSuccess: (_res, vars) =>
+        invalidate(undefined, undefined, undefined, vars.interviewId),
     },
   })
 }
@@ -812,7 +822,8 @@ export function useSubmitInterviewFeedbackMutation(orgId: string) {
   const invalidate = useInvalidateRecruitment(orgId)
   return useSubmitInterviewFeedback({
     mutation: {
-      onSuccess: (_res, vars) => invalidate(undefined, undefined, undefined, vars.interviewId),
+      onSuccess: (_res, vars) =>
+        invalidate(undefined, undefined, undefined, vars.interviewId),
     },
   })
 }
@@ -828,7 +839,8 @@ export function useUpdateOfferMutation(orgId: string) {
   const invalidate = useInvalidateRecruitment(orgId)
   return useUpdateOffer({
     mutation: {
-      onSuccess: (_res, vars) => invalidate(undefined, undefined, undefined, undefined, vars.offerId),
+      onSuccess: (_res, vars) =>
+        invalidate(undefined, undefined, undefined, undefined, vars.offerId),
     },
   })
 }
@@ -844,7 +856,8 @@ export function useApproveOfferMutation(orgId: string) {
   const invalidate = useInvalidateRecruitment(orgId)
   return useApproveOffer({
     mutation: {
-      onSuccess: (_res, vars) => invalidate(undefined, undefined, undefined, undefined, vars.offerId),
+      onSuccess: (_res, vars) =>
+        invalidate(undefined, undefined, undefined, undefined, vars.offerId),
     },
   })
 }
@@ -854,14 +867,10 @@ export function useRecordOfferOutcomeMutation(orgId: string) {
   const invalidate = useInvalidateRecruitment(orgId)
   return useRecordOfferOutcome({
     mutation: {
-      onSuccess: (_res, vars) => invalidate(undefined, undefined, undefined, undefined, vars.offerId),
+      onSuccess: (_res, vars) =>
+        invalidate(undefined, undefined, undefined, undefined, vars.offerId),
     },
   })
 }
 
-export type {
-  ApplicantStatus,
-  ApplicationStage,
-  JobOpeningStatus,
-  OfferStatus,
-}
+export type { ApplicantStatus, ApplicationStage, JobOpeningStatus, OfferStatus }

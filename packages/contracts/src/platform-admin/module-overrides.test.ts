@@ -97,6 +97,27 @@ describe("applyModuleOverrides", () => {
     expect(module.overridden).toEqual({ name: false, description: true })
   })
 
+  it("map Arabic wins over the legacy column; absent key inherits registry Arabic, not English (#2073)", () => {
+    const key = withSidebar[0]
+    const registry = registryModulePresentation(key)
+    const mapped = applyModuleOverrides(view(), [
+      override({
+        module: key,
+        nameEn: "Products",
+        nameAr: "قديم",
+        nameTranslations: { ar: "منتجات" },
+      }),
+    ]).modules.find((m) => m.key === key)!
+    expect(mapped.name).toEqual({ en: "Products", ar: "منتجات" })
+
+    // Per-locale inherit: English overridden, no Arabic anywhere -> registry Arabic.
+    const inherited = applyModuleOverrides(view(), [
+      override({ module: key, nameEn: "Products", nameTranslations: {} }),
+    ]).modules.find((m) => m.key === key)!
+    expect(inherited.name).toEqual({ en: "Products", ar: registry.name.ar })
+    expect(inherited.name.ar).not.toBe("Products")
+  })
+
   it("ignores a row whose module the registry no longer has", () => {
     const out = applyModuleOverrides(view(), [
       override({ module: "retired_module", nameEn: "Gone" }),

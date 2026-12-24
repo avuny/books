@@ -31,9 +31,7 @@ export function SignIn({ onSuccess }: SignInProps) {
       const res = await loginMutation.mutateAsync({ data: values })
       setPendingToken(res.data.pendingToken)
     } catch (e) {
-      setServerError(
-        parseApiError(e).message || t("auth.signIn.genericError")
-      )
+      setServerError(parseApiError(e).message || t("auth.signIn.genericError"))
     }
   }
 

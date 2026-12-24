@@ -18,7 +18,8 @@ export type InvoiceEditValues = {
 }
 
 export type BuildUpdateResult =
-  { ok: true; data: UpdateSalesInvoiceInput } | { ok: false; message: string }
+  | { ok: true; data: UpdateSalesInvoiceInput }
+  | { ok: false; message: string; code?: string }
 
 /** Turn the edit form into the PATCH body. Lines with a blank or zero quantity are removed from the draft. */
 export function buildInvoiceUpdate(
@@ -38,6 +39,10 @@ export function buildInvoiceUpdate(
     lines,
   })
   if (!parsed.success)
-    return { ok: false, message: parsed.error.issues[0]?.message ?? "invalid" }
+    return {
+      ok: false,
+      message: parsed.error.issues[0]?.message ?? "invalid",
+      code: parsed.error.issues[0]?.code ?? "custom",
+    }
   return { ok: true, data: parsed.data }
 }

@@ -10,6 +10,9 @@ export type ApplicantsPageProps = {
  * Applicants home (`/hr/applicants`, NAV.md §2): the applicants list.
  * Applications, interviews and offers live as tabs on the applicant detail route.
  */
-export function ApplicantsPage({ orgId, onViewApplicant }: ApplicantsPageProps) {
+export function ApplicantsPage({
+  orgId,
+  onViewApplicant,
+}: ApplicantsPageProps) {
   return <ApplicantList orgId={orgId} onViewApplicant={onViewApplicant} />
 }

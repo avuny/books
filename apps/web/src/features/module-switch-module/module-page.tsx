@@ -23,6 +23,7 @@ import {
   useModuleData,
   type ModuleRefusal,
   type ModuleView,
+  type PlanEnded,
 } from "./module-api"
 
 export function ModulesPage({ orgId }: { orgId: string }) {
@@ -63,7 +64,15 @@ export function ModulesPage({ orgId }: { orgId: string }) {
     <div className="mx-auto flex max-w-3xl flex-col gap-6">
       <div>
         <h1 className="text-xl font-semibold">{t("modules.title")}</h1>
-        <p className="text-sm text-muted-foreground">{t("modules.intro")}</p>
+        <p className="text-sm text-muted-foreground">
+          {t(
+            data.planEnded === "trial"
+              ? "modules.introTrialEnded"
+              : data.planEnded === "plan"
+                ? "modules.introPlanEnded"
+                : "modules.intro"
+          )}
+        </p>
       </div>
 
       {rows.map((module) => (
@@ -73,6 +82,7 @@ export function ModulesPage({ orgId }: { orgId: string }) {
           busy={actions.pending}
           canUpdate={abilities.canUpdate}
           readOnly={abilities.resolved && !abilities.canUpdate}
+          planEnded={data.planEnded}
           refusal={refusals[module.key]}
           onToggle={(on) => void change(module, on)}
         />
@@ -83,6 +93,7 @@ export function ModulesPage({ orgId }: { orgId: string }) {
 
 function ModuleCard({
   module,
+  planEnded,
   busy,
   canUpdate,
   readOnly,
@@ -90,6 +101,8 @@ function ModuleCard({
   onToggle,
 }: {
   module: ModuleView
+  /** Set when the subscription is over: locked copy names the ending, not the free plan (#1995). */
+  planEnded: PlanEnded
   busy: boolean
   /** Whether this caller may write the switch at all (#1630). */
   canUpdate: boolean
@@ -125,7 +138,9 @@ function ModuleCard({
               checked={module.state === "enabled"}
               disabled={busy || !canUpdate}
               aria-label={name}
-              aria-describedby={readOnly ? `${module.key}-read-only` : undefined}
+              aria-describedby={
+                readOnly ? `${module.key}-read-only` : undefined
+              }
               onCheckedChange={onToggle}
             />
           )}
@@ -135,7 +150,17 @@ function ModuleCard({
         {readOnly ? (
           <p id={`${module.key}-read-only`}>{t("modules.readOnlyHint")}</p>
         ) : null}
-        {locked ? <p>{t("modules.lockedHint")}</p> : null}
+        {locked ? (
+          <p>
+            {t(
+              planEnded === "trial"
+                ? "modules.trialEndedHint"
+                : planEnded === "plan"
+                  ? "modules.planEndedHint"
+                  : "modules.lockedHint"
+            )}
+          </p>
+        ) : null}
         {blocked ? (
           <p>
             {t("modules.blockedBy", {

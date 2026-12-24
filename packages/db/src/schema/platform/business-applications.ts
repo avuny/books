@@ -14,6 +14,7 @@ import {
 } from "drizzle-orm/pg-core"
 import { pk, timestamps, timestamptz } from "../_helpers.js"
 import { appCatalogSnapshots } from "../business-applications/catalog.js"
+import { appTypes } from "./app-types.js"
 import { organizations } from "../organization/organizations.js"
 import { platformAdmins } from "./admins.js"
 import type {
@@ -45,6 +46,18 @@ export const businessApplications = pgTable(
     labelAr: text("label_ar").notNull(),
     descriptionEn: text("description_en").notNull(),
     descriptionAr: text("description_ar").notNull(),
+    // Translation maps (#2073 catalog sub-slice, dual-write): non-English
+    // locales only, never `en`. The `*_en` columns stay the canonical English
+    // bases and the `*_ar` columns stay written alongside the maps until the
+    // drop/rename slice.
+    labelTranslations: jsonb("label_translations")
+      .$type<Record<string, string>>()
+      .notNull()
+      .default({}),
+    descriptionTranslations: jsonb("description_translations")
+      .$type<Record<string, string>>()
+      .notNull()
+      .default({}),
     icon: text("icon").notNull(),
     status: text("status")
       .$type<BaApplicationStatus>()
@@ -53,11 +66,21 @@ export const businessApplications = pgTable(
     createdBy: uuid("created_by").references(() => platformAdmins.id, {
       onDelete: "set null",
     }),
+    /**
+     * The app type this application belongs to (#1772). Nullable because the type is
+     * added above an entity that already has rows: null means "not classified yet",
+     * never "belongs to no type". The type grants nothing; it constrains which
+     * applications an organisation of that type may be given.
+     */
+    appTypeId: uuid("app_type_id").references(() => appTypes.id, {
+      onDelete: "restrict",
+    }),
     ...timestamps(),
   },
   (t) => [
     unique("ux_business_applications_key").on(t.key),
     index("business_applications_status_idx").on(t.status),
+    index("business_applications_app_type_idx").on(t.appTypeId),
   ]
 )
 export type BusinessApplication = typeof businessApplications.$inferSelect
@@ -173,6 +196,15 @@ export const businessApplicationVersionModes = pgTable(
       .references(() => businessApplicationModes.id, { onDelete: "restrict" }),
     labelEn: text("label_en").notNull(),
     labelAr: text("label_ar").notNull(),
+    // Translation map (#2073 versioned sub-slice, option A): non-English
+    // locales only, never `en`. `label_en` stays the canonical English base
+    // and `label_ar` stays written alongside the map until the drop/rename
+    // slice. Published rows were backfilled value-preserving by the
+    // migration; dual-write applies to drafts/new versions only.
+    labelTranslations: jsonb("label_translations")
+      .$type<Record<string, string>>()
+      .notNull()
+      .default({}),
     icon: text("icon").notNull(),
     sortOrder: integer("sort_order").notNull(),
     layout: text("layout").$type<BaModeLayout>().notNull().default("standard"),
@@ -200,6 +232,12 @@ export const businessApplicationVersionSections = pgTable(
     key: text("key").notNull(),
     labelEn: text("label_en").notNull(),
     labelAr: text("label_ar").notNull(),
+    // Translation map (#2073 versioned sub-slice, option A): see the
+    // version-mode label map above — same backfill, same dual-write rule.
+    labelTranslations: jsonb("label_translations")
+      .$type<Record<string, string>>()
+      .notNull()
+      .default({}),
     icon: text("icon").notNull(),
     sortOrder: integer("sort_order").notNull(),
     ...timestamps(),

@@ -44,6 +44,14 @@ describe("General Business composition", () => {
     }
   })
 
+  it("dual-writes every label map from the Arabic label (#2073)", () => {
+    for (const mode of composition) {
+      expect(mode.labelTranslations).toEqual({ ar: mode.labelAr })
+      for (const section of mode.sections)
+        expect(section.labelTranslations).toEqual({ ar: section.labelAr })
+    }
+  })
+
   it("is stable across calls", () => {
     expect(deriveGeneralBusinessComposition()).toEqual(composition)
   })

@@ -30,9 +30,14 @@ export class QuickReceiveError extends Error {
 
 /** An axios error with no response: timeout, dropped connection or lost response. */
 const noAnswer = (e: unknown) =>
-  typeof e === "object" && e !== null && "isAxiosError" in e && (e as { response?: unknown }).response === undefined
+  typeof e === "object" &&
+  e !== null &&
+  "isAxiosError" in e &&
+  (e as { response?: unknown }).response === undefined
 
-type Idd = { data?: { id?: string; partyId?: string; total?: string; number?: string } }
+type Idd = {
+  data?: { id?: string; partyId?: string; total?: string; number?: string }
+}
 const pick = (r: unknown) => (r as Idd).data ?? {}
 
 /**
@@ -54,13 +59,22 @@ export async function quickReceive(
     if (!rc.id) throw new Error("no receipt")
     undo.push(() => deletePurchaseReceipt(orgId, rc.id!))
     await postPurchaseReceipt(orgId, rc.id)
-    undo[0] = () => reversePurchaseReceipt(orgId, rc.id!, { reason: "Quick receipt failed" })
+    undo[0] = () =>
+      reversePurchaseReceipt(orgId, rc.id!, { reason: "Quick receipt failed" })
 
-    const bill = pick(await createVendorBillFromReceipt(orgId, { purchaseReceiptId: rc.id, supplierInvoiceNumber, invoiceDate: date, dueDate: date }))
+    const bill = pick(
+      await createVendorBillFromReceipt(orgId, {
+        purchaseReceiptId: rc.id,
+        supplierInvoiceNumber,
+        invoiceDate: date,
+        dueDate: date,
+      })
+    )
     if (!bill.id) throw new Error("no bill")
     undo.push(() => deleteVendorBill(orgId, bill.id!))
     const posted = pick(await postVendorBill(orgId, bill.id))
-    undo[1] = () => reverseVendorBill(orgId, bill.id!, { reason: "Quick receipt failed" })
+    undo[1] = () =>
+      reverseVendorBill(orgId, bill.id!, { reason: "Quick receipt failed" })
 
     const pay = pick(
       await createVendorPayment(orgId, {
@@ -68,7 +82,9 @@ export async function quickReceive(
         paymentDate: date,
         method,
         notes: `Quick receipt ${rc.number ?? ""}`.trim(),
-        allocations: [{ vendorBillId: bill.id, amountMinor: posted.total ?? "0" }],
+        allocations: [
+          { vendorBillId: bill.id, amountMinor: posted.total ?? "0" },
+        ],
       })
     )
     if (!pay.id) throw new Error("no payment")

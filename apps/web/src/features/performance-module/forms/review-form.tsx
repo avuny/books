@@ -10,11 +10,7 @@ import {
   type AsyncComboboxCopy,
   type AsyncOptionsSource,
 } from "@workspace/ui/blocks/form"
-import {
-  Field,
-  FieldError,
-  FieldLabel,
-} from "@workspace/ui/components/field"
+import { Field, FieldError, FieldLabel } from "@workspace/ui/components/field"
 import { Textarea } from "@workspace/ui/components/textarea"
 
 import type { ReviewRatingScale } from "../types.js"
@@ -93,7 +89,11 @@ export function ReviewForm({
           disabled={isPending}
           placeholder={copy.employee.placeholder}
         />
-        <SubmitButton loading={isPending} label={copy.submit} loadingLabel={copy.submitting} />
+        <SubmitButton
+          loading={isPending}
+          label={copy.submit}
+          loadingLabel={copy.submitting}
+        />
       </form>
     </FormShell>
   )
@@ -154,21 +154,16 @@ function SectionFields({
           key={field.id}
           className="flex flex-col gap-3 rounded-md border p-3"
         >
-          <h4 className="text-sm font-medium text-foreground">
-            {field.title}
-          </h4>
+          <h4 className="text-sm font-medium text-foreground">{field.title}</h4>
           <Controller
             control={control}
             name={
               `${prefix}.${index}.text` as
-                | `selfSections.${number}.text`
-                | `managerSections.${number}.text`
+                `selfSections.${number}.text` | `managerSections.${number}.text`
             }
             render={({ field: textField, fieldState }) => (
               <Field data-invalid={fieldState.invalid}>
-                <FieldLabel htmlFor={textField.name}>
-                  {field.title}
-                </FieldLabel>
+                <FieldLabel htmlFor={textField.name}>{field.title}</FieldLabel>
                 <Textarea
                   {...textField}
                   id={textField.name}
@@ -193,7 +188,7 @@ function SectionFields({
             type="number"
             inputMode="numeric"
             copy={{ label: sectionRatingLabel }}
-            disabled={isPending}
+            disabled={isPending || ratingScale === null}
           />
         </div>
       ))}
@@ -249,13 +244,18 @@ export function UpdateReviewForm({
             isPending={isPending}
           />
         </div>
+        {ratingScale === null ? (
+          <p className="text-sm text-muted-foreground" role="note">
+            {copy.noRatingScale}
+          </p>
+        ) : null}
         <InputField
           control={form.control}
           name="finalRating"
           type="number"
           inputMode="numeric"
           copy={copy.finalRating}
-          disabled={isPending}
+          disabled={isPending || ratingScale === null}
         />
         {copy.statusOptions.length > 0 ? (
           <SelectField
@@ -266,7 +266,11 @@ export function UpdateReviewForm({
             disabled={isPending}
           />
         ) : null}
-        <SubmitButton loading={isPending} label={copy.submit} loadingLabel={copy.submitting} />
+        <SubmitButton
+          loading={isPending}
+          label={copy.submit}
+          loadingLabel={copy.submitting}
+        />
       </form>
     </FormShell>
   )

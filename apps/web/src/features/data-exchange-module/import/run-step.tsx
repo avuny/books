@@ -3,7 +3,13 @@ import { useTranslation } from "react-i18next"
 import { useQueryClient } from "@tanstack/react-query"
 
 import { Alert, AlertDescription } from "@workspace/ui/components/alert"
-import { CheckCircle2Icon, DownloadIcon, PlayIcon, RotateCcwIcon, XIcon } from "lucide-react"
+import {
+  CheckCircle2Icon,
+  DownloadIcon,
+  PlayIcon,
+  RotateCcwIcon,
+  XIcon,
+} from "lucide-react"
 
 import { Button } from "@workspace/ui/components/button"
 import { Checkbox } from "@workspace/ui/components/checkbox"
@@ -12,7 +18,14 @@ import { apiErrorMessage, fill } from "@workspace/ui/lib/api-error"
 import type { ImportJobDto, ImportPreviewResponse } from "@avuny/contracts"
 
 import { ReconciliationPanel } from "./reconciliation-panel"
-import { advanceImportJob, beginImport, cancelImportJob, fetchImportPreview, fetchRejectedReport, runValidation } from "./import-api"
+import {
+  advanceImportJob,
+  beginImport,
+  cancelImportJob,
+  fetchImportPreview,
+  fetchRejectedReport,
+  runValidation,
+} from "./import-api"
 
 type Phase = "validating" | "review" | "processing" | "done"
 
@@ -22,7 +35,13 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
 export function RunStep({ orgId, jobId }: { orgId: string; jobId: string }) {
   const queryClient = useQueryClient()
   const { t } = useTranslation("data-exchange")
-  const issueLabel = (code: string) => String(t(`import.run.issueCodes.${code}` as never, { defaultValue: code } as never))
+  const issueLabel = (code: string) =>
+    String(
+      t(
+        `import.run.issueCodes.${code}` as never,
+        { defaultValue: code } as never
+      )
+    )
   const [phase, setPhase] = useState<Phase>("validating")
   const [job, setJob] = useState<ImportJobDto | null>(null)
   const [checked, setChecked] = useState(0)
@@ -40,7 +59,9 @@ export function RunStep({ orgId, jobId }: { orgId: string; jobId: string }) {
   }, [])
 
   const fail = useCallback(
-    (e: unknown) => alive.current && setError(apiErrorMessage(e, { fallback: t("import.genericError") })),
+    (e: unknown) =>
+      alive.current &&
+      setError(apiErrorMessage(e, { fallback: t("import.genericError") })),
     [t]
   )
 
@@ -102,7 +123,9 @@ export function RunStep({ orgId, jobId }: { orgId: string; jobId: string }) {
   const downloadRejected = async () => {
     try {
       const r = await fetchRejectedReport(orgId, jobId)
-      const url = URL.createObjectURL(new Blob(["\uFEFF", r.csv], { type: "text/csv;charset=utf-8" }))
+      const url = URL.createObjectURL(
+        new Blob(["\uFEFF", r.csv], { type: "text/csv;charset=utf-8" })
+      )
       const a = document.createElement("a")
       a.href = url
       a.download = r.fileName
@@ -122,7 +145,10 @@ export function RunStep({ orgId, jobId }: { orgId: string; jobId: string }) {
   }
 
   return (
-    <div className="space-y-4" aria-busy={phase === "validating" || phase === "processing"}>
+    <div
+      className="space-y-4"
+      aria-busy={phase === "validating" || phase === "processing"}
+    >
       <h2 className="text-lg font-medium">{t("import.run.title")}</h2>
       {error ? (
         <Alert variant="destructive" role="alert">
@@ -130,7 +156,11 @@ export function RunStep({ orgId, jobId }: { orgId: string; jobId: string }) {
         </Alert>
       ) : null}
       {phase === "validating" ? (
-        <p>{checked > 0 ? fill(t("import.run.checked"), { done: checked }) : t("import.run.validating")}</p>
+        <p>
+          {checked > 0
+            ? fill(t("import.run.checked"), { done: checked })
+            : t("import.run.validating")}
+        </p>
       ) : null}
       {phase === "review" && job ? (
         <div className="space-y-3">
@@ -160,7 +190,11 @@ export function RunStep({ orgId, jobId }: { orgId: string; jobId: string }) {
                     <tr key={r.rowNo} className="border-t">
                       <td className="p-2">{r.rowNo}</td>
                       <td className="p-2">{r.action}</td>
-                      <td className="p-2">{Object.entries(r.input).map(([k, v]) => `${k}: ${String(v)}`).join(", ")}</td>
+                      <td className="p-2">
+                        {Object.entries(r.input)
+                          .map(([k, v]) => `${k}: ${String(v)}`)
+                          .join(", ")}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -174,7 +208,11 @@ export function RunStep({ orgId, jobId }: { orgId: string; jobId: string }) {
             </Button>
           ) : null}
           <div className="flex items-center gap-2 rounded-lg border bg-muted/50 p-3">
-            <Checkbox id="ack" checked={ack} onCheckedChange={(v) => setAck(v === true)} />
+            <Checkbox
+              id="ack"
+              checked={ack}
+              onCheckedChange={(v) => setAck(v === true)}
+            />
             <Label htmlFor="ack">{t("import.run.confirm")}</Label>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-4">
@@ -182,7 +220,11 @@ export function RunStep({ orgId, jobId }: { orgId: string; jobId: string }) {
               <XIcon aria-hidden="true" />
               {t("import.run.cancel")}
             </Button>
-            <Button size="lg" disabled={!ack || job.validRows === 0} onClick={() => void run(false)}>
+            <Button
+              size="lg"
+              disabled={!ack || job.validRows === 0}
+              onClick={() => void run(false)}
+            >
               <PlayIcon aria-hidden="true" />
               {t("import.run.start")}
             </Button>
@@ -190,29 +232,58 @@ export function RunStep({ orgId, jobId }: { orgId: string; jobId: string }) {
         </div>
       ) : null}
       {phase === "processing" ? (
-        <p>{fill(t("import.run.importing"), { remaining: remaining ?? job?.validRows ?? 0 })}</p>
+        <p>
+          {fill(t("import.run.importing"), {
+            remaining: remaining ?? job?.validRows ?? 0,
+          })}
+        </p>
       ) : null}
       {phase === "done" && job ? (
         <div className="space-y-1">
           <p className="flex items-center gap-2 font-medium">
-            <CheckCircle2Icon className="size-4 text-muted-foreground" aria-hidden="true" />
-            {job.failedCount > 0 ? t("import.run.doneErrors") : t("import.run.done")}
+            <CheckCircle2Icon
+              className="size-4 text-muted-foreground"
+              aria-hidden="true"
+            />
+            {job.failedCount > 0
+              ? t("import.run.doneErrors")
+              : t("import.run.done")}
           </p>
           <p>{fill(t("import.run.created"), { count: job.createdCount })}</p>
-          {job.mode !== "CREATE_ONLY" ? <p>{fill(t("import.run.updated"), { count: job.updatedCount })}</p> : null}
-          {job.unchangedCount > 0 ? <p>{fill(t("import.run.unchanged"), { count: job.unchangedCount })}</p> : null}
-          {job.failedCount > 0 ? <p>{fill(t("import.run.failed"), { count: job.failedCount })}</p> : null}
+          {job.mode !== "CREATE_ONLY" ? (
+            <p>{fill(t("import.run.updated"), { count: job.updatedCount })}</p>
+          ) : null}
+          {job.unchangedCount > 0 ? (
+            <p>
+              {fill(t("import.run.unchanged"), { count: job.unchangedCount })}
+            </p>
+          ) : null}
+          {job.failedCount > 0 ? (
+            <p>{fill(t("import.run.failed"), { count: job.failedCount })}</p>
+          ) : null}
           {job.failedCount > 0 || job.invalidRows > 0 ? (
             <Button variant="outline" onClick={() => void downloadRejected()}>
               <DownloadIcon aria-hidden="true" />
               {t("import.run.downloadRejected")}
             </Button>
           ) : null}
-          {job.entity === "item_opening_stock" && job.createdCount > 0 ? <ReconciliationPanel orgId={orgId} jobId={jobId} autoVerify createdCount={job.createdCount} /> : null}
+          {job.entity === "item_opening_stock" && job.createdCount > 0 ? (
+            <ReconciliationPanel
+              orgId={orgId}
+              jobId={jobId}
+              autoVerify
+              createdCount={job.createdCount}
+            />
+          ) : null}
         </div>
       ) : null}
       {error && phase !== "validating" ? (
-        <Button variant="outline" onClick={() => (phase === "review" ? void validate() : void run(true))}>
+        <Button
+          variant="outline"
+          onClick={() =>
+            phase === "review" ? void validate() : void run(true)
+          }
+        >
           <RotateCcwIcon aria-hidden="true" />
           {t("import.run.retry")}
         </Button>

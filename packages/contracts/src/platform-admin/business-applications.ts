@@ -1,6 +1,7 @@
 import { z } from "@avuny/zod"
 import { APP_MODULE_LAYOUTS } from "../app-catalog/constants.js"
 import { BusinessApplicationAssignmentSourceSchema } from "../business-application/schemas.js"
+import { TranslationWriteMapSchema } from "../translations/schemas.js"
 
 /**
  * Business Application editor (#733, SPEC sections 3, 6 and 7). Platform-admin-owned
@@ -96,6 +97,12 @@ export const PlatformBusinessApplicationErrorCode = {
   PRIMARY_REQUIRED: "PRIMARY_REQUIRED",
   NO_PREVIOUS_PIN: "NO_PREVIOUS_PIN",
   GENERAL_BUSINESS_NOT_PUBLISHED: "GENERAL_BUSINESS_NOT_PUBLISHED",
+  /** The application belongs to another app type than the organisation (#1772). */
+  APPLICATION_TYPE_MISMATCH: "APPLICATION_TYPE_MISMATCH",
+  /** The app type named on create/update does not exist (#1772). */
+  APP_TYPE_NOT_FOUND: "APP_TYPE_NOT_FOUND",
+  /** An inactive app type cannot be given to an application (#1772). */
+  APP_TYPE_INACTIVE: "APP_TYPE_INACTIVE",
 } as const
 export type PlatformBusinessApplicationErrorCode =
   (typeof PlatformBusinessApplicationErrorCode)[keyof typeof PlatformBusinessApplicationErrorCode]
@@ -127,7 +134,20 @@ export const PlatformBaApplicationCreateSchema = z.object({
     .max(BA_APPLICATION_KEY_MAX_LENGTH),
   label: BaLocalizedLabelSchema,
   description: localized(BA_DESCRIPTION_MAX_LENGTH),
+  /**
+   * Translation maps (#2073 dual-write): non-English locales; `en` in a write
+   * map means the English base. Optional for older clients; when sent they
+   * must agree with `label`/`description`, and the legacy `*_ar` columns stay
+   * written alongside them.
+   */
+  labelTranslations: TranslationWriteMapSchema.optional(),
+  descriptionTranslations: TranslationWriteMapSchema.optional(),
   icon: iconSchema,
+  /**
+   * The app type this application sits inside (#1772). Optional: omitted or
+   * null means "not classified yet", never "belongs to no type".
+   */
+  appTypeId: z.string().uuid().nullable().optional(),
 })
 export type PlatformBaApplicationCreate = z.infer<
   typeof PlatformBaApplicationCreateSchema
@@ -136,7 +156,14 @@ export type PlatformBaApplicationCreate = z.infer<
 export const PlatformBaApplicationUpdateSchema = z.object({
   label: BaLocalizedLabelSchema,
   description: localized(BA_DESCRIPTION_MAX_LENGTH),
+  labelTranslations: TranslationWriteMapSchema.optional(),
+  descriptionTranslations: TranslationWriteMapSchema.optional(),
   icon: iconSchema,
+  /**
+   * The app type this application sits inside (#1772). Omitted leaves the
+   * current type alone; null clears it back to "not classified yet".
+   */
+  appTypeId: z.string().uuid().nullable().optional(),
 })
 export type PlatformBaApplicationUpdate = z.infer<
   typeof PlatformBaApplicationUpdateSchema
@@ -148,6 +175,8 @@ export const PlatformBaApplicationCloneSchema = z.object({
     .regex(BA_APPLICATION_KEY_PATTERN)
     .max(BA_APPLICATION_KEY_MAX_LENGTH),
   label: BaLocalizedLabelSchema,
+  /** The clone's label map (#2073); the description map is copied from the source. */
+  labelTranslations: TranslationWriteMapSchema.optional(),
 })
 export type PlatformBaApplicationClone = z.infer<
   typeof PlatformBaApplicationCloneSchema
@@ -159,6 +188,14 @@ export const BaModeUpsertSchema = z.object({
   /** Stable mode identity key inside the application. */
   key: z.string().regex(BA_MODE_KEY_PATTERN).max(BA_MODE_KEY_MAX_LENGTH),
   label: BaLocalizedLabelSchema,
+  /**
+   * Versioned label translation map (#2073 dual-write): non-English locales;
+   * `en` in a write map means the English base. Optional for older clients;
+   * when sent it must agree with `label`, and the legacy `label_ar` column
+   * stays written alongside it. Dual-write applies to drafts/new versions
+   * only; published rows are never edited.
+   */
+  labelTranslations: TranslationWriteMapSchema.optional(),
   icon: iconSchema,
   order: z.number().int().min(0),
   layout: z.enum(BA_MODE_LAYOUTS),
@@ -171,6 +208,8 @@ export const BaSectionUpsertSchema = z.object({
   modeKey: z.string().regex(BA_MODE_KEY_PATTERN).max(BA_MODE_KEY_MAX_LENGTH),
   key: z.string().regex(BA_SECTION_KEY_PATTERN).max(BA_SECTION_KEY_MAX_LENGTH),
   label: BaLocalizedLabelSchema,
+  /** Versioned label translation map (#2073); see `BaModeUpsertSchema`. */
+  labelTranslations: TranslationWriteMapSchema.optional(),
   icon: iconSchema,
   order: z.number().int().min(0),
 })
@@ -210,8 +249,13 @@ export const BaApplicationSummarySchema = z.object({
   key: z.string(),
   label: BaLocalizedLabelSchema,
   description: localized(BA_DESCRIPTION_MAX_LENGTH),
+  /** Stored translation maps (#2073); the service always emits them. */
+  labelTranslations: TranslationWriteMapSchema.optional(),
+  descriptionTranslations: TranslationWriteMapSchema.optional(),
   icon: z.string(),
   status: z.enum(BA_APPLICATION_STATUSES),
+  /** The app type this application sits inside; null is "not classified yet" (#1772). */
+  appTypeId: z.string().uuid().nullable(),
   createdAt: z.string(),
   updatedAt: z.string(),
 })
@@ -278,6 +322,12 @@ export interface BaVersionComposition {
     key: string
     isDefault: boolean
     retired: boolean
+    /**
+     * The mode's layout (#624 criterion 1). Absent reads as `standard`: the
+     * column is NOT NULL with a standard default, so only a composition built
+     * by hand or stored before layouts were validated can omit it.
+     */
+    layout?: BaModeLayout
   }[]
   sections: readonly { modeKey: string; key: string }[]
   moduleAssignments: readonly {
@@ -333,6 +383,9 @@ export function validateBaVersionComposition(
     out.push({ path: "modes", problem: "a version needs at least one mode" })
 
   const activeModes = composition.modes.filter((m) => !m.retired)
+  const modeLayoutByKey = new Map<string, BaModeLayout>(
+    composition.modes.map((m) => [m.key, m.layout ?? "standard"])
+  )
   const modeKeys = new Set<string>()
   for (const mode of composition.modes) {
     if (modeKeys.has(mode.key))
@@ -347,12 +400,23 @@ export function validateBaVersionComposition(
       path: "modes",
       problem: `more than one default mode (${defaults.map((m) => m.key).join(", ")})`,
     })
-  for (const d of defaults)
+  for (const d of defaults) {
     if (d.retired)
       out.push({
         path: `mode:${d.key}`,
         problem: "a retired mode cannot be the fallback",
       })
+    // A specialized layout is entered deliberately, never inferred (#624
+    // criterion 1). The workspace resolver already refuses to fall back into a
+    // POS register (#622 slice 4); refusing the composition at publish is what
+    // keeps a version from depending on that correction at request time.
+    const layout = modeLayoutByKey.get(d.key) ?? "standard"
+    if (layout !== "standard")
+      out.push({
+        path: `mode:${d.key}`,
+        problem: `a ${layout} mode cannot be the fallback`,
+      })
+  }
 
   const sectionsByMode = new Map<string, Set<string>>()
   const sectionHasAssignment = new Set<string>()
@@ -390,10 +454,32 @@ export function validateBaVersionComposition(
     }
     if (entry.status === "retired")
       out.push({ path, problem: "a retired catalog module cannot publish" })
+    // Readiness is per platform and a web-only (or mobile-only) entry is legitimate;
+    // only an entry ready on neither platform can never resolve anywhere, so composing
+    // it publishes a destination no client can open (#625 criterion 2, TEST-PLAN §3).
+    if (!entry.ready.web && !entry.ready.mobile)
+      out.push({
+        path,
+        problem: "a catalog module ready on no platform cannot publish",
+      })
     if (!composition.moduleKeys.includes(a.moduleKey))
       out.push({
         path,
         problem: "module is outside the application allow-list",
+      })
+    // The entry must support the layout of the mode it is composed into
+    // (#624 criterion 1: a POS assignment cannot publish unless the catalog
+    // entry supports it). An entry with no `layouts` supports standard only, so
+    // a standard page cannot be dropped into a register and a register page
+    // cannot be dropped into a standard mode.
+    const modeLayout = modeLayoutByKey.get(a.modeKey) ?? "standard"
+    const supportedLayouts = entry.layouts ?? ["standard"]
+    if (!supportedLayouts.includes(modeLayout))
+      out.push({
+        path,
+        problem: `the catalog entry supports the ${supportedLayouts.join(
+          ", "
+        )} layout but the mode's layout is ${modeLayout}`,
       })
     const inMode = assignedInMode.get(a.modeKey) ?? new Set<string>()
     if (inMode.has(a.moduleKey))
@@ -430,6 +516,11 @@ export function validateBaVersionComposition(
     }
     if (entry.status === "retired")
       out.push({ path, problem: "a retired catalog widget cannot publish" })
+    if (!entry.ready.web && !entry.ready.mobile)
+      out.push({
+        path,
+        problem: "a catalog widget ready on no platform cannot publish",
+      })
     if (!(entry.sizes as readonly string[]).includes(w.size))
       out.push({
         path,
@@ -556,3 +647,31 @@ export const BaBackfillRollbackReportSchema = z.object({
 export type BaBackfillRollbackReport = z.infer<
   typeof BaBackfillRollbackReportSchema
 >
+
+/* ---------- Organization type fill (#2022) ---------- */
+
+export const BaTypeFillReportSchema = z.object({
+  dryRun: z.boolean(),
+  /**
+   * Organizations with a null `app_type_id` whose own active assignments carry exactly one type:
+   * the only ones this run fills.
+   */
+  eligibleOrganizationIds: z.array(z.string().uuid()),
+  /** Filled this run (always 0 on a dry run). */
+  filled: z.number().int(),
+  /**
+   * Null type and no active assignment at all: the assignment backfill's business, not this one's.
+   */
+  skippedNoAssignment: z.number().int(),
+  /**
+   * Null type whose assigned application is itself unclassified. Nothing to adopt, so the
+   * organisation stays null and the existing warnings still describe it correctly.
+   */
+  skippedApplicationUntyped: z.number().int(),
+  /**
+   * Null type with active assignments carrying more than one type. Reported, never resolved:
+   * choosing between them is an admin decision this run has no standing to make.
+   */
+  skippedAmbiguous: z.number().int(),
+})
+export type BaTypeFillReport = z.infer<typeof BaTypeFillReportSchema>

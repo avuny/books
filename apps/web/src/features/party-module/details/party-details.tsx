@@ -6,11 +6,7 @@ import { Button } from "@workspace/ui/components/button"
 import { parseApiError } from "@workspace/ui/lib/api-error"
 
 import { PartyButton } from "../forms/party-button.js"
-import {
-  isRoleActive,
-  oppositeRole,
-  roleStatus,
-} from "../lib/party-roles.js"
+import { isRoleActive, oppositeRole, roleStatus } from "../lib/party-roles.js"
 import { usePartyLabels } from "../lib/use-party-labels.js"
 import {
   useAddPartyRoleMutation,
@@ -173,7 +169,11 @@ export function PartyDetails({
           })}
         </Button>
       )
-    } else if (oppStatus === "active" && abilities.opposite.canRead && onViewRole) {
+    } else if (
+      oppStatus === "active" &&
+      abilities.opposite.canRead &&
+      onViewRole
+    ) {
       oppositeRoleAction = (
         <Button
           type="button"
@@ -190,21 +190,34 @@ export function PartyDetails({
 
   const copy: PartyDetailsViewCopy = {
     backLabel: t(`details.back.${role}`, {
-      defaultValue: role === "CUSTOMER" ? "Back to Customers" : "Back to Vendors",
+      defaultValue:
+        role === "CUSTOMER" ? "Back to Customers" : "Back to Vendors",
     }),
     legalNameLabel: t("fields.legalName.label", { defaultValue: "Legal Name" }),
     taxNumberLabel: t("fields.taxNumber.label", { defaultValue: "Tax Number" }),
     websiteLabel: t("fields.website.label", { defaultValue: "Website" }),
     notesLabel: t("fields.notes.label", { defaultValue: "Notes" }),
-    emailsTitle: t("contacts.emails.title", { defaultValue: "Email Addresses" }),
+    emailsTitle: t("contacts.emails.title", {
+      defaultValue: "Email Addresses",
+    }),
     phonesTitle: t("contacts.phones.title", { defaultValue: "Phone Numbers" }),
-    addressesTitle: t("contacts.addresses.title", { defaultValue: "Addresses" }),
-    primaryEmailLabel: t("contacts.emails.primary", { defaultValue: "Primary" }),
-    primaryPhoneLabel: t("contacts.phones.primary", { defaultValue: "Primary" }),
-    primaryAddressLabel: t("contacts.addresses.primary", { defaultValue: "Primary" }),
+    addressesTitle: t("contacts.addresses.title", {
+      defaultValue: "Addresses",
+    }),
+    primaryEmailLabel: t("contacts.emails.primary", {
+      defaultValue: "Primary",
+    }),
+    primaryPhoneLabel: t("contacts.phones.primary", {
+      defaultValue: "Primary",
+    }),
+    primaryAddressLabel: t("contacts.addresses.primary", {
+      defaultValue: "Primary",
+    }),
     createdLabel: t("details.createdAt", { defaultValue: "Created at" }),
     updatedLabel: t("details.updatedAt", { defaultValue: "Updated at" }),
-    salutationLabel: t("fields.salutation.label", { defaultValue: "Salutation" }),
+    salutationLabel: t("fields.salutation.label", {
+      defaultValue: "Salutation",
+    }),
     partyTypeLabel: t("fields.partyType.label", { defaultValue: "Party Type" }),
     inactiveNotice:
       party && !currentActive
@@ -226,9 +239,7 @@ export function PartyDetails({
       <PartyDetailsView
         party={party ?? null}
         isLoading={isLoading}
-        errorMessage={
-          error ? parseApiError(error).message : roleActionError
-        }
+        errorMessage={error ? parseApiError(error).message : roleActionError}
         copy={copy}
         typeText={party ? labels.getTypeLabel(party.partyType) : ""}
         salutationText={

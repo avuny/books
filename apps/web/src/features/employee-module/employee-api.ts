@@ -4,10 +4,7 @@
  */
 import { useCallback, useMemo } from "react"
 import { keepPreviousData, useQueryClient } from "@tanstack/react-query"
-import type {
-  PermissionSnapshot,
-  PermissionStatement,
-} from "@avuny/contracts"
+import type { PermissionSnapshot, PermissionStatement } from "@avuny/contracts"
 import { EMPLOYEE_OPTION_MAX_LIMIT } from "@avuny/contracts"
 
 import {
@@ -106,7 +103,7 @@ export function normalizeEmployee(data: RawEmployee): EmployeeDto {
 export type RawEmployeeListItem = Omit<RawEmployee, "nationalId" | "birthDate">
 
 export function normalizeEmployeeListItem(
-  data: RawEmployeeListItem,
+  data: RawEmployeeListItem
 ): EmployeeListItemDto {
   return {
     id: data.id,
@@ -144,7 +141,7 @@ export interface EmployeeListParams {
 
 export function useEmployeeListQuery(
   orgId: string,
-  { page, pageSize, scope, search, departmentId, branchId }: EmployeeListParams,
+  { page, pageSize, scope, search, departmentId, branchId }: EmployeeListParams
 ) {
   const trimmed = search.trim()
   const query = useEmployeeList(
@@ -157,7 +154,7 @@ export function useEmployeeListQuery(
       branchId: branchId || undefined,
       search: trimmed ? trimmed : undefined,
     },
-    { query: { placeholderData: keepPreviousData } },
+    { query: { placeholderData: keepPreviousData } }
   )
 
   const responseData = query.data?.data
@@ -165,10 +162,10 @@ export function useEmployeeListQuery(
     () =>
       responseData?.items
         ? responseData.items.map((item) =>
-            normalizeEmployeeListItem(item as unknown as RawEmployeeListItem),
+            normalizeEmployeeListItem(item as unknown as RawEmployeeListItem)
           )
         : NO_EMPLOYEES,
-    [responseData],
+    [responseData]
   )
 
   return {
@@ -188,7 +185,7 @@ export function useEmployee(orgId: string, employeeId: string) {
   const raw = query.data?.data
   const employee = useMemo(
     () => (raw ? normalizeEmployee(raw as unknown as RawEmployee) : null),
-    [raw],
+    [raw]
   )
   return { employee, isLoading: query.isLoading, error: query.error }
 }
@@ -254,7 +251,7 @@ export function useEmployeeNames(orgId: string): {
   const query = useEmployeeOptions(
     orgId,
     { limit: EMPLOYEE_OPTION_MAX_LIMIT },
-    { query: { placeholderData: keepPreviousData } },
+    { query: { placeholderData: keepPreviousData } }
   )
   const byId = useMemo(() => {
     const map = new Map<string, string>()
@@ -265,7 +262,7 @@ export function useEmployeeNames(orgId: string): {
   }, [query.data])
   const getEmployeeName = useCallback(
     (employeeId: string) => byId.get(employeeId) ?? null,
-    [byId],
+    [byId]
   )
   return { getEmployeeName }
 }
@@ -286,7 +283,7 @@ function useInvalidateEmployees(orgId: string) {
             })
           : Promise.resolve(),
       ]),
-    [queryClient, orgId],
+    [queryClient, orgId]
   )
 }
 

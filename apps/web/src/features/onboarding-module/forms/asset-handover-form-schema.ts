@@ -5,11 +5,7 @@ import type { CreateAssetHandoverInput } from "../types.js"
 
 export const AssetHandoverFormSchema = z.object({
   assetId: z.string().uuid(),
-  note: z
-    .string()
-    .trim()
-    .max(ASSET_HANDOVER_NOTE_MAX_LENGTH)
-    .nullish(),
+  note: z.string().trim().max(ASSET_HANDOVER_NOTE_MAX_LENGTH).nullish(),
 })
 
 export type AssetHandoverFormInput = z.input<typeof AssetHandoverFormSchema>
@@ -20,7 +16,7 @@ export function getCreateAssetHandoverDefaults(): AssetHandoverFormInput {
 }
 
 export function toCreateAssetHandoverInput(
-  values: AssetHandoverFormValues,
+  values: AssetHandoverFormValues
 ): CreateAssetHandoverInput {
   return { assetId: values.assetId, note: values.note ?? null }
 }

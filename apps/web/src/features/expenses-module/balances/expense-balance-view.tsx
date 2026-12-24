@@ -51,9 +51,7 @@ export function ExpenseBalanceView({
           <h1 className="text-xl font-semibold text-foreground">
             {copy.title}
           </h1>
-          <p className="text-sm text-muted-foreground">
-            {copy.description}
-          </p>
+          <p className="text-sm text-muted-foreground">{copy.description}</p>
         </div>
         {headerActions}
       </div>
@@ -94,7 +92,7 @@ export function ExpenseBalanceView({
               <dd className="font-medium text-foreground tabular-nums">
                 {formatMoney(
                   balance.unreimbursedApprovedMinor,
-                  balance.currency,
+                  balance.currency
                 )}
               </dd>
             </div>

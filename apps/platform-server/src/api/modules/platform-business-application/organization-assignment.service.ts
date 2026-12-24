@@ -1,5 +1,6 @@
 import {
   activeApplication,
+  adoptApplicationType,
   and,
   asc,
   businessApplicationVersions,
@@ -91,6 +92,7 @@ const refused = (reason: AssignmentRefusal) => {
       return fail({ error: Code.VERSION_NOT_FOUND, msg: "Version not found" })
     case "VERSION_NOT_PUBLISHED":
     case "MODE_NOT_PUBLISHED":
+    case "APPLICATION_NOT_PUBLISHED":
       return fail({ error: Code.VERSION_NOT_PUBLISHED, msg: "Only a published version can be assigned" })
     case "ORGANIZATION_NOT_FOUND":
       return fail({ error: Code.ORGANIZATION_NOT_FOUND, msg: "Organization not found" })
@@ -165,6 +167,24 @@ export async function setOrganizationAssignment(
       })
     const app = await activeApplication(tx, applicationId)
     if (!app.ok) return refused(app.reason)
+    // The type constrains what an organisation may be given (#1772, owner's 18 Dec 2026 model). An
+    // application of another type is refused rather than quietly allowed, because the admin screen
+    // offers only the organisation's type and a refusal here is what keeps that promise true at the
+    // API. Null on either side means "not classified yet" and is allowed: the type is a constraint on
+    // a choice, not a gate on the product.
+    const [typedOrg] = await tx
+      .select({ appTypeId: organizations.appTypeId })
+      .from(organizations)
+      .where(eq(organizations.id, organizationId))
+    if (
+      typedOrg?.appTypeId &&
+      app.value.appTypeId &&
+      typedOrg.appTypeId !== app.value.appTypeId
+    )
+      return fail({
+        error: Code.APPLICATION_TYPE_MISMATCH,
+        msg: "The application belongs to another app type than the organisation",
+      })
     const version = await publishedVersion(tx, applicationId, input.versionId)
     if (!version.ok) return refused(version.reason)
 
@@ -219,6 +239,13 @@ export async function setOrganizationAssignment(
         .returning()
       saved = row!
     }
+    // The type travels with the application here too (#2022). Creation, the assignment backfill,
+    // the seed and this path are the ways an assignment is written without an admin choosing a
+    // type, and an organisation holding an application with no type is the state the type-change
+    // refusal exists to prevent. Only a null is filled, and only from an application that has a
+    // type: when neither side is classified, null stays null and the comment above still describes
+    // it correctly - this path fills from something, it never invents a classification.
+    await adoptApplicationType(tx, organizationId, app.value.appTypeId)
     await writePlatformAudit(tx, {
       adminId: admin.id,
       action: PLATFORM_AUDIT_ACTIONS.BA_ASSIGNMENT_SET,

@@ -344,6 +344,14 @@ jobs:
       # tee'd so a seed failure is diagnosable from the artifact;
       # set pipefail explicitly so a failing seed fails the step
       # (run 47527895901 kept going with the seed failed).
+      # The seed imports the server's route chain, and that chain imports the OpenAPI document,
+      # which is generated and no longer committed (#1828: .gitignore names it). tests.yml:526 does
+      # this for the same reason; this job did not, so every seed died with
+      # ERR_MODULE_NOT_FOUND on apps/server/src/api/openapi-document.generated.js - seen on
+      # #1265's head b32e18a5 and on the head before it.
+      - name: Generate the OpenAPI document the server imports
+        run: pnpm --filter @avuny/books-server openapi:generate
+
       - name: Seed the deterministic preview org
         run: |
           set -o pipefail

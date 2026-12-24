@@ -30,7 +30,7 @@ export const revertState = (
       reasonKey: "businessApplications.versions.revertNeedsPermission",
     }
   }
-  if (version.status !== "published") {
+  if (version.status === "draft") {
     return {
       allowed: false,
       reasonKey: "businessApplications.versions.revertNeedsPublished",
@@ -47,10 +47,10 @@ export const revertState = (
   return { allowed: true, reasonKey: null }
 }
 
-/** Published versions a revert can start from, newest first. */
+/** Published or retired versions a revert can start from, newest first (#1976). */
 export const revertCandidates = <T extends RevertCandidate>(
   versions: T[]
 ): T[] =>
   versions
-    .filter((v) => v.status === "published")
+    .filter((v) => v.status !== "draft")
     .sort((a, b) => (b.versionNumber ?? 0) - (a.versionNumber ?? 0))

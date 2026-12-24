@@ -29,7 +29,11 @@ export type UpdateDepartmentProps = {
 }
 
 // Composition only: strings + API behavior wired into the pure form.
-export function UpdateDepartment({ orgId, departmentId, onSuccess }: UpdateDepartmentProps) {
+export function UpdateDepartment({
+  orgId,
+  departmentId,
+  onSuccess,
+}: UpdateDepartmentProps) {
   const [serverError, setServerError] = useState<string | null>(null)
   const { department, isLoading, error } = useDepartment(orgId, departmentId)
   const updateMutation = useUpdateDepartmentMutation(orgId)

@@ -15,6 +15,7 @@ import {
   type UnitCollectionDto,
 } from "../../unit-collection-module"
 import { useUnitAbilities, useUnitOptions } from "../../unit-module"
+import { useTaxClassOptions } from "../../tax-module/use-tax-class-options"
 import { useLocationOptions } from "../../warehouse-location-module/warehouse-location-api"
 import type { ItemPickers } from "./item-form-types"
 
@@ -30,12 +31,14 @@ export function useItemPickers(
     category?: Option
     baseUnit?: Option
     unitCollection?: Option
+    taxClass?: Option
   } = {}
 ) {
   const { t } = useTranslation(["item", "common"])
   const comboboxCopy = useAsyncComboboxCopy()
 
   const categorySource = useItemCategoryTreeOptions(orgId)
+  const taxClassSource = useTaxClassOptions(orgId)
   const baseUnitSource = useUnitOptions(orgId)
   const collectionSource = useUnitCollectionOptions(orgId)
   const locationSource = useLocationOptions(orgId, {
@@ -71,6 +74,11 @@ export function useItemPickers(
       editAction: categoryAbilities.canUpdate
         ? categoryAction.editAction(editLabel)
         : undefined,
+    },
+    taxClass: {
+      copy: comboboxCopy,
+      source: taxClassSource,
+      initialOption: initial.taxClass,
     },
     unitCollection: {
       copy: comboboxCopy,

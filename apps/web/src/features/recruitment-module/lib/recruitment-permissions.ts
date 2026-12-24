@@ -8,7 +8,7 @@ import type { RecruitmentAbilities } from "../types.js"
  * `docs/modules/hr/NAV.md` §2 (hyphenated form, D-REC-3).
  */
 export function deriveRecruitmentAbilities(
-  snapshot: PermissionSnapshot,
+  snapshot: PermissionSnapshot
 ): RecruitmentAbilities {
   return {
     canListOpenings: hasPermission(snapshot, "list:hr-job-opening"),
@@ -25,34 +25,19 @@ export function deriveRecruitmentAbilities(
     canExportApplicants: hasPermission(snapshot, "export:hr-applicant"),
     canReadAllApplicants: hasPermission(snapshot, "read_all:hr-applicant"),
     canListApplications: hasPermission(snapshot, "list:hr-application"),
-    canCreateApplication: hasPermission(
-      snapshot,
-      "create:hr-application",
-    ),
+    canCreateApplication: hasPermission(snapshot, "create:hr-application"),
     canReadApplication: hasPermission(snapshot, "read:hr-application"),
-    canUpdateApplication: hasPermission(
-      snapshot,
-      "update:hr-application",
-    ),
-    canDeleteApplication: hasPermission(
-      snapshot,
-      "delete:hr-application",
-    ),
+    canUpdateApplication: hasPermission(snapshot, "update:hr-application"),
+    canDeleteApplication: hasPermission(snapshot, "delete:hr-application"),
     canHireApplication: hasPermission(snapshot, "hire:hr-application"),
-    canReadAllApplications: hasPermission(
-      snapshot,
-      "read_all:hr-application",
-    ),
+    canReadAllApplications: hasPermission(snapshot, "read_all:hr-application"),
     canListInterviews: hasPermission(snapshot, "list:hr-interview"),
     canCreateInterview: hasPermission(snapshot, "create:hr-interview"),
     canReadInterview: hasPermission(snapshot, "read:hr-interview"),
     canUpdateInterview: hasPermission(snapshot, "update:hr-interview"),
     canDeleteInterview: hasPermission(snapshot, "delete:hr-interview"),
     canReadAllInterviews: hasPermission(snapshot, "read_all:hr-interview"),
-    canCreateFeedback: hasPermission(
-      snapshot,
-      "create:hr-interview-feedback",
-    ),
+    canCreateFeedback: hasPermission(snapshot, "create:hr-interview-feedback"),
     canListFeedback: hasPermission(snapshot, "list:hr-interview-feedback"),
     canListOffers: hasPermission(snapshot, "list:hr-offer"),
     canCreateOffer: hasPermission(snapshot, "create:hr-offer"),
@@ -60,10 +45,7 @@ export function deriveRecruitmentAbilities(
     canUpdateOffer: hasPermission(snapshot, "update:hr-offer"),
     canDeleteOffer: hasPermission(snapshot, "delete:hr-offer"),
     canApproveOffer: hasPermission(snapshot, "approve:hr-offer"),
-    canReadSensitiveOffer: hasPermission(
-      snapshot,
-      "read_sensitive:hr-offer",
-    ),
+    canReadSensitiveOffer: hasPermission(snapshot, "read_sensitive:hr-offer"),
     canReadAllOffers: hasPermission(snapshot, "read_all:hr-offer"),
   }
 }

@@ -8,6 +8,7 @@ export const toSalesCreditNoteDto = (r: SalesCreditNoteDetailRow): SalesCreditNo
   customerName: r.customerNameSnapshot ?? null,
   salesInvoiceId: r.salesInvoiceId,
   salesInvoiceNumber: r.salesInvoiceNumber ?? null,
+  salesReturnId: r.salesReturnId ?? null,
   creditDate: r.creditDate,
   reason: r.reason,
   notes: r.notes ?? null,

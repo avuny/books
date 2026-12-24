@@ -18,6 +18,7 @@ import { isUsername, pk, softDelete, timestamps, timestamptz } from "../_helpers
 import { users } from "../user/users.js"
 import { roles } from "../access-control/role.js"
 import { countries, currencies, timezones, states } from "./geo.js"
+import { appTypes } from "../platform/app-types.js"
 
 
 /* ---------- enums (owned by this file) ---------- */
@@ -93,11 +94,21 @@ export const organizations = pgTable(
     trialUsedAt: timestamptz("trial_used_at"),
     // Grace period after a downgrade leaves the organization over a limit (SPEC 3.2).
     limitsGraceUntil: timestamptz("limits_grace_until"),
+    /**
+     * The organisation's app type (#1772): ERP, GYM, Dental. Nullable because the type is
+     * added above tenants that are not classified yet - null means "not classified",
+     * never "no type". It constrains which applications the admin may assign; it grants
+     * nothing, and it changes no entitlement.
+     */
+    appTypeId: uuid("app_type_id").references(() => appTypes.id, {
+      onDelete: "restrict",
+    }),
     ...timestamps(),
     ...softDelete(), // soft delete; code stays reserved
   },
   (t) => [
     uniqueIndex("ux_org_code").on(t.code),
+    index("ix_org_app_type").on(t.appTypeId),
     check(
       "ck_org_code_format",
       sql`${t.code} ~ '^[a-z0-9][a-z0-9-]{1,29}[a-z0-9]$'`
@@ -154,12 +165,27 @@ export const organizationUsers = pgTable(
     username: text("username").notNull(), // lowercase sign-in handle, unique inside the org
     isActive: boolean("is_active").notNull().default(true),
     isPosPinEligible: boolean("is_pos_pin_eligible").notNull().default(false),
+    /** Set when the membership ends (#1629). The row is never deleted: documents, audit rows
+     * and role history keep pointing at it. Access stops through `is_active = false`. */
+    removedAt: timestamptz("removed_at"),
+    /** organization_users.id of whoever removed them; null for a system action. */
+    removedBy: uuid("removed_by").references(
+      (): AnyPgColumn => organizationUsers.id,
+      { onDelete: "set null" }
+    ),
     lastAccessedAt: timestamptz("last_accessed_at"), // switcher ordering / default org
     ...timestamps(),
   },
   (t) => [
-    uniqueIndex("ux_org_user_member").on(t.orgId, t.userId), // one membership per person per org
-    uniqueIndex("ux_org_user_username").on(t.orgId, t.username),
+    // One LIVE membership per person per org, and one live username. Both are partial on
+    // `removed_at is null` so a removed member's row can stay as history while the same
+    // person is invited back later (#1629).
+    uniqueIndex("ux_org_user_member")
+      .on(t.orgId, t.userId)
+      .where(sql`${t.removedAt} is null`),
+    uniqueIndex("ux_org_user_username")
+      .on(t.orgId, t.username)
+      .where(sql`${t.removedAt} is null`),
     uniqueIndex("ux_org_one_owner")
       .on(t.orgId)
       .where(sql`${t.type} = 'owner'`),
@@ -201,6 +227,13 @@ export const organizationInvitations = pgTable(
     orgId: orgRef(),
     identifier: text("identifier").notNull(), // email (extensible to phone/username later)
     roleId: uuid("role_id").references(() => roles.id, { onDelete: "set null" }), // which role the invited user gets
+    // Fingerprint of the role's permission statements at the moment this invitation was created (#706).
+    // It exists so acceptance can tell whether the role still means what it meant when it was granted:
+    // the inviter's authority is judged at creation and honored at acceptance, but a role whose statements
+    // changed in between is withheld and recorded instead of applied. Written once, at creation; never
+    // rewritten by a resend or anything else. NULL means the row predates the column, and NULL is treated as
+    // "no verdict available" - the role is applied, because absence of data is not a positive mismatch.
+    roleFingerprint: text("role_fingerprint"),
     inviteeUserId: uuid("invitee_user_id").references(() => users.id, {
       onDelete: "restrict",
     }),

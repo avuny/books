@@ -44,7 +44,9 @@ export function OfferDialog({
         {/* The form's own heading is visible; this one names the dialog for screen readers. */}
         <DialogHeader className="sr-only">
           <DialogTitle>{t(`offer.${mode}.title`)}</DialogTitle>
-          <DialogDescription>{t(`offer.${mode}.description`)}</DialogDescription>
+          <DialogDescription>
+            {t(`offer.${mode}.description`)}
+          </DialogDescription>
         </DialogHeader>
 
         {offerId ? (

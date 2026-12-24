@@ -6,12 +6,18 @@ import type { EmployeeFormCopy } from "./employee-form-types.js"
 
 export function useEmployeeFormCopy(
   mode: "create" | "update",
-  statusOptions: Extract<EmployeeStatus, "ACTIVE" | "SUSPENDED">[] = [],
+  statusOptions: Extract<EmployeeStatus, "ACTIVE" | "SUSPENDED">[] = []
 ): EmployeeFormCopy {
   const { t } = useTranslation("employee")
   const { getStatusLabel } = useEmployeeLabels()
 
   return {
+    validation: {
+      dateFormat: t("validation.dateFormat"),
+      firstNameRequired: t("validation.firstNameRequired"),
+      idFormat: t("validation.idFormat"),
+      lastNameRequired: t("validation.lastNameRequired"),
+    },
     title: t(`${mode}.title`),
     description: t(`${mode}.description`),
     firstNameEn: {

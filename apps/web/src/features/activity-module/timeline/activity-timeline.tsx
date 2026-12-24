@@ -10,7 +10,11 @@ import {
   useMemberNames,
 } from "../activity-api.js"
 import { useActivityLabels } from "../lib/use-activity-labels.js"
-import type { ActivityDto, ActivityListItemDto, ActivityParentKind } from "../types.js"
+import type {
+  ActivityDto,
+  ActivityListItemDto,
+  ActivityParentKind,
+} from "../types.js"
 import { ActivityButton } from "../forms/activity-button.js"
 import { ActivityDialog } from "../forms/activity-dialog.js"
 import { CancelActivity } from "../forms/cancel-activity.js"
@@ -61,13 +65,13 @@ export function ActivityTimeline({
         dateStyle: "medium",
         timeStyle: "short",
       }).format(new Date(iso)),
-    [i18n.language],
+    [i18n.language]
   )
 
   const getAssigneeName = useCallback(
     (assigneeId: string) =>
       getMemberName(assigneeId) ?? t("table.unknownAssignee"),
-    [getMemberName, t],
+    [getMemberName, t]
   )
 
   const closeDeleteDialog = () => {
@@ -79,7 +83,10 @@ export function ActivityTimeline({
     if (!activityToDelete) return
     setDeleteError(null)
     try {
-      await deleteMutation.mutateAsync({ orgId, activityId: activityToDelete.id })
+      await deleteMutation.mutateAsync({
+        orgId,
+        activityId: activityToDelete.id,
+      })
       closeDeleteDialog()
     } catch (e) {
       setDeleteError(parseApiError(e).message || null)
@@ -164,7 +171,10 @@ export function ActivityTimeline({
           if (!open) closeDeleteDialog()
         }}
         title={t("delete.title")}
-        description={deleteError ?? t("delete.description", { name: activityToDelete?.title })}
+        description={
+          deleteError ??
+          t("delete.description", { name: activityToDelete?.title })
+        }
         confirmLabel={t("actions.delete")}
         cancelLabel={t("actions.cancel")}
         isLoading={deleteMutation.isPending}

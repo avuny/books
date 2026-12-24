@@ -12,7 +12,12 @@ function PaymentTermsRoute() {
   return (
     <PaymentTermsPage
       orgId={orgId}
-      onBack={() => navigate({ to: "/organization/$orgId/purchase-orders", params: { orgId } })}
+      onBack={() =>
+        navigate({
+          to: "/organization/$orgId/purchase-orders",
+          params: { orgId },
+        })
+      }
     />
   )
 }

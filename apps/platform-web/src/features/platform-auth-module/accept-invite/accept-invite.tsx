@@ -55,9 +55,7 @@ export function AcceptInvite({ token, onSuccess }: AcceptInviteProps) {
         totpSecret: res.data.totpSecret,
       })
     } catch (e) {
-      setServerError(
-        parseApiError(e).message || t("auth.signIn.genericError")
-      )
+      setServerError(parseApiError(e).message || t("auth.signIn.genericError"))
     }
   }
 

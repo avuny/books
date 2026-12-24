@@ -208,6 +208,21 @@ export function resolveEntitlements(input: ResolveInput): EntitlementSnapshot {
   const modules = {} as EntitlementSnapshot["modules"]
   const stateOf = (k: ProductModuleKey): ModuleState => modules[k]!.state
 
+  // #1973: while an organization is `restricted` it keeps the modules its screens need to show and
+  // export its own data. Two rules carry that, and only that: a module that was live is
+  // `winding_down` rather than `locked`, and a dependency in that state satisfies the chain for
+  // another module that was live too - otherwise one module off upstream takes the screen the
+  // customer's own data is on. Writes are still refused at the request path (#1087); this decides
+  // only what may be read, and `windDownDone` still ends the wind-down.
+  const restricted = (input.accessState ?? "full") === "restricted"
+  const wasLiveBefore = (k: ProductModuleKey): boolean => {
+    const prev = input.previousStates?.[k]
+    return prev === "enabled" || prev === "winding_down"
+  }
+  const dependencyReadable = (k: ProductModuleKey, dep: ProductModuleKey) =>
+    stateOf(dep) === "enabled" ||
+    (restricted && wasLiveBefore(k) && stateOf(dep) === "winding_down")
+
   // R2: enabled only if entitled, switched on, and every dependency is enabled.
   for (const key of DEPENDENCY_ORDER) {
     const spec = PRODUCT_MODULES[key]
@@ -221,11 +236,10 @@ export function resolveEntitlements(input: ResolveInput): EntitlementSnapshot {
 
     let state: ModuleState
     if (!entitled || !switchedOn) {
-      const prev = input.previousStates?.[key]
-      const wasLive = prev === "enabled" || prev === "winding_down"
-      if (wasLive && !input.windDownDone?.has(key)) state = "winding_down"
+      if (wasLiveBefore(key) && !input.windDownDone?.has(key))
+        state = "winding_down"
       else state = !entitled ? "locked" : "off"
-    } else if (spec.dependsOn.some((dep) => stateOf(dep) !== "enabled")) {
+    } else if (spec.dependsOn.some((dep) => !dependencyReadable(key, dep))) {
       state = "blocked_by_dependency"
     } else {
       state = "enabled"

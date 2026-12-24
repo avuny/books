@@ -65,18 +65,12 @@ test.describe("export history filters (real browser, real API, real database)", 
       const p = (n: number) => String(n).padStart(2, "0")
       return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
     }
-    await page
-      .getByLabel(t("export.filterTo"), { exact: true })
-      .fill(day(-1))
+    await page.getByLabel(t("export.filterTo"), { exact: true }).fill(day(-1))
     await expect(page.getByText(t("export.emptyFiltered"))).toBeVisible({
       timeout: 15_000,
     })
-    await page
-      .getByLabel(t("export.filterTo"), { exact: true })
-      .fill(day(1))
-    await page
-      .getByLabel(t("export.filterFrom"), { exact: true })
-      .fill(day(0))
+    await page.getByLabel(t("export.filterTo"), { exact: true }).fill(day(1))
+    await page.getByLabel(t("export.filterFrom"), { exact: true }).fill(day(0))
     await expect(rows).toHaveCount(1)
 
     // Clear filters.
@@ -98,8 +92,10 @@ test.describe("export history entity labels (real browser, real API)", () => {
       localStorage.setItem("i18nextLng", "ar")
     })
     await page.goto(`/organization/${org.id}/data/export/history`)
+    // Exact match: "تحويلات الوحدات" (unit conversions, #571) also contains "الوحدات", so a
+    // substring match finds two options and says nothing about which entity is labelled in Arabic.
     await expect(
-      page.locator("#export-hist-entity option", { hasText: "الوحدات" })
+      page.locator("#export-hist-entity option", { hasText: /^الوحدات$/ })
     ).toHaveCount(1, { timeout: 15_000 })
     await expect(
       page.locator("#export-hist-entity option", { hasText: "Units" })

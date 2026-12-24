@@ -34,7 +34,7 @@ export function UpdateReviewTemplate({
   const { template, isLoading, isError } = useReviewTemplate(
     orgId,
     cycleId,
-    templateId,
+    templateId
   )
   const updateMutation = useUpdateReviewTemplateMutation(orgId)
   const copy = useReviewTemplateFormCopy("update")

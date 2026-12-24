@@ -8,6 +8,8 @@ const unit = (o: Partial<Unit> = {}): Unit => ({
   id: "u-m",
   orgId: null,
   name: "Meter",
+  nameAr: "متر",
+  nameTranslations: {},
   symbol: "m",
   type: "length",
   isActive: true,

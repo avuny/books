@@ -315,8 +315,10 @@ describe("attendance routes (integration)", { timeout: 120_000 }, () => {
   /* ------------------------------------------------------------------ Entitlement */
   describe("entitlement", () => {
     it("blocks writes while hr_attendance is disabled but leaves reads open", async () => {
-      // Fresh org: hr_attendance is locked (no system plan includes it).
-      const { owner, org } = await createUserWithOrganization(t.app)
+      // Since #1919 a fresh org starts on Pro, which includes hr_attendance, so the module is disabled
+      // explicitly: this test is about the gate, not about what the starting plan happens to grant.
+      const { owner, org } = await createHrTenant()
+      await disableHrAttendance(org.id)
       const b = base(org.id)
 
       await expectFailure(

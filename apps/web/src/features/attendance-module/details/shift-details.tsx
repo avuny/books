@@ -173,7 +173,11 @@ export function ShiftDetails({ orgId, shiftId, onBack }: ShiftDetailsProps) {
         copy={copy}
         statusLabel={shift ? getStatusLabel(shift.status) : ""}
         crossesMidnightLabel={
-          shift ? (shift.crossesMidnight ? t("labels.yes") : t("labels.no")) : ""
+          shift
+            ? shift.crossesMidnight
+              ? t("labels.yes")
+              : t("labels.no")
+            : ""
         }
         weeklyOffDays={
           shift

@@ -1,6 +1,9 @@
 import { useCallback } from "react"
 import { useTranslation } from "react-i18next"
-import { formatDateOnly, formatDateTime as formatDateTimeWithLocale } from "./format-date"
+import {
+  formatDateOnly,
+  formatDateTime as formatDateTimeWithLocale,
+} from "./format-date"
 import type {
   InventoryAdjustmentDirection,
   InventoryAdjustmentStatus,

@@ -83,7 +83,7 @@ async function apiPost<T>(
   request: APIRequestContext,
   path: string,
   data: unknown,
-  token: string,
+  token: string
 ): Promise<T> {
   const res = await request.post(`${API_URL}/api${path}`, {
     data,
@@ -92,7 +92,7 @@ async function apiPost<T>(
   const body = (await res.json()) as Envelope<T>
   if (!res.ok() || !body.success) {
     throw new Error(
-      `POST ${path} failed: ${res.status()} ${JSON.stringify(body)}`,
+      `POST ${path} failed: ${res.status()} ${JSON.stringify(body)}`
     )
   }
   return body.data
@@ -101,7 +101,7 @@ async function apiPost<T>(
 async function apiGet<T>(
   request: APIRequestContext,
   path: string,
-  token: string,
+  token: string
 ): Promise<T> {
   const res = await request.get(`${API_URL}/api${path}`, {
     headers: { authorization: `Bearer ${token}` },
@@ -109,7 +109,7 @@ async function apiGet<T>(
   const body = (await res.json()) as Envelope<T>
   if (!res.ok() || !body.success) {
     throw new Error(
-      `GET ${path} failed: ${res.status()} ${JSON.stringify(body)}`,
+      `GET ${path} failed: ${res.status()} ${JSON.stringify(body)}`
     )
   }
   return body.data
@@ -119,7 +119,7 @@ async function apiPatch<T>(
   request: APIRequestContext,
   path: string,
   data: unknown,
-  token: string,
+  token: string
 ): Promise<T> {
   const res = await request.patch(`${API_URL}/api${path}`, {
     data,
@@ -128,7 +128,7 @@ async function apiPatch<T>(
   const body = (await res.json()) as Envelope<T>
   if (!res.ok() || !body.success) {
     throw new Error(
-      `PATCH ${path} failed: ${res.status()} ${JSON.stringify(body)}`,
+      `PATCH ${path} failed: ${res.status()} ${JSON.stringify(body)}`
     )
   }
   return body.data
@@ -137,7 +137,7 @@ async function apiPatch<T>(
 async function apiGetExpectError(
   request: APIRequestContext,
   path: string,
-  token: string,
+  token: string
 ): Promise<{ status: number; code: string }> {
   const res = await request.get(`${API_URL}/api${path}`, {
     headers: { authorization: `Bearer ${token}` },
@@ -157,7 +157,7 @@ async function apiPostExpectError(
   request: APIRequestContext,
   path: string,
   data: unknown,
-  token: string,
+  token: string
 ): Promise<{ status: number; code: string }> {
   const res = await request.post(`${API_URL}/api${path}`, {
     data,
@@ -254,7 +254,7 @@ async function createEmployee(
   request: APIRequestContext,
   account: Account,
   orgId: string,
-  userId?: string,
+  userId?: string
 ): Promise<Employee> {
   return apiPost<Employee>(
     request,
@@ -267,14 +267,14 @@ async function createEmployee(
       hireDate: "2026-01-05",
       ...(userId ? { userId } : {}),
     },
-    account.accessToken,
+    account.accessToken
   )
 }
 
 async function createLeaveType(
   request: APIRequestContext,
   account: Account,
-  orgId: string,
+  orgId: string
 ): Promise<LeaveType> {
   const suffix = uniqueId().slice(0, 8).toUpperCase()
   return apiPost<LeaveType>(
@@ -288,7 +288,7 @@ async function createLeaveType(
       requiresAttachment: false,
       maxConsecutiveDays: null,
     },
-    account.accessToken,
+    account.accessToken
   )
 }
 
@@ -300,13 +300,13 @@ async function activateLeaveType(
   request: APIRequestContext,
   account: Account,
   orgId: string,
-  leaveTypeId: string,
+  leaveTypeId: string
 ): Promise<LeaveType> {
   return apiPatch<LeaveType>(
     request,
     `${LEAVE_TYPES_BASE(orgId)}/${leaveTypeId}`,
     { status: "ACTIVE" },
-    account.accessToken,
+    account.accessToken
   )
 }
 
@@ -316,7 +316,7 @@ async function adjustBalance(
   orgId: string,
   employeeId: string,
   leaveTypeId: string,
-  halfUnits: number,
+  halfUnits: number
 ): Promise<void> {
   await apiPost(
     request,
@@ -329,14 +329,14 @@ async function adjustBalance(
       reason: "E2E seed",
       effectiveDate: "2026-01-01",
     },
-    account.accessToken,
+    account.accessToken
   )
 }
 
 async function createExpenseCategory(
   request: APIRequestContext,
   account: Account,
-  orgId: string,
+  orgId: string
 ): Promise<ExpenseCategory> {
   const suffix = uniqueId().slice(0, 8).toUpperCase()
   return apiPost<ExpenseCategory>(
@@ -352,7 +352,7 @@ async function createExpenseCategory(
       requiresReceipt: true,
       approvalThresholdMinor: null,
     },
-    account.accessToken,
+    account.accessToken
   )
 }
 
@@ -360,13 +360,13 @@ async function activateExpenseCategory(
   request: APIRequestContext,
   account: Account,
   orgId: string,
-  expenseCategoryId: string,
+  expenseCategoryId: string
 ): Promise<ExpenseCategory> {
   return apiPatch<ExpenseCategory>(
     request,
     `${EXPENSE_CATEGORIES_BASE(orgId)}/${expenseCategoryId}`,
     { status: "ACTIVE" },
-    account.accessToken,
+    account.accessToken
   )
 }
 
@@ -375,7 +375,7 @@ async function createExpenseClaim(
   account: Account,
   orgId: string,
   employeeId: string,
-  categoryId: string,
+  categoryId: string
 ): Promise<ExpenseClaim> {
   return apiPost<ExpenseClaim>(
     request,
@@ -393,14 +393,14 @@ async function createExpenseClaim(
       ],
       note: null,
     },
-    account.accessToken,
+    account.accessToken
   )
 }
 
 async function getMeHome(
   request: APIRequestContext,
   account: Account,
-  orgId: string,
+  orgId: string
 ): Promise<SelfServiceHome> {
   return apiGet<SelfServiceHome>(request, ME_BASE(orgId), account.accessToken)
 }
@@ -408,12 +408,12 @@ async function getMeHome(
 async function listProfileChangeRequests(
   request: APIRequestContext,
   account: Account,
-  orgId: string,
+  orgId: string
 ): Promise<{ items: ProfileChangeRequest[]; total: number }> {
   return apiGet<{ items: ProfileChangeRequest[]; total: number }>(
     request,
     `${ME_BASE(orgId)}/profile-change-requests`,
-    account.accessToken,
+    account.accessToken
   )
 }
 
@@ -421,20 +421,20 @@ async function createProfileChangeRequest(
   request: APIRequestContext,
   account: Account,
   orgId: string,
-  data: { field: string; proposedValue: string },
+  data: { field: string; proposedValue: string }
 ): Promise<ProfileChangeRequest> {
   return apiPost<ProfileChangeRequest>(
     request,
     `${ME_BASE(orgId)}/profile-change-requests`,
     data,
-    account.accessToken,
+    account.accessToken
   )
 }
 
 async function listMyAttendance(
   request: APIRequestContext,
   account: Account,
-  orgId: string,
+  orgId: string
 ): Promise<{
   employeeId: string
   records: { items: AttendanceRecord[]; total: number }
@@ -462,13 +462,13 @@ async function inviteMemberWithRole(
   account: Account,
   orgId: string,
   roleName: string,
-  permissions: { resource: string; action: string }[],
+  permissions: { resource: string; action: string }[]
 ): Promise<Account> {
   const role = await apiPost<{ id: string }>(
     request,
     `/roles/organizations/${orgId}/roles`,
     { name: `${roleName} ${uniqueId().slice(0, 8)}`, permissions },
-    account.accessToken,
+    account.accessToken
   )
   const identifier = `e2e-${roleName.toLowerCase().replace(/[^a-z]+/g, "-")}-${uniqueId()}@example.com`
   const member = await registerAccount(request, identifier)
@@ -477,7 +477,7 @@ async function inviteMemberWithRole(
     account,
     orgId,
     identifier,
-    role.id,
+    role.id
   )
   await acceptInvitation(request, member, invitation.id)
   return member
@@ -523,7 +523,7 @@ async function pageAs(page: Page, account: Account): Promise<Page> {
   const memberPage = await page.context().newPage()
   await memberPage.addInitScript(
     (token) => localStorage.setItem("accessToken", token),
-    account.accessToken,
+    account.accessToken
   )
   return memberPage
 }
@@ -559,11 +559,11 @@ async function snap(page: Page, testInfo: TestInfo, name: string) {
  */
 async function disableHrModuleForE2E(
   orgId: string,
-  moduleKey: "hr_leave" | "hr_expenses",
+  moduleKey: "hr_leave" | "hr_expenses"
 ): Promise<void> {
   if (
     !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
-      orgId,
+      orgId
     )
   ) {
     throw new Error(`Refusing to disable HR modules for non-uuid org ${orgId}`)
@@ -580,7 +580,7 @@ async function disableHrModuleForE2E(
         moduleKey,
         orgId,
       ],
-      { cwd: REPO_ROOT, timeout: 120_000 },
+      { cwd: REPO_ROOT, timeout: 120_000 }
     )
     if (stdout.trim()) console.log(stdout.trim())
     if (stderr.trim()) console.log(stderr.trim())
@@ -592,7 +592,7 @@ async function disableHrModuleForE2E(
       .join("\n")
     if (detail) console.log(detail)
     throw new Error(
-      `Failed to disable ${moduleKey} for org ${orgId}: ${detail || String(error)}`,
+      `Failed to disable ${moduleKey} for org ${orgId}: ${detail || String(error)}`
     )
   }
 }
@@ -606,7 +606,7 @@ async function disableHrModuleForE2E(
 async function arrangeLinkedMember(
   request: APIRequestContext,
   account: Account,
-  page: Page,
+  page: Page
 ): Promise<{
   org: { id: string }
   member: Account
@@ -622,20 +622,13 @@ async function arrangeLinkedMember(
     account,
     org.id,
     "Self-service member",
-    MEMBER_PERMISSIONS,
+    MEMBER_PERMISSIONS
   )
   const employee = await createEmployee(request, account, org.id, member.id)
   const leaveType = await createLeaveType(request, account, org.id)
   await activateLeaveType(request, account, org.id, leaveType.id)
   // 10 days of balance (20 integer half-day units).
-  await adjustBalance(
-    request,
-    account,
-    org.id,
-    employee.id,
-    leaveType.id,
-    20,
-  )
+  await adjustBalance(request, account, org.id, employee.id, leaveType.id, 20)
   const category = await createExpenseCategory(request, account, org.id)
   await activateExpenseCategory(request, account, org.id, category.id)
   const claim = await createExpenseClaim(
@@ -643,7 +636,7 @@ async function arrangeLinkedMember(
     account,
     org.id,
     employee.id,
-    category.id,
+    category.id
   )
   const memberPage = await pageAs(page, member)
   return { org, member, memberPage, employee, leaveType, claim }
@@ -679,19 +672,19 @@ test.describe("hr self-service (real browser, real API, real database)", () => {
       account,
       org.id,
       "Self-service member",
-      MEMBER_PERMISSIONS,
+      MEMBER_PERMISSIONS
     )
     const otherEmployee = await createEmployee(
       request,
       account,
       org.id,
-      other.id,
+      other.id
     )
     const otherRequest = await createProfileChangeRequest(
       request,
       other,
       org.id,
-      { field: "firstNameEn", proposedValue: "Ada" },
+      { field: "firstNameEn", proposedValue: "Ada" }
     )
     expect(otherRequest.employeeId).toBe(otherEmployee.id)
 
@@ -706,9 +699,7 @@ test.describe("hr self-service (real browser, real API, real database)", () => {
       account,
       org.id,
       "Self-service member",
-      MEMBER_PERMISSIONS.filter(
-        (permission) => permission.action !== "decide",
-      ),
+      MEMBER_PERMISSIONS.filter((permission) => permission.action !== "decide")
     )
     await createEmployee(request, account, org.id, prober.id)
 
@@ -716,23 +707,21 @@ test.describe("hr self-service (real browser, real API, real database)", () => {
     const { status: getStatus, code: getCode } = await apiGetExpectError(
       request,
       `${ME_BASE(org.id)}/profile-change-requests/${otherRequest.id}`,
-      prober.accessToken,
+      prober.accessToken
     )
     expect(getStatus).toBe(404)
     expect(getCode).toBe("HR_SELF_PROFILE_CHANGE_REQUEST_NOT_FOUND")
 
     // The other employee's request never appears in the caller's list.
     const mine = await listProfileChangeRequests(request, member, org.id)
-    expect(
-      mine.items.some((item) => item.id === otherRequest.id),
-    ).toBe(false)
+    expect(mine.items.some((item) => item.id === otherRequest.id)).toBe(false)
 
     // A foreign employeeId smuggled into a /me query is ignored or
     // refused — either way the response holds only the caller's own
     // rows, never the other employee's.
     const foreignQuery = await request.get(
       `${API_URL}/api${ME_BASE(org.id)}/leave?employeeId=${otherEmployee.id}`,
-      { headers: { authorization: `Bearer ${member.accessToken}` } },
+      { headers: { authorization: `Bearer ${member.accessToken}` } }
     )
     if (foreignQuery.ok()) {
       const foreignBody = (await foreignQuery.json()) as Envelope<{
@@ -741,8 +730,8 @@ test.describe("hr self-service (real browser, real API, real database)", () => {
       expect(foreignBody.success).toBe(true)
       expect(
         foreignBody.data.requests.items.every(
-          (item) => item.employeeId === employee.id,
-        ),
+          (item) => item.employeeId === employee.id
+        )
       ).toBe(true)
     } else {
       expect(foreignQuery.status()).toBeGreaterThanOrEqual(400)
@@ -769,10 +758,11 @@ test.describe("hr self-service (real browser, real API, real database)", () => {
           reason: "Probe",
         },
         headers: { authorization: `Bearer ${member.accessToken}` },
-      },
+      }
     )
     if (foreignLeaveRes.ok()) {
-      const foreignLeaveBody = (await foreignLeaveRes.json()) as Envelope<LeaveRequest>
+      const foreignLeaveBody =
+        (await foreignLeaveRes.json()) as Envelope<LeaveRequest>
       expect(foreignLeaveBody.data.employeeId).toBe(employee.id)
     } else {
       expect(foreignLeaveRes.status()).toBeGreaterThanOrEqual(400)
@@ -781,8 +771,8 @@ test.describe("hr self-service (real browser, real API, real database)", () => {
       }>(request, `${ME_BASE(org.id)}/leave`, member.accessToken)
       expect(
         mineAfter.requests.items.every(
-          (item) => item.employeeId === employee.id,
-        ),
+          (item) => item.employeeId === employee.id
+        )
       ).toBe(true)
     }
 
@@ -797,7 +787,7 @@ test.describe("hr self-service (real browser, real API, real database)", () => {
           proposedValue: "Probe",
         },
         headers: { authorization: `Bearer ${member.accessToken}` },
-      },
+      }
     )
     if (foreignChangeRes.ok()) {
       const foreignChangeBody =
@@ -805,13 +795,9 @@ test.describe("hr self-service (real browser, real API, real database)", () => {
       expect(foreignChangeBody.data.employeeId).toBe(employee.id)
     } else {
       expect(foreignChangeRes.status()).toBeGreaterThanOrEqual(400)
-      const mineAfter = await listProfileChangeRequests(
-        request,
-        member,
-        org.id,
-      )
+      const mineAfter = await listProfileChangeRequests(request, member, org.id)
       expect(
-        mineAfter.items.every((item) => item.employeeId === employee.id),
+        mineAfter.items.every((item) => item.employeeId === employee.id)
       ).toBe(true)
     }
 
@@ -819,11 +805,9 @@ test.describe("hr self-service (real browser, real API, real database)", () => {
     // employee's.
     await memberPage.goto(`/organization/${org.id}/hr/me`)
     await expect(
-      memberPage.getByRole("heading", { name: t("page.title") }),
+      memberPage.getByRole("heading", { name: t("page.title") })
     ).toBeVisible({ timeout: SERVER_DATA_TIMEOUT_MS })
-    await expect(
-      memberPage.getByText(otherEmployee.firstNameEn),
-    ).toHaveCount(0)
+    await expect(memberPage.getByText(otherEmployee.firstNameEn)).toHaveCount(0)
   })
 
   test("AC2: leave section vanishes when hr_leave is off", async ({
@@ -834,38 +818,38 @@ test.describe("hr self-service (real browser, real API, real database)", () => {
     const { org, memberPage } = await arrangeLinkedMember(
       request,
       account,
-      page,
+      page
     )
 
     await memberPage.goto(`/organization/${org.id}/hr/me`)
     await expect(
-      memberPage.getByRole("heading", { name: t("page.title") }),
+      memberPage.getByRole("heading", { name: t("page.title") })
     ).toBeVisible({ timeout: SERVER_DATA_TIMEOUT_MS })
     await expect(
-      memberPage.getByRole("heading", { name: t("sections.leave.title") }),
+      memberPage.getByRole("heading", { name: t("sections.leave.title") })
     ).toBeVisible()
     await expect(
-      memberPage.getByRole("heading", { name: t("sections.attendance.title") }),
+      memberPage.getByRole("heading", { name: t("sections.attendance.title") })
     ).toBeVisible()
 
     await disableHrModuleForE2E(org.id, "hr_leave")
 
     await memberPage.reload()
     await expect(
-      memberPage.getByRole("heading", { name: t("page.title") }),
+      memberPage.getByRole("heading", { name: t("page.title") })
     ).toBeVisible({ timeout: SERVER_DATA_TIMEOUT_MS })
     // The section is gone — and there is no error, no locked card, no
     // upgrade prompt inside /me (R2).
     await expect(
-      memberPage.getByRole("heading", { name: t("sections.leave.title") }),
+      memberPage.getByRole("heading", { name: t("sections.leave.title") })
     ).toHaveCount(0)
     await expect(memberPage.getByRole("alert")).toHaveCount(0)
     // The other sections are untouched.
     await expect(
-      memberPage.getByRole("heading", { name: t("sections.attendance.title") }),
+      memberPage.getByRole("heading", { name: t("sections.attendance.title") })
     ).toBeVisible()
     await expect(
-      memberPage.getByRole("heading", { name: t("sections.expenses.title") }),
+      memberPage.getByRole("heading", { name: t("sections.expenses.title") })
     ).toBeVisible()
   })
 
@@ -882,7 +866,7 @@ test.describe("hr self-service (real browser, real API, real database)", () => {
       account,
       org.id,
       "Self-service member",
-      MEMBER_PERMISSIONS,
+      MEMBER_PERMISSIONS
     )
 
     const home = await getMeHome(request, unlinked, org.id)
@@ -893,36 +877,32 @@ test.describe("hr self-service (real browser, real API, real database)", () => {
     const unlinkedPage = await pageAs(page, unlinked)
     await unlinkedPage.goto(`/organization/${org.id}/hr/me`)
     await expect(
-      unlinkedPage.getByRole("heading", { name: t("page.title") }),
+      unlinkedPage.getByRole("heading", { name: t("page.title") })
     ).toBeVisible({ timeout: SERVER_DATA_TIMEOUT_MS })
+    await expect(unlinkedPage.getByText(t("page.unlinkedTitle"))).toBeVisible()
     await expect(
-      unlinkedPage.getByText(t("page.unlinkedTitle")),
-    ).toBeVisible()
-    await expect(
-      unlinkedPage.getByRole("heading", { name: t("sections.leave.title") }),
+      unlinkedPage.getByRole("heading", { name: t("sections.leave.title") })
     ).toHaveCount(0)
 
     // Writes without a link are refused, not silently scoped to someone
     // else's employee (D-SS-4).
-    const { status: changeStatus, code: changeCode } =
-      await apiPostExpectError(
-        request,
-        `${ME_BASE(org.id)}/profile-change-requests`,
-        { field: "firstNameEn", proposedValue: "Ada" },
-        unlinked.accessToken,
-      )
+    const { status: changeStatus, code: changeCode } = await apiPostExpectError(
+      request,
+      `${ME_BASE(org.id)}/profile-change-requests`,
+      { field: "firstNameEn", proposedValue: "Ada" },
+      unlinked.accessToken
+    )
     expect(changeStatus).toBe(404)
     expect(changeCode).toBe("HR_SELF_EMPLOYEE_NOT_LINKED")
-    const { status: clockStatus, code: clockCode } =
-      await apiPostExpectError(
-        request,
-        `${ME_BASE(org.id)}/attendance/clock-in`,
-        {
-          workDate: "2026-01-01",
-          checkInAt: "2026-01-01T08:00:00.000Z",
-        },
-        unlinked.accessToken,
-      )
+    const { status: clockStatus, code: clockCode } = await apiPostExpectError(
+      request,
+      `${ME_BASE(org.id)}/attendance/clock-in`,
+      {
+        workDate: "2026-01-01",
+        checkInAt: "2026-01-01T08:00:00.000Z",
+      },
+      unlinked.accessToken
+    )
     expect(clockStatus).toBe(404)
     expect(clockCode).toBe("HR_SELF_EMPLOYEE_NOT_LINKED")
     await unlinkedPage.close()
@@ -933,8 +913,11 @@ test.describe("hr self-service (real browser, real API, real database)", () => {
     account,
     request,
   }, testInfo) => {
-    const { org, member, memberPage, employee } =
-      await arrangeLinkedMember(request, account, page)
+    const { org, member, memberPage, employee } = await arrangeLinkedMember(
+      request,
+      account,
+      page
+    )
 
     // The owner (HR approver) is linked to an employee too, so the
     // decided-by name resolves (#835, defect 1) instead of reading
@@ -943,20 +926,24 @@ test.describe("hr self-service (real browser, real API, real database)", () => {
       request,
       account,
       org.id,
-      account.id,
+      account.id
     )
 
     // The member creates the request in the UI.
     await memberPage.goto(`/organization/${org.id}/hr/me`)
     await expect(
-      memberPage.getByRole("heading", { name: t("page.title") }),
+      memberPage.getByRole("heading", { name: t("page.title") })
     ).toBeVisible({ timeout: SERVER_DATA_TIMEOUT_MS })
     await memberPage
       .getByRole("button", { name: t("changeRequests.actions.create") })
       .click()
     const dialog = memberPage.getByRole("dialog")
     await expect(dialog).toBeVisible()
-    await snap(memberPage, testInfo, "self-service-change-request-form-en-light-desktop")
+    await snap(
+      memberPage,
+      testInfo,
+      "self-service-change-request-form-en-light-desktop"
+    )
     await dialog
       .getByLabel(t("changeRequests.form.proposedValue.label"))
       .fill("Ada")
@@ -971,30 +958,34 @@ test.describe("hr self-service (real browser, real API, real database)", () => {
     expect(created.employeeId).toBe(employee.id)
     expect(created.status).toBe("PENDING")
     await expect(
-      memberPage.getByText(t("changeRequests.statuses.PENDING")).first(),
+      memberPage.getByText(t("changeRequests.statuses.PENDING")).first()
     ).toBeVisible()
 
     // The owner decides it from the detail page in the UI.
     await page.goto(
-      `/organization/${org.id}/hr/me/profile-change-requests/${created.id}`,
+      `/organization/${org.id}/hr/me/profile-change-requests/${created.id}`
     )
     await expect(
       page.getByRole("heading", {
         name: t("changeRequests.detail.title"),
-      }),
+      })
     ).toBeVisible({ timeout: SERVER_DATA_TIMEOUT_MS })
     await page
       .getByRole("button", { name: t("changeRequests.decide.approveLabel") })
       .click()
     await expect(
-      page.getByText(t("changeRequests.statuses.APPROVED")),
+      page.getByText(t("changeRequests.statuses.APPROVED"))
     ).toBeVisible()
-    await snap(page, testInfo, "self-service-change-request-approved-en-light-desktop")
+    await snap(
+      page,
+      testInfo,
+      "self-service-change-request-approved-en-light-desktop"
+    )
     await expect
       .poll(async () =>
         (await listProfileChangeRequests(request, member, org.id)).items.find(
-          (item) => item.id === created.id,
-        ),
+          (item) => item.id === created.id
+        )
       )
       .toMatchObject({
         status: "APPROVED",
@@ -1011,12 +1002,12 @@ test.describe("hr self-service (real browser, real API, real database)", () => {
       proposedValue: "Ada",
     })
     await memberPage.goto(
-      `/organization/${org.id}/hr/me/profile-change-requests/${mine.id}`,
+      `/organization/${org.id}/hr/me/profile-change-requests/${mine.id}`
     )
     await expect(
       memberPage.getByRole("heading", {
         name: t("changeRequests.detail.title"),
-      }),
+      })
     ).toBeVisible({ timeout: SERVER_DATA_TIMEOUT_MS })
     await memberPage
       .getByRole("button", { name: t("changeRequests.decide.approveLabel") })
@@ -1026,8 +1017,8 @@ test.describe("hr self-service (real browser, real API, real database)", () => {
     await expect
       .poll(async () =>
         (await listProfileChangeRequests(request, member, org.id)).items.find(
-          (item) => item.id === mine.id,
-        ),
+          (item) => item.id === mine.id
+        )
       )
       .toMatchObject({ status: "PENDING" })
     await memberPage.close()
@@ -1043,11 +1034,9 @@ test.describe("hr self-service (real browser, real API, real database)", () => {
 
     await memberPage.goto(`/organization/${org.id}/hr/me`)
     await expect(
-      memberPage.getByRole("heading", { name: t("page.title") }),
+      memberPage.getByRole("heading", { name: t("page.title") })
     ).toBeVisible({ timeout: SERVER_DATA_TIMEOUT_MS })
-    await memberPage
-      .getByRole("button", { name: t("leaveForm.title") })
-      .click()
+    await memberPage.getByRole("button", { name: t("leaveForm.title") }).click()
     const dialog = memberPage.getByRole("dialog")
     await dialog.getByLabel(t("leaveForm.fields.leaveType.label")).click()
     // The combobox popup renders in a Base UI portal on document.body,
@@ -1058,16 +1047,26 @@ test.describe("hr self-service (real browser, real API, real database)", () => {
       .getByRole("option", { name: leaveType.nameEn })
       .first()
       .click()
-    await dialog.getByLabel(t("leaveForm.fields.startDate.label")).fill("2026-12-07")
-    await dialog.getByLabel(t("leaveForm.fields.endDate.label")).fill("2026-12-08")
-    await dialog.getByLabel(t("leaveForm.fields.reason.label")).fill("Family trip")
+    await dialog
+      .getByLabel(t("leaveForm.fields.startDate.label"))
+      .fill("2026-12-07")
+    await dialog
+      .getByLabel(t("leaveForm.fields.endDate.label"))
+      .fill("2026-12-08")
+    await dialog
+      .getByLabel(t("leaveForm.fields.reason.label"))
+      .fill("Family trip")
     // Filling the last field focuses it and can scroll the dialog;
     // frame the capture from the top so the title and both buttons
     // are in frame (#835, defect 4).
     await dialog.evaluate((el) => {
       el.scrollTop = 0
     })
-    await snap(memberPage, testInfo, "self-service-leave-request-form-en-light-desktop")
+    await snap(
+      memberPage,
+      testInfo,
+      "self-service-leave-request-form-en-light-desktop"
+    )
     await dialog
       .getByRole("button", { name: t("leaveForm.submitLabel") })
       .click()
@@ -1091,22 +1090,23 @@ test.describe("hr self-service (real browser, real API, real database)", () => {
     account,
     request,
   }, testInfo) => {
-    const { org, member, memberPage, employee } =
-      await arrangeLinkedMember(request, account, page)
+    const { org, member, memberPage, employee } = await arrangeLinkedMember(
+      request,
+      account,
+      page
+    )
 
     await memberPage.goto(`/organization/${org.id}/hr/me`)
     await expect(
-      memberPage.getByRole("heading", { name: t("page.title") }),
+      memberPage.getByRole("heading", { name: t("page.title") })
     ).toBeVisible({ timeout: SERVER_DATA_TIMEOUT_MS })
     await expect(
-      memberPage.getByText(t("attendance.noOpenRecord")),
+      memberPage.getByText(t("attendance.noOpenRecord"))
     ).toBeVisible()
     await memberPage
       .getByRole("button", { name: t("attendance.actions.clockIn") })
       .click()
-    await expect(
-      memberPage.getByText(t("attendance.openRecord")),
-    ).toBeVisible()
+    await expect(memberPage.getByText(t("attendance.openRecord"))).toBeVisible()
     await snap(memberPage, testInfo, "self-service-clocked-in-en-light-desktop")
 
     const open = await listMyAttendance(request, member, org.id)
@@ -1119,12 +1119,12 @@ test.describe("hr self-service (real browser, real API, real database)", () => {
       .getByRole("button", { name: t("attendance.actions.clockOut") })
       .click()
     await expect(
-      memberPage.getByText(t("attendance.noOpenRecord")),
+      memberPage.getByText(t("attendance.noOpenRecord"))
     ).toBeVisible()
     await expect
-      .poll(async () =>
-        (await listMyAttendance(request, member, org.id)).records
-          .items[0],
+      .poll(
+        async () =>
+          (await listMyAttendance(request, member, org.id)).records.items[0]
       )
       .toMatchObject({ status: "CLOSED" })
     await memberPage.close()
@@ -1138,22 +1138,24 @@ test.describe("hr self-service (real browser, real API, real database)", () => {
     const { org, memberPage, claim } = await arrangeLinkedMember(
       request,
       account,
-      page,
+      page
     )
 
     await memberPage.goto(`/organization/${org.id}/hr/me`)
     await expect(
-      memberPage.getByRole("heading", { name: t("page.title") }),
+      memberPage.getByRole("heading", { name: t("page.title") })
     ).toBeVisible({ timeout: SERVER_DATA_TIMEOUT_MS })
     await expect(
-      memberPage.getByRole("heading", { name: t("sections.expenses.title") }),
+      memberPage.getByRole("heading", { name: t("sections.expenses.title") })
     ).toBeVisible()
     // The seeded claim total (125.00 EGP) renders in the section; the
     // balance rows render beside it. No create button exists in /me
     // (claim creation stays in the expenses UI, D-SS-5).
-    await expect(memberPage.getByText("125.00 EGP")).toBeVisible({ timeout: SERVER_DATA_TIMEOUT_MS })
+    await expect(memberPage.getByText("125.00 EGP")).toBeVisible({
+      timeout: SERVER_DATA_TIMEOUT_MS,
+    })
     await expect(
-      memberPage.getByText(t("expenses.balance.openClaims")),
+      memberPage.getByText(t("expenses.balance.openClaims"))
     ).toBeVisible()
     expect(claim.status).toBe("DRAFT")
     await memberPage.close()
@@ -1171,37 +1173,41 @@ test.describe("hr self-service (real browser, real API, real database)", () => {
       account,
       org.id,
       "Self-service viewer",
-      VIEWER_PERMISSIONS,
+      VIEWER_PERMISSIONS
     )
     await createEmployee(request, account, org.id, viewer.id)
 
     const viewerPage = await pageAs(page, viewer)
     await viewerPage.goto(`/organization/${org.id}/hr/me`)
     await expect(
-      viewerPage.getByRole("heading", { name: t("page.title") }),
+      viewerPage.getByRole("heading", { name: t("page.title") })
     ).toBeVisible({ timeout: SERVER_DATA_TIMEOUT_MS })
     await expect(
-      viewerPage.getByRole("heading", { name: t("sections.leave.title") }),
+      viewerPage.getByRole("heading", { name: t("sections.leave.title") })
     ).toBeVisible()
     await expect(
       viewerPage.getByRole("button", {
         name: t("changeRequests.actions.create"),
-      }),
+      })
     ).toHaveCount(0)
     await expect(
-      viewerPage.getByRole("button", { name: t("leaveForm.title") }),
+      viewerPage.getByRole("button", { name: t("leaveForm.title") })
     ).toHaveCount(0)
     await expect(
       viewerPage.getByRole("button", {
         name: t("attendance.actions.clockIn"),
-      }),
+      })
     ).toHaveCount(0)
     await expect(
       viewerPage.getByRole("button", {
         name: t("attendance.actions.clockOut"),
-      }),
+      })
     ).toHaveCount(0)
-    await snap(viewerPage, testInfo, "self-service-home-viewer-en-light-desktop")
+    await snap(
+      viewerPage,
+      testInfo,
+      "self-service-home-viewer-en-light-desktop"
+    )
     await viewerPage.close()
 
     // Decide buttons are gated on the decide grant, not on being HR in
@@ -1213,35 +1219,33 @@ test.describe("hr self-service (real browser, real API, real database)", () => {
       account,
       org.id,
       "Self-service member",
-      MEMBER_PERMISSIONS.filter(
-        (permission) => permission.action !== "decide",
-      ),
+      MEMBER_PERMISSIONS.filter((permission) => permission.action !== "decide")
     )
     await createEmployee(request, account, org.id, noDecideMember.id)
     const ownRequest = await createProfileChangeRequest(
       request,
       noDecideMember,
       org.id,
-      { field: "firstNameEn", proposedValue: "Ada" },
+      { field: "firstNameEn", proposedValue: "Ada" }
     )
     const noDecidePage = await pageAs(page, noDecideMember)
     await noDecidePage.goto(
-      `/organization/${org.id}/hr/me/profile-change-requests/${ownRequest.id}`,
+      `/organization/${org.id}/hr/me/profile-change-requests/${ownRequest.id}`
     )
     await expect(
       noDecidePage.getByRole("heading", {
         name: t("changeRequests.detail.title"),
-      }),
+      })
     ).toBeVisible({ timeout: SERVER_DATA_TIMEOUT_MS })
     await expect(
       noDecidePage.getByRole("button", {
         name: t("changeRequests.decide.approveLabel"),
-      }),
+      })
     ).toHaveCount(0)
     await expect(
       noDecidePage.getByRole("button", {
         name: t("changeRequests.decide.rejectLabel"),
-      }),
+      })
     ).toHaveCount(0)
     await noDecidePage.close()
   })
@@ -1293,19 +1297,18 @@ test.describe("hr self-service (real browser, real API, real database)", () => {
           localStorage.setItem("i18nextLng", locale)
           localStorage.setItem("theme", theme)
         },
-        [member.accessToken, variant.locale, variant.theme],
+        [member.accessToken, variant.locale, variant.theme]
       )
       await variantPage.goto(`/organization/${org.id}/hr/me`)
       await expect(
         variantPage.getByRole("heading", {
-          name:
-            variant.locale === "ar" ? tAr("page.title") : t("page.title"),
-        }),
+          name: variant.locale === "ar" ? tAr("page.title") : t("page.title"),
+        })
       ).toBeVisible({ timeout: SERVER_DATA_TIMEOUT_MS })
       if (variant.locale === "ar") {
         await expect
           .poll(async () =>
-            variantPage.evaluate(() => document.documentElement.dir),
+            variantPage.evaluate(() => document.documentElement.dir)
           )
           .toBe("rtl")
       }
@@ -1316,16 +1319,10 @@ test.describe("hr self-service (real browser, real API, real database)", () => {
       // loading text itself.)
       await expect(
         variantPage.getByText(
-          variant.locale === "ar"
-            ? tAr("common.loading")
-            : t("common.loading"),
-        ),
+          variant.locale === "ar" ? tAr("common.loading") : t("common.loading")
+        )
       ).toHaveCount(0, { timeout: SERVER_DATA_TIMEOUT_MS })
-      await snap(
-        variantPage,
-        testInfo,
-        `self-service-home-${variant.name}`,
-      )
+      await snap(variantPage, testInfo, `self-service-home-${variant.name}`)
 
       // The /me home has no axe violations; screenshots are attached
       // by the Playwright reporter (NOTES.md screenshot plan).
@@ -1333,7 +1330,7 @@ test.describe("hr self-service (real browser, real API, real database)", () => {
         .withTags(["wcag2a", "wcag2aa"])
         .analyze()
       expect(
-        homeAxe.violations.map((v) => ({ id: v.id, first: v.nodes[0]?.target })),
+        homeAxe.violations.map((v) => ({ id: v.id, first: v.nodes[0]?.target }))
       ).toEqual([])
 
       // The change-request dialog open has none either.
@@ -1350,7 +1347,7 @@ test.describe("hr self-service (real browser, real API, real database)", () => {
       await snap(
         variantPage,
         testInfo,
-        `self-service-change-request-dialog-${variant.name}`,
+        `self-service-change-request-dialog-${variant.name}`
       )
       const dialogAxe = await new AxeBuilder({ page: variantPage })
         .withTags(["wcag2a", "wcag2aa"])
@@ -1359,7 +1356,7 @@ test.describe("hr self-service (real browser, real API, real database)", () => {
         dialogAxe.violations.map((v) => ({
           id: v.id,
           first: v.nodes[0]?.target,
-        })),
+        }))
       ).toEqual([])
       await variantPage.close()
     }

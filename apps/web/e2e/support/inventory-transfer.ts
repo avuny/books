@@ -148,16 +148,22 @@ export async function seedReceivedTransfer(
   )
 
   const itemName = `Transfer Widget ${tag}`
-  const item = await call<IdOnly>(request, account, "POST", `/item${org}/items`, {
-    name: itemName,
-    categoryId: category.id,
-    baseUnitId: kilogram.id,
-    sellingPrice: "100",
-    costPrice: "40",
-    openingStock: {
-      lines: [{ locationId: sourceBin.id, quantity: "50", cost: "40" }],
-    },
-  })
+  const item = await call<IdOnly>(
+    request,
+    account,
+    "POST",
+    `/item${org}/items`,
+    {
+      name: itemName,
+      categoryId: category.id,
+      baseUnitId: kilogram.id,
+      sellingPrice: "100",
+      costPrice: "40",
+      openingStock: {
+        lines: [{ locationId: sourceBin.id, quantity: "50", cost: "40" }],
+      },
+    }
+  )
 
   // 5000 g of the 50 kg on hand: the line is entered in grams so the two unit symbols the
   // detail joins are different rows, not the same symbol read twice.

@@ -76,7 +76,9 @@ test.describe("item quantities render formatted (#990)", () => {
         sellingPrice: "100",
         reorderPoint: "100",
         openingStock: {
-          lines: [{ locationId: catalog.locationId, quantity: "50", cost: "40" }],
+          lines: [
+            { locationId: catalog.locationId, quantity: "50", cost: "40" },
+          ],
         },
       }
     )
@@ -84,8 +86,11 @@ test.describe("item quantities render formatted (#990)", () => {
 
     const ready = page.waitForResponse(
       (r) =>
-        r.url().includes(`/dashboard/organizations/${org.id}/widgets/stock_snapshot`) &&
-        r.status() === 200,
+        r
+          .url()
+          .includes(
+            `/dashboard/organizations/${org.id}/widgets/stock_snapshot`
+          ) && r.status() === 200,
       { timeout: 20_000 }
     )
     await page.goto(`/organization/${org.id}`)

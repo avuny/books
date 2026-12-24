@@ -1,6 +1,7 @@
 // UI + validation only. No i18n, API, auth or navigation knowledge.
 import type { ModeWorkspaceResponse } from "../types"
-import { POS_MODE_ID } from "./mode-preference"
+import { activeMode } from "./mode-route"
+import type { RouteModeState } from "./mode-route"
 
 export type ModeSwitcherOption = {
   modeId: string
@@ -13,8 +14,14 @@ export type ModeSwitcherState =
   | { visible: false }
   | {
       visible: true
-      selectedModeId: string
-      selectedLabel: string
+      /**
+       * True on a shell route or a route in no mode (#1866): the page belongs
+       * to no mode, so nothing is selected rather than the remembered mode
+       * being named for a page it does not contain.
+       */
+      outsideMode: boolean
+      selectedModeId: string | null
+      selectedLabel: string | null
       options: ModeSwitcherOption[]
     }
 
@@ -24,32 +31,48 @@ export type ModeSwitcherState =
  * The response is already filtered by assignment, readiness, entitlement and permission, so the
  * switcher never decides which modes exist: no response, or a response with no available mode,
  * renders nothing rather than an empty control that reads as a broken shell. The selected mode is
- * the one the server selected, never the one the client asked for.
+ * the one the server selected, never the one the client asked for — unless the current route
+ * says otherwise (#1809, #1866): a route a mode owns selects that mode, and a shell or
+ * no-mode route selects none. No route state (no response to derive one from, or a path
+ * outside the organization shell) keeps the server selection.
  */
 export function modeSwitcherState(
-  data: ModeWorkspaceResponse | undefined
+  data: ModeWorkspaceResponse | undefined,
+  routeState?: RouteModeState
 ): ModeSwitcherState {
   if (!data || data.availableModes.length === 0) return { visible: false }
 
-  // The server's selection wins, including an explicit POS selection. Only when the selected
-  // id is not offered at all does the client pick — and then never POS while another mode
-  // exists (#622 slice 4, mirroring the server resolver): a malformed response must not
-  // invent a register landing the server did not make. POS-only still shows, selected.
-  const selected =
-    data.availableModes.find((mode) => mode.modeId === data.selectedModeId) ??
-    data.availableModes.find((mode) => mode.modeId !== POS_MODE_ID) ??
-    data.availableModes[0]
-
-  return {
-    visible: true,
-    selectedModeId: selected.modeId,
-    selectedLabel: selected.label,
-    options: data.availableModes.map((mode) => ({
+  const options = (activeModeId: string | null): ModeSwitcherOption[] =>
+    data.availableModes.map((mode) => ({
       modeId: mode.modeId,
       label: mode.label,
       applicationKey: mode.applicationKey,
-      active: mode.modeId === selected.modeId,
-    })),
+      active: mode.modeId === activeModeId,
+    }))
+
+  if (routeState && routeState.kind !== "mode") {
+    return {
+      visible: true,
+      outsideMode: true,
+      selectedModeId: null,
+      selectedLabel: null,
+      options: options(null),
+    }
+  }
+
+  // One shared pick with the sidebar and the layout frame (`activeMode`):
+  // route-owning mode (#1809), then the server selection, then the never-POS
+  // client pick, so the control never names a mode the shell is not showing.
+  // Shell and no-mode routes returned above (#1866).
+  const selected = activeMode(data, routeState)
+  if (!selected) return { visible: false }
+
+  return {
+    visible: true,
+    outsideMode: false,
+    selectedModeId: selected.modeId,
+    selectedLabel: selected.label,
+    options: options(selected.modeId),
   }
 }
 

@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest"
-import { legendMoveForKey, legendTargetIndex, toggleHiddenSeries } from "./dashboard-legend"
+import {
+  legendMoveForKey,
+  legendTargetIndex,
+  toggleHiddenSeries,
+} from "./dashboard-legend"
 
 describe("legend keyboard rules", () => {
   it("maps arrows by visual direction", () => {

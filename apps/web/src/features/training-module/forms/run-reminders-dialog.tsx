@@ -1,4 +1,3 @@
-
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
@@ -67,7 +66,7 @@ export function RunRemindersDialog({
         <p role="status" className="text-sm text-foreground">
           {t("reminder.run.result").replace(
             "{count}",
-            String(result.createdCount),
+            String(result.createdCount)
           )}
         </p>
       ) : null}

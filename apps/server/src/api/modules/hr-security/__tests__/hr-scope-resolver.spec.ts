@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest"
-import type {
-  EffectivePermissions,
-  PermissionStatement,
+import {
+  SYSTEM_ROLES,
+  type EffectivePermissions,
+  type PermissionStatement,
 } from "@avuny/contracts"
 import {
   asEmployeeScopeResolver,
@@ -131,6 +132,25 @@ describe("createHrScopeResolver (D-SEC-6/7/8, #464)", () => {
   it("resolves direct-reports over own, with report user ids", async () => {
     const resolver = resolverFor(
       member([allow("scope_own"), allow("scope_direct_reports")]),
+      fakeEmployees({ id: EMPLOYEE }, ["user-report-1", "user-report-2"])
+    )
+
+    await expect(resolver.resolve(ACTOR, ORG)).resolves.toEqual({
+      scope: "direct-reports",
+      employeeId: EMPLOYEE,
+      userIds: [ACTOR, "user-report-1", "user-report-2"],
+    })
+  })
+
+  it("bounds the shipped Team manager role to direct reports (#1433)", async () => {
+    // Feed the role's real statements through the resolver: its HR
+    // read/list grants must never resolve organisation-wide. The
+    // only scope grant is scope_direct_reports (pinned in
+    // system-roles.test.ts), so resolution is direct-reports with
+    // exactly self plus the report user ids.
+    const teamManager = SYSTEM_ROLES.find((r) => r.name === "Team manager")!
+    const resolver = resolverFor(
+      member([...teamManager.statements]),
       fakeEmployees({ id: EMPLOYEE }, ["user-report-1", "user-report-2"])
     )
 

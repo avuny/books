@@ -3,7 +3,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router"
 import { AttendanceRecordDetails } from "@/features/attendance-module"
 
 export const Route = createFileRoute(
-  "/organization/$orgId/hr/attendance/$recordId",
+  "/organization/$orgId/hr/attendance/$recordId"
 )({
   component: AttendanceRecordDetailsPage,
 })
@@ -17,7 +17,10 @@ function AttendanceRecordDetailsPage() {
       orgId={orgId}
       recordId={recordId}
       onBack={() =>
-        navigate({ to: "/organization/$orgId/hr/attendance", params: { orgId } })
+        navigate({
+          to: "/organization/$orgId/hr/attendance",
+          params: { orgId },
+        })
       }
     />
   )

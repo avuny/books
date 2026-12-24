@@ -104,7 +104,7 @@ export function WorkspaceSwitcher({
             render={
               <SidebarMenuButton
                 size="lg"
-                className="border border-white/[0.08] bg-white/[0.05] shadow-[0_1px_3px_0_rgb(0_0_0/0.18),inset_0_1px_0_0_rgb(255_255_255/0.08)] hover:bg-white/[0.09] group-data-[collapsible=icon]:border-transparent group-data-[collapsible=icon]:bg-transparent group-data-[collapsible=icon]:shadow-none"
+                className="border border-white/[0.08] bg-white/[0.05] shadow-[0_1px_3px_0_rgb(0_0_0/0.18),inset_0_1px_0_0_rgb(255_255_255/0.08)] group-data-[collapsible=icon]:border-transparent group-data-[collapsible=icon]:bg-transparent group-data-[collapsible=icon]:shadow-none hover:bg-white/[0.09]"
               >
                 <WorkspaceLogo
                   workspace={active}

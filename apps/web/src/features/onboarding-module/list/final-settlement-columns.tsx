@@ -64,7 +64,7 @@ export function createFinalSettlementColumns({
       header: copy.net,
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-muted-foreground text-sm tabular-nums">
+        <span className="text-sm text-muted-foreground tabular-nums">
           {copy.formatMinorUnits(row.original.netMinor)}
         </span>
       ),
@@ -74,7 +74,7 @@ export function createFinalSettlementColumns({
       header: copy.unrecovered,
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-muted-foreground text-sm tabular-nums">
+        <span className="text-sm text-muted-foreground tabular-nums">
           {copy.formatMinorUnits(row.original.unrecoveredMinor)}
         </span>
       ),
@@ -84,7 +84,7 @@ export function createFinalSettlementColumns({
       header: copy.created,
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-muted-foreground text-xs tabular-nums">
+        <span className="text-xs text-muted-foreground tabular-nums">
           {copy.formatDate(row.original.createdAt)}
         </span>
       ),
@@ -92,9 +92,7 @@ export function createFinalSettlementColumns({
     createActionsColumn<FinalSettlementListItemDto>({
       headerLabel: copy.actions,
       triggerLabel: (settlement) =>
-        copy.actionsFor(
-          settlement.employeeName ?? settlement.employeeId,
-        ),
+        copy.actionsFor(settlement.employeeName ?? settlement.employeeId),
       getActions,
     }),
   ]

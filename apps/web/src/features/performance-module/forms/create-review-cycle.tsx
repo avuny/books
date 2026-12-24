@@ -18,7 +18,10 @@ export type CreateReviewCycleProps = {
 }
 
 // Composition only: strings + API behavior wired into the pure form.
-export function CreateReviewCycle({ orgId, onSuccess }: CreateReviewCycleProps) {
+export function CreateReviewCycle({
+  orgId,
+  onSuccess,
+}: CreateReviewCycleProps) {
   const [serverError, setServerError] = useState<string | null>(null)
   const createMutation = useCreateReviewCycleMutation(orgId)
   const copy = useReviewCycleFormCopy("create")

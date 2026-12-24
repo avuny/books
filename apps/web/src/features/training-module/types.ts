@@ -1,4 +1,3 @@
-
 import type {
   CertificationDto,
   CertificationListItemDto,
@@ -107,9 +106,7 @@ export type EnrollmentScope = "all" | EnrollmentStatus
 export type CertificationScope = "all" | CertificationValidity
 
 /** List tab scope for reminders: every reminder, or one status. */
-export type CertificationReminderScope =
-  | "all"
-  | CertificationReminderStatus
+export type CertificationReminderScope = "all" | CertificationReminderStatus
 
 /**
  * What the signed-in user may do with training; used ONLY to show/hide

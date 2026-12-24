@@ -8,6 +8,7 @@ import type { MiddlewareHandler } from "hono"
 
 import { db } from "./db.js"
 import { entitlementRefusalMessage } from "./entitlement-refusal.js"
+import { verifyAccessToken } from "./modules/auth/core/auth.crypto.js"
 
 /**
  * API module gate (FEATURES-SPEC section 9, R9, R10). One line per route group: the route prefix and
@@ -142,6 +143,31 @@ export async function isModuleEnabled(
   }
 }
 
+/**
+ * The refusal is logged once per refusal with the organisation and the module keys in it (#1736).
+ *
+ * What it fires on, stated exactly because the comment here used to claim more than the code does:
+ * every request where all of a route group's modules are disabled for that organisation. That
+ * includes the state this exists for - a snapshot that resolved with no plan at all, which is what a
+ * creation path that failed to attach a subscription produces - and it also includes an ordinary
+ * organisation whose plan does not carry the module, or whose owner switched it off.
+ *
+ * So it is a per-refusal record, not an alarm, and the expected volume is the rate of refused
+ * requests. The keys are what tell the two cases apart: the no-plan state refuses every key at once
+ * on an organisation that has just been created, while a plan or a switch refuses the keys that
+ * group gates. Without this line nobody can say which organisation a refusal bit; with it, the count
+ * #1780's script takes afterwards has something to be checked against.
+ */
+export function logModuleRefusal(orgId: string, moduleKeys: readonly string[]): void {
+  console.warn(
+    JSON.stringify({
+      event: "entitlement.module_refused",
+      orgId,
+      moduleKeys,
+    })
+  )
+}
+
 /** The one 403 body for a disabled module, so the gate and the services cannot drift. */
 export function moduleNotEnabled(c: {
   json: (body: unknown, status: 403) => Response
@@ -161,23 +187,48 @@ export function moduleNotEnabled(c: {
 }
 
 /**
+ * Does the request carry a locally verifiable access token? This mirrors the free half of
+ * `requireAuth` (Bearer shape + HS256 verify, no database): a request that fails it is rejected
+ * with 401 by the route's own auth before any database work, so the gate must not pay an
+ * entitlement read — for a non-existent organization, a failed recompute transaction — in front
+ * of that rejection (#2004). A token that verifies here can still be refused by `requireAuth`
+ * for a revoked or expired session; that caller holds a signed token and is not the anonymous
+ * amplification this guards.
+ */
+export const hasVerifiableAccessToken = (c: {
+  req: { header: (name: string) => string | undefined }
+}): boolean => {
+  const authHeader = c.req.header("authorization")
+  if (!authHeader || !authHeader.startsWith("Bearer ")) return false
+  return verifyAccessToken(authHeader.slice(7).trim()) !== null
+}
+
+/**
  * Builds the middleware for one route group. Routes with no organization id in the path are left to
- * their own checks. If the entitlement read itself fails (for example an organization id that does
- * not exist), the request continues, because the route's own authentication and organization checks
- * answer it, and the gate must not turn them into a different error.
+ * their own checks. A request with no verifiable access token is also left to the route's own
+ * auth, which answers 401 for free; gating it first would pay an entitlement read (and, for an
+ * organization id that does not exist, a failed recompute) on anonymous traffic (#2004). If the
+ * entitlement read itself fails (for example an organization id that does not exist), the request
+ * continues, because the route's own authentication and organization checks answer it, and the
+ * gate must not turn them into a different error.
  */
 export function createModuleGate(
   modules: readonly ProductModuleKey[],
   port: EntitlementPort = createEntitlementPort(db),
-  isExempt?: (method: string, path: string) => boolean
+  isExempt?: (method: string, path: string) => boolean,
+  isAuthenticated: (c: {
+    req: { header: (name: string) => string | undefined }
+  }) => boolean = hasVerifiableAccessToken
 ): MiddlewareHandler {
   return async (c, next) => {
     const orgId = ORG_PATH.exec(c.req.path)?.[1]
     if (!orgId) return next()
+    if (!isAuthenticated(c)) return next()
     if (isExempt?.(c.req.method, c.req.path)) return next()
     for (const key of modules) {
       if (await isModuleEnabled(orgId, key, port)) return next()
     }
+    logModuleRefusal(orgId, modules)
     return moduleNotEnabled(c)
   }
 }

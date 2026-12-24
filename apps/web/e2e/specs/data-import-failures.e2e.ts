@@ -49,7 +49,12 @@ test.describe("data import failures (real browser, real API, real database)", ()
     ).toHaveCount(0)
 
     // And the next file is read from its own bytes, in the same tab, without a reload.
-    await chooseFile(page, "units.csv", "text/csv", "name,symbol,type\nWidget,wg,count\n")
+    await chooseFile(
+      page,
+      "units.csv",
+      "text/csv",
+      "name,symbol,type\nWidget,wg,count\n"
+    )
     await expect(
       page.getByText(fill(t("import.rowsFound"), { count: 1 }))
     ).toBeVisible()
@@ -93,18 +98,16 @@ test.describe("data import failures (real browser, real API, real database)", ()
     expect(report).toContain(bad.symbol)
     expect(report).not.toContain(good.symbol)
 
-    await page
-      .getByRole("checkbox", { name: t("import.run.confirm") })
-      .check()
+    await page.getByRole("checkbox", { name: t("import.run.confirm") }).check()
     await page.getByRole("button", { name: t("import.run.start") }).click()
     await expect(page.getByText(t("import.run.done"))).toBeVisible()
     await expect(
       page.getByText(fill(t("import.run.created"), { count: 1 }))
     ).toBeVisible()
 
-    const symbols = (
-      await listUnits(request, account.accessToken, org.id)
-    ).map((u) => u.symbol)
+    const symbols = (await listUnits(request, account.accessToken, org.id)).map(
+      (u) => u.symbol
+    )
     expect(symbols).toContain(good.symbol)
     expect(symbols).not.toContain(bad.symbol)
   })

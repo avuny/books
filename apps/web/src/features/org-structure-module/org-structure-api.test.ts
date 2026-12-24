@@ -21,14 +21,13 @@ const base = {
 
 describe("org-structure-api normalization", () => {
   it("turns missing nullable department fields into null", () => {
-    expect(
-      normalizeDepartment({ ...base, nameEn: "Finance" }),
-    ).toEqual({
+    expect(normalizeDepartment({ ...base, nameEn: "Finance" })).toEqual({
       id: "dept-1",
       orgId: "org-1",
       code: "HR-DEPT-000001",
       nameEn: "Finance",
       nameAr: "",
+      nameTranslations: {},
       parentId: null,
       headEmployeeId: null,
       status: "ACTIVE",
@@ -76,7 +75,7 @@ describe("org-structure-api normalization", () => {
         ...position,
         titleAr: "محاسب",
         gradeId: "grade-1",
-      }).titleAr,
+      }).titleAr
     ).toBe("محاسب")
   })
 
@@ -98,19 +97,19 @@ describe("org-structure-api normalization", () => {
   })
 
   it("normalizes a branch with a null address by default", () => {
-    expect(
-      normalizeBranch({ ...base, name: "Cairo", id: "branch-1" }),
-    ).toEqual({
-      id: "branch-1",
-      orgId: "org-1",
-      code: "HR-DEPT-000001",
-      name: "Cairo",
-      address: null,
-      status: "ACTIVE",
-      createdAt: "2026-11-29T00:00:00.000Z",
-      updatedAt: "2026-11-29T00:00:00.000Z",
-      deletedAt: null,
-    })
+    expect(normalizeBranch({ ...base, name: "Cairo", id: "branch-1" })).toEqual(
+      {
+        id: "branch-1",
+        orgId: "org-1",
+        code: "HR-DEPT-000001",
+        name: "Cairo",
+        address: null,
+        status: "ACTIVE",
+        createdAt: "2026-11-29T00:00:00.000Z",
+        updatedAt: "2026-11-29T00:00:00.000Z",
+        deletedAt: null,
+      }
+    )
   })
 
   it("keeps the grade salary band on the single read", () => {
@@ -203,9 +202,7 @@ describe("org-structure-api normalization", () => {
     expect(chart.departments[0]?.headEmployee?.name).toBe("Sara Head")
     expect(chart.departments[0]?.children[0]?.code).toBe("ACC")
     expect(chart.departments[0]?.employees[0]?.name).toBe("Sara")
-    expect(chart.departments[0]?.employees[0]?.positionTitle).toBe(
-      "Accountant",
-    )
+    expect(chart.departments[0]?.employees[0]?.positionTitle).toBe("Accountant")
     expect(chart.departments[0]?.employees[0]?.reports[0]?.name).toBe("Omar")
     expect(chart.unassignedEmployees[0]?.name).toBe("Lina")
   })

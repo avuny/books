@@ -72,7 +72,11 @@ export function PagesList() {
                   {page.slug.ar ? ` / ${page.slug.ar}` : ""}
                 </TableCell>
                 <TableCell>
-                  <Badge variant={page.status === "published" ? "default" : "secondary"}>
+                  <Badge
+                    variant={
+                      page.status === "published" ? "default" : "secondary"
+                    }
+                  >
                     {t(`site.status.${page.status}`)}
                   </Badge>
                 </TableCell>

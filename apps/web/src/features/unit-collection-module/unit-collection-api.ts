@@ -52,6 +52,7 @@ export function normalizeUnitCollection(data: {
       id: u.id,
       orgId: u.orgId,
       name: u.name,
+      nameAr: u.nameAr ?? null,
       symbol: u.symbol,
       type: u.type,
       isActive: u.isActive,
@@ -107,7 +108,10 @@ export function useUnitCollectionList(
  * One unit by id, for conversion previews in the collection form ("1 bag = 50 kg").
  * Idle until a unit is picked; each id is cached by react-query.
  */
-export function useUnitDetails(orgId: string, unitId: string | null | undefined) {
+export function useUnitDetails(
+  orgId: string,
+  unitId: string | null | undefined
+) {
   const query = useGetUnit(orgId, unitId ?? "", {
     query: { enabled: Boolean(orgId && unitId) },
   })

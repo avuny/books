@@ -10,6 +10,7 @@ import {
   createTestApp,
   createUserWithOrganization,
 } from "./test-support/index.js"
+import { getBillingOverview } from "./modules/billing/billing.service.js"
 
 const day = (n: number) => new Date(Date.UTC(2026, 10, n))
 
@@ -44,6 +45,9 @@ describe("lifecycle sweep (real database)", () => {
 
   it("ends due trials and cancellations, restricts after grace, and repeats safely", async () => {
     const trialOrg = await org()
+    // Creation now subscribes every organisation on the shipped default (#1736), and one live
+    // subscription per organisation is a database invariant, so this test replaces it.
+    await db.delete(subscriptions).where(eq(subscriptions.orgId, trialOrg))
     const [trial] = await db
       .insert(subscriptions)
       .values({
@@ -54,6 +58,9 @@ describe("lifecycle sweep (real database)", () => {
       })
       .returning()
     const cancelOrg = await org()
+    // Creation now subscribes every organisation on the shipped default (#1736), and one live
+    // subscription per organisation is a database invariant, so this test replaces it.
+    await db.delete(subscriptions).where(eq(subscriptions.orgId, cancelOrg))
     const [cancel] = await db
       .insert(subscriptions)
       .values({
@@ -66,6 +73,9 @@ describe("lifecycle sweep (real database)", () => {
       })
       .returning()
     const dueOrg = await org()
+    // Creation now subscribes every organisation on the shipped default (#1736), and one live
+    // subscription per organisation is a database invariant, so this test replaces it.
+    await db.delete(subscriptions).where(eq(subscriptions.orgId, dueOrg))
     const [due] = await db
       .insert(subscriptions)
       .values({
@@ -83,6 +93,9 @@ describe("lifecycle sweep (real database)", () => {
       { policy: { graceDays: 7 } }
     )
     const futureOrg = await org()
+    // Creation now subscribes every organisation on the shipped default (#1736), and one live
+    // subscription per organisation is a database invariant, so this test replaces it.
+    await db.delete(subscriptions).where(eq(subscriptions.orgId, futureOrg))
     const [future] = await db
       .insert(subscriptions)
       .values({
@@ -114,6 +127,18 @@ describe("lifecycle sweep (real database)", () => {
       .from(subscriptions)
       .where(eq(subscriptions.id, trial!.id))
     expect(lapsed!.trialLapsedAt).toEqual(day(15))
+
+    // #1922: the shell's plan banner reads this overview, so a lapsed trial has to appear in it -
+    // with `trialLapsedAt`, the field that separates a lapsed trial (always read only, #188) from a
+    // cancelled paid plan (read only only above the default plan). Before this it returned null and
+    // the banner vanished while writes were being refused.
+    const overview = await getBillingOverview(db, trialOrg)
+    expect(overview.success).toBe(true)
+    if (overview.success)
+      expect(overview.data.subscription).toMatchObject({
+        status: "canceled",
+        trialLapsedAt: day(15).toISOString(),
+      })
 
     const second = await runLifecycleSweep(db, day(15))
     expect(second).toMatchObject({

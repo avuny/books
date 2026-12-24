@@ -19,14 +19,14 @@ function assertLocalTestDatabase(): void {
   const raw = process.env.TEST_DATABASE_URL
   if (!raw)
     throw new Error(
-      "TEST_DATABASE_URL is not set; refusing to enable HR modules",
+      "TEST_DATABASE_URL is not set; refusing to enable HR modules"
     )
   let hostname: string
   try {
     hostname = new URL(raw).hostname
   } catch {
     throw new Error(
-      "TEST_DATABASE_URL is not a valid URL; refusing to enable HR modules",
+      "TEST_DATABASE_URL is not a valid URL; refusing to enable HR modules"
     )
   }
   if (
@@ -34,7 +34,7 @@ function assertLocalTestDatabase(): void {
     !hostname.endsWith(".localtest.me")
   ) {
     throw new Error(
-      `Refusing to enable HR modules: TEST_DATABASE_URL points at non-local host "${hostname}".`,
+      `Refusing to enable HR modules: TEST_DATABASE_URL points at non-local host "${hostname}".`
     )
   }
 }
@@ -88,7 +88,7 @@ function assertLocalTestDatabase(): void {
  */
 export async function enableHrModulesForE2E(
   orgId: string,
-  modules?: string[],
+  modules?: string[]
 ): Promise<void> {
   assertLocalTestDatabase()
   try {
@@ -103,7 +103,7 @@ export async function enableHrModulesForE2E(
         orgId,
         ...(modules ? [modules.join(",")] : []),
       ],
-      { cwd: REPO_ROOT, timeout: 120_000 },
+      { cwd: REPO_ROOT, timeout: 120_000 }
     )
     if (stdout.trim()) console.log(stdout.trim())
     if (stderr.trim()) console.log(stderr.trim())
@@ -115,7 +115,7 @@ export async function enableHrModulesForE2E(
           error.message
         : String(error)
     throw new Error(
-      `Failed to enable HR modules for org ${orgId}: ${String(detail).trim()}`,
+      `Failed to enable HR modules for org ${orgId}: ${String(detail).trim()}`
     )
   }
 }

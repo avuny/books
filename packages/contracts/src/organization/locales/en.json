@@ -174,6 +174,7 @@
   "billing": {
     "title": "Plan and billing",
     "currentPlan": "Current plan",
+    "planStatus": "Plan status",
     "noPlan": "No active plan",
     "cancel": "Cancel plan",
     "cancelConfirm": "Cancel at the end of the paid period? You keep access until {date}.",
@@ -186,6 +187,9 @@
       "pastDueUntil": "Your payment failed. Update your payment by {date} to keep full access.",
       "trialEnds": "Your trial ends on {date}.",
       "canceling": "Your plan ends on {date}.",
+      "trialEnded": "Your trial has ended. Your organisation is read-only: you can see your data, but changes are not saved. Renew to keep working.",
+      "planEnded": "Your plan has ended. Your data is still here. Renew to restore the modules your plan included.",
+      "renew": "Renew",
       "open": "Open billing"
     },
     "renews": "Paid until {date}",
@@ -307,6 +311,10 @@
     "intro": "Switch the parts of the product this organization uses. A module your plan does not include shows as locked.",
     "error": "Could not load the modules.",
     "lockedHint": "Not included in your plan.",
+    "introTrialEnded": "Your trial has ended, so these modules are locked. Your data stays readable; renew to restore them.",
+    "introPlanEnded": "Your plan has ended, so these modules are locked. Your data stays readable; renew to restore them.",
+    "trialEndedHint": "Locked because your trial has ended. Renew to restore this module; your data stays readable.",
+    "planEndedHint": "Locked because your plan has ended. Renew to restore this module; your data stays readable.",
     "readOnlyHint": "Your role can see these settings but not change them. Ask an organization admin to switch this on or off.",
     "blockedBy": "Switch {module} on first.",
     "refused": "This module cannot be switched off right now.",
@@ -340,5 +348,12 @@
     "noSections": "This mode carries no sections yet.",
     "notAssigned": "No application is assigned to this organization yet.",
     "error": "Could not load the organization's application."
+  },
+  "validation": {
+    "required": "This field is required.",
+    "tooSmall": "This is too short. Enter at least the minimum the field asks for.",
+    "tooBig": "This is too long. Shorten it to what the field allows.",
+    "invalid": "Enter a valid value.",
+    "invalidOption": "Choose one of the listed options."
   }
 }

@@ -1,4 +1,4 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useQuery, type QueryKey } from '@tanstack/react-query';
 import {
   ModeWorkspaceResponseSchema,
   type ModeWorkspaceResponse,
@@ -59,6 +59,63 @@ export function workspaceErrorEvictsCache(error: unknown): boolean {
 }
 
 /**
+ * The workspace answer is per member and per organisation, so the
+ * query key carries both: a different member in the same org is a
+ * different query, never a cache hit on the previous member's
+ * response (#623 slice 4 cure, agent-002 review on PR #1823).
+ * It is also per locale (#1286): the server localises the
+ * destination labels from Accept-Language, so a language switch
+ * is a different query and refetches instead of serving the
+ * previous language's More-row labels from cache.
+ */
+export function modeWorkspaceQueryKey(
+  memberId: string | undefined,
+  orgId: string | undefined,
+  mode: string | undefined,
+  locale?: string,
+) {
+  return [
+    'mode-workspace',
+    memberId ?? null,
+    orgId ?? null,
+    mode ?? null,
+    locale ?? null,
+  ] as const;
+}
+
+/**
+ * Identity-scoped placeholder (#623 slice 4 cure): previous data
+ * may keep rendering only for a mode switch within the SAME
+ * member + organisation. On an identity-changing render the
+ * previous identity's response is rejected here, before it can
+ * reach the shell model — storage eviction in an effect cannot
+ * fix a render that already handed it over. A container-supplied
+ * navigation-cache response is used only when it belongs to the
+ * current organisation (the container additionally binds it to
+ * the current member via the cache envelope).
+ */
+export function scopedWorkspacePlaceholder(args: {
+  memberId: string | undefined;
+  orgId: string | undefined;
+  cached?: ModeWorkspaceResponse;
+  previousData?: ModeWorkspaceResponse;
+  previousQueryKey?: QueryKey;
+}): ModeWorkspaceResponse | undefined {
+  const { memberId, orgId, cached, previousData, previousQueryKey } = args;
+  if (!memberId || !orgId) return undefined;
+  if (cached && cached.orgId === orgId) return cached;
+  if (!previousData || previousData.orgId !== orgId) return undefined;
+  if (
+    previousQueryKey?.[0] === 'mode-workspace' &&
+    previousQueryKey[1] === memberId &&
+    previousQueryKey[2] === orgId
+  ) {
+    return previousData;
+  }
+  return undefined;
+}
+
+/**
  * `mode` is a request, not an authority: the server answers with
  * the mode it actually selected. Held (`enabled: false`) until the
  * member + saved preference resolve, so the shell never flashes
@@ -68,27 +125,39 @@ export function workspaceErrorEvictsCache(error: unknown): boolean {
  *
  * Offline continuity (#623 slice 2): a mode switch changes the
  * query key, so without placeholder data the shell would blank
- * until the new key resolves — and offline it never would.
- * `placeholderData` keeps the previous response (which carries
- * every mode) rendering, labelled stale by the container, or the
+ * until the new key resolves — and offline it never would. The
+ * identity-scoped placeholder above keeps the previous response
+ * (which carries every mode) rendering for a mode switch within
+ * the same identity, labelled stale by the container, or the
  * persisted navigation cache when the container supplies one.
- * Reconnect refetches; it never clears.
+ * An identity switch gets no placeholder at all. Reconnect
+ * refetches; it never clears.
  */
 export function useModeWorkspace(
+  memberId: string | undefined,
   orgId: string | undefined,
   mode: string | undefined,
   options?: {
     enabled?: boolean;
     placeholderData?: ModeWorkspaceResponse;
+    /** App locale; part of the query key (#1286), see above. */
+    locale?: string;
   },
 ) {
   return useQuery({
-    queryKey: ['mode-workspace', orgId ?? null, mode ?? null],
+    queryKey: modeWorkspaceQueryKey(memberId, orgId, mode, options?.locale),
     queryFn: () => fetchModeWorkspace(orgId as string, mode),
-    enabled: !!orgId && (options?.enabled ?? true),
+    enabled: !!memberId && !!orgId && (options?.enabled ?? true),
     staleTime: 0,
     retry: shouldRetryWorkspace,
-    placeholderData: options?.placeholderData ?? keepPreviousData,
+    placeholderData: (previousData, previousQuery) =>
+      scopedWorkspacePlaceholder({
+        memberId,
+        orgId,
+        cached: options?.placeholderData,
+        previousData,
+        previousQueryKey: previousQuery?.queryKey,
+      }),
     refetchOnReconnect: true,
   });
 }

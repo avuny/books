@@ -15,7 +15,11 @@ export function legendMoveForKey(key: string, rtl: boolean): LegendMove | null {
   return null
 }
 
-export function legendTargetIndex(move: LegendMove, current: number, count: number): number {
+export function legendTargetIndex(
+  move: LegendMove,
+  current: number,
+  count: number
+): number {
   if (count <= 0) return 0
   if (move === "first") return 0
   if (move === "last") return count - 1
@@ -24,7 +28,11 @@ export function legendTargetIndex(move: LegendMove, current: number, count: numb
 }
 
 /** Toggle a series. The last visible series cannot be hidden, so the chart is never empty. */
-export function toggleHiddenSeries(hidden: readonly string[], key: string, allKeys: readonly string[]): string[] {
+export function toggleHiddenSeries(
+  hidden: readonly string[],
+  key: string,
+  allKeys: readonly string[]
+): string[] {
   if (hidden.includes(key)) return hidden.filter((k) => k !== key)
   const visible = allKeys.filter((k) => !hidden.includes(k))
   if (visible.length <= 1 && visible[0] === key) return [...hidden]

@@ -21,3 +21,19 @@ for (const file of ["tests.yml", "captures.yml"]) {
     })
   }
 }
+
+/**
+ * Guard for #1605: the cache-hit `install-deps` step in the Web e2e job must stay
+ * guarded on a library actually being missing. Unguarded, apt set the tail shard's
+ * wall in the R1/R2 ready-matrix samples (4.5/5.2 minutes on 1 of 12 shards against
+ * 0.2-0.6 for the rest). The cache-miss `install --with-deps` path stays unguarded.
+ */
+test("tests.yml guards cache-hit playwright install-deps on missing libraries (#1605)", () => {
+  const workflow = readFileSync(new URL("../workflows/tests.yml", import.meta.url), "utf8")
+  assert.match(workflow, /skipping playwright install-deps \(#1605\)/)
+  assert.match(workflow, /ldd "\$chrome"[^\n]*grep -q "not found"/)
+  assert.match(
+    workflow,
+    /if: steps\.pw-cache\.outputs\.cache-hit != 'true'\n\s+run: pnpm --filter @avuny\/books-web exec playwright install --with-deps chromium/,
+  )
+})

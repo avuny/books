@@ -26,9 +26,6 @@ describe("allowedOrgStructureActions", () => {
 
   it("offers both statuses in the update form", () => {
     expect(allowedOrgStatusOptions("ACTIVE")).toEqual(["ACTIVE", "INACTIVE"])
-    expect(allowedOrgStatusOptions("INACTIVE")).toEqual([
-      "ACTIVE",
-      "INACTIVE",
-    ])
+    expect(allowedOrgStatusOptions("INACTIVE")).toEqual(["ACTIVE", "INACTIVE"])
   })
 })

@@ -14,15 +14,15 @@ function ItemsPage() {
   return (
     <>
       <EntityDataLinks orgId={orgId} entity="item" />
-    <ItemList
-      orgId={orgId}
-      onViewItem={(itemId) =>
-        navigate({
-          to: "/organization/$orgId/items/$itemId",
-          params: { orgId, itemId },
-        })
-      }
-    />
+      <ItemList
+        orgId={orgId}
+        onViewItem={(itemId) =>
+          navigate({
+            to: "/organization/$orgId/items/$itemId",
+            params: { orgId, itemId },
+          })
+        }
+      />
     </>
   )
 }

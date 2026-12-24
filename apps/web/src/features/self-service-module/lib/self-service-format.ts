@@ -46,7 +46,12 @@ export function formatWorkedMinutes(minutes: number | null): string {
 export function formatLocalDate(iso: string | null, locale: string): string {
   if (!iso) return "—"
   const tag = locale.startsWith("ar") ? "ar-u-nu-latn" : "en"
-  return new Intl.DateTimeFormat(tag, { dateStyle: "medium" }).format(
-    new Date(iso)
-  )
+  // A plain YYYY-MM-DD date column value (#1430) is a calendar date,
+  // not an instant: parse it as local midnight so the rendered day
+  // never shifts with the viewer's timezone.
+  const plain = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso)
+  const date = plain
+    ? new Date(Number(plain[1]), Number(plain[2]) - 1, Number(plain[3]))
+    : new Date(iso)
+  return new Intl.DateTimeFormat(tag, { dateStyle: "medium" }).format(date)
 }

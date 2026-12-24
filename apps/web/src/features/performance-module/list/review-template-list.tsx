@@ -114,7 +114,7 @@ export function ReviewTemplateList({
       cycleStatus,
       abilities.canUpdateReviewTemplate,
       abilities.canDeleteReviewTemplate,
-    ],
+    ]
   )
 
   /* columns + table */
@@ -129,12 +129,12 @@ export function ReviewTemplateList({
       actionsFor: (name) => t("table.actionsFor").replace("{name}", name),
       formatDate,
     }),
-    [t, formatDate],
+    [t, formatDate]
   )
 
   const columns = useMemo(
     () => createReviewTemplateColumns({ copy: columnsCopy, getActions }),
-    [columnsCopy, getActions],
+    [columnsCopy, getActions]
   )
 
   const table = useDataTable<ReviewTemplateDto>({
@@ -255,7 +255,7 @@ export function ReviewTemplateList({
           templateToDelete
             ? t("reviewTemplate.delete.description").replace(
                 "{name}",
-                templateToDelete.name,
+                templateToDelete.name
               )
             : ""
         }

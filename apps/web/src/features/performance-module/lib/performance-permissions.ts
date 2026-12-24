@@ -14,12 +14,9 @@ import type { PerformanceAbilities } from "../types.js"
  * is respondent-gated server-side (D-PERF-6), not a permission key.
  */
 export function derivePerformanceAbilities(
-  snapshot: PermissionSnapshot,
+  snapshot: PermissionSnapshot
 ): PerformanceAbilities {
-  const canUpdateReviewCycle = hasPermission(
-    snapshot,
-    "update:hr-review-cycle",
-  )
+  const canUpdateReviewCycle = hasPermission(snapshot, "update:hr-review-cycle")
   const canUpdateReview = hasPermission(snapshot, "update:hr-review")
   return {
     canListGoals: hasPermission(snapshot, "list:hr-goal"),
@@ -28,21 +25,12 @@ export function derivePerformanceAbilities(
     canUpdateGoal: hasPermission(snapshot, "update:hr-goal"),
     canDeleteGoal: hasPermission(snapshot, "delete:hr-goal"),
     canListReviewCycles: hasPermission(snapshot, "list:hr-review-cycle"),
-    canCreateReviewCycle: hasPermission(
-      snapshot,
-      "create:hr-review-cycle",
-    ),
+    canCreateReviewCycle: hasPermission(snapshot, "create:hr-review-cycle"),
     canReadReviewCycle: hasPermission(snapshot, "read:hr-review-cycle"),
     canUpdateReviewCycle,
-    canDeleteReviewCycle: hasPermission(
-      snapshot,
-      "delete:hr-review-cycle",
-    ),
+    canDeleteReviewCycle: hasPermission(snapshot, "delete:hr-review-cycle"),
     canCloseReviewCycle: hasPermission(snapshot, "close:hr-review-cycle"),
-    canListReviewTemplates: hasPermission(
-      snapshot,
-      "list:hr-review-cycle",
-    ),
+    canListReviewTemplates: hasPermission(snapshot, "list:hr-review-cycle"),
     canCreateReviewTemplate: canUpdateReviewCycle,
     canUpdateReviewTemplate: canUpdateReviewCycle,
     canDeleteReviewTemplate: canUpdateReviewCycle,

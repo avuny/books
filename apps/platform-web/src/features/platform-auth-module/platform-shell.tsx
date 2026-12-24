@@ -19,11 +19,31 @@ type PlatformShellProps = {
  * `as const` keeps each label key a literal, so `t()` still type-checks against the resource keys.
  */
 const NAV_ITEMS = [
-  { to: "/dashboard", permission: "read:platform-dashboard", labelKey: "shell.nav.dashboard" },
-  { to: "/settings", permission: "read:platform-settings", labelKey: "shell.nav.settings" },
-  { to: "/admins", permission: "read:platform-admin", labelKey: "shell.nav.admins" },
-  { to: "/roles", permission: "read:platform-role", labelKey: "shell.nav.roles" },
-  { to: "/plans", permission: "read:platform-plan", labelKey: "shell.nav.plans" },
+  {
+    to: "/dashboard",
+    permission: "read:platform-dashboard",
+    labelKey: "shell.nav.dashboard",
+  },
+  {
+    to: "/settings",
+    permission: "read:platform-settings",
+    labelKey: "shell.nav.settings",
+  },
+  {
+    to: "/admins",
+    permission: "read:platform-admin",
+    labelKey: "shell.nav.admins",
+  },
+  {
+    to: "/roles",
+    permission: "read:platform-role",
+    labelKey: "shell.nav.roles",
+  },
+  {
+    to: "/plans",
+    permission: "read:platform-plan",
+    labelKey: "shell.nav.plans",
+  },
   { to: "/site", permission: "read:platform-site", labelKey: "shell.nav.site" },
   {
     to: "/site/matrix",
@@ -36,11 +56,20 @@ const NAV_ITEMS = [
     labelKey: "shell.nav.businessApplications",
   },
   {
+    to: "/app-types",
+    permission: "read:platform-app-type",
+    labelKey: "shell.nav.appTypes",
+  },
+  {
     to: "/organizations",
     permission: "read:platform-organization",
     labelKey: "shell.nav.organizations",
   },
-  { to: "/users", permission: "read:platform-user", labelKey: "shell.nav.users" },
+  {
+    to: "/users",
+    permission: "read:platform-user",
+    labelKey: "shell.nav.users",
+  },
   {
     to: "/gateways",
     permission: "read:platform-payment-provider",
@@ -56,7 +85,11 @@ const NAV_ITEMS = [
     permission: "read:platform-payment",
     labelKey: "shell.nav.payments",
   },
-  { to: "/audit", permission: "read:platform-audit", labelKey: "shell.nav.audit" },
+  {
+    to: "/audit",
+    permission: "read:platform-audit",
+    labelKey: "shell.nav.audit",
+  },
   {
     to: "/templates",
     permission: "read:platform-template",
@@ -73,7 +106,11 @@ const NAV_ITEMS = [
     permission: "read:platform-permission-catalog",
     labelKey: "shell.nav.roleDefaults",
   },
-  { to: "/site/versions", permission: "read:platform-site", labelKey: "shell.nav.publish" },
+  {
+    to: "/site/versions",
+    permission: "read:platform-site",
+    labelKey: "shell.nav.publish",
+  },
 ] as const
 
 /**
@@ -138,8 +175,12 @@ export function PlatformShell({ children }: PlatformShellProps) {
       // Six pixels of slack for sub-pixel rounding: a link that is off by half a pixel is not a
       // destination anyone is missing, and a chevron for that looks like a bug.
       setNavOverflow({
-        left: first ? first.getBoundingClientRect().left < strip.left - 6 : false,
-        right: last ? last.getBoundingClientRect().right > strip.right + 6 : false,
+        left: first
+          ? first.getBoundingClientRect().left < strip.left - 6
+          : false,
+        right: last
+          ? last.getBoundingClientRect().right > strip.right + 6
+          : false,
       })
     }
 
@@ -167,7 +208,6 @@ export function PlatformShell({ children }: PlatformShellProps) {
       window.removeEventListener("resize", update)
     }
   }, [items.length])
-
 
   return (
     <div className="flex min-h-svh w-full flex-col bg-background">
@@ -219,7 +259,7 @@ export function PlatformShell({ children }: PlatformShellProps) {
                     size: "sm",
                     // A little tighter than the default `sm` padding: fourteen destinations have to
                     // fit one row at 1440 without touching the label size (#1008).
-                    className: "whitespace-nowrap px-2",
+                    className: "px-2 whitespace-nowrap",
                   })}
                 >
                   {t(item.labelKey)}
@@ -267,7 +307,11 @@ export function PlatformShell({ children }: PlatformShellProps) {
               aria-label={menuOpen ? t("shell.closeMenu") : t("shell.openMenu")}
               onClick={() => setMenuOpen((open) => !open)}
             >
-              {menuOpen ? <X className="size-4" /> : <Menu className="size-4" />}
+              {menuOpen ? (
+                <X className="size-4" />
+              ) : (
+                <Menu className="size-4" />
+              )}
             </Button>
           </div>
         </div>

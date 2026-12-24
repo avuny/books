@@ -66,13 +66,7 @@ export interface LeaveRequestDetailsViewProps {
 
 const TABS: readonly LeaveRequestTab[] = ["overview", "ledger"]
 
-function Field({
-  label,
-  children,
-}: {
-  label: string
-  children: ReactNode
-}) {
+function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div>
       <dt className="text-xs text-muted-foreground">{label}</dt>
@@ -82,9 +76,7 @@ function Field({
 }
 
 function TextValue({ value }: { value: string | null | undefined }) {
-  return (
-    <dd className="font-medium text-foreground">{value ?? "—"}</dd>
-  )
+  return <dd className="font-medium text-foreground">{value ?? "—"}</dd>
 }
 
 export function LeaveRequestDetailsView({

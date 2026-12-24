@@ -7,12 +7,13 @@ import { API_URL, assertLocalApi } from "./env.ts"
  * (#1054), so a non-local URL has to fail loudly instead of writing to that environment.
  */
 describe("assertLocalApi", () => {
-  it.each(["http://localhost:4100", "http://127.0.0.1:4100", "http://[::1]:4100"])(
-    "accepts the local URL %s",
-    (url) => {
-      expect(assertLocalApi(url)).toBe(url)
-    }
-  )
+  it.each([
+    "http://localhost:4100",
+    "http://127.0.0.1:4100",
+    "http://[::1]:4100",
+  ])("accepts the local URL %s", (url) => {
+    expect(assertLocalApi(url)).toBe(url)
+  })
 
   it("reads an IPv6 host with its brackets, which is why both forms are accepted", () => {
     // A URL cannot carry a bare `::1` as its host, so `hostname` comes back as `[::1]`.
@@ -26,11 +27,12 @@ describe("assertLocalApi", () => {
     expect(assertLocalApi(API_URL)).toBe(API_URL)
   })
 
-  it.each(["https://books.example.com", "http://10.0.0.5:4100", "https://api.staging.example"])(
-    "refuses %s and names the URL it refused",
-    (url) => {
-      expect(() => assertLocalApi(url)).toThrow(url)
-      expect(() => assertLocalApi(url)).toThrow(/runs only against a local API/)
-    }
-  )
+  it.each([
+    "https://books.example.com",
+    "http://10.0.0.5:4100",
+    "https://api.staging.example",
+  ])("refuses %s and names the URL it refused", (url) => {
+    expect(() => assertLocalApi(url)).toThrow(url)
+    expect(() => assertLocalApi(url)).toThrow(/runs only against a local API/)
+  })
 })

@@ -3,7 +3,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router"
 import { ExpenseClaimDetails } from "@/features/expenses-module"
 
 export const Route = createFileRoute(
-  "/organization/$orgId/hr/expenses/$expenseClaimId",
+  "/organization/$orgId/hr/expenses/$expenseClaimId"
 )({
   component: ExpenseClaimDetailsPage,
 })

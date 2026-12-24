@@ -287,11 +287,18 @@ export function createRoleRepository({ db }: { db: DB }) {
       return row ?? null
     },
 
+    /** The user's LIVE membership in this organization — a removed row is history, not a member. */
     async findMembership(orgId: string, userId: string, tx?: Tx): Promise<OrganizationUser | null> {
       const [row] = await exec(tx)
         .select()
         .from(organizationUsers)
-        .where(and(eq(organizationUsers.orgId, orgId), eq(organizationUsers.userId, userId)))
+        .where(
+          and(
+            eq(organizationUsers.orgId, orgId),
+            eq(organizationUsers.userId, userId),
+            isNull(organizationUsers.removedAt)
+          )
+        )
         .limit(1)
       return row ?? null
     },

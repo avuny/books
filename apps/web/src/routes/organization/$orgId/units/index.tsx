@@ -15,14 +15,14 @@ function UnitsPage() {
     <>
       <EntityDataLinks orgId={orgId} entity="unit" />
       <UnitList
-      orgId={orgId}
-      onViewUnit={(unitId) =>
-        navigate({
-          to: "/organization/$orgId/units/$unitId",
-          params: { orgId, unitId },
-        })
-      }
-    />
+        orgId={orgId}
+        onViewUnit={(unitId) =>
+          navigate({
+            to: "/organization/$orgId/units/$unitId",
+            params: { orgId, unitId },
+          })
+        }
+      />
     </>
   )
 }

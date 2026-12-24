@@ -23,7 +23,7 @@ export type ProfileChangeRequestFormValues = z.output<
 >
 
 export function toCreateProfileChangeRequestInput(
-  values: ProfileChangeRequestFormValues,
+  values: ProfileChangeRequestFormValues
 ): CreateProfileChangeRequestInput {
   return {
     field: values.field,

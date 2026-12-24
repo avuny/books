@@ -34,7 +34,7 @@ export function ProfileChangeRequestDetail({
 
   const handleDecide = async (
     decision: "APPROVED" | "REJECTED",
-    note: string,
+    note: string
   ) => {
     setDecideError(null)
     try {

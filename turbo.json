@@ -52,6 +52,7 @@
     "TEST_ENV_FILE",
     "TEST_DB_ALLOW_REMOTE",
     "KEEP_TEST_DB",
+    "LOCAL_NEON_WS_PORT",
     "DOTENV_CONFIG_PATH",
     "DOTENV_CONFIG_QUIET",
     "WEB_APP_URL",
@@ -66,7 +67,7 @@
     "@avuny/books-server#build": {
       "dependsOn": ["^build"],
       "inputs": ["$TURBO_DEFAULT$", ".env*"],
-      "outputs": ["dist/**", "openapi/**"]
+      "outputs": ["dist/**", "openapi/**", "src/api/openapi-document.generated.ts"]
     },
     "@avuny/books-web#build": {
       "dependsOn": ["^build", "api:generate"],

@@ -23,6 +23,7 @@ const captured: {
 const linkCapture: { onClick?: (event: unknown) => void; to?: string } = {}
 const navigateMock = vi.hoisted(() => vi.fn())
 const queryState = vi.hoisted(() => ({
+  pathname: "/organization/org-1",
   sidebarLoading: false,
   meLoading: false,
   workspace: {
@@ -81,6 +82,7 @@ const modeResponse = {
       ],
     },
   ],
+  globals: [],
   widgets: [],
   version: 1,
 }
@@ -99,7 +101,7 @@ vi.mock("@tanstack/react-router", () => ({
     linkCapture.onClick = onClick
     return <a href={to}>{children}</a>
   },
-  useLocation: () => ({ pathname: "/organization/org-1", search: {} }),
+  useLocation: () => ({ pathname: queryState.pathname, search: {} }),
   useNavigate: () => navigateMock,
 }))
 
@@ -162,12 +164,18 @@ import { OrgDashboardSidebar } from "./org-dashboard-sidebar"
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
 
 describe("OrgDashboardSidebar", () => {
-  it("renders no organization switcher in the sidebar header (#1066)", () => {
+  it("puts the organization and mode switchers in the sidebar header (#1804, supersedes #1066)", () => {
     queryState.workspace = { isPending: false, isError: false, data: undefined }
     renderToString(<OrgDashboardSidebar orgId="org-1" />)
-    // The navbar OrganizationSwitcher is the single org switcher; the
-    // sidebar header must not render a second one.
-    expect(captured.header).toBeUndefined()
+    // The owner moved the pair out of the top bar and into the head of the sidebar on 18 December
+    // 2026: the sidebar is now the one place an organisation and a mode are chosen, and the top bar
+    // carries search, language, theme and the user only. That reverses #1066, whose rule was "no
+    // organization switcher in the sidebar header", so this assertion is inverted rather than
+    // deleted - the placement is still asserted, in the direction that now holds.
+    expect(captured.header).toBeDefined()
+    expect((captured.header as { type?: { name?: string } }).type?.name).toBe(
+      "OrgSidebarIdentity"
+    )
   })
 
   it("does not render the settled marker inside the sidebar (#1157)", () => {
@@ -182,6 +190,9 @@ describe("OrgDashboardSidebar", () => {
   })
 
   it("renders the selected mode's sections instead of the legacy sidebar (#622 slice 2)", () => {
+    // A route the selected mode owns; the organization root is a shell
+    // route since #1866 and shows the shell destinations instead.
+    queryState.pathname = "/organization/org-1/sales-invoices"
     queryState.workspace = {
       isPending: false,
       isError: false,
@@ -201,6 +212,41 @@ describe("OrgDashboardSidebar", () => {
     ])
     expect(captured.sections?.[0].items[1].muted).toBe(true)
     expect(captured.sections?.[0].items[1].badge?.text).toBe("Growth")
+  })
+
+  it("shows the shell destinations, not a mode's sections, on a shell route (#1866)", () => {
+    queryState.pathname = "/organization/org-1"
+    queryState.workspace = {
+      isPending: false,
+      isError: false,
+      data: {
+        ...modeResponse,
+        globals: [
+          {
+            key: "global.overview",
+            label: "Overview",
+            route: "/",
+            permissionKeys: [],
+          },
+          {
+            key: "global.settings",
+            label: "Settings",
+            route: "/settings",
+            permissionKeys: [],
+          },
+        ],
+      },
+    }
+    renderToString(<OrgDashboardSidebar orgId="org-1" />)
+    expect(captured.sections?.map((section) => section.label)).toEqual([
+      "shellSection",
+    ])
+    expect(
+      captured.sections?.[0].items.map((item) => [item.label, item.href])
+    ).toEqual([
+      ["Overview", "/organization/org-1"],
+      ["Settings", "/organization/org-1/settings"],
+    ])
   })
 
   it("falls back to the legacy sections when the workspace request fails (#622 slice 2)", () => {

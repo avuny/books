@@ -4,7 +4,11 @@ import type {
   BillingInvoice,
   BillingOverview,
 } from "@avuny/contracts/entitlement"
-import { activatePaidInvoice, confirmPayment } from "@avuny/entitlements"
+import {
+  NEW_ORG_DEFAULTS_SETTING_KEY,
+  activatePaidInvoice,
+  confirmPayment,
+} from "@avuny/entitlements"
 import {
   payments,
   planPrices,
@@ -191,14 +195,9 @@ describe("billing by bank transfer (integration)", () => {
     expect(view.bankTransfer?.bankName).toBe("Test Bank")
   })
 
-  it("lets the buyer cancel at period end and take it back", async () => {
+  it("lets a bought plan cancel at period end and take it back", async () => {
     const { owner, org } = await createUserWithOrganization(t.app)
     const base = `/billing/organizations/${org.id}`
-    expectFailure(
-      await owner.api.post(`${base}/cancel`),
-      404,
-      "NO_LIVE_SUBSCRIPTION"
-    )
     const inv = expectOk(
       await owner.api.post<{ invoice: BillingInvoice }>(
         `${base}/transfer-checkout`,
@@ -238,6 +237,61 @@ describe("billing by bank transfer (integration)", () => {
       await owner.api.post(`${base}/resume`),
       409,
       "INVALID_TRANSITION"
+    )
+  })
+
+  it("lets a trial cancel, and refuses to cancel a row nobody bought", async () => {
+    // A new organization starts on a Pro trial since #1919, and a trial cancels: the organization
+    // holds access it can give up, and refusing would trap the one user who has decided against the
+    // product until the trial runs out. The end state is the same either way - lapsed, then
+    // restricted, then no plan modules - so cancelling is not a shortcut past anything.
+    const { owner, org } = await createUserWithOrganization(t.app)
+    const canceled = expectOk(
+      await owner.api.post<BillingOverview>(
+        `/billing/organizations/${org.id}/cancel`
+      ),
+      200
+    )
+    expect(canceled.subscription).toMatchObject({
+      status: "canceling",
+      cancelAtPeriodEnd: true,
+    })
+
+    // A `created` row is what creation attaches when no trial is configured (#1736): nobody bought
+    // it, so cancelling it would be a one-click route to a locked organization. Stated here rather
+    // than inherited, because the shipped default carries a trial.
+    await db
+      .insert(platformSettings)
+      .values({
+        key: NEW_ORG_DEFAULTS_SETTING_KEY,
+        value: { defaultPlanCode: "free", trialDays: 0, defaultAppMode: null },
+      })
+      .onConflictDoUpdate({
+        target: platformSettings.key,
+        set: { value: { defaultPlanCode: "free", trialDays: 0, defaultAppMode: null } },
+      })
+    let noTrialOrgId: string
+    let noTrialOwner: typeof owner
+    try {
+      const made = await createUserWithOrganization(t.app)
+      noTrialOrgId = made.org.id
+      noTrialOwner = made.owner
+    } finally {
+      await db
+        .delete(platformSettings)
+        .where(eq(platformSettings.key, NEW_ORG_DEFAULTS_SETTING_KEY))
+    }
+    const [row] = await db
+      .select({ status: subscriptions.status })
+      .from(subscriptions)
+      .where(eq(subscriptions.orgId, noTrialOrgId))
+    expect(row?.status, "no trial configured means the created row").toBe("created")
+    expectFailure(
+      await noTrialOwner.api.post(
+        `/billing/organizations/${noTrialOrgId}/cancel`
+      ),
+      404,
+      "NO_LIVE_SUBSCRIPTION"
     )
   })
 

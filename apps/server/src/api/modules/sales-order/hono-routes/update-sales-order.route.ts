@@ -42,6 +42,7 @@ const rawErrorMap = {
   TAX_CLASS_UNRESOLVED: errors.TAX_CLASS_UNRESOLVED,
   TAX_RULE_UNRESOLVED: errors.TAX_RULE_UNRESOLVED,
   TAX_RULE_INVALID: errors.TAX_RULE_INVALID,
+  TAX_JURISDICTION_REQUIRED: errors.TAX_JURISDICTION_REQUIRED,
 } as const
 
 const errorMap = rawErrorMap as unknown as Record<Code | RoleErrorCode, (typeof rawErrorMap)[keyof typeof rawErrorMap]>
@@ -95,6 +96,7 @@ export const updateSalesOrderRoute = ({
         Code.TAX_CLASS_UNRESOLVED,
         Code.TAX_RULE_UNRESOLVED,
         Code.TAX_RULE_INVALID,
+        Code.TAX_JURISDICTION_REQUIRED,
       ]),
       ...globalErrorResponses,
     },

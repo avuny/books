@@ -32,7 +32,7 @@ export function UpdateExpenseClaim({
     t("update.submit"),
     t("update.submitting"),
     t("update.title"),
-    "",
+    ""
   )
   const [serverError, setServerError] = useState<string | null>(null)
   const { getEmployeeName } = useEmployeeNames(orgId)
@@ -56,7 +56,7 @@ export function UpdateExpenseClaim({
       setServerError(
         resolveErrorMessage(parseApiError(error), {
           fallback: t("update.failed"),
-        }),
+        })
       )
     }
   }

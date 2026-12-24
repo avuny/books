@@ -2,6 +2,7 @@ import { and, asc, eq, max, ne } from "@avuny/db"
 import {
   appCatalogSnapshotModules,
   appCatalogSnapshots,
+  appTypes,
   appCatalogSnapshotWidgets,
   businessApplicationModes,
   businessApplicationVersionModes,
@@ -21,6 +22,8 @@ import {
   type AppWidgetCatalogEntry,
 } from "@avuny/contracts/app-catalog"
 import {
+  BA_DESCRIPTION_MAX_LENGTH,
+  BA_LABEL_MAX_LENGTH,
   PLATFORM_AUDIT_ACTIONS,
   PlatformBusinessApplicationErrorCode as Code,
   validateBaVersionComposition,
@@ -37,6 +40,8 @@ import {
   type PlatformBaApplicationUpdate,
 } from "@avuny/contracts/platform-admin"
 import { fail, ok, type Result } from "@avuny/utils"
+import type { TranslationErrorCode } from "@avuny/contracts/translations"
+import { planCatalogFieldWrite } from "../platform-admin/platform-catalog-translations.js"
 import { writePlatformAudit } from "../platform-auth/platform-auth.audit.js"
 import type { RequestContext } from "../platform-auth/platform-auth.service.js"
 
@@ -50,7 +55,7 @@ import type { RequestContext } from "../platform-auth/platform-auth.service.js"
  * seeded by #785) and pins its id on the version; drafts keep no pin.
  */
 
-type R<T> = Result<T, Code>
+type R<T> = Result<T, Code | TranslationErrorCode>
 
 const Ctx = { resource: "platform-business-application" }
 
@@ -61,10 +66,17 @@ const toApplicationSummary = (
 ): BaApplicationSummary => ({
   id: r.id,
   key: r.key,
-  label: { en: r.labelEn, ar: r.labelAr },
-  description: { en: r.descriptionEn, ar: r.descriptionAr },
+  // Map first, legacy column as fallback through the switch (#2073).
+  label: { en: r.labelEn, ar: r.labelTranslations?.ar ?? r.labelAr },
+  description: {
+    en: r.descriptionEn,
+    ar: r.descriptionTranslations?.ar ?? r.descriptionAr,
+  },
+  labelTranslations: r.labelTranslations ?? {},
+  descriptionTranslations: r.descriptionTranslations ?? {},
   icon: r.icon,
   status: r.status,
+  appTypeId: r.appTypeId,
   createdAt: r.createdAt.toISOString(),
   updatedAt: r.updatedAt.toISOString(),
 })
@@ -93,6 +105,30 @@ async function loadApplication(db: DB, applicationId: string) {
     .where(eq(businessApplications.id, applicationId))
     .limit(1)
   return rows[0] ?? null
+}
+
+/**
+ * The app type named on create/update must exist and be active (#1772).
+ * Null/omitted is "not classified yet" and always allowed.
+ */
+async function checkAppType(
+  db: DB,
+  appTypeId: string | null | undefined
+): Promise<R<null>> {
+  if (!appTypeId) return ok({ data: null })
+  const [type] = await db
+    .select({ isActive: appTypes.isActive })
+    .from(appTypes)
+    .where(eq(appTypes.id, appTypeId))
+    .limit(1)
+  if (!type)
+    return fail({ error: Code.APP_TYPE_NOT_FOUND, msg: "App type not found" })
+  if (!type.isActive)
+    return fail({
+      error: Code.APP_TYPE_INACTIVE,
+      msg: "An inactive app type cannot be given to an application",
+    })
+  return ok({ data: null })
 }
 
 async function loadVersion(db: DB, versionId: string) {
@@ -180,7 +216,12 @@ async function loadComposition(db: DB, versionId: string) {
     moduleKeys: moduleRows.map((m) => m.moduleKey),
     modes: modeRows.map((r) => ({
       key: r.identity.key,
-      label: { en: r.versionMode.labelEn, ar: r.versionMode.labelAr },
+      // Map first, legacy column as fallback through the switch (#2073).
+      label: {
+        en: r.versionMode.labelEn,
+        ar: r.versionMode.labelTranslations?.ar ?? r.versionMode.labelAr,
+      },
+      labelTranslations: r.versionMode.labelTranslations ?? {},
       icon: r.versionMode.icon,
       order: r.versionMode.sortOrder,
       layout: r.versionMode.layout,
@@ -190,7 +231,8 @@ async function loadComposition(db: DB, versionId: string) {
     sections: sections.map((s) => ({
       modeKey: modeKeyById.get(s.versionModeId) ?? "",
       key: s.key,
-      label: { en: s.labelEn, ar: s.labelAr },
+      label: { en: s.labelEn, ar: s.labelTranslations?.ar ?? s.labelAr },
+      labelTranslations: s.labelTranslations ?? {},
       icon: s.icon,
       order: s.sortOrder,
     })),
@@ -277,17 +319,39 @@ export async function createApplication(
       error: Code.APPLICATION_KEY_TAKEN,
       msg: `An application with key ${input.key} already exists`,
     })
+  const typeCheck = await checkAppType(db, input.appTypeId)
+  if (!typeCheck.success) return typeCheck
+  const label = planCatalogFieldWrite({
+    base: input.label.en,
+    legacyAr: input.label.ar,
+    map: input.labelTranslations,
+    maxLength: BA_LABEL_MAX_LENGTH,
+    field: "label",
+  })
+  if (!label.ok) return fail({ error: label.error, msg: label.msg })
+  const description = planCatalogFieldWrite({
+    base: input.description.en,
+    legacyAr: input.description.ar,
+    map: input.descriptionTranslations,
+    maxLength: BA_DESCRIPTION_MAX_LENGTH,
+    field: "description",
+  })
+  if (!description.ok)
+    return fail({ error: description.error, msg: description.msg })
 
   const out = await db.transaction(async (tx) => {
     const [app] = await tx
       .insert(businessApplications)
       .values({
         key: input.key,
-        labelEn: input.label.en,
-        labelAr: input.label.ar,
-        descriptionEn: input.description.en,
-        descriptionAr: input.description.ar,
+        labelEn: label.base,
+        labelAr: label.legacyAr,
+        labelTranslations: label.translations,
+        descriptionEn: description.base,
+        descriptionAr: description.legacyAr,
+        descriptionTranslations: description.translations,
         icon: input.icon,
+        appTypeId: input.appTypeId ?? null,
         createdBy: admin.id,
       })
       .returning()
@@ -333,15 +397,40 @@ export async function updateApplication(
       error: Code.APPLICATION_RETIRED,
       msg: "A retired application cannot be edited",
     })
+  const typeCheck = await checkAppType(db, input.appTypeId)
+  if (!typeCheck.success) return typeCheck
+  const label = planCatalogFieldWrite({
+    base: input.label.en,
+    legacyAr: input.label.ar,
+    map: input.labelTranslations,
+    existing: app.labelTranslations ?? {},
+    maxLength: BA_LABEL_MAX_LENGTH,
+    field: "label",
+  })
+  if (!label.ok) return fail({ error: label.error, msg: label.msg })
+  const description = planCatalogFieldWrite({
+    base: input.description.en,
+    legacyAr: input.description.ar,
+    map: input.descriptionTranslations,
+    existing: app.descriptionTranslations ?? {},
+    maxLength: BA_DESCRIPTION_MAX_LENGTH,
+    field: "description",
+  })
+  if (!description.ok)
+    return fail({ error: description.error, msg: description.msg })
   const before = toApplicationSummary(app)
   const [updated] = await db
     .update(businessApplications)
     .set({
-      labelEn: input.label.en,
-      labelAr: input.label.ar,
-      descriptionEn: input.description.en,
-      descriptionAr: input.description.ar,
+      labelEn: label.base,
+      labelAr: label.legacyAr,
+      labelTranslations: label.translations,
+      descriptionEn: description.base,
+      descriptionAr: description.legacyAr,
+      descriptionTranslations: description.translations,
       icon: input.icon,
+      // Omitted leaves the type alone; null clears it (#1772).
+      ...(input.appTypeId !== undefined ? { appTypeId: input.appTypeId } : {}),
     })
     .where(eq(businessApplications.id, applicationId))
     .returning()
@@ -351,8 +440,16 @@ export async function updateApplication(
     action: PLATFORM_AUDIT_ACTIONS.BA_APPLICATION_UPDATED,
     resource: Ctx.resource,
     resourceId: applicationId,
-    before: { label: before.label, icon: before.icon },
-    after: { label: input.label, icon: input.icon },
+    before: {
+      label: before.label,
+      icon: before.icon,
+      appTypeId: before.appTypeId,
+    },
+    after: {
+      label: input.label,
+      icon: input.icon,
+      appTypeId: updated.appTypeId,
+    },
     ipAddress: ctx.ipAddress,
   })
   return ok({ data: { application: toApplicationSummary(updated) } })
@@ -467,15 +564,27 @@ export async function cloneApplication(
     ).at(-1) ??
     null
 
+  const label = planCatalogFieldWrite({
+    base: input.label.en,
+    legacyAr: input.label.ar,
+    map: input.labelTranslations,
+    maxLength: BA_LABEL_MAX_LENGTH,
+    field: "label",
+  })
+  if (!label.ok) return fail({ error: label.error, msg: label.msg })
+
   const out = await db.transaction(async (tx) => {
     const [app] = await tx
       .insert(businessApplications)
       .values({
         key: input.key,
-        labelEn: input.label.en,
-        labelAr: input.label.ar,
+        labelEn: label.base,
+        labelAr: label.legacyAr,
+        labelTranslations: label.translations,
         descriptionEn: source.descriptionEn,
         descriptionAr: source.descriptionAr,
+        // The clone carries the source description, map included (#2073).
+        descriptionTranslations: source.descriptionTranslations ?? {},
         icon: source.icon,
         createdBy: admin.id,
       })
@@ -514,6 +623,7 @@ export async function cloneApplication(
             modeId: identity.id,
             labelEn: mode.label.en,
             labelAr: mode.label.ar,
+            labelTranslations: mode.labelTranslations ?? { ar: mode.label.ar },
             icon: mode.icon,
             sortOrder: mode.order,
             layout: mode.layout,
@@ -531,6 +641,8 @@ export async function cloneApplication(
               key: section.key,
               labelEn: section.label.en,
               labelAr: section.label.ar,
+              labelTranslations:
+                section.labelTranslations ?? { ar: section.label.ar },
               icon: section.icon,
               sortOrder: section.order,
             })
@@ -643,6 +755,7 @@ async function ensureDraft(
           modeId: identity.id,
           labelEn: mode.label.en,
           labelAr: mode.label.ar,
+          labelTranslations: mode.labelTranslations ?? { ar: mode.label.ar },
           icon: mode.icon,
           sortOrder: mode.order,
           layout: mode.layout,
@@ -660,6 +773,8 @@ async function ensureDraft(
             key: section.key,
             labelEn: section.label.en,
             labelAr: section.label.ar,
+            labelTranslations:
+              section.labelTranslations ?? { ar: section.label.ar },
             icon: section.icon,
             sortOrder: section.order,
           })
@@ -811,6 +926,32 @@ export async function upsertDraftMode(
       error: Code.MODE_KEY_RETIRED,
       msg: `Mode key ${modeKey} is retired and cannot be reused`,
     })
+  const existingRow = identity
+    ? (
+        await db
+          .select()
+          .from(businessApplicationVersionModes)
+          .where(
+            and(
+              eq(businessApplicationVersionModes.versionId, draft.id),
+              eq(businessApplicationVersionModes.modeId, identity.id)
+            )
+          )
+          .limit(1)
+      )[0]
+    : undefined
+  // Dual-write (#2073), drafts only: the map must agree with `label`, a
+  // disabled locale is refused, and a legacy-only rename preserves the
+  // stored map. Planned before any write so a refusal writes nothing.
+  const label = planCatalogFieldWrite({
+    base: input.label.en,
+    legacyAr: input.label.ar,
+    map: input.labelTranslations,
+    existing: existingRow?.labelTranslations ?? {},
+    maxLength: BA_LABEL_MAX_LENGTH,
+    field: "label",
+  })
+  if (!label.ok) return fail({ error: label.error, msg: label.msg })
   if (!identity) {
     ;[identity] = await db
       .insert(businessApplicationModes)
@@ -818,24 +959,13 @@ export async function upsertDraftMode(
       .returning()
     if (!identity) throw new Error("insert returned no row")
   }
-  const existingRow = (
-    await db
-      .select()
-      .from(businessApplicationVersionModes)
-      .where(
-        and(
-          eq(businessApplicationVersionModes.versionId, draft.id),
-          eq(businessApplicationVersionModes.modeId, identity.id)
-        )
-      )
-      .limit(1)
-  )[0]
   if (existingRow) {
     await db
       .update(businessApplicationVersionModes)
       .set({
-        labelEn: input.label.en,
-        labelAr: input.label.ar,
+        labelEn: label.base,
+        labelAr: label.legacyAr,
+        labelTranslations: label.translations,
         icon: input.icon,
         sortOrder: input.order,
         layout: input.layout,
@@ -846,8 +976,9 @@ export async function upsertDraftMode(
     await db.insert(businessApplicationVersionModes).values({
       versionId: draft.id,
       modeId: identity.id,
-      labelEn: input.label.en,
-      labelAr: input.label.ar,
+      labelEn: label.base,
+      labelAr: label.legacyAr,
+      labelTranslations: label.translations,
       icon: input.icon,
       sortOrder: input.order,
       layout: input.layout,
@@ -958,12 +1089,23 @@ export async function upsertDraftSection(
       )
       .limit(1)
   )[0]
+  // Dual-write (#2073), drafts only; see `upsertDraftMode`.
+  const label = planCatalogFieldWrite({
+    base: input.label.en,
+    legacyAr: input.label.ar,
+    map: input.labelTranslations,
+    existing: existing?.labelTranslations ?? {},
+    maxLength: BA_LABEL_MAX_LENGTH,
+    field: "label",
+  })
+  if (!label.ok) return fail({ error: label.error, msg: label.msg })
   if (existing) {
     await db
       .update(businessApplicationVersionSections)
       .set({
-        labelEn: input.label.en,
-        labelAr: input.label.ar,
+        labelEn: label.base,
+        labelAr: label.legacyAr,
+        labelTranslations: label.translations,
         icon: input.icon,
         sortOrder: input.order,
       })
@@ -972,8 +1114,9 @@ export async function upsertDraftSection(
     await db.insert(businessApplicationVersionSections).values({
       versionModeId: mode.versionMode.id,
       key: sectionKey,
-      labelEn: input.label.en,
-      labelAr: input.label.ar,
+      labelEn: label.base,
+      labelAr: label.legacyAr,
+      labelTranslations: label.translations,
       icon: input.icon,
       sortOrder: input.order,
     })
@@ -1300,6 +1443,7 @@ const toComposition = (detail: BaVersionDetail): BaVersionComposition => ({
     key: m.key,
     isDefault: m.isDefault,
     retired: m.retired,
+    layout: m.layout,
   })),
   sections: detail.sections,
   moduleAssignments: detail.moduleAssignments,
@@ -1516,7 +1660,7 @@ export async function retireVersion(
 /**
  * Copies one version's composition into another version of the same application
  * (SPEC 6.2: changes clone to a new draft; SPEC 6.3: a revert clones the chosen
- * published version). Mode identities are shared per application, so the copy
+ * published or retired version, #1976). Mode identities are shared per application, so the copy
  * points at the existing identity rows and never creates new mode keys.
  */
 async function copyComposition(
@@ -1554,6 +1698,7 @@ async function copyComposition(
         modeId: identity.id,
         labelEn: mode.label.en,
         labelAr: mode.label.ar,
+        labelTranslations: mode.labelTranslations ?? { ar: mode.label.ar },
         icon: mode.icon,
         sortOrder: mode.order,
         layout: mode.layout,
@@ -1571,6 +1716,8 @@ async function copyComposition(
           key: section.key,
           labelEn: section.label.en,
           labelAr: section.label.ar,
+          labelTranslations:
+            section.labelTranslations ?? { ar: section.label.ar },
           icon: section.icon,
           sortOrder: section.order,
         })
@@ -1621,10 +1768,13 @@ export async function revertVersion(
   const version = await loadVersion(db, versionId)
   if (!version || version.applicationId !== applicationId)
     return fail({ error: Code.VERSION_NOT_FOUND, msg: "Version not found" })
-  if (version.status !== "published")
+  // #1976: a retired version is still immutable published history, so it can be
+  // cloned back into a draft; only a draft source is refused. The source row
+  // itself is never mutated or un-retired.
+  if (version.status === "draft")
     return fail({
       error: Code.REVERT_SOURCE_NOT_PUBLISHED,
-      msg: "Only a published version can be reverted to",
+      msg: "Only a published or retired version can be reverted to",
     })
   // The editor works on the single draft and clones from the newest published version,
   // so a revert with a draft already open would leave two compositions competing for

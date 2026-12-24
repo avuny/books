@@ -27,9 +27,7 @@ export function ExpensesSection({
   const { t } = useTranslation("self-service")
   const query = useSelfServiceExpensesQuery(orgId)
 
-  const errorCode = query.isError
-    ? (parseApiError(query.error).code ?? "")
-    : ""
+  const errorCode = query.isError ? (parseApiError(query.error).code ?? "") : ""
   const moduleOff =
     errorCode === "HR_EXPENSE_CLAIM_MODULE_DISABLED" ||
     errorCode === "MODULE_NOT_ENABLED"

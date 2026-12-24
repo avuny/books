@@ -16,6 +16,8 @@ const ctx = (method: "CASH" | "CARD" = "CASH"): PosSaleContext => ({
 })
 const good = <T>(data: T) => ({ success: true as const, data })
 const bad = (error: string) => ({ success: false as const, error })
+/** A refusal that also carries the refusing service own message, as every service `fail({ error, msg })` does. */
+const badWith = (error: string, msg: string) => ({ success: false as const, error, msg })
 
 /**
  * Fakes that behave like the real services where it matters here (#1549 review): a create honours the id it is
@@ -159,6 +161,27 @@ describe("pos-sale ports", () => {
     const f = fake({ orders: { confirm: async () => bad("SALES_ORDER_INSUFFICIENT_STOCK") } })
     expect(await createPosSalePorts(f.services, ctx()).createOrder(sale(), "doc-order")).toEqual({ ok: false, code: "SALES_ORDER_INSUFFICIENT_STOCK" })
     expect(f.calls).toEqual(["probe.order", "order.create", "order.delete"])
+  })
+
+  it("carries the refusing service message as the step detail (#1855)", async () => {
+    // A cashier quick sale fails inside a step whose service knows which permission it refused. Without this the
+    // route can only say ROLE_PERMISSION_DENIED, which tells an admin nothing they can act on.
+    const detail = "You do not have permission to perform this action (missing confirm:sales-order)"
+    const f = fake({ orders: { confirm: async () => badWith("ROLE_PERMISSION_DENIED", detail) } })
+    expect(await createPosSalePorts(f.services, ctx()).createOrder(sale(), "doc-order")).toEqual({
+      ok: false,
+      code: "ROLE_PERMISSION_DENIED",
+      detail,
+    })
+    expect(f.calls).toEqual(["probe.order", "order.create", "order.delete"])
+  })
+
+  it("omits the detail when the service gave no message", async () => {
+    const f = fake({ orders: { confirm: async () => bad("SALES_ORDER_INSUFFICIENT_STOCK") } })
+    expect(await createPosSalePorts(f.services, ctx()).createOrder(sale(), "doc-order")).toEqual({
+      ok: false,
+      code: "SALES_ORDER_INSUFFICIENT_STOCK",
+    })
   })
 
   it("delivers the full ordered quantity and posts", async () => {

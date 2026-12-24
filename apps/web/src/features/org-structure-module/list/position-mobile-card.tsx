@@ -45,7 +45,7 @@ export function PositionMobileCard({
 }: PositionMobileCardProps) {
   const { vacancy, exceeded } = computeVacancy(
     position.vacancyCount,
-    position.headcountExceeded,
+    position.headcountExceeded
   )
   const vacancyValue =
     vacancy == null || position.headcountPlanned == null
@@ -88,7 +88,10 @@ export function PositionMobileCard({
           label: copy.vacancyFieldLabel,
           value: vacancyValue,
         },
-        { label: copy.createdLabel, value: copy.formatDate(position.createdAt) },
+        {
+          label: copy.createdLabel,
+          value: copy.formatDate(position.createdAt),
+        },
       ]}
       actions={
         <DataTableRowActions

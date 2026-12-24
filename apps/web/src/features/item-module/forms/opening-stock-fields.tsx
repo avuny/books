@@ -1,5 +1,10 @@
 import { useEffect, useRef } from "react"
-import { useFieldArray, useWatch, type Control, type UseFormSetValue } from "react-hook-form"
+import {
+  useFieldArray,
+  useWatch,
+  type Control,
+  type UseFormSetValue,
+} from "react-hook-form"
 import { PlusIcon, Trash2Icon } from "lucide-react"
 
 import {
@@ -12,7 +17,10 @@ import {
 } from "@workspace/ui/blocks/form"
 import { Button } from "@workspace/ui/components/button"
 
-import { BLANK_OPENING_LINE, type CreateItemFormInput } from "./item-form-schema"
+import {
+  BLANK_OPENING_LINE,
+  type CreateItemFormInput,
+} from "./item-form-schema"
 import type { CollectionUnitOption, ItemFormCopy } from "./item-form-types"
 
 type OpeningStockCopy = ItemFormCopy["openingStock"]
@@ -141,7 +149,10 @@ function LineCard({
   const hasUnits = units.length > 1
   const base = units.find((u) => u.isBase)
 
-  const unitId = useWatch({ control, name: `openingStockLines.${index}.unitId` })
+  const unitId = useWatch({
+    control,
+    name: `openingStockLines.${index}.unitId`,
+  })
   const cost = useWatch({ control, name: `openingStockLines.${index}.cost` })
   const baseCostPrice = useWatch({ control, name: "costPrice" })
   const unitPrices = useWatch({ control, name: "unitPrices" })

@@ -18,7 +18,9 @@ function walkStrings(node: unknown, path: string, out: string[]): void {
     return
   }
   if (node && typeof node === "object") {
-    for (const [key, value] of Object.entries(node as Record<string, unknown>)) {
+    for (const [key, value] of Object.entries(
+      node as Record<string, unknown>
+    )) {
       walkStrings(value, path ? `${path}.${key}` : key, out)
     }
   }

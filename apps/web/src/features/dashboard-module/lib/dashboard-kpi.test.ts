@@ -4,15 +4,34 @@ import { changeTone, parseKpi } from "./dashboard-kpi"
 describe("parseKpi", () => {
   it("accepts a compared money value", () => {
     expect(
-      parseKpi({ currency: "EGP", value: "123456", previous: null, changeBp: null })
+      parseKpi({
+        currency: "EGP",
+        value: "123456",
+        previous: null,
+        changeBp: null,
+      })
     ).toMatchObject({ value: "123456", previous: null })
   })
   it("rejects a malformed value instead of showing zero", () => {
-    expect(parseKpi({ currency: "EGP", value: "12.5", previous: null, changeBp: null })).toBeNull()
+    expect(
+      parseKpi({
+        currency: "EGP",
+        value: "12.5",
+        previous: null,
+        changeBp: null,
+      })
+    ).toBeNull()
     expect(parseKpi({ currency: "EGP" })).toBeNull()
   })
   it("keeps an exact value above the safe integer", () => {
-    expect(parseKpi({ currency: "USD", value: "9007199254740993123", previous: "1", changeBp: "5" })?.value).toBe("9007199254740993123")
+    expect(
+      parseKpi({
+        currency: "USD",
+        value: "9007199254740993123",
+        previous: "1",
+        changeBp: "5",
+      })?.value
+    ).toBe("9007199254740993123")
   })
 })
 

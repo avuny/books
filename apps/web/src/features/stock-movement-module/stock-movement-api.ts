@@ -1,15 +1,9 @@
 import { useQuery } from "@tanstack/react-query"
-import {
-  getItem,
-  getUnitCollection,
-  useListStockMovements,
-} from "@/api"
+import { getItem, getUnitCollection, useListStockMovements } from "@/api"
 import type { ListStockMovementsParams } from "@/api/model"
 import type { DisplayUnitOption, StockMovementLineHistoryItem } from "./types"
 
-export function normalizeStockMovement(
-  raw: any
-): StockMovementLineHistoryItem {
+export function normalizeStockMovement(raw: any): StockMovementLineHistoryItem {
   return {
     lineId: raw.lineId,
     movementId: raw.movementId,
@@ -41,7 +35,8 @@ export function normalizeStockMovement(
     physicalLocationId: raw.physicalLocationId ?? null,
     physicalLocationCode: raw.physicalLocationCode ?? null,
     physicalLocationName: raw.physicalLocationName ?? null,
-    direction: raw.direction ?? (raw.toWarehouseType === "physical" ? "IN" : "OUT"),
+    direction:
+      raw.direction ?? (raw.toWarehouseType === "physical" ? "IN" : "OUT"),
     quantity: raw.quantity,
     runningBalance: raw.runningBalance,
   }
@@ -68,7 +63,8 @@ export function useStockMovements(
     items,
     total: rawData?.total ?? 0,
     page: rawData?.page ?? 1,
-    pageSize: rawData?.pageSize ?? (params?.pageSize ? Number(params.pageSize) : 20),
+    pageSize:
+      rawData?.pageSize ?? (params?.pageSize ? Number(params.pageSize) : 20),
   }
 }
 
@@ -97,7 +93,10 @@ export function useItemUnitOptions(orgId: string, itemId?: string) {
           return [baseUnit]
         }
 
-        const collectionRes = await getUnitCollection(orgId, item.unitCollectionId)
+        const collectionRes = await getUnitCollection(
+          orgId,
+          item.unitCollectionId
+        )
         const collection = collectionRes.data
         if (!collection || !collection.units) {
           return [baseUnit]

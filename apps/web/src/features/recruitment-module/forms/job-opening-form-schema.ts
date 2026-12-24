@@ -1,9 +1,6 @@
 import { z } from "@avuny/zod"
 
-import type {
-  CreateJobOpeningInput,
-  UpdateJobOpeningInput,
-} from "../types.js"
+import type { CreateJobOpeningInput, UpdateJobOpeningInput } from "../types.js"
 
 export const JobOpeningFormSchema = z.object({
   positionId: z.string().uuid(),
@@ -39,7 +36,7 @@ export function getUpdateJobOpeningDefaults(input: {
 }
 
 export function toCreateJobOpeningInput(
-  values: JobOpeningFormValues,
+  values: JobOpeningFormValues
 ): CreateJobOpeningInput {
   return {
     positionId: values.positionId,
@@ -50,7 +47,7 @@ export function toCreateJobOpeningInput(
 }
 
 export function toUpdateJobOpeningInput(
-  values: JobOpeningFormValues,
+  values: JobOpeningFormValues
 ): UpdateJobOpeningInput {
   return {
     positionId: values.positionId,

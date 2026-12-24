@@ -14,7 +14,6 @@ import { z } from "zod"
 import { currencyDigits, fromMinorUnits, toMinorUnits } from "../lib/index.js"
 import type { ExpensesFormValidationStrings } from "./expenses-form-validation.js"
 
-
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -39,87 +38,87 @@ function isValidDate(value: string) {
  * the contract schema (sales-order payload pattern).
  */
 export const createExpenseLoanFormSchema = (
-  validation: ExpensesFormValidationStrings,
+  validation: ExpensesFormValidationStrings
 ) =>
   z
-  .object({
-    employeeId: z.string(),
-    principal: z.string(),
-    currency: z.string(),
-    purpose: z.string(),
-    installmentCount: z.string(),
-    firstDueDate: z.string(),
-  })
-  .superRefine((values, ctx) => {
-    if (!UUID_PATTERN.test(values.employeeId)) {
-      ctx.addIssue({
-        code: "custom",
-        message: validation.employeeRequired,
-        path: ["employeeId"],
-      })
-    }
-    if (!CURRENCY_PATTERN.test(values.currency)) {
-      ctx.addIssue({
-        code: "custom",
-        message: validation.currencyCode,
-        path: ["currency"],
-      })
-    }
-    const digits = currencyDigits(values.currency)
-    if (!DECIMAL_PATTERN.test(values.principal.trim())) {
-      ctx.addIssue({
-        code: "custom",
-        message: validation.principalNumber,
-        path: ["principal"],
-      })
-    } else {
-      const fraction = values.principal.trim().split(".")[1] ?? ""
-      const minor = toMinorUnits(values.principal.trim(), digits)
-      if (fraction.length > digits || minor === null || BigInt(minor) <= 0n) {
+    .object({
+      employeeId: z.string(),
+      principal: z.string(),
+      currency: z.string(),
+      purpose: z.string(),
+      installmentCount: z.string(),
+      firstDueDate: z.string(),
+    })
+    .superRefine((values, ctx) => {
+      if (!UUID_PATTERN.test(values.employeeId)) {
         ctx.addIssue({
           code: "custom",
-          message: validation.principalPositive,
-          path: ["principal"],
+          message: validation.employeeRequired,
+          path: ["employeeId"],
         })
       }
-    }
-    if (
-      values.purpose.trim().length < EXPENSE_PURPOSE_MIN_LENGTH ||
-      values.purpose.trim().length > EXPENSE_PURPOSE_MAX_LENGTH
-    ) {
-      ctx.addIssue({
-        code: "custom",
-        message: validation.purposeLength,
-        path: ["purpose"],
-      })
-    }
-    if (!INTEGER_PATTERN.test(values.installmentCount.trim())) {
-      ctx.addIssue({
-        code: "custom",
-        message: validation.installmentsWhole,
-        path: ["installmentCount"],
-      })
-    } else {
-      const count = Number(values.installmentCount.trim())
+      if (!CURRENCY_PATTERN.test(values.currency)) {
+        ctx.addIssue({
+          code: "custom",
+          message: validation.currencyCode,
+          path: ["currency"],
+        })
+      }
+      const digits = currencyDigits(values.currency)
+      if (!DECIMAL_PATTERN.test(values.principal.trim())) {
+        ctx.addIssue({
+          code: "custom",
+          message: validation.principalNumber,
+          path: ["principal"],
+        })
+      } else {
+        const fraction = values.principal.trim().split(".")[1] ?? ""
+        const minor = toMinorUnits(values.principal.trim(), digits)
+        if (fraction.length > digits || minor === null || BigInt(minor) <= 0n) {
+          ctx.addIssue({
+            code: "custom",
+            message: validation.principalPositive,
+            path: ["principal"],
+          })
+        }
+      }
       if (
-        count < EXPENSE_LOAN_INSTALLMENTS_MIN ||
-        count > EXPENSE_LOAN_INSTALLMENTS_MAX
+        values.purpose.trim().length < EXPENSE_PURPOSE_MIN_LENGTH ||
+        values.purpose.trim().length > EXPENSE_PURPOSE_MAX_LENGTH
       ) {
         ctx.addIssue({
           code: "custom",
-          message: validation.installmentsRange,
-          path: ["installmentCount"],
+          message: validation.purposeLength,
+          path: ["purpose"],
         })
       }
-    }
-    if (!isValidDate(values.firstDueDate)) {
-      ctx.addIssue({
-        code: "custom",
-        message: validation.firstDueDateRequired,
-        path: ["firstDueDate"],
-      })
-    }
-  })
+      if (!INTEGER_PATTERN.test(values.installmentCount.trim())) {
+        ctx.addIssue({
+          code: "custom",
+          message: validation.installmentsWhole,
+          path: ["installmentCount"],
+        })
+      } else {
+        const count = Number(values.installmentCount.trim())
+        if (
+          count < EXPENSE_LOAN_INSTALLMENTS_MIN ||
+          count > EXPENSE_LOAN_INSTALLMENTS_MAX
+        ) {
+          ctx.addIssue({
+            code: "custom",
+            message: validation.installmentsRange,
+            path: ["installmentCount"],
+          })
+        }
+      }
+      if (!isValidDate(values.firstDueDate)) {
+        ctx.addIssue({
+          code: "custom",
+          message: validation.firstDueDateRequired,
+          path: ["firstDueDate"],
+        })
+      }
+    })
 
 export type ExpenseLoanFormValues = z.infer<
   ReturnType<typeof createExpenseLoanFormSchema>
@@ -137,13 +136,13 @@ export function getCreateExpenseLoanDefaults(): ExpenseLoanFormValues {
 }
 
 export function getUpdateExpenseLoanDefaults(
-  loan: ExpenseLoanDto,
+  loan: ExpenseLoanDto
 ): ExpenseLoanFormValues {
   return {
     employeeId: loan.employeeId,
     principal: fromMinorUnits(
       loan.principalMinor,
-      currencyDigits(loan.currency),
+      currencyDigits(loan.currency)
     ),
     currency: loan.currency,
     purpose: loan.purpose,
@@ -166,19 +165,19 @@ export type UpdateExpenseLoanPayloadResult =
 
 export function buildExpenseLoanPayload(
   values: ExpenseLoanFormValues,
-  update: false,
+  update: false
 ): CreateExpenseLoanPayloadResult
 export function buildExpenseLoanPayload(
   values: ExpenseLoanFormValues,
-  update: true,
+  update: true
 ): UpdateExpenseLoanPayloadResult
 export function buildExpenseLoanPayload(
   values: ExpenseLoanFormValues,
-  update: boolean,
+  update: boolean
 ): BuildExpenseLoanPayloadResult {
   const principalMinor = toMinorUnits(
     values.principal.trim(),
-    currencyDigits(values.currency),
+    currencyDigits(values.currency)
   )
   if (principalMinor === null) return { ok: false, message: "invalid-money" }
   const installmentCount = Number(values.installmentCount.trim())

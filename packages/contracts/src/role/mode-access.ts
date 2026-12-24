@@ -199,13 +199,11 @@ export function setModeAccess(
     (s) => !(isModeStatement(s) && s.resourceId === modeId)
   )
   if (choice === "inherit") return rest
-  return [
-    ...rest,
-    {
-      effect: choice,
-      resource: MODE_RESOURCE,
-      action: MODE_ACTION,
-      resourceId: modeId,
-    } as PermissionStatement,
-  ]
+  const next: PermissionStatement = {
+    effect: choice,
+    resource: MODE_RESOURCE,
+    action: MODE_ACTION,
+    resourceId: modeId,
+  }
+  return [...rest, next]
 }

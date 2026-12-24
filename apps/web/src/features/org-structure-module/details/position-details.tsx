@@ -63,9 +63,7 @@ export function PositionDetails({
     }
   }
 
-  const allowed = position
-    ? allowedOrgStructureActions(position.status)
-    : null
+  const allowed = position ? allowedOrgStructureActions(position.status) : null
   const busy = updateMutation.isPending || deleteMutation.isPending
 
   const handleStatus = async (status: "ACTIVE" | "INACTIVE") => {
@@ -176,9 +174,7 @@ export function PositionDetails({
             ? getDepartmentName(position.departmentId)
             : null
         }
-        gradeName={
-          position?.gradeId ? getGradeName(position.gradeId) : null
-        }
+        gradeName={position?.gradeId ? getGradeName(position.gradeId) : null}
         createdAt={position ? formatDate(position.createdAt) : ""}
         updatedAt={position ? formatDate(position.updatedAt) : ""}
         onBack={onBack}

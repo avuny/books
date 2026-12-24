@@ -13,7 +13,11 @@ const execFileAsync = promisify(execFile)
  * 1,000 rows instead of one POST per row, so a >2,000-row export journey
  * stays fast enough for the e2e shards.
  */
-export async function seedUnitsForE2E(orgId: string, count: number, prefix: string): Promise<void> {
+export async function seedUnitsForE2E(
+  orgId: string,
+  count: number,
+  prefix: string
+): Promise<void> {
   try {
     const { stdout, stderr } = await execFileAsync(
       "pnpm",
@@ -27,7 +31,7 @@ export async function seedUnitsForE2E(orgId: string, count: number, prefix: stri
         String(count),
         prefix,
       ],
-      { cwd: REPO_ROOT, timeout: 120_000, env: process.env },
+      { cwd: REPO_ROOT, timeout: 120_000, env: process.env }
     )
     if (stdout.trim()) console.log(stdout.trim())
     if (stderr.trim()) console.error(stderr.trim())

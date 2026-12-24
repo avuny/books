@@ -149,7 +149,9 @@ export function PurchaseOrderList({ orgId, onViewOrder, createAction }: Props) {
         header: t("table.orderDate"),
         enableSorting: false,
         cell: ({ row }) => (
-          <span className="tabular-nums">{formatDateOnly(row.original.orderDate, i18n.language)}</span>
+          <span className="tabular-nums">
+            {formatDateOnly(row.original.orderDate, i18n.language)}
+          </span>
         ),
       },
       {

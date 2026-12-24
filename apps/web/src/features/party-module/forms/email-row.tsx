@@ -24,7 +24,7 @@ export function EmailRow({
   const emailError = form.formState.errors.emails?.[index]?.email?.message
 
   return (
-    <div className="bg-card text-card-foreground border-border flex flex-col gap-2 rounded-lg border p-3 sm:flex-row sm:items-center">
+    <div className="flex flex-col gap-2 rounded-lg border border-border bg-card p-3 text-card-foreground sm:flex-row sm:items-center">
       <div className="flex flex-1 flex-col gap-1">
         <Input
           type="email"
@@ -33,7 +33,7 @@ export function EmailRow({
           {...form.register(`emails.${index}.email`)}
         />
         {emailError ? (
-          <span className="text-destructive text-xs">{emailError}</span>
+          <span className="text-xs text-destructive">{emailError}</span>
         ) : null}
       </div>
 
@@ -52,7 +52,7 @@ export function EmailRow({
             name="primary-email-radio"
             checked={Boolean(isPrimary)}
             onChange={onSetPrimary}
-            className="text-primary size-4"
+            className="size-4 text-primary"
             aria-label={`${copy.primary} ${index + 1}`}
           />
           <span className="text-muted-foreground">{copy.primary}</span>
@@ -62,7 +62,7 @@ export function EmailRow({
           type="button"
           variant="ghost"
           size="icon"
-          className="text-muted-foreground hover:text-destructive size-8"
+          className="size-8 text-muted-foreground hover:text-destructive"
           aria-label={copy.remove}
           onClick={onRemove}
         >

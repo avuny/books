@@ -29,9 +29,20 @@
  * Usage: node ./scripts/lint-report.mjs [--json]
  * Writes a markdown summary to $GITHUB_STEP_SUMMARY when that is set, and a warning annotation
  * per package with problems. Never exits non-zero for lint findings.
+ *
+ * The budget ratchet (#1841, option 3 as ruled at 7842602570):
+ *
+ *   node ./scripts/lint-report.mjs --json-out lint-report.json    # the report step (never fails)
+ *   node ./scripts/lint-report.mjs --check-budgets --from lint-report.json
+ *
+ * `--check-budgets` reads a report and fails only on a REGRESSION: a package over the budget
+ * recorded for it, a package with a lint script and no budget entry, or a lint script that cannot
+ * run. Findings within budget still pass, which is what lets the ratchet bite without turning every
+ * open head red for the 2004 problems that predate it. `--write-budgets` writes the file from a
+ * real run, so the numbers are the repository's own rather than typed by hand.
  */
 import { execFileSync } from "node:child_process"
-import { existsSync, readdirSync, readFileSync, appendFileSync } from "node:fs"
+import { existsSync, readdirSync, readFileSync, appendFileSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
 
@@ -125,8 +136,85 @@ function runLint(pkg) {
   }
 }
 
+/** Path of the committed budget file, relative to the repository root. */
+export const BUDGETS_PATH = join(ROOT, "scripts", "lint-budgets.json")
+
+/**
+ * Compare one report against the recorded budgets.
+ *
+ * Returns `{ ok, violations }` where each violation names the package, what was expected and what
+ * was found. Every case that means "this package got worse, or stopped being measurable" is a
+ * violation; a package that is simply dirty within its budget is not.
+ */
+export function checkBudgets({ report, budgets }) {
+  if (report?.complete !== true) {
+    return {
+      ok: false,
+      violations: [{ kind: "incomplete-report", message: "the lint report is missing or incomplete — the report step did not finish, which is not a pass" }],
+    }
+  }
+  const violations = []
+  const packages = Array.isArray(report?.packages) ? report.packages : []
+  const seen = new Set()
+  for (const pkg of packages) {
+    const name = pkg.name
+    seen.add(name)
+    if (pkg.state === "broken") {
+      violations.push({ name, kind: "cannot-run", message: `${name}: lint cannot run (${pkg.fatal ?? "no summary parsed"})` })
+      continue
+    }
+    if (!Object.prototype.hasOwnProperty.call(budgets, name)) {
+      violations.push({ name, kind: "no-budget", message: `${name}: declares a lint script but has no budget in scripts/lint-budgets.json` })
+      continue
+    }
+    const budget = budgets[name]
+    const actual = pkg.problems ?? 0
+    if (actual > budget) {
+      violations.push({ name, kind: "over-budget", budget, actual, message: `${name}: ${actual} problems, budget ${budget} (+${actual - budget})` })
+    }
+  }
+  for (const name of Object.keys(budgets)) {
+    if (!seen.has(name)) {
+      violations.push({ name, kind: "stale-budget", message: `${name}: has a budget but no longer declares a lint script` })
+    }
+  }
+  return { ok: violations.length === 0, violations }
+}
+
+/** The budgets a report implies, for `--write-budgets`. */
+export function budgetsFromReport(report) {
+  const budgets = {}
+  for (const pkg of report?.packages ?? []) budgets[pkg.name] = pkg.problems ?? 0
+  const sorted = {}
+  for (const name of Object.keys(budgets).sort()) sorted[name] = budgets[name]
+  return sorted
+}
+
 function main() {
   const asJson = process.argv.includes("--json")
+
+  if (process.argv.includes("--check-budgets")) {
+    const fromIndex = process.argv.indexOf("--from")
+    const from = fromIndex === -1 ? null : process.argv[fromIndex + 1]
+    if (!from || !existsSync(from)) {
+      // Fail closed: a missing report means the report step did not run, which is not a pass.
+      console.log(`::error::lint budgets: no report at ${from ?? "(no --from given)"} — the report step must run first`)
+      process.exitCode = 1
+      return
+    }
+    const report = JSON.parse(readFileSync(from, "utf8"))
+    const budgets = existsSync(BUDGETS_PATH) ? (JSON.parse(readFileSync(BUDGETS_PATH, "utf8")).budgets ?? {}) : {}
+    const { ok, violations } = checkBudgets({ report, budgets })
+    if (ok) {
+      console.log(`lint budgets: ok (${Object.keys(budgets).length} packages, none over budget)`)
+      return
+    }
+    for (const v of violations) console.log(`::error::lint budgets: ${v.message}`)
+    console.log(`::error::lint budgets: ${violations.length} regression(s). A package may not get worse (#1841). If the increase is intended, raise its budget in scripts/lint-budgets.json in the same change.`)
+    process.exitCode = 1
+    return
+  }
+
   const packages = lintablePackages()
   if (packages.length === 0) {
     console.log("lint-report: no package declares a lint script")
@@ -166,8 +254,19 @@ function main() {
   const broken = results.filter((r) => r.state === "errors" || r.state === "broken")
   const dead = results.filter((r) => r.state === "broken")
 
+  // `complete` is written only after every package has run, so a report cut short by a timeout or a
+  // crash cannot be mistaken for a repository whose packages lost their lint scripts.
+  const report = { complete: true, totalProblems, totalFiles, packages: results }
+  const jsonOutIndex = process.argv.indexOf("--json-out")
+  if (jsonOutIndex !== -1) {
+    const target = process.argv[jsonOutIndex + 1]
+    if (!target) throw new Error("--json-out needs a path")
+    // Written for `--check-budgets`, which reads it rather than running lint a second time.
+    writeFileSync(target, `${JSON.stringify(report, null, 2)}\n`)
+    console.log(`lint-report: report written to ${target}`)
+  }
   if (asJson) {
-    console.log(JSON.stringify({ totalProblems, totalFiles, packages: results }, null, 2))
+    console.log(JSON.stringify(report, null, 2))
   } else {
     console.log(
       `lint-report: ${results.length} packages with a lint script — ${clean.length} clean, ${warningOnly.length} with warnings only, ` +
@@ -213,6 +312,12 @@ function main() {
       "",
     ].join("\n")
     appendFileSync(process.env.GITHUB_STEP_SUMMARY, markdown)
+  }
+
+  if (process.argv.includes("--write-budgets")) {
+    const budgets = budgetsFromReport({ packages: results })
+    writeFileSync(BUDGETS_PATH, `${JSON.stringify({ $comment: "Per-package lint warning budgets (#1841). Generated by `node scripts/lint-report.mjs --write-budgets`; a package may not exceed its number, and raising one is a reviewable change.", budgets }, null, 2)}\n`)
+    console.log(`lint budgets written to scripts/lint-budgets.json for ${Object.keys(budgets).length} packages`)
   }
 
   // Report-only by design: findings are not this step's failure. A package whose lint could not

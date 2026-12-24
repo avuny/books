@@ -27,7 +27,8 @@ function specRoleMount() {
   const sibling = Object.keys(spec.paths).find((path) =>
     path.startsWith("/api/roles/organizations/")
   )
-  if (!sibling) throw new Error("the spec has no /api/roles/organizations/ operation")
+  if (!sibling)
+    throw new Error("the spec has no /api/roles/organizations/ operation")
   const [mount] = sibling.split("/organizations/")
   return mount
 }
@@ -35,13 +36,17 @@ function specRoleMount() {
 /** The path the route module itself declares. */
 function declaredRoutePath() {
   const match = routeSource.match(/path:\s*"([^"]*mode-catalog)"/)
-  if (!match) throw new Error("role-mode-catalog.route.ts declares no mode-catalog path")
+  if (!match)
+    throw new Error("role-mode-catalog.route.ts declares no mode-catalog path")
   return match[1]
 }
 
 describe("roleModeCatalogUrl", () => {
   it("is the mount the API spec serves the role module under, plus the route's own path", () => {
-    const expected = `${specRoleMount()}${declaredRoutePath()}`.replace("{orgId}", ORG_ID)
+    const expected = `${specRoleMount()}${declaredRoutePath()}`.replace(
+      "{orgId}",
+      ORG_ID
+    )
     expect(roleModeCatalogUrl(ORG_ID)).toBe(expected)
     // The shape it must have, so a spec change cannot quietly make both sides wrong the same way.
     expect(roleModeCatalogUrl(ORG_ID)).toBe(

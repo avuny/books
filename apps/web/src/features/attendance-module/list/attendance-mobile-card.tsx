@@ -43,9 +43,7 @@ export function AttendanceMobileCard({
 }: AttendanceMobileCardProps) {
   return (
     <DataTableMobileCard
-      title={
-        copy.getEmployeeName(record.employeeId) ?? copy.unknownEmployee
-      }
+      title={copy.getEmployeeName(record.employeeId) ?? copy.unknownEmployee}
       badge={
         <AttendanceRecordStatusBadge
           status={record.status}
@@ -60,9 +58,7 @@ export function AttendanceMobileCard({
         },
         {
           label: copy.checkOutLabel,
-          value: record.checkOutAt
-            ? isoToTimeOfDay(record.checkOutAt)
-            : "—",
+          value: record.checkOutAt ? isoToTimeOfDay(record.checkOutAt) : "—",
         },
         {
           label: copy.sourceLabel,

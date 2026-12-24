@@ -21,7 +21,11 @@ import { copyLocale } from "../support/copy.ts"
 const t = copyLocale("pos-sale", "en")
 
 test.describe("quick sale: cancel from the register", () => {
-  test("cancels a processing sale from its history row, after asking", async ({ signedInPage: page, account, request }) => {
+  test("cancels a processing sale from its history row, after asking", async ({
+    signedInPage: page,
+    account,
+    request,
+  }) => {
     const org = await createOrganization(request, account)
     const seeded = await seedAbandonedPosSale(request, account, org.id)
 
@@ -32,12 +36,16 @@ test.describe("quick sale: cancel from the register", () => {
       "GET",
       `/posSale/organizations/${org.id}/pos-sales`
     )
-    expect(before.items.find((s) => s.id === seeded.saleId)?.status).toBe("PROCESSING")
+    expect(before.items.find((s) => s.id === seeded.saleId)?.status).toBe(
+      "PROCESSING"
+    )
     // The order the seed's one advance posted; the list endpoint does not carry it.
     const orderId = seeded.salesOrderId
 
     await page.goto(`/organization/${org.id}/pos-sales`)
-    const row = page.getByRole("row").filter({ hasText: t("ui.status.PROCESSING") })
+    const row = page
+      .getByRole("row")
+      .filter({ hasText: t("ui.status.PROCESSING") })
     await expect(row).toHaveCount(1, { timeout: 30_000 })
 
     // The control the issue says is missing.
@@ -46,23 +54,40 @@ test.describe("quick sale: cancel from the register", () => {
 
     // It asks before it acts: the dialog says what cancelling does, and nothing has happened yet.
     await cancel.click()
-    await expect(page.getByRole("dialog")).toContainText(t("ui.cancelSale.body"), { timeout: 30_000 })
-    const stillProcessing = await call<{ items: { id: string; status: string }[] }>(
-      request,
-      account,
-      "GET",
-      `/posSale/organizations/${org.id}/pos-sales`
+    await expect(page.getByRole("dialog")).toContainText(
+      t("ui.cancelSale.body"),
+      { timeout: 30_000 }
     )
-    expect(stillProcessing.items.find((s) => s.id === seeded.saleId)?.status).toBe("PROCESSING")
+    const stillProcessing = await call<{
+      items: { id: string; status: string }[]
+    }>(request, account, "GET", `/posSale/organizations/${org.id}/pos-sales`)
+    expect(
+      stillProcessing.items.find((s) => s.id === seeded.saleId)?.status
+    ).toBe("PROCESSING")
 
     await page.getByRole("button", { name: t("ui.cancelSale.confirm") }).click()
 
     // The row is the cancelled sale, and it offers nothing: no Finish, no Cancel, no receipt to reprint.
-    const cancelled = page.getByRole("row").filter({ hasText: t("ui.status.CANCELLED") })
+    const cancelled = page
+      .getByRole("row")
+      .filter({ hasText: t("ui.status.CANCELLED") })
     await expect(cancelled).toHaveCount(1, { timeout: 30_000 })
-    await expect(cancelled.getByRole("button", { name: t("ui.history.cancel") })).toHaveCount(0)
-    await expect(cancelled.getByRole("button", { name: t("ui.history.finish") })).toHaveCount(0)
-    await expect(cancelled.getByRole("button", { name: t("ui.history.reprint") })).toHaveCount(0)
+    await expect(
+      cancelled.getByRole("button", { name: t("ui.history.cancel") })
+    ).toHaveCount(0)
+    await expect(
+      cancelled.getByRole("button", { name: t("ui.history.finish") })
+    ).toHaveCount(0)
+    await expect(
+      cancelled.getByRole("button", { name: t("ui.history.reprint") })
+    ).toHaveCount(0)
+
+    // #1625 ruling: the label says the documents were reversed (the row filter above reads it from the locale),
+    // and the total is muted and struck - history, not a live figure.
+    await expect(cancelled.getByRole("cell").nth(3)).toHaveClass(/line-through/)
+    await expect(cancelled.getByRole("cell").nth(3)).toHaveClass(
+      /text-muted-foreground/
+    )
 
     // And the sale really is cancelled on the server, not just on the screen.
     const after = await call<{ items: { id: string; status: string }[] }>(
@@ -71,7 +96,9 @@ test.describe("quick sale: cancel from the register", () => {
       "GET",
       `/posSale/organizations/${org.id}/pos-sales`
     )
-    expect(after.items.find((s) => s.id === seeded.saleId)?.status).toBe("CANCELLED")
+    expect(after.items.find((s) => s.id === seeded.saleId)?.status).toBe(
+      "CANCELLED"
+    )
 
     // The order it had posted is reversed, which is the part a screen cannot show.
     const orders = await call<{ items: { id: string; status: string }[] }>(

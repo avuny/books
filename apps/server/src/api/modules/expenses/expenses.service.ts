@@ -27,6 +27,8 @@ import {
   type ExpenseCategoryOffsetListQuery,
   type ExpenseCategoryOffsetListResponse,
   type ExpenseCategoryOptionsQuery,
+  type ExpenseLoanOptionsQuery,
+  type ExpenseAdvanceOptionsQuery,
   type ExpenseClaimDto,
   type ExpenseClaimOffsetListQuery,
   type ExpenseClaimOffsetListResponse,
@@ -49,11 +51,14 @@ import {
   type UpdateExpenseClaimInput,
   type UpdateExpenseLoanInput,
   ExpenseCategoryOptionCursorSchema,
+  ExpenseLoanOptionCursorSchema,
+  ExpenseAdvanceOptionCursorSchema,
 } from "@avuny/contracts/expenses"
 import {
   type AccountMappingKey,
   type OptionListResponse,
   RoleErrorCode,
+  SELF_SERVICE_PERMISSIONS,
   type ActivityLogAction,
   type PermissionKey,
   type PostBusinessEventInput,
@@ -321,6 +326,47 @@ export function createExpensesService(deps: ExpensesServiceDeps) {
   const canSubmitOrCancelClaim = async (actorId: string, orgId: string) =>
     (await can(actorId, P.CLAIM_UPDATE, orgId)) ||
     (await can(actorId, P.CLAIM_CREATE, orgId))
+
+  /**
+   * #1837: the same own-row equality as #1401, for the rest of the
+   * lifecycle (submit / cancel / clock-out). `request_change:hr-self`
+   * satisfies those checks only when the target row's employeeId is
+   * the actor's own linked employee row. Scope is never consulted,
+   * so `request_change` plus `scope_all` still cannot act on
+   * another employee's row, and a suppressed/unlinked row
+   * (`employeeId: null`) never matches. No grant is widened.
+   */
+  const canActOnOwnRow = async (
+    actorId: string,
+    orgId: string,
+    employeeId: string
+  ): Promise<boolean> => {
+    if (!(await can(actorId, SELF_SERVICE_PERMISSIONS.REQUEST_CHANGE, orgId)))
+      return false
+    const { employeeId: linkedId } = await deps.scope.resolve(actorId, orgId)
+    return linkedId !== null && linkedId === employeeId
+  }
+
+  /**
+   * #1401 option B: `request_change:hr-self` satisfies the create
+   * check only when the target is the actor's own linked employee
+   * row. The equality is load-bearing — scope is never consulted
+   * here, so `request_change` plus `scope_all` still cannot create
+   * on another employee's row. The linked row comes from the scope
+   * resolver directly (not the effective scope, which nulls it
+   * under `read_all:*`), and the resolver looks it up for "all"
+   * actors too, so an admin also holding Employee is not refused
+   * on their own row. No `create:*` grant is widened.
+   */
+  const canCreateForEmployee = async (
+    actorId: string,
+    orgId: string,
+    employeeId: string,
+    createKey: PermissionKey
+  ): Promise<boolean> => {
+    if (await can(actorId, createKey, orgId)) return true
+    return canActOnOwnRow(actorId, orgId, employeeId)
+  }
 
   /**
    * Service-level module gate (attendance precedent). Permission is
@@ -614,6 +660,58 @@ export function createExpensesService(deps: ExpensesServiceDeps) {
     })
   }
 
+  async function listExpenseLoanOptions(
+    actorId: string,
+    orgId: string,
+    query: ExpenseLoanOptionsQuery
+  ): Promise<Result<OptionListResponse, Code>> {
+    if (!(await can(actorId, P.LOAN_LIST, orgId)))
+      return toFailure(forbidden())
+    const rows = await repo.listExpenseLoanOptions(orgId, {
+      search: query.search || undefined,
+      after: decodeCursor(query.cursor, ExpenseLoanOptionCursorSchema),
+      status: query.status,
+      limit: query.limit + 1,
+    })
+    const page = toCursorPage(rows, query.limit, (row) => ({
+      createdAt: row.createdAt.toISOString(),
+      id: row.id,
+    }))
+    return ok({
+      data: {
+        items: page.items.map(({ id, name }) => ({ id, name })),
+        nextCursor: page.nextCursor,
+      },
+      msg: "Expense loan options retrieved",
+    })
+  }
+
+  async function listExpenseAdvanceOptions(
+    actorId: string,
+    orgId: string,
+    query: ExpenseAdvanceOptionsQuery
+  ): Promise<Result<OptionListResponse, Code>> {
+    if (!(await can(actorId, P.ADVANCE_LIST, orgId)))
+      return toFailure(forbidden())
+    const rows = await repo.listExpenseAdvanceOptions(orgId, {
+      search: query.search || undefined,
+      after: decodeCursor(query.cursor, ExpenseAdvanceOptionCursorSchema),
+      status: query.status,
+      limit: query.limit + 1,
+    })
+    const page = toCursorPage(rows, query.limit, (row) => ({
+      createdAt: row.createdAt.toISOString(),
+      id: row.id,
+    }))
+    return ok({
+      data: {
+        items: page.items.map(({ id, name }) => ({ id, name })),
+        nextCursor: page.nextCursor,
+      },
+      msg: "Expense advance options retrieved",
+    })
+  }
+
   async function updateExpenseCategory(
     actorId: string,
     orgId: string,
@@ -780,7 +878,14 @@ export function createExpensesService(deps: ExpensesServiceDeps) {
     orgId: string,
     input: CreateExpenseClaimInput
   ): Promise<Result<ExpenseClaimDto, Code>> {
-    if (!(await can(actorId, P.CLAIM_CREATE, orgId)))
+    if (
+      !(await canCreateForEmployee(
+        actorId,
+        orgId,
+        input.employeeId,
+        P.CLAIM_CREATE
+      ))
+    )
       return toFailure(forbidden())
     const gate = await assertModuleEnabled(
       orgId,
@@ -1018,7 +1123,10 @@ export function createExpensesService(deps: ExpensesServiceDeps) {
     orgId: string,
     id: string
   ): Promise<Result<ExpenseClaimDto, Code>> {
-    if (!(await canSubmitOrCancelClaim(actorId, orgId)))
+    if (
+      !(await canSubmitOrCancelClaim(actorId, orgId)) &&
+      !(await can(actorId, SELF_SERVICE_PERMISSIONS.REQUEST_CHANGE, orgId))
+    )
       return toFailure(forbidden())
     const gate = await assertModuleEnabled(
       orgId,
@@ -1044,6 +1152,12 @@ export function createExpensesService(deps: ExpensesServiceDeps) {
         }
         if (!(await isClaimVisible(orgId, current, resolved))) {
           return scopeForbidden(ExpenseErrorCode.HR_EXPENSE_CLAIM_FORBIDDEN)
+        }
+        if (
+          !(await canSubmitOrCancelClaim(actorId, orgId)) &&
+          !(await canActOnOwnRow(actorId, orgId, current.employeeId))
+        ) {
+          return forbidden()
         }
         if (current.status !== "DRAFT") {
           return stop(
@@ -1266,7 +1380,10 @@ export function createExpensesService(deps: ExpensesServiceDeps) {
     id: string,
     input: CancelExpenseClaimInput
   ): Promise<Result<DecideExpenseClaimResponse, Code>> {
-    if (!(await canSubmitOrCancelClaim(actorId, orgId)))
+    if (
+      !(await canSubmitOrCancelClaim(actorId, orgId)) &&
+      !(await can(actorId, SELF_SERVICE_PERMISSIONS.REQUEST_CHANGE, orgId))
+    )
       return toFailure(forbidden())
     const gate = await assertModuleEnabled(
       orgId,
@@ -1292,6 +1409,12 @@ export function createExpensesService(deps: ExpensesServiceDeps) {
         }
         if (!(await isClaimVisible(orgId, current, resolved))) {
           return scopeForbidden(ExpenseErrorCode.HR_EXPENSE_CLAIM_FORBIDDEN)
+        }
+        if (
+          !(await canSubmitOrCancelClaim(actorId, orgId)) &&
+          !(await canActOnOwnRow(actorId, orgId, current.employeeId))
+        ) {
+          return forbidden()
         }
         if (current.status !== "DRAFT" && current.status !== "SUBMITTED") {
           return stop(
@@ -3472,6 +3595,8 @@ export function createExpensesService(deps: ExpensesServiceDeps) {
     getExpenseCategory,
     listExpenseCategories,
     listExpenseCategoryOptions,
+    listExpenseLoanOptions,
+    listExpenseAdvanceOptions,
     updateExpenseCategory,
     deleteExpenseCategory,
     createExpenseClaim,

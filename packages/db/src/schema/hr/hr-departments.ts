@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm"
-import { check, index, pgTable, text, unique, uuid } from "drizzle-orm/pg-core"
+import { check, index, jsonb, pgTable, text, unique, uuid } from "drizzle-orm/pg-core"
 import {
     ORG_STRUCTURE_CODE_MAX_LENGTH,
     ORG_STRUCTURE_NAME_MAX_LENGTH,
@@ -57,6 +57,16 @@ export const hrDepartments = pgTable(
         status: text("status").notNull().default("ACTIVE"),
         nameEn: text("name_en").notNull(),
         nameAr: text("name_ar").notNull(),
+        /**
+         * Translations of the name, keyed by locale (#1946 pilot). The English
+         * base stays in `nameEn` until the pilot's second PR renames it; the map
+         * holds the other locales only and is merged with the shared helper
+         * (`mergeTranslationPatch`), never read-modify-written.
+         */
+        nameTranslations: jsonb("name_translations")
+            .$type<Record<string, string>>()
+            .notNull()
+            .default({}),
         parentId: uuid("parent_id"),
         headEmployeeId: uuid("head_employee_id"),
         ...timestamps(),
@@ -68,6 +78,15 @@ export const hrDepartments = pgTable(
         index("ix_hr_department_org_status").on(t.orgId, t.status),
         index("ix_hr_department_org_created").on(t.orgId, t.createdAt),
         index("ix_hr_department_org_parent").on(t.orgId, t.parentId),
+        /**
+         * Sort and search on the resolved Arabic name (#1946 pilot decision).
+         * An expression index rather than a generated column: a generated
+         * per-locale column would end `_ar`, which the i18n guard fails.
+         */
+        index("ix_hr_department_org_name_ar").on(
+            t.orgId,
+            sql`lower(coalesce(${t.nameTranslations}->>'ar', ${t.nameEn}))`
+        ),
         check(
             "ck_hr_department_status",
             sql`${t.status} IN (${statusList})`

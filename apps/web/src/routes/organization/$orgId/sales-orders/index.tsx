@@ -19,13 +19,16 @@ function SalesOrdersPage() {
       orgId={orgId}
       createAction={
         <>
-        <Button
-          onClick={() =>
-            navigate({ to: "/organization/$orgId/sales-orders/new", params: { orgId } })
-          }
-        >
-          {t("list.newButton")}
-        </Button>
+          <Button
+            onClick={() =>
+              navigate({
+                to: "/organization/$orgId/sales-orders/new",
+                params: { orgId },
+              })
+            }
+          >
+            {t("list.newButton")}
+          </Button>
         </>
       }
       onViewOrder={(orderId) =>

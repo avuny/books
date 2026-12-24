@@ -29,7 +29,13 @@ export default defineConfig({
   // after runs together, and the base run keeps its own budget from the base branch.
   timeout: 20 * 60_000,
   reporter: [["list"]],
-  use: { baseURL: WEB_URL },
+  use: {
+    baseURL: WEB_URL,
+    // A capture run asserts nothing, so a stuck action used to consume its budget in silence
+    // (#1813): thirty seconds for an action and forty-five for a navigation put a name on it.
+    actionTimeout: 30_000,
+    navigationTimeout: 45_000,
+  },
   webServer: [
     {
       command: `${server} test:db:reset && ${server} test:e2e-server`,
@@ -41,6 +47,11 @@ export default defineConfig({
       stderr: "pipe",
       env: {
         PORT: String(API_PORT),
+        // The capture env is a test env by name (#1953): the OpenAPI generate step that
+        // `test:e2e-server` runs first imports the app, and module-facts.ts refuses to boot
+        // with MODULE_FACTS_FIXTURE=capture unless NODE_ENV says test or development. Without
+        // this, every capture job dies before the server starts.
+        NODE_ENV: "test",
         API_MODULE_GATE: "off",
         // Photographs the module screen's refusal state (#979). Inert in any other run; the server
         // refuses to boot with it in production.
