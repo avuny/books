@@ -939,3 +939,152 @@ test("the policy ref is the pull request's base branch, never the default branch
   // ...and asks the API where it does not, which is the comment and review paths.
   assert.match(yaml, /gh api "repos\/\$\{\{ github\.repository \}\}\/pulls\/\$\{PR\}" --jq \.base\.ref/)
 })
+
+// --- sensitive classes need two records (#2109) -------------------------------------------
+//
+// The owner ruled on 2026-12-24 that pricing and plan edits are sensitive alongside payments,
+// entitlements, money columns and migrations. These cases hold the gate to that: one record is
+// enough for an ordinary head, two are not enough to skip for a sensitive one, and the failure
+// names the class and the file that matched so the presser learns it from the row.
+
+const secondRecord = (login = "avuny-agent-007[bot]", n = "007") => ({
+  user: { login },
+  body: `**Bot-${n} review, #999 at head \`${SHORT}\`.**\n\nReview: approved`,
+  created_at: "2026-12-08T09:05:00Z",
+})
+
+const PRICE_FILE = [
+  {
+    filename: "apps/platform-web/src/features/plans/plans.tsx",
+    patch: "+  const priceMinor = 4999\n-  const priceMinor = 3999",
+  },
+]
+
+test("an ordinary head still needs only one record", async () => {
+  const out = await run(pull(), { comments: [record()] })
+  assert.equal(out.conclusion, "success")
+  assert.doesNotMatch(out.text, /sensitive class/)
+})
+
+test("a pricing change with one record fails, and says which class and file", async () => {
+  const out = await run(pull(), { comments: [record()], files: PRICE_FILE })
+  assert.equal(out.conclusion, "failure")
+  assert.match(out.text, /needs \*\*two\*\* review records/)
+  assert.match(out.text, /pricing and plan edits/)
+  assert.match(out.text, /plans\.tsx/)
+})
+
+test("a pricing change with two records from different Apps passes", async () => {
+  const out = await run(pull(), { comments: [record(), secondRecord()], files: PRICE_FILE })
+  assert.equal(out.conclusion, "success")
+  assert.match(
+    out.text,
+    /sensitive class of change \([^)]*pricing and plan edits[^)]*\): 2 records required/
+  )
+})
+
+test("a migration with one record fails even though its path says nothing about money", async () => {
+  const out = await run(pull(), {
+    comments: [record()],
+    files: [{ filename: "packages/db/drizzle/0138_operational_branches.sql" }],
+  })
+  assert.equal(out.conclusion, "failure")
+  assert.match(out.text, /migrations/)
+  assert.match(out.text, /0138_operational_branches\.sql/)
+})
+
+test("a money column is classified from the change, not from the directory", async () => {
+  const out = await run(pull(), {
+    comments: [record()],
+    files: [
+      {
+        filename: "packages/db/src/schema/catalog/items.ts",
+        patch: '+  priceMinor: integer("price_minor"),',
+      },
+    ],
+  })
+  assert.equal(out.conclusion, "failure")
+  assert.match(out.text, /money columns/)
+})
+
+test("a payment path is classified by where it lives", async () => {
+  const out = await run(pull(), {
+    comments: [record()],
+    files: [{ filename: "apps/server/src/api/modules/payment-gateway/stripe.ts", patch: "+ x" }],
+  })
+  assert.equal(out.conclusion, "failure")
+  assert.match(out.text, /payments/)
+})
+
+test("a docs-only head that mentions a price is not sensitive", async () => {
+  const out = await run(pull(), {
+    comments: [record()],
+    files: [{ filename: "docs/PRICING.md", patch: "+ the price is 5 per seat" }],
+  })
+  assert.equal(out.conclusion, "success")
+  assert.doesNotMatch(out.text, /sensitive class/)
+})
+
+test("a sensitive head with no record at all reports the class, not the generic message", async () => {
+  const out = await run(pull(), { comments: [], files: PRICE_FILE })
+  assert.equal(out.conclusion, "failure")
+  assert.match(out.text, /has 0/)
+  assert.match(out.text, /pricing and plan edits/)
+})
+
+test("a change to the gate's own policy is sensitive", async () => {
+  const out = await run(pull(), {
+    comments: [record()],
+    files: [{ filename: ".github/scripts/merge-gate.cjs", patch: "+ // rule" }],
+  })
+  assert.equal(out.conclusion, "failure")
+  assert.match(out.text, /gate and CI policy/)
+})
+
+test("a change to the classifier itself is sensitive, because it is a change to the gate", async () => {
+  const out = await run(pull(), {
+    comments: [record()],
+    files: [{ filename: ".github/scripts/sensitive-change-classes.cjs", patch: "+ // class" }],
+  })
+  assert.equal(out.conclusion, "failure")
+  assert.match(out.text, /gate and CI policy/)
+})
+
+test("#2096's shape - minor units in server code - is sensitive with no schema path", async () => {
+  const out = await run(pull(), {
+    comments: [record()],
+    files: [
+      {
+        filename: "apps/server/src/api/modules/item/item-opening-stock.rules.ts",
+        patch:
+          "+  const minor = Math.round(qty * price * 10 ** currencyMinorUnitExponent(currency))",
+      },
+    ],
+  })
+  assert.equal(out.conclusion, "failure")
+  assert.match(out.text, /money arithmetic/)
+})
+
+test("a test-only assertion edit is not money arithmetic", async () => {
+  const out = await run(pull(), {
+    comments: [record()],
+    files: [
+      {
+        filename: "apps/server/src/api/modules/item/item-opening-stock-value.int.test.ts",
+        patch: "+  expect(stored.remainingValueMinor).toBe(9000)",
+      },
+    ],
+  })
+  assert.equal(out.conclusion, "success")
+})
+
+test("a bare amount column is a money column, not only the _minor spellings", async () => {
+  const out = await run(pull(), {
+    comments: [record()],
+    files: [
+      { filename: "packages/db/src/schema/catalog/charges.ts", patch: '+  amount: integer("amount"),' },
+    ],
+  })
+  assert.equal(out.conclusion, "failure")
+  assert.match(out.text, /money columns/)
+})
