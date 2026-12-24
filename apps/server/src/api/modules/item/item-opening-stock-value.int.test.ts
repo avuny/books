@@ -81,8 +81,8 @@ describe("opening stock line value in minor units (integration)", { timeout: 120
       .select()
       .from(inventoryCostEntries)
       .where(and(eq(inventoryCostEntries.orgId, org.id), eq(inventoryCostEntries.itemId, created.id)))
-    const issued = entries.filter((e) => e.kind === "ISSUE")
-    const issuedValue = issued.reduce((n, e) => n - e.valueDelta, 0)
+    const issueEntries = entries.filter((e) => e.kind === "ISSUE")
+    const issuedValue = issueEntries.reduce((n, e) => n - e.valueDelta, 0)
     expect(issuedValue).toBe(1_000)
 
     const after = await db.select().from(inventoryCostLayers).where(and(eq(inventoryCostLayers.orgId, org.id), eq(inventoryCostLayers.itemId, created.id)))
