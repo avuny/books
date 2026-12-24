@@ -392,7 +392,10 @@ function buildScreens(
 ): CaptureScreen[] {
   const selected = SCREENS.filter((screen) => slugs.includes(screen.slug)).map(
     (screen): CaptureScreen =>
-      screen.slug === "workspace" || screen.slug === "application"
+      screen.slug === "workspace" ||
+      screen.slug === "application" ||
+      // #218 gap 3: the populated dashboard is the same screen on the organization that has data.
+      screen.slug === "dashboard-populated"
         ? { ...screen, orgId: base.populated.id }
         : screen
   )
