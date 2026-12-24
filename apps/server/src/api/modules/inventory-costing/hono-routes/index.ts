@@ -3,12 +3,15 @@ import { z } from "@avuny/zod"
 import { createOpenAPIRouter, getRequestLocale, handleResult } from "@avuny/hono"
 import { globalErrorResponses } from "@avuny/utils"
 import type { MiddlewareHandler } from "hono"
-import { InventoryCostingErrorCode as Code, RoleErrorCode, type PermissionKey } from "@avuny/contracts"
+import { InventoryCostingErrorCode as Code, RoleErrorCode } from "@avuny/contracts"
 import { trans } from "../../../intl/i18next.js"
 import { requireAuth as defaultRequireAuth } from "../../auth/index.js"
 import { activityLogService } from "../../activity-log/index.js"
 import { permissionChecker, roleErrorsHttpMap } from "../../role/index.js"
-import { requirePermission as defaultRequirePermission } from "../../role/role.middleware.js"
+import {
+  requirePermission as defaultRequirePermission,
+  type RequirePermission,
+} from "../../role/role.middleware.js"
 import { honoPath, jsonError, jsonOk } from "../../shared/route-helpers.js"
 import { createInventoryCostingApi, type InventoryCostingApi } from "../inventory-costing.api.js"
 import { getInventoryCostingConversion } from "../deps.js"
@@ -16,7 +19,7 @@ import { getInventoryCostingConversion } from "../deps.js"
 export interface RouteDeps {
   service: InventoryCostingApi
   requireAuth: MiddlewareHandler
-  requirePermission?: (permission: PermissionKey) => MiddlewareHandler
+  requirePermission?: RequirePermission
 }
 
 const errorMap = { ROLE_PERMISSION_DENIED: roleErrorsHttpMap.ROLE_PERMISSION_DENIED } as unknown as Record<
