@@ -68,7 +68,7 @@ export function createWorkspaceRepository({ db }: { db: DB }) {
 
   async function listModes(versionIds: string[]): Promise<ModeRow[]> {
     if (versionIds.length === 0) return []
-    return db
+    const rows = await db
       .select({
         id: businessApplicationVersionModes.id,
         versionId: businessApplicationVersionModes.versionId,
@@ -77,6 +77,8 @@ export function createWorkspaceRepository({ db }: { db: DB }) {
         modeId: businessApplicationModes.key,
         labelEn: businessApplicationVersionModes.labelEn,
         labelAr: businessApplicationVersionModes.labelAr,
+        labelTranslations:
+          businessApplicationVersionModes.labelTranslations,
         icon: businessApplicationVersionModes.icon,
         layout: businessApplicationVersionModes.layout,
         isDefault: businessApplicationVersionModes.isDefault,
@@ -94,22 +96,33 @@ export function createWorkspaceRepository({ db }: { db: DB }) {
           eq(businessApplicationModes.status, "active")
         )
       )
+    // Map first, legacy column as fallback through the switch (#2073).
+    return rows.map(({ labelTranslations, ...row }) => ({
+      ...row,
+      labelAr: labelTranslations?.ar ?? row.labelAr,
+    }))
   }
 
   async function listSections(versionModeIds: string[]): Promise<SectionRow[]> {
     if (versionModeIds.length === 0) return []
-    return db
+    const rows = await db
       .select({
         id: businessApplicationVersionSections.id,
         versionModeId: businessApplicationVersionSections.versionModeId,
         key: businessApplicationVersionSections.key,
         labelEn: businessApplicationVersionSections.labelEn,
         labelAr: businessApplicationVersionSections.labelAr,
+        labelTranslations:
+          businessApplicationVersionSections.labelTranslations,
         icon: businessApplicationVersionSections.icon,
         sortOrder: businessApplicationVersionSections.sortOrder,
       })
       .from(businessApplicationVersionSections)
       .where(inArray(businessApplicationVersionSections.versionModeId, versionModeIds))
+    return rows.map(({ labelTranslations, ...row }) => ({
+      ...row,
+      labelAr: labelTranslations?.ar ?? row.labelAr,
+    }))
   }
 
   async function listModules(versionSectionIds: string[]): Promise<ModuleRow[]> {

@@ -216,7 +216,12 @@ async function loadComposition(db: DB, versionId: string) {
     moduleKeys: moduleRows.map((m) => m.moduleKey),
     modes: modeRows.map((r) => ({
       key: r.identity.key,
-      label: { en: r.versionMode.labelEn, ar: r.versionMode.labelAr },
+      // Map first, legacy column as fallback through the switch (#2073).
+      label: {
+        en: r.versionMode.labelEn,
+        ar: r.versionMode.labelTranslations?.ar ?? r.versionMode.labelAr,
+      },
+      labelTranslations: r.versionMode.labelTranslations ?? {},
       icon: r.versionMode.icon,
       order: r.versionMode.sortOrder,
       layout: r.versionMode.layout,
@@ -226,7 +231,8 @@ async function loadComposition(db: DB, versionId: string) {
     sections: sections.map((s) => ({
       modeKey: modeKeyById.get(s.versionModeId) ?? "",
       key: s.key,
-      label: { en: s.labelEn, ar: s.labelAr },
+      label: { en: s.labelEn, ar: s.labelTranslations?.ar ?? s.labelAr },
+      labelTranslations: s.labelTranslations ?? {},
       icon: s.icon,
       order: s.sortOrder,
     })),
@@ -617,6 +623,7 @@ export async function cloneApplication(
             modeId: identity.id,
             labelEn: mode.label.en,
             labelAr: mode.label.ar,
+            labelTranslations: mode.labelTranslations ?? { ar: mode.label.ar },
             icon: mode.icon,
             sortOrder: mode.order,
             layout: mode.layout,
@@ -634,6 +641,8 @@ export async function cloneApplication(
               key: section.key,
               labelEn: section.label.en,
               labelAr: section.label.ar,
+              labelTranslations:
+                section.labelTranslations ?? { ar: section.label.ar },
               icon: section.icon,
               sortOrder: section.order,
             })
@@ -746,6 +755,7 @@ async function ensureDraft(
           modeId: identity.id,
           labelEn: mode.label.en,
           labelAr: mode.label.ar,
+          labelTranslations: mode.labelTranslations ?? { ar: mode.label.ar },
           icon: mode.icon,
           sortOrder: mode.order,
           layout: mode.layout,
@@ -763,6 +773,8 @@ async function ensureDraft(
             key: section.key,
             labelEn: section.label.en,
             labelAr: section.label.ar,
+            labelTranslations:
+              section.labelTranslations ?? { ar: section.label.ar },
             icon: section.icon,
             sortOrder: section.order,
           })
@@ -914,6 +926,32 @@ export async function upsertDraftMode(
       error: Code.MODE_KEY_RETIRED,
       msg: `Mode key ${modeKey} is retired and cannot be reused`,
     })
+  const existingRow = identity
+    ? (
+        await db
+          .select()
+          .from(businessApplicationVersionModes)
+          .where(
+            and(
+              eq(businessApplicationVersionModes.versionId, draft.id),
+              eq(businessApplicationVersionModes.modeId, identity.id)
+            )
+          )
+          .limit(1)
+      )[0]
+    : undefined
+  // Dual-write (#2073), drafts only: the map must agree with `label`, a
+  // disabled locale is refused, and a legacy-only rename preserves the
+  // stored map. Planned before any write so a refusal writes nothing.
+  const label = planCatalogFieldWrite({
+    base: input.label.en,
+    legacyAr: input.label.ar,
+    map: input.labelTranslations,
+    existing: existingRow?.labelTranslations ?? {},
+    maxLength: BA_LABEL_MAX_LENGTH,
+    field: "label",
+  })
+  if (!label.ok) return fail({ error: label.error, msg: label.msg })
   if (!identity) {
     ;[identity] = await db
       .insert(businessApplicationModes)
@@ -921,24 +959,13 @@ export async function upsertDraftMode(
       .returning()
     if (!identity) throw new Error("insert returned no row")
   }
-  const existingRow = (
-    await db
-      .select()
-      .from(businessApplicationVersionModes)
-      .where(
-        and(
-          eq(businessApplicationVersionModes.versionId, draft.id),
-          eq(businessApplicationVersionModes.modeId, identity.id)
-        )
-      )
-      .limit(1)
-  )[0]
   if (existingRow) {
     await db
       .update(businessApplicationVersionModes)
       .set({
-        labelEn: input.label.en,
-        labelAr: input.label.ar,
+        labelEn: label.base,
+        labelAr: label.legacyAr,
+        labelTranslations: label.translations,
         icon: input.icon,
         sortOrder: input.order,
         layout: input.layout,
@@ -949,8 +976,9 @@ export async function upsertDraftMode(
     await db.insert(businessApplicationVersionModes).values({
       versionId: draft.id,
       modeId: identity.id,
-      labelEn: input.label.en,
-      labelAr: input.label.ar,
+      labelEn: label.base,
+      labelAr: label.legacyAr,
+      labelTranslations: label.translations,
       icon: input.icon,
       sortOrder: input.order,
       layout: input.layout,
@@ -1061,12 +1089,23 @@ export async function upsertDraftSection(
       )
       .limit(1)
   )[0]
+  // Dual-write (#2073), drafts only; see `upsertDraftMode`.
+  const label = planCatalogFieldWrite({
+    base: input.label.en,
+    legacyAr: input.label.ar,
+    map: input.labelTranslations,
+    existing: existing?.labelTranslations ?? {},
+    maxLength: BA_LABEL_MAX_LENGTH,
+    field: "label",
+  })
+  if (!label.ok) return fail({ error: label.error, msg: label.msg })
   if (existing) {
     await db
       .update(businessApplicationVersionSections)
       .set({
-        labelEn: input.label.en,
-        labelAr: input.label.ar,
+        labelEn: label.base,
+        labelAr: label.legacyAr,
+        labelTranslations: label.translations,
         icon: input.icon,
         sortOrder: input.order,
       })
@@ -1075,8 +1114,9 @@ export async function upsertDraftSection(
     await db.insert(businessApplicationVersionSections).values({
       versionModeId: mode.versionMode.id,
       key: sectionKey,
-      labelEn: input.label.en,
-      labelAr: input.label.ar,
+      labelEn: label.base,
+      labelAr: label.legacyAr,
+      labelTranslations: label.translations,
       icon: input.icon,
       sortOrder: input.order,
     })
@@ -1658,6 +1698,7 @@ async function copyComposition(
         modeId: identity.id,
         labelEn: mode.label.en,
         labelAr: mode.label.ar,
+        labelTranslations: mode.labelTranslations ?? { ar: mode.label.ar },
         icon: mode.icon,
         sortOrder: mode.order,
         layout: mode.layout,
@@ -1675,6 +1716,8 @@ async function copyComposition(
           key: section.key,
           labelEn: section.label.en,
           labelAr: section.label.ar,
+          labelTranslations:
+            section.labelTranslations ?? { ar: section.label.ar },
           icon: section.icon,
           sortOrder: section.order,
         })
