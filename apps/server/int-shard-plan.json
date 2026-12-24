@@ -56,6 +56,7 @@
     "src/api/modules/dashboard/dashboard.layout-latency.int.test.ts": 6.6,
     "src/api/modules/dashboard/dashboard.ledger.int.test.ts": 18.3,
     "src/api/modules/dashboard/dashboard.numbers.int.test.ts": 2,
+    "src/api/modules/dashboard/dashboard.parallel-load.int.test.ts": 6.5,
     "src/api/modules/dashboard/dashboard.payables-perf.int.test.ts": 21,
     "src/api/modules/dashboard/dashboard.payables.int.test.ts": 3.7,
     "src/api/modules/dashboard/dashboard.perf.int.test.ts": 36.2,
