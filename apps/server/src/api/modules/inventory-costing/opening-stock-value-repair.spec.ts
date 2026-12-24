@@ -36,7 +36,7 @@ describe("planOpeningStockValueRepair", () => {
   })
 
   it("uses the currency of the layer, not a constant: a three-decimal currency multiplies by 1000", () => {
-    const plan = planOpeningStockValueRepair([layer({ currency: "KWD", receivedValue: 5, remainingValue: 5 })])
+    const plan = planOpeningStockValueRepair([layer({ currency: "KWD", receivedValue: 5, remainingValue: 5, journalAmountMinor: 5 })])
     expect(plan.rows[0]).toMatchObject({ exponent: 3, receivedAfter: 5_000, eligible: true })
   })
 
