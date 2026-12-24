@@ -10,6 +10,7 @@ import { usePlatformGetOrganization } from "@/api"
 
 import { OrganizationActions } from "./organization-actions"
 import { OrganizationAppTypeSection } from "./organization-app-type-section"
+import { OrganizationTaxSection } from "../platform-tax-module"
 
 const Field = ({ label, value }: { label: string; value: React.ReactNode }) => (
   <div>
@@ -292,6 +293,8 @@ export function OrganizationDetail({ orgId }: { orgId: string }) {
       </section>
 
       <OrganizationAppTypeSection orgId={orgId} appTypeId={o.appTypeId} />
+
+      <OrganizationTaxSection orgId={orgId} />
 
       <OrganizationActions
         orgId={orgId}
