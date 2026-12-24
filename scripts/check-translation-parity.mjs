@@ -200,9 +200,15 @@ function main() {
   const root = process.cwd()
   const { results, findings, stale, namespaces } = checkTree({ root })
 
+  // A run that inspected nothing is not a pass. Discovery is a directory walk, so a moved
+  // contracts directory, a wrong working directory or a changed locales layout yields zero
+  // namespaces and zero findings — the same green line as a tree where everything is at parity.
+  // This is the shape that let `tsc --noEmit` pass in apps/platform-web with `"files": []`.
+  const nothingInspected = namespaces === 0
+
   if (json) {
-    console.log(JSON.stringify({ namespaces, results, findings, stale }, null, 2))
-    process.exit(findings.length > 0 || stale.length > 0 ? 1 : 0)
+    console.log(JSON.stringify({ namespaces, results, findings, stale, nothingInspected }, null, 2))
+    process.exit(findings.length > 0 || stale.length > 0 || nothingInspected ? 1 : 0)
   }
 
   for (const result of results) {
@@ -224,6 +230,11 @@ function main() {
   }
 
   let failed = false
+  if (nothingInspected) {
+    failed = true
+    console.error(`FAIL nothing was inspected: no namespace under ${DEFAULT_CONTRACTS_DIR} ships an ${BASE_LOCALE} locale file`)
+    console.error(`     cure: run this from the repository root, and check that ${DEFAULT_CONTRACTS_DIR} still holds the locale namespaces`)
+  }
   for (const finding of findings) {
     failed = true
     console.error(`FAIL ${finding.namespace} [${finding.locale}]`)
