@@ -45,7 +45,7 @@ import {
 } from "./plan-draft"
 import { PlanMarketing } from "./plan-marketing"
 import { PlanMatrix } from "./plan-matrix"
-import { PlanPrices } from "./plan-prices"
+import { PlanPrices } from "./plan-prices-section"
 import {
   diffPrices,
   hasPriceChanges,
