@@ -110,6 +110,8 @@ export function createAssignedApplicationRepository({ db }: { db: DB }) {
           key: businessApplicationModes.key,
           labelEn: businessApplicationVersionModes.labelEn,
           labelAr: businessApplicationVersionModes.labelAr,
+          labelTranslations:
+            businessApplicationVersionModes.labelTranslations,
           icon: businessApplicationVersionModes.icon,
           sortOrder: businessApplicationVersionModes.sortOrder,
         })
@@ -154,7 +156,9 @@ export function createAssignedApplicationRepository({ db }: { db: DB }) {
           sections.push({
             key: section.key,
             labelEn: section.labelEn,
-            labelAr: section.labelAr,
+            // Map first, legacy column as fallback through the switch (#2073).
+            labelAr: section.labelTranslations?.ar ?? section.labelAr,
+            labelTranslations: section.labelTranslations ?? {},
             icon: section.icon,
             sortOrder: section.sortOrder,
             moduleKeys: assignments.map((a) => a.moduleKey),
@@ -163,7 +167,8 @@ export function createAssignedApplicationRepository({ db }: { db: DB }) {
         modes.push({
           key: versionMode.key,
           labelEn: versionMode.labelEn,
-          labelAr: versionMode.labelAr,
+          labelAr: versionMode.labelTranslations?.ar ?? versionMode.labelAr,
+          labelTranslations: versionMode.labelTranslations ?? {},
           icon: versionMode.icon,
           sortOrder: versionMode.sortOrder,
           sections,

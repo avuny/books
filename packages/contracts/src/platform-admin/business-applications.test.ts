@@ -10,6 +10,8 @@ import type {
   AppWidgetCatalogEntry,
 } from "../app-catalog/types.js"
 import {
+  BaModeUpsertSchema,
+  BaSectionUpsertSchema,
   BaVersionSummarySchema,
   validateBaVersionComposition,
   withSnapshotRowStatus,
@@ -373,5 +375,39 @@ describe("readiness at publish (#625 criterion 2)", () => {
         ])
       ).toEqual([])
     }
+  })
+})
+
+describe("versioned label translation write maps (#2073)", () => {
+  it("accepts an optional labelTranslations map on mode and section upserts", () => {
+    const mode = BaModeUpsertSchema.parse({
+      key: "main",
+      label: { en: "Main", ar: "رئيسي" },
+      labelTranslations: { ar: "رئيسي" },
+      icon: "mode-main",
+      order: 0,
+      layout: "standard",
+      isDefault: true,
+    })
+    expect(mode.labelTranslations).toEqual({ ar: "رئيسي" })
+    const section = BaSectionUpsertSchema.parse({
+      modeKey: "main",
+      key: "core",
+      label: { en: "Core", ar: "الأساسي" },
+      labelTranslations: { ar: "الأساسي" },
+      icon: "section-core",
+      order: 0,
+    })
+    expect(section.labelTranslations).toEqual({ ar: "الأساسي" })
+    // Older clients omit the map entirely.
+    expect(
+      BaModeUpsertSchema.parse({
+        key: "main",
+        label: { en: "Main", ar: "رئيسي" },
+        icon: "mode-main",
+        order: 0,
+        layout: "standard",
+      }).labelTranslations
+    ).toBeUndefined()
   })
 })

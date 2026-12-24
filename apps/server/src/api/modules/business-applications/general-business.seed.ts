@@ -136,6 +136,9 @@ async function storedComposition(tx: Tx, applicationId: string) {
         key: section.key,
         labelEn: section.labelEn,
         labelAr: section.labelAr,
+        labelTranslations: section.labelTranslations ?? {
+          ar: section.labelAr,
+        },
         icon: section.icon,
         sortOrder: section.sortOrder,
         moduleKeys: assignments.map((assignment) => assignment.moduleKey),
@@ -145,6 +148,9 @@ async function storedComposition(tx: Tx, applicationId: string) {
       key: identity?.key ?? "",
       labelEn: versionMode.labelEn,
       labelAr: versionMode.labelAr,
+      labelTranslations: versionMode.labelTranslations ?? {
+        ar: versionMode.labelAr,
+      },
       icon: versionMode.icon,
       sortOrder: versionMode.sortOrder,
       layout: versionMode.layout,
@@ -168,6 +174,7 @@ const sameComposition = (
       key: mode.key,
       labelEn: mode.labelEn,
       labelAr: mode.labelAr,
+      labelTranslations: mode.labelTranslations,
       icon: mode.icon,
       sortOrder: mode.sortOrder,
       isDefault: mode.isDefault,
@@ -176,6 +183,7 @@ const sameComposition = (
         key: section.key,
         labelEn: section.labelEn,
         labelAr: section.labelAr,
+        labelTranslations: section.labelTranslations,
         icon: section.icon,
         sortOrder: section.sortOrder,
         moduleKeys: [...section.moduleKeys],
@@ -288,6 +296,8 @@ export async function seedGeneralBusiness(
           modeId: identity!.id,
           labelEn: mode.labelEn,
           labelAr: mode.labelAr,
+          // Dual-write (#2073): map alongside the legacy column.
+          labelTranslations: mode.labelTranslations,
           icon: mode.icon,
           sortOrder: mode.sortOrder,
           layout: mode.layout,
@@ -303,6 +313,7 @@ export async function seedGeneralBusiness(
             key: section.key,
             labelEn: section.labelEn,
             labelAr: section.labelAr,
+            labelTranslations: section.labelTranslations,
             icon: section.icon,
             sortOrder: section.sortOrder,
           })

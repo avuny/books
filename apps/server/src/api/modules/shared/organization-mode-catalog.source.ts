@@ -90,6 +90,8 @@ export function createOrganizationModeCatalogSource({
           status: businessApplicationModes.status,
           labelEn: businessApplicationVersionModes.labelEn,
           labelAr: businessApplicationVersionModes.labelAr,
+          labelTranslations:
+            businessApplicationVersionModes.labelTranslations,
           isDefault: businessApplicationVersionModes.isDefault,
           sortOrder: businessApplicationVersionModes.sortOrder,
         })
@@ -118,7 +120,8 @@ export function createOrganizationModeCatalogSource({
               (row): OrganizationModeCatalogMode => ({
                 modeId: row.modeId,
                 labelEn: row.labelEn,
-                labelAr: row.labelAr,
+                // Map first, legacy fallback through the switch (#2073).
+                labelAr: row.labelTranslations?.ar ?? row.labelAr,
                 isDefault: row.isDefault,
                 sortOrder: row.sortOrder,
                 status: row.status === "retired" ? "retired" : "active",
