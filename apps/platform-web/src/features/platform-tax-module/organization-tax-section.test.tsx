@@ -128,3 +128,24 @@ describe("OrganizationTaxSection (#1266 S1)", () => {
     expect(container.textContent).toBe("")
   })
 })
+
+describe("OrganizationTaxSection unsigned-drafts view (#1266 S3)", () => {
+  it("filters to the codes still in DRAFT with no signer, and says what each is missing", () => {
+    renderSection()
+    fireEvent.click(screen.getByText("organizations.tax.onlyUnsigned"))
+    // VAT-STD is DRAFT with no signer; VAT-ZERO is ACTIVE and signed, so it drops out.
+    expect(screen.getByText("VAT-STD")).toBeTruthy()
+    expect(screen.queryByText("VAT-ZERO")).toBeNull()
+    // The unsigned code has no source reference and two rate rows: both are named, the rate row is not.
+    expect(screen.getByText("organizations.tax.missing")).toBeTruthy()
+  })
+
+  it("shows the signed, active code again when the filter is switched off", () => {
+    renderSection()
+    const toggle = screen.getByText("organizations.tax.onlyUnsigned")
+    fireEvent.click(toggle)
+    expect(screen.queryByText("VAT-ZERO")).toBeNull()
+    fireEvent.click(toggle)
+    expect(screen.getByText("VAT-ZERO")).toBeTruthy()
+  })
+})
