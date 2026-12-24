@@ -1,7 +1,19 @@
 import { beforeAll, describe, expect, it } from "vitest"
 import { eq } from "drizzle-orm"
-import { ingestProviderEvent, type ProviderEvent } from "@avuny/entitlements"
-import { plans, providerEvents, subscriptions } from "@avuny/db"
+import {
+  createDraftInvoice,
+  ingestProviderEvent,
+  issueInvoice,
+  submitPayment,
+  type ProviderEvent,
+} from "@avuny/entitlements"
+import {
+  invoices,
+  payments,
+  plans,
+  providerEvents,
+  subscriptions,
+} from "@avuny/db"
 import {
   createTestApp,
   createUserWithOrganization,
@@ -110,5 +122,98 @@ describe("provider event ledger (real database)", () => {
       mine.map((r) => `${r.eventId.slice(tag.length + 1)}:${r.outcome}`).sort()
     ).toEqual(["a:applied", "b:stale", "c:applied", "z:unmatched"])
     expect(mine.every((r) => r.processedAt)).toBe(true)
+  })
+})
+
+/**
+ * The one-off checkout path (#2138, BKS-09): the amount and currency the gateway reports are checked
+ * against the invoice before the payment is confirmed. The bug these cover: `apply()` confirmed the
+ * payment without reading the amount at all, so a one-pound payment settled a full-price invoice and
+ * activated the plan.
+ */
+describe("provider event amount check on a one-off checkout (real database)", () => {
+  const tag = `pa${Date.now()}`
+  let db: typeof import("./db.js").db
+  let invoiceId: string
+  let providerRef: string
+
+  const seed = async () => {
+    const app = await createTestApp()
+    db = (await import("./db.js")).db
+    const orgId = (await createUserWithOrganization(app.app)).org.id
+    const draft = await createDraftInvoice(db, {
+      orgId,
+      currency: "EGP",
+      lines: [{ description: "Plan", unitAmountMinor: 90_000 }],
+    })
+    await issueInvoice(db, draft.id)
+    invoiceId = draft.id
+    providerRef = `ch_${tag}_${Math.random().toString(36).slice(2, 8)}`
+    await submitPayment(db, {
+      invoiceId,
+      provider: "testpay",
+      idempotencyKey: `${providerRef}-pay`,
+      providerRef,
+    })
+  }
+
+  const invoice = async () =>
+    (await db.select().from(invoices).where(eq(invoices.id, invoiceId)))[0]!
+  const payment = async () =>
+    (await db.select().from(payments).where(eq(payments.providerRef, providerRef)))[0]!
+
+  const success = (id: string, amountMinor: number, currency = "EGP"): ProviderEvent => ({
+    type: "payment_succeeded",
+    eventId: `${tag}_${id}`,
+    providerPaymentRef: providerRef,
+    occurredAt: day(10),
+    amountMinor,
+    currency,
+  })
+
+  beforeAll(seed)
+
+  it("refuses a smaller amount, leaves the invoice open and the payment pending", async () => {
+    const r = await ingestProviderEvent(db, "testpay", success("small", 1))
+    expect(r).toEqual({ duplicate: false, outcome: "failed" })
+    expect((await invoice()).status).toBe("open")
+    expect((await invoice()).amountPaidMinor).toBe(0)
+    expect((await payment()).status).toBe("pending")
+    const [row] = await db
+      .select()
+      .from(providerEvents)
+      .where(eq(providerEvents.eventId, `${tag}_small`))
+    expect(row!.outcome).toBe("failed")
+    expect(row!.error).toContain("PAYMENT_AMOUNT_MISMATCH")
+  })
+
+  it("refuses the wrong currency", async () => {
+    const r = await ingestProviderEvent(
+      db,
+      "testpay",
+      success("currency", 90_000, "USD")
+    )
+    expect(r).toEqual({ duplicate: false, outcome: "failed" })
+    expect((await invoice()).status).toBe("open")
+    expect((await payment()).status).toBe("pending")
+    const [row] = await db
+      .select()
+      .from(providerEvents)
+      .where(eq(providerEvents.eventId, `${tag}_currency`))
+    expect(row!.error).toContain("PAYMENT_CURRENCY_MISMATCH")
+  })
+
+  it("settles on an exact match, and a duplicate delivery does not settle twice", async () => {
+    const r = await ingestProviderEvent(db, "testpay", success("exact", 90_000))
+    expect(r).toEqual({ duplicate: false, outcome: "applied" })
+    const paid = await invoice()
+    expect(paid.status).toBe("paid")
+    expect(paid.amountPaidMinor).toBe(90_000)
+    expect((await payment()).status).toBe("succeeded")
+
+    // The same event delivered again stops at the ledger and changes nothing.
+    const again = await ingestProviderEvent(db, "testpay", success("exact", 90_000))
+    expect(again).toEqual({ duplicate: true })
+    expect((await invoice()).amountPaidMinor).toBe(90_000)
   })
 })
