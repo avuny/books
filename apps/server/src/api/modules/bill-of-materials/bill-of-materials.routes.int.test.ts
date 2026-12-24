@@ -62,7 +62,7 @@ describe("bill-of-materials routes (integration)", { timeout: 120_000 }, () => {
         }),
         201
       )
-    // A: 10 base units in stock at 110 minor per unit (opening stock cost is entered in minor units)
+    // A: 10 base units in stock at 110.00 per unit (opening stock cost is entered in major units, #2094)
     const itemA = await makeItem("Component A", { openingStock: { lines: [{ locationId: bin!.id, quantity: "10", cost: "110" }] } })
     // B: no stock, cost price 10 major per base unit
     const itemB = await makeItem("Component B", { costPrice: "10" })
@@ -121,7 +121,9 @@ describe("bill-of-materials routes (integration)", { timeout: 120_000 }, () => {
     // estimate: A 3 x 110 minor (last layer) = 330; B 1 x 1.1 x 1000 minor (cost price) = 1100; costs 1500
     const est = expectOk(await owner.api.get<any>(`${base}/${created.id}/estimate`), 200)
     expect(est.isEstimate).toBe(true)
-    expect(est.componentsTotalMinor).toBe("1430")
+    // 3 x 110.00 = 33000 minor from A's opening layer, plus B's 1 x 10.00 with 10% scrap = 1100. The old
+    // 1430 was the same sum with A's layer 100x small (#2094).
+    expect(est.componentsTotalMinor).toBe("34100")
     expect(est.costsTotalMinor).toBe("1500")
     expect(est.totalMinor).toBe("2930")
     const lineA = est.lines.find((l: any) => l.itemId === itemA.id)

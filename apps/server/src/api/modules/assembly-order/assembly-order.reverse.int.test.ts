@@ -152,7 +152,7 @@ describe("assembly-order reverse (integration)", { timeout: 120_000 }, () => {
 
     // The restored layer is consumable again at its original cost.
     const second = await a.postOrder()
-    expect(second.posted.materialCostMinor).toBe("2200")
+    expect(second.posted.materialCostMinor).toBe("220000") // 20 x 110.00 in minor units (#2094)
 
     // AC15: the invariants hold after the reverse.
     await assertAssemblyReconciled(a.org.id)

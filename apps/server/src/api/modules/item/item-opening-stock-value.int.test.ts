@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest"
 import { and, eq, isNull } from "drizzle-orm"
-import { inventoryCostAllocations, inventoryCostLayers, units, warehouseLocations } from "@avuny/db"
+import { inventoryCostEntries, inventoryCostLayers, units, warehouseLocations } from "@avuny/db"
 import { createTestApp, createUserWithOrganization, expectOk, type TestApp } from "../../test-support/index.js"
 
 /**
@@ -76,11 +76,13 @@ describe("opening stock line value in minor units (integration)", { timeout: 120
     } as never)
     expect(issued.success, JSON.stringify(issued)).toBe(true)
 
-    const allocations = await db
+    // The issue is recorded on the pool ledger, which is what the delivery cost and COGS read.
+    const entries = await db
       .select()
-      .from(inventoryCostAllocations)
-      .where(and(eq(inventoryCostAllocations.orgId, org.id), eq(inventoryCostAllocations.costLayerId, layer.id)))
-    const issuedValue = allocations.reduce((n, a) => n + a.allocatedValue, 0)
+      .from(inventoryCostEntries)
+      .where(and(eq(inventoryCostEntries.orgId, org.id), eq(inventoryCostEntries.itemId, created.id)))
+    const issued = entries.filter((e) => e.kind === "ISSUE")
+    const issuedValue = issued.reduce((n, e) => n - e.valueDelta, 0)
     expect(issuedValue).toBe(1_000)
 
     const after = await db.select().from(inventoryCostLayers).where(and(eq(inventoryCostLayers.orgId, org.id), eq(inventoryCostLayers.itemId, created.id)))
