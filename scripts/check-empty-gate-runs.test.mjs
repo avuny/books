@@ -5,7 +5,19 @@ import { dirname, join } from "node:path"
 import test from "node:test"
 import { fileURLToPath } from "node:url"
 
-import { EXEMPT, coverageFailures, discover, evaluate, gateScripts, resolveGate, runGate } from "./check-empty-gate-runs.mjs"
+import {
+  EXEMPT,
+  UNPARSED,
+  coverageFailures,
+  discover,
+  evaluate,
+  gateScripts,
+  mentioned,
+  nodeInvoked,
+  resolveGate,
+  runGate,
+  steps,
+} from "./check-empty-gate-runs.mjs"
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..")
 
@@ -14,14 +26,30 @@ const WORKFLOW = `
       - run: node scripts/check-tsc-project-builds.mjs
       - run: printf '%s\\n' "$files" | node scripts/ci-tier.mjs | tee -a "$GITHUB_OUTPUT"
       - run: node --test scripts/check-empty-gate-runs.test.mjs
+      - run: node ./packages/db/scripts/check-i18n-columns.mjs
+      - run: pnpm exec tsx scripts/compiled-later.ts
 `
 
-test("every script a workflow invokes directly is a gate, and test files are not", () => {
+test("node invocations are gates wherever the scripts directory sits, and test files are not", () => {
   assert.deepEqual(gateScripts([WORKFLOW]), [
+    "packages/db/scripts/check-i18n-columns.mjs",
     "scripts/check-translation-parity.mjs",
     "scripts/check-tsc-project-builds.mjs",
     "scripts/ci-tier.mjs",
   ].sort())
+})
+
+test("a mention that is not a node invocation is still a mention, and a json path is neither", () => {
+  const step = "      - run: pnpm exec tsx scripts/compiled-later.ts && cp scripts/gate.json out.json"
+  assert.deepEqual([...nodeInvoked(step)], [])
+  assert.deepEqual([...mentioned(step)], ["scripts/compiled-later.ts"])
+})
+
+test("steps split at step list items and not at a nested list inside a run block", () => {
+  const text = ["      - name: one", "        run: |", "          - not a step", "      - run: node scripts/a.mjs"].join("\n")
+  const found = steps(text)
+  assert.equal(found.length, 2)
+  assert.match(found[1], /node scripts\/a\.mjs/)
 })
 
 /** A throwaway script that does exactly what the defect does: succeeds having read nothing. */
@@ -70,19 +98,22 @@ test("an exemption with no reason worth the name fails, and so does a stale one"
   assert.match(failures[1], /stale exemption/)
 })
 
-test("the exemptions shipped in the guard each carry a reason", () => {
+test("every exemption and declaration shipped in the guard carries a reason", () => {
   for (const [rel, reason] of Object.entries(EXEMPT)) {
     assert.ok(typeof reason === "string" && reason.trim().length >= 40, `${rel} has no reason worth the name`)
+  }
+  for (const entry of UNPARSED) {
+    assert.ok(entry.reason.trim().length >= 40, `${entry.workflow} ${entry.mention} has no reason worth the name`)
   }
 })
 
 test("the guard's own coverage fails on zero files, zero gates, a missing script and an ambiguous one", () => {
-  const empty = coverageFailures({ files: [], gates: [], missing: [] })
+  const empty = coverageFailures({ files: [], gates: [], missing: [] }, [])
   assert.equal(empty.length, 2)
   assert.match(empty[0], /nothing was inspected: no file under/)
   assert.match(empty[1], /nothing was inspected: no workflow or action invokes a script/)
 
-  const missing = coverageFailures({ files: ["a.yml"], gates: ["scripts/gone.mjs"], missing: ["scripts/gone.mjs"] })
+  const missing = coverageFailures({ files: ["a.yml"], gates: ["scripts/gone.mjs"], missing: ["scripts/gone.mjs"] }, [])
   assert.equal(missing.length, 1)
   assert.match(missing[0], /no such script is in the tree/)
 
@@ -91,9 +122,30 @@ test("the guard's own coverage fails on zero files, zero gates, a missing script
     gates: ["scripts/dup.mjs"],
     missing: [],
     ambiguous: [{ rel: "scripts/dup.mjs", matches: ["apps/a/scripts/dup.mjs", "apps/b/scripts/dup.mjs"] }],
-  })
+  }, [])
   assert.equal(ambiguous.length, 1)
   assert.match(ambiguous[0], /ambiguous/)
+})
+
+test("a step that mentions a script without node must be declared, and a stale declaration fails", () => {
+  const unaccounted = [{ workflow: ".github/workflows/x.yml", mention: "scripts/compiled-later.ts" }]
+  const base = { files: ["a.yml"], gates: ["scripts/a.mjs"], missing: [] }
+  const reason = "a long enough reason to pass the floor, describing why this step is not a gate"
+
+  const undeclared = coverageFailures({ ...base, unaccounted }, [])
+  assert.equal(undeclared.length, 1)
+  assert.match(undeclared[0], /mentions scripts\/compiled-later\.ts without invoking it with node/)
+
+  const declared = coverageFailures({ ...base, unaccounted }, [
+    { workflow: ".github/workflows/x.yml", mention: "scripts/compiled-later.ts", reason },
+  ])
+  assert.deepEqual(declared, [])
+
+  const stale = coverageFailures({ ...base, unaccounted: [] }, [
+    { workflow: ".github/workflows/x.yml", mention: "scripts/compiled-later.ts", reason },
+  ])
+  assert.equal(stale.length, 1)
+  assert.match(stale[0], /stale declaration/)
 })
 
 test("enumeration reads every file under workflows and actions, not only .yml, and follows a composite action", () => {
@@ -102,19 +154,27 @@ test("enumeration reads every file under workflows and actions, not only .yml, a
     mkdirSync(join(root, ".github", "workflows"), { recursive: true })
     mkdirSync(join(root, ".github", "actions", "setup", "nested"), { recursive: true })
     mkdirSync(join(root, "apps", "web", "scripts"), { recursive: true })
+    mkdirSync(join(root, "packages", "db", "scripts"), { recursive: true })
     mkdirSync(join(root, "scripts"), { recursive: true })
     writeFileSync(join(root, ".github", "workflows", "a.yaml"), "- run: node ./scripts/from-yaml.mjs\n")
     writeFileSync(join(root, ".github", "actions", "setup", "nested", "action.yml"), "- run: node ./scripts/from-action.mjs\n")
+    writeFileSync(join(root, ".github", "workflows", "b.yml"), "- run: ( cd apps/web && node ./scripts/generate-routes.mjs )\n")
+    writeFileSync(join(root, ".github", "workflows", "c.yml"), "- run: pnpm exec tsx packages/db/scripts/compiled.ts\n")
     writeFileSync(join(root, "scripts", "from-yaml.mjs"), "process.exit(1)\n")
     writeFileSync(join(root, "scripts", "from-action.mjs"), "process.exit(1)\n")
     writeFileSync(join(root, "apps", "web", "scripts", "generate-routes.mjs"), "process.exit(0)\n")
-    writeFileSync(join(root, ".github", "workflows", "b.yml"), "- run: ( cd apps/web && node ./scripts/generate-routes.mjs )\n")
+    writeFileSync(join(root, "packages", "db", "scripts", "compiled.ts"), "process.exit(1)\n")
 
     const found = discover(root)
-    assert.deepEqual(found.files, [".github/actions/setup/nested/action.yml", ".github/workflows/a.yaml", ".github/workflows/b.yml"])
+    assert.deepEqual(found.files, [
+      ".github/actions/setup/nested/action.yml",
+      ".github/workflows/a.yaml",
+      ".github/workflows/b.yml",
+      ".github/workflows/c.yml",
+    ])
     assert.deepEqual(found.gates, ["apps/web/scripts/generate-routes.mjs", "scripts/from-action.mjs", "scripts/from-yaml.mjs"])
     assert.deepEqual(found.missing, [])
-    assert.equal(resolveGate(root, "scripts/from-yaml.mjs").resolved, "scripts/from-yaml.mjs")
+    assert.deepEqual(found.unaccounted, [{ workflow: ".github/workflows/c.yml", mention: "packages/db/scripts/compiled.ts" }])
     assert.equal(resolveGate(root, "scripts/generate-routes.mjs").resolved, "apps/web/scripts/generate-routes.mjs")
     assert.equal(resolveGate(root, "scripts/nowhere.mjs").resolved, null)
   } finally {
@@ -122,10 +182,11 @@ test("enumeration reads every file under workflows and actions, not only .yml, a
   }
 })
 
-test("the real tree is enumerated completely and every gate in it is placed", () => {
+test("the real tree is enumerated completely, every gate is placed, and every mention is accounted for", () => {
   const found = discover(ROOT)
   assert.ok(found.files.length >= 10, `expected the workflow tree, read ${found.files.length} files`)
-  assert.ok(found.gates.length >= 15, `expected the gates, found ${found.gates.length}`)
+  assert.ok(found.gates.length >= 20, `expected the gates, found ${found.gates.length}`)
   assert.deepEqual(found.missing, [])
   assert.deepEqual(found.ambiguous, [])
+  assert.deepEqual(coverageFailures(found), [], "every unaccounted mention must be declared in UNPARSED")
 })

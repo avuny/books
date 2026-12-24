@@ -9,28 +9,33 @@
  * gates, and this repo's own `check-test-assertions.mjs`, which reported a clean scan over zero
  * source files and exited 0 from a directory holding no source.
  *
- * Every gate script is discovered the same way the workflow invokes it, then run from an empty
+ * Every gate script is discovered from the workflow steps that invoke it, then run from an empty
  * temporary directory: a script that reads nothing there must exit non-zero. A crash or a usage
  * error counts, because it is loud; the defect this guard exists for is the quiet success.
  *
- * The guard is held to its own rule in both directions, because a guard with a hole in its coverage
- * is the same defect one level up:
+ * Coverage is asserted, not assumed, in both directions:
  *   - it fails when it reads no workflow or action file, and when it discovers no gate at all;
- *   - it reads every regular file under .github/workflows and .github/actions, not just `*.yml`,
- *     and walks those directories recursively - a gate invoked only from a composite action is a
- *     gate, and a workflow named `*.yaml` is a workflow;
- *   - a workflow that invokes a script which is not in the tree is a failure, so a typo cannot
- *     become a phantom gate that "passes" by crashing.
+ *   - it reads every regular file under .github/workflows and .github/actions, recursively, not
+ *     just `*.yml` - a workflow named `*.yaml` is a workflow, and a gate invoked only from a
+ *     composite action is a gate;
+ *   - a gate not found at the repository root is resolved by suffix, so `node ./packages/db/scripts/
+ *     x.mjs` and `( cd apps/web && node ./scripts/x.mjs )` name the same kind of thing as
+ *     `node scripts/x.mjs`. No match is a missing script and fails; more than one is ambiguous and
+ *     fails rather than guessing;
+ *   - every step that mentions a path under `scripts/` must either invoke it with `node` or be
+ *     declared in UNPARSED with its reason. That is the assertion that catches the invocation form
+ *     nobody thought of: a gate that arrives as `pnpm exec`, a shell variable or `sh -c` trips this
+ *     the day it lands, and the author gets a message naming their step instead of a silent pass. A
+ *     widened regex only catches the forms we thought of.
  *
  * What it does not cover, on purpose: a script that needs arguments and, given an empty tree, dies
  * with a usage line - loud, and the gate steps call these scripts with no arguments anyway. Test
- * files are excluded too: they are named explicitly in the `node --test` list, so a deleted one
- * fails the step rather than passing it. A script invoked through `pnpm exec`, a shell variable or
- * `sh -c` is invisible here; the `node <path>` form is what this reads.
+ * files are excluded from discovery: they are named explicitly in the `node --test` list, so a
+ * deleted one fails the step rather than passing it.
  *
- * An exemption is a line in EXEMPT beside its reason. A blank reason fails the guard, an exemption
- * for a script that is no longer a gate fails the guard, and a gate that is neither run nor exempt
- * fails it too, so the list cannot grow quietly and a new gate cannot arrive unguarded.
+ * An exemption or a declaration is a line beside its reason. A blank reason fails the guard, an
+ * entry nothing matches any more fails the guard, and a gate that is neither run nor exempt fails
+ * it too, so neither list can grow quietly.
  *
  * Usage: node scripts/check-empty-gate-runs.mjs
  */
@@ -43,11 +48,12 @@ import { fileURLToPath, pathToFileURL } from "node:url"
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..")
 const WORKFLOW_DIRS = [".github/workflows", ".github/actions"]
 const TIMEOUT_MS = 20000
+const MIN_REASON = 40
 
 /**
- * Scripts a workflow invokes directly but which are not gates: a classifier, a report and two
- * summarisers. Each reason is required, and a blank one is a failure - the reason is the whole
- * review of an exemption.
+ * Scripts a workflow invokes directly but which are not gates: a classifier, a report, two
+ * summarisers and a generator. Each reason is required, and a blank one is a failure - the reason
+ * is the whole review of an exemption.
  */
 export const EXEMPT = {
   "scripts/ci-tier.mjs":
@@ -56,42 +62,99 @@ export const EXEMPT = {
     "a report, not a gate: deploy.yml runs it with `|| true` on purpose so it can never decide a deploy",
   "scripts/e2e-slowest.mjs":
     "a summariser: it reports the slowest specs from a Playwright JSON report and says so when there is none",
-  "apps/web/scripts/generate-routes.mjs":
-    "a generator, not a gate: the `Generated files are current` step in tests.yml compares git status either side of it, so this script's own exit code never decides anything",
   "scripts/lint-report.mjs":
     "reads a lint JSON document on stdin and prints a budget table; with no stdin it waits, which is loud rather than green",
+  "packages/db/scripts/check-i18n-columns.mjs":
+    "resolves the repository from its own file path (import.meta.url), so the empty-directory probe cannot test it - it inspects the real tree wherever it is run from, and that also means a broken walk there would still exit 0: a gap named rather than hidden",
+  "apps/web/scripts/generate-routes.mjs":
+    "a generator, not a gate: the `Generated files are current` step in tests.yml compares git status either side of it, so this script's own exit code never decides anything",
 }
 
-const MIN_REASON = 40
+/**
+ * Steps that mention a path under `scripts/` without invoking it with `node`. Each entry names the
+ * workflow and the path, so a stale one fails the guard rather than sitting there forever.
+ */
+export const UNPARSED = [
+  {
+    workflow: ".github/workflows/deploy.yml",
+    mention: "scripts/generate-intl.ts",
+    reason:
+      "a comment in the deploy job explaining that both workers run this generator; no step invokes it from here, and the `Generated files are current` step in tests.yml is where its output is checked",
+  },
+  {
+    workflow: ".github/workflows/merge-gate.yml",
+    mention: ".github/scripts/merge-gate.cjs",
+    reason:
+      "loaded with `require` from inside the evaluation script, not run as a process, so an empty-tree run would say nothing; its rules are tested by .github/scripts/merge-gate.test.mjs on every head",
+  },
+  {
+    workflow: ".github/workflows/mobile-emulator-preview.yml",
+    mention: "apps/mobile/scripts/ci-emulator-run.sh",
+    reason:
+      "a shell runner that boots the emulator and drives Maestro, invoked with `bash`, not a tree-inspecting gate; it fails loudly when the emulator does not come up, which is the behaviour this rule wants",
+  },
+  {
+    workflow: ".github/workflows/tests.yml",
+    mention: "apps/mobile/scripts/generate-openapi-client.ts",
+    reason:
+      "named in a comment as a scaffold that throws `not implemented yet`; the step deliberately does not run it, so there is nothing to guard and nothing to inspect",
+  },
+  {
+    workflow: ".github/workflows/tests.yml",
+    mention: "scripts/int-shard-plan.mjs",
+    reason:
+      "named in comments that explain the shard plan; the steps that actually run it invoke it with `node` and are discovered as gates, so the mentions are prose rather than invocations",
+  },
+  {
+    workflow: ".github/workflows/tests.yml",
+    mention: "scripts/e2e-shard-plan.mjs",
+    reason:
+      "named in a comment above the e2e shard steps; the steps that run it invoke it with `node` and are discovered as gates, so this mention is prose rather than an invocation",
+  },
+]
 
-/** Every regular file under the workflow and action directories, whatever its extension. */
-export function workflowFiles(root, dirs = WORKFLOW_DIRS) {
-  const found = []
-  const walk = (at) => {
-    let entries
-    try {
-      entries = readdirSync(at, { withFileTypes: true })
-    } catch {
-      return
-    }
-    for (const entry of entries) {
-      const child = join(at, entry.name)
-      if (entry.isDirectory()) walk(child)
-      else if (entry.isFile()) found.push(child)
-    }
+/** A path under a `scripts/` directory, wherever that directory sits in the tree. */
+const SCRIPT_PATH = /((?:[\w.@-]+\/)*scripts\/[A-Za-z0-9._-]+\.(?:mjs|cjs|js|ts|sh))(?![A-Za-z0-9._-])/g
+
+/** The script paths one step invokes with `node`, on a line that names `node`. */
+export function nodeInvoked(text) {
+  const found = new Set()
+  for (const line of text.split("\n")) {
+    if (!/\bnode\b/.test(line)) continue
+    for (const match of line.matchAll(SCRIPT_PATH)) found.add(match[1].replace(/^\.\//, ""))
   }
-  for (const rel of dirs) walk(join(root, rel))
-  return found.sort()
+  return found
 }
 
-/** The script paths a set of workflow or action files invokes, in `scripts/` and `.github/scripts/`. */
+/** Every script path a block of text mentions, whether or not it invokes it. */
+export function mentioned(text) {
+  return new Set([...text.matchAll(SCRIPT_PATH)].map((match) => match[1].replace(/^\.\//, "")))
+}
+
+/**
+ * A workflow file split into steps. A step starts at a list item whose first key is name, uses, run
+ * or id, at the indentation of the first such item in the file - so a nested `- ` inside a run block
+ * does not split one.
+ */
+export function steps(text) {
+  const lines = text.split("\n")
+  const starts = []
+  let indent = null
+  lines.forEach((line, index) => {
+    const match = line.match(/^(\s*)-\s+(name|uses|run|id):/)
+    if (!match) return
+    if (indent === null) indent = match[1].length
+    if (match[1].length === indent) starts.push(index)
+  })
+  return starts.map((start, index) => lines.slice(start, starts[index + 1] ?? lines.length).join("\n"))
+}
+
+/** The script paths a set of workflow or action files invokes with `node`, minus test files. */
 export function gateScripts(workflowTexts) {
   const found = new Set()
   for (const text of workflowTexts) {
-    for (const match of text.matchAll(/node\s+(?:\.\/)?((?:\.github\/)?scripts\/[A-Za-z0-9._-]+\.(?:mjs|cjs|js))/g)) {
-      const rel = match[1].replace(/^\.\//, "")
-      if (rel.includes(".test.")) continue
-      found.add(rel)
+    for (const rel of nodeInvoked(text)) {
+      if (!rel.includes(".test.")) found.add(rel)
     }
   }
   return [...found].sort()
@@ -132,10 +195,31 @@ export function resolveGate(root, rel) {
   return { resolved: null, ambiguous: candidates }
 }
 
+/** Every regular file under the workflow and action directories, whatever its extension. */
+export function workflowFiles(root, dirs = WORKFLOW_DIRS) {
+  const found = []
+  const walk = (at) => {
+    let entries
+    try {
+      entries = readdirSync(at, { withFileTypes: true })
+    } catch {
+      return
+    }
+    for (const entry of entries) {
+      const child = join(at, entry.name)
+      if (entry.isDirectory()) walk(child)
+      else if (entry.isFile()) found.push(child)
+    }
+  }
+  for (const rel of dirs) walk(join(root, rel))
+  return found.sort()
+}
+
 /** What the guard can see: the files it read, the gates they invoke, and any gate it cannot place. */
 export function discover(root) {
   const files = workflowFiles(root)
-  const invoked = gateScripts(files.map((file) => readFileSync(file, "utf8")))
+  const texts = files.map((file) => ({ rel: relative(root, file).split("\\").join("/"), text: readFileSync(file, "utf8") }))
+  const invoked = gateScripts(texts.map((entry) => entry.text))
   const gates = []
   const missing = []
   const ambiguous = []
@@ -145,11 +229,24 @@ export function discover(root) {
     else if (matches.length > 1) ambiguous.push({ rel, matches })
     else missing.push(rel)
   }
-  return { files: files.map((file) => relative(root, file).split("\\").join("/")), gates: gates.sort(), missing, ambiguous }
+  const unaccounted = []
+  for (const { rel: workflow, text } of texts) {
+    for (const step of steps(text)) {
+      const mentions = mentioned(step)
+      if (mentions.size === 0) continue
+      const invokedHere = [...nodeInvoked(step)]
+      for (const mention of mentions) {
+        if (mention.includes(".test.")) continue
+        if (invokedHere.some((path) => path.endsWith(mention) || mention.endsWith(path))) continue
+        unaccounted.push({ workflow, mention })
+      }
+    }
+  }
+  return { files: texts.map((entry) => entry.rel), gates: gates.sort(), missing, ambiguous, unaccounted }
 }
 
 /** The guard's own coverage, held to the rule it applies to everything else. */
-export function coverageFailures({ files, gates, missing, ambiguous = [] }) {
+export function coverageFailures({ files, gates, missing, ambiguous = [], unaccounted = [] }, declared = UNPARSED) {
   const failures = []
   if (files.length === 0) {
     failures.push(
@@ -158,7 +255,7 @@ export function coverageFailures({ files, gates, missing, ambiguous = [] }) {
   }
   if (gates.length === 0) {
     failures.push(
-      "nothing was inspected: no workflow or action invokes a script under scripts/ - the enumeration is wrong, not the tree",
+      "nothing was inspected: no workflow or action invokes a script under scripts/ with node - the enumeration is wrong, not the tree",
     )
   }
   for (const rel of missing) {
@@ -166,6 +263,26 @@ export function coverageFailures({ files, gates, missing, ambiguous = [] }) {
   }
   for (const { rel, matches } of ambiguous) {
     failures.push(`${rel}: invoked by a workflow and matches ${matches.join(", ")} - ambiguous, so say which one the step runs`)
+  }
+  const key = (workflow, mention) => `${workflow}\u0000${mention}`
+  const declaredKeys = new Set(declared.map((entry) => key(entry.workflow, entry.mention)))
+  for (const { workflow, mention } of unaccounted) {
+    if (declaredKeys.has(key(workflow, mention))) continue
+    failures.push(
+      `${workflow}: a step mentions ${mention} without invoking it with node - either invoke it with node so it is guarded, ` +
+        "or declare it in UNPARSED with the reason it is not a gate",
+    )
+  }
+  const unaccountedKeys = new Set(unaccounted.map((entry) => key(entry.workflow, entry.mention)))
+  for (const entry of declared) {
+    if (!unaccountedKeys.has(key(entry.workflow, entry.mention))) {
+      failures.push(
+        `${entry.workflow}: declares ${entry.mention} unparseable, but no step matches that - a stale declaration hides the next one`,
+      )
+    }
+    if (typeof entry.reason !== "string" || entry.reason.trim().length < MIN_REASON) {
+      failures.push(`${entry.workflow}: declares ${entry.mention} with no reason worth the name - write the sentence, or invoke it with node`)
+    }
   }
   return failures
 }
@@ -226,11 +343,11 @@ export function evaluate(gates, results, exempt = EXEMPT) {
 }
 
 function main() {
-  const { files, gates, missing, ambiguous } = discover(ROOT)
+  const { files, gates, missing, ambiguous, unaccounted } = discover(ROOT)
   // Exempt scripts are not run: their exit code is not what the rule is about, and one of them
   // reads stdin, so running it would only spend the timeout.
   const results = gates.filter((rel) => !(rel in EXEMPT) && !missing.includes(rel)).map((rel) => runGate(ROOT, rel))
-  const failures = [...coverageFailures({ files, gates, missing, ambiguous }), ...evaluate(gates, results, EXEMPT)]
+  const failures = [...coverageFailures({ files, gates, missing, ambiguous, unaccounted }), ...evaluate(gates, results, EXEMPT)]
   for (const result of results) {
     const state = result.timedOut ? "loud" : result.status === 0 ? "GREEN" : "loud"
     console.log(`  ${state.padEnd(5)} ${result.rel}${result.timedOut ? " (did not finish; loud)" : ` (exit ${result.status})`}`)
@@ -241,7 +358,7 @@ function main() {
   }
   console.log(
     `empty-gate-runs: ${files.length} workflow/action file(s) read, ${gates.length} gate script(s) fail loudly on an empty tree, ` +
-      `${Object.keys(EXEMPT).length} exempt with a reason`,
+      `${Object.keys(EXEMPT).length} exempt, ${UNPARSED.length} unparseable step(s) declared - all with a reason`,
   )
 }
 
