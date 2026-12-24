@@ -113,8 +113,13 @@ function setup() {
       })
     ),
     assignRole: vi.fn(async () => {}),
-    canGrantRoles: vi.fn(async () => ok({ data: null, msg: "Role grant allowed" })),
-    roleStatementsFingerprint: vi.fn(async () => "fp-role-admin"),
+    canGrantRoles: vi.fn(
+      async (): Promise<{ success: boolean; error?: string; msg?: string }> =>
+        ok({ data: null, msg: "Role grant allowed" })
+    ),
+    roleStatementsFingerprint: vi.fn(
+      async (): Promise<string | null> => "fp-role-admin"
+    ),
   }
 
   const permissions = { check: vi.fn(async () => true) }
@@ -213,7 +218,7 @@ describe("organizationInvitationService", () => {
         fail({
           error: "ROLE_ESCALATION_NOT_ALLOWED",
           msg: "You can only assign roles whose permissions you already have",
-        }) as any
+        })
       )
       const res = await t.service.create("u-owner", "org-1", input)
       expect(res).toMatchObject({

@@ -186,7 +186,7 @@ export function createRoleService(deps: RoleServiceDeps) {
         Err.ROLE_ESCALATION_NOT_ALLOWED,
         "You can only assign roles whose permissions you already have"
       )
-    const statementsByRole = await repo.listStatementsForRoles(addRoleIds, tx)
+    const statementsByRole = await repo.listStatementsForRoles([...addRoleIds], tx)
     const escalates = addRoleIds.some(
       (id) => !grantsAll(actor, statementsByRole.get(id) ?? [])
     )
