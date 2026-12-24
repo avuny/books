@@ -4,15 +4,17 @@ import { createOpenAPIRouter } from "@avuny/hono"
 import { globalErrorResponses } from "@avuny/utils"
 import { PosSaleErrorCode as Code, PosSaleSchema, RoleErrorCode } from "@avuny/contracts"
 import type { MiddlewareHandler } from "hono"
-import type { PermissionKey } from "@avuny/contracts"
-import { requirePermission as defaultRequirePermission } from "../../role/role.middleware.js"
+import {
+  requirePermission as defaultRequirePermission,
+  type RequirePermission,
+} from "../../role/role.middleware.js"
 import { honoPath, jsonError, jsonOk } from "../../shared/route-helpers.js"
 import type { PosSaleService } from "../pos-sale.service.js"
 
 export interface PosSaleRouteDeps {
   service: PosSaleService
   requireAuth: MiddlewareHandler
-  requirePermission?: (permission: PermissionKey) => MiddlewareHandler
+  requirePermission?: RequirePermission
 }
 
 /**

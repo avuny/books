@@ -26,7 +26,10 @@ import {
   type PermissionKey,
 } from "@avuny/contracts"
 import { trans } from "../../../intl/i18next.js"
-import { requirePermission as defaultRequirePermission } from "../../role/role.middleware.js"
+import {
+  requirePermission as defaultRequirePermission,
+  type RequirePermission,
+} from "../../role/role.middleware.js"
 import { honoPath, jsonError, jsonOk } from "../../shared/route-helpers.js"
 import { requireAuth as defaultRequireAuth } from "../../auth/index.js"
 import { assemblyOrderErrorMap } from "../assembly-order.error-map.js"
@@ -38,7 +41,7 @@ import type { AssemblyOrderService } from "../assembly-order.service.js"
 export interface RouteDeps {
   service: AssemblyOrderService
   requireAuth: MiddlewareHandler
-  requirePermission?: (permission: PermissionKey) => MiddlewareHandler
+  requirePermission?: RequirePermission
   /** Read only reconciliation and reports (SPEC section 10). Defaults to the real one. */
   reports?: Pick<
     AssemblyReconciliation,

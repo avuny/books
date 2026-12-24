@@ -11,11 +11,13 @@ import {
   RoleErrorCode,
   ValuationQuerySchema,
   ValuationReportResponseSchema,
-  type PermissionKey,
 } from "@avuny/contracts"
 import { trans } from "../../../intl/i18next.js"
 import { requireAuth as defaultRequireAuth } from "../../auth/index.js"
-import { requirePermission as defaultRequirePermission } from "../../role/role.middleware.js"
+import {
+  requirePermission as defaultRequirePermission,
+  type RequirePermission,
+} from "../../role/role.middleware.js"
 import { roleErrorsHttpMap } from "../../role/index.js"
 import { honoPath, jsonError, jsonOk } from "../../shared/route-helpers.js"
 import { getInventoryCostingReports } from "./deps.js"
@@ -24,7 +26,7 @@ import type { InventoryCostingReports } from "./reports.service.js"
 export interface ReportsRouteDeps {
   service: Pick<InventoryCostingReports, "reconciliation" | "valuation" | "ledger" | "legacyReview">
   requireAuth: MiddlewareHandler
-  requirePermission?: (permission: PermissionKey) => MiddlewareHandler
+  requirePermission?: RequirePermission
 }
 
 const errorMap = { ROLE_PERMISSION_DENIED: roleErrorsHttpMap.ROLE_PERMISSION_DENIED } as unknown as Record<

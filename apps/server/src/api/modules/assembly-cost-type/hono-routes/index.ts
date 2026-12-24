@@ -14,7 +14,10 @@ import {
   type PermissionKey,
 } from "@avuny/contracts"
 import { trans } from "../../../intl/i18next.js"
-import { requirePermission as defaultRequirePermission } from "../../role/role.middleware.js"
+import {
+  requirePermission as defaultRequirePermission,
+  type RequirePermission,
+} from "../../role/role.middleware.js"
 import { honoPath, jsonError, jsonOk } from "../../shared/route-helpers.js"
 import { requireAuth as defaultRequireAuth } from "../../auth/index.js"
 import { assemblyCostTypeErrorMap } from "../assembly-cost-type.error-map.js"
@@ -24,7 +27,7 @@ import type { AssemblyCostTypeService } from "../assembly-cost-type.service.js"
 export interface RouteDeps {
   service: AssemblyCostTypeService
   requireAuth: MiddlewareHandler
-  requirePermission?: (permission: PermissionKey) => MiddlewareHandler
+  requirePermission?: RequirePermission
 }
 
 const errorMap = assemblyCostTypeErrorMap as any
