@@ -19,7 +19,13 @@ import { AssemblyOrderDetailsView } from "./assembly-order-details-view"
  * The order detail. Reads the order and, once it is posted or reversed, its batch trace; owns the
  * post, reverse, cancel and delete actions, each of which refreshes the order before it moves on.
  */
-export function AssemblyOrderDetails({ orgId, orderId }: { orgId: string; orderId: string }) {
+export function AssemblyOrderDetails({
+  orgId,
+  orderId,
+}: {
+  orgId: string
+  orderId: string
+}) {
   const { t } = useTranslation("assembly-order")
   const navigate = useNavigate()
   const abilities = useAssemblyOrderAbilities(orgId)
@@ -35,7 +41,11 @@ export function AssemblyOrderDetails({ orgId, orderId }: { orgId: string; orderI
 
   const refresh = useRefreshAssemblyOrder(orgId, orderId)
   const status = order?.status
-  const { trace } = useAssemblyOrderTrace(orgId, orderId, status === "POSTED" || status === "REVERSED")
+  const { trace } = useAssemblyOrderTrace(
+    orgId,
+    orderId,
+    status === "POSTED" || status === "REVERSED"
+  )
   const act = async (fn: () => Promise<unknown>, after?: () => void) => {
     setError(null)
     setPending(true)
@@ -50,9 +60,13 @@ export function AssemblyOrderDetails({ orgId, orderId }: { orgId: string; orderI
     }
   }
 
-  if (!order) return detail.isLoading ? <p className="text-sm text-muted-foreground">{t("page.saving")}</p> : null
+  if (!order)
+    return detail.isLoading ? (
+      <p className="text-sm text-muted-foreground">{t("page.saving")}</p>
+    ) : null
 
-  const back = () => navigate({ to: "/organization/$orgId/assembly-orders", params: { orgId } })
+  const back = () =>
+    navigate({ to: "/organization/$orgId/assembly-orders", params: { orgId } })
 
   return (
     <AssemblyOrderDetailsView
@@ -91,7 +105,13 @@ export function AssemblyOrderDetails({ orgId, orderId }: { orgId: string; orderI
           setError(t("page.invalid"))
           return
         }
-        void act(() => reverse.mutateAsync({ orgId, id: orderId, data: { reason: reason.trim() } }))
+        void act(() =>
+          reverse.mutateAsync({
+            orgId,
+            id: orderId,
+            data: { reason: reason.trim() },
+          })
+        )
       }}
       onCancel={() => act(() => cancel.mutateAsync({ orgId, id: orderId }))}
       onDelete={() => {

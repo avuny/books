@@ -50,7 +50,7 @@ export function createLeadColumns({
       header: copy.company,
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-muted-foreground text-sm">
+        <span className="text-sm text-muted-foreground">
           {row.original.companyName ?? "—"}
         </span>
       ),
@@ -60,10 +60,8 @@ export function createLeadColumns({
       header: copy.source,
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-muted-foreground text-sm">
-          {row.original.source
-            ? copy.getSourceLabel(row.original.source)
-            : "—"}
+        <span className="text-sm text-muted-foreground">
+          {row.original.source ? copy.getSourceLabel(row.original.source) : "—"}
         </span>
       ),
     },
@@ -83,7 +81,7 @@ export function createLeadColumns({
       header: copy.owner,
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-muted-foreground text-sm">
+        <span className="text-sm text-muted-foreground">
           {copy.getOwnerName(row.original.ownerId) ?? copy.unknownOwner}
         </span>
       ),
@@ -93,7 +91,7 @@ export function createLeadColumns({
       header: copy.created,
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-muted-foreground text-xs tabular-nums">
+        <span className="text-xs text-muted-foreground tabular-nums">
           {copy.formatDate(row.original.createdAt)}
         </span>
       ),

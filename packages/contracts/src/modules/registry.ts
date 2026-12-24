@@ -142,6 +142,7 @@ export const MODULES = {
       read: { permission: true },
       update: { permission: true },
       deactivate: { permission: true, event: "deactivated" },
+      remove: { permission: true, event: "removed" },
       reactivate: { event: "reactivated" },
       join: { event: "joined" },
       change_username: { event: "username_changed" },
@@ -1252,7 +1253,7 @@ export const MODULES = {
   },
   unit_conversion: {
     product: "inventory",
-    actions: { ...CRUD },
+    actions: { ...CRUD, ...IMPORT_EXPORT },
   },
   warehouse: {
     product: "inventory",

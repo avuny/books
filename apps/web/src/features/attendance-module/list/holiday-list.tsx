@@ -25,10 +25,7 @@ import {
   getHolidayDisplayName,
   getOvertimeRuleDisplayName,
 } from "../lib/attendance-preview.js"
-import {
-  monthEnd,
-  monthStart,
-} from "../lib/attendance-dates.js"
+import { monthEnd, monthStart } from "../lib/attendance-dates.js"
 import { useAttendanceLabels } from "../lib/use-attendance-labels.js"
 import {
   HolidayButton,
@@ -52,10 +49,7 @@ import {
   useOvertimeRuleListQuery,
 } from "../attendance-api.js"
 import { HolidayCalendarView } from "../components/index.js"
-import {
-  ATTENDANCE_DAY_TYPES,
-  ATTENDANCE_STATUSES,
-} from "../types.js"
+import { ATTENDANCE_DAY_TYPES, ATTENDANCE_STATUSES } from "../types.js"
 import type {
   AttendanceStatusScope,
   HolidayCalendarDto,
@@ -103,9 +97,7 @@ export function HolidayList({ orgId, onViewHoliday }: HolidayListProps) {
   const { t, i18n } = useTranslation("attendance")
 
   /* state */
-  const [tab, setTab] = useState<"holidays" | "calendars" | "rules">(
-    "holidays",
-  )
+  const [tab, setTab] = useState<"holidays" | "calendars" | "rules">("holidays")
   const [calendarScope, setCalendarScope] =
     useState<AttendanceStatusScope>("all")
   const [ruleScope, setRuleScope] = useState<OvertimeRuleScope>("all")
@@ -114,8 +106,9 @@ export function HolidayList({ orgId, onViewHoliday }: HolidayListProps) {
     pageIndex: 0,
     pageSize: 20,
   })
-  const [calendarPagination, setCalendarPagination] =
-    useState<PaginationState>({ pageIndex: 0, pageSize: 20 })
+  const [calendarPagination, setCalendarPagination] = useState<PaginationState>(
+    { pageIndex: 0, pageSize: 20 }
+  )
   const [rulePagination, setRulePagination] = useState<PaginationState>({
     pageIndex: 0,
     pageSize: 20,
@@ -126,44 +119,40 @@ export function HolidayList({ orgId, onViewHoliday }: HolidayListProps) {
   })
   const [holidayToEdit, setHolidayToEdit] = useState<HolidayDto | null>(null)
   const [holidayToDelete, setHolidayToDelete] = useState<HolidayDto | null>(
-    null,
+    null
   )
   const [deleteError, setDeleteError] = useState<string | null>(null)
   const [calendarToEdit, setCalendarToEdit] =
     useState<HolidayCalendarDto | null>(null)
   const [calendarToDelete, setCalendarToDelete] =
     useState<HolidayCalendarDto | null>(null)
-  const [calendarDeleteError, setCalendarDeleteError] = useState<
-    string | null
-  >(null)
-  const [ruleToEdit, setRuleToEdit] = useState<OvertimeRuleDto | null>(null)
-  const [ruleToDelete, setRuleToDelete] = useState<OvertimeRuleDto | null>(
-    null,
+  const [calendarDeleteError, setCalendarDeleteError] = useState<string | null>(
+    null
   )
+  const [ruleToEdit, setRuleToEdit] = useState<OvertimeRuleDto | null>(null)
+  const [ruleToDelete, setRuleToDelete] = useState<OvertimeRuleDto | null>(null)
   const [ruleDeleteError, setRuleDeleteError] = useState<string | null>(null)
 
   const resetPage = useCallback(
     () => setPagination((c) => ({ ...c, pageIndex: 0 })),
-    [],
+    []
   )
   const resetCalendarPage = useCallback(
     () => setCalendarPagination((c) => ({ ...c, pageIndex: 0 })),
-    [],
+    []
   )
   const resetRulePage = useCallback(
     () => setRulePagination((c) => ({ ...c, pageIndex: 0 })),
-    [],
+    []
   )
 
   /* data */
-  const { holidays, total, isLoading, isError, error, refetch } = useHolidayListQuery(
-    orgId,
-    {
+  const { holidays, total, isLoading, isError, error, refetch } =
+    useHolidayListQuery(orgId, {
       page: pagination.pageIndex + 1,
       pageSize: pagination.pageSize,
       search,
-    },
-  )
+    })
   const calendarHolidaysQuery = useHolidayListQuery(orgId, {
     page: 1,
     pageSize: ATTENDANCE_MAX_PAGE_SIZE,
@@ -239,7 +228,7 @@ export function HolidayList({ orgId, onViewHoliday }: HolidayListProps) {
         return iso
       }
     },
-    [i18n.language],
+    [i18n.language]
   )
 
   /* row actions: view → edit → delete (destructive, separated) */
@@ -273,7 +262,7 @@ export function HolidayList({ orgId, onViewHoliday }: HolidayListProps) {
       }
       return actions
     },
-    [t, onViewHoliday, abilities.canUpdate, abilities.canDelete],
+    [t, onViewHoliday, abilities.canUpdate, abilities.canDelete]
   )
 
   const getCalendarActions = useCallback(
@@ -300,7 +289,7 @@ export function HolidayList({ orgId, onViewHoliday }: HolidayListProps) {
       }
       return actions
     },
-    [t, calendarAbilities.canUpdate, calendarAbilities.canDelete],
+    [t, calendarAbilities.canUpdate, calendarAbilities.canDelete]
   )
 
   const getRuleActions = useCallback(
@@ -326,7 +315,7 @@ export function HolidayList({ orgId, onViewHoliday }: HolidayListProps) {
       }
       return actions
     },
-    [t, ruleAbilities.canUpdate, ruleAbilities.canDelete],
+    [t, ruleAbilities.canUpdate, ruleAbilities.canDelete]
   )
 
   /* columns + tables */
@@ -345,13 +334,16 @@ export function HolidayList({ orgId, onViewHoliday }: HolidayListProps) {
       paidNo: t("labels.no"),
       formatDate,
     }),
-    [t, getHolidayCalendarName, formatDate],
+    [t, getHolidayCalendarName, formatDate]
   )
 
   const holidayColumns = useMemo(
     () =>
-      createHolidayColumns({ copy: holidayColumnsCopy, getActions: getHolidayActions }),
-    [holidayColumnsCopy, getHolidayActions],
+      createHolidayColumns({
+        copy: holidayColumnsCopy,
+        getActions: getHolidayActions,
+      }),
+    [holidayColumnsCopy, getHolidayActions]
   )
 
   const holidayTable = useDataTable<HolidayDto>({
@@ -380,7 +372,7 @@ export function HolidayList({ orgId, onViewHoliday }: HolidayListProps) {
       wholeOrganization: t("holidayCalendar.table.wholeOrganization"),
       formatDate,
     }),
-    [t, getStatusLabel, getBranchName, formatDate],
+    [t, getStatusLabel, getBranchName, formatDate]
   )
 
   const calendarColumns = useMemo(
@@ -389,7 +381,7 @@ export function HolidayList({ orgId, onViewHoliday }: HolidayListProps) {
         copy: calendarColumnsCopy,
         getActions: getCalendarActions,
       }),
-    [calendarColumnsCopy, getCalendarActions],
+    [calendarColumnsCopy, getCalendarActions]
   )
 
   const calendarTable = useDataTable<HolidayCalendarDto>({
@@ -417,7 +409,7 @@ export function HolidayList({ orgId, onViewHoliday }: HolidayListProps) {
       getDayTypeLabel,
       formatDate,
     }),
-    [t, getDayTypeLabel, formatDate],
+    [t, getDayTypeLabel, formatDate]
   )
 
   const ruleColumns = useMemo(
@@ -426,7 +418,7 @@ export function HolidayList({ orgId, onViewHoliday }: HolidayListProps) {
         copy: ruleColumnsCopy,
         getActions: getRuleActions,
       }),
-    [ruleColumnsCopy, getRuleActions],
+    [ruleColumnsCopy, getRuleActions]
   )
 
   const ruleTable = useDataTable<OvertimeRuleDto>({
@@ -451,7 +443,7 @@ export function HolidayList({ orgId, onViewHoliday }: HolidayListProps) {
       pageOf: (page, pageCount) => t("pagination.pageOf", { page, pageCount }),
       pageLabel: (page) => t("pagination.goTo", { page }),
     }),
-    [t],
+    [t]
   )
 
   /* delete */
@@ -633,7 +625,7 @@ export function HolidayList({ orgId, onViewHoliday }: HolidayListProps) {
                   getBranchName,
                   unknownBranch: t("holidayCalendar.table.unknownBranch"),
                   wholeOrganization: t(
-                    "holidayCalendar.table.wholeOrganization",
+                    "holidayCalendar.table.wholeOrganization"
                   ),
                   formatDate,
                 }}

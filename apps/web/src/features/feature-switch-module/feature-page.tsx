@@ -129,7 +129,9 @@ function FeatureCard(p: FeatureCardProps) {
               checked={state === "enabled"}
               disabled={p.busy || !p.canUpdate}
               aria-label={name}
-              aria-describedby={p.readOnly ? `${p.feature.key}-read-only` : undefined}
+              aria-describedby={
+                p.readOnly ? `${p.feature.key}-read-only` : undefined
+              }
               onCheckedChange={(on: boolean) => p.onToggle(on)}
             />
           )}
@@ -137,7 +139,10 @@ function FeatureCard(p: FeatureCardProps) {
       </CardHeader>
       <CardContent className="flex flex-col gap-3 text-sm">
         {p.readOnly && (
-          <p id={`${p.feature.key}-read-only`} className="text-muted-foreground">
+          <p
+            id={`${p.feature.key}-read-only`}
+            className="text-muted-foreground"
+          >
             {t("features.readOnlyHint")}
           </p>
         )}

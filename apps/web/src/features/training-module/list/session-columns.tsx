@@ -1,4 +1,3 @@
-
 import type { ColumnDef } from "@tanstack/react-table"
 
 import {
@@ -67,7 +66,7 @@ export function createSessionColumns({
       header: copy.starts,
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-muted-foreground text-sm tabular-nums">
+        <span className="text-sm text-muted-foreground tabular-nums">
           {copy.formatDateTime(row.original.startsAt)}
         </span>
       ),
@@ -87,7 +86,7 @@ export function createSessionColumns({
       header: copy.capacity,
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-muted-foreground text-sm tabular-nums">
+        <span className="text-sm text-muted-foreground tabular-nums">
           {copy.seatsLabel(row.original)}
         </span>
       ),
@@ -118,15 +117,14 @@ export function createSessionColumns({
       header: copy.created,
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-muted-foreground text-xs tabular-nums">
+        <span className="text-xs text-muted-foreground tabular-nums">
           {copy.formatDate(row.original.createdAt)}
         </span>
       ),
     },
     createActionsColumn<TrainingSessionDto>({
       headerLabel: copy.actions,
-      triggerLabel: (session) =>
-        copy.actionsFor(copy.getSessionName(session)),
+      triggerLabel: (session) => copy.actionsFor(copy.getSessionName(session)),
       getActions,
     }),
   ]

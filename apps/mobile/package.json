@@ -9,6 +9,7 @@
     "@op-engineering/op-sqlite": "^14.0.0",
     "@powersync/drizzle-driver": "^0.8.0",
     "@powersync/react-native": "^2.4.1",
+    "@react-native-async-storage/async-storage": "2.2.0",
     "@tanstack/react-query": "^5.67.1",
     "drizzle-orm": "^0.45.0",
     "expo": "~54.0.31",
@@ -40,11 +41,15 @@
     "@avuny/typescript-config": "workspace:*",
     "@babel/core": "^7.26.0",
     "@babel/plugin-transform-async-generator-functions": "^7.26.0",
+    "@testing-library/react": "^16.3.3",
     "@types/react": "^19",
+    "@types/react-dom": "^19",
     "babel-plugin-inline-import": "^3.0.0",
     "babel-preset-expo": "~54.0.7",
     "drizzle-kit": "^0.31.0",
     "eslint": "^10",
+    "jsdom": "^30.0.1",
+    "react-dom": "19.1.0",
     "typescript": "~6.0.2",
     "vitest": "^4.1.11"
   },
@@ -61,7 +66,7 @@
     "ios": "expo run:ios",
     "lint": "eslint .",
     "sync:types": "tsx ./scripts/sync-types.ts",
-    "test": "vitest run",
+    "test": "vitest run && node ./scripts/check-module-roots.mjs",
     "typecheck": "tsc --noEmit"
   },
   "version": "0.1.0"

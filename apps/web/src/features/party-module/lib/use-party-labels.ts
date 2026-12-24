@@ -1,10 +1,6 @@
 import { useCallback } from "react"
 import { useTranslation } from "react-i18next"
-import type {
-  PartyRole,
-  PartyType,
-  PartySalutation,
-} from "../types.js"
+import type { PartyRole, PartyType, PartySalutation } from "../types.js"
 
 export function usePartyLabels() {
   const { t } = useTranslation("party")

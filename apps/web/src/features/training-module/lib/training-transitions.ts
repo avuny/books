@@ -1,4 +1,3 @@
-
 import type {
   CertificationValidity,
   CourseStatus,
@@ -33,7 +32,7 @@ export function canDeleteCourse(course: {
 }
 
 export function allowedCourseStatusTargets(
-  status: CourseStatus,
+  status: CourseStatus
 ): readonly CourseStatus[] {
   return status === "ACTIVE" ? ["ARCHIVED"] : ["ACTIVE"]
 }
@@ -62,14 +61,12 @@ export function canCancelSession(status: TrainingSessionStatus): boolean {
  * UI stays conservative and the server refuses anything else
  * (capacity, duplicate and inactive-employee refusals included).
  */
-export function canEnrollInSession(
-  status: TrainingSessionStatus,
-): boolean {
+export function canEnrollInSession(status: TrainingSessionStatus): boolean {
   return status === "SCHEDULED"
 }
 
 export function allowedSessionStatusTargets(
-  status: TrainingSessionStatus,
+  status: TrainingSessionStatus
 ): readonly TrainingSessionStatus[] {
   switch (status) {
     case "DRAFT":
@@ -97,14 +94,12 @@ export function canCancelEnrollment(status: EnrollmentStatus): boolean {
 }
 
 /** A result is recorded only for an ATTENDED enrollment (D-TRN-4). */
-export function canRecordEnrollmentResult(
-  status: EnrollmentStatus,
-): boolean {
+export function canRecordEnrollmentResult(status: EnrollmentStatus): boolean {
   return status === "ATTENDED"
 }
 
 export function allowedEnrollmentStatusTargets(
-  status: EnrollmentStatus,
+  status: EnrollmentStatus
 ): readonly EnrollmentStatus[] {
   switch (status) {
     case "ENROLLED":
@@ -122,14 +117,12 @@ export function allowedEnrollmentStatusTargets(
  * Certifications: validity is derived, never stored (D-TRN-6). A
  * REVOKED certification is read-only; renewal is a new row.
  */
-export function canEditCertification(
-  validity: CertificationValidity,
-): boolean {
+export function canEditCertification(validity: CertificationValidity): boolean {
   return validity !== "REVOKED"
 }
 
 export function canRevokeCertification(
-  validity: CertificationValidity,
+  validity: CertificationValidity
 ): boolean {
   return validity !== "REVOKED"
 }
@@ -141,7 +134,7 @@ export function canRevokeCertification(
  * validity and the refusal renders inside the confirm dialog.
  */
 export function canDeleteCertification(
-  _validity: CertificationValidity,
+  _validity: CertificationValidity
 ): boolean {
   return true
 }

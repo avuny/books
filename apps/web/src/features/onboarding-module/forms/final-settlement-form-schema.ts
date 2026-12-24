@@ -6,9 +6,7 @@ export const FinalSettlementFormSchema = z.object({
   employeeId: z.string().uuid(),
 })
 
-export type FinalSettlementFormInput = z.input<
-  typeof FinalSettlementFormSchema
->
+export type FinalSettlementFormInput = z.input<typeof FinalSettlementFormSchema>
 export type FinalSettlementFormValues = z.output<
   typeof FinalSettlementFormSchema
 >
@@ -18,7 +16,7 @@ export function getCreateFinalSettlementDefaults(): FinalSettlementFormInput {
 }
 
 export function toCreateFinalSettlementInput(
-  values: FinalSettlementFormValues,
+  values: FinalSettlementFormValues
 ): CreateFinalSettlementInput {
   return { employeeId: values.employeeId }
 }

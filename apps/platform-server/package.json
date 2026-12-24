@@ -20,6 +20,10 @@
     "openapi:generate": "tsx ./scripts/generate-openapi.ts",
     "seed:platform-roles": "tsx src/cli/seed-platform-roles.ts",
     "bootstrap:admin": "tsx src/cli/bootstrap-admin.ts",
+    "backfill:general-business": "tsx src/cli/backfill-general-business.ts",
+    "backfill:organization-types": "tsx src/cli/backfill-organization-types.ts",
+    "backfill:hr-department-name-translations": "tsx src/cli/backfill-hr-department-name-translations.ts",
+    "backfill:tax-name-translations": "tsx src/cli/backfill-tax-name-translations.ts",
     "clean:build": "rm -rf dist tsconfig.build.tsbuildinfo .turbo"
   },
   "dependencies": {

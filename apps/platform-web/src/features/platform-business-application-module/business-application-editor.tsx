@@ -33,6 +33,7 @@ import {
   usePlatformBaValidateVersion,
 } from "@/api"
 
+import { ApplicationAppTypeSelect } from "../platform-app-type-module"
 import { useCurrentAdmin } from "../platform-auth-module"
 
 import { toCatalogModules, toCatalogWidgets } from "./catalog"
@@ -321,6 +322,20 @@ export function BusinessApplicationEditor({ applicationId, onBack }: Props) {
         </p>
       </div>
 
+      <ApplicationAppTypeSelect
+        applicationId={applicationId}
+        label={app.application.label}
+        description={app.application.description}
+        icon={app.application.icon}
+        // appTypeId is on the summary DTO since slice 2b-1; until the client
+        // is regenerated it is read defensively and defaults to unclassified.
+        appTypeId={
+          (app.application as { appTypeId?: string | null }).appTypeId ?? null
+        }
+        canEdit={canEdit}
+        onChanged={() => void appQuery.refetch()}
+      />
+
       {error && (
         <Alert variant="destructive">
           <AlertDescription>{error}</AlertDescription>
@@ -406,9 +421,7 @@ export function BusinessApplicationEditor({ applicationId, onBack }: Props) {
                   size="sm"
                   variant="outline"
                   disabled={
-                    busy ||
-                    !revert.allowed ||
-                    revertReason.trim() === ""
+                    busy || !revert.allowed || revertReason.trim() === ""
                   }
                   onClick={async () => {
                     const ok = await run(() =>

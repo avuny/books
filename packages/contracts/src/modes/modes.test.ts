@@ -10,10 +10,12 @@ import {
 import {
   findDestination,
   findMode,
+  isDestinationReleased,
   isModeSelectable,
   mobilePrimaryDestinations,
   primaryDestinationFor,
   productOfDestination,
+  releasedDestinations,
   resolveHome,
   selectableModes,
   validateModeRegistry,
@@ -124,6 +126,28 @@ describe("APP_MODES registry", () => {
     ).toBe(true)
   })
 
+  it("pins POS catalog/readiness truth: beta gate, web-ready, mobile not (#624 slice 0)", () => {
+    // Criterion 6 (web/mobile readiness separate) and the readiness half
+    // of criterion 1: POS stays out of the shipped catalog because the
+    // mode is beta, not because its web pages are unready. Graduation
+    // (beta -> ga) is the admission event; flipping either readiness
+    // flag here must be a deliberate, reviewed change.
+    const pos = findMode("pos")!
+    expect(pos.status).toBe("beta")
+    expect(pos.ready).toEqual({ web: true, mobile: false })
+    expect(pos.destinations.map((d) => d.id)).toEqual([
+      "pos.terminal",
+      "pos.sale-history",
+    ])
+    for (const d of pos.destinations) {
+      expect(d.ready, d.id).toEqual({ web: true, mobile: false })
+      expect(d.offline, d.id).toBe("online_only")
+    }
+    expect(findDestination("pos.sale-history")?.permissionKeys).toEqual([
+      "read:sales-invoice",
+    ])
+  })
+
   it("resolves a home that is a released destination", () => {
     for (const m of selectableModes("web")) {
       const home = resolveHome(m, "web")
@@ -147,6 +171,86 @@ describe("APP_MODES registry", () => {
       expect(t.ar.trim().length).toBeGreaterThan(0)
       expect(/[\u0600-\u06FF]/.test(t.ar)).toBe(true)
     }
+  })
+})
+
+describe("per-platform readiness independence (#623 criterion 2)", () => {
+  // Synthetic fixtures: no real mode/destination is mobile-ready yet.
+  const base = APP_MODES.find((m) => m.id === "inventory")!
+  const dest = (ready: { web: boolean; mobile: boolean }) => ({
+    ...base.destinations[0]!,
+    ready,
+  })
+  const modeWith = (
+    modeReady: { web: boolean; mobile: boolean },
+    destReady: { web: boolean; mobile: boolean }
+  ): AppModeDef => {
+    const d = dest(destReady)
+    return {
+      ...base,
+      ready: modeReady,
+      home: d.id,
+      destinations: [d],
+      mobilePrimaryDestinationIds: [d.id],
+    }
+  }
+
+  it("a mobile-only destination is released on mobile and not on web, and vice versa", () => {
+    const mobileOnly = dest({ web: false, mobile: true })
+    expect(isDestinationReleased(mobileOnly, "mobile")).toBe(true)
+    expect(isDestinationReleased(mobileOnly, "web")).toBe(false)
+    const webOnly = dest({ web: true, mobile: false })
+    expect(isDestinationReleased(webOnly, "web")).toBe(true)
+    expect(isDestinationReleased(webOnly, "mobile")).toBe(false)
+  })
+
+  it("a mobile-only mode is selectable on mobile and not on web, and vice versa", () => {
+    const mobileOnly = modeWith(
+      { web: false, mobile: true },
+      { web: false, mobile: true }
+    )
+    expect(isModeSelectable(mobileOnly, "mobile")).toBe(true)
+    expect(isModeSelectable(mobileOnly, "web")).toBe(false)
+    expect(releasedDestinations(mobileOnly, "mobile").map((d) => d.id)).toEqual(
+      [mobileOnly.home]
+    )
+    expect(releasedDestinations(mobileOnly, "web")).toEqual([])
+    expect(resolveHome(mobileOnly, "mobile")?.id).toBe(mobileOnly.home)
+    expect(resolveHome(mobileOnly, "web")).toBeUndefined()
+    expect(mobilePrimaryDestinations(mobileOnly).map((d) => d.id)).toEqual([
+      mobileOnly.home,
+    ])
+
+    const webOnly = modeWith(
+      { web: true, mobile: false },
+      { web: true, mobile: false }
+    )
+    expect(isModeSelectable(webOnly, "web")).toBe(true)
+    expect(isModeSelectable(webOnly, "mobile")).toBe(false)
+    expect(releasedDestinations(webOnly, "web").map((d) => d.id)).toEqual([
+      webOnly.home,
+    ])
+    expect(releasedDestinations(webOnly, "mobile")).toEqual([])
+    expect(resolveHome(webOnly, "web")?.id).toBe(webOnly.home)
+    expect(resolveHome(webOnly, "mobile")).toBeUndefined()
+    expect(mobilePrimaryDestinations(webOnly)).toEqual([])
+  })
+
+  it("validateModeRegistry accepts a mobile-only mode and rejects a mobile-ready destination under a mobile-unready mode", () => {
+    const mobileOnly = modeWith(
+      { web: false, mobile: true },
+      { web: false, mobile: true }
+    )
+    expect(validateModeRegistry([mobileOnly], [])).toEqual([])
+    const mismatched = modeWith(
+      { web: true, mobile: false },
+      { web: false, mobile: true }
+    )
+    expect(
+      validateModeRegistry([mismatched], [])
+        .map((p) => p.problem)
+        .join()
+    ).toMatch(/destination is mobile-ready but the mode is not/)
   })
 })
 

@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import { eq, inArray } from "@avuny/db"
 import {
+  appTypes,
   businessApplications,
   businessApplicationVersions,
   currencies,
@@ -285,5 +286,173 @@ describe("organization assignments", () => {
       "v1"
     )
     expect(!missing.success && missing.error).toBe("ORGANIZATION_NOT_FOUND")
+  })
+})
+
+/**
+ * #2022: the admin path adopts a type too. Creation, the assignment backfill and the seed all fill
+ * a null organisation type from the assigned application; this path is the one a human drives, and
+ * it was the only writer that could leave an organisation holding an application and no type.
+ */
+describe("an admin assignment adopts the application's type (#2022)", () => {
+  const t = Date.now().toString(36)
+  let typeA = ""
+  let typeB = ""
+  let typedA = ""
+  let typedB = ""
+  let untyped = ""
+  let vA = ""
+  let vB = ""
+  let vUntyped = ""
+  let blank = ""
+  let classified = ""
+
+  const orgType = async (orgId: string) => {
+    const [row] = await db
+      .select({ appTypeId: organizations.appTypeId })
+      .from(organizations)
+      .where(eq(organizations.id, orgId))
+    return row?.appTypeId ?? null
+  }
+
+  const mkApp = async (name: string, appTypeId: string | null) => {
+    const [app] = await db
+      .insert(businessApplications)
+      .values({
+        key: `oas-type-${name}-${t}`,
+        labelEn: name,
+        labelAr: name,
+        descriptionEn: name,
+        descriptionAr: name,
+        icon: "app",
+        appTypeId,
+      })
+      .returning()
+    const [v] = await db
+      .insert(businessApplicationVersions)
+      .values({ applicationId: app!.id, status: "published", versionNumber: 1 })
+      .returning()
+    return { appId: app!.id, versionId: v!.id }
+  }
+
+  beforeAll(async () => {
+    const types = await db
+      .insert(appTypes)
+      .values([
+        { key: `oas-erp-${t}`, nameEn: "ERP", nameAr: "تخطيط" },
+        { key: `oas-dental-${t}`, nameEn: "Dental", nameAr: "أسنان" },
+      ])
+      .returning()
+    typeA = types[0]!.id
+    typeB = types[1]!.id
+    const a = await mkApp("typed-a", typeA)
+    const b = await mkApp("typed-b", typeB)
+    const u = await mkApp("untyped", null)
+    typedA = a.appId
+    vA = a.versionId
+    typedB = b.appId
+    vB = b.versionId
+    untyped = u.appId
+    vUntyped = u.versionId
+
+    const orgs = await db
+      .insert(organizations)
+      .values([
+        {
+          code: `oastypeblank${t}`,
+          name: `Blank ${t}`,
+          defaultCurrency: "EGP",
+          timezone: "UTC",
+        },
+        {
+          code: `oastypeclass${t}`,
+          name: `Classified ${t}`,
+          defaultCurrency: "EGP",
+          timezone: "UTC",
+          appTypeId: typeB,
+        },
+      ])
+      .returning()
+    blank = orgs[0]!.id
+    classified = orgs[1]!.id
+  })
+
+  afterAll(async () => {
+    await db
+      .delete(organizationBusinessApplications)
+      .where(
+        inArray(organizationBusinessApplications.organizationId, [
+          blank,
+          classified,
+        ])
+      )
+    await db
+      .delete(organizations)
+      .where(inArray(organizations.id, [blank, classified]))
+    await db
+      .delete(businessApplicationVersions)
+      .where(inArray(businessApplicationVersions.id, [vA, vB, vUntyped]))
+    await db
+      .delete(businessApplications)
+      .where(inArray(businessApplications.id, [typedA, typedB, untyped]))
+    await db.delete(appTypes).where(inArray(appTypes.id, [typeA, typeB]))
+  })
+
+  it("fills an unclassified organisation from the application it is given", async () => {
+    const r = await setOrganizationAssignment(
+      db,
+      admin,
+      blank,
+      typedA,
+      { versionId: vA },
+      ctx
+    )
+    expect(r.success).toBe(true)
+    expect(await orgType(blank)).toBe(typeA)
+  })
+
+  it("leaves a classification an admin already made", async () => {
+    const r = await setOrganizationAssignment(
+      db,
+      admin,
+      classified,
+      typedB,
+      { versionId: vB },
+      ctx
+    )
+    expect(r.success).toBe(true)
+    expect(await orgType(classified)).toBe(typeB)
+  })
+
+  it("invents nothing when the application has no type", async () => {
+    const orgs = await db
+      .insert(organizations)
+      .values({
+        code: `oastypeinvent${t}`,
+        name: `Invent ${t}`,
+        defaultCurrency: "EGP",
+        timezone: "UTC",
+      })
+      .returning()
+    const fresh = orgs[0]!.id
+    try {
+      const r = await setOrganizationAssignment(
+        db,
+        admin,
+        fresh,
+        untyped,
+        { versionId: vUntyped },
+        ctx
+      )
+      expect(r.success).toBe(true)
+      expect(await orgType(fresh)).toBeNull()
+    } finally {
+      await db
+        .delete(organizationBusinessApplications)
+        .where(
+          eq(organizationBusinessApplications.organizationId, fresh)
+        )
+      await db.delete(organizations).where(eq(organizations.id, fresh))
+    }
   })
 })

@@ -8,6 +8,7 @@ const state = vi.hoisted(() => ({
   modules: [] as unknown[],
   canUpdate: true,
   resolved: true,
+  planEnded: null as "trial" | "plan" | null,
 }))
 
 vi.mock("react-i18next", () => ({
@@ -53,6 +54,7 @@ vi.mock("./module-api", () => ({
     isLoading: false,
     isError: false,
     modules: state.modules,
+    planEnded: state.planEnded,
   }),
   useModuleActions: () => ({ pending: false, setEnabled: async () => null }),
   useModuleAbilities: () => ({
@@ -73,7 +75,7 @@ const moduleRow = (): ModuleView => ({
 })
 
 function render(): string {
-  return renderToString(<ModulesPage orgId="org-1" /> as ReactNode)
+  return renderToString((<ModulesPage orgId="org-1" />) as ReactNode)
 }
 
 describe("ModulesPage switch and the caller's rights (#1630)", () => {
@@ -105,5 +107,39 @@ describe("ModulesPage switch and the caller's rights (#1630)", () => {
     const html = render()
     expect(html).toContain('data-disabled="true"')
     expect(html).not.toContain("modules.readOnlyHint")
+  })
+})
+
+describe("ModulesPage locked copy for an ended subscription (#1995)", () => {
+  const lockedRow = (): ModuleView => ({
+    ...moduleRow(),
+    state: "locked",
+    entitled: false,
+    switchedOn: false,
+  })
+
+  it("names the lapsed trial instead of the free plan", () => {
+    state.modules = [lockedRow()]
+    state.planEnded = "trial"
+    const html = render()
+    expect(html).toContain("modules.trialEndedHint")
+    expect(html).toContain("modules.introTrialEnded")
+    expect(html).not.toContain("modules.lockedHint")
+  })
+
+  it("names the ended paid plan instead of the free plan", () => {
+    state.modules = [lockedRow()]
+    state.planEnded = "plan"
+    const html = render()
+    expect(html).toContain("modules.planEndedHint")
+    expect(html).not.toContain("modules.lockedHint")
+  })
+
+  it("keeps the free-plan wording while a subscription is live", () => {
+    state.modules = [lockedRow()]
+    state.planEnded = null
+    const html = render()
+    expect(html).toContain("modules.lockedHint")
+    expect(html).toContain("modules.intro")
   })
 })

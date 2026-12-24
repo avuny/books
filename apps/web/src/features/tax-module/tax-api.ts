@@ -4,7 +4,11 @@
  */
 import { useMemo } from "react"
 import { useQueryClient } from "@tanstack/react-query"
-import { hasPermission, type PermissionSnapshot } from "@avuny/contracts"
+import {
+  hasPermission,
+  type PermissionSnapshot,
+  type TaxDirection,
+} from "@avuny/contracts"
 
 import {
   getGetTaxCodeQueryKey,
@@ -32,6 +36,7 @@ import {
   useGetMyPermissions,
   useGetTaxCode,
   useGetTaxPolicy,
+  useGetTaxRuleCoverage,
   useListTaxClasses,
   useListTaxCodes,
   useListTaxGroups,
@@ -85,7 +90,8 @@ export function useTaxAbilities(orgId: string) {
       isOwner: snapshot.isOwner,
       statements: snapshot.statements.map((s) => ({
         effect: s.effect === "deny" ? "deny" : "allow",
-        resource: s.resource as PermissionSnapshot["statements"][number]["resource"],
+        resource:
+          s.resource as PermissionSnapshot["statements"][number]["resource"],
         action: s.action as PermissionSnapshot["statements"][number]["action"],
         resourceId: s.resourceId ?? "*",
       })),
@@ -144,8 +150,12 @@ export function useTaxRateMutations(orgId: string, codeId: string | null) {
   const queryClient = useQueryClient()
   const refresh = () => {
     if (codeId) {
-      queryClient.invalidateQueries({ queryKey: getListTaxRatesQueryKey(orgId, codeId) })
-      queryClient.invalidateQueries({ queryKey: getGetTaxCodeQueryKey(orgId, codeId) })
+      queryClient.invalidateQueries({
+        queryKey: getListTaxRatesQueryKey(orgId, codeId),
+      })
+      queryClient.invalidateQueries({
+        queryKey: getGetTaxCodeQueryKey(orgId, codeId),
+      })
     }
   }
   return { create: useCreateTaxRate({ mutation: { onSuccess: refresh } }) }
@@ -183,7 +193,9 @@ export function useTaxClasses(orgId: string) {
 export function useTaxClassMutations(orgId: string) {
   const queryClient = useQueryClient()
   const refresh = () =>
-    queryClient.invalidateQueries({ queryKey: getListTaxClassesQueryKey(orgId) })
+    queryClient.invalidateQueries({
+      queryKey: getListTaxClassesQueryKey(orgId),
+    })
   return {
     create: useCreateTaxClass({ mutation: { onSuccess: refresh } }),
     update: useUpdateTaxClass({ mutation: { onSuccess: refresh } }),
@@ -196,6 +208,16 @@ export function useTaxClassMutations(orgId: string) {
 export function useTaxRules(orgId: string) {
   const query = useListTaxRules(orgId)
   return { rules: query.data?.data.items ?? NO_RULES, query }
+}
+
+/**
+ * Whether the configuration can resolve anything for a direction (#1816). Server-computed, because the answer
+ * depends on rows this screen does not load: every item's class, every party's class, and which codes have a
+ * rate in effect.
+ */
+export function useTaxRuleCoverage(orgId: string, direction: TaxDirection) {
+  const query = useGetTaxRuleCoverage(orgId, { direction })
+  return { coverage: query.data?.data ?? null, query }
 }
 
 export function useTaxRuleMutations(orgId: string) {
@@ -219,7 +241,9 @@ export function useTaxPartyProfiles(orgId: string) {
 export function useTaxPartyProfileMutations(orgId: string) {
   const queryClient = useQueryClient()
   const refresh = () =>
-    queryClient.invalidateQueries({ queryKey: getListTaxPartyProfilesQueryKey(orgId) })
+    queryClient.invalidateQueries({
+      queryKey: getListTaxPartyProfilesQueryKey(orgId),
+    })
   return {
     upsert: useUpsertTaxPartyProfile({ mutation: { onSuccess: refresh } }),
     remove: useDeleteTaxPartyProfile({ mutation: { onSuccess: refresh } }),

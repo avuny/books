@@ -3,7 +3,8 @@ import { decodeBytes } from "./detect.js"
 import { PARSE_LIMITS, ParseError } from "./limits.js"
 
 type Json = unknown
-const isObject = (v: Json): v is Record<string, Json> => typeof v === "object" && v !== null && !Array.isArray(v)
+const isObject = (v: Json): v is Record<string, Json> =>
+  typeof v === "object" && v !== null && !Array.isArray(v)
 
 const cell = (v: Json): string => {
   if (v === null || v === undefined) return ""
@@ -27,14 +28,20 @@ function records(root: Json): Record<string, Json>[] {
 
 /** A property that is an array of objects is the document's lines. */
 const linesKey = (r: Record<string, Json>) =>
-  Object.keys(r).find((k) => Array.isArray(r[k]) && (r[k] as Json[]).length > 0 && (r[k] as Json[]).every(isObject))
+  Object.keys(r).find(
+    (k) =>
+      Array.isArray(r[k]) &&
+      (r[k] as Json[]).length > 0 &&
+      (r[k] as Json[]).every(isObject)
+  )
 
 /**
  * Flattens JSON into the same table the CSV path makes. Nested lines become one row per line with
  * the header fields repeated, so documents are grouped by the document key like any other file.
  */
 export function parseJsonBytes(bytes: Uint8Array, settings: ParseSettings) {
-  if (bytes.length > PARSE_LIMITS.fileBytes) throw new ParseError("FILE_TOO_LARGE", { size: bytes.length })
+  if (bytes.length > PARSE_LIMITS.fileBytes)
+    throw new ParseError("FILE_TOO_LARGE", { size: bytes.length })
   const { text } = decodeBytes(bytes, "utf-8")
   let root: Json
   try {
@@ -61,9 +68,12 @@ export function parseJsonBytes(bytes: Uint8Array, settings: ParseSettings) {
   if (flat.length === 0) throw new ParseError("EMPTY")
   if (flat.length > PARSE_LIMITS.rows) throw new ParseError("TOO_MANY_ROWS")
   const headers: string[] = []
-  for (const r of flat) for (const k of Object.keys(r)) if (!headers.includes(k)) headers.push(k)
-  if (headers.length > PARSE_LIMITS.columns) throw new ParseError("TOO_MANY_COLUMNS")
+  for (const r of flat)
+    for (const k of Object.keys(r)) if (!headers.includes(k)) headers.push(k)
+  if (headers.length > PARSE_LIMITS.columns)
+    throw new ParseError("TOO_MANY_COLUMNS")
   const rows = flat.map((r) => headers.map((h) => r[h] ?? ""))
-  if (rows.some((r) => r.some((c) => c.length > PARSE_LIMITS.cellLength))) throw new ParseError("CELL_TOO_LONG")
+  if (rows.some((r) => r.some((c) => c.length > PARSE_LIMITS.cellLength)))
+    throw new ParseError("CELL_TOO_LONG")
   return { settings, headers, rows, warnings: [] as string[] }
 }

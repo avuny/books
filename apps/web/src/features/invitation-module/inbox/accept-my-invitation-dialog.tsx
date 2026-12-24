@@ -1,5 +1,6 @@
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
+import { useValidationMessages } from "@/features/lib/forms/use-validation-messages"
 
 import {
   Dialog,
@@ -32,6 +33,7 @@ export function AcceptMyInvitationDialog({
 
   const acceptMutation = useAcceptMyInvitationMutation()
   const copy = useAcceptInvitationFormCopy()
+  const validationMessages = useValidationMessages()
 
   const roleLabel = invitation?.roleName
     ? t(`role:labels.systemRoles.${invitation.roleName}`, {
@@ -85,6 +87,7 @@ export function AcceptMyInvitationDialog({
 
         {invitation ? (
           <AcceptInvitationForm
+            validationMessages={validationMessages}
             key={invitation.id}
             copy={copy}
             showUsername={false}

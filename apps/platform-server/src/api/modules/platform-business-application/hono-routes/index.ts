@@ -2,6 +2,7 @@ import { createRoute } from "@hono/zod-openapi"
 import { z } from "@avuny/zod"
 import { createOpenAPIRouter, handleResult } from "@avuny/hono"
 import { globalErrorResponses } from "@avuny/utils"
+import { TranslationErrorCode } from "@avuny/contracts/translations"
 import {
   BaApplicationSummarySchema,
   BaMigrateResultSchema,
@@ -47,10 +48,14 @@ import * as rolloutSvc from "../organization-rollout.service.js"
 
 const errorMap = { ...errors, ...platformManagementErrorsHttpMap }
 const allCodes = Object.values(Code) as [string, ...string[]]
+const writeCodes = [
+  ...allCodes,
+  ...Object.values(TranslationErrorCode),
+] as [string, ...string[]]
 const base = {
   404: jsonError("Not found", allCodes),
   409: jsonError("Conflict", allCodes),
-  422: jsonError("Invalid", allCodes),
+  422: jsonError("Invalid", writeCodes),
   401: jsonError("Unauthenticated", [AuthCode.UNAUTHENTICATED]),
   403: jsonError("Permission denied", [MgmtCode.PERMISSION_DENIED]),
   ...globalErrorResponses,

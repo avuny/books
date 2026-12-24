@@ -1,16 +1,24 @@
 import { ok, fail } from "@avuny/utils"
+import { logger } from "@avuny/logger"
 import {
   NEW_ORG_DEFAULTS_SETTING_KEY,
+  loadNewOrgDefaults,
   recomputeEntitlements,
   startSubscription,
 } from "@avuny/entitlements"
-import { NewOrgDefaultsSchema } from "@avuny/contracts/entitlement"
 import {
+  DEFAULT_NEW_ORG_DEFAULTS,
+  FALLBACK_PLAN_CODE,
+  NewOrgDefaultsSchema,
+} from "@avuny/contracts/entitlement"
+import {
+  adoptApplicationType,
   assignFirstOrganizationApplication,
   eq,
   lockOrganization,
   plans,
   platformSettings,
+  publishedApplicationForKey,
   publishedApplicationForMode,
   type Tx,
 } from "@avuny/db"
@@ -60,13 +68,14 @@ const clamp = (n: number, min: number, max: number) =>
  * what creation did before this change: resolve whatever plan is flagged
  * `metadata.defaultForNewOrgs`.
  *
- * **The fallback is also the answer when no admin has saved the setting, or saved one that no longer
- * parses.** `loadNewOrgDefaults` answers with `DEFAULT_NEW_ORG_DEFAULTS` - the starter plan,
- * mirroring today's behaviour - in both cases, so consuming it unconditionally would subscribe
- * every organization to the starter plan even in an environment where no plan carries the flag, and
- * #1039's invariant (no flagged plan means a new organization is locked out of every switchable
- * module) would silently stop holding. The stored value is parsed here for that reason: a document
- * that fails the schema is not an admin's decision, it is a corrupt row, and it falls back.
+ * **The fallback is the shipped default, and it is now consumed unconditionally.** `loadNewOrgDefaults`
+ * answers with `DEFAULT_NEW_ORG_DEFAULTS` - the starter plan and its trial length - when no admin
+ * has saved the setting or the saved document no longer parses. That used to be refused here,
+ * because falling back would have contradicted #1039's invariant; with #1736 landed the invariant
+ * runs the other way: an organization with no subscription resolves with no modules, so a creation
+ * path that declines to subscribe produces an organization with nothing at all. Subscribing to the
+ * shipped default is therefore the only behaviour that leaves a new organization usable on a
+ * database where nobody has saved the row, which is exactly the clone in #1785.
  *
  * **A configured trial that cannot be granted starts nothing.** `requireTrial` refuses a subscription
  * with no trial, so an owner who already used theirs (Q11) falls back to the pre-#1089 behaviour
@@ -79,15 +88,26 @@ const clamp = (n: number, min: number, max: number) =>
  * a snapshot written first would describe the fallback plan, not the subscription.
  */
 const startDefaultSubscription = async (tx: Tx, orgId: string) => {
-  const [configured] = await tx
-    .select({ value: platformSettings.value })
-    .from(platformSettings)
-    .where(eq(platformSettings.key, NEW_ORG_DEFAULTS_SETTING_KEY))
-  if (!configured) return false
-  const parsed = NewOrgDefaultsSchema.safeParse(configured.value)
-  if (!parsed.success) return false
-  const defaults = parsed.data
+  const defaults = await loadNewOrgDefaults(tx)
   if (!defaults.defaultPlanCode) return false
+  // A saved `org.defaults` row outranks the shipped default - that is the point of the setting - so
+  // an environment can go on starting organizations on a plan the code no longer ships for new
+  // organizations. The symptom is #1919 itself: a trial that resolves Free's modules, sales off, no
+  // first sale. Left silent, a fixed creation path and a saved row that disagrees look identical,
+  // and the fix gets read as having failed. One structured line per creation makes the override
+  // visible at the moment it decides the outcome.
+  if (defaults.defaultPlanCode !== DEFAULT_NEW_ORG_DEFAULTS.defaultPlanCode) {
+    logger.warn(
+      {
+        event: "organization.saved_defaults_override",
+        orgId,
+        savedPlanCode: defaults.defaultPlanCode,
+        shippedPlanCode: DEFAULT_NEW_ORG_DEFAULTS.defaultPlanCode,
+        trialDays: defaults.trialDays,
+      },
+      "new organization follows a saved org.defaults row that disagrees with the shipped default"
+    )
+  }
   const [plan] = await tx
     .select({ id: plans.id })
     .from(plans)
@@ -100,36 +120,135 @@ const startDefaultSubscription = async (tx: Tx, orgId: string) => {
     requireTrial: defaults.trialDays > 0,
     reason: "organization_created",
   })
-  return started.ok
+  if (started.ok) return true
+
+  // The configured plan carries a trial and this owner cannot have one (Q11: they already used it).
+  // Starting nothing was the safe answer while the shipped default was a free plan with no trial,
+  // because "nothing" and "Free" were the same product. Since #1919 the default is a paid plan with a
+  // trial, so "nothing" means an organization with no subscription - and, since #1736, no plan
+  // modules at all: an empty product rather than a downgraded one. Fall back to the plan a lapsed
+  // organization lands on instead, with no trial, which is what the pre-#1919 behaviour produced for
+  // this case and what the no-free-Pro rule is actually protecting.
+  if (started.code !== "TRIAL_NOT_ELIGIBLE") return false
+  const [fallback] = await tx
+    .select({ id: plans.id })
+    .from(plans)
+    .where(eq(plans.code, FALLBACK_PLAN_CODE))
+  if (!fallback) return false
+  const downgraded = await startSubscription(tx, {
+    orgId,
+    planId: fallback.id,
+    trialDays: 0,
+    reason: "organization_created_trial_ineligible",
+  })
+  logger.warn(
+    {
+      event: "organization.trial_ineligible_fallback",
+      orgId,
+      configuredPlanCode: defaults.defaultPlanCode,
+      fallbackPlanCode: FALLBACK_PLAN_CODE,
+      started: downgraded.ok,
+    },
+    "new organization could not take the configured trial; it starts on the fallback plan instead"
+  )
+  return downgraded.ok
 }
 
 /**
- * The organization's first business-application assignment, taken from the configured default app
- * mode (#1089's third Done-when clause, #1526).
+ * The organization's first business-application assignment (#1089's third Done-when clause, #1526,
+ * #1785).
  *
- * A null mode means the organization starts with none - that is the shipped default - so this is a
- * no-op until an admin picks one, which is what makes it safe to land. A mode that no published
- * version carries is skipped rather than failing the creation: a misconfigured default must not
- * stop people signing up, and the missing assignment is visible in the organization's own
- * assignments list. Same shape as `startDefaultSubscription`, which returns false on the same two
- * conditions.
+ * The admin's saved mode wins: when one is configured, the organization gets the application and
+ * published version that carry it. When nothing is configured - the shipped state, and the state of
+ * every database where the platform admin screen was never opened - the organization gets the
+ * shipped default application instead of nothing, so a brand-new organization comes up with a mode
+ * and a switcher rather than an empty shell (#1785).
+ *
+ * **An assignment decides what appears, never what is entitled** (owner's rule, 5 Dec 2026). This
+ * writes no entitlement row and grants no module; the plan resolved above is the only thing that
+ * grants, and this is what the plan's modes are drawn from.
+ *
+ * It is idempotent: `assignFirstOrganizationApplication` returns the existing row for the same
+ * (organization, application) rather than inserting a second one, so a repeated creation pass or a
+ * backfill that got there first cannot double-assign.
+ *
+ * A mode or application that no published version carries is skipped rather than failing the
+ * creation: a misconfigured default must not stop people signing up, and the missing assignment is
+ * visible in the organization's own assignments list. Same shape as `startDefaultSubscription`,
+ * which returns false on the same conditions.
+ *
+ * The skip is not silent (#1854). An organization created on a stack where General Business was
+ * never published came up with no assignment and no mode switcher, and nothing anywhere said why:
+ * the only evidence was an absent row. So a default that was named - shipped or configured - and
+ * did not resolve logs a structured warning naming the organization, the key/mode and the refusal
+ * reason, while creation still succeeds. An admin who explicitly saved no mode and no application
+ * chose that state, so it logs nothing.
  */
 const assignDefaultAppMode = async (tx: Tx, orgId: string) => {
-  const [configured] = await tx
-    .select({ value: platformSettings.value })
-    .from(platformSettings)
-    .where(eq(platformSettings.key, NEW_ORG_DEFAULTS_SETTING_KEY))
-  const parsed = NewOrgDefaultsSchema.safeParse(configured?.value)
-  const mode = parsed.success ? parsed.data.defaultAppMode : null
-  if (!mode) return false
-  if (!(await lockOrganization(tx, orgId))) return false
-  const target = await publishedApplicationForMode(tx, mode)
-  if (!target.ok) return false
+  const defaults = await loadNewOrgDefaults(tx)
+  // The admin's saved mode wins. Only when nobody has saved one does the shipped default apply,
+  // and it names an application rather than a mode: the application's own composition decides which
+  // modes it carries and which is the default, so a new organization follows its stable identity.
+  const target = defaults.defaultAppMode
+    ? await publishedApplicationForMode(tx, defaults.defaultAppMode)
+    : defaults.defaultApplicationKey
+      ? await publishedApplicationForKey(tx, defaults.defaultApplicationKey)
+      : null
+  if (!target) return false
+  if (!target.ok) {
+    logger.warn(
+      {
+        event: "organization.default_application_unresolved",
+        orgId,
+        defaultAppMode: defaults.defaultAppMode,
+        defaultApplicationKey: defaults.defaultApplicationKey,
+        reason: target.reason,
+      },
+      "new organization got no default application assignment: the shipped/configured default did not resolve"
+    )
+    return false
+  }
+  if (!(await lockOrganization(tx, orgId))) {
+    logger.warn(
+      {
+        event: "organization.default_application_unresolved",
+        orgId,
+        defaultAppMode: defaults.defaultAppMode,
+        defaultApplicationKey: defaults.defaultApplicationKey,
+        reason: "ORGANIZATION_LOCK_FAILED",
+      },
+      "new organization got no default application assignment: the organization row could not be locked"
+    )
+    return false
+  }
   await assignFirstOrganizationApplication(tx, {
     organizationId: orgId,
     applicationId: target.value.applicationId,
     versionId: target.value.versionId,
   })
+  // The type comes with the application, in the same transaction and off the same decision (#1772):
+  // an organisation that holds an application but no type is the inconsistent state the type-change
+  // refusal exists to prevent, so creation must not be able to produce it. A type that is still null
+  // on the application (an admin has not classified it yet) leaves the organisation null too -
+  // unclassified is honest, and the type grants nothing.
+  await adoptApplicationType(tx, orgId, target.value.appTypeId)
+  if (!target.value.appTypeId) {
+    // The assignment landed but its type did not (#1965): the application itself is unclassified,
+    // so the organisation honestly stays null - but not silently. Without this warning the only
+    // evidence is an absent column value, indistinguishable from a creation path that never tried
+    // to adopt a type. Same shape as the unresolved-default warning above (#1854); creation still
+    // succeeds, and classifying the application (seed or platform admin) is the cure.
+    logger.warn(
+      {
+        event: "organization.default_application_untyped",
+        orgId,
+        applicationId: target.value.applicationId,
+        defaultAppMode: defaults.defaultAppMode,
+        defaultApplicationKey: defaults.defaultApplicationKey,
+      },
+      "new organization assigned an unclassified default application: organizations.app_type_id stays null until the application is classified"
+    )
+  }
   return true
 }
 

@@ -33,6 +33,7 @@ import { formatLeaveDays } from "../lib/leave-days.js"
 import { useLeaveLabels } from "../lib/use-leave-labels.js"
 import { useAsyncComboboxCopy } from "../../lib/options/use-async-combobox-copy.js"
 import { useEmployeeOptionsSource } from "../../lib/options/use-employee-options-source.js"
+import { LeaveAccrualRun } from "./leave-accrual-run.js"
 import {
   LeaveBalanceView,
   type LeaveBalanceViewCopy,
@@ -54,9 +55,7 @@ export function LeaveBalanceStatement({
   employeeId,
 }: LeaveBalanceStatementProps) {
   const { t, i18n } = useTranslation("leave")
-  const [selectedEmployeeId, setSelectedEmployeeId] = useState(
-    employeeId ?? "",
-  )
+  const [selectedEmployeeId, setSelectedEmployeeId] = useState(employeeId ?? "")
   const employeeSource = useEmployeeOptionsSource(orgId)
   const employeeCombobox = useAsyncComboboxCopy()
   const [adjustTypeId, setAdjustTypeId] = useState<string | null>(null)
@@ -86,12 +85,12 @@ export function LeaveBalanceStatement({
         return iso
       }
     },
-    [i18n.language],
+    [i18n.language]
   )
 
   const formatDays = useCallback(
     (halfUnits: number) => formatLeaveDays(halfUnits, i18n.language),
-    [i18n.language],
+    [i18n.language]
   )
 
   const copy: LeaveBalanceViewCopy = useMemo(
@@ -116,7 +115,7 @@ export function LeaveBalanceStatement({
       adjustLabel: t("actions.adjust"),
       getLedgerKindLabel,
     }),
-    [t, getLedgerKindLabel, selectedEmployeeId],
+    [t, getLedgerKindLabel, selectedEmployeeId]
   )
 
   const adjustCopy: AdjustLeaveBalanceFormCopy = useMemo(
@@ -141,12 +140,10 @@ export function LeaveBalanceStatement({
       submitLabel: t("adjust.submitLabel"),
       submittingLabel: t("adjust.submittingLabel"),
     }),
-    [t],
+    [t]
   )
 
-  const handleAdjustSubmit = async (
-    values: AdjustLeaveBalanceFormValues,
-  ) => {
+  const handleAdjustSubmit = async (values: AdjustLeaveBalanceFormValues) => {
     if (!adjustTypeId) return
     setAdjustError(null)
     try {
@@ -155,7 +152,7 @@ export function LeaveBalanceStatement({
         data: toAdjustLeaveLedgerInput(
           selectedEmployeeId,
           adjustTypeId,
-          values,
+          values
         ),
       })
       setAdjustTypeId(null)
@@ -165,11 +162,11 @@ export function LeaveBalanceStatement({
   }
 
   // Adjust needs a concrete employee: the picker value, never "mine".
-  const canAdjust =
-    abilities.canAdjustLedger && selectedEmployeeId !== ""
+  const canAdjust = abilities.canAdjustLedger && selectedEmployeeId !== ""
 
   return (
-    <>
+    <div className="flex flex-col gap-4">
+      {abilities.canAdjustLedger ? <LeaveAccrualRun orgId={orgId} /> : null}
       <LeaveBalanceView
         copy={copy}
         balances={balances.balances}
@@ -227,6 +224,6 @@ export function LeaveBalanceStatement({
           </DialogContent>
         </Dialog>
       ) : null}
-    </>
+    </div>
   )
 }

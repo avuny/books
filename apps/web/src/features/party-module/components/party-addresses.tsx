@@ -11,7 +11,7 @@ export function PartyAddresses({
   primaryLabel,
 }: PartyAddressesProps) {
   if (addresses.length === 0) {
-    return <span className="text-muted-foreground text-sm">—</span>
+    return <span className="text-sm text-muted-foreground">—</span>
   }
 
   return (
@@ -19,25 +19,25 @@ export function PartyAddresses({
       {addresses.map((a) => (
         <div
           key={a.id}
-          className="bg-card text-card-foreground border-border rounded-lg border p-3 text-sm space-y-1"
+          className="space-y-1 rounded-lg border border-border bg-card p-3 text-sm text-card-foreground"
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="font-medium">
-              {a.label || a.addressLine1}
-            </span>
+            <span className="font-medium">{a.label || a.addressLine1}</span>
             {a.isPrimary ? (
               <Badge variant="outline" className="text-xs">
                 {primaryLabel}
               </Badge>
             ) : null}
           </div>
-          <div className="text-muted-foreground text-xs space-y-0.5">
+          <div className="space-y-0.5 text-xs text-muted-foreground">
             <div>{a.addressLine1}</div>
             {a.addressLine2 ? <div>{a.addressLine2}</div> : null}
             <div>
               {[a.city, a.state, a.postalCode].filter(Boolean).join(", ")}
             </div>
-            {a.countryCode ? <div className="uppercase">{a.countryCode}</div> : null}
+            {a.countryCode ? (
+              <div className="uppercase">{a.countryCode}</div>
+            ) : null}
           </div>
         </div>
       ))}

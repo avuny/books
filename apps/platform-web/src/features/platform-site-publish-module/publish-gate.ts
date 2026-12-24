@@ -32,7 +32,8 @@ export function publishGateState(check: SitePublishCheck): PublishGateState {
     // operator clicks, and the confirmation then claimed nothing was live on a published site.
     liveHash: check.liveContentHash,
     unchanged:
-      check.liveContentHash !== null && check.liveContentHash === check.contentHash,
+      check.liveContentHash !== null &&
+      check.liveContentHash === check.contentHash,
   }
 }
 

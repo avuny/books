@@ -48,9 +48,9 @@ export function LeaveRequestsView({
             </span>
           </div>
           <p className="text-muted-foreground">
-            {copy.fields.startDate}: {formatLocalDate(request.startDate, locale)} ·{" "}
-            {copy.fields.endDate}: {formatLocalDate(request.endDate, locale)} ·{" "}
-            {copy.fields.days}:{" "}
+            {copy.fields.startDate}:{" "}
+            {formatLocalDate(request.startDate, locale)} · {copy.fields.endDate}
+            : {formatLocalDate(request.endDate, locale)} · {copy.fields.days}:{" "}
             {formatDaysHalfUnits(request.daysHalfUnits)}
           </p>
           {request.reason ? (

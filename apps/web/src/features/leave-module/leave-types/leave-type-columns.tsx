@@ -54,7 +54,7 @@ export function createLeaveTypeColumns({
       header: copy.code,
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-muted-foreground text-sm tabular-nums">
+        <span className="text-sm text-muted-foreground tabular-nums">
           {row.original.code}
         </span>
       ),
@@ -64,7 +64,7 @@ export function createLeaveTypeColumns({
       header: copy.paid,
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-muted-foreground text-sm">
+        <span className="text-sm text-muted-foreground">
           {row.original.paid ? copy.paidYes : copy.paidNo}
         </span>
       ),
@@ -74,10 +74,8 @@ export function createLeaveTypeColumns({
       header: copy.requiresAttachment,
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-muted-foreground text-sm">
-          {row.original.requiresAttachment
-            ? copy.requiredYes
-            : copy.requiredNo}
+        <span className="text-sm text-muted-foreground">
+          {row.original.requiresAttachment ? copy.requiredYes : copy.requiredNo}
         </span>
       ),
     },
@@ -86,7 +84,7 @@ export function createLeaveTypeColumns({
       header: copy.maxConsecutiveDays,
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-muted-foreground text-sm tabular-nums">
+        <span className="text-sm text-muted-foreground tabular-nums">
           {row.original.maxConsecutiveDays === null
             ? copy.noLimit
             : row.original.maxConsecutiveDays}
@@ -98,7 +96,7 @@ export function createLeaveTypeColumns({
       header: copy.status,
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-muted-foreground text-sm">
+        <span className="text-sm text-muted-foreground">
           {row.original.status === "ACTIVE"
             ? copy.statusActive
             : row.original.status === "DRAFT"
@@ -110,9 +108,7 @@ export function createLeaveTypeColumns({
     createActionsColumn<LeaveTypeDto>({
       headerLabel: copy.actions,
       triggerLabel: (leaveType) =>
-        copy.actionsFor(
-          getLeaveTypeDisplayName(leaveType, copy.language),
-        ),
+        copy.actionsFor(getLeaveTypeDisplayName(leaveType, copy.language)),
       getActions,
     }),
   ]

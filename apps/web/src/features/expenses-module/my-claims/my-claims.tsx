@@ -97,9 +97,7 @@ export function MyClaims({
           />
         </>
       ) : (
-        <p className="text-sm text-muted-foreground">
-          {t("myClaims.empty")}
-        </p>
+        <p className="text-sm text-muted-foreground">{t("myClaims.empty")}</p>
       )}
     </div>
   )

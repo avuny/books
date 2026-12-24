@@ -24,10 +24,7 @@ import {
   useLeaveTypeListQuery,
 } from "../leave-api.js"
 import type { LeaveTypeDto, LeaveTypeStatus } from "../types.js"
-import {
-  LeaveTypeButton,
-  LeaveTypeDialog,
-} from "../forms/index.js"
+import { LeaveTypeButton, LeaveTypeDialog } from "../forms/index.js"
 import {
   createLeaveTypeColumns,
   type LeaveTypeColumnsCopy,
@@ -56,16 +53,13 @@ export function LeaveTypeList({ orgId }: LeaveTypeListProps) {
     pageIndex: 0,
     pageSize: 20,
   })
-  const [typeToEdit, setTypeToEdit] = useState<LeaveTypeDto | null>(
-    null,
-  )
-  const [typeToDelete, setTypeToDelete] =
-    useState<LeaveTypeDto | null>(null)
+  const [typeToEdit, setTypeToEdit] = useState<LeaveTypeDto | null>(null)
+  const [typeToDelete, setTypeToDelete] = useState<LeaveTypeDto | null>(null)
   const [deleteError, setDeleteError] = useState<string | null>(null)
 
   const resetPage = useCallback(
     () => setPagination((c) => ({ ...c, pageIndex: 0 })),
-    [],
+    []
   )
 
   /* data */
@@ -87,9 +81,8 @@ export function LeaveTypeList({ orgId }: LeaveTypeListProps) {
   }, [isLoading, leaveTypes.length, pagination.pageIndex])
 
   const getTypeStatusLabel = useCallback(
-    (status: LeaveTypeStatus) =>
-      t(`leaveTypes.statuses.${status}`),
-    [t],
+    (status: LeaveTypeStatus) => t(`leaveTypes.statuses.${status}`),
+    [t]
   )
 
   /* row actions: edit → delete (destructive, separated) */
@@ -116,7 +109,7 @@ export function LeaveTypeList({ orgId }: LeaveTypeListProps) {
       }
       return actions
     },
-    [t, abilities.canUpdateType, abilities.canDeleteType],
+    [t, abilities.canUpdateType, abilities.canDeleteType]
   )
 
   /* columns + table */
@@ -141,12 +134,12 @@ export function LeaveTypeList({ orgId }: LeaveTypeListProps) {
       statusInactive: t("leaveTypes.statuses.INACTIVE"),
       language: i18n.language,
     }),
-    [t, i18n.language],
+    [t, i18n.language]
   )
 
   const columns = useMemo(
     () => createLeaveTypeColumns({ copy: columnsCopy, getActions }),
-    [columnsCopy, getActions],
+    [columnsCopy, getActions]
   )
 
   const table = useDataTable<LeaveTypeDto>({
@@ -201,8 +194,7 @@ export function LeaveTypeList({ orgId }: LeaveTypeListProps) {
         }}
         tabs={SCOPES.map((item) => ({
           value: item,
-          label:
-            item === "all" ? t("list.tabs.all") : getTypeStatusLabel(item),
+          label: item === "all" ? t("list.tabs.all") : getTypeStatusLabel(item),
         }))}
       />
 
@@ -219,9 +211,7 @@ export function LeaveTypeList({ orgId }: LeaveTypeListProps) {
           />
         }
         actions={
-          abilities.canCreateType ? (
-            <LeaveTypeButton orgId={orgId} />
-          ) : null
+          abilities.canCreateType ? <LeaveTypeButton orgId={orgId} /> : null
         }
       />
 
@@ -264,12 +254,8 @@ export function LeaveTypeList({ orgId }: LeaveTypeListProps) {
             copy={{
               codeLabel: t("leaveTypes.table.code"),
               paidLabel: t("leaveTypes.table.paid"),
-              requiresAttachmentLabel: t(
-                "leaveTypes.table.requiresAttachment",
-              ),
-              maxConsecutiveDaysLabel: t(
-                "leaveTypes.table.maxConsecutiveDays",
-              ),
+              requiresAttachmentLabel: t("leaveTypes.table.requiresAttachment"),
+              maxConsecutiveDaysLabel: t("leaveTypes.table.maxConsecutiveDays"),
               statusLabel: t("table.status"),
               paidYes: t("fields.paid.options.yes"),
               paidNo: t("fields.paid.options.no"),
@@ -284,7 +270,7 @@ export function LeaveTypeList({ orgId }: LeaveTypeListProps) {
             actions={getActions(row.original)}
             actionsTriggerLabel={t("leaveTypes.table.actionsFor").replace(
               "{name}",
-              getLeaveTypeDisplayName(row.original, i18n.language),
+              getLeaveTypeDisplayName(row.original, i18n.language)
             )}
           />
         )}
@@ -335,7 +321,7 @@ export function LeaveTypeList({ orgId }: LeaveTypeListProps) {
             "{name}",
             typeToDelete
               ? getLeaveTypeDisplayName(typeToDelete, i18n.language)
-              : "",
+              : ""
           )
         }
         confirmLabel={t("actions.delete")}

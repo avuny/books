@@ -3,16 +3,32 @@ import { useTranslation } from "react-i18next"
 import { parseApiError } from "@workspace/ui/lib/api-error"
 import { Button } from "@workspace/ui/components/button"
 import { Input } from "@workspace/ui/components/input"
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@workspace/ui/components/dialog"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@workspace/ui/components/dialog"
 
 import { currencyDigits } from "../../purchase-order-module/lib/money-input"
 import { formatMinorAmount } from "../../purchase-order-module/lib/format-money"
-import { useCreatePaymentMutation, usePostPaymentMutation } from "../customer-payment-api"
+import {
+  useCreatePaymentMutation,
+  usePostPaymentMutation,
+} from "../customer-payment-api"
 import { planPayment, type PayChoice } from "../plan-payment"
 
 type Props = {
   orgId: string
-  invoice: { id: string; number: string; partyId: string; currency: string; outstandingAmount: string }
+  invoice: {
+    id: string
+    number: string
+    partyId: string
+    currency: string
+    outstandingAmount: string
+  }
   onClose: () => void
 }
 
@@ -62,33 +78,72 @@ export function InvoicePaymentDialog({ orgId, invoice, onClose }: Props) {
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{t("ui.dialog.title", { number: invoice.number })}</DialogTitle>
+          <DialogTitle>
+            {t("ui.dialog.title", { number: invoice.number })}
+          </DialogTitle>
           <DialogDescription>
-            {error ?? t("ui.dialog.description", { amount: formatMinorAmount(invoice.outstandingAmount, invoice.currency, i18n.language) })}
+            {error ??
+              t("ui.dialog.description", {
+                amount: formatMinorAmount(
+                  invoice.outstandingAmount,
+                  invoice.currency,
+                  i18n.language
+                ),
+              })}
           </DialogDescription>
         </DialogHeader>
         <div className="flex flex-col gap-3">
           <div className="flex gap-4 text-sm">
             {(["full", "partial"] as const).map((c) => (
               <label key={c} className="flex items-center gap-2">
-                <input type="radio" name="pay-choice" checked={choice === c} onChange={() => setChoice(c)} />
+                <input
+                  type="radio"
+                  name="pay-choice"
+                  checked={choice === c}
+                  onChange={() => setChoice(c)}
+                />
                 {t(`ui.dialog.${c}`)}
               </label>
             ))}
           </div>
           {choice === "partial" ? (
-            <Input value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" placeholder={t("ui.dialog.amount")} aria-label={t("ui.dialog.amount")} />
+            <Input
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+              inputMode="decimal"
+              placeholder={t("ui.dialog.amount")}
+              aria-label={t("ui.dialog.amount")}
+            />
           ) : null}
-          <select className="h-9 rounded-md border bg-background px-2 text-sm" value={method} onChange={(e) => setMethod(e.target.value as "cash" | "bank")} aria-label={t("ui.dialog.method")}>
+          <select
+            className="h-9 rounded-md border bg-background px-2 text-sm"
+            value={method}
+            onChange={(e) => setMethod(e.target.value as "cash" | "bank")}
+            aria-label={t("ui.dialog.method")}
+          >
             <option value="bank">{t("labels.method.bank")}</option>
             <option value="cash">{t("labels.method.cash")}</option>
           </select>
-          <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} aria-label={t("ui.dialog.date")} />
-          <Input value={reference} onChange={(e) => setReference(e.target.value)} placeholder={t("ui.dialog.reference")} aria-label={t("ui.dialog.reference")} />
+          <Input
+            type="date"
+            value={date}
+            onChange={(e) => setDate(e.target.value)}
+            aria-label={t("ui.dialog.date")}
+          />
+          <Input
+            value={reference}
+            onChange={(e) => setReference(e.target.value)}
+            placeholder={t("ui.dialog.reference")}
+            aria-label={t("ui.dialog.reference")}
+          />
         </div>
         <DialogFooter>
-          <Button variant="outline" onClick={onClose}>{t("ui.cancel")}</Button>
-          <Button loading={busy} onClick={submit} disabled={busy}>{busy ? t("ui.posting") : t("ui.dialog.confirm")}</Button>
+          <Button variant="outline" onClick={onClose}>
+            {t("ui.cancel")}
+          </Button>
+          <Button loading={busy} onClick={submit} disabled={busy}>
+            {busy ? t("ui.posting") : t("ui.dialog.confirm")}
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

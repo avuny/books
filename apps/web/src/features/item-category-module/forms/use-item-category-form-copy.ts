@@ -1,10 +1,12 @@
 import { useTranslation } from "react-i18next"
 
 import { useAsyncComboboxCopy } from "../../lib/options/use-async-combobox-copy"
+import { useTaxClassOptions } from "../../tax-module/use-tax-class-options"
 import { useItemCategoryOptions } from "../item-category-api"
 import type {
   ItemCategoryFormCopy,
   ItemCategoryParentPicker,
+  ItemCategoryTaxClassPicker,
 } from "./item-category-form-types"
 
 /** Builds the localized strings for the create or update form. */
@@ -14,6 +16,9 @@ export function useItemCategoryFormCopy(
   const { t } = useTranslation("item-category")
 
   return {
+    validation: {
+      nameRequired: t("validation.nameRequired"),
+    },
     title: t(`${mode}.title`),
     description: t(`${mode}.description`),
     name: {
@@ -27,6 +32,10 @@ export function useItemCategoryFormCopy(
     parent: {
       label: t("fields.parent.label"),
       placeholder: t("fields.parent.placeholder"),
+    },
+    taxClass: {
+      label: t("fields.taxClass.label"),
+      placeholder: t("fields.taxClass.placeholder"),
     },
     isActive: {
       label: t("fields.isActive.label"),
@@ -45,6 +54,18 @@ export function useItemCategoryParentPicker(
   return {
     copy: useAsyncComboboxCopy(),
     source: useItemCategoryOptions(orgId),
+    initialOption,
+  }
+}
+
+/** Async combobox pieces for the tax-class picker (#1654). */
+export function useItemCategoryTaxClassPicker(
+  orgId: string,
+  initialOption?: { id: string; name: string } | null
+): ItemCategoryTaxClassPicker {
+  return {
+    copy: useAsyncComboboxCopy(),
+    source: useTaxClassOptions(orgId),
     initialOption,
   }
 }

@@ -19,10 +19,19 @@ export const itemErrorsHttpMap = {
     statusCode: 422,
     responseMessage: "Choose an active category from this organization",
   },
+  ITEM_TAX_CLASS_INVALID: {
+    statusCode: 422,
+    responseMessage: "Choose a tax class from this organization",
+  },
   ITEM_UNIT_INVALID: { statusCode: 422, responseMessage: "Choose an active base unit" },
   ITEM_UNIT_COLLECTION_INVALID: {
     statusCode: 422,
     responseMessage: "The selected unit collection does not exist",
+  },
+  ITEM_UNIT_COLLECTION_SINGLE_ITEM: {
+    statusCode: 422,
+    responseMessage:
+      "That unit collection belongs to a single-unit item. Pick the item's unit instead",
   },
   ITEM_BATCH_REQUIRES_TRACKING: {
     statusCode: 422,

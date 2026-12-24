@@ -57,6 +57,29 @@ export function resolveRule<T extends RuleCandidate>(
   return null
 }
 
+/**
+ * Rules that would have matched this context on every condition except the region, because the context carries
+ * no region at all (#1904). An empty result means the region condition is not what stands between the line and
+ * its answer, so ordinary matching can proceed.
+ *
+ * A rule scoped to a region that *is* supplied is not listed: it simply does not apply, which is the correct
+ * answer rather than a missing input. Only "requires a region, none available" is a gap.
+ */
+export function rulesAwaitingJurisdiction<T extends RuleCandidate>(
+  rules: readonly T[],
+  ctx: RuleContext
+): T[] {
+  if ((ctx.region ?? null) !== null) return []
+  return rules.filter(
+    (r) =>
+      r.region !== null &&
+      (r.direction === null || r.direction === ctx.direction) &&
+      (r.documentType === null || r.documentType === ctx.documentType) &&
+      (r.itemClassId === null || r.itemClassId === (ctx.itemClassId ?? null)) &&
+      (r.partyClassId === null || r.partyClassId === (ctx.partyClassId ?? null))
+  )
+}
+
 /** Where the class that drove the match came from. */
 export const TaxClassSource = {
   ITEM: "ITEM",
@@ -84,6 +107,16 @@ export type TaxClassificationOutcome =
       kind: "RULE_UNRESOLVED"
       code: typeof TaxErrorCode.TAX_RULE_UNRESOLVED
       classId: string
+    }
+  /**
+   * A rule that applies only to a region would have answered this line, and the caller supplied no region to
+   * compare it against (#1904). This is not "no rule matched": the answer exists and cannot be evaluated, and
+   * letting a catch-all below the regional rule answer instead would price the line on a guess.
+   */
+  | {
+      kind: "JURISDICTION_UNKNOWN"
+      code: typeof TaxErrorCode.TAX_JURISDICTION_REQUIRED
+      ruleIds: string[]
     }
   /** A rule matched and names neither a code nor a group: a data defect, never a zero. */
   | {
@@ -132,10 +165,16 @@ export function resolveLineTaxClassification<T extends RuleCandidate>(
 
   // No class anywhere: an explicit default rule (one with no item class) is the third step, and it is a rule
   // rather than a class, so it answers directly.
-  const fallback = resolveRule(withoutItemClass(rules), {
-    ...context,
-    itemClassId: null,
-  })
+  const defaults = withoutItemClass(rules)
+  const defaultCtx = { ...context, itemClassId: null }
+  const awaiting = rulesAwaitingJurisdiction(defaults, defaultCtx)
+  if (awaiting.length > 0)
+    return {
+      kind: "JURISDICTION_UNKNOWN",
+      code: TaxErrorCode.TAX_JURISDICTION_REQUIRED,
+      ruleIds: awaiting.map((r) => r.id),
+    }
+  const fallback = resolveRule(defaults, defaultCtx)
   if (fallback !== null)
     return resolved(fallback, TaxClassSource.ORGANIZATION_DEFAULT, null)
   return input.organizationHasTaxConfiguration
@@ -163,10 +202,16 @@ function answer<T extends RuleCandidate>(
   rules: readonly T[],
   context: Omit<RuleContext, "itemClassId">
 ): TaxClassificationOutcome {
-  const hit = resolveRule(forClass(rules, classId), {
-    ...context,
-    itemClassId: classId,
-  })
+  const candidates = forClass(rules, classId)
+  const ctx = { ...context, itemClassId: classId }
+  const awaiting = rulesAwaitingJurisdiction(candidates, ctx)
+  if (awaiting.length > 0)
+    return {
+      kind: "JURISDICTION_UNKNOWN",
+      code: TaxErrorCode.TAX_JURISDICTION_REQUIRED,
+      ruleIds: awaiting.map((r) => r.id),
+    }
+  const hit = resolveRule(candidates, ctx)
   if (hit === null)
     return {
       kind: "RULE_UNRESOLVED",

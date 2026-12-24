@@ -25,11 +25,7 @@ import {
   useWithdrawApplicantConsentMutation,
 } from "../recruitment-api.js"
 import { APPLICANT_STATUSES } from "../types.js"
-import type {
-  ApplicantDto,
-  ApplicantScope,
-  ApplicantStatus,
-} from "../types.js"
+import type { ApplicantDto, ApplicantScope, ApplicantStatus } from "../types.js"
 import { ApplicantButton } from "../forms/index.js"
 import {
   createApplicantColumns,
@@ -68,14 +64,18 @@ export function ApplicantList({
     pageIndex: 0,
     pageSize: 20,
   })
-  const [applicantToEdit, setApplicantToEdit] = useState<ApplicantDto | null>(null)
-  const [applicantToDelete, setApplicantToDelete] = useState<ApplicantDto | null>(null)
-  const [applicantToWithdraw, setApplicantToWithdraw] = useState<ApplicantDto | null>(null)
+  const [applicantToEdit, setApplicantToEdit] = useState<ApplicantDto | null>(
+    null
+  )
+  const [applicantToDelete, setApplicantToDelete] =
+    useState<ApplicantDto | null>(null)
+  const [applicantToWithdraw, setApplicantToWithdraw] =
+    useState<ApplicantDto | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
 
   const resetPage = useCallback(
     () => setPagination((c) => ({ ...c, pageIndex: 0 })),
-    [],
+    []
   )
 
   /* data */
@@ -135,7 +135,12 @@ export function ApplicantList({
       }
       return actions
     },
-    [t, onViewApplicant, abilities.canUpdateApplicant, abilities.canDeleteApplicant],
+    [
+      t,
+      onViewApplicant,
+      abilities.canUpdateApplicant,
+      abilities.canDeleteApplicant,
+    ]
   )
 
   /* columns + table */
@@ -154,12 +159,12 @@ export function ApplicantList({
       formatDate,
       unknownName: t("table.unknownName"),
     }),
-    [t, getApplicantStatusLabel, getApplicantSourceLabel, formatDate],
+    [t, getApplicantStatusLabel, getApplicantSourceLabel, formatDate]
   )
 
   const columns = useMemo(
     () => createApplicantColumns({ copy: columnsCopy, getActions }),
-    [columnsCopy, getActions],
+    [columnsCopy, getActions]
   )
 
   const table = useDataTable<ApplicantDto>({
@@ -336,7 +341,7 @@ export function ApplicantList({
           applicantToDelete
             ? t("applicant.delete.description").replace(
                 "{name}",
-                applicantToDelete.fullName ?? t("table.unknownName"),
+                applicantToDelete.fullName ?? t("table.unknownName")
               )
             : ""
         }
@@ -356,7 +361,7 @@ export function ApplicantList({
           applicantToWithdraw
             ? t("applicant.withdrawConsent.description").replace(
                 "{name}",
-                applicantToWithdraw.fullName ?? t("table.unknownName"),
+                applicantToWithdraw.fullName ?? t("table.unknownName")
               )
             : ""
         }

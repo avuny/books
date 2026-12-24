@@ -6,6 +6,7 @@ import { unitLabel } from "../../unit-module"
 import { ItemButton } from "../forms"
 import { useItem, useItemAbilities } from "../item-api"
 import { ItemDetailsView } from "./item-details-view"
+import { taxClassText } from "./tax-class"
 import { ItemBomPanels } from "@/features/bill-of-materials-module"
 import { ItemAssemblyPanel } from "@/features/assembly-order-module"
 
@@ -46,6 +47,7 @@ export function ItemDetails({ orgId, itemId, onBack }: ItemDetailsProps) {
         batchLabel: t("type.batch"),
         expiryLabel: t("type.expiry"),
         categoryLabel: t("details.category"),
+        taxClassLabel: t("details.taxClass"),
         skuLabel: t("fields.sku.label"),
         barcodeLabel: t("fields.barcode.label"),
         baseUnitLabel: t("details.baseUnit"),
@@ -75,6 +77,11 @@ export function ItemDetails({ orgId, itemId, onBack }: ItemDetailsProps) {
         ) : undefined
       }
       baseUnitText={item ? unitLabel(item.baseUnit) : ""}
+      taxClassText={taxClassText(
+        item?.taxClass,
+        i18n.language,
+        t("details.none")
+      )}
       valuationText={
         item ? t(`labels.valuation.${item.inventoryValuationMethod}`) : ""
       }

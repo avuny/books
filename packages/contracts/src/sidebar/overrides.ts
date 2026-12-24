@@ -2,6 +2,7 @@ import { z } from "@avuny/zod"
 import { SIDEBAR_TREE } from "./constants.js"
 import { resolveSidebarLocale } from "./labels.js"
 import type { SidebarDto } from "./schemas.js"
+import { TranslationWriteMapSchema } from "../translations/schemas.js"
 
 /**
  * Sidebar overrides (A3-02, PLATFORM-ADMIN-SPEC section 6). Stored data edited in the platform
@@ -11,14 +12,22 @@ import type { SidebarDto } from "./schemas.js"
  * to items the permission gate already let through, so it can never add or remove a permission
  * (PA-R15). Hidden removes a link from the sidebar only; the user keeps the permission.
  */
+export const SIDEBAR_OVERRIDE_LABEL_MAX = 80
+
 export const SidebarOverrideKind = z.enum(["heading", "option"])
 export type SidebarOverrideKind = z.infer<typeof SidebarOverrideKind>
 
 export const SidebarOverrideSchema = z.object({
   kind: SidebarOverrideKind,
   name: z.string().min(1),
-  labelEn: z.string().trim().min(1).max(80).nullable(),
-  labelAr: z.string().trim().min(1).max(80).nullable(),
+  labelEn: z.string().trim().min(1).max(SIDEBAR_OVERRIDE_LABEL_MAX).nullable(),
+  labelAr: z.string().trim().min(1).max(SIDEBAR_OVERRIDE_LABEL_MAX).nullable(),
+  /**
+   * Translation map (#2073 dual-write): non-English locales; `en` in a write map
+   * means the English base. Optional on the wire; stored maps never carry `en`.
+   * An absent key inherits the registry label for that locale.
+   */
+  labelTranslations: TranslationWriteMapSchema.optional(),
   icon: z.string().trim().min(1).max(60).nullable(),
   /** Position key. Registry items sit at 10, 20, 30 ... so an override can slot between. */
   sortOrder: z.number().int().min(0).max(100000).nullable(),
@@ -64,8 +73,12 @@ const optionIndex = new Map(
   SIDEBAR_TREE.flatMap((h) => h.options).map((o, i) => [o.name as string, i])
 )
 
+// Per-locale inherit (#2073): map first, then legacy column, then (at the call
+// site) the registry label. Absent Arabic inherits registry Arabic, never English.
 const labelFor = (o: SidebarOverride, lang?: string | null): string | null =>
-  resolveSidebarLocale(lang) === "ar" ? o.labelAr : o.labelEn
+  resolveSidebarLocale(lang) === "ar"
+    ? (o.labelTranslations?.ar ?? o.labelAr)
+    : o.labelEn
 
 /** Apply overrides to a sidebar the permission gate has already filtered. Pure. */
 export function applySidebarOverrides(

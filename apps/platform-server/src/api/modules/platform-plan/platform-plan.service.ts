@@ -27,9 +27,11 @@ import {
   createDraft,
   previewImpact,
   removeDraftEntries,
+  removeDraftPrices,
   rollbackToVersion,
   publishDraft,
   setDraftEntries,
+  setDraftPrices,
   validateDraft,
 } from "@avuny/entitlements"
 import { fail, ok, type Result } from "@avuny/utils"
@@ -271,6 +273,26 @@ export async function getPlan(
             .orderBy(asc(planEntitlements.key))
         ).map((e) => ({ key: e.key, value: e.value }))
       : null
+  /** Active prices of a version, in the same shape the draft PATCH takes them back (#2095). */
+  const pricesOf = async (versionId: string | undefined) =>
+    versionId
+      ? (
+          await db
+            .select()
+            .from(planPrices)
+            .where(
+              and(
+                eq(planPrices.planVersionId, versionId),
+                eq(planPrices.isActive, true)
+              )
+            )
+            .orderBy(asc(planPrices.currency), asc(planPrices.interval))
+        ).map((p) => ({
+          currency: p.currency,
+          interval: p.interval as "monthly" | "yearly",
+          amountMinor: p.amountMinor,
+        }))
+      : null
   const published = versions.find((v) => v.status === "published")
   const draft = versions.find((v) => v.status === "draft")
   return ok({
@@ -291,6 +313,8 @@ export async function getPlan(
       })),
       published: await entriesOf(published?.id),
       draft: await entriesOf(draft?.id),
+      publishedPrices: await pricesOf(published?.id),
+      draftPrices: await pricesOf(draft?.id),
     },
   })
 }
@@ -312,12 +336,19 @@ export async function updateDraft(
       }
       await setDraftEntries(tx, planId, input.set)
       await removeDraftEntries(tx, planId, input.remove)
+      await setDraftPrices(tx, planId, input.setPrices)
+      await removeDraftPrices(tx, planId, input.removePrices)
       await writePlatformAudit(tx, {
         adminId: admin.id,
         action: PLATFORM_AUDIT_ACTIONS.PLAN_DRAFT_UPDATED,
         resource: "platform-plan",
         resourceId: planId,
-        after: { set: input.set, remove: input.remove },
+        after: {
+          set: input.set,
+          remove: input.remove,
+          setPrices: input.setPrices,
+          removePrices: input.removePrices,
+        },
         ipAddress: ctx.ipAddress,
       })
     })
@@ -441,7 +472,12 @@ export async function rollbackPlan(
       return r
     })
     // A rollback changes which version is published, so the site is stale in the same way.
-    await refreshPublishedSite(db, admin, `plan ${planId} rolled back to ${version}`, ctx)
+    await refreshPublishedSite(
+      db,
+      admin,
+      `plan ${planId} rolled back to ${version}`,
+      ctx
+    )
     return ok({ data: { version: out.version, ...out.propagation } })
   } catch (e) {
     return mapError(e)

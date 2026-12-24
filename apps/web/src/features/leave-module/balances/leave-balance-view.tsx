@@ -75,9 +75,7 @@ export function LeaveBalanceView({
           <h1 className="text-xl font-semibold text-foreground">
             {copy.title}
           </h1>
-          <p className="text-sm text-muted-foreground">
-            {copy.description}
-          </p>
+          <p className="text-sm text-muted-foreground">{copy.description}</p>
         </div>
         {headerActions}
       </div>
@@ -128,8 +126,7 @@ export function LeaveBalanceView({
                   className="border-b border-border last:border-0"
                 >
                   <td className="px-4 py-2 font-medium text-foreground">
-                    {getLeaveTypeName(balance.leaveTypeId) ??
-                      copy.unknownType}
+                    {getLeaveTypeName(balance.leaveTypeId) ?? copy.unknownType}
                   </td>
                   <td className="px-4 py-2 text-end text-muted-foreground tabular-nums">
                     {formatDays(balance.accruedHalfUnits)}

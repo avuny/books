@@ -13,6 +13,7 @@ import {
   type CustomerPaymentAllocationInput,
   type CustomerPaymentDto,
   type CustomerPaymentListResponse,
+  type PermissionKey,
 } from "@avuny/contracts"
 import type { Tx } from "@avuny/db"
 import { fail, ok, type Result } from "@avuny/utils"
@@ -45,8 +46,15 @@ export function createCustomerPaymentService(deps: CustomerPaymentServiceDeps) {
   const can = (actorId: string, action: (typeof P)[keyof typeof P], orgId: string) =>
     deps.permissions.check({ userId: actorId }, action, { resourceId: orgId, orgId })
 
-  const forbidden = () =>
-    fail({ error: RoleErrorCode.ROLE_PERMISSION_DENIED, msg: "You do not have permission to perform this action" })
+  /**
+   * Names the permission that was refused (#1855). A cashier's quick sale fails deep inside a step, and the caller
+   * only ever saw ROLE_PERMISSION_DENIED; the action is known here, so it goes in the message the POS route surfaces.
+   */
+  const forbidden = (action: PermissionKey) =>
+    fail({
+      error: RoleErrorCode.ROLE_PERMISSION_DENIED,
+      msg: `You do not have permission to perform this action (missing ${action})`,
+    })
 
   const audit = (orgId: string, actorId: string, action: string, resourceId: string, metadata?: Record<string, unknown>) =>
     deps.activityLog.record({ orgId, actorId, action: action as ActivityLogAction, resourceId, metadata })
@@ -93,7 +101,7 @@ export function createCustomerPaymentService(deps: CustomerPaymentServiceDeps) {
       input: CreateCustomerPaymentInput,
       opts?: { skipQuota?: boolean; id?: string }
     ): Promise<Result<CustomerPaymentDto, Code>> {
-      if (!(await can(actorId, P.CREATE, orgId))) return forbidden()
+      if (!(await can(actorId, P.CREATE, orgId))) return forbidden(P.CREATE)
       const customer = await deps.customers.assertActiveCustomer(orgId, input.partyId)
       if (!customer.ok) return failWith(customerErrors[customer.reason])
       const built = await buildAllocations(orgId, input.partyId, input.allocations, {})
@@ -155,18 +163,18 @@ export function createCustomerPaymentService(deps: CustomerPaymentServiceDeps) {
     },
 
     async list(actorId: string, orgId: string, filter: CustomerPaymentListFilter): Promise<Result<CustomerPaymentListResponse, Code>> {
-      if (!(await can(actorId, P.READ, orgId))) return forbidden()
+      if (!(await can(actorId, P.READ, orgId))) return forbidden(P.READ)
       const rows = await repo.list(orgId, filter)
       return ok({ data: { items: rows.map((r) => toCustomerPaymentDto(r.row, r.allocations)) } })
     },
 
     async get(actorId: string, orgId: string, id: string): Promise<Result<CustomerPaymentDto, Code>> {
-      if (!(await can(actorId, P.READ, orgId))) return forbidden()
+      if (!(await can(actorId, P.READ, orgId))) return forbidden(P.READ)
       return loadDto(orgId, id)
     },
 
     async update(actorId: string, orgId: string, id: string, input: UpdateCustomerPaymentInput): Promise<Result<CustomerPaymentDto, Code>> {
-      if (!(await can(actorId, P.UPDATE, orgId))) return forbidden()
+      if (!(await can(actorId, P.UPDATE, orgId))) return forbidden(P.UPDATE)
       const current = await repo.findAggregate(orgId, id)
       if (!current) return failWith(Err.CUSTOMER_PAYMENT_NOT_FOUND)
       if (current.row.status !== "DRAFT") return failWith(Err.CUSTOMER_PAYMENT_NOT_EDITABLE)
@@ -205,7 +213,7 @@ export function createCustomerPaymentService(deps: CustomerPaymentServiceDeps) {
     },
 
     async delete(actorId: string, orgId: string, id: string): Promise<Result<{ id: string }, Code>> {
-      if (!(await can(actorId, P.DELETE, orgId))) return forbidden()
+      if (!(await can(actorId, P.DELETE, orgId))) return forbidden(P.DELETE)
       const current = await repo.findAggregate(orgId, id)
       if (!current) return failWith(Err.CUSTOMER_PAYMENT_NOT_FOUND)
       if (current.row.status !== "DRAFT") return failWith(Err.CUSTOMER_PAYMENT_NOT_DELETABLE)
@@ -216,7 +224,7 @@ export function createCustomerPaymentService(deps: CustomerPaymentServiceDeps) {
 
     /** DRAFT -> POSTED: Dr Cash or Bank by method, Cr Accounts Receivable. Invoices are locked and re-checked first. */
     async post(actorId: string, orgId: string, id: string): Promise<Result<CustomerPaymentDto, Code>> {
-      if (!(await can(actorId, P.POST, orgId))) return forbidden()
+      if (!(await can(actorId, P.POST, orgId))) return forbidden(P.POST)
       try {
         await repo.transaction(async (tx) => {
           const current = await repo.findAggregate(orgId, id, tx)
@@ -268,7 +276,7 @@ export function createCustomerPaymentService(deps: CustomerPaymentServiceDeps) {
 
     /** POSTED -> REVERSED: the journal is reversed and the invoices owe the amount again. */
     async reverse(actorId: string, orgId: string, id: string, input: ReverseCustomerPaymentInput): Promise<Result<CustomerPaymentDto, Code>> {
-      if (!(await can(actorId, P.REVERSE, orgId))) return forbidden()
+      if (!(await can(actorId, P.REVERSE, orgId))) return forbidden(P.REVERSE)
       try {
         await repo.transaction(async (tx) => {
           const current = await repo.findAggregate(orgId, id, tx)

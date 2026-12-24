@@ -5,7 +5,7 @@ import { CHECKLIST_ITEM_OWNER_ROLES } from "../types.js"
 import type { ChecklistTemplateItemFormCopy } from "./checklist-template-item-form-types.js"
 
 export function useChecklistTemplateItemFormCopy(
-  mode: "create" | "update",
+  mode: "create" | "update"
 ): ChecklistTemplateItemFormCopy {
   const { t } = useTranslation("onboarding")
   const { getChecklistItemOwnerRoleLabel } = useOnboardingLabels()

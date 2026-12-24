@@ -44,7 +44,10 @@ export function ExpenseLoanDetails({
   // Refetch the detail explicitly after each action dialog succeeds:
   // the mutation wrappers invalidate the detail query, but the page
   // must show the new state (status badge, schedule tab) right away.
-  const { loan, isLoading, error, refetch } = useExpenseLoan(orgId, expenseLoanId)
+  const { loan, isLoading, error, refetch } = useExpenseLoan(
+    orgId,
+    expenseLoanId
+  )
   const abilities = useExpenseAbilities(orgId)
   const { getLoanStatusLabel, getInstallmentStatusLabel } = useExpenseLabels()
   const { getEmployeeName } = useEmployeeNames(orgId)
@@ -70,7 +73,7 @@ export function ExpenseLoanDetails({
         return iso
       }
     },
-    [i18n.language],
+    [i18n.language]
   )
 
   const formatDateTime = useCallback(
@@ -84,13 +87,13 @@ export function ExpenseLoanDetails({
         return iso
       }
     },
-    [i18n.language],
+    [i18n.language]
   )
 
   const formatMoney = useCallback(
     (amountMinor: string, currency: string) =>
       formatMinorAmount(amountMinor, currency),
-    [],
+    []
   )
 
   // A decision shows the approver's permitted display name, a localized
@@ -101,9 +104,9 @@ export function ExpenseLoanDetails({
       formatApproverName(
         decidedBy,
         getApproverName,
-        t("table.approverNameNotShown"),
+        t("table.approverNameNotShown")
       ),
-    [getApproverName, t],
+    [getApproverName, t]
   )
 
   const copy: ExpenseLoanDetailsViewCopy = useMemo(
@@ -139,7 +142,14 @@ export function ExpenseLoanDetails({
       formatMoney,
       formatApprover,
     }),
-    [t, getLoanStatusLabel, getInstallmentStatusLabel, formatDate, formatMoney, formatApprover],
+    [
+      t,
+      getLoanStatusLabel,
+      getInstallmentStatusLabel,
+      formatDate,
+      formatMoney,
+      formatApprover,
+    ]
   )
 
   const allowed = loan ? allowedExpenseLoanActions(loan.status) : null
@@ -178,7 +188,11 @@ export function ExpenseLoanDetails({
   const actions = loan ? (
     <div className="flex flex-wrap gap-2">
       {abilities.canUpdateLoan && allowed?.canEdit ? (
-        <Button type="button" onClick={() => setIsEditOpen(true)} disabled={busy}>
+        <Button
+          type="button"
+          onClick={() => setIsEditOpen(true)}
+          disabled={busy}
+        >
           {t("actions.edit")}
         </Button>
       ) : null}

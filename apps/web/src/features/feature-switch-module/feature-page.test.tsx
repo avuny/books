@@ -61,10 +61,13 @@ vi.mock("./feature-api", () => ({
 
 import { FeaturesPage } from "./feature-page"
 
-const featureRow = (): FeatureView => ({ key: "feature.multi_warehouse", state: "off" })
+const featureRow = (): FeatureView => ({
+  key: "feature.multi_warehouse",
+  state: "off",
+})
 
 function render(): string {
-  return renderToString(<FeaturesPage orgId="org-1" /> as ReactNode)
+  return renderToString((<FeaturesPage orgId="org-1" />) as ReactNode)
 }
 
 describe("FeaturesPage switch and the caller's rights (#1630)", () => {
@@ -75,7 +78,9 @@ describe("FeaturesPage switch and the caller's rights (#1630)", () => {
     const html = render()
     expect(html).toContain('data-disabled="true"')
     expect(html).toContain("features.readOnlyHint")
-    expect(html).toContain('aria-describedby="feature.multi_warehouse-read-only"')
+    expect(html).toContain(
+      'aria-describedby="feature.multi_warehouse-read-only"'
+    )
   })
 
   it("leaves the switch live and shows no read-only line for a caller who holds the write", () => {

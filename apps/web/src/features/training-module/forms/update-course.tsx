@@ -1,4 +1,3 @@
-
 import { useState } from "react"
 
 import { parseApiError } from "@workspace/ui/lib/api-error"
@@ -20,7 +19,11 @@ export type UpdateCourseProps = {
 }
 
 // Composition only: strings + API behavior wired into the pure form.
-export function UpdateCourse({ orgId, courseId, onSuccess }: UpdateCourseProps) {
+export function UpdateCourse({
+  orgId,
+  courseId,
+  onSuccess,
+}: UpdateCourseProps) {
   const [serverError, setServerError] = useState<string | null>(null)
   const { course, isLoading, isError } = useCourse(orgId, courseId)
   const updateMutation = useUpdateCourseMutation(orgId)

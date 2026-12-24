@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { APP_MODES, MODE_MOBILE_PRIMARY_MAX } from '@avuny/contracts/modes';
 import type { ModeWorkspaceResponse } from '@avuny/contracts/navigation';
 import type { MobileDestinationRoute } from '../../../lib/navigation/mobile-destinations';
 import { deriveMobileShellModel } from './mobile-shell-state';
@@ -315,4 +316,71 @@ describe('deriveMobileShellModel (#623 slice 1)', () => {
     });
     expect(model.visible && model.presentation).toEqual({ source: 'live' });
   });
+  it('duplicate declared primaries cannot consume cap slots (#623 slice 6)', () => {
+    const keys = Array.from({ length: 7 }, (_, i) => `inventory.d${i}`);
+    const model = deriveMobileShellModel(
+      response({ availableModes: [mode('inventory', keys)], globals: [] }),
+      {
+        advertised: keys.map(route),
+        declaredPrimariesByMode: {
+          inventory: [keys[0]!, keys[0]!, keys[0]!, ...keys.slice(1)],
+        },
+      },
+    );
+    expect(model.visible).toBe(true);
+    if (!model.visible) return;
+    expect(model.primaries.map((d) => d.id)).toEqual(keys.slice(0, 5));
+    expect(
+      model.moreSections.flatMap((section) => section.destinations).map((d) => d.id),
+    ).toEqual(keys.slice(5));
+  });
+
+  it('criterion 1 for every catalog mode: <=5 primaries, remainder discoverable in More', () => {
+    // Synthetic advertised set (every destination of the mode, as if
+    // both slice-0 gates had opened) and every destination declared
+    // primary — the worst case for the cap. Primaries must stay
+    // within MODE_MOBILE_PRIMARY_MAX, be unique and unlocked, and
+    // primaries + More must partition the mode's destinations so
+    // nothing is lost; globals stay outside the partition.
+    for (const catalogMode of APP_MODES) {
+      const keys = catalogMode.destinations.map((d) => d.id);
+      const lockedKey = keys[0];
+      const model = deriveMobileShellModel(
+        response({
+          availableModes: [
+            mode(catalogMode.id, keys, {
+              layout: catalogMode.layout,
+              lockedKeys: lockedKey ? [lockedKey] : [],
+            }),
+          ],
+          selectedModeId: catalogMode.id,
+        }),
+        {
+          advertised: [...keys.map(route), route('global.overview'), route('global.settings')],
+          declaredPrimariesByMode: { [catalogMode.id]: keys },
+        },
+      );
+      expect(model.visible, catalogMode.id).toBe(true);
+      if (!model.visible) continue;
+      const primaryIds = model.primaries.map((d) => d.id);
+      const moreIds = model.moreSections.flatMap((section) =>
+        section.destinations.map((d) => d.id),
+      );
+      expect(primaryIds.length, catalogMode.id).toBeLessThanOrEqual(
+        MODE_MOBILE_PRIMARY_MAX,
+      );
+      expect(new Set(primaryIds).size, catalogMode.id).toBe(primaryIds.length);
+      expect(model.primaries.every((d) => !d.locked), catalogMode.id).toBe(true);
+      expect([...primaryIds, ...moreIds].sort(), catalogMode.id).toEqual(
+        [...keys].sort(),
+      );
+      expect(primaryIds.filter((id) => moreIds.includes(id)), catalogMode.id).toEqual([]);
+      if (lockedKey) expect(moreIds, catalogMode.id).toContain(lockedKey);
+      expect(model.globals.map((d) => d.id), catalogMode.id).toEqual([
+        'global.overview',
+        'global.settings',
+      ]);
+    }
+  });
+
 });

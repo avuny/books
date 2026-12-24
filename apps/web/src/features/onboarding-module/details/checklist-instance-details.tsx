@@ -63,12 +63,12 @@ export function ChecklistInstanceDetails({
   const [itemToComplete, setItemToComplete] =
     useState<ChecklistInstanceItemDto | null>(null)
   const [itemToSkip, setItemToSkip] = useState<ChecklistInstanceItemDto | null>(
-    null,
+    null
   )
   const [itemToReopen, setItemToReopen] =
     useState<ChecklistInstanceItemDto | null>(null)
   const [handoverToComplete, setHandoverToComplete] = useState<string | null>(
-    null,
+    null
   )
   const [showCancel, setShowCancel] = useState(false)
   const [showDelete, setShowDelete] = useState(false)
@@ -76,11 +76,11 @@ export function ChecklistInstanceDetails({
 
   const { instance, isLoading, isError } = useChecklistInstance(
     orgId,
-    checklistInstanceId,
+    checklistInstanceId
   )
   const { items, total: itemTotal } = useChecklistInstanceItemListQuery(
     orgId,
-    checklistInstanceId,
+    checklistInstanceId
   )
   const { handovers } = useAssetHandoverListQuery(orgId, checklistInstanceId)
   const abilities = useOnboardingAbilities(orgId)

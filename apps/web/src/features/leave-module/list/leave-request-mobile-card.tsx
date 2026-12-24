@@ -49,8 +49,7 @@ export function LeaveRequestMobileCard({
       fields={[
         {
           label: copy.typeLabel,
-          value:
-            copy.getLeaveTypeName(request.leaveTypeId) ?? copy.unknownType,
+          value: copy.getLeaveTypeName(request.leaveTypeId) ?? copy.unknownType,
         },
         {
           label: copy.datesLabel,

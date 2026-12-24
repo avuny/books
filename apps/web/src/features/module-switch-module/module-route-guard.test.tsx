@@ -175,5 +175,11 @@ describe("ModuleRouteGuard (#1080)", () => {
     reset()
     state.modules = [moduleIn("frozen")]
     expect(render()).toContain("THE SCREEN")
+    // The real shape of a lapsed organization (#1973): the module is winding down *and* no longer
+    // entitled, because the subscription that entitled it has ended. The screen still renders -
+    // the customer must be able to see and export their data - and the request path refuses writes.
+    reset()
+    state.modules = [{ ...moduleIn("winding_down"), entitled: false }]
+    expect(render()).toContain("THE SCREEN")
   })
 })

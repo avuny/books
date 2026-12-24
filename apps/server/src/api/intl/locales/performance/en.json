@@ -29,6 +29,7 @@
     "HR_REVIEW_TEMPLATE_INVALID_STATE": "This review template cannot change in its current state.",
     "HR_REVIEW_TEMPLATE_MODULE_DISABLED": "Review templates are disabled for this organization.",
     "HR_REVIEW_TEMPLATE_NOT_FOUND": "Review template not found.",
+    "HR_REVIEW_TEMPLATE_REQUIRED": "This review cycle has no template yet, so a review in it would have no rating scale. Add a template to the cycle and set it as the cycle's template, then start the review.",
     "HR_REVIEW_WEIGHTS_INCOMPLETE": "The employee's goals in this cycle do not total 10000 basis points yet."
   }
 }

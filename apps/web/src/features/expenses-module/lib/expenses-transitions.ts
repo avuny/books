@@ -33,7 +33,7 @@ export interface AllowedExpenseClaimActions {
  * every transition; this only decides what the UI offers.
  */
 export function allowedExpenseClaimActions(
-  status: ExpenseClaimStatus,
+  status: ExpenseClaimStatus
 ): AllowedExpenseClaimActions {
   switch (status) {
     case "DRAFT":
@@ -109,7 +109,7 @@ export interface AllowedExpenseAdvanceActions {
  * settled amount reaches the advance amount.
  */
 export function allowedExpenseAdvanceActions(
-  status: ExpenseAdvanceStatus,
+  status: ExpenseAdvanceStatus
 ): AllowedExpenseAdvanceActions {
   switch (status) {
     case "DRAFT":
@@ -201,7 +201,7 @@ export interface AllowedExpenseLoanActions {
  * terminal; installments are consumed by payroll, never by this UI.
  */
 export function allowedExpenseLoanActions(
-  status: ExpenseLoanStatus,
+  status: ExpenseLoanStatus
 ): AllowedExpenseLoanActions {
   switch (status) {
     case "DRAFT":

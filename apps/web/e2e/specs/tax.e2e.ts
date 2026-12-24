@@ -6,6 +6,7 @@ import {
   createOrganization,
   createSignedOffActiveTestTaxCode,
   getTaxCode,
+  listTaxNamed,
 } from "../support/api.ts"
 import { copyLocale } from "../support/copy.ts"
 
@@ -32,17 +33,25 @@ const variants = [
 
 async function expectNoSidewaysScroll(page: Page) {
   const overflow = await page.evaluate(
-    () => document.documentElement.scrollWidth - document.documentElement.clientWidth
+    () =>
+      document.documentElement.scrollWidth -
+      document.documentElement.clientWidth
   )
   expect(overflow, "page does not scroll sideways").toBeLessThanOrEqual(1)
   const axe = await new AxeBuilder({ page })
     .include('[data-testid="tax-page"]')
     .withTags(["wcag2a", "wcag2aa"])
     .analyze()
-  expect(axe.violations.map((v) => ({ id: v.id, first: v.nodes[0]?.target }))).toEqual([])
+  expect(
+    axe.violations.map((v) => ({ id: v.id, first: v.nodes[0]?.target }))
+  ).toEqual([])
 }
 
-async function attach(page: Page, testInfo: import("@playwright/test").TestInfo, name: string) {
+async function attach(
+  page: Page,
+  testInfo: import("@playwright/test").TestInfo,
+  name: string
+) {
   await testInfo.attach(name, {
     body: await page.screenshot({ fullPage: true, animations: "disabled" }),
     contentType: "image/png",
@@ -65,7 +74,11 @@ for (const v of variants) {
       )
     })
 
-    test("codes list, form and rates panel", async ({ signedInPage: page, account, request }, testInfo) => {
+    test("codes list, form and rates panel", async ({
+      signedInPage: page,
+      account,
+      request,
+    }, testInfo) => {
       const t = copyLocale("tax", v.locale)
       const org = await createOrganization(request, account)
       await createActiveTestTaxCode(request, account, org.id, "TEST-VAT", 1000)
@@ -73,6 +86,10 @@ for (const v of variants) {
       const screen = page.getByTestId("tax-page")
       await expect(screen).toBeVisible()
       await expect(page.getByTestId("tax-code-TEST-VAT")).toBeVisible()
+      // #2075: the row name reads in the reader's locale (map, then legacy).
+      await expect(page.getByTestId("tax-code-TEST-VAT")).toContainText(
+        v.locale === "ar" ? "اختبار TEST-VAT" : "TEST TEST-VAT"
+      )
       await expectNoSidewaysScroll(page)
       await attach(page, testInfo, `tax-codes-${v.name}`)
 
@@ -114,7 +131,10 @@ for (const v of variants) {
         "TEST-VAT",
         1000
       )
-      expect(code.status, "the arranged code starts ACTIVE and signed off").toBe("ACTIVE")
+      expect(
+        code.status,
+        "the arranged code starts ACTIVE and signed off"
+      ).toBe("ACTIVE")
 
       await page.goto(`/organization/${org.id}/tax`)
       await expect(page.getByTestId("tax-page")).toBeVisible()
@@ -161,24 +181,40 @@ for (const v of variants) {
         "the code is untouched while the warning is open"
       ).toBe("ACTIVE")
 
-      await rates.getByRole("button", { name: t("codes.saveRateAndRevoke") }).click()
-      await expect(page.getByTestId("rate-signoff-revoked-TEST-VAT")).toBeVisible()
+      await rates
+        .getByRole("button", { name: t("codes.saveRateAndRevoke") })
+        .click()
+      await expect(
+        page.getByTestId("rate-signoff-revoked-TEST-VAT")
+      ).toBeVisible()
       await expect(rates).toContainText("12.00%")
 
       const after = await getTaxCode(request, account, org.id, code.id)
-      expect(after.status, "the statutory code drops back to DRAFT").toBe("DRAFT")
+      expect(after.status, "the statutory code drops back to DRAFT").toBe(
+        "DRAFT"
+      )
       expect(after.signedOffAt, "the sign-off is cleared").toBeNull()
       await expectNoSidewaysScroll(page)
       await attach(page, testInfo, `tax-rate-signoff-revoked-${v.name}`)
     })
 
-    test("groups, classes, rules, party profiles and policy tabs", async ({ signedInPage: page, account, request }, testInfo) => {
+    test("groups, classes, rules, party profiles and policy tabs", async ({
+      signedInPage: page,
+      account,
+      request,
+    }, testInfo) => {
       const org = await createOrganization(request, account)
       await createActiveTestTaxCode(request, account, org.id, "TEST-VAT", 1000)
       await page.goto(`/organization/${org.id}/tax`)
       await expect(page.getByTestId("tax-page")).toBeVisible()
 
-      for (const tab of ["groups", "classes", "rules", "profiles", "policy"] as const) {
+      for (const tab of [
+        "groups",
+        "classes",
+        "rules",
+        "profiles",
+        "policy",
+      ] as const) {
         await page.getByTestId(`tax-tab-${tab}`).click()
         const panel = page.getByTestId(`tax-${tab}-tab`)
         await expect(panel).toBeVisible()
@@ -187,7 +223,11 @@ for (const v of variants) {
       }
     })
 
-    test("calculation preview", async ({ signedInPage: page, account, request }, testInfo) => {
+    test("calculation preview", async ({
+      signedInPage: page,
+      account,
+      request,
+    }, testInfo) => {
       const t = copyLocale("tax", v.locale)
       const org = await createOrganization(request, account)
       await createActiveTestTaxCode(request, account, org.id, "TEST-VAT", 1000)
@@ -195,7 +235,9 @@ for (const v of variants) {
       await page.getByTestId("tax-tab-calculate").click()
       await page.locator('input[type="date"]').fill("2026-06-01")
       await page.getByLabel(t("calculate.amount")).fill("10000")
-      await page.getByLabel(t("calculate.taxCode")).selectOption({ label: "TEST-VAT" })
+      await page
+        .getByLabel(t("calculate.taxCode"))
+        .selectOption({ label: "TEST-VAT" })
       await page.getByTestId("tax-calculate-run").click()
       const result = page.getByTestId("tax-calculate-result")
       await expect(result).toBeVisible()
@@ -205,3 +247,74 @@ for (const v of variants) {
     })
   })
 }
+
+
+test.describe("tax name_translations write journey (#2075)", () => {
+  test.use({ viewport: desktop })
+
+  test.beforeEach(async ({ signedInPage: page }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem("i18nextLng", "en")
+      localStorage.setItem("theme", "light")
+    })
+  })
+
+  test("code, group and class forms write the translations map", async ({
+    signedInPage: page,
+    account,
+    request,
+  }) => {
+    const t = copyLocale("tax", "en")
+    const org = await createOrganization(request, account)
+    await page.goto(`/organization/${org.id}/tax`)
+    await expect(page.getByTestId("tax-page")).toBeVisible()
+
+    // Code through the codes tab form.
+    await page.getByRole("button", { name: t("codes.new") }).click()
+    await page.getByLabel(t("common.code")).fill("TEST-NT")
+    await page.getByLabel(t("common.nameEn")).fill("Name test")
+    await page.getByLabel(t("common.nameAr")).fill("اختبار الاسم")
+    await page.getByRole("button", { name: t("common.save") }).click()
+    await expect(page.getByTestId("tax-code-TEST-NT")).toContainText("Name test")
+
+    // Group through the groups tab form, with the new code as member.
+    await page.getByTestId("tax-tab-groups").click()
+    await page.getByRole("button", { name: t("groups.new") }).click()
+    await page.getByLabel(t("common.code")).fill("TEST-NT-G")
+    await page.getByLabel(t("common.nameEn")).fill("Group name test")
+    await page.getByLabel(t("common.nameAr")).fill("اختبار المجموعة")
+    await page.getByRole("checkbox").first().check()
+    await page.getByRole("button", { name: t("common.save") }).click()
+    await expect(page.getByTestId("tax-group-TEST-NT-G")).toContainText(
+      "Group name test"
+    )
+
+    // Class through the classes tab form.
+    await page.getByTestId("tax-tab-classes").click()
+    await page.getByRole("button", { name: t("classes.new") }).click()
+    await page.getByLabel(t("common.code")).fill("TEST-NT-C")
+    await page.getByLabel(t("common.nameEn")).fill("Class name test")
+    await page.getByLabel(t("common.nameAr")).fill("اختبار الفئة")
+    await page.getByRole("button", { name: t("common.save") }).click()
+    await expect(page.getByTestId("tax-class-TEST-NT-C")).toContainText(
+      "Class name test"
+    )
+
+    // The stored rows carry the map the forms wrote, legacy column agreeing.
+    const codes = await listTaxNamed(request, account, org.id, "codes")
+    expect(codes.find((c) => c.code === "TEST-NT")).toMatchObject({
+      nameAr: "اختبار الاسم",
+      nameTranslations: { ar: "اختبار الاسم" },
+    })
+    const groups = await listTaxNamed(request, account, org.id, "groups")
+    expect(groups.find((g) => g.code === "TEST-NT-G")).toMatchObject({
+      nameAr: "اختبار المجموعة",
+      nameTranslations: { ar: "اختبار المجموعة" },
+    })
+    const classes = await listTaxNamed(request, account, org.id, "classes")
+    expect(classes.find((c) => c.code === "TEST-NT-C")).toMatchObject({
+      nameAr: "اختبار الفئة",
+      nameTranslations: { ar: "اختبار الفئة" },
+    })
+  })
+})

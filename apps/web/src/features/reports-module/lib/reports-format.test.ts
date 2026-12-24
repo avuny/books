@@ -28,7 +28,7 @@ describe("formatBasisPoints", () => {
 describe("formatAmountMinor", () => {
   it("keeps the exact minor-unit string with its currency", () => {
     expect(formatAmountMinor("9007199254740993123", "EGP")).toBe(
-      "9007199254740993123 EGP",
+      "9007199254740993123 EGP"
     )
   })
 })

@@ -2,6 +2,7 @@ import { relations } from "drizzle-orm";
 import {
   boolean,
   integer,
+  jsonb,
   unique,
   pgTable,
   text,
@@ -107,6 +108,12 @@ export const sidebarOverrides = pgTable(
     name: text("name").notNull(),
     labelEn: text("labelEn"),
     labelAr: text("labelAr"),
+    // Translation map (#2073 overrides sub-slice, dual-write): non-English locales
+    // only, never `en`; absent key inherits the registry label for that locale.
+    labelTranslations: jsonb("label_translations")
+      .$type<Record<string, string>>()
+      .notNull()
+      .default({}),
     icon: text("icon"),
     sortOrder: integer("sortOrder"),
     hidden: boolean("hidden"),

@@ -157,3 +157,61 @@ describe("HR system roles (D-HR-22)", () => {
     }
   )
 })
+
+/**
+ * #1433 (avuny ruling, option A): "Team manager" mirrors the HR
+ * "Manager" read/list set plus `hr_scope:scope_direct_reports`, so a
+ * manager can see their own direct reports. The scope grant is the
+ * bound: it is the role's only `hr_scope` action and there is no
+ * `scope_all`, `read_all`, sensitive, approve or write HR grant, so
+ * the HR scope resolver (pinned server-side in
+ * hr-scope-resolver.spec.ts, which feeds this role's real statements
+ * through it) can only resolve these reads to direct reports.
+ * Approvals stay with #1183's owner proposal.
+ */
+describe("Team manager HR reads (#1433)", () => {
+  it("is the org grants plus HR read/list and direct-reports scope only", () => {
+    const keys = keysOf("Team manager")
+    expect(keys).toEqual(
+      new Set([
+        "read:organization",
+        "*:organization_user",
+        "*:organization_invitation",
+        "read:role",
+        ...hrKeys(
+          (_resource, action) => action === "read" || action === "list"
+        ),
+        "scope_direct_reports:hr_scope",
+      ])
+    )
+    // No duplicates between the org grants and the HR derivation.
+    expect(role("Team manager").statements.length).toBe(keys.size)
+  })
+
+  it("mirrors the HR Manager read/list set, with no wider grant", () => {
+    const hrSubset = (name: string) =>
+      new Set(
+        [...keysOf(name)].filter(
+          (key) =>
+            hrKeys(
+              (_resource, action) => action === "read" || action === "list"
+            ).has(key) || key.endsWith(":hr_scope")
+        )
+      )
+    expect(hrSubset("Team manager")).toEqual(hrSubset("Manager"))
+
+    const keys = keysOf("Team manager")
+    const scopeKeys = [...keys].filter((k) => k.endsWith(":hr_scope"))
+    expect(scopeKeys).toEqual(["scope_direct_reports:hr_scope"])
+    for (const key of keys) {
+      expect(key.startsWith("read_sensitive:")).toBe(false)
+      expect(key.startsWith("read_all:")).toBe(false)
+      expect(key.startsWith("approve:")).toBe(false)
+    }
+    // No HR write grant rides along: every HR key is read, list or
+    // the one scope action.
+    for (const key of hrSubset("Team manager")) {
+      expect(key).toMatch(/^(read|list|scope_direct_reports):/)
+    }
+  })
+})

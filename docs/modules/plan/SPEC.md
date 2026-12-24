@@ -21,7 +21,7 @@ Plans are **global, platform-level entities** — not per-organization. An organ
 | Field | Type | Description |
 |-------|------|-------------|
 | `id` | UUID | Primary key |
-| `code` | text | Unique slug: `starter`, `pro`, `business`, `enterprise`. There is no `free` slug; see [5.4](#54-no-free-tier) |
+| `code` | text | Unique slug. The seeded system plans are `free`, `pro`, `max` and `legacy` (`SYSTEM_PLAN_CODES` in `packages/contracts/src/entitlement/system-plans.ts`); `free` is retired in place and is no longer a starting state - see [5.4](#54-no-free-tier) |
 | `name` | text | Display name (localized via locale files) |
 | `description` | text | Marketing description |
 | `tier` | integer | Sort order / hierarchy (1 = starter, …; 0 is a retired legacy row, see 5.4) |
@@ -134,7 +134,7 @@ All feature keys used across the codebase. Adding a new gated feature means addi
 ## 5. Business Rules
 
 ### 5.1 Plan Hierarchy
-- Plans have a `tier` integer that defines their rank: starter(1) < pro(2) < business(3) < enterprise(4).
+- Plans have a `tier` integer that defines their rank: free(0, retired) < pro(1) < max(2) < legacy(3).
 - Upgrades go to a higher tier; downgrades go to a lower tier.
 - Enterprise plans may have custom limits overriding the defaults.
 

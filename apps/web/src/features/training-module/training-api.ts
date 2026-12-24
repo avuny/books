@@ -1,4 +1,3 @@
-
 /**
  * The only file in this module that knows the shape of the generated API
  * client (@/api). Everything else consumes the normalized values returned here.
@@ -105,7 +104,8 @@ export function normalizeStatement(s: {
 }): PermissionSnapshot["statements"][number] {
   return {
     effect: s.effect === "deny" ? ("deny" as const) : ("allow" as const),
-    resource: s.resource as PermissionSnapshot["statements"][number]["resource"],
+    resource:
+      s.resource as PermissionSnapshot["statements"][number]["resource"],
     action: s.action as PermissionSnapshot["statements"][number]["action"],
     resourceId: s.resourceId ?? "*",
   }
@@ -122,7 +122,7 @@ export interface CourseListParams {
 
 export function useCourseListQuery(
   orgId: string,
-  { page, pageSize, scope, search }: CourseListParams,
+  { page, pageSize, scope, search }: CourseListParams
 ) {
   const trimmed = search.trim()
   const query = useListTrainingCourses(
@@ -133,7 +133,7 @@ export function useCourseListQuery(
       status: scope === "all" ? undefined : scope,
       search: trimmed ? trimmed : undefined,
     },
-    { query: { placeholderData: keepPreviousData } },
+    { query: { placeholderData: keepPreviousData } }
   )
   const responseData = query.data?.data
   const normalizedItems = useMemo(
@@ -141,7 +141,7 @@ export function useCourseListQuery(
       responseData?.items
         ? (responseData.items as unknown as CourseDto[])
         : NO_COURSES,
-    [responseData],
+    [responseData]
   )
   return {
     courses: normalizedItems,
@@ -176,7 +176,7 @@ export interface TrainingSessionListParams {
 
 export function useTrainingSessionListQuery(
   orgId: string,
-  { page, pageSize, scope, search, courseId }: TrainingSessionListParams,
+  { page, pageSize, scope, search, courseId }: TrainingSessionListParams
 ) {
   const trimmed = search.trim()
   const query = useListTrainingSessions(
@@ -188,7 +188,7 @@ export function useTrainingSessionListQuery(
       search: trimmed ? trimmed : undefined,
       courseId: courseId || undefined,
     },
-    { query: { placeholderData: keepPreviousData } },
+    { query: { placeholderData: keepPreviousData } }
   )
   const responseData = query.data?.data
   const normalizedItems = useMemo(
@@ -196,7 +196,7 @@ export function useTrainingSessionListQuery(
       responseData?.items
         ? (responseData.items as unknown as TrainingSessionDto[])
         : NO_SESSIONS,
-    [responseData],
+    [responseData]
   )
   return {
     sessions: normalizedItems,
@@ -231,7 +231,7 @@ export interface EnrollmentListParams {
 
 export function useEnrollmentListQuery(
   orgId: string,
-  { page, pageSize, scope, sessionId, employeeId }: EnrollmentListParams,
+  { page, pageSize, scope, sessionId, employeeId }: EnrollmentListParams
 ) {
   const query = useListTrainingEnrollments(
     orgId,
@@ -242,7 +242,7 @@ export function useEnrollmentListQuery(
       sessionId: sessionId || undefined,
       employeeId: employeeId || undefined,
     },
-    { query: { placeholderData: keepPreviousData } },
+    { query: { placeholderData: keepPreviousData } }
   )
   const responseData = query.data?.data
   const normalizedItems = useMemo(
@@ -250,7 +250,7 @@ export function useEnrollmentListQuery(
       responseData?.items
         ? (responseData.items as unknown as EnrollmentDto[])
         : NO_ENROLLMENTS,
-    [responseData],
+    [responseData]
   )
   return {
     enrollments: normalizedItems,
@@ -286,7 +286,14 @@ export interface CertificationListParams {
 
 export function useCertificationListQuery(
   orgId: string,
-  { page, pageSize, scope, search, employeeId, courseId }: CertificationListParams,
+  {
+    page,
+    pageSize,
+    scope,
+    search,
+    employeeId,
+    courseId,
+  }: CertificationListParams
 ) {
   const trimmed = search.trim()
   const query = useListHrCertifications(
@@ -299,7 +306,7 @@ export function useCertificationListQuery(
       employeeId: employeeId || undefined,
       courseId: courseId || undefined,
     },
-    { query: { placeholderData: keepPreviousData } },
+    { query: { placeholderData: keepPreviousData } }
   )
   const responseData = query.data?.data
   const normalizedItems = useMemo(
@@ -307,7 +314,7 @@ export function useCertificationListQuery(
       responseData?.items
         ? (responseData.items as unknown as CertificationListItemDto[])
         : NO_CERTIFICATIONS,
-    [responseData],
+    [responseData]
   )
   return {
     certifications: normalizedItems,
@@ -344,7 +351,7 @@ export interface MyCertificatesParams {
  */
 export function useMyCertificatesQuery(
   orgId: string,
-  { page, pageSize, scope }: MyCertificatesParams,
+  { page, pageSize, scope }: MyCertificatesParams
 ) {
   const query = useListMyCertificates(
     orgId,
@@ -353,7 +360,7 @@ export function useMyCertificatesQuery(
       pageSize,
       validity: scope === "all" ? undefined : scope,
     },
-    { query: { placeholderData: keepPreviousData } },
+    { query: { placeholderData: keepPreviousData } }
   )
   const responseData = query.data?.data
   const normalizedItems = useMemo(
@@ -361,7 +368,7 @@ export function useMyCertificatesQuery(
       responseData?.items
         ? (responseData.items as unknown as CertificationListItemDto[])
         : NO_CERTIFICATIONS,
-    [responseData],
+    [responseData]
   )
   return {
     certifications: normalizedItems,
@@ -389,7 +396,13 @@ export interface ExpiringCertificationsParams {
  */
 export function useExpiringCertificationsQuery(
   orgId: string,
-  { page, pageSize, withinDays, employeeId, courseId }: ExpiringCertificationsParams,
+  {
+    page,
+    pageSize,
+    withinDays,
+    employeeId,
+    courseId,
+  }: ExpiringCertificationsParams
 ) {
   const query = useListExpiringCertifications(
     orgId,
@@ -400,7 +413,7 @@ export function useExpiringCertificationsQuery(
       employeeId: employeeId || undefined,
       courseId: courseId || undefined,
     },
-    { query: { placeholderData: keepPreviousData } },
+    { query: { placeholderData: keepPreviousData } }
   )
   const responseData = query.data?.data
   const normalizedItems = useMemo(
@@ -408,7 +421,7 @@ export function useExpiringCertificationsQuery(
       responseData?.items
         ? (responseData.items as unknown as CertificationListItemDto[])
         : NO_CERTIFICATIONS,
-    [responseData],
+    [responseData]
   )
   return {
     certifications: normalizedItems,
@@ -430,7 +443,7 @@ export interface MandatoryGapsParams {
 /** Mandatory-course gaps (D-TRN-9): active employees with no valid certification. */
 export function useMandatoryGapsQuery(
   orgId: string,
-  { page, pageSize, search, courseId }: MandatoryGapsParams,
+  { page, pageSize, search, courseId }: MandatoryGapsParams
 ) {
   const trimmed = search.trim()
   const query = useListMandatoryTrainingGaps(
@@ -441,7 +454,7 @@ export function useMandatoryGapsQuery(
       search: trimmed ? trimmed : undefined,
       courseId: courseId || undefined,
     },
-    { query: { placeholderData: keepPreviousData } },
+    { query: { placeholderData: keepPreviousData } }
   )
   const responseData = query.data?.data
   const normalizedItems = useMemo(
@@ -449,7 +462,7 @@ export function useMandatoryGapsQuery(
       responseData?.items
         ? (responseData.items as unknown as MandatoryTrainingGapDto[])
         : NO_GAPS,
-    [responseData],
+    [responseData]
   )
   return {
     gaps: normalizedItems,
@@ -471,7 +484,13 @@ export interface CertificationRemindersParams {
 
 export function useCertificationRemindersQuery(
   orgId: string,
-  { page, pageSize, scope, certificationId, employeeId }: CertificationRemindersParams,
+  {
+    page,
+    pageSize,
+    scope,
+    certificationId,
+    employeeId,
+  }: CertificationRemindersParams
 ) {
   const query = useListCertificationReminders(
     orgId,
@@ -482,7 +501,7 @@ export function useCertificationRemindersQuery(
       certificationId: certificationId || undefined,
       employeeId: employeeId || undefined,
     },
-    { query: { placeholderData: keepPreviousData } },
+    { query: { placeholderData: keepPreviousData } }
   )
   const responseData = query.data?.data
   const normalizedItems = useMemo(
@@ -490,7 +509,7 @@ export function useCertificationRemindersQuery(
       responseData?.items
         ? (responseData.items as unknown as CertificationReminderDto[])
         : NO_REMINDERS,
-    [responseData],
+    [responseData]
   )
   return {
     reminders: normalizedItems,
@@ -569,7 +588,7 @@ function useOptionsSearch() {
       setOpen(next)
       if (!next) onSearchChange("")
     },
-    [onSearchChange],
+    [onSearchChange]
   )
 
   return { open, search, committed, onSearchChange, onOpenChange }
@@ -583,7 +602,7 @@ function useOptionsSearch() {
  */
 export function useCourseOptions(
   orgId: string,
-  { activeOnly = false }: { activeOnly?: boolean } = {},
+  { activeOnly = false }: { activeOnly?: boolean } = {}
 ): AsyncOptionsSource {
   const { i18n } = useTranslation("training")
   const locale = i18n.language.startsWith("ar") ? "ar" : "en"
@@ -605,7 +624,7 @@ export function useCourseOptions(
           status: activeOnly ? "ACTIVE" : undefined,
           search: committed || undefined,
         },
-        { signal },
+        { signal }
       )
       return res.data
     },
@@ -614,7 +633,7 @@ export function useCourseOptions(
       const total = lastPage?.total ?? 0
       const loaded = allPages.reduce(
         (count, page) => count + (page?.items.length ?? 0),
-        0,
+        0
       )
       return loaded < total ? allPages.length + 1 : undefined
     },
@@ -627,9 +646,9 @@ export function useCourseOptions(
         (page?.items ?? []).map((item) => ({
           id: item.id,
           name: `${item.code} — ${locale === "ar" ? item.nameAr : item.nameEn}`,
-        })),
+        }))
       ),
-    [query.data, locale],
+    [query.data, locale]
   )
 
   return {
@@ -652,9 +671,7 @@ export function useCourseOptions(
  * Offset-paginated over `listTrainingSessions`, SCHEDULED sessions
  * only — enrolling is offered on a scheduled session.
  */
-export function useTrainingSessionOptions(
-  orgId: string,
-): AsyncOptionsSource {
+export function useTrainingSessionOptions(orgId: string): AsyncOptionsSource {
   const { i18n } = useTranslation("training")
   const locale = i18n.language.startsWith("ar") ? "ar" : "en"
   const { open, search, committed, onSearchChange, onOpenChange } =
@@ -675,7 +692,7 @@ export function useTrainingSessionOptions(
           status: "SCHEDULED",
           search: committed || undefined,
         },
-        { signal },
+        { signal }
       )
       return res.data
     },
@@ -684,7 +701,7 @@ export function useTrainingSessionOptions(
       const total = lastPage?.total ?? 0
       const loaded = allPages.reduce(
         (count, page) => count + (page?.items.length ?? 0),
-        0,
+        0
       )
       return loaded < total ? allPages.length + 1 : undefined
     },
@@ -697,16 +714,22 @@ export function useTrainingSessionOptions(
         (page?.items ?? []).map((item) => {
           const title =
             locale === "ar"
-              ? (item.titleAr ?? item.courseNameAr ?? item.titleEn ?? item.courseNameEn)
-              : (item.titleEn ?? item.courseNameEn ?? item.titleAr ?? item.courseNameAr)
+              ? (item.titleAr ??
+                item.courseNameAr ??
+                item.titleEn ??
+                item.courseNameEn)
+              : (item.titleEn ??
+                item.courseNameEn ??
+                item.titleAr ??
+                item.courseNameAr)
           const starts = new Date(item.startsAt)
           const when = Number.isNaN(starts.getTime())
             ? item.startsAt
             : starts.toLocaleDateString()
           return { id: item.id, name: `${title ?? item.id} — ${when}` }
-        }),
+        })
       ),
-    [query.data, locale],
+    [query.data, locale]
   )
 
   return {
@@ -730,9 +753,7 @@ export function useTrainingSessionOptions(
  * employee options endpoint (option id = employee id), mirroring the
  * employee-module manager picker.
  */
-export function useTrainingEmployeeOptions(
-  orgId: string,
-): AsyncOptionsSource {
+export function useTrainingEmployeeOptions(orgId: string): AsyncOptionsSource {
   const { open, search, committed, onSearchChange, onOpenChange } =
     useOptionsSearch()
 
@@ -750,7 +771,7 @@ export function useTrainingEmployeeOptions(
           cursor: pageParam,
           search: committed || undefined,
         },
-        { signal },
+        { signal }
       )
       return res.data
     },
@@ -840,7 +861,7 @@ function useInvalidateTraining(orgId: string) {
           ? queryClient.invalidateQueries({
               queryKey: getGetTrainingEnrollmentQueryKey(
                 orgId,
-                ids.enrollmentId,
+                ids.enrollmentId
               ),
             })
           : Promise.resolve(),
@@ -848,12 +869,12 @@ function useInvalidateTraining(orgId: string) {
           ? queryClient.invalidateQueries({
               queryKey: getGetHrCertificationQueryKey(
                 orgId,
-                ids.certificationId,
+                ids.certificationId
               ),
             })
           : Promise.resolve(),
       ]),
-    [queryClient, orgId],
+    [queryClient, orgId]
   )
 }
 
@@ -915,7 +936,9 @@ export function useDeleteTrainingSessionMutation(orgId: string) {
  */
 export function useCreateEnrollmentMutation(orgId: string) {
   const invalidate = useInvalidateTraining(orgId)
-  return useCreateTrainingEnrollment({ mutation: { onSuccess: () => invalidate() } })
+  return useCreateTrainingEnrollment({
+    mutation: { onSuccess: () => invalidate() },
+  })
 }
 
 /** `mutateAsync({ orgId, enrollmentId, data })` — attendance/result/cancel via PATCH. */
@@ -932,7 +955,9 @@ export function useUpdateEnrollmentMutation(orgId: string) {
 /** `mutateAsync({ orgId, enrollmentId })` — soft delete. */
 export function useDeleteEnrollmentMutation(orgId: string) {
   const invalidate = useInvalidateTraining(orgId)
-  return useDeleteTrainingEnrollment({ mutation: { onSuccess: () => invalidate() } })
+  return useDeleteTrainingEnrollment({
+    mutation: { onSuccess: () => invalidate() },
+  })
 }
 
 /** `mutateAsync({ orgId, data })` — renewal is a new row (D-TRN-6). */

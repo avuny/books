@@ -1,4 +1,3 @@
-
 import { useCallback, useEffect, useMemo, useState } from "react"
 import type { PaginationState } from "@tanstack/react-table"
 import { Ban, Pencil, Trash2 } from "lucide-react"
@@ -86,7 +85,7 @@ export function EnrollmentList({
 
   const resetPage = useCallback(
     () => setPagination((c) => ({ ...c, pageIndex: 0 })),
-    [],
+    []
   )
 
   /* data */
@@ -154,7 +153,7 @@ export function EnrollmentList({
       }
       return actions
     },
-    [t, abilities.canUpdateEnrollment, abilities.canDeleteEnrollment],
+    [t, abilities.canUpdateEnrollment, abilities.canDeleteEnrollment]
   )
 
   /* columns + table */
@@ -184,12 +183,12 @@ export function EnrollmentList({
       pickName,
       formatDateTime,
       formatDate,
-    ],
+    ]
   )
 
   const columns = useMemo(
     () => createEnrollmentColumns({ copy: columnsCopy, getActions }),
-    [columnsCopy, getActions],
+    [columnsCopy, getActions]
   )
 
   const table = useDataTable<EnrollmentDto>({
@@ -291,7 +290,6 @@ export function EnrollmentList({
             </p>
           </div>
         }
-
       />
 
       <DataTablePagination

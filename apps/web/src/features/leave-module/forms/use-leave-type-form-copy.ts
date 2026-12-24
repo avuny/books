@@ -5,7 +5,7 @@ import { leaveValidationCopy } from "./leave-form-validation.js"
 import type { LeaveTypeFormCopy } from "./leave-type-form-types.js"
 
 export function useLeaveTypeFormCopy(
-  mode: "create" | "update",
+  mode: "create" | "update"
 ): LeaveTypeFormCopy {
   const { t } = useTranslation("leave")
 
@@ -39,7 +39,10 @@ export function useLeaveTypeFormCopy(
       label: t("fields.requiresAttachment.label"),
       placeholder: t("fields.requiresAttachment.placeholder"),
       options: [
-        { value: "required", label: t("fields.requiresAttachment.options.yes") },
+        {
+          value: "required",
+          label: t("fields.requiresAttachment.options.yes"),
+        },
         {
           value: "not-required",
           label: t("fields.requiresAttachment.options.no"),

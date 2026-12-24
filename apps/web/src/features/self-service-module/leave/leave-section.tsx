@@ -43,9 +43,7 @@ export function LeaveSection({ orgId, present }: LeaveSectionProps) {
     return names
   }, [typesQuery.data, i18n.language])
 
-  const errorCode = query.isError
-    ? (parseApiError(query.error).code ?? "")
-    : ""
+  const errorCode = query.isError ? (parseApiError(query.error).code ?? "") : ""
   const moduleOff =
     errorCode === "HR_LEAVE_REQUEST_MODULE_DISABLED" ||
     errorCode === "MODULE_NOT_ENABLED"

@@ -2,15 +2,14 @@ import { zodResolver } from "@hookform/resolvers/zod"
 import { Controller, useForm } from "react-hook-form"
 
 import {
+  AsyncComboboxField,
   FormShell,
   InputField,
   SubmitButton,
+  type AsyncComboboxCopy,
+  type AsyncOptionsSource,
 } from "@workspace/ui/blocks/form"
-import {
-  Field,
-  FieldError,
-  FieldLabel,
-} from "@workspace/ui/components/field"
+import { Field, FieldError, FieldLabel } from "@workspace/ui/components/field"
 import { Textarea } from "@workspace/ui/components/textarea"
 
 import {
@@ -29,6 +28,8 @@ import type {
 export type FeedbackRequestFormProps = {
   copy: FeedbackRequestFormCopy
   defaultValues: FeedbackRequestFormInput
+  respondentSource: AsyncOptionsSource
+  respondentCombobox: AsyncComboboxCopy
   onSubmit: (values: FeedbackRequestFormValues) => void
   isPending: boolean
   /** Already localized. Shown in the form-level alert. */
@@ -41,11 +42,17 @@ export type FeedbackRequestFormProps = {
 export function FeedbackRequestForm({
   copy,
   defaultValues,
+  respondentSource,
+  respondentCombobox,
   onSubmit,
   isPending,
   errorMessage,
 }: FeedbackRequestFormProps) {
-  const form = useForm<FeedbackRequestFormInput, unknown, FeedbackRequestFormValues>({
+  const form = useForm<
+    FeedbackRequestFormInput,
+    unknown,
+    FeedbackRequestFormValues
+  >({
     resolver: zodResolver(FeedbackRequestFormSchema),
     defaultValues,
   })
@@ -61,11 +68,14 @@ export function FeedbackRequestForm({
         noValidate
         className="space-y-6"
       >
-        <InputField
+        <AsyncComboboxField
           control={form.control}
           name="respondentId"
           copy={copy.respondent}
+          comboboxCopy={respondentCombobox}
+          source={respondentSource}
           disabled={isPending}
+          placeholder={copy.respondent.placeholder}
         />
         <Controller
           control={form.control}
@@ -83,7 +93,11 @@ export function FeedbackRequestForm({
             </label>
           )}
         />
-        <SubmitButton loading={isPending} label={copy.submit} loadingLabel={copy.submitting} />
+        <SubmitButton
+          loading={isPending}
+          label={copy.submit}
+          loadingLabel={copy.submitting}
+        />
       </form>
     </FormShell>
   )
@@ -152,9 +166,7 @@ export function RespondFeedbackRequestForm({
                 disabled={isPending}
                 aria-invalid={fieldState.invalid}
               />
-              {fieldState.invalid && (
-                <FieldError errors={[fieldState.error]} />
-              )}
+              {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
             </Field>
           )}
         />
@@ -174,7 +186,11 @@ export function RespondFeedbackRequestForm({
             </label>
           )}
         />
-        <SubmitButton loading={isPending} label={copy.submit} loadingLabel={copy.submitting} />
+        <SubmitButton
+          loading={isPending}
+          label={copy.submit}
+          loadingLabel={copy.submitting}
+        />
       </form>
     </FormShell>
   )

@@ -23,7 +23,7 @@ export interface AllowedEmployeeActions {
  * UI offers.
  */
 export function allowedEmployeeActions(
-  status: EmployeeStatus,
+  status: EmployeeStatus
 ): AllowedEmployeeActions {
   switch (status) {
     case "DRAFT":
@@ -76,7 +76,7 @@ export function allowedEmployeeActions(
  * sets it. DRAFT is never offered — nothing goes back to DRAFT.
  */
 export function allowedStatusOptions(
-  status: EmployeeStatus,
+  status: EmployeeStatus
 ): ("ACTIVE" | "SUSPENDED")[] {
   switch (status) {
     case "DRAFT":

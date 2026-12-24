@@ -3,7 +3,11 @@ import { z } from "@avuny/zod"
 import { createOpenAPIRouter, handleResult, getRequestLocale } from "@avuny/hono"
 import { globalErrorResponses } from "@avuny/utils"
 import { trans } from "../../../intl/i18next.js"
-import { orgStructureErrorsHttpMap as errors } from "../org-structure.errors.js"
+import {
+  orgStructureErrorsHttpMap as errors,
+  translationErrorsHttpMap as translationErrors,
+} from "../org-structure.errors.js"
+import { TranslationErrorCode } from "@avuny/contracts/translations"
 import { roleErrorsHttpMap } from "../../role/index.js"
 import { jsonError, jsonOk, honoPath } from "./_shared.js"
 import {
@@ -22,10 +26,11 @@ const rawErrorMap = {
   HR_DEPARTMENT_HEAD_NOT_FOUND: errors.HR_DEPARTMENT_HEAD_NOT_FOUND,
   HR_DEPARTMENT_CYCLE: errors.HR_DEPARTMENT_CYCLE,
   HR_DEPARTMENT_CODE_CONFLICT: errors.HR_DEPARTMENT_CODE_CONFLICT,
+  ...translationErrors,
 } as const
 
 const errorMap = rawErrorMap as Record<
-  Code | RoleErrorCode,
+  Code | RoleErrorCode | TranslationErrorCode,
   (typeof rawErrorMap)[keyof typeof rawErrorMap]
 >
 
@@ -57,6 +62,12 @@ export const updateDepartmentRoute = ({ service, requireAuth }: RouteDeps) => {
       409: jsonError("Conflict", [
         Code.HR_DEPARTMENT_CYCLE,
         Code.HR_DEPARTMENT_CODE_CONFLICT,
+      ]),
+      422: jsonError("Unprocessable entity", [
+        TranslationErrorCode.TRANSLATION_MAP_INVALID,
+        TranslationErrorCode.TRANSLATION_LOCALE_UNSUPPORTED,
+        TranslationErrorCode.TRANSLATION_VALUE_INVALID,
+        TranslationErrorCode.TRANSLATION_BASE_LOCALE_INVALID,
       ]),
       ...globalErrorResponses,
     },

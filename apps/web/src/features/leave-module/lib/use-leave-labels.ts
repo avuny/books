@@ -9,14 +9,20 @@ export function useLeaveLabels() {
   const getStatusLabel = useCallback(
     (status: LeaveRequestStatus | string) =>
       t(`labels.requestStatuses.${status}`, { defaultValue: status }),
-    [t],
+    [t]
   )
 
   const getLedgerKindLabel = useCallback(
     (kind: LeaveLedgerEntryType | string) =>
       t(`labels.entryTypes.${kind}`, { defaultValue: kind }),
-    [t],
+    [t]
   )
 
-  return { getStatusLabel, getLedgerKindLabel }
+  const getAccrualReasonLabel = useCallback(
+    (reason: string) =>
+      t(`accrual.reasons.${reason}`, { defaultValue: reason }),
+    [t]
+  )
+
+  return { getStatusLabel, getLedgerKindLabel, getAccrualReasonLabel }
 }

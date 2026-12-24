@@ -1,4 +1,5 @@
 import {
+  QUANTITY_SCALE,
   UNIT_CONVERSION_FACTOR_PATTERN,
   UnitConversionErrorCode,
   type UnitConversionErrorCode as Code,
@@ -105,6 +106,33 @@ export function invertFactor(factor: string): string {
   return normalizeDecimal(`${int}.${frac}`)
 }
 
+/**
+ * `baseQty` expressed in a unit whose factor is `factor` (1 unit = factor base units), truncated to
+ * the scale a document stores a quantity at (numeric(18, 6), QUANTITY_SCALE).
+ *
+ * Truncated, not rounded up, and that is deliberate: every write path multiplies the quantity it is
+ * given back by the factor and refuses to exceed what is left (SALES_INVOICE_EXCEEDS_UNINVOICED,
+ * VENDOR_BILL_EXCEEDS_UNBILLED). Rounding 2/3 up to 0.666667 multiplies back to 2.000001 base units
+ * and the document is refused; truncating keeps the document inside the remainder it came from.
+ *
+ * The division is one exact BigInt step at 12 decimals and the result is cut once, at the document
+ * scale. Going through a rounded reciprocal instead keeps its error: three base units at a factor
+ * of 3 came back as 0.999999 that way and come back as 1 here, and a large base quantity loses
+ * places the single division keeps (1000000 / 3 is 333333.333333, not 333333).
+ */
+export function unitQtyFromBase(baseQty: string, factor: string): string {
+  const scaledFactor = toScaled(factor)
+  if (scaledFactor <= 0n) throw new Error("factor must be greater than zero")
+  // One division at 12 decimals, then one cut to the document scale. Dividing through a rounded
+  // reciprocal instead keeps its error: 3 / 3 came back as 0.999999 that way.
+  const quotient = (toScaled(baseQty) * 10n ** BigInt(SCALE)) / scaledFactor
+  const whole = quotient / 10n ** BigInt(SCALE - QUANTITY_SCALE)
+  const digits = whole.toString().padStart(QUANTITY_SCALE + 1, "0")
+  const int = digits.slice(0, digits.length - QUANTITY_SCALE)
+  const frac = digits.slice(digits.length - QUANTITY_SCALE)
+  return normalizeDecimal(`${int}.${frac}`)
+}
+
 export const unitConversionRules = {
   isValidFactor,
   normalizeDecimal,
@@ -112,6 +140,7 @@ export const unitConversionRules = {
   checkFactor,
   lookupFactor,
   invertFactor,
+  unitQtyFromBase,
 } as const
 
 export type UnitConversionRules = typeof unitConversionRules

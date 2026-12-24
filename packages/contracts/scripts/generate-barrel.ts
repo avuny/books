@@ -116,7 +116,8 @@ function generateExports(modules: string[]): void {
 
   pkg["exports"] = { ".": rootExport, ...moduleExports }
 
-  writeFileSync(pkgPath, JSON.stringify(pkg, null, 2), "utf-8")
+  // A trailing newline keeps the rewritten file identical to a prettier-formatted one.
+  writeFileSync(pkgPath, `${JSON.stringify(pkg, null, 2)}\n`, "utf-8")
   console.log(
     `[contracts] ✔ package.json exports updated (${exportModules.length} deep-import paths)`
   )

@@ -60,7 +60,7 @@ async function apiPost<T>(
   request: APIRequestContext,
   path: string,
   data: unknown,
-  token: string,
+  token: string
 ): Promise<T> {
   const res = await request.post(`${API_URL}/api${path}`, {
     data,
@@ -69,7 +69,7 @@ async function apiPost<T>(
   const body = (await res.json()) as Envelope<T>
   if (!res.ok() || !body.success) {
     throw new Error(
-      `POST ${path} failed: ${res.status()} ${JSON.stringify(body)}`,
+      `POST ${path} failed: ${res.status()} ${JSON.stringify(body)}`
     )
   }
   return body.data
@@ -78,7 +78,7 @@ async function apiPost<T>(
 async function apiPostNoBody<T>(
   request: APIRequestContext,
   path: string,
-  token: string,
+  token: string
 ): Promise<T> {
   const res = await request.post(`${API_URL}/api${path}`, {
     headers: { authorization: `Bearer ${token}` },
@@ -86,7 +86,7 @@ async function apiPostNoBody<T>(
   const body = (await res.json()) as Envelope<T>
   if (!res.ok() || !body.success) {
     throw new Error(
-      `POST ${path} failed: ${res.status()} ${JSON.stringify(body)}`,
+      `POST ${path} failed: ${res.status()} ${JSON.stringify(body)}`
     )
   }
   return body.data
@@ -95,7 +95,7 @@ async function apiPostNoBody<T>(
 async function apiGet<T>(
   request: APIRequestContext,
   path: string,
-  token: string,
+  token: string
 ): Promise<T> {
   const res = await request.get(`${API_URL}/api${path}`, {
     headers: { authorization: `Bearer ${token}` },
@@ -103,7 +103,7 @@ async function apiGet<T>(
   const body = (await res.json()) as Envelope<T>
   if (!res.ok() || !body.success) {
     throw new Error(
-      `GET ${path} failed: ${res.status()} ${JSON.stringify(body)}`,
+      `GET ${path} failed: ${res.status()} ${JSON.stringify(body)}`
     )
   }
   return body.data
@@ -113,7 +113,7 @@ async function apiPatch<T>(
   request: APIRequestContext,
   path: string,
   data: unknown,
-  token: string,
+  token: string
 ): Promise<T> {
   const res = await request.patch(`${API_URL}/api${path}`, {
     data,
@@ -122,7 +122,7 @@ async function apiPatch<T>(
   const body = (await res.json()) as Envelope<T>
   if (!res.ok() || !body.success) {
     throw new Error(
-      `PATCH ${path} failed: ${res.status()} ${JSON.stringify(body)}`,
+      `PATCH ${path} failed: ${res.status()} ${JSON.stringify(body)}`
     )
   }
   return body.data
@@ -131,7 +131,7 @@ async function apiPatch<T>(
 async function apiPostNoBodyExpectError(
   request: APIRequestContext,
   path: string,
-  token: string,
+  token: string
 ): Promise<{ status: number; code: string }> {
   const res = await request.post(`${API_URL}/api${path}`, {
     headers: { authorization: `Bearer ${token}` },
@@ -191,7 +191,7 @@ export interface Employee {
 async function createEmployee(
   request: APIRequestContext,
   account: Account,
-  orgId: string,
+  orgId: string
 ): Promise<Employee> {
   return apiPost<Employee>(
     request,
@@ -203,7 +203,7 @@ async function createEmployee(
       lastNameAr: "اختبار",
       hireDate: "2026-01-05",
     },
-    account.accessToken,
+    account.accessToken
   )
 }
 
@@ -211,7 +211,7 @@ async function createLeaveType(
   request: APIRequestContext,
   account: Account,
   orgId: string,
-  overrides: Partial<LeaveType> = {},
+  overrides: Partial<LeaveType> = {}
 ): Promise<LeaveType> {
   const suffix = uniqueId().slice(0, 8).toUpperCase()
   return apiPost<LeaveType>(
@@ -226,7 +226,7 @@ async function createLeaveType(
       maxConsecutiveDays: null,
       ...overrides,
     },
-    account.accessToken,
+    account.accessToken
   )
 }
 
@@ -238,13 +238,13 @@ async function activateLeaveType(
   request: APIRequestContext,
   account: Account,
   orgId: string,
-  leaveTypeId: string,
+  leaveTypeId: string
 ): Promise<LeaveType> {
   return apiPatch<LeaveType>(
     request,
     `${LEAVE_TYPES_BASE(orgId)}/${leaveTypeId}`,
     { status: "ACTIVE" },
-    account.accessToken,
+    account.accessToken
   )
 }
 
@@ -254,7 +254,7 @@ async function adjustBalance(
   orgId: string,
   employeeId: string,
   leaveTypeId: string,
-  halfUnits: number,
+  halfUnits: number
 ): Promise<void> {
   await apiPost(
     request,
@@ -267,7 +267,7 @@ async function adjustBalance(
       reason: "E2E seed",
       effectiveDate: "2026-01-01",
     },
-    account.accessToken,
+    account.accessToken
   )
 }
 
@@ -283,13 +283,13 @@ async function createLeaveRequest(
     startHalfDay?: boolean
     endHalfDay?: boolean
     reason: string
-  },
+  }
 ): Promise<LeaveRequest> {
   return apiPost<LeaveRequest>(
     request,
     LEAVE_REQUESTS_BASE(orgId),
     data,
-    account.accessToken,
+    account.accessToken
   )
 }
 
@@ -297,12 +297,12 @@ async function submitLeaveRequest(
   request: APIRequestContext,
   account: Account,
   orgId: string,
-  leaveRequestId: string,
+  leaveRequestId: string
 ): Promise<LeaveRequest> {
   return apiPostNoBody<LeaveRequest>(
     request,
     `${LEAVE_REQUESTS_BASE(orgId)}/${leaveRequestId}/submit`,
-    account.accessToken,
+    account.accessToken
   )
 }
 
@@ -310,12 +310,12 @@ async function submitLeaveRequestExpectError(
   request: APIRequestContext,
   account: Account,
   orgId: string,
-  leaveRequestId: string,
+  leaveRequestId: string
 ): Promise<{ status: number; code: string }> {
   return apiPostNoBodyExpectError(
     request,
     `${LEAVE_REQUESTS_BASE(orgId)}/${leaveRequestId}/submit`,
-    account.accessToken,
+    account.accessToken
   )
 }
 
@@ -324,13 +324,13 @@ async function decideLeaveRequest(
   account: Account,
   orgId: string,
   leaveRequestId: string,
-  decision: "APPROVED" | "REJECTED",
+  decision: "APPROVED" | "REJECTED"
 ): Promise<LeaveRequest> {
   const data = await apiPost<{ request: LeaveRequest; excusedDates: string[] }>(
     request,
     `${LEAVE_REQUESTS_BASE(orgId)}/${leaveRequestId}/decide`,
     { decision },
-    account.accessToken,
+    account.accessToken
   )
   return data.request
 }
@@ -338,12 +338,12 @@ async function decideLeaveRequest(
 async function listLeaveRequests(
   request: APIRequestContext,
   account: Account,
-  orgId: string,
+  orgId: string
 ): Promise<{ items: LeaveRequest[]; total: number }> {
   return apiGet<{ items: LeaveRequest[]; total: number }>(
     request,
     LEAVE_REQUESTS_BASE(orgId),
-    account.accessToken,
+    account.accessToken
   )
 }
 
@@ -351,7 +351,7 @@ async function listLeaveBalances(
   request: APIRequestContext,
   account: Account,
   orgId: string,
-  employeeId: string,
+  employeeId: string
 ): Promise<{
   items: { employeeId: string; leaveTypeId: string; balanceHalfUnits: number }[]
   total: number
@@ -359,7 +359,7 @@ async function listLeaveBalances(
   return apiGet(
     request,
     `${LEAVE_BALANCES_BASE(orgId)}?employeeId=${employeeId}`,
-    account.accessToken,
+    account.accessToken
   )
 }
 
@@ -371,7 +371,7 @@ async function listLeaveBalances(
 async function inviteRequester(
   request: APIRequestContext,
   account: Account,
-  orgId: string,
+  orgId: string
 ): Promise<Account> {
   const role = await apiPost<{ id: string }>(
     request,
@@ -395,7 +395,7 @@ async function inviteRequester(
         { resource: "hr_scope", action: "scope_all" },
       ],
     },
-    account.accessToken,
+    account.accessToken
   )
   const identifier = `e2e-requester-${uniqueId()}@example.com`
   // Register BEFORE inviting: the invitation service's sign-up auto-link
@@ -413,7 +413,7 @@ async function inviteRequester(
     account,
     orgId,
     identifier,
-    role.id,
+    role.id
   )
   await acceptInvitation(request, member, invitation.id)
   return member
@@ -424,7 +424,7 @@ async function pageAs(page: Page, account: Account): Promise<Page> {
   const memberPage = await page.context().newPage()
   await memberPage.addInitScript(
     (token) => localStorage.setItem("accessToken", token),
-    account.accessToken,
+    account.accessToken
   )
   return memberPage
 }
@@ -463,20 +463,13 @@ test.describe("hr leave (real browser, real API, real database)", () => {
     const leaveType = await createLeaveType(request, account, org.id)
     await activateLeaveType(request, account, org.id, leaveType.id)
     // 10 days of balance (20 integer half-day units).
-    await adjustBalance(
-      request,
-      account,
-      org.id,
-      employee.id,
-      leaveType.id,
-      20,
-    )
+    await adjustBalance(request, account, org.id, employee.id, leaveType.id, 20)
     const requester = await inviteRequester(request, account, org.id)
 
     // Requests list: empty state first (owner's page).
     await page.goto(`/organization/${org.id}/hr/leave`)
     await expect(
-      page.getByRole("heading", { name: t("list.title") }),
+      page.getByRole("heading", { name: t("list.title") })
     ).toBeVisible()
     await expect(page.getByText(t("empty.title")).first()).toBeVisible()
     await snap(page, testInfo, "leave-list-empty-en-light-desktop")
@@ -509,26 +502,19 @@ test.describe("hr leave (real browser, real API, real database)", () => {
     await dialog.getByLabel(t("fields.endDate.label")).fill("2026-12-08")
     await dialog.getByLabel(t("fields.reason.label")).fill("Family trip")
     await expect(
-      dialog.getByText(
-        t("form.dayCount").replace("{days}", "2"),
-      ),
+      dialog.getByText(t("form.dayCount").replace("{days}", "2"))
     ).toBeVisible()
     await expect(
-      dialog.getByText(
-        t("form.availableBalance").replace("{days}", "10"),
-      ),
+      dialog.getByText(t("form.availableBalance").replace("{days}", "10"))
     ).toBeVisible()
     await snap(memberPage, testInfo, "leave-request-form-en-light-desktop")
 
-    await dialog
-      .getByRole("button", { name: t("create.submitLabel") })
-      .click()
+    await dialog.getByRole("button", { name: t("create.submitLabel") }).click()
     // The new request shows in the list.
     await expect(memberPage.getByText(leaveType.nameEn).first()).toBeVisible()
     await memberPage.close()
 
-    const created = (await listLeaveRequests(request, account, org.id))
-      .items[0]
+    const created = (await listLeaveRequests(request, account, org.id)).items[0]
     expect(created.daysHalfUnits).toBe(4)
     // The requester submits (the owner cannot: they did not create it,
     // and the requester is the one holding the DRAFT).
@@ -537,7 +523,7 @@ test.describe("hr leave (real browser, real API, real database)", () => {
     // Detail: the owner approves from the UI.
     await page.goto(`/organization/${org.id}/hr/leave/${created.id}`)
     await expect(
-      page.getByRole("heading", { name: t("details.overviewTitle") }),
+      page.getByRole("heading", { name: t("details.overviewTitle") })
     ).toBeVisible()
     await page.getByRole("button", { name: t("actions.approve") }).click()
     // ConfirmDialog is a Base UI AlertDialog (role "alertdialog"), not a
@@ -552,7 +538,7 @@ test.describe("hr leave (real browser, real API, real database)", () => {
       .getByRole("button", { name: t("approve.submitLabel") })
       .click()
     await expect(
-      page.getByText(t("labels.requestStatuses.APPROVED")),
+      page.getByText(t("labels.requestStatuses.APPROVED"))
     ).toBeVisible()
     await snap(page, testInfo, "leave-detail-approved-en-light-desktop")
 
@@ -560,9 +546,9 @@ test.describe("hr leave (real browser, real API, real database)", () => {
     // dropped by exactly the 2 approved days (20 → 16 half-day units).
     await expect
       .poll(async () =>
-        (await listLeaveBalances(request, account, org.id, employee.id)).items.find(
-          (b) => b.leaveTypeId === leaveType.id,
-        ),
+        (
+          await listLeaveBalances(request, account, org.id, employee.id)
+        ).items.find((b) => b.leaveTypeId === leaveType.id)
       )
       .toMatchObject({ balanceHalfUnits: 16 })
   })
@@ -583,7 +569,7 @@ test.describe("hr leave (real browser, real API, real database)", () => {
       org.id,
       employee.id,
       leaveType.id,
-      4, // 2 days only
+      4 // 2 days only
     )
     const requester = await inviteRequester(request, account, org.id)
 
@@ -609,10 +595,7 @@ test.describe("hr leave (real browser, real API, real database)", () => {
     // The combobox popup is portaled to document.body (see the leave
     // journey above), so the option is scoped to the page, not the
     // dialog.
-    await page
-      .getByRole("option", { name: leaveType.nameEn })
-      .first()
-      .click()
+    await page.getByRole("option", { name: leaveType.nameEn }).first().click()
     await dialog.getByLabel(t("fields.employeeId.label")).click()
     await page
       .getByRole("option", {
@@ -623,9 +606,7 @@ test.describe("hr leave (real browser, real API, real database)", () => {
     await dialog.getByLabel(t("fields.startDate.label")).fill("2026-12-08")
     await dialog.getByLabel(t("fields.endDate.label")).fill("2026-12-09")
     await dialog.getByLabel(t("fields.reason.label")).fill("Overlap")
-    await dialog
-      .getByRole("button", { name: t("create.submitLabel") })
-      .click()
+    await dialog.getByRole("button", { name: t("create.submitLabel") }).click()
     // The dialog only closes when the create mutation succeeds, so wait
     // for it before reading the list through the API: the list already
     // shows this type name (the approved request), so a plain getByText
@@ -634,14 +615,15 @@ test.describe("hr leave (real browser, real API, real database)", () => {
     // 144384525618).
     await expect(dialog).toBeHidden()
     await expect(page.getByText(leaveType.nameEn).first()).toBeVisible()
-    const overlapping = (await listLeaveRequests(request, account, org.id))
-      .items.find((item) => item.id !== approved.id)
+    const overlapping = (
+      await listLeaveRequests(request, account, org.id)
+    ).items.find((item) => item.id !== approved.id)
     expect(overlapping).toBeDefined()
     const { code: overlapCode } = await submitLeaveRequestExpectError(
       request,
       account,
       org.id,
-      overlapping!.id,
+      overlapping!.id
     )
     expect(overlapCode).toBe("HR_LEAVE_REQUEST_OVERLAP")
 
@@ -658,14 +640,16 @@ test.describe("hr leave (real browser, real API, real database)", () => {
       request,
       account,
       org.id,
-      tooLong.id,
+      tooLong.id
     )
     expect(status).toBe(409)
     expect(code).toBe("HR_LEAVE_REQUEST_INSUFFICIENT_BALANCE")
 
     // Nothing new was submitted.
     await expect
-      .poll(async () => (await listLeaveRequests(request, account, org.id)).total)
+      .poll(
+        async () => (await listLeaveRequests(request, account, org.id)).total
+      )
       .toBe(3)
   })
 
@@ -679,14 +663,7 @@ test.describe("hr leave (real browser, real API, real database)", () => {
     const employee = await createEmployee(request, account, org.id)
     const leaveType = await createLeaveType(request, account, org.id)
     await activateLeaveType(request, account, org.id, leaveType.id)
-    await adjustBalance(
-      request,
-      account,
-      org.id,
-      employee.id,
-      leaveType.id,
-      20,
-    )
+    await adjustBalance(request, account, org.id, employee.id, leaveType.id, 20)
 
     // The owner creates and submits the request, so the owner is its
     // requester (`requestedBy` is the caller).
@@ -722,15 +699,15 @@ test.describe("hr leave (real browser, real API, real database)", () => {
     // shared stem instead of the full locale string.
     const refusal = t("errors.HR_LEAVE_REQUEST_SELF_APPROVAL").replace(
       /\.$/,
-      "",
+      ""
     )
     await expect(approveDialog.getByText(refusal)).toBeVisible()
 
     await expect
       .poll(async () =>
         (await listLeaveRequests(request, account, org.id)).items.find(
-          (item) => item.id === mine.id,
-        ),
+          (item) => item.id === mine.id
+        )
       )
       .toMatchObject({ status: "PENDING" })
   })
@@ -750,14 +727,7 @@ test.describe("hr leave (real browser, real API, real database)", () => {
     const employee = await createEmployee(request, account, org.id)
     const leaveType = await createLeaveType(request, account, org.id)
     await activateLeaveType(request, account, org.id, leaveType.id)
-    await adjustBalance(
-      request,
-      account,
-      org.id,
-      employee.id,
-      leaveType.id,
-      20,
-    )
+    await adjustBalance(request, account, org.id, employee.id, leaveType.id, 20)
     const requester = await inviteRequester(request, account, org.id)
     const pending = await createLeaveRequest(request, requester, org.id, {
       employeeId: employee.id,
@@ -804,21 +774,18 @@ test.describe("hr leave (real browser, real API, real database)", () => {
           localStorage.setItem("i18nextLng", locale)
           localStorage.setItem("theme", theme)
         },
-        [account.accessToken, variant.locale, variant.theme],
+        [account.accessToken, variant.locale, variant.theme]
       )
       await variantPage.goto(`/organization/${org.id}/hr/leave`)
       await expect(
         variantPage.getByRole("heading", {
-          name:
-            variant.locale === "ar"
-              ? tAr("list.title")
-              : t("list.title"),
-        }),
+          name: variant.locale === "ar" ? tAr("list.title") : t("list.title"),
+        })
       ).toBeVisible()
       if (variant.locale === "ar") {
         await expect
           .poll(async () =>
-            variantPage.evaluate(() => document.documentElement.dir),
+            variantPage.evaluate(() => document.documentElement.dir)
           )
           .toBe("rtl")
       }
@@ -835,36 +802,26 @@ test.describe("hr leave (real browser, real API, real database)", () => {
         .click()
       const dialog = variantPage.getByRole("dialog")
       await expect(dialog).toBeVisible()
-      await snap(
-        variantPage,
-        testInfo,
-        `leave-request-form-${variant.name}`,
-      )
+      await snap(variantPage, testInfo, `leave-request-form-${variant.name}`)
       const axe = await new AxeBuilder({ page: variantPage })
         .withTags(["wcag2a", "wcag2aa"])
         .analyze()
       expect(
-        axe.violations.map((v) => ({ id: v.id, first: v.nodes[0]?.target })),
+        axe.violations.map((v) => ({ id: v.id, first: v.nodes[0]?.target }))
       ).toEqual([])
 
       // The detail page renders in the same variant without axe
       // violations.
-      await variantPage.goto(
-        `/organization/${org.id}/hr/leave/${pending.id}`,
-      )
+      await variantPage.goto(`/organization/${org.id}/hr/leave/${pending.id}`)
       await expect(
         variantPage.getByRole("heading", {
           name:
             variant.locale === "ar"
               ? tAr("details.overviewTitle")
               : t("details.overviewTitle"),
-        }),
+        })
       ).toBeVisible()
-      await snap(
-        variantPage,
-        testInfo,
-        `leave-detail-${variant.name}`,
-      )
+      await snap(variantPage, testInfo, `leave-detail-${variant.name}`)
       const detailAxe = await new AxeBuilder({ page: variantPage })
         .withTags(["wcag2a", "wcag2aa"])
         .analyze()
@@ -872,7 +829,7 @@ test.describe("hr leave (real browser, real API, real database)", () => {
         detailAxe.violations.map((v) => ({
           id: v.id,
           first: v.nodes[0]?.target,
-        })),
+        }))
       ).toEqual([])
       await variantPage.close()
     }
@@ -888,14 +845,7 @@ test.describe("hr leave (real browser, real API, real database)", () => {
     const employee = await createEmployee(request, account, org.id)
     const leaveType = await createLeaveType(request, account, org.id)
     await activateLeaveType(request, account, org.id, leaveType.id)
-    await adjustBalance(
-      request,
-      account,
-      org.id,
-      employee.id,
-      leaveType.id,
-      20,
-    )
+    await adjustBalance(request, account, org.id, employee.id, leaveType.id, 20)
     const requester = await inviteRequester(request, account, org.id)
     const pending = await createLeaveRequest(request, requester, org.id, {
       employeeId: employee.id,
@@ -917,7 +867,7 @@ test.describe("hr leave (real browser, real API, real database)", () => {
       account,
       org.id,
       inviteeIdentifier,
-      viewerRoleId,
+      viewerRoleId
     )
     await acceptInvitation(request, member, invitation.id)
 
@@ -926,18 +876,18 @@ test.describe("hr leave (real browser, real API, real database)", () => {
     const memberPage = await pageAs(page, member)
     await memberPage.goto(`/organization/${org.id}/hr/leave`)
     await expect(
-      memberPage.getByRole("heading", { name: t("list.title") }),
+      memberPage.getByRole("heading", { name: t("list.title") })
     ).toBeVisible()
     await expect(
-      memberPage.getByRole("button", { name: t("actions.create") }),
+      memberPage.getByRole("button", { name: t("actions.create") })
     ).toHaveCount(0)
 
     await memberPage.goto(`/organization/${org.id}/hr/leave/${pending.id}`)
     await expect(
-      memberPage.getByRole("button", { name: t("actions.approve") }),
+      memberPage.getByRole("button", { name: t("actions.approve") })
     ).toHaveCount(0)
     await expect(
-      memberPage.getByRole("button", { name: t("actions.reject") }),
+      memberPage.getByRole("button", { name: t("actions.reject") })
     ).toHaveCount(0)
   })
 })

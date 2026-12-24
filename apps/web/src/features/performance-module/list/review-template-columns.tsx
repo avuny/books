@@ -42,7 +42,7 @@ export function createReviewTemplateColumns({
       header: copy.sections,
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-muted-foreground text-sm tabular-nums">
+        <span className="text-sm text-muted-foreground tabular-nums">
           {row.original.sections.length}
         </span>
       ),
@@ -52,7 +52,7 @@ export function createReviewTemplateColumns({
       header: copy.rating,
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-muted-foreground text-sm tabular-nums">
+        <span className="text-sm text-muted-foreground tabular-nums">
           {row.original.ratingScale.min}–{row.original.ratingScale.max}
         </span>
       ),
@@ -72,7 +72,7 @@ export function createReviewTemplateColumns({
       header: copy.created,
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-muted-foreground text-xs tabular-nums">
+        <span className="text-xs text-muted-foreground tabular-nums">
           {copy.formatDate(row.original.createdAt)}
         </span>
       ),

@@ -4,4 +4,8 @@ import type {
   SupplierCreditNoteDto,
 } from "@avuny/contracts/supplier-credit-note"
 
-export type { PendingSupplierCreditDto, PendingSupplierCreditListResponse, SupplierCreditNoteDto }
+export type {
+  PendingSupplierCreditDto,
+  PendingSupplierCreditListResponse,
+  SupplierCreditNoteDto,
+}

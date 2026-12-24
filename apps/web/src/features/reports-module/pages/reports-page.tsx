@@ -63,9 +63,9 @@ export function ReportsPage({ orgId }: ReportsPageProps) {
   const entry = useMemo(
     () =>
       catalogQuery.catalog?.reports.find(
-        (candidate) => candidate.reportKey === selected,
+        (candidate) => candidate.reportKey === selected
       ) ?? null,
-    [catalogQuery.catalog, selected],
+    [catalogQuery.catalog, selected]
   )
   const permitted = entry?.permitted ?? false
   const reportQuery = useReportQuery(orgId, selected, {
@@ -78,7 +78,7 @@ export function ReportsPage({ orgId }: ReportsPageProps) {
   const pageCount = report
     ? Math.max(
         1,
-        Math.ceil(report.pagination.total / report.pagination.pageSize),
+        Math.ceil(report.pagination.total / report.pagination.pageSize)
       )
     : 1
 
@@ -94,9 +94,7 @@ export function ReportsPage({ orgId }: ReportsPageProps) {
   return (
     <div className="flex flex-col gap-4 p-4 sm:p-6">
       <div className="min-w-0">
-        <h1 className="text-xl font-semibold text-foreground">
-          {t("title")}
-        </h1>
+        <h1 className="text-xl font-semibold text-foreground">{t("title")}</h1>
         <p className="text-sm text-muted-foreground">{t("subtitle")}</p>
       </div>
 
@@ -196,16 +194,14 @@ export function ReportsPage({ orgId }: ReportsPageProps) {
                   >
                     {Array.from(
                       { length: pageCount },
-                      (_, index) => index + 1,
+                      (_, index) => index + 1
                     ).map((pageNumber) => (
                       <Button
                         key={pageNumber}
                         type="button"
                         size="sm"
                         variant={pageNumber === page ? "default" : "outline"}
-                        aria-current={
-                          pageNumber === page ? "page" : undefined
-                        }
+                        aria-current={pageNumber === page ? "page" : undefined}
                         onClick={() => setPage(pageNumber)}
                       >
                         {formatCount(pageNumber)}

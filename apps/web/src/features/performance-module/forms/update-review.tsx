@@ -2,10 +2,7 @@ import { useState } from "react"
 
 import { parseApiError } from "@workspace/ui/lib/api-error"
 
-import {
-  useReview,
-  useUpdateReviewMutation,
-} from "../performance-api.js"
+import { useReview, useUpdateReviewMutation } from "../performance-api.js"
 import type { ReviewDto } from "../types.js"
 import { UpdateReviewForm } from "./review-form.js"
 import {
@@ -22,7 +19,11 @@ export type UpdateReviewProps = {
 }
 
 // Composition only: strings + API behavior wired into the pure form.
-export function UpdateReview({ orgId, reviewId, onSuccess }: UpdateReviewProps) {
+export function UpdateReview({
+  orgId,
+  reviewId,
+  onSuccess,
+}: UpdateReviewProps) {
   const [serverError, setServerError] = useState<string | null>(null)
   const { review, isLoading, isError } = useReview(orgId, reviewId)
   const updateMutation = useUpdateReviewMutation(orgId)

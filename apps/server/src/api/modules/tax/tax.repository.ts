@@ -1,5 +1,6 @@
-import { and, asc, eq, inArray, isNull, gt, gte, or, lte, sql } from "drizzle-orm"
+import { and, asc, eq, inArray, isNotNull, isNull, gt, gte, or, lte, sql } from "drizzle-orm"
 import {
+  mergeTranslationPatch,
   taxClasses,
   taxCodes,
   taxGroupMembers,
@@ -15,6 +16,8 @@ import {
   supplierCreditNotes,
   journalEntryLines,
   accountMappings,
+  items,
+  itemCategories,
   type DB,
   type Tx,
 } from "@avuny/db"
@@ -58,9 +61,17 @@ export function createTaxRepository({ db }: { db: DB }): TaxRepository {
       }
     },
     async updateCode(orgId, id, patch, tx) {
+      // A supplied map merges in one statement (#2075), so two writers touching
+      // different locales both land; read-modify-write is the review rejection.
+      const { nameTranslations, ...rest } = patch
       const [row] = await ex(tx)
         .update(taxCodes)
-        .set(patch)
+        .set({
+          ...rest,
+          ...(nameTranslations && Object.keys(nameTranslations).length > 0
+            ? { nameTranslations: mergeTranslationPatch(taxCodes.nameTranslations, nameTranslations) }
+            : {}),
+        })
         .where(and(eq(taxCodes.orgId, orgId), eq(taxCodes.id, id)))
         .returning()
       return row ?? null
@@ -351,9 +362,15 @@ export function createTaxRepository({ db }: { db: DB }): TaxRepository {
       return ex(tx).select().from(taxGroups).where(eq(taxGroups.orgId, orgId)).orderBy(asc(taxGroups.code))
     },
     async updateGroup(orgId, id, patch, tx) {
+      const { nameTranslations, ...rest } = patch
       const [row] = await ex(tx)
         .update(taxGroups)
-        .set(patch)
+        .set({
+          ...rest,
+          ...(nameTranslations && Object.keys(nameTranslations).length > 0
+            ? { nameTranslations: mergeTranslationPatch(taxGroups.nameTranslations, nameTranslations) }
+            : {}),
+        })
         .where(and(eq(taxGroups.orgId, orgId), eq(taxGroups.id, id)))
         .returning()
       return row ?? null
@@ -386,9 +403,15 @@ export function createTaxRepository({ db }: { db: DB }): TaxRepository {
       return ex(tx).select().from(taxClasses).where(eq(taxClasses.orgId, orgId)).orderBy(asc(taxClasses.kind), asc(taxClasses.code))
     },
     async updateClass(orgId, id, patch, tx) {
+      const { nameTranslations, ...rest } = patch
       const [row] = await ex(tx)
         .update(taxClasses)
-        .set(patch)
+        .set({
+          ...rest,
+          ...(nameTranslations && Object.keys(nameTranslations).length > 0
+            ? { nameTranslations: mergeTranslationPatch(taxClasses.nameTranslations, nameTranslations) }
+            : {}),
+        })
         .where(and(eq(taxClasses.orgId, orgId), eq(taxClasses.id, id)))
         .returning()
       return row ?? null
@@ -414,6 +437,36 @@ export function createTaxRepository({ db }: { db: DB }): TaxRepository {
 
     async listRules(orgId, tx) {
       return ex(tx).select().from(taxRules).where(eq(taxRules.orgId, orgId)).orderBy(asc(taxRules.priority))
+    },
+
+    /* ---------- coverage (#1816): the rows that decide whether any line can reach a rule ---------- */
+
+    async listItemClassIdsInUse(orgId, tx) {
+      const itemRows = await ex(tx)
+        .selectDistinct({ id: items.taxClassId })
+        .from(items)
+        .where(and(eq(items.orgId, orgId), isNotNull(items.taxClassId)))
+      const categoryRows = await ex(tx)
+        .selectDistinct({ id: itemCategories.taxClassId })
+        .from(itemCategories)
+        .where(and(eq(itemCategories.orgId, orgId), isNotNull(itemCategories.taxClassId)))
+      const ids = new Set<string>()
+      for (const row of [...itemRows, ...categoryRows]) if (row.id !== null) ids.add(row.id)
+      return [...ids]
+    },
+
+    async listPartyClassIdsInUse(orgId, tx) {
+      const rows = await ex(tx)
+        .selectDistinct({ id: taxPartyProfiles.partyClassId })
+        .from(taxPartyProfiles)
+        .where(and(eq(taxPartyProfiles.orgId, orgId), isNotNull(taxPartyProfiles.partyClassId)))
+      const ids = new Set<string>()
+      for (const row of rows) if (row.id !== null) ids.add(row.id)
+      return [...ids]
+    },
+
+    async listAllRates(orgId, tx) {
+      return ex(tx).select().from(taxRates).where(eq(taxRates.orgId, orgId))
     },
     async updateRule(orgId, id, patch, tx) {
       try {

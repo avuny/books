@@ -2,11 +2,20 @@ import { useState } from "react"
 import { useForm } from "react-hook-form"
 import { parseApiError } from "@workspace/ui/lib/api-error"
 import { Skeleton } from "@workspace/ui/components/skeleton"
-import { useParty, useUpdatePartyMutation, normalizeParty } from "../party-api.js"
+import {
+  useParty,
+  useUpdatePartyMutation,
+  normalizeParty,
+} from "../party-api.js"
 import { buildPartyUpdatePayload } from "../lib/build-update-payload.js"
 import { PartyForm } from "./party-form.js"
 import { usePartyFormCopy } from "./use-party-form-copy.js"
-import type { PartyDto, PartyRole, PartyFormValues, UpdatePartyInput } from "../types.js"
+import type {
+  PartyDto,
+  PartyRole,
+  PartyFormValues,
+  UpdatePartyInput,
+} from "../types.js"
 
 export interface UpdatePartyProps {
   orgId: string
@@ -39,7 +48,7 @@ export function UpdateParty({
 
   if (error || !party) {
     return (
-      <div className="text-destructive p-4 text-sm">
+      <div className="p-4 text-sm text-destructive">
         {parseApiError(error).message || "Party not found"}
       </div>
     )

@@ -32,10 +32,7 @@ import {
 } from "../org-structure-api.js"
 import { useOrgStructureLabels } from "../lib/use-org-structure-labels.js"
 import { ORG_STRUCTURE_STATUSES } from "../types.js"
-import type {
-  OrgStructureScope,
-  PositionListItemDto,
-} from "../types.js"
+import type { OrgStructureScope, PositionListItemDto } from "../types.js"
 import {
   createPositionColumns,
   type PositionColumnsCopy,
@@ -75,7 +72,7 @@ export function PositionList({ orgId, onViewPosition }: PositionListProps) {
 
   const resetPage = useCallback(
     () => setPagination((c) => ({ ...c, pageIndex: 0 })),
-    [],
+    []
   )
 
   /* data */
@@ -113,7 +110,7 @@ export function PositionList({ orgId, onViewPosition }: PositionListProps) {
         return iso
       }
     },
-    [i18n.language],
+    [i18n.language]
   )
 
   const hasActiveFilters = departmentId !== "" || gradeId !== ""
@@ -155,7 +152,7 @@ export function PositionList({ orgId, onViewPosition }: PositionListProps) {
       }
       return actions
     },
-    [t, onViewPosition, abilities.canUpdate, abilities.canDelete],
+    [t, onViewPosition, abilities.canUpdate, abilities.canDelete]
   )
 
   /* columns + table */
@@ -181,12 +178,12 @@ export function PositionList({ orgId, onViewPosition }: PositionListProps) {
       vacancyExceededLabel: t("position.table.vacancyExceeded"),
       formatDate,
     }),
-    [t, getStatusLabel, getDepartmentName, getGradeName, formatDate],
+    [t, getStatusLabel, getDepartmentName, getGradeName, formatDate]
   )
 
   const columns = useMemo(
     () => createPositionColumns({ copy: columnsCopy, getActions }),
-    [columnsCopy, getActions],
+    [columnsCopy, getActions]
   )
 
   const table = useDataTable<PositionListItemDto>({
@@ -238,7 +235,10 @@ export function PositionList({ orgId, onViewPosition }: PositionListProps) {
             if (value === "positions" || value === "grades") setTab(value)
           }}
           tabs={[
-            { value: "positions", label: t("position.list.resourceTabs.positions") },
+            {
+              value: "positions",
+              label: t("position.list.resourceTabs.positions"),
+            },
             { value: "grades", label: t("position.list.resourceTabs.grades") },
           ]}
         />
@@ -305,7 +305,12 @@ export function PositionList({ orgId, onViewPosition }: PositionListProps) {
               className="w-[220px]"
             />
             {hasActiveFilters ? (
-              <Button type="button" variant="ghost" size="sm" onClick={clearFilters}>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={clearFilters}
+              >
                 {t("position.list.filters.clear")}
               </Button>
             ) : null}

@@ -9,7 +9,7 @@ export function useExpenseAdvanceFormCopy(
   submitLabel: string,
   submittingLabel: string,
   title: string,
-  description: string,
+  description: string
 ): ExpenseAdvanceFormCopy {
   const { t } = useTranslation("expenses")
   return {

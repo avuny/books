@@ -5,10 +5,7 @@ import { ApiErrorState } from "@/components/query-error-state"
 
 import { ReviewStatusBadge } from "../components/index.js"
 import { usePerformanceLabels } from "../lib/use-performance-labels.js"
-import {
-  useGoalListQuery,
-  useReviewListQuery,
-} from "../performance-api.js"
+import { useGoalListQuery, useReviewListQuery } from "../performance-api.js"
 import { GOAL_WEIGHT_BPS_MAX } from "../types.js"
 
 export type CalibrationGridProps = {
@@ -57,7 +54,10 @@ export function CalibrationGrid({ orgId, cycleId }: CalibrationGridProps) {
   const weightsByEmployee = useMemo(() => {
     const sums = new Map<string, number>()
     for (const goal of goals) {
-      sums.set(goal.employeeId, (sums.get(goal.employeeId) ?? 0) + goal.weightBps)
+      sums.set(
+        goal.employeeId,
+        (sums.get(goal.employeeId) ?? 0) + goal.weightBps
+      )
     }
     return sums
   }, [goals])
@@ -117,8 +117,7 @@ export function CalibrationGrid({ orgId, cycleId }: CalibrationGridProps) {
             </thead>
             <tbody>
               {reviews.map((review) => {
-                const weights =
-                  weightsByEmployee.get(review.employeeId) ?? 0
+                const weights = weightsByEmployee.get(review.employeeId) ?? 0
                 return (
                   <tr key={review.id} className="border-b last:border-0">
                     <td className="px-3 py-2 font-medium text-foreground">

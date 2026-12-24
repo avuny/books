@@ -59,7 +59,7 @@ export function createMyChecklistTaskColumns({
       header: copy.due,
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-muted-foreground text-sm tabular-nums">
+        <span className="text-sm text-muted-foreground tabular-nums">
           {row.original.dueDate ? copy.formatDate(row.original.dueDate) : "—"}
         </span>
       ),

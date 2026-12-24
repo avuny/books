@@ -75,9 +75,7 @@ test.describe("warehouses import update mode (real browser, real API, real datab
         const path = await dl.path()
         rejected = (await import("node:fs")).readFileSync(path, "utf8")
       }
-      expect(summary + "\n--- rejected rows ---\n" + rejected).toContain(
-        wanted
-      )
+      expect(summary + "\n--- rejected rows ---\n" + rejected).toContain(wanted)
       await expect(
         page.getByText(fill(t("import.run.updated"), { count: 1 }))
       ).toBeVisible()

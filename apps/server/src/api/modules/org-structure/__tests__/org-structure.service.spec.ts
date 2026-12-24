@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { RoleErrorCode } from "@avuny/contracts"
 import { OrgStructureErrorCode } from "@avuny/contracts/org-structure"
+import { TranslationErrorCode } from "@avuny/contracts/translations"
 import type { HrDepartment, HrEmployee, HrGrade, HrPosition } from "@avuny/db"
 import { createOrgStructureService } from "../org-structure.service.js"
 import {
@@ -308,6 +309,71 @@ describe("org-structure service", () => {
         metadata: { code: "TEST-DEPT-002" },
       }),
     ])
+  })
+
+  it("dual-writes the department name map on create (#1946 pilot)", async () => {
+    const t = setup()
+
+    // Legacy-only write: the Arabic name lands in the map too.
+    const legacy = await t.service.createDepartment(ACTOR, ORG, departmentInput)
+    expect(legacy.success).toBe(true)
+    if (!legacy.success) return
+    expect(t.repository.departments.get(legacy.data.id)?.nameTranslations).toEqual(
+      { ar: "العمليات" }
+    )
+
+    // Map write: `en` is the base, `ar` mirrors into the legacy column.
+    const mapped = await t.service.createDepartment(ACTOR, ORG, {
+      code: "TEST-DEPT-003",
+      nameEn: "Finance",
+      nameAr: "المالية",
+      nameTranslations: { en: "Finance", ar: "المالية" },
+    })
+    expect(mapped.success).toBe(true)
+    if (!mapped.success) return
+    const row = t.repository.departments.get(mapped.data.id)
+    expect(row?.nameEn).toBe("Finance")
+    expect(row?.nameAr).toBe("المالية")
+    expect(row?.nameTranslations).toEqual({ ar: "المالية" })
+  })
+
+  it("merges department name translations on update and refuses bad maps (#1946 pilot)", async () => {
+    const t = setup({
+      departments: [
+        makeDepartmentRow({ nameTranslations: { ar: "الهندسة" } }),
+      ],
+    })
+
+    // Legacy-only Arabic rename mirrors into the map.
+    const renamed = await t.service.updateDepartment(ACTOR, ORG, "department-1", {
+      nameAr: "هندسة البرمجيات",
+    })
+    expect(renamed.success).toBe(true)
+    expect(
+      t.repository.departments.get("department-1")?.nameTranslations
+    ).toEqual({ ar: "هندسة البرمجيات" })
+
+    // A disabled locale is refused and the stored map is kept.
+    const refused = await t.service.updateDepartment(ACTOR, ORG, "department-1", {
+      nameTranslations: { fr: "Ingénierie" },
+    })
+    expect(refused).toMatchObject({
+      success: false,
+      error: TranslationErrorCode.TRANSLATION_LOCALE_UNSUPPORTED,
+    })
+    expect(
+      t.repository.departments.get("department-1")?.nameTranslations
+    ).toEqual({ ar: "هندسة البرمجيات" })
+
+    // Legacy and map disagreeing on the same name is refused, not merged.
+    const conflict = await t.service.updateDepartment(ACTOR, ORG, "department-1", {
+      nameAr: "أ",
+      nameTranslations: { ar: "ب" },
+    })
+    expect(conflict).toMatchObject({
+      success: false,
+      error: TranslationErrorCode.TRANSLATION_VALUE_INVALID,
+    })
   })
 
   it("refuses a duplicate department code in the same org (D-ORG-1)", async () => {

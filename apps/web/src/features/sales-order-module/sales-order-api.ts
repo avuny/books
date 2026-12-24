@@ -86,7 +86,12 @@ export function useSalesOrder(orgId: string, id: string) {
     () => (query.data?.data ? (query.data.data as SalesOrderDto) : null),
     [query.data]
   )
-  return { order, isLoading: query.isLoading, error: query.error, refetch: query.refetch }
+  return {
+    order,
+    isLoading: query.isLoading,
+    error: query.error,
+    refetch: query.refetch,
+  }
 }
 
 export function useSalesOrderAbilities(orgId: string) {
@@ -125,7 +130,8 @@ export function useSalesOrderAbilities(orgId: string) {
       canPostDelivery: hasPermission(s, "post:sales-delivery"),
       canReverseDelivery: hasPermission(s, "reverse:sales-delivery"),
       canManagePaymentTerms:
-        hasPermission(s, "create:payment-term") && hasPermission(s, "update:payment-term"),
+        hasPermission(s, "create:payment-term") &&
+        hasPermission(s, "update:payment-term"),
     }
   }, [snapshot])
 }
@@ -136,9 +142,13 @@ function useInvalidateSalesOrders(orgId: string) {
   const queryClient = useQueryClient()
   return (id?: string) =>
     Promise.all([
-      queryClient.invalidateQueries({ queryKey: getListSalesOrdersQueryKey(orgId) }),
+      queryClient.invalidateQueries({
+        queryKey: getListSalesOrdersQueryKey(orgId),
+      }),
       id
-        ? queryClient.invalidateQueries({ queryKey: getGetSalesOrderQueryKey(orgId, id) })
+        ? queryClient.invalidateQueries({
+            queryKey: getGetSalesOrderQueryKey(orgId, id),
+          })
         : Promise.resolve(),
     ])
 }
@@ -150,25 +160,31 @@ export function useDeleteSalesOrderMutation(orgId: string) {
 
 export function useConfirmSalesOrderMutation(orgId: string) {
   const invalidate = useInvalidateSalesOrders(orgId)
-  return useConfirmSalesOrder({ mutation: { onSuccess: (_r, v) => invalidate(v.id) } })
+  return useConfirmSalesOrder({
+    mutation: { onSuccess: (_r, v) => invalidate(v.id) },
+  })
 }
 
 export function useCloseSalesOrderMutation(orgId: string) {
   const invalidate = useInvalidateSalesOrders(orgId)
-  return useCloseSalesOrder({ mutation: { onSuccess: (_r, v) => invalidate(v.id) } })
+  return useCloseSalesOrder({
+    mutation: { onSuccess: (_r, v) => invalidate(v.id) },
+  })
 }
 
 export function useCancelSalesOrderMutation(orgId: string) {
   const invalidate = useInvalidateSalesOrders(orgId)
-  return useCancelSalesOrder({ mutation: { onSuccess: (_r, v) => invalidate(v.id) } })
+  return useCancelSalesOrder({
+    mutation: { onSuccess: (_r, v) => invalidate(v.id) },
+  })
 }
 
 /* ------------------------------ form helpers ------------------------------ */
 
 import {
   getItem,
+  getItemUnits,
   getListItemOptionsQueryKey,
-  getUnitCollection,
   listItemOptions,
   useCreateSalesOrder,
   useListPaymentTerms,
@@ -180,6 +196,7 @@ import {
   usePreviewSalesOrderNumber,
 } from "@/api"
 import { useCursorOptions } from "../lib/options/use-cursor-options"
+import { buildItemUnitOptions } from "../item-module/lib/item-unit-options"
 
 export function useCreateSalesOrderMutation(orgId: string) {
   const invalidate = useInvalidateSalesOrders(orgId)
@@ -188,14 +205,23 @@ export function useCreateSalesOrderMutation(orgId: string) {
 
 export function useSalesOrderDefaults(orgId: string) {
   const query = usePreviewSalesOrderNumber(orgId)
-  return { today: query.data?.data?.today, currency: query.data?.data?.currency, number: query.data?.data?.number }
+  return {
+    today: query.data?.data?.today,
+    currency: query.data?.data?.currency,
+    number: query.data?.data?.number,
+  }
 }
 
 export function usePaymentTermOptions(orgId: string) {
   const query = useListPaymentTerms(orgId)
   return useMemo(
     () =>
-      ((query.data?.data as { items?: { id: string; name: string }[] } | undefined)?.items ?? []).map((p) => ({
+      (
+        (
+          query.data?.data as
+            { items?: { id: string; name: string }[] } | undefined
+        )?.items ?? []
+      ).map((p) => ({
         value: p.id,
         label: p.name,
       })),
@@ -207,10 +233,12 @@ export function useWarehouseOptions(orgId: string) {
   const query = useListWarehouseOptions(orgId, { limit: 50 })
   const options = useMemo(
     () =>
-      (query.data?.data?.items ?? []).map((w: { id: string; name: string }) => ({
-        value: w.id,
-        label: w.name,
-      })),
+      (query.data?.data?.items ?? []).map(
+        (w: { id: string; name: string }) => ({
+          value: w.id,
+          label: w.name,
+        })
+      ),
     [query.data]
   )
   return { options, isLoading: query.isLoading }
@@ -219,15 +247,21 @@ export function useWarehouseOptions(orgId: string) {
 export function useStockLocationOptions(orgId: string, warehouseId?: string) {
   const query = useListWarehouseLocationOptions(
     orgId,
-    { warehouseId: warehouseId || undefined, stockableOnly: "true" as never, limit: 50 },
+    {
+      warehouseId: warehouseId || undefined,
+      stockableOnly: "true" as never,
+      limit: 50,
+    },
     { query: { enabled: Boolean(warehouseId) } }
   )
   return useMemo(
     () =>
-      (query.data?.data?.items ?? []).map((l: { id: string; name?: string; code?: string }) => ({
-        value: l.id,
-        label: (l.name ?? l.code ?? l.id) as string,
-      })),
+      (query.data?.data?.items ?? []).map(
+        (l: { id: string; name?: string; code?: string }) => ({
+          value: l.id,
+          label: (l.name ?? l.code ?? l.id) as string,
+        })
+      ),
     [query.data]
   )
 }
@@ -235,12 +269,20 @@ export function useStockLocationOptions(orgId: string, warehouseId?: string) {
 /** Async picker source for stockable locations of one warehouse (search and paging like the item picker). */
 export function useLocationSource(orgId: string, warehouseId?: string) {
   return useCursorOptions({
-    queryKey: getListWarehouseLocationOptionsQueryKey(orgId, { warehouseId: warehouseId || undefined }),
+    queryKey: getListWarehouseLocationOptionsQueryKey(orgId, {
+      warehouseId: warehouseId || undefined,
+    }),
     fetchPage: async ({ cursor, search, limit, signal }) =>
       (
         await listWarehouseLocationOptions(
           orgId,
-          { warehouseId: warehouseId || undefined, stockableOnly: "true" as never, cursor, search, limit },
+          {
+            warehouseId: warehouseId || undefined,
+            stockableOnly: "true" as never,
+            cursor,
+            search,
+            limit,
+          },
           { signal }
         )
       ).data,
@@ -252,7 +294,8 @@ export function useItemSource(orgId: string) {
   return useCursorOptions({
     queryKey: getListItemOptionsQueryKey(orgId),
     fetchPage: async ({ cursor, search, limit, signal }) =>
-      (await listItemOptions(orgId, { cursor, search, limit }, { signal })).data,
+      (await listItemOptions(orgId, { cursor, search, limit }, { signal }))
+        .data,
     enabled: Boolean(orgId),
   })
 }
@@ -262,37 +305,63 @@ function trimDecimal(v: string): string {
   return v.includes(".") ? v.replace(/0+$/, "").replace(/\.$/, "") : v
 }
 
-/** Units an item can be ordered in, plus its selling price: what a line defaults to. */
+/**
+ * Units an item can be ordered in, plus its selling prices: what a line defaults to.
+ * The unit list comes from the #568 lookup — base, then collection units or globally
+ * convertible units marked with the caller's localized "via global rule" label (#570);
+ * a global entry's selling price is already base price x factor, from the API.
+ * `unitSellingPrices`/`factorByUnit` let a unit change re-derive the line price for the
+ * new unit instead of carrying the old unit's price against the new unit's quantity (#1612).
+ */
 export async function fetchItemUnits(
   orgId: string,
-  itemId: string
-): Promise<{ baseUnitId: string; units: { value: string; label: string }[]; sellingPrice: string | null }> {
+  itemId: string,
+  viaGlobalRuleLabel = ""
+): Promise<{
+  baseUnitId: string
+  units: { value: string; label: string }[]
+  sellingPrice: string | null
+  unitSellingPrices: Record<string, string>
+  factorByUnit: Record<string, string>
+}> {
   try {
-    const item = (await getItem(orgId, itemId)).data
-    const base = {
-      value: item.baseUnit.id,
-      label: `${item.baseUnit.name} (${item.baseUnit.symbol})`,
+    const [item, lookup] = await Promise.all([
+      getItem(orgId, itemId).then((r) => r.data),
+      getItemUnits(orgId, itemId).then((r) => r.data),
+    ])
+    const shaped = buildItemUnitOptions(lookup.units, viaGlobalRuleLabel)
+    const unitSellingPrices: Record<string, string> = {}
+    for (const up of item.unitPrices ?? []) {
+      if (up.sellingPrice)
+        unitSellingPrices[up.unit.id] = trimDecimal(up.sellingPrice)
     }
-    const sellingPrice = item.sellingPrice ? trimDecimal(item.sellingPrice) : null
-    if (!item.unitCollectionId) return { baseUnitId: item.baseUnit.id, units: [base], sellingPrice }
-    const collection = (await getUnitCollection(orgId, item.unitCollectionId)).data
-    const units = (collection.units ?? []).map((u: { id: string; name: string; symbol: string }) => ({
-      value: u.id,
-      label: `${u.name} (${u.symbol})`,
-    }))
+    Object.assign(unitSellingPrices, shaped.sellingPriceByUnit)
+    const sellingPrice =
+      shaped.sellingPriceByUnit[shaped.baseUnitId] ??
+      (item.sellingPrice ? trimDecimal(item.sellingPrice) : null)
     return {
-      baseUnitId: item.baseUnit.id,
+      baseUnitId: shaped.baseUnitId,
+      units: shaped.options,
       sellingPrice,
-      units: units.some((u: { value: string }) => u.value === item.baseUnit.id) ? units : [base, ...units],
+      unitSellingPrices,
+      factorByUnit: shaped.factorByUnit,
     }
   } catch {
-    return { baseUnitId: "", units: [], sellingPrice: null }
+    return {
+      baseUnitId: "",
+      units: [],
+      sellingPrice: null,
+      unitSellingPrices: {},
+      factorByUnit: {},
+    }
   }
 }
 
 export function useUpdateSalesOrderMutation(orgId: string) {
   const invalidate = useInvalidateSalesOrders(orgId)
-  return useUpdateSalesOrder({ mutation: { onSuccess: (_r, v) => invalidate(v.id) } })
+  return useUpdateSalesOrder({
+    mutation: { onSuccess: (_r, v) => invalidate(v.id) },
+  })
 }
 
 /* ------------------------------- deliveries ------------------------------- */
@@ -310,7 +379,9 @@ export type DeliveryDto = import("@avuny/contracts").SalesDeliveryDto
 export function useSalesDeliveries(orgId: string, orderId: string) {
   const query = useListSalesDeliveries(orgId, orderId)
   const deliveries = useMemo(
-    () => ((query.data?.data as { items?: DeliveryDto[] } | undefined)?.items ?? []) as DeliveryDto[],
+    () =>
+      ((query.data?.data as { items?: DeliveryDto[] } | undefined)?.items ??
+        []) as DeliveryDto[],
     [query.data]
   )
   return { deliveries, isLoading: query.isLoading }
@@ -320,9 +391,15 @@ function useInvalidateDeliveries(orgId: string, orderId: string) {
   const queryClient = useQueryClient()
   return () =>
     Promise.all([
-      queryClient.invalidateQueries({ queryKey: getListSalesDeliveriesQueryKey(orgId, orderId) }),
-      queryClient.invalidateQueries({ queryKey: getGetSalesOrderQueryKey(orgId, orderId) }),
-      queryClient.invalidateQueries({ queryKey: getListSalesOrdersQueryKey(orgId) }),
+      queryClient.invalidateQueries({
+        queryKey: getListSalesDeliveriesQueryKey(orgId, orderId),
+      }),
+      queryClient.invalidateQueries({
+        queryKey: getGetSalesOrderQueryKey(orgId, orderId),
+      }),
+      queryClient.invalidateQueries({
+        queryKey: getListSalesOrdersQueryKey(orgId),
+      }),
     ])
 }
 
@@ -338,5 +415,7 @@ export function usePostDeliveryMutation(orgId: string, orderId: string) {
 
 export function useReverseDeliveryMutation(orgId: string, orderId: string) {
   const invalidate = useInvalidateDeliveries(orgId, orderId)
-  return useReverseSalesDelivery({ mutation: { onSuccess: () => invalidate() } })
+  return useReverseSalesDelivery({
+    mutation: { onSuccess: () => invalidate() },
+  })
 }

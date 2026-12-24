@@ -17,15 +17,26 @@ function makePartyDto(overrides: Partial<PartyDto> = {}): PartyDto {
     notes: null,
     createdAt: NOW,
     updatedAt: NOW,
-    roles: [{ role: "CUSTOMER", isActive: true, createdAt: NOW, updatedAt: NOW }],
-    emails: [{ id: "email-1", email: "arthur@example.com", isPrimary: true, label: "Work" }],
+    roles: [
+      { role: "CUSTOMER", isActive: true, createdAt: NOW, updatedAt: NOW },
+    ],
+    emails: [
+      {
+        id: "email-1",
+        email: "arthur@example.com",
+        isPrimary: true,
+        label: "Work",
+      },
+    ],
     phones: [],
     addresses: [],
     ...overrides,
   }
 }
 
-function makeFormValues(overrides: Partial<PartyFormValues> = {}): PartyFormValues {
+function makeFormValues(
+  overrides: Partial<PartyFormValues> = {}
+): PartyFormValues {
   return {
     partyType: "PERSON",
     salutation: "MR",
@@ -35,7 +46,14 @@ function makeFormValues(overrides: Partial<PartyFormValues> = {}): PartyFormValu
     website: null,
     notes: null,
     roles: ["CUSTOMER"],
-    emails: [{ contactId: "email-1", email: "arthur@example.com", isPrimary: true, label: "Work" }],
+    emails: [
+      {
+        contactId: "email-1",
+        email: "arthur@example.com",
+        isPrimary: true,
+        label: "Work",
+      },
+    ],
     phones: [],
     addresses: [],
     ...overrides,
@@ -51,7 +69,10 @@ describe("build-update-payload (WT-PAYLOAD)", () => {
 
   it("includes only changed scalar fields", () => {
     const initial = makePartyDto({ displayName: "Arthur Dent", notes: null })
-    const current = makeFormValues({ displayName: "Arthur Philip Dent", notes: "A note" })
+    const current = makeFormValues({
+      displayName: "Arthur Philip Dent",
+      notes: "A note",
+    })
     const payload = buildPartyUpdatePayload(initial, current)
 
     expect(payload).toEqual({
@@ -98,7 +119,12 @@ describe("build-update-payload (WT-PAYLOAD)", () => {
     const initial = makePartyDto()
     const current = makeFormValues({
       emails: [
-        { contactId: "email-1", email: "arthur@example.com", isPrimary: false, label: "Work" },
+        {
+          contactId: "email-1",
+          email: "arthur@example.com",
+          isPrimary: false,
+          label: "Work",
+        },
         { email: "arthur.dent@galaxy.org", isPrimary: true, label: "Personal" }, // new row, no contactId
       ],
     })

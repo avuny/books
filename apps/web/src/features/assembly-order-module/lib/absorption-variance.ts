@@ -1,7 +1,8 @@
 import type { AssemblyAbsorptionResponse } from "@avuny/contracts"
 
 /** The four variance labels the absorption screen can show. */
-export type AbsorptionVarianceKey = "under" | "over" | "onTarget" | "notComparable"
+export type AbsorptionVarianceKey =
+  "under" | "over" | "onTarget" | "notComparable"
 
 type VarianceInput = Pick<
   AssemblyAbsorptionResponse,

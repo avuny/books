@@ -12,6 +12,7 @@ import {
   organizationEntitlements,
   organizationFeatures,
   organizationModules,
+  organizations,
   planEntitlements,
   planVersions,
   plans,
@@ -38,9 +39,17 @@ import { withTrialEntitlements } from "./trial.js"
  */
 
 /**
- * The plan an organization uses when it has no live subscription (R8) is data: the plan whose
- * `metadata.defaultForNewOrgs` is true (set by the admin app, starter seed flags Free). No code
- * names a plan. With none flagged the organization resolves with core only.
+ * The plan an organization uses is the plan on its live subscription, and nothing else (R8).
+ *
+ * **An organization with no live subscription resolves with no plan entitlements at all**, which
+ * the resolver turns into core only. This is the owner's rule, not a coordinator default: the plan
+ * grants the modules, so an organization with no plan is granted none (his verified message of
+ * 2026-12-08). The behaviour it replaces fell back to the plan flagged
+ * `metadata.defaultForNewOrgs`, so a creation path that failed to attach a subscription still
+ * handed out that plan's modules and the organisation looked subscribed (#1736). A creation path
+ * that cannot attach a subscription now produces an organisation with no access, which is visible
+ * and recoverable; before, it produced one that silently worked until something else read the
+ * subscription table.
  */
 
 export interface RecomputeOptions {
@@ -60,6 +69,17 @@ export interface RecomputeOptions {
    * the drift disappears with the evidence.
    */
   dryRun?: boolean
+}
+
+/** The organization does not exist: refuse before any write (#1514). Callers that read
+ * entitlements for an unknown org (the module gate) already treat a failed read as
+ * "leave it to the route's own checks"; this keeps that answer without a database error. */
+export class EntitlementOrganizationNotFoundError extends Error {
+  readonly code = "ENTITLEMENT_ORGANIZATION_NOT_FOUND"
+  constructor(orgId: string) {
+    super(`Organization ${orgId} does not exist`)
+    this.name = "EntitlementOrganizationNotFoundError"
+  }
 }
 
 export interface RecomputeResult {
@@ -93,13 +113,41 @@ const canonical = (v: unknown): string =>
   )
 
 export async function recomputeEntitlements(
-  tx: DB | Tx,
+  dbOrTx: DB | Tx,
+  orgId: string,
+  options: RecomputeOptions
+): Promise<RecomputeResult> {
+  // One transaction (a savepoint when the caller already holds one) so the advisory
+  // lock below is held for the whole recompute, not one statement.
+  return dbOrTx.transaction((tx) =>
+    recomputeInTransaction(tx as Tx, orgId, options)
+  )
+}
+
+async function recomputeInTransaction(
+  tx: Tx,
   orgId: string,
   options: RecomputeOptions
 ): Promise<RecomputeResult> {
   const now = options.now ?? new Date()
 
-  // Serialize concurrent recomputes of one organization: the row lock also guards the version.
+  // Serialize concurrent recomputes of one organization, including the first: an
+  // advisory lock on the org id, because the snapshot row lock below locks nothing
+  // when no row exists yet and two first recomputes would race the insert (#1514).
+  await tx.execute(
+    sql`select pg_advisory_xact_lock(hashtextextended(${`entitlement_recompute:${orgId}`}, 0))`
+  )
+
+  // Refuse an organization that does not exist before computing or writing: the
+  // foreign key must not be the refusal, on a path a stranger can reach by naming
+  // a uuid (#1514).
+  const [org] = await tx
+    .select({ id: organizations.id })
+    .from(organizations)
+    .where(eq(organizations.id, orgId))
+  if (!org) throw new EntitlementOrganizationNotFoundError(orgId)
+
+  // The row lock also guards the version.
   const [prev] = await tx
     .select()
     .from(organizationEntitlements)
@@ -123,16 +171,14 @@ export async function recomputeEntitlements(
       )
     )
 
+  // No live subscription means no plan. The default-plan fallback that used to sit here is what
+  // made an organization with no subscription row resolve to a plan's modules (#1736).
   const [plan] = sub
     ? await tx
         .select({ id: plans.id, code: plans.code })
         .from(plans)
         .where(eq(plans.id, sub.planId))
-    : await tx
-        .select({ id: plans.id, code: plans.code })
-        .from(plans)
-        .where(sql`${plans.metadata}->>'defaultForNewOrgs' = 'true'`)
-        .limit(1)
+    : []
 
   // The subscription's pinned version, else the plan's published version (Q20).
   const [version] = plan

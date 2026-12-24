@@ -38,7 +38,10 @@ test.describe("vendor bill payment (real browser, real API, real database)", () 
     )
 
     await page.goto(`/organization/${org.id}/vendor-bills/${seed.billId}`)
-    const heading = page.getByRole("heading", { level: 1, name: seed.billNumber })
+    const heading = page.getByRole("heading", {
+      level: 1,
+      name: seed.billNumber,
+    })
     await expect(heading).toBeVisible()
 
     // The status chips sit next to the bill number in the header.
@@ -54,7 +57,10 @@ test.describe("vendor bill payment (real browser, real API, real database)", () 
     // Posted with nothing paid, and the page says exactly that.
     await expect(header).toContainText(tp("labels.paymentStatus.UNPAID"))
     await expect(paid).toContainText("0.00")
-    const amount = (await outstanding.innerText()).split(" ")[0]!.trim().replace(/,/g, "")
+    const amount = (await outstanding.innerText())
+      .split(" ")[0]!
+      .trim()
+      .replace(/,/g, "")
 
     // Nothing below reloads the document, so a figure that changes has come from a refetch (#1651).
     let loads = 0
@@ -73,7 +79,9 @@ test.describe("vendor bill payment (real browser, real API, real database)", () 
       body: await page.screenshot({}),
       contentType: "image/png",
     })
-    await dialog.getByRole("button", { name: t("ui.payDialog.confirm") }).click()
+    await dialog
+      .getByRole("button", { name: t("ui.payDialog.confirm") })
+      .click()
     await expect(dialog).toHaveCount(0)
 
     // The screen follows the subledger without the page being revisited: the paid figure, the
@@ -82,7 +90,9 @@ test.describe("vendor bill payment (real browser, real API, real database)", () 
     await expect(outstanding).toContainText("0.00")
     await expect(header).toContainText(tp("labels.paymentStatus.PAID"))
     await expect(header).not.toContainText(tp("labels.paymentStatus.UNPAID"))
-    await expect(page.getByRole("button", { name: t("ui.payDialog.open") })).toHaveCount(0)
+    await expect(
+      page.getByRole("button", { name: t("ui.payDialog.open") })
+    ).toHaveCount(0)
     await testInfo.attach("bill-paid-without-reload", {
       body: await page.screenshot({ fullPage: true }),
       contentType: "image/png",

@@ -18,6 +18,8 @@ import {
   type PayoutFormValues,
 } from "./payout-form-schema.js"
 import { usePayoutFormCopy } from "./use-payout-form-copy.js"
+import { useAsyncComboboxCopy } from "../../lib/options/use-async-combobox-copy.js"
+import { usePaymentAccountOptions } from "../../lib/options/use-payment-account-options-source.js"
 
 export interface DisburseExpenseLoanDialogProps {
   orgId: string
@@ -40,8 +42,11 @@ export function DisburseExpenseLoanDialog({
     t("loan.disburse.submit"),
     t("loan.disburse.submitting"),
     t("loan.disburse.title"),
-    t("disburse.description"),
+    t("disburse.description")
   )
+  // #2049: the payout picks the ledger account the money moves through.
+  const paymentAccountSource = usePaymentAccountOptions(orgId)
+  const paymentAccountCombobox = useAsyncComboboxCopy()
   const [serverError, setServerError] = useState<string | null>(null)
   const disburse = useDisburseExpenseLoanMutation(orgId)
 
@@ -59,7 +64,7 @@ export function DisburseExpenseLoanDialog({
       setServerError(
         resolveErrorMessage(parseApiError(error), {
           fallback: t("loan.disburse.failed"),
-        }),
+        })
       )
     }
   }
@@ -79,6 +84,8 @@ export function DisburseExpenseLoanDialog({
           isSubmitting={disburse.isPending}
           onSubmit={handleSubmit}
           onCancel={() => onOpenChange(false)}
+          paymentAccountSource={paymentAccountSource}
+          paymentAccountCombobox={paymentAccountCombobox}
         />
       </DialogContent>
     </Dialog>

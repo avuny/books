@@ -1,13 +1,38 @@
 import { describe, expect, it } from "vitest"
 
 import {
-  CreateEmployeeFormSchema,
-  UpdateEmployeeFormSchema,
+  createEmployeeFormSchema,
+  createUpdateEmployeeFormSchema,
   getCreateEmployeeDefaults,
   getUpdateEmployeeDefaults,
   toCreateEmployeeInput,
   toUpdateEmployeeInput,
+  type EmployeeFormValidation,
 } from "./employee-form-schema"
+
+/**
+ * Sentinel copy (#1176, #1788): every validation message the schema can
+ * produce has to arrive from the copy object, so a message asserted here also
+ * proves the schema is not falling back to a zod default.
+ */
+const VALIDATION: EmployeeFormValidation = {
+  dateFormat: "SENTINEL_DATE",
+  firstNameRequired: "SENTINEL_FIRST_NAME",
+  idFormat: "SENTINEL_ID",
+  lastNameRequired: "SENTINEL_LAST_NAME",
+}
+
+const CreateEmployeeFormSchema = createEmployeeFormSchema(VALIDATION)
+const UpdateEmployeeFormSchema = createUpdateEmployeeFormSchema(VALIDATION)
+
+const messagesOf = (result: {
+  success: boolean
+  error?: unknown
+}): string[] => {
+  if (result.success) return []
+  const issues = (result.error as { issues: { message: string }[] }).issues
+  return issues.map((i) => i.message)
+}
 
 const MANAGER = "22222222-2222-4222-8222-222222222222"
 const DEPARTMENT = "33333333-3333-4333-8333-333333333333"
@@ -34,7 +59,7 @@ describe("CreateEmployeeFormSchema", () => {
         lastNameEn: "Smith",
         firstNameAr: "جين",
         lastNameAr: "سميث",
-            nationalId: "12345678901234",
+        nationalId: "12345678901234",
         birthDate: "1990-05-01",
         hireDate: "2026-01-05",
         departmentId: DEPARTMENT,
@@ -66,8 +91,7 @@ describe("CreateEmployeeFormSchema", () => {
       expect(parsed.data.departmentId).toBeNull()
       expect(parsed.data.managerId).toBeNull()
       expect(
-        toCreateEmployeeInput({ ...parsed.data, status: undefined })
-          .firstNameEn
+        toCreateEmployeeInput({ ...parsed.data, status: undefined }).firstNameEn
       ).toBe("Jane")
     }
   })
@@ -78,14 +102,14 @@ describe("CreateEmployeeFormSchema", () => {
         ...getCreateEmployeeDefaults(),
         firstNameEn: "",
         lastNameEn: "Smith",
-      }).success,
+      }).success
     ).toBe(false)
     expect(
       CreateEmployeeFormSchema.safeParse({
         ...getCreateEmployeeDefaults(),
         firstNameEn: "Jane",
         lastNameEn: "",
-      }).success,
+      }).success
     ).toBe(false)
   })
 
@@ -97,7 +121,7 @@ describe("CreateEmployeeFormSchema", () => {
     }
     expect(
       CreateEmployeeFormSchema.safeParse({ ...base, birthDate: "01/05/1990" })
-        .success,
+        .success
     ).toBe(false)
   })
 
@@ -108,8 +132,34 @@ describe("CreateEmployeeFormSchema", () => {
         firstNameEn: "Jane",
         lastNameEn: "Smith",
         managerId: "not-a-uuid",
-      }).success,
+      }).success
     ).toBe(false)
+  })
+
+  it("answers an untouched submit with copy, never a zod default (#1788)", () => {
+    const messages = messagesOf(
+      CreateEmployeeFormSchema.safeParse(getCreateEmployeeDefaults())
+    )
+    expect(messages.sort()).toEqual([
+      "SENTINEL_DATE",
+      "SENTINEL_FIRST_NAME",
+      "SENTINEL_FIRST_NAME",
+      "SENTINEL_LAST_NAME",
+      "SENTINEL_LAST_NAME",
+    ])
+  })
+
+  it("answers a bad date and a bad id with copy (#1788)", () => {
+    const bad = CreateEmployeeFormSchema.safeParse({
+      ...getCreateEmployeeDefaults(),
+      firstNameEn: "Jane",
+      lastNameEn: "Smith",
+      firstNameAr: "جين",
+      lastNameAr: "سميث",
+      hireDate: "05/01/1990",
+      managerId: "not-a-uuid",
+    })
+    expect(messagesOf(bad).sort()).toEqual(["SENTINEL_DATE", "SENTINEL_ID"])
   })
 })
 
@@ -129,22 +179,22 @@ describe("UpdateEmployeeFormSchema", () => {
       managerId: "",
     }
     expect(
-      UpdateEmployeeFormSchema.safeParse({ ...base, status: "ACTIVE" }).success,
+      UpdateEmployeeFormSchema.safeParse({ ...base, status: "ACTIVE" }).success
     ).toBe(true)
     expect(
       UpdateEmployeeFormSchema.safeParse({ ...base, status: "SUSPENDED" })
-        .success,
+        .success
     ).toBe(true)
     expect(
       UpdateEmployeeFormSchema.safeParse({ ...base, status: "TERMINATED" })
-        .success,
+        .success
     ).toBe(false)
     expect(
       UpdateEmployeeFormSchema.safeParse({ ...base, status: "ON_LEAVE" })
-        .success,
+        .success
     ).toBe(false)
     expect(
-      UpdateEmployeeFormSchema.safeParse({ ...base, status: "DRAFT" }).success,
+      UpdateEmployeeFormSchema.safeParse({ ...base, status: "DRAFT" }).success
     ).toBe(false)
   })
 

@@ -68,7 +68,7 @@ export function createFeedbackRequestColumns({
       header: copy.submitted,
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-muted-foreground text-sm tabular-nums">
+        <span className="text-sm text-muted-foreground tabular-nums">
           {row.original.submittedAt
             ? copy.formatDateTime(row.original.submittedAt)
             : "—"}
@@ -78,9 +78,7 @@ export function createFeedbackRequestColumns({
     createActionsColumn<FeedbackRequestDto>({
       headerLabel: copy.actions,
       triggerLabel: (request) =>
-        copy.actionsFor(
-          request.respondentName ?? request.respondentId,
-        ),
+        copy.actionsFor(request.respondentName ?? request.respondentId),
       getActions,
     }),
   ]

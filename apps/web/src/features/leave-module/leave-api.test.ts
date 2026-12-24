@@ -1,9 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import {
-  normalizeLeaveRequest,
-  normalizeLeaveType,
-} from "./leave-api"
+import { normalizeLeaveRequest, normalizeLeaveType } from "./leave-api"
 import type { LeaveRequestDto } from "./types"
 
 // Complete contracts DTOs: the normalizers are pass-throughs of what
@@ -75,7 +72,7 @@ describe("leave-api normalization", () => {
         createdAt: "2026-12-03T00:00:00.000Z",
         updatedAt: "2026-12-03T00:00:00.000Z",
         deletedAt: null,
-      }),
+      })
     ).toEqual({
       id: "type-1",
       orgId: "org-1",

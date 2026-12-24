@@ -1,4 +1,3 @@
-
 import { useTranslation } from "react-i18next"
 
 import {
@@ -49,7 +48,12 @@ export function CourseDialog({
         </DialogHeader>
 
         {courseId ? (
-          <UpdateCourse key={courseId} orgId={orgId} courseId={courseId} onSuccess={handleSuccess} />
+          <UpdateCourse
+            key={courseId}
+            orgId={orgId}
+            courseId={courseId}
+            onSuccess={handleSuccess}
+          />
         ) : (
           <CreateCourse orgId={orgId} onSuccess={handleSuccess} />
         )}

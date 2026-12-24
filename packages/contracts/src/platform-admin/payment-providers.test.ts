@@ -110,4 +110,26 @@ describe("payment provider config (issue #196)", () => {
       list: [{ token: "***", id: 2 }],
     })
   })
+
+  it("masks credential-shaped values under innocuous keys on read (issue #1487)", () => {
+    const providerKey = ["sk", "live", "abcdefghijklmnopqrstuvwx"].join("_")
+    const masked = maskGatewayConfig({
+      baseUrl: providerKey,
+      note: "-----BEGIN PRIVATE KEY-----",
+      nested: { endpoint: "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0In0.abcdefghijk" },
+      list: [{ label: "a1b2c3d4e5f6a7b8c9d0a1b2c3d4e5f6a7b8c9d0" }],
+      webhookBaseUrl: "https://platform.example.com",
+      fallbackPhone: "+201000000000",
+      integrationIds: [123456],
+    })
+    expect(masked).toEqual({
+      baseUrl: "***",
+      note: "***",
+      nested: { endpoint: "***" },
+      list: [{ label: "***" }],
+      webhookBaseUrl: "https://platform.example.com",
+      fallbackPhone: "+201000000000",
+      integrationIds: [123456],
+    })
+  })
 })

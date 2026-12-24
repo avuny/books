@@ -153,6 +153,40 @@ export const AccountOffsetListResponseSchema = z.object({
 })
 export type AccountOffsetListResponse = z.infer<typeof AccountOffsetListResponseSchema>
 
+/**
+ * Payment-account picker (#2049): the ledger accounts an organization marked as
+ * a cash or bank account, which is what a payout chooses between. Clearing
+ * accounts are system-managed (POS card clearing) and are never a payout
+ * target, so the picker does not offer them.
+ */
+export const PAYMENT_ACCOUNT_PICKER_KINDS = ["cash", "bank"] as const
+export type PaymentAccountPickerKind =
+  (typeof PAYMENT_ACCOUNT_PICKER_KINDS)[number]
+
+export const PaymentAccountOptionsSchema = z.object({
+  limit: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(ACCOUNT_LIST_MAX_PAGE_SIZE)
+    .default(ACCOUNT_LIST_DEFAULT_PAGE_SIZE),
+  cursor: z.string().optional(),
+  /** Case-insensitive "contains" match on the account's code or name. */
+  search: z.string().trim().max(ACCOUNT_NAME_MAX_LENGTH).optional(),
+  kind: z.enum(PAYMENT_ACCOUNT_PICKER_KINDS).optional(),
+})
+export type PaymentAccountOptionsQuery = z.infer<
+  typeof PaymentAccountOptionsSchema
+>
+
+export const PaymentAccountOptionCursorSchema = z.object({
+  createdAt: z.string(),
+  id: z.string().uuid(),
+})
+export type PaymentAccountOptionCursor = z.infer<
+  typeof PaymentAccountOptionCursorSchema
+>
+
 export const DeleteAccountResponseSchema = z.object({ id })
 export type DeleteAccountResponse = z.infer<typeof DeleteAccountResponseSchema>
 

@@ -4,7 +4,11 @@
  */
 import { useMemo } from "react"
 import { useQueryClient } from "@tanstack/react-query"
-import { hasPermission, type PermissionSnapshot, type PermissionStatement } from "@avuny/contracts"
+import {
+  hasPermission,
+  type PermissionSnapshot,
+  type PermissionStatement,
+} from "@avuny/contracts"
 
 import {
   getGetSalesInvoiceQueryKey,
@@ -22,7 +26,12 @@ import type { CustomerPaymentDto } from "./types"
 
 const NO_PAYMENTS: CustomerPaymentDto[] = []
 
-function normalizeStatement(s: { effect?: string; resource: string; action: string; resourceId?: string }): PermissionStatement {
+function normalizeStatement(s: {
+  effect?: string
+  resource: string
+  action: string
+  resourceId?: string
+}): PermissionStatement {
   return {
     effect: s.effect === "deny" ? "deny" : "allow",
     resource: s.resource as PermissionStatement["resource"],
@@ -33,7 +42,10 @@ function normalizeStatement(s: { effect?: string; resource: string; action: stri
 
 export function useCustomerPayments(orgId: string) {
   const query = useListCustomerPayments(orgId)
-  const payments = useMemo(() => (query.data?.data?.items ?? NO_PAYMENTS) as CustomerPaymentDto[], [query.data])
+  const payments = useMemo(
+    () => (query.data?.data?.items ?? NO_PAYMENTS) as CustomerPaymentDto[],
+    [query.data]
+  )
   return { payments, isLoading: query.isLoading, error: query.error }
 }
 
@@ -41,8 +53,17 @@ export function useCustomerPaymentAbilities(orgId: string) {
   const query = useGetMyPermissions(orgId)
   const snapshot = query.data?.data
   return useMemo(() => {
-    if (!snapshot) return { canCreatePayment: false, canPostPayment: false, canReversePayment: false, canDeletePayment: false }
-    const s: PermissionSnapshot = { isOwner: snapshot.isOwner, statements: (snapshot.statements ?? []).map(normalizeStatement) }
+    if (!snapshot)
+      return {
+        canCreatePayment: false,
+        canPostPayment: false,
+        canReversePayment: false,
+        canDeletePayment: false,
+      }
+    const s: PermissionSnapshot = {
+      isOwner: snapshot.isOwner,
+      statements: (snapshot.statements ?? []).map(normalizeStatement),
+    }
     return {
       canCreatePayment: hasPermission(s, "create:customer-payment"),
       canPostPayment: hasPermission(s, "post:customer-payment"),
@@ -57,26 +78,40 @@ function useInvalidate(orgId: string) {
   const qc = useQueryClient()
   return async (invoiceId?: string) => {
     await Promise.all([
-      qc.invalidateQueries({ queryKey: getListCustomerPaymentsQueryKey(orgId) }),
+      qc.invalidateQueries({
+        queryKey: getListCustomerPaymentsQueryKey(orgId),
+      }),
       qc.invalidateQueries({ queryKey: getListSalesInvoicesQueryKey(orgId) }),
-      invoiceId ? qc.invalidateQueries({ queryKey: getGetSalesInvoiceQueryKey(orgId, invoiceId) }) : Promise.resolve(),
+      invoiceId
+        ? qc.invalidateQueries({
+            queryKey: getGetSalesInvoiceQueryKey(orgId, invoiceId),
+          })
+        : Promise.resolve(),
     ])
   }
 }
 
 export function useCreatePaymentMutation(orgId: string) {
   const invalidate = useInvalidate(orgId)
-  return useCreateCustomerPayment({ mutation: { onSuccess: () => invalidate() } })
+  return useCreateCustomerPayment({
+    mutation: { onSuccess: () => invalidate() },
+  })
 }
 export function usePostPaymentMutation(orgId: string, invoiceId?: string) {
   const invalidate = useInvalidate(orgId)
-  return usePostCustomerPayment({ mutation: { onSuccess: () => invalidate(invoiceId) } })
+  return usePostCustomerPayment({
+    mutation: { onSuccess: () => invalidate(invoiceId) },
+  })
 }
 export function useReversePaymentMutation(orgId: string) {
   const invalidate = useInvalidate(orgId)
-  return useReverseCustomerPayment({ mutation: { onSuccess: () => invalidate() } })
+  return useReverseCustomerPayment({
+    mutation: { onSuccess: () => invalidate() },
+  })
 }
 export function useDeletePaymentMutation(orgId: string) {
   const invalidate = useInvalidate(orgId)
-  return useDeleteCustomerPayment({ mutation: { onSuccess: () => invalidate() } })
+  return useDeleteCustomerPayment({
+    mutation: { onSuccess: () => invalidate() },
+  })
 }

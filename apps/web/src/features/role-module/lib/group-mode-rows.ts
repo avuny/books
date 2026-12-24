@@ -11,7 +11,11 @@ import type { RoleModeRowOption } from "../forms/role-form-types"
 export function groupRowsByApplication(
   rows: readonly RoleModeRowOption[],
   locale: "en" | "ar"
-): { applicationKey: string; label: string | null; rows: RoleModeRowOption[] }[] {
+): {
+  applicationKey: string
+  label: string | null
+  rows: RoleModeRowOption[]
+}[] {
   const byApplication = new Map<string, RoleModeRowOption[]>()
   for (const row of rows) {
     const bucket = byApplication.get(row.applicationKey)
@@ -19,7 +23,13 @@ export function groupRowsByApplication(
     else byApplication.set(row.applicationKey, [row])
   }
   if (byApplication.size <= 1) {
-    return [{ applicationKey: rows[0]?.applicationKey ?? "", label: null, rows: [...rows] }]
+    return [
+      {
+        applicationKey: rows[0]?.applicationKey ?? "",
+        label: null,
+        rows: [...rows],
+      },
+    ]
   }
   return [...byApplication.entries()].map(([applicationKey, groupRows]) => {
     const first = groupRows.find((row) => row.applicationLabel)
@@ -30,4 +40,3 @@ export function groupRowsByApplication(
     }
   })
 }
-

@@ -5,6 +5,7 @@ import {
   TaxErrorCode as Err,
   RoleErrorCode,
   calculateTax,
+  diagnoseRuleCoverage,
   reverseTaxSnapshot,
   reverseLineTax,
   type TaxBehavior,
@@ -15,6 +16,7 @@ import {
   buildWithholdingReport,
   type TaxLinesReport,
   type TaxReconciliationReport,
+  type RuleCoverage,
   type TaxRoundingMode,
   type VatSummaryReport,
   type WithholdingReport,
@@ -22,6 +24,14 @@ import {
 import type { NewTaxLine, TaxCode, TaxGroup, TaxGroupMember, TaxRate, TaxRule, TaxClass, TaxPartyProfile, TaxPolicy, Tx } from "@avuny/db"
 import { fail, ok, type Result } from "@avuny/utils"
 import { taxErrorsHttpMap } from "./tax.errors.js"
+import {
+  TranslationErrorCode,
+  planTranslationMerge,
+  validateTranslationWrite,
+  type TranslationErrorCode as TaxTranslationCode,
+} from "@avuny/contracts/translations"
+import { TAX_NAME_MAX_LENGTH } from "@avuny/contracts/tax"
+import { locales } from "@avuny/i18n"
 import { pickEffectiveRate, planRateInsert } from "./tax.rates.js"
 import { resolveRule, type RuleContext } from "@avuny/contracts/tax"
 import type { Code, TaxAction, TaxCodeKind, TaxCodeStatus, TaxDirection, TaxDocumentType, TaxServiceDeps } from "./tax.types.js"
@@ -31,6 +41,89 @@ const done = <T,>(data: T) => ok({ data })
 const forbidden = () => fail({ error: RoleErrorCode.ROLE_PERMISSION_DENIED, msg: "You do not have permission to perform this action" })
 
 const isStatutory = (kind: TaxCodeKind) => (TAX_STATUTORY_KINDS as readonly string[]).includes(kind)
+
+/**
+ * The name write paths can refuse a bad translation map with the shared codes
+ * (#2075), so their failure type is wider than the read paths'. Keeping the
+ * two apart means a read route's error map stays the tax vocabulary it
+ * already documents.
+ */
+export type TaxWriteCode = Code | TaxTranslationCode
+
+/**
+ * Tax name write plan (#2075 dual-write, classes -> groups -> codes).
+ * `nameEn` is the canonical base and the map carries the other locales; the
+ * legacy `name_ar` column stays written and read until the drop slice.
+ * Labels only: no rate, amount, default or derivation is touched here, and no
+ * label copy is invented — a seeded or supplied name is carried, not authored.
+ *
+ * - A supplied map is validated by the shared helper (enabled locales from
+ *   `@avuny/i18n`, the tax name's own limit); `en` inside the map means the base.
+ * - A legacy `nameAr` and the map's `ar` must agree when both are sent: a
+ *   conflict is refused rather than one silently winning.
+ * - Whichever surface carries the Arabic name, both stores get it.
+ */
+type TaxNameWrite =
+  | {
+      ok: true
+      nameEn?: string
+      nameAr?: string
+      /** Merge patch for the map; empty when no locale changes. */
+      translations: Record<string, string>
+    }
+  | { ok: false; error: TaxTranslationCode; msg: string }
+
+function planTaxNameWrite(input: {
+  nameEn?: string
+  nameAr?: string
+  nameTranslations?: Record<string, string>
+}): TaxNameWrite {
+  let base = input.nameEn
+  let translations: Record<string, string> = {}
+
+  if (input.nameTranslations !== undefined) {
+    const validated = validateTranslationWrite(input.nameTranslations, {
+      enabledLocales: locales,
+      maxLength: TAX_NAME_MAX_LENGTH,
+    })
+    if (!validated.ok) {
+      const issue = validated.issues[0]
+      return {
+        ok: false,
+        error: issue?.code ?? TranslationErrorCode.TRANSLATION_MAP_INVALID,
+        msg: issue?.message ?? "The name translations are not valid",
+      }
+    }
+    const plan = planTranslationMerge(validated)
+    if (plan.base !== undefined && base !== undefined && plan.base !== base) {
+      return {
+        ok: false,
+        error: TranslationErrorCode.TRANSLATION_VALUE_INVALID,
+        msg: "nameEn and nameTranslations.en disagree on the tax name",
+      }
+    }
+    base = plan.base ?? base
+    translations = { ...plan.patch }
+  }
+
+  if (
+    input.nameAr !== undefined &&
+    translations.ar !== undefined &&
+    input.nameAr !== translations.ar
+  ) {
+    return {
+      ok: false,
+      error: TranslationErrorCode.TRANSLATION_VALUE_INVALID,
+      msg: "nameAr and nameTranslations.ar disagree on the Arabic name",
+    }
+  }
+  const nameAr = translations.ar ?? input.nameAr
+  if (nameAr !== undefined && nameAr.length > 0) {
+    translations = { ...translations, ar: nameAr }
+  }
+
+  return { ok: true, nameEn: base, nameAr, translations }
+}
 
 /**
  * A sign-off reviews the code as a whole: its rate set, the recoverable flag and the source
@@ -47,6 +140,7 @@ export type CreateTaxCodeInput = {
   code: string
   nameEn: string
   nameAr: string
+  nameTranslations?: Record<string, string>
   kind: TaxCodeKind
   direction: TaxDirection
   behavior: TaxCode["behavior"]
@@ -84,12 +178,19 @@ export function createTaxService(deps: TaxServiceDeps) {
 
   /* ---------- codes ---------- */
 
-  async function createCode(actorId: string, orgId: string, input: CreateTaxCodeInput): Promise<Result<TaxCode, Code>> {
+  async function createCode(actorId: string, orgId: string, input: CreateTaxCodeInput): Promise<Result<TaxCode, TaxWriteCode>> {
     if (!(await can(actorId, orgId, "create:tax-code"))) return forbidden()
-    const r = await repo.insertCode(orgId, {
-      code: input.code.trim(),
+    const nameWrite = planTaxNameWrite({
       nameEn: input.nameEn.trim(),
       nameAr: input.nameAr.trim(),
+      nameTranslations: input.nameTranslations,
+    })
+    if (!nameWrite.ok) return fail({ error: nameWrite.error, msg: nameWrite.msg })
+    const r = await repo.insertCode(orgId, {
+      code: input.code.trim(),
+      nameEn: (nameWrite.nameEn ?? input.nameEn).trim(),
+      nameAr: (nameWrite.nameAr ?? input.nameAr).trim(),
+      nameTranslations: nameWrite.translations,
       kind: input.kind,
       direction: input.direction,
       behavior: input.behavior,
@@ -142,14 +243,21 @@ export function createTaxService(deps: TaxServiceDeps) {
     actorId: string,
     orgId: string,
     taxCodeId: string,
-    patch: { nameEn?: string; nameAr?: string; recoverable?: boolean; sourceRef?: string | null }
-  ): Promise<Result<TaxCode, Code>> {
+    patch: { nameEn?: string; nameAr?: string; nameTranslations?: Record<string, string>; recoverable?: boolean; sourceRef?: string | null }
+  ): Promise<Result<TaxCode, TaxWriteCode>> {
     if (!(await can(actorId, orgId, "update:tax-code"))) return forbidden()
     const code = await repo.findCodeById(orgId, taxCodeId)
     if (!code) return failWith(Err.TAX_CODE_NOT_FOUND)
+    const nameWrite = planTaxNameWrite({
+      nameEn: patch.nameEn?.trim(),
+      nameAr: patch.nameAr?.trim(),
+      nameTranslations: patch.nameTranslations,
+    })
+    if (!nameWrite.ok) return fail({ error: nameWrite.error, msg: nameWrite.msg })
     const set: Parameters<TaxServiceDeps["repository"]["updateCode"]>[2] = {}
-    if (patch.nameEn !== undefined) set.nameEn = patch.nameEn.trim()
-    if (patch.nameAr !== undefined) set.nameAr = patch.nameAr.trim()
+    if (nameWrite.nameEn !== undefined) set.nameEn = nameWrite.nameEn.trim()
+    if (nameWrite.nameAr !== undefined) set.nameAr = nameWrite.nameAr.trim()
+    if (Object.keys(nameWrite.translations).length > 0) set.nameTranslations = nameWrite.translations
     if (patch.recoverable !== undefined) set.recoverable = patch.recoverable
     if (patch.sourceRef !== undefined) set.sourceRef = patch.sourceRef
     const sensitive =
@@ -217,8 +325,8 @@ export function createTaxService(deps: TaxServiceDeps) {
   async function createGroup(
     actorId: string,
     orgId: string,
-    input: { code: string; nameEn: string; nameAr: string; members: readonly { taxCodeId: string; base?: "NET" | "NET_PLUS_PREVIOUS" }[] }
-  ): Promise<Result<{ group: TaxGroup; members: TaxGroupMember[] }, Code>> {
+    input: { code: string; nameEn: string; nameAr: string; nameTranslations?: Record<string, string>; members: readonly { taxCodeId: string; base?: "NET" | "NET_PLUS_PREVIOUS" }[] }
+  ): Promise<Result<{ group: TaxGroup; members: TaxGroupMember[] }, TaxWriteCode>> {
     if (!(await can(actorId, orgId, "create:tax-group"))) return forbidden()
     if (input.members.length === 0) return failWith(Err.TAX_GROUP_INVALID)
     const ids = input.members.map((m) => m.taxCodeId)
@@ -229,9 +337,21 @@ export function createTaxService(deps: TaxServiceDeps) {
     const added = codes.some((c) => c.behavior === "ADDED")
     const included = codes.some((c) => c.behavior === "INCLUDED")
     if (added && included) return failWith(Err.TAX_GROUP_INVALID)
+    const nameWrite = planTaxNameWrite({
+      nameEn: input.nameEn.trim(),
+      nameAr: input.nameAr.trim(),
+      nameTranslations: input.nameTranslations,
+    })
+    if (!nameWrite.ok) return fail({ error: nameWrite.error, msg: nameWrite.msg })
     const r = await repo.insertGroup(
       orgId,
-      { code: input.code.trim(), nameEn: input.nameEn.trim(), nameAr: input.nameAr.trim(), status: "DRAFT" },
+      {
+        code: input.code.trim(),
+        nameEn: (nameWrite.nameEn ?? input.nameEn).trim(),
+        nameAr: (nameWrite.nameAr ?? input.nameAr).trim(),
+        nameTranslations: nameWrite.translations,
+        status: "DRAFT",
+      },
       input.members.map((m, position) => ({ taxCodeId: m.taxCodeId, position, base: m.base ?? "NET" }))
     )
     if (!r.ok) return failWith(Err.TAX_CODE_TAKEN)
@@ -259,8 +379,8 @@ export function createTaxService(deps: TaxServiceDeps) {
     actorId: string,
     orgId: string,
     groupId: string,
-    patch: { nameEn?: string; nameAr?: string; members?: readonly { taxCodeId: string; base?: "NET" | "NET_PLUS_PREVIOUS" }[] }
-  ): Promise<Result<{ group: TaxGroup; members: TaxGroupMember[] }, Code>> {
+    patch: { nameEn?: string; nameAr?: string; nameTranslations?: Record<string, string>; members?: readonly { taxCodeId: string; base?: "NET" | "NET_PLUS_PREVIOUS" }[] }
+  ): Promise<Result<{ group: TaxGroup; members: TaxGroupMember[] }, TaxWriteCode>> {
     if (!(await can(actorId, orgId, "update:tax-group"))) return forbidden()
     const before = await repo.findGroup(orgId, groupId)
     if (!before) return failWith(Err.TAX_GROUP_NOT_FOUND)
@@ -268,10 +388,17 @@ export function createTaxService(deps: TaxServiceDeps) {
       const valid = await validateGroupMembers(orgId, patch.members)
       if (!valid.success) return valid
     }
+    const nameWrite = planTaxNameWrite({
+      nameEn: patch.nameEn?.trim(),
+      nameAr: patch.nameAr?.trim(),
+      nameTranslations: patch.nameTranslations,
+    })
+    if (!nameWrite.ok) return fail({ error: nameWrite.error, msg: nameWrite.msg })
     const r = await deps.transaction(async (tx) => {
       const set: Parameters<TaxServiceDeps["repository"]["updateGroup"]>[2] = {}
-      if (patch.nameEn !== undefined) set.nameEn = patch.nameEn.trim()
-      if (patch.nameAr !== undefined) set.nameAr = patch.nameAr.trim()
+      if (nameWrite.nameEn !== undefined) set.nameEn = nameWrite.nameEn.trim()
+      if (nameWrite.nameAr !== undefined) set.nameAr = nameWrite.nameAr.trim()
+      if (Object.keys(nameWrite.translations).length > 0) set.nameTranslations = nameWrite.translations
       const group = Object.keys(set).length > 0 ? await repo.updateGroup(orgId, groupId, set, tx) : before.group
       if (!group) return null
       const members = patch.members
@@ -321,10 +448,22 @@ export function createTaxService(deps: TaxServiceDeps) {
   async function createClass(
     actorId: string,
     orgId: string,
-    input: { kind: TaxClass["kind"]; code: string; nameEn: string; nameAr: string }
-  ): Promise<Result<TaxClass, Code>> {
+    input: { kind: TaxClass["kind"]; code: string; nameEn: string; nameAr: string; nameTranslations?: Record<string, string> }
+  ): Promise<Result<TaxClass, TaxWriteCode>> {
     if (!(await can(actorId, orgId, "create:tax-class"))) return forbidden()
-    const r = await repo.insertClass(orgId, { kind: input.kind, code: input.code.trim(), nameEn: input.nameEn.trim(), nameAr: input.nameAr.trim() })
+    const nameWrite = planTaxNameWrite({
+      nameEn: input.nameEn.trim(),
+      nameAr: input.nameAr.trim(),
+      nameTranslations: input.nameTranslations,
+    })
+    if (!nameWrite.ok) return fail({ error: nameWrite.error, msg: nameWrite.msg })
+    const r = await repo.insertClass(orgId, {
+      kind: input.kind,
+      code: input.code.trim(),
+      nameEn: (nameWrite.nameEn ?? input.nameEn).trim(),
+      nameAr: (nameWrite.nameAr ?? input.nameAr).trim(),
+      nameTranslations: nameWrite.translations,
+    })
     if (!r.ok) return failWith(Err.TAX_CODE_TAKEN)
     await audit(orgId, actorId, "tax_class.created", r.row.id, { after: { kind: r.row.kind, code: r.row.code } })
     return done(r.row)
@@ -334,14 +473,21 @@ export function createTaxService(deps: TaxServiceDeps) {
     actorId: string,
     orgId: string,
     classId: string,
-    patch: { nameEn?: string; nameAr?: string; isActive?: boolean }
-  ): Promise<Result<TaxClass, Code>> {
+    patch: { nameEn?: string; nameAr?: string; nameTranslations?: Record<string, string>; isActive?: boolean }
+  ): Promise<Result<TaxClass, TaxWriteCode>> {
     if (!(await can(actorId, orgId, "update:tax-class"))) return forbidden()
     const before = await repo.findClass(orgId, classId)
     if (!before) return failWith(Err.TAX_CLASS_NOT_FOUND)
+    const nameWrite = planTaxNameWrite({
+      nameEn: patch.nameEn?.trim(),
+      nameAr: patch.nameAr?.trim(),
+      nameTranslations: patch.nameTranslations,
+    })
+    if (!nameWrite.ok) return fail({ error: nameWrite.error, msg: nameWrite.msg })
     const set: Parameters<TaxServiceDeps["repository"]["updateClass"]>[2] = {}
-    if (patch.nameEn !== undefined) set.nameEn = patch.nameEn.trim()
-    if (patch.nameAr !== undefined) set.nameAr = patch.nameAr.trim()
+    if (nameWrite.nameEn !== undefined) set.nameEn = nameWrite.nameEn.trim()
+    if (nameWrite.nameAr !== undefined) set.nameAr = nameWrite.nameAr.trim()
+    if (Object.keys(nameWrite.translations).length > 0) set.nameTranslations = nameWrite.translations
     if (patch.isActive !== undefined) set.isActive = patch.isActive
     const row = await repo.updateClass(orgId, classId, set)
     if (!row) return failWith(Err.TAX_CLASS_NOT_FOUND)
@@ -469,6 +615,42 @@ export function createTaxService(deps: TaxServiceDeps) {
     await repo.deleteRule(orgId, ruleId)
     await audit(orgId, actorId, "tax_rule.deleted", ruleId, { before: { priority: before.priority } })
     return done(true)
+  }
+
+  /**
+   * Whether this organization's tax configuration can resolve anything for a direction (#1816), and if not,
+   * why. Reads the same rows the classifier reads: the active rules that apply to the direction, whether an
+   * active code exists at all, which classes an item, a category or a party actually carries, and which codes
+   * have a rate in effect on the date. The decision itself is pure and lives in the contracts package.
+   */
+  async function ruleCoverage(
+    actorId: string,
+    orgId: string,
+    direction: TaxDirection,
+    taxDate: string
+  ): Promise<Result<RuleCoverage, Code>> {
+    if (!(await can(actorId, orgId, "list:tax-rule"))) return forbidden()
+    const [codes, activeRules, rates, itemClassIds, partyClassIds] = await Promise.all([
+      repo.listCodes(orgId),
+      repo.listActiveRules(orgId, taxDate),
+      repo.listAllRates(orgId),
+      repo.listItemClassIdsInUse(orgId),
+      repo.listPartyClassIdsInUse(orgId),
+    ])
+    const codesWithEffectiveRate = new Set(
+      codes.filter((code) => pickEffectiveRate(rates.filter((r) => r.taxCodeId === code.id), taxDate) !== null).map((code) => code.id)
+    )
+    return done(
+      diagnoseRuleCoverage({
+        direction,
+        hasActiveCode: codes.some((code) => code.status === "ACTIVE"),
+        // The classifier compares direction as a string, so a rule applies when its direction is null or equal.
+        rules: activeRules.filter((rule) => rule.direction === null || rule.direction === direction),
+        itemClassIdsInUse: new Set(itemClassIds),
+        partyClassIdsInUse: new Set(partyClassIds),
+        codesWithEffectiveRate,
+      })
+    )
   }
 
   /** Default tax code or group for a line from the rules, by the line's tax date. Null when no rule matches. */
@@ -794,6 +976,7 @@ export function createTaxService(deps: TaxServiceDeps) {
         code: def.systemKey,
         nameEn: def.nameEn,
         nameAr: def.nameAr,
+        nameTranslations: { ar: def.nameAr },
         kind: def.kind,
         direction: def.direction,
         behavior: def.behavior,
@@ -820,7 +1003,7 @@ export function createTaxService(deps: TaxServiceDeps) {
         counts.skipped++
         continue
       }
-      const r = await repo.insertClass(orgId, { kind: def.kind, code: def.code, nameEn: def.nameEn, nameAr: def.nameAr })
+      const r = await repo.insertClass(orgId, { kind: def.kind, code: def.code, nameEn: def.nameEn, nameAr: def.nameAr, nameTranslations: { ar: def.nameAr } })
       if (!r.ok) {
         counts.skipped++
         continue
@@ -906,6 +1089,7 @@ export function createTaxService(deps: TaxServiceDeps) {
     listGroups: (orgId: string) => repo.listGroups(orgId),
     listClasses: (orgId: string) => repo.listClasses(orgId),
     listRules: (orgId: string) => repo.listRules(orgId),
+    ruleCoverage,
     listPartyProfiles: (orgId: string) => repo.listPartyProfiles(orgId),
     getPartyProfile: (orgId: string, id: string) => repo.findPartyProfileById(orgId, id),
     listTaxLines: (orgId: string, documentType: TaxDocumentType, documentId: string) => repo.listTaxLines(orgId, documentType, documentId),

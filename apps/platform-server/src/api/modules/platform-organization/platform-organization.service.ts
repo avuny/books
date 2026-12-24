@@ -359,6 +359,7 @@ export async function getOrganization(
       })),
       timeline,
       entitlementsVersion: snap?.version ?? null,
+      appTypeId: org.appTypeId,
     },
   })
 }

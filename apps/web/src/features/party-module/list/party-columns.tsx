@@ -5,7 +5,10 @@ import {
 } from "@workspace/ui/blocks/data-table"
 
 import { PartyTypeBadge } from "../components/party-type-badge.js"
-import { PartyRoleBadges, type PartyRoleBadgeCopy } from "../components/party-role-badges.js"
+import {
+  PartyRoleBadges,
+  type PartyRoleBadgeCopy,
+} from "../components/party-role-badges.js"
 import type { PartyListItemDto, PartyType } from "../types.js"
 
 export interface PartyColumnsCopy {
@@ -37,7 +40,7 @@ export function createPartyColumns({
       enableSorting: false,
       cell: ({ row }) => (
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-foreground font-medium">
+          <span className="font-medium text-foreground">
             {row.original.displayName}
           </span>
           <PartyTypeBadge
@@ -53,11 +56,11 @@ export function createPartyColumns({
       enableSorting: false,
       cell: ({ row }) =>
         row.original.primaryEmail ? (
-          <span className="text-muted-foreground text-sm">
+          <span className="text-sm text-muted-foreground">
             {row.original.primaryEmail}
           </span>
         ) : (
-          <span className="text-muted-foreground text-sm">—</span>
+          <span className="text-sm text-muted-foreground">—</span>
         ),
     },
     {
@@ -66,11 +69,11 @@ export function createPartyColumns({
       enableSorting: false,
       cell: ({ row }) =>
         row.original.primaryPhone ? (
-          <span dir="ltr" className="text-muted-foreground text-sm">
+          <span dir="ltr" className="text-sm text-muted-foreground">
             {row.original.primaryPhone}
           </span>
         ) : (
-          <span className="text-muted-foreground text-sm">—</span>
+          <span className="text-sm text-muted-foreground">—</span>
         ),
     },
     {
@@ -78,10 +81,7 @@ export function createPartyColumns({
       header: copy.roles,
       enableSorting: false,
       cell: ({ row }) => (
-        <PartyRoleBadges
-          roles={row.original.roles}
-          copy={copy.roleBadges}
-        />
+        <PartyRoleBadges roles={row.original.roles} copy={copy.roleBadges} />
       ),
     },
     {
@@ -89,7 +89,7 @@ export function createPartyColumns({
       header: copy.updated,
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-muted-foreground text-xs">
+        <span className="text-xs text-muted-foreground">
           {copy.formatDate(row.original.updatedAt)}
         </span>
       ),

@@ -9,5 +9,15 @@ export const Route = createFileRoute("/organization/$orgId/pos-sales/")({
 function PosSalesPage() {
   const { orgId } = Route.useParams()
   const navigate = useNavigate()
-  return <SaleHistory orgId={orgId} onNewSale={() => navigate({ to: "/organization/$orgId/pos-sales/new", params: { orgId } })} />
+  return (
+    <SaleHistory
+      orgId={orgId}
+      onNewSale={() =>
+        navigate({
+          to: "/organization/$orgId/pos-sales/new",
+          params: { orgId },
+        })
+      }
+    />
+  )
 }

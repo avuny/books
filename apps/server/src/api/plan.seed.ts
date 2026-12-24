@@ -2,9 +2,9 @@ import { ATTACHMENT_STARTER_LIMITS } from "@avuny/contracts/attachment"
 import {
   CRM_HR_MODULES,
   planModuleKey,
+  planStarterModuleGrants,
   STARTER_FEATURES,
   STARTER_LIMITS,
-  STARTER_MODULES,
   SUBSCRIPTION_LIVE_STATUSES,
   SYSTEM_PLANS,
   systemPlanEntitlements,
@@ -135,10 +135,11 @@ export async function syncSystemPlans(
  * Restore the catalog's default plan when no plan carries it (#1039).
  *
  * `syncSystemPlans` is insert-only, so a plan row seeded before `defaultForNewOrgs` entered the
- * catalog can never acquire the flag by re-seeding. `recomputeEntitlements` then has no default
- * plan to fall back to for an organization with no subscription, so a brand new organization is
- * written with every switchable module locked: the screens are there and every one of them
- * refuses. This is the repair for that class of hole, the same shape as `backfillStarterModules`.
+ * catalog can never acquire the flag by re-seeding, and the declared default stops being the
+ * plan the flag names for new organizations. `recomputeEntitlements` itself no longer falls
+ * back to the flagged plan (#1736): an organization with no live subscription resolves core
+ * only, so the flag's remaining job is naming the default a new organization is subscribed
+ * to. This is the repair for that class of hole, the same shape as `backfillStarterModules`.
  *
  * Two rules, and the reason for each:
  * - If any plan already carries the flag, do nothing. An admin may have moved the default
@@ -194,10 +195,14 @@ export async function backfillDefaultPlan(
 /**
  * The organizations whose entitlements can change when rows are inserted into these plan versions
  * (#1053). An organization resolves through its live subscription's pinned version, else its plan's
- * published version, and an organization with no live subscription resolves through the plan flagged
- * `metadata.defaultForNewOrgs`. A pending version is merged in generously on top of the pinned one,
- * so an organization holding one is affected too. Every other organization cannot see these rows, so
- * recomputing it takes a row lock on it and changes nothing.
+ * published version. An organization with no live subscription resolves with no plan entitlements
+ * at all — core only (#1736, `recomputeEntitlements`) — so rows inserted into any plan version,
+ * the default plan's published version included, cannot reach it and it is left out of this set
+ * entirely (#1869); the same holds when a subscription row exists but is not live. A pending
+ * version is merged in generously on top of the pinned one, so an organization holding one is
+ * affected too. Every other organization cannot see these rows, so recomputing it takes a row
+ * lock on it and changes nothing — and for a no-subscription organization a recompute is worse
+ * than wasted work: it strips the snapshot to core only.
  */
 export async function organizationsOnPlanVersions(
   db: Database,
@@ -231,10 +236,8 @@ export async function organizationsOnPlanVersions(
     .from(subscriptions)
     .where(inArray(subscriptions.status, [...SUBSCRIPTION_LIVE_STATUSES]))
   const affected = new Set<string>()
-  const liveSubscribed = new Set<string>()
   for (const sub of subscribed) {
     if (!sub.orgId) continue
-    liveSubscribed.add(sub.orgId)
     const pinned = sub.planVersionId !== null && ids.includes(sub.planVersionId)
     const unpinned =
       sub.planVersionId === null &&
@@ -246,26 +249,18 @@ export async function organizationsOnPlanVersions(
       sub.pendingPlanVersionId !== null && ids.includes(sub.pendingPlanVersionId)
     if (pinned || unpinned || pending) affected.add(sub.orgId)
   }
-  // The default plan reaches every organization with no live subscription.
-  const [defaultPlan] = await db
-    .select({ id: plans.id })
-    .from(plans)
-    .where(sql`${plans.metadata} ->> 'defaultForNewOrgs' = 'true'`)
-    .limit(1)
-  if (defaultPlan && publishedOf.has(defaultPlan.id)) {
-    const all = await db.select({ id: organizations.id }).from(organizations)
-    for (const o of all) {
-      if (!liveSubscribed.has(o.id)) affected.add(o.id)
-    }
-  }
+  // No default-plan branch: an organization with no live subscription resolves core only
+  // (#1736), so the default plan's published version does not reach it (#1869).
   return [...affected]
 }
 
 /**
- * One-time starter backfill of module keys (`STARTER_MODULES`: CRM and HR on Pro and Max) into the
- * published version of each system plan that already exists. Same rules as the feature backfill:
- * tracked per plan in `metadata.moduleBackfill`, insert-only, so an admin who later switches a
- * module off on a plan does not get it back. Snapshots are recomputed when something was added.
+ * One-time starter backfill of module keys into the published version of each system plan that
+ * already exists: every module the plan's own definition lists (`planStarterModuleGrants`), so a
+ * module added to the catalog after a version was seeded still reaches the plans that include it -
+ * `module.tax` was the one that broke (#1792). Same rules as the feature backfill: tracked per plan in
+ * `metadata.moduleBackfill`, insert-only, so an admin who later switches a module off on a plan does
+ * not get it back. Snapshots are recomputed when something was added.
  */
 export async function backfillStarterModules(
   db: Database,
@@ -282,9 +277,7 @@ export async function backfillStarterModules(
     const done = new Set(
       (row.metadata as { moduleBackfill?: string[] }).moduleBackfill ?? []
     )
-    const todo = STARTER_MODULES.filter(
-      (m) => !done.has(m.key) && m.plans.includes(def.code)
-    )
+    const todo = planStarterModuleGrants(def).filter((m) => !done.has(m.key))
     if (todo.length === 0) continue
     const [version] = await db
       .select({ id: planVersions.id })

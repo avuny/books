@@ -28,10 +28,7 @@ import {
 import { useOrgStructureLabels } from "../lib/use-org-structure-labels.js"
 import { ORG_STRUCTURE_STATUSES } from "../types.js"
 import type { GradeListItemDto, OrgStructureScope } from "../types.js"
-import {
-  createGradeColumns,
-  type GradeColumnsCopy,
-} from "./grade-columns.js"
+import { createGradeColumns, type GradeColumnsCopy } from "./grade-columns.js"
 import { GradeMobileCard } from "./grade-mobile-card.js"
 
 const SCOPES: readonly OrgStructureScope[] = ["all", ...ORG_STRUCTURE_STATUSES]
@@ -54,19 +51,24 @@ export function GradeList({ orgId }: GradeListProps) {
     pageSize: 20,
   })
   const [gradeToEdit, setGradeToEdit] = useState<GradeListItemDto | null>(null)
-  const [gradeToDelete, setGradeToDelete] = useState<GradeListItemDto | null>(null)
+  const [gradeToDelete, setGradeToDelete] = useState<GradeListItemDto | null>(
+    null
+  )
   const [deleteError, setDeleteError] = useState<string | null>(null)
 
   const resetPage = useCallback(
     () => setPagination((c) => ({ ...c, pageIndex: 0 })),
-    [],
+    []
   )
 
   /* data */
-  const { grades, total, isLoading, isError, error, refetch } = useGradeListQuery(
-    orgId,
-    { page: pagination.pageIndex + 1, pageSize: pagination.pageSize, scope, search },
-  )
+  const { grades, total, isLoading, isError, error, refetch } =
+    useGradeListQuery(orgId, {
+      page: pagination.pageIndex + 1,
+      pageSize: pagination.pageSize,
+      scope,
+      search,
+    })
   const abilities = useGradeAbilities(orgId)
   const { getStatusLabel } = useOrgStructureLabels()
   const deleteMutation = useDeleteGradeMutation(orgId)
@@ -89,7 +91,7 @@ export function GradeList({ orgId }: GradeListProps) {
         return iso
       }
     },
-    [i18n.language],
+    [i18n.language]
   )
 
   /* row actions: edit → delete (destructive, separated) */
@@ -117,7 +119,7 @@ export function GradeList({ orgId }: GradeListProps) {
       }
       return actions
     },
-    [t, abilities.canUpdate, abilities.canDelete],
+    [t, abilities.canUpdate, abilities.canDelete]
   )
 
   /* columns + table */
@@ -133,12 +135,12 @@ export function GradeList({ orgId }: GradeListProps) {
       getStatusLabel,
       formatDate,
     }),
-    [t, getStatusLabel, formatDate],
+    [t, getStatusLabel, formatDate]
   )
 
   const columns = useMemo(
     () => createGradeColumns({ copy: columnsCopy, getActions }),
-    [columnsCopy, getActions],
+    [columnsCopy, getActions]
   )
 
   const table = useDataTable<GradeListItemDto>({

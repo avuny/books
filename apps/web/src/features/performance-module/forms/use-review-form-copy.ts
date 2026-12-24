@@ -11,11 +11,11 @@ import type {
 export function useReviewFormCopy(mode: "create"): ReviewFormCopy
 export function useReviewFormCopy(
   mode: "update",
-  status: ReviewStatus,
+  status: ReviewStatus
 ): UpdateReviewFormCopy
 export function useReviewFormCopy(
   mode: "create" | "update",
-  status?: ReviewStatus,
+  status?: ReviewStatus
 ): ReviewFormCopy | UpdateReviewFormCopy {
   const { t } = useTranslation("performance")
   const { getReviewStatusLabel } = usePerformanceLabels()
@@ -28,13 +28,15 @@ export function useReviewFormCopy(
       sectionText: { placeholder: t("fields.sectionText.placeholder") },
       sectionRating: { label: t("fields.ratingValue.label") },
       finalRating: { label: t("fields.finalRating.label") },
+      noRatingScale: t("review.noRatingScale"),
       status: {
         label: t("fields.status.label"),
         placeholder: t("fields.status.placeholder"),
       },
-      statusOptions: reviewStatusOptions(status ?? "DRAFT").map(
-        (value) => ({ value, label: getReviewStatusLabel(value) }),
-      ),
+      statusOptions: reviewStatusOptions(status ?? "DRAFT").map((value) => ({
+        value,
+        label: getReviewStatusLabel(value),
+      })),
       submit: t("review.update.submitLabel"),
       submitting: t("review.update.submittingLabel"),
     }

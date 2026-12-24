@@ -1,5 +1,6 @@
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
+import { useValidationMessages } from "@/features/lib/forms/use-validation-messages"
 
 import {
   Dialog,
@@ -35,6 +36,7 @@ export function EditMemberDialog({
 
   const updateMutation = useUpdateMemberMutation(orgId)
   const copy = useEditMemberFormCopy()
+  const validationMessages = useValidationMessages()
 
   // Called only when Zod validation passes (the resolver guards the fields).
   const handleSubmit = async (values: UpdateOrganizationUserInput) => {
@@ -70,6 +72,7 @@ export function EditMemberDialog({
 
         {member ? (
           <EditMemberForm
+            validationMessages={validationMessages}
             key={member.id}
             copy={copy}
             defaultUsername={member.username}

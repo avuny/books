@@ -92,7 +92,8 @@ test.describe("item categories import update mode (real browser, real API, real 
         b.description
       )
       const created = categories.find((x) => x.name === ghost)
-      if (mode === "UPSERT") expect(created?.description).toBe(`Ghost Desc ${id}`)
+      if (mode === "UPSERT")
+        expect(created?.description).toBe(`Ghost Desc ${id}`)
       else expect(created).toBeUndefined()
     })
   }

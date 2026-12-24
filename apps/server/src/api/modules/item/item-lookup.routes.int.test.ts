@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest"
-import { and, isNull, ne } from "drizzle-orm"
-import { itemUnitPrices, units } from "@avuny/db"
+import { and, eq, isNull, ne } from "drizzle-orm"
+import { itemUnitPrices, unitConversions, units } from "@avuny/db"
 import type { ItemDto, ItemSaleOption } from "@avuny/contracts"
 import { createTestApp, createUserWithOrganization, expectOk, type TestApp } from "../../test-support/index.js"
 
@@ -78,6 +78,66 @@ describe("item lookup and sale options (integration)", { timeout: 120_000 }, () 
     expect(res.items).toHaveLength(1)
     expect(res.items[0]).toMatchObject({ name: "Royal Cement", sku: "CEM-50", sellingPrice: "90.000000", stockOnHand: "0" })
     expect(res.items[0]!.units.length).toBeGreaterThanOrEqual(1)
+  })
+
+  it("a single-unit item sells in its global units, marked global with base price x factor; a collection item ignores the rule (#570)", async () => {
+    const { owner, org, category, create } = await arrange()
+    const db = (await import("../../db.js")).db
+    const [other] = await db
+      .select({ id: units.id })
+      .from(units)
+      .where(and(isNull(units.orgId), ne(units.id, unitId)))
+      // Ordered, not whatever the planner returns first. units is a global catalog, so an
+      // unordered pick can choose a different system unit between runs and make the
+      // assertions below a coin toss (#570 shard-packing red).
+      .orderBy(units.id)
+      .limit(1)
+    // Clear every conversion this organisation carries, not only the pair written below.
+    // A new organisation is seeded with default rules between system units, and another file
+    // sharing the shard's database can post conversions too; either adds a global unit to
+    // this item's option set. The organisation is created by this test, so nothing cleared
+    // here belongs to another test.
+    await db.delete(unitConversions).where(eq(unitConversions.orgId, org.id))
+    // 1 of the other unit = 12 base units, so its price default is 10 x 12.
+    await db.insert(unitConversions).values({ orgId: org.id, fromUnitId: other!.id, toUnitId: unitId, factor: "12" })
+    const single = expectOk(await create({ name: "Global widget", sellingPrice: "10" }), 201)
+    const collection = expectOk(
+      await owner.api.post<{ id: string }>(`/unitCollection/organizations/${org.id}/unit-collections`, {
+        json: { baseUnitId: unitId, name: "Pack", units: [{ unitId: other!.id, conversionFactor: "24" }] },
+      }),
+      201
+    )
+    const collected = expectOk(
+      await owner.api.post<ItemDto>(`/item/organizations/${org.id}/items`, {
+        json: {
+          name: "Collected widget",
+          categoryId: category.id,
+          unitCollectionId: collection.id,
+          sellingPrice: "10",
+          unitPrices: [{ unitId: other!.id, sellingPrice: "240" }],
+        },
+      }),
+      201
+    )
+    const res = expectOk(
+      await owner.api.get<{ items: ItemSaleOption[] }>(`/item/organizations/${org.id}/item-sale-options?search=widget`),
+      200
+    )
+    const singleOpt = res.items.find((i) => i.id === single.id)!
+    // Containment, not exact equality. The organisation's conversions are cleared above, so
+    // these two rows are the ones this test writes; asserting containment keeps the claim
+    // about factor, source and price without turning an extra global unit - a catalog row
+    // another file in the shard may legitimately add - into a failure of this test.
+    const singleUnits = singleOpt.units.map((u) => [u.unitId, u.factor, u.source])
+    expect(singleUnits).toContainEqual([unitId, "1", "base"])
+    expect(singleUnits).toContainEqual([other!.id, "12", "global"])
+    expect(singleUnits.every(([, , source]) => source !== "collection")).toBe(true)
+    expect(singleOpt.units.find((u) => u.unitId === other!.id)!.sellingPrice).toBe("120")
+    const collectedOpt = res.items.find((i) => i.id === collected.id)!
+    const collectedUnits = collectedOpt.units.map((u) => [u.unitId, u.factor, u.source, u.sellingPrice])
+    expect(collectedUnits).toContainEqual([unitId, "1", "base", null])
+    expect(collectedUnits).toContainEqual([other!.id, "24", "collection", "240"])
+    expect(collectedUnits.every(([, , source]) => source !== "global")).toBe(true)
   })
 
   it("an item priced only in the per-unit table keeps its price in the sale picker (bug #995)", async () => {

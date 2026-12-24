@@ -1,10 +1,8 @@
 import {
-  APP_MODES,
   catalogModeIds,
   findInvalidStatement,
   grantsAll,
   PERMISSION_CATALOG,
-  REGISTERED_MODE_IDS,
   ActivityLogAction,
   ROLE_AUDIT_EVENTS,
   type MemberRolesDto,
@@ -22,6 +20,7 @@ import {
   type OptionListResponse,
   roleOptionCursorSchema,
 } from "@avuny/contracts"
+import { createHash } from "node:crypto"
 import { decodeCursor, fail, ok, toCursorPage, type Result } from "@avuny/utils"
 import { logger } from "@avuny/logger"
 import { RoleErrorCode, type RoleErrorCode as Code } from "./role.errors.js"
@@ -42,9 +41,10 @@ import {
 } from "../shared/organization-mode-catalog.source.js"
 
 /*
- * The mode ids a statement may name come from the organization's catalog (#1192). `REGISTERED_MODE_IDS`
- * is only the fallback for when that catalog could not be read; it is imported rather than rebuilt so
- * there is one definition of the ids this build knows.
+ * The mode ids a statement may name come from the organization's catalog (#1192) and nowhere else.
+ * There is deliberately no registry fallback (#625 slice 4): when that catalog cannot be read, the
+ * role editor offers no grantable modes and a save naming a mode is refused, rather than this
+ * build's fixed list becoming a competing source of truth for what an organization may grant.
  */
 
 export { DummyPlanFeatures, DummyActivityLog }
@@ -69,6 +69,22 @@ const MSG = {
 
 const keyOf = (s: { effect: string; resource: string; action: string; resourceId: string }) =>
   `${s.effect}|${s.resource}|${s.action}|${s.resourceId}`
+
+/**
+ * A stable fingerprint of a role's permission statements (#706).
+ *
+ * It exists for one question: does this role still mean what it meant when a grant was issued?
+ * The inviter's authority is judged when an invitation is created and honored when it is accepted,
+ * so the only thing that can have changed underneath the grant is the role itself. Sorted keys make
+ * the hash independent of statement order and of row ids, so a re-seed that rewrites the same policy
+ * fingerprints the same and a real change never does.
+ */
+const fingerprintOf = (
+  statements: readonly { effect: string; resource: string; action: string; resourceId: string }[]
+): string =>
+  createHash("sha256")
+    .update([...statements].map(keyOf).sort().join("\n"))
+    .digest("hex")
 const dedupe = <T extends { effect: string; resource: string; action: string; resourceId: string }>(
   list: readonly T[]
 ): T[] => [...new Map(list.map((s) => [keyOf(s), s])).values()]
@@ -76,14 +92,14 @@ const dedupe = <T extends { effect: string; resource: string; action: string; re
 function invalidPermission(
   list: readonly { resource: string; action: string; resourceId: string }[],
   knownModeIds?: Iterable<string>
-) {
+): Failure | null {
   const bad = findInvalidStatement(list, knownModeIds ? { knownModeIds } : {})
   if (!bad) return null
   const s = list[bad.index]!
-  return fail({
-    error: Err.ROLE_INVALID_PERMISSION,
-    msg: `Invalid permission "${s.action}:${s.resource}" (${bad.reason})`,
-  })
+  return failure(
+    Err.ROLE_INVALID_PERMISSION,
+    `Invalid permission "${s.action}:${s.resource}" (${bad.reason})`
+  )
 }
 
 /**
@@ -109,11 +125,13 @@ export function createRoleService(deps: RoleServiceDeps) {
    * so it has no mode a statement may name and the set is empty. That is deliberate. A grant that
    * named a mode this build knows but the organization does not own would pass here and go live
    * silently the day the application is assigned, which is exactly what unassigning is meant to
-   * prevent.
+   * prevent. On update this judges only added or changed statements; a stored statement sent back
+   * unchanged is left untouched rather than re-judged (#1402).
    *
-   * A failed read is the other case, and it is handled separately: when `catalog()` rejects, the
-   * known set falls back to this build's registry with a warning rather than refusing every save
-   * that carries a mode statement while the catalog is unreadable.
+   * A failed read fails closed (#625 slice 4): when `catalog()` rejects, the known set is empty,
+   * so a save that adds or changes a mode statement is refused while the catalog is unreadable
+   * instead of being judged against this build's registry. Unchanged stored statements are still
+   * not re-judged (#1402), so an outage does not strip existing grants on an unrelated save.
    */
   async function knownModeIdsFor(orgId: string): Promise<readonly string[]> {
     let catalog: OrganizationModeCatalog
@@ -122,11 +140,62 @@ export function createRoleService(deps: RoleServiceDeps) {
     } catch (err) {
       logger.warn(
         { err, orgId },
-        "organization mode catalog read failed, falling back to this build's registry"
+        "organization mode catalog read failed, refusing new mode grants (fail closed)"
       )
-      return REGISTERED_MODE_IDS
+      return []
     }
     return [...new Set([...catalogModeIds(catalog.entries), ...catalog.retiredModeIds])]
+  }
+
+  type Actor = Awaited<ReturnType<typeof resolver.resolve>>
+  type TxArg = Parameters<typeof repo.listStatementsForRoles>[1]
+
+  /**
+   * The one role-grant policy (#706). Every path that gives somebody a role asks this and nothing
+   * else decides whether a role may be granted: the roles route through `setMemberRoles`, invitation
+   * creation before the mail goes out, and any future path that assigns a role.
+   *
+   * It keeps the invariants the staff-auth audit lists: only the owner bypasses the checks; a role can
+   * only be held by an active `managed` member; a non-owner cannot change their own roles; and a
+   * non-owner can only add roles whose allow-statements they already hold (`grantsAll`, so an explicit
+   * DENY in their own grants is respected).
+   *
+   * `subject` is the member being granted to, when there is one. Invitation creation has no member
+   * yet, so it passes the inviter as actor and no subject: the question there is only "may this person
+   * hand out this role at all", and the answer is the one the roles route would give.
+   */
+  async function grantViolation(params: {
+    orgId: string
+    actorId: string
+    addRoleIds: readonly string[]
+    subject?: { userId: string | null; type: string; isActive: boolean }
+    actor?: Actor
+    tx?: TxArg
+  }): Promise<Failure | null> {
+    const { orgId, actorId, addRoleIds, subject, tx } = params
+    if (subject && (subject.type !== "managed" || !subject.isActive))
+      return failure(
+        Err.ROLE_MEMBER_NOT_ASSIGNABLE,
+        "Roles can only be assigned to active managed members"
+      )
+    if (!addRoleIds.length) return null
+    const actor = params.actor ?? (await resolver.resolve(orgId, actorId))
+    if (actor.kind === "owner") return null
+    if (subject && subject.userId === actorId)
+      return failure(
+        Err.ROLE_ESCALATION_NOT_ALLOWED,
+        "You can only assign roles whose permissions you already have"
+      )
+    const statementsByRole = await repo.listStatementsForRoles([...addRoleIds], tx)
+    const escalates = addRoleIds.some(
+      (id) => !grantsAll(actor, statementsByRole.get(id) ?? [])
+    )
+    if (escalates)
+      return failure(
+        Err.ROLE_ESCALATION_NOT_ALLOWED,
+        "You can only assign roles whose permissions you already have"
+      )
+    return null
   }
 
   return {
@@ -150,10 +219,12 @@ export function createRoleService(deps: RoleServiceDeps) {
      * still name. The ids come from the same resolver that validates a statement, so the editor
      * cannot offer a mode the save path would reject, or hide one it would accept.
      *
-     * A failed catalog read is served as this build's registry with `modeSource: "fallback"`, never
-     * as an empty list: an editor that read a failure as "no modes" would strip grants on the next
-     * save. An organization with no application assigned is the other case, and it is a real
-     * answer: an empty catalog with `modeSource: "catalog"`, so the screen can say so.
+     * A failed catalog read fails closed (#625 slice 4): `modeSource: "fallback"` with no modes
+     * offered, never this build's registry. The editor renders the fallback notice over an empty
+     * list and leaves stored statements untouched, so a failure cannot strip grants on the next
+     * save — and cannot offer a mode the organization does not own either. An organization with
+     * no application assigned is the other case, and it is a real answer: an empty catalog with
+     * `modeSource: "catalog"`, so the screen can say so.
      */
     async getModeCatalog(orgId: string): Promise<Result<RoleModeCatalogResponse, Code>> {
       const resources = PERMISSION_CATALOG.map((e) => ({
@@ -168,24 +239,16 @@ export function createRoleService(deps: RoleServiceDeps) {
       } catch (err) {
         logger.warn(
           { err, orgId },
-          "organization mode catalog read failed, serving this build's registry to the role editor"
+          "organization mode catalog read failed, offering no grantable modes (fail closed)"
         )
-        const known = new Set<string>(APP_MODES.map((m) => m.id))
         return ok({
           data: {
             resources,
-            modes: APP_MODES.map((m) => ({
-              id: m.id,
-              label: { en: m.label.en, ar: m.label.ar },
-              isDefault: false,
-              applicationKey: "registry",
-              versionNumber: null,
-              order: m.order,
-            })),
-            retiredModeIds: REGISTERED_MODE_IDS.filter((id) => !known.has(id)),
+            modes: [],
+            retiredModeIds: [],
             modeSource: "fallback",
           },
-          msg: "Permission and mode catalog retrieved from this build's registry",
+          msg: "Mode catalog unavailable; no grantable modes offered",
         })
       }
 
@@ -277,7 +340,7 @@ export function createRoleService(deps: RoleServiceDeps) {
         })
       const rawStatements = dedupe(input.permissions)
       const invalid = invalidPermission(rawStatements, await knownModeIdsFor(orgId))
-      if (invalid) return invalid
+      if (invalid) return toFail(invalid)
       const statements = rawStatements as PermissionStatement[]
 
       const outcome = await repo.transaction(async (tx) => {
@@ -316,17 +379,32 @@ export function createRoleService(deps: RoleServiceDeps) {
           msg: "Custom roles are not available on your plan",
         })
       const rawStatements = input.permissions ? dedupe(input.permissions) : undefined
-      if (rawStatements) {
-        const invalid = invalidPermission(rawStatements, await knownModeIdsFor(orgId))
-        if (invalid) return invalid
-      }
+      // The catalog read stays outside the transaction; the check itself runs inside, after the
+      // read-only refusal and against the stored statements (#1402).
+      const knownModeIds = rawStatements ? await knownModeIdsFor(orgId) : undefined
       const statements = rawStatements as PermissionStatement[] | undefined
 
       const outcome = await repo.transaction(async (tx) => {
         await repo.lockOrgRoles(orgId, tx)
         const role = await repo.findVisibleById(orgId, roleId, tx)
         if (!role) return failure(Err.ROLE_NOT_FOUND, MSG.notFound)
+        // A system role says what it means before any statement is judged (#1402): validating
+        // first answered 422 about a permission when the real answer is that the role is
+        // read-only, and a round-trip of its own mode grants can fail that check on an
+        // organization with no application assigned.
         if (role.orgId === null) return failure(Err.ROLE_SYSTEM_READONLY, MSG.systemReadonly)
+
+        if (rawStatements) {
+          // Only statements being added or changed are validated (#1402). A statement identical
+          // to a stored one passes untouched: stored mode grants name modes from the catalog as
+          // it was when they were granted, and re-judging them against today's catalog traps
+          // the save (an unassigned organization has an empty catalog) or forces dropping a
+          // grant nobody touched. New or changed statements still face the full check.
+          const storedKeys = new Set((await repo.listStatements(roleId, tx)).map(keyOf))
+          const changed = rawStatements.filter((s) => !storedKeys.has(keyOf(s)))
+          const invalid = invalidPermission(changed, knownModeIds)
+          if (invalid) return invalid
+        }
 
         if (
           input.name !== undefined &&
@@ -430,12 +508,6 @@ export function createRoleService(deps: RoleServiceDeps) {
         await repo.lockOrgRoles(orgId, tx)
         const member = await repo.findMember(orgId, memberId, tx)
         if (!member) return failure(Err.ROLE_MEMBER_NOT_FOUND, MSG.memberNotFound)
-        if (member.type !== "managed" || !member.isActive)
-          return failure(
-            Err.ROLE_MEMBER_NOT_ASSIGNABLE,
-            "Roles can only be assigned to active managed members"
-          )
-
         const found = await repo.findVisibleByIds(orgId, roleIds, tx)
         if (found.length !== roleIds.length)
           return failure(Err.ROLE_NOT_FOUND, MSG.notFound)
@@ -444,20 +516,19 @@ export function createRoleService(deps: RoleServiceDeps) {
         const have = new Set(currentRoles.map((r) => r.id))
         const add = roleIds.filter((id) => !have.has(id))
         const remove = [...have].filter((id) => !roleIds.includes(id))
-        if (!add.length && !remove.length) return { member, roles: currentRoles, add, remove }
 
-        if (actor.kind !== "owner") {
-          const selfChange = member.userId === actorId
-          const statementsByRole = await repo.listStatementsForRoles(add, tx)
-          const escalates = add.some(
-            (id) => !grantsAll(actor, statementsByRole.get(id) ?? [])
-          )
-          if (selfChange || escalates)
-            return failure(
-              Err.ROLE_ESCALATION_NOT_ALLOWED,
-              "You can only assign roles whose permissions you already have"
-            )
-        }
+        // The shared policy (#706): member assignability, self-change and escalation in one place.
+        const violation = await grantViolation({
+          orgId,
+          actorId,
+          addRoleIds: add,
+          subject: member,
+          actor,
+          tx,
+        })
+        if (violation) return violation
+
+        if (!add.length && !remove.length) return { member, roles: currentRoles, add, remove }
 
         await repo.applyMemberRoles(
           { orgId, orgUserId: member.id, add, remove, assignedByUserId: actorId },
@@ -501,6 +572,35 @@ export function createRoleService(deps: RoleServiceDeps) {
         },
         msg: "Permissions retrieved successfully",
       })
+    },
+
+    /**
+     * Whether this actor may grant these roles in this organization (#706).
+     *
+     * Invitation creation asks this before any mail goes out, and the roles route asks the same
+     * question through `setMemberRoles`. Authority is judged where the grant is issued.
+     */
+    async canGrantRoles(
+      orgId: string,
+      actorId: string,
+      roleIds: readonly string[]
+    ): Promise<Result<null, Code>> {
+      const violation = await grantViolation({ orgId, actorId, addRoleIds: roleIds })
+      return violation ? toFail(violation) : ok({ data: null, msg: "Role grant allowed" })
+    },
+
+    /**
+     * A fingerprint of the role's statements, or null when the role is not visible in this
+     * organization any more. Stored when a grant is issued so a later application can tell whether
+     * the role still means what it meant (#706).
+     */
+    async roleStatementsFingerprint(
+      orgId: string,
+      roleId: string
+    ): Promise<string | null> {
+      const role = await repo.findVisibleById(orgId, roleId)
+      if (!role) return null
+      return fingerprintOf(await repo.listStatements(roleId))
     },
 
     async assignRole(params: {

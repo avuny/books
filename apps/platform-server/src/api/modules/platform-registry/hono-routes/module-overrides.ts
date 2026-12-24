@@ -3,6 +3,7 @@ import { z } from "@avuny/zod"
 import { createOpenAPIRouter, handleResult } from "@avuny/hono"
 import { globalErrorResponses, ok } from "@avuny/utils"
 import { ModuleOverrideSchema } from "@avuny/contracts/platform-admin"
+import { TranslationErrorCode } from "@avuny/contracts/translations"
 import {
   PlatformAuthErrorCode as AuthCode,
   PlatformManagementErrorCode as MgmtCode,
@@ -36,6 +37,10 @@ const errorMap = {
   ...platformManagementErrorsHttpMap,
 }
 const codes = Object.values(Code) as [string, ...string[]]
+const putCodes = [
+  ...codes,
+  ...Object.values(TranslationErrorCode),
+] as [string, ...string[]]
 const base = {
   404: jsonError("Not found", codes),
   409: jsonError("Conflict", codes),
@@ -102,7 +107,7 @@ export const createPlatformModuleOverrideRoutes = ({
         "Saved override, or null when it was removed",
         PlatformModuleOverrideItemSchema.nullable()
       ),
-      422: jsonError("Unknown module", codes),
+      422: jsonError("Unknown module", putCodes),
     },
   })
   router.use(honoPath(put.path), requireAuth)

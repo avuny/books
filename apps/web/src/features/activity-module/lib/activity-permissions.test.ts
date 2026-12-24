@@ -12,7 +12,7 @@ function snapshot(
     resource: PermissionResource
     action: PermissionAction
     resourceId?: string
-  }[],
+  }[]
 ): PermissionSnapshot {
   return {
     isOwner: false,
@@ -45,8 +45,8 @@ describe("deriveActivityAbilities", () => {
           { resource: "crm_activity", action: "create" },
           { resource: "crm_activity", action: "read" },
           { resource: "crm_activity", action: "complete" },
-        ]),
-      ),
+        ])
+      )
     ).toEqual({
       canCreate: true,
       canRead: true,
@@ -59,8 +59,8 @@ describe("deriveActivityAbilities", () => {
   it("does not grant from another resource's actions", () => {
     expect(
       deriveActivityAbilities(
-        snapshot([{ resource: "lead", action: "create" }]),
-      ),
+        snapshot([{ resource: "lead", action: "create" }])
+      )
     ).toEqual({
       canCreate: false,
       canRead: false,

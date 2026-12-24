@@ -2,11 +2,11 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router"
 
 import { PartyDetails } from "@/features/party-module"
 
-export const Route = createFileRoute(
-  "/organization/$orgId/customers/$partyId"
-)({
-  component: CustomerDetailsPage,
-})
+export const Route = createFileRoute("/organization/$orgId/customers/$partyId")(
+  {
+    component: CustomerDetailsPage,
+  }
+)
 
 function CustomerDetailsPage() {
   const { orgId, partyId } = Route.useParams()

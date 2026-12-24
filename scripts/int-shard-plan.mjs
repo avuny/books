@@ -23,6 +23,13 @@
 // creates an organization, so a file creating one inside that window comes out with no plan and
 // fails for a reason that has nothing to do with it (#1249). Isolation is per job: each shard has its
 // own database, so nothing in another shard can see the window.
+//
+// Being on that list is a judgment, and a judgment is easy to forget when a new file starts writing
+// the same global: #1513 was one file added after the fact, and #2039 was three writers of the
+// platform-wide new-organization defaults row sharing shard 4, which made the one that asserts on
+// that row fail in both directions (a trial where it expected none, and none where it expected a
+// trial). So `--check` now reads the files: anything that references the new-organization defaults
+// row and is not exclusive fails the job.
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs"
 import { basename, join, relative, sep } from "node:path"
 
@@ -59,6 +66,16 @@ const walk = (dir, into) => {
 }
 
 const specsOnDisk = () => walk(SPECS_DIR, []).sort()
+
+// The platform-wide new-organization defaults row (#1089): one row, read by the creation path, written
+// by the admin screen and by any test that needs an organization on a plan other than the shipped one.
+// A file that touches it must be exclusive, because it either observes another file's row or removes
+// the one another file is about to read (#2039). Matched as the imported constant or the stored key,
+// so a file writing the row directly is caught too.
+const GLOBAL_DEFAULTS_ROW = /NEW_ORG_DEFAULTS_SETTING_KEY|["']org\.defaults["']/
+
+const writersOfGlobalDefaults = (files) =>
+  files.filter((file) => GLOBAL_DEFAULTS_ROW.test(readFileSync(join(ROOT, file), "utf8")))
 
 // Longest first into the emptiest shard. Ties break on the file name and then the shard index, so
 // the same table always produces the same assignment: a shard's file list must not churn between
@@ -97,12 +114,28 @@ if (mode === "--check") {
   const stale = measured.filter((f) => !disk.includes(f))
   const unlistedAlone = plan.exclusive.filter((f) => !(f in plan.durations))
   const goneAlone = plan.exclusive.filter((f) => !disk.includes(f))
-  if (unmeasured.length || stale.length || unlistedAlone.length || goneAlone.length) {
+  const globalWriters = writersOfGlobalDefaults(disk)
+  const unisolatedWriters = globalWriters.filter((f) => !plan.exclusive.includes(f))
+  if (
+    unmeasured.length ||
+    stale.length ||
+    unlistedAlone.length ||
+    goneAlone.length ||
+    unisolatedWriters.length
+  ) {
     const lines = []
     if (unmeasured.length) lines.push(`Test files with no measured duration:\n  ${unmeasured.join("\n  ")}`)
     if (stale.length) lines.push(`Measured files that no longer exist:\n  ${stale.join("\n  ")}`)
     if (unlistedAlone.length) lines.push(`Exclusive files with no measured duration:\n  ${unlistedAlone.join("\n  ")}`)
     if (goneAlone.length) lines.push(`Exclusive files that no longer exist:\n  ${goneAlone.join("\n  ")}`)
+    if (unisolatedWriters.length)
+      lines.push(
+        "Integration files that write the platform-wide new-organization defaults row but are not " +
+          `exclusive:\n  ${unisolatedWriters.join("\n  ")}`,
+        "A file creating an organization while one of these runs comes out on the other file's plan, " +
+          "or on the shipped default when the row is removed mid-test (#2039, #1513, #1249).",
+        `Add them to "exclusive" in ${PLAN_FILE}.`,
+      )
     lines.push("", `Refresh ${PLAN_FILE} with: node scripts/int-shard-plan.mjs --write <vitest-report.json> ...`)
     fail(lines.join("\n"))
   }
@@ -110,7 +143,8 @@ if (mode === "--check") {
   console.log(
     `Shard plan covers ${disk.length} files across ${plan.shards} shards: ` +
       loads.map((s) => `${(s / 60).toFixed(1)}m`).join(" / ") +
-      (plan.exclusive.length ? `, plus ${plan.exclusive.length} run alone` : ""),
+      (plan.exclusive.length ? `, plus ${plan.exclusive.length} run alone` : "") +
+      `, ${globalWriters.length} of them exclusive for the global org.defaults row`,
   )
   process.exit(0)
 }

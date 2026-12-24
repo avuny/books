@@ -11,6 +11,8 @@ export type ApiFailure = {
   type: "domain" | "validation" | "server" | "not_found"
   /** Present on 422 validation errors. */
   errors?: { path: (string | number)[]; code: string; message: string }[]
+  /** Present when the refusal carries data the screen renders, such as the quantities left (#1652). */
+  meta?: Record<string, unknown>
 }
 export type ApiBody<T> = ApiSuccess<T> | ApiFailure
 export interface ApiResponse<T = unknown> {

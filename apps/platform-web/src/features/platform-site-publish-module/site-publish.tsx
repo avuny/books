@@ -41,9 +41,10 @@ export function SitePublishPanel() {
 
   const [reason, setReason] = useState("")
   const [issues, setIssues] = useState<SitePublishIssue[] | null>(null)
-  const [confirm, setConfirm] = useState<
-    Extract<PublishGateState, { kind: "confirm" }> | null
-  >(null)
+  const [confirm, setConfirm] = useState<Extract<
+    PublishGateState,
+    { kind: "confirm" }
+  > | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [rollbackOf, setRollbackOf] = useState<SiteVersionSummary | null>(null)
@@ -98,7 +99,8 @@ export function SitePublishPanel() {
         setRollbackReason("")
         refresh()
       },
-      onError: (cause) => setError(parseApiError(cause).message ?? "Request failed"),
+      onError: (cause) =>
+        setError(parseApiError(cause).message ?? "Request failed"),
     },
   })
 
@@ -245,7 +247,8 @@ export function SitePublishPanel() {
                   {issues.map((issue) => (
                     <li key={`${issue.rule}:${issue.path}`}>
                       <span className="font-mono">{issue.rule}</span>{" "}
-                      <span className="font-mono">{issue.path}</span> {issue.message}
+                      <span className="font-mono">{issue.path}</span>{" "}
+                      {issue.message}
                     </li>
                   ))}
                 </ul>
@@ -326,9 +329,15 @@ export function SitePublishPanel() {
             <tbody>
               {rows.map((row) => (
                 <tr key={row.id} className="border-b last:border-0">
-                  <td className="py-1 pe-3">{formatWhen(row.publishedAt ?? row.createdAt)}</td>
                   <td className="py-1 pe-3">
-                    <Badge variant={row.status === "published" ? "default" : "secondary"}>
+                    {formatWhen(row.publishedAt ?? row.createdAt)}
+                  </td>
+                  <td className="py-1 pe-3">
+                    <Badge
+                      variant={
+                        row.status === "published" ? "default" : "secondary"
+                      }
+                    >
                       {row.status}
                     </Badge>
                   </td>

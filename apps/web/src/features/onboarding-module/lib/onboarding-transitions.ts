@@ -13,7 +13,7 @@ import type {
 
 /** Instance items: PENDING completes or skips; COMPLETED/SKIPPED reopens. */
 export function canCompleteChecklistInstanceItem(
-  status: ChecklistInstanceItemStatus,
+  status: ChecklistInstanceItemStatus
 ): boolean {
   return status === "PENDING"
 }
@@ -25,27 +25,27 @@ export function canCompleteChecklistInstanceItem(
  * (409). Do not re-add a client-side required check without a DTO field.
  */
 export function canSkipChecklistInstanceItem(
-  status: ChecklistInstanceItemStatus,
+  status: ChecklistInstanceItemStatus
 ): boolean {
   return status === "PENDING"
 }
 
 export function canReopenChecklistInstanceItem(
-  status: ChecklistInstanceItemStatus,
+  status: ChecklistInstanceItemStatus
 ): boolean {
   return status === "COMPLETED" || status === "SKIPPED"
 }
 
 /** Cancel: NOT_STARTED/IN_PROGRESS → CANCELLED; COMPLETED/CANCELLED refuse (409). */
 export function canCancelChecklistInstance(
-  status: ChecklistInstanceStatus,
+  status: ChecklistInstanceStatus
 ): boolean {
   return status === "NOT_STARTED" || status === "IN_PROGRESS"
 }
 
 /** A completed checklist cannot be deleted (R1 copy: checklistInstance.delete.description). */
 export function canDeleteChecklistInstance(
-  status: ChecklistInstanceStatus,
+  status: ChecklistInstanceStatus
 ): boolean {
   return status !== "COMPLETED"
 }
@@ -56,11 +56,15 @@ export function canCompleteAssetHandover(status: AssetHandoverStatus): boolean {
 }
 
 /** Settlement lifecycle (DRAFT → REVIEWED → APPROVED → POSTED). */
-export function canReviewFinalSettlement(status: FinalSettlementStatus): boolean {
+export function canReviewFinalSettlement(
+  status: FinalSettlementStatus
+): boolean {
   return status === "DRAFT"
 }
 
-export function canApproveFinalSettlement(status: FinalSettlementStatus): boolean {
+export function canApproveFinalSettlement(
+  status: FinalSettlementStatus
+): boolean {
   return status === "REVIEWED"
 }
 
@@ -72,13 +76,15 @@ export function canPostFinalSettlement(status: FinalSettlementStatus): boolean {
 }
 
 /** Settlement delete: DRAFT only. */
-export function canDeleteFinalSettlement(status: FinalSettlementStatus): boolean {
+export function canDeleteFinalSettlement(
+  status: FinalSettlementStatus
+): boolean {
   return status === "DRAFT"
 }
 
 /** Settlement lines change only while the settlement is DRAFT. */
 export function canEditFinalSettlementLine(
-  status: FinalSettlementStatus,
+  status: FinalSettlementStatus
 ): boolean {
   return status === "DRAFT"
 }
@@ -93,7 +99,7 @@ export const SETTLEMENT_ACTIONS: Readonly<
 }
 
 export function allowedSettlementActions(
-  status: FinalSettlementStatus,
+  status: FinalSettlementStatus
 ): readonly ("review" | "approve" | "post")[] {
   return SETTLEMENT_ACTIONS[status]
 }

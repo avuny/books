@@ -226,8 +226,10 @@ describe("activity routes (integration)", { timeout: 120_000 }, () => {
   /* ------------------------------------------------------------------ Entitlement */
   describe("entitlement", () => {
     it("blocks writes while crm is disabled but leaves reads open", async () => {
-      // Fresh org: crm is locked (no system plan includes it).
-      const { owner, org } = await createUserWithOrganization(t.app)
+      // Since #1919 a fresh org starts on Pro, which includes crm, so the module is disabled
+      // explicitly: this test is about the gate, not about what the starting plan happens to grant.
+      const { owner, org } = await createCrmTenant()
+      await disableCrm(org.id)
       const base = activityBase(org.id)
 
       await expectFailure(

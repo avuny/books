@@ -4,11 +4,19 @@ import { fileURLToPath } from "node:url"
 
 import { describe, expect, it } from "vitest"
 
-import { capturesFrom, normalizeRoute } from "../src/lib/capture-coverage.ts"
+import {
+  capturesFrom,
+  coversFrom,
+  normalizeRoute,
+  uncoveredSurfaces,
+  unphotographedFrom,
+} from "../src/lib/capture-coverage.ts"
 import {
   EXTRA_CAPTURES,
   GROUP_SCREENS,
+  LOCALE_PROBE_COMBOS,
   SCREENS,
+  expectedFiles,
 } from "../e2e/captures/capture-list.ts"
 
 /**
@@ -101,5 +109,76 @@ describe("the capture list as it is written today", () => {
     expect(new Set(grouped).size, "a screen is captured by two groups").toBe(
       grouped.length
     )
+  })
+
+  it("keeps the locale probe able to prove a locale fix (#1756)", () => {
+    // The probe is the one combination whose browser locale differs from its interface
+    // language; if that ever stops being true the frame is green on unfixed code again,
+    // which is the defect #1756 exists to close. The expected set must also carry the
+    // probe's file exactly once, under a name no matrix combination can collide with.
+    expect(LOCALE_PROBE_COMBOS.length).toBeGreaterThan(0)
+    for (const combo of LOCALE_PROBE_COMBOS) {
+      expect(combo.browserLocale).toBeDefined()
+      const derived = combo.locale === "ar" ? "ar" : "en-US"
+      expect(combo.browserLocale).not.toBe(derived)
+      expect(combo.browserLocale!.startsWith(combo.locale)).toBe(false)
+    }
+    const probeFiles = expectedFiles.filter((file) =>
+      file.includes(EXTRA_CAPTURES.inventoryAdjustmentsLocaleProbe.screen)
+    )
+    expect(probeFiles).toEqual([
+      "ar-light-desktop-inventory-adjustments-locale-probe.png",
+    ])
+    expect(new Set(expectedFiles).size).toBe(expectedFiles.length)
+  })
+})
+
+/**
+ * #1385, against the file as it is written today: the POS module declares `covers:` globs, so a
+ * change to one of its screens is judged and a new unphotographed screen in it fails. This is the
+ * case the issue is about - #1899 changed `charge-failure.tsx` and the artifact never saw it.
+ */
+describe("the surfaces the real capture list maps", () => {
+  const covers = coversFrom(list)
+  const exempt = unphotographedFrom(captureFile)
+
+  it("maps the POS screens to the files that render them", () => {
+    expect(covers).toContain("features/pos-sale-module/charge-failure.tsx")
+    expect(covers).toContain("features/pos-sale-module/new-sale.tsx")
+    expect(covers).toContain("features/pos-sale-module/sale-history.tsx")
+    expect(covers).toContain("features/pos-sale-module/receipt.tsx")
+  })
+
+  it("passes the change #1899 made, now that the panel is mapped", () => {
+    expect(
+      uncoveredSurfaces({
+        added: ["features/pos-sale-module/charge-failure.tsx"],
+        modified: [],
+        covers,
+        exempt,
+      })
+    ).toEqual([])
+  })
+
+  it("fails a new screen added to a module that is already mapped", () => {
+    expect(
+      uncoveredSurfaces({
+        added: ["features/pos-sale-module/refund-panel.tsx"],
+        modified: [],
+        covers,
+        exempt,
+      })
+    ).toEqual(["features/pos-sale-module/refund-panel.tsx"])
+  })
+
+  it("leaves a module nobody has mapped as backlog, not a red run", () => {
+    expect(
+      uncoveredSurfaces({
+        added: [],
+        modified: ["features/unmapped-module/screen.tsx"],
+        covers,
+        exempt,
+      })
+    ).toEqual([])
   })
 })

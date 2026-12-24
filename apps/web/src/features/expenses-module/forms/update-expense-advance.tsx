@@ -32,7 +32,7 @@ export function UpdateExpenseAdvance({
     t("advance.update.submit"),
     t("advance.update.submitting"),
     t("advance.update.title"),
-    "",
+    ""
   )
   const [serverError, setServerError] = useState<string | null>(null)
   const { getEmployeeName } = useEmployeeNames(orgId)
@@ -56,7 +56,7 @@ export function UpdateExpenseAdvance({
       setServerError(
         resolveErrorMessage(parseApiError(error), {
           fallback: t("advance.update.failed"),
-        }),
+        })
       )
     }
   }

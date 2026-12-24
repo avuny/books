@@ -77,7 +77,7 @@ export function ReviewList({
 
   const resetPage = useCallback(
     () => setPagination((c) => ({ ...c, pageIndex: 0 })),
-    [],
+    []
   )
 
   /* data */
@@ -144,7 +144,7 @@ export function ReviewList({
       abilities.canCloseReview,
       abilities.canUpdateReview,
       abilities.canDeleteReview,
-    ],
+    ]
   )
 
   /* columns + table */
@@ -163,12 +163,12 @@ export function ReviewList({
       unknownEmployee: t("table.unknownEmployee"),
       unknownCycle: t("table.unknownCycle"),
     }),
-    [t, getReviewStatusLabel, formatDate, getCycleName],
+    [t, getReviewStatusLabel, formatDate, getCycleName]
   )
 
   const columns = useMemo(
     () => createReviewColumns({ copy: columnsCopy, getActions }),
-    [columnsCopy, getActions],
+    [columnsCopy, getActions]
   )
 
   const table = useDataTable<ReviewDto>({
@@ -233,9 +233,7 @@ export function ReviewList({
 
       <DataTableToolbar
         actions={
-          abilities.canCreateReview ? (
-            <ReviewButton orgId={orgId} />
-          ) : null
+          abilities.canCreateReview ? <ReviewButton orgId={orgId} /> : null
         }
       />
 

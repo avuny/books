@@ -1,6 +1,8 @@
 import { and, asc, eq } from "drizzle-orm"
+import { logger } from "@avuny/logger"
 import { BA_GENERAL_BUSINESS_KEY } from "@avuny/contracts/platform-admin"
 import {
+  adoptApplicationType,
   businessApplications,
   businessApplicationVersions,
   organizationBusinessApplications,
@@ -49,9 +51,16 @@ const skipped = (reason: string): GeneralBusinessAssignmentSummary => ({
 export async function seedGeneralBusinessAssignment({
   db,
   organizationCode = "preview-org",
+  applicationKey = BA_GENERAL_BUSINESS_KEY,
 }: {
   db: DB
   organizationCode?: string
+  /**
+   * The application to assign. Defaults to the seeded General Business application; a test
+   * passes its own key so it can prove the untyped/adopt behaviour without touching rows
+   * another file owns (same seam as `seedAppTypes`).
+   */
+  applicationKey?: string
 }): Promise<GeneralBusinessAssignmentSummary> {
   return db.transaction(async (tx: Tx) => {
     const [org] = await tx
@@ -66,12 +75,13 @@ export async function seedGeneralBusinessAssignment({
       .select({
         id: businessApplications.id,
         key: businessApplications.key,
+        appTypeId: businessApplications.appTypeId,
       })
       .from(businessApplications)
-      .where(eq(businessApplications.key, BA_GENERAL_BUSINESS_KEY))
+      .where(eq(businessApplications.key, applicationKey))
       .limit(1)
     if (!application) {
-      return skipped(`the ${BA_GENERAL_BUSINESS_KEY} application is not seeded`)
+      return skipped(`the ${applicationKey} application is not seeded`)
     }
 
     // The newest published version, which is the one an admin would pin by hand. Draft versions
@@ -84,15 +94,13 @@ export async function seedGeneralBusinessAssignment({
           status: businessApplicationVersions.status,
         })
         .from(businessApplicationVersions)
-        .where(
-          eq(businessApplicationVersions.applicationId, application.id)
-        )
+        .where(eq(businessApplicationVersions.applicationId, application.id))
         .orderBy(asc(businessApplicationVersions.versionNumber))
     ).filter((row) => row.status === "published")
     const [version] = published.slice(-1)
     if (!version) {
       return skipped(
-        `the ${BA_GENERAL_BUSINESS_KEY} application has no published version`
+        `the ${applicationKey} application has no published version`
       )
     }
 
@@ -112,8 +120,30 @@ export async function seedGeneralBusinessAssignment({
       )
       .limit(1)
 
+    // The type adoption runs on every pass, not only the creating one (#1965): a database where
+    // this assignment was seeded before `seedAppTypes` classified the application would otherwise
+    // keep a null organisation type for good, because every later run returns `unchanged` before
+    // reaching the adoption below. Filling a null is not overwriting an admin decision, so the
+    // unchanged path may do it; an unclassified application warns instead of copying null
+    // silently, in the same shape as creation (#1854/#1965).
+    const adoptType = async () => {
+      await adoptApplicationType(tx, org.id, application.appTypeId)
+      if (!application.appTypeId) {
+        logger.warn(
+          {
+            event: "organization.default_application_untyped",
+            orgId: org.id,
+            applicationId: application.id,
+            applicationKey,
+          },
+          "seeded assignment's application is unclassified: organizations.app_type_id stays null until the application is classified"
+        )
+      }
+    }
+
     if (existing) {
       if (existing.pinnedVersionId === version.id) {
+        await adoptType()
         return {
           status: "unchanged",
           organizationId: org.id,
@@ -141,6 +171,13 @@ export async function seedGeneralBusinessAssignment({
       isPrimary: true,
       source: "backfill",
     })
+
+    // The type travels with the application here too (#1772). Creation, the backfill and this seed
+    // are the three ways an assignment gets written without an admin choosing a type, and an
+    // organization that holds an application and no type is exactly the state the type-change
+    // refusal exists to prevent. Only a null type is filled: an organization an admin has classified
+    // keeps its classification, which is a decision and not a gap.
+    await adoptType()
 
     return {
       status: "created",

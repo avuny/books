@@ -136,6 +136,12 @@ export interface CreateOrganizationOptions {
    * `off` state has to start from an organization that never had the module on.
    */
   switchOnModules?: boolean
+  /**
+   * The organization's display name. Defaults to the generated `E2E Org <id>`, which is fine for a
+   * spec that only needs an organization - but a screenshot of a control that shows the name needs a
+   * name shaped like a customer's, or the capture proves nothing about how a real one fits (#1804).
+   */
+  name?: string
 }
 
 /**
@@ -155,7 +161,7 @@ export async function createOrganization(
     "/organizations",
     {
       code: `e2e-${id}`,
-      name: `E2E Org ${id}`,
+      name: options.name ?? `E2E Org ${id}`,
       defaultCurrency: "USD",
       timezone: "UTC",
       ownerUsername: `owner-${id}`,
@@ -788,6 +794,72 @@ export async function getTaxCode(
     `/tax/organizations/${orgId}/tax/codes/${codeId}`,
     account.accessToken
   )
+}
+
+export interface TaxNamedItem {
+  id: string
+  code: string
+  nameEn: string
+  nameAr: string
+  nameTranslations?: Record<string, string>
+}
+
+/** Arrange helper (#2075): a tax group written with the translations map. */
+export async function createTestTaxGroup(
+  request: APIRequestContext,
+  account: Account,
+  orgId: string,
+  code: string,
+  memberTaxCodeId: string
+): Promise<TaxNamedItem> {
+  return post<TaxNamedItem>(
+    request,
+    `/tax/organizations/${orgId}/tax/groups`,
+    {
+      code,
+      nameEn: `TEST ${code}`,
+      nameAr: `اختبار ${code}`,
+      nameTranslations: { ar: `اختبار ${code}` },
+      members: [{ taxCodeId: memberTaxCodeId }],
+    },
+    account.accessToken
+  )
+}
+
+/** Arrange helper (#2075): a tax class written with the translations map. */
+export async function createTestTaxClass(
+  request: APIRequestContext,
+  account: Account,
+  orgId: string,
+  code: string
+): Promise<TaxNamedItem> {
+  return post<TaxNamedItem>(
+    request,
+    `/tax/organizations/${orgId}/tax/classes`,
+    {
+      kind: "ITEM",
+      code,
+      nameEn: `TEST ${code}`,
+      nameAr: `اختبار ${code}`,
+      nameTranslations: { ar: `اختبار ${code}` },
+    },
+    account.accessToken
+  )
+}
+
+/** Reads the tax lists back (#2075), so a spec can assert the stored map. */
+export async function listTaxNamed(
+  request: APIRequestContext,
+  account: Account,
+  orgId: string,
+  kind: "codes" | "groups" | "classes"
+): Promise<TaxNamedItem[]> {
+  const res = await get<{ items: TaxNamedItem[] }>(
+    request,
+    `/tax/organizations/${orgId}/tax/${kind}`,
+    account.accessToken
+  )
+  return res.items
 }
 
 /* ------------------------- HR 08 Recruitment (#472) ------------------------- */

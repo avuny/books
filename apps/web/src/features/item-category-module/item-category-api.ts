@@ -36,6 +36,7 @@ export function normalizeItemCategory(data: {
   id: string
   orgId: string
   parentId?: string | null
+  taxClassId?: string | null
   name: string
   description?: string | null
   isActive: boolean
@@ -48,6 +49,7 @@ export function normalizeItemCategory(data: {
     id: data.id,
     orgId: data.orgId,
     parentId: data.parentId ?? null,
+    taxClassId: data.taxClassId ?? null,
     name: data.name,
     description: data.description ?? null,
     isActive: data.isActive,

@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest"
 import { randomUUID } from "node:crypto"
 import { recomputeEntitlements } from "@avuny/entitlements"
-import { organizationEntitlementOverrides, organizationModules, vendorBills } from "@avuny/db"
+import { organizationEntitlementOverrides, organizationModules, vendorBills, vendorPayments } from "@avuny/db"
 import { and, eq } from "drizzle-orm"
 import type { VendorPaymentDto, VendorPaymentListResponse } from "@avuny/contracts/vendor-payment"
 import { VendorPaymentErrorCode } from "@avuny/contracts/vendor-payment"
@@ -122,5 +122,65 @@ describe("vendor-payment routes (integration)", () => {
     const list = expectOk(await owner.api.get<VendorPaymentListResponse>(base), 200)
     expect(list.items).toHaveLength(1)
     expect(list.items[0]!.id).toBe(firstId)
+  })
+
+  // #1713: the dialog mints a new idempotency key every time it opens, so the key alone cannot see a
+  // repeat. The same supplier and the same per-bill amounts inside the window is the same payment.
+  it("absorbs the same payment recorded again from a reopened dialog", async () => {
+    const { owner, org } = await createUserWithOrganization(t.app)
+    const { db } = await import("../../db.js")
+    await db.insert(organizationEntitlementOverrides).values({
+      orgId: org.id,
+      key: "module.purchasing",
+      kind: "module",
+      value: true,
+      reason: "vendor payment duplicate test",
+    })
+    await db.insert(organizationModules).values({ orgId: org.id, moduleKey: "module.purchasing", enabled: true })
+    await recomputeEntitlements(db, org.id, { cause: "vendor_payment_duplicate_test" })
+
+    const supplier = expectOk(
+      await owner.api.post<{ id: string }>(`/party/organizations/${org.id}/parties`, {
+        json: {
+          partyType: "ORGANIZATION",
+          displayName: "Duplicate Supplier",
+          legalName: "Duplicate Supplier Ltd",
+          roles: ["VENDOR"],
+        },
+      }),
+      201
+    )
+    // Large enough that a genuinely separate third payment is still within the outstanding amount.
+    await insertDashboardBills(org.id, supplier.id, org.defaultCurrency, [{ date: "2026-11-20", subtotal: 200000 }])
+    const [bill] = await db
+      .select({ id: vendorBills.id })
+      .from(vendorBills)
+      .where(and(eq(vendorBills.orgId, org.id), eq(vendorBills.partyId, supplier.id)))
+
+    const base = `/vendorPayment/organizations/${org.id}/vendor-payments`
+    const body = {
+      partyId: supplier.id,
+      paymentDate: "2026-11-26",
+      method: "bank",
+      allocations: [{ vendorBillId: bill!.id, amountMinor: "40000" }],
+    }
+    const idOf = (r: { body?: any }) => r.body?.data?.id ?? r.body?.id
+
+    const first = await owner.api.post<VendorPaymentDto>(base, { json: { ...body, idempotencyKey: "reopened-dialog-1" } })
+    const second = await owner.api.post<VendorPaymentDto>(base, { json: { ...body, idempotencyKey: "reopened-dialog-2" } })
+    expect([first.status, second.status]).toEqual([201, 201])
+    expect(idOf(second)).toBe(idOf(first))
+
+    const list = expectOk(await owner.api.get<VendorPaymentListResponse>(base), 200)
+    expect(list.items).toHaveLength(1)
+
+    // Once the window has passed the same amounts are a real second payment again.
+    await db
+      .update(vendorPayments)
+      .set({ createdAt: new Date(Date.now() - 6 * 60 * 1000) })
+      .where(eq(vendorPayments.id, idOf(first) as string))
+    const third = await owner.api.post<VendorPaymentDto>(base, { json: { ...body, idempotencyKey: "reopened-dialog-3" } })
+    expect(third.status).toBe(201)
+    expect(idOf(third)).not.toBe(idOf(first))
   })
 })

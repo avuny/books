@@ -9,13 +9,13 @@ export function useLeadLabels() {
   const getStatusLabel = useCallback(
     (status: LeadStatus | string) =>
       t(`labels.statuses.${status}`, { defaultValue: status }),
-    [t],
+    [t]
   )
 
   const getSourceLabel = useCallback(
     (source: LeadSource | string) =>
       t(`labels.sources.${source}`, { defaultValue: source }),
-    [t],
+    [t]
   )
 
   return { getStatusLabel, getSourceLabel }

@@ -44,6 +44,7 @@ export const ORG_USER_AUDIT_EVENTS = {
   USERNAME_CHANGED: "organization_user.username_changed",
   DEACTIVATED: "organization_user.deactivated",
   REACTIVATED: "organization_user.reactivated",
+  REMOVED: "organization_user.removed",
   OWNERSHIP_TRANSFERRED: "organization.ownership_transferred",
   POS_PIN_ELIGIBILITY_CHANGED: "organization_user.pos_pin_eligibility_changed",
   POS_PIN_ENROLLED: "organization_user.pos_pin_enrolled",

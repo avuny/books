@@ -14,5 +14,7 @@ export function SettlementsPage({
   orgId,
   onViewSettlement,
 }: SettlementsPageProps) {
-  return <FinalSettlementList orgId={orgId} onViewSettlement={onViewSettlement} />
+  return (
+    <FinalSettlementList orgId={orgId} onViewSettlement={onViewSettlement} />
+  )
 }

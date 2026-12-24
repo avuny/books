@@ -5,8 +5,9 @@
  * its rules were trusted rather than exercised: #1073 added the conflicted-head rule and the only
  * proof it worked was a harness in a pull request comment, which nobody will run again.
  *
- * The test reads `.github/workflows/merge-gate.yml` and runs the script out of it against a stubbed
- * `github-script` client. It holds no copy of the rules on purpose: a copy would test the copy.
+ * The test loads `.github/scripts/merge-gate.cjs` - the file the workflow's stub requires from
+ * the base-branch checkout - and runs it against a stubbed `github-script` client. It holds no
+ * copy of the rules on purpose: a copy would test the copy.
  *
  * Run: node --test .github/scripts/merge-gate.test.mjs
  */
@@ -26,41 +27,14 @@ const REPO_ROOT = resolve(SCRIPT_DIR, "../..")
 // which is what `actions/github-script` gives it. The harness supplies the same thing.
 process.env.GITHUB_WORKSPACE = REPO_ROOT
 const requireFromHere = createRequire(import.meta.url)
-const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor
 
-/**
- * The `script: |` block out of the workflow, dedented. Throws rather than skipping when the shape
- * changes, because a gate test that quietly runs nothing reads exactly like a passing one.
- */
-export const scriptFrom = (yaml) => {
-  const lines = yaml.split("\n")
-  const start = lines.findIndex((line) => /^\s*script:\s*\|/.test(line))
-  if (start === -1) {
-    throw new Error(
-      "no `script: |` block in merge-gate.yml: the gate's shape changed and this test can no longer " +
-        "exercise it. Fix the extractor rather than deleting the test."
-    )
-  }
-  const indent = lines[start].match(/^\s*/)[0].length
-  const body = []
-  for (let i = start + 1; i < lines.length; i++) {
-    const line = lines[i]
-    if (line.trim() === "") {
-      body.push("")
-      continue
-    }
-    const ind = line.match(/^\s*/)[0].length
-    if (ind <= indent) break
-    body.push(line.slice(indent + 2))
-  }
-  const script = body.join("\n")
-  if (script.trim().length < 500) {
-    throw new Error(`read ${script.trim().length} characters of gate script, which cannot be the gate`)
-  }
-  return script
+// The gate itself, loaded the way the workflow stub loads it. Throws at import time if the
+// file is missing or stops exporting the evaluation, rather than testing nothing.
+const gate = requireFromHere("./merge-gate.cjs")
+if (typeof gate !== "function") {
+  throw new Error(".github/scripts/merge-gate.cjs does not export the gate evaluation function")
 }
 
-const SCRIPT = scriptFrom(fs.readFileSync(WORKFLOW, "utf8"))
 const HEAD = "abc12345deadbeef00112233"
 const SHORT = HEAD.slice(0, 8)
 const AUTHOR = "avuny-agent-001[bot]"
@@ -112,8 +86,8 @@ const greenChecks = REQUIRED.map((check) => ({
   app: ACTIONS_APP,
 }))
 
-// The gate reads its required list from the environment, because the harness runs the script through
-// `new AsyncFunction`, where `require` does not exist.
+// The gate reads its required list from the environment, the same input the workflow step
+// passes it, so the harness and the workflow cannot drift on where the list comes from.
 process.env.REQUIRED_CHECKS = JSON.stringify({ required: REQUIRED })
 
 /** A green head with one check replaced or removed, for the completeness cases. */
@@ -206,7 +180,7 @@ const run = async (
     repo: { owner: "avuny", repo: "books" },
     payload: { pull_request: { number: 999 } },
   }
-  await new AsyncFunction("context", "github", "core", "require", SCRIPT)(context, github, core, requireFromHere)
+  await gate({ context, github, core })
   const check = published.at(-1)
   assert.ok(check, "the gate published no check at all, which is a failure to evaluate rather than a pass")
   return {
@@ -458,6 +432,73 @@ test("a head missing a required check fails, and the message names it", async ()
   assert.ok(out.text.includes(`${e2eCheck(3)} - no run on this head`), out.text)
 })
 
+// #1605: the shard count is a change a head can carry. A head that renames the Web e2e shards
+// (ten to twelve, or a head cut before that merge once twelve is required) produces only the
+// other set's names, so the gate accepts either complete set. Partial and mixed sets fail.
+const ALT_E2E_SHARDS = E2E_SHARDS === 10 ? 12 : 10
+const altE2eCheck = (n) => `Web e2e tests (${n}/${ALT_E2E_SHARDS})`
+const withoutE2e = greenChecks.filter((check) => !check.name.startsWith("Web e2e tests ("))
+const altE2eChecks = (count = ALT_E2E_SHARDS) =>
+  Array.from({ length: count }, (_, i) => ({
+    name: altE2eCheck(i + 1),
+    status: "completed",
+    conclusion: "success",
+    app: ACTIONS_APP,
+  }))
+
+test("a complete alternative Web e2e shard set passes in place of the required set (#1605)", async () => {
+  const out = await run(pull(), {
+    comments: [record()],
+    checkRuns: [...withoutE2e, ...altE2eChecks()],
+  })
+  assert.equal(out.conclusion, "success", out.text)
+  assert.match(
+    out.text,
+    new RegExp(`complete ${ALT_E2E_SHARDS}-shard set accepted in place of the required ${E2E_SHARDS}-shard set`)
+  )
+})
+
+test("a partial alternative Web e2e shard set fails, and names the missing shard (#1605)", async () => {
+  const out = await run(pull(), {
+    comments: [record()],
+    checkRuns: [...withoutE2e, ...altE2eChecks(ALT_E2E_SHARDS - 1)],
+  })
+  assert.equal(out.conclusion, "failure")
+  assert.match(out.text, /The suite is not complete on head/)
+  assert.ok(out.text.includes(`${altE2eCheck(ALT_E2E_SHARDS)} - no run on this head`), out.text)
+})
+
+test("a failed shard in the alternative set fails (#1605)", async () => {
+  const checks = altE2eChecks()
+  checks[2] = { ...checks[2], conclusion: "failure" }
+  const out = await run(pull(), { comments: [record()], checkRuns: [...withoutE2e, ...checks] })
+  assert.equal(out.conclusion, "failure")
+  assert.ok(out.text.includes(`${altE2eCheck(3)} - failure`), out.text)
+})
+
+test("a mixed Web e2e shard set, neither complete, fails (#1605)", async () => {
+  const mixed = [
+    ...greenChecks.filter((check) => check.name === e2eCheck(1) || check.name === e2eCheck(2)),
+    ...altE2eChecks(ALT_E2E_SHARDS - 1),
+  ]
+  const out = await run(pull(), { comments: [record()], checkRuns: [...withoutE2e, ...mixed] })
+  assert.equal(out.conclusion, "failure")
+  assert.match(out.text, /The suite is not complete on head/)
+})
+
+test("a complete alternative set does not excuse a required shard that ran and failed (#1605)", async () => {
+  const out = await run(pull(), {
+    comments: [record()],
+    checkRuns: [
+      ...withoutE2e,
+      { name: e2eCheck(1), status: "completed", conclusion: "failure", app: ACTIONS_APP },
+      ...altE2eChecks(),
+    ],
+  })
+  assert.equal(out.conclusion, "failure")
+  assert.ok(out.text.includes(`${e2eCheck(1)} - failure`), out.text)
+})
+
 test("a job whose only run was cancelled fails, and says so rather than calling it absent", async () => {
   const out = await run(pull(), {
     comments: [record()],
@@ -631,9 +672,33 @@ test("the stub throws on a paginate target it does not recognise, rather than re
   await assert.rejects(() => github.paginate("github.rest.pulls.listReviews", {}), /does not recognise/)
 })
 
-test("the extractor refuses a workflow whose shape changed, rather than testing nothing", () => {
-  assert.throws(() => scriptFrom("jobs:\n  gate:\n    steps:\n      - uses: actions/github-script@v7\n"), /no `script: \|` block/)
-  assert.throws(() => scriptFrom("steps:\n  - with:\n      script: |\n        core.info('hi')\n"), /cannot be the gate/)
+test("the workflow stub stays dispatchable and loads the gate from the base checkout (#1605)", () => {
+  const yaml = fs.readFileSync(WORKFLOW, "utf8")
+  const lines = yaml.split("\n")
+  const start = lines.findIndex((line) => /^\s*script:\s*\|/.test(line))
+  assert.notEqual(start, -1, "no `script: |` block in merge-gate.yml: the gate's shape changed")
+  const indent = lines[start].match(/^\s*/)[0].length
+  const body = []
+  for (let i = start + 1; i < lines.length; i++) {
+    const line = lines[i]
+    if (line.trim() === "") continue
+    if (line.match(/^\s*/)[0].length <= indent) break
+    body.push(line.slice(indent + 2))
+  }
+  const stub = body.join("\n")
+  // Inline, the gate script exceeded GitHub's 21,000-character expression limit and
+  // dispatching the workflow from `dev` failed to parse (HTTP 422), which left #2076
+  // blocked on a gate no ref could clear. The stub must stay far under that limit.
+  assert.ok(
+    stub.length < 21000,
+    `the inline gate script is ${stub.length} characters, over GitHub's 21,000 limit: ` +
+      "the workflow will not dispatch. Keep the evaluation in merge-gate.cjs."
+  )
+  assert.match(
+    stub,
+    /require\(`\$\{root\}\/\.github\/scripts\/merge-gate\.cjs`\)/,
+    "the stub must load the gate from the base-branch checkout, never inline it again"
+  )
 })
 
 // ---------------------------------------------------------------------------------------------
@@ -785,9 +850,10 @@ test("an unreadable commit list is a failure to evaluate, not a pass (#1203)", a
  * pull request - a dispatch lands on the dispatch ref, and an evaluation of a head that is still
  * mid-flight lands on whatever `dev` is at that moment. Either way a red `Gate evaluation` appeared on
  * `dev` for a verdict about a pull request (#1506 was tonight's example of the dispatch shape). The
- * job's name carries the pull request on every event now, and the script warns when a dispatch ref is
- * not the pull request's branch. What the check that counts does is unchanged: it is published on the
- * head sha.
+ * job's name carries the pull request on every event now. A dispatch takes its workflow file from
+ * the dispatch ref, so the script warns when that ref is not the pull request's base branch: the
+ * head's copy is stale the moment a gate cure lands on the base (#2076). What the check that
+ * counts does is unchanged: it is published on the head sha.
  */
 const dispatchContext = (ref) => ({
   repo: { owner: "avuny", repo: "books" },
@@ -797,7 +863,7 @@ const dispatchContext = (ref) => ({
 })
 const BRANCH = "bot-004/some-branch"
 
-test("a dispatch from dev publishes the check on the head, and warns that its own row lands on dev (#1506)", async () => {
+test("a dispatch from the base branch publishes the check on the head, with no warning (#1605)", async () => {
   const out = await run(pull({ head: { sha: HEAD, ref: BRANCH } }), {
     comments: [record()],
     context: dispatchContext("refs/heads/dev"),
@@ -805,18 +871,18 @@ test("a dispatch from dev publishes the check on the head, and warns that its ow
   const check = out.published.at(-1)
   assert.equal(check.head_sha, HEAD, "the check that counts is published on the head, never on the dispatch ref")
   assert.equal(check.name, "Merge gate")
-  assert.equal(out.warnings.length, 1, "the dispatch-ref warning should fire once:\n" + out.warnings.join("\n"))
-  assert.match(out.warnings[0], /refs\/heads\/dev/)
-  assert.match(out.warnings[0], /--ref bot-004\/some-branch/)
+  assert.equal(out.conclusion, "success")
+  assert.deepEqual(out.warnings, [], "no warning when the dispatch ref is the base branch")
 })
 
-test("a dispatch from the pull request's own branch needs no warning, because the row lands there (#1506)", async () => {
+test("a dispatch from the pull request's own branch warns that the workflow file is the head's (#1605)", async () => {
   const out = await run(pull({ head: { sha: HEAD, ref: BRANCH } }), {
     comments: [record()],
     context: dispatchContext(`refs/heads/${BRANCH}`),
   })
-  assert.equal(out.conclusion, "success")
-  assert.deepEqual(out.warnings, [], "no warning when the dispatch ref is the branch being judged")
+  assert.equal(out.warnings.length, 1, "the dispatch-ref warning should fire once:\n" + out.warnings.join("\n"))
+  assert.match(out.warnings[0], /refs\/heads\/dev/)
+  assert.match(out.warnings[0], /--ref dev/)
 })
 
 test("a dispatched gate row on the head is not evidence that CI ran there (#1413)", async () => {

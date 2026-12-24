@@ -21,7 +21,7 @@ export function useOnboardingLabels() {
     getChecklistInstanceStatusLabel: (status: ChecklistInstanceStatus) =>
       t(`labels.checklistInstanceStatuses.${status}`),
     getChecklistInstanceItemStatusLabel: (
-      status: ChecklistInstanceItemStatus,
+      status: ChecklistInstanceItemStatus
     ) => t(`labels.checklistInstanceItemStatuses.${status}`),
     getAssetHandoverStatusLabel: (status: AssetHandoverStatus) =>
       t(`labels.assetHandoverStatuses.${status}`),
@@ -30,7 +30,7 @@ export function useOnboardingLabels() {
     getFinalSettlementLineKindLabel: (kind: FinalSettlementLineKind) =>
       t(`labels.finalSettlementLineKinds.${kind}`),
     getFinalSettlementLineSourceTypeLabel: (
-      sourceType: FinalSettlementLineSourceType,
+      sourceType: FinalSettlementLineSourceType
     ) => t(`labels.finalSettlementLineSourceTypes.${sourceType}`),
     formatDate: (iso: string) => {
       const d = new Date(iso)

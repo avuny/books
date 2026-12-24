@@ -9,7 +9,7 @@ export function useOrgStructureLabels() {
   const getStatusLabel = useCallback(
     (status: OrgStructureStatus | string) =>
       t(`labels.statuses.${status}`, { defaultValue: status }),
-    [t],
+    [t]
   )
 
   return { getStatusLabel }

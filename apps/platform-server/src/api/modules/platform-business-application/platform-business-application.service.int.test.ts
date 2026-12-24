@@ -10,6 +10,8 @@ import {
   appCatalogSnapshots,
   appCatalogSnapshotWidgets,
   platformAuditEvents,
+  businessApplicationVersionModes,
+  businessApplicationVersionSections,
   businessApplicationVersions,
   platformAdmins,
   type PlatformAdmin,
@@ -22,6 +24,7 @@ import {
   publishVersion,
   retireVersion,
   upsertDraftMode,
+  upsertDraftSection,
 } from "./platform-business-application.service.js"
 
 /**
@@ -348,5 +351,113 @@ describe("business application version state machine (integration)", () => {
     if (!result.success) expect(result.error).toBe("CATALOG_SNAPSHOT_MISSING")
     const [row] = await versionsOf(application.id)
     expect(row!.status).toBe("draft")
+  })
+
+  it("dual-writes draft mode/section label maps and refuses disagreement (#2073)", async () => {
+    const admin = await makeAdmin()
+    const { application } = await makeApp(admin, `ledger-dualwrite-${run}`)
+    const mode = await upsertDraftMode(
+      db,
+      admin,
+      application.id,
+      "main",
+      {
+        label: { en: "Main", ar: "رئيسي" },
+        labelTranslations: { ar: "رئيسي" },
+        icon: "mode-main",
+        order: 0,
+        layout: "standard",
+        isDefault: true,
+      },
+      ctx
+    )
+    expect(mode.success).toBe(true)
+    if (!mode.success) return
+    expect(mode.data.version.modes[0]?.labelTranslations).toEqual({
+      ar: "رئيسي",
+    })
+    const section = await upsertDraftSection(
+      db,
+      admin,
+      application.id,
+      "main",
+      "core",
+      {
+        label: { en: "Core", ar: "الأساسي" },
+        labelTranslations: { ar: "الأساسي" },
+        icon: "section-core",
+        order: 0,
+      },
+      ctx
+    )
+    expect(section.success).toBe(true)
+    if (!section.success) return
+    expect(section.data.version.sections[0]?.labelTranslations).toEqual({
+      ar: "الأساسي",
+    })
+    const draft = (await versionsOf(application.id)).find(
+      (v) => v.status === "draft"
+    )!
+    const [modeRow] = await db
+      .select()
+      .from(businessApplicationVersionModes)
+      .where(eq(businessApplicationVersionModes.versionId, draft.id))
+    expect(modeRow!.labelEn).toBe("Main")
+    expect(modeRow!.labelAr).toBe("رئيسي")
+    expect(modeRow!.labelTranslations).toEqual({ ar: "رئيسي" })
+    const [sectionRow] = await db
+      .select()
+      .from(businessApplicationVersionSections)
+      .where(
+        eq(businessApplicationVersionSections.versionModeId, modeRow!.id)
+      )
+    expect(sectionRow!.labelTranslations).toEqual({ ar: "الأساسي" })
+
+    // A map that disagrees with the legacy label is refused, nothing written.
+    const refused = await upsertDraftMode(
+      db,
+      admin,
+      application.id,
+      "main",
+      {
+        label: { en: "Main", ar: "رئيسي" },
+        labelTranslations: { ar: "مختلف" },
+        icon: "mode-main",
+        order: 0,
+        layout: "standard",
+        isDefault: true,
+      },
+      ctx
+    )
+    expect(refused.success).toBe(false)
+    const [afterRefusal] = await db
+      .select()
+      .from(businessApplicationVersionModes)
+      .where(eq(businessApplicationVersionModes.versionId, draft.id))
+    expect(afterRefusal!.labelTranslations).toEqual({ ar: "رئيسي" })
+
+    // A legacy-only rename preserves the stored map alongside the new ar.
+    const renamed = await upsertDraftSection(
+      db,
+      admin,
+      application.id,
+      "main",
+      "core",
+      {
+        label: { en: "Core", ar: "الجوهر" },
+        icon: "section-core",
+        order: 0,
+      },
+      ctx
+    )
+    expect(renamed.success).toBe(true)
+    const [renamedRow] = await db
+      .select()
+      .from(businessApplicationVersionSections)
+      .where(
+        eq(businessApplicationVersionSections.versionModeId, modeRow!.id)
+      )
+    expect(renamedRow!.labelAr).toBe("الجوهر")
+    expect(renamedRow!.labelTranslations).toEqual({ ar: "الجوهر" })
   })
 })

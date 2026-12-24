@@ -79,37 +79,53 @@ export function InventoryAdjustmentDetails({
     backLabel: t("actions.backToList", { defaultValue: "Back to adjustments" }),
     title: t("details.title", { defaultValue: "Adjustment details" }),
     date: t("fields.date", { defaultValue: "Adjustment date" }),
-    referenceNumber: t("fields.referenceNumber", { defaultValue: "Reference number" }),
+    referenceNumber: t("fields.referenceNumber", {
+      defaultValue: "Reference number",
+    }),
     warehouse: t("fields.warehouse", { defaultValue: "Warehouse" }),
     reason: t("fields.reason", { defaultValue: "Adjustment reason" }),
     description: t("fields.description", { defaultValue: "Description" }),
     status: t("fields.status", { defaultValue: "Status" }),
     linesTitle: t("details.linesSummary", { defaultValue: "Adjusted items" }),
-    stockMovement: t("details.stockMovement", { defaultValue: "Stock movement" }),
+    stockMovement: t("details.stockMovement", {
+      defaultValue: "Stock movement",
+    }),
     journalEntry: t("details.journalEntry", { defaultValue: "Journal entry" }),
     confirmedBy: t("details.confirmedBy", { defaultValue: "Confirmed by" }),
     confirmedAt: t("details.confirmedAt", { defaultValue: "Confirmed at" }),
     createdBy: t("details.createdBy", { defaultValue: "Created by" }),
     createdAt: t("details.createdAt", { defaultValue: "Created at" }),
     overview: t("details.overview", { defaultValue: "Overview" }),
-    documentInfo: t("details.documentInfo", { defaultValue: "Document details" }),
+    documentInfo: t("details.documentInfo", {
+      defaultValue: "Document details",
+    }),
     auditInfo: t("details.auditInfo", { defaultValue: "Audit & Postings" }),
     totalLines: t("details.totalLines", { defaultValue: "Total items" }),
     increases: t("details.increases", { defaultValue: "Increases" }),
     decreases: t("details.decreases", { defaultValue: "Decreases" }),
     noChange: t("details.noChange", { defaultValue: "No change" }),
-    netDifference: t("details.netDifference", { defaultValue: "Net difference" }),
-    pendingPosting: t("details.pendingPosting", { defaultValue: "Pending confirmation" }),
+    netDifference: t("details.netDifference", {
+      defaultValue: "Net difference",
+    }),
+    pendingPosting: t("details.pendingPosting", {
+      defaultValue: "Pending confirmation",
+    }),
     posted: t("details.posted", { defaultValue: "Posted" }),
     notFound: t("details.notFound", { defaultValue: "Adjustment not found." }),
-    noItems: t("details.noItems", { defaultValue: "No items recorded in this adjustment." }),
+    noItems: t("details.noItems", {
+      defaultValue: "No items recorded in this adjustment.",
+    }),
     fields: {
       item: t("fields.item", { defaultValue: "Item" }),
       location: t("fields.location", { defaultValue: "Location" }),
       unit: t("fields.unit", { defaultValue: "Unit" }),
       batch: t("fields.batch", { defaultValue: "Batch" }),
-      countedQuantity: t("fields.countedQuantity", { defaultValue: "Counted quantity" }),
-      systemQuantity: t("fields.systemQuantity", { defaultValue: "System quantity" }),
+      countedQuantity: t("fields.countedQuantity", {
+        defaultValue: "Counted quantity",
+      }),
+      systemQuantity: t("fields.systemQuantity", {
+        defaultValue: "System quantity",
+      }),
       difference: t("fields.difference", { defaultValue: "Difference" }),
       notes: t("fields.notes", { defaultValue: "Notes" }),
     },
@@ -155,8 +171,16 @@ export function InventoryAdjustmentDetails({
           setIsConfirmDialogOpen(open)
           if (!open) setActionError(null)
         }}
-        title={t("actions.confirmTitle", { defaultValue: "Confirm inventory adjustment" })}
-        description={actionError ?? t("actions.confirmDescription", { defaultValue: "Confirming this adjustment will post a stock movement and general ledger journal entry. Confirmed adjustments cannot be edited or undone." })}
+        title={t("actions.confirmTitle", {
+          defaultValue: "Confirm inventory adjustment",
+        })}
+        description={
+          actionError ??
+          t("actions.confirmDescription", {
+            defaultValue:
+              "Confirming this adjustment will post a stock movement and general ledger journal entry. Confirmed adjustments cannot be edited or undone.",
+          })
+        }
         confirmLabel={t("actions.confirm", { defaultValue: "Confirm" })}
         cancelLabel={t("actions.back", { defaultValue: "Back" })}
         isLoading={confirmMutation.isPending}
@@ -169,14 +193,19 @@ export function InventoryAdjustmentDetails({
           setIsCancelDialogOpen(open)
           if (!open) setActionError(null)
         }}
-        title={t("actions.cancelTitle", { defaultValue: "Cancel inventory adjustment" })}
+        title={t("actions.cancelTitle", {
+          defaultValue: "Cancel inventory adjustment",
+        })}
         description={
           actionError ??
           t("actions.cancelDescription", {
-            defaultValue: "Are you sure you want to cancel this draft adjustment? No stock will be affected.",
+            defaultValue:
+              "Are you sure you want to cancel this draft adjustment? No stock will be affected.",
           })
         }
-        confirmLabel={t("actions.cancel", { defaultValue: "Cancel adjustment" })}
+        confirmLabel={t("actions.cancel", {
+          defaultValue: "Cancel adjustment",
+        })}
         cancelLabel={t("actions.back", { defaultValue: "Back" })}
         isLoading={cancelMutation.isPending}
         onConfirm={handleCancel}
@@ -189,7 +218,13 @@ export function InventoryAdjustmentDetails({
           if (!open) setActionError(null)
         }}
         title={t("delete.title", { defaultValue: "Delete adjustment" })}
-        description={actionError ?? t("delete.message", { defaultValue: "Are you sure you want to delete this draft adjustment? This action cannot be undone." })}
+        description={
+          actionError ??
+          t("delete.message", {
+            defaultValue:
+              "Are you sure you want to delete this draft adjustment? This action cannot be undone.",
+          })
+        }
         confirmLabel={t("actions.delete", { defaultValue: "Delete" })}
         cancelLabel={t("actions.back", { defaultValue: "Back" })}
         isLoading={deleteMutation.isPending}

@@ -15,9 +15,7 @@ function currencySymbol(currency: string, localeSymbol: string): string {
     })
       .formatToParts(0)
       .find((part) => part.type === "currency")?.value
-    return english && /^[^A-Za-z0-9\s]$/.test(english)
-      ? english
-      : localeSymbol
+    return english && /^[^A-Za-z0-9\s]$/.test(english) ? english : localeSymbol
   } catch {
     return localeSymbol
   }
@@ -44,8 +42,7 @@ export function formatDashboardMoney(
   return formatter
     .formatToParts(signed)
     .map((part) => {
-      if (part.type === "currency")
-        return currencySymbol(currency, part.value)
+      if (part.type === "currency") return currencySymbol(currency, part.value)
       if (part.type === "fraction") return fraction
       if (part.type === "integer" && major === 0n) return "0"
       return part.value

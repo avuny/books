@@ -11,6 +11,8 @@ export function toUnitDto(unit: Unit): UnitDto {
     id: unit.id,
     orgId: unit.orgId ?? null,
     name: unit.name,
+    nameAr: unit.nameAr ?? null,
+    nameTranslations: unit.nameTranslations ?? {},
     symbol: unit.symbol,
     type: unit.type,
     isActive: unit.isActive,

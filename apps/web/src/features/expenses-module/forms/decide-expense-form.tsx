@@ -34,7 +34,10 @@ export function DecideExpenseForm({
 }: DecideExpenseFormProps) {
   const form = useForm<DecideExpenseFormValues>({
     resolver: zodResolver(
-      useMemo(() => createDecideExpenseFormSchema(copy.validation), [copy.validation]),
+      useMemo(
+        () => createDecideExpenseFormSchema(copy.validation),
+        [copy.validation]
+      )
     ),
     defaultValues,
     mode: "onSubmit",
@@ -46,21 +49,17 @@ export function DecideExpenseForm({
       description={copy.description}
       errorMessage={serverError}
     >
-      <form
-        onSubmit={handleSubmit(onSubmit)}
-        noValidate
-        className="space-y-6"
-      >
-      <SelectField
-        control={control}
-        name="decision"
-        copy={copy.decision}
-        options={[
-          { value: "APPROVED", label: copy.approveOption },
-          { value: "REJECTED", label: copy.rejectOption },
-        ]}
-      />
-      <InputField control={control} name="note" copy={copy.note} />
+      <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-6">
+        <SelectField
+          control={control}
+          name="decision"
+          copy={copy.decision}
+          options={[
+            { value: "APPROVED", label: copy.approveOption },
+            { value: "REJECTED", label: copy.rejectOption },
+          ]}
+        />
+        <InputField control={control} name="note" copy={copy.note} />
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           {onCancel ? (
             <Button

@@ -49,7 +49,7 @@ export function createShiftAssignmentColumns({
       header: copy.shift,
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-muted-foreground text-sm">
+        <span className="text-sm text-muted-foreground">
           {copy.getShiftName(row.original.shiftId) ?? copy.unknownShift}
         </span>
       ),
@@ -59,7 +59,7 @@ export function createShiftAssignmentColumns({
       header: copy.effectiveFrom,
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-muted-foreground text-sm tabular-nums">
+        <span className="text-sm text-muted-foreground tabular-nums">
           {row.original.effectiveFrom}
         </span>
       ),
@@ -69,7 +69,7 @@ export function createShiftAssignmentColumns({
       header: copy.effectiveTo,
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-muted-foreground text-sm tabular-nums">
+        <span className="text-sm text-muted-foreground tabular-nums">
           {row.original.effectiveTo ?? "—"}
         </span>
       ),
@@ -79,7 +79,7 @@ export function createShiftAssignmentColumns({
       header: copy.created,
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-muted-foreground text-xs tabular-nums">
+        <span className="text-xs text-muted-foreground tabular-nums">
           {copy.formatDate(row.original.createdAt)}
         </span>
       ),
@@ -88,8 +88,7 @@ export function createShiftAssignmentColumns({
       headerLabel: copy.actions,
       triggerLabel: (assignment) =>
         copy.actionsFor(
-          copy.getEmployeeName(assignment.employeeId) ??
-            copy.unknownEmployee,
+          copy.getEmployeeName(assignment.employeeId) ?? copy.unknownEmployee
         ),
       getActions,
     }),

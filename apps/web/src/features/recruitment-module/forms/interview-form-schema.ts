@@ -1,9 +1,6 @@
 import { z } from "@avuny/zod"
 
-import type {
-  CreateInterviewInput,
-  UpdateInterviewInput,
-} from "../types.js"
+import type { CreateInterviewInput, UpdateInterviewInput } from "../types.js"
 
 // The form holds interviewer ids as one uuid per line; the container
 // splits them into the array the API takes.
@@ -37,7 +34,7 @@ export function getUpdateInterviewDefaults(input: {
 }
 
 export function toCreateInterviewInput(
-  values: InterviewFormValues,
+  values: InterviewFormValues
 ): CreateInterviewInput {
   return {
     scheduledAt: values.scheduledAt,
@@ -46,7 +43,7 @@ export function toCreateInterviewInput(
 }
 
 export function toUpdateInterviewInput(
-  values: InterviewFormValues,
+  values: InterviewFormValues
 ): UpdateInterviewInput {
   return {
     scheduledAt: values.scheduledAt,

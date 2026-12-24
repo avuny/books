@@ -22,7 +22,7 @@ export const ReconciliationInvariantResultSchema = z.object({
   status: z.enum(["pass", "fail"]),
   offenderCount: z.number().int(),
   offenders: z.array(ReconciliationOffenderSchema),
-  /** Rows the check skips on purpose (for example legacy layers with no cost source). Not failures. */
+  /** Rows the check skips on purpose (legacy layers with no cost source; I7 for an organization that keeps no ledger, #1900). Not failures, and never a silent pass: the count states the skip. */
   skippedCount: z.number().int(),
 })
 export type ReconciliationInvariantResult = z.infer<typeof ReconciliationInvariantResultSchema>

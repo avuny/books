@@ -42,7 +42,8 @@ export function divideDecimals(
   denominator: string,
   scale = 12
 ): string | null {
-  if (!isPositiveDecimal(numerator) || !isPositiveDecimal(denominator)) return null
+  if (!isPositiveDecimal(numerator) || !isPositiveDecimal(denominator))
+    return null
   const n = parseDecimal(numerator)
   const d = parseDecimal(denominator)
   // value = (n.digits / 10^n.scale) / (d.digits / 10^d.scale)

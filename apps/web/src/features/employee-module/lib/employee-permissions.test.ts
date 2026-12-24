@@ -35,10 +35,20 @@ describe("deriveEmployeeAbilities", () => {
       deriveEmployeeAbilities({
         isOwner: false,
         statements: [
-          { effect: "allow", resource: "employee", action: "list", resourceId: "*" },
-          { effect: "allow", resource: "employee", action: "read", resourceId: "*" },
+          {
+            effect: "allow",
+            resource: "employee",
+            action: "list",
+            resourceId: "*",
+          },
+          {
+            effect: "allow",
+            resource: "employee",
+            action: "read",
+            resourceId: "*",
+          },
         ],
-      }),
+      })
     ).toEqual({
       canList: true,
       canCreate: false,
@@ -55,11 +65,26 @@ describe("deriveEmployeeAbilities", () => {
       deriveEmployeeAbilities({
         isOwner: false,
         statements: [
-          { effect: "allow", resource: "employee", action: "update", resourceId: "*" },
-          { effect: "allow", resource: "employee", action: "terminate", resourceId: "*" },
-          { effect: "allow", resource: "employee", action: "read_sensitive", resourceId: "*" },
+          {
+            effect: "allow",
+            resource: "employee",
+            action: "update",
+            resourceId: "*",
+          },
+          {
+            effect: "allow",
+            resource: "employee",
+            action: "terminate",
+            resourceId: "*",
+          },
+          {
+            effect: "allow",
+            resource: "employee",
+            action: "read_sensitive",
+            resourceId: "*",
+          },
         ],
-      }),
+      })
     ).toEqual({
       canList: false,
       canCreate: false,
@@ -76,10 +101,20 @@ describe("deriveEmployeeAbilities", () => {
       deriveEmployeeAbilities({
         isOwner: false,
         statements: [
-          { effect: "allow", resource: "employee", action: "delete", resourceId: "*" },
-          { effect: "deny", resource: "employee", action: "delete", resourceId: "*" },
+          {
+            effect: "allow",
+            resource: "employee",
+            action: "delete",
+            resourceId: "*",
+          },
+          {
+            effect: "deny",
+            resource: "employee",
+            action: "delete",
+            resourceId: "*",
+          },
         ],
-      }).canDelete,
+      }).canDelete
     ).toBe(false)
   })
 })

@@ -15,7 +15,7 @@ describe("normalizeStatement", () => {
       normalizeStatement({
         resource: "hr-report",
         action: "read_headcount",
-      }),
+      })
     ).toEqual({
       effect: "allow",
       resource: "hr-report",
@@ -31,7 +31,7 @@ describe("normalizeStatement", () => {
         resource: "hr-report",
         action: "export",
         resourceId: "report-1",
-      }),
+      })
     ).toEqual({
       effect: "deny",
       resource: "hr-report",
@@ -44,7 +44,7 @@ describe("normalizeStatement", () => {
 describe("buildReportParams", () => {
   it("strips empty filters and keeps pagination", () => {
     expect(buildReportParams(EMPTY_REPORT_FILTERS, 2, 20, "headcount")).toEqual(
-      { page: 2, pageSize: 20 },
+      { page: 2, pageSize: 20 }
     )
   })
 
@@ -76,10 +76,10 @@ describe("extractReportErrorCode", () => {
         response: {
           data: { error: { code: "HR_REPORT_SOURCE_UNAVAILABLE" } },
         },
-      }),
+      })
     ).toBe("HR_REPORT_SOURCE_UNAVAILABLE")
     expect(extractReportErrorCode({ error: "HR_REPORT_FORBIDDEN" })).toBe(
-      "HR_REPORT_FORBIDDEN",
+      "HR_REPORT_FORBIDDEN"
     )
     // The live envelope shape: top-level code under data /
     // response.data (module-gate journey, CI fix round 2).
@@ -87,19 +87,19 @@ describe("extractReportErrorCode", () => {
       extractReportErrorCode({
         status: 403,
         data: { success: false, code: "HR_REPORT_MODULE_DISABLED" },
-      }),
+      })
     ).toBe("HR_REPORT_MODULE_DISABLED")
     expect(
       extractReportErrorCode({
         response: {
           data: { success: false, code: "HR_REPORT_SOURCE_UNAVAILABLE" },
         },
-      }),
+      })
     ).toBe("HR_REPORT_SOURCE_UNAVAILABLE")
     expect(
       reportErrorMessageKey({
         data: { success: false, code: "HR_REPORT_MODULE_DISABLED" },
-      }),
+      })
     ).toBe("errors.HR_REPORT_MODULE_DISABLED")
     // The live AxiosError shape: its own transport code at the top
     // level must not shadow the server code in response.data
@@ -111,7 +111,7 @@ describe("extractReportErrorCode", () => {
           status: 503,
           data: { success: false, code: "HR_REPORT_SOURCE_UNAVAILABLE" },
         },
-      }),
+      })
     ).toBe("HR_REPORT_SOURCE_UNAVAILABLE")
     expect(
       reportErrorMessageKey({
@@ -120,7 +120,7 @@ describe("extractReportErrorCode", () => {
           status: 403,
           data: { success: false, code: "HR_REPORT_MODULE_DISABLED" },
         },
-      }),
+      })
     ).toBe("errors.HR_REPORT_MODULE_DISABLED")
     expect(extractReportErrorCode(new Error("boom"))).toBeNull()
     expect(extractReportErrorCode(null)).toBeNull()
@@ -128,7 +128,7 @@ describe("extractReportErrorCode", () => {
 
   it("maps only known codes to a localized message key", () => {
     expect(
-      reportErrorMessageKey({ error: { code: "HR_REPORT_PERIOD_TOO_LONG" } }),
+      reportErrorMessageKey({ error: { code: "HR_REPORT_PERIOD_TOO_LONG" } })
     ).toBe("errors.HR_REPORT_PERIOD_TOO_LONG")
     expect(reportErrorMessageKey({ error: { code: "OTHER" } })).toBeNull()
   })
@@ -137,15 +137,13 @@ describe("extractReportErrorCode", () => {
 describe("filenameFromContentDisposition", () => {
   it("parses quoted, bare and RFC 5987 filenames", () => {
     expect(
-      filenameFromContentDisposition('attachment; filename="headcount.csv"'),
+      filenameFromContentDisposition('attachment; filename="headcount.csv"')
     ).toBe("headcount.csv")
     expect(filenameFromContentDisposition("attachment; filename=a.csv")).toBe(
-      "a.csv",
+      "a.csv"
     )
     expect(
-      filenameFromContentDisposition(
-        "attachment; filename*=UTF-8''absence.csv",
-      ),
+      filenameFromContentDisposition("attachment; filename*=UTF-8''absence.csv")
     ).toBe("absence.csv")
     expect(filenameFromContentDisposition(null)).toBeNull()
     expect(filenameFromContentDisposition("attachment")).toBeNull()

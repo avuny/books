@@ -28,9 +28,15 @@ export function TaxPolicyTab({ orgId }: { orgId: string }) {
 
   return (
     <div className="flex flex-col gap-4" data-testid="tax-policy-tab">
-      <h2 className="text-lg font-semibold text-foreground">{t("policy.title")}</h2>
+      <h2 className="text-lg font-semibold text-foreground">
+        {t("policy.title")}
+      </h2>
       {error ? <p className="text-sm text-destructive">{error}</p> : null}
-      {saved ? <p className="text-sm text-green-700 dark:text-green-300">{t("policy.saved")}</p> : null}
+      {saved ? (
+        <p className="text-sm text-green-700 dark:text-green-300">
+          {t("policy.saved")}
+        </p>
+      ) : null}
       <div className="flex items-center gap-3 rounded-md border p-3">
         <span className="text-sm">{t("policy.rounding")}</span>
         {(["PER_LINE", "PER_DOCUMENT"] as const).map((mode) => (

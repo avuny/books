@@ -259,18 +259,57 @@ export const createOrganizationInvitationService = ({
 
     const member = memberResult.data
 
-    // Assign role if specified on invitation
+    /*
+     * Grant the role the invitation promised (#706).
+     *
+     * The inviter's authority was judged when the invitation was created, and it is honored here: a
+     * later change to the inviter's roles does not invalidate a grant that was legitimate when made,
+     * and the invitee is not punished for it. The one thing that can still stop the grant is the role
+     * itself - if it is gone, or its permission statements are no longer the ones the invitation was
+     * issued against, the membership is accepted without it and the reason is recorded. A null
+     * fingerprint (an invitation created before the column existed) is no verdict at all, so the role
+     * is granted.
+     */
+    let withheld: { roleId: string; reason: string } | null = null
     if (row.roleId) {
-      const inviterMember = await organizationUserService.findMemberById(
+      const currentFingerprint = await roleService.roleStatementsFingerprint(
         row.orgId,
-        row.invitedBy
+        row.roleId
       )
-      await roleService.assignRole({
-        orgId: row.orgId,
-        memberId: member.id,
-        roleId: row.roleId,
-        assignedByUserId: inviterMember?.userId ?? null,
-      })
+      if (currentFingerprint === null) {
+        withheld = {
+          roleId: row.roleId,
+          reason: "the role no longer exists in this organization",
+        }
+      } else if (row.roleFingerprint && currentFingerprint !== row.roleFingerprint) {
+        withheld = {
+          roleId: row.roleId,
+          reason: "the role's permissions changed after the invitation was created",
+        }
+      }
+
+      if (!withheld) {
+        const inviterMember = await organizationUserService.findMemberById(
+          row.orgId,
+          row.invitedBy
+        )
+        await roleService.assignRole({
+          orgId: row.orgId,
+          memberId: member.id,
+          roleId: row.roleId,
+          assignedByUserId: inviterMember?.userId ?? null,
+        })
+      } else {
+        logger.warn(
+          {
+            orgId: row.orgId,
+            invitationId: row.id,
+            roleId: withheld.roleId,
+            reason: withheld.reason,
+          },
+          "invitation accepted without its role: the role no longer matches what was granted"
+        )
+      }
     }
 
     // Mark invitation accepted and revoke other pending
@@ -295,6 +334,11 @@ export const createOrganizationInvitationService = ({
       orgId: member.orgId,
       resource: "organization_invitation",
       resourceId: row.id,
+      // A withheld role is part of what "accepted" means here, so it rides on the acceptance entry
+      // rather than inventing an event type: a reviewer sees which case happened without reading code.
+      ...(withheld
+        ? { metadata: { roleWithheld: withheld.roleId, roleWithheldReason: withheld.reason } }
+        : {}),
     })
     await activityLog.log({
       action: ORG_USER_AUDIT_EVENTS.JOINED,
@@ -336,6 +380,31 @@ export const createOrganizationInvitationService = ({
           msg: "The specified role was not found",
         })
       }
+
+      /*
+       * The role-grant policy, judged here rather than at acceptance (#706).
+       *
+       * An invitation is a promise to grant a role, so the inviter must be able to make that grant at
+       * the moment they make it - the same question the roles route asks through setMemberRoles. Once
+       * the invitation exists it was either validly issued or it was not, and a later change to the
+       * inviter's own roles does not retroactively invalidate it. This is also the last moment the
+       * refusal is useful: it happens before any mail goes out.
+       */
+      const grant = await roleService.canGrantRoles(orgId, actorId, [input.roleId])
+      if (!grant.success) {
+        return fail({
+          error: Err.ORGANIZATION_INVITATION_FORBIDDEN,
+          msg: "You can only invite with a role whose permissions you already have",
+        })
+      }
+
+      /*
+       * The snapshot (#706): what this role's permissions are right now. Stored on the invitation and
+       * never rewritten, so acceptance can tell whether the role still means what it meant here. A
+       * null fingerprint (role vanished between the check and the read) stores null, which acceptance
+       * reads as "no verdict available".
+       */
+      const roleFingerprint = await roleService.roleStatementsFingerprint(orgId, input.roleId)
 
       // Check inviter membership
       const inviter = await organizationUserService.findMember(orgId, actorId)
@@ -402,6 +471,7 @@ export const createOrganizationInvitationService = ({
             orgId,
             identifier,
             roleId: input.roleId,
+            roleFingerprint,
             inviteeUserId,
             tokenHash: issued.hash,
             status: "pending",

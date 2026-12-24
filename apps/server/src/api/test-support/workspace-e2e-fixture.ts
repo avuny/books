@@ -108,6 +108,7 @@ if (!withSecondApplication) {
     sectionLabelAr: string
     sortOrder: number
     isDefault: boolean
+    layout?: "standard" | "pos"
   }) => {
     const [mode] = await db
       .insert(businessApplicationModes)
@@ -125,6 +126,10 @@ if (!withSecondApplication) {
         icon: "box",
         sortOrder: input.sortOrder,
         isDefault: input.isDefault,
+        // Stored layout is authoritative in workspace assembly; omitting it
+        // takes the column default "standard", which overrides the catalog
+        // layout fallback for the `pos` mode (#624 shell slice 1 captures).
+        layout: input.layout ?? "standard",
       })
       .returning()
     if (!versionMode)
@@ -192,6 +197,7 @@ if (!withSecondApplication) {
       sectionLabelAr: "المبيعات",
       sortOrder: 2,
       isDefault: false,
+      layout: "pos",
     })
   }
 

@@ -13,7 +13,8 @@ import {
 import { trans } from "../../../intl/i18next.js"
 import { requirePermission as defaultRequirePermission } from "../../role/role.middleware.js"
 import { honoPath, jsonError, jsonOk } from "../../shared/route-helpers.js"
-import { pickTaxErrors } from "../tax.error-map.js"
+import { pickTaxErrors, pickTaxWriteErrors } from "../tax.error-map.js"
+import { TranslationErrorCode } from "@avuny/contracts/translations"
 import { toTaxCodeDto } from "../tax.mapper.js"
 import { TAX_PERMISSIONS as P } from "../tax.permissions.js"
 import type { RouteDeps } from "./module-routes.types.js"
@@ -72,6 +73,12 @@ export const taxCodeRoutes = ({
       201: jsonOk("Tax code created", TaxCodeDtoSchema),
       403: jsonError("Forbidden", [RoleErrorCode.ROLE_PERMISSION_DENIED]),
       409: jsonError("Conflict", [Code.TAX_CODE_TAKEN]),
+      422: jsonError("Unprocessable entity", [
+        TranslationErrorCode.TRANSLATION_MAP_INVALID,
+        TranslationErrorCode.TRANSLATION_LOCALE_UNSUPPORTED,
+        TranslationErrorCode.TRANSLATION_VALUE_INVALID,
+        TranslationErrorCode.TRANSLATION_BASE_LOCALE_INVALID,
+      ]),
       ...globalErrorResponses,
     },
   })
@@ -86,7 +93,7 @@ export const taxCodeRoutes = ({
       c,
       result: result.success ? { success: true, data: toTaxCodeDto(result.data) } : result,
       successStatus: 201,
-      errorMap: pickTaxErrors("TAX_CODE_TAKEN"),
+      errorMap: pickTaxWriteErrors("TAX_CODE_TAKEN"),
       errorTrans,
       moduleName: "tax",
     })
@@ -139,6 +146,12 @@ export const taxCodeRoutes = ({
       200: jsonOk("Tax code updated", TaxCodeDtoSchema),
       403: jsonError("Forbidden", [RoleErrorCode.ROLE_PERMISSION_DENIED]),
       404: jsonError("Not found", [Code.TAX_CODE_NOT_FOUND]),
+      422: jsonError("Unprocessable entity", [
+        TranslationErrorCode.TRANSLATION_MAP_INVALID,
+        TranslationErrorCode.TRANSLATION_LOCALE_UNSUPPORTED,
+        TranslationErrorCode.TRANSLATION_VALUE_INVALID,
+        TranslationErrorCode.TRANSLATION_BASE_LOCALE_INVALID,
+      ]),
       ...globalErrorResponses,
     },
   })
@@ -153,7 +166,7 @@ export const taxCodeRoutes = ({
       c,
       result: result.success ? { success: true, data: toTaxCodeDto(result.data) } : result,
       successStatus: 200,
-      errorMap: pickTaxErrors("TAX_CODE_NOT_FOUND"),
+      errorMap: pickTaxWriteErrors("TAX_CODE_NOT_FOUND"),
       errorTrans,
       moduleName: "tax",
     })

@@ -1,0 +1,11 @@
+{
+  "why": "Namespaces that were already behind when the parity guard landed (#1946 follow-up, 23 Dec 2026). Each entry records the gap that exists on dev today, per locale, so the guard fails on new drift without failing every pull request over a backlog nobody introduced. A namespace passes at or below its recorded gap and fails if it drifts further, so a gap can only shrink; the guard prints a ratchet line when it does, and the entry is lowered then. The entries are not approvals of the gap: platform-admin at 922 keys is the admin UI being effectively English in an Arabic session, and it is work, not a decision.",
+  "allow": {
+    "platform-admin": {
+      "ar": {
+        "missing": 922,
+        "extra": 0
+      }
+    }
+  }
+}

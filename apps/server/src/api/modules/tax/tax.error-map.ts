@@ -1,6 +1,7 @@
 import type { RoleErrorCode, TaxErrorCode } from "@avuny/contracts"
 import { roleErrorsHttpMap } from "../role/index.js"
-import { taxErrorsHttpMap } from "./tax.errors.js"
+import { taxErrorsHttpMap, taxTranslationErrorsHttpMap } from "./tax.errors.js"
+import type { TranslationErrorCode } from "@avuny/contracts/translations"
 
 export const taxErrorMap = {
   ...taxErrorsHttpMap,
@@ -27,4 +28,24 @@ export function pickTaxErrors(...codes: TaxErrorCode[]) {
     ["ROLE_PERMISSION_DENIED", roleErrorsHttpMap.ROLE_PERMISSION_DENIED],
     ...codes.map((c) => [c, taxErrorsHttpMap[c]]),
   ])
+}
+
+/**
+ * The write-route variant (#2075): the picked tax codes, the role denial, and
+ * the shared translation denials a name write can now raise. Read routes keep
+ * `pickTaxErrors`, so their documented statuses stay the tax vocabulary.
+ */
+export function pickTaxWriteErrors<const K extends TaxErrorCode>(
+  ...codes: K[]
+): Record<
+  TaxErrorCode | RoleErrorCode | TranslationErrorCode,
+  | (typeof taxErrorsHttpMap)[K]
+  | (typeof roleErrorsHttpMap)["ROLE_PERMISSION_DENIED"]
+  | (typeof taxTranslationErrorsHttpMap)[TranslationErrorCode]
+> {
+  return Object.fromEntries([
+    ["ROLE_PERMISSION_DENIED", roleErrorsHttpMap.ROLE_PERMISSION_DENIED],
+    ...codes.map((c) => [c, taxErrorsHttpMap[c]]),
+    ...Object.entries(taxTranslationErrorsHttpMap),
+  ]) as ReturnType<typeof pickTaxWriteErrors<K>>
 }

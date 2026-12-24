@@ -2,10 +2,7 @@ import { useState } from "react"
 
 import { parseApiError } from "@workspace/ui/lib/api-error"
 
-import {
-  normalizeLeaveType,
-  useCreateLeaveTypeMutation,
-} from "../leave-api.js"
+import { normalizeLeaveType, useCreateLeaveTypeMutation } from "../leave-api.js"
 import type { LeaveTypeDto } from "../types.js"
 import { LeaveTypeForm } from "./leave-type-form.js"
 import {

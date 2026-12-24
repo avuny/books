@@ -57,6 +57,7 @@ import {
   WarehouseIcon,
 } from "lucide-react"
 import { AppSidebar } from "@workspace/ui/blocks/app-sidebar"
+import { OrgSidebarIdentity } from "./org-sidebar-identity"
 import {
   SidebarUserMenu,
   type SidebarUser,
@@ -73,7 +74,9 @@ import { useSignOutHandler } from "@/features/auth/sign-out/use-sign-out-handler
 import { ROUTES } from "@/features/routes"
 import {
   bypassesLeaveGuards,
+  routeModeState,
   modeSidebarState,
+  orgRelativePath,
   navigateThroughLeaveGuards,
 } from "@/features/workspace-module/lib"
 import {
@@ -249,6 +252,7 @@ function resolveOptionHref(orgId: string, path: string): string {
 
 export function OrgDashboardSidebar({ orgId }: { orgId: string }) {
   const { t, i18n } = useTranslation("organization")
+  const { t: tWorkspace } = useTranslation("workspace")
   const location = useLocation()
   const dir = (i18n.dir?.() ?? "ltr") as Direction
   const currentLang = i18n.language ?? "en"
@@ -269,8 +273,17 @@ export function OrgDashboardSidebar({ orgId }: { orgId: string }) {
     enabled: mode.ready,
   })
   useClearStaleSavedMode(mode, workspace.isError ? undefined : workspace.data)
+  const workspaceData = workspace.isError ? undefined : workspace.data
+  // Deep link into another mode's route: show that mode's sections (#1809), the
+  // same route-ownership derivation the switcher uses so they cannot disagree.
   const modeState = modeSidebarState(
-    workspace.isError ? undefined : workspace.data
+    workspaceData,
+    routeModeState(
+      workspaceData,
+      orgRelativePath(location.pathname, orgId) ?? "",
+      // Same explicit-entry rule as the switcher and frame (#624/#1866).
+      mode.requested.source === "url" ? mode.requested.mode : undefined
+    )
   )
 
   // Current user data
@@ -355,6 +368,46 @@ export function OrgDashboardSidebar({ orgId }: { orgId: string }) {
       }))
     }
 
+    // Shell destination (#1866 case 2): the shell's own destinations are the current
+    // context, not the previous mode's sections. Belongs to nothing (case 3): say so
+    // instead of presenting an unrelated mode's menu; the page itself carries the
+    // way back.
+    if (modeState.source === "shell") {
+      return [
+        {
+          id: "shell-section",
+          label: tWorkspace("shellSection"),
+          items: modeState.items.map((item, index) => {
+            const href = resolveOptionHref(orgId, item.route)
+            return {
+              id: `shell-destination-${item.key}-${index}`,
+              label: item.label,
+              icon: renderSidebarIcon(item.key),
+              href,
+              exact: href === `/organization/${orgId}`,
+            }
+          }),
+        },
+      ]
+    }
+    if (modeState.source === "none") {
+      return [
+        {
+          id: "no-mode-section",
+          label: tWorkspace("outsideMode"),
+          items: [
+            {
+              id: "no-mode-note",
+              label: tWorkspace("noModeSection"),
+              icon: renderSidebarIcon(undefined),
+              href: `/organization/${orgId}/workspace`,
+              muted: true,
+            },
+          ],
+        },
+      ]
+    }
+
     const headings = sidebarResponse?.data ?? []
     return headings.map((heading) => ({
       id: `sidebar-heading-${heading.id}`,
@@ -386,12 +439,13 @@ export function OrgDashboardSidebar({ orgId }: { orgId: string }) {
         }
       }),
     }))
-  }, [loading, modeState, sidebarResponse?.data, orgId, t])
+  }, [loading, modeState, sidebarResponse?.data, orgId, t, tWorkspace])
 
   return (
     <AppSidebar
       sections={sections}
       loading={loading}
+      header={<OrgSidebarIdentity orgId={orgId} />}
       footer={
         isMeLoading ? (
           <div className="flex items-center gap-2 p-2">

@@ -60,9 +60,7 @@ export function SelfServiceHomeView({
   return (
     <div className="flex flex-col gap-4">
       <div className="min-w-0">
-        <h1 className="text-xl font-semibold text-foreground">
-          {copy.title}
-        </h1>
+        <h1 className="text-xl font-semibold text-foreground">{copy.title}</h1>
         <p className="text-sm text-muted-foreground">{copy.description}</p>
         {name ? (
           <p className="text-sm font-medium text-foreground">{name}</p>

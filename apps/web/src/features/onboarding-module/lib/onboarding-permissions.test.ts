@@ -32,7 +32,7 @@ describe("deriveOnboardingAbilities", () => {
         "update:hr-checklist-instance",
         "approve:hr-final-settlement",
         "read_sensitive:hr-final-settlement",
-      ]),
+      ])
     )
     expect(abilities.canListTemplates).toBe(true)
     expect(abilities.canCreateTemplate).toBe(false)

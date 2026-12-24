@@ -98,7 +98,9 @@ export function PartyList({ orgId, role, onViewParty }: PartyListProps) {
           CUSTOMER: getRoleLabel("CUSTOMER"),
           VENDOR: getRoleLabel("VENDOR"),
         },
-        inactiveLabel: t("labels.status.inactive", { defaultValue: "Inactive" }),
+        inactiveLabel: t("labels.status.inactive", {
+          defaultValue: "Inactive",
+        }),
       },
       formatDate,
     }),
@@ -182,7 +184,9 @@ export function PartyList({ orgId, role, onViewParty }: PartyListProps) {
             placeholder={t("list.search.placeholder", {
               defaultValue: "Search parties...",
             })}
-            clearLabel={t("list.search.clear", { defaultValue: "Clear search" })}
+            clearLabel={t("list.search.clear", {
+              defaultValue: "Clear search",
+            })}
             value={search}
             onChange={(val) => {
               setSearch(val)
@@ -191,9 +195,7 @@ export function PartyList({ orgId, role, onViewParty }: PartyListProps) {
           />
         }
         actions={
-          abilities.canCreate ? (
-            <PartyButton orgId={orgId} role={role} />
-          ) : null
+          abilities.canCreate ? <PartyButton orgId={orgId} role={role} /> : null
         }
       />
 

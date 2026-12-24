@@ -73,7 +73,7 @@ export function createExpenseLoanColumns({
         <span className="text-sm text-muted-foreground tabular-nums">
           {copy.formatMoney(
             row.original.outstandingMinor,
-            row.original.currency,
+            row.original.currency
           )}
         </span>
       ),
@@ -124,7 +124,7 @@ export function createExpenseLoanColumns({
       headerLabel: copy.actions,
       triggerLabel: (loan) =>
         copy.actionsFor(
-          copy.getEmployeeName(loan.employeeId) ?? loan.employeeId,
+          copy.getEmployeeName(loan.employeeId) ?? loan.employeeId
         ),
       getActions,
     }),

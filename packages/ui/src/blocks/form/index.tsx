@@ -1,5 +1,6 @@
 export { FormShell, type FormShellProps } from "./form-shell"
 export { SubmitButton, type SubmitButtonProps } from "./submit-button"
+export { RequiredMark } from "./required-mark"
 export { InputField, type InputFieldProps } from "./fields/input-field"
 export { OtpField, type OtpFieldProps } from "./fields/otp-field"
 export {

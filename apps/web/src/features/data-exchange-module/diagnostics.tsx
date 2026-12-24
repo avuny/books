@@ -6,13 +6,21 @@ import { apiErrorMessage, unwrap } from "@workspace/ui/lib/api-error"
 import type { DataExchangeDiagnosticsResponse } from "@avuny/contracts"
 import { getDataExchangeDiagnostics } from "@/api"
 
-function StatusTable({ title, byStatus, empty }: { title: string; byStatus: Record<string, number>; empty: string }) {
+function StatusTable({
+  title,
+  byStatus,
+  empty,
+}: {
+  title: string
+  byStatus: Record<string, number>
+  empty: string
+}) {
   const rows = Object.entries(byStatus).sort(([a], [b]) => a.localeCompare(b))
   return (
     <section className="space-y-2">
       <h2 className="font-medium">{title}</h2>
       {rows.length === 0 ? (
-        <p className="text-muted-foreground text-sm">{empty}</p>
+        <p className="text-sm text-muted-foreground">{empty}</p>
       ) : (
         <table className="w-full max-w-sm text-sm">
           <tbody>
@@ -39,8 +47,15 @@ export function DataExchangeDiagnostics({ orgId }: { orgId: string }) {
     let alive = true
     setError(null)
     getDataExchangeDiagnostics(orgId)
-      .then((r) => alive && setData(unwrap<DataExchangeDiagnosticsResponse>(r as never)))
-      .catch((e) => alive && setError(apiErrorMessage(e, { fallback: t("import.genericError") })))
+      .then(
+        (r) =>
+          alive && setData(unwrap<DataExchangeDiagnosticsResponse>(r as never))
+      )
+      .catch(
+        (e) =>
+          alive &&
+          setError(apiErrorMessage(e, { fallback: t("import.genericError") }))
+      )
     return () => {
       alive = false
     }
@@ -56,20 +71,41 @@ export function DataExchangeDiagnostics({ orgId }: { orgId: string }) {
       ) : null}
       {data?.imports ? (
         <>
-          <StatusTable title={t("diagnostics.imports")} byStatus={data.imports.byStatus} empty={t("diagnostics.none")} />
+          <StatusTable
+            title={t("diagnostics.imports")}
+            byStatus={data.imports.byStatus}
+            empty={t("diagnostics.none")}
+          />
           <p className="text-sm">
-            {t("diagnostics.stalled")}: <span className="tabular-nums">{data.imports.stalled}</span>
+            {t("diagnostics.stalled")}:{" "}
+            <span className="tabular-nums">{data.imports.stalled}</span>
           </p>
         </>
       ) : null}
-      {data?.exports ? <StatusTable title={t("diagnostics.exports")} byStatus={data.exports.byStatus} empty={t("diagnostics.none")} /> : null}
+      {data?.exports ? (
+        <StatusTable
+          title={t("diagnostics.exports")}
+          byStatus={data.exports.byStatus}
+          empty={t("diagnostics.none")}
+        />
+      ) : null}
       {data ? (
         <section className="space-y-1 text-sm">
           <h2 className="font-medium">{t("diagnostics.limits")}</h2>
-          <p>{t("diagnostics.openImportJobs")}: {data.limits.openImportJobs}</p>
-          <p>{t("diagnostics.activeExportJobs")}: {data.limits.activeExportJobs}</p>
-          <p>{t("diagnostics.importRetentionDays")}: {data.limits.importRetentionDays}</p>
-          <p>{t("diagnostics.stalledAfterMinutes")}: {data.limits.stalledAfterMinutes}</p>
+          <p>
+            {t("diagnostics.openImportJobs")}: {data.limits.openImportJobs}
+          </p>
+          <p>
+            {t("diagnostics.activeExportJobs")}: {data.limits.activeExportJobs}
+          </p>
+          <p>
+            {t("diagnostics.importRetentionDays")}:{" "}
+            {data.limits.importRetentionDays}
+          </p>
+          <p>
+            {t("diagnostics.stalledAfterMinutes")}:{" "}
+            {data.limits.stalledAfterMinutes}
+          </p>
         </section>
       ) : null}
     </div>

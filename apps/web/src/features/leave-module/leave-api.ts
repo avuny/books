@@ -108,9 +108,7 @@ export function normalizeStatement(s: {
 /** The generated client already returns the contracts DTO shape. */
 export type RawLeaveRequest = LeaveRequestDto
 
-export function normalizeLeaveRequest(
-  data: RawLeaveRequest,
-): LeaveRequestDto {
+export function normalizeLeaveRequest(data: RawLeaveRequest): LeaveRequestDto {
   return {
     id: data.id,
     orgId: data.orgId,
@@ -179,9 +177,7 @@ export function normalizeLeavePolicy(data: RawLeavePolicy): LeavePolicyDto {
 
 export type RawLeaveBalance = LeaveBalanceDto
 
-export function normalizeLeaveBalance(
-  data: RawLeaveBalance,
-): LeaveBalanceDto {
+export function normalizeLeaveBalance(data: RawLeaveBalance): LeaveBalanceDto {
   return {
     employeeId: data.employeeId,
     leaveTypeId: data.leaveTypeId,
@@ -195,7 +191,7 @@ export function normalizeLeaveBalance(
 export type RawLeaveLedgerEntry = LeaveLedgerEntryDto
 
 export function normalizeLeaveLedgerEntry(
-  data: RawLeaveLedgerEntry,
+  data: RawLeaveLedgerEntry
 ): LeaveLedgerEntryDto {
   return {
     id: data.id,
@@ -235,7 +231,7 @@ export function useLeaveRequestListQuery(
     search,
     employeeId,
     leaveTypeId,
-  }: LeaveRequestListParams,
+  }: LeaveRequestListParams
 ) {
   const trimmed = search.trim()
   const query = useListLeaveRequests(
@@ -248,7 +244,7 @@ export function useLeaveRequestListQuery(
       leaveTypeId: leaveTypeId || undefined,
       search: trimmed ? trimmed : undefined,
     },
-    { query: { placeholderData: keepPreviousData } },
+    { query: { placeholderData: keepPreviousData } }
   )
 
   const responseData = query.data?.data
@@ -257,7 +253,7 @@ export function useLeaveRequestListQuery(
       responseData?.items
         ? responseData.items.map((item) => normalizeLeaveRequest(item))
         : NO_REQUESTS,
-    [responseData],
+    [responseData]
   )
 
   return {
@@ -277,7 +273,7 @@ export function useLeaveRequest(orgId: string, leaveRequestId: string) {
   const raw = query.data?.data
   const request = useMemo(
     () => (raw ? normalizeLeaveRequest(raw) : null),
-    [raw],
+    [raw]
   )
   return { request, isLoading: query.isLoading, error: query.error }
 }
@@ -291,7 +287,7 @@ export interface LeaveTypeListParams {
 
 export function useLeaveTypeListQuery(
   orgId: string,
-  { page, pageSize, status, search }: LeaveTypeListParams,
+  { page, pageSize, status, search }: LeaveTypeListParams
 ) {
   const trimmed = search.trim()
   const query = useListLeaveTypes(
@@ -302,7 +298,7 @@ export function useLeaveTypeListQuery(
       status: status === "all" ? undefined : status,
       search: trimmed ? trimmed : undefined,
     },
-    { query: { placeholderData: keepPreviousData } },
+    { query: { placeholderData: keepPreviousData } }
   )
 
   const responseData = query.data?.data
@@ -311,7 +307,7 @@ export function useLeaveTypeListQuery(
       responseData?.items
         ? responseData.items.map((item) => normalizeLeaveType(item))
         : NO_TYPES,
-    [responseData],
+    [responseData]
   )
 
   return {
@@ -329,10 +325,7 @@ export function useLeaveType(orgId: string, leaveTypeId: string) {
     query: { enabled: Boolean(orgId) && Boolean(leaveTypeId) },
   })
   const raw = query.data?.data
-  const leaveType = useMemo(
-    () => (raw ? normalizeLeaveType(raw) : null),
-    [raw],
-  )
+  const leaveType = useMemo(() => (raw ? normalizeLeaveType(raw) : null), [raw])
   return { leaveType, isLoading: query.isLoading, error: query.error }
 }
 
@@ -345,7 +338,7 @@ export interface LeavePolicyListParams {
 
 export function useLeavePolicyListQuery(
   orgId: string,
-  { page, pageSize, leaveTypeId, search }: LeavePolicyListParams,
+  { page, pageSize, leaveTypeId, search }: LeavePolicyListParams
 ) {
   const trimmed = search.trim()
   const query = useListLeavePolicies(
@@ -356,7 +349,7 @@ export function useLeavePolicyListQuery(
       leaveTypeId: leaveTypeId || undefined,
       search: trimmed ? trimmed : undefined,
     },
-    { query: { placeholderData: keepPreviousData } },
+    { query: { placeholderData: keepPreviousData } }
   )
 
   const responseData = query.data?.data
@@ -365,7 +358,7 @@ export function useLeavePolicyListQuery(
       responseData?.items
         ? responseData.items.map((item) => normalizeLeavePolicy(item))
         : NO_POLICIES,
-    [responseData],
+    [responseData]
   )
 
   return {
@@ -387,7 +380,7 @@ export function useLeavePolicyListQuery(
 export function useLeaveBalancesQuery(
   orgId: string,
   params: { employeeId?: string | null },
-  options?: { enabled?: boolean },
+  options?: { enabled?: boolean }
 ) {
   const employeeId = params.employeeId ?? null
   const query = useListLeaveBalances(
@@ -402,7 +395,7 @@ export function useLeaveBalancesQuery(
         placeholderData: keepPreviousData,
         enabled: (options?.enabled ?? true) && employeeId !== null,
       },
-    },
+    }
   )
   const responseData = query.data?.data
   const balances = useMemo(
@@ -410,7 +403,7 @@ export function useLeaveBalancesQuery(
       responseData?.items
         ? responseData.items.map((item) => normalizeLeaveBalance(item))
         : NO_BALANCES,
-    [responseData],
+    [responseData]
   )
   return {
     balances,
@@ -429,7 +422,7 @@ export function useLeaveLedgerQuery(
     employeeId?: string
     leaveTypeId?: string
     leaveRequestId?: string
-  },
+  }
 ) {
   const query = useListLeaveLedger(orgId, params, {
     query: { placeholderData: keepPreviousData },
@@ -440,7 +433,7 @@ export function useLeaveLedgerQuery(
       responseData?.items
         ? responseData.items.map((item) => normalizeLeaveLedgerEntry(item))
         : NO_LEDGER,
-    [responseData],
+    [responseData]
   )
   return {
     entries,
@@ -463,7 +456,7 @@ const TEAM_CALENDAR_PAGE_SIZE = 100
  */
 export function useTeamCalendarQuery(
   orgId: string,
-  params: { from: string; to: string },
+  params: { from: string; to: string }
 ) {
   const { getEmployeeName } = useEmployeeNames(orgId)
   const query = useQuery({
@@ -486,10 +479,12 @@ export function useTeamCalendarQuery(
             startDateFrom: params.from,
             startDateTo: params.to,
           },
-          { signal },
+          { signal }
         )
         total = res.data.total
-        requests.push(...res.data.items.map((item) => normalizeLeaveRequest(item)))
+        requests.push(
+          ...res.data.items.map((item) => normalizeLeaveRequest(item))
+        )
         page += 1
       }
       const entries: TeamCalendarEntryDto[] = []
@@ -504,7 +499,7 @@ export function useTeamCalendarQuery(
             startHalfDay: request.startHalfDay,
             endHalfDay: request.endHalfDay,
           },
-          { signal },
+          { signal }
         )
         for (const date of preview.data.workingDates) {
           if (date < params.from || date > params.to) continue
@@ -525,7 +520,7 @@ export function useTeamCalendarQuery(
       entries.sort((a, b) =>
         a.date === b.date
           ? a.employeeId.localeCompare(b.employeeId)
-          : a.date.localeCompare(b.date),
+          : a.date.localeCompare(b.date)
       )
       return entries
     },
@@ -557,16 +552,14 @@ export function useTeamCalendarQuery(
  */
 export function useLeaveDayCountPreview(
   orgId: string,
-  params: PreviewLeaveDayCountInput | null,
+  params: PreviewLeaveDayCountInput | null
 ) {
   const query = useQuery({
     queryKey: ["leave-day-count-preview", orgId, params],
     queryFn: async ({ signal }) =>
-      previewLeaveDayCount(
-        orgId,
-        params as PreviewLeaveDayCountInput,
-        { signal },
-      ),
+      previewLeaveDayCount(orgId, params as PreviewLeaveDayCountInput, {
+        signal,
+      }),
     enabled: Boolean(orgId) && params !== null,
   })
   return {
@@ -640,7 +633,7 @@ export function useLeaveTypeOptions(orgId: string): AsyncOptionsSource {
       setOpen(next)
       if (!next) onSearchChange("")
     },
-    [onSearchChange],
+    [onSearchChange]
   )
 
   const query = useInfiniteQuery({
@@ -660,7 +653,7 @@ export function useLeaveTypeOptions(orgId: string): AsyncOptionsSource {
           pageSize: LEAVE_TYPE_OPTIONS_PAGE_SIZE,
           search: committed || undefined,
         },
-        { signal },
+        { signal }
       )
       return {
         ...res.data,
@@ -721,7 +714,7 @@ export function useLeaveTypeNames(orgId: string): {
   const query = useListLeaveTypes(
     orgId,
     { page: 1, pageSize: 100 },
-    { query: { placeholderData: keepPreviousData } },
+    { query: { placeholderData: keepPreviousData } }
   )
   const byId = useMemo(() => {
     const map = new Map<string, string>()
@@ -732,7 +725,7 @@ export function useLeaveTypeNames(orgId: string): {
   }, [query.data, localeAr])
   const getLeaveTypeName = useCallback(
     (leaveTypeId: string) => byId.get(leaveTypeId) ?? null,
-    [byId],
+    [byId]
   )
   return { getLeaveTypeName }
 }
@@ -749,7 +742,7 @@ export function useEmployeeNames(orgId: string): {
   const query = useEmployeeOptions(
     orgId,
     { limit: EMPLOYEE_OPTION_MAX_LIMIT },
-    { query: { placeholderData: keepPreviousData } },
+    { query: { placeholderData: keepPreviousData } }
   )
   const byId = useMemo(() => {
     const map = new Map<string, string>()
@@ -760,7 +753,7 @@ export function useEmployeeNames(orgId: string): {
   }, [query.data])
   const getEmployeeName = useCallback(
     (employeeId: string) => byId.get(employeeId) ?? null,
-    [byId],
+    [byId]
   )
   return { getEmployeeName }
 }
@@ -801,7 +794,7 @@ function useInvalidateLeave(orgId: string) {
             })
           : Promise.resolve(),
       ]),
-    [queryClient, orgId],
+    [queryClient, orgId]
   )
 }
 
@@ -908,8 +901,9 @@ export function useAdjustLeaveLedgerMutation(orgId: string) {
 
 /**
  * `mutateAsync({ orgId, data: { period, employeeIds?, limit? } })`.
- * v1 creates no accrual rows (no monthly rate exists yet) — the run
- * reports processed / created (0) / skipped.
+ * The run reports processed / created / skipped plus a per-reason
+ * tally of why each skipped employee produced no accrual row (#1571);
+ * the Balances tab renders that tally (#1791).
  */
 export function useRunLeaveAccrualMutation(orgId: string) {
   const invalidate = useInvalidateLeave(orgId)

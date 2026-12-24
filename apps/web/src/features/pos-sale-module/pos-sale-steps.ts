@@ -3,7 +3,12 @@ import type { PosSale } from "@avuny/contracts"
 /** What the client needs to know about a sale in progress, from the create and advance responses. */
 export type SaleProgress = Pick<
   PosSale,
-  "id" | "status" | "salesOrderId" | "salesDeliveryId" | "salesInvoiceId" | "customerPaymentId"
+  | "id"
+  | "status"
+  | "salesOrderId"
+  | "salesDeliveryId"
+  | "salesInvoiceId"
+  | "customerPaymentId"
 >
 
 export type SaleStep = "ORDER" | "DELIVERY" | "INVOICE" | "PAYMENT"

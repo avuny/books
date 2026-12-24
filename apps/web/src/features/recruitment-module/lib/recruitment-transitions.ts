@@ -1,7 +1,4 @@
-import type {
-  ApplicationStage,
-  JobOpeningStatus,
-} from "../types.js"
+import type { ApplicationStage, JobOpeningStatus } from "../types.js"
 
 /**
  * Pure UI transition rules for recruitment. These mirror the server rules
@@ -21,7 +18,7 @@ export const OPENING_TRANSITIONS: Readonly<
 }
 
 export function allowedOpeningActions(
-  status: JobOpeningStatus,
+  status: JobOpeningStatus
 ): readonly JobOpeningStatus[] {
   return OPENING_TRANSITIONS[status]
 }
@@ -38,12 +35,14 @@ export const APPLICATION_STAGE_TRANSITIONS: Readonly<
 }
 
 export function allowedApplicationStages(
-  stage: ApplicationStage,
+  stage: ApplicationStage
 ): readonly ApplicationStage[] {
   return APPLICATION_STAGE_TRANSITIONS[stage]
 }
 
 /** Offer status changes are server-driven (approve / record-outcome), never a free transition. */
-export function canEditOfferTerms(status: "DRAFT" | "SENT" | "ACCEPTED" | "DECLINED" | "EXPIRED"): boolean {
+export function canEditOfferTerms(
+  status: "DRAFT" | "SENT" | "ACCEPTED" | "DECLINED" | "EXPIRED"
+): boolean {
   return status === "DRAFT"
 }

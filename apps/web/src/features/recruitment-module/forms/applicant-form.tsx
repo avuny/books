@@ -1,4 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod"
+import { useMemo } from "react"
 import { useForm } from "react-hook-form"
 
 import {
@@ -9,7 +10,7 @@ import {
 } from "@workspace/ui/blocks/form"
 
 import {
-  ApplicantFormSchema,
+  createApplicantFormSchema,
   type ApplicantFormInput,
   type ApplicantFormValues,
 } from "./applicant-form-schema.js"
@@ -38,8 +39,13 @@ export function ApplicantForm({
   errorMessage,
   duplicateWarning,
 }: ApplicantFormProps) {
+  const schema = useMemo(
+    () => createApplicantFormSchema(copy.validation),
+    [copy.validation]
+  )
+
   const form = useForm<ApplicantFormInput, unknown, ApplicantFormValues>({
-    resolver: zodResolver(ApplicantFormSchema),
+    resolver: zodResolver(schema),
     defaultValues,
   })
 
@@ -87,7 +93,11 @@ export function ApplicantForm({
             {duplicateWarning}
           </p>
         ) : null}
-        <SubmitButton loading={isPending} label={copy.submit} loadingLabel={copy.submitting} />
+        <SubmitButton
+          loading={isPending}
+          label={copy.submit}
+          loadingLabel={copy.submitting}
+        />
       </form>
     </FormShell>
   )

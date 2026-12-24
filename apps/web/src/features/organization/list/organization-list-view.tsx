@@ -65,6 +65,7 @@ export function OrganizationListView({
             copy={copy.combobox}
             onSelect={onSelectOrganization}
             onCreate={onClickCreateOrganization}
+            className="w-full sm:w-64"
           />
 
           <Button onClick={onClickCreateOrganization} className="gap-2">

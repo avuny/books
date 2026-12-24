@@ -34,8 +34,7 @@ export function StockMovementTypeBadge({
 }: StockMovementTypeBadgeProps) {
   const { getTypeLabel } = useStockMovementLabels()
   const style =
-    TYPE_STYLES[type] ??
-    "bg-muted text-muted-foreground border-border"
+    TYPE_STYLES[type] ?? "bg-muted text-muted-foreground border-border"
 
   return (
     <Badge

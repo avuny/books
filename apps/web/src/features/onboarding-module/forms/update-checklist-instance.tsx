@@ -30,7 +30,7 @@ export function UpdateChecklistInstance({
   const [serverError, setServerError] = useState<string | null>(null)
   const { instance, isLoading, isError } = useChecklistInstance(
     orgId,
-    checklistInstanceId,
+    checklistInstanceId
   )
   const updateMutation = useUpdateChecklistInstanceMutation(orgId)
   const copy = useChecklistInstanceFormCopy("update")

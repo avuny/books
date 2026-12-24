@@ -1,4 +1,3 @@
-
 export { CertificationList } from "./certification-list.js"
 export { CertificationRemindersList } from "./certification-reminders-list.js"
 export { CourseList } from "./course-list.js"

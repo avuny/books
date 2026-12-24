@@ -80,14 +80,12 @@ export type SelfServiceSectionKey = MeSectionKey
  * resources; `hasPermission` normalizes them to the registry's
  * snake_case). There is no `read_sensitive` key for self-service in
  * NAV.md, so `canReadSensitive` is always false: /me DTOs carry no
- * sensitive fields. Clock in/out run under the attendance module's
- * own create/update grants (owning service enforces them); leave
- * create runs under `create:hr_leave_request`.
- *
- * OPEN ITEM: the clock buttons are keyed on `create/update:hr_attendance`
- * while the server requires `request_change:hr-self` first (D-EMP-5) —
- * the server enforces; the UI only hides buttons. Kept as-is; see
- * `lib/self-service-permissions.ts`.
+ * sensitive fields. The /me write actions (request leave, clock
+ * in/out) are keyed on `request_change:hr-self` alone: the server
+ * requires that grant first on every /me write, and since
+ * #1401/#1837 it also satisfies the owning service's create/update
+ * check on the actor's own linked row. See
+ * `lib/self-service-permissions.ts` (#1431).
  */
 export interface SelfServiceAbilities {
   canReadSelf: boolean

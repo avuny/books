@@ -88,15 +88,18 @@ function amountInput(html: string, index: number): string {
 describe("UnitCollectionExtraUnitsField locked collection (#1296)", () => {
   it("disables the Amount of a pre-existing row when locked, keeps a new row and Add unit live", () => {
     const html = renderToString(<Harness locked />)
-    expect(amountInput(html, 0)).toContain("disabled=\"\"")
+    expect(amountInput(html, 0)).toContain('disabled=""')
     expect(amountInput(html, 0)).toContain('value="2"')
-    expect(amountInput(html, 1)).not.toContain("disabled=\"\"")
-    const addTag = html.slice(0, html.indexOf("Add unit")).split("<button").at(-1)
-    expect(addTag).not.toContain("disabled=\"\"")
+    expect(amountInput(html, 1)).not.toContain('disabled=""')
+    const addTag = html
+      .slice(0, html.indexOf("Add unit"))
+      .split("<button")
+      .at(-1)
+    expect(addTag).not.toContain('disabled=""')
   })
 
   it("leaves the Amount editable when not locked", () => {
     const html = renderToString(<Harness locked={false} />)
-    expect(amountInput(html, 0)).not.toContain("disabled=\"\"")
+    expect(amountInput(html, 0)).not.toContain('disabled=""')
   })
 })

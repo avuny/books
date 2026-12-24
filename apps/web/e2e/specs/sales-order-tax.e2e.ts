@@ -26,13 +26,17 @@ const variants = [
 
 async function expectClean(page: Page, exclude: string[] = []) {
   const overflow = await page.evaluate(
-    () => document.documentElement.scrollWidth - document.documentElement.clientWidth
+    () =>
+      document.documentElement.scrollWidth -
+      document.documentElement.clientWidth
   )
   expect(overflow, "page does not scroll sideways").toBeLessThanOrEqual(1)
   const builder = new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"])
   for (const selector of exclude) builder.exclude(selector)
   const axe = await builder.analyze()
-  expect(axe.violations.map((v) => ({ id: v.id, first: v.nodes[0]?.target }))).toEqual([])
+  expect(
+    axe.violations.map((v) => ({ id: v.id, first: v.nodes[0]?.target }))
+  ).toEqual([])
 }
 
 async function attach(page: Page, testInfo: TestInfo, name: string) {
@@ -56,11 +60,19 @@ for (const v of variants) {
       )
     })
 
-    test("confirmed order shows the code per line, withheld and net due", async ({ signedInPage: page, account, request }, testInfo) => {
+    test("confirmed order shows the code per line, withheld and net due", async ({
+      signedInPage: page,
+      account,
+      request,
+    }, testInfo) => {
       const org = await createOrganization(request, account)
-      const seed = await seedTaxedOrder(request, account, org.id, { confirm: true })
+      const seed = await seedTaxedOrder(request, account, org.id, {
+        confirm: true,
+      })
       await page.goto(`/organization/${org.id}/sales-orders/${seed.orderId}`)
-      await expect(page.getByRole("heading", { level: 1, name: seed.orderNumber })).toBeVisible()
+      await expect(
+        page.getByRole("heading", { level: 1, name: seed.orderNumber })
+      ).toBeVisible()
       const taxCells = page.getByTestId("line-tax")
       await expect(taxCells.nth(0)).toContainText(seed.vatCode)
       await expect(taxCells.nth(1)).toContainText(seed.whtCode)
@@ -74,10 +86,16 @@ for (const v of variants) {
       await attach(page, testInfo, `order-totals-${v.name}`)
     })
 
-    test("draft edit form offers the tax code select", async ({ signedInPage: page, account, request }, testInfo) => {
+    test("draft edit form offers the tax code select", async ({
+      signedInPage: page,
+      account,
+      request,
+    }, testInfo) => {
       const org = await createOrganization(request, account)
       const seed = await seedTaxedOrder(request, account, org.id)
-      await page.goto(`/organization/${org.id}/sales-orders/edit/${seed.orderId}`)
+      await page.goto(
+        `/organization/${org.id}/sales-orders/edit/${seed.orderId}`
+      )
       const select = page.getByTestId("line-tax-code-0")
       await expect(select).toBeVisible()
       await expect(select.locator("option:checked")).toHaveText(seed.vatCode)

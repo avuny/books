@@ -43,14 +43,14 @@ export function TimesheetGrid({
 }: TimesheetGridProps) {
   const dates = useMemo(
     () => monthDates(month.year, month.month),
-    [month.year, month.month],
+    [month.year, month.month]
   )
   const byEmployee = useMemo(() => groupRecordsByEmployee(records), [records])
   const rows = useMemo(
     () =>
       [...byEmployee.entries()].map(([employeeId, employeeRecords]) => {
         const byDate = new Map(
-          employeeRecords.map((record) => [record.workDate, record]),
+          employeeRecords.map((record) => [record.workDate, record])
         )
         return {
           employeeId,
@@ -58,7 +58,7 @@ export function TimesheetGrid({
           summary: summarizeMonth(employeeRecords),
         }
       }),
-    [byEmployee],
+    [byEmployee]
   )
 
   if (isLoading) {
@@ -81,10 +81,15 @@ export function TimesheetGrid({
     <div className="space-y-2">
       <div className="overflow-x-auto rounded-lg border border-border">
         <table className="w-full border-collapse text-sm">
-          <caption className="sr-only">{monthKey(month.year, month.month)}</caption>
+          <caption className="sr-only">
+            {monthKey(month.year, month.month)}
+          </caption>
           <thead>
             <tr className="border-b border-border bg-muted/50 text-start">
-              <th scope="col" className="sticky start-0 bg-muted px-3 py-2 text-start font-medium">
+              <th
+                scope="col"
+                className="sticky start-0 bg-muted px-3 py-2 text-start font-medium"
+              >
                 {copy.employee}
               </th>
               {dates.map((date) => (

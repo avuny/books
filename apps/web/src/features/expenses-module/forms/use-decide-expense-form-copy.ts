@@ -9,7 +9,7 @@ export function useDecideExpenseFormCopy(
   submitLabel: string,
   submittingLabel: string,
   title: string,
-  description: string,
+  description: string
 ): DecideExpenseFormCopy {
   const { t } = useTranslation("expenses")
   return {

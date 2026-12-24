@@ -1,4 +1,3 @@
-
 import type { ColumnDef } from "@tanstack/react-table"
 
 import {
@@ -25,9 +24,7 @@ export type CertificationColumnsCopy = {
   actionsFor: (certificationName: string) => string
   getValidityLabel: (validity: CertificationValidity) => string
   /** Name snapshot in the UI locale. */
-  getCertificationName: (
-    certification: CertificationListItemDto,
-  ) => string
+  getCertificationName: (certification: CertificationListItemDto) => string
   formatDate: (iso: string) => string
   unknownEmployee: string
 }
@@ -81,7 +78,7 @@ export function createCertificationColumns({
       header: copy.issued,
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-muted-foreground text-sm tabular-nums">
+        <span className="text-sm text-muted-foreground tabular-nums">
           {copy.formatDate(row.original.issuedOn)}
         </span>
       ),
@@ -91,7 +88,7 @@ export function createCertificationColumns({
       header: copy.expires,
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-muted-foreground text-sm tabular-nums">
+        <span className="text-sm text-muted-foreground tabular-nums">
           {row.original.expiresOn
             ? copy.formatDate(row.original.expiresOn)
             : "—"}
@@ -114,7 +111,7 @@ export function createCertificationColumns({
       header: copy.created,
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-muted-foreground text-xs tabular-nums">
+        <span className="text-xs text-muted-foreground tabular-nums">
           {copy.formatDate(row.original.createdAt)}
         </span>
       ),

@@ -33,10 +33,20 @@ describe("deriveLeadAbilities", () => {
       deriveLeadAbilities({
         isOwner: false,
         statements: [
-          { effect: "allow", resource: "lead", action: "list", resourceId: "*" },
-          { effect: "allow", resource: "lead", action: "read", resourceId: "*" },
+          {
+            effect: "allow",
+            resource: "lead",
+            action: "list",
+            resourceId: "*",
+          },
+          {
+            effect: "allow",
+            resource: "lead",
+            action: "read",
+            resourceId: "*",
+          },
         ],
-      }),
+      })
     ).toEqual({
       canCreate: false,
       canRead: true,
@@ -52,11 +62,26 @@ describe("deriveLeadAbilities", () => {
       deriveLeadAbilities({
         isOwner: false,
         statements: [
-          { effect: "allow", resource: "lead", action: "update", resourceId: "*" },
-          { effect: "allow", resource: "lead", action: "qualify", resourceId: "*" },
-          { effect: "allow", resource: "lead", action: "convert", resourceId: "*" },
+          {
+            effect: "allow",
+            resource: "lead",
+            action: "update",
+            resourceId: "*",
+          },
+          {
+            effect: "allow",
+            resource: "lead",
+            action: "qualify",
+            resourceId: "*",
+          },
+          {
+            effect: "allow",
+            resource: "lead",
+            action: "convert",
+            resourceId: "*",
+          },
         ],
-      }),
+      })
     ).toEqual({
       canCreate: false,
       canRead: false,
@@ -72,10 +97,20 @@ describe("deriveLeadAbilities", () => {
       deriveLeadAbilities({
         isOwner: false,
         statements: [
-          { effect: "allow", resource: "lead", action: "delete", resourceId: "*" },
-          { effect: "deny", resource: "lead", action: "delete", resourceId: "*" },
+          {
+            effect: "allow",
+            resource: "lead",
+            action: "delete",
+            resourceId: "*",
+          },
+          {
+            effect: "deny",
+            resource: "lead",
+            action: "delete",
+            resourceId: "*",
+          },
         ],
-      }).canDelete,
+      }).canDelete
     ).toBe(false)
   })
 })

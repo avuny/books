@@ -38,8 +38,18 @@ describe("attendance permissions", () => {
     const abilities = deriveAttendanceRecordAbilities({
       isOwner: false,
       statements: [
-        { effect: "allow", resource: "hr_attendance", action: "list", resourceId: "*" },
-        { effect: "allow", resource: "hr_attendance", action: "read_all", resourceId: "*" },
+        {
+          effect: "allow",
+          resource: "hr_attendance",
+          action: "list",
+          resourceId: "*",
+        },
+        {
+          effect: "allow",
+          resource: "hr_attendance",
+          action: "read_all",
+          resourceId: "*",
+        },
       ],
     })
     expect(abilities.canList).toBe(true)
@@ -52,9 +62,24 @@ describe("attendance permissions", () => {
     const abilities = deriveAttendanceCorrectionAbilities({
       isOwner: false,
       statements: [
-        { effect: "allow", resource: "hr_attendance_correction", action: "list", resourceId: "*" },
-        { effect: "allow", resource: "hr_attendance_correction", action: "create", resourceId: "*" },
-        { effect: "allow", resource: "hr_attendance", action: "approve_correction", resourceId: "*" },
+        {
+          effect: "allow",
+          resource: "hr_attendance_correction",
+          action: "list",
+          resourceId: "*",
+        },
+        {
+          effect: "allow",
+          resource: "hr_attendance_correction",
+          action: "create",
+          resourceId: "*",
+        },
+        {
+          effect: "allow",
+          resource: "hr_attendance",
+          action: "approve_correction",
+          resourceId: "*",
+        },
       ],
     })
     expect(abilities.canList).toBe(true)
@@ -67,7 +92,12 @@ describe("attendance permissions", () => {
     const abilities = deriveShiftAssignmentAbilities({
       isOwner: false,
       statements: [
-        { effect: "allow", resource: "hr_shift", action: "create", resourceId: "*" },
+        {
+          effect: "allow",
+          resource: "hr_shift",
+          action: "create",
+          resourceId: "*",
+        },
       ],
     })
     expect(abilities.canCreate).toBe(true)
@@ -78,8 +108,18 @@ describe("attendance permissions", () => {
     const abilities = deriveAttendanceRecordAbilities({
       isOwner: false,
       statements: [
-        { effect: "allow", resource: "hr_attendance", action: "list", resourceId: "*" },
-        { effect: "deny", resource: "hr_attendance", action: "list", resourceId: "*" },
+        {
+          effect: "allow",
+          resource: "hr_attendance",
+          action: "list",
+          resourceId: "*",
+        },
+        {
+          effect: "deny",
+          resource: "hr_attendance",
+          action: "list",
+          resourceId: "*",
+        },
       ],
     })
     expect(abilities.canList).toBe(false)

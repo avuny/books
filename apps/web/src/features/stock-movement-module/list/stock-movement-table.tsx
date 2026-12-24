@@ -123,7 +123,9 @@ export function StockMovementTable({
             copy={copy}
           />
         )}
-        footer={<DataTablePagination {...paginationProps} copy={copy.pagination} />}
+        footer={
+          <DataTablePagination {...paginationProps} copy={copy.pagination} />
+        }
       />
     </div>
   )

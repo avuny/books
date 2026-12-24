@@ -1,5 +1,5 @@
 {
-  "shards": 10,
+  "shards": 12,
   "note": "Per-spec e2e durations, seconds, measured from the Playwright JSON reports of run 48938515158 (all six shards, 462 results). Re-recorded only where the tests that ran are the tests the spec declares; a spec whose skipped count exceeds its declared test.fixme/test.skip lines keeps its previous value (#1428). Refresh with scripts/e2e-shard-plan.mjs --write <report.json>...",
   "durations": {
     "e2e/specs/assembly-cost-type.e2e.ts": 172.6,
@@ -62,19 +62,25 @@
     "e2e/specs/hr-training.e2e.ts": 100.5,
     "e2e/specs/inventory-adjustment-counted-quantity.e2e.ts": 30.6,
     "e2e/specs/inventory-transfer.e2e.ts": 85.7,
+    "e2e/specs/invitation-accept-signed-out.e2e.ts": 61.7,
     "e2e/specs/item-create-unit-required.e2e.ts": 87.3,
     "e2e/specs/item-quantity-format.e2e.ts": 22.0,
     "e2e/specs/items-first-run.e2e.ts": 143.7,
     "e2e/specs/journal-entries.e2e.ts": 80.6,
+    "e2e/specs/member-roles.e2e.ts": 45.0,
+    "e2e/specs/mode-preference.e2e.ts": 60.0,
+    "e2e/specs/mode-switcher.e2e.ts": 30.0,
     "e2e/specs/module-locked-deep-link.e2e.ts": 14.4,
+    "e2e/specs/org-defaults-override.org-defaults.e2e.ts": 95.0,
     "e2e/specs/organization.e2e.ts": 3.6,
+    "e2e/specs/pos-cart-leave-guard.e2e.ts": 80.0,
+    "e2e/specs/pos-cart-restore.e2e.ts": 70.0,
+    "e2e/specs/pos-global-unit.e2e.ts": 60,
     "e2e/specs/pos-omni-field.e2e.ts": 22.3,
     "e2e/specs/pos-omni-layouts.e2e.ts": 94.0,
     "e2e/specs/pos-price-lockdown.e2e.ts": 82.7,
-    "e2e/specs/pos-sale-resume.e2e.ts": 34.0,
     "e2e/specs/pos-sale-cancel.e2e.ts": 34.0,
-    "e2e/specs/mode-switcher.e2e.ts": 30.0,
-    "e2e/specs/mode-preference.e2e.ts": 60.0,
+    "e2e/specs/pos-sale-resume.e2e.ts": 34.0,
     "e2e/specs/primary-hover.e2e.ts": 440.2,
     "e2e/specs/purchasing-tax.e2e.ts": 343.2,
     "e2e/specs/query-error-states.e2e.ts": 178.6,
@@ -82,6 +88,7 @@
     "e2e/specs/sales-invoice-create-action.e2e.ts": 10.2,
     "e2e/specs/sales-invoice-multi-delivery.e2e.ts": 63.1,
     "e2e/specs/sales-invoice.e2e.ts": 44.4,
+    "e2e/specs/sales-order-global-unit.e2e.ts": 60,
     "e2e/specs/sales-order-tax.e2e.ts": 208.4,
     "e2e/specs/session-expiry-item-wizard.e2e.ts": 25.0,
     "e2e/specs/session-notice-public.e2e.ts": 12.0,
@@ -89,7 +96,6 @@
     "e2e/specs/supplier-credit-note.e2e.ts": 60.0,
     "e2e/specs/tax.e2e.ts": 195.6,
     "e2e/specs/vendor-bill-payment.e2e.ts": 45.0,
-    "e2e/specs/vendor-bill.e2e.ts": 29.1,
-    "e2e/specs/invitation-accept-signed-out.e2e.ts": 61.7
+    "e2e/specs/vendor-bill.e2e.ts": 29.1
   }
 }
