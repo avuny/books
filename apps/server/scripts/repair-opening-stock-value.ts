@@ -1,56 +1,56 @@
 /**
- * Opening stock cost layer value repair (#2094). Dry run by default.
+ * Opening stock cost layer repair: DRY RUN PREPARATION ONLY (#2094).
  *
- *   npx tsx scripts/repair-opening-stock-value.ts                 dry run: prints the plan summary, writes nothing
- *   npx tsx scripts/repair-opening-stock-value.ts --json          the same, one JSON document on stdout
- *   npx tsx scripts/repair-opening-stock-value.ts --apply --confirm-eligible <n>
- *                                                                 writes, after checking that the eligible row
- *                                                                 count equals <n> (so the operator has seen a dry
- *                                                                 run of the same command)
+ *   npx tsx scripts/repair-opening-stock-value.ts --cutoff 2026-12-24T01:00:00Z           report candidates, write nothing
+ *   npx tsx scripts/repair-opening-stock-value.ts --cutoff ... --json                     the same, one JSON document
+ *   npx tsx scripts/repair-opening-stock-value.ts --apply ...                            REFUSED, see below
  *
- * What it repairs, and what it deliberately does not:
- * - It multiplies `received_value` and `remaining_value` of opening stock cost layers by `10^exponent` of the
- *   organization currency. The posting wrote them 100x small for a two-decimal currency (#2094).
- * - It does not touch journal entries, allocations or posted documents. Those are derived from the layer and
- *   are a separate decision, and this script reports how many of them are affected so the decision has numbers.
- * - It never runs on its own: no route, cron, deploy or seed calls it, and an apply run needs the owner's go
- *   for that named run.
+ * `--cutoff` is the moment the fixed posting (#2096) reached the environment. It is required for any candidate
+ * count, because journal equality alone cannot separate a legacy 100x-small layer from a correct post-fix layer:
+ * both equal their posting's journal amount. With no cutoff this script reports classes and refuses to name
+ * candidates.
  *
- * Idempotent by construction: a layer is eligible only while its value still equals its posting's journal
- * amount (see `opening-stock-value-repair.ts`), so a second run finds nothing to write.
+ * **There is no apply path, on purpose.** Three things are missing before one can exist, and pretending
+ * otherwise would be worse than having none:
+ *
+ * 1. Selection anchored in the posting path or the cutoff, not journal equality (the cutoff above is the start,
+ *    not the proof: a layer posted in flight around the deploy needs its own check).
+ * 2. Exact row-level agreement between the rows a dry run listed and the rows an apply touches, with a refusal
+ *    if any row's before-value moved in between.
+ * 3. A decision on journals, allocations and delivery costs. A layer-only change makes the layer disagree with
+ *    its own journal and breaks the stock reconciliation that exists to prove the ledger. Restating posted money
+ *    is an accounting event, not an UPDATE.
+ *
+ * It reads only. Nothing here routes, schedules or deploys, and it has never touched a real environment.
  */
 import "dotenv/config"
 import { sql } from "drizzle-orm"
 import { db } from "../src/db.js"
-import { planOpeningStockValueRepair, type OpeningLayerRow } from "../src/api/modules/inventory-costing/opening-stock-value-repair.js"
+import { selectOpeningStockRepairCandidates, type OpeningLayerRow } from "../src/api/modules/inventory-costing/opening-stock-value-repair.js"
 
 interface Args {
-  apply: boolean
   json: boolean
-  confirmEligible: number | null
+  cutoff: string | null
+  apply: boolean
 }
 
 function parseArgs(argv: string[]): Args {
-  const out: Args = { apply: false, json: false, confirmEligible: null }
+  const out: Args = { json: false, cutoff: null, apply: false }
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i]
-    if (arg === "--apply") out.apply = true
-    else if (arg === "--json") out.json = true
-    else if (arg === "--confirm-eligible") {
-      const value = Number(argv[i + 1])
-      if (!Number.isInteger(value) || value < 0) throw new Error("--confirm-eligible needs a non-negative integer")
-      out.confirmEligible = value
+    if (arg === "--json") out.json = true
+    else if (arg === "--apply") out.apply = true
+    else if (arg === "--cutoff") {
+      const value = argv[i + 1]
+      if (!value) throw new Error("--cutoff needs an ISO timestamp")
+      out.cutoff = value
       i += 1
     } else throw new Error(`unknown argument: ${arg}`)
   }
-  if (out.apply && out.confirmEligible === null) throw new Error("--apply needs --confirm-eligible <n> from a dry run")
   return out
 }
 
-/**
- * Opening layers with the journal amount of their posting. The journal is the second witness of the same
- * wrong number, which is what makes the repair idempotent without a marker table.
- */
+/** Opening layers with their posting's journal amount and creation time. */
 async function readOpeningLayers(): Promise<OpeningLayerRow[]> {
   const result = await db.execute(sql`
     select
@@ -60,6 +60,7 @@ async function readOpeningLayers(): Promise<OpeningLayerRow[]> {
       l.currency::text as currency,
       l.received_value::bigint as received_value,
       l.remaining_value::bigint as remaining_value,
+      l.created_at as created_at,
       coalesce((
         select sum(jl.debit)
         from journal_entry_lines jl
@@ -86,13 +87,13 @@ async function readOpeningLayers(): Promise<OpeningLayerRow[]> {
       currency: String(r.currency),
       receivedValue: Number(r.received_value),
       remainingValue: Number(r.remaining_value),
-      // A posting without a journal entry has no witness; the planner skips it rather than guess.
       journalAmountMinor: journal === 0 ? null : journal,
+      createdAt: new Date(r.created_at as string).toISOString(),
     }
   })
 }
 
-/** Counts what the repair would leave inconsistent if it only touched layers: reported, never written. */
+/** Counts the rows a repair would leave inconsistent if it only touched layers: reported, never written. */
 async function readDerivedCounts(): Promise<{ allocationsAffected: number; deliveriesAffected: number }> {
   const result = await db.execute(sql`
     select
@@ -115,56 +116,43 @@ async function readDerivedCounts(): Promise<{ allocationsAffected: number; deliv
   }
 }
 
-async function applyPlan(rows: ReturnType<typeof planOpeningStockValueRepair>["rows"]): Promise<number> {
-  const eligible = rows.filter((r) => r.eligible)
-  if (eligible.length === 0) return 0
-  await db.transaction(async (tx) => {
-    for (const row of eligible) {
-      await tx.execute(sql`
-        update inventory_cost_layers
-        set received_value = ${row.receivedAfter}, remaining_value = ${row.remainingAfter}, updated_at = now()
-        where org_id = ${row.orgId} and id = ${row.layerId}
-      `)
-    }
-  })
-  return eligible.length
-}
-
 async function main(): Promise<void> {
   const args = parseArgs(process.argv.slice(2))
-  const layers = await readOpeningLayers()
-  const plan = planOpeningStockValueRepair(layers)
-  const derived = await readDerivedCounts()
-  const report = { ...plan.summary, ...derived, apply: args.apply }
 
   if (args.apply) {
-    if (args.confirmEligible !== plan.summary.eligibleLayers) {
-      console.error(
-        `refused: --confirm-eligible ${args.confirmEligible} but this run computes ${plan.summary.eligibleLayers} eligible layers. Run the dry run first.`
-      )
-      process.exit(2)
-    }
-    const written = await applyPlan(plan.rows)
-    const after = planOpeningStockValueRepair(await readOpeningLayers())
-    const out = { ...report, written, eligibleAfterApply: after.summary.eligibleLayers }
-    if (args.json) console.log(JSON.stringify(out, null, 2))
-    else {
-      console.log(`wrote ${written} layers`)
-      console.log(`eligible after apply: ${after.summary.eligibleLayers} (0 means the repair is complete and re-running is a no-op)`)
-    }
-    return
+    console.error(
+      [
+        "refused: this script has no apply path.",
+        "Selection is not defensible yet (journal equality cannot separate legacy from post-fix layers), the dry run's",
+        "rows are not yet bound to an apply's rows, and a layer-only change breaks the reconciliation it is meant to fix.",
+        "The report below is read-only preparation for a decision, not a repair list.",
+      ].join(" ")
+    )
+    process.exit(2)
   }
 
-  if (args.json) console.log(JSON.stringify(report, null, 2))
-  else {
-    console.log(`opening stock cost layers seen: ${report.layersSeen}`)
-    console.log(`eligible: ${report.eligibleLayers} across ${report.organisations} organisations`)
-    console.log(`received value difference: ${report.receivedDifferenceMinor} minor units`)
-    console.log(`remaining value difference: ${report.remainingDifferenceMinor} minor units`)
-    console.log(`skipped: ${JSON.stringify(report.skipped)}`)
-    console.log(`derived rows this repair does not touch: ${report.allocationsAffected} allocations, ${report.deliveriesAffected} deliveries`)
-    console.log("dry run: nothing written. Re-run with --apply --confirm-eligible <n> after the owner approves.")
+  const layers = await readOpeningLayers()
+  const selection = selectOpeningStockRepairCandidates(layers, args.cutoff)
+  const derived = await readDerivedCounts()
+  const report = { ...selection.summary, cutoff: selection.cutoff, ...derived, writes: "none" }
+
+  if (args.json) {
+    console.log(JSON.stringify(report, null, 2))
+    return
   }
+  console.log(`opening stock cost layers seen: ${report.layersSeen}`)
+  if (selection.cutoff === null) {
+    console.log("no --cutoff given: no candidate count and no total. Classes only:")
+  } else {
+    console.log(`cutoff: ${selection.cutoff}`)
+    console.log(`legacy suspects: ${report.legacySuspect} across ${report.organisationsWithSuspects} organisations (candidates, not a verdict)`)
+    console.log(`received value difference if they were multiplied: ${report.receivedDifferenceMinor} minor units`)
+    console.log(`remaining value difference: ${report.remainingDifferenceMinor} minor units`)
+  }
+  console.log(`classes: ${JSON.stringify(report.byClass)}`)
+  console.log(`derived rows a layer-only change would leave alone: ${report.allocationsAffected} allocations, ${report.deliveriesAffected} deliveries`)
+  for (const caveat of report.caveats) console.log(`- ${caveat}`)
+  console.log("dry run only: nothing written, and there is no apply path in this script.")
 }
 
 main().catch((error) => {

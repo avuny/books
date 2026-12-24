@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
-import { planOpeningStockValueRepair, type OpeningLayerRow } from "./opening-stock-value-repair.js"
+import { selectOpeningStockRepairCandidates, type OpeningLayerRow } from "./opening-stock-value-repair.js"
 
+const CUTOFF = "2026-12-24T01:00:00.000Z"
 const layer = (o: Partial<OpeningLayerRow> = {}): OpeningLayerRow => ({
   orgId: "org-1",
   layerId: "layer-1",
@@ -9,60 +10,71 @@ const layer = (o: Partial<OpeningLayerRow> = {}): OpeningLayerRow => ({
   receivedValue: 100,
   remainingValue: 90,
   journalAmountMinor: 100,
+  createdAt: "2026-12-01T10:00:00.000Z",
   ...o,
 })
 
-describe("planOpeningStockValueRepair", () => {
-  it("multiplies an unrepaired two-decimal layer by 100 and reports the difference", () => {
-    const plan = planOpeningStockValueRepair([layer()])
-    expect(plan.summary.eligibleLayers).toBe(1)
-    expect(plan.summary.organisations).toBe(1)
-    expect(plan.rows[0]).toMatchObject({ exponent: 2, receivedBefore: 100, receivedAfter: 10_000, remainingBefore: 90, remainingAfter: 9_000, eligible: true })
-    expect(plan.summary.receivedDifferenceMinor).toBe(9_900)
-    expect(plan.summary.remainingDifferenceMinor).toBe(8_910)
+describe("selectOpeningStockRepairCandidates", () => {
+  it("calls a pre-cutoff layer that equals its journal a legacy suspect and reports the difference", () => {
+    const s = selectOpeningStockRepairCandidates([layer()], CUTOFF)
+    expect(s.summary.legacySuspect).toBe(1)
+    expect(s.summary.organisationsWithSuspects).toBe(1)
+    expect(s.rows[0]).toMatchObject({ repairClass: "LEGACY_SUSPECT", exponent: 2, wouldBeReceivedValue: 10_000 })
+    expect(s.summary.receivedDifferenceMinor).toBe(9_900)
+    expect(s.summary.remainingDifferenceMinor).toBe(8_910)
   })
 
-  it("skips a layer that already carries the repaired value, so a second run is a no-op", () => {
-    const plan = planOpeningStockValueRepair([layer({ receivedValue: 10_000, remainingValue: 9_000 })])
-    expect(plan.summary.eligibleLayers).toBe(0)
-    expect(plan.summary.skipped.ALREADY_REPAIRED).toBe(1)
-    expect(plan.summary.receivedDifferenceMinor).toBe(0)
+  it("excludes a layer written after the cutoff, because journal equality cannot tell it from the defect", () => {
+    const s = selectOpeningStockRepairCandidates([layer({ createdAt: "2026-12-24T02:00:00.000Z" })], CUTOFF)
+    expect(s.summary.legacySuspect).toBe(0)
+    expect(s.summary.byClass.POST_FIX).toBe(1)
+    expect(s.rows[0]!.repairClass).toBe("POST_FIX")
   })
 
-  it("skips a zero-decimal currency: it was never wrong", () => {
-    const plan = planOpeningStockValueRepair([layer({ currency: "JPY", receivedValue: 100 })])
-    expect(plan.summary.eligibleLayers).toBe(0)
-    expect(plan.summary.skipped.ZERO_DECIMAL_CURRENCY).toBe(1)
+  it("excludes a pre-cutoff layer that was already multiplied once", () => {
+    const s = selectOpeningStockRepairCandidates([layer({ receivedValue: 10_000, remainingValue: 9_000 })], CUTOFF)
+    expect(s.summary.legacySuspect).toBe(0)
+    expect(s.summary.byClass.LEGACY_ALREADY_MULTIPLIED).toBe(1)
   })
 
-  it("uses the currency of the layer, not a constant: a three-decimal currency multiplies by 1000", () => {
-    const plan = planOpeningStockValueRepair([layer({ currency: "KWD", receivedValue: 5, remainingValue: 5, journalAmountMinor: 5 })])
-    expect(plan.rows[0]).toMatchObject({ exponent: 3, receivedAfter: 5_000, eligible: true })
+  it("offers no candidate and no total when no cutoff is given", () => {
+    const s = selectOpeningStockRepairCandidates([layer()], null)
+    expect(s.summary.legacySuspect).toBe(0)
+    expect(s.summary.receivedDifferenceMinor).toBe(0)
+    expect(s.summary.caveats[0]).toMatch(/No cutoff/)
   })
 
-  it("skips a layer with no journal witness rather than guessing", () => {
-    const plan = planOpeningStockValueRepair([layer({ journalAmountMinor: null })])
-    expect(plan.summary.eligibleLayers).toBe(0)
-    expect(plan.summary.skipped.NO_JOURNAL).toBe(1)
+  it("skips a zero-decimal currency, a layer with no journal, and a value that matches nothing", () => {
+    const s = selectOpeningStockRepairCandidates(
+      [
+        layer({ layerId: "l-jpy", currency: "JPY" }),
+        layer({ layerId: "l-nojournal", journalAmountMinor: null }),
+        layer({ layerId: "l-odd", receivedValue: 250 }),
+      ],
+      CUTOFF
+    )
+    expect(s.summary.legacySuspect).toBe(0)
+    expect(s.summary.byClass.ZERO_DECIMAL_CURRENCY).toBe(1)
+    expect(s.summary.byClass.NO_JOURNAL).toBe(1)
+    expect(s.summary.byClass.UNEXPECTED_SHAPE).toBe(1)
   })
 
-  it("skips a layer whose value does not match its posting at all", () => {
-    const plan = planOpeningStockValueRepair([layer({ receivedValue: 250, journalAmountMinor: 100 })])
-    expect(plan.summary.eligibleLayers).toBe(0)
-    expect(plan.summary.skipped.UNEXPECTED_SHAPE).toBe(1)
+  it("uses the currency exponent: a three-decimal currency multiplies by 1000", () => {
+    const s = selectOpeningStockRepairCandidates([layer({ currency: "KWD", receivedValue: 5, remainingValue: 5, journalAmountMinor: 5 })], CUTOFF)
+    expect(s.rows[0]).toMatchObject({ repairClass: "LEGACY_SUSPECT", exponent: 3, wouldBeReceivedValue: 5_000 })
   })
 
-  it("reports per organisation, so one tenant cannot hide inside the total", () => {
-    const plan = planOpeningStockValueRepair([
-      layer({ orgId: "org-1", layerId: "l1" }),
-      layer({ orgId: "org-1", layerId: "l2" }),
-      layer({ orgId: "org-2", layerId: "l3", receivedValue: 10, remainingValue: 10, journalAmountMinor: 10 }),
-    ])
-    expect(plan.summary.eligibleLayers).toBe(3)
-    expect(plan.summary.organisations).toBe(2)
-    expect(plan.summary.perOrganisation).toEqual([
+  it("reports per organisation and always carries the caveats", () => {
+    const s = selectOpeningStockRepairCandidates(
+      [layer({ orgId: "org-1", layerId: "l1" }), layer({ orgId: "org-1", layerId: "l2" }), layer({ orgId: "org-2", layerId: "l3", receivedValue: 10, remainingValue: 10, journalAmountMinor: 10 })],
+      CUTOFF
+    )
+    expect(s.summary.legacySuspect).toBe(3)
+    expect(s.summary.perOrganisation).toEqual([
       { orgId: "org-1", layers: 2, receivedDifferenceMinor: 19_800 },
       { orgId: "org-2", layers: 1, receivedDifferenceMinor: 990 },
     ])
+    expect(s.summary.caveats.length).toBeGreaterThanOrEqual(4)
+    expect(s.summary.caveats.join(" ")).toMatch(/accounting event/)
   })
 })
