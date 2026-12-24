@@ -96,6 +96,9 @@ export function PlanEditor({ planId, onBack }: PlanEditorProps) {
     [plan]
   )
   const [editedPrices, setEditedPrices] = useState<PriceMap | null>(null)
+  // Bumped on every refresh: it remounts the price section so typed text the server never
+  // received is dropped (#2095 review, 8017502296).
+  const [saveSeq, setSaveSeq] = useState(0)
   const currentPrices = editedPrices ?? savedPrices
   const priceChange = diffPrices(savedPrices, currentPrices)
 
@@ -122,6 +125,7 @@ export function PlanEditor({ planId, onBack }: PlanEditorProps) {
     ])
     setEdited(null)
     setEditedPrices(null)
+    setSaveSeq((n) => n + 1)
   }
 
   const run = async (action: () => Promise<string | null>) => {
@@ -289,6 +293,9 @@ export function PlanEditor({ planId, onBack }: PlanEditorProps) {
         value={currentPrices}
         onChange={setEditedPrices}
         disabled={!canEdit || busy}
+        // Remounts the section after a save, so typed text the server never received is dropped
+        // and every row shows the stored amount again (#2095 review, 8017502296).
+        key={saveSeq}
         copy={{
           title: t("plans.editor.prices.title"),
           help: t("plans.editor.prices.help"),
