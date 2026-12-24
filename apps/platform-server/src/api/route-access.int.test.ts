@@ -47,6 +47,7 @@ import { PLATFORM_SITE_PUBLIC_ROUTE_ACCESS } from "./modules/platform-site/platf
 import { PLATFORM_BUSINESS_APPLICATION_ROUTE_ACCESS } from "./modules/platform-business-application/platform-business-application.permissions.js"
 import { PLATFORM_ROLE_ROUTE_ACCESS } from "./modules/platform-role/platform-role.permissions.js"
 import { PLATFORM_APP_TYPE_ROUTE_ACCESS } from "./modules/platform-app-type/platform-app-type.permissions.js"
+import { PLATFORM_TAX_ROUTE_ACCESS } from "./modules/platform-tax/platform-tax.permissions.js"
 
 /**
  * A1-06: generated route access and audit coverage (PAC4, PAC11).
@@ -215,10 +216,13 @@ const ROUTE_ACCESS: Record<string, PlatformRouteAccess> = {
   ...PLATFORM_AUDIT_ROUTE_ACCESS,
   ...PLATFORM_DASHBOARD_ROUTE_ACCESS,
   ...PLATFORM_APP_TYPE_ROUTE_ACCESS,
+  ...PLATFORM_TAX_ROUTE_ACCESS,
 }
 
 const ADMIN_ID = "11111111-1111-4111-8111-111111111111"
 const ROLE_ID = "22222222-2222-4222-8222-222222222222"
+const ORG_ID = "44444444-4444-4444-8444-444444444444"
+const TAX_CODE_ID = "55555555-5555-4555-8555-555555555555"
 
 /** A concrete request for every permission-gated route. */
 const REQUESTS: Record<
@@ -481,6 +485,14 @@ const REQUESTS: Record<
   "GET /platform-organizations": {
     method: "GET",
     path: "/platform-organizations",
+  },
+  "GET /platform-tax/organizations/{orgId}/codes": {
+    method: "GET",
+    path: `/platform-tax/organizations/${ORG_ID}/codes`,
+  },
+  "GET /platform-tax/organizations/{orgId}/codes/{codeId}/rates": {
+    method: "GET",
+    path: `/platform-tax/organizations/${ORG_ID}/codes/${TAX_CODE_ID}/rates`,
   },
   "GET /platform-app-types": {
     method: "GET",
