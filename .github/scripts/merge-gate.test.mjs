@@ -1234,3 +1234,63 @@ test("an ordinary head with no tax in it is still one record", async () => {
   assert.equal(out.conclusion, "success")
   assert.doesNotMatch(out.text, /sensitive class/)
 })
+
+// --- a record's sha is a prefix, not a spelling test (#2126) ------------------------------
+//
+// #2120's second record named the full 40-character head. The gate wanted exactly eight and
+// discarded it without a word, so a gate-and-CI policy head read "may merge" on one record while
+// two reviewers had approved it. A longer sha is a more precise answer, and the only thing worth
+// refusing is a prefix that could mean another commit.
+
+const fullSha = (over = {}) => ({
+  user: { login: "avuny-agent-003[bot]" },
+  body: `**Bot-003 review, #999 at head \`${HEAD}\`.**\n\nReview: approved`,
+  created_at: "2026-12-08T09:00:00Z",
+  html_url: "https://github.com/avuny/books/pull/999#issuecomment-1",
+  ...over,
+})
+
+test("a record naming the whole head sha counts, instead of being discarded for its length", async () => {
+  const out = await run(pull(), { comments: [fullSha()] })
+  assert.equal(out.conclusion, "success")
+  assert.match(out.text, /reviewed by avuny-agent-003\[bot\]/)
+})
+
+test("a record naming a seven-character prefix counts", async () => {
+  const out = await run(pull(), { comments: [fullSha({ body: `**Bot-003 review, #999 at head \`${HEAD.slice(0, 7)}\`.**\n\nReview: approved` })] })
+  assert.equal(out.conclusion, "success")
+})
+
+test("a prefix that could name another commit on the pull request is refused, and says which", async () => {
+  const out = await run(pull(), {
+    comments: [fullSha({ body: `**Bot-003 review, #999 at head \`${HEAD.slice(0, 7)}\`.**\n\nReview: approved` })],
+    commits: [
+      botCommit({ sha: HEAD }),
+      botCommit({ sha: `${HEAD.slice(0, 7)}ffeeddccbbaa99887766` }),
+    ],
+  })
+  assert.equal(out.conclusion, "failure")
+  assert.match(out.text, /ambiguous/)
+})
+
+test("a record naming another head is not counted, and the gate names it rather than dropping it", async () => {
+  const out = await run(pull(), {
+    comments: [fullSha({ body: "**Bot-003 review, #999 at head `deadbeef`.**\n\nReview: approved" })],
+  })
+  assert.equal(out.conclusion, "failure")
+  assert.match(out.text, /did not count/)
+  assert.match(out.text, /https:\/\/github\.com\/avuny\/books\/pull\/999#issuecomment-1/)
+  assert.match(out.text, /which is not this head/)
+})
+
+test("a sensitive head with one short-sha record and one full-sha record has its two", async () => {
+  const out = await run(pull(), {
+    comments: [
+      record(),
+      fullSha({ user: { login: "avuny-agent-004[bot]" } }),
+    ],
+    files: [{ filename: ".github/workflows/tests.yml", patch: "+  pull_request:" }],
+  })
+  assert.equal(out.conclusion, "success")
+  assert.match(out.text, /2 records required/)
+})
