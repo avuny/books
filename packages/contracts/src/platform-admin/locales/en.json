@@ -599,6 +599,31 @@
       "loadFailed": "The app type section could not be loaded.",
       "retry": "Retry",
       "noPublishedVersion": "That business application has no published version yet, so it cannot be assigned."
+    },
+    "tax": {
+      "title": "Tax codes and rates",
+      "note": "Read only. Rates are entered and signed off in the organisation's own workspace; nothing here can change them.",
+      "empty": "This organisation has no tax codes.",
+      "loadFailed": "The tax codes could not be loaded.",
+      "rateCount": "{count} rate rows",
+      "sourceRef": "Source reference",
+      "noSource": "none recorded",
+      "signOff": "Signed off",
+      "notSigned": "not signed",
+      "showRates": "Show rates",
+      "hideRates": "Hide rates",
+      "noRates": "No rate rows yet.",
+      "rate": "Rate",
+      "from": "From",
+      "to": "To",
+      "rateNote": "Note",
+      "openEnded": "open",
+      "noNote": "—",
+      "status": {
+        "DRAFT": "Draft",
+        "ACTIVE": "Active",
+        "INACTIVE": "Inactive"
+      }
     }
   },
   "users": {
