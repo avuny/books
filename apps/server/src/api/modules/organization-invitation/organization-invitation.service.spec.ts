@@ -112,7 +112,7 @@ function setup() {
         data: { id: "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11", name: "Admin" },
       })
     ),
-    assignRole: vi.fn(async () => {}),
+    assignRole: vi.fn(async () => ok({ data: null, msg: "Role assigned" })),
     canGrantRoles: vi.fn(
       async (): Promise<{ success: boolean; error?: string; msg?: string }> =>
         ok({ data: null, msg: "Role grant allowed" })

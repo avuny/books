@@ -293,12 +293,29 @@ export const createOrganizationInvitationService = ({
           row.orgId,
           row.invitedBy
         )
-        await roleService.assignRole({
+        // The service guards the write itself (#2136): the member must be an active managed member
+        // of this organization and the role must be visible here. A refusal is treated like the
+        // fingerprint mismatch above - the membership is accepted without the role, and the reason
+        // is recorded - rather than failing an acceptance the invitee has already earned.
+        const assigned = await roleService.assignRole({
           orgId: row.orgId,
           memberId: member.id,
           roleId: row.roleId,
           assignedByUserId: inviterMember?.userId ?? null,
         })
+        if (!assigned.success) {
+          withheld = { roleId: row.roleId, reason: `the grant was refused (${assigned.error})` }
+          logger.warn(
+            {
+              orgId: row.orgId,
+              invitationId: row.id,
+              roleId: withheld.roleId,
+              error: assigned.error,
+              reason: withheld.reason,
+            },
+            "invitation accepted without its role: the grant was refused"
+          )
+        }
       } else {
         logger.warn(
           {

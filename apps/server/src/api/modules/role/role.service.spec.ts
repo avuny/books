@@ -58,6 +58,7 @@ function setup() {
     countAssignments: vi.fn(async () => 0),
     countOrgAssignments: vi.fn(async () => 0),
     findMember: vi.fn(),
+    findMembership: vi.fn(async () => null),
     listMemberRoles: vi.fn(async () => [] as Role[]),
     applyMemberRoles: vi.fn(async () => {}),
   }
@@ -308,6 +309,184 @@ describe("roleService", () => {
         t.repository.listStatementsForRoles.mockResolvedValue(new Map([["reader", [allow("role", "read")]]]))
         const res = await t.service.setMemberRoles("u-mgr", "org-1", "m-mgr", { roleIds: ["reader"] })
         expect(res).toMatchObject({ success: false, error: "ROLE_ESCALATION_NOT_ALLOWED" })
+      })
+    })
+  })
+
+  /*
+   * #2136: writing a role's statements is itself a grant, and that path had no guard. `grantsAll`
+   * was asked only when an existing role was handed to somebody, so a holder of `update:role` could
+   * rewrite a role into `*:*`, and an administrator could drop a DENY it was carrying by replacing
+   * the statements of a custom role it holds.
+   */
+  describe("minting statements through create/update (#2136)", () => {
+    const wildcard = allow("*", "*")
+    const denyOrganizationDelete: PermissionStatement = {
+      effect: "deny",
+      resource: "organization" as PermissionStatement["resource"],
+      action: "delete" as PermissionStatement["action"],
+      resourceId: "*",
+    }
+    const actorWith = (statements: PermissionStatement[]): EffectivePermissions => ({
+      kind: "member",
+      orgUserId: "m-actor",
+      statements,
+    })
+
+    it("create refuses a statement the actor does not hold", async () => {
+      t.resolver.resolve.mockResolvedValue(actorWith([allow("role", "update")]))
+      const res = await t.service.create("u-actor", "org-1", {
+        name: "Sneaky",
+        permissions: [wildcard],
+      })
+      expect(res).toMatchObject({ success: false, error: "ROLE_ESCALATION_NOT_ALLOWED" })
+      expect(t.repository.insertRole).not.toHaveBeenCalled()
+      expect(t.repository.replaceStatements).not.toHaveBeenCalled()
+    })
+
+    it("create still allows a statement the actor holds", async () => {
+      t.resolver.resolve.mockResolvedValue(actorWith([allow("role", "read")]))
+      t.repository.insertRole.mockResolvedValue({ ok: true, row: role() })
+      const res = await t.service.create("u-actor", "org-1", {
+        name: "Reader",
+        permissions: [allow("role", "read")],
+      })
+      expect(res).toMatchObject({ success: true })
+    })
+
+    it("a narrow update:role holder cannot edit a held role to *:*", async () => {
+      const held = role({ id: "role-held" })
+      t.resolver.resolve.mockResolvedValue(
+        actorWith([allow("role", "update"), allow("role", "read")])
+      )
+      t.repository.findVisibleById.mockResolvedValue(held)
+      t.repository.listStatements.mockResolvedValue([allow("role", "read")])
+      t.repository.findMembership.mockResolvedValue(member({ id: "m-actor", userId: "u-actor" }))
+      t.repository.listMemberRoles.mockResolvedValue([held])
+      const res = await t.service.update("u-actor", "org-1", "role-held", {
+        permissions: [wildcard],
+      })
+      expect(res).toMatchObject({ success: false, error: "ROLE_ESCALATION_NOT_ALLOWED" })
+      expect(t.repository.replaceStatements).not.toHaveBeenCalled()
+    })
+
+    it("an administrator cannot shed its organization:delete deny through a role it holds", async () => {
+      const held = role({ id: "role-custom" })
+      t.resolver.resolve.mockResolvedValue(
+        actorWith([wildcard, denyOrganizationDelete])
+      )
+      t.repository.findVisibleById.mockResolvedValue(held)
+      t.repository.listStatements.mockResolvedValue([wildcard, denyOrganizationDelete])
+      t.repository.findMembership.mockResolvedValue(member({ id: "m-actor", userId: "u-actor" }))
+      t.repository.listMemberRoles.mockResolvedValue([held])
+      // replaceStatements rewrites the whole set, so keeping only the allow IS the shed.
+      const res = await t.service.update("u-actor", "org-1", "role-custom", {
+        permissions: [wildcard],
+      })
+      expect(res).toMatchObject({ success: false, error: "ROLE_ESCALATION_NOT_ALLOWED" })
+      expect(t.repository.replaceStatements).not.toHaveBeenCalled()
+    })
+
+    it("a non-holder with update:role cannot add a statement beyond its own grants", async () => {
+      t.resolver.resolve.mockResolvedValue(actorWith([allow("role", "update")]))
+      t.repository.findVisibleById.mockResolvedValue(role({ id: "role-other" }))
+      t.repository.listStatements.mockResolvedValue([allow("role", "read")])
+      t.repository.findMembership.mockResolvedValue(member({ id: "m-actor", userId: "u-actor" }))
+      t.repository.listMemberRoles.mockResolvedValue([])
+      const res = await t.service.update("u-actor", "org-1", "role-other", {
+        permissions: [allow("role", "read"), wildcard],
+      })
+      expect(res).toMatchObject({ success: false, error: "ROLE_ESCALATION_NOT_ALLOWED" })
+      expect(t.repository.replaceStatements).not.toHaveBeenCalled()
+    })
+
+    it("a non-holder may still edit a role within its own grants", async () => {
+      t.resolver.resolve.mockResolvedValue(actorWith([allow("role", "update")]))
+      t.repository.findVisibleById.mockResolvedValue(role({ id: "role-other" }))
+      t.repository.listStatements.mockResolvedValue([])
+      t.repository.findMembership.mockResolvedValue(member({ id: "m-actor", userId: "u-actor" }))
+      t.repository.listMemberRoles.mockResolvedValue([])
+      t.repository.updateRole.mockResolvedValue({ ok: true, row: role({ id: "role-other" }) })
+      const res = await t.service.update("u-actor", "org-1", "role-other", {
+        permissions: [allow("role", "update")],
+      })
+      expect(res).toMatchObject({ success: true })
+    })
+
+    it("the owner still edits any role", async () => {
+      t.repository.findVisibleById.mockResolvedValue(role())
+      t.repository.listStatements.mockResolvedValue([allow("role", "read")])
+      t.repository.updateRole.mockResolvedValue({ ok: true, row: role() })
+      const res = await t.service.update("u-owner", "org-1", "role-1", {
+        permissions: [wildcard],
+      })
+      expect(res).toMatchObject({ success: true })
+    })
+
+    describe("assignRole", () => {
+      it("refuses a member from another organization", async () => {
+        t.repository.findMember.mockResolvedValue(null)
+        const res = await t.service.assignRole({
+          orgId: "org-1",
+          memberId: "m-stranger",
+          roleId: "role-1",
+        })
+        expect(res).toMatchObject({ success: false, error: "ROLE_MEMBER_NOT_FOUND" })
+        expect(t.repository.applyMemberRoles).not.toHaveBeenCalled()
+      })
+
+      it("refuses a member that is not an active managed member", async () => {
+        t.repository.findMember.mockResolvedValue(
+          member({ id: "m-portal", type: "portal" })
+        )
+        const res = await t.service.assignRole({
+          orgId: "org-1",
+          memberId: "m-portal",
+          roleId: "role-1",
+        })
+        expect(res).toMatchObject({ success: false, error: "ROLE_MEMBER_NOT_ASSIGNABLE" })
+        expect(t.repository.applyMemberRoles).not.toHaveBeenCalled()
+      })
+
+      it("refuses the owner row", async () => {
+        t.repository.findMember.mockResolvedValue(member({ id: "m-owner", type: "owner" }))
+        const res = await t.service.assignRole({
+          orgId: "org-1",
+          memberId: "m-owner",
+          roleId: "role-1",
+        })
+        expect(res).toMatchObject({ success: false, error: "ROLE_MEMBER_NOT_ASSIGNABLE" })
+        expect(t.repository.applyMemberRoles).not.toHaveBeenCalled()
+      })
+
+      it("refuses a role this organization cannot see", async () => {
+        t.repository.findMember.mockResolvedValue(member())
+        t.repository.findVisibleById.mockResolvedValue(null)
+        const res = await t.service.assignRole({
+          orgId: "org-1",
+          memberId: "m-sara",
+          roleId: "role-elsewhere",
+        })
+        expect(res).toMatchObject({ success: false, error: "ROLE_NOT_FOUND" })
+        expect(t.repository.applyMemberRoles).not.toHaveBeenCalled()
+      })
+
+      it("assigns a visible role to an active managed member", async () => {
+        t.repository.findMember.mockResolvedValue(member())
+        t.repository.findVisibleById.mockResolvedValue(role())
+        const res = await t.service.assignRole({
+          orgId: "org-1",
+          memberId: "m-sara",
+          roleId: "role-1",
+        })
+        expect(res).toMatchObject({ success: true })
+        expect(t.repository.applyMemberRoles).toHaveBeenCalledWith({
+          orgId: "org-1",
+          orgUserId: "m-sara",
+          add: ["role-1"],
+          remove: [],
+          assignedByUserId: null,
+        })
       })
     })
   })
