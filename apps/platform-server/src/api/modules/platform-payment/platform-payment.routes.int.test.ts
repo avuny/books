@@ -240,6 +240,9 @@ describe("manual transfer review (A5-02)", () => {
             eventId: `evt-${seeded.tag}`,
             providerPaymentRef: `sess-${seeded.tag}`,
             occurredAt: new Date().toISOString(),
+            // A gateway reports what it collected; a replay without it is refused (#2138).
+            amountMinor: payment.amountMinor,
+            currency: payment.currency,
           },
         })
         .returning()
