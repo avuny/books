@@ -410,7 +410,7 @@ jobs:
       # (#1907): retry-supersedes, split deployments, bounded poll, fail on mismatch.
       # scripts/check-build-outputs.test.mjs guards the cache-restore check (#1939): the step
       # above runs the guard on the real tree, and this proves the guard still fails a lost write.
-      - run: node --test .github/scripts/merge-gate.test.mjs .github/scripts/web-unit-ci.test.mjs .github/scripts/ci-watchdog.test.mjs .github/scripts/playwright-runner.test.mjs .github/scripts/capture-api-clients.test.mjs .github/scripts/capture-after-only.test.mjs .github/scripts/capture-merge.test.mjs scripts/check-build-outputs.test.mjs scripts/gate-required-checks.test.mjs scripts/check-worker-bindings.test.mjs scripts/lint-budgets.test.mjs scripts/deploy-startup-report.test.mjs scripts/check-migration-ledger.test.mjs scripts/deploy-rollout-result.test.mjs scripts/check-mode-registry-consumers.test.mjs scripts/check-translation-parity.test.mjs scripts/check-tsc-project-builds.test.mjs scripts/check-test-assertions.test.mjs scripts/check-empty-gate-runs.test.mjs
+      - run: node --test .github/scripts/merge-gate.test.mjs .github/scripts/web-unit-ci.test.mjs .github/scripts/ci-watchdog.test.mjs .github/scripts/playwright-runner.test.mjs .github/scripts/capture-api-clients.test.mjs .github/scripts/capture-after-only.test.mjs .github/scripts/capture-merge.test.mjs scripts/check-build-outputs.test.mjs scripts/gate-required-checks.test.mjs scripts/check-worker-bindings.test.mjs scripts/lint-budgets.test.mjs scripts/deploy-startup-report.test.mjs scripts/check-migration-ledger.test.mjs scripts/deploy-rollout-result.test.mjs scripts/check-mode-registry-consumers.test.mjs scripts/check-translation-parity.test.mjs scripts/check-tsc-project-builds.test.mjs scripts/check-test-assertions.test.mjs scripts/check-empty-gate-runs.test.mjs scripts/check-shard-files.test.mjs
 
   schema-drift:
     name: Migrations match the schema
@@ -575,6 +575,9 @@ jobs:
             fi
           else
             files=$(node scripts/int-shard-plan.mjs --files ${{ matrix.shard }} | tr '\n' ' ')
+            # The affected tier above may legitimately have nothing left to run and says so; the
+            # full matrix may not. Vitest with no file arguments runs every integration file (#2129).
+            printf '%s\n' $files | node scripts/check-shard-files.mjs --shard "integration ${{ matrix.shard }}/4"
           fi
           echo "Shard ${{ matrix.shard }} ($INTEGRATION_MODE): $(echo "$files" | wc -w) test files"
           pnpm --filter @avuny/books-server exec vitest run --project integration $files \
@@ -673,6 +676,12 @@ jobs:
               case ",$INTEGRATION_FILES," in *",$file,"*) kept=$(printf '%s\n%s' "$kept" "$file") ;; esac
             done <<< "$files"
             files="$kept"
+          fi
+          if [ "$INTEGRATION_MODE" != "subset" ]; then
+            # The full matrix is the evidence run: an exclusive list that came back empty means the
+            # plan table lost them, not that there was nothing to do. The affected tier above keeps
+            # its documented empty case (#2129).
+            printf '%s\n' $files | node scripts/check-shard-files.mjs --shard "integration exclusive"
           fi
           if [ -z "$(echo "$files" | tr -d ' ')" ]; then
             echo "No exclusive files to run here."
@@ -899,6 +908,9 @@ jobs:
         run: |
           files=$(node scripts/e2e-shard-plan.mjs --files ${{ matrix.shard }} | tr '\n' ' ')
           echo "Shard ${{ matrix.shard }}: $(echo "$files" | wc -w) spec files"
+          # An empty list is not "run everything", it is a shard that would report green having run
+          # work it was not given: Playwright treats no arguments as no filter (#2129).
+          printf '%s\n' $files | node scripts/check-shard-files.mjs --shard "e2e ${{ matrix.shard }}/12"
           pnpm --filter @avuny/books-web exec playwright test $files --project=chromium --reporter=html,json
           # The org-defaults project runs afterwards, alone (#1736). Those specs set the
           # platform-wide new-organization defaults row, so nothing else may be creating
