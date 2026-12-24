@@ -14,6 +14,9 @@ import type { SubscriptionEvent } from "../subscription-machine.js"
 
 type Exec = DB | Tx
 
+/** A `payment_succeeded` that does not say what it collected cannot be checked against the invoice. */
+export const PROVIDER_AMOUNT_UNVERIFIED = "PROVIDER_EVENT_AMOUNT_UNVERIFIED"
+
 export type LedgerOutcome =
   "applied" | "stale" | "unmatched" | "ignored" | "failed"
 
@@ -112,7 +115,16 @@ async function apply(
       ).changed
         ? "applied"
         : "ignored"
-    const s = await confirmPayment(tx, pay.id, { now: event.occurredAt })
+    // The amount and currency the gateway reports are the only evidence of what was actually
+    // collected. Without them nothing is verified, and an unverified payment must not settle an
+    // invoice, so the event fails visibly instead of confirming on the row's own word (#2138).
+    if (event.amountMinor === undefined || !event.currency)
+      throw new Error(PROVIDER_AMOUNT_UNVERIFIED)
+    const s = await confirmPayment(tx, pay.id, {
+      now: event.occurredAt,
+      providerAmountMinor: event.amountMinor,
+      providerCurrency: event.currency,
+    })
     if (!s.changed) return "ignored"
     if (s.invoicePaid)
       await activatePaidInvoice(tx, s.invoiceId, event.occurredAt)
