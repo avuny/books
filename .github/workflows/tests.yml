@@ -194,6 +194,11 @@ jobs:
       # for weeks (#1471, fixed in #1509), with a comment above it naming the finding. So this is a
       # guard rather than a convention. Pure node, reads source only, about 300 ms.
       - run: node ./scripts/check-test-assertions.mjs
+      # A gate that inspects nothing must not report green (#2119). Every script a workflow invokes
+      # is run from an empty directory and must fail loudly, or be exempt with its reason written
+      # beside it in the script. This is the step, not only the test in the list below: a guard that
+      # nothing invokes reads as coverage while proving nothing, which is what #2114 was rejected for.
+      - run: node ./scripts/check-empty-gate-runs.mjs
 
       # No new fixed App Mode list consumer (#625 slice 4, criterion 6). The registry is
       # derivation/seed input and, in named places, a labelled fallback or recorded
@@ -405,7 +410,7 @@ jobs:
       # (#1907): retry-supersedes, split deployments, bounded poll, fail on mismatch.
       # scripts/check-build-outputs.test.mjs guards the cache-restore check (#1939): the step
       # above runs the guard on the real tree, and this proves the guard still fails a lost write.
-      - run: node --test .github/scripts/merge-gate.test.mjs .github/scripts/web-unit-ci.test.mjs .github/scripts/ci-watchdog.test.mjs .github/scripts/playwright-runner.test.mjs .github/scripts/capture-api-clients.test.mjs .github/scripts/capture-after-only.test.mjs .github/scripts/capture-merge.test.mjs scripts/check-build-outputs.test.mjs scripts/gate-required-checks.test.mjs scripts/check-worker-bindings.test.mjs scripts/lint-budgets.test.mjs scripts/deploy-startup-report.test.mjs scripts/check-migration-ledger.test.mjs scripts/deploy-rollout-result.test.mjs scripts/check-mode-registry-consumers.test.mjs scripts/check-translation-parity.test.mjs scripts/check-tsc-project-builds.test.mjs
+      - run: node --test .github/scripts/merge-gate.test.mjs .github/scripts/web-unit-ci.test.mjs .github/scripts/ci-watchdog.test.mjs .github/scripts/playwright-runner.test.mjs .github/scripts/capture-api-clients.test.mjs .github/scripts/capture-after-only.test.mjs .github/scripts/capture-merge.test.mjs scripts/check-build-outputs.test.mjs scripts/gate-required-checks.test.mjs scripts/check-worker-bindings.test.mjs scripts/lint-budgets.test.mjs scripts/deploy-startup-report.test.mjs scripts/check-migration-ledger.test.mjs scripts/deploy-rollout-result.test.mjs scripts/check-mode-registry-consumers.test.mjs scripts/check-translation-parity.test.mjs scripts/check-tsc-project-builds.test.mjs scripts/check-test-assertions.test.mjs scripts/check-empty-gate-runs.test.mjs
 
   schema-drift:
     name: Migrations match the schema

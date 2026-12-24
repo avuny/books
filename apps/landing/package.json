@@ -9,7 +9,7 @@
     "start": "npx serve out",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run --passWithNoTests",
+    "test": "vitest run",
     "seed": "tsx --env-file=.env src/seed/index.ts"
   },
   "dependencies": {

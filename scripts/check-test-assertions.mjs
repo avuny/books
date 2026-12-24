@@ -110,6 +110,18 @@ const selfTest = () => {
 selfTest()
 
 const files = listFiles(root, [])
+
+// A run that inspected nothing is not a pass (#2119). Discovery is a directory walk, so a moved
+// source tree, a wrong working directory or a skipped list leaves zero files to read - and until
+// this floor existed the guard printed "no `.fails(` in 0 source files" and exited 0, which is the
+// same green-on-nothing the parity and tsc guards were cured of in #2111.
+if (files.length === 0) {
+  console.error(
+    "check-test-assertions: FAIL nothing was inspected: no source file was found under " + root + "\n" +
+      "     cure: run this from the repository root, and check that the source directories this guard walks still exist",
+  )
+  process.exit(1)
+}
 const hits = []
 for (const file of files) {
   for (const hit of hitsIn(file)) hits.push({ file: path.relative(root, file).split(path.sep).join("/"), ...hit })

@@ -11,7 +11,7 @@
     "format": "prettier --write \"**/*.{ts,tsx}\"",
     "typecheck": "pnpm --filter @avuny/platform-server openapi:generate && pnpm api:generate && tsc -b --noEmit",
     "preview": "vite preview",
-    "test": "vitest run --passWithNoTests",
+    "test": "vitest run",
     "api:generate": "orval --config orval.config.ts",
     "e2e:captures": "playwright test -c playwright.captures.config.ts",
     "e2e:journeys": "playwright test -c playwright.journey.config.ts"
