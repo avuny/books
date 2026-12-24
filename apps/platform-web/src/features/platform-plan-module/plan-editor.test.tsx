@@ -42,7 +42,6 @@ const server = vi.hoisted(() => {
 })
 
 vi.mock("@/api", () => {
-  // A generated hook returns the transport response: `.data` is the body, and the body of a
   // A hook returns the transport response; a platform endpoint answers `{ data: ... }`, so the
   // component reads `query.data.data`.
   const ok = (body: unknown) => ({ data: body })
@@ -56,7 +55,6 @@ vi.mock("@/api", () => {
       "impact",
     ],
     usePlatformGetPlan: () => {
-      console.log("HOOK_CALLED", Object.keys(server.plan).length)
       return { data: ok(server.plan), isLoading: false, isError: false }
     },
     usePlatformGetCatalog: () => ({
